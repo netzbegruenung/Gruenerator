@@ -1,4 +1,5 @@
 import {
+  applyVideoAiOpsBodySchema,
   type VideoAiOp,
   type VideoAiProjectDto,
   videoAiProjectDtoSchema,
@@ -332,6 +333,37 @@ describe('CutScreen', () => {
         kind: 'add_overlay',
         overlay: { kind: 'asset', assetId: 'a1', atUnit: 'c1.s1' },
       })
+    );
+  });
+
+  it('puts every sentence of an unused clip in with one change', async () => {
+    const base = project(2);
+    const unitIds = Array.from({ length: 45 }, (_, i) => `c2.s${i + 1}`);
+    const initial = project(2, {
+      inputs: [...base.inputs, { id: 'c2', mediaId: MEDIA, role: 'footage', title: 'Lang.mov' }],
+      sentences: [
+        ...(base.sentences ?? []),
+        ...unitIds.map((unitId) => ({
+          unitId,
+          clipId: 'c2',
+          text: unitId,
+          caption: unitId,
+          outStart: null,
+          outEnd: null,
+          reason: null,
+          takes: [],
+        })),
+      ],
+    });
+    const calls = recordOps(initial);
+    const { user } = render(initial);
+    await user.click(screen.getByRole('tab', { name: 'Clips' }));
+    await user.click(screen.getByRole('button', { name: 'Dazu: Lang.mov' }));
+    await waitFor(() =>
+      expect(calls).toEqual([unitIds.map((unitId) => ({ kind: 'restore_unit', unitId }))])
+    );
+    expect(applyVideoAiOpsBodySchema.safeParse({ baseVersion: 2, ops: calls[0] }).success).toBe(
+      true
     );
   });
 
