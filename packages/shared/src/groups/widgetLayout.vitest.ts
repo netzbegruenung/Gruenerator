@@ -9,6 +9,8 @@ import {
   availableWidgets,
   mobileWidgetGroups,
   placeWidget,
+  PROJECT_SIDEBAR_CARD_LABELS,
+  PROJECT_WIDGET_DESCRIPTIONS,
   removeWidget,
   RESET_WIDGET_PREFS,
   resolveWidgetLayout,
@@ -23,6 +25,7 @@ const team = {
   hasLinks: false,
   hasAustausch: false,
   hasRecurring: true,
+  hasCalendar: false,
 };
 const available = availableWidgets(team);
 /** Zeile eines Mitglieds, das nie etwas eingerichtet hat (Spaltenstandard). */
@@ -47,6 +50,40 @@ describe('availableWidgets', () => {
         hasAustausch: true,
       })
     ).toEqual(['workplace', 'aktivitaet', 'austausch', 'projektwissen']);
+  });
+});
+
+describe('the widget „Kalender“', () => {
+  const withCalendar = availableWidgets({ ...team, hasCalendar: true });
+
+  it('exists only with a calendar and never in the system project', () => {
+    expect(available).not.toContain('kalender');
+    expect(withCalendar).toContain('kalender');
+    expect(availableWidgets({ ...team, hasCalendar: true, isSystem: true })).not.toContain(
+      'kalender'
+    );
+    expect(PROJECT_SIDEBAR_CARD_LABELS.kalender).toBe('Kalender');
+    expect(PROJECT_WIDGET_DESCRIPTIONS.kalender).toBe('Die nächsten Termine im Projekt');
+  });
+
+  it('waits in the picker, with and without an own arrangement', () => {
+    expect(resolveWidgetLayout(withCalendar, untouched).removed).toContain('kalender');
+    const own = asSaved(
+      widgetLayoutPrefs(removeWidget(resolveWidgetLayout(available, untouched), 'chats'), untouched)
+    );
+    expect(resolveWidgetLayout(withCalendar, own).removed).toContain('kalender');
+  });
+
+  it('shows its content on a phone and survives being saved', () => {
+    const layout = placeWidget(resolveWidgetLayout(withCalendar, untouched), 'kalender', 'side', 1);
+    expect(mobileWidgetGroups(layout)).toContainEqual(['kalender']);
+    const prefs = widgetLayoutPrefs(layout, untouched);
+    expect(setGroupViewPrefsBodySchema.parse(prefs).widgetOrder).toContain('kalender');
+    expect(resolveWidgetLayout(withCalendar, asSaved(prefs)).side).toContain('kalender');
+    // Where it is not offered, what was saved about it stays.
+    expect(
+      widgetLayoutPrefs(resolveWidgetLayout(available, asSaved(prefs)), asSaved(prefs)).widgetOrder
+    ).toContain('kalender');
   });
 });
 

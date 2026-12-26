@@ -267,6 +267,8 @@ export const projectSidebarCardSchema = z.enum([
   'workplace',
   'projektwissen',
   'austausch',
+  // Added 2026-12 (additive, F0): the next appointments of the project.
+  'kalender',
 ]);
 export type ProjectSidebarCard = z.infer<typeof projectSidebarCardSchema>;
 /**
