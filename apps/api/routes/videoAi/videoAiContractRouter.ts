@@ -178,11 +178,9 @@ export const videoAiContractRouter = s.router(videoAiContract, {
 
   cancel: async ({ req, params }) => {
     const userId = getUser(req).id;
-    const cancelled = await cancelVideoAiProject(params.id, userId);
-    if (cancelled) {
-      if (cancelled.refundUnits > 0 && cancelled.treeDay) {
-        await getTreeBudget().release(userId, cancelled.refundUnits, cancelled.treeDay);
-      }
+    const refunds = await cancelVideoAiProject(params.id, userId);
+    if (refunds) {
+      for (const { units, day } of refunds) await getTreeBudget().release(userId, units, day);
       return { status: 200 as const, body: { success: true as const } };
     }
     return (await getOwnVideoAiProject(params.id, userId))

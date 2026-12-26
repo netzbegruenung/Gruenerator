@@ -34,6 +34,16 @@ const FAIL_SQL = `UPDATE video_ai_projects
   WHERE id = $1 AND status IN (${ACTIVE_LIST})
   RETURNING id`;
 
+const CANCEL_SQL = `WITH before AS (
+    SELECT id, status FROM video_ai_projects
+     WHERE id = $1 AND user_id = $2 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
+       AND current_version IS NULL
+  )
+  UPDATE video_ai_projects p SET status = 'cancelled', updated_at = now()
+    FROM before
+   WHERE p.id = before.id
+  RETURNING before.status`;
+
 const TAKE_PRICE_SQL = `WITH before AS (
     SELECT p.id, p.tree_units, p.tree_day
       FROM video_ai_projects p -- upload price, trashed reels included
@@ -62,6 +72,24 @@ export async function failReel(id: string, message: string): Promise<TreeRefund[
     await postgres.transactionQuery(client, LOCK_UPLOAD_SQL, [id]);
     const failed = await postgres.transactionQueryOne(client, FAIL_SQL, [id, message]);
     if (!failed) return null;
+    return (await postgres.transactionQuery(client, TAKE_PRICE_SQL, [
+      id,
+    ])) as unknown as TreeRefund[];
+  });
+}
+
+/**
+ * Marks a reel as cancelled. Only one that had not started can give the price
+ * back, and only when nothing else of the upload is left; the price may sit on
+ * another reel. Null when there is nothing to cancel.
+ */
+export async function cancelReel(id: string, userId: string): Promise<TreeRefund[] | null> {
+  const postgres = getPostgresInstance();
+  return postgres.transaction(async (client) => {
+    await postgres.transactionQuery(client, LOCK_UPLOAD_SQL, [id]);
+    const cancelled = await postgres.transactionQueryOne(client, CANCEL_SQL, [id, userId]);
+    if (!cancelled) return null;
+    if (cancelled.status !== 'queued') return [];
     return (await postgres.transactionQuery(client, TAKE_PRICE_SQL, [
       id,
     ])) as unknown as TreeRefund[];

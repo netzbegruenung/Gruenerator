@@ -44,7 +44,7 @@ import { findTakeGroups } from './takeGroups.js';
 import { reelScope } from './themes/reelScope.js';
 import { buildTimeline } from './timeline.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
-import { isRetryPaid, otherReelStands } from './uploadPrice.js';
+import { cancelReel, isRetryPaid, type TreeRefund } from './uploadPrice.js';
 
 export interface MediaForInput {
   id: string;
@@ -583,27 +583,8 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
 export async function cancelVideoAiProject(
   id: string,
   userId: string
-): Promise<{ refundUnits: number; treeDay: string | null } | null> {
-  if (!isRowId(id)) return null;
-  const rows = await getPostgresInstance().query<{ refund_units: number; tree_day: string | null }>(
-    `WITH before AS (
-       SELECT p.id, p.tree_units, p.status = 'queued' AND NOT ${otherReelStands('p')} AS refunded
-         FROM video_ai_projects p
-        WHERE id = $1 AND user_id = $2 AND status = ANY($3::text[]) AND deleted_at IS NULL
-          AND current_version IS NULL
-        FOR UPDATE
-     )
-     UPDATE video_ai_projects p
-        SET status = 'cancelled', updated_at = now(),
-            tree_units = CASE WHEN before.refunded THEN 0 ELSE p.tree_units END
-       FROM before
-      WHERE p.id = before.id
-      RETURNING CASE WHEN before.refunded THEN before.tree_units ELSE 0 END AS refund_units,
-                p.tree_day`,
-    [id, userId, [...VIDEO_AI_ACTIVE_STATUSES]]
-  );
-  const row = rows[0];
-  return row ? { refundUnits: row.refund_units, treeDay: row.tree_day } : null;
+): Promise<TreeRefund[] | null> {
+  return isRowId(id) ? cancelReel(id, userId) : null;
 }
 
 /**

@@ -109,7 +109,7 @@ describe.skipIf(!url)('uploadPrice gegen Postgres', () => {
     if (status === 'ready') {
       // The free retry keeps the price, and stopping it early gives nothing back either.
       expect(await requeue(first, null)).not.toBeNull();
-      expect(await cancelVideoAiProject(first, userId)).toMatchObject({ refundUnits: 0 });
+      expect(await cancelVideoAiProject(first, userId)).toEqual([]);
       expect(await isRetryPaid(first)).toBe(true);
     } else {
       expect(await failReel(second, 'x')).toEqual(PRICE);
@@ -126,11 +126,31 @@ describe.skipIf(!url)('uploadPrice gegen Postgres', () => {
 
     await requeue(second, 100);
     expect(await isRetryPaid(first)).toBe(true);
-    expect(await cancelVideoAiProject(second, userId)).toMatchObject({
-      refundUnits: 100,
-      treeDay: '2026-12-27',
-    });
+    expect(await cancelVideoAiProject(second, userId)).toEqual([{ units: 100, day: '2026-12-27' }]);
     expect(await isRetryPaid(first)).toBe(false);
+  });
+
+  it('finds the price on a failed reel when the last waiting one is cancelled', async () => {
+    const first = await reel('cutting');
+    const second = await reel('queued', first);
+    expect(await failReel(first, 'x')).toEqual([]);
+    expect(await cancelVideoAiProject(second, userId)).toEqual(PRICE);
+    expect(await isRetryPaid(first)).toBe(false);
+  });
+
+  it('gives nothing back for a running reel, a second cancel or a stranger', async () => {
+    const waiting = await reel('queued');
+    expect(await cancelVideoAiProject(waiting, randomUUID())).toBeNull();
+    const running = await reel('cutting');
+    await pool.query('UPDATE video_ai_projects SET claim_at = now() WHERE id = $1', [running]);
+    expect(await cancelVideoAiProject(running, userId)).toEqual([]);
+    // The claim stays: it tells a retry that a step is still running.
+    const { rows } = await pool.query(
+      'SELECT status, claim_at FROM video_ai_projects WHERE id = $1',
+      [running]
+    );
+    expect(rows[0]).toMatchObject({ status: 'cancelled', claim_at: expect.any(Date) });
+    expect(await cancelVideoAiProject(running, userId)).toBeNull();
   });
 
   it('gives the price back exactly once when all reels fail at the same moment', async () => {
