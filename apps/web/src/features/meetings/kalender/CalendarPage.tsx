@@ -21,7 +21,7 @@ import {
   WidgetNote,
 } from '@gruenerator/ui';
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
-import { FiArrowLeft } from 'react-icons/fi';
+import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
 import { PiPlus, PiUsersThree } from 'react-icons/pi';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -37,6 +37,7 @@ import { AddCalendarDialog, type AddWay } from './AddCalendarDialog';
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
 import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
+import { FeedDialog, FileDialog } from './ExportDialogs';
 import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
 import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
@@ -173,7 +174,10 @@ function calendarGroups({
 }
 
 type PageDialog =
-  { kind: 'add'; way: AddWay } | { kind: 'rename'; subscription: CalendarSubscription };
+  | { kind: 'add'; way: AddWay }
+  | { kind: 'rename'; subscription: CalendarSubscription }
+  | { kind: 'file' }
+  | { kind: 'link' };
 
 function RenameCalendarDialog({
   subscription: { id, name },
@@ -268,6 +272,10 @@ function CalendarPage({ slug }: { slug: string | null }) {
       run: () => setDialog({ kind: 'rename', subscription }),
     },
     { label: 'Entfernen', opensDialog: true, run: () => void remove(subscription) },
+  ];
+  const exportActions: MenuAction[] = [
+    { label: 'Als Datei laden (.ics)', opensDialog: true, run: () => setDialog({ kind: 'file' }) },
+    { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
   ];
   /** Only what adds to a calendar; appointments and own calendars join here. */
   const newActions: MenuAction[] = [
@@ -438,12 +446,21 @@ function CalendarPage({ slug }: { slug: string | null }) {
             </FloatingPill>
           }
           end={
-            !slug && (
-              <ActionMenu actions={newActions}>
-                {/* On the list it floats over the foot of a phone, where here the calendar is. */}
-                <NewButton className="max-md:static max-md:translate-x-0 max-md:shadow-none" />
-              </ActionMenu>
-            )
+            <>
+              <FloatingPill>
+                <ActionMenu actions={exportActions}>
+                  <PillButton aria-label="Kalender teilen und exportieren">
+                    <FiMoreHorizontal />
+                  </PillButton>
+                </ActionMenu>
+              </FloatingPill>
+              {!slug && (
+                <ActionMenu actions={newActions}>
+                  {/* On the list it floats over the foot of a phone, where here the calendar is. */}
+                  <NewButton className="max-md:static max-md:translate-x-0 max-md:shadow-none" />
+                </ActionMenu>
+              )}
+            </>
           }
         />
       </div>
@@ -461,6 +478,12 @@ function CalendarPage({ slug }: { slug: string | null }) {
       />
       {dialog?.kind === 'add' && (
         <AddCalendarDialog way={dialog.way} onAdded={reload} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'file' && (
+        <FileDialog calendar={slug ?? 'mine'} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'link' && (
+        <FeedDialog calendar={slug ?? 'mine'} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'rename' && (
         <RenameCalendarDialog
