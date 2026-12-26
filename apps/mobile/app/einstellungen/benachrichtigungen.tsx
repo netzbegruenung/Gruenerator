@@ -1,3 +1,7 @@
+import {
+  useApplyNotificationLevel,
+  useNotificationPreferences,
+} from '@gruenerator/shared/notifications';
 import { NOTIFICATION_LEVEL_OPTIONS, getSettingsEntry } from '@gruenerator/shared/settings';
 import { Alert } from 'react-native';
 
@@ -8,7 +12,6 @@ import {
   SettingsScreen,
   SettingsSection,
 } from '../../components/settings/SettingsScreen';
-import { useNotificationLevel } from '../../hooks/useNotificationLevel';
 
 /**
  * „Wie viel wir melden", die kontoweite Stufe hinter der Glocke und den
@@ -16,7 +19,9 @@ import { useNotificationLevel } from '../../hooks/useNotificationLevel';
  * getan hat, steht auf „Individuell", und eine Stufe hier überschreibt es.
  */
 export default function BenachrichtigungenScreen() {
-  const { level, isError, setLevel } = useNotificationLevel();
+  const { data, isError } = useNotificationPreferences();
+  const level = data?.level ?? null;
+  const { mutate: setLevel } = useApplyNotificationLevel();
 
   return (
     <SettingsScreen title="Benachrichtigungen">

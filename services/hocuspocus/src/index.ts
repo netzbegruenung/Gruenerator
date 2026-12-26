@@ -1,5 +1,5 @@
 // Public API for consumption by @gruenerator/api
-export { blockNoteXmlToHtml } from './blockNoteXmlToHtml.js';
+export { blockNoteToHtml } from './blockNoteToHtml.js';
 export { PostgresPersistence } from './persistence.js';
 export { AuthService } from './auth.js';
 export type {

@@ -481,5 +481,10 @@ export async function publishSiteFor(
   void import('./chatbot/botSources.js')
     .then(({ syncSiteChatbotSources }) => syncSiteChatbotSources(siteId))
     .catch((err: unknown) => log.error(`Chatbot sources of ${siteId} not synced:`, err));
+  if (publish) {
+    void import('./languages/languageVersions.js')
+      .then(({ refreshSiteTranslations }) => refreshSiteTranslations(siteId, userId))
+      .catch((err: unknown) => log.error(`Translations of ${siteId} not refreshed:`, err));
+  }
   return { ok: true, site: toSite(row) };
 }

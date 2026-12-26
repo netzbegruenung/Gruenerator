@@ -60,6 +60,12 @@ export const registerPushDeviceResponseSchema = z.object({
 
 export const pushDeviceParamsSchema = z.object({ id: z.string().uuid() });
 
+/** What Apple/Google answered to a test push; `reason` is null when it was accepted. */
+export const pushTestResponseSchema = z.object({
+  sent: z.boolean(),
+  reason: z.string().nullable(),
+});
+
 export const pushOkResponseSchema = z.object({ success: z.literal(true) });
 
 export const pushErrorResponseSchema = z.object({ message: z.string() });

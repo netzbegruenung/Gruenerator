@@ -11,6 +11,7 @@ import {
   pushDeviceParamsSchema,
   pushErrorResponseSchema,
   pushOkResponseSchema,
+  pushTestResponseSchema,
   registerPushDeviceBodySchema,
   registerPushDeviceResponseSchema,
 } from '../schemas/push.js';
@@ -40,6 +41,20 @@ export const pushContract = c.router(
       body: c.noBody(),
       responses: { 200: pushOkResponseSchema, ...errors },
       summary: 'Unregister a device from app push',
+    },
+    /** Instance admins only: one test push to one of their own devices. */
+    test: {
+      method: 'POST',
+      path: '/api/push/devices/:id/test',
+      pathParams: pushDeviceParamsSchema,
+      body: c.noBody(),
+      responses: {
+        200: pushTestResponseSchema,
+        403: pushErrorResponseSchema,
+        404: pushErrorResponseSchema,
+        ...errors,
+      },
+      summary: 'Send a test push to an own device (instance admins)',
     },
   },
   { pathPrefix: '' }

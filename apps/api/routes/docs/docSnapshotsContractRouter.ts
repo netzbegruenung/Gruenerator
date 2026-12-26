@@ -10,7 +10,7 @@
 import { gunzipSync, gzipSync } from 'zlib';
 
 import { docSnapshotsContract, type DocSnapshot } from '@gruenerator/contracts';
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import * as Y from 'yjs';
 
@@ -22,7 +22,6 @@ import {
   checkDocumentWriteAccess,
   type DocumentAccessSubject,
 } from '../../services/docs/documentAccess.js';
-import { fragmentToSafeXml } from '../../services/docs/fragmentToSafeXml.js';
 import {
   applyToLive,
   buildRestore,
@@ -292,8 +291,8 @@ export const docSnapshotsContractRouter = s.router(docSnapshotsContract, {
       const ydoc = new Y.Doc();
       Y.applyUpdate(ydoc, gunzipSync(rows[0].snapshot_data));
       // Rendered via dangerouslySetInnerHTML in old tabs' VersionHistory — never
-      // pass the raw fragment.toString(), it escapes nothing (88e17067c3).
-      const html = blockNoteXmlToHtml(fragmentToSafeXml(ydoc.getXmlFragment(DOC_FRAGMENT)));
+      // use fragment.toString() here, it escapes nothing (88e17067c3).
+      const html = blockNoteToHtml(ydoc.getXmlFragment(DOC_FRAGMENT));
       ydoc.destroy();
       return {
         status: 200,

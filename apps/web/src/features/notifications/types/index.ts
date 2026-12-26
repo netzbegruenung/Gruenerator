@@ -1,3 +1,4 @@
+import { type NotificationDto } from '@gruenerator/contracts';
 import { getRobotAvatarPath } from '@gruenerator/shared/avatar';
 import {
   AtSign,
@@ -30,19 +31,7 @@ import {
   type NotificationTypeConfig,
 } from '../notificationConfig';
 
-export interface Notification {
-  id: string;
-  user_id: string;
-  type: string;
-  title: string;
-  body: string | null;
-  metadata: Record<string, unknown>;
-  action_url: string | null;
-  group_key: string | null;
-  is_read: boolean;
-  read_at: string | null;
-  created_at: string;
-}
+export type Notification = NotificationDto;
 
 export type NotificationGroup =
   'attention' | 'documents' | 'board' | 'automations' | 'groups' | 'system';

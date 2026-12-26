@@ -754,6 +754,9 @@ export function sseFail(
  */
 const HEARTBEAT_INTERVAL_MS = 3_000;
 
+/** All a step needs of the writer; a run outside a chat turn passes a silent one. */
+export type StepProgressSink = Pick<SSEWriter, 'send' | 'isEnded'>;
+
 /**
  * Derselbe Dienst für ein viel längeres Fenster: die Nachschritte eines
  * Pipeline-Agenten (`services/agentPipeline.ts`) laufen hinter einer bereits
@@ -768,7 +771,10 @@ const HEARTBEAT_INTERVAL_MS = 3_000;
  * (es setzt nur den Fortschritt, nie eine Werkzeugkarte), und der Titel bleibt
  * derselbe, den der Schritt zu Beginn gemeldet hat.
  */
-export function startStepHeartbeat(sse: SSEWriter, payload: ProgressStepPayload): () => void {
+export function startStepHeartbeat(
+  sse: StepProgressSink,
+  payload: ProgressStepPayload
+): () => void {
   const handle = setInterval(() => {
     if (sse.isEnded()) return;
     sse.send('progress_step', payload);

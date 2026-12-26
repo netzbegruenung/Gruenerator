@@ -38,7 +38,7 @@ import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/sha
 import express from 'express';
 import * as Y from 'yjs';
 
-import { blockNoteXmlToHtml } from './blockNoteXmlToHtml.js';
+import { blockNoteToHtml } from './blockNoteToHtml.js';
 import {
   CANVAS_DOCUMENT_NEWER_CODE,
   CANVAS_STATE_UNWRITABLE_CODE,
@@ -384,7 +384,7 @@ export function parseRoomCloseInput(v: unknown): { rooms: string[]; userId: stri
 
 /** The document's prose as BlockNote HTML. Empty string for an empty doc. */
 export function readDocHtml(doc: Y.Doc): string {
-  return blockNoteXmlToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME).toString());
+  return blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
 }
 
 export const docBlockCount = (doc: Y.Doc): number =>

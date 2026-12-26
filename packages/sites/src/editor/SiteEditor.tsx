@@ -18,6 +18,7 @@ import { SiteDraftProvider, useDraft, useDraftReader } from '../draft/SiteDraftC
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';
 import { type SiteData, useSite, useSiteLocale } from '../hooks/useSite';
+import { useLanguagesEnabled } from '../hooks/useSiteLanguages';
 import { SITE_EDIT_SLOTS } from '../inline/editSlots';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
 import {
@@ -365,6 +366,7 @@ export function SiteEditor({
   const { publicOrigin } = useSite();
   const locale = useSiteLocale();
   const hasChat = useSitesAssistant() !== null;
+  const hasLanguages = useLanguagesEnabled();
   const openTab = useEditorStore((s) => s.openSidebarTab);
   const navigate = useNavigate();
   const paths = useSitesPaths();
@@ -494,6 +496,18 @@ export function SiteEditor({
                   label: 'Zur Website',
                   onSelect: () => void navigate(paths.site(site.subdomain)),
                 },
+            ...(hasLanguages && !DESKTOP_RAIL
+              ? [
+                  {
+                    key: 'languages',
+                    label: 'Sprachen',
+                    onSelect: () => {
+                      openTab('sprachen');
+                      if (blog !== null) void navigate(paths.site(site.subdomain));
+                    },
+                  },
+                ]
+              : []),
             ...(role === 'viewer' || DESKTOP_RAIL
               ? []
               : [

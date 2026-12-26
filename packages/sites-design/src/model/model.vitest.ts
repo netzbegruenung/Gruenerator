@@ -199,6 +199,7 @@ describe('copy, meta, grounds', () => {
       impressum: '/anna/impressum',
       datenschutz: '/anna/datenschutz',
       page: expect.any(Function),
+      version: expect.any(Function),
       sitemap: '/anna/sitemap.xml',
       chat: '/anna/chat',
       blogPaths: {

@@ -3,6 +3,7 @@ import {
   type PublicSitePost,
   type PublishedSiteSnapshot,
   type SiteBlock,
+  type SiteVersionLanguage,
   siteBlocksOf,
   type SiteChatbotTheme,
   type UnsplashCredits,
@@ -15,17 +16,19 @@ import { reportHref } from './model/links.js';
 import { selectBlockPosts } from './model/blog.js';
 import { type SiteBlogView, type SiteDocumentKind } from './model/meta.js';
 import { sitePageOf } from './model/pages.js';
-import { type SiteBlogLinks, sitePaths } from './model/paths.js';
+import { type SiteBlogLinks, siteLanguageMenu, sitePaths } from './model/paths.js';
 import { visibleBlocks } from './model/visibility.js';
 import { BotDocument, type BotAppAssets, type BotDocumentKind } from './document/BotDocument.js';
 import { SiteDocument } from './document/SiteDocument.js';
 import { type SiteChatView } from './site/SiteChat.js';
+import { type SiteEasyText } from './site/SiteEasyBody.js';
 
 export { siteFontFaceCss, siteFontFiles, siteFontPreloads } from './model/fonts.js';
 export { sitePaths, TERM_PATH_SEGMENTS } from './model/paths.js';
 export { type SiteArticle, type SiteBlogIndex } from './model/blog.js';
 export { type SiteBlogView } from './model/meta.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
+export { type SiteEasyText } from './site/SiteEasyBody.js';
 export { type SiteChatView } from './site/SiteChat.js';
 export { type BotAppAssets } from './document/BotDocument.js';
 export { botEmbedScript, type BotEmbedInput } from './document/botEmbedScript.js';
@@ -59,6 +62,14 @@ export interface RenderSitePageInput {
    * `chat`, required there) and the paragraph in the privacy policy. Absent: none of these.
    */
   chat?: SiteChatView & { scriptSrc: string };
+  /** Language versions that are online, for the menu on the home page and its versions. */
+  languages?: readonly SiteVersionLanguage[];
+  /** The version shown; `snapshot` then carries the translated texts. Absent: German. */
+  language?: SiteVersionLanguage;
+  /** A translated page says that an AI translated it; absent: yes. */
+  translationNotice?: boolean;
+  /** Required when `document` is `easy`. */
+  easyText?: SiteEasyText;
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
@@ -105,10 +116,12 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
     blogPaths,
     sitemap: _sitemap,
     chat: chatPath,
+    version: versionPath,
     ...paths
   } = sitePaths(handle, input.atRoot ?? false);
   const chat = input.chat ?? null;
   if (input.document === 'chat' && !chat) throw new Error('chat document without a Chatbot');
+  if (input.document === 'easy' && !input.easyText) throw new Error('easy document without a text');
   const blogView = input.document === 'blog' ? (input.blogView ?? null) : null;
   if (input.document === 'blog' && !blogView) throw new Error('blog document without a view');
   const blogLinks = input.hasBlog || blogView ? blogPaths : null;
@@ -122,8 +135,16 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       ? paths.page(page.slug)
       : document === 'chat'
         ? chatPath
-        : paths[document === 'page' || document === 'blog' ? 'home' : document];
-  const canonical = `${origin}${path}`;
+        : paths[document === 'impressum' || document === 'datenschutz' ? document : 'home'];
+  const menu =
+    document === 'home' || document === 'easy'
+      ? siteLanguageMenu(snapshot.locale, input.languages ?? [], input.language ?? 'de', {
+          home: paths.home,
+          version: versionPath,
+        })
+      : null;
+  const shownPath = menu?.current.href ?? path;
+  const canonical = `${origin}${shownPath}`;
   const withScript =
     (document === 'home' || document === 'page') &&
     visibleBlocks(snapshot, 'public', false, page?.id).some((block) => block.type === 'socialFeed');
@@ -135,7 +156,14 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       ...(document === 'page' && page !== null ? { pageId: page.id } : {}),
       canonical,
       origin,
-      links: { ...paths, blog: blogLinks, report: reportHref(input.reportEmail, canonical) },
+      links: {
+        ...paths,
+        // „Home“ on a translated page is that page; Leichte Sprache leads back to the Website.
+        ...(document === 'home' ? { home: shownPath } : {}),
+        blog: blogLinks,
+        report: reportHref(input.reportEmail, canonical),
+        ...(menu ? { languages: { ...menu, notice: input.translationNotice ?? true } } : {}),
+      },
       stylesheetHref: input.stylesheetHref,
       fontUrl: input.fontUrl,
       consentScriptSrc: withScript ? input.consentScriptSrc : null,
@@ -145,6 +173,7 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       ...(input.imageCredits ? { imageCredits: input.imageCredits } : {}),
       usesUnsplash: input.usesUnsplash ?? false,
       ...(chat ? { chat, chatPath } : {}),
+      ...(input.easyText ? { easyText: input.easyText } : {}),
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

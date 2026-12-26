@@ -20,7 +20,7 @@
  * instead — the whole point of this file is that a write either lands where the
  * editor reads or is reported as a failure.
  */
-import { blockNoteXmlToHtml, PostgresPersistence } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml, PostgresPersistence } from '@gruenerator/hocuspocus';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -64,7 +64,7 @@ async function loadStoredHtml(docId: string): Promise<string> {
   if (!stored) return '';
   const doc = new Y.Doc();
   Y.applyUpdate(doc, stored);
-  return blockNoteXmlToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME).toString());
+  return blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
 }
 
 async function hasYjsRows(docId: string): Promise<boolean> {

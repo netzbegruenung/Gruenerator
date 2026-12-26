@@ -12,7 +12,7 @@ jest.mock('@gruenerator/shared/hooks', () => ({
 }));
 let mockUnread = 0;
 jest.mock('../../hooks/useNotifications', () => ({
-  useUnreadCount: () => ({ count: mockUnread }),
+  useUnreadCount: () => mockUnread,
 }));
 jest.mock('../../services/auth', () => ({ logout: jest.fn() }));
 jest.mock('../notifications/NotificationList', () => ({ NotificationList: () => null }));

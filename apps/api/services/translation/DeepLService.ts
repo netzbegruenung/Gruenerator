@@ -268,6 +268,8 @@ export class DeepLService {
     sourceLang?: string | null;
     formality?: DeepLFormality | null;
     glossaryId?: string | null;
+    /** The texts are XML whose `<x>` runs belong to the sentence around them. */
+    inlineXml?: boolean;
   }): Promise<DeepLTranslation[]> {
     const body: Record<string, unknown> = {
       text: [...params.text],
@@ -277,6 +279,11 @@ export class DeepLService {
     if (params.sourceLang) body.source_lang = params.sourceLang;
     if (params.formality && params.formality !== 'default') body.formality = params.formality;
     if (params.glossaryId) body.glossary_id = params.glossaryId;
+    if (params.inlineXml) {
+      body.tag_handling = 'xml';
+      body.outline_detection = false;
+      body.non_splitting_tags = ['x'];
+    }
 
     const data = await this.json(
       '/v2/translate',

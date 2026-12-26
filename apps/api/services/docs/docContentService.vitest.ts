@@ -16,7 +16,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 vi.mock('./seedYjsState.js', () => ({ writeYjsInitState }));
 vi.mock('@gruenerator/hocuspocus', () => ({
-  blockNoteXmlToHtml: (xml: string) => xml,
+  blockNoteToHtml: (fragment: Y.XmlFragment) => fragment.toString(),
   PostgresPersistence: class {
     loadDocument = loadDocument;
   },
@@ -116,7 +116,7 @@ describe('getDocumentHtml', () => {
 
   it('decodes the persisted state in-process when the endpoint is unavailable', async () => {
     fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-    // The stubbed blockNoteXmlToHtml is identity, so the fragment's XML string
+    // The stubbed blockNoteToHtml only prints the fragment, so its XML string
     // reaching the caller proves the persistence tiers were consulted.
     const stored = new Y.Doc();
     stored.getXmlFragment('document-store').insert(0, [new Y.XmlElement('paragraph')]);

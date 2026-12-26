@@ -5,8 +5,10 @@
  * Callers (NotificationService) have already decided that the push channel is
  * on for each row; this module only knows how to deliver.
  */
-import { pushPriorityOf, type NotificationType } from '@gruenerator/contracts';
-import { and, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+
+import { pushPriorityOf, type NotificationType, type PushPriority } from '@gruenerator/contracts';
+import { and, eq, gt, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 
 import { ba_sessions, pushDevices } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
@@ -58,20 +60,13 @@ async function passesThrottle(row: PushInput): Promise<boolean> {
   }
 }
 
-let warnedUnconfigured = false;
-
-export async function deliverPush(rows: PushInput[]): Promise<void> {
-  const eligible = rows.filter((r) => pushPriorityOf(r.type as NotificationType) !== null);
-  const passed = (
-    await Promise.all(eligible.map(async (r) => ((await passesThrottle(r)) ? r : null)))
-  ).filter((r): r is PushInput => r !== null);
-  if (passed.length === 0) return;
-
-  const db = getDrizzleInstance();
-  // A device only receives pushes while the session that registered it lives.
-  // session_id IS NULL exists only for dev-bypass registrations (the router
-  // refuses it everywhere else).
-  const devices = await db
+/**
+ * A device only receives pushes while the session that registered it lives.
+ * session_id IS NULL exists only for dev-bypass registrations (the router
+ * refuses it everywhere else).
+ */
+function liveDevices(filter: SQL | undefined) {
+  return getDrizzleInstance()
     .select({
       id: pushDevices.id,
       user_id: pushDevices.user_id,
@@ -82,12 +77,69 @@ export async function deliverPush(rows: PushInput[]): Promise<void> {
     })
     .from(pushDevices)
     .leftJoin(ba_sessions, eq(ba_sessions.id, pushDevices.session_id))
-    .where(
-      and(
-        inArray(pushDevices.user_id, [...new Set(passed.map((r) => r.user_id))]),
-        or(isNull(pushDevices.session_id), gt(ba_sessions.expires_at, sql`now()`))
-      )
-    );
+    .where(and(filter, or(isNull(pushDevices.session_id), gt(ba_sessions.expires_at, sql`now()`))));
+}
+
+type LiveDevice = Awaited<ReturnType<typeof liveDevices>>[number];
+
+function sendToDevice(
+  device: LiveDevice,
+  row: PushInput,
+  priority: PushPriority
+): Promise<SendResult> {
+  const collapse = row.group_key ? collapseIdFor(device.key, row.group_key) : null;
+  const sealed = sealForDevice(device.key, buildPlaintext(row, collapse));
+  return device.platform === 'ios'
+    ? sendApns({
+        token: device.token,
+        environment: device.apns_environment ?? 'production',
+        priority,
+        collapseId: collapse,
+        sealed,
+        expiresAt: Math.floor(Date.now() / 1000) + PUSH_TTL_SECONDS,
+      })
+    : sendFcm({ token: device.token, priority, sealed, ttlSeconds: PUSH_TTL_SECONDS });
+}
+
+/**
+ * One push straight to one of the user's own devices, past preferences and
+ * throttle, returning what Apple/Google answered. Leaves no bell entry.
+ * Null when the device is not registered (any more).
+ */
+export async function sendTestPush(userId: string, deviceId: string): Promise<SendResult | null> {
+  const [device] = await liveDevices(
+    and(eq(pushDevices.id, deviceId), eq(pushDevices.user_id, userId))
+  );
+  if (!device) return null;
+  const result = await sendToDevice(
+    device,
+    {
+      id: randomUUID(),
+      user_id: userId,
+      type: 'test',
+      title: 'Push-Test',
+      body: 'Push kommt auf diesem Gerät an.',
+      action_url: null,
+      group_key: null,
+    },
+    'high'
+  );
+  if (!result.ok && result.unregistered) await removePushDevices([device.id]);
+  return result;
+}
+
+let warnedUnconfigured = false;
+
+export async function deliverPush(rows: PushInput[]): Promise<void> {
+  const eligible = rows.filter((r) => pushPriorityOf(r.type as NotificationType) !== null);
+  const passed = (
+    await Promise.all(eligible.map(async (r) => ((await passesThrottle(r)) ? r : null)))
+  ).filter((r): r is PushInput => r !== null);
+  if (passed.length === 0) return;
+
+  const devices = await liveDevices(
+    inArray(pushDevices.user_id, [...new Set(passed.map((r) => r.user_id))])
+  );
   // Without credentials a platform is off (local dev, half-done setup).
   const usable = devices.filter((d) => (d.platform === 'ios' ? apnsConfigured() : fcmConfigured()));
   if (usable.length < devices.length && !warnedUnconfigured) {
@@ -96,7 +148,6 @@ export async function deliverPush(rows: PushInput[]): Promise<void> {
   }
   if (usable.length === 0) return;
 
-  const expiresAt = Math.floor(Date.now() / 1000) + PUSH_TTL_SECONDS;
   const jobs = passed.flatMap((row) => {
     const priority = pushPriorityOf(row.type as NotificationType) ?? 'normal';
     return usable
@@ -110,24 +161,7 @@ export async function deliverPush(rows: PushInput[]): Promise<void> {
   for (let i = 0; i < jobs.length; i += SEND_SLICE) {
     const results = await Promise.allSettled(
       jobs.slice(i, i + SEND_SLICE).map(async ({ device, row, priority }): Promise<SendResult> => {
-        const collapse = row.group_key ? collapseIdFor(device.key, row.group_key) : null;
-        const sealed = sealForDevice(device.key, buildPlaintext(row, collapse));
-        const result =
-          device.platform === 'ios'
-            ? await sendApns({
-                token: device.token,
-                environment: device.apns_environment ?? 'production',
-                priority,
-                collapseId: collapse,
-                sealed,
-                expiresAt,
-              })
-            : await sendFcm({
-                token: device.token,
-                priority,
-                sealed,
-                ttlSeconds: PUSH_TTL_SECONDS,
-              });
+        const result = await sendToDevice(device, row, priority);
         if (!result.ok && result.unregistered) gone.push(device.id);
         return result;
       })
