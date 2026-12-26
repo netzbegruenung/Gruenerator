@@ -231,3 +231,6 @@ export {
   MEETING_CONSENT,
   meetingPath,
 } from './meetings.js';
+
+// The calendar as a list: what is still to come, by day (web widget, mobile)
+export { agendaDays, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';
