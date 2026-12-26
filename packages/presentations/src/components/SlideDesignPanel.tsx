@@ -13,6 +13,7 @@ import { type DeckOptions } from '../collab/useSlides.js';
 import {
   FONT_SIZE_OPTIONS,
   LAYOUTS,
+  NEUTRAL_VARIANT_NAMES,
   LAYOUT_LABELS,
   TEXT_ALIGN_OPTIONS,
   TRANSITIONS,
@@ -83,6 +84,7 @@ export function SlideDesignPanel({
 }: SlideDesignPanelProps) {
   const theme = getPresentationBrandTheme(deckOptions.brand);
   const accent = deckOptions.accentColor?.trim() || theme.defaultAccent;
+  const variantNames = theme.brand === 'neutral' ? NEUTRAL_VARIANT_NAMES : VARIANT_NAMES;
   const isSheet = variant === 'sheet';
   return (
     <div
@@ -131,11 +133,11 @@ export function SlideDesignPanel({
         </div>
 
         {/* Variant */}
-        {(VARIANT_NAMES[slide.layout]?.length ?? 0) > 1 && (
+        {(variantNames[slide.layout]?.length ?? 0) > 1 && (
           <div className="flex flex-col gap-2">
             <SectionLabel>Variante</SectionLabel>
             <div className="flex gap-2">
-              {VARIANT_NAMES[slide.layout]!.map((name, i) => (
+              {variantNames[slide.layout]!.map((name, i) => (
                 <button
                   key={name}
                   type="button"
@@ -326,12 +328,14 @@ export function SlideDesignPanel({
               ))}
             </select>
           </div>
-          <ToggleSwitch
-            checked={deckOptions.showLogo}
-            onChange={(v) => onDeckOption({ showLogo: v })}
-            label="Logo anzeigen"
-            hint="Logo auf der Titelfolie zeigen"
-          />
+          {theme.logo && (
+            <ToggleSwitch
+              checked={deckOptions.showLogo}
+              onChange={(v) => onDeckOption({ showLogo: v })}
+              label="Logo anzeigen"
+              hint="Logo auf der Titelfolie zeigen"
+            />
+          )}
           <ToggleSwitch
             checked={deckOptions.slideNumber}
             onChange={(v) => onDeckOption({ slideNumber: v })}

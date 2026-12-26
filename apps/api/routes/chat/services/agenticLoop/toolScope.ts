@@ -61,8 +61,12 @@
  * F1 (CLAUDE.md): Gruppen-IDs und der Name des Laders sind interne IDs und
  * werden nicht umbenannt.
  */
+import { isAllowed } from '@gruenerator/shared/products';
 import { tool } from 'ai';
 import { z } from 'zod';
+
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { productText } from '../../../../utils/productText.js';
 
 import type { ToolSet } from 'ai';
 
@@ -324,8 +328,9 @@ export const DEFERRABLE_GROUPS = [
       'terminumfrage_loeschen',
     ],
     hint: /doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
-    loaderDescription:
-      'Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
+    loaderDescription: productText(
+      `Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
+    ),
   },
   {
     // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und

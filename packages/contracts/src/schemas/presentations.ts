@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { localeSchema } from './userProfile.js';
+import { PRESENTATION_BRAND_IDS } from '../presentationBrand.js';
 
 /**
  * Presentations (reveal.js decks, collaborative_documents subtype
@@ -16,6 +16,8 @@ import { localeSchema } from './userProfile.js';
  */
 
 export const slideLayoutSchema = z.enum(['title', 'content', 'split', 'quote', 'image', 'code']);
+
+export const presentationBrandSchema = z.enum(PRESENTATION_BRAND_IDS);
 
 export type SlideLayout = z.infer<typeof slideLayoutSchema>;
 
@@ -91,8 +93,8 @@ export const presentationOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('add_slide'),
     layout: slideLayoutSchema,
     title: z.string(),
-    /** Markdown body. Use '- ' bullet lists for content slides. */
-    body: z.string(),
+    /** Markdown body. Use '- ' bullet lists for content slides. A title slide may have none. */
+    body: z.string().default(''),
     notes: z.string().nullish(),
     /** 1-based insert position; appended to the end when omitted. */
     at: z.number().int().positive().nullish(),
@@ -168,7 +170,7 @@ export const presentationAiRequestBodySchema = z.object({
   presentationContext: z.string(),
   referenceContent: z.string().nullish(),
   /** Deck country brand — steers the accent palette the planner may pick. */
-  brand: localeSchema.nullish(),
+  brand: presentationBrandSchema.nullish(),
 });
 
 export type PresentationAiRequestBody = z.infer<typeof presentationAiRequestBodySchema>;
@@ -196,7 +198,7 @@ export const presentationContentResponseSchema = z.object({
   slides: z.array(slideSchema),
   accentColor: z.string().nullable(),
   /** Country CI; legacy decks resolve to the requesting user's locale. */
-  brand: localeSchema.nullable(),
+  brand: presentationBrandSchema.nullable(),
   showLogo: z.boolean(),
 });
 

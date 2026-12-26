@@ -10,9 +10,11 @@ import {
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { type MenuAction } from '../../components/common/ActionMenu';
 import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
+import { servesPath } from '../../config/product';
 
 import { quietButton } from './components/buttons';
 import { MeetingRow } from './components/MeetingRow';
@@ -27,6 +29,10 @@ import { messageOf, useMeetings } from './useMeetings';
 
 /** „Zuletzt“ is a look back; everything stands on the other two tabs. */
 const RECENT_COUNT = 20;
+
+/** Without recordings the polls are the whole page. */
+const HAS_RECORDINGS = servesPath(RECENT_PATH);
+const TITLE = HAS_RECORDINGS ? 'Meetings' : 'Terminumfragen';
 
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
@@ -47,11 +53,11 @@ type Entry = { at: number } & (
 function MeetingsPage() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const current = pathname in EMPTY ? pathname : RECENT_PATH;
+  const current = !HAS_RECORDINGS ? POLLS_PATH : pathname in EMPTY ? pathname : RECENT_PATH;
   const isRecent = current === RECENT_PATH;
   // In the address, so the shortcut and the recording pill can open the dialog.
   const [params, setParams] = useSearchParams();
-  const isRecordOpen = params.has('aufnehmen');
+  const isRecordOpen = HAS_RECORDINGS && params.has('aufnehmen');
   const setRecordOpen = (isOpen: boolean) =>
     setParams(isOpen ? { aufnehmen: '1' } : {}, { replace: true });
   const [upload, setUpload] = useState<{ recordingId: string | null } | null>(null);
@@ -81,18 +87,22 @@ function MeetingsPage() {
   const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
   useAnnouncement(search && !isPending ? `${entries.length} Treffer` : '');
 
+  const recordingActions: MenuAction[] = [
+    { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
+    { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
+  ];
+
   return (
     <PageContainer bgClassName="bg-background" className={entryListPage}>
       <ListHeader
-        title="Meetings"
-        tabs={TABS}
+        title={TITLE}
+        tabs={HAS_RECORDINGS ? TABS : []}
         current={current}
-        searchLabel="Meetings durchsuchen"
+        searchLabel={`${TITLE} durchsuchen`}
         searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
         onSearch={setSearch}
         actions={[
-          { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
-          { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
+          ...(HAS_RECORDINGS ? recordingActions : []),
           { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
         ]}
       />
@@ -154,4 +164,4 @@ function MeetingsRoute() {
   );
 }
 
-export default withAuthRequired(MeetingsRoute, { title: 'Meetings' });
+export default withAuthRequired(MeetingsRoute, { title: TITLE });

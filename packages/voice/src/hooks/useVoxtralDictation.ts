@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { isDailyLimitMessage } from '../lib/resolveVoiceWsUrl';
+
 const TARGET_SAMPLE_RATE = 16000;
 
 const WORKLET_PROCESSOR_CODE = `
@@ -62,12 +64,15 @@ export interface UseVoxtralDictationOptions {
   onTranscript?: (text: string, isFinal: boolean) => void;
   /** Just the new text since the last delta. Use for append-style consumers (editors). */
   onDelta?: (delta: string, isFinal: boolean) => void;
+  /** The server refused the session because the daily quota is used up. */
+  onDailyLimit?: () => void;
 }
 
 export function useVoxtralDictation({
   apiBaseUrl = '',
   onTranscript,
   onDelta,
+  onDailyLimit,
 }: UseVoxtralDictationOptions = {}) {
   const [isDictating, setIsDictating] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
@@ -79,6 +84,8 @@ export function useVoxtralDictation({
   const onDeltaRef = useRef(onDelta);
   onTranscriptRef.current = onTranscript;
   onDeltaRef.current = onDelta;
+  const onDailyLimitRef = useRef(onDailyLimit);
+  onDailyLimitRef.current = onDailyLimit;
 
   const stopAudioCapture = useCallback(() => {
     if (workletNodeRef.current) {
@@ -155,6 +162,7 @@ export function useVoxtralDictation({
               resolve();
             } else if (msg.type === 'error') {
               clearTimeout(timeout);
+              if (isDailyLimitMessage(msg)) onDailyLimitRef.current?.();
               reject(new Error('Session error'));
             }
           } catch {
@@ -188,6 +196,8 @@ export function useVoxtralDictation({
       };
 
       ws.onclose = () => {
+        // Also when the server ends the session: the microphone must not stay on.
+        stopAudioCapture();
         setIsDictating(false);
       };
 

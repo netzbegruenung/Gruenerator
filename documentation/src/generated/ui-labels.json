@@ -416,6 +416,11 @@
     "title": "Support",
     "path": "/support"
   },
+  "menu.terminumfragen": {
+    "title": "Terminumfragen",
+    "subtitle": "Herausfinden, wann alle können",
+    "path": "/meetings/termine"
+  },
   "menu.workplace": {
     "title": "Start",
     "subtitle": "Begrüßung, Zuletzt & dein Office"

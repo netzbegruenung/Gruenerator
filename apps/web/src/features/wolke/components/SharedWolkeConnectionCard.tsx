@@ -9,6 +9,8 @@ import {
 import { useMemo } from 'react';
 import { FiExternalLink, FiWifi } from 'react-icons/fi';
 
+import { productText } from '../../../config/product';
+
 import SettingsListRow from '@/features/settings/components/SettingsListRow';
 import { cn } from '@/utils/cn';
 
@@ -43,7 +45,9 @@ const SharedWolkeConnectionCard = ({
       } else {
         // Nicht `result.message` — das ist der englische Maschinenstring des
         // Backends; der errorCode trägt die deutsche, handlungsleitende Fassung.
-        onError?.('Verbindungstest fehlgeschlagen: ' + connectionErrorMessage(result.errorCode));
+        onError?.(
+          'Verbindungstest fehlgeschlagen: ' + productText(connectionErrorMessage(result.errorCode))
+        );
       }
     } catch (error) {
       onError?.('Fehler beim Testen: ' + (error instanceof Error ? error.message : String(error)));

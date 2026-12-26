@@ -617,10 +617,12 @@ export async function assembleToolCatalog(
     tools.ask_human = makeAskHumanTool();
   }
 
-  // Nach allem Montieren, auch der Konnektoren: was das Produkt nicht führt,
-  // gibt es in diesem Turn nicht. Die Lader unten zählen nicht dazu.
+  // Nach allem Montieren: was das Produkt nicht führt, gibt es in diesem Turn
+  // nicht. Ausgenommen sind die Werkzeuge des Konnektors, den die Person selbst
+  // verbunden und angesprochen hat, und die Lader unten.
   if (CURRENT_PRODUCT.chatTools !== null) {
     for (const name of Object.keys(tools)) {
+      if (mcpCatalog && Object.hasOwn(mcpCatalog.tools, name)) continue;
       if (!isAllowed(CURRENT_PRODUCT.chatTools, name)) delete tools[name];
     }
   }

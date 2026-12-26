@@ -9,6 +9,7 @@
 
 import { type SerializableCitation } from '../components/tool-ui/citation/schema';
 
+import { productText } from './instanceState';
 import { formatNamespacedToolLabel, toolCountLabel } from './toolMappings';
 import { extractDomain, getHostname } from './urlUtils';
 
@@ -1009,9 +1010,13 @@ function artifactTitle(result: unknown): string | null {
 export function getToolMeta(toolName: string): ToolMeta {
   // Namespaced connector/system tools (s0__x, bahn__x) have no static entry —
   // format them like the live tool cards do so reloads render identically.
-  return (
-    TOOL_METADATA[toolName] ?? { label: formatNamespacedToolLabel(toolName), iconKey: 'search' }
-  );
+  const meta = TOOL_METADATA[toolName];
+  if (!meta) return { label: formatNamespacedToolLabel(toolName), iconKey: 'search' };
+  return {
+    ...meta,
+    label: productText(meta.label),
+    ...(meta.activeLabel && { activeLabel: productText(meta.activeLabel) }),
+  };
 }
 
 /**

@@ -28,6 +28,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
 import { ActionMenu, type MenuAction, toBarActions } from '../../../components/common/ActionMenu';
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
+import { productText } from '../../../config/product';
 import { hasNativeEditorBar, useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { buildLoginUrl } from '../../../utils/authRedirect';
@@ -494,7 +495,7 @@ export default function PollPage() {
               to="/"
               className="mb-6 inline-block text-sm text-primary-700 dark:text-primary-200"
             >
-              Terminumfrage im Grünerator
+              {productText('Terminumfrage im Grünerator')}
             </Link>
           )}
           <PollBody key={token} token={token} />

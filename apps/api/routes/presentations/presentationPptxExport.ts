@@ -29,6 +29,7 @@ import {
 import AdmZip from 'adm-zip';
 import { marked, type Token, type Tokens } from 'marked';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { safeFetch } from '../../utils/validation/urlSecurity.js';
 
 import { countLines, deckFaces, type DeckFaces } from './slideTextMetrics.js';
@@ -139,16 +140,17 @@ async function loadLogo(
   theme: PresentationBrandTheme,
   showLogo: boolean
 ): Promise<BrandCtx['logo']> {
-  if (!showLogo) return null;
+  const { logo } = theme;
+  if (!showLogo || !logo) return null;
   try {
     const [light, dark] = await Promise.all(
-      [theme.logo.light.apiFile, theme.logo.dark.apiFile].map(async (file) => {
+      [logo.light.apiFile, logo.dark.apiFile].map(async (file) => {
         const buf = await readFile(path.join(PUBLIC_DIR, file));
         return `data:image/png;base64,${buf.toString('base64')}`;
       })
     );
-    const h = inch(theme.logo.heightPx);
-    return { light, dark, w: h * theme.logo.aspect, h, alt: theme.logo.label };
+    const h = inch(logo.heightPx);
+    return { light, dark, w: h * logo.aspect, h, alt: logo.label };
   } catch {
     // Missing asset must never break the export — just omit the logo.
     return null;
@@ -1537,7 +1539,7 @@ export async function exportPresentationToPptx(
   const PptxGenJS = (pptxModule.default ?? pptxModule) as unknown as PptxCtor;
   const pptx = new PptxGenJS();
 
-  pptx.author = 'Grünerator';
+  pptx.author = CURRENT_PRODUCT.name;
   pptx.subject = 'Präsentation';
   pptx.title = title || 'Präsentation';
   pptx.defineLayout({ name: 'GRUENE_16x9', width: PAGE_W, height: PAGE_H });

@@ -120,7 +120,7 @@ export function PresentationExportMenu(props: PresentationExportMenuProps) {
       <DropdownMenuTrigger asChild>
         <button
           type="button"
-          className="glass-btn max-sm:h-11 max-sm:w-11 sm:w-auto sm:gap-[7px] sm:px-3.5"
+          className="glass-btn max-sm:h-11 max-sm:w-11 sm:w-auto! sm:gap-[7px] sm:px-3.5"
           aria-label="Herunterladen"
           title="Herunterladen"
         >

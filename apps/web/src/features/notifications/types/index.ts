@@ -21,6 +21,7 @@ import {
   Users,
 } from 'lucide-react';
 
+import { productText } from '../../../config/product';
 import {
   navigateAction,
   openLinkAction,
@@ -235,8 +236,10 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     actions: (ctx) => [openLinkAction('Vorlage öffnen')(ctx)],
   },
   wolke_new_files: {
-    label: 'Neue Wolke-Dateien',
-    description: 'Wenn in den Wolke-Ordnern deiner Notebooks neue Dateien gefunden werden',
+    label: productText('Neue Wolke-Dateien'),
+    description: productText(
+      'Wenn in den Wolke-Ordnern deiner Notebooks neue Dateien gefunden werden'
+    ),
     icon: CloudDownload,
     group: 'system',
     actions: (ctx) => [openLinkAction('Notebook öffnen')(ctx)],

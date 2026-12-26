@@ -45,6 +45,7 @@ import { buildProductKnowledgeBlock } from '../../../services/chat/productKnowle
 import { crawlAndDistill } from '../../../services/search/index.js';
 import { getDeepLService } from '../../../services/translation/DeepLService.js';
 import { createLogger } from '../../../utils/logger.js';
+import { productText } from '../../../utils/productText.js';
 import { validateUrlForFetch } from '../../../utils/validation/urlSecurity.js';
 import {
   ATTACHED_DOC_SNIPPET_CHARS,
@@ -1120,7 +1121,7 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
           ? `Beantwortet Fragen über den Grünerator selbst: verfügbare Grüneratoren (Assistenten), Werkzeuge, eigene Begriffe (Modellstufen Klein/Mittel/Ultra/Panda, Explainable, Podcast, Öko-Modus, Marktplatz, Papierkorb, Konto, App …), MCP-Server/Anbindungen und durchsuchbare Wissenssammlungen.
 
 NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grünerators gefragt wird ("was kannst du", "was ist Panda", "welche MCP-Server kennst du"). Schritt-für-Schritt-Anleitungen zur Bedienung ("wie erstelle ich ein Sharepic", "wo finde ich …") liefert gruenerator_docs_search. NICHT für politische Inhalte oder Recherche — und NICHT für die persönlichen Wolke-/Nextcloud-, OneDrive- oder Google-Drive-Verbindungen oder -Dateien der Person: welche Ablagen verbunden sind, beantwortet 'cloud_files' (list_connections).`
-          : `Beantwortet Fragen über ${CURRENT_PRODUCT.name} selbst: Funktionen, Werkzeuge und Begriffe. NUTZE WENN nach Funktionen oder Fähigkeiten gefragt wird ("was kannst du", "wie erstelle ich ein Dokument"). NICHT für inhaltliche Fragen oder Recherche.`,
+          : `Beantwortet Fragen über ${CURRENT_PRODUCT.name} selbst: Funktionen, Werkzeuge und Begriffe. NUTZE WENN nach Funktionen oder Fähigkeiten gefragt wird ("was kannst du", "wie erstelle ich ein Dokument"). NICHT für inhaltliche Fragen, Recherche oder die verbundenen Cloud-Ordner der Person.`,
         inputSchema: z.object({
           topic: z
             .string()
@@ -1143,7 +1144,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
           return {
             knowledge:
               cloudFilesMounted && wolkeInText
-                ? `${knowledge}\n\nHinweis: Welche Wolke-/Nextcloud-Freigaben, OneDrive- oder Google-Drive-Konten die Person verbunden hat, steht hier nicht — das beantwortet das Werkzeug cloud_files (action "list_connections").`
+                ? productText`${knowledge}\n\nHinweis: Welche Wolke-/Nextcloud-Freigaben, OneDrive- oder Google-Drive-Konten die Person verbunden hat, steht hier nicht — das beantwortet das Werkzeug cloud_files (action "list_connections").`
                 : knowledge,
           };
         },
@@ -1615,11 +1616,13 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // das Sharepic, und das Modell meldete die Präsentation als erstellt (#5957).
     // Grenze: Sobald ein Artefakt steht, nimmt `forceFinish` alle Werkzeuge weg; beide
     // entstehen nur, wenn das Modell sie im selben Schritt ruft.
-    // Ein Produkt mit eigener Werkzeugliste führt keine Präsentationen; dort hängen
-    // so seine drei Erstell-Werkzeuge: „Lege ein Board an“ trägt kein erkanntes Verb.
+    // Ein Produkt mit eigener Werkzeugliste hat keine Agents mit eigenem Zuschnitt; dort
+    // hängen so alle Erstell-Werkzeuge: „Lege ein Board an“ trägt kein erkanntes Verb.
     if (loop.req && !editorSurface) {
       const kinds: readonly ArtifactKindId[] =
-        CURRENT_PRODUCT.chatTools === null ? ['presentation'] : ['document', 'sheet', 'board'];
+        CURRENT_PRODUCT.chatTools === null
+          ? ['presentation']
+          : ['document', 'sheet', 'presentation', 'board'];
       for (const kind of kinds) {
         const { loopToolName } = artifactKind(kind);
         if (tools[loopToolName] || state.enabledTools?.[loopToolName] === false) continue;

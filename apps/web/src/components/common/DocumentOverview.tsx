@@ -27,6 +27,7 @@ import {
 import { IoDownloadOutline } from 'react-icons/io5';
 
 import { NotebookIcon } from '../../config/icons';
+import { productText } from '../../config/product';
 import { useFilteredAndGroupedItems } from '../../hooks/useFilteredAndGroupedItems';
 import { useSearchState } from '../../hooks/useSearchState';
 import { useExportStore } from '../../stores/core/exportStore';
@@ -268,7 +269,7 @@ const DocumentOverview = ({
       if (counts.wolke > 0) {
         options.push({
           value: 'wolke',
-          label: `Wolke Dokumente (${counts.wolke})`,
+          label: productText`Wolke Dokumente (${counts.wolke})`,
           icon: '☁️',
         });
       }

@@ -3,6 +3,8 @@ import { type ShareLink } from '@gruenerator/wolke';
 import { useId, useRef, useState } from 'react';
 import { FiChevronDown, FiChevronRight, FiFolder, FiLock, FiMoreHorizontal } from 'react-icons/fi';
 
+import { productText } from '../../../config/product';
+
 import WolkeFiles from './WolkeFiles';
 import {
   ACCESS_HINT,
@@ -111,7 +113,9 @@ const WolkeFolderSheet = ({
           </div>
         ) : (
           <fieldset className="m-0 min-w-0 border-0 p-0">
-            <legend className="p-0 pb-1.5 text-sm text-muted-foreground">Grünerator darf</legend>
+            <legend className="p-0 pb-1.5 text-sm text-muted-foreground">
+              {productText('Grünerator darf')}
+            </legend>
             {(['read', 'write'] as const).map((access) => {
               const locked = access === 'write' && folder.writeLocked && folder.access !== 'write';
               return (
@@ -169,7 +173,7 @@ const WolkeFolderSheet = ({
         <div className="border-t border-grey-200 pt-1.5 dark:border-grey-800">
           {link.share_link && (
             <a href={link.share_link} target="_blank" rel="noopener noreferrer" className={ACTION}>
-              In der Wolke öffnen
+              {productText('In der Wolke öffnen')}
             </a>
           )}
           <button type="button" className={ACTION} onClick={run(() => actions.onShare(link))}>

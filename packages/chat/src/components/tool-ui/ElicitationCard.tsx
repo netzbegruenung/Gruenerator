@@ -6,6 +6,7 @@ import { Check, ExternalLink, MessageCircleQuestion, X } from 'lucide-react';
 import { memo, useId, useState, type FormEvent } from 'react';
 
 import { useReadonlyMode } from '../../context/ReadonlyModeContext';
+import { productText } from '../../lib/instanceState';
 import {
   answerElicitation,
   elicitationOutcomeLabel,
@@ -239,8 +240,8 @@ export const ElicitationCard = memo(function ElicitationCard({
             {elicitation.serverName} fragt dich
           </p>
           <p className="mt-0.5 text-xs text-foreground-muted">
-            Diese Frage kommt vom verbundenen Dienst, nicht vom Grünerator. Sie bleibt etwa{' '}
-            {minutes === 1 ? 'eine Minute' : `${minutes} Minuten`} offen.
+            {productText('Diese Frage kommt vom verbundenen Dienst, nicht vom Grünerator.')} Sie
+            bleibt etwa {minutes === 1 ? 'eine Minute' : `${minutes} Minuten`} offen.
           </p>
         </div>
       </div>
@@ -276,7 +277,9 @@ export const ElicitationCard = memo(function ElicitationCard({
               {elicitation.url}
             </p>
             <p className="mb-3 text-xs text-foreground-muted">
-              Prüfe die Adresse, bevor du sie öffnest. Sie gehört nicht zum Grünerator.
+              {productText(
+                'Prüfe die Adresse, bevor du sie öffnest. Sie gehört nicht zum Grünerator.'
+              )}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <a

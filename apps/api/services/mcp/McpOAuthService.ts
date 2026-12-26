@@ -30,6 +30,7 @@ import { OAuthError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { and, eq } from 'drizzle-orm';
 
 import { env } from '../../config/env.js';
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import {
   mcp_servers,
   type McpOidcConfig,
@@ -239,7 +240,7 @@ export class McpOAuthService {
     if (!url) return null;
     return {
       client_id: url,
-      client_name: 'Grünerator',
+      client_name: CURRENT_PRODUCT.name,
       client_uri: new URL(url).origin,
       redirect_uris: [getRedirectUri()],
       grant_types: ['authorization_code', 'refresh_token'],
@@ -407,7 +408,7 @@ export class McpOAuthService {
           // `registerClient` spreads this object into the POST body unparsed —
           // so the cast is on the literal only, keeping the rest type-checked.
           clientMetadata: {
-            client_name: 'Grünerator',
+            client_name: CURRENT_PRODUCT.name,
             redirect_uris: [redirectUri],
             grant_types: ['authorization_code', 'refresh_token'],
             response_types: ['code'],
@@ -564,7 +565,7 @@ export class McpOAuthService {
         hasSession: sessionUserId !== null,
       });
       throw oauthError(
-        'Die Verbindung wurde nicht in dieser Anmeldung gestartet. Melde dich im Grünerator an und starte die Verbindung dort erneut.',
+        `Die Verbindung wurde nicht in dieser Anmeldung gestartet. Melde dich ${CURRENT_PRODUCT.partyMembership ? 'im Grünerator' : `bei ${CURRENT_PRODUCT.name}`} an und starte die Verbindung dort erneut.`,
         403
       );
     }

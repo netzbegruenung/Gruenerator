@@ -3,6 +3,7 @@ import { type ComponentType } from 'react';
 import NotFound from '../components/pages/NotFound';
 import { useAuthStore } from '../stores/authStore';
 
+import { CURRENT_PRODUCT } from './product';
 import { type ToolId } from './toolRegistry';
 
 /**
@@ -20,7 +21,13 @@ import { type ToolId } from './toolRegistry';
  *   `services/schedulePolls/adminOnlyGate.ts`. Its path lies under `/meetings`, so
  *   opening it before Meetings also needs an exception there. `/termine/:token`,
  *   where people answer, is open to everybody with the link.
+ *
+ * A product with a path list of its own is not gated: naming the path there is
+ * its decision to serve the page to everybody, and what it does not name has no
+ * route to begin with.
  */
+const HAS_GATE = CURRENT_PRODUCT.webPaths === null;
+
 const ADMIN_ONLY_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt' },
@@ -31,15 +38,18 @@ const ADMIN_ONLY_TOOLS = [
 export const isAdminOnlyTool = (id: string): boolean => ADMIN_ONLY_TOOLS.some((t) => t.id === id);
 
 export const isAdminOnlyPath = (path: string): boolean =>
-  ADMIN_ONLY_TOOLS.some((t) => path === t.path || path.startsWith(`${t.path}/`));
+  HAS_GATE && ADMIN_ONLY_TOOLS.some((t) => path === t.path || path.startsWith(`${t.path}/`));
 
 /** Strict `=== true`: a missing field on a stale persisted user means "no". */
 export const useCanSeeAdminTools = (): boolean => useAuthStore((s) => s.user?.is_admin === true);
 
+/** Whether the person may create Terminumfragen; answering is open to everybody. */
+export const useCanManagePolls = (): boolean => useCanSeeAdminTools() || !HAS_GATE;
+
 /** Wraps an admin-only page: everyone else gets the normal not-found page. */
 export function withAdminToolGate<P extends object>(Page: ComponentType<P>) {
   const Gated = (props: P) => {
-    const allowed = useCanSeeAdminTools();
+    const allowed = useCanSeeAdminTools() || !HAS_GATE;
     return allowed ? <Page {...props} /> : <NotFound />;
   };
   return Gated;

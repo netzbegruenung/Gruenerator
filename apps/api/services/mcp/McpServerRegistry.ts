@@ -22,7 +22,7 @@
  */
 
 import { type McpServerSummary } from '@gruenerator/contracts';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
 import { mcp_servers, type McpServer } from '../../database/schema/mcpServers.js';
@@ -259,6 +259,14 @@ export class McpServerRegistry {
     if (!row) return null;
     log.info('Known connector connected', { userId, key });
     return toSummary(row);
+  }
+
+  /** Servers the person added themselves, connected known connectors not counted. */
+  static async countOwn(userId: string): Promise<number> {
+    return getDrizzleInstance().$count(
+      mcp_servers,
+      and(eq(mcp_servers.user_id, userId), isNull(mcp_servers.registry_key))
+    );
   }
 
   /** Count of enabled servers — used to gate the `mcp` intent per user. */

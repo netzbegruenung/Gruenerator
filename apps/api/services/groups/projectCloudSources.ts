@@ -37,6 +37,7 @@
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { createLogger } from '../../utils/logger.js';
+import { productText } from '../../utils/productText.js';
 import * as driveClient from '../api-clients/googleDriveClient.js';
 import { statusOf } from '../api-clients/nextcloudApiClient.js';
 import { isConnectFileSupported } from '../connections/connectFileSupport.js';
@@ -133,16 +134,18 @@ export function wolkeErrorMessage(error: unknown): string {
   if (status === 401) {
     return 'Der Freigabelink gilt nicht mehr (gelöscht, abgelaufen oder mit Passwort geschützt).';
   }
-  if (status === 403) return 'Die Wolke verweigert den Zugriff auf diese Freigabe.';
-  if (status === 404) return 'Der Ordner ist in der Wolke nicht mehr zu finden.';
+  if (status === 403) return productText('Die Wolke verweigert den Zugriff auf diese Freigabe.');
+  if (status === 404) return productText('Der Ordner ist in der Wolke nicht mehr zu finden.');
   if (status === 405) {
     return 'Das ist eine Ablage-Freigabe („Dateien ablegen") — lesen geht damit nicht.';
   }
   const message = error instanceof Error ? error.message : String(error);
   if (message === 'Share link not found' || message === 'Share link is not active') {
-    return 'Die Wolke-Verbindung der Person, die den Ordner angehängt hat, gibt es nicht mehr.';
+    return productText(
+      'Die Wolke-Verbindung der Person, die den Ordner angehängt hat, gibt es nicht mehr.'
+    );
   }
-  return 'Die Wolke hat nicht geantwortet. Der nächste Abgleich versucht es erneut.';
+  return productText('Die Wolke hat nicht geantwortet. Der nächste Abgleich versucht es erneut.');
 }
 
 export function driveErrorMessage(error: unknown): string {
@@ -584,7 +587,7 @@ export async function attachProjectWolkeFolder(
       groupId,
       userId,
       link.id,
-      input.name?.trim() || link.label?.trim() || 'Wolke-Ordner',
+      input.name?.trim() || link.label?.trim() || productText('Wolke-Ordner'),
       includeSubfolders,
     ]
   );

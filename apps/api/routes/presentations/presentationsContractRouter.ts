@@ -11,6 +11,7 @@
 import { isPresentationBrand, presentationsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { checkDocumentWriteAccess } from '../../services/docs/documentAccess.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -25,7 +26,8 @@ const log = createLogger('PresentationsContract');
 const s = initServer();
 
 // Profil zuerst; bei leerem Profil füllt nur ein AT-Header die Marke, sonst bleibt sie offen.
-function requesterBrandLocale(req: Request): string | null {
+function requesterBrand(req: Request): string | null {
+  if (!CURRENT_PRODUCT.partyMembership) return 'neutral';
   return getAuthedUser(req).locale ?? (extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : null);
 }
 
@@ -43,7 +45,7 @@ export const presentationsContractRouter = s.router(presentationsContract, {
       if (!state) {
         return { status: 404 as const, body: { error: 'Presentation not found' } };
       }
-      const requesterLocale = requesterBrandLocale(args.req);
+      const requesterLocale = requesterBrand(args.req);
 
       return {
         status: 200 as const,
@@ -85,7 +87,7 @@ export const presentationsContractRouter = s.router(presentationsContract, {
         userPrompt,
         presentationContext,
         referenceContent: referenceContent ?? null,
-        brand: brand ?? requesterBrandLocale(args.req),
+        brand: brand ?? requesterBrand(args.req),
       });
 
       return { status: 200 as const, body: { operations } };

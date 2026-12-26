@@ -53,7 +53,12 @@ import {
   isNotebookOfferedIn,
   getNotebooksForAudience,
 } from '@gruenerator/shared/notebooks';
-import { getProduct, isAllowed, type ProductDefinition } from '@gruenerator/shared/products';
+import {
+  getProduct,
+  isAllowed,
+  inProductWords,
+  type ProductDefinition,
+} from '@gruenerator/shared/products';
 import { mcpBrandColor, slugifyName } from '@gruenerator/shared/utils';
 
 import { agentsList, type AgentListItem, type SkillCategory } from './agents';
@@ -270,9 +275,25 @@ export function setMentionInstance(instanceId: InstanceId): void {
 const mentionProduct = (): ProductDefinition =>
   getProduct(getInstance(getMentionInstance()).product);
 
-/** Lists of things only the unrestricted product has: Wolke, connectors, templates … */
+/** Lists of things only the unrestricted product has: drives, templates … */
 const fullProductOnly = (list: Mentionable[]): Mentionable[] =>
   mentionProduct().chatTools === null ? list : [];
+
+/** `list` where the product serves the API behind it. */
+const withApi = (prefix: string, list: Mentionable[]): Mentionable[] =>
+  isAllowed(mentionProduct().apiPrefixes, prefix) ? list : [];
+
+/** The Nextcloud entry, named the way the product names it. */
+const cloudMentionables = (): Mentionable[] => {
+  const product = mentionProduct();
+  const list = withApi('/api/nextcloud', wolkeMentionables);
+  if (product.partyMembership) return list;
+  return list.map((m) => ({
+    ...m,
+    title: inProductWords(product, m.title),
+    description: inProductWords(product, m.description),
+  }));
+};
 
 /** `list` where the product has the tool that serves it. */
 const withTool = (tool: string, list: Mentionable[]): Mentionable[] =>
@@ -1203,7 +1224,7 @@ export function getAllMentionables(): Mentionable[] {
     ...dynamicUserNotebookMentionables,
     ...visibleNotebookMentionables(),
     ...visibleToolMentionables(),
-    ...fullProductOnly(dynamicMcpServerMentionables),
+    ...withApi('/api/mcp', dynamicMcpServerMentionables),
     ...withTool('create_board', boardToolMentionables),
     ...withTool('create_board', dynamicBoardMentionables),
     ...docToolMentionables,
@@ -1212,7 +1233,7 @@ export function getAllMentionables(): Mentionable[] {
     ...withTool('create_sheet', dynamicSheetMentionables),
     ...withTool('create_presentation', presentationToolMentionables),
     ...documentMentionables,
-    ...fullProductOnly(wolkeMentionables),
+    ...cloudMentionables(),
     ...fullProductOnly(connectMentionables),
     ...fullProductOnly(vorlagenMentionables),
     ...webpageMentionables,
@@ -1257,13 +1278,16 @@ function rebuildMentionableMap(): void {
           textformMentionables,
           dynamicUserNotebookMentionables,
           visibleToolMentionables(),
+          withApi('/api/mcp', dynamicMcpServerMentionables),
           withTool('create_board', boardToolMentionables),
           withTool('create_board', dynamicBoardMentionables),
           docToolMentionables,
           dynamicDocMentionables,
           withTool('create_sheet', sheetToolMentionables),
           withTool('create_sheet', dynamicSheetMentionables),
+          withTool('create_presentation', presentationToolMentionables),
           documentMentionables,
+          cloudMentionables(),
           webpageMentionables,
         ];
   for (const source of orderedSources) {
@@ -1314,8 +1338,8 @@ export function filterMentionables(query: string): {
     ...withTool('create_sheet', [...sheetToolMentionables, ...dynamicSheetMentionables]),
     ...withTool('create_presentation', presentationToolMentionables),
   ];
-  const mcpServers = fullProductOnly(dynamicMcpServerMentionables);
-  const wolke = fullProductOnly(wolkeMentionables);
+  const mcpServers = withApi('/api/mcp', dynamicMcpServerMentionables);
+  const wolke = cloudMentionables();
   const connect = fullProductOnly(connectMentionables);
   const vorlagen = fullProductOnly(vorlagenMentionables);
   if (!query) {

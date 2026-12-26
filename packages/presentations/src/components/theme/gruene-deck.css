@@ -54,6 +54,14 @@
   --deck-on-dark-soft: #a4d78f;
 }
 
+/* No party: free fonts, blue instead of green. */
+.gruene-slide.brand-neutral {
+  --deck-green: #1f5f8b;
+  --deck-klee: #1f5f8b;
+  --deck-heading-font: 'Raleway', 'PT Sans', system-ui, sans-serif;
+  --deck-on-dark-soft: #a9cbe3;
+}
+
 .gruene-slide h1,
 .gruene-slide h2,
 .gruene-slide .gruene-slide__title {

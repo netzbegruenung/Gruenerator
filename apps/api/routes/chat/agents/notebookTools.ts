@@ -30,6 +30,7 @@ import {
   type LinkedDocRef,
   type WolkeFolderRef,
 } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { buildNotebookSlug, extractSlugSuffix } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
@@ -50,6 +51,7 @@ import { previewWolkeFolder } from '../../../services/notebook/notebookWolkeAtta
 import { listPublicNotebooksForViewer } from '../../../services/notebook/publicNotebookListing.js';
 import { resolveSystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
+import { productText } from '../../../utils/productText.js';
 import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
@@ -103,8 +105,9 @@ const INLINE_IMPORT_MAX = 5;
 const LABEL_MAX_COUNT = 10;
 const LABEL_MAX_CHARS = 40;
 
-/** Only the party product has the Wolke and system collections. */
+/** Only the party product has system collections. */
 const PARTY = CURRENT_PRODUCT.partyMembership;
+const HAS_CLOUD = isAllowed(CURRENT_PRODUCT.chatTools, 'cloud_files');
 
 export interface NotebookToolDeps {
   helper: Pick<
@@ -313,15 +316,15 @@ export function makeNotebooksTool(ctx: NotebookToolCtx): Tool {
   }
 
   return tool({
-    description: `Zugriff auf die Notebooks der Person (eigene Wissenssammlungen aus Dokumenten${PARTY ? ', Wolke-Ordnern' : ''} und Office-Dokumenten) — auflisten, ansehen, inhaltlich befragen, anlegen und verwalten.
+    description: `Zugriff auf die Notebooks der Person (eigene Wissenssammlungen aus Dokumenten${HAS_CLOUD ? productText(', Wolke-Ordnern') : ''} und Office-Dokumenten) — auflisten, ansehen, inhaltlich befragen, anlegen und verwalten.
 
-NUTZE FÜR: Notebooks auflisten (list — scope="mine" die eigenen, ${PARTY ? 'scope="system" die vom Grünerator gepflegten Wissenssammlungen, ' : ''}scope="basis" die öffentlich geteilten Notebooks anderer, scope="shared" die Notebooks, die andere in ein Projekt der Person geteilt haben), Details eines Notebooks mit Dokumenten${PARTY ? ', Wolke-Ordnern' : ''}, Freigaben und wartenden Dateien (get), eine Frage AN DEN INHALT eines Notebooks stellen und belegt beantworten (search mit id + query — „was steht im Notebook X zu …?"), ${PARTY ? 'ein Notebook anlegen (create; mit wolkeFolder wird der Ordner sofort angehängt und importiert), einen Wolke-Ordner an ein bestehendes Notebook hängen (add_wolke_folder), ' : 'ein Notebook anlegen (create), '}eigene Dokumente oder Office-Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung (customPrompt) und Labels ändern (update), Sichtbarkeit und Bearbeitungsrechte ändern (set_visibility), mit einem Projekt teilen (share_to_group), löschen (delete mit confirm=true nach Zustimmung).
+NUTZE FÜR: Notebooks auflisten (list — scope="mine" die eigenen, ${PARTY ? productText('scope="system" die vom Grünerator gepflegten Wissenssammlungen, ') : ''}scope="basis" die öffentlich geteilten Notebooks anderer, scope="shared" die Notebooks, die andere in ein Projekt der Person geteilt haben), Details eines Notebooks mit Dokumenten${HAS_CLOUD ? productText(', Wolke-Ordnern') : ''}, Freigaben und wartenden Dateien (get), eine Frage AN DEN INHALT eines Notebooks stellen und belegt beantworten (search mit id + query — „was steht im Notebook X zu …?"), ${HAS_CLOUD ? productText('ein Notebook anlegen (create; mit wolkeFolder wird der Ordner sofort angehängt und importiert), einen Wolke-Ordner an ein bestehendes Notebook hängen (add_wolke_folder), ') : 'ein Notebook anlegen (create), '}eigene Dokumente oder Office-Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung (customPrompt) und Labels ändern (update), Sichtbarkeit und Bearbeitungsrechte ändern (set_visibility), mit einem Projekt teilen (share_to_group), löschen (delete mit confirm=true nach Zustimmung).
 
 ${PARTY ? "Ein System-Notebook hat keine eigene id — search mit seinem Schlüssel aus ref durchsucht seinen Inhalt wie 'gruenerator_search', die übrigen Aktionen gelten nur für eigene und geteilte Notebooks. \n\n" : ''}Öffentlich gelistete und über Projekte geteilte Notebooks haben eine echte id: get und search funktionieren damit wie bei eigenen.
 
 ${
-  PARTY
-    ? `NICHT für: Dateien in der Wolke durchsehen oder lesen (dafür 'cloud_files' — action=list_connections liefert die connectionId und action=list die Pfade, die wolkeFolder braucht), eigene Dokumente und Tabellen selbst (dafür 'documents'), Projekte verwalten (dafür 'groups'), die grüne Inhaltsdatenbank (dafür 'gruenerator_search'). Quellen lesen, durchsuchen oder auflisten: dafür 'notebook_quellen'.
+  HAS_CLOUD
+    ? productText`NICHT für: Dateien in der Wolke durchsehen oder lesen (dafür 'cloud_files' — action=list_connections liefert die connectionId und action=list die Pfade, die wolkeFolder braucht), eigene Dokumente und Tabellen selbst (dafür 'documents'), Projekte verwalten (dafür 'groups')${PARTY ? ", die grüne Inhaltsdatenbank (dafür 'gruenerator_search')" : ''}. Quellen lesen, durchsuchen oder auflisten: dafür 'notebook_quellen'.
 
 Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigung angezeigt — kündige nichts als erledigt an, was nur angefordert ist. `
     : "NICHT für: eigene Dokumente und Tabellen selbst (dafür 'documents'), Projekte verwalten (dafür 'groups'). Quellen lesen, durchsuchen oder auflisten: dafür 'notebook_quellen'.\n\nSichtbarkeit und Teilen werden der Person als Karte zur Bestätigung angezeigt — kündige nichts als erledigt an, was nur angefordert ist. "
@@ -333,7 +336,7 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         'search',
         'create',
         // Nur ein Produkt mit Wolke bietet die Aktion an.
-        ...((PARTY ? ['add_wolke_folder'] : []) as ['add_wolke_folder']),
+        ...((HAS_CLOUD ? ['add_wolke_folder'] : []) as ['add_wolke_folder']),
         'add_documents',
         'rename',
         'update',
@@ -346,7 +349,9 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         .default('mine')
         .describe(
           PARTY
-            ? 'Nur bei list: eigene Notebooks (mine), die vom Grünerator gepflegten Wissenssammlungen (system) oder die öffentlich geteilten Notebooks anderer (basis) oder die über Projekte mit der Person geteilten (shared)'
+            ? productText(
+                'Nur bei list: eigene Notebooks (mine), die vom Grünerator gepflegten Wissenssammlungen (system) oder die öffentlich geteilten Notebooks anderer (basis) oder die über Projekte mit der Person geteilten (shared)'
+              )
             : 'Nur bei list: eigene Notebooks (mine) oder die über Projekte mit der Person geteilten (shared)'
         ),
       id: z.string().optional().describe('Notebook-ID (alle Aktionen außer list und create)'),
@@ -366,11 +371,11 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         .array(z.string())
         .optional()
         .describe('IDs eigener Dokumente oder Office-Dokumente (add_documents)'),
-      ...((PARTY
+      ...((HAS_CLOUD
         ? {
             wolkeFolder: wolkeFolderSchema
               .optional()
-              .describe('Wolke-Ordner (create, add_wolke_folder)'),
+              .describe(productText('Wolke-Ordner (create, add_wolke_folder)')),
           }
         : {}) as { wolkeFolder: z.ZodOptional<typeof wolkeFolderSchema> }),
       shareMode: z
@@ -682,10 +687,10 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
     const lines = [
       `Notebook „${collection.name}" — ${url}`,
       collection.description ? `Beschreibung: ${collection.description}` : null,
-      `${docLinks.length} Dokument(e)${linkedDocs.length ? `, ${linkedDocs.length} verknüpfte Office-Dokument(e)` : ''}${pendingCount ? `, ${pendingCount} neue Datei(en) aus der Wolke warten` : ''}`,
+      `${docLinks.length} Dokument(e)${linkedDocs.length ? `, ${linkedDocs.length} verknüpfte Office-Dokument(e)` : ''}${pendingCount ? productText`, ${pendingCount} neue Datei(en) aus der Wolke warten` : ''}`,
       `Sichtbarkeit: ${SHARE_MODE_LABEL[collection.share_mode]}; bearbeiten: ${EDIT_POLICY_LABEL[collection.edit_policy]}${collection.is_public ? '; gelistet in „Öffentlich"' : ''}`,
       folders.length
-        ? `Wolke-Ordner: ${folders.map((f) => `${f.folderName} (${f.folderPath}${f.includeSubfolders ? ', mit Unterordnern' : ''})`).join('; ')}`
+        ? productText`Wolke-Ordner: ${folders.map((f) => `${f.folderName} (${f.folderPath}${f.includeSubfolders ? ', mit Unterordnern' : ''})`).join('; ')}`
         : null,
       sharedGroups.length ? `Geteilt mit: ${sharedGroups.map((g) => g.name).join(', ')}` : null,
       documents.length
@@ -887,7 +892,7 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
       preview = p;
     } catch (err) {
       log.warn('[notebooks] wolke preview failed', err);
-      return { error: `Der Wolke-Ordner ließ sich nicht lesen: ${errMessage(err)}` };
+      return { error: productText`Der Wolke-Ordner ließ sich nicht lesen: ${errMessage(err)}` };
     }
 
     if (collection) {
@@ -910,7 +915,9 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
       actionId: newActionId(),
       threadId: threadId ?? '',
       userId,
-      title: collection ? 'Wolke-Ordner anhängen' : 'Notebook aus Wolke-Ordner anlegen',
+      title: collection
+        ? productText('Wolke-Ordner anhängen')
+        : productText('Notebook aus Wolke-Ordner anlegen'),
       preview: `${preview.folderName} → ${notebookName}`,
       createdAt: Date.now(),
       type: 'attach_wolke_folder',
@@ -931,14 +938,14 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
     if (!threadId) {
       const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
       if (direct) {
-        groundNote(sourceRegistry, 'Wolke-Ordner', 'ok' in direct ? direct.note : '');
+        groundNote(sourceRegistry, productText('Wolke-Ordner'), 'ok' in direct ? direct.note : '');
         return direct;
       }
-      return { error: 'Ein Wolke-Import ist in diesem Kontext nicht möglich.' };
+      return { error: productText('Ein Wolke-Import ist in diesem Kontext nicht möglich.') };
     }
     await emitToolConfirmAction(sse, pending, [
       { key: 'Notebook', value: collection ? notebookName : `${notebookName} (neu)` },
-      { key: 'Wolke', value: shareLabel },
+      { key: productText('Wolke'), value: shareLabel },
       {
         key: 'Ordner',
         value: `${preview.folderName}${includeSubfolders ? ' (mit Unterordnern)' : ''}`,
@@ -956,7 +963,7 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
       },
     ]);
     const note = `Bestätigung angefordert: Ordner „${preview.folderName}" (${preview.fileCount} Dateien) ${collection ? `ans Notebook „${notebookName}" hängen` : `als neues Notebook „${notebookName}" anlegen`}.`;
-    groundNote(sourceRegistry, 'Wolke-Ordner', note);
+    groundNote(sourceRegistry, productText('Wolke-Ordner'), note);
     return awaitingConfirmation(note, {
       fileCount: preview.fileCount,
       alreadyImported: preview.alreadyImported,

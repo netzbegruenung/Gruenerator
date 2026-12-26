@@ -27,6 +27,7 @@ const redis = vi.hoisted(() => {
 vi.mock('../../../utils/redis/client.js', () => ({ default: redis }));
 vi.mock('../../../utils/validation/urlSecurity.js', () => ({
   validateUrlForFetch: (url: string) => Promise.resolve({ isValid: true, sanitizedUrl: url, url }),
+  guardedFetch: vi.fn(),
 }));
 const linked = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', async (importOriginal) => ({

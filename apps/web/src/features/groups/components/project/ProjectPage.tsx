@@ -56,7 +56,7 @@ import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
 import { WidgetBoard } from './widgets/WidgetBoard';
 
-const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'cloud']);
+const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend']);
 
 export interface GroupInfo {
   id?: string;
@@ -288,7 +288,7 @@ const ProjectPage = memo(
         hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
         hasAustausch,
         hasRecurring,
-        // Boards, scheduled tasks and Wolke are Grünerator features.
+        // Scheduled tasks are a Grünerator feature.
       }).filter((card) => IS_GRUENERATOR || !GRUENERATOR_WIDGETS.has(card)),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,

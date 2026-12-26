@@ -10,6 +10,7 @@ import { nuudelPollsQuery, useNuudelPolls } from '../hooks/useNuudelPolls';
 import AntragsgruenTab from './AntragsgruenTab';
 import NuudelTab from './NuudelTab';
 
+import { IS_GRUENERATOR } from '@/config/product';
 import SharedWolkeConnectionCard from '@/features/wolke/components/SharedWolkeConnectionCard';
 import WolkeFolders from '@/features/wolke/components/WolkeFolders';
 
@@ -24,12 +25,13 @@ export const prefetch = (queryClient: QueryClient) => {
     queryFn: () => fetchShareLinks(),
     staleTime: 30_000,
   });
+  if (!IS_GRUENERATOR) return;
   void queryClient.prefetchQuery(antragsgruenSitesQuery);
   void queryClient.prefetchQuery(nuudelPollsQuery);
 };
 
-const WolkeTab = () => {
-  const { data: sharedWithMe = [] } = useSharedWithMeLinks();
+/** Antragsgrün und nuudel sind Werkzeuge der Partei, kein Teil der Dateiablage. */
+const GreenTools = () => {
   // Antragsgrün und Umfragen erscheinen nur, wo der Dienst eingerichtet ist
   // oder die Person dort schon etwas hat (Antragsgrün: experimentell, nur de-DE).
   const { data: antragsgruen } = useAntragsgruenSites();
@@ -37,6 +39,17 @@ const WolkeTab = () => {
   const showAntragsgruen =
     !!antragsgruen && (antragsgruen.enabled || antragsgruen.sites.length > 0);
   const showNuudel = !!nuudel && (nuudel.enabled || nuudel.polls.length > 0);
+
+  return (
+    <>
+      {showAntragsgruen && <AntragsgruenTab />}
+      {showNuudel && <NuudelTab />}
+    </>
+  );
+};
+
+const WolkeTab = () => {
+  const { data: sharedWithMe = [] } = useSharedWithMeLinks();
   const hasSharedWithMe = sharedWithMe.length > 0;
 
   return (
@@ -66,8 +79,7 @@ const WolkeTab = () => {
         </SettingsSection>
       )}
 
-      {showAntragsgruen && <AntragsgruenTab />}
-      {showNuudel && <NuudelTab />}
+      {IS_GRUENERATOR && <GreenTools />}
     </div>
   );
 };

@@ -24,6 +24,8 @@ import {
 import { useId, useState, type FormEvent } from 'react';
 import { FiCheck, FiLoader, FiLock } from 'react-icons/fi';
 
+import { IS_GRUENERATOR, productText } from '../../../config/product';
+
 import { errorText } from './wolkeFolder';
 
 import useDebounce from '@/components/hooks/useDebounce';
@@ -70,11 +72,11 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
   let linkError: string | null = null;
   if (error?.field === 'link') linkError = error.text;
   else if (trimmed && settled === trimmed && !checkable)
-    linkError = 'Das ist kein Freigabe-Link aus der Wolke.';
+    linkError = productText('Das ist kein Freigabe-Link aus der Wolke.');
   else if (checkable && check.isError)
     linkError = 'Der Link konnte gerade nicht geprüft werden. Versuch es gleich noch einmal.';
   else if (result && !result.success && !needsPassword)
-    linkError = connectionErrorMessage(result.errorCode);
+    linkError = productText(connectionErrorMessage(result.errorCode));
   const passwordError = error?.field === 'password' ? error.text : null;
 
   let statusText = '';
@@ -95,7 +97,7 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
           setError(
             withPassword.errorCode === 'password_required'
               ? { field: 'password', text: 'Das Passwort stimmt nicht.' }
-              : { field: 'link', text: connectionErrorMessage(withPassword.errorCode) }
+              : { field: 'link', text: productText(connectionErrorMessage(withPassword.errorCode)) }
           );
           return;
         }
@@ -112,7 +114,9 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
           toast.warning(
             canWrite === null
               ? 'Link erneuert. Ob er Bearbeiten erlaubt, ließ sich nicht abfragen, deshalb ist Ablegen jetzt aus. Schalte es am Ordner wieder ein.'
-              : 'Link erneuert. Er erlaubt kein Bearbeiten, der Grünerator liest den Ordner deshalb nur noch.'
+              : productText(
+                  'Link erneuert. Er erlaubt kein Bearbeiten, der Grünerator liest den Ordner deshalb nur noch.'
+                )
           );
         } else {
           toast.success('Link erneuert');
@@ -145,21 +149,25 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
             <DialogDescription className="text-sm">
               {renew
                 ? `Name, Rechte und Projekte von „${generateDisplayName(renew)}“ bleiben.`
-                : 'Teile den Ordner in der Wolke per Link und füge den Link hier ein.'}{' '}
-              <a
-                href={GUIDE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary-600 underline underline-offset-2 dark:text-primary-400"
-              >
-                Anleitung
-              </a>
+                : productText(
+                    'Teile den Ordner in der Wolke per Link und füge den Link hier ein.'
+                  )}{' '}
+              {IS_GRUENERATOR && (
+                <a
+                  href={GUIDE_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-600 underline underline-offset-2 dark:text-primary-400"
+                >
+                  Anleitung
+                </a>
+              )}
             </DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-link`} className="font-bold">
-              Freigabe-Link aus der Wolke
+              {productText('Freigabe-Link aus der Wolke')}
             </label>
             <Input
               id={`${id}-link`}
@@ -245,7 +253,9 @@ const WolkeLinkDialog = ({ renew, onClose, onCloseAutoFocus }: WolkeLinkDialogPr
           )}
 
           <p className="m-0 text-sm text-muted-foreground">
-            Soll der Grünerator auch ablegen, stell den Link in der Wolke auf „Bearbeiten erlauben“.
+            {productText(
+              'Soll der Grünerator auch ablegen, stell den Link in der Wolke auf „Bearbeiten erlauben“.'
+            )}
           </p>
 
           <div className="flex justify-end gap-2">

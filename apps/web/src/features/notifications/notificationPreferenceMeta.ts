@@ -35,6 +35,8 @@ import {
   Users,
 } from 'lucide-react';
 
+import { productText } from '../../config/product';
+
 import { NOTIFICATION_GROUPS, type NotificationGroup } from './types';
 
 import type { NotificationType } from '@gruenerator/contracts';
@@ -266,8 +268,8 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   wolke_new_files: {
-    label: 'Neue Wolke-Dateien',
-    description: 'Neue Dateien in den Wolke-Ordnern deiner Notebooks',
+    label: productText('Neue Wolke-Dateien'),
+    description: productText('Neue Dateien in den Wolke-Ordnern deiner Notebooks'),
     icon: CloudDownload,
     group: 'system',
   },
@@ -376,6 +378,14 @@ const OTHER_PRODUCT_GROUPS: ReadonlySet<NotificationGroup> = new Set<Notificatio
   'board',
 ]);
 
+/** From the group of system messages, whose rest are Grünerator features. */
+const OTHER_PRODUCT_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'support_reply',
+  'wolke_new_files',
+  'schedule_poll_answer',
+  'schedule_poll_decided',
+]);
+
 /** Raw types grouped by category, in group order, for the expert table. */
 export function getRawTypesByGroup(): {
   group: NotificationGroup;
@@ -386,7 +396,11 @@ export function getRawTypesByGroup(): {
   for (const [type, meta] of Object.entries(RAW_TYPE_META) as [NotificationType, RawTypeMeta][]) {
     if (HIDDEN_FROM_PREFS.has(type)) continue;
     // Automations and the other system messages are Grünerator features.
-    if (!IS_GRUENERATOR && !OTHER_PRODUCT_GROUPS.has(meta.group) && type !== 'support_reply') {
+    if (
+      !IS_GRUENERATOR &&
+      !OTHER_PRODUCT_GROUPS.has(meta.group) &&
+      !OTHER_PRODUCT_TYPES.has(type)
+    ) {
       continue;
     }
     const existing = byGroup.get(meta.group) ?? [];

@@ -7,6 +7,8 @@ import Nutzungsbedingungen from '../../components/pages/greendesk/Nutzungsbeding
 import { axe, renderWithProviders, screen } from '../../test-utils';
 import LoginPage from '../auth/pages/LoginPage';
 import RegistrationPage from '../auth/pages/RegistrationPage';
+import MeetingsPage from '../meetings/MeetingsPage';
+import PollPage from '../meetings/termine/PollPage';
 
 import GreendeskNotebooksPage from './GreendeskNotebooksPage';
 import GreendeskStartPage from './GreendeskStartPage';
@@ -44,6 +46,8 @@ const PAGES = [
   ['login', LoginPage],
   ['registration', RegistrationPage],
   ['notebooks', GreendeskNotebooksPage],
+  ['polls', MeetingsPage],
+  ['poll', PollPage],
   ['imprint', Impressum],
   ['privacy', Datenschutz],
   ['terms', Nutzungsbedingungen],
@@ -58,6 +62,13 @@ describe('Greendesk pages', () => {
     expect(container.innerHTML).not.toMatch(PARTY);
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+it('shows the polls as an area of their own, without the recordings', () => {
+  renderWithProviders(<MeetingsPage />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Terminumfragen');
+  expect(screen.queryByText('Aufnahmen')).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
 });
 
 describe('Greendesk login and registration', () => {

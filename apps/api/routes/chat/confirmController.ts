@@ -20,6 +20,7 @@ import { jsonBody } from '../../middleware/jsonBody.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
+import { productText } from '../../utils/productText.js';
 
 import { pendingActionStore, type ConfirmDecision } from './services/pendingActionStore.js';
 import {
@@ -301,7 +302,7 @@ export async function executeAction(
         label ?? ''
       );
       return {
-        message: `Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus; ablegen und umsortieren darf er erst, wenn du den Ordner unter Einstellungen → Wolke auf „Lesen und ablegen“ stellst.`,
+        message: productText`Wolke-Verbindung **„${saved.label || action.payload.host}"** wurde hinzugefügt. Der Grünerator liest daraus; ablegen und umsortieren darf er erst, wenn du den Ordner unter Einstellungen → Wolke auf „Lesen und ablegen“ stellst.`,
         url: '/settings/wolke',
       };
     }
@@ -318,7 +319,8 @@ export async function executeAction(
       // ausgeschaltet oder die Verbindung entfernt worden sein.
       const roots = await nextcloudShareProvider.listRoots(action.userId);
       const root = roots.find((r) => r.connectionId === p.connectionId && r.origin === 'own');
-      if (!root) throw new ConfirmActionRefusal('Diese Wolke-Verbindung gibt es nicht mehr.');
+      if (!root)
+        throw new ConfirmActionRefusal(productText('Diese Wolke-Verbindung gibt es nicht mehr.'));
       try {
         const result = await nextcloudShareWriter.reorganize(root, p.operations);
         return { message: summarizeReorganize(result, p.connectionLabel) };
@@ -512,7 +514,7 @@ export async function executeAction(
       });
       if (!outcome.success) throw new ConfirmActionRefusal(outcome.message);
       return {
-        message: `Grünerator-Agent **„${agentTitle}"** wurde mit **„${groupName}"** geteilt.`,
+        message: productText`Grünerator-Agent **„${agentTitle}"** wurde mit **„${groupName}"** geteilt.`,
         url: `/gruppen/${groupId}`,
       };
     }

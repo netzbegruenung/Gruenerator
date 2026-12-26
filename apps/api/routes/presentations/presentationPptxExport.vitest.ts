@@ -86,6 +86,19 @@ describe('exportPresentationToPptx', () => {
     expect(de.equals(at)).toBe(false);
   });
 
+  it('exports the neutral design without a logo and without party fonts', async () => {
+    const buf = await exportPresentationToPptx(
+      [slide({ layout: 'title', title: 'Deck' })],
+      'T',
+      null,
+      { brand: 'neutral', showLogo: true }
+    );
+    const xml = slideXml(buf);
+    expect(xml).toContain('typeface="Raleway"');
+    expect(xml).not.toContain('<p:pic>');
+    expect(xml.toUpperCase()).toContain('1F5F8B');
+  });
+
   it('embeds the title-slide logo only when showLogo is on', async () => {
     const slides = [slide({ layout: 'title', title: 'Deck' })];
     const withLogo = await exportPresentationToPptx(slides, 'T', null, {

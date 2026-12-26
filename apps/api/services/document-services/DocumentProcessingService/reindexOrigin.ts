@@ -31,6 +31,7 @@ import fs from 'fs';
 
 import { resolveDocumentUploadFormat } from '@gruenerator/contracts';
 
+import { productText } from '../../../utils/productText.js';
 import { resolveOriginalPath } from '../documentOriginals.js';
 import { hasMarkdownTable } from '../TextChunker/blockSegmentation.js';
 
@@ -141,7 +142,7 @@ export async function fetchOriginal(
   const links = await NextcloudShareManager.getShareLinks(ownerUserId);
   const link = links.find((l) => l.id === origin.shareLinkId);
   if (!link || !link.is_active) {
-    throw new DocumentReadError('Die Wolke-Freigabe ist nicht mehr verfügbar.');
+    throw new DocumentReadError(productText('Die Wolke-Freigabe ist nicht mehr verfügbar.'));
   }
   const client = await NextcloudApiClient.create({
     shareLink: link.share_link,

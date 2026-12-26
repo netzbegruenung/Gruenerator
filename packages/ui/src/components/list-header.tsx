@@ -30,6 +30,7 @@ export function NewButton({ className, ...props }: ComponentProps<'button'>) {
 
 export interface ListHeaderProps {
   title: string;
+  /** Empty for a list without areas. */
   tabs: readonly { href: string; label: string }[];
   /** The `href` of the open tab. */
   current: string;
@@ -69,32 +70,34 @@ export function ListHeader({
     <header className="relative mb-8 max-md:mb-4">
       <h1 className="m-0 text-[28px] leading-tight font-bold text-foreground-heading">{title}</h1>
       <div className="mt-4 flex min-h-11 flex-wrap items-center gap-2 max-md:mt-2">
-        <nav
-          aria-label="Bereiche"
-          className="mr-auto -ml-4 flex flex-wrap gap-x-1 gap-y-2 max-md:ml-0 max-md:gap-x-0"
-        >
-          {tabs.map(({ href, label }) => {
-            const isCurrent = href === current;
-            return (
-              <a
-                key={href}
-                href={href}
-                aria-current={isCurrent ? 'page' : undefined}
-                onClick={(event) => followInApp(event, href, onNavigate)}
-                className={cn(
-                  'relative flex h-9 items-center rounded-full px-4 text-widget no-underline max-md:px-3 max-[22.4rem]:px-2',
-                  // 44px for the finger, 36px for the eye.
-                  "after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
-                  isCurrent
-                    ? 'bg-secondary-200 text-secondary-900 dark:bg-secondary-800 dark:text-white'
-                    : 'text-muted-foreground hover:bg-background-alt hover:text-foreground'
-                )}
-              >
-                {label}
-              </a>
-            );
-          })}
-        </nav>
+        {tabs.length > 0 && (
+          <nav
+            aria-label="Bereiche"
+            className="mr-auto -ml-4 flex flex-wrap gap-x-1 gap-y-2 max-md:ml-0 max-md:gap-x-0"
+          >
+            {tabs.map(({ href, label }) => {
+              const isCurrent = href === current;
+              return (
+                <a
+                  key={href}
+                  href={href}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={(event) => followInApp(event, href, onNavigate)}
+                  className={cn(
+                    'relative flex h-9 items-center rounded-full px-4 text-widget no-underline max-md:px-3 max-[22.4rem]:px-2',
+                    // 44px for the finger, 36px for the eye.
+                    "after:absolute after:inset-x-0 after:-inset-y-1 after:content-['']",
+                    isCurrent
+                      ? 'bg-secondary-200 text-secondary-900 dark:bg-secondary-800 dark:text-white'
+                      : 'text-muted-foreground hover:bg-background-alt hover:text-foreground'
+                  )}
+                >
+                  {label}
+                </a>
+              );
+            })}
+          </nav>
+        )}
         {/* Search and button wrap together; before that the search gets narrower. */}
         <div className="contents min-w-0 md:flex md:grow md:basis-[300px] md:justify-end md:gap-2">
           {/* On a phone next to the title, so the tabs have the whole row. */}

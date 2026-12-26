@@ -88,15 +88,26 @@ export const PRODUCTS = [
       '/api/chat-graph',
       '/api/chat-service',
       '/api/chat/tool-approvals',
+      '/api/voice/realtime',
+      '/api/voice/tts',
+      '/api/mcp',
+      '/api/mcp-apps',
+      '/api/nextcloud',
+      '/api/internal/wolke-watch',
       '/api/documents',
       '/api/docs',
       '/api/sheets',
+      '/api/presentations',
+      // Images on slides: upload, library and the file itself.
+      '/api/media',
+      '/api/share',
       '/api/boards',
       '/api/board-comments',
       '/api/board-activity',
       '/api/board-subscriptions',
       '/api/board-attachments',
       '/api/board-card-documents',
+      '/api/schedule-polls',
       '/api/exports',
       '/api/markdown',
       '/api/crawl-url',
@@ -134,6 +145,7 @@ export const PRODUCTS = [
       'collabSearchIndex',
       'documentMeta',
       'cardDueReminder',
+      'schedulePollSweeper',
     ],
     webPaths: [
       '/',
@@ -158,6 +170,10 @@ export const PRODUCTS = [
       '/boards/:id',
       '/document/:id',
       '/documents/:documentId',
+      '/meetings/termine',
+      '/meetings/termine/neu',
+      '/termine/:token',
+      '/termine/:token/bearbeiten',
       '/papierkorb',
       '/suche',
       '/settings',
@@ -178,6 +194,8 @@ export const PRODUCTS = [
       'erinnerungen',
       'benachrichtigungen',
       'datenschutz',
+      'konnektoren',
+      'wolke',
       'support',
     ],
     chatTools: [
@@ -197,13 +215,24 @@ export const PRODUCTS = [
       'create_sheet',
       'read_sheet',
       'edit_sheet',
+      'create_presentation',
+      'read_presentation',
+      'edit_presentation',
       'tabelle_auswerten',
       'create_board',
       'boards_tasks',
+      'terminumfragen_lesen',
+      'terminumfrage_anlegen',
+      'terminumfrage_bearbeiten',
+      'terminumfrage_antworten',
+      'terminumfrage_teilen',
+      'terminumfrage_festlegen',
+      'terminumfrage_loeschen',
       'read_artifact',
       'groups',
       'notebooks',
       'notebook_quellen',
+      'cloud_files',
       'memory',
       'recipes',
       'rezept_laden',
@@ -222,6 +251,7 @@ export const PRODUCTS = [
       'share_doc',
       'create_sheet',
       'edit_sheet',
+      'create_presentation',
       'modify_board',
       'edit_current_board',
       'artifact',
@@ -230,11 +260,12 @@ export const PRODUCTS = [
       'greeting',
       'agentic',
     ],
-    // The three editor agents answer in the side chat of an open document.
+    // The editor agents answer in the side chat of an open document.
     agentIds: [
       'gruenerator-universal',
       'gruenerator-docs-editor',
       'gruenerator-sheets-editor',
+      'gruenerator-presentations-editor',
       'gruenerator-boards-editor',
     ],
   },
@@ -251,4 +282,43 @@ export function getProduct(id: ProductId): ProductDefinition {
 
 export function isAllowed(list: readonly string[] | null, value: string): boolean {
   return list === null || list.includes(value);
+}
+
+/** Neutral words for a product outside the party. „Wolke“ and „Cloud“ are both feminine. */
+const NEUTRAL_WORDS: readonly (readonly [RegExp, string])[] = [
+  [/\bwolke\.netzbegruenung\.de\b/g, 'cloud.example.org'],
+  [/\bGrünen? Wolke\b/g, 'Nextcloud'],
+  [/\bWolke\b/g, 'Cloud'],
+];
+
+const BARE_PREPOSITION: Record<string, string> = { im: 'in', zum: 'zu', beim: 'bei' };
+
+/**
+ * A text written for the Grünerator, in the words of `product`. Its own text
+ * stays as it is. Only for our copy: a file name or a person's text must not
+ * pass through, which is why the tagged form leaves the inserted values alone.
+ */
+export function inProductWords(product: ProductDefinition, text: string): string {
+  if (product.partyMembership) return text;
+  const { name } = product;
+  return NEUTRAL_WORDS.reduce((out, [word, neutral]) => out.replace(word, neutral), text)
+    .replace(
+      /\b(im|zum|beim) Grünerator\b/g,
+      (_, prep: string) => `${BARE_PREPOSITION[prep]} ${name}`
+    )
+    .replace(/\b(vom|des) Grünerators?\b/g, `von ${name}`)
+    .replace(/\b(?:[Dd](?:er|en|em)) Grünerator\b/g, name)
+    .replace(/\bGrünerator\b/g, name);
+}
+
+/** The function and template tag a host builds for its product. */
+export function createProductText(product: ProductDefinition) {
+  return (text: string | TemplateStringsArray, ...values: unknown[]): string =>
+    typeof text === 'string'
+      ? inProductWords(product, text)
+      : text.reduce(
+          (out, part, i) =>
+            `${out}${i > 0 ? String(values[i - 1]) : ''}${inProductWords(product, part)}`,
+          ''
+        );
 }

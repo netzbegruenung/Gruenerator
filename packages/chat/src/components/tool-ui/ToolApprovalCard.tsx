@@ -4,6 +4,7 @@ import { ShieldQuestion, Check, X, Clock } from 'lucide-react';
 import { memo, useState } from 'react';
 
 import { useReadonlyMode } from '../../context/ReadonlyModeContext';
+import { getProductPhrase } from '../../lib/instanceState';
 import {
   REJECT_REASON_MAX_LENGTH,
   REJECT_REASON_PLACEHOLDER,
@@ -96,7 +97,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
           <p className="text-[13.5px] font-medium text-foreground">{label} ausführen?</p>
           <p className="mt-0.5 text-xs text-foreground-muted">
             {serverName
-              ? `${serverName} ist ein verbundener Dienst — der Aufruf verlässt den Grünerator.`
+              ? `${serverName} ist ein verbundener Dienst — der Aufruf verlässt ${getProductPhrase()}.`
               : (internal?.description ?? 'Dieses Werkzeug wirkt über die Antwort hinaus.')}
           </p>
         </div>

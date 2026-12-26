@@ -30,6 +30,7 @@ import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelp
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { TRASHABLE_TABLES } from '../../database/trash.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
+import { productText } from '../../utils/productText.js';
 import { getReactionSummaries } from '../entityReactions/EntityReactionsService.js';
 import {
   buildThumbnailTileUrl,
@@ -84,7 +85,7 @@ function findSystemRecipe(mention: string): Skill | null {
 /** Was in der Benachrichtigung „… hat <Label> geteilt" steht. */
 export const CONTENT_LABELS: Record<string, string> = {
   documents: 'ein Dokument',
-  custom_generators: 'einen Grünerator',
+  custom_generators: productText('einen Grünerator'),
   notebook_collections: 'ein Notebook',
   user_documents: 'einen Text',
   collaborative_documents: 'ein Dokument',
@@ -96,7 +97,7 @@ export const CONTENT_LABELS: Record<string, string> = {
   canvas_template: 'eine Sharepic-Vorlage',
   chat_threads: 'einen Chat',
   user_text_forms: 'ein Rezept',
-  nextcloud_share_link: 'eine Wolke-Verbindung',
+  nextcloud_share_link: productText('eine Wolke-Verbindung'),
   user_sites: 'eine Website',
   schedule_polls: 'eine Terminumfrage',
 };
@@ -189,7 +190,11 @@ export async function shareContentToGroup(
     try {
       await deps.getShareLinkById(userId, contentId);
     } catch {
-      return { status: 404, success: false, message: 'Wolke-Verbindung nicht gefunden.' };
+      return {
+        status: 404,
+        success: false,
+        message: productText('Wolke-Verbindung nicht gefunden.'),
+      };
     }
   }
 
