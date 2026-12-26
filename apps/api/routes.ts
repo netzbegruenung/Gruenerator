@@ -56,6 +56,8 @@ import { mountBriefingContractRouter } from './routes/briefing/briefingContractR
 import browserAgentLlmRouter from './routes/browserAgent/llmProxyRouter.js';
 import { mountBundestagQaContractRouter } from './routes/bundestag/bundestagQaContractRouter.js';
 import { mountCalendarContractRouter } from './routes/calendar/calendarContractRouter.js';
+import { calendarFeedRouter } from './routes/calendar/calendarFeedRouter.js';
+import { subscriptionAddLimiter } from './routes/calendar/subscriptionAddLimiter.js';
 import { mountCanvasContractRouter } from './routes/canvas/canvasContractRouter.js';
 import { mountChatGraphContractRouter } from './routes/chat/chatGraphContractRouter.js';
 import { mountChatThreadSharingContractRouter } from './routes/chat/chatThreadSharingContractRouter.js';
@@ -210,7 +212,7 @@ import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
 import { decisionLogMiddleware } from './utils/decisionLog.js';
 import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
-import { RouteStatsTracker } from './utils/routeStats.js';
+import { RouteStatsTracker, trackRoutes } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
 
 import type { Application, Request, Response, NextFunction } from 'express';
@@ -408,12 +410,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   });
 
   // Route tracking middleware
-  app.use('/api/*splat', (req: Request, res: Response, next: NextFunction) => {
-    next();
-    setImmediate(() => {
-      routeTracker.track(req.method, req.path);
-    });
-  });
+  app.use('/api/*splat', trackRoutes(routeTracker));
 
   // Per-user consumption tracking context. Must run before every auth mount:
   // the store keeps a reference to `req` and reads `req.user` lazily, once
@@ -718,6 +715,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMeetingsContractRouter(app);
   app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
+  // The subscription link of a calendar is fetched without a login; the token in
+  // it is checked, with the access behind it, on every request. Before the auth.
+  app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
   // Calendar of the „Termine“ area: same audience as the meetings.
   app.use(
     '/api/calendar',
@@ -725,6 +725,9 @@ export async function setupRoutes(app: Application): Promise<void> {
     ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
     authenticatedReadLimiter
   );
+  // Adding a calendar fetches an address of the person's choosing.
+  app.post('/api/calendar/subscriptions', subscriptionAddLimiter);
+  app.post('/api/calendar/feed', standardMutationLimiter);
   mountCalendarContractRouter(app);
   // Terminumfragen. The shared routes come first: opening and answering works for
   // everybody with the link (guests too, if the poll allows it). Managing sits

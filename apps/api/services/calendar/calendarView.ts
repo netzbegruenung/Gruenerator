@@ -25,6 +25,8 @@ import { ASSUMED_DURATION_SECONDS, listMeetingsBetween } from '../meetings/meeti
 import { listDecidedPolls } from '../schedulePolls/pollRepository.js';
 import { pollPath } from '../schedulePolls/pollService.js';
 
+import { loadSubscriptions } from './ics/subscriptions.js';
+
 const log = createLogger('calendar');
 
 export const SOURCE_TIMEOUT_MS = 5_000;
@@ -50,6 +52,7 @@ export function meetingEntry(meeting: MeetingListItem): CalendarEntry {
     start: meeting.startedAt,
     end: later(new Date(meeting.startedAt), seconds * 1000),
     path: recordingPath(meeting),
+    calendarId: null,
   };
 }
 
@@ -73,6 +76,7 @@ export function pollEntry(
     title: poll.title,
     ...slotTimes(poll.slot),
     path: pollPath(poll.shareToken),
+    calendarId: null,
   };
 }
 
@@ -84,7 +88,8 @@ export function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry
     allDay: true,
     start: card.dueDate,
     end: shiftDay(card.dueDate, 1),
-    path: `/boards/${card.boardId}?card=${card.cardId}`,
+    path: `/boards/${card.boardId}?card=${encodeURIComponent(card.cardId)}`,
+    calendarId: null,
   };
 }
 
@@ -141,6 +146,7 @@ async function loadExternal(userId: string, from: string, to: string): Promise<E
           start,
           end,
           path: null,
+          calendarId: null,
         },
       ];
     })
@@ -190,7 +196,7 @@ export async function loadCalendarView({
 }): Promise<CalendarView> {
   const { attempt, failed } = sourceAttempts({ userId });
 
-  const [recordings, polls, cards, calendars] = await Promise.all([
+  const [recordings, polls, cards, calendars, subscribed] = await Promise.all([
     attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
       const meetings = await listMeetingsBetween(
         userId,
@@ -208,12 +214,18 @@ export async function loadCalendarView({
           loadExternal(userId, from, to)
         )
       : null,
+    external
+      ? attempt('subscription', ['subscription'], EXTERNAL_TIMEOUT_MS, () =>
+          loadSubscriptions(userId, berlinInstant(from, '00:00'), berlinInstant(to, '00:00'))
+        )
+      : null,
   ]);
 
   const unavailable = new Set([
     ...failed,
     ...(cards?.unavailable ?? []),
     ...(calendars?.unavailable ?? []),
+    ...(subscribed?.subscriptions.some((s) => s.status !== 'ok') ? ['subscription' as const] : []),
   ]);
   return {
     entries: [
@@ -221,8 +233,10 @@ export async function loadCalendarView({
       ...(polls ?? []),
       ...(cards?.entries ?? []),
       ...(calendars?.entries ?? []),
+      ...(subscribed?.entries ?? []),
     ].sort(byStart),
     unavailable: calendarSourceSchema.options.filter((source) => unavailable.has(source)),
     connected: calendars?.connected ?? null,
+    subscriptions: subscribed?.subscriptions ?? [],
   };
 }

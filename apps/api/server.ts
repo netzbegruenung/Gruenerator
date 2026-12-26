@@ -953,9 +953,10 @@ async function startWorker(): Promise<void> {
 
   // Error handler
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+    const path = redactLinkTokens(req.path);
     // Prevent "Cannot set headers after they are sent" errors
     if (res.headersSent) {
-      log.warn(`Error after headers sent: ${err.message} | ${req.method} ${req.path}`, {
+      log.warn(`Error after headers sent: ${err.message} | ${req.method} ${path}`, {
         stack: err.stack,
       });
       return;
@@ -969,11 +970,11 @@ async function startWorker(): Promise<void> {
     // level. Log them compactly at warn without a stack; reserve ERROR + stack for 5xx.
     if (statusCode >= 400 && statusCode < 500) {
       log.warn(
-        `[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${req.path} (${statusCode})`
+        `[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${path} (${statusCode})`
       );
     } else {
-      log.error(`[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${req.path}`, {
-        path: req.path,
+      log.error(`[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${path}`, {
+        path,
         method: req.method,
         statusCode,
         errorCode: (err as NodeJS.ErrnoException).code,

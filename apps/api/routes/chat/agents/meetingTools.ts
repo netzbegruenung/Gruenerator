@@ -68,6 +68,7 @@ const SOURCE: Record<CalendarSource, { entry: string; source: string }> = {
   card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards' },
   'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender' },
   'microsoft-calendar': { entry: 'Outlook', source: 'Outlook' },
+  subscription: { entry: 'abonnierter Kalender', source: 'abonnierte Kalender' },
 };
 
 /** Die Einträge je Tag von `von` bis `bis`; mehrtägige stehen an jedem ihrer Tage. */
@@ -339,9 +340,9 @@ export function makeMeetingTools(
 
   return {
     kalender_lesen: tool({
-      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, festgelegte Termine aus Terminumfragen, fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
+      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, festgelegte Termine aus Terminumfragen, fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
-Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die Person frei ist. ${DATA_NOTE}${external ? '' : ' Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist.'}`,
+Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die Person frei ist. ${DATA_NOTE}${external ? '' : ' Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist. Abonnierte Kalender fehlen ebenso.'}`,
       inputSchema: z.object({
         von: isoDaySchema.describe('Erster Tag „YYYY-MM-DD"'),
         bis: isoDaySchema.describe('Letzter Tag „YYYY-MM-DD", eingeschlossen'),
@@ -364,7 +365,7 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
             ...(external
               ? []
               : [
-                  'Termine aus Google und Outlook sind hier nie enthalten; aus einer Lücke folgt nicht, dass die Person frei ist.',
+                  'Termine aus Google und Outlook sind hier nie enthalten, abonnierte Kalender auch nicht; aus einer Lücke folgt nicht, dass die Person frei ist.',
                 ]),
           ];
           groundNote(

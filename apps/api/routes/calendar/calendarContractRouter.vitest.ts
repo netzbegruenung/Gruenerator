@@ -43,7 +43,12 @@ afterAll(async () => {
   );
 });
 
-const view: CalendarView = { entries: [], unavailable: ['card'], connected: null };
+const view: CalendarView = {
+  entries: [],
+  unavailable: ['card'],
+  connected: null,
+  subscriptions: [],
+};
 
 beforeEach(() => {
   queryOne.mockReset().mockResolvedValue({ id: PROJECT });
