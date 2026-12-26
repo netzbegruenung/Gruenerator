@@ -28,7 +28,7 @@ import type { SSEWriter } from '../services/sseHelpers.js';
 describe('suspendForToolApproval', () => {
   it('trägt die Markierung privater Inhalte in den gespeicherten Zustand', async () => {
     const state = { intent: 'agentic' } as ChatGraphState;
-    markPrivateTurn(state);
+    await markPrivateTurn({ state });
 
     await suspendForToolApproval({
       sse: { send: vi.fn(), end: vi.fn(), confirmCards: [] } as unknown as SSEWriter,

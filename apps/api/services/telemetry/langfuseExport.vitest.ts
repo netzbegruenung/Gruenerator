@@ -1,3 +1,4 @@
+import { startObservation } from '@langfuse/tracing';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-node';
 import { generateText, isStepCount, tool } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
@@ -134,6 +135,11 @@ it('exports masked chat generations under their turn and skips unrelated AI call
       throw new Error('Zahnarzt');
     })
   ).rejects.toThrow('Zahnarzt');
+  // A child that ends after its root is still hidden.
+  const late = await withLangfuseTrace({ name: 'late-turn', hideContent: true }, async () =>
+    startObservation('late-child', { input: 'Zahnarzt' })
+  );
+  late.update({ output: 'Zahnarzt' }).end();
   await shutdownLangfuseTelemetry();
 
   const exported = exporter.getFinishedSpans();
@@ -142,9 +148,12 @@ it('exports masked chat generations under their turn and skips unrelated AI call
   expect(failed?.attributes['langfuse.observation.status_message']).toBe('Failure for [email]');
   const hiddenIds = [hiddenFromStart, markedMidTurn, markedByTool];
   const hidden = exported.filter(
-    (s) => hiddenIds.includes(s.spanContext().traceId) || s.name === 'hidden-failed-turn'
+    (s) =>
+      hiddenIds.includes(s.spanContext().traceId) ||
+      ['hidden-failed-turn', 'late-turn', 'late-child'].includes(s.name)
   );
   expect(hidden.length).toBeGreaterThan(6);
+  expect(hidden.map((s) => s.name)).toContain('late-child');
   expect(JSON.stringify(hidden.map((s) => [s.attributes, s.events, s.status]))).not.toContain(
     'Zahnarzt'
   );

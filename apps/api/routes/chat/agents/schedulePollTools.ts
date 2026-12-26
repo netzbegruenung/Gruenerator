@@ -480,7 +480,7 @@ DANACH:
     execute: ({ umfrage }) =>
       run(ctx, 'read', async (userId, locale) => {
         const { token, poll } = await findPoll(userId, umfrage);
-        markPrivateTurn(ctx.state);
+        await markPrivateTurn(ctx);
         const windows = await Promise.all(
           calendarWindows(poll.options).map(({ start, end }) =>
             readConnectedCalendars(userId, start, end)

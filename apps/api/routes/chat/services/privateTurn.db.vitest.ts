@@ -1,15 +1,18 @@
 /**
- * `threadHoldsPrivateContent` gegen ein echtes PostgreSQL: die Abfrage liest
- * JSONB, das Unit-Mocks nicht prüfen.
+ * Die Markierung am Chat gegen ein echtes PostgreSQL, samt Nachtrag der
+ * Migration (er liest JSONB, das Unit-Mocks nicht prüfen).
  *
  * Läuft nur mit `MIGRATIONS_TEST_DATABASE_URL` (CI-Job „Tests").
  */
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { runMigrations } from '../../../database/services/PostgresService/migrations.js';
+
+import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 let pool: pg.Pool;
@@ -25,11 +28,16 @@ vi.mock(
   })
 );
 
-const { PRIVATE_CONTENT_TOOLS, threadHoldsPrivateContent } = await import('./privateTurn.js');
+const { markIfFromPrivateThreads, markPrivateTurn, threadHoldsPrivateContent } =
+  await import('./privateTurn.js');
 
+const MIGRATION = new URL(
+  '../../../database/postgres/migrations/zz_20261229c_chat_private_content.sql',
+  import.meta.url
+);
 const USER = randomUUID();
 
-async function thread(rows: Array<[role: string, toolResults: unknown]>): Promise<string> {
+async function thread(rows: Array<[role: string, toolResults: unknown]> = []): Promise<string> {
   const id = randomUUID();
   await pool.query(`INSERT INTO chat_threads (id, user_id) VALUES ($1, $2)`, [id, USER]);
   for (const [role, toolResults] of rows) {
@@ -43,8 +51,9 @@ async function thread(rows: Array<[role: string, toolResults: unknown]>): Promis
 }
 
 const called = (toolName: string) => ({ toolCalls: [{ toolName }] });
+const state = () => ({}) as ChatGraphState;
 
-describe.skipIf(!url)('threadHoldsPrivateContent', () => {
+describe.skipIf(!url)('private chat mark', () => {
   beforeAll(async () => {
     pool = new pg.Pool({ connectionString: url });
     await runMigrations(pool);
@@ -59,30 +68,47 @@ describe.skipIf(!url)('threadHoldsPrivateContent', () => {
     await pool.end();
   });
 
-  it('is false without a private tool', async () => {
-    const id = await thread([
-      ['user', null],
-      ['assistant', called('web_search')],
-      ['assistant', null],
-    ]);
+  it('marks state and chat, and stays without the answer that read', async () => {
+    const id = await thread();
     await expect(threadHoldsPrivateContent(id)).resolves.toBe(false);
-  });
-
-  it.each(PRIVATE_CONTENT_TOOLS)('is true once an answer called %s', async (toolName) => {
-    const id = await thread([
-      ['assistant', called(toolName)],
-      ['assistant', called('web_search')],
-    ]);
+    const turn = state();
+    await markPrivateTurn({ state: turn, threadId: id });
+    expect(turn.privateContent).toBe(true);
     await expect(threadHoldsPrivateContent(id)).resolves.toBe(true);
   });
 
-  it('survives tool_results that are not an object', async () => {
-    const id = await thread([
-      ['assistant', 'kalender_lesen'],
-      ['assistant', [{ toolName: 'kalender_lesen' }]],
-      ['assistant', 7],
-      ['assistant', { toolCalls: 'kalender_lesen' }],
+  it('marks the state at once and throws when the chat cannot be written', async () => {
+    const turn = state();
+    const write = markPrivateTurn({ state: turn, threadId: 'no-uuid' });
+    expect(turn.privateContent).toBe(true);
+    await expect(write).rejects.toThrow();
+  });
+
+  it('marks the running chat only when a source chat is marked', async () => {
+    const [current, plain, secret] = await Promise.all([thread(), thread(), thread()]);
+    await markPrivateTurn({ state: state(), threadId: secret });
+    const turn = state();
+    await markIfFromPrivateThreads({ state: turn, threadId: current }, [plain]);
+    expect(turn.privateContent).toBeUndefined();
+    await markIfFromPrivateThreads({ state: turn, threadId: current }, [plain, secret]);
+    expect(turn.privateContent).toBe(true);
+    await expect(threadHoldsPrivateContent(current)).resolves.toBe(true);
+  });
+
+  it('backfills chats that compared the calendar, and only those', async () => {
+    const compared = await thread([['assistant', called('terminumfrage_kalender_abgleichen')]]);
+    const others = await Promise.all([
+      thread([['assistant', called('web_search')]]),
+      thread([['user', called('terminumfrage_kalender_abgleichen')]]),
+      thread([['assistant', 'terminumfrage_kalender_abgleichen']]),
+      thread([['assistant', { toolCalls: 'terminumfrage_kalender_abgleichen' }]]),
     ]);
-    await expect(threadHoldsPrivateContent(id)).resolves.toBe(false);
+    const updatedAt = async () =>
+      (await pool.query(`SELECT updated_at FROM chat_threads WHERE id = $1`, [compared])).rows[0];
+    const before = await updatedAt();
+    await pool.query(readFileSync(MIGRATION, 'utf8'));
+    await expect(updatedAt()).resolves.toEqual(before);
+    await expect(threadHoldsPrivateContent(compared)).resolves.toBe(true);
+    for (const id of others) await expect(threadHoldsPrivateContent(id)).resolves.toBe(false);
   });
 });

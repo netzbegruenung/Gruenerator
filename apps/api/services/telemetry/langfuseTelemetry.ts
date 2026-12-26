@@ -83,8 +83,10 @@ export function maskSensitive(data: unknown): unknown {
   return data;
 }
 
-/** Traces that must reach Langfuse without any content; cleared with their root span. */
+/** Traces that must reach Langfuse without any content. */
 const hiddenTraces = new Set<string>();
+/** Child spans can end after their root (aborted streams), so the mark outlives it. */
+const HIDDEN_TRACE_TTL_MS = 10 * 60_000;
 
 /** Model, duration and token counts — nothing else under `gen_ai.` survives a hidden trace. */
 const KEPT_GEN_AI_RE =
@@ -138,7 +140,9 @@ class ChatSpanProcessor extends LangfuseSpanProcessor {
     const { traceId } = span.spanContext();
     if (hiddenTraces.has(traceId)) {
       dropContent(span);
-      if (!span.parentSpanContext) hiddenTraces.delete(traceId);
+      if (!span.parentSpanContext) {
+        setTimeout(() => hiddenTraces.delete(traceId), HIDDEN_TRACE_TTL_MS).unref();
+      }
     }
     super.onEnd(span);
   }
