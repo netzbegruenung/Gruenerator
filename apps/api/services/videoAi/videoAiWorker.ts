@@ -58,6 +58,7 @@ import {
 } from './projectTypes.js';
 import { ensureScenes } from './scenes.js';
 import { findThemes, MIN_THEME_WORDS, type ThemesInput } from './themes/findThemes.js';
+import { reelScope } from './themes/reelScope.js';
 import { materialWarnings } from './warnings.js';
 
 const log = createLogger('VideoAiWorker');
@@ -456,12 +457,19 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
     .filter((c) => c.role === 'footage')
     .reduce((n, c) => n + c.words.length, 0);
   const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
-  const warnings = [
+  // The other reel's clips are none of this one's business.
+  const scope = reelScope(row.themes);
+  const hints = [
     ...(analysis.skipped ?? []).map(
       (s) => `„${titles.get(s.clipId) ?? s.clipId}“ ist nicht dabei. ${s.reason}`
     ),
-    ...materialWarnings(analysis.clips, titles),
+    ...materialWarnings(
+      analysis.clips.filter((c) => scope?.clips.has(c.clipId) ?? true),
+      row.inputs
+    ),
   ];
+  // Two files of the same name say the same thing.
+  const warnings = [...new Set(hints)];
   if (row.current_version !== null) {
     // Added files that all turned out unreadable cost nothing.
     const unread = (analysis.skipped?.length ?? 0) > (row.analysis?.skipped?.length ?? 0);

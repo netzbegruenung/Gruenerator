@@ -16,10 +16,10 @@ import {
   boxFor,
   buildOverlayImages,
   defaultLogoPaths,
-  fitFontSize,
   logoBox,
   titleBox,
 } from '../overlayImages.js';
+import { fitFontSize } from '../titleLines.js';
 import { buildRenderGraph, type RenderGraphInput } from '../renderGraph.js';
 
 const run = promisify(execFile);

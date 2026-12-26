@@ -127,13 +127,13 @@ describe('queueVideoAiRender', () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
-  it('answers 409 for an unknown version or a project that is not ready', async () => {
+  it('answers 409 for an unknown version or a project that has none yet', async () => {
     query.mockResolvedValueOnce([PROJECT]);
     expect(await queueVideoAiRender(PROJECT_ID, USER_ID, 7)).toMatchObject({
       ok: false,
       status: 409,
     });
-    query.mockResolvedValueOnce([{ ...PROJECT, status: 'cutting' }]);
+    query.mockResolvedValueOnce([{ ...PROJECT, status: 'cutting', versions: [] }]);
     expect(await queueVideoAiRender(PROJECT_ID, USER_ID, 1)).toMatchObject({
       ok: false,
       status: 409,

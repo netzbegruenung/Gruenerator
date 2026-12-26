@@ -7,7 +7,9 @@
  * `wordsPerCaption` in the private editor repo (src/captionStyles.ts), the
  * grouping in `groupWordsIntoCaptions` (src/transcription.ts), the per-word
  * rendering in caption-layer-content.tsx. The box is `VIDEO_AI_LAYOUT.captions`,
- * which the editor gets with the timeline; the text is centred in it.
+ * which the editor gets with the timeline; the text is centred in it. Lines are
+ * broken and set here, as the editor's flex box does it: libass would balance
+ * them and set them closer, so preview and export would differ.
  *
  * Highlight: one event per spoken word, with that word coloured (and, for the
  * looks that have one, outlined in a background colour). `\k` would sweep the
@@ -126,10 +128,29 @@ export function groupCaptionWords(words: Word[], maxWords: number): Word[][] {
   return groups;
 }
 
+/**
+ * ffmpeg's `ass` filter (6.0) turns every colour into YUV with the BT.601 numbers, the
+ * video is read as BT.709: #005538 came out as #004936. This is the colour to name so
+ * that the right one arrives. Drawing on RGB instead nearly doubled the render time.
+ */
+export function colourForBt709(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const cb = (b - y) / 1.8556;
+  const cr = (r - y) / 1.5748;
+  return `#${[y + 1.402 * cr, y - 0.344136 * cb - 0.714136 * cr, y + 1.772 * cb]
+    .map((v) =>
+      Math.round(Math.min(255, Math.max(0, v)))
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`.toUpperCase();
+}
+
 /** `&HAABBGGRR` with ASS alpha (0 = opaque). */
-const colour = (hex: string, alpha = 0) => ass.convertRgbToAssBgr(hex, alpha);
+const colour = (hex: string, alpha = 0) => ass.convertRgbToAssBgr(colourForBt709(hex), alpha);
 const alphaTag = (a: number) => `&H${a.toString(16).padStart(2, '0').toUpperCase()}&`;
-const INACTIVE_ALPHA = Math.round(0.15 * 255); // editor: inactive words at 85 % opacity
+const INACTIVE_ALPHA = Math.round(0.15 * 255); // editor: inactive words at 85 % opacity, on a bar all of them opaque
 
 /**
  * The editor draws a word as an inline-block: `padX` either side (bar looks 0.25 em,
@@ -145,6 +166,24 @@ function wordGapPx(style: AssStyleSpec, em: number): number {
 
 /** Editor line box: `leading-relaxed` = 1.625 em; bars add 0.08 em vertical, a fill 2 px, either side. */
 const LINE_BOX_EM = 1.625;
+
+/** The editor's flex box: words fill a line from the left, what does not fit starts the next. */
+function breakLines<T>(items: readonly T[], width: (item: T) => number, room: number): T[][] {
+  const lines: T[][] = [];
+  let used = 0;
+  for (const item of items) {
+    const w = width(item);
+    const line = lines.at(-1);
+    if (line && used + w <= room) {
+      line.push(item);
+      used += w;
+    } else {
+      lines.push([item]);
+      used = w;
+    }
+  }
+  return lines;
+}
 
 export function buildCaptionsAss(
   timeline: Pick<VideoAiTimeline, 'words'>,
@@ -190,7 +229,14 @@ export function buildCaptionsAss(
     marginV: 0,
   };
 
-  const pos = `\\pos(${Math.round(output.width * (area.left + area.width / 2))},${Math.round(output.height * (area.top + area.height / 2))})`;
+  const x = Math.round(output.width * (area.left + area.width / 2));
+  const centre = output.height * (area.top + area.height / 2);
+  // The editor pads its box by 12 px at its 77 px font.
+  const room = output.width * area.width - (24 / 77) * em;
+  const wordWidth = (w: Word) =>
+    (metrics.widthEm(w.text) + 0.025 * [...w.text].length) * em + wordGapPx(style, em);
+  /** From one line to the next: line box, padding above and below, row gap. */
+  const pitch = bar ? (LINE_BOX_EM + 0.16 + 0.12) * em : (LINE_BOX_EM + 6 / 77) * em;
   const gapDelta = Math.round((wordGapPx(style, em) - metrics.spaceEm * em) * 10) / 10;
   const separator = `{\\fsp${gapDelta}} {\\fsp${spacing}}`;
   const events: string[] = [];
@@ -208,42 +254,48 @@ export function buildCaptionsAss(
   const boxTags = `\\xbord${Math.round(box.x * 10) / 10}\\ybord${Math.round(box.y * 10) / 10}`;
 
   for (const group of groupCaptionWords(timeline.words, wordsPerCaption(output))) {
+    const lines = breakLines(group, wordWidth, room);
     group.forEach((active, i) => {
       // The spoken word stays marked until the next one starts (no flicker in gaps).
       const start = active.outStart;
       const end = i + 1 < group.length ? group[i + 1].outStart : active.outEnd;
       if (end <= start) return;
       const scale = style.highlightScale !== 1 ? Math.round(style.highlightScale * 100) : 100;
-      const words = (draw: (w: Word, spoken: boolean) => string) =>
-        group
-          .map((w, j) =>
-            draw({ ...w, text: ass.escapeAssText(w.text.replace(/\r?\n/g, ' ')) }, j === i)
-          )
-          .join(separator);
       const time = `${ass.formatAssTime(start)},${ass.formatAssTime(end)}`;
       const size = (spoken: boolean) =>
         spoken ? `\\fscx${scale}\\fscy${scale}` : '\\fscx100\\fscy100';
-      // Fill: its own event underneath (layer 0) with every word but the spoken one invisible, so the
-      // box hugs that word only; the words themselves are drawn on top (layer 1).
-      if (fill) {
+      lines.forEach((line, k) => {
+        const y = Math.round(centre + (k - (lines.length - 1) / 2) * pitch);
+        const pos = `\\pos(${x},${y})`;
+        const words = (draw: (text: string, spoken: boolean) => string) =>
+          line
+            .map((w) => draw(ass.escapeAssText(w.text.replace(/\r?\n/g, ' ')), w === active))
+            .join(separator);
+        // Fill: its own event underneath (layer 0) with every word but the spoken one invisible, so the
+        // box hugs that word only; the words themselves are drawn on top (layer 1).
+        if (fill && line.includes(active)) {
+          const text = words((w, spoken) =>
+            spoken
+              ? `{\\alpha&HFF&\\3a&H00&\\3c${colour(style.highlightBackground!)}&${size(true)}}${w}`
+              : `{\\alpha&HFF&${size(false)}}${w}`
+          );
+          events.push(`Dialogue: 0,${time},Box,,0,0,0,,{${pos}${boxTags}}${text}`);
+        }
         const text = words((w, spoken) =>
           spoken
-            ? `{\\alpha&HFF&\\3a&H00&\\3c${colour(style.highlightBackground!)}&${size(true)}}${w.text}`
-            : `{\\alpha&HFF&${size(false)}}${w.text}`
+            ? `{\\1c${colour(style.highlight)}&\\1a&H00&${size(true)}}${w}`
+            : `{\\1c${colour(style.primary)}&\\1a${alphaTag(bar ? 0 : INACTIVE_ALPHA)}${size(false)}}${w}`
         );
-        events.push(`Dialogue: 0,${time},Box,,0,0,0,,{${pos}${boxTags}}${text}`);
-      }
-      const text = words((w, spoken) =>
-        spoken
-          ? `{\\1c${colour(style.highlight)}&\\1a&H00&${size(true)}}${w.text}`
-          : `{\\1c${colour(style.primary)}&\\1a${alphaTag(INACTIVE_ALPHA)}${size(false)}}${w.text}`
-      );
-      events.push(`Dialogue: 1,${time},Default,,0,0,0,,{${pos}${bar ? boxTags : ''}}${text}`);
+        events.push(`Dialogue: 1,${time},Default,,0,0,0,,{${pos}${bar ? boxTags : ''}}${text}`);
+      });
     });
   }
 
   return [
-    ass.generateAssHeader({ width: output.width, height: output.height }),
+    // 2 = libass never breaks a line itself.
+    ass
+      .generateAssHeader({ width: output.width, height: output.height })
+      .replace('WrapStyle: 0', 'WrapStyle: 2'),
     '',
     ass.generateStylesSection(assStyle),
     // The fill behind the spoken word: same face, an opaque box instead of text and shadow.

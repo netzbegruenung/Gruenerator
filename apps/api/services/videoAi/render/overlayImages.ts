@@ -34,6 +34,7 @@ import {
   type RenderMusicInput,
   type RenderOverlayInput,
 } from './renderGraph.js';
+import { fitFontSize } from './titleLines.js';
 
 type Locale = VideoAiTimeline['locale'];
 type Overlay = VideoAiTimeline['edl']['overlays'][number];
@@ -123,23 +124,6 @@ export function boxFor(block: TextBlock, canvas: { width: number; height: number
   };
 }
 
-/** Editor text layer: font size fitted into the box (its padding maths reads `em` as 0). */
-export function fitFontSize(content: string, box: { width: number; height: number }): number {
-  const lines = content.split('\n');
-  const maxLen = Math.max(...lines.map((l) => l.length));
-  if (!content.trim() || maxLen === 0) return Math.min(48, box.height * 0.6);
-  const availW = Math.max(20, box.width);
-  const availH = Math.max(20, box.height);
-  let size = Math.min(availH / lines.length / LINE_HEIGHT, availW / (maxLen * 0.5));
-  size *= 0.95;
-  if (maxLen > 40) size *= Math.max(0.85, 1 - (maxLen - 40) / 200);
-  if (lines.length > 4) size *= Math.max(0.9, 1 - (lines.length - 4) * 0.02);
-  if (box.width < 60 || box.height < 20) size *= 0.9;
-  const min = Math.max(8, Math.min(16, box.height * 0.1));
-  const max = Math.min(box.height * 0.8, box.width * 0.15, 200);
-  return Math.max(min, Math.min(size, max));
-}
-
 const escapeMarkup = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -179,7 +163,7 @@ export async function renderTextBlock(
   const style = BLOCK_STYLE[block];
   const size = Math.round(fitFontSize(content, box));
   const padX = 0.5 * size;
-  const padY = 0.25 * size;
+  const padY = 0.1 * size;
   const textMax = Math.max(1, box.width - 2 * padX);
 
   // pango's own line pitch differs from the editor's 1.15: measure it, then set the spacing.

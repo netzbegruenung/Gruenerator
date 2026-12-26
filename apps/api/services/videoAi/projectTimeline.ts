@@ -11,6 +11,7 @@ import { deriveCrop, faceBoxFor } from './faces/cropTrack.js';
 import { planContext } from './projectContext.js';
 import { type ProjectRow } from './projectRepository.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
+import { withTitleLines } from './render/titleLines.js';
 import { buildTimeline } from './timeline.js';
 
 export function compileTimeline(
@@ -64,7 +65,7 @@ export function compileTimeline(
     projectId: row.id,
     version: version.version,
     locale: row.locale,
-    edl,
+    edl: withTitleLines(edl),
     duration: timeline.duration,
     pieces,
     // A word corrected away is not shown anywhere, so it is not in the list.

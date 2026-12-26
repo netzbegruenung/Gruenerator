@@ -105,7 +105,12 @@ const TOOL_SCHEMA = {
         required: ['id', 'grund'],
       },
     },
-    begruendung: { type: 'string', description: 'Höchstens zwei Sätze' },
+    begruendung: {
+      type: 'string',
+      description:
+        'Höchstens zwei Sätze an die Person, die das Video macht: was in dem Reel vorkommt. ' +
+        'Alltagswörter, „Einstieg“ statt „Hook“',
+    },
   },
   required: ['szenen', 'ausgelassen'],
 };

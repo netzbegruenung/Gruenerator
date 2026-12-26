@@ -302,7 +302,7 @@ function validSubset(
 /** What a dropped op wanted, for the reply. */
 function wish(op: VideoAiOp): string {
   if (op.kind === 'correct_caption') return `Untertitel „${op.from}“ → „${op.to}“`;
-  if (op.kind === 'set_hook_title') return `Hook-Titel „${op.text}“`;
+  if (op.kind === 'set_hook_title') return `Titel „${op.text}“`;
   return summarizeOps([op]);
 }
 

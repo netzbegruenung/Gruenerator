@@ -118,6 +118,18 @@ function harness(overrides: Partial<VideoAiWorkerDeps> = {}, cancelled = false):
   return { deps, sql, finished: () => versions, saved: () => saves };
 }
 
+/** Runs the job and returns the hints it stored with the cut. */
+const warnings = async (h: Harness, row: ClaimedProject = ROW) => {
+  const query = h.deps.db.query;
+  let found: string[] = [];
+  h.deps.db.query = async <T>(text: string, p: unknown[] = []): Promise<T[]> => {
+    if (text.includes("SET status = 'ready'")) found = JSON.parse(p[2] as string) as string[];
+    return query<T>(text, p);
+  };
+  await processClaimed(row, h.deps);
+  return found;
+};
+
 describe('processClaimed', () => {
   it('analyses every clip once, saving after each, and resumes where it stopped', async () => {
     const h = harness();
@@ -233,6 +245,17 @@ describe('topics', () => {
     expect(listed.length).toBeGreaterThan(0);
     expect(THEMES[0].unitIds).toEqual(expect.arrayContaining(listed));
   });
+
+  it('leaves out hints about the clips of the other topic', async () => {
+    const dark = { ...clip('c2', 'broll') };
+    dark.detectors = { sceneCuts: [], quality: [{ flag: 'dunkel', start: 0, end: 8 }] };
+    const row = { ...ROW, analysis: { clips: [clip('c1', 'footage'), dark], assets: [] } };
+    const hint = '„Kinder“ ist über weite Strecken dunkel.';
+    expect(await warnings(harness(), { ...row, themes: { list: THEMES, chosen: ['t1'] } })).toEqual(
+      []
+    );
+    expect(await warnings(harness(), row)).toEqual([hint]);
+  });
 });
 
 describe('a clip that cannot be used', () => {
@@ -241,16 +264,6 @@ describe('a clip that cannot be used', () => {
       if (input.id === 'c2') throw error;
       return clip(input.id, input.role);
     });
-  const warnings = async (h: Harness, row = ROW) => {
-    const query = h.deps.db.query;
-    let found: string[] = [];
-    h.deps.db.query = async <T>(text: string, p: unknown[] = []): Promise<T[]> => {
-      if (text.includes("SET status = 'ready'")) found = JSON.parse(p[2] as string) as string[];
-      return query<T>(text, p);
-    };
-    await processClaimed(row, h.deps);
-    return found;
-  };
 
   it('is left out and named; the rest is cut', async () => {
     const h = harness({ analyzeClip: broken(new UnreadableClipError('Kinder')) });

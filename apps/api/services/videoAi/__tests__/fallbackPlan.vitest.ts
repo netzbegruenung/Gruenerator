@@ -57,15 +57,24 @@ describe('materialWarnings', () => {
   };
 
   it('names silent footage and mostly soft clips by their title', () => {
-    expect(materialWarnings([base], new Map([['c1', 'Take 1']]))).toEqual([
+    expect(materialWarnings([base], [{ id: 'c1', title: 'Take 1' }])).toEqual([
       'In „Take 1“ wird kaum gesprochen.',
       '„Take 1“ ist über weite Strecken unscharf.',
     ]);
     expect(
       materialWarnings(
         [{ ...base, role: 'broll', detectors: { ...base.detectors, quality: [] } }],
-        new Map()
+        []
       )
     ).toEqual([]);
+  });
+
+  it('says when a file gave less than it promised', () => {
+    const clip = { ...base, role: 'broll' as const, detectors: { sceneCuts: [], quality: [] } };
+    const input = { id: 'c1', title: 'Take 1' };
+    expect(materialWarnings([clip], [{ ...input, durationSeconds: 15.6 }])).toEqual([
+      '„Take 1“ ist beschädigt. Nur ein Teil davon ließ sich lesen.',
+    ]);
+    expect(materialWarnings([clip], [{ ...input, durationSeconds: 10.2 }])).toEqual([]);
   });
 });
