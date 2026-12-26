@@ -16,19 +16,17 @@ import { calendarToIcs } from '@gruenerator/shared/utils';
 import { env } from '../../../config/env.js';
 import { decryptCredential, encryptCredential } from '../../../utils/validation/encryption.js';
 import { berlinDay, shiftDay } from '../../briefing/time.js';
+import { resolveGroupId } from '../../groups/resolveGroupId.js';
 import { profileMayUseMeetings } from '../../meetings/adminOnlyGate.js';
 import { loadCalendarView } from '../calendarView.js';
+import { isInProject, loadProjectCalendarView } from '../projectCalendarView.js';
 
-import { deleteFeed, findFeedByHash, getFeed, isInProject, upsertFeed } from './feedRepository.js';
+import { deleteFeed, findFeedByHash, getFeed, upsertFeed } from './feedRepository.js';
 
 const DAYS_BACK = 90;
 const DAYS_AHEAD = 365;
 
 const NOT_FOUND = { status: 404 as const, error: 'Kalender nicht gefunden' };
-const NO_PROJECT_YET = {
-  status: 400 as const,
-  error: 'Projektkalender lassen sich noch nicht ausgeben',
-};
 const INCOMPLETE = {
   status: 503 as const,
   error: 'Der Kalender ist gerade nicht vollständig lesbar',
@@ -38,28 +36,31 @@ const baseUrl = (value: string | undefined) => (value ?? '').replace(/\/$/, '');
 const feedUrl = (token: string) =>
   `${baseUrl(env.BASE_URL) || 'http://localhost:3001'}/api/calendar/feed/${token}.ics`;
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
-const groupIdOf = (calendar: string) => (calendar === 'mine' ? null : calendar);
 
-/** Why this person cannot have this calendar handed out, or null. */
-async function refusal(userId: string, groupId: string | null) {
-  if (groupId === null) return null;
-  if (!(await isInProject(userId, groupId))) return NOT_FOUND;
-  // To come with loadProjectCalendarView.
-  return NO_PROJECT_YET;
+/** null is „Mein Kalender“, undefined a project nobody has: never to be confused. */
+async function groupIdOf(calendar: string): Promise<string | null | undefined> {
+  if (calendar === 'mine') return null;
+  return (await resolveGroupId(calendar)) ?? undefined;
 }
 
+/** `groupId` null is „Mein Kalender“. */
 async function render(
   userId: string,
+  groupId: string | null,
   sources: readonly CalendarFeedSource[],
   now: Date
-): Promise<{ ics: string } | typeof INCOMPLETE> {
+): Promise<{ ics: string } | typeof NOT_FOUND | typeof INCOMPLETE> {
   const today = berlinDay(now);
-  const view = await loadCalendarView({
+  const range = {
     userId,
     from: shiftDay(today, -DAYS_BACK),
     to: shiftDay(today, DAYS_AHEAD + 1),
-    external: false,
-  });
+  };
+  const view =
+    groupId === null
+      ? await loadCalendarView({ ...range, external: false })
+      : await loadProjectCalendarView({ ...range, groupId });
+  if (!view) return NOT_FOUND;
   if (sources.some((source) => view.unavailable.includes(source))) return INCOMPLETE;
   const wanted = new Set<string>(sources);
   return {
@@ -80,17 +81,18 @@ export async function buildCalendarFile(
   sources: readonly CalendarFeedSource[] = calendarFeedSourceSchema.options,
   now = new Date()
 ) {
-  return (await refusal(userId, groupIdOf(calendar))) ?? render(userId, sources, now);
+  const groupId = await groupIdOf(calendar);
+  return groupId === undefined ? NOT_FOUND : render(userId, groupId, sources, now);
 }
 
 export async function createFeed(
   userId: string,
   calendar: string,
   sources: CalendarFeedSource[]
-): Promise<CalendarFeed | typeof NOT_FOUND | typeof NO_PROJECT_YET> {
-  const groupId = groupIdOf(calendar);
-  const refused = await refusal(userId, groupId);
-  if (refused) return refused;
+): Promise<CalendarFeed | typeof NOT_FOUND> {
+  const groupId = await groupIdOf(calendar);
+  if (groupId === undefined) return NOT_FOUND;
+  if (groupId !== null && !(await isInProject(userId, groupId))) return NOT_FOUND;
   const token = randomBytes(32).toString('base64url');
   const chosen = calendarFeedSourceSchema.options.filter((source) => sources.includes(source));
   await upsertFeed(
@@ -101,14 +103,17 @@ export async function createFeed(
 }
 
 export async function findFeed(userId: string, calendar: string): Promise<CalendarFeed | null> {
-  const feed = await getFeed({ userId, groupId: groupIdOf(calendar) });
+  const groupId = await groupIdOf(calendar);
+  if (groupId === undefined) return null;
+  const feed = await getFeed({ userId, groupId });
   return feed
     ? { url: feedUrl(decryptCredential(feed.token_encrypted)), sources: feed.sources }
     : null;
 }
 
 export async function removeFeed(userId: string, calendar: string): Promise<void> {
-  await deleteFeed({ userId, groupId: groupIdOf(calendar) });
+  const groupId = await groupIdOf(calendar);
+  if (groupId !== undefined) await deleteFeed({ userId, groupId });
 }
 
 /** The feed behind a token; access is checked anew on every request. */
@@ -118,9 +123,5 @@ export async function readFeed(
 ): Promise<{ ics: string } | typeof NOT_FOUND | typeof INCOMPLETE> {
   const feed = await findFeedByHash(hashToken(token));
   if (!feed || !profileMayUseMeetings({ is_admin: feed.is_admin ?? false })) return NOT_FOUND;
-  if (feed.group_id !== null) {
-    // No link of a project can be created yet, so none is served either.
-    return (await isInProject(feed.user_id, feed.group_id)) ? INCOMPLETE : NOT_FOUND;
-  }
-  return render(feed.user_id, feed.sources, now);
+  return render(feed.user_id, feed.group_id, feed.sources, now);
 }

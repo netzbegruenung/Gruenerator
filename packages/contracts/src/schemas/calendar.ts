@@ -50,8 +50,8 @@ export type CalendarEntry = z.infer<typeof calendarEntrySchema>;
 export const calendarFeedSourceSchema = z.enum(['recording', 'poll', 'card']);
 export type CalendarFeedSource = z.infer<typeof calendarFeedSourceSchema>;
 
-/** `mine` is „Mein Kalender“, anything else the id of a project. */
-export const calendarRefSchema = z.union([z.literal('mine'), z.uuid()]);
+/** `mine` is „Mein Kalender“, anything else a project's slug or uuid. */
+export const calendarRefSchema = z.string().min(1).max(200);
 
 const feedSourcesSchema = z
   .array(calendarFeedSourceSchema)
@@ -106,6 +106,8 @@ export const calendarSubscriptionCreateSchema = z.discriminatedUnion('kind', [
 export type CalendarSubscriptionCreate = z.infer<typeof calendarSubscriptionCreateSchema>;
 
 export const calendarSubscriptionRenameSchema = z.object({ name: calendarNameSchema });
+
+export const calendarErrorSchema = z.object({ error: z.string() });
 
 export const calendarViewSchema = z.object({
   entries: z.array(calendarEntrySchema),

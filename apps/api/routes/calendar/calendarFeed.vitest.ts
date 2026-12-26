@@ -12,20 +12,23 @@ const repo = vi.hoisted(() => ({
   getFeed: vi.fn(),
   upsertFeed: vi.fn(),
   deleteFeed: vi.fn(),
-  isInProject: vi.fn(),
 }));
+const project = vi.hoisted(() => ({ isInProject: vi.fn(), loadProjectCalendarView: vi.fn() }));
+const resolveGroupId = vi.hoisted(() => vi.fn());
 const loadCalendarView = vi.hoisted(() => vi.fn());
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
 vi.mock('../../services/calendar/ics/feedRepository.js', () => repo);
 vi.mock('../../services/calendar/calendarView.js', () => ({ loadCalendarView }));
+vi.mock('../../services/calendar/projectCalendarView.js', () => project);
+vi.mock('../../services/groups/resolveGroupId.js', () => ({ resolveGroupId }));
 vi.mock('../../config/env.js', () => ({
   env: { BASE_URL: 'https://gruenerator.eu/', SESSION_SECRET: 'test' },
 }));
 vi.mock('../../utils/logger.js', () => ({ createLogger: () => log }));
 
 const { calendarFeedRouter } = await import('./calendarFeedRouter.js');
-const { buildCalendarFile, createFeed, findFeed } =
+const { buildCalendarFile, createFeed, findFeed, removeFeed } =
   await import('../../services/calendar/ics/calendarFeed.js');
 
 const app = express().use('/api/calendar/feed', calendarFeedRouter, (_req, res) => {
@@ -77,7 +80,9 @@ const feed = (over = {}) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   repo.findFeedByHash.mockResolvedValue(feed());
-  repo.isInProject.mockResolvedValue(true);
+  project.isInProject.mockResolvedValue(true);
+  project.loadProjectCalendarView.mockResolvedValue(view());
+  resolveGroupId.mockImplementation(async (ref: string) => (ref === 'weg' ? null : 'g1'));
   loadCalendarView.mockResolvedValue(view());
 });
 
@@ -110,9 +115,20 @@ describe('GET /api/calendar/feed/<token>.ics', () => {
     expect(loadCalendarView).not.toHaveBeenCalled();
   });
 
+  it('serves a project calendar from the project view only', async () => {
+    repo.findFeedByHash.mockResolvedValue(feed({ group_id: 'g1' }));
+    expect((await get()).status).toBe(200);
+    expect(project.loadProjectCalendarView).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'u1', groupId: 'g1' })
+    );
+    expect(loadCalendarView).not.toHaveBeenCalled();
+    project.loadProjectCalendarView.mockResolvedValue(view(['card']));
+    expect((await get()).status).toBe(503);
+  });
+
   it('answers 404 after leaving the project', async () => {
     repo.findFeedByHash.mockResolvedValue(feed({ group_id: 'g1' }));
-    repo.isInProject.mockResolvedValue(false);
+    project.loadProjectCalendarView.mockResolvedValue(null);
     expect((await get()).status).toBe(404);
   });
 
@@ -154,11 +170,21 @@ describe('managing the link', () => {
     expect(await findFeed('u1', 'mine')).toEqual(created);
   });
 
-  it('refuses project calendars for now', async () => {
-    expect(await createFeed('u1', 'g1', ['poll'])).toMatchObject({ status: 400 });
-    expect(await buildCalendarFile('u1', 'g1')).toMatchObject({ status: 400 });
-    repo.isInProject.mockResolvedValue(false);
+  it('takes a project by slug and only from its members', async () => {
+    expect(await createFeed('u1', 'fraktion-Ab3xK9', ['poll'])).toHaveProperty('url');
+    expect(repo.upsertFeed.mock.calls[0][0]).toEqual({ userId: 'u1', groupId: 'g1' });
+    project.isInProject.mockResolvedValue(false);
     expect(await createFeed('u1', 'g1', ['poll'])).toMatchObject({ status: 404 });
+    expect(repo.upsertFeed).toHaveBeenCalledOnce();
+  });
+
+  it('never takes an unknown project for the own calendar', async () => {
+    expect(await createFeed('u1', 'weg', ['poll'])).toMatchObject({ status: 404 });
+    expect(await buildCalendarFile('u1', 'weg')).toMatchObject({ status: 404 });
+    expect(await findFeed('u1', 'weg')).toBeNull();
+    await removeFeed('u1', 'weg');
+    expect(repo.deleteFeed).not.toHaveBeenCalled();
     expect(repo.upsertFeed).not.toHaveBeenCalled();
+    expect(loadCalendarView).not.toHaveBeenCalled();
   });
 });

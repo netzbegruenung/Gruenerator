@@ -154,6 +154,12 @@ export const UI_TOOL_NAMES = z.enum([
   'terminumfrage_teilen',
   'terminumfrage_festlegen',
   'terminumfrage_loeschen',
+  // Kalender und Meetings und der Lader ihrer Gruppe.
+  'meetings_werkzeuge_laden',
+  'kalender_lesen',
+  'meetings_lesen',
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
   // Sites (eigene Websites) und der Lader ihrer Gruppe.
   'sites_werkzeuge_laden',
   'sites_lesen',
@@ -1597,6 +1603,26 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   terminumfrage_loeschen: entry('terminumfrage_loeschen', 'text-note', (_a, r) => ({
     kind: 'text-note',
     text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage gelöscht',
+  })),
+  meetings_werkzeuge_laden: entry('meetings_werkzeuge_laden', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Kalender und Meetings freigeschaltet',
+  })),
+  kalender_lesen: entry('kalender_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Kalender gelesen',
+  })),
+  meetings_lesen: entry('meetings_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Meeting gelesen',
+  })),
+  meeting_aufgaben_uebernehmen: entry('meeting_aufgaben_uebernehmen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Aufgaben übernommen',
+  })),
+  meeting_teilen: entry('meeting_teilen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Meeting geteilt',
   })),
   sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',

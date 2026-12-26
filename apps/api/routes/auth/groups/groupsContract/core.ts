@@ -7,7 +7,6 @@
 import crypto from 'crypto';
 
 import { groupsContract } from '@gruenerator/contracts';
-import { extractSlugSuffix } from '@gruenerator/shared/utils';
 
 import { PRIMARY_URL } from '../../../../config/domains.js';
 import { getPostgresInstance } from '../../../../database/services/PostgresService.js';
@@ -28,6 +27,7 @@ import {
 import { trashGroup } from '../../../../services/groups/groupTrash.js';
 import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
 import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
+import { resolveGroupId } from '../../../../services/groups/resolveGroupId.js';
 import { SYSTEM_GROUP_FORBIDDEN } from '../../../../services/groups/systemGroup.js';
 import { forgetProjectMemories } from '../../../../services/memory/index.js';
 import {
@@ -93,8 +93,6 @@ async function writeGroupEmailSetting(
     };
   }
 }
-
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const coreRoutes = {
   listUserGroups: s.route(groupsContract.listUserGroups, async (args) => {
@@ -202,36 +200,16 @@ export const coreRoutes = {
 
   resolveGroup: s.route(groupsContract.resolveGroup, async (args) => {
     try {
-      const input = args.params.slugOrId;
-      const postgres = getPostgresInstance();
-      await postgres.ensureInitialized();
+      const id = await resolveGroupId(args.params.slugOrId);
 
-      const suffix = extractSlugSuffix(input);
-      // Without a suffix the input can only be a raw UUID; reject anything else
-      // before the query, where a non-UUID would crash the id cast.
-      if (!suffix && !UUID_RE.test(input)) {
+      if (!id) {
         return {
           status: 404 as const,
           body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
 
-      const row = (await postgres.queryOne(
-        suffix
-          ? 'SELECT id FROM groups WHERE slug_suffix = $1 AND deleted_at IS NULL'
-          : 'SELECT id FROM groups WHERE id = $1 AND deleted_at IS NULL',
-        [suffix ?? input],
-        { table: 'groups' }
-      )) as { id: string } | null;
-
-      if (!row) {
-        return {
-          status: 404 as const,
-          body: { success: false as const, message: 'Projekt nicht gefunden.' },
-        };
-      }
-
-      return { status: 200 as const, body: { success: true as const, id: row.id } };
+      return { status: 200 as const, body: { success: true as const, id } };
     } catch (error) {
       log.error('[groupsContract.resolveGroup] Error:', error);
       return {

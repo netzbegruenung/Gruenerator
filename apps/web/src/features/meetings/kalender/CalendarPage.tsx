@@ -19,7 +19,7 @@ import { useNewEntry } from '../useNewEntry';
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
 import { CalendarSurface } from './CalendarSurface';
 import { berlinDay, loadCalendar } from './loadCalendar';
-import { SOURCES } from './sources';
+import { listedSources, SOURCES } from './sources';
 
 /** What the address calls the views. */
 const VIEW_BY_NAME: Record<string, string> = {
@@ -28,9 +28,6 @@ const VIEW_BY_NAME: Record<string, string> = {
   monat: 'dayGridMonth',
   liste: 'listWeek',
 };
-
-const OWN_SOURCES = ['recording', 'poll', 'card'] as const;
-const CONNECTED_SOURCES = ['google-calendar', 'microsoft-calendar'] as const;
 
 /** The day of the mini month is one of the browser, the calendar's is `YYYY-MM-DD`. */
 const toLocalDate = (day: string) => new Date(`${day}T00:00`);
@@ -45,16 +42,13 @@ function calendarGroups(
     const isUnreadable = view?.unavailable.includes(source) ?? false;
     return { id: source, name: filterLabel, Icon, color, isUnreadable };
   };
-  // One that cannot be read may well be connected, so it stays in the list.
-  const connected = CONNECTED_SOURCES.filter(
-    (source) => known?.includes(source) || view?.unavailable.includes(source)
-  ).map(calendar);
+  const { own, external } = listedSources(view, known);
   return [
-    { label: 'Meine Kalender', calendars: OWN_SOURCES.map(calendar) },
+    { label: 'Meine Kalender', calendars: own.map(calendar) },
     {
       label: 'Verbundene Kalender',
-      calendars: connected,
-      note: (view || known) && connected.length === 0 && (
+      calendars: external.map(calendar),
+      note: (view || known) && external.length === 0 && (
         <WidgetNote>
           {known ? (
             <Link to="/settings/konnektoren" className="text-foreground underline">

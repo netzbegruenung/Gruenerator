@@ -64,7 +64,11 @@ interface Built {
 
 function build(
   scopes: string[],
-  extra: { sitesEntitled?: boolean; schedulePollsEntitled?: boolean } = {}
+  extra: {
+    sitesEntitled?: boolean;
+    schedulePollsEntitled?: boolean;
+    meetingsEntitled?: boolean;
+  } = {}
 ): Built {
   const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
   const spies = [
@@ -148,6 +152,24 @@ describe('Terminumfragen tools', () => {
     expect(names(['content:read'], true)).toEqual(['terminumfragen_lesen']);
     expect(names(['content:read', 'content:write'], true)).not.toContain('terminumfrage_teilen');
     expect(names(['content:read', 'content:write', 'groups:write'], true)).toHaveLength(7);
+  });
+});
+
+describe('Meeting and calendar tools', () => {
+  const MEETING_TOOLS = [
+    'kalender_lesen',
+    'meetings_lesen',
+    'meeting_aufgaben_uebernehmen',
+    'meeting_teilen',
+  ];
+  const names = (scopes: string[], meetingsEntitled: boolean) =>
+    [...build(scopes, { meetingsEntitled }).tools.keys()].filter((n) => MEETING_TOOLS.includes(n));
+
+  it('lists them only for accounts that may use meetings, by scope', () => {
+    expect(names(['content:read', 'content:write', 'groups:write'], false)).toEqual([]);
+    expect(names(['content:read'], true)).toEqual(['kalender_lesen', 'meetings_lesen']);
+    expect(names(['content:read', 'content:write'], true)).toEqual(MEETING_TOOLS.slice(0, 3));
+    expect(names(['content:read', 'content:write', 'groups:write'], true)).toEqual(MEETING_TOOLS);
   });
 });
 
@@ -298,7 +320,7 @@ describe('connector directory criteria', () => {
   ]);
 
   it('gives every tool a title, both hints and a short name', () => {
-    const built = build(ALL_SCOPES);
+    const built = build(ALL_SCOPES, { meetingsEntitled: true });
     expect(built.tools.size).toBeGreaterThan(20);
     for (const [name, { config }] of built.tools) {
       expect(name.length, name).toBeLessThanOrEqual(64);

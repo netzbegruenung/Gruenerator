@@ -42,6 +42,7 @@ vi.mock('../../../config/env.js', async (original) => {
 
 const subscriptions = await import('./subscriptionRepository.js');
 const feeds = await import('./feedRepository.js');
+const { isInProject } = await import('../projectCalendarView.js');
 
 const [OWNER, FRIEND] = [randomUUID(), randomUUID()];
 const PROJECT = randomUUID();
@@ -132,10 +133,10 @@ describe.skipIf(!url)('calendar store', () => {
   });
 
   it('knows who is in a project', async () => {
-    expect(await feeds.isInProject(FRIEND, PROJECT)).toBe(true);
-    expect(await feeds.isInProject(OWNER, PROJECT)).toBe(false);
+    expect(await isInProject(FRIEND, PROJECT)).toBe(true);
+    expect(await isInProject(OWNER, PROJECT)).toBe(false);
     await query('UPDATE group_memberships SET is_active = FALSE WHERE user_id = $1', [FRIEND]);
-    expect(await feeds.isInProject(FRIEND, PROJECT)).toBe(false);
+    expect(await isInProject(FRIEND, PROJECT)).toBe(false);
   });
 
   it('goes with the account', async () => {

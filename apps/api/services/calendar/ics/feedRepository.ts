@@ -1,7 +1,6 @@
 /** SQL of the subscription links. The token is looked up by hash and kept encrypted. */
 import { type CalendarFeedRow } from '../../../database/schema/index.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { activeProjectsSql } from '../../meetings/meetingAccess.js';
 
 /** `groupId` null is „Mein Kalender“. */
 type Owner = { userId: string; groupId: string | null };
@@ -52,12 +51,4 @@ export async function findFeedByHash(tokenHash: string): Promise<FeedWithAccount
     [tokenHash]
   );
   return (rows[0] as FeedWithAccount | undefined) ?? null;
-}
-
-export async function isInProject(userId: string, groupId: string): Promise<boolean> {
-  const rows = await getPostgresInstance().query(
-    `SELECT 1 FROM (${activeProjectsSql('$1')}) projects WHERE projects.group_id = $2`,
-    [userId, groupId]
-  );
-  return rows.length > 0;
 }

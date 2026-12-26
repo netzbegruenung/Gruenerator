@@ -6,6 +6,7 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
 import {
+  calendarErrorSchema,
   calendarFeedCreateSchema,
   calendarFeedQuerySchema,
   calendarFeedSchema,
@@ -19,7 +20,6 @@ import {
 
 const c = initContract();
 
-const error = z.object({ error: z.string() });
 const done = z.object({ success: z.literal(true) });
 const byId = z.object({ id: z.string() });
 
@@ -39,8 +39,8 @@ export const calendarContract = c.router(
         body: calendarSubscriptionCreateSchema,
         responses: {
           201: calendarSubscriptionSchema.omit({ status: true }),
-          400: error,
-          409: error,
+          400: calendarErrorSchema,
+          409: calendarErrorSchema,
         },
         summary: 'Subscribe to a calendar by link or import an .ics file',
       },
@@ -49,14 +49,14 @@ export const calendarContract = c.router(
         path: '/api/calendar/subscriptions/:id',
         pathParams: byId,
         body: calendarSubscriptionRenameSchema,
-        responses: { 200: done, 404: error },
+        responses: { 200: done, 404: calendarErrorSchema },
       },
       remove: {
         method: 'DELETE',
         path: '/api/calendar/subscriptions/:id',
         pathParams: byId,
         body: c.noBody(),
-        responses: { 200: done, 404: error },
+        responses: { 200: done, 404: calendarErrorSchema },
       },
     }),
     file: {
@@ -65,9 +65,8 @@ export const calendarContract = c.router(
       query: calendarFileQuerySchema,
       responses: {
         200: c.otherResponse({ contentType: 'text/calendar', body: z.string() }),
-        400: error,
-        404: error,
-        503: error,
+        404: calendarErrorSchema,
+        503: calendarErrorSchema,
       },
       summary: 'A calendar as an .ics file',
     },
@@ -83,7 +82,7 @@ export const calendarContract = c.router(
         method: 'POST',
         path: '/api/calendar/feed',
         body: calendarFeedCreateSchema,
-        responses: { 201: calendarFeedSchema, 400: error, 404: error },
+        responses: { 201: calendarFeedSchema, 404: calendarErrorSchema },
         summary: 'Create a subscription link; an existing one stops working',
       },
       remove: {
@@ -95,6 +94,15 @@ export const calendarContract = c.router(
         summary: 'Turn the subscription link off',
       },
     }),
+    /** `groupId` is the project's slug or uuid. */
+    project: {
+      method: 'GET',
+      path: '/api/calendar/projects/:groupId',
+      pathParams: z.object({ groupId: z.string().min(1).max(200) }),
+      query: calendarRangeSchema,
+      responses: { 200: calendarViewSchema, 404: calendarErrorSchema },
+      summary: 'What the members of a project share in its calendar',
+    },
   },
   { pathPrefix: '' }
 );

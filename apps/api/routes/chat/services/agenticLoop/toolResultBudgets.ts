@@ -21,6 +21,7 @@ import { MAX_TOOL_RESULT_CHARS as USER_MCP_RESULT_CHARS } from '../../../../serv
 import { ANTRAGSGRUEN_READ_CHARS } from '../../agents/antragsgruenSiteTools.js';
 import { READ_CAP } from '../../agents/documentLoopTools.js';
 import { MODEL_RESULT_MAX_CHARS } from '../../agents/managedMcpCatalog.js';
+import { TRANSCRIPT_CHARS } from '../../agents/meetingTools.js';
 import { ARTIFACT_READ_CHARS } from '../../agents/personalDataTools.js';
 
 import { type ToolLabel } from './types.js';
@@ -56,11 +57,14 @@ export const OWN_CAP_TOOLS: Readonly<Record<string, number>> = {
   read_document: READ_CAP,
   read_artifact: ARTIFACT_READ_CHARS,
   antragsgruen_seite_lesen: ANTRAGSGRUEN_READ_CHARS,
+  meetings_lesen: TRANSCRIPT_CHARS,
 };
 
 /** Lesewerkzeuge ohne Zeichenkappe, siehe {@link UNCAPPED_READ_BUDGET}. */
 export const UNCAPPED_READ_TOOLS: readonly string[] = [
   'read_sheet',
+  // Höchstens 42 Tage, nicht in Zeichen begrenzt.
+  'kalender_lesen',
   'read_presentation',
   'read_explainable',
   'read_sharepic',

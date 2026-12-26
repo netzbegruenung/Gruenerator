@@ -8,7 +8,7 @@ import {
 } from '@fullcalendar/react';
 import deLocale from '@fullcalendar/react/locales/de';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
-import { Button, cn, WidgetNote } from '@gruenerator/ui';
+import { Button, cn, useAnnouncement, WidgetNote } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -18,17 +18,19 @@ import { quietButton } from '../components/buttons';
 import { useCalendarStore } from './calendarStore';
 import { EventCalendar } from './event-calendar';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
-import { SOURCES } from './sources';
+import { listedSources, SOURCES } from './sources';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
 const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'listWeek'];
 const LOCALES = [deLocale];
-// A number lets the rows grow instead of hiding every entry of a low row.
-const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 } };
 // „KW 52“; the default of the month view is „KW52“.
 const WEEK_NUMBER = { week: 'short' } as const;
-/** Sources of the app itself; the external ones are only there while connected. */
-const OWN_SOURCES = ['recording', 'poll', 'card'] as const;
+// On a phone the whole time stands above the title, which may take two lines.
+const VIEW_OPTIONS_LIST = {
+  listItemEventInnerClass: 'gap-2 text-sm max-md:flex-wrap max-md:gap-y-0.5',
+};
+// A number lets the rows grow instead of hiding every entry of a low row.
+const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIST };
 
 function toEvent(entry: CalendarEntry): EventInput {
   const { id, title, start, end, allDay, path, source } = entry;
@@ -45,14 +47,21 @@ function toEvent(entry: CalendarEntry): EventInput {
   };
 }
 
-function eventContent({ event, timeText, timeClass, titleClass }: EventDisplayInfo) {
+function eventContent({ event, timeText, timeClass, titleClass, view }: EventDisplayInfo) {
+  const isList = view.type.startsWith('list');
   const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
   return (
     <>
-      {timeText && <div className={timeClass}>{timeText}</div>}
+      {timeText && (
+        <div className={cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')}>{timeText}</div>
+      )}
       {/* Cut with an ellipsis; the whole title stays in the tooltip and for screen readers. */}
       <div
-        className={cn(titleClass, 'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap')}
+        className={cn(
+          titleClass,
+          'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
+          isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
+        )}
         title={event.title}
       >
         <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
@@ -156,10 +165,15 @@ export function CalendarSurface({
   const problems = shown.isError
     ? ['Der Kalender konnte nicht geladen werden.']
     : (view?.unavailable ?? []).map((source) => SOURCES[source].unavailable);
-  // Never „no appointments“ while something is left out: hidden here, or not readable.
-  const isAllHidden = [...OWN_SOURCES, ...(connected ?? [])].every((id) => hidden.includes(id));
+  // „All“ only about exactly what the sidebar lists, and only once it is known what that is.
+  const listed = listedSources(view ?? null, connected);
+  const isAllHidden =
+    connected !== null && [...listed.own, ...listed.external].every((id) => hidden.includes(id));
+  const hiddenNote = isAllHidden ? 'Alle Kalender sind ausgeblendet.' : '';
+  useAnnouncement(hiddenNote);
+  // Never „no appointments“ while something is left out: hidden, or not readable.
   const emptyText = isAllHidden
-    ? 'Alle Kalender sind ausgeblendet.'
+    ? ''
     : view
       ? view.unavailable.length === 0
         ? 'Keine Termine in diesem Zeitraum'
@@ -186,6 +200,11 @@ export function CalendarSurface({
           <Button variant="brand-outline" className={quietButton} onClick={retry}>
             Nochmal versuchen
           </Button>
+        </div>
+      )}
+      {hiddenNote && (
+        <div className="mb-4">
+          <WidgetNote>{hiddenNote}</WidgetNote>
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">

@@ -1,4 +1,4 @@
-import { type CalendarSource } from '@gruenerator/contracts';
+import { type CalendarSource, type CalendarView } from '@gruenerator/contracts';
 import { type ComponentType } from 'react';
 import {
   PiCalendarCheck,
@@ -55,3 +55,21 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     unavailable: 'Outlook ist gerade nicht lesbar. Termine von dort fehlen.',
   },
 };
+
+const OWN_SOURCES: CalendarSource[] = ['recording', 'poll', 'card'];
+const CONNECTED_SOURCES: CalendarSource[] = ['google-calendar', 'microsoft-calendar'];
+
+/** The calendars the sidebar lists, the own and the connected ones. */
+export function listedSources(
+  view: CalendarView | null,
+  connected: CalendarView['connected']
+): { own: CalendarSource[]; external: CalendarSource[] } {
+  return {
+    own: OWN_SOURCES,
+    // One that cannot be read may well be connected, so it stays in the list.
+    external: CONNECTED_SOURCES.filter(
+      (source) =>
+        connected?.some((provider) => provider === source) || view?.unavailable.includes(source)
+    ),
+  };
+}

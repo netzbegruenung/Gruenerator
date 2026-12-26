@@ -329,6 +329,15 @@ export const DEFERRABLE_GROUPS = [
       'Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, mit dem eigenen Google- oder Outlook-Kalender abgleichen, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage („Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
   },
   {
+    // Kalender und Meetings, nur mit `meetingsEntitled` montiert.
+    id: 'meetings',
+    loaderTool: 'meetings_werkzeuge_laden',
+    tools: ['kalender_lesen', 'meetings_lesen', 'meeting_aufgaben_uebernehmen', 'meeting_teilen'],
+    hint: /\b(?:termin)?kalender\b|\bmeetings?\b|\/meetings\//i,
+    loaderDescription:
+      'Schaltet Kalender und Meetings der Person frei: Termine eines Zeitraums lesen, aufgenommene Meetings lesen (Zusammenfassung, Beschlüsse, Aufgaben, Transkript), Aufgaben auf ein Board übernehmen, ein Meeting teilen.\n\nNUTZE WENN es darum geht, was ansteht, wann die Person Zeit hat oder was in einem Meeting besprochen wurde. NICHT um einen gemeinsamen Termin zu finden (dafür terminumfragen_werkzeuge_laden).',
+  },
+  {
     // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und
     // auch dann für die meisten Turns ohne Belang.
     id: 'sites',
