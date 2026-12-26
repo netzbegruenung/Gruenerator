@@ -43,6 +43,8 @@ export const calendarEntrySchema = z.object({
 });
 export type CalendarEntry = z.infer<typeof calendarEntrySchema>;
 
+export const calendarErrorSchema = z.object({ error: z.string() });
+
 export const calendarViewSchema = z.object({
   entries: z.array(calendarEntrySchema),
   /** Sources that are missing or incomplete. Never to be read as „nothing there“. */

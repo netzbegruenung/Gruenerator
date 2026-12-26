@@ -504,6 +504,8 @@ export { mapRawCitationsToChat, resolveCitations } from './lib/citationUtils';
 // SSE Parsing
 export { parseSSELine, type SSECurrentEvent, type SSEParseResult } from './lib/sseParser';
 
+export { PRIVATE_CONTENT_SHARE_NOTICE } from './lib/shareThreadNotice';
+
 // URL Utilities
 export { domainHue, domainInitial, extractDomain, getHostname } from './lib/urlUtils';
 

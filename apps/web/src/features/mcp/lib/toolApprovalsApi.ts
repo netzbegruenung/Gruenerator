@@ -53,6 +53,8 @@ const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/terminumfrage_teilen': 'Terminumfragen in Projekte teilen',
   'internal/terminumfrage_festlegen': 'Termine von Terminumfragen festlegen',
   'internal/terminumfrage_loeschen': 'Terminumfragen löschen',
+  'internal/meeting_aufgaben_uebernehmen': 'Aufgaben aus Meetings übernehmen',
+  'internal/meeting_teilen': 'Meetings teilen',
   'internal/site_veroeffentlichen': 'Websites veröffentlichen',
   'internal/site_neu_aufbauen': 'Startseiten von Websites neu aufbauen',
   'internal/blog_artikel_veroeffentlichen': 'Blog-Artikel veröffentlichen',

@@ -126,6 +126,29 @@ export async function listMeetingsBetween(
   return rows.map(toListItem);
 }
 
+/**
+ * The ready meetings shared with a project that overlap `[start, end)`. The
+ * caller has checked that the person is in the project.
+ */
+export async function listProjectMeetingsBetween(
+  groupId: string,
+  start: Date,
+  end: Date
+): Promise<MeetingListItem[]> {
+  const rows = await getPostgresInstance().query<ListRow>(
+    `SELECT ${LIST_COLUMNS}, FALSE AS is_owner
+       FROM meetings m
+      WHERE m.deleted_at IS NULL AND m.status = 'ready'
+        AND EXISTS (SELECT 1 FROM meeting_shares s WHERE s.meeting_id = m.id AND s.group_id = $1)
+        AND m.started_at < $3
+        AND (m.started_at >= $2
+             OR m.started_at + make_interval(secs => COALESCE(m.duration_seconds, $4)) > $2)
+      ORDER BY m.started_at, m.id`,
+    [groupId, start.toISOString(), end.toISOString(), ASSUMED_DURATION_SECONDS]
+  );
+  return rows.map(toListItem);
+}
+
 /** `ref` is the slug suffix or the raw uuid. */
 export async function getMeeting(
   ref: string,

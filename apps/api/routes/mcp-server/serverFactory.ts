@@ -75,6 +75,7 @@ import {
   shareNotebookMcp,
   shareUserAgentMcp,
 } from './mcpMutations.js';
+import { registerMeetingTools } from './meetingTools.js';
 import {
   buildCollectionCatalog,
   buildMethodDocument,
@@ -422,6 +423,8 @@ export interface McpServerBuildOptions {
   sitesEntitled?: boolean;
   /** May create Terminumfragen (`profileMayUseSchedulePolls`). */
   schedulePollsEntitled?: boolean;
+  /** May use meetings and the calendar (`profileMayUseMeetings`). */
+  meetingsEntitled?: boolean;
   /** Aus dem Profil (`profileMayUseChatbots`): sonst fehlen die `chatbot_*`-Werkzeuge. */
   chatbotsEntitled?: boolean;
   /** The live Express request — carries req.user. */
@@ -454,7 +457,7 @@ function mirrorTitleIntoAnnotations(server: McpServer): void {
 
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
   const { userId, scopes, apiKey, userLocale, sitesEntitled, chatbotsEntitled, req } = opts;
-  const { schedulePollsEntitled } = opts;
+  const { schedulePollsEntitled, meetingsEntitled } = opts;
   const has = (s: string) => scopes.has(s);
   const contentRead = has('content:read');
   const contentWrite = has('content:write');
@@ -1278,6 +1281,15 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     if (contentRead) registerWolkeTools(server, { userId, userLocale, write: contentWrite });
     if (schedulePollsEntitled === true) {
       registerSchedulePollTools(server, {
+        userId,
+        userLocale,
+        read: contentRead,
+        write: contentWrite,
+        share: has('groups:write'),
+      });
+    }
+    if (meetingsEntitled === true) {
+      registerMeetingTools(server, {
         userId,
         userLocale,
         read: contentRead,

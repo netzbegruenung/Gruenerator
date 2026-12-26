@@ -1859,6 +1859,9 @@ importers:
       jsdom:
         specifier: 31.0.1
         version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)
+      msw:
+        specifier: ^3.0.12
+        version: 3.0.12(@types/node@26.6.11)(graphql@16.14.2)(supports-color@11.0.0)(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.99.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
       pyodide:
         specifier: ^314.0.8
         version: 314.0.8
