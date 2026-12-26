@@ -711,11 +711,12 @@ const Datenschutz = () => {
         Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
         belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir dort nur
         angezeigt und nicht gespeichert. Bittest Du im Chat darum, eine Terminumfrage mit Deinem
-        Kalender abzugleichen, liest er die Tage der Umfrage. Das Ergebnis je Termin, mit Titel und
-        Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben liegen, verarbeitet
-        das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es bleibt im Chatverlauf
-        gespeichert, bis Du den Chat löschst. Der Zugriff ist rein lesend; der GRÜNERATOR legt keine
-        Termine an und ändert oder löscht keine.
+        Kalender abzugleichen, liest er den Zeitraum, in dem die Termine der Umfrage liegen,
+        einschließlich der Tage dazwischen und je eines Tages davor und danach. Das Ergebnis je
+        Termin, mit Titel und Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben
+        liegen, verarbeitet das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es
+        bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. Der Zugriff ist rein lesend; der
+        GRÜNERATOR legt keine Termine an und ändert oder löscht keine.
       </p>
       <p>
         <strong>Google Drive, Docs und Sheets:</strong> Der GRÜNERATOR liest nur die Dateien, die Du
