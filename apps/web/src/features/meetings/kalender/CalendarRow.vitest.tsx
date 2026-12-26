@@ -8,7 +8,14 @@ import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
 import MeetingsPage from '../MeetingsPage';
 
-import { project, projectApi, PROJECTS_API, projectsAre, projectView } from './testProjects';
+import {
+  PROJECTS_API,
+  calendarGet,
+  project,
+  projectApi,
+  projectView,
+  projectsAre,
+} from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -33,7 +40,7 @@ const view = (over: Partial<CalendarView> = {}): CalendarView => ({
   ...over,
 });
 
-const respond = (body: CalendarView) => server.use(http.get(API, () => HttpResponse.json(body)));
+const respond = (body: CalendarView) => server.use(calendarGet(API, () => HttpResponse.json(body)));
 
 /** Only the calendars are asked: every other request fails the run. */
 async function mount() {
@@ -61,7 +68,7 @@ describe('the tab „Kalender“', () => {
   it('lists the own calendar with a link and asks for today and the 30 days after', async () => {
     const asked: string[] = [];
     server.use(
-      http.get(API, ({ request }) => {
+      calendarGet(API, ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json(view());
       })
@@ -124,7 +131,7 @@ describe('the tab „Kalender“', () => {
   });
 
   it('says that the calendar could not be loaded', async () => {
-    server.use(http.get(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
+    server.use(calendarGet(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
     await mount();
 
     expect(await screen.findByText('Der Kalender konnte nicht geladen werden.')).toBeVisible();
@@ -163,13 +170,13 @@ describe('the calendars of the projects in the list', () => {
         project('Grünerator', { is_system: true }),
         project('Alt', { archived_at: '2026-01-01T00:00:00.000Z' })
       ),
-      http.get(projectApi('id-Klimaschutz'), ({ request }) => {
+      calendarGet(projectApi('id-Klimaschutz'), ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json(
           projectView([entry('Klimarunde', '2026-12-27T17:00:00.000Z', '2026-12-27T18:00:00.000Z')])
         );
       }),
-      http.get(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView([], ['card'])))
+      calendarGet(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView([], ['card'])))
     );
     await mount();
 
@@ -190,10 +197,10 @@ describe('the calendars of the projects in the list', () => {
     respond(view());
     server.use(
       projectsAre(project('Klimaschutz'), project('Ortsverband')),
-      http.get(projectApi('id-Klimaschutz'), () =>
+      calendarGet(projectApi('id-Klimaschutz'), () =>
         HttpResponse.json({ error: 'kaputt' }, { status: 500 })
       ),
-      http.get(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView()))
+      calendarGet(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView()))
     );
     await mount();
 
@@ -212,7 +219,7 @@ describe('the calendars of the projects in the list', () => {
     server.use(
       projectsAre(...names.map((name) => project(name))),
       ...names.map((name) =>
-        http.get(projectApi(`id-${name}`), async () => {
+        calendarGet(projectApi(`id-${name}`), async () => {
           running += 1;
           most = Math.max(most, running);
           await new Promise((resolve) => setTimeout(resolve, 20));

@@ -1,12 +1,12 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { WidgetPlacementContext } from '@gruenerator/ui';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../../../test-utils';
-import { projectApi, projectView } from '../../../../meetings/kalender/testProjects';
+import { calendarGet, projectApi, projectView } from '../../../../meetings/kalender/testProjects';
 
 import { ProjectCalendarCard } from './ProjectCalendarCard';
 
@@ -25,7 +25,7 @@ const entry = (title: string, start: string, end: string, allDay = false): Calen
 const at = (day: string, title: string) =>
   entry(title, `${day}T17:00:00.000Z`, `${day}T18:00:00.000Z`);
 
-const respond = (body: CalendarView) => server.use(http.get(API, () => HttpResponse.json(body)));
+const respond = (body: CalendarView) => server.use(calendarGet(API, () => HttpResponse.json(body)));
 
 const onOpen = vi.fn();
 
@@ -64,7 +64,7 @@ describe('the widget „Kalender“', () => {
   it('asks for today and six weeks and links the next five with day and time', async () => {
     const asked: string[] = [];
     server.use(
-      http.get(API, ({ request }) => {
+      calendarGet(API, ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json(projectView(SIX));
       })
@@ -81,7 +81,7 @@ describe('the widget „Kalender“', () => {
     expect(titles()).toEqual(
       ['klausur', 'fraktion', 'vorstand', 'vier', 'fuenf'].map((t) => `/termine/${t}`)
     );
-    expect(asked).toEqual(['?from=2026-12-26&to=2027-02-07']);
+    expect(asked).toEqual(['?from=2026-12-26&to=2027-02-06']);
 
     await user.click(screen.getByRole('button', { name: 'Kalender' }));
     expect(onOpen).toHaveBeenCalled();
@@ -107,7 +107,7 @@ describe('the widget „Kalender“', () => {
   });
 
   it('says that the calendar could not be loaded', async () => {
-    server.use(http.get(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
+    server.use(calendarGet(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
     mount();
 
     expect(await screen.findByText('Der Kalender konnte nicht geladen werden.')).toBeVisible();

@@ -1,7 +1,7 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,14 @@ import { axe, renderWithProviders, screen } from '../../../test-utils';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { project, PROJECTS_API, projectApi, projectsAre, projectView } from './testProjects';
+import {
+  PROJECTS_API,
+  calendarGet,
+  project,
+  projectApi,
+  projectView,
+  projectsAre,
+} from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -42,11 +49,11 @@ const ownView = (over: Partial<CalendarView> = {}): CalendarView => ({
   ...over,
 });
 
-const own = (body: CalendarView) => http.get(API, () => HttpResponse.json(body));
+const own = (body: CalendarView) => calendarGet(API, () => HttpResponse.json(body));
 const climate = (body: CalendarView) =>
-  http.get(projectApi('id-Klimaschutz'), () => HttpResponse.json(body));
+  calendarGet(projectApi('id-Klimaschutz'), () => HttpResponse.json(body));
 const broken = (url: string) =>
-  http.get(url, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
+  calendarGet(url, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
 
 const PROJECTS = [
   project('Ortsverband', { slug_suffix: 'Cd4yL8' }),
@@ -152,7 +159,9 @@ describe('the projects on „Mein Kalender“', () => {
     server.use(
       own(ownView({ entries: [] })),
       climate(projectView([CLIMATE_ONLY])),
-      http.get(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView([CLIMATE_ONLY])))
+      calendarGet(projectApi('id-Ortsverband'), () =>
+        HttpResponse.json(projectView([CLIMATE_ONLY]))
+      )
     );
     const { user } = await mount();
     await screen.findByRole('link', { name: /Klimarunde/ });
@@ -238,7 +247,7 @@ describe('the calendar of a project', () => {
   it('lists the calendars of the project only and asks for it alone', async () => {
     const asked: string[] = [];
     server.use(
-      http.get(projectApi('klimaschutz-Ab3xK9'), ({ request }) => {
+      calendarGet(projectApi('klimaschutz-Ab3xK9'), ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json(projectView([CLIMATE_ONLY]));
       })
@@ -255,7 +264,7 @@ describe('the calendar of a project', () => {
 
   it('hides a calendar here without hiding it on „Mein Kalender“', async () => {
     server.use(
-      http.get(projectApi('klimaschutz-Ab3xK9'), () =>
+      calendarGet(projectApi('klimaschutz-Ab3xK9'), () =>
         HttpResponse.json(projectView([CLIMATE_ONLY]))
       )
     );
@@ -272,7 +281,7 @@ describe('the calendar of a project', () => {
 
   it('says that there is no such project', async () => {
     server.use(
-      http.get(projectApi('klimaschutz-Ab3xK9'), () =>
+      calendarGet(projectApi('klimaschutz-Ab3xK9'), () =>
         HttpResponse.json({ error: 'Projekt nicht gefunden.' }, { status: 404 })
       )
     );
@@ -288,7 +297,7 @@ describe('the calendar of a project', () => {
 
   it('has no accessibility violations', async () => {
     server.use(
-      http.get(projectApi('klimaschutz-Ab3xK9'), () =>
+      calendarGet(projectApi('klimaschutz-Ab3xK9'), () =>
         HttpResponse.json(projectView([CLIMATE_ONLY], ['card']))
       )
     );

@@ -29,7 +29,7 @@ export function ProjectCalendarCard({ groupId, onOpen }: { groupId: string; onOp
   const placement = useContext(WidgetPlacementContext);
   const today = berlinDay(new Date());
   // `to` is the first day that is not part of the range.
-  const to = addDays(today, AHEAD_DAYS + 1);
+  const to = addDays(today, AHEAD_DAYS);
   const { data, isError, refetch } = useQuery({
     queryKey: ['calendar-project', groupId, today, to],
     queryFn: () => loadProjectCalendar(groupId, today, to),

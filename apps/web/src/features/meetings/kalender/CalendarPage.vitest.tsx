@@ -1,7 +1,7 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,7 @@ import { axe, renderWithProviders, screen } from '../../../test-utils';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { projectsAre } from './testProjects';
+import { calendarGet, projectsAre } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -56,7 +56,7 @@ const view = (over: Partial<CalendarView> = {}): CalendarView => ({
   ...over,
 });
 
-const respond = (body: CalendarView) => server.use(http.get(API, () => HttpResponse.json(body)));
+const respond = (body: CalendarView) => server.use(calendarGet(API, () => HttpResponse.json(body)));
 
 function Location() {
   const { pathname, search } = useLocation();
@@ -92,7 +92,7 @@ describe('CalendarPage', () => {
   it('shows every entry and links those the app can open', async () => {
     const asked: string[] = [];
     server.use(
-      http.get(API, ({ request }) => {
+      calendarGet(API, ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json(view());
       })
@@ -200,7 +200,7 @@ describe('CalendarPage', () => {
   it('asks once for all its calendars, and not again for a tick', async () => {
     let calls = 0;
     server.use(
-      http.get(API, () => {
+      calendarGet(API, () => {
         calls += 1;
         return HttpResponse.json(view());
       })
@@ -251,7 +251,7 @@ describe('CalendarPage', () => {
   ])('keeps the connected calendars while another range %s', async (_, answer) => {
     let calls = 0;
     server.use(
-      http.get(API, () => {
+      calendarGet(API, () => {
         calls += 1;
         return calls === 1 ? HttpResponse.json(view()) : answer();
       })
@@ -266,6 +266,18 @@ describe('CalendarPage', () => {
     expect(screen.getByRole('checkbox', { name: 'Google' })).toBeVisible();
   });
 
+  // August 2027 begins on a Sunday: its month is the longest range there is, six weeks.
+  it.each(['tag', 'woche', 'monat', 'liste'])(
+    'asks for a range the API answers in „%s“',
+    async (ansicht) => {
+      respond(view({ entries: [] }));
+      await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-08-10`);
+
+      expect(await screen.findByRole('checkbox', { name: 'Google' })).toBeVisible();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    }
+  );
+
   it('writes the week numbers of the month with a space', async () => {
     respond(view({ entries: [] }));
     await mount('/meetings/kalender/mein?ansicht=monat&datum=2027-01-12');
@@ -276,7 +288,7 @@ describe('CalendarPage', () => {
   it('says which calendar is unreadable and asks again', async () => {
     let calls = 0;
     server.use(
-      http.get(API, () => {
+      calendarGet(API, () => {
         calls += 1;
         return HttpResponse.json(
           view(calls === 1 ? { unavailable: ['microsoft-calendar'] } : { unavailable: [] })
@@ -294,7 +306,7 @@ describe('CalendarPage', () => {
   });
 
   it('says that the calendar could not be loaded, not that nothing is connected', async () => {
-    server.use(http.get(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
+    server.use(calendarGet(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
     await mount();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -354,7 +366,7 @@ describe('CalendarPage', () => {
   it('moves the calendar to the day chosen in the mini month', async () => {
     const asked: string[] = [];
     server.use(
-      http.get(API, ({ request }) => {
+      calendarGet(API, ({ request }) => {
         asked.push(new URL(request.url).search);
         return HttpResponse.json(view());
       })
@@ -455,7 +467,7 @@ describe('CalendarPage', () => {
         ],
       });
     server.use(
-      http.get(API, async ({ request }) => {
+      calendarGet(API, async ({ request }) => {
         const from = new URL(request.url).searchParams.get('from');
         if (from === '2027-01-18') {
           await held;
