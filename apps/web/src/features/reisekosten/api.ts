@@ -38,8 +38,9 @@ export const reisekostenKeys = {
   profil: ['reisekosten', 'profil'] as const,
 };
 
-export function useAbrechnungen() {
+export function useAbrechnungen(enabled = true) {
   return useQuery({
+    enabled,
     queryKey: reisekostenKeys.liste,
     queryFn: async () => {
       const res = await client().listAbrechnungen();

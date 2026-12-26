@@ -486,13 +486,23 @@ const TOOLS = [
   },
   {
     id: 'meetings',
-    title: 'Meetings',
+    title: 'Termine',
     path: '/meetings',
     icon: { navigation: 'meetings' },
     search: {
       id: 'tool-meetings',
-      subtitle: 'Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen',
-      keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
+      subtitle: 'Meetings aufnehmen, Termine finden und Reisekosten abrechnen',
+      keywords: [
+        'meeting',
+        'sitzung',
+        'aufnahme',
+        'aufnehmen',
+        'mitschrift',
+        'protokoll',
+        'reisekosten',
+        'fahrtkosten',
+        'abrechnung',
+      ],
     },
   },
   {

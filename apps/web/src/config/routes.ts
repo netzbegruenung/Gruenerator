@@ -1069,7 +1069,7 @@ const standardRoutes: RouteConfig[] = [
     component: ParteitagPage,
     layoutMode: 'default',
   },
-  { path: '/meetings', title: 'Meetings', component: MeetingsPage, layoutMode: 'sidebarOnly' },
+  { path: '/meetings', title: 'Termine', component: MeetingsPage, layoutMode: 'sidebarOnly' },
   // Literal segments before /meetings/:slug; a slug always ends in its suffix.
   {
     path: '/meetings/aufnahmen',
@@ -1092,6 +1092,12 @@ const standardRoutes: RouteConfig[] = [
   {
     path: '/meetings/termine',
     title: 'Terminumfragen',
+    component: MeetingsPage,
+    layoutMode: 'sidebarOnly',
+  },
+  {
+    path: '/meetings/reisekosten',
+    title: 'Reisekosten',
     component: MeetingsPage,
     layoutMode: 'sidebarOnly',
   },
