@@ -417,6 +417,42 @@ describe('the loading of several calendars', () => {
     await waitFor(() => expect(calls()).toBe(5));
   });
 
+  it('asks a ticked project for the next week too', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    const asked: string[] = [];
+    server.use(
+      own(ownView({ entries: [] })),
+      calendarGet(projectApi('id-Klimaschutz'), ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(projectView([CLIMATE_ONLY]));
+      })
+    );
+    const { user } = await mount();
+    await screen.findByRole('link', { name: /Klimarunde/ });
+
+    await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+
+    await waitFor(() =>
+      expect(asked).toEqual(['?from=2027-01-11&to=2027-01-18', '?from=2027-01-18&to=2027-01-25'])
+    );
+  });
+
+  it('drops a project unticked while its request runs', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    const slow = held('id-Klimaschutz', projectView([CLIMATE_ONLY], ['card']));
+    server.use(own(ownView()), slow.handler);
+    const { user } = await mount();
+    await waitFor(() => expect(slow.calls).toBe(1));
+
+    await user.click(box('Klimaschutz'));
+    slow.release();
+    await settle();
+
+    expect(events('Klimarunde')).toHaveLength(0);
+    expect(events('Vorstand')).toHaveLength(1);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('keeps a project in place when a calendar above it is unticked', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-12T09:00:00.000Z') });
     useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
