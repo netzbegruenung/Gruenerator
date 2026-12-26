@@ -689,6 +689,8 @@ export const videoAiProjectDtoSchema = z.object({
   themes: z.array(videoAiThemeSchema).nullish(),
   /** Which of them this reel is about; null while the question is open. */
   chosenThemeIds: z.array(z.string()).nullish(),
+  /** Failed or cancelled: starting again costs nothing, the price was not given back. */
+  retryPaid: z.boolean().nullish(),
   /** Clips already looked at, while the job runs. */
   analysedClipIds: z.array(videoAiClipIdSchema).nullish(),
   /** Clips that could not be used, with a sentence for the person. */

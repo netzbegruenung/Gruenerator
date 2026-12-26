@@ -44,6 +44,7 @@ import { findTakeGroups } from './takeGroups.js';
 import { reelScope } from './themes/reelScope.js';
 import { buildTimeline } from './timeline.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
+import { isRetryPaid, otherReelStands } from './uploadPrice.js';
 
 export interface MediaForInput {
   id: string;
@@ -329,7 +330,12 @@ export async function listProjectRenders(projectId: string): Promise<VideoAiRend
 
 /** `toProjectDto` plus the renders: every answer that carries a project should have them. */
 export async function toProjectDtoWithRenders(row: ProjectRow): Promise<VideoAiProjectDto> {
-  return { ...toProjectDto(row), renders: await listProjectRenders(row.id) };
+  const ended = row.status === 'failed' || row.status === 'cancelled';
+  return {
+    ...toProjectDto(row),
+    renders: await listProjectRenders(row.id),
+    retryPaid: ended ? await isRetryPaid(row.id) : null,
+  };
 }
 
 export type QueueRenderResult =
@@ -569,7 +575,8 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
  * Marks a queued or running job as cancelled. The worker notices between
  * steps; a step already running finishes, nothing after it. The claim stays: it
  * is how `retry` knows that step is still running. Returns the trees
- * to give back: all of them while the job had not started, none once it had.
+ * to give back: all of them while the job had not started, none once it had or
+ * while another reel of the same upload stands on them.
  * Looking at files added to a finished cut cannot be cancelled: it takes a
  * minute, and the project has a cut to return to.
  */
@@ -580,17 +587,18 @@ export async function cancelVideoAiProject(
   if (!isRowId(id)) return null;
   const rows = await getPostgresInstance().query<{ refund_units: number; tree_day: string | null }>(
     `WITH before AS (
-       SELECT id, status, tree_units FROM video_ai_projects
+       SELECT p.id, p.tree_units, p.status = 'queued' AND NOT ${otherReelStands('p')} AS refunded
+         FROM video_ai_projects p
         WHERE id = $1 AND user_id = $2 AND status = ANY($3::text[]) AND deleted_at IS NULL
           AND current_version IS NULL
         FOR UPDATE
      )
      UPDATE video_ai_projects p
         SET status = 'cancelled', updated_at = now(),
-            tree_units = CASE WHEN before.status = 'queued' THEN 0 ELSE p.tree_units END
+            tree_units = CASE WHEN before.refunded THEN 0 ELSE p.tree_units END
        FROM before
       WHERE p.id = before.id
-      RETURNING CASE WHEN before.status = 'queued' THEN before.tree_units ELSE 0 END AS refund_units,
+      RETURNING CASE WHEN before.refunded THEN before.tree_units ELSE 0 END AS refund_units,
                 p.tree_day`,
     [id, userId, [...VIDEO_AI_ACTIVE_STATUSES]]
   );
@@ -608,7 +616,8 @@ export async function cancelVideoAiProject(
 export async function requeueVideoAiProject(input: {
   id: string;
   userId: string;
-  treeUnits: number;
+  /** Null: the retry runs on the price already paid, which stays where it is. */
+  treeUnits: number | null;
   treeDay: string | null;
   staleClaimMs: number;
 }): Promise<ProjectRow | null> {
@@ -616,7 +625,7 @@ export async function requeueVideoAiProject(input: {
     `UPDATE video_ai_projects
         SET status = 'queued', attempts = 0, error = NULL, claim_at = NULL, warnings = '[]'::jsonb,
             analysis = analysis - 'skipped',
-            tree_units = $3, tree_day = $4, updated_at = now()
+            tree_units = COALESCE($3::int, tree_units), tree_day = COALESCE($4, tree_day), updated_at = now()
       WHERE id = $1 AND user_id = $2 AND status IN ('failed', 'cancelled') AND deleted_at IS NULL
         AND (claim_at IS NULL OR claim_at < now() - ($5::text || ' milliseconds')::interval)
         AND NOT EXISTS (SELECT 1 FROM video_ai_projects other

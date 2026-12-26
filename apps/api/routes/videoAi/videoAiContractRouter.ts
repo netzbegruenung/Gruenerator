@@ -58,6 +58,7 @@ import { compileTimeline } from '../../services/videoAi/projectTimeline.js';
 import { loadOwnRender, updateRender } from '../../services/videoAi/render/renderSettings.js';
 import { postTextsFile, zipChunks } from '../../services/videoAi/render/renderZip.js';
 import { chooseThemes } from '../../services/videoAi/themes/chooseThemes.js';
+import { isRetryPaid } from '../../services/videoAi/uploadPrice.js';
 import { STALE_CLAIM_MS } from '../../services/videoAi/videoAiWorker.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
@@ -79,14 +80,13 @@ function getUser(req: Pick<Request, 'user'>): UserProfile {
 
 const ALREADY_RUNNING = 'Ein KI-Schnitt läuft schon. Warte, bis er fertig ist, oder brich ihn ab.';
 
-/** What a retry books: the same price as the first run of this project. */
+/** What a retry books: the same price as the first run, or nothing while that one still counts. */
 async function retryUnits(
   userId: string,
   row: ProjectRow
-): Promise<{ ok: true; units: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; units: number | null } | { ok: false; error: string }> {
   const mode = row.brief.mode ?? 'statement';
-  // A further reel of an upload another project paid for.
-  if (row.themes?.paidBy) return { ok: true, units: 0 };
+  if (await isRetryPaid(row.id)) return { ok: true, units: null };
   if (row.parent_project_id !== null) {
     // A highlight child is its saved selection; the long source is not read again.
     const words = row.analysis?.clips.flatMap((c) => c.words) ?? [];
@@ -208,12 +208,14 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     const price = await retryUnits(userId, row);
     if (!price.ok) return { status: 409 as const, body: { error: price.error } };
     const reservation =
-      price.units > 0
+      price.units !== null
         ? await reserveVideoAiTrees(userId, price.units)
         : ({ ok: true, day: null } as const);
     if (!reservation.ok) return { status: reservation.status, body: { error: reservation.error } };
     const release = async () => {
-      if (reservation.day) await getTreeBudget().release(userId, price.units, reservation.day);
+      if (price.units !== null && reservation.day) {
+        await getTreeBudget().release(userId, price.units, reservation.day);
+      }
     };
 
     let queued: ProjectRow | null;

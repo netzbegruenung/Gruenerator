@@ -162,6 +162,13 @@ describe('KiSchnittProjectPage', () => {
     await waitFor(() => expect(removed).toEqual([failed.id]));
   });
 
+  it('does not claim a refund while the price still counts for another reel', async () => {
+    serve({ ...failed, retryPaid: true });
+    render('/studio/ki-schnitt/failed1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kostet nichts.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('zurück');
+  });
+
   it('shows a cancelled project as a status, not as an error', async () => {
     serve({ ...failed, id: ID(5), slugSuffix: 'cancel1', status: 'cancelled', error: null });
     const { container } = render('/studio/ki-schnitt/cancel1');
