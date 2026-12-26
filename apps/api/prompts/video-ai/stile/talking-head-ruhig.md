@@ -5,6 +5,6 @@ Die Person spricht direkt in die Kamera, sachlich und nahbar. Das Bild gehört i
 - Untertitel: `tanne` oder `klar`.
 - Ein Hook-Titel am Anfang reicht; ein Statement-Titel nur bei einer klaren Kernaussage mit Zahl.
 - Bilder lieber `bild-im-bild` als `vollbild`, höchstens zwei.
-- Logo in der Ecke.
+- Logo im Abspann.
 
 Nicht: Sticker, mehr als zwei Titel, B-Roll im Sekundentakt.

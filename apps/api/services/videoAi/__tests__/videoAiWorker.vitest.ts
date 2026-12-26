@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { FALLBACK_CUT_RATIONALE } from '../fallbackPlan.js';
-import { type StoredClipAnalysis, type StoredVideoAiVersion } from '../projectTypes.js';
+import { UnreadableClipError } from '../analyzeProject.js';
 import {
+  type StoredClipAnalysis,
+  type StoredVideoAiTheme,
+  type StoredVideoAiVersion,
+} from '../projectTypes.js';
+import {
+  ASK_SQL,
   CLAIM_SQL,
   drainVideoAiProjects,
   GENERIC_FAILURE,
@@ -42,6 +48,8 @@ const ROW: ClaimedProject = {
     { id: 'a1', mediaId: 'm-3', role: 'image', title: 'strasse.jpg' },
   ],
   analysis: null,
+  themes: null,
+  parent_project_id: null,
   attempts: 1,
   tree_units: 100,
   tree_day: '2026-11-10',
@@ -97,6 +105,9 @@ function harness(overrides: Partial<VideoAiWorkerDeps> = {}, cancelled = false):
       throw new Error('not set');
     }),
     findHighlights: vi.fn(async () => {
+      throw new Error('not set');
+    }),
+    findThemes: vi.fn(async () => {
       throw new Error('not set');
     }),
     notify: vi.fn(async () => undefined),
@@ -159,6 +170,98 @@ describe('processClaimed', () => {
     expect(h.deps.analyzeClip).not.toHaveBeenCalled();
     expect(h.deps.notify).not.toHaveBeenCalled();
     expect(h.sql.some((s) => s.includes("SET status = 'failed'"))).toBe(false);
+  });
+});
+
+const THEMES: StoredVideoAiTheme[] = [
+  {
+    id: 't1',
+    title: 'Sicherer Schulweg',
+    quote: 'x',
+    seconds: 12,
+    clipIds: ['c1'],
+    matchesBrief: false,
+    unitIds: ['c1.s5', 'c1.s6', 'c1.s7'],
+  },
+  {
+    id: 't2',
+    title: 'Weihnachtsgruß',
+    quote: 'y',
+    seconds: 9,
+    clipIds: ['c1', 'c2'],
+    matchesBrief: false,
+    unitIds: ['c1.s16', 'c1.s17', 'c1.s18'],
+  },
+];
+
+describe('topics', () => {
+  it('asks instead of cutting when there are two', async () => {
+    const h = harness({ findThemes: vi.fn(async () => THEMES) });
+    await processClaimed(ROW, h.deps);
+    expect(h.sql.at(-1)).toBe(ASK_SQL);
+    expect(h.deps.decideCut).not.toHaveBeenCalled();
+    expect(h.deps.notify).toHaveBeenCalledWith(ROW, 'question');
+  });
+
+  it('cuts at once with one topic, and when the model cannot tell', async () => {
+    const h = harness({ findThemes: vi.fn(async () => THEMES.slice(0, 1)) });
+    await processClaimed(ROW, h.deps);
+    expect(h.deps.notify).toHaveBeenCalledWith(ROW, 'ready');
+  });
+
+  it('shows the cut and the design nothing of the other topic', async () => {
+    const h = harness();
+    const row = {
+      ...ROW,
+      analysis: { clips: [clip('c1', 'footage'), clip('c2', 'broll')], assets: [] },
+      themes: { list: THEMES, chosen: ['t1'] },
+    };
+    await processClaimed(row, h.deps);
+    expect(h.deps.findThemes).not.toHaveBeenCalled();
+    const cut = vi.mocked(h.deps.decideCut).mock.calls[0][0];
+    expect([...cut.units.keys()]).toEqual(THEMES[0].unitIds);
+    expect(cut.clips.map((c) => c.id)).toEqual(['c1']);
+    const [version] = h.finished() ?? [];
+    const listed = version.edl.scenes?.flatMap((s) => s.unitIds) ?? [];
+    expect(listed.length).toBeGreaterThan(0);
+    expect(THEMES[0].unitIds).toEqual(expect.arrayContaining(listed));
+  });
+});
+
+describe('a clip that cannot be used', () => {
+  const broken = (error: Error) =>
+    vi.fn(async (_job: unknown, input: { id: string; role: 'footage' | 'broll' }) => {
+      if (input.id === 'c2') throw error;
+      return clip(input.id, input.role);
+    });
+  const warnings = async (h: Harness, row = ROW) => {
+    const query = h.deps.db.query;
+    let found: string[] = [];
+    h.deps.db.query = async <T>(text: string, p: unknown[] = []): Promise<T[]> => {
+      if (text.includes("SET status = 'ready'")) found = JSON.parse(p[2] as string) as string[];
+      return query<T>(text, p);
+    };
+    await processClaimed(row, h.deps);
+    return found;
+  };
+
+  it('is left out and named; the rest is cut', async () => {
+    const h = harness({ analyzeClip: broken(new UnreadableClipError('Kinder')) });
+    expect((await warnings(h))[0]).toBe(
+      '„Kinder“ ist nicht dabei. Die Datei lässt sich nicht lesen.'
+    );
+    expect(h.finished()).toHaveLength(1);
+  });
+
+  it('gets its retries on a passing error, with the others already done', async () => {
+    const h = harness({ analyzeClip: broken(new Error('GreenPT 502')) });
+    await expect(processClaimed(ROW, h.deps)).rejects.toThrow('GreenPT 502');
+    expect(h.saved()).toBe(2);
+
+    const last = harness({ analyzeClip: broken(new Error('GreenPT 502')) });
+    expect((await warnings(last, { ...ROW, attempts: 3 }))[0]).toContain(
+      '„Kinder“ ist nicht dabei.'
+    );
   });
 });
 

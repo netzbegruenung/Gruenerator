@@ -86,11 +86,13 @@ export function chainTo(
 export function replay(
   chain: readonly StoredVideoAiVersion[],
   undone: ReadonlySet<string>,
-  units: ReadonlyMap<string, TranscriptUnit>
+  units: ReadonlyMap<string, TranscriptUnit>,
+  reelUnitIds: readonly string[] = [...units.keys()]
 ): OpsResult {
   const [root, ...steps] = chain;
   let state: OpsResult = applyOps(root.edl, [], {
     units,
+    reelUnitIds,
     omitted: root.omitted,
     removedReason: DIRECT_REMOVED_REASON,
   });
@@ -100,6 +102,7 @@ export function replay(
     if (ops.length === 0) continue;
     state = applyOps(state.edl, ops, {
       units,
+      reelUnitIds,
       omitted: state.omitted,
       removedReason: step.round ? REVISED_REASON : DIRECT_REMOVED_REASON,
     });

@@ -51,7 +51,7 @@ describe('requeueVideoAiProject', () => {
     expect(sql).toContain('attempts = 0');
     expect(sql).toContain('error = NULL');
     // The saved clips are a checkpoint, and a highlight child's selection.
-    expect(sql).not.toContain('analysis =');
+    expect(sql.match(/analysis = [^,\n]*/g)).toEqual(["analysis = analysis - 'skipped'"]);
     expect(params?.slice(0, 4)).toEqual([ID, 'user', 100, '2026-12-26']);
   });
 });

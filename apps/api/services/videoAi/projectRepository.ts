@@ -40,6 +40,7 @@ import {
 } from './projectTypes.js';
 import { ensureScenes, type PlanWithScenes } from './scenes.js';
 import { findTakeGroups } from './takeGroups.js';
+import { reelScope } from './themes/reelScope.js';
 import { buildTimeline } from './timeline.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
 
@@ -157,12 +158,13 @@ export type ProjectRow = Pick<
   | 'handed_off_at'
   | 'highlights'
   | 'parent_project_id'
+  | 'themes'
   | 'created_at'
 >;
 
 const PROJECT_COLUMNS = `id, user_id, slug_suffix, title, locale, status, error, brief, inputs,
   warnings, analysis, versions, current_version, handed_off_at, highlights, parent_project_id,
-  created_at`;
+  themes, created_at`;
 
 /** The full own row, for the steps that change it. */
 export async function loadOwnProjectRow(ref: string, userId: string): Promise<ProjectRow | null> {
@@ -403,7 +405,9 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
   // A highlights parent has no cut, so nothing is omitted: skip the (large) text index.
   const units =
     row.versions.length > 0 ? footageUnits(row.analysis) : new Map<string, TranscriptUnit>();
-  const edl = version ? ensureScenes(version.edl, units.keys()) : null;
+  const scope = reelScope(row.themes);
+  const reelUnitIds = [...units.keys()].filter((id) => scope === null || scope.units.has(id));
+  const edl = version ? ensureScenes(version.edl, reelUnitIds) : null;
   const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
   const parsed =
     row.highlights === null ? null : videoAiHighlightSchema.array().safeParse(row.highlights);
@@ -452,6 +456,10 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
       ? parsed.data.map((h) => ({ ...h, focusX: highlightFocusX(row.analysis, h) }))
       : null,
     parentProjectId: row.parent_project_id ?? null,
+    themes: row.themes?.list.map(({ unitIds: _unitIds, ...theme }) => theme) ?? null,
+    chosenThemeIds: row.themes?.chosen ?? null,
+    analysedClipIds: row.analysis?.clips.map((c) => c.clipId) ?? [],
+    skippedClips: row.analysis?.skipped ?? [],
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -461,10 +469,25 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
     Pick<
       VideoAiProjectRow,
       'id' | 'slug_suffix' | 'title' | 'status' | 'created_at' | 'parent_project_id'
-    >
+    > & {
+      needs_answer: boolean;
+      seconds: number | null;
+      first_unit: string | null;
+      first_clip: string | null;
+    }
   >(
-    `SELECT id, slug_suffix, title, status, created_at, parent_project_id
+    `SELECT id, slug_suffix, title, status, created_at, parent_project_id,
+            (status = 'ready' AND themes IS NOT NULL
+              AND jsonb_typeof(themes -> 'chosen') = 'null') AS needs_answer,
+            (cut ->> 'seconds')::float8 AS seconds,
+            cut #>> '{edl,segments,0,unitId}' AS first_unit,
+            analysis #>> '{clips,0,clipId}' AS first_clip
        FROM video_ai_projects
+       LEFT JOIN LATERAL (
+         SELECT v AS cut FROM jsonb_array_elements(versions) v
+          WHERE (v ->> 'version')::int = current_version
+          LIMIT 1
+       ) current ON true
       WHERE user_id = $1 AND deleted_at IS NULL
       ORDER BY created_at DESC
       LIMIT 100`,
@@ -477,6 +500,9 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
     status: row.status,
     createdAt: new Date(row.created_at).toISOString(),
     parentProjectId: row.parent_project_id,
+    needsAnswer: row.needs_answer,
+    seconds: row.seconds,
+    stillRef: row.first_unit ?? row.first_clip,
   }));
 }
 
@@ -521,12 +547,13 @@ export async function requeueVideoAiProject(input: {
   id: string;
   userId: string;
   treeUnits: number;
-  treeDay: string;
+  treeDay: string | null;
   staleClaimMs: number;
 }): Promise<ProjectRow | null> {
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
         SET status = 'queued', attempts = 0, error = NULL, claim_at = NULL, warnings = '[]'::jsonb,
+            analysis = analysis - 'skipped',
             tree_units = $3, tree_day = $4, updated_at = now()
       WHERE id = $1 AND user_id = $2 AND status IN ('failed', 'cancelled') AND deleted_at IS NULL
         AND (claim_at IS NULL OR claim_at < now() - ($5::text || ' milliseconds')::interval)

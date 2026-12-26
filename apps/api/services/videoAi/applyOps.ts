@@ -29,6 +29,8 @@ export type OpsResult =
 
 export interface OpsContext {
   units: ReadonlyMap<string, TranscriptUnit>;
+  /** The sentences of this reel's topics; missing = all of `units`. */
+  reelUnitIds?: readonly string[];
   /** The "Rausgeschnitten" list of the plan before the round. */
   omitted: Readonly<Record<string, string>>;
   /** Reason the round gives for a sentence it takes out. */
@@ -129,7 +131,7 @@ export function applyOps(
   ops: readonly VideoAiOp[],
   ctx: OpsContext
 ): OpsResult {
-  const edl = ensureScenes(stored, ctx.units.keys());
+  const edl = ensureScenes(stored, ctx.reelUnitIds ?? ctx.units.keys());
   const omitted: Record<string, string> = { ...ctx.omitted };
   const originalOrder = edl.segments.map((s) => s.unitId);
   const live = new Map<string, VideoAiSegment>(edl.segments.map((s) => [s.unitId, { ...s }]));
@@ -145,6 +147,10 @@ export function applyOps(
     } else if (op.kind === 'restore_unit') {
       if (!ctx.units.has(op.unitId)) return { ok: false, error: `${op.unitId} gibt es nicht.` };
       if (live.has(op.unitId)) continue;
+      // From another topic: no scene lists it yet.
+      if (!scenes.some((s) => s.unitIds.includes(op.unitId))) {
+        scenes = placeSpoken(scenes, op.unitId, hook);
+      }
       live.set(op.unitId, { unitId: op.unitId, framing: null, zoom: 'normal' });
       delete omitted[op.unitId];
     } else if (op.kind === 'swap_take') {

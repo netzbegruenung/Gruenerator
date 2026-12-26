@@ -434,6 +434,10 @@ export const createVideoAiProjectBodySchema = z.object({
     .max(VIDEO_AI_LIMITS.maxClips + VIDEO_AI_LIMITS.maxAssets),
   /** "Namen und Orte": what the transcription should spell right. */
   keyterms: videoAiKeytermsSchema.nullish(),
+  /** "Worum geht’s?" in the person's words. */
+  topic: z.string().trim().max(500).nullish(),
+  /** Wanted length; absent = as short as the content allows. */
+  targetSeconds: z.number().int().min(10).max(VIDEO_AI_LIMITS.maxTargetSeconds).nullish(),
 });
 export type CreateVideoAiProjectBody = z.infer<typeof createVideoAiProjectBodySchema>;
 
@@ -504,6 +508,31 @@ export const videoAiRoundSchema = z.object({
   changes: z.array(videoAiChangeSchema),
 });
 export type VideoAiRound = z.infer<typeof videoAiRoundSchema>;
+
+/** A topic of the raw material; each becomes a reel of its own unless the person says otherwise. */
+export const videoAiThemeSchema = z.object({
+  id: z.string().regex(/^t\d+$/),
+  title: z.string().min(1).max(60),
+  /** A sentence from the material, word for word. */
+  quote: z.string(),
+  /** Speech of the topic without repeated takes. */
+  seconds: z.number().min(0),
+  clipIds: z.array(videoAiClipIdSchema),
+  /** The topic the person described in the brief. */
+  matchesBrief: z.boolean(),
+});
+export type VideoAiTheme = z.infer<typeof videoAiThemeSchema>;
+
+/** "Reel schneiden": one reel per topic, or all of them in one. */
+export const chooseVideoAiThemesBodySchema = z.object({
+  themeIds: z.array(videoAiThemeSchema.shape.id).min(1).max(VIDEO_AI_LIMITS.maxClips),
+  together: z.boolean(),
+});
+export type ChooseVideoAiThemesBody = z.infer<typeof chooseVideoAiThemesBodySchema>;
+
+export const chooseVideoAiThemesResponseSchema = z.object({
+  projects: z.array(createVideoAiProjectResponseSchema).min(1),
+});
 
 /** `ki` = chosen by the model, `ohne-ki` = fallback by speech density ("ohne KI gewählt"). */
 export const videoAiHighlightSourceSchema = z.enum(['ki', 'ohne-ki']);
@@ -623,21 +652,38 @@ export const videoAiProjectDtoSchema = z.object({
   highlights: z.array(videoAiHighlightSchema).nullish(),
   /** Child project of a highlights project; null once the parent is gone. */
   parentProjectId: z.string().guid().nullish(),
+  /** Topics found in the material; null/absent with one topic. */
+  themes: z.array(videoAiThemeSchema).nullish(),
+  /** Which of them this reel is about; null while the question is open. */
+  chosenThemeIds: z.array(z.string()).nullish(),
+  /** Clips already looked at, while the job runs. */
+  analysedClipIds: z.array(videoAiClipIdSchema).nullish(),
+  /** Clips that could not be used, with a sentence for the person. */
+  skippedClips: z.array(z.object({ clipId: videoAiClipIdSchema, reason: z.string() })).nullish(),
   createdAt: z.string(),
   /** Finished-video renders, newest first. The server always fills it; optional for old clients. */
   renders: z.array(videoAiRenderDtoSchema).optional(),
 });
 export type VideoAiProjectDto = z.infer<typeof videoAiProjectDtoSchema>;
 
-export const videoAiProjectListItemSchema = videoAiProjectDtoSchema.pick({
-  id: true,
-  slugSuffix: true,
-  title: true,
-  status: true,
-  createdAt: true,
-  /** Lets the list nest a cut highlight under its long video. Old clients ignore it. */
-  parentProjectId: true,
-});
+export const videoAiProjectListItemSchema = videoAiProjectDtoSchema
+  .pick({
+    id: true,
+    slugSuffix: true,
+    title: true,
+    status: true,
+    createdAt: true,
+    /** Lets the list nest a cut highlight under its long video. Old clients ignore it. */
+    parentProjectId: true,
+  })
+  .extend({
+    /** The project waits for the answer to "which topic?". */
+    needsAnswer: z.boolean().nullish(),
+    /** Length of the current cut; null without one. */
+    seconds: z.number().nullish(),
+    /** Sentence or clip for the picture (`stills/:ref`); null while nothing was looked at. */
+    stillRef: z.string().nullish(),
+  });
 export type VideoAiProjectListItem = z.infer<typeof videoAiProjectListItemSchema>;
 
 export const videoAiErrorSchema = z.object({ error: z.string() });

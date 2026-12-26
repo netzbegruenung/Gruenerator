@@ -43,9 +43,17 @@ describe('decideCut', () => {
   it('sends the repair turn the order violation, then returns the valid cut', async () => {
     const seen: StructuredValidation<unknown>[] = [];
     aiObject.mockImplementation(async (call: Call) => {
-      seen.push(call.validate({ segmente: SHUFFLED, ausgelassen: [] }, 1, 2));
+      seen.push(
+        call.validate({ szenen: [{ name: 'Alles', segmente: SHUFFLED }], ausgelassen: [] }, 1, 2)
+      );
       const second = call.validate(
-        { segmente: GOOD, ausgelassen: [{ id: 'c1.s13', grund: 'zurückgenommen' }] },
+        {
+          szenen: [
+            { name: 'Einstieg', segmente: GOOD.slice(0, 1) },
+            { name: 'Schulweg', segmente: GOOD.slice(1) },
+          ],
+          ausgelassen: [{ id: 'c1.s13', grund: 'zurückgenommen' }],
+        },
         2,
         2
       );
@@ -56,6 +64,10 @@ describe('decideCut', () => {
 
     expect(seen[0]).toEqual({ ok: false, error: expect.stringContaining('Reihenfolge') });
     expect(decision.unitIds).toEqual(GOOD);
+    expect(decision.scenes).toEqual([
+      { id: 's1', name: 'Einstieg', unitIds: GOOD.slice(0, 1) },
+      { id: 's2', name: 'Schulweg', unitIds: GOOD.slice(1) },
+    ]);
     expect(decision.omitted).toEqual({ 'c1.s13': 'zurückgenommen' });
     expect(decision.validation.timeline.duration).toBeGreaterThan(25);
     expect(aiObject.mock.calls[0][0]).toMatchObject({ lane: 'video_ai', reasoning: 'medium' });

@@ -47,6 +47,7 @@ import {
   type ProjectRow,
 } from '../../services/videoAi/projectRepository.js';
 import { compileTimeline } from '../../services/videoAi/projectTimeline.js';
+import { chooseThemes } from '../../services/videoAi/themes/chooseThemes.js';
 import { STALE_CLAIM_MS } from '../../services/videoAi/videoAiWorker.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
@@ -94,6 +95,8 @@ async function retryUnits(
   row: ProjectRow
 ): Promise<{ ok: true; units: number } | { ok: false; error: string }> {
   const mode = row.brief.mode ?? 'statement';
+  // A further reel of an upload another project paid for.
+  if (row.themes?.paidBy) return { ok: true, units: 0 };
   if (row.parent_project_id !== null) {
     // A highlight child is its saved selection; the long source is not read again.
     const words = row.analysis?.clips.flatMap((c) => c.words) ?? [];
@@ -143,7 +146,7 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     try {
       created = await insertVideoAiProject({
         userId: user.id,
-        brief: completeBrief(material.inputs, mode, body.keyterms ?? []),
+        brief: completeBrief(material.inputs, mode, body),
         inputs: material.inputs,
         locale: extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE',
         treeUnits: units,
@@ -214,9 +217,14 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     }
     const price = await retryUnits(userId, row);
     if (!price.ok) return { status: 409 as const, body: { error: price.error } };
-    const reservation = await reserveVideoAiTrees(userId, price.units);
+    const reservation =
+      price.units > 0
+        ? await reserveVideoAiTrees(userId, price.units)
+        : ({ ok: true, day: null } as const);
     if (!reservation.ok) return { status: reservation.status, body: { error: reservation.error } };
-    const release = () => getTreeBudget().release(userId, price.units, reservation.day);
+    const release = async () => {
+      if (reservation.day) await getTreeBudget().release(userId, price.units, reservation.day);
+    };
 
     let queued: ProjectRow | null;
     try {
@@ -242,6 +250,13 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       };
     }
     return { status: 202 as const, body: await toProjectDtoWithRenders(queued) };
+  },
+
+  chooseThemes: async ({ req, params, body }) => {
+    const result = await chooseThemes(getUser(req).id, params.id, body);
+    return result.ok
+      ? { status: 202 as const, body: { projects: result.projects } }
+      : { status: result.status, body: { error: result.error } };
   },
 
   rename: async ({ req, params, body }) => {

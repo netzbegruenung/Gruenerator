@@ -22,6 +22,7 @@ import {
 import {
   type StoredVideoAiAnalysis,
   type StoredVideoAiInput,
+  type StoredVideoAiThemes,
   type StoredVideoAiVersion,
 } from '../../services/videoAi/projectTypes.js';
 
@@ -48,6 +49,8 @@ export const videoAiProjects = pgTable(
     tree_day: varchar('tree_day', { length: 10 }),
     /** Highlights mode: proposals of the long video. See zz_20261209b_video_ai_highlights.sql. */
     highlights: jsonb('highlights').$type<VideoAiHighlight[]>(),
+    /** Topics of the raw material. See zz_20261226a_video_ai_themes.sql. */
+    themes: jsonb('themes').$type<StoredVideoAiThemes>(),
     /** Child of a highlights project; SET NULL so it outlives the parent. */
     parent_project_id: uuid('parent_project_id').references((): AnyPgColumn => videoAiProjects.id, {
       onDelete: 'set null',

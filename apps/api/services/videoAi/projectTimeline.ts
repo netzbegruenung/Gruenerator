@@ -19,7 +19,7 @@ export function compileTimeline(
   version: StoredVideoAiVersion,
   assetShareTokens: ReadonlyMap<string, string>
 ): VideoAiTimeline {
-  const ctx = planContext(row, analysis);
+  const ctx = planContext(row, analysis, null);
   const edl = version.edl;
   const timeline = buildTimeline({
     unitIds: edl.segments.map((s) => s.unitId),

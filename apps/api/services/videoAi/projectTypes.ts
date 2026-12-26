@@ -7,7 +7,12 @@
  * addresses units by id, and a change of the split rules must not re-address
  * the cuts already saved.
  */
-import { type VideoAiEdl, type VideoAiInputRole, type VideoAiOp } from '@gruenerator/contracts';
+import {
+  type VideoAiEdl,
+  type VideoAiInputRole,
+  type VideoAiOp,
+  type VideoAiTheme,
+} from '@gruenerator/contracts';
 
 import { type FrameCell } from './describeFrames.js';
 import { type FaceTrack } from './faces/observeFaces.js';
@@ -66,6 +71,20 @@ export interface StoredAssetAnalysis {
 export interface StoredVideoAiAnalysis {
   clips: StoredClipAnalysis[];
   assets: StoredAssetAnalysis[];
+  /** Clips left out because they cannot be read; "Nochmal versuchen" looks at them again. */
+  skipped?: { clipId: string; reason: string }[];
+}
+
+export interface StoredVideoAiTheme extends VideoAiTheme {
+  unitIds: string[];
+}
+
+export interface StoredVideoAiThemes {
+  list: StoredVideoAiTheme[];
+  /** The topics of this reel; null = the person has not answered yet. */
+  chosen: string[] | null;
+  /** Second and further reels of one upload: that project carries the price. */
+  paidBy?: string;
 }
 
 /** One change of a round: what can be taken back on its own. */
@@ -91,6 +110,8 @@ export interface StoredVideoAiVersion {
   omitted: Record<string, string>;
   rationale: string | null;
   createdAt: string;
+  /** Length of the cut; missing on rows stored before 12/2026. */
+  seconds?: number;
   /**
    * The version this one was made from. Missing on the first cut and on rows
    * stored before 12/2026: the replay of `history.ts` starts there.

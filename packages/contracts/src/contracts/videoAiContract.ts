@@ -13,6 +13,8 @@ import {
   reviseVideoAiResponseSchema,
   setVideoAiChangeBodySchema,
   videoAiTimelineSchema,
+  chooseVideoAiThemesBodySchema,
+  chooseVideoAiThemesResponseSchema,
   createVideoAiProjectBodySchema,
   createVideoAiProjectResponseSchema,
   cutVideoAiHighlightResponseSchema,
@@ -102,6 +104,20 @@ export const videoAiContract = c.router(
         503: videoAiErrorSchema,
       },
       summary: 'Run a failed KI-Schnitt again',
+    },
+    /** Answers "which topic?": the project becomes the first reel, every further one is new. */
+    chooseThemes: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/themes',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: chooseVideoAiThemesBodySchema,
+      responses: {
+        202: chooseVideoAiThemesResponseSchema,
+        400: videoAiErrorSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Cut one reel per chosen topic',
     },
     rename: {
       method: 'PATCH',

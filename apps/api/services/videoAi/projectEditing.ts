@@ -27,7 +27,7 @@ import {
   replay,
   toChanges,
 } from './history.js';
-import { planContext, validationContext, type PlanContext } from './projectContext.js';
+import { cutSeconds, planContext, validationContext, type PlanContext } from './projectContext.js';
 import {
   appendVersion,
   HIGHLIGHTS_NO_CUT_MESSAGE,
@@ -38,6 +38,7 @@ import {
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
 import { reviseEdl, type ReviseInput, type Revision } from './reviseEdl.js';
 import { ensureScenes } from './scenes.js';
+import { reelScope } from './themes/reelScope.js';
 import { buildTimeline } from './timeline.js';
 import { validateEdl } from './validateEdl.js';
 
@@ -57,7 +58,10 @@ export interface Editable {
   row: ProjectRow;
   analysis: StoredVideoAiAnalysis;
   current: StoredVideoAiVersion;
+  /** Everything the person may use, other topics included. */
   ctx: PlanContext;
+  /** The sentences of this reel's topics. */
+  reelUnitIds: string[];
 }
 
 /** The project if it can take another round on top of `baseVersion`. */
@@ -78,9 +82,13 @@ export async function loadEditable(
   if (baseVersion !== null && baseVersion !== current.version) {
     return fail(409, 'Inzwischen gibt es eine neuere Version. Lade die Seite neu.');
   }
-  const ctx = planContext(row, row.analysis);
-  const edl = ensureScenes(current.edl, ctx.units.keys());
-  return { ok: true, value: { row, analysis: row.analysis, current: { ...current, edl }, ctx } };
+  const ctx = planContext(row, row.analysis, null);
+  const reelUnitIds = planContext(row, row.analysis).ordered.map((u) => u.id);
+  const edl = ensureScenes(current.edl, reelUnitIds);
+  return {
+    ok: true,
+    value: { row, analysis: row.analysis, current: { ...current, edl }, ctx, reelUnitIds },
+  };
 }
 
 function nextVersion(row: ProjectRow): number {
@@ -98,6 +106,7 @@ async function store(
     base: editable.current.version,
     version: nextVersion(editable.row),
     createdAt: new Date().toISOString(),
+    seconds: cutSeconds(version.edl, editable.ctx.units, editable.analysis),
   });
   return row
     ? { ok: true, row }
@@ -123,6 +132,7 @@ export async function applyDirectOps(
   const ops = pinOverlayIds(value.current.edl, body.ops);
   const applied = applyOps(value.current.edl, ops, {
     units: value.ctx.units,
+    reelUnitIds: value.reelUnitIds,
     omitted: value.current.omitted,
     removedReason: DIRECT_REMOVED_REASON,
   });
@@ -159,7 +169,7 @@ export async function setChange(
   if (body.active) undone.delete(changeId);
   else undone.add(changeId);
 
-  const result = replay(chain, undone, value.ctx.units);
+  const result = replay(chain, undone, value.ctx.units, value.reelUnitIds);
   if (
     !result.ok ||
     isDeepStrictEqual(result.edl, value.current.edl) ||
@@ -194,6 +204,12 @@ export async function reviseProject(
   const refund = () =>
     getTreeBudget().release(userId, TREE_COST_VIDEO_AI_REVISION, reservation.day);
 
+  // The model sees this reel's topics only, plus what the person put in.
+  const ctx = planContext(
+    value.row,
+    value.analysis,
+    reelScope(value.row.themes, value.current.edl)
+  );
   let revision: Revision;
   try {
     revision = await revise({
@@ -203,8 +219,8 @@ export async function reviseProject(
         units: value.ctx.units,
         clipDurations: new Map(value.analysis.clips.map((c) => [c.clipId, c.duration])),
       }),
-      ctx: value.ctx,
-      validation: validationContext(value.row, value.ctx, null),
+      ctx,
+      validation: validationContext(value.row, ctx, null),
       feedback: body.feedback,
       times: body.times ?? [],
       sceneId: body.sceneId ?? null,
