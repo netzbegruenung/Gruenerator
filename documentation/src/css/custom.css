@@ -247,7 +247,7 @@
    ============================================ */
 
 .theme-doc-sidebar-container {
-  border-right: 1px solid var(--surface-border) !important;
+  border-right: 0 !important;
 }
 
 .menu {

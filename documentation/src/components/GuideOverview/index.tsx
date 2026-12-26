@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import clsx from 'clsx';
 import Link from '@docusaurus/Link';
 import Heading from '@theme/Heading';
 import { VideoRow, type Video } from '@site/src/components/VideoLibrary';
@@ -7,12 +6,11 @@ import * as Drawings from './drawings';
 import styles from './styles.module.css';
 
 /**
- * The parts of the Quick Start page: three guides to try first and the explainer videos. Both
+ * The parts of the introduction page: three guides to try first and the explainer videos. Both
  * lists are kept by hand on purpose; the full list of guides is the sidebar.
  */
 
 const FIRST_STEPS: { to: string; title: string; text: string; Drawing: () => ReactNode }[] = [
-  // The first one gets the large tile.
   {
     to: '/docs/guides/chat/texte-im-chat-schreiben',
     title: 'Texte im Chat schreiben',
@@ -91,8 +89,8 @@ export default function GuideOverview({ children }: { children: ReactNode }): Re
         Ausprobieren
       </Heading>
       <div className={styles.tiles}>
-        {FIRST_STEPS.map(({ to, title, text, Drawing }, i) => (
-          <Link key={to} to={to} className={clsx(styles.tile, i === 0 && styles.large)}>
+        {FIRST_STEPS.map(({ to, title, text, Drawing }) => (
+          <Link key={to} to={to} className={styles.tile}>
             <span className={styles.stage}>
               <Drawing />
             </span>
@@ -122,21 +120,6 @@ export function Lead({ children }: { children: ReactNode }): ReactNode {
 }
 
 /** Plain text blocks; the words stay in the MDX, so search and chat find them. */
-export function Texts({
-  heading,
-  id,
-  children,
-}: {
-  heading: string;
-  id: string;
-  children: ReactNode;
-}): ReactNode {
-  return (
-    <section className={styles.texts} aria-labelledby={id}>
-      <Heading as="h2" id={id} className={styles.heading}>
-        {heading}
-      </Heading>
-      {children}
-    </section>
-  );
+export function Texts({ children }: { children: ReactNode }): ReactNode {
+  return <div className={styles.texts}>{children}</div>;
 }

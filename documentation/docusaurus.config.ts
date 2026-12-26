@@ -5,7 +5,7 @@ import { SECTIONS, ABOUT_LINKS, EXTRA_LINKS } from './src/nav/sections';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
-// The footer and the startpage grid come from src/nav/sections.ts, the page
+// The footer comes from src/nav/sections.ts, the page
 // navigation from sidebars.ts — edit the structure there, not here.
 const config: Config = {
   title: 'Grünerator Doku',
@@ -123,6 +123,9 @@ const config: Config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // 12/2026: no separate start page, the docs open with the introduction.
+          // In production nginx.conf answers `/` before this page is reached.
+          { from: '/', to: '/docs/guides' },
           // 12/2026: the three "KI verstehen" pages moved from Basics to Sonstiges.
           {
             from: '/docs/basics/wie-llms-funktionieren',
@@ -136,6 +139,8 @@ const config: Config = {
           // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
           // split into Notebooks and Projekte, and "Antwort weitergeben" split
           // into the Erklärseite (Chat) and the Podcast (Notebooks).
+          // The Chat area is gone: writing sits in Quick Start, memories in Einstellungen.
+          { from: '/docs/guides/chat', to: '/docs/guides/chat/texte-im-chat-schreiben' },
           // Chat answer export is now part of the chat writing guide.
           {
             from: '/docs/guides/chat/chat-antworten-exportieren',
@@ -351,7 +356,10 @@ const config: Config = {
           { from: '/docs/guides/videos', to: '/docs/guides' },
           { from: '/docs/basics/intro', to: '/docs/guides' },
           // "Im Chat recherchieren" was deleted (12/2026).
-          { from: '/docs/guides/chat/im-chat-recherchieren', to: '/docs/guides/chat' },
+          {
+            from: '/docs/guides/chat/im-chat-recherchieren',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
           // Sites guide is hidden while the feature is admin-only (see docs.exclude).
           {
             from: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
@@ -376,7 +384,7 @@ const config: Config = {
             to: '/docs/guides/einrichten/app-installieren#android',
           },
           // gruenerieren/* → chat/*
-          { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat' },
+          { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat/texte-im-chat-schreiben' },
           {
             from: '/docs/gruenerieren/was-kann-ich-fragen',
             to: '/docs/guides/chat/texte-im-chat-schreiben',
@@ -434,7 +442,7 @@ const config: Config = {
           { from: '/docs/wissen/inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
           // Former feature pages and their category indexes.
           { from: '/docs/features/intro', to: '/docs/guides' },
-          { from: '/docs/features/chat/ki-chat', to: '/docs/guides/chat' },
+          { from: '/docs/features/chat/ki-chat', to: '/docs/guides/chat/texte-im-chat-schreiben' },
           {
             from: '/docs/features/chat/was-kann-ich-fragen',
             to: '/docs/guides/chat/texte-im-chat-schreiben',
@@ -511,7 +519,7 @@ const config: Config = {
             from: '/docs/features/einrichten/landesverbaende',
             to: '/docs/guides/einrichten/landesverband-einrichten',
           },
-          { from: '/docs/features/chat', to: '/docs/guides/chat' },
+          { from: '/docs/features/chat', to: '/docs/guides/chat/texte-im-chat-schreiben' },
           {
             from: '/docs/features/texte-dokumente',
             to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
@@ -531,7 +539,7 @@ const config: Config = {
           { from: '/docs/features', to: '/docs/guides' },
           { from: '/docs/category/features', to: '/docs/guides' },
           // Earlier paths that once redirected through Features.
-          { from: '/docs/chat/ki-chat', to: '/docs/guides/chat' },
+          { from: '/docs/chat/ki-chat', to: '/docs/guides/chat/texte-im-chat-schreiben' },
           {
             from: '/docs/chat/was-kann-ich-fragen',
             to: '/docs/guides/chat/texte-im-chat-schreiben',
@@ -724,7 +732,7 @@ const config: Config = {
           // umlauts and all — so they are spelled out here, not computed.
           // newsletter/ and signal-nachrichten/ keep their category pages
           // inside the archive below Sonstiges and need no rule.
-          { from: '/docs/category/chat', to: '/docs/guides/chat' },
+          { from: '/docs/category/chat', to: '/docs/guides/chat/texte-im-chat-schreiben' },
           { from: '/docs/category/wissen', to: '/docs/guides/projekte/projekt-erstellen' },
           { from: '/docs/category/grüneratoren', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
@@ -820,6 +828,7 @@ const config: Config = {
         alt: 'Grünerator',
         src: 'img/gruenerator_logo_gruen.svg',
         srcDark: 'img/gruenerator_logo_weiss.svg',
+        href: '/docs/guides',
       },
       items: [
         {
