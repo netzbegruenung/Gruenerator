@@ -216,6 +216,7 @@ export {
   bestPollOption,
   formatPollDay,
   formatPollSlot,
+  formatPollSpan,
   pollDayParts,
   pollSlotToIcs,
   pollTime,

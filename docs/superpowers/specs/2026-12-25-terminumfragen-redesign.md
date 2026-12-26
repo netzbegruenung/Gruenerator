@@ -37,5 +37,5 @@ Ein PR. Zuerst der fertige Stand in elf Commits, danach das Redesign:
 - **Antwort zurückziehen**: bleibt als Textknopf unter den Antworten.
 - **Antworten verwalten**: Dialog im Drei-Punkte-Menü.
 - **Festlegen**: Die Rückfrage bleibt zusätzlich zum Hinweis unter der Tabelle, weil die Nachricht nicht zurückholbar ist.
-- **Viele Termine im Chat**: Die Karte zeigt acht Kacheln, dann „und 12 weitere“.
+- **Viele Termine im Chat**: Die Karte zeigt eine Kachel pro Tag mit allen Uhrzeiten, darüber „28 Termine, 11.–24. Januar 2027“. Nach 14 Tagen steht „und 3 weitere Tage“.
 - **MCP**: Dort gibt es keine Karte, also gilt „Termine nicht noch einmal aufzählen“ nur im Chat.

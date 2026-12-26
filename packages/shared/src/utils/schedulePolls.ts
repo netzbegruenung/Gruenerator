@@ -29,6 +29,33 @@ export function formatPollSlot(slot: SchedulePollSlot, locale: Locale = 'de-DE')
   return `${formatPollDay(slot.day, locale)}, ${time}`;
 }
 
+/**
+ * „28 Termine, 11.–24. Januar 2027“, the year once it is another one. `days` holds
+ * one entry a date, in order. By hand, because Hermes has no `formatRange`.
+ */
+export function formatPollSpan(days: readonly string[], locale: Locale = 'de-DE'): string {
+  const first = days[0];
+  const last = days.at(-1);
+  if (!first || !last) return '';
+  const year = (day: string) => day.slice(0, 4);
+  const hasYear = [first, last].some((day) => year(day) !== String(new Date().getFullYear()));
+  const format = (day: string, withYear: boolean) =>
+    new Intl.DateTimeFormat(locale, {
+      timeZone: 'UTC',
+      day: 'numeric',
+      month: 'long',
+      ...(withYear && { year: 'numeric' }),
+    }).format(new Date(`${day}T00:00:00Z`));
+  const end = format(last, hasYear);
+  const span =
+    first === last
+      ? end
+      : first.slice(0, 7) === last.slice(0, 7)
+        ? `${Number(first.slice(8))}.–${end}`
+        : `${format(first, year(first) !== year(last))} – ${end}`;
+  return `${days.length === 1 ? '1 Termin' : `${days.length} Termine`}, ${span}`;
+}
+
 /** „18:00–20:00“, „ab 18:00“ with an open end, or „Ganztägig“. */
 export function pollTime({ startTime, endTime }: SchedulePollSlot): string {
   if (!startTime) return 'Ganztägig';

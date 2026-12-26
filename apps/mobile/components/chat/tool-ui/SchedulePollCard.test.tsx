@@ -18,15 +18,27 @@ const poll = {
   title: 'Vorstand',
   link,
   answers: '3 Antworten',
-  dates: [
+  allDays: ['2031-01-12', '2031-01-12', '2031-01-28'],
+  days: [
     {
-      label: 'So, 10. Januar, 18:00 Uhr',
-      slot: { day: '2027-01-10', startTime: '18:00', endTime: '20:00' },
-      votes: '2 ja, 1 zur Not',
-      isDecided: true,
+      day: '2031-01-12',
+      dates: [
+        {
+          label: 'So, 12. Januar, 18:00 Uhr',
+          slot: { day: '2031-01-12', startTime: '18:00', endTime: '20:00' },
+          votes: '2 ja, 1 zur Not',
+          isDecided: true,
+        },
+        {
+          label: 'So, 12. Januar, 20:00 Uhr',
+          slot: { day: '2031-01-12', startTime: '20:00', endTime: null },
+          votes: '',
+          isDecided: false,
+        },
+      ],
     },
   ],
-  hiddenCount: 2,
+  hidden: 'und 1 weiterer Tag',
 };
 
 describe('SchedulePollCard', () => {
@@ -35,12 +47,16 @@ describe('SchedulePollCard', () => {
     mockCopy.mockReset().mockResolvedValue(true);
   });
 
-  it('shows the dates as tiles and reads each one as a whole', async () => {
+  it('shows a day with its times as one tile and reads it as a whole', async () => {
     await render(<SchedulePollCard poll={poll} theme={lightTheme} />);
     expect(screen.getByText('18:00–20:00')).toBeTruthy();
-    expect(screen.getByText('und 2 weitere')).toBeTruthy();
+    expect(screen.getByText('ab 20:00')).toBeTruthy();
+    expect(screen.getByText('3 Termine, 12.–28. Januar 2031')).toBeTruthy();
+    expect(screen.getByText('und 1 weiterer Tag')).toBeTruthy();
     expect(
-      screen.getByLabelText('So, 10. Januar, 18:00 Uhr, Termin steht, 2 ja, 1 zur Not')
+      screen.getByLabelText(
+        'So, 12. Januar, 18:00 Uhr, Termin steht, 2 ja, 1 zur Not, So, 12. Januar, 20:00 Uhr'
+      )
     ).toBeTruthy();
   });
 

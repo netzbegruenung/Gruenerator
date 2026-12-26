@@ -1,7 +1,7 @@
 import { type SchedulePoll } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';
-import { act, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -89,7 +89,10 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => resize(1024));
+afterEach(() => {
+  resize(1024);
+  vi.restoreAllMocks();
+});
 
 describe('the poll page', () => {
   it('shows a guest numbers, no names, and wants a name for the answer', async () => {
@@ -137,6 +140,29 @@ describe('the poll page', () => {
     await user.click(await choose('Zur Not'));
     expect(await button('Antwort speichern')).toBeDisabled();
     expect(await button('Antwort zurückziehen')).toBeEnabled();
+  });
+
+  it('says that the table goes on, and moves it by whole dates', async () => {
+    // jsdom has no layout: a box of 700 px around a table of 1000 px.
+    vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(700);
+    vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(1000);
+    const scrollBy = vi.fn();
+    Element.prototype.scrollBy = scrollBy;
+    poll = ACCOUNT_VIEW;
+    const { container, user } = await mount();
+    const box = await screen.findByRole('region', { name: 'Antworten' });
+    fireEvent.scroll(box);
+    const forward = await button('Weitere Termine zeigen');
+    expect(screen.getByText(/^2 Termine, /)).toBeInTheDocument();
+    expect(await button('Frühere Termine zeigen')).toHaveAttribute('aria-disabled', 'true');
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(forward);
+    expect(scrollBy).toHaveBeenCalledWith(expect.objectContaining({ left: 450 }));
+
+    box.scrollLeft = 300;
+    fireEvent.scroll(box);
+    expect(forward).toHaveAttribute('aria-disabled', 'true');
+    expect(await button('Frühere Termine zeigen')).toHaveAttribute('aria-disabled', 'false');
   });
 
   it('keeps what was chosen when saving fails, and says why', async () => {
