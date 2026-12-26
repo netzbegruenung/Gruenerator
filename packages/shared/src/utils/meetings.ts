@@ -1,3 +1,7 @@
+import { slugifyName } from './slug.js';
+
+import type { MeetingListItem } from '@gruenerator/contracts';
+
 /** Without this tick nothing is recorded or uploaded, on web and in the app. */
 export const MEETING_CONSENT = 'Alle Anwesenden wissen von der Aufnahme und sind einverstanden.';
 
@@ -21,3 +25,11 @@ export function formatMeetingDuration(seconds: number): string {
     .filter(Boolean)
     .join(' ');
 }
+
+/** By the id of the recording: the upload comes before there is a meeting. */
+export const evaluationPath = (recordingId: string): string =>
+  `/meetings/auswertung/${recordingId}`;
+
+/** `/meetings/<title>-<suffix>`: only the suffix is looked up, the title may change. */
+export const meetingPath = ({ title, slugSuffix }: Pick<MeetingListItem, 'title' | 'slugSuffix'>) =>
+  `/meetings/${slugifyName(title, 'meeting')}-${slugSuffix}`;

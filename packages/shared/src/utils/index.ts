@@ -223,5 +223,11 @@ export {
   pollTime,
 } from './schedulePolls.js';
 
-// Consent, date and length of a meeting as text (web and mobile)
-export { formatMeetingDay, formatMeetingDuration, MEETING_CONSENT } from './meetings.js';
+// Consent, date and length of a meeting as text, and where it opens (web, mobile, API)
+export {
+  evaluationPath,
+  formatMeetingDay,
+  formatMeetingDuration,
+  MEETING_CONSENT,
+  meetingPath,
+} from './meetings.js';
