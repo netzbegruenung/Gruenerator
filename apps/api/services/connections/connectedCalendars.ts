@@ -21,14 +21,18 @@ export interface ConnectedCalendar {
   data: Pick<CalendarResponse, 'events' | 'free'> | null;
 }
 
-/** Alle verbundenen Kalender der Person für einen Zeitraum, wie der Anbieter sie liefert. */
+/**
+ * Alle verbundenen Kalender der Person für einen Zeitraum, wie der Anbieter sie liefert.
+ * `strict`: ein Nango-Ausfall wirft, statt wie „nichts verbunden" auszusehen.
+ */
 export async function readConnectedCalendars(
   userId: string,
   start: Date,
-  end: Date
+  end: Date,
+  { strict = false }: { strict?: boolean } = {}
 ): Promise<ConnectedCalendar[]> {
   const connected = new Set(
-    (await ConnectionService.listConnections(userId))
+    (await ConnectionService.listConnections(userId, { strict }))
       .filter((c) => c.connected)
       .map((c) => c.provider)
   );
