@@ -128,10 +128,4 @@ Der Auftrag dazu lautete: „Erstelle daraus ein kurzes Ergebnisprotokoll mit Be
 - **Das Gespräch wird nicht gefunden:** Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern.
 - **Die Zusammenfassung lässt einen wichtigen Punkt aus:** Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle.
 
-## Weiterlesen
-
-- **[Konnektoren einrichten](./konnektoren-einrichten.mdx)** erklärt Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator.
-- **[Sally: Allgemeines MCP-Setup](https://help.sally.io/de/guides/integrationen/allgemeines-setup/)** beschreibt die Einrichtung auf Sally-Seite.
-- **[Grünerator mit ChatGPT & Co. verbinden](./gruenerator-mit-ki-chat-verbinden.md)** beschreibt den umgekehrten Weg: Grünerator-Funktionen in einem anderen KI-Chat verwenden.
-
 _Oberflächen und Sally-Verbindung am 26. Oktober 2026 geprüft. Die Screenshots zeigen Einrichtung, Konnektorstatus und gekennzeichnete fiktive Chat-Beispiele; persönliche Kontodaten, echte Meetinginhalte und vorhandene Schlüssel sind nicht abgebildet._

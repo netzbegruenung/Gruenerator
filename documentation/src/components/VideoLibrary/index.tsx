@@ -1,42 +1,122 @@
-import { type ReactNode, useId, useRef } from 'react';
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from 'react';
+import Link from '@docusaurus/Link';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './styles.module.css';
 
+export type Video = {
+  title: string;
+  /** Length as shown on the tile, e.g. „1:19“. */
+  duration: string;
+  src: string;
+  /** Still shown in the player until the video starts. */
+  poster?: string;
+  /** The written guide the title links to. */
+  to: string;
+  Drawing: () => ReactNode;
+};
+
 /**
- * A media library of explainer videos: tiles with a still, the length and a
- * play button; a click opens the video large in a native <dialog> (Escape
- * closes it, focus returns to the tile). The title sits above the still; the
- * children (the link to the written guide, as markdown so Docusaurus checks
- * it) sit below.
- *
- *   <VideoLibrary>
- *     <VideoTile src="/videos/x.mp4" thumb="/img/guides/videos/x.webp" duration="1:00" title="Titel">
- *       [Zum Guide](./guide.mdx)
- *     </VideoTile>
- *   </VideoLibrary>
+ * Explainer videos in one row that scrolls sideways: by swipe, with the two
+ * arrow buttons or by tabbing through the tiles.
  */
-export function VideoLibrary({ children }: { children: ReactNode }): ReactNode {
-  return <div className={styles.grid}>{children}</div>;
+export function VideoRow({
+  videos,
+  heading,
+  headingId,
+}: {
+  videos: Video[];
+  heading: ReactNode;
+  headingId: string;
+}): ReactNode {
+  const rowRef = useRef<HTMLDivElement>(null);
+  const [edge, setEdge] = useState({ start: true, end: false });
+
+  const updateEdge = useCallback(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const start = row.scrollLeft <= 2;
+    const end = row.scrollLeft + row.clientWidth >= row.scrollWidth - 2;
+    setEdge((prev) => (prev.start === start && prev.end === end ? prev : { start, end }));
+  }, []);
+
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const observer = new ResizeObserver(updateEdge);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [updateEdge]);
+
+  const move = (direction: 1 | -1) => {
+    const row = rowRef.current;
+    const [first, second] = row?.children ?? [];
+    if (!row || !(first instanceof HTMLElement) || !(second instanceof HTMLElement)) return;
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollBy({
+      left: direction * (second.offsetLeft - first.offsetLeft),
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  };
+
+  // aria-disabled instead of disabled: at the end of the row the button would
+  // otherwise lose the keyboard focus.
+  const arrow = (direction: 1 | -1, label: string, atEdge: boolean, path: string) => (
+    <button
+      type="button"
+      className={styles.arrow}
+      aria-label={label}
+      aria-disabled={atEdge}
+      onClick={() => {
+        if (!atEdge) move(direction);
+      }}
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+        <path
+          d={path}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    </button>
+  );
+
+  return (
+    <section aria-labelledby={headingId}>
+      <div className={styles.head}>
+        {heading}
+        <div className={styles.arrows}>
+          {arrow(-1, 'Vorherige Videos', edge.start, 'M15 5l-7 7 7 7')}
+          {arrow(1, 'Weitere Videos', edge.end, 'M9 5l7 7-7 7')}
+        </div>
+      </div>
+      <div
+        ref={rowRef}
+        className={styles.row}
+        role="group"
+        aria-labelledby={headingId}
+        onScroll={updateEdge}
+      >
+        {videos.map((video) => (
+          <VideoTile key={video.src} {...video} />
+        ))}
+      </div>
+    </section>
+  );
 }
 
-export function VideoTile({
-  src,
-  thumb,
-  duration,
-  title,
-  children,
-}: {
-  src: string;
-  thumb: string;
-  duration: string;
-  title: string;
-  children: ReactNode;
-}): ReactNode {
+/**
+ * The picture opens the video large in a native <dialog> (Escape closes it,
+ * focus returns to the tile); the title below leads to the written guide.
+ */
+function VideoTile({ title, duration, src, poster, to, Drawing }: Video): ReactNode {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const titleId = useId();
   const videoUrl = useBaseUrl(src);
-  const thumbUrl = useBaseUrl(thumb);
+  const posterUrl = useBaseUrl(poster);
 
   const open = () => {
     dialogRef.current?.showModal();
@@ -50,25 +130,29 @@ export function VideoTile({
 
   return (
     <article className={styles.tile}>
-      <h3 id={titleId} className={styles.title}>
-        {title}
-      </h3>
       <button
         type="button"
-        className={styles.thumb}
+        className={styles.cover}
         onClick={open}
-        aria-describedby={titleId}
-        aria-label={`Video abspielen, ${duration} Minuten`}
+        aria-label={`Video abspielen: ${title}, ${duration} Minuten`}
       >
-        <img src={thumbUrl} alt="" loading="lazy" width={960} height={540} />
+        <Drawing />
         <span className={styles.play} aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="28" height="28">
-            <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+          <svg viewBox="0 0 24 24" width="26" height="26">
+            <path
+              d="M9 6.2v11.6l9.2-5.8z"
+              fill="currentColor"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              strokeLinejoin="round"
+            />
           </svg>
         </span>
         <span className={styles.duration}>{duration}</span>
       </button>
-      <div className={styles.body}>{children}</div>
+      <h3 id={titleId} className={styles.title}>
+        <Link to={to}>{title}</Link>
+      </h3>
       <dialog
         ref={dialogRef}
         className={styles.dialog}
@@ -86,9 +170,18 @@ export function VideoTile({
         >
           ×
         </button>
-        <video ref={videoRef} controls playsInline preload="none" poster={thumbUrl}>
+        <video
+          ref={videoRef}
+          controls
+          playsInline
+          preload="none"
+          poster={poster ? posterUrl : undefined}
+        >
           <source src={videoUrl} type="video/mp4" />
         </video>
+        <p className={styles.note}>
+          Mit eingeblendeten Untertiteln. Die Stimme ist mit Grünerator Voice KI-generiert.
+        </p>
       </dialog>
     </article>
   );

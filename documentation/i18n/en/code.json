@@ -1,6 +1,6 @@
 {
   "theme.SearchBar.label": {
-    "message": "Suchen",
+    "message": "Anleitung suchen",
     "description": "The ARIA label and placeholder for search button"
   },
   "theme.SearchBar.noResultsText": {

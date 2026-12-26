@@ -117,7 +117,7 @@ describe('AREA_HINTS coverage', () => {
 describe('foldersForChangedFiles', () => {
   it('routes sidebar and Workplace changes to the docs that explain those entry points', () => {
     const expected = expect.arrayContaining([
-      'guides/chat',
+      'quick-start',
       'guides/texte-dokumente',
       'guides/notebooks',
       'guides/projekte',
@@ -150,7 +150,7 @@ describe('foldersForChangedFiles', () => {
       'apps/api/services/ai/providers.ts',
     ]);
 
-    expect(folders).toEqual(expect.arrayContaining(['guides/chat', 'basics', 'readme']));
+    expect(folders).toEqual(expect.arrayContaining(['quick-start', 'basics', 'readme']));
   });
 
   it('routes an energy-coefficient change to the sustainability page', () => {
@@ -168,7 +168,7 @@ describe('foldersForChangedFiles', () => {
     // sibling is edited, so the boundary check outlives its example.
     expect(foldersForChangedFiles(['apps/api/services/aiSearchAgent.ts'])).toEqual([]);
     // …while the directory itself still matches.
-    expect(foldersForChangedFiles(['apps/api/services/ai/providers.ts'])).toContain('guides/chat');
+    expect(foldersForChangedFiles(['apps/api/services/ai/providers.ts'])).toContain('quick-start');
   });
 
   it('matches the root manifest but not a workspace one', () => {
@@ -203,7 +203,7 @@ describe('unpublishedDocMatcher', () => {
     const isUnpublished = unpublishedDocMatcher(config);
     expect(isUnpublished('integrationen/chrome-erweiterung.md')).toBe(true);
     expect(isUnpublished('intern/korpus/analyse.md')).toBe(true);
-    expect(isUnpublished('guides/chat/texte-im-chat-schreiben.mdx')).toBe(false);
+    expect(isUnpublished('quick-start/texte-im-chat-schreiben.mdx')).toBe(false);
     expect(isUnpublished('internals.md')).toBe(false);
   });
 

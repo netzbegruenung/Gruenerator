@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useDoc } from '@docusaurus/plugin-content-docs/client';
 import Content from '@theme-original/DocItem/Content';
 import type ContentType from '@theme/DocItem/Content';
 import type { WrapperProps } from '@docusaurus/types';
@@ -73,6 +74,9 @@ function CopyPageButton({ target }: { target: RefObject<HTMLDivElement | null> }
 
 export default function ContentWrapper(props: Props): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
+  const { uebersicht } = useDoc().frontMatter as { uebersicht?: boolean };
+  // The overview uses the full width and has no text worth copying.
+  if (uebersicht) return <Content {...props} />;
   return (
     <div ref={ref} className={styles.wrapper}>
       <CopyPageButton target={ref} />

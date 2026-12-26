@@ -4,7 +4,7 @@ import Layout from '@theme-original/Layout';
 import type { Props } from '@theme/Layout';
 import SidebarFrame from '@site/src/components/SidebarFrame';
 
-// Doc pages bring their own sidebar. Every other page (start page, search
+// Doc pages bring their own sidebar. Every other page (search
 // results, 404) gets the same one here.
 export default function LayoutWrapper({ children, ...props }: Props): ReactNode {
   const isDocs = useRouteContext().plugin.name === 'docusaurus-plugin-content-docs';
