@@ -134,10 +134,17 @@ describe('actionUrlToRoute for Meetings', () => {
     }
   });
 
-  it('opens another calendar in the web viewer, named as one', () => {
+  it('opens the calendar of a project in its area', () => {
     expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23')).toEqual({
+      pathname: '/(focused)/projekte/[id]/[bereich]',
+      params: { id: 'ortsverband-abcd23', bereich: 'kalender' },
+    });
+  });
+
+  it('opens what lies deeper in the web viewer, named as a calendar', () => {
+    expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23/neu')).toEqual({
       pathname: '/(fullscreen)/web-viewer',
-      params: { path: '/meetings/kalender/ortsverband-abcd23', title: 'Kalender' },
+      params: { path: '/meetings/kalender/ortsverband-abcd23/neu', title: 'Kalender' },
     });
   });
 

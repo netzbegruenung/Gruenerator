@@ -33,12 +33,13 @@ const ENTRY: CalendarEntry = {
 };
 
 const get = jest.fn<(request: unknown) => Promise<unknown>>();
+const project = jest.fn<(request: unknown) => Promise<unknown>>();
 
-async function mount() {
+async function mount(groupId: string | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await render(
     <QueryClientProvider client={client}>
-      <CalendarList header={<Text>Reiter</Text>} />
+      <CalendarList header={<Text>Reiter</Text>} groupId={groupId} />
     </QueryClientProvider>
   );
 }
@@ -59,7 +60,7 @@ beforeEach(() => {
   // Timers too: the list renders its cells later, which has to happen inside `act`.
   jest.useFakeTimers();
   jest.setSystemTime(new Date('2027-01-12T08:00:00.000Z'));
-  (getContractsClient as jest.Mock).mockReturnValue({ calendar: { get } });
+  (getContractsClient as jest.Mock).mockReturnValue({ calendar: { get, project } });
 });
 afterEach(async () => {
   await act(() => jest.runOnlyPendingTimers());
@@ -176,6 +177,20 @@ describe('CalendarList', () => {
     await toFront();
     expect(await screen.findByText(EMPTY)).toBeTruthy();
     expect(get).toHaveBeenLastCalledWith(NEXT_RANGE);
+  });
+
+  it('asks for the calendar of a project', async () => {
+    project.mockResolvedValue({
+      status: 200,
+      body: { entries: [ENTRY], unavailable: [], connected: null },
+    });
+    await mount('ortsverband-abcd23');
+    expect(await screen.findByText('Vorstandssitzung')).toBeTruthy();
+    expect(project).toHaveBeenCalledWith({
+      params: { groupId: 'ortsverband-abcd23' },
+      query: { from: '2027-01-12', to: '2027-02-23' },
+    });
+    expect(get).not.toHaveBeenCalled();
   });
 
   it('says that there is nothing coming, without what has ended', async () => {

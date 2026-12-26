@@ -1,60 +1,26 @@
-import { getContractsClient } from '@gruenerator/shared/api';
-import { useAuth } from '@gruenerator/shared/hooks';
-import { agendaDays, berlinDay, formatPollDay, upcomingEntries } from '@gruenerator/shared/utils';
-import { useQuery } from '@tanstack/react-query';
-import { type ReactElement, useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, SectionList, StyleSheet, Text, View } from 'react-native';
+import { agendaDays, formatPollDay } from '@gruenerator/shared/utils';
+import { type ReactElement } from 'react';
+import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { spacing, typography } from '../../theme';
 
-import { CalendarEntryRow, sourceText } from './CalendarEntryRow';
-import { overviewStyles, Separator, useReload } from './OverviewList';
+import { CalendarEntryRow } from './CalendarEntryRow';
+import { overviewStyles, Separator } from './OverviewList';
+import { useCalendar } from './useCalendar';
 
-/** The longest range the server answers. */
-const DAYS = 42;
-
-const addDays = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
-
-/** The own calendar as a list by day, from today on. */
-export function CalendarList({ header }: { header: ReactElement }) {
+/** A calendar as a list by day, from today on: the own one, or with `groupId` a project's. */
+export function CalendarList({
+  header,
+  groupId = null,
+}: {
+  header?: ReactElement;
+  groupId?: string | null;
+}) {
   const theme = useTheme();
-  const { locale } = useAuth();
-  const dateLocale = locale === 'de-AT' ? 'de-AT' : 'de-DE';
-  // Kept, because unchanged data renders nothing: the day has to move on by itself.
-  const [now, setNow] = useState(() => new Date());
-  const from = berlinDay(now);
-  // Only `['monitor', …]` is written to the device (`monitorCache`), so this is not.
-  const { data, isPending, isError, refetch } = useQuery({
-    queryKey: ['calendar', from],
-    queryFn: async () => {
-      const res = await getContractsClient().calendar.get({
-        query: { from, to: addDays(from, DAYS) },
-      });
-      if (res.status !== 200) throw new Error('Der Kalender konnte nicht geladen werden');
-      return res.body;
-    },
-  });
-  const reload = useCallback(() => {
-    setNow(new Date());
-    return refetch();
-  }, [refetch]);
-  const { refreshing, handleRefresh } = useReload(reload);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void reload();
-    });
-    return () => subscription.remove();
-  }, [reload]);
-
-  const sections = agendaDays(upcomingEntries(data?.entries ?? [], now), from).map(
-    ({ day, entries }) => ({ day, data: entries })
-  );
-  const notices = [
-    ...(isError ? ['Der Kalender konnte nicht geladen werden.'] : []),
-    ...new Set((data?.unavailable ?? []).map((source) => sourceText(source).unavailable)),
-  ];
+  const { entries, from, notices, isPending, dateLocale, refreshing, handleRefresh } =
+    useCalendar(groupId);
+  const sections = agendaDays(entries, from).map(({ day, entries: data }) => ({ day, data }));
   const message = [styles.message, { color: theme.textSecondary }];
 
   return (

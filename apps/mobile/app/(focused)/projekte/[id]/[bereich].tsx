@@ -18,6 +18,8 @@ import {
 } from 'react-native-keyboard-controller';
 
 import { SkeletonRows } from '../../../../components/common';
+import { CalendarList } from '../../../../components/meetings/CalendarList';
+import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { MembersArea } from '../../../../components/projekte/areas/MembersArea';
@@ -70,6 +72,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
   const surface = useProjectSurface();
   const project = useProjectPage(id);
   const { group } = project;
+  const hasCalendar = useHasProjectCalendar(project.isSystem);
   const refresh = usePullToRefresh(() =>
     Promise.all([project.feed.refetch(), project.membersQuery.refetch()])
   );
@@ -181,6 +184,18 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
         return null;
     }
   })();
+
+  // A list of its own, outside the scroll view; a link can name it where there is none.
+  if (area === 'kalender') {
+    if (group && !hasCalendar) {
+      return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
+    }
+    return (
+      <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
+        {group ? <CalendarList groupId={id} /> : <SkeletonRows count={4} leading={44} />}
+      </ProjectScreen>
+    );
+  }
 
   const body = ((): ReactNode => {
     if (!group || project.isPending) return <SkeletonRows count={4} leading={44} />;
