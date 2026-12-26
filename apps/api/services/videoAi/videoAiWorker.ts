@@ -132,9 +132,8 @@ export const CLAIM_SQL = `UPDATE video_ai_projects p
             p.themes, p.parent_project_id, p.current_version, p.attempts, p.tree_units, p.tree_day`;
 
 /**
- * Out of attempts after a crash (the claim went stale without an outcome).
- * Zeroes `tree_units` like FAIL_SQL, so nothing hands the trees back twice;
- * RETURNING reads the booked amount from `before`, not the zeroed column.
+ * Jobs that used up their attempts and whose worker is gone. Only a list: `fail`
+ * ends each one, so the trees go back by the same rule as after any other error.
  */
 export const GIVE_UP_SQL = `SELECT id, user_id, slug_suffix, title, brief, current_version,
          tree_units, tree_day
