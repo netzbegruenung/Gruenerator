@@ -76,7 +76,8 @@ export async function loadEditable(
   if (row.status === 'ready' && isHighlightsParent(row)) {
     return fail(409, HIGHLIGHTS_NO_CUT_MESSAGE);
   }
-  if (row.status !== 'ready' || !row.analysis || !current) {
+  // A cut stays editable while the worker looks at files added to it.
+  if (!row.analysis || !current) {
     return fail(409, 'Der KI-Schnitt ist noch nicht fertig.');
   }
   if (baseVersion !== null && baseVersion !== current.version) {

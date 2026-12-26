@@ -20,6 +20,7 @@ import { type VideoAiProjectRow, type VideoAiRenderRow } from '../../database/sc
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
+import { probeVideoMetadata } from '../subtitler/videoMetadata.js';
 import {
   deleteTrashedRow,
   isRowId,
@@ -89,12 +90,37 @@ export function mediaTypeFits(role: VideoAiInputRole, mediaType: string): boolea
   return MEDIA_TYPE_FOR_ROLE[role] === mediaType;
 }
 
-export async function hasActiveProject(userId: string): Promise<boolean> {
+/** Lengths for videos whose Mediathek row has none; unreadable ones stay missing. */
+export async function probeMissingDurations(
+  media: readonly MediaForInput[]
+): Promise<Map<string, number>> {
+  const durations = new Map<string, number>();
+  const service = getSharedMediaService();
+  for (const row of media) {
+    if (row.media_type !== 'video' || row.duration !== null) continue;
+    const file = service.getMediaFilePath(row.file_path);
+    if (!file) continue;
+    try {
+      const duration = Number((await probeVideoMetadata(file)).duration);
+      if (Number.isFinite(duration) && duration > 0) durations.set(row.id, duration);
+    } catch (error) {
+      log.warn(`Probe of media ${row.id} failed: ${(error as Error).message}`);
+    }
+  }
+  return durations;
+}
+
+/** `besides`: clips of that long video may be cut side by side. */
+export async function hasActiveProject(
+  userId: string,
+  besides: string | null = null
+): Promise<boolean> {
   const rows = await getPostgresInstance().query<{ id: string }>(
     `SELECT id FROM video_ai_projects
       WHERE user_id = $1 AND status = ANY($2::text[]) AND deleted_at IS NULL
+        AND ($3::uuid IS NULL OR parent_project_id IS DISTINCT FROM $3::uuid)
       LIMIT 1`,
-    [userId, [...VIDEO_AI_ACTIVE_STATUSES]]
+    [userId, [...VIDEO_AI_ACTIVE_STATUSES], besides]
   );
   return rows.length > 0;
 }
@@ -196,7 +222,7 @@ export async function appendVersion(
         SET versions = CASE WHEN jsonb_array_length(versions) >= $6::int
                             THEN versions - 0 ELSE versions END || $4::jsonb,
             current_version = $5, updated_at = now()
-      WHERE id = $1 AND user_id = $2 AND current_version = $3 AND status = 'ready'
+      WHERE id = $1 AND user_id = $2 AND current_version = $3
         AND deleted_at IS NULL
       RETURNING ${PROJECT_COLUMNS}`,
     [id, userId, baseVersion, JSON.stringify([version]), version.version, VIDEO_AI_MAX_VERSIONS]
@@ -212,7 +238,7 @@ export async function selectVersion(
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
         SET current_version = $3, updated_at = now()
-      WHERE id = $1 AND user_id = $2 AND status = 'ready' AND deleted_at IS NULL
+      WHERE id = $1 AND user_id = $2 AND current_version IS NOT NULL AND deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(versions) v
                      WHERE (v ->> 'version')::int = $3)
       RETURNING ${PROJECT_COLUMNS}`,
@@ -237,7 +263,7 @@ export async function markHandedOff(id: string, userId: string): Promise<Project
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
         SET handed_off_at = COALESCE(handed_off_at, now()), updated_at = now()
-      WHERE id = $1 AND user_id = $2 AND status = 'ready' AND deleted_at IS NULL
+      WHERE id = $1 AND user_id = $2 AND current_version IS NOT NULL AND deleted_at IS NULL
         AND jsonb_array_length(versions) > 0
         AND COALESCE(brief ->> 'mode', '') <> 'highlights'
       RETURNING ${PROJECT_COLUMNS}`,
@@ -315,7 +341,7 @@ export async function queueVideoAiRender(
 ): Promise<QueueRenderResult> {
   const project = await loadOwnProjectRow(projectId, userId);
   if (!project) return { ok: false, status: 404, error: 'KI-Schnitt nicht gefunden.' };
-  if (project.status !== 'ready' || !project.versions.some((v) => v.version === version)) {
+  if (!project.versions.some((v) => v.version === version)) {
     return { ok: false, status: 409, error: 'Diese Version lässt sich (noch) nicht rendern.' };
   }
   const db = getPostgresInstance();
@@ -398,6 +424,19 @@ function sentencesOf(
   }));
 }
 
+/** Left out for a reason, or added later and never looked at because the job gave up. */
+function skippedClips(row: ProjectRow): { clipId: string; reason: string }[] {
+  const named = row.analysis?.skipped ?? [];
+  if (row.status !== 'ready') return named;
+  const known = new Set([...named, ...(row.analysis?.clips ?? [])].map((c) => c.clipId));
+  return [
+    ...named,
+    ...row.inputs
+      .filter((i) => (i.role === 'footage' || i.role === 'broll') && !known.has(i.id))
+      .map((i) => ({ clipId: i.id, reason: 'Das Ansehen hat nicht geklappt.' })),
+  ];
+}
+
 const reportedBadHighlights = new Set<string>();
 
 export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
@@ -425,7 +464,14 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     // Written through the same schema on create; a row that no longer parses
     // is a bug worth a loud 500, not a silently emptied brief.
     brief: videoAiBriefSchema.parse(row.brief),
-    inputs: row.inputs.map(({ id, mediaId, role, title }) => ({ id, mediaId, role, title })),
+    inputs: row.inputs.map(({ id, mediaId, role, title, durationSeconds }) => ({
+      id,
+      mediaId,
+      role,
+      title,
+      durationSeconds:
+        durationSeconds ?? row.analysis?.clips.find((c) => c.clipId === id)?.duration ?? null,
+    })),
     warnings: row.warnings,
     version: version?.version ?? null,
     edl,
@@ -459,7 +505,7 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     themes: row.themes?.list.map(({ unitIds: _unitIds, ...theme }) => theme) ?? null,
     chosenThemeIds: row.themes?.chosen ?? null,
     analysedClipIds: row.analysis?.clips.map((c) => c.clipId) ?? [],
-    skippedClips: row.analysis?.skipped ?? [],
+    skippedClips: skippedClips(row),
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -511,6 +557,8 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
  * steps; a step already running finishes, nothing after it. The claim stays: it
  * is how `retry` knows that step is still running. Returns the trees
  * to give back: all of them while the job had not started, none once it had.
+ * Looking at files added to a finished cut cannot be cancelled: it takes a
+ * minute, and the project has a cut to return to.
  */
 export async function cancelVideoAiProject(
   id: string,
@@ -521,6 +569,7 @@ export async function cancelVideoAiProject(
     `WITH before AS (
        SELECT id, status, tree_units FROM video_ai_projects
         WHERE id = $1 AND user_id = $2 AND status = ANY($3::text[]) AND deleted_at IS NULL
+          AND current_version IS NULL
         FOR UPDATE
      )
      UPDATE video_ai_projects p

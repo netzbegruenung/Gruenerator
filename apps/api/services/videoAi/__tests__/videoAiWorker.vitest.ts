@@ -50,6 +50,7 @@ const ROW: ClaimedProject = {
   analysis: null,
   themes: null,
   parent_project_id: null,
+  current_version: null,
   attempts: 1,
   tree_units: 100,
   tree_day: '2026-11-10',
@@ -127,7 +128,13 @@ describe('processClaimed', () => {
 
     const resumed = harness();
     await processClaimed(
-      { ...ROW, analysis: { clips: [clip('c1', 'footage')], assets: [] } },
+      {
+        ...ROW,
+        analysis: {
+          clips: [clip('c1', 'footage')],
+          assets: [{ id: 'a1', kind: 'image', description: null, durationSeconds: null }],
+        },
+      },
       resumed.deps
     );
     expect(resumed.deps.analyzeAssets).not.toHaveBeenCalled();
@@ -265,6 +272,46 @@ describe('a clip that cannot be used', () => {
   });
 });
 
+describe('files added to a finished cut', () => {
+  const added: ClaimedProject = {
+    ...ROW,
+    current_version: 3,
+    analysis: {
+      clips: [clip('c1', 'footage')],
+      assets: [{ id: 'a1', kind: 'image', description: null, durationSeconds: null }],
+    },
+  };
+  const resumed = (h: Harness) => h.sql.some((s) => s.includes('COALESCE($2::jsonb, warnings)'));
+
+  it('are looked at, and the cut stays as it is', async () => {
+    const h = harness();
+    await processClaimed(added, h.deps);
+    expect(vi.mocked(h.deps.analyzeClip).mock.calls.map((c) => c[1].id)).toEqual(['c2']);
+    expect(h.deps.analyzeAssets).not.toHaveBeenCalled();
+    expect(h.deps.findThemes).not.toHaveBeenCalled();
+    expect(h.sql.some((s) => s.includes('versions ='))).toBe(false);
+    expect(resumed(h)).toBe(true);
+    expect(h.deps.releaseTrees).not.toHaveBeenCalled();
+  });
+
+  it('give the trees back when unreadable or when the job gives up, and keep the cut', async () => {
+    const broken = harness({
+      analyzeClip: vi.fn(async () => {
+        throw new UnreadableClipError('Kinder');
+      }),
+    });
+    await processClaimed(added, broken.deps);
+    expect(broken.deps.releaseTrees).toHaveBeenCalledTimes(1);
+
+    const h = harness();
+    await handleFailure({ ...added, attempts: 3 }, new Error('disk full'), h.deps);
+    expect(resumed(h)).toBe(true);
+    expect(h.sql.some((s) => s.includes("SET status = 'failed'"))).toBe(false);
+    expect(h.deps.releaseTrees).toHaveBeenCalledTimes(1);
+    expect(h.deps.notify).not.toHaveBeenCalled();
+  });
+});
+
 describe('project name', () => {
   const hook = (): Partial<VideoAiWorkerDeps> => ({
     decideCut: vi.fn(async () => ({
@@ -357,7 +404,6 @@ describe('handleFailure', () => {
     await handleFailure({ ...ROW, attempts: 3 }, new Error('GreenPT 502'), last.deps);
     expect(last.sql.at(-1)).toContain("SET status = 'failed'");
     expect(last.deps.releaseTrees).toHaveBeenCalledTimes(1);
-    expect(GENERIC_FAILURE).toContain('zurückgebucht');
   });
 });
 

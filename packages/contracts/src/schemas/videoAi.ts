@@ -453,7 +453,18 @@ export const videoAiProjectInputDtoSchema = videoAiInputSchema.extend({
   /** `c1` / `a1` — the id the plan refers to. */
   id: z.string(),
   title: z.string(),
+  /** Length of a video; null for pictures and where it was never read. */
+  durationSeconds: z.number().nullish(),
 });
+
+/** Files put into a finished cut. */
+export const addVideoAiMaterialBodySchema = z.object({
+  inputs: z
+    .array(videoAiInputSchema)
+    .min(1)
+    .max(VIDEO_AI_LIMITS.maxClips + VIDEO_AI_LIMITS.maxAssets),
+});
+export type AddVideoAiMaterialBody = z.infer<typeof addVideoAiMaterialBodySchema>;
 
 export const videoAiOmittedUnitSchema = z.object({
   unitId: videoAiUnitIdSchema,

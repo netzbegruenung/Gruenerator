@@ -13,6 +13,7 @@ import {
   reviseVideoAiResponseSchema,
   setVideoAiChangeBodySchema,
   videoAiTimelineSchema,
+  addVideoAiMaterialBodySchema,
   chooseVideoAiThemesBodySchema,
   chooseVideoAiThemesResponseSchema,
   createVideoAiProjectBodySchema,
@@ -104,6 +105,22 @@ export const videoAiContract = c.router(
         503: videoAiErrorSchema,
       },
       summary: 'Run a failed KI-Schnitt again',
+    },
+    /** More files for a finished cut; the job looks at them and leaves the cut as it is. */
+    addMaterial: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/material',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: addVideoAiMaterialBodySchema,
+      responses: {
+        202: videoAiProjectDtoSchema,
+        400: videoAiErrorSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+        429: videoAiErrorSchema,
+        503: videoAiErrorSchema,
+      },
+      summary: 'Add files to a finished cut',
     },
     /** Answers "which topic?": the project becomes the first reel, every further one is new. */
     chooseThemes: {

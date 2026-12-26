@@ -15,6 +15,7 @@ import { importUpload } from '../../services/media/uploadImport.js';
 import { getSharedMediaService } from '../../services/sharedMediaService.js';
 import { probeVideoMetadata } from '../../services/subtitler/videoMetadata.js';
 import { getTreeBudget } from '../../services/trees/index.js';
+import { addMaterial } from '../../services/videoAi/addMaterial.js';
 import { completeBrief, reserveVideoAiTrees } from '../../services/videoAi/defaults.js';
 import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js';
 import { dismissHighlight } from '../../services/videoAi/highlights/dismissHighlight.js';
@@ -34,6 +35,7 @@ import {
   listOwnVideoAiProjects,
   loadOwnMedia,
   loadOwnProjectRow,
+  probeMissingDurations,
   HIGHLIGHTS_NO_CUT_MESSAGE,
   isHighlightsParent,
   markHandedOff,
@@ -65,26 +67,6 @@ function getUser(req: Pick<Request, 'user'>): UserProfile {
   const user = req.user as UserProfile | undefined;
   if (!user?.id) throw new Error('Authentication required');
   return user;
-}
-
-/** Lengths for videos whose Mediathek row has none; unreadable ones stay missing. */
-async function probeMissingDurations(
-  media: readonly MediaForInput[]
-): Promise<Map<string, number>> {
-  const durations = new Map<string, number>();
-  const service = getSharedMediaService();
-  for (const row of media) {
-    if (row.media_type !== 'video' || row.duration !== null) continue;
-    const file = service.getMediaFilePath(row.file_path);
-    if (!file) continue;
-    try {
-      const duration = Number((await probeVideoMetadata(file)).duration);
-      if (Number.isFinite(duration) && duration > 0) durations.set(row.id, duration);
-    } catch (error) {
-      log.warn(`Probe of media ${row.id} failed: ${(error as Error).message}`);
-    }
-  }
-  return durations;
 }
 
 const ALREADY_RUNNING = 'Ein KI-Schnitt läuft schon. Warte, bis er fertig ist, oder brich ihn ab.';
@@ -250,6 +232,14 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       };
     }
     return { status: 202 as const, body: await toProjectDtoWithRenders(queued) };
+  },
+
+  addMaterial: async ({ req, params, body }) => {
+    const userId = getUser(req).id;
+    const result = await addMaterial(userId, params.id, body.inputs);
+    if (!result.ok) return { status: result.status, body: { error: result.error } };
+    const row = await loadOwnProjectRow(params.id, userId);
+    return row ? { status: 202 as const, body: await toProjectDtoWithRenders(row) } : NOT_FOUND;
   },
 
   chooseThemes: async ({ req, params, body }) => {

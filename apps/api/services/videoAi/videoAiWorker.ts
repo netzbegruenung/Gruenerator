@@ -76,9 +76,7 @@ export const JOB_BUDGET_MS = 30 * 60 * 1000;
 export const RETRY_DELAY_MS = 60_000;
 const TICK_INTERVAL_MS = 10_000;
 
-export const GENERIC_FAILURE =
-  'Der KI-Schnitt konnte nicht erstellt werden. Deine Bäume sind zurückgebucht. ' +
-  'Bitte versuch es noch einmal.';
+export const GENERIC_FAILURE = 'Der Schnitt konnte nicht erstellt werden.';
 
 export type ClaimedProject = Pick<
   VideoAiProjectRow,
@@ -92,6 +90,7 @@ export type ClaimedProject = Pick<
   | 'analysis'
   | 'themes'
   | 'parent_project_id'
+  | 'current_version'
   | 'attempts'
   | 'tree_units'
   | 'tree_day'
@@ -133,7 +132,7 @@ export const CLAIM_SQL = `UPDATE video_ai_projects p
      LIMIT 1
   )
   RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.locale, p.brief, p.inputs, p.analysis,
-            p.themes, p.parent_project_id, p.attempts, p.tree_units, p.tree_day`;
+            p.themes, p.parent_project_id, p.current_version, p.attempts, p.tree_units, p.tree_day`;
 
 /**
  * Out of attempts after a crash (the claim went stale without an outcome).
@@ -149,10 +148,12 @@ export const GIVE_UP_SQL = `WITH before AS (
        FOR UPDATE SKIP LOCKED
   )
   UPDATE video_ai_projects p
-    SET status = 'failed', error = $3, tree_units = 0, claim_at = NULL, updated_at = now()
+    SET status = CASE WHEN p.current_version IS NULL THEN 'failed' ELSE 'ready' END,
+        error = CASE WHEN p.current_version IS NULL THEN $3::text END, tree_units = 0, claim_at = NULL, updated_at = now()
    FROM before
   WHERE p.id = before.id
-  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, before.tree_units, p.tree_day`;
+  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, p.current_version, before.tree_units,
+            p.tree_day`;
 
 /**
  * Keeps a running job's claim fresh; nothing but the claim changes, so a cancel
@@ -199,6 +200,14 @@ const FINISH_HIGHLIGHTS_SQL = `UPDATE video_ai_projects
 /** Several topics: `ready` without a version, waiting for the answer. */
 export const ASK_SQL = `UPDATE video_ai_projects
     SET status = 'ready', themes = $2, warnings = $3, error = NULL,
+        claim_at = NULL, updated_at = now()
+  WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
+  RETURNING id`;
+
+/** Files added to a finished cut were looked at, or could not be: back to that cut. */
+const RESUME_SQL = `UPDATE video_ai_projects
+    SET status = 'ready', error = NULL, warnings = COALESCE($2::jsonb, warnings),
+        tree_units = CASE WHEN $3::boolean THEN 0 ELSE tree_units END,
         claim_at = NULL, updated_at = now()
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
   RETURNING id`;
@@ -260,8 +269,14 @@ export async function completeAnalysis(
     inputs: row.inputs,
   };
   let analysis = row.analysis;
-  if (!analysis) {
-    analysis = { clips: [], assets: await deps.analyzeAssets(job, row.inputs) };
+  const known = analysis?.assets.map((a) => a.id) ?? [];
+  const assets = row.inputs.filter((i) => !isClip(i) && !known.includes(i.id));
+  if (!analysis || assets.length > 0) {
+    analysis = {
+      ...analysis,
+      clips: analysis?.clips ?? [],
+      assets: [...(analysis?.assets ?? []), ...(await deps.analyzeAssets(job, assets))],
+    };
     await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   }
   const clips = row.inputs.filter(isClip);
@@ -447,6 +462,14 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
     ),
     ...materialWarnings(analysis.clips, titles),
   ];
+  if (row.current_version !== null) {
+    // Added files that all turned out unreadable cost nothing.
+    const unread = (analysis.skipped?.length ?? 0) > (row.analysis?.skipped?.length ?? 0);
+    const free = unread && analysis.clips.length === row.analysis?.clips.length;
+    await guarded(deps, RESUME_SQL, [row.id, JSON.stringify(warnings), free]);
+    if (free) await refund(row, deps);
+    return;
+  }
   if (analysis.clips.length === 0) {
     throw new VideoAiFinalError('Keine der Dateien ließ sich lesen.');
   }
@@ -491,12 +514,21 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
   await deps.notify({ ...row, title: finished.title ?? row.title }, 'ready');
 }
 
-async function fail(row: ClaimedProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
-  const rows = await deps.db.query<{ id: string }>(FAIL_SQL, [row.id, message]);
-  if (rows.length === 0) return;
+async function refund(row: ClaimedProject, deps: VideoAiWorkerDeps): Promise<void> {
   if (row.tree_units > 0 && row.tree_day) {
     await deps.releaseTrees(row.user_id, row.tree_units, row.tree_day);
   }
+}
+
+async function fail(row: ClaimedProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
+  if (row.current_version !== null) {
+    const resumed = await deps.db.query<{ id: string }>(RESUME_SQL, [row.id, null, true]);
+    if (resumed.length > 0) await refund(row, deps);
+    return;
+  }
+  const rows = await deps.db.query<{ id: string }>(FAIL_SQL, [row.id, message]);
+  if (rows.length === 0) return;
+  await refund(row, deps);
   await deps.notify(row, 'failed');
 }
 
@@ -525,14 +557,21 @@ export async function drainVideoAiProjects(
   const givenUp = await deps.db.query<
     Pick<
       ClaimedProject,
-      'id' | 'user_id' | 'slug_suffix' | 'title' | 'brief' | 'tree_units' | 'tree_day'
+      | 'id'
+      | 'user_id'
+      | 'slug_suffix'
+      | 'title'
+      | 'brief'
+      | 'current_version'
+      | 'tree_units'
+      | 'tree_day'
     >
   >(GIVE_UP_SQL, [MAX_ATTEMPTS, String(STALE_CLAIM_MS), GENERIC_FAILURE]);
   for (const row of givenUp) {
     if (row.tree_units > 0 && row.tree_day) {
       await deps.releaseTrees(row.user_id, row.tree_units, row.tree_day);
     }
-    await deps.notify(row, 'failed');
+    if (row.current_version === null) await deps.notify(row, 'failed');
   }
 
   const rows = await deps.db.query<ClaimedProject>(CLAIM_SQL, [

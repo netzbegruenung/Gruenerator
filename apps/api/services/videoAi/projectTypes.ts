@@ -30,6 +30,8 @@ export interface StoredVideoAiInput {
   mediaId: string;
   role: VideoAiInputRole;
   title: string;
+  /** Length of a video; missing on rows stored before 12/2026. */
+  durationSeconds?: number;
 }
 
 export interface StoredClipAnalysis {
@@ -124,12 +126,18 @@ export interface StoredVideoAiVersion {
   round?: StoredVideoAiRound;
 }
 
-/** Clips get `c1…`, assets `a1…`, counted separately, in the order sent. */
+/** Clips get `c1…`, assets `a1…`, counted separately, in the order sent, after `existing`. */
 export function assignInputIds<T extends { role: VideoAiInputRole }>(
-  inputs: readonly T[]
+  inputs: readonly T[],
+  existing: readonly { id: string }[] = []
 ): (T & { id: string })[] {
-  let clips = 0;
-  let assets = 0;
+  const last = (prefix: string) =>
+    Math.max(
+      0,
+      ...existing.filter((i) => i.id.startsWith(prefix)).map((i) => Number(i.id.slice(1)))
+    );
+  let clips = last('c');
+  let assets = last('a');
   return inputs.map((input) => ({
     ...input,
     id: input.role === 'footage' || input.role === 'broll' ? `c${++clips}` : `a${++assets}`,
