@@ -51,7 +51,7 @@ beforeEach(() => {
   env.NANGO_SECRET_KEY = 'secret';
   listMeetingsBetween.mockResolvedValue([]);
   listDecidedPolls.mockResolvedValue([]);
-  listEventEntries.mockResolvedValue([]);
+  listEventEntries.mockResolvedValue({ entries: [], complete: true });
   listMyOpenCards.mockResolvedValue([]);
   readConnectedCalendars.mockResolvedValue([]);
 });

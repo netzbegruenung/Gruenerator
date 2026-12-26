@@ -15,7 +15,6 @@ const db = eventTestDatabase('calendar_access');
 const { createEvent, getEvent, listEventEntries, removeEvent, updateEvent } =
   await import('./eventRepository.js');
 const { createCalendar } = await import('./calendarRepository.js');
-const { mayEditEvent } = await import('./eventAccess.js');
 
 const [OWNER, MEMBER, ADMIN, STRANGER] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
 const [PROJECT, OTHER, SYSTEM] = [randomUUID(), randomUUID(), randomUUID()];
@@ -36,7 +35,7 @@ const input = (title: string, place?: CalendarEventCreate['place']): CalendarEve
 const inProject = (groupId = PROJECT) => ({ kind: 'project' as const, groupId });
 
 const titles = async (user: string, groupId: string | null = null) =>
-  (await listEventEntries(user, RANGE.from, RANGE.to, groupId)).map((e) => e.title);
+  (await listEventEntries(user, RANGE.from, RANGE.to, groupId)).entries.map((e) => e.title);
 
 beforeAll(async () => {
   await db.setUp([OWNER, MEMBER, ADMIN, STRANGER]);
@@ -90,9 +89,8 @@ describe.skipIf(!db.url)('appointment rights', () => {
       status: 403,
     });
     await expect(removeEvent(MEMBER, event.id)).rejects.toMatchObject({ status: 403 });
-    expect(await mayEditEvent(MEMBER, event.id)).toBe(false);
-    expect(await mayEditEvent(OWNER, event.id)).toBe(true);
-    expect(await mayEditEvent(ADMIN, event.id)).toBe(true);
+    expect(await getEvent(OWNER, event.id)).toMatchObject({ canEdit: true });
+    expect(await getEvent(ADMIN, event.id)).toMatchObject({ canEdit: true });
     expect(await updateEvent(ADMIN, event.id, { title: 'Klausur' })).toMatchObject({
       title: 'Klausur',
       canEdit: true,
@@ -113,7 +111,6 @@ describe.skipIf(!db.url)('appointment rights', () => {
     });
     for (const other of [MEMBER, ADMIN]) {
       await expect(getEvent(other, event.id)).rejects.toMatchObject({ status: 404 });
-      expect(await mayEditEvent(other, event.id)).toBe(false);
       expect(await titles(other)).toEqual([]);
     }
     expect(await titles(MEMBER, PROJECT)).toEqual([]);
@@ -235,7 +232,7 @@ describe.skipIf(!db.url)('rights for a whole list', () => {
     );
     db.asked.length = 0;
 
-    const entries = await listEventEntries(MEMBER, RANGE.from, RANGE.to, null);
+    const { entries } = await listEventEntries(MEMBER, RANGE.from, RANGE.to, null);
 
     expect(entries.map((e) => [e.title, e.editable]).sort()).toEqual([
       ['Sitzung', false],

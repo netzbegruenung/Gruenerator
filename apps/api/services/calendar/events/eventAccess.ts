@@ -62,17 +62,6 @@ export async function editRights(
   };
 }
 
-export async function mayEditEvent(userId: string, eventId: string): Promise<boolean> {
-  if (!isRowId(eventId)) return false;
-  const [event] = await getPostgresInstance().query<EventOwnership>(
-    `SELECT e.user_id, ${eventProjectSql} AS project_id
-       FROM calendar_events e
-      WHERE e.id = $1 AND e.deleted_at IS NULL AND ${readableEventsSql('$2')}`,
-    [eventId, userId]
-  );
-  return event ? (await editRights(userId, [event]))(event) : false;
-}
-
 /**
  * For a trashed appointment: null if the person cannot read it, else its author
  * and whether the person may delete (and so restore) it.

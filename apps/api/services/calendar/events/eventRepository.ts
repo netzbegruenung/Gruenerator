@@ -29,6 +29,9 @@ import {
   readableEventsSql,
 } from './eventAccess.js';
 
+/** The most one request returns. */
+export const CALENDAR_MAX_EVENTS = 500;
+
 export const CALENDAR_EVENT_TRASH = { table: 'calendar_events', columns: 'id, title' };
 
 type Row = Pick<
@@ -260,14 +263,15 @@ function entryOf(row: Row, editable: boolean): CalendarEntry {
 
 /**
  * Appointments reaching into the days `from` to `to` (exclusive): with `groupId`
- * those of one project, else everything the person can read.
+ * those of one project, else everything the person can read. Not `complete` when
+ * there are more than one request returns; the own ones are kept first.
  */
 export async function listEventEntries(
   userId: string,
   from: string,
   to: string,
   groupId: string | null
-): Promise<CalendarEntry[]> {
+): Promise<{ entries: CalendarEntry[]; complete: boolean }> {
   const params: unknown[] = [
     userId,
     berlinInstant(from, '00:00'),
@@ -281,9 +285,13 @@ export async function listEventEntries(
       AND ${readableEventsSql('$1')}
         AND ((e.starts_at < $3 AND (e.ends_at > $2 OR e.starts_at >= $2))
           OR (e.first_day < $5::date AND e.last_day >= $4::date))
-        ${groupId ? `AND e.group_id = $6 AND g.id = $6` : ''}`,
+        ${groupId ? `AND e.group_id = $6 AND g.id = $6` : ''}
+      ORDER BY (e.user_id = $1) DESC, COALESCE(e.starts_at, e.first_day::timestamptz), e.id
+      LIMIT ${CALENDAR_MAX_EVENTS + 1}`,
     params
   );
+  const complete = rows.length <= CALENDAR_MAX_EVENTS;
+  rows.length = Math.min(rows.length, CALENDAR_MAX_EVENTS);
   const mayEdit = await editRights(userId, rows);
-  return rows.map((row) => entryOf(row, mayEdit(row)));
+  return { entries: rows.map((row) => entryOf(row, mayEdit(row))), complete };
 }

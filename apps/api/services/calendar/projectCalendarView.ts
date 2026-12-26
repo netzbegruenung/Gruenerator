@@ -86,9 +86,11 @@ export async function loadProjectCalendarView({
       (await listProjectDecidedPolls(groupId, from, to)).map(pollEntry)
     ),
     attempt('card', ['card'], CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to)),
-    attempt('event', ['event'], SOURCE_TIMEOUT_MS, () =>
-      listEventEntries(userId, from, to, groupId)
-    ),
+    attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
+      const { entries: found, complete } = await listEventEntries(userId, from, to, groupId);
+      if (!complete) failed.push('event');
+      return found;
+    }),
   ]);
 
   return {

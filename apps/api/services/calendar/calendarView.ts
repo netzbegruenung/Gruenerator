@@ -218,7 +218,11 @@ export async function loadCalendarView({
           loadExternal(userId, from, to)
         )
       : null,
-    attempt('event', ['event'], SOURCE_TIMEOUT_MS, () => listEventEntries(userId, from, to, null)),
+    attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
+      const { entries, complete } = await listEventEntries(userId, from, to, null);
+      if (!complete) failed.push('event');
+      return entries;
+    }),
   ]);
 
   const unavailable = new Set([

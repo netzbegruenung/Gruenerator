@@ -20,7 +20,7 @@ import { eventTestDatabase, join } from './eventTestDatabase.js';
 
 const db = eventTestDatabase('calendar_events');
 
-const { createEvent, getEvent, listEventEntries, removeEvent, updateEvent } =
+const { CALENDAR_MAX_EVENTS, createEvent, getEvent, listEventEntries, removeEvent, updateEvent } =
   await import('./eventRepository.js');
 const { createCalendar, deleteCalendar, listCalendars, updateCalendar } =
   await import('./calendarRepository.js');
@@ -48,7 +48,8 @@ const input = (
   place: CalendarEventCreate['place'] = { kind: 'own', calendarId: null }
 ): CalendarEventCreate => ({ title, location: null, description: null, place, when });
 
-const entries = (from: string, to: string, user = OWNER) => listEventEntries(user, from, to, null);
+const entries = async (from: string, to: string, user = OWNER) =>
+  (await listEventEntries(user, from, to, null)).entries;
 
 beforeAll(async () => {
   await db.setUp([OWNER, MEMBER]);
@@ -476,5 +477,38 @@ describe.skipIf(!db.url)('appointments in the calendar views', () => {
     } finally {
       await db.query('ALTER TABLE calendar_events_gone RENAME TO calendar_events');
     }
+  });
+});
+
+describe.skipIf(!db.url)('the most one request returns', () => {
+  const range = { from: '2027-01-11', to: '2027-01-18' };
+  const fill = (count: number) =>
+    db.query(
+      `INSERT INTO calendar_events (user_id, group_id, title, starts_at, ends_at)
+       SELECT $1, $2, 'viele', '2027-01-12T10:00Z', '2027-01-12T11:00Z'
+         FROM generate_series(1, $3::int)`,
+      [OWNER, PROJECT, count]
+    );
+  const view = () => loadProjectCalendarView({ userId: MEMBER, groupId: PROJECT, ...range });
+
+  it('returns all of them up to the limit', async () => {
+    await fill(CALENDAR_MAX_EVENTS);
+
+    const project = await view();
+    expect(project?.entries).toHaveLength(CALENDAR_MAX_EVENTS);
+    expect(project?.unavailable).not.toContain('event');
+  });
+
+  it('says so beyond it, and still shows the own appointment', async () => {
+    await fill(CALENDAR_MAX_EVENTS + 1);
+    await createEvent(MEMBER, input('eigen', timed('2027-01-16T18:00', '2027-01-16T19:00')));
+
+    const project = await view();
+    expect(project?.entries).toHaveLength(CALENDAR_MAX_EVENTS);
+    expect(project?.unavailable).toContain('event');
+
+    const mine = await loadCalendarView({ userId: MEMBER, ...range, external: false });
+    expect(mine.entries.map((e) => e.title)).toContain('eigen');
+    expect(mine.unavailable).toContain('event');
   });
 });
