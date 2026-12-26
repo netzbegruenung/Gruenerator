@@ -25,9 +25,12 @@ vi.mock('../../../services/groups/groupContent.js', () => ({
 vi.mock('../../../services/user/ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: async () => ({ display_name: 'Mira' }) }),
 }));
+const readConnectedCalendars = vi.hoisted(() => vi.fn());
+vi.mock('../../../services/connections/connectedCalendars.js', () => ({ readConnectedCalendars }));
 
 const { PollError } = await import('../../../services/schedulePolls/pollError.js');
-const { makeSchedulePollTools, pickOption } = await import('./schedulePollTools.js');
+const { makePollCalendarTool, makeSchedulePollTools, pickOption } =
+  await import('./schedulePollTools.js');
 const { createSourceRegistry } = await import('../services/agenticLoop/sourceRegistry.js');
 
 const TOKEN = 'a'.repeat(32);
@@ -270,4 +273,69 @@ it('shares only into a project the person belongs to', async () => {
 it('does nothing without a session', async () => {
   expect((await call('terminumfragen_lesen', {}, { agentConfig: {} })).error).toBeTruthy();
   expect(service.listPolls).not.toHaveBeenCalled();
+});
+
+describe('matching the calendar', () => {
+  const match = () =>
+    makePollCalendarTool({
+      state: { agentConfig: { userId: 'u1' }, userLocale: 'de-DE', messages: [] },
+      sourceRegistry: createSourceRegistry(),
+    } as never).execute!({ umfrage: 'Vorstand' }, {} as never) as Promise<Result>;
+  // 18:00 in Berlin is 17:00 UTC: busy until 18:45, free from then on.
+  const google = {
+    provider: 'google-calendar',
+    data: {
+      events: [
+        {
+          id: 'e',
+          title: 'Fraktion',
+          start: '2027-01-10T16:00:00.000Z',
+          end: '2027-01-10T18:45:00.000Z',
+          allDay: false,
+        },
+      ],
+      free: [
+        { start: '2027-01-09T00:00:00.000Z', end: '2027-01-10T16:00:00.000Z' },
+        { start: '2027-01-10T18:45:00.000Z', end: '2027-01-14T00:00:00.000Z' },
+      ],
+    },
+  };
+
+  it('says per date what fits, proposes an answer and writes nothing', async () => {
+    readConnectedCalendars.mockResolvedValue([google]);
+    const result = await match();
+    expect(result.abgleich).toEqual([
+      expect.objectContaining({
+        von: '18:00',
+        kalender: 'belegt',
+        vorschlag: 'nein',
+        eintraege: ['17:00–19:45 „Fraktion“'],
+      }),
+      expect.objectContaining({ von: '20:00', kalender: 'knapp', vorschlag: 'zur_not' }),
+      expect.objectContaining({ tag: '2027-01-12', kalender: 'frei', vorschlag: 'ja' }),
+    ]);
+    expect(service.answerPoll).not.toHaveBeenCalled();
+  });
+
+  it('never takes a calendar it could not read for a free one', async () => {
+    const dead = { provider: 'microsoft-calendar', data: null };
+    readConnectedCalendars.mockResolvedValue([dead]);
+    expect((await match()).error).toContain('nicht lesbar: Outlook-Kalender');
+    readConnectedCalendars.mockResolvedValue([google, dead]);
+    expect(await match()).toMatchObject({
+      gelesen: ['Google Kalender'],
+      nicht_lesbar: ['Outlook-Kalender'],
+    });
+  });
+
+  it('says where to connect one', async () => {
+    readConnectedCalendars.mockResolvedValue([]);
+    expect((await match()).error).toContain('/settings/konnektoren');
+  });
+
+  it('stays out of the tools other MCP clients get', () => {
+    expect(Object.keys(makeSchedulePollTools({ state: {} } as never))).not.toContain(
+      'terminumfrage_kalender_abgleichen'
+    );
+  });
 });

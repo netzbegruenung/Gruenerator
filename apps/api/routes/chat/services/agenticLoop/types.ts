@@ -321,6 +321,8 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   terminumfrage_anlegen: 15_000,
   terminumfrage_bearbeiten: 15_000,
   terminumfrage_antworten: 15_000,
+  // Je Kalender und Monat ein Abruf, nebeneinander.
+  terminumfrage_kalender_abgleichen: 30_000,
   terminumfrage_teilen: 15_000,
   terminumfrage_festlegen: 15_000,
   terminumfrage_loeschen: 15_000,

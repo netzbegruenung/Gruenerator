@@ -146,7 +146,7 @@ import { makeEditPresentationTool, makeReadPresentationTool } from './presentati
 import { makeRechnenTool } from './rechnenTool.js';
 import { makeRecurringTasksTool } from './recurringTaskTools.js';
 import { makeReisekostenLesenTool, makeReisekostenTool } from './reisekostenTools.js';
-import { makeSchedulePollTools } from './schedulePollTools.js';
+import { makePollCalendarTool, makeSchedulePollTools } from './schedulePollTools.js';
 import { agentAllowsWebSearch, createSearchTools } from './searchTools.js';
 import { makeCheckSharepicTool } from './sharepicCheckTool.js';
 import { makeEditSharepicTool, makeReadSharepicTool } from './sharepicLoopTools.js';
@@ -1317,8 +1317,11 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.nuudel_umfrage_bearbeiten = makeNuudelEditTool(personalCtx);
       tools.nuudel_umfrage_loeschen = makeNuudelDeleteTool(personalCtx);
     }
-    // Hinter der Gruppe `terminumfragen`; Teilen, Festlegen und Löschen fragen über das Gate.
-    if (state.schedulePollsEntitled) Object.assign(tools, makeSchedulePollTools(personalCtx));
+    // Hinter der Gruppe `terminumfragen`; Antworten, Teilen, Festlegen und Löschen fragen über das Gate.
+    if (state.schedulePollsEntitled) {
+      Object.assign(tools, makeSchedulePollTools(personalCtx));
+      tools.terminumfrage_kalender_abgleichen = makePollCalendarTool(personalCtx);
+    }
     // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
     // Website-Creator der App (`sitesToolsAllowed`);
     // Veröffentlichen fragt über das Freigabe-Gate (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).

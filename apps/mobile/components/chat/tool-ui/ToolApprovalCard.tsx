@@ -3,11 +3,13 @@ import {
   REJECT_REASON_PLACEHOLDER,
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
+  approvalDetailLines,
   formatNamespacedToolLabel,
   internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalState,
 } from '@gruenerator/chat';
+import { useAuth } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, TextInput } from 'react-native';
@@ -39,12 +41,16 @@ export function ToolApprovalCard({
   theme: Theme;
 }) {
   const [busy, setBusy] = useState(false);
+  const { locale } = useAuth();
   const [showArgs, setShowArgs] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const internal = internalApprovalDisplay(toolName);
   const label = title ?? internal?.title ?? formatNamespacedToolLabel(toolName, serverName);
   const hasArgs = Object.keys(args).length > 0;
+  const details = serverName
+    ? []
+    : approvalDetailLines(toolName, args, locale === 'de-AT' ? 'de-AT' : 'de-DE');
 
   if (isApprovalDecided(approval)) {
     const denied = approval.approved === false || approval.resolution !== undefined;
@@ -86,6 +92,12 @@ export function ToolApprovalCard({
           </Text>
         </View>
       </View>
+
+      {details.map((line) => (
+        <Text key={line} style={[styles.meta, { color: theme.text }]}>
+          {line}
+        </Text>
+      ))}
 
       {hasArgs && (
         <View style={styles.argsSection}>

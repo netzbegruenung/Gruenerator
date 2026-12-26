@@ -9,11 +9,13 @@ import {
   REJECT_REASON_PLACEHOLDER,
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
+  approvalDetailLines,
   internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalState,
 } from '../../lib/toolApproval';
 import { formatNamespacedToolLabel } from '../../lib/toolMappings';
+import { useUserProfileStore } from '../../stores/userProfileStore';
 import { field, inkButton, mono, paper } from '../assistant-ui/elements/surfaces';
 
 export { type ToolApprovalState };
@@ -49,6 +51,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
   const [busy, setBusy] = useState(false);
   // Im geteilten Chat entscheidet nur, wer den Chat führt (der Server antwortet sonst 403).
   const readonly = useReadonlyMode();
+  const locale = useUserProfileStore((s) => (s.locale === 'de-AT' ? 'de-AT' : 'de-DE'));
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const internal = internalApprovalDisplay(toolName);
@@ -85,6 +88,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
   };
 
   const argEntries = Object.entries(args ?? {});
+  const details = serverName ? [] : approvalDetailLines(toolName, args ?? {}, locale);
 
   return (
     <div className={`my-5 rounded-[20px] px-4 py-3.5 ${paper}`}>
@@ -101,6 +105,16 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
           </p>
         </div>
       </div>
+
+      {details.length > 0 && (
+        <ul className="m-0 mb-3 ms-[38px] max-h-60 list-none overflow-auto p-0 text-sm text-foreground">
+          {details.map((line) => (
+            <li key={line} className="py-0.5">
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {argEntries.length > 0 && (
         <details className="mb-3 ms-[38px]">

@@ -437,6 +437,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  terminumfrage_kalender_abgleichen: {
+    label: 'Kalenderabgleich',
+    activeLabel: 'Gleiche deinen Kalender ab …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   terminumfrage_teilen: {
     label: 'Terminumfrage teilen',
     activeLabel: 'Teile die Terminumfrage …',
