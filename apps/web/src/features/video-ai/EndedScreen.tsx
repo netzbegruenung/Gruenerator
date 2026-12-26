@@ -52,7 +52,7 @@ export function EndedScreen({
           />
         ))}
       </div>
-      <h2 className="text-[34px] leading-tight font-semibold">
+      <h2 className="m-0 text-[34px] leading-tight font-semibold">
         {failed ? 'Das hat nicht geklappt' : 'Abgebrochen'}
       </h2>
       <p className="max-w-[500px] text-lg">

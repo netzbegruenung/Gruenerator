@@ -137,6 +137,7 @@ describe('KiSchnittNewPage', () => {
     expect(await screen.findByText(/Zusammen sind das 16 Minuten/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Schnitt starten' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'a2.mp4 entfernen' }));
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Schnitt starten' })).toBeEnabled()
     );

@@ -63,7 +63,7 @@ type TabId = (typeof TABS)[number]['id'];
 const COMPACT_PX = 900;
 
 const scroller =
-  'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] max-md:px-3';
+  'relative min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] max-md:px-3';
 
 export function CutScreen({
   project,
@@ -278,7 +278,12 @@ export function CutScreen({
       >
         <ArrowLeft className="size-5" aria-hidden />
       </button>
-      <h2 className={cn('min-w-0 truncate font-semibold', compact ? 'text-[17px]' : 'text-[22px]')}>
+      <h2
+        className={cn(
+          'm-0 min-w-0 truncate font-semibold',
+          compact ? 'text-[17px]' : 'text-[22px]'
+        )}
+      >
         {open.name}
       </h2>
       <span className="flex-1 pl-1 text-muted-foreground tabular-nums">

@@ -183,6 +183,29 @@ describe('CutScreen', () => {
     expect(frame).toHaveAttribute('src', src);
   });
 
+  it('shows a still until the player is up, then makes up for an early jump', async () => {
+    const { container, user } = render(project(3));
+    const frame = screen.getByTitle<HTMLIFrameElement>(/^Vorschau von/);
+    const cover = () => container.querySelector('iframe ~ img');
+    expect(cover()).toHaveAttribute('src', expect.stringContaining('/stills/c1.s1'));
+    await user.click(screen.getByRole('button', { name: /^Problem / }));
+    if (!frame.contentWindow) throw new Error('no frame window');
+    const posted = vi.spyOn(frame.contentWindow, 'postMessage');
+    fromPlayer({ type: 'videoai:state', playing: false, version: 2 });
+    expect(cover()).toBeNull();
+    expect(posted).toHaveBeenCalledWith({ type: 'videoai:seek', seconds: 4 }, expect.anything());
+  });
+
+  it('names the open scene in the header of a phone and leads back', async () => {
+    width = 390;
+    const { user } = render(project(3));
+    await user.click(screen.getByRole('button', { name: 'Einstieg bearbeiten' }));
+    expect(screen.getByRole('heading', { name: /^Einstieg/ })).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Queer leben auf dem Dorf' })
+    ).toBeNull();
+  });
+
   it('jumps on a narrow card and opens on the large one', async () => {
     const { user } = render(project(3));
     await user.click(screen.getByRole('button', { name: /^Lösung \d/ }));
@@ -310,6 +333,12 @@ describe('CutScreen', () => {
         overlay: { kind: 'asset', assetId: 'a1', atUnit: 'c1.s1' },
       })
     );
+  });
+
+  it('asks for no picture of a clip nobody looked at yet', async () => {
+    const { container, user } = render(project(2, { analysedClipIds: [] }));
+    await user.click(screen.getByRole('tab', { name: 'Clips' }));
+    expect(container.querySelector('[role=tabpanel] img')).toBeNull();
   });
 
   it('asks once before changing a cut that also lives in the editor', async () => {

@@ -56,7 +56,7 @@ export function ProjectTitle({
     <div className={cn('flex min-w-0 items-center gap-1', compact && 'flex-1')}>
       <h1
         className={cn(
-          'min-w-0 truncate font-semibold',
+          'm-0 min-w-0 truncate font-semibold',
           compact ? 'flex-1 text-center text-[17px]' : 'text-[19px]',
           editing && 'sr-only'
         )}

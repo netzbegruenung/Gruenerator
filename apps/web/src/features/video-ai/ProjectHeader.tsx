@@ -109,8 +109,8 @@ export function ScreenHeader({
         <h1
           className={
             compact
-              ? 'min-w-0 flex-1 truncate pr-11 text-center text-[17px] font-semibold'
-              : 'min-w-0 truncate text-[19px] font-semibold'
+              ? 'm-0 min-w-0 flex-1 truncate pr-11 text-center text-[17px] font-semibold'
+              : 'm-0 min-w-0 truncate text-[19px] font-semibold'
           }
         >
           {title}

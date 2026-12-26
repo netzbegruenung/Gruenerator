@@ -8,7 +8,15 @@ import { type Material, type MaterialItem, secondsOf } from './useMaterial';
 
 const ICON = { video: Film, image: Image, audio: Music } as const;
 
-export function MaterialTile({ item, material }: { item: MaterialItem; material: Material }) {
+export function MaterialTile({
+  item,
+  material,
+  onRemove,
+}: {
+  item: MaterialItem;
+  material: Material;
+  onRemove: () => void;
+}) {
   const [unreadable, setUnreadable] = useState(false);
   const Icon = ICON[item.kind];
   const seconds = secondsOf(item);
@@ -48,7 +56,7 @@ export function MaterialTile({ item, material }: { item: MaterialItem; material:
         <button
           type="button"
           aria-label={`${item.title} entfernen`}
-          onClick={() => material.remove(item.key)}
+          onClick={onRemove}
           className="group absolute top-0 right-0 flex size-11 cursor-pointer items-center justify-center"
         >
           <span className="flex size-7 items-center justify-center rounded-full bg-black/60 text-white group-hover:bg-black/80">

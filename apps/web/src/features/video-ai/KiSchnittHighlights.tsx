@@ -243,7 +243,7 @@ function HighlightCard({
   );
 }
 
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-md gap-y-lg';
+const GRID = 'grid grid-cols-[repeat(auto-fit,9.5rem)] justify-center gap-x-md gap-y-lg';
 
 export default function KiSchnittHighlights({
   project,
@@ -344,7 +344,7 @@ export default function KiSchnittHighlights({
         <h2
           id="ki-schnitt-highlights"
           className={cn(
-            'leading-tight font-semibold',
+            'm-0 leading-tight font-semibold',
             compact ? 'text-[27px]' : 'text-center text-[38px]'
           )}
         >

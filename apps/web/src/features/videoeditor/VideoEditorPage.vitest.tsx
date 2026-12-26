@@ -14,7 +14,7 @@ import VideoEditorPage, {
   type VideoEditorHost,
 } from './VideoEditorPage';
 
-import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
+import { act, axe, renderWithProviders, screen, waitFor } from '@/test-utils';
 
 const CREATE = 'http://localhost/api/video-projects';
 
@@ -107,6 +107,15 @@ describe('VideoEditorPage', () => {
     expect(host?.inApp).toBe(false);
     unmount();
     expect(slot[VIDEO_EDITOR_HOST_GLOBAL]).toBeUndefined();
+  });
+
+  it('closes to the scenes of the KI-Schnitt it was opened with', async () => {
+    const slot = window as unknown as Record<string, VideoEditorHost | undefined>;
+    render('/studio/videoeditor/s-abc123?ki=k&v=3');
+    act(() => slot[VIDEO_EDITOR_HOST_GLOBAL]?.close());
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/studio\/ki-schnitt\/k$/)
+    );
   });
 
   describe('without a project slug', () => {

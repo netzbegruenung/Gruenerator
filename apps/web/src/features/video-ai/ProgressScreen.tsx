@@ -63,10 +63,12 @@ export function ProgressScreen({
       : ['Szenen werden geschnitten', 'Untertitel und Titel']),
   ];
 
-  // The clip seen last is the big one; those still to come are empty cards.
-  const shown = videos.filter((v) => !skipped.some((s) => s.clipId === v.id)).slice(0, MAX_CARDS);
-  const newest = shown.map((v) => seen.includes(v.id)).lastIndexOf(true);
-  const big = newest === -1 ? 0 : newest;
+  // The clip seen last is the big one; the next one waits beside it as an empty card.
+  const usable = videos.filter((v) => !skipped.some((s) => s.clipId === v.id));
+  const newest = Math.max(0, usable.map((v) => seen.includes(v.id)).lastIndexOf(true));
+  const first = Math.max(0, Math.min(newest + 2, usable.length) - MAX_CARDS);
+  const shown = usable.slice(first, first + MAX_CARDS);
+  const big = newest - first;
 
   return (
     <div className={cn('flex min-h-full', compact ? 'flex-col' : 'h-full gap-5 pr-5 pb-5 pl-2')}>

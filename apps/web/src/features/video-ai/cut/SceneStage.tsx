@@ -137,6 +137,9 @@ export function SceneStage({
               className="absolute inset-0 size-full border-0"
               allow="autoplay; fullscreen"
             />
+            {!player.ready && active && !active.out && (
+              <SceneStill key={active.id} projectId={project.id} scene={active} />
+            )}
             {active?.out && (
               <span className="absolute inset-0 bg-black">
                 <span className="absolute inset-0 opacity-35">
@@ -194,7 +197,7 @@ export function SceneStage({
                 </span>
                 {!compact && (
                   <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/85 to-transparent px-2.5 pt-11 pb-3 text-white">
-                    <span className="block text-base leading-tight font-bold [overflow-wrap:anywhere]">
+                    <span className="block text-base leading-tight font-bold [overflow-wrap:anywhere] hyphens-auto">
                       {scene.name}
                     </span>{' '}
                     <span className="block text-sm">

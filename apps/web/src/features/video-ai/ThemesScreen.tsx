@@ -117,7 +117,7 @@ export function ThemesScreen({
     >
       <h2
         className={cn(
-          'leading-tight font-semibold',
+          'm-0 leading-tight font-semibold',
           compact ? 'text-[27px]' : 'text-center text-[38px]'
         )}
       >

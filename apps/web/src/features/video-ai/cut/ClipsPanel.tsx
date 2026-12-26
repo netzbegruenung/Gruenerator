@@ -4,6 +4,7 @@ import {
   type VideoAiProjectDto,
   type VideoAiSentence,
 } from '@gruenerator/contracts';
+import { cn } from '@gruenerator/ui';
 import { Image, Music, Plus, Video } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
@@ -65,7 +66,9 @@ function opsToAdd(project: VideoAiProjectDto, input: Input, atUnit: string): Vid
 function Thumb({ project, input }: { project: VideoAiProjectDto; input: Input }) {
   const [failed, setFailed] = useState(false);
   const isVideo = input.role === 'footage' || input.role === 'broll';
-  if (isVideo && !failed) {
+  // No picture before the clip was looked at: asking too early would keep the icon for good.
+  const looked = project.analysedClipIds?.includes(input.id) ?? true;
+  if (isVideo && looked && !failed) {
     return (
       // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError is a load-failure fallback, not an interaction
       <img
@@ -116,7 +119,7 @@ export function ClipsPanel({
   return (
     <div className="flex flex-col gap-7">
       <section className="flex flex-col gap-1">
-        <h2 className={panelHeading}>In diesem Reel</h2>
+        <h2 className={cn('m-0', panelHeading)}>In diesem Reel</h2>
         <ul>
           {used.map((i) =>
             row(i, places(i) === 1 ? '1 Stelle im Schnitt' : `${places(i)} Stellen im Schnitt`)
@@ -125,7 +128,7 @@ export function ClipsPanel({
       </section>
       {unused.length > 0 && (
         <section className="flex flex-col gap-1">
-          <h2 className={panelHeading}>Nicht verwendet</h2>
+          <h2 className={cn('m-0', panelHeading)}>Nicht verwendet</h2>
           <ul>
             {unused.map((i) => {
               const ops = opsToAdd(project, i, atUnit);

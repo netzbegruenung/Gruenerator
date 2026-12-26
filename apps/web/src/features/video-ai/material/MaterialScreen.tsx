@@ -7,7 +7,7 @@ import {
 import { Button, cn, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -44,6 +44,7 @@ export function MaterialScreen({
   compact: boolean;
 }) {
   const id = useId();
+  const count = useRef<HTMLHeadingElement>(null);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [topic, setTopic] = useState(replaces?.brief.topic ?? '');
@@ -100,7 +101,12 @@ export function MaterialScreen({
         >
           <section aria-labelledby={`${id}-files`} className="min-w-0 flex-[2_1_0]">
             <div className="mb-5 flex items-center justify-between gap-3">
-              <h2 id={`${id}-files`} className="text-[26px] font-semibold">
+              <h2
+                ref={count}
+                tabIndex={-1}
+                id={`${id}-files`}
+                className="m-0 text-[26px] font-semibold outline-none"
+              >
                 {videos === 1 ? '1 Video' : `${videos} Videos`}
               </h2>
               <FilePicker onFiles={material.add} className={cn(accentButton, 'min-h-11')}>
@@ -112,7 +118,16 @@ export function MaterialScreen({
               className={cn('grid gap-x-4 gap-y-[22px]', compact ? 'grid-cols-3' : 'grid-cols-4')}
             >
               {items.map((item) => (
-                <MaterialTile key={item.key} item={item} material={material} />
+                <MaterialTile
+                  key={item.key}
+                  item={item}
+                  material={material}
+                  onRemove={() => {
+                    // The button goes with its tile: the focus moves to the new count.
+                    count.current?.focus();
+                    material.remove(item.key);
+                  }}
+                />
               ))}
             </ul>
           </section>

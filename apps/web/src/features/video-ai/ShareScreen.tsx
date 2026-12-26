@@ -198,7 +198,10 @@ function PostText({
   };
   return (
     <section aria-labelledby="ki-schnitt-post" className="flex min-w-0 flex-col gap-4">
-      <h2 id="ki-schnitt-post" className={cn('font-semibold', compact ? 'text-xl' : 'text-[26px]')}>
+      <h2
+        id="ki-schnitt-post"
+        className={cn('m-0 font-semibold', compact ? 'text-xl' : 'text-[26px]')}
+      >
         Dein Post
       </h2>
       <div

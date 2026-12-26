@@ -110,7 +110,7 @@ function EarlierProjects({ compact }: { compact: boolean }) {
     <section aria-labelledby="ki-schnitt-earlier" className="flex w-full flex-col gap-4">
       <h2
         id="ki-schnitt-earlier"
-        className={cn('font-semibold', compact ? 'text-xl' : 'text-[22px]')}
+        className={cn('m-0 font-semibold', compact ? 'text-xl' : 'text-[22px]')}
       >
         Deine Schnitte
       </h2>
@@ -157,7 +157,7 @@ export function StartScreen({
       <header className="flex flex-none items-center gap-1 px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5 md:hidden">
         <SidebarToggle variant="ghost" />
         {compact && (
-          <h1 className="min-w-0 flex-1 truncate pr-11 text-center text-[17px] font-semibold">
+          <h1 className="m-0 min-w-0 flex-1 truncate pr-11 text-center text-[17px] font-semibold">
             KI-Schnitt
           </h1>
         )}
@@ -169,7 +169,7 @@ export function StartScreen({
             compact ? 'gap-8 px-5 pt-4 pb-10' : 'gap-10 px-6 pt-[72px] pb-16'
           )}
         >
-          {!compact && <h1 className="text-[44px] leading-tight font-semibold">KI-Schnitt</h1>}
+          {!compact && <h1 className="m-0 text-[44px] leading-tight font-semibold">KI-Schnitt</h1>}
           <div
             {...getRootProps()}
             role="group"
