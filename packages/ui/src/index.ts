@@ -281,6 +281,7 @@ export {
   type EntryRowProps,
 } from './components/entry-list';
 export {
+  ExpensesThumb,
   ImageThumb,
   NotebookThumb,
   PeopleThumb,

@@ -5,6 +5,7 @@
  */
 import { type SiteChatbotVoice } from '@gruenerator/contracts';
 
+import { formatGermanDate } from '../../../utils/stringUtils.js';
 import { embedUntrusted, withInstructionHierarchy } from '../../ai/untrustedContent.js';
 
 export interface BotPersona {
@@ -46,13 +47,14 @@ function roleLines({ botName, siteTitle, voice }: BotPersona): string[] {
   ];
 }
 
-export function buildBotSystemPrompt(persona: BotPersona): string {
+export function buildBotSystemPrompt(persona: BotPersona, now: Date = new Date()): string {
   const subject = persona.siteTitle ?? persona.botName;
   const notes = persona.instructions.trim();
   const prompt = [
     ...roleLines(persona),
     'Duze die fragende Person. Sei freundlich, klar und knapp.',
     'Antworte in der Sprache der Frage: eine englische Frage bekommt eine englische Antwort, eine türkische eine türkische. Die Quellen bleiben, wie sie sind; zitiere sie trotzdem.',
+    `Heute ist ${formatGermanDate(now)}. Vergleiche jedes Datum in den Quellen damit: Fragt jemand nach dem nächsten Termin, nenne nur kommende; was schon vorbei ist, beschreibe als vergangen.`,
     '',
     '## THEMATISCHE GRENZEN:',
     `- Du beantwortest AUSSCHLIESSLICH Fragen, die sich mit den bereitgestellten Quellen beantworten lassen — zu ${subject}, deren Arbeit und Positionen.`,

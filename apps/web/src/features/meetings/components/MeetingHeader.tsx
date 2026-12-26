@@ -38,8 +38,8 @@ function BackLink() {
   return (
     <Link
       to="/meetings"
-      aria-label="Zurück zu allen Meetings"
-      title="Zurück zu allen Meetings"
+      aria-label="Zurück zu „Termine“"
+      title="Zurück zu „Termine“"
       className={iconButton}
     >
       <PiArrowLeft aria-hidden className="size-[22px]" />

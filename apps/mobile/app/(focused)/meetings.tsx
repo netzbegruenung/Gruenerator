@@ -19,7 +19,7 @@ import {
 import { sendMeetingUpload } from '../../stores/meetingUploadStore';
 import { spacing } from '../../theme';
 
-const TABS = ['Meetings', 'Terminumfragen'].map((label) => ({
+const TABS = ['Aufnahmen', 'Grudels'].map((label) => ({
   value: label,
   label,
   short: label,
@@ -27,7 +27,7 @@ const TABS = ['Meetings', 'Terminumfragen'].map((label) => ({
 }));
 
 /**
- * Meetings, with the same two tabs as on web (`/meetings`, `/meetings/termine`).
+ * „Termine“, with two of the tabs on web (`/meetings/aufnahmen`, `/meetings/termine`).
  * The tabs scroll with the list: iOS lays the header over the page and insets
  * only a list that comes first.
  */
@@ -36,9 +36,9 @@ export default function MeetingsScreen() {
   const insets = useSafeAreaInsets();
   // A link to `/meetings/termine` opens on the second tab.
   const { tab: linkedTab } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState(linkedTab ?? 'Meetings');
+  const [tab, setTab] = useState(linkedTab ?? 'Aufnahmen');
   const [term, setTerm] = useState('');
-  const isMeetings = tab === 'Meetings';
+  const isMeetings = tab === 'Aufnahmen';
   const queryClient = useQueryClient();
   const [recording, setRecording] = useState<PickedRecording | null>(null);
 
@@ -50,7 +50,7 @@ export default function MeetingsScreen() {
     router.push({
       pathname: '/(fullscreen)/web-viewer',
       // Creating leads on to the poll itself, so the bar names both.
-      params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
+      params: { path: '/meetings/termine/neu', title: 'Neuer Grudel' },
     });
 
   const handleSend = (file: PickedRecording) => {
@@ -63,7 +63,7 @@ export default function MeetingsScreen() {
   };
   const add = isMeetings
     ? { label: 'Aufnahme hochladen', run: () => void pickRecording().then(setRecording) }
-    : { label: 'Neue Terminumfrage', run: handleNewPoll };
+    : { label: 'Neuer Grudel', run: handleNewPoll };
 
   const tabs = (
     <SegmentedControl
@@ -77,8 +77,8 @@ export default function MeetingsScreen() {
 
   return (
     <SubpageScreen
-      title="Meetings"
-      {...(isMeetings && { search: { placeholder: 'Meetings durchsuchen', onChange: setTerm } })}
+      title="Termine"
+      {...(isMeetings && { search: { placeholder: 'Aufnahmen durchsuchen', onChange: setTerm } })}
     >
       {isMeetings ? <MeetingList header={tabs} term={term} /> : <PollList header={tabs} />}
       {Platform.OS === 'ios' && (

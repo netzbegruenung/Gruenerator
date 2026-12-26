@@ -8,10 +8,13 @@
 
 import sharp from 'sharp';
 
+import { createLogger } from '../../utils/logger.js';
 import { ffmpegPool } from '../subtitler/ffmpegPool.js';
-import { spawnFfmpeg } from '../subtitler/ffmpegWrapper.js';
+import { ffprobe, spawnFfmpeg } from '../subtitler/ffmpegWrapper.js';
 
 import { FFMPEG_LIMITS_MS, settleWithin } from './ffmpegAnalysis.js';
+
+const log = createLogger('videoAiContactSheet');
 
 export const CELLS_PER_SHEET = 9;
 const GRID = 3;
@@ -22,11 +25,25 @@ const SAMPLE_INTERVAL_SECONDS = 3;
 export const MAX_SAMPLES_PER_CLIP = 45;
 /** A scene cut closer than this to a grid sample replaces it. */
 const MERGE_SECONDS = 1;
+/** No sample this close to the end: there may be no frame left to decode. */
+const END_MARGIN_SECONDS = 0.05;
 
 export interface ContactSheet {
   /** Sample time of each cell, in reading order. */
   times: number[];
   jpeg: Buffer;
+}
+
+/**
+ * Length of the picture, not of the file: a phone clip's sound can outlast its
+ * last frame, and sampling there returns nothing.
+ */
+export async function videoStreamSeconds(path: string, containerSeconds: number): Promise<number> {
+  const { streams } = await ffprobe(path);
+  const seconds = Number(streams.find((s) => s.codec_type === 'video')?.duration);
+  return Number.isFinite(seconds) && seconds > 0
+    ? Math.min(seconds, containerSeconds)
+    : containerSeconds;
 }
 
 /**
@@ -36,12 +53,12 @@ export interface ContactSheet {
  */
 export function sampleTimes(duration: number, sceneCuts: readonly number[]): number[] {
   const interval = Math.max(SAMPLE_INTERVAL_SECONDS, duration / MAX_SAMPLES_PER_CLIP);
-  const times = sceneCuts.map((c) => Math.min(c + 0.1, duration - 0.05));
+  const times = sceneCuts.map((c) => Math.min(c + 0.1, duration - END_MARGIN_SECONDS));
   for (let t = Math.min(0.5, duration / 2); t < duration; t += interval) {
     if (!times.some((s) => Math.abs(s - t) < MERGE_SECONDS)) times.push(t);
   }
   return times
-    .filter((t) => t >= 0 && t < duration)
+    .filter((t) => t >= 0 && t <= duration - END_MARGIN_SECONDS)
     .sort((a, b) => a - b)
     .slice(0, MAX_SAMPLES_PER_CLIP)
     .map((t) => Math.round(t * 100) / 100);
@@ -89,14 +106,32 @@ function grabFrame(path: string, t: number): Promise<Buffer> {
   }, 'video-ai-frame');
 }
 
+/**
+ * A sample without a frame is left out: `times` and the grid are built from the
+ * same surviving frames, so every cell keeps its time. Only a clip without any
+ * frame is an error.
+ */
 export async function buildContactSheets(
   path: string,
   times: readonly number[]
 ): Promise<ContactSheet[]> {
   const sheets: ContactSheet[] = [];
+  let failure: Error | null = null;
   for (let i = 0; i < times.length; i += CELLS_PER_SHEET) {
-    const chunk = times.slice(i, i + CELLS_PER_SHEET);
-    const frames = await Promise.all(chunk.map((t) => grabFrame(path, t)));
+    const wanted = times.slice(i, i + CELLS_PER_SHEET);
+    const grabbed = await Promise.allSettled(wanted.map((t) => grabFrame(path, t)));
+    const chunk: number[] = [];
+    const frames: Buffer[] = [];
+    grabbed.forEach((result, k) => {
+      if (result.status === 'fulfilled') {
+        chunk.push(wanted[k]);
+        frames.push(result.value);
+      } else {
+        failure = result.reason as Error;
+        log.warn(failure.message);
+      }
+    });
+    if (frames.length === 0) continue;
     const meta = await sharp(frames[0]).metadata();
     const cellHeight = Math.round(
       ((meta.height ?? CELL_WIDTH) / (meta.width ?? CELL_WIDTH)) * CELL_WIDTH
@@ -123,5 +158,6 @@ export async function buildContactSheets(
       .toBuffer();
     sheets.push({ times: chunk, jpeg });
   }
+  if (sheets.length === 0 && failure) throw failure;
   return sheets;
 }

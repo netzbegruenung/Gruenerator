@@ -15,7 +15,7 @@ import { answersByRow, diffSlots, type SlotRow, toRow } from './slots';
 import { formPage } from './styles';
 import { useChangePoll, usePoll } from './usePolls';
 
-const TITLE = 'Terminumfrage bearbeiten';
+const TITLE = 'Grudel bearbeiten';
 const BAR = { title: TITLE, canEdit: false, onRename: () => {} };
 /** Closing gives up what was not saved, as the link back does. */
 const saveNothing = () => Promise.resolve();
@@ -79,7 +79,7 @@ function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: 
     <>
       {!isInAppBar && (
         <Link to={back} className="text-primary-700 dark:text-primary-200">
-          Zurück zur Umfrage
+          Zurück zum Grudel
         </Link>
       )}
       <h1
@@ -111,13 +111,13 @@ function EditPollPage() {
     <ConfirmDialogProvider>
       <PageContainer bgClassName="bg-background" className={formPage}>
         {isPending ? (
-          <WidgetNote>Terminumfrage wird geladen …</WidgetNote>
+          <WidgetNote>Grudel wird geladen …</WidgetNote>
         ) : !poll ? (
           <WidgetNote role="alert">{messageOf(error)}</WidgetNote>
         ) : poll.manage ? (
           <EditForm poll={poll} id={poll.manage.id} token={token} />
         ) : (
-          <WidgetNote>Nur wer die Umfrage angelegt hat, kann sie bearbeiten.</WidgetNote>
+          <WidgetNote>Nur wer den Grudel angelegt hat, kann ihn bearbeiten.</WidgetNote>
         )}
       </PageContainer>
     </ConfirmDialogProvider>

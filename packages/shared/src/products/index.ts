@@ -127,6 +127,7 @@ export const PRODUCTS = [
       'notebookLinkCleanup',
       'trashPurge',
       'temporaryThreadSweeper',
+      'supportThreadSweeper',
       'notificationCleanup',
       'modelLatencyRollup',
       'modelLatencyCleanup',

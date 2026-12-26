@@ -1,0 +1,159 @@
+.bar {
+  --such-akzent: var(--secondary-600);
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 520px) minmax(max-content, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+:global([data-theme='dark']) .bar {
+  --such-akzent: var(--secondary-400);
+}
+
+/* The line below the bar only shows once content runs underneath it. */
+:global(.navbar):not(:has(.scrolled)) {
+  border-bottom-color: transparent;
+}
+
+.left,
+.right {
+  display: flex;
+  align-items: center;
+}
+
+.right {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.round {
+  display: none;
+  flex-shrink: 0;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ifm-font-color-base);
+  background: none;
+  cursor: pointer;
+}
+
+.round:focus-visible {
+  outline: 3px solid var(--such-akzent);
+  outline-offset: -1px;
+}
+
+.opener {
+  color: var(--such-akzent);
+  background: var(--surface-chip);
+}
+
+/* ---------- The field: the plugin's input in the bar's look ---------- */
+
+.search {
+  font-family: 'PT Sans', var(--ifm-font-family-base);
+}
+
+.search :global(.navbar__search) {
+  margin: 0;
+}
+
+/* autocomplete.js wraps the input and sets display inline. */
+.search :global(.navbar__search) > span {
+  display: block !important;
+}
+
+.search input:global(.navbar__search-input) {
+  width: 100%;
+  height: 42px;
+  padding: 0 16px 0 44px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 17px;
+  color: var(--ifm-font-color-base);
+  background: var(--surface-chip);
+}
+
+.search input:global(.navbar__search-input)::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.search input:global(.navbar__search-input):focus {
+  outline: 2px solid var(--such-akzent);
+  outline-offset: 0;
+  background: var(--surface-card);
+}
+
+.search svg[class*='searchIcon'] {
+  left: 16px;
+  width: 18px;
+  height: 18px;
+  color: var(--such-akzent);
+}
+
+.search [class*='searchBar'] [class*='dropdownMenu'] {
+  right: 0 !important;
+  left: 0 !important;
+  width: 100%;
+  max-width: none;
+  margin-top: 10px;
+  padding: 8px;
+  border-radius: 20px;
+  background: var(--surface-card);
+  box-shadow:
+    0 0 0 1px var(--surface-border),
+    0 16px 40px rgba(30, 42, 37, 0.16);
+}
+
+.search [class*='dropdownMenu'] [class*='suggestion_'] {
+  border-radius: 12px;
+}
+
+/* White on the plugin's lighter green is too faint in dark mode. */
+.search [class*='dropdownMenu'] [class*='suggestion_'][class*='cursor_'] {
+  background-color: var(--primary-600);
+}
+
+@media (max-width: 720px) {
+  .bar {
+    grid-template-columns: 1fr auto;
+  }
+
+  .search {
+    display: none;
+  }
+
+  .search.open {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px 0 16px;
+    background: var(--ifm-background-color);
+  }
+
+  /* The bar is translucent, logo and buttons would show through. */
+  .bar:has(.open) > :not(.search) {
+    visibility: hidden;
+  }
+
+  .search :global(.navbar__search) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* From the edge of the field to below the close button. */
+  .search [class*='searchBar'] [class*='dropdownMenu'] {
+    right: -48px !important;
+    width: auto;
+  }
+
+  .round {
+    display: grid;
+  }
+}

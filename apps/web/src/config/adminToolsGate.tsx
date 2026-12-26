@@ -20,6 +20,8 @@ import { type ToolId } from './toolRegistry';
  *   `services/schedulePolls/adminOnlyGate.ts`. Its path lies under `/meetings`, so
  *   opening it before Meetings also needs an exception there. `/termine/:token`,
  *   where people answer, is open to everybody with the link.
+ *   Reisekosten are open to everybody too: once Meetings opens, `/reisekosten`
+ *   can redirect for all (`ReisekostenListPage`) and its Experimente tile can go.
  */
 const ADMIN_ONLY_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },

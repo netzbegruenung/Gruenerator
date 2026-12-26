@@ -280,7 +280,7 @@ describe('reviewing', () => {
   it('saves the last words when somebody leaves right away', async () => {
     const { user } = await mount();
     await user.type(await box('Zusammenfassung'), '!');
-    await user.click(screen.getByRole('link', { name: 'Zurück zu allen Meetings' }));
+    await user.click(screen.getByRole('link', { name: 'Zurück zu „Termine“' }));
     await act(async () => {});
     await waitFor(() =>
       expect(changes).toEqual([{ kind: 'summary', text: 'Die Fraktion bringt den Antrag ein.!' }])
@@ -312,7 +312,7 @@ describe('reviewing', () => {
     );
     const { user } = await mount();
     await user.type(await box('Zusammenfassung'), '!');
-    await user.click(screen.getByRole('link', { name: 'Zurück zu allen Meetings' }));
+    await user.click(screen.getByRole('link', { name: 'Zurück zu „Termine“' }));
     expect(await screen.findByText(/nicht gespeichert/)).toBeInTheDocument();
     isDown = false;
     await user.click(await button('Nochmal speichern'));
