@@ -11,7 +11,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export interface Feed {
   /** The query key; the range is appended. Has to name the same request as `load`. */
   key: string[];
-  load: (from: string, to: string) => Promise<CalendarView>;
+  /** A load that waits its turn reads `signal`: it is aborted once nothing shows the range. */
+  load: (from: string, to: string, query: { signal: AbortSignal }) => Promise<CalendarView>;
   /** Named in notices and on entries; null for what the page is about. */
   project: string | null;
 }
@@ -38,7 +39,7 @@ const feedId = (feed: Feed) => feed.key.join();
 
 export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
   queryKey: [...key, from, to],
-  queryFn: () => load(from, to),
+  queryFn: (query: { signal: AbortSignal }) => load(from, to, query),
   staleTime: 60_000,
   // The answer can be here before the watcher of the calendar has subscribed to it.
   gcTime: 5 * 60_000,

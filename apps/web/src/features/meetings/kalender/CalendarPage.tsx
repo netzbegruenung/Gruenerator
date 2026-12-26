@@ -154,7 +154,13 @@ function CalendarPage({ slug }: { slug: string | null }) {
   /** The same for both addresses of a project, and after it is renamed. */
   const projectKey = project?.slug_suffix ?? inAddress;
   // The ticked projects wait for each other, never the own calendar for them.
-  const [loadTicked] = useState(() => limited(3, loadProjectCalendar));
+  const [loadTicked] = useState(() =>
+    limited(3, (id: string, from: string, to: string, signal: AbortSignal) => {
+      // Its range was left while it waited.
+      signal.throwIfAborted();
+      return loadProjectCalendar(id, from, to);
+    })
+  );
   const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
 
   const main: Feed = slug
@@ -172,7 +178,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     id,
     feed: {
       key: ['calendar-project', id],
-      load: (from, to) => loadTicked(id, from, to),
+      load: (from, to, { signal }) => loadTicked(id, from, to, signal),
       project: name,
     },
     kind: null,

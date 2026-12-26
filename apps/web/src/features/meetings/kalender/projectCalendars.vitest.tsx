@@ -419,6 +419,36 @@ describe('the loading of several calendars', () => {
     await waitFor(() => expect(calls()).toBe(5));
   });
 
+  it('does not ask for a week that was left while it waited its turn', async () => {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const asked: string[] = [];
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    useCalendarStore.setState({ projects: names.map((name) => `id-${name}`) });
+    server.use(
+      own(ownView()),
+      projectsAre(...names.map((name) => project(name))),
+      ...names.map((name) =>
+        calendarGet(projectApi(`id-${name}`), async ({ request }) => {
+          asked.push(new URL(request.url).searchParams.get('from')!);
+          await released;
+          return HttpResponse.json(projectView());
+        })
+      )
+    );
+    const { user } = await mount();
+    await waitFor(() => expect(asked).toHaveLength(3));
+
+    await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+    await settle();
+    release();
+
+    await waitFor(() => expect(asked.filter((from) => from === '2027-01-18')).toHaveLength(5));
+    expect(asked.filter((from) => from === '2027-01-11')).toHaveLength(3);
+  });
+
   it('asks a ticked project for the next week too', async () => {
     useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
     const asked: string[] = [];
