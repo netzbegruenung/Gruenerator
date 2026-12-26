@@ -461,3 +461,106 @@ describe('an appointment', () => {
     expect(await screen.findByTitle(/Plakate kleben morgen/)).toBeVisible();
   });
 });
+
+describe('moving an appointment', () => {
+  beforeEach(() => {
+    entries = [entry('Plakate kleben')];
+  });
+
+  const shown = async () => {
+    await screen.findByTitle('Plakate kleben');
+    return api().getEventById(`event:${EVENT}`)!;
+  };
+  /** What FullCalendar does once an event was dragged or resized there. */
+  const move = async (
+    how: 'eventDrop' | 'eventResize',
+    start: string,
+    end: string | null,
+    allDay = false
+  ) => {
+    const event = await shown();
+    const revert = vi.fn();
+    await act(async () => {
+      event.setDates(start, end, { allDay });
+      (calendar.props![how] as (info: unknown) => void)({ event, revert });
+    });
+    return revert;
+  };
+
+  it('is possible only for appointments one may change', async () => {
+    entries = [
+      entry('Plakate kleben'),
+      entry('Fremd', { id: 'event:fremd', editable: false }),
+      entry('Grudel', { id: 'poll:klausur', source: 'poll', path: '/termine/token' }),
+    ];
+    await mount();
+    await screen.findByTitle('Plakate kleben');
+
+    expect(api().getEventById(`event:${EVENT}`)!.startEditable).toBe(true);
+    expect(api().getEventById('event:fremd')!.startEditable).not.toBe(true);
+    expect(api().getEventById('poll:klausur')!.startEditable).not.toBe(true);
+  });
+
+  it.each(['eventDrop', 'eventResize'] as const)(
+    'saves the new times and nothing else (%s)',
+    async (how) => {
+      await mount();
+
+      const revert = await move(how, '2027-01-13T09:00:00', '2027-01-13T11:00:00');
+
+      await waitFor(() => expect(patched).toHaveLength(1));
+      expect(patched[0]).toEqual({
+        when: { allDay: false, startsAt: '2027-01-13T09:00', endsAt: '2027-01-13T11:00' },
+      });
+      expect(revert).not.toHaveBeenCalled();
+    }
+  );
+
+  it('saves whole days, and a day’s drop without an end', async () => {
+    await mount();
+
+    await move('eventDrop', '2027-01-13', null, true);
+
+    await waitFor(() => expect(patched).toHaveLength(1));
+    expect(patched[0]).toEqual({
+      when: { allDay: true, firstDay: '2027-01-13', lastDay: '2027-01-13' },
+    });
+  });
+
+  it('goes back and says why when it is refused', async () => {
+    const told = vi.spyOn(toast, 'error');
+    server.use(
+      http.patch(`${API}/events/:id`, () =>
+        refusal('Du darfst diesen Termin nicht ändern oder löschen.', 403)
+      )
+    );
+    await mount();
+
+    const revert = await move('eventDrop', '2027-01-13T09:00:00', '2027-01-13T10:00:00');
+
+    await waitFor(() => expect(revert).toHaveBeenCalled());
+    expect(told).toHaveBeenCalledWith('Du darfst diesen Termin nicht ändern oder löschen.');
+    told.mockRestore();
+  });
+
+  it('does not save one that is still being saved', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.patch(`${API}/events/:id`, async ({ request }) => {
+        patched.push(calendarEventUpdateSchema.parse(await request.json()));
+        await gate;
+        return HttpResponse.json(appointment());
+      })
+    );
+    await mount();
+
+    await move('eventDrop', '2027-01-13T09:00:00', '2027-01-13T10:00:00');
+    const revert = await move('eventDrop', '2027-01-14T09:00:00', '2027-01-14T10:00:00');
+
+    expect(revert).toHaveBeenCalled();
+    release();
+    await settle();
+    expect(patched).toHaveLength(1);
+  });
+});

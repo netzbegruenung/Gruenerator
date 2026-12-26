@@ -88,6 +88,8 @@ function toEvent(
     end,
     allDay,
     ...(path ? { url: path } : {}),
+    // Only appointments can be moved; the source says no for everything else.
+    ...(entry.source === 'event' && entry.editable && { editable: true }),
     extendedProps: { entry, project, calendar },
   };
 }

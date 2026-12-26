@@ -2,7 +2,12 @@
  * The times of the appointment form: wall-clock time in Europe/Berlin, as the inputs hold it
  * and the API takes it. Arithmetic is done as if it were UTC, so no time zone interferes.
  */
-import { type CalendarEvent, type CalendarEventWhenInput } from '@gruenerator/contracts';
+import { type EventApi } from '@fullcalendar/react';
+import {
+  type CalendarEntry,
+  type CalendarEvent,
+  type CalendarEventWhenInput,
+} from '@gruenerator/contracts';
 
 import { addDays } from './dates';
 
@@ -96,3 +101,22 @@ export const whenOf = (times: EventTimes): CalendarEventWhenInput =>
         startsAt: `${times.startDay}T${times.startTime}`,
         endsAt: `${times.endDay}T${times.endTime}`,
       };
+
+/** When an appointment is after it was dragged or resized in the calendar. */
+export function movedWhen(
+  { allDay, startStr, endStr }: Pick<EventApi, 'allDay' | 'startStr' | 'endStr'>,
+  before: Pick<CalendarEntry, 'allDay' | 'start' | 'end'>
+): CalendarEventWhenInput {
+  if (allDay) {
+    const firstDay = startStr.slice(0, 10);
+    return {
+      allDay,
+      firstDay,
+      lastDay: endStr ? addDays(endStr.slice(0, 10), -1) : firstDay,
+    };
+  }
+  const startsAt = startStr.slice(0, 16);
+  // One without a length stays without: FullCalendar draws it an hour long.
+  const isPoint = !before.allDay && before.start === before.end;
+  return { allDay, startsAt, endsAt: isPoint || !endStr ? startsAt : endStr.slice(0, 16) };
+}

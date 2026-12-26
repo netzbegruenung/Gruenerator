@@ -22,6 +22,7 @@ import { newTimes, type EventTimes } from './eventTimes';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
 import { colorVariable, type Feed, type PageCalendar, useFeedSources } from './feedSources';
 import { listedSources, SOURCES } from './sources';
+import { useMoveAppointment } from './useAppointments';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
 const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'listWeek'];
@@ -191,13 +192,19 @@ export function CalendarSurface({
     [queryClient, controller]
   );
 
+  // Appointments can lie in the own calendar and in every project.
+  const askForAppointments = useCallback(
+    () => askAgain([['calendar'], ['calendar-project']]),
+    [askAgain]
+  );
+  const move = useMoveAppointment(() => void askForAppointments());
+
   const askedFor = useRef(revision);
   useEffect(() => {
     if (askedFor.current === revision) return;
     askedFor.current = revision;
-    // Appointments can lie in the own calendar and in every project.
-    void askAgain([['calendar'], ['calendar-project']]);
-  }, [revision, askAgain]);
+    void askForAppointments();
+  }, [revision, askForAppointments]);
 
   const retry = () => {
     unknown?.retry();
@@ -350,6 +357,10 @@ export function CalendarSurface({
               selectable
               select={select}
               dateClick={dateClick}
+              // Dragged between all day and a time, an appointment takes the default length.
+              forceEventDuration
+              eventDrop={move}
+              eventResize={move}
               datesSet={datesSet}
               noEventsContent={() => <>{emptyText}</>}
             />
