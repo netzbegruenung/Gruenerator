@@ -1,10 +1,14 @@
-import { type SchedulePoll } from '@gruenerator/contracts';
+import {
+  type SchedulePoll,
+  type SchedulePollOption,
+  type SchedulePollVotes,
+} from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';
 import { act, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
@@ -25,7 +29,7 @@ vi.mock('../../groups/hooks/useGroups', () => ({ useGroups: () => ({ userGroups:
 
 const API = 'http://localhost/api/schedule-polls';
 const SHARED = `${API}/shared/${TOKEN}`;
-const EVENING_LABEL = /Deine Antwort für .*10\. Januar.*18:00/;
+const ALL_NO = { [EVENING]: 'no', [WHOLE_DAY]: 'no' } as const;
 
 let poll: SchedulePoll;
 let sent: { method: string; path: string; body: unknown }[];
@@ -52,12 +56,25 @@ async function mount(route = `/termine/${TOKEN}`) {
   await act(async () => {});
   return view;
 }
-const resize = (width: number) => act(() => void (window.innerWidth = width));
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
-const choose = async (name: string) =>
-  within(await screen.findByRole('radiogroup', { name: EVENING_LABEL })).getByRole('radio', {
-    name,
-  });
+/** The tile of the evening date in the given state. */
+const tileOf = (state: string) => button(new RegExp(`10. Januar.*18:00.*: ${state}$`));
+const answered = (votes: SchedulePollVotes): SchedulePoll => ({
+  ...ACCOUNT_VIEW,
+  myAnswer: { name: 'Ich', votes },
+});
+const withOptions = (options: Partial<SchedulePollOption>[]): SchedulePoll => ({
+  ...ACCOUNT_VIEW,
+  options: options.map((option, i) => ({
+    ...POLL.options[0],
+    id: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa${i}`,
+    endTime: null,
+    yes: 0,
+    maybe: 0,
+    no: 0,
+    ...option,
+  })),
+});
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
@@ -89,54 +106,165 @@ beforeEach(() => {
   );
 });
 
-afterEach(() => resize(1024));
-
 describe('the poll page', () => {
-  it('shows a guest numbers, no names, and wants a name for the answer', async () => {
+  it('goes from no to yes, „zur Not“ and back, and saves what was not chosen as a no', async () => {
+    poll = ACCOUNT_VIEW;
+    const { container, user } = await mount();
+    const tile = await tileOf('nein');
+    // Three states, so none of them is „pressed“.
+    expect(tile).not.toHaveAttribute('aria-pressed');
+    await user.click(tile);
+    expect(tile).toHaveAccessibleName(/18:00.*: ja$/);
+    await user.click(tile);
+    expect(tile).toHaveAccessibleName(/18:00.*: zur not$/);
+    await user.click(tile);
+    expect(tile).toHaveAccessibleName(/18:00.*: nein$/);
+    await user.click(tile);
+    expect(screen.getByText('1 passt, 0 zur Not')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    poll = { ...ACCOUNT_VIEW, myAnswer: { name: 'Ich', votes: ALL_NO } };
+    await user.click(await button('Antwort speichern'));
+    // The result follows.
+    expect(await button('Meine Antwort ändern')).toBeInTheDocument();
+    expect(sent).toEqual([
+      {
+        method: 'PUT',
+        path: `/shared/${TOKEN}/answer`,
+        body: { votes: { [EVENING]: 'yes', [WHOLE_DAY]: 'no' } },
+      },
+    ]);
+  });
+
+  it('saves an answer without a single yes', async () => {
+    poll = ACCOUNT_VIEW;
+    const { user } = await mount();
+    await user.click(await button('Antwort speichern'));
+    await waitFor(() => expect(sent[0]?.body).toEqual({ votes: ALL_NO }));
+  });
+
+  it('shows a guest numbers, no names and no card, and wants a name for the answer', async () => {
     poll = GUEST_VIEW;
     const { container, user } = await mount();
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(POLL.title);
-    expect(screen.getByText('1 kann, 1 zur Not')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.queryByText('Passt am besten')).not.toBeInTheDocument();
+    expect(screen.getByText(`Von ${POLL.ownerName}`)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Teilen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Menü/ })).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
-    expect(await button('Antwort speichern')).toBeDisabled();
-    await user.click(await choose('Ja'));
-    // The numbers follow at once, before anything is saved.
-    expect(screen.getByText('2 können, 1 zur Not')).toBeInTheDocument();
-    expect(screen.getByText('1 von 2 beantwortet')).toBeInTheDocument();
+    await user.click(await tileOf('nein'));
     await user.click(await button('Antwort speichern'));
-    const nameField = screen.getByRole('textbox', { name: /Dein Name/ });
+    const nameField = screen.getByRole('textbox', { name: 'Dein Name' });
     expect(nameField).toHaveFocus();
+    expect(screen.getByText('Trag noch deinen Namen ein.')).toBeInTheDocument();
     expect(sent).toEqual([]);
     await user.type(nameField, ' Gast ');
+    const votes = { [EVENING]: 'yes', [WHOLE_DAY]: 'no' } as const;
+    poll = { ...GUEST_VIEW, myAnswer: { name: 'Gast', votes } };
     await user.click(await button('Antwort speichern'));
-    await waitFor(() =>
-      expect(sent).toEqual([
-        {
-          method: 'PUT',
-          path: `/shared/${TOKEN}/answer`,
-          body: { name: 'Gast', votes: { [EVENING]: 'yes' } },
-        },
-      ])
-    );
+
+    expect(await screen.findByText('Antwort gespeichert')).toBeInTheDocument();
+    expect(sent[0]?.body).toEqual({ name: 'Gast', votes });
+    expect(screen.getByText('1 kann, 1 zur Not')).toBeInTheDocument();
+    expect(screen.queryByText('Passt am besten')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Tarik|Freda/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /18:00/ })).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('shows people with an account who can, and nothing to manage', async () => {
-    poll = { ...ACCOUNT_VIEW, myAnswer: { name: 'Ich', votes: { [EVENING]: 'maybe' } } };
+    poll = answered({ [EVENING]: 'maybe', [WHOLE_DAY]: 'no' });
     const { user } = await mount();
-    expect(await choose('Zur Not')).toBeChecked();
-    expect(screen.getByRole('rowheader', { name: 'Freda' })).toBeInTheDocument();
-    expect(screen.getByText('Gespeichert')).toBeInTheDocument();
+    const card = await screen.findByRole('region', { name: 'Passt am besten' });
+    expect(card).toHaveTextContent(/10\. Januar.*Freda/);
     expect(screen.queryByRole('button', { name: /festlegen/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Menü/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Teilen' })).not.toBeInTheDocument();
 
-    // Clicking the chosen answer again takes it back; the last one cannot be saved empty.
-    await user.click(await choose('Zur Not'));
+    // Tapping another date shows that one instead.
+    const other = screen.getByRole('button', { name: /12\. Januar/ });
+    expect(other).toHaveAttribute('aria-pressed', 'false');
+    await user.click(other);
+    expect(other).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('region', { name: 'Ausgewählt' })).toHaveTextContent(
+      /12\. Januar.*ganztägig/
+    );
+  });
+
+  it('goes back to the result without saving, and drops the changes', async () => {
+    poll = answered({ [EVENING]: 'maybe', [WHOLE_DAY]: 'no' });
+    const { user } = await mount();
+    await user.click(await button('Meine Antwort ändern'));
     expect(await button('Antwort speichern')).toBeDisabled();
-    expect(await button('Antwort zurückziehen')).toBeEnabled();
+    await user.click(await tileOf('zur not'));
+    expect(await button('Antwort speichern')).toBeEnabled();
+    await user.click(await button('Abbrechen'));
+    await user.click(await button('Meine Antwort ändern'));
+    expect(await tileOf('zur not')).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it('withdraws the answer and starts over', async () => {
+    poll = answered({ [EVENING]: 'yes', [WHOLE_DAY]: 'no' });
+    const { user } = await mount();
+    await user.click(await button('Meine Antwort ändern'));
+    server.use(
+      http.delete(`${SHARED}/answer`, async ({ request }) => {
+        sent.push({ method: request.method, path: '', body: null });
+        return HttpResponse.json(ACCOUNT_VIEW);
+      })
+    );
+    await user.click(await button('Antwort zurückziehen'));
+    expect(await screen.findByText('Deine Antwort ist zurückgezogen.')).toBeInTheDocument();
+    expect(await tileOf('nein')).toBeInTheDocument();
+    expect(await button('Antwort speichern')).toBeEnabled();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('can save again once a date was added', async () => {
+    // Nothing for the whole day: it came after the answer.
+    poll = answered({ [EVENING]: 'yes' });
+    const { user } = await mount();
+    await user.click(await button('Meine Antwort ändern'));
+    expect(screen.getByRole('button', { name: /12\. Januar.*: nein$/ })).toBeInTheDocument();
+    await user.click(await button('Antwort speichern'));
+    await waitFor(() =>
+      expect(sent[0]?.body).toEqual({ votes: { [EVENING]: 'yes', [WHOLE_DAY]: 'no' } })
+    );
+  });
+
+  it('chooses all times of a long day, and none', async () => {
+    poll = withOptions(['17:00', '18:00', '19:00'].map((startTime) => ({ startTime })));
+    const { container, user } = await mount();
+    const yes = () => screen.queryAllByRole('button', { name: /: ja$/ });
+    await user.click(await button(/^Alle auswählen, .*10\. Januar/));
+    expect(yes()).toHaveLength(3);
+    await user.click(await button(/^Keine auswählen, .*10\. Januar/));
+    expect(yes()).toHaveLength(0);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says when several dates are equally good', async () => {
+    poll = {
+      ...withOptions([
+        { startTime: '17:00', yes: 1 },
+        { startTime: '18:00', endTime: '20:00', yes: 2 },
+        { startTime: '19:00', yes: 2 },
+      ]),
+      myAnswer: { name: 'Ich', votes: {} },
+    };
+    await mount();
+    expect(
+      await screen.findByRole('region', { name: 'Einer von 2 gleich guten Terminen' })
+    ).toHaveTextContent('18:00–20:00');
+  });
+
+  it('highlights nothing before the first yes, until a date is tapped', async () => {
+    poll = { ...withOptions([{ no: 1 }, { no: 1 }]), myAnswer: { name: 'Ich', votes: {} } };
+    const { user } = await mount();
+    const [first] = await screen.findAllByRole('button', { name: /10\. Januar.*0 können/ });
+    expect(screen.queryByText('Ausgewählt')).not.toBeInTheDocument();
+    await user.click(first);
+    expect(await screen.findByRole('region', { name: 'Ausgewählt' })).toBeInTheDocument();
   });
 
   it('keeps what was chosen when saving fails, and says why', async () => {
@@ -150,10 +278,10 @@ describe('the poll page', () => {
       )
     );
     const { user } = await mount();
-    await user.click(await choose('Ja'));
+    await user.click(await tileOf('nein'));
     await user.click(await button('Antwort speichern'));
     expect(await screen.findByText(/nimmt keine Antworten mehr an/)).toBeInTheDocument();
-    expect(await choose('Ja')).toBeChecked();
+    expect(await tileOf('ja')).toBeInTheDocument();
   });
 
   it('drops the vote on a date that was removed meanwhile', async () => {
@@ -172,12 +300,10 @@ describe('the poll page', () => {
       )
     );
     const { user } = await mount();
-    await user.click(await choose('Ja'));
-    const [, other] = screen.getAllByRole('radiogroup', { name: /^Deine Antwort für/ });
-    await user.click(within(other).getByRole('radio', { name: 'Nein' }));
+    await user.click(await tileOf('nein'));
     await user.click(await button('Antwort speichern'));
     await waitFor(() =>
-      expect(screen.queryByRole('radiogroup', { name: EVENING_LABEL })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /10\. Januar/ })).not.toBeInTheDocument()
     );
     await user.click(await button('Antwort speichern'));
     await waitFor(() => expect(sent[0]?.body).toEqual({ votes: { [WHOLE_DAY]: 'no' } }));
@@ -185,24 +311,27 @@ describe('the poll page', () => {
 
   it('lets the owner fix a date after asking, and remove an answer', async () => {
     const { container, user } = await mount();
-    expect(
-      await screen.findByRole('columnheader', { name: /Passt am besten.*18:00/ })
-    ).toBeVisible();
-    // The owner's page has no bar until the owner changes an answer.
-    expect(screen.queryByRole('button', { name: 'Antwort speichern' })).not.toBeInTheDocument();
-    await user.click(await button(/18:00.* festlegen/));
-    const dialog = await screen.findByRole('alertdialog');
-    expect(dialog).toHaveTextContent(/bekommen eine Nachricht/);
-    await user.click(within(dialog).getByRole('button', { name: 'Festlegen' }));
+    expect(await screen.findByRole('region', { name: 'Passt am besten' })).toHaveTextContent(
+      /10\. Januar.*18:00/
+    );
+    await user.click(await button('Termin festlegen'));
+    const yes = await button('Ja, festlegen');
+    expect(yes).toHaveFocus();
+    expect(screen.getByText(/Danach kann niemand mehr antworten/)).toBeInTheDocument();
+    await user.click(await button('Abbrechen'));
+    expect(await button('Termin festlegen')).toHaveFocus();
+    expect(sent).toEqual([]);
+    await user.click(await button('Termin festlegen'));
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(await button('Ja, festlegen'));
     await waitFor(() =>
       expect(sent).toEqual([
         { method: 'PUT', path: `/${POLL_ID}/decision`, body: { optionId: EVENING } },
       ])
     );
-    expect(await axe(container)).toHaveNoViolations();
 
     sent = [];
-    await user.click(await button('Mehr'));
+    await user.click(await button(/Menü der Terminumfrage/));
     await user.click(await screen.findByRole('menuitem', { name: 'Antworten verwalten' }));
     await user.click(await button('Antwort von Tarik entfernen'));
     const question = await screen.findByRole('alertdialog');
@@ -214,25 +343,25 @@ describe('the poll page', () => {
     );
   });
 
-  it('gives the owner result and answer in turn on a narrow screen', async () => {
-    resize(390);
-    const { container, user } = await mount();
-    expect(await screen.findByText('Tarik')).toBeInTheDocument();
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(screen.queryByRole('radio', { name: 'Ja' })).not.toBeInTheDocument();
-    await user.click(screen.getByRole('radio', { name: 'Meine Antwort' }));
-    await user.click(await choose('Ja'));
-    expect(await button('Antwort speichern')).toBeEnabled();
-    expect(await axe(container)).toHaveNoViolations();
+  it('still lets the owner fix a date when the time to answer is over', async () => {
+    poll = { ...POLL, status: 'closed' };
+    const { user } = await mount();
+    expect(await screen.findByText(/kannst du sie verlängern/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /antworten$/ })).not.toBeInTheDocument();
+    await user.click(await button('Termin festlegen'));
+    expect(screen.queryByText(/niemand mehr antworten/)).not.toBeInTheDocument();
+    await user.click(await button('Ja, festlegen'));
+    await waitFor(() => expect(sent[0]?.body).toEqual({ optionId: EVENING }));
   });
 
   it('shows the fixed date, saves it as a calendar file and takes no more answers', async () => {
     poll = { ...ACCOUNT_VIEW, status: 'decided' };
     poll.options = poll.options.map((o) => ({ ...o, isChosen: o.id === EVENING }));
     const { user } = await mount();
-    const decision = await screen.findByRole('region', { name: 'Termin steht' });
-    expect(decision).toHaveTextContent(/10\. Januar 2099.*2 von 2 können, 1 davon zur Not/);
-    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    const decision = await screen.findByRole('region', { name: 'Der Termin steht fest' });
+    expect(decision).toHaveTextContent(/10\. Januar/);
+    expect(screen.queryByRole('button', { name: /antworten$|ändern$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /12\. Januar/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
     await user.click(await button('In Kalender speichern'));
     const [blob, name] = downloadBlob.mock.calls[0];
