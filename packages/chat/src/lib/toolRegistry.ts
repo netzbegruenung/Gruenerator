@@ -1560,19 +1560,19 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   })),
   terminumfragen_werkzeuge_laden: entry('terminumfragen_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',
-    text: 'Terminumfragen freigeschaltet',
+    text: 'Grudels freigeschaltet',
   })),
   terminumfragen_lesen: entry('terminumfragen_lesen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfragen gelesen',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudels gelesen',
   })),
   terminumfrage_anlegen: entry('terminumfrage_anlegen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage angelegt',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel angelegt',
   })),
   terminumfrage_bearbeiten: entry('terminumfrage_bearbeiten', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geändert',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel geändert',
   })),
   terminumfrage_antworten: entry('terminumfrage_antworten', 'text-note', (_a, r) => ({
     kind: 'text-note',
@@ -1588,7 +1588,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   ),
   terminumfrage_teilen: entry('terminumfrage_teilen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geteilt',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel geteilt',
   })),
   terminumfrage_festlegen: entry('terminumfrage_festlegen', 'text-note', (_a, r) => ({
     kind: 'text-note',
@@ -1596,7 +1596,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   })),
   terminumfrage_loeschen: entry('terminumfrage_loeschen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage gelöscht',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel gelöscht',
   })),
   sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',

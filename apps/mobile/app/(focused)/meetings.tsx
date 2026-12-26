@@ -19,7 +19,7 @@ import {
 import { sendMeetingUpload } from '../../stores/meetingUploadStore';
 import { spacing } from '../../theme';
 
-const TABS = ['Aufnahmen', 'Terminumfragen'].map((label) => ({
+const TABS = ['Aufnahmen', 'Grudels'].map((label) => ({
   value: label,
   label,
   short: label,
@@ -50,7 +50,7 @@ export default function MeetingsScreen() {
     router.push({
       pathname: '/(fullscreen)/web-viewer',
       // Creating leads on to the poll itself, so the bar names both.
-      params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
+      params: { path: '/meetings/termine/neu', title: 'Neuer Grudel' },
     });
 
   const handleSend = (file: PickedRecording) => {
@@ -63,7 +63,7 @@ export default function MeetingsScreen() {
   };
   const add = isMeetings
     ? { label: 'Aufnahme hochladen', run: () => void pickRecording().then(setRecording) }
-    : { label: 'Neue Terminumfrage', run: handleNewPoll };
+    : { label: 'Neuer Grudel', run: handleNewPoll };
 
   const tabs = (
     <SegmentedControl

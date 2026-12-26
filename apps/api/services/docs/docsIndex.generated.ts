@@ -150,9 +150,9 @@ export const DOCS_PAGES: readonly DocPage[] = [
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "title": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "title": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "category": "Guides",
-    "lead": "Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt."
+    "lead": "Ein Grudel ist die Terminumfrage im Grünerator: Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1507,75 +1507,75 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
-    "heading": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
+    "heading": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "anchor": "",
     "category": "Guides",
-    "text": "Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Terminumfragen erstellen und verwalten können derzeit nur Instanz-Admins. Antworten können alle, die den Link bekommen."
+    "text": "Ein Grudel ist die Terminumfrage im Grünerator: Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Grudels erstellen und verwalten können derzeit nur Instanz-Admins. Antworten können alle, die den Link bekommen."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
-    "heading": "Auf eine Umfrage antworten",
-    "anchor": "#auf-eine-umfrage-antworten",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
+    "heading": "Auf einen Grudel antworten",
+    "anchor": "#auf-einen-grudel-antworten",
     "category": "Guides",
     "text": "Öffne den Link. Tippe auf die Termine: einmal für Ja, zweimal für zur Not. Termine, an denen du nicht kannst, lässt du frei. Klicke auf Antwort speichern. Über Meine Antwort ändern passt du deine Antwort an oder ziehst sie zurück. Wer ohne Konto antwortet, kann das nur im selben Browser."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "heading": "Den Link verschicken",
     "anchor": "#den-link-verschicken",
     "category": "Guides",
-    "text": "Nach dem Erstellen öffnet sich das Fenster zum Teilen. Klicke auf Link kopieren und verschicke ihn per Mail oder Messenger. Mit In ein Projekt legen finden die Mitglieder die Umfrage auch in eurem Projekt. Mit dem Schalter Auch ohne Konto können auch Menschen antworten, die den Grünerator nicht nutzen. Sie geben nur ihren Namen ein. Gäste sehen deinen Namen und wie viele an einem Termin können, aber nicht, wer das ist."
+    "text": "Nach dem Erstellen öffnet sich das Fenster zum Teilen. Klicke auf Link kopieren und verschicke ihn per Mail oder Messenger. Mit In ein Projekt legen finden die Mitglieder den Grudel auch in eurem Projekt. Mit dem Schalter Auch ohne Konto können auch Menschen antworten, die den Grünerator nicht nutzen. Sie geben nur ihren Namen ein. Gäste sehen deinen Namen und wie viele an einem Termin können, aber nicht, wer das ist."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "heading": "Den Termin festlegen",
     "anchor": "#den-termin-festlegen",
     "category": "Guides",
-    "text": "Sobald Antworten da sind, steht oben, welcher Termin am besten passt: der mit den meisten Zusagen, bei Gleichstand der mit den meisten „zur Not“. Darunter vergleichst du alle Termine. Klicke auf einen anderen, wenn du ihn lieber nehmen willst. Klicke auf Termin festlegen und bestätige mit Ja, festlegen. Danach kann niemand mehr antworten. Alle, die mit Konto geantwortet haben, bekommen eine Benachrichtigung. Gästen sagst du selbst Bescheid. Mit In Kalender speichern lädst du den Termin als Kalenderdatei herunter. Ändert sich etwas, machst du die Umfrage mit Wieder öffnen wieder auf."
+    "text": "Sobald Antworten da sind, steht oben, welcher Termin am besten passt: der mit den meisten Zusagen, bei Gleichstand der mit den meisten „zur Not“. Darunter vergleichst du alle Termine. Klicke auf einen anderen, wenn du ihn lieber nehmen willst. Klicke auf Termin festlegen und bestätige mit Ja, festlegen. Danach kann niemand mehr antworten. Alle, die mit Konto geantwortet haben, bekommen eine Benachrichtigung. Gästen sagst du selbst Bescheid. Mit In Kalender speichern lädst du den Termin als Kalenderdatei herunter. Ändert sich etwas, machst du den Grudel mit Wieder öffnen wieder auf."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
-    "heading": "Eine Terminumfrage erstellen",
-    "anchor": "#eine-terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
+    "heading": "Einen Grudel ändern oder löschen",
+    "anchor": "#einen-grudel-ändern-oder-löschen",
     "category": "Guides",
-    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Terminumfrage. Gib einen Titel ein. Bei Bedarf ergänzt du Beschreibung und Ort, zum Beispiel den Link zur Videokonferenz. Lege fest, wie lange neue Termine dauern, und klicke im Kalender auf alle Tage, die infrage kommen. Rechts änderst du die Uhrzeiten. Für alle Tage übernehmen überträgt sie auf die anderen Tage, Weitere Uhrzeit ergänzt einen zweiten Termin am selben Tag. Setze bei Bedarf unter Antworten bis eine Frist. Klicke auf Umfrage erstellen. Lieber in der Wochenansicht? Schalte oben rechts auf Woche um und klicke auf freie Zeiten. Ein zweiter Klick entfernt den Termin wieder. Eine Umfrage kann bis zu 50 Termine enthalten, höchstens zwei Jahre im Voraus."
+    "text": "Klicke auf den Titel des Grudels. Dort findest du Bearbeiten, Antworten verwalten und Löschen. Änderst oder entfernst du einen Termin, zu dem es schon Antworten gibt, gehen die Antworten zu diesem Termin verloren. Der Grünerator fragt vorher nach. Gelöschte Grudels liegen im Papierkorb, der Link funktioniert dann nicht mehr. Ohne dein Zutun wird ein Grudel 90 Tage nach dem letzten vorgeschlagenen Tag gelöscht. Das genaue Datum steht unten auf der Seite."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
-    "heading": "Eine Umfrage ändern oder löschen",
-    "anchor": "#eine-umfrage-ändern-oder-löschen",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
+    "heading": "Einen Grudel erstellen",
+    "anchor": "#einen-grudel-erstellen",
     "category": "Guides",
-    "text": "Klicke auf den Titel der Umfrage. Dort findest du Bearbeiten, Antworten verwalten und Löschen. Änderst oder entfernst du einen Termin, zu dem es schon Antworten gibt, gehen die Antworten zu diesem Termin verloren. Der Grünerator fragt vorher nach. Gelöschte Umfragen liegen im Papierkorb, der Link funktioniert dann nicht mehr. Ohne dein Zutun wird eine Umfrage 90 Tage nach dem letzten vorgeschlagenen Tag gelöscht. Das genaue Datum steht unten auf der Seite."
+    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Grudel. Gib einen Titel ein. Bei Bedarf ergänzt du Beschreibung und Ort, zum Beispiel den Link zur Videokonferenz. Lege fest, wie lange neue Termine dauern, und klicke im Kalender auf alle Tage, die infrage kommen. Rechts änderst du die Uhrzeiten. Für alle Tage übernehmen überträgt sie auf die anderen Tage, Weitere Uhrzeit ergänzt einen zweiten Termin am selben Tag. Setze bei Bedarf unter Antworten bis eine Frist. Klicke auf Grudel erstellen. Lieber in der Wochenansicht? Schalte oben rechts auf Woche um und klicke auf freie Zeiten. Ein zweiter Klick entfernt den Termin wieder. Ein Grudel kann bis zu 50 Termine enthalten, höchstens zwei Jahre im Voraus."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
+    "heading": "Grudels im Chat",
+    "anchor": "#grudels-im-chat",
+    "category": "Guides",
+    "text": "Du kannst auch einfach schreiben, was du brauchst: „Erstell einen Grudel für unser Aktiventreffen: 8., 9. oder 11. März, jeweils um 18 Uhr.“ „Wer hat beim Grudel zum Aktiventreffen schon geantwortet?“ Bevor der Grünerator für dich antwortet, einen Grudel teilt, den Termin festlegt oder ihn löscht, bestätigst du das im Chat. Hast du deinen Google- oder Outlook-Kalender verbunden, gleicht der Chat die Termine mit deinem Hauptkalender ab: „Schau in meinen Kalender und schlag mir vor, was ich beim Grudel zum Aktiventreffen antworte.“ In deinem Kalender ändert er dabei nichts."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "heading": "Im Video",
     "anchor": "#im-video",
     "category": "Guides",
-    "text": "Das Video zeigt, wie du eine Terminumfrage erstellst, den Link teilst, antwortest und den Termin festlegst. Es enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+    "text": "Das Video zeigt, wie du einen Grudel erstellst, den Link teilst, antwortest und den Termin festlegst. Es enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
-    "heading": "Terminumfragen im Chat",
-    "anchor": "#terminumfragen-im-chat",
-    "category": "Guides",
-    "text": "Du kannst auch einfach schreiben, was du brauchst: „Erstell eine Terminumfrage für unser Aktiventreffen: 8., 9. oder 11. März, jeweils um 18 Uhr.“ „Wer hat bei der Umfrage zum Aktiventreffen schon geantwortet?“ Bevor der Grünerator für dich antwortet, eine Umfrage teilt, den Termin festlegt oder sie löscht, bestätigst du das im Chat. Hast du deinen Google- oder Outlook-Kalender verbunden, gleicht der Chat die Termine mit deinem Hauptkalender ab: „Schau in meinen Kalender und schlag mir vor, was ich bei der Umfrage zum Aktiventreffen antworte.“ In deinem Kalender ändert er dabei nichts."
-  },
-  {
-    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "pageTitle": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Terminumfrage fehlt im Menü: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Beim Öffnen steht „Anmeldung nötig“: Die Umfrage ist nur für Menschen mit Konto freigegeben. Wer sie erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel der Umfrage und Bearbeiten."
+    "text": "Grudel fehlt im Menü: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Beim Öffnen steht „Anmeldung nötig“: Der Grudel ist nur für Menschen mit Konto freigegeben. Wer ihn erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel des Grudels und Bearbeiten."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -3647,7 +3647,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Wenn Groala dir dein Briefing für den Tag schreibt Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst Chatbot braucht dich: Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Meeting ausgewertet: Wenn die Auswertung deines Meetings fertig ist Meeting-Auswertung fehlgeschlagen: Wenn ein Meeting nicht ausgewertet werden konnte Antwort auf Terminumfrage: Wenn jemand auf deine Terminumfrage antwortet Termin festgelegt: Wenn bei einer Terminumfrage, auf die du geantwortet hast, der Termin steht Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support: Wenn der Support auf dein Anliegen antwortet Domain verlängern: Wenn eine gekaufte Domain deiner Website verlängert werden muss Neue Avatare: Wenn neue Profil-Avatare verfügbar sind Datenschutz."
+    "text": "eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Wenn Groala dir dein Briefing für den Tag schreibt Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst Chatbot braucht dich: Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Meeting ausgewertet: Wenn die Auswertung deines Meetings fertig ist Meeting-Auswertung fehlgeschlagen: Wenn ein Meeting nicht ausgewertet werden konnte Antwort auf Grudel: Wenn jemand auf deinen Grudel antwortet Termin festgelegt: Wenn bei einem Grudel, auf den du geantwortet hast, der Termin steht Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support: Wenn der Support auf dein Anliegen antwortet Domain verlängern: Wenn eine gekaufte Domain deiner Website verlängert werden muss Neue Avatare: Wenn neue Profil-Avatare verfügbar sind Datenschutz."
   },
   {
     "url": "/docs/sonstiges/einstellungen",

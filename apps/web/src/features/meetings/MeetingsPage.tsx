@@ -37,7 +37,7 @@ const RECENT_COUNT = 20;
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
   { href: RECORDINGS_PATH, label: 'Aufnahmen' },
-  { href: POLLS_PATH, label: 'Terminumfragen' },
+  { href: POLLS_PATH, label: 'Grudels' },
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
@@ -45,7 +45,7 @@ const EMPTY: Record<string, string> = {
   [RECENT_PATH]:
     'Noch nichts da. Nimm ein Meeting auf, frag nach einem Termin oder rechne eine Reise ab.',
   [RECORDINGS_PATH]: 'Noch keine Meetings. Nimm eins auf oder lade eine Aufnahme hoch.',
-  [POLLS_PATH]: 'Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum.',
+  [POLLS_PATH]: 'Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum.',
   [EXPENSES_PATH]:
     'Noch keine Abrechnungen. Wähl eine Veranstaltung, den Rest füllen wir so weit wie möglich vor.',
 };
@@ -115,7 +115,7 @@ function MeetingsPage() {
         actions={[
           { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
           { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
-          { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
+          { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) },
           { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
         ]}
       />
@@ -147,11 +147,7 @@ function MeetingsPage() {
                 onUpload={(recordingId) => setUpload({ recordingId })}
               />
             ) : entry.kind === 'poll' ? (
-              <PollRow
-                key={entry.item.id}
-                poll={entry.item}
-                kind={isRecent ? 'Terminumfrage' : null}
-              />
+              <PollRow key={entry.item.id} poll={entry.item} kind={isRecent ? 'Grudel' : null} />
             ) : (
               <ExpensesRow
                 key={entry.item.id}

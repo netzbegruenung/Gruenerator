@@ -656,25 +656,25 @@ const Datenschutz = () => {
         Seite, bis Du es dort austrägst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
-      <h3 id="terminumfragen">Terminumfragen</h3>
+      <h3 id="terminumfragen">Grudels (Terminumfragen)</h3>
       <p>
-        Legst Du eine Terminumfrage an, speichert der GRÜNERATOR auf eigenen Servern Titel, Termine,
-        Ort und Notiz sowie die Antworten der Eingeladenen. Wer mit Konto antwortet, erscheint mit
-        dem Profilnamen; alle, die die Umfrage mit einem Konto öffnen, sehen, wer wann kann.
-        Erlaubst Du Antworten ohne Konto, geben Gäste einen Namen an. Gäste sehen Deinen Namen und
-        Zahlen, aber nicht, wer geantwortet hat.
+        Legst Du einen Grudel an, speichert der GRÜNERATOR auf eigenen Servern Titel, Termine, Ort
+        und Notiz sowie die Antworten der Eingeladenen. Wer mit Konto antwortet, erscheint mit dem
+        Profilnamen; alle, die den Grudel mit einem Konto öffnen, sehen, wer wann kann. Erlaubst Du
+        Antworten ohne Konto, geben Gäste einen Namen an. Gäste sehen Deinen Namen und Zahlen, aber
+        nicht, wer geantwortet hat.
       </p>
       <p>
         Damit Gäste ihre Antwort später ändern können, setzt der GRÜNERATOR nach dem Antworten ein
         technisch notwendiges Cookie („gruenerator_poll_answer“) mit einem zufälligen Schlüssel. Es
-        gilt nur für diese Umfrage, bis sie gelöscht wird, höchstens ein Jahr. Der GRÜNERATOR
+        gilt nur für diesen Grudel, bis er gelöscht wird, höchstens ein Jahr. Der GRÜNERATOR
         speichert dazu nur eine Prüfsumme des Schlüssels.
       </p>
       <p>
-        Eine Umfrage wird samt allen Antworten 90 Tage nach dem letzten vorgeschlagenen Termin
-        endgültig gelöscht. Vorher kann die Person, die sie angelegt hat, die Umfrage oder einzelne
-        Antworten löschen; mit Deinem Konto werden auch Deine Umfragen und Antworten gelöscht. Lässt
-        Du Dir eine Umfrage im Chat zeigen, bleibt diese Antwort samt den Namen darin gespeichert,
+        Ein Grudel wird samt allen Antworten 90 Tage nach dem letzten vorgeschlagenen Termin
+        endgültig gelöscht. Vorher kann die Person, die ihn angelegt hat, den Grudel oder einzelne
+        Antworten löschen; mit Deinem Konto werden auch Deine Grudels und Antworten gelöscht. Lässt
+        Du Dir einen Grudel im Chat zeigen, bleibt diese Antwort samt den Namen darin gespeichert,
         bis Du den Chat löschst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei Gästen Art. 6
         Abs. 1 lit. f DSGVO (Terminabsprache auf Einladung).
       </p>
@@ -710,12 +710,12 @@ const Datenschutz = () => {
         <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
         Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
         belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir dort nur
-        angezeigt und nicht gespeichert. Bittest Du im Chat darum, eine Terminumfrage mit Deinem
-        Kalender abzugleichen, liest er den Zeitraum, in dem die Termine der Umfrage liegen,
-        einschließlich der Tage dazwischen und je eines Tages davor und danach. Das Ergebnis je
-        Termin, mit Titel und Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben
-        liegen, verarbeitet das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es
-        bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. Der Zugriff ist rein lesend; der
+        angezeigt und nicht gespeichert. Bittest Du im Chat darum, einen Grudel mit Deinem Kalender
+        abzugleichen, liest er den Zeitraum, in dem die Termine des Grudels liegen, einschließlich
+        der Tage dazwischen und je eines Tages davor und danach. Das Ergebnis je Termin, mit Titel
+        und Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben liegen,
+        verarbeitet das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es bleibt im
+        Chatverlauf gespeichert, bis Du den Chat löschst. Der Zugriff ist rein lesend; der
         GRÜNERATOR legt keine Termine an und ändert oder löscht keine.
       </p>
       <p>

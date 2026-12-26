@@ -90,7 +90,7 @@ const POLL_REF = z
   .trim()
   .min(1)
   .max(300)
-  .describe('Titel (Teilstück reicht) oder Link der Umfrage');
+  .describe('Titel (Teilstück reicht) oder Link des Grudels');
 
 const FIELDS = {
   notiz: z
@@ -148,7 +148,7 @@ export function pickOption(
   throw new ToolRefusal(
     matches.length > 1
       ? `An diesem Tag gibt es mehrere Termine, gib „von" und nötigenfalls „bis" mit an: ${listed}.`
-      : `Diesen Termin gibt es in der Umfrage nicht. Termine: ${listed}.`
+      : `Diesen Termin gibt es im Grudel nicht. Termine: ${listed}.`
   );
 }
 
@@ -179,8 +179,8 @@ async function findPoll(userId: string, ref: string): Promise<FoundPoll> {
     .join('; ');
   throw new ToolRefusal(
     matches.length > 1
-      ? `Mehrere Umfragen passen zu „${ref}", nimm den Link: ${listed}.`
-      : `Keine Terminumfrage passt zu „${ref}".${listed ? ` Vorhanden: ${listed}.` : ''}`
+      ? `Mehrere Grudels passen zu „${ref}", nimm den Link: ${listed}.`
+      : `Kein Grudel passt zu „${ref}".${listed ? ` Vorhanden: ${listed}.` : ''}`
   );
 }
 
@@ -282,7 +282,7 @@ async function changed(
 ) {
   const poll = await openPoll(token, asPerson(userId));
   const note = typeof say === 'string' ? say : say(poll);
-  groundNote(ctx.sourceRegistry, `Terminumfrage „${poll.title}"`, note);
+  groundNote(ctx.sourceRegistry, `Grudel „${poll.title}"`, note);
   return { ok: true, ...describePoll({ token, poll }, locale), note };
 }
 
@@ -292,9 +292,9 @@ export const CARD_NOTE =
 
 export function makePollReadTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Liest Terminumfragen des Grünerators: ohne „umfrage" die Liste (eigene und aus den eigenen Projekten), mit „umfrage" Termine, Zahlen und wer wann kann.
+    description: `Liest Grudels (so heißen die Terminumfragen) des Grünerators: ohne „umfrage" die Liste (eigene und aus den eigenen Projekten), mit „umfrage" Termine, Zahlen und wer wann kann.
 
-NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin passt, auch wenn sie einen Link mit /termine/ schickt. Nenne dann den Termin mit „passt_am_besten“ (meiste Ja, dann meiste Zur Not). Fehlt das Feld, liegt keiner vorn: sag das.`,
+NUTZE, wenn die Person wissen will, wie ein Grudel steht oder welcher Termin passt, auch wenn sie einen Link mit /termine/ schickt. Nenne dann den Termin mit „passt_am_besten“ (meiste Ja, dann meiste Zur Not). Fehlt das Feld, liegt keiner vorn: sag das.`,
     inputSchema: z.object({ umfrage: POLL_REF.optional() }),
     execute: ({ umfrage }) =>
       run(ctx, 'read', async (userId, locale) => {
@@ -316,7 +316,7 @@ NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin p
         const described = describePoll(found, locale);
         groundNote(
           ctx.sourceRegistry,
-          `Terminumfrage „${found.poll.title}"`,
+          `Grudel „${found.poll.title}"`,
           described.termine
             .map((t) => `${t.termin}: ${t.ja} ja, ${t.zur_not} zur Not, ${t.nein} nein`)
             .join('\n')
@@ -328,7 +328,7 @@ NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin p
 
 export function makePollCreateTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Legt eine Terminumfrage im Grünerator an („Wann können alle?", wie Doodle) und gibt den Link zum Weiterschicken zurück. Anlegen ist privat: niemand erfährt davon, bis die Person den Link verschickt oder die Umfrage in ein Projekt teilt.
+    description: `Legt einen Grudel (Terminumfrage) im Grünerator an („Wann können alle?", wie Doodle) und gibt den Link zum Weiterschicken zurück. Anlegen ist privat: niemand erfährt davon, bis die Person den Link verschickt oder den Grudel in ein Projekt teilt.
 
 NUTZE für jede Terminfindung einer Gruppe. NICHT für Abstimmungen ohne Termine und NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').
 
@@ -362,7 +362,7 @@ ${CARD_NOTE}`,
           userId,
           shareToken,
           locale,
-          `Terminumfrage „${args.titel}" angelegt: ${APP_BASE_URL}${pollPath(shareToken)}. ${
+          `Grudel „${args.titel}" angelegt: ${APP_BASE_URL}${pollPath(shareToken)}. ${
             args.ohne_konto
               ? 'Alle mit dem Link können antworten.'
               : 'Zum Antworten braucht es ein Grünerator-Konto.'
@@ -374,7 +374,7 @@ ${CARD_NOTE}`,
 
 export function makePollEditTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Ändert eine eigene Terminumfrage: Titel, Ort, Notiz, Frist, Termine ergänzen oder Termine OHNE Antworten entfernen. Nur angeben, was sich ändert; "" leert Ort, Notiz oder Frist.
+    description: `Ändert einen eigenen Grudel: Titel, Ort, Notiz, Frist, Termine ergänzen oder Termine OHNE Antworten entfernen. Nur angeben, was sich ändert; "" leert Ort, Notiz oder Frist.
 
 Hat ein Termin schon Antworten, lehnt das Werkzeug ab: dann terminumfrage_loeschen mit diesem Termin. Einen Termin verschieben heißt: neuen ergänzen, alten entfernen. Antworten ohne Konto erlauben: terminumfrage_teilen mit ohne_konto.`,
     inputSchema: z.object({
@@ -409,14 +409,14 @@ Hat ein Termin schon Antworten, lehnt das Werkzeug ab: dann terminumfrage_loesch
             ),
           }),
         });
-        return changed(ctx, userId, token, locale, 'Terminumfrage geändert.');
+        return changed(ctx, userId, token, locale, 'Grudel geändert.');
       }),
   });
 }
 
 export function makePollAnswerTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Trägt die Antwort der PERSON SELBST in eine Terminumfrage ein (ja, zur_not, nein je Termin) oder zieht sie zurück. Frühere Antworten auf nicht genannte Termine bleiben. Für andere antworten geht nicht.
+    description: `Trägt die Antwort der PERSON SELBST in einen Grudel ein (ja, zur_not, nein je Termin) oder zieht sie zurück. Frühere Antworten auf nicht genannte Termine bleiben. Für andere antworten geht nicht.
 
 Trag nur ein, was die Person gesagt hat oder was ein Kalenderabgleich ergeben hat, um den sie gebeten hat; nie Vermutungen. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
     inputSchema: z.object({
@@ -465,9 +465,9 @@ const CALENDAR_NAME = {
 /** Nur im Chat: die Termine einer Person gehen nicht an fremde MCP-Clients. */
 export function makePollCalendarTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Gleicht eine Terminumfrage mit den verbundenen Kalendern der Person ab (Google, Outlook) und sagt je Termin: frei, knapp (weniger als ${TIGHT_MINUTES} Minuten Luft davor oder danach) oder belegt, mit den Kalendereinträgen dazu. Liest nur, trägt nichts ein.
+    description: `Gleicht einen Grudel mit den verbundenen Kalendern der Person ab (Google, Outlook) und sagt je Termin: frei, knapp (weniger als ${TIGHT_MINUTES} Minuten Luft davor oder danach) oder belegt, mit den Kalendereinträgen dazu. Liest nur, trägt nichts ein.
 
-NUTZE NUR, wenn die Person nach ihrem Kalender fragt oder die Umfrage danach ausfüllen lassen will. Nennt sie keine Umfrage, such sie zuerst mit terminumfragen_lesen.
+NUTZE NUR, wenn die Person nach ihrem Kalender fragt oder den Grudel danach ausfüllen lassen will. Nennt sie keinen Grudel, such ihn zuerst mit terminumfragen_lesen.
 
 DANACH:
 - Sag, wann es passt, wann es knapp wird und woran es liegt.
@@ -551,7 +551,7 @@ DANACH:
 
 export function makePollShareTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Teilt eine eigene Terminumfrage: mit „projekt“ in ein Projekt der Person (die Mitglieder werden benachrichtigt und können antworten), mit „ohne_konto“ für alle, die den Link haben. Nur auf Wunsch der Person. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
+    description: `Teilt einen eigenen Grudel: mit „projekt“ in ein Projekt der Person (die Mitglieder werden benachrichtigt und können antworten), mit „ohne_konto“ für alle, die den Link haben. Nur auf Wunsch der Person. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
     inputSchema: z.object({
       umfrage: POLL_REF,
       projekt: z.string().trim().min(1).max(200).optional().describe('Name des Projekts'),
@@ -593,7 +593,7 @@ export function makePollShareTool(ctx: PersonalToolCtx): Tool {
 
 export function makePollDecideTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Legt bei einer eigenen Terminumfrage den Termin fest; alle mit Konto, die geantwortet haben, werden benachrichtigt, und die Umfrage nimmt keine Antworten mehr an. Mit wieder_oeffnen=true wird das zurückgenommen. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
+    description: `Legt bei einem eigenen Grudel den Termin fest; alle mit Konto, die geantwortet haben, werden benachrichtigt, und der Grudel nimmt keine Antworten mehr an. Mit wieder_oeffnen=true wird das zurückgenommen. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
     inputSchema: z.object({
       umfrage: POLL_REF,
       termin: SLOT_REF.optional(),
@@ -606,7 +606,7 @@ export function makePollDecideTool(ctx: PersonalToolCtx): Tool {
           await decidePoll(userId, id, null);
           return changed(ctx, userId, token, locale, (now) =>
             now.status === 'open'
-              ? 'Die Terminumfrage ist wieder offen.'
+              ? 'Der Grudel ist wieder offen.'
               : 'Der Termin ist nicht mehr festgelegt. Antworten geht erst wieder mit einer neuen Frist (terminumfrage_bearbeiten), die alte ist vorbei.'
           );
         }
@@ -626,7 +626,7 @@ export function makePollDecideTool(ctx: PersonalToolCtx): Tool {
 
 export function makePollDeleteTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Löscht eine eigene Terminumfrage (sie liegt danach im Papierkorb, der Link ist sofort tot) oder mit „termine" nur einzelne Termine SAMT ihren Antworten; diese Antworten sind endgültig weg. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
+    description: `Löscht einen eigenen Grudel (er liegt danach im Papierkorb, der Link ist sofort tot) oder mit „termine" nur einzelne Termine SAMT ihren Antworten; diese Antworten sind endgültig weg. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
     inputSchema: z.object({
       umfrage: POLL_REF,
       termine: z
@@ -634,15 +634,15 @@ export function makePollDeleteTool(ctx: PersonalToolCtx): Tool {
         .min(1)
         .max(SCHEDULE_POLL_OPTIONS_MAX)
         .optional()
-        .describe('Nur diese Termine; weglassen = die ganze Umfrage'),
+        .describe('Nur diese Termine; weglassen = der ganze Grudel'),
     }),
     execute: ({ umfrage, termine }) =>
       run(ctx, 'write', async (userId, locale) => {
         const { id, token, poll } = await findOwnPoll(userId, umfrage);
         if (!termine) {
           await trashPoll(userId, id);
-          const note = `Terminumfrage „${poll.title}" liegt im Papierkorb.`;
-          groundNote(ctx.sourceRegistry, 'Terminumfrage gelöscht', note);
+          const note = `Grudel „${poll.title}" liegt im Papierkorb.`;
+          groundNote(ctx.sourceRegistry, 'Grudel gelöscht', note);
           return { ok: true, note };
         }
         await updatePoll(userId, id, {

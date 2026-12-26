@@ -274,7 +274,7 @@
     "path": "/suche"
   },
   "catalog.tool-terminumfragen": {
-    "title": "Terminumfragen",
+    "title": "Grudels",
     "subtitle": "Termine vorschlagen und herausfinden, wann alle können",
     "path": "/meetings/termine"
   },
@@ -385,7 +385,7 @@
   },
   "menu.meetings": {
     "title": "Termine",
-    "subtitle": "Aufnahmen, Terminumfragen und Reisekosten",
+    "subtitle": "Aufnahmen, Grudels und Reisekosten",
     "path": "/meetings"
   },
   "menu.sites": {
