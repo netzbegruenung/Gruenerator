@@ -57,3 +57,12 @@ export function daysBetween(from: string, to: string): number {
 export function weekdayOf(day: string): number {
   return new Date(`${day}T12:00:00Z`).getUTCDay();
 }
+
+/** Der Zeitpunkt einer Uhrzeit („18:00“) an einem Tag in Berlin. */
+export function berlinInstant(day: string, time: string): Date {
+  const asUtc = Date.parse(`${day}T${time}:00Z`);
+  const summer = new Date(asUtc - 2 * 3_600_000);
+  return berlinDay(summer) === day && berlinClock(summer) === time
+    ? summer
+    : new Date(asUtc - 3_600_000);
+}

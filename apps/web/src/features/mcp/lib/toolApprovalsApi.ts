@@ -49,6 +49,7 @@ const INTERNAL_TOOL_LABELS: Record<string, string> = {
   'internal/nuudel_umfrage_anlegen': 'nuudel-Umfragen anlegen',
   'internal/nuudel_umfrage_bearbeiten': 'nuudel-Umfragen ändern',
   'internal/nuudel_umfrage_loeschen': 'nuudel-Umfragen löschen',
+  'internal/terminumfrage_antworten': 'Terminumfragen beantworten',
   'internal/terminumfrage_teilen': 'Terminumfragen in Projekte teilen',
   'internal/terminumfrage_festlegen': 'Termine von Terminumfragen festlegen',
   'internal/terminumfrage_loeschen': 'Terminumfragen löschen',

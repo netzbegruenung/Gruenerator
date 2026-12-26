@@ -666,6 +666,7 @@ export {
   REJECT_REASON_PLACEHOLDER,
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
+  approvalDetailLines,
   internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalOptionId,

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import {
   bestPollOption,
+  bestPollOptions,
   formatPollDay,
   formatPollSlot,
+  formatPollSpan,
   pollDayParts,
   pollSlotToIcs,
   pollTime,
@@ -21,6 +23,25 @@ describe('formatPollSlot', () => {
 
   it('says Jänner in Austria', () => {
     expect(formatPollDay('2031-01-14', 'de-AT')).toContain('Jänner');
+  });
+});
+
+describe('formatPollSpan', () => {
+  it.each([
+    [['2031-01-11', '2031-01-11', '2031-01-24'], '3 Termine, 11.–24. Januar 2031'],
+    [['2031-01-28', '2031-02-03'], '2 Termine, 28. Januar – 3. Februar 2031'],
+    [['2031-12-29', '2032-01-02'], '2 Termine, 29. Dezember 2031 – 2. Januar 2032'],
+    [['2031-01-11', '2031-01-11'], '2 Termine, 11. Januar 2031'],
+    [['2031-01-11'], '1 Termin, 11. Januar 2031'],
+  ])('%j', (days, text) => {
+    expect(formatPollSpan(days)).toBe(text);
+  });
+
+  it('leaves out this year and says Jänner in Austria', () => {
+    const year = new Date().getFullYear();
+    expect(formatPollSpan([`${year}-01-11`, `${year}-01-24`], 'de-AT')).toBe(
+      '2 Termine, 11.–24. Jänner'
+    );
   });
 });
 
@@ -46,6 +67,13 @@ describe('bestPollOption', () => {
     expect(bestPollOption([option('a', 2, 1), option('b', 2, 1)])).toBeNull();
     expect(bestPollOption([option('a', 0, 0)])).toBeNull();
     expect(bestPollOption([])).toBeNull();
+  });
+
+  it('lists all that are equally good, in their order', () => {
+    const options = [option('a', 2, 1), option('b', 1, 9), option('c', 2, 1), option('d', 2, 0)];
+    expect(bestPollOptions(options).map(({ id }) => id)).toEqual(['a', 'c']);
+    expect(bestPollOptions([option('a', 0, 1), option('b', 0, 0)])).toHaveLength(1);
+    expect(bestPollOptions([option('a', 0, 0), option('b', 0, 0)])).toEqual([]);
   });
 });
 
