@@ -73,6 +73,8 @@ export const notificationTypeSchema = z.enum([
   'schedule_poll_decided',
   // Sites: eine gekaufte Domain muss verlängert werden oder wurde gekündigt.
   'site_domain_renewal',
+  // „Next“: ein Admin hat eine angefragte Funktion freigeschaltet.
+  'early_access_granted',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

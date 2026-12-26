@@ -66,6 +66,7 @@ import { mountContentReportContractRouter } from './routes/contentReports/conten
 import { mountDocsContractRouter } from './routes/docs/docsContractRouter.js';
 import { mountDocSnapshotsContractRouter } from './routes/docs/docSnapshotsContractRouter.js';
 import { mountDocumentsContractRouter } from './routes/documents/documentsContractRouter.js';
+import { mountEarlyAccessContractRouter } from './routes/earlyAccess/earlyAccessContractRouter.js';
 import { mountEmailContractRouter } from './routes/email/emailContractRouter.js';
 import {
   explainableOwnerFilesRouter,
@@ -1088,6 +1089,10 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Wrapped admin page: story status plus the dry/compute/publish run.
   app.use('/api/auth/admin/wrapped', requireAuth);
   mountAdminWrappedContractRouter(app);
+  // „Next“: own early-access requests, and the admin list (requireInstanceAdmin per handler).
+  app.use('/api/early-access', requireAuth, authenticatedReadLimiter);
+  app.use('/api/admin/early-access', requireAuth);
+  mountEarlyAccessContractRouter(app);
   app.use('/api/auth/admin/offboarding', requireAuth);
   mountAdminOffboardingContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
