@@ -1,3 +1,4 @@
+import { MEDIATHEK_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { type ReactNode } from 'react';
@@ -8,6 +9,10 @@ const sites = vi.hoisted(() => ({
   updateSite: vi.fn(),
   deleteSite: vi.fn(),
   listSites: vi.fn(),
+  createSite: vi.fn(),
+  renameSite: vi.fn(),
+  duplicateSite: vi.fn(),
+  publishSite: vi.fn(),
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => ({ sites }) }));
@@ -20,6 +25,7 @@ import {
   useSite,
   useSiteByHandle,
   useSiteLocale,
+  useSiteMutations,
 } from './useSite';
 
 const site = (subdomain: string) => ({ id: 's1', subdomain, site_title: 'Anna' });
@@ -106,5 +112,25 @@ describe('useSite', () => {
         ),
       })
     ).toThrow(/CurrentSiteProvider/);
+  });
+
+  it.each([
+    ['createSite', {}],
+    ['renameSite', { id: 's1', title: 'Neu' }],
+    ['duplicateSite', 's1'],
+    ['togglePublish', { id: 's1', publish: true }],
+    ['deleteSite', 's1'],
+  ] as const)('%s refreshes the Workplace list', async (name, args) => {
+    const { client, wrapper } = setup();
+    const done = { status: 200, body: { site: site('anna') } };
+    for (const call of ['createSite', 'renameSite', 'duplicateSite', 'publishSite'] as const) {
+      sites[call].mockResolvedValue(done);
+    }
+    sites.deleteSite.mockResolvedValue({ status: 200, body: {} });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useSiteMutations(), { wrapper });
+    const run = result.current[name] as (input: unknown) => Promise<unknown>;
+    await act(() => run(args));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: MEDIATHEK_QUERY_KEY });
   });
 });

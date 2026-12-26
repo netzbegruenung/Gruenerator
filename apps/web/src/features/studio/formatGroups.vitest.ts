@@ -68,7 +68,7 @@ describe('buildFormatPicker', () => {
       Visitenkarte: '/vorlagen?cat=print&druck=visitenkarte',
       Plakat: '/vorlagen?cat=print&druck=plakat',
       Flyer: '/vorlagen?cat=print&druck=flyer',
-      Website: '/sites',
+      Website: '/sites/erstellen',
       'Newsletter-Header': '/studio/sharepic/neu?format=newsletter-header',
       'Website-Banner': '/studio/sharepic/neu?format=web-banner',
     });

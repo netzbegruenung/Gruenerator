@@ -1,10 +1,10 @@
-import { type MediathekItem } from '@gruenerator/contracts';
+import { type EditableMediathekItem } from '@gruenerator/shared/media-library';
 import { describe, expect, it } from 'vitest';
 
 import { mediathekEntryKey, officeItemOf, toLibraryCard, videoProjectSlug } from './mediathekItems';
 
 // Boundary cast: fixtures carry only the fields the mapping reads.
-const item = (fields: Record<string, unknown>) => fields as unknown as MediathekItem;
+const item = (fields: Record<string, unknown>) => fields as unknown as EditableMediathekItem;
 
 describe('toLibraryCard', () => {
   it('keys a card by kind and id, so equal uuids of two kinds stay apart', () => {
@@ -69,7 +69,7 @@ describe('office entries', () => {
       creator_name: 'Ada',
       access_type: 'owner',
       group_shares: [],
-    }) as Extract<MediathekItem, { kind: 'office' }>;
+    }) as Extract<EditableMediathekItem, { kind: 'office' }>;
 
   it('draws a document with its excerpt and a sheet as a table', () => {
     expect(toLibraryCard(office('docs', 'Erster Absatz'))).toMatchObject({

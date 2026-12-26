@@ -1,5 +1,8 @@
-import { type MediathekItem } from '@gruenerator/contracts';
-import { officeBoardMeta, type OfficeEntry } from '@gruenerator/shared/media-library';
+import {
+  officeBoardMeta,
+  type EditableMediathekItem,
+  type OfficeEntry,
+} from '@gruenerator/shared/media-library';
 import { designLabel } from '@gruenerator/shared/studio';
 
 import { kindFromSubtype, type OfficeItem } from '../components/office/officeItem';
@@ -11,7 +14,7 @@ import { type RecentItem } from './useRecentActivity';
  * the kind, because a media row, a Reel and a canvas can share a uuid space but
  * not a card; `mediathekEntryKey` reads it back.
  */
-export function toLibraryCard(item: MediathekItem): RecentItem {
+export function toLibraryCard(item: EditableMediathekItem): RecentItem {
   const id = mediathekEntryKey(item);
   if (item.kind === 'media') {
     return {
@@ -40,11 +43,11 @@ export function toLibraryCard(item: MediathekItem): RecentItem {
   };
 }
 
-export function mediathekEntryKey(item: MediathekItem): string {
+export function mediathekEntryKey(item: EditableMediathekItem): string {
   return `${item.kind}:${item.id}`;
 }
 
-function mediaLabel(item: Extract<MediathekItem, { kind: 'media' }>): string {
+function mediaLabel(item: Extract<EditableMediathekItem, { kind: 'media' }>): string {
   if (item.mediaType === 'audio') return 'Audio';
   if (item.mediaType === 'video') return 'Video';
   return item.contentOrigin === 'ki' ? 'KI-Bild' : 'Bild';

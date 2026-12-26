@@ -210,7 +210,7 @@ export const STUDIO_FORMATS = [
     detail: 'Sites',
     ratio: [4, 3],
     sitesOnly: true,
-    target: { kind: 'path', path: '/sites', toolId: 'sites' },
+    target: { kind: 'path', path: '/sites/erstellen', toolId: 'sites' },
   },
 ] as const satisfies readonly StudioFormatDef[];
 

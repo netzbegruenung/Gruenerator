@@ -4,7 +4,6 @@ import {
   CreateSitePage,
   EditPage,
   SiteMediaPicker,
-  SitesOverviewPage,
 } from '@gruenerator/sites';
 import { useMemo, useState } from 'react';
 import { Navigate, useLocation, useMatch, useParams } from 'react-router-dom';
@@ -16,7 +15,8 @@ import { isDesktopApp, isEmbedded } from '../../utils/platform';
 import { SitesProviderWeb } from './SitesProviderWeb';
 
 /**
- * `/sites` is the overview, `/sites/erstellen` creates a site, `/sites/<handle>` edits one.
+ * `/sites/erstellen` creates a site, `/sites/<handle>` edits one. The overview is the Workplace
+ * (`/workplace?typ=site`), where `/sites` redirects.
  * `/sites/<handle>/blog` lists the site's articles, `/sites/<handle>/blog/<postId>` edits one.
  * `/sites/erstellen/vorschau` is only the creator's phone, for the app's native creator.
  * `/sites/neu` was the create path until 11/2026; old links land on the create page.
@@ -33,7 +33,7 @@ export function SitesEditPage() {
   const previewing = useMatch('/sites/erstellen/vorschau') !== null;
   // `chatbots` is a reserved handle; `/sites/chatbots/<slug>` edits a Chatbot.
   const chatbotSlug = useMatch('/sites/chatbots/:slug')?.params.slug ?? null;
-  const handle = creating ? 'erstellen' : params.handle;
+  const handle = creating ? 'erstellen' : (params.handle ?? '');
   // `/sites/:handle/*` is one route, so the editor stays mounted between the site and its blog.
   const [section, postId] = (params['*'] ?? '').split('/');
   const onBlog = section === 'blog';
@@ -44,11 +44,9 @@ export function SitesEditPage() {
   return (
     <SitesProviderWeb>
       {chatbotSlug ? (
-        <ChatbotPage slug={chatbotSlug} />
+        <ChatbotPage slug={chatbotSlug} {...(isEmbedded() ? { onExit: back } : {})} />
       ) : previewing ? (
         <CreatePreviewPage />
-      ) : !handle ? (
-        <SitesOverviewPage />
       ) : handle === 'erstellen' ? (
         <CreateSitePage />
       ) : (
