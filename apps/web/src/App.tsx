@@ -24,7 +24,7 @@ import { useScrollRestoration } from './components/utils/commonFunctions';
 import { shouldRetryQuery } from './components/utils/queryRetry';
 import ScrollToTop from './components/utils/ScrollToTop';
 import { toastApiError } from './components/utils/toastError';
-import { useCanSeeAdminTools } from './config/adminToolsGate';
+import { useMayUseTool } from './config/adminToolsGate';
 import { routes } from './config/routes';
 import { seedRestoredSession } from './features/auth/restoredSession';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
@@ -149,7 +149,7 @@ const RouteLogger = () => {
 
 /** A running recording and what belongs to it. In the app also signed out: somebody has to be able to stop. */
 const Meetings = () => {
-  const canRecord = useCanSeeAdminTools();
+  const canRecord = useMayUseTool('meetings');
   if ((!canRecord && !isDesktopApp()) || isInlineEmbed()) return null;
   return (
     <Suspense fallback={null}>

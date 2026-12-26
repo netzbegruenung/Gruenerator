@@ -420,7 +420,7 @@ export interface McpServerBuildOptions {
    * Profil ist also so frisch wie bei einer Prüfung je Aufruf.
    */
   sitesEntitled?: boolean;
-  /** May create Terminumfragen (`profileMayUseSchedulePolls`). */
+  /** May create Terminumfragen (`hasEarlyAccess`). */
   schedulePollsEntitled?: boolean;
   /** Aus dem Profil (`profileMayUseChatbots`): sonst fehlen die `chatbot_*`-Werkzeuge. */
   chatbotsEntitled?: boolean;

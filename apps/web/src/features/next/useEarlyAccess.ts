@@ -7,7 +7,7 @@ import { useAuthStore } from '../../stores/authStore';
 export const EARLY_ACCESS_KEY = ['early-access'] as const;
 
 /** What the person asked for and what is unlocked. Read again on focus, so an unlock shows without signing in again. */
-export function useEarlyAccess() {
+export function useEarlyAccess(enabled = true) {
   const userId = useAuthStore((s) => s.user?.id ?? null);
   return useQuery<EarlyAccessEntry[]>({
     queryKey: [...EARLY_ACCESS_KEY, userId],
@@ -16,7 +16,7 @@ export function useEarlyAccess() {
       if (result.status !== 200) throw new Error('Dein Vorabzugang konnte nicht geladen werden.');
       return result.body.entries;
     },
-    enabled: userId !== null,
+    enabled: enabled && userId !== null,
     refetchOnWindowFocus: 'always',
   });
 }

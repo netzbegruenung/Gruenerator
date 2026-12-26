@@ -39,6 +39,7 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
+import { hasEarlyAccess } from '../../../services/earlyAccess/earlyAccess.js';
 import {
   loadFriendChatContext,
   type FriendChatContext,
@@ -69,12 +70,10 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
-import { profileMayUseSchedulePolls } from '../../../services/schedulePolls/adminOnlyGate.js';
 import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
 import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
-import { getProfileService } from '../../../services/user/ProfileService.js';
 import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
 import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
 import {
@@ -1645,9 +1644,11 @@ async function buildStreamContextInner({
   initialState.memoryEnabled = memoryEnabled;
   if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
-  initialState.schedulePollsEntitled = await getProfileService()
-    .getProfileById(user.id)
-    .then(profileMayUseSchedulePolls, () => false);
+  initialState.schedulePollsEntitled = await hasEarlyAccess(
+    user.id,
+    'terminumfragen',
+    user.email
+  ).catch(() => false);
   // Fresh from the database like the REST gate, not from the session snapshot. The app only in
   // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
   if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {

@@ -26,3 +26,13 @@ describe('getDirectMenuItems — Chat and Workplace', () => {
     expect(items.workplace?.title).toBe('Start');
   });
 });
+
+describe('getDirectMenuItems — Termine', () => {
+  it('shows the entry only with a tool in it, and starts at what is unlocked', () => {
+    expect(getDirectMenuItems().meetings).toBeUndefined();
+    expect(getDirectMenuItems({ terminePath: '/meetings' }).meetings?.path).toBe('/meetings');
+    const onlyPolls = getDirectMenuItems({ terminePath: '/meetings/termine' }).meetings;
+    expect(onlyPolls?.path).toBe('/meetings/termine');
+    expect(onlyPolls?.description).toBe('Grudels und Reisekosten');
+  });
+});

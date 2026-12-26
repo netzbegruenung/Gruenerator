@@ -14,9 +14,12 @@ import {
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { type MenuAction } from '../../components/common/ActionMenu';
 import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
+import NotFound from '../../components/pages/NotFound';
+import { type GatedToolId, useAllowedTools } from '../../config/adminToolsGate';
 import { useAbrechnungen } from '../reisekosten/api';
 
 import { quietButton } from './components/buttons';
@@ -41,6 +44,12 @@ const TABS = [
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
+/** Which tools show a tab. Reisekosten are open to whoever gets to this page. */
+function mayOpenTab(href: string, tools: ReadonlySet<GatedToolId>): boolean {
+  if (href === EXPENSES_PATH) return true;
+  return tools.has(href === POLLS_PATH ? 'terminumfragen' : 'meetings');
+}
+
 const EMPTY: Record<string, string> = {
   [RECENT_PATH]:
     'Noch nichts da. Nimm ein Meeting auf, frag nach einem Termin oder rechne eine Reise ab.',
@@ -58,6 +67,9 @@ type Entry = { at: number } & (
 
 function MeetingsPage() {
   const navigate = useNavigate();
+  const { tools } = useAllowedTools();
+  const canRecord = tools.has('meetings');
+  const canPoll = tools.has('terminumfragen');
   const { pathname } = useLocation();
   const current = pathname in EMPTY ? pathname : RECENT_PATH;
   const isRecent = current === RECENT_PATH;
@@ -70,7 +82,7 @@ function MeetingsPage() {
   const [search, setSearch] = useState('');
 
   const hasMeetings = isRecent || current === RECORDINGS_PATH;
-  const hasPolls = isRecent || current === POLLS_PATH;
+  const hasPolls = (isRecent && canPoll) || current === POLLS_PATH;
   const hasClaims = isRecent || current === EXPENSES_PATH;
   const meetings = useMeetings(search, hasMeetings);
   const polls = usePolls(hasPolls);
@@ -103,21 +115,27 @@ function MeetingsPage() {
   const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
   useAnnouncement(search && !isPending ? `${entries.length} Treffer` : '');
 
+  const recordActions: MenuAction[] = [
+    { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
+    { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
+  ];
+  const pollAction: MenuAction = { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) };
+  const actions: MenuAction[] = [
+    ...(canRecord ? recordActions : []),
+    ...(canPoll ? [pollAction] : []),
+    { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
+  ];
+
   return (
     <PageContainer bgClassName="bg-background" className={entryListPage}>
       <ListHeader
         title="Termine"
-        tabs={TABS}
+        tabs={TABS.filter(({ href }) => mayOpenTab(href, tools))}
         current={current}
         searchLabel="Termine durchsuchen"
         searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
         onSearch={setSearch}
-        actions={[
-          { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
-          { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
-          { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) },
-          { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
-        ]}
+        actions={actions}
       />
 
       {hasMeetings && <PendingRecordings />}
@@ -165,13 +183,16 @@ function MeetingsPage() {
         )
       )}
 
-      {isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
+      {canRecord && isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
       {upload && <UploadDialog {...upload} onClose={() => setUpload(null)} />}
     </PageContainer>
   );
 }
 
 function MeetingsRoute() {
+  const { tools } = useAllowedTools();
+  const { pathname } = useLocation();
+  if (!mayOpenTab(pathname, tools)) return <NotFound />;
   return (
     <ConfirmDialogProvider>
       <MeetingsPage />

@@ -184,14 +184,12 @@ const SidebarAccount = memo(function SidebarAccount({
         <FiServer className="size-4" />
         <span>Konnektoren</span>
       </DropdownMenuItem>
-      {user.is_admin === true && (
-        <DropdownMenuItem asChild>
-          <Link to="/next">
-            <Rocket aria-hidden="true" className="size-4" />
-            <span>Next</span>
-          </Link>
-        </DropdownMenuItem>
-      )}
+      <DropdownMenuItem asChild>
+        <Link to="/next">
+          <Rocket aria-hidden="true" className="size-4" />
+          <span>Next</span>
+        </Link>
+      </DropdownMenuItem>
       <DropdownMenuItem asChild>
         <Link to="/papierkorb">
           <Trash2 aria-hidden="true" className="size-4" />

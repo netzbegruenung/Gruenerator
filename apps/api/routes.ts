@@ -201,7 +201,7 @@ import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContra
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
-import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
+import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -709,13 +709,13 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/meetings', meetingChatRouter);
   // Terminumfragen. The shared routes come first: opening and answering works for
   // everybody with the link (guests too, if the poll allows it). Managing sits
-  // behind requireAuth and the feature switch.
+  // behind requireAuth and early access (instance admins and whoever was unlocked).
   app.use('/api/schedule-polls/shared', optionalAuth, publicReadLimiter, pollAnswerLimiter);
   mountPublicSchedulePollsContractRouter(app);
   app.use(
     '/api/schedule-polls',
     requireAuth,
-    ...(SCHEDULE_POLLS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    requireEarlyAccess('terminumfragen'),
     authenticatedReadLimiter,
     standardMutationLimiter
   );

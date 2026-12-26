@@ -1,7 +1,7 @@
 /**
  * ts-rest contract for managing Terminumfragen: list, create, change, decide,
- * delete. Behind requireAuth and the feature switch
- * (apps/api/services/schedulePolls/adminOnlyGate.ts). Opening and answering a
+ * delete. Behind requireAuth and early access
+ * (apps/api/services/earlyAccess/earlyAccess.ts). Opening and answering a
  * poll is publicSchedulePollsContract.
  */
 import { initContract } from '@ts-rest/core';
