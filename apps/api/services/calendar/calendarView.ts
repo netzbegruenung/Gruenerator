@@ -152,6 +152,30 @@ async function loadExternal(userId: string, from: string, to: string): Promise<E
   };
 }
 
+/** Loads sources one by one; `failed` collects those that did not answer in time. */
+export function sourceAttempts(context: Record<string, string>, logger = log) {
+  const failed: CalendarSource[] = [];
+  /** null = failed or too slow; `sources` then count as unavailable. */
+  const attempt = async <T>(
+    name: string,
+    sources: readonly CalendarSource[],
+    ms: number,
+    load: () => Promise<T>
+  ): Promise<T | null> => {
+    try {
+      return await withTimeout(load(), ms, name);
+    } catch (error) {
+      logger.warn(`calendar source ${name} failed`, {
+        ...context,
+        error: (error as Error).message,
+      });
+      failed.push(...sources);
+      return null;
+    }
+  };
+  return { attempt, failed };
+}
+
 /** `from` and `to` are days in Berlin, `to` is not part of the range. */
 export async function loadCalendarView({
   userId,
@@ -164,22 +188,7 @@ export async function loadCalendarView({
   to: string;
   external: boolean;
 }): Promise<CalendarView> {
-  const failed: CalendarSource[] = [];
-  /** null = failed or too slow; `sources` then count as unavailable. */
-  const attempt = async <T>(
-    name: string,
-    sources: readonly CalendarSource[],
-    ms: number,
-    load: () => Promise<T>
-  ): Promise<T | null> => {
-    try {
-      return await withTimeout(load(), ms, name);
-    } catch (error) {
-      log.warn(`calendar source ${name} failed`, { userId, error: (error as Error).message });
-      failed.push(...sources);
-      return null;
-    }
-  };
+  const { attempt, failed } = sourceAttempts({ userId });
 
   const [recordings, polls, cards, calendars] = await Promise.all([
     attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {

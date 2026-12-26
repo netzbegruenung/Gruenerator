@@ -5,14 +5,12 @@
  */
 import {
   type CalendarEntry,
-  type CalendarSource,
   calendarSourceSchema,
   type CalendarView,
 } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
-import { withTimeout } from '../../utils/withTimeout.js';
 import { berlinInstant } from '../briefing/time.js';
 import { loadProjectTaskBoard } from '../groups/projectTaskBoard.js';
 import { activeProjectsSql } from '../meetings/meetingAccess.js';
@@ -26,6 +24,7 @@ import {
   meetingEntry,
   pollEntry,
   SOURCE_TIMEOUT_MS,
+  sourceAttempts,
 } from './calendarView.js';
 
 const log = createLogger('projectCalendar');
@@ -71,23 +70,10 @@ export async function loadProjectCalendarView({
 }): Promise<CalendarView | null> {
   if (!(await isInProject(userId, groupId))) return null;
 
-  const failed = new Set<CalendarSource>();
-  const attempt = async (
-    source: CalendarSource,
-    ms: number,
-    load: () => Promise<CalendarEntry[]>
-  ): Promise<CalendarEntry[]> => {
-    try {
-      return await withTimeout(load(), ms, source);
-    } catch (error) {
-      log.warn(`calendar source ${source} failed`, { groupId, error: (error as Error).message });
-      failed.add(source);
-      return [];
-    }
-  };
+  const { attempt, failed } = sourceAttempts({ groupId }, log);
 
   const entries = await Promise.all([
-    attempt('recording', SOURCE_TIMEOUT_MS, async () => {
+    attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
       const meetings = await listProjectMeetingsBetween(
         groupId,
         berlinInstant(from, '00:00'),
@@ -95,15 +81,15 @@ export async function loadProjectCalendarView({
       );
       return meetings.map(meetingEntry);
     }),
-    attempt('poll', SOURCE_TIMEOUT_MS, async () =>
+    attempt('poll', ['poll'], SOURCE_TIMEOUT_MS, async () =>
       (await listProjectDecidedPolls(groupId, from, to)).map(pollEntry)
     ),
-    attempt('card', CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to)),
+    attempt('card', ['card'], CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to)),
   ]);
 
   return {
-    entries: entries.flat().sort(byStart),
-    unavailable: calendarSourceSchema.options.filter((source) => failed.has(source)),
+    entries: entries.flatMap((found) => found ?? []).sort(byStart),
+    unavailable: calendarSourceSchema.options.filter((source) => failed.includes(source)),
     connected: null,
   };
 }
