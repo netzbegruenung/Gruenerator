@@ -225,14 +225,6 @@ describe('the projects on „Mein Kalender“', () => {
     expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
   });
 
-  it('has no button „Neu“ while there is nothing of the calendar to add', async () => {
-    server.use(own(ownView()));
-    await mount();
-    await screen.findByRole('link', { name: /Vorstand/ });
-
-    expect(screen.queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
-  });
-
   it('keeps what was hidden before projects could be ticked', async () => {
     localStorage.setItem(
       'gruenerator-kalender',

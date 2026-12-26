@@ -110,6 +110,8 @@ export interface CalendarSurfaceProps {
   /** Every answer about the page's own feed; has to stay the same function. */
   onView?: (view: CalendarView) => void;
   onShow: (view: string, date: Date) => void;
+  /** Counts up when the page changed something the server answers: it asks again. */
+  revision?: number;
   /** What stands beside the calendar, with what is known about the shown range. */
   sidebar: (calendar: {
     view: CalendarView | null;
@@ -133,6 +135,7 @@ export function CalendarSurface({
   initialDate,
   onView,
   onShow,
+  revision = 0,
   sidebar,
 }: CalendarSurfaceProps) {
   // The controller is one stable object that mutates inside; the calendar below has to render
@@ -161,6 +164,14 @@ export function CalendarSurface({
   useEffect(() => {
     if (missing) onMissing?.(messageOf(missing));
   }, [missing, onMissing]);
+
+  const askedFor = useRef(revision);
+  useEffect(() => {
+    if (askedFor.current === revision) return;
+    askedFor.current = revision;
+    void queryClient.invalidateQueries({ queryKey: main.key, refetchType: 'none' });
+    controller.view?.calendar.refetchEvents();
+  }, [revision, main, queryClient, controller]);
 
   const retry = () => {
     for (const { key } of feeds) {

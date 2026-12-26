@@ -1,6 +1,8 @@
 import { Checkbox, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@gruenerator/ui';
 import { type ComponentType, type CSSProperties, type ReactNode } from 'react';
-import { PiCaretDown } from 'react-icons/pi';
+import { PiCaretDown, PiDotsThree } from 'react-icons/pi';
+
+import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 
 import { useCalendarStore } from './calendarStore';
 
@@ -15,6 +17,8 @@ export interface SidebarCalendar {
   isIncomplete?: boolean;
   /** A project: off until it is ticked. */
   isOptIn?: boolean;
+  /** What can be done with it; without them there is no menu. */
+  actions?: MenuAction[];
 }
 
 export interface CalendarGroup {
@@ -31,13 +35,14 @@ function CalendarToggle({
   isUnreadable,
   isIncomplete,
   isOptIn,
+  actions,
 }: SidebarCalendar) {
   const isShown = useCalendarStore((state) =>
     isOptIn ? state.projects.includes(id) : !state.hidden.includes(id)
   );
   const setShown = useCalendarStore((state) => (isOptIn ? state.setProjectShown : state.setShown));
-  return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-widget text-foreground max-md:min-h-11">
+  const toggle = (
+    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-md:min-h-11">
       <Checkbox
         checked={isShown}
         onCheckedChange={(checked) => setShown(id, checked === true)}
@@ -45,7 +50,7 @@ function CalendarToggle({
         style={{ '--calendar': color } as CSSProperties}
       />
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0">
+      <span className="min-w-0 break-words">
         {name}
         {(isUnreadable || isIncomplete) && (
           <span className="block text-sm text-muted-foreground">
@@ -54,6 +59,21 @@ function CalendarToggle({
         )}
       </span>
     </label>
+  );
+  if (!actions) return toggle;
+  return (
+    <div className="flex items-center gap-1">
+      {toggle}
+      <ActionMenu actions={actions}>
+        <button
+          type="button"
+          aria-label={`Aktionen für ${name}`}
+          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-foreground hover:bg-hover-alt"
+        >
+          <PiDotsThree aria-hidden className="size-5" />
+        </button>
+      </ActionMenu>
+    </div>
   );
 }
 

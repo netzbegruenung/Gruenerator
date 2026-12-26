@@ -1,4 +1,9 @@
-import { isoDaySchema, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
+import {
+  isoDaySchema,
+  type CalendarSource,
+  type CalendarSubscription,
+  type CalendarView,
+} from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,
   FloatingPill,
@@ -7,17 +12,28 @@ import {
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsBreakpoint } from '@gruenerator/shared/hooks';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Calendar, NewButton, WidgetNote } from '@gruenerator/ui';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Calendar,
+  ConfirmDialogProvider,
+  NewButton,
+  toast,
+  useConfirm,
+  WidgetNote,
+} from '@gruenerator/ui';
+import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { FiArrowLeft } from 'react-icons/fi';
-import { PiUsersThree } from 'react-icons/pi';
+import { PiPlus, PiUsersThree } from 'react-icons/pi';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import { isEmbedded } from '../../../utils/platform';
+import { plainButton } from '../components/buttons';
+import { NameDialog } from '../components/RenameDialog';
 import { CALENDAR_PATH, RECENT_PATH } from '../paths';
+import { messageOf } from '../useMeetings';
 
+import { AddCalendarDialog, type AddWay } from './AddCalendarDialog';
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
 import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
@@ -26,14 +42,9 @@ import { limited } from './limited';
 import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
 import { projectColor, subscriptionColor, useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
+import { useRemoveSubscription, useRenameSubscription } from './useSubscriptions';
 
 const MY_FEED: Feed = { key: ['calendar'], load: loadCalendar, project: null };
-
-/**
- * What „Neu“ offers here: only what adds to a calendar. Appointments, subscriptions and
- * imports bring their entries; without one there is no button.
- */
-const CALENDAR_ACTIONS: MenuAction[] = [];
 
 /** What the address calls the views. */
 const VIEW_BY_NAME: Record<string, string> = {
@@ -57,6 +68,9 @@ interface GroupsInput {
   subscriptions: CalendarView['subscriptions'];
   /** The list of projects could not be read. */
   hasNoProjects: boolean;
+  actionsOf: (subscription: CalendarSubscription) => MenuAction[];
+  onAdd: () => void;
+  addButton: Ref<HTMLButtonElement>;
 }
 
 function calendarGroups({
@@ -66,6 +80,9 @@ function calendarGroups({
   connected,
   subscriptions,
   hasNoProjects,
+  actionsOf,
+  onAdd,
+  addButton,
 }: GroupsInput): CalendarGroup[] {
   const ofKinds = (kinds: CalendarSource[]): SidebarCalendar[] =>
     calendars.flatMap(({ id, kind }) => {
@@ -91,6 +108,7 @@ function calendarGroups({
         color,
         isUnreadable: status === 'unavailable' || isAllUnread,
         isIncomplete: status === 'incomplete',
+        actions: actionsOf(subscription),
       },
     ];
   });
@@ -121,7 +139,21 @@ function calendarGroups({
           },
         ]
       : []),
-    ...(subscribed.length > 0 ? [{ label: 'Abonnierte Kalender', calendars: subscribed }] : []),
+    {
+      label: 'Abonnierte Kalender',
+      calendars: subscribed,
+      note: (
+        <button
+          ref={addButton}
+          type="button"
+          className={`${plainButton} self-start`}
+          onClick={onAdd}
+        >
+          <PiPlus aria-hidden className="size-4" />
+          Kalender hinzufügen
+        </button>
+      ),
+    },
     {
       label: 'Verbundene Kalender',
       calendars: ofKinds(external),
@@ -138,6 +170,39 @@ function calendarGroups({
       ),
     },
   ];
+}
+
+type PageDialog =
+  { kind: 'add'; way: AddWay } | { kind: 'rename'; subscription: CalendarSubscription };
+
+function RenameCalendarDialog({
+  subscription: { id, name },
+  onRenamed,
+  onClose,
+}: {
+  subscription: CalendarSubscription;
+  onRenamed: (name: string) => void;
+  onClose: () => void;
+}) {
+  const rename = useRenameSubscription(id);
+  return (
+    <NameDialog
+      title="Kalender umbenennen"
+      initial={name}
+      maxLength={80}
+      rename={{
+        ...rename,
+        mutate: (next, { onSuccess }) =>
+          rename.mutate(next, {
+            onSuccess: () => {
+              onRenamed(next);
+              onSuccess();
+            },
+          }),
+      }}
+      onClose={onClose}
+    />
+  );
 }
 
 /**
@@ -171,6 +236,44 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
   const [subscriptions, setSubscriptions] = useState<CalendarView['subscriptions']>([]);
+  const [dialog, setDialog] = useState<PageDialog | null>(null);
+  const [revision, setRevision] = useState(0);
+  const reload = () => setRevision((current) => current + 1);
+  const confirm = useConfirm();
+  const removal = useRemoveSubscription();
+  const addButton = useRef<HTMLButtonElement>(null);
+  const add = (way: AddWay) => setDialog({ kind: 'add', way });
+  const remove = async ({ id, name }: CalendarSubscription) => {
+    const isSure = await confirm({
+      title: `„${name}“ entfernen?`,
+      description:
+        'Die Termine dieses Kalenders verschwinden hier. Beim ursprünglichen Dienst bleibt alles erhalten.',
+      confirmLabel: 'Entfernen',
+    });
+    if (!isSure) return;
+    removal.mutate(id, {
+      onSuccess: () => {
+        // Its menu, which had the focus, goes with it.
+        addButton.current?.focus();
+        setSubscriptions((current) => current.filter((other) => other.id !== id));
+        reload();
+      },
+      onError: (error) => toast.error(messageOf(error)),
+    });
+  };
+  const actionsOf = (subscription: CalendarSubscription): MenuAction[] => [
+    {
+      label: 'Umbenennen',
+      opensDialog: true,
+      run: () => setDialog({ kind: 'rename', subscription }),
+    },
+    { label: 'Entfernen', opensDialog: true, run: () => void remove(subscription) },
+  ];
+  /** Only what adds to a calendar; appointments and own calendars join here. */
+  const newActions: MenuAction[] = [
+    { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
+    { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
+  ];
   const onView = useCallback((view: CalendarView) => {
     // An answer that could not read any of them does not say that there are none.
     if (view.subscriptions.length === 0 && view.unavailable.includes('subscription')) return;
@@ -267,6 +370,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
       connected,
       subscriptions,
       hasNoProjects: projects.query.isError && !projects.query.data,
+      actionsOf,
+      onAdd: () => add('link'),
+      addButton,
     });
     // On a phone there is no room beside the calendar, so only the selection stands above it.
     return isDesktop ? (
@@ -332,8 +438,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
             </FloatingPill>
           }
           end={
-            CALENDAR_ACTIONS.length > 0 && (
-              <ActionMenu actions={CALENDAR_ACTIONS}>
+            !slug && (
+              <ActionMenu actions={newActions}>
                 {/* On the list it floats over the foot of a phone, where here the calendar is. */}
                 <NewButton className="max-md:static max-md:translate-x-0 max-md:shadow-none" />
               </ActionMenu>
@@ -350,8 +456,26 @@ function CalendarPage({ slug }: { slug: string | null }) {
         initialDate={initial.date}
         onView={onView}
         onShow={onShow}
+        revision={revision}
         sidebar={sidebar}
       />
+      {dialog?.kind === 'add' && (
+        <AddCalendarDialog way={dialog.way} onAdded={reload} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === 'rename' && (
+        <RenameCalendarDialog
+          subscription={dialog.subscription}
+          onRenamed={(name) => {
+            setSubscriptions((current) =>
+              current.map((other) =>
+                other.id === dialog.subscription.id ? { ...other, name } : other
+              )
+            );
+            reload();
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
     </div>
   );
 }
@@ -359,7 +483,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
 function CalendarRoute() {
   const { projekt = null } = useParams();
   // Another calendar starts afresh.
-  return <CalendarPage key={projekt ?? ''} slug={projekt} />;
+  return (
+    <ConfirmDialogProvider>
+      <CalendarPage key={projekt ?? ''} slug={projekt} />
+    </ConfirmDialogProvider>
+  );
 }
 
 export default withAuthRequired(CalendarRoute, { title: 'Kalender' });
