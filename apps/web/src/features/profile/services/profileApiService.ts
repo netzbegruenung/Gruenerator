@@ -219,7 +219,7 @@ export const profileApiService = {
       memory_enabled: profile.memory_enabled || false,
       proactive_briefing_enabled: profile.proactive_briefing_enabled ?? false,
       scheduled_tasks_enabled: profile.scheduled_tasks_enabled ?? false,
-      memory_auto_enabled: profile.memory_auto_enabled ?? false,
+      memory_auto_enabled: profile.memory_auto_enabled ?? true,
       custom_prompt: profile.custom_prompt || '',
     };
 

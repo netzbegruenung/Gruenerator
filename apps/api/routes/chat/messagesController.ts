@@ -305,6 +305,7 @@ router.get('/', async (req, res) => {
             followUpSuggestions?: string[];
             briefing?: Record<string, unknown>;
             confirmActions?: PersistedConfirmAction[];
+            memoryUpdated?: true;
           }
         | undefined;
       let resultsMap = new Map<string, unknown>();
@@ -423,6 +424,9 @@ router.get('/', async (req, res) => {
             // von älteren Builds stammen, und eine kaputte Karte dürfte nie
             // einen Link rendern.
             ...(parsedConfirmActions.length > 0 ? { confirmActions: parsedConfirmActions } : {}),
+            // „Gedächtnis aktualisiert": only for the person whose memory it was
+            // (memoryReviewStage.ts), not for others who can read the chat.
+            ...(meta.memoryUpdatedFor === user.id && { memoryUpdated: true as const }),
           };
           if (Array.isArray(meta.toolCalls)) {
             embeddedToolCalls = meta.toolCalls as EmbeddedToolCall[];

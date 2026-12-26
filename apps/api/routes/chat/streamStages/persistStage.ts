@@ -229,10 +229,10 @@ export async function runPersistStage({
   if (pendingId) await discardPendingAssistantIfEmpty(pendingId).catch(() => {});
   // === „Von selbst merken" ===
   // Writes only now that the answer is saved (not discarded), after the
-  // stream ended and never awaited — it cannot delay `done`. Nothing of it
-  // reaches the client.
+  // stream ended and never awaited — it cannot delay `done`. The line under the
+  // answer reaches open tabs over the notification stream.
   if (memoryReviewRun && !persistOutcome.discarded && persistOutcome.messageId) {
-    void applyMemoryReviewAfterPersist(memoryReviewRun);
+    void applyMemoryReviewAfterPersist(memoryReviewRun, persistOutcome.messageId);
   }
   // === Friend-Signale ===
   // Eine gespeicherte Antwort im Friend-Thread zählt als Reaktion; nie

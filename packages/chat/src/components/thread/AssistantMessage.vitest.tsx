@@ -10,7 +10,7 @@
  * Die axe-Zusicherung ist die Aussage, dass der Absatz KEIN `role`/`aria-*`
  * braucht: er ist Fliesstext neben der Antwort, keine Statusmeldung.
  */
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { axe } from '../../test-utils';
@@ -46,6 +46,8 @@ vi.mock('../message-parts/MessageActions', () => ({
 }));
 
 const { AssistantMessage } = await import('./AssistantMessage');
+const { markMemoryUpdated } = await import('../../stores/memoryUpdateStore');
+const { useChatConfigStore } = await import('../../stores/chatConfigStore');
 const { ChatMessageActionsContext } = await import('./chatDensityContext');
 
 const EVIDENCE_MESSAGE =
@@ -116,7 +118,29 @@ describe('AssistantMessage — action row', () => {
   });
 });
 
-describe('AssistantMessage — memory stays out of the chat', () => {
+describe('AssistantMessage — „Gedächtnis aktualisiert"', () => {
+  const LABEL = 'Gedächtnis aktualisiert';
+  afterEach(() => useChatConfigStore.getState().configure({}));
+
+  it('shows after a reload and opens the memories', async () => {
+    const onOpenMemorySettings = vi.fn();
+    useChatConfigStore.getState().configure({ onOpenMemorySettings });
+    const { container } = renderWith({ memoryUpdated: true });
+    fireEvent.click(screen.getByRole('button', { name: LABEL }));
+    expect(onOpenMemorySettings).toHaveBeenCalledTimes(1);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('appears on the live answer once the server reports it, and only there', () => {
+    renderWith({ persistedMessageId: 'live-1' });
+    act(() => markMemoryUpdated('another-answer'));
+    expect(screen.queryByText(LABEL)).toBeNull();
+    act(() => markMemoryUpdated('live-1'));
+    expect(screen.getByText(LABEL)).toBeInTheDocument();
+  });
+});
+
+describe('AssistantMessage — what was kept stays out of the chat', () => {
   afterEach(() => {
     h.message.metadata = { custom: {} };
   });

@@ -1,5 +1,5 @@
 /**
- * „Von selbst merken" — the opt-in automatic memory review.
+ * „Von selbst merken" — the automatic memory review.
  *
  * Every few turns a small model reads what the person TYPED in the last turns
  * and may add (or reword one of its own) durable entries. Three failures are
@@ -12,10 +12,12 @@
  *    `orderText`'s split leaves a short order (see `reviewableText`);
  *  - writing for a turn that did not happen → this module only PLANS (`plan`)
  *    and APPLIES (`apply`); the persist stage applies only after the assistant
- *    message was saved. Nothing is shown in the chat — the entries are listed
- *    in Einstellungen → Erinnerungen.
+ *    message was saved. The answer then carries the line „Gedächtnis
+ *    aktualisiert"; the entries themselves are listed only in Einstellungen →
+ *    Erinnerungen.
  *
- * Off by default (`profiles.memory_auto_enabled`); `shouldReview` is the gate.
+ * On by default (`profiles.memory_auto_enabled`, read from the database by
+ * memoryReviewStage.ts); `shouldReview` is the gate for everything else.
  */
 import {
   MEMORY_TEXT_MAX_CHARS,
@@ -64,8 +66,6 @@ const ANSWER_TEASER_CHARS = 200;
 export interface ReviewGate {
   /** `memoryEnabled` of the turn — already false in a temporary chat. */
   memoryEnabled: boolean;
-  /** profiles.memory_auto_enabled */
-  autoEnabled: boolean;
   /** `sessionHasAiConsent(user)` */
   aiConsent: boolean;
   temporary: boolean;
@@ -80,14 +80,14 @@ export interface ReviewGate {
 }
 
 /**
- * Turn 1, then every third (4, 7, …). Never without the switches and the
+ * Turn 1, then every third (4, 7, …). Never without the Gedächtnis and the
  * consent, never in a temporary chat, never on a regenerate, only from the
  * web (the one client with memory management to review entries). Team chats,
  * resumes and headless runs are kept out by the caller (the stream handler is
  * the only one that starts a review, and it checks the team share).
  */
 export function shouldReview(gate: ReviewGate): boolean {
-  if (!gate.memoryEnabled || !gate.autoEnabled || !gate.aiConsent) return false;
+  if (!gate.memoryEnabled || !gate.aiConsent) return false;
   if (gate.temporary || gate.regenerate) return false;
   if (gate.platform !== 'web') return false;
   if (gate.userTurn < 1) return false;
@@ -241,7 +241,8 @@ const modelOpSchema = z.discriminatedUnion('action', [
 ]);
 const modelAnswerSchema = z.object({ operations: z.array(modelOpSchema) });
 
-/** One entry the review actually wrote. Server-side only — logged, never sent. */
+/** One entry the review actually wrote. Server-side only: the client learns
+ *  that something changed, never what. */
 export interface AppliedChange {
   id: string;
   kind: UserMemoryRow['kind'];
