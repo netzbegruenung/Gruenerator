@@ -37,11 +37,13 @@ import { AddCalendarDialog, type AddWay } from './AddCalendarDialog';
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
 import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
+import { ColorDialog } from './ColorDialog';
+import { assignColors, KIND_COLORS, type CalendarColor } from './colors';
 import { FeedDialog, FileDialog } from './ExportDialogs';
 import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
 import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
-import { projectColor, subscriptionColor, useCalendarProjects } from './projects';
+import { useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
 import { useRemoveSubscription, useRenameSubscription } from './useSubscriptions';
 
@@ -69,6 +71,7 @@ interface GroupsInput {
   subscriptions: CalendarView['subscriptions'];
   /** The list of projects could not be read. */
   hasNoProjects: boolean;
+  colorAction: (id: string, name: string) => MenuAction;
   actionsOf: (subscription: CalendarSubscription) => MenuAction[];
   onAdd: () => void;
   addButton: Ref<HTMLButtonElement>;
@@ -81,16 +84,17 @@ function calendarGroups({
   connected,
   subscriptions,
   hasNoProjects,
+  colorAction,
   actionsOf,
   onAdd,
   addButton,
 }: GroupsInput): CalendarGroup[] {
   const ofKinds = (kinds: CalendarSource[]): SidebarCalendar[] =>
-    calendars.flatMap(({ id, kind }) => {
+    calendars.flatMap(({ id, kind, color }) => {
       if (!kind || !kinds.includes(kind)) return [];
-      const { filterLabel, Icon, color } = SOURCES[kind];
+      const { filterLabel: name, Icon } = SOURCES[kind];
       const isUnreadable = view?.unavailable.includes(kind) ?? false;
-      return [{ id, name: filterLabel, Icon, color, isUnreadable }];
+      return [{ id, name, Icon, color, isUnreadable, actions: [colorAction(id, name)] }];
     });
   const { own, external } = listedSources(view, connected);
   if (slug) return [{ label: 'Projektkalender', calendars: ofKinds(own) }];
@@ -109,7 +113,7 @@ function calendarGroups({
         color,
         isUnreadable: status === 'unavailable' || isAllUnread,
         isIncomplete: status === 'incomplete',
-        actions: actionsOf(subscription),
+        actions: [colorAction(id, subscription.name), ...actionsOf(subscription)],
       },
     ];
   });
@@ -124,6 +128,7 @@ function calendarGroups({
             color,
             isUnreadable: false,
             isOptIn: true,
+            actions: [colorAction(id, feed.project ?? '')],
           },
         ]
   );
@@ -174,6 +179,7 @@ function calendarGroups({
 }
 
 type PageDialog =
+  | { kind: 'color'; id: string; name: string }
   | { kind: 'add'; way: AddWay }
   | { kind: 'rename'; subscription: CalendarSubscription }
   | { kind: 'file' }
@@ -237,6 +243,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
   }, []);
   const hidden = useCalendarStore((state) => state.hidden);
   const ticked = useCalendarStore((state) => state.projects);
+  const colors = useCalendarStore((state) => state.colors);
+  const holding = useCalendarStore((state) => state.holding);
+  const chosen = useCalendarStore((state) => state.chosen);
+  const keepColors = useCalendarStore((state) => state.keepColors);
+  const chooseColor = useCalendarStore((state) => state.chooseColor);
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
   const [subscriptions, setSubscriptions] = useState<CalendarView['subscriptions']>([]);
@@ -310,7 +321,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     : MY_FEED;
   const ofKind = (kind: CalendarSource): PageCalendar => {
     const id = projectKey ? `project:${projectKey}:${kind}` : kind;
-    return { id, feed: main, kind, color: SOURCES[kind].color, isShown: !hidden.includes(id) };
+    return { id, feed: main, kind, color: KIND_COLORS[kind], isShown: !hidden.includes(id) };
   };
   const ofProject = ({ id, name }: (typeof projects.listed)[number]): PageCalendar => ({
     id,
@@ -320,7 +331,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       project: name,
     },
     kind: null,
-    color: projectColor(id),
+    color: null,
     isShown: ticked.includes(id),
   });
   const ofSubscription = ({ id }: CalendarView['subscriptions'][number]): PageCalendar => ({
@@ -328,11 +339,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
     feed: main,
     kind: 'subscription',
     calendarId: id,
-    color: subscriptionColor(id),
+    color: null,
     isShown: !hidden.includes(`subscription:${id}`),
   });
   // The order of the sidebar: an entry of several calendars shows in the first of them.
-  const calendars = slug
+  const unpainted = slug
     ? OWN_SOURCES.map(ofKind)
     : [
         ...OWN_SOURCES.map(ofKind),
@@ -340,6 +351,29 @@ function CalendarPage({ slug }: { slug: string | null }) {
         ...subscriptions.map(ofSubscription),
         ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),
       ];
+  // Projects and subscribed calendars are given a colour; the kinds have theirs.
+  const toPaint = unpainted.filter(
+    ({ id, kind, calendarId, isShown }) => isShown && (!kind || calendarId) && !chosen[id]
+  );
+  const taken = [
+    ...unpainted.flatMap(({ id, isShown }) => (isShown ? (chosen[id] ?? []) : [])),
+    // Ticked projects the page does not list yet keep theirs.
+    ...(slug ? [] : ticked)
+      .filter((id) => !unpainted.some((calendar) => calendar.id === id))
+      .flatMap((id) => chosen[id] ?? colors[id] ?? []),
+  ];
+  const given = assignColors(
+    toPaint.map(({ id }) => id),
+    colors,
+    new Set(holding),
+    taken
+  );
+  const calendars: PageCalendar[] = unpainted.map((calendar) => ({
+    ...calendar,
+    color:
+      chosen[calendar.id] ?? given[calendar.id] ?? calendar.color ?? colors[calendar.id] ?? null,
+  }));
+  useEffect(() => keepColors(given));
   const isWaiting = !slug && ticked.length > 0;
   const unknown = {
     isPending: isWaiting && projects.query.isPending,
@@ -378,6 +412,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
       connected,
       subscriptions,
       hasNoProjects: projects.query.isError && !projects.query.data,
+      colorAction: (id, name) => ({
+        label: 'Farbe ändern',
+        opensDialog: true,
+        run: () => setDialog({ kind: 'color', id, name }),
+      }),
       actionsOf,
       onAdd: () => add('link'),
       addButton,
@@ -476,6 +515,14 @@ function CalendarPage({ slug }: { slug: string | null }) {
         revision={revision}
         sidebar={sidebar}
       />
+      {dialog?.kind === 'color' && (
+        <ColorDialog
+          name={dialog.name}
+          chosen={chosen[dialog.id] ?? null}
+          onChoose={(color: CalendarColor | null) => chooseColor(dialog.id, color)}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {dialog?.kind === 'add' && (
         <AddCalendarDialog way={dialog.way} onAdded={reload} onClose={() => setDialog(null)} />
       )}

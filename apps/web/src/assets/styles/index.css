@@ -193,26 +193,23 @@
  * Maps existing CSS variables to Tailwind's theme system.
  * Usage: bg-primary-500, text-grey-800, p-md, shadow-lg, etc.
  */
-/* The calendars of „Termine“. One value for both themes: each carries white text (4.6:1 or
-   more) and stands out on the light and the dark page (3:1 or more). */
+/* The calendars of „Termine“, named after `CALENDAR_COLORS`. One value for both themes: each
+   carries white text (4.5:1 or more) and stands out on the light and the dark page (3:1 or
+   more). The name of a calendar or the icon of its kind always stands beside the colour. */
 :root {
-  --calendar-recording: #3d7a62; /* green */
-  --calendar-poll: #7a64ae; /* violet */
-  --calendar-card: #94671c; /* ochre */
-  --calendar-google: #3b70b0; /* blue */
-  --calendar-microsoft: #ac5269; /* rose */
-  /* One per project, taken from its id; the name always stands beside it. */
-  --calendar-project-1: #2a7b80; /* teal */
-  --calendar-project-2: #92508f; /* plum */
-  --calendar-project-3: #a5583c; /* rust */
-  --calendar-project-4: #5d6d92; /* slate */
-  --calendar-project-5: #68762c; /* olive */
-  --calendar-project-6: #6263b0; /* indigo */
-  /* One per subscribed calendar, taken from its id. */
-  --calendar-subscription-1: #1d7894; /* lagoon */
-  --calendar-subscription-2: #a5458a; /* magenta */
-  --calendar-subscription-3: #8a6650; /* brown */
-  --calendar-subscription-4: #4f7d35; /* leaf */
+  --calendar-red: #c13b32;
+  --calendar-orange: #b85a14;
+  --calendar-yellow: #94671c; /* ochre: tasks */
+  --calendar-green: #3d7a62; /* recordings */
+  --calendar-teal: #0f7c86;
+  --calendar-blue: #3b70b0; /* Google */
+  --calendar-indigo: #5a5ec9;
+  --calendar-purple: #7a64ae; /* polls */
+  --calendar-pink: #b83c86;
+  --calendar-rose: #ac5269; /* Outlook */
+  --calendar-brown: #8a6355;
+  --calendar-olive: #60762a;
+  --calendar-grey: #636d7c;
 }
 
 @theme {

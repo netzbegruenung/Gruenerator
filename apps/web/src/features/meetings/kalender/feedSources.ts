@@ -7,6 +7,8 @@ import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gru
 import { CancelledError, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { type CalendarColor } from './colors';
+
 /** One request, which answers one or more calendars of a page. */
 export interface Feed {
   /** The query key; the range is appended. Has to name the same request as `load`. */
@@ -26,8 +28,8 @@ export interface PageCalendar {
   kind: CalendarSource | null;
   /** Of that kind only the entries of one subscribed calendar. */
   calendarId?: string;
-  /** A `--calendar-*` token of index.css. */
-  color: string;
+  /** Null: never ticked, so it has no colour yet. */
+  color: CalendarColor | null;
   isShown: boolean;
 }
 
@@ -44,6 +46,13 @@ function failure(error: Error) {
   if (error instanceof CancelledError) return;
   console.warn('FullCalendar:', `Unhandled event source error: ${error.message}`, error);
 }
+
+/**
+ * The custom property that paints the entries of a calendar. A source keeps it for as long as
+ * it lives, so a new colour neither loads nor empties anything; FullCalendar's event source
+ * object has no way to change `color`.
+ */
+export const colorVariable = (id: string) => `--kalender-${id.replace(/[^\w-]/g, '_')}`;
 
 const NOT_ASKED: FeedRange = { from: '', to: '' };
 const feedId = (feed: Feed) => feed.key.join();
@@ -136,12 +145,12 @@ export function useFeedSources(
 
   const shown = calendars.filter((calendar) => calendar.isShown);
   const eventSources = shown.map((calendar, index) => {
-    const { id, feed, kind, color } = calendar;
+    const { id, feed, kind } = calendar;
     aboveOf.set(id, kind ? [] : shown.slice(0, index));
-    const key = [feedId(feed), id, color, feed.project];
+    const key = [feedId(feed), id, feed.project];
     return cached(key.join('|'), () => ({
       id,
-      color,
+      color: `var(${colorVariable(id)})`,
       contrastColor: 'var(--white)',
       editable: false,
       failure,

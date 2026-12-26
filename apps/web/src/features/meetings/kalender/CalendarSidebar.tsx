@@ -5,20 +5,21 @@ import { PiCaretDown, PiDotsThree } from 'react-icons/pi';
 import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 
 import { useCalendarStore } from './calendarStore';
+import { colorValue, type CalendarColor } from './colors';
 
 export interface SidebarCalendar {
   id: string;
   name: string;
   Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
-  /** The colour of its entries. */
-  color: string;
+  /** The colour of its entries; null: never ticked, so it has none yet. */
+  color: CalendarColor | null;
   isUnreadable: boolean;
   /** Read, but some entries may be missing. */
   isIncomplete?: boolean;
   /** A project: off until it is ticked. */
   isOptIn?: boolean;
-  /** What can be done with it; without them there is no menu. */
-  actions?: MenuAction[];
+  /** What can be done with it. */
+  actions: MenuAction[];
 }
 
 export interface CalendarGroup {
@@ -47,7 +48,9 @@ function CalendarToggle({
         checked={isShown}
         onCheckedChange={(checked) => setShown(id, checked === true)}
         className="border-2 border-(--calendar) data-[state=checked]:border-(--calendar) data-[state=checked]:bg-(--calendar)"
-        style={{ '--calendar': color } as CSSProperties}
+        style={
+          { '--calendar': color ? colorValue(color) : 'var(--grey-text-val)' } as CSSProperties
+        }
       />
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0 break-words">
@@ -60,7 +63,6 @@ function CalendarToggle({
       </span>
     </label>
   );
-  if (!actions) return toggle;
   return (
     <div className="flex items-center gap-1">
       {toggle}

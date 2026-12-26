@@ -15,9 +15,10 @@ import { useNavigate } from 'react-router-dom';
 import { quietButton } from '../components/buttons';
 import { messageOf } from '../useMeetings';
 
+import { colorValue } from './colors';
 import { EventCalendar } from './event-calendar';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
-import { type Feed, type PageCalendar, useFeedSources } from './feedSources';
+import { colorVariable, type Feed, type PageCalendar, useFeedSources } from './feedSources';
 import { listedSources, SOURCES } from './sources';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
@@ -250,8 +251,14 @@ export function CalendarSurface({
     else calendarRef.current?.focus();
   };
 
+  const paint = calendars
+    .flatMap(({ id, color }) => (color ? [`${colorVariable(id)}:${colorValue(color)}`] : []))
+    .join(';');
+
   return (
     <div className="flex min-h-0 flex-1 flex-col pt-2">
+      {/* On the root: FullCalendar puts its „+ more“ popover into the body. */}
+      <style data-calendar-colors>{`:root{${paint}}`}</style>
       {/* Above both columns, so the sidebar and the calendar keep a common top. */}
       {problems.length > 0 && (
         <div role="alert" className="mb-4 flex flex-col items-start gap-sm">

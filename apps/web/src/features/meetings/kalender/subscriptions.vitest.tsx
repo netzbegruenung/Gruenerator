@@ -103,13 +103,13 @@ describe('subscribed calendars', () => {
     expect(calls).toBe(1);
   });
 
-  it('keeps the colour of a calendar by its id', async () => {
+  it('keeps the colour of a calendar', async () => {
     respond(view());
     const first = await mount();
     const colour = () => box('Verein').style.getPropertyValue('--calendar');
     await screen.findByText('Kreistag');
     const before = colour();
-    expect(before).toMatch(/--calendar-subscription-\d/);
+    expect(before).toMatch(/--calendar-[a-z]+/);
     first.unmount();
 
     respond(view({ subscriptions: [calendar('Verein')] }));
