@@ -13,7 +13,7 @@ const { query } = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
-vi.mock('@gruenerator/hocuspocus', () => ({ blockNoteXmlToHtml: vi.fn() }));
+vi.mock('@gruenerator/hocuspocus', () => ({ blockNoteToHtml: vi.fn() }));
 
 const { default: publicDocRouter } = await import('./publicDocController.js');
 const { default: resolveRouter } = await import('./resolveController.js');

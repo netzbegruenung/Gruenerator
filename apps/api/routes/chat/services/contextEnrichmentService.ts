@@ -14,6 +14,7 @@ import {
   CanvasDocumentNewerReadError,
   CanvasLiveStateUnavailableError,
 } from '../../../services/canvas/canvasWriteErrors.js';
+import { docHtmlToText } from '../../../services/docs/docHtml.js';
 import {
   formatPresentationAsContext,
   loadPresentationState,
@@ -119,17 +120,7 @@ async function docContextPart(
   const raw = fromYjs?.html?.trim() ? fromYjs.html : (d.content ?? '');
   if (!raw.trim()) return null;
 
-  let plainText = raw;
-  let prevText: string;
-  do {
-    prevText = plainText;
-    plainText = plainText.replace(/<[^>]+>/g, '');
-  } while (plainText !== prevText);
-  plainText = plainText
-    .replace(/&[a-zA-Z]+;/g, ' ')
-    .replace(/&#x?[0-9a-fA-F]+;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const plainText = docHtmlToText(raw);
   if (!plainText) return null;
 
   const truncated = truncateDocument(plainText, perDocBudget, mentionQuery);

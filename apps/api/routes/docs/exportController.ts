@@ -1,11 +1,13 @@
 import { gunzipSync } from 'zlib';
 
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
+import { escapeHtml } from '@gruenerator/shared/utils';
 import { Router, type Request, type Response } from 'express';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
+import { docHtmlToMarkdown, docHtmlToText } from '../../services/docs/docHtml.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 
 /**
@@ -44,87 +46,6 @@ interface YjsSnapshotRow {
 
 const router = Router();
 const db = getPostgresInstance();
-
-/**
- * Convert HTML to Markdown
- */
-function htmlToMarkdown(html: string): string {
-  let markdown = html;
-
-  // Headers
-  markdown = markdown.replace(/<h1>(.*?)<\/h1>/gi, '# $1\n\n');
-  markdown = markdown.replace(/<h2>(.*?)<\/h2>/gi, '## $1\n\n');
-  markdown = markdown.replace(/<h3>(.*?)<\/h3>/gi, '### $1\n\n');
-  markdown = markdown.replace(/<h4>(.*?)<\/h4>/gi, '#### $1\n\n');
-  markdown = markdown.replace(/<h5>(.*?)<\/h5>/gi, '##### $1\n\n');
-  markdown = markdown.replace(/<h6>(.*?)<\/h6>/gi, '###### $1\n\n');
-
-  // Bold
-  markdown = markdown.replace(/<strong>(.*?)<\/strong>/gi, '**$1**');
-  markdown = markdown.replace(/<b>(.*?)<\/b>/gi, '**$1**');
-
-  // Italic
-  markdown = markdown.replace(/<em>(.*?)<\/em>/gi, '*$1*');
-  markdown = markdown.replace(/<i>(.*?)<\/i>/gi, '*$1*');
-
-  // Underline (not standard Markdown, use HTML)
-  markdown = markdown.replace(/<u>(.*?)<\/u>/gi, '<u>$1</u>');
-
-  // Links
-  markdown = markdown.replace(/<a\s+href="(.*?)".*?>(.*?)<\/a>/gi, '[$2]($1)');
-
-  // Lists
-  markdown = markdown.replace(/<ul>(.*?)<\/ul>/gis, (_match: string, content: string) => {
-    const items = content.match(/<li>(.*?)<\/li>/gi) || [];
-    return (
-      items
-        .map((item: string) => {
-          const text = item.replace(/<li>(.*?)<\/li>/i, '$1');
-          return `- ${text}`;
-        })
-        .join('\n') + '\n\n'
-    );
-  });
-
-  markdown = markdown.replace(/<ol>(.*?)<\/ol>/gis, (_match: string, content: string) => {
-    const items = content.match(/<li>(.*?)<\/li>/gi) || [];
-    return (
-      items
-        .map((item: string, index: number) => {
-          const text = item.replace(/<li>(.*?)<\/li>/i, '$1');
-          return `${index + 1}. ${text}`;
-        })
-        .join('\n') + '\n\n'
-    );
-  });
-
-  // Paragraphs
-  markdown = markdown.replace(/<p>(.*?)<\/p>/gi, '$1\n\n');
-
-  // Line breaks
-  markdown = markdown.replace(/<br\s*\/?>/gi, '\n');
-
-  // Code blocks
-  markdown = markdown.replace(/<pre><code>(.*?)<\/code><\/pre>/gis, '```\n$1\n```\n\n');
-  markdown = markdown.replace(/<code>(.*?)<\/code>/gi, '`$1`');
-
-  // Blockquotes
-  markdown = markdown.replace(
-    /<blockquote>(.*?)<\/blockquote>/gis,
-    (_match: string, content: string) => {
-      const lines = content.split('\n');
-      return lines.map((line: string) => `> ${line.trim()}`).join('\n') + '\n\n';
-    }
-  );
-
-  // Remove remaining HTML tags
-  markdown = markdown.replace(/<[^>]+>/g, '');
-
-  // Clean up excessive newlines
-  markdown = markdown.replace(/\n{3,}/g, '\n\n');
-
-  return markdown.trim();
-}
 
 /**
  * @route   GET /api/docs/:id/export/html
@@ -179,7 +100,7 @@ router.get('/:id/export/html', async (req: Request, res: Response) => {
       // Get the prosemirror XML fragment
       const xmlFragment = ydoc.getXmlFragment('document-store');
 
-      content = blockNoteXmlToHtml(xmlFragment.toString());
+      content = blockNoteToHtml(xmlFragment);
     }
 
     const html = `<!DOCTYPE html>
@@ -187,7 +108,7 @@ router.get('/:id/export/html', async (req: Request, res: Response) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${document.title}</title>
+  <title>${escapeHtml(document.title)}</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
@@ -229,7 +150,7 @@ router.get('/:id/export/html', async (req: Request, res: Response) => {
   </style>
 </head>
 <body>
-  <h1>${document.title}</h1>
+  <h1>${escapeHtml(document.title)}</h1>
   ${content}
 </body>
 </html>`;
@@ -296,10 +217,10 @@ router.get('/:id/export/markdown', async (req: Request, res: Response) => {
 
       // Get the prosemirror XML fragment
       const xmlFragment = ydoc.getXmlFragment('document-store');
-      const htmlContent = blockNoteXmlToHtml(xmlFragment.toString());
+      const htmlContent = blockNoteToHtml(xmlFragment);
 
       // Convert to Markdown
-      content = htmlToMarkdown(htmlContent);
+      content = docHtmlToMarkdown(htmlContent);
     }
 
     const markdown = `# ${document.title}\n\n${content}`;
@@ -366,16 +287,9 @@ router.get('/:id/export/text', async (req: Request, res: Response) => {
 
       // Get the prosemirror XML fragment
       const xmlFragment = ydoc.getXmlFragment('document-store');
-      const htmlContent = blockNoteXmlToHtml(xmlFragment.toString());
+      const htmlContent = blockNoteToHtml(xmlFragment);
 
-      // Strip all HTML tags (loop to handle nested/malformed tags)
-      content = htmlContent;
-      let prev = '';
-      while (prev !== content) {
-        prev = content;
-        content = content.replace(/<[^>]+>/g, '');
-      }
-      content = content.replace(/\s+/g, ' ').trim();
+      content = docHtmlToText(htmlContent);
     }
 
     const text = `${document.title}\n\n${content}`;
