@@ -148,8 +148,8 @@ import imagineLabelCanvasRoute from './routes/sharepic/sharepic_canvas/imagine_l
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
 import { mountChatbotsContractRouter } from './routes/sites/chatbotsContractRouter.js';
-import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
 import { molliePaymentWebhookHandler } from './routes/sites/public/molliePaymentWebhook.js';
+import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
 import { mountSkillVisibilityContractRouter } from './routes/skills/skillVisibilityContractRouter.js';
@@ -208,7 +208,7 @@ import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
 import { decisionLogMiddleware } from './utils/decisionLog.js';
 import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
-import { RouteStatsTracker } from './utils/routeStats.js';
+import { RouteStatsTracker, trackRoutes } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
 
 import type { Application, Request, Response, NextFunction } from 'express';
@@ -406,12 +406,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   });
 
   // Route tracking middleware
-  app.use('/api/*splat', (req: Request, res: Response, next: NextFunction) => {
-    next();
-    setImmediate(() => {
-      routeTracker.track(req.method, req.path);
-    });
-  });
+  app.use('/api/*splat', trackRoutes(routeTracker));
 
   // Per-user consumption tracking context. Must run before every auth mount:
   // the store keeps a reference to `req` and reads `req.user` lazily, once
