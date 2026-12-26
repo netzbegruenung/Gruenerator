@@ -405,6 +405,10 @@
   --color-popover: var(--color-popover-val);
   --color-popover-foreground: var(--color-popover-foreground-val);
 
+  /* Today and highlights in the calendar (shadcn's chart steps) */
+  --color-chart-1: var(--primary-300);
+  --color-chart-3: var(--primary-400);
+
   /* Accent & Actions */
   --color-accent-hover: var(--color-accent-hover-val);
   --color-destructive: var(--color-destructive-val);
