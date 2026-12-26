@@ -5,7 +5,13 @@
  */
 import { type VideoAiProjectDto } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { cn, ConfirmDialogProvider, useAnnouncement, useIsNarrowerThan } from '@gruenerator/ui';
+import {
+  cn,
+  ConfirmDialogProvider,
+  useAnnouncement,
+  useConfirm,
+  useIsNarrowerThan,
+} from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -17,6 +23,7 @@ import { EndedScreen } from './EndedScreen';
 import KiSchnittHighlights from './KiSchnittHighlights';
 import { ProgressScreen } from './ProgressScreen';
 import { ProjectHeader, type ProjectStep } from './ProjectHeader';
+import { projectPrice } from './projectPrice';
 import { ShareScreen } from './ShareScreen';
 import { ThemesScreen } from './ThemesScreen';
 import { useProjectStore } from './useProjectStore';
@@ -34,6 +41,19 @@ import {
 
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 
+/** What stopping costs. The API gives the trees back only for a cut that has not started. */
+function cancelNotice(project: VideoAiProjectDto): string {
+  const keeps = 'Deine Videos bleiben da.';
+  // One price may cover several reels; stopping one of them does not cost it again.
+  const trees = `${projectPrice(project) ?? 'Die Bäume für diesen Upload'} bekommst du`;
+  if (project.status !== 'queued') {
+    return `${keeps} ${trees} nicht zurück, der KI-Schnitt läuft schon.`;
+  }
+  // The reels of one upload share a price: it depends on the others whether it comes back.
+  if (project.themes) return keeps;
+  return `${keeps} ${trees} zurück, solange der KI-Schnitt noch nicht läuft.`;
+}
+
 /** Everything before there is a cut. */
 function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: boolean }) {
   const navigate = useNavigate();
@@ -41,6 +61,7 @@ function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: 
   const { store, refetch } = useProjectStore(project);
   const onError = (error: Error) => toast.error(error.message);
   const active = isActive(project.status);
+  const confirm = useConfirm();
 
   const cancel = useMutation({
     mutationFn: () => cancelProject(project.id),
@@ -59,6 +80,12 @@ function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: 
   useEffect(() => {
     if (retried) progress.current?.focus();
   }, [retried]);
+  // "Abbrechen" is gone as well once it worked.
+  const ended = useRef<HTMLHeadingElement>(null);
+  const stopped = cancel.isSuccess && project.status === 'cancelled';
+  useEffect(() => {
+    if (stopped) ended.current?.focus();
+  }, [stopped]);
   const remove = useMutation({
     mutationFn: () => removeProject(project.id),
     onSuccess: () => {
@@ -70,12 +97,22 @@ function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: 
 
   useAnnouncement(active ? STATUS_LABEL[project.status] : '', 'polite');
 
+  const askToCancel = async () => {
+    const ok = await confirm({
+      title: 'KI-Schnitt abbrechen?',
+      description: cancelNotice(project),
+      confirmLabel: 'Ja, abbrechen',
+      cancelLabel: 'Weiterlaufen lassen',
+    });
+    if (ok) cancel.mutate();
+  };
+
   const asking = project.status === 'ready' && project.themes && !project.chosenThemeIds;
   const cancelButton = active && (
     <button
       type="button"
       className={cn(textButton, compact ? 'min-h-12 w-full justify-center' : 'min-h-11')}
-      onClick={() => cancel.mutate()}
+      onClick={() => void askToCancel()}
       disabled={cancel.isPending}
     >
       Abbrechen
@@ -95,6 +132,7 @@ function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: 
         ) : project.status !== 'ready' ? (
           <EndedScreen
             project={project}
+            focusRef={ended}
             onRetry={() => retry.mutate()}
             retrying={retry.isPending}
             onRemove={() => remove.mutate()}
@@ -163,7 +201,9 @@ export default function KiSchnittProjectPage() {
           </div>
         </>
       ) : (
-        <BeforeCut key={data.id} project={data} compact={compact} />
+        <ConfirmDialogProvider>
+          <BeforeCut key={data.id} project={data} compact={compact} />
+        </ConfirmDialogProvider>
       )}
     </div>
   );
