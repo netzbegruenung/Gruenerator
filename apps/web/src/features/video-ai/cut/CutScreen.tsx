@@ -40,6 +40,7 @@ import { ProjectHeader, stepPath } from '../ProjectHeader';
 import { useProjectStore } from '../useProjectStore';
 import { handOff } from '../videoAiApi';
 
+import { AddMaterial } from './AddMaterial';
 import { ClipsPanel } from './ClipsPanel';
 import { Composer } from './Composer';
 import { ChangeList, Conversation, type LooseRound } from './Conversation';
@@ -64,7 +65,14 @@ const COMPACT_PX = 900;
 const scroller =
   'min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] max-md:px-3';
 
-export function CutScreen({ project }: { project: VideoAiProjectDto }) {
+export function CutScreen({
+  project,
+  step = 'schnitt',
+}: {
+  project: VideoAiProjectDto;
+  /** "Material" is this screen with the clips open: the files belong to the cut. */
+  step?: 'schnitt' | 'material';
+}) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const root = useRef<HTMLDivElement>(null);
@@ -72,7 +80,12 @@ export function CutScreen({ project }: { project: VideoAiProjectDto }) {
   const { scope, store } = useProjectStore(project);
   const cut = useCut(project);
 
-  const [tab, setTab] = useState<TabId>('gespraech');
+  const [tab, setTab] = useState<TabId>(step === 'material' ? 'clips' : 'gespraech');
+  const [shownStep, setShownStep] = useState(step);
+  if (shownStep !== step) {
+    setShownStep(step);
+    setTab(step === 'material' ? 'clips' : 'gespraech');
+  }
   const [openId, setOpenId] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -233,7 +246,7 @@ export function CutScreen({ project }: { project: VideoAiProjectDto }) {
 
   return (
     <div ref={root} className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-      <ProjectHeader project={project} current="schnitt" compact={compact} actions={actions} />
+      <ProjectHeader project={project} current={step} compact={compact} actions={actions} />
       <div className={cn('flex min-h-0 flex-1', compact ? 'flex-col' : 'gap-5 pr-5 pb-5 pl-2')}>
         <SceneStage
           project={project}
@@ -413,6 +426,7 @@ export function CutScreen({ project }: { project: VideoAiProjectDto }) {
                     ''
                   }
                   apply={apply}
+                  addMaterial={<AddMaterial project={project} />}
                 />
               </TabsContent>
             </Tabs>

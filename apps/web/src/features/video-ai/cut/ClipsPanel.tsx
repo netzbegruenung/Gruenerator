@@ -7,7 +7,7 @@ import {
 import { Image, Music, Plus, Video } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 
-import { stillUrl } from '../videoAiApi';
+import { isActive, stillUrl } from '../videoAiApi';
 
 import { placesOf } from './sceneView';
 import { accentButton, panelHeading } from './styles';
@@ -129,10 +129,21 @@ export function ClipsPanel({
           <ul>
             {unused.map((i) => {
               const ops = opsToAdd(project, i, atUnit);
+              const isVideo = i.role === 'footage' || i.role === 'broll';
+              const skipped = project.skippedClips?.find((s) => s.clipId === i.id);
+              const waiting =
+                isActive(project.status) &&
+                !skipped &&
+                isVideo &&
+                !project.analysedClipIds?.includes(i.id);
+              const topic = project.themes?.find((t) => t.clipIds.includes(i.id))?.title ?? null;
+              const usable = ops.length > 0 && !skipped && !waiting;
               return row(
                 i,
-                ops.length === 0 ? 'Keine Sprache gefunden' : null,
-                ops.length > 0 && (
+                waiting
+                  ? 'Wird angesehen …'
+                  : (skipped?.reason ?? (ops.length === 0 ? 'Keine Sprache gefunden' : topic)),
+                usable && (
                   <button type="button" className={accentButton} onClick={() => apply(ops)}>
                     <Plus className="size-4" aria-hidden />
                     Dazu

@@ -10,7 +10,7 @@ import { server } from '../../test/msw-server';
 import { axe, renderWithProviders, screen, waitFor } from '../../test-utils';
 
 import KiSchnittProjectPage from './KiSchnittProjectPage';
-import { projectQueryKey } from './videoAiApi';
+import { projectsQueryKey } from './videoAiApi';
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
@@ -103,7 +103,9 @@ describe('KiSchnittHighlights', () => {
       'Schon geschnitten',
       'Der Radweg kommt',
     ]);
-    expect(screen.getByRole('heading', { level: 2, name: '3 Vorschläge' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'In deinem Video stecken 3 Clips' })
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('Bewertung 91 von 100, Länge 1:02')).toBeInTheDocument();
     const title = screen.getByRole('heading', { level: 3, name: 'Warum wir das jetzt anpacken' });
     expect(title).toHaveClass('line-clamp-2', 'font-semibold');
@@ -206,10 +208,32 @@ describe('KiSchnittHighlights', () => {
         })
       )
     );
-    await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ schneiden' }));
+    await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Reel schneiden' }));
     await waitFor(() => expect(cut).toEqual([`${ID(1)}/h1`]));
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: projectQueryKey('hl1234') });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: projectsQueryKey });
     expect(await screen.findByRole('link', { name: 'Zu den Vorschlägen' })).toBeInTheDocument();
+  });
+
+  it('cuts several chosen clips and shows them in the overview', async () => {
+    const cut: string[] = [];
+    server.use(
+      http.post(
+        'http://localhost/api/video-ai/projects/:id/highlights/:highlightId/cut',
+        ({ params }) => {
+          cut.push(String(params.highlightId));
+          return HttpResponse.json({ projectId: ID(5), slugSuffix: 'child1' });
+        }
+      )
+    );
+    const { user } = render();
+    await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ auswählen' }));
+    await user.click(
+      screen.getByRole('button', { name: '„Warum wir das jetzt anpacken“ auswählen' })
+    );
+    expect(screen.getByText('2 Bäume')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '2 Reels schneiden' }));
+    await waitFor(() => expect(cut).toEqual(['h2', 'h1']));
   });
 
   it('shows a clear message when another KI-Schnitt is running', async () => {
@@ -219,7 +243,8 @@ describe('KiSchnittHighlights', () => {
       )
     );
     const { user } = render();
-    await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ schneiden' }));
+    await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ auswählen' }));
+    await user.click(screen.getByRole('button', { name: 'Reel schneiden' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Es läuft schon ein KI-Schnitt.'));
   });
 
@@ -236,7 +261,8 @@ describe('KiSchnittHighlights', () => {
       { route: '/studio/ki-schnitt/hl1234' }
     );
     await screen.findByRole('button', { name: 'Abbrechen' });
-    expect(screen.queryByText('Gestalten')).toBeNull();
+    expect(screen.getByText('Clips werden gesucht')).toBeInTheDocument();
+    expect(screen.queryByText('Untertitel und Titel')).toBeNull();
   });
 
   it('stores a dismiss, keeps it after the refetch and takes it back', async () => {

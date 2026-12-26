@@ -1,20 +1,24 @@
 /**
- * /studio/ki-schnitt/:slug — one KI-Schnitt: progress while the worker runs,
- * then the cut screen; `/teilen` holds the finished video and the post texts.
+ * /studio/ki-schnitt/:slug — one KI-Schnitt: progress while the worker runs, a
+ * question when the material holds several topics, then the cut screen;
+ * `/teilen` holds the finished video and the post texts.
  */
-import { type VideoAiProjectDto, type VideoAiStatus } from '@gruenerator/contracts';
+import { type VideoAiProjectDto } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Button, ConfirmDialogProvider, useAnnouncement, useIsNarrowerThan } from '@gruenerator/ui';
+import { cn, ConfirmDialogProvider, useAnnouncement, useIsNarrowerThan } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Circle, CircleAlert, Loader2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { CutScreen } from './cut/CutScreen';
+import { textButton } from './cut/styles';
+import { EndedScreen } from './EndedScreen';
 import { FinishedVideoBlock } from './FinishedVideoBlock';
 import KiSchnittHighlights from './KiSchnittHighlights';
+import { ProgressScreen } from './ProgressScreen';
 import { ProjectHeader, type ProjectStep } from './ProjectHeader';
+import { ThemesScreen } from './ThemesScreen';
 import { useProjectStore } from './useProjectStore';
 import {
   cancelProject,
@@ -30,41 +34,13 @@ import {
 
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 
-/** The worker's three phases; `queued` has none running yet. */
-const STEPS = [
-  { status: 'analyzing', label: 'Sichten' },
-  { status: 'cutting', label: 'Schneiden' },
-  { status: 'designing', label: 'Gestalten' },
-] as const satisfies readonly { status: VideoAiStatus; label: string }[];
-
-function Steps({ status }: { status: VideoAiStatus }) {
-  const current = STEPS.findIndex((s) => s.status === status);
-  return (
-    <ol className="mx-auto mt-md flex flex-wrap justify-center gap-x-md gap-y-xs text-sm">
-      {STEPS.map((step, i) => {
-        const done = current > i;
-        const running = current === i;
-        const Icon = done ? Check : running ? Loader2 : Circle;
-        return (
-          <li
-            key={step.status}
-            {...(running ? { 'aria-current': 'step' as const } : {})}
-            className={`flex items-center gap-1 ${running ? 'font-semibold text-foreground-heading' : done ? '' : 'text-grey-500'}`}
-          >
-            <Icon className={`size-4 ${running ? 'animate-spin' : ''}`} aria-hidden />
-            {step.label}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
-
-function ProjectBody({ project }: { project: VideoAiProjectDto }) {
+/** Everything before there is a cut. */
+function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: boolean }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { store, refetch } = useProjectStore(project);
   const onError = (error: Error) => toast.error(error.message);
+  const active = isActive(project.status);
 
   const cancel = useMutation({
     mutationFn: () => cancelProject(project.id),
@@ -77,9 +53,9 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     onSuccess: store,
     onError,
   });
-  // "Nochmal versuchen" disappears with its panel: the focus moves on to the progress.
-  const progress = useRef<HTMLDivElement>(null);
-  const retried = retry.isSuccess && isActive(project.status);
+  // "Nochmal versuchen" disappears with its screen: the focus moves on to the progress.
+  const progress = useRef<HTMLElement>(null);
+  const retried = retry.isSuccess && active;
   useEffect(() => {
     if (retried) progress.current?.focus();
   }, [retried]);
@@ -92,101 +68,55 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     onError,
   });
 
-  useAnnouncement(isActive(project.status) ? `${STATUS_LABEL[project.status]} …` : '', 'polite');
+  useAnnouncement(active ? STATUS_LABEL[project.status] : '', 'polite');
 
-  const trash = (
-    <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
-      In den Papierkorb
-    </Button>
+  const asking = project.status === 'ready' && project.themes && !project.chosenThemeIds;
+  const cancelButton = active && (
+    <button
+      type="button"
+      className={cn(textButton, compact ? 'min-h-12 w-full justify-center' : 'min-h-11')}
+      onClick={() => cancel.mutate()}
+      disabled={cancel.isPending}
+    >
+      Abbrechen
+    </button>
   );
-
-  if (isActive(project.status)) {
-    return (
-      <div
-        ref={progress}
-        tabIndex={-1}
-        className="mt-lg rounded-xl border border-grey-200 p-lg text-center outline-none dark:border-grey-700"
-      >
-        <Loader2 className="mx-auto h-8 w-8 animate-spin text-grey-500" aria-hidden />
-        <p className="mt-sm font-medium">{STATUS_LABEL[project.status]} …</p>
-        {/* A highlights search stays at `analyzing` until its proposals are ready. */}
-        {project.brief.mode !== 'highlights' && <Steps status={project.status} />}
-        <p className="mt-xs text-sm text-grey-500">
-          Das dauert ein paar Minuten. Du kannst die Seite schließen; du bekommst eine
-          Benachrichtigung.
-        </p>
-        <Button
-          variant="outline"
-          className="mt-md"
-          onClick={() => cancel.mutate()}
-          disabled={cancel.isPending}
-        >
-          Abbrechen
-        </Button>
+  return (
+    <>
+      <ProjectHeader
+        project={project}
+        current={asking ? 'material' : 'schnitt'}
+        compact={compact}
+        actions={!compact && cancelButton}
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        {active ? (
+          <ProgressScreen project={project} compact={compact} focusRef={progress} />
+        ) : project.status !== 'ready' ? (
+          <EndedScreen
+            project={project}
+            onRetry={() => retry.mutate()}
+            retrying={retry.isPending}
+            onRemove={() => remove.mutate()}
+            removing={remove.isPending}
+          />
+        ) : asking && project.themes ? (
+          <ThemesScreen project={project} themes={project.themes} compact={compact} />
+        ) : (
+          <KiSchnittHighlights
+            project={project}
+            compact={compact}
+            onRemove={() => remove.mutate()}
+          />
+        )}
       </div>
-    );
-  }
-
-  const endActions = (
-    <div className="mt-md space-y-sm">
-      <Button onClick={() => retry.mutate()} disabled={retry.isPending}>
-        {retry.isPending && <Loader2 className="animate-spin" aria-hidden />}
-        Nochmal versuchen
-      </Button>
-      <p className="text-sm text-muted-foreground">
-        Mit denselben Dateien, ohne neues Hochladen. Kostet so viele Bäume wie beim ersten Mal.
-      </p>
-      <div className="flex flex-wrap items-center justify-center gap-sm">
-        <Button asChild variant="outline" size="sm">
-          <Link to="/studio/ki-schnitt">Neuen KI-Schnitt anlegen</Link>
-        </Button>
-        {trash}
-      </div>
-    </div>
+      {compact && cancelButton && (
+        <div className="flex-none px-5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+          {cancelButton}
+        </div>
+      )}
+    </>
   );
-
-  // The person stopped it themselves: news, not an error.
-  if (project.status === 'cancelled') {
-    return (
-      <div
-        role="status"
-        className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700"
-      >
-        <X className="mx-auto size-8 text-grey-500" aria-hidden />
-        <h2 className="mt-sm text-lg font-semibold">{STATUS_LABEL[project.status]}</h2>
-        {project.error && <p className="mt-xs text-sm text-grey-500">{project.error}</p>}
-        {endActions}
-      </div>
-    );
-  }
-
-  if (project.status !== 'ready') {
-    return (
-      <div
-        role="alert"
-        className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700"
-      >
-        <CircleAlert className="mx-auto size-8 text-red-600 dark:text-red-400" aria-hidden />
-        <h2 className="mt-sm text-lg font-semibold text-red-600 dark:text-red-400">
-          {STATUS_LABEL[project.status]}
-        </h2>
-        {project.error && <p className="mt-xs text-sm text-grey-500">{project.error}</p>}
-        {endActions}
-      </div>
-    );
-  }
-
-  // A ready highlights project has proposals, no versions and nothing to preview.
-  if (project.brief.mode === 'highlights') {
-    return (
-      <>
-        <KiSchnittHighlights project={project} />
-        <div className="mt-lg">{trash}</div>
-      </>
-    );
-  }
-
-  return null;
 }
 
 export default function KiSchnittProjectPage() {
@@ -207,34 +137,36 @@ export default function KiSchnittProjectPage() {
   const root = useRef<HTMLDivElement>(null);
   const compact = useIsNarrowerThan(root, 900);
 
-  if (data?.status === 'ready' && data.version !== null && step === 'schnitt') {
+  if (data && data.version !== null && step !== 'teilen') {
     // Keyed: paging to another clip must not carry unsaved edits along.
     return (
       <ConfirmDialogProvider>
-        <CutScreen key={data.id} project={data} />
+        <CutScreen key={data.id} project={data} step={step} />
       </ConfirmDialogProvider>
     );
   }
   return (
     <div ref={root} className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-      {data && <ProjectHeader project={data} current={step} compact={compact} />}
-      <div className="min-h-0 flex-1 overflow-y-auto px-md pb-lg">
-        <div className="mx-auto w-full max-w-[60rem]">
-          {isLoading ? (
-            <p role="status" className="mt-lg">
-              Wird geladen …
-            </p>
-          ) : isError || !data ? (
-            <p role="alert" className="mt-lg">
-              Diesen KI-Schnitt gibt es nicht (mehr).
-            </p>
-          ) : data.status === 'ready' && data.version !== null ? (
-            <FinishedVideoBlock project={data} />
-          ) : (
-            <ProjectBody key={data.id} project={data} />
-          )}
-        </div>
-      </div>
+      {isLoading ? (
+        <p role="status" className="p-lg">
+          Wird geladen …
+        </p>
+      ) : isError || !data ? (
+        <p role="alert" className="p-lg">
+          Diesen KI-Schnitt gibt es nicht (mehr).
+        </p>
+      ) : data.version !== null ? (
+        <>
+          <ProjectHeader project={data} current="teilen" compact={compact} />
+          <div className="min-h-0 flex-1 overflow-y-auto px-md pb-lg">
+            <div className="mx-auto w-full max-w-[60rem]">
+              <FinishedVideoBlock project={data} />
+            </div>
+          </div>
+        </>
+      ) : (
+        <BeforeCut key={data.id} project={data} compact={compact} />
+      )}
     </div>
   );
 }

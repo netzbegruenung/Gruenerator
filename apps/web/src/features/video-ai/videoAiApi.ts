@@ -6,9 +6,11 @@
 import {
   VIDEO_AI_ACTIVE_STATUSES,
   type ApplyVideoAiOpsBody,
+  type ChooseVideoAiThemesBody,
   type CreateVideoAiProjectBody,
   type ReviseVideoAiBody,
   type SetVideoAiChangeBody,
+  type VideoAiInput,
   type VideoAiInputRole,
   type VideoAiProjectDto,
   type VideoAiRenderDto,
@@ -47,17 +49,6 @@ export const STATUS_LABEL: Record<VideoAiStatus, string> = {
   cancelled: 'Abgebrochen',
 };
 
-/** For the project list, where the long label would push the title out. */
-export const STATUS_SHORT: Record<VideoAiStatus, string> = {
-  queued: 'Wartet',
-  analyzing: 'Läuft',
-  cutting: 'Läuft',
-  designing: 'Läuft',
-  ready: 'Fertig',
-  failed: 'Fehlgeschlagen',
-  cancelled: 'Abgebrochen',
-};
-
 function fail(body: unknown, fallback: string): never {
   const message =
     typeof body === 'object' && body !== null && 'error' in body && typeof body.error === 'string'
@@ -85,6 +76,18 @@ export async function createProject(body: CreateVideoAiProjectBody) {
   const res = await client().create({ body });
   if (res.status === 202) return res.body;
   fail(res.body, 'Der KI-Schnitt konnte nicht gestartet werden.');
+}
+
+export async function chooseThemes(id: string, body: ChooseVideoAiThemesBody) {
+  const res = await client().chooseThemes({ params: { id }, body });
+  if (res.status === 202) return res.body;
+  fail(res.body, 'Der Schnitt konnte nicht gestartet werden.');
+}
+
+export async function addMaterial(id: string, inputs: VideoAiInput[]) {
+  const res = await client().addMaterial({ params: { id }, body: { inputs } });
+  if (res.status === 202) return res.body;
+  fail(res.body, 'Die Dateien ließen sich nicht dazugeben.');
 }
 
 export async function cutHighlight(id: string, highlightId: string) {

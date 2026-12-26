@@ -1,7 +1,7 @@
 /**
  * The result of a KI-Schnitt in mode `highlights`: the scored clip proposals
- * of one long video as a 9:16 card grid, best first. "Schneiden" turns a
- * proposal into a normal KI-Schnitt project (its card then links there);
+ * of one long video as a 9:16 card grid, best first. The chosen ones become
+ * normal KI-Schnitt projects of their own (their cards then link there);
  * "Verwerfen" hides the card for good (stored on the proposal); the hidden
  * ones can be shown again and taken back.
  *
@@ -10,21 +10,28 @@
  * redirect to the proxy stream, loaded only then). Verwerfen sits on the cover:
  * a ✕ on hover where there is a pointer, a "⋯" menu on touch screens.
  */
-import { type VideoAiHighlight, type VideoAiProjectDto } from '@gruenerator/contracts';
+import {
+  type VideoAiHighlight,
+  type VideoAiProjectDto,
+  videoAiTreeUnits,
+} from '@gruenerator/contracts';
 import {
   Button,
+  cn,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Film, Loader2, MoreHorizontal, X } from 'lucide-react';
+import { Check, Film, Loader2, MoreHorizontal, X } from 'lucide-react';
 import { type CSSProperties, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { cutHighlight, dismissHighlight, projectQueryKey, projectsQueryKey } from './videoAiApi';
+import { line, primaryButton, textButton } from './cut/styles';
+import { treesText } from './material/MaterialScreen';
+import { cutHighlight, dismissHighlight, projectsQueryKey } from './videoAiApi';
 
 import { resolveApiAssetUrl } from '@/utils/platform';
 
@@ -85,18 +92,18 @@ function HoverPreview({ src, highlight }: { src: string; highlight: VideoAiHighl
 function HighlightCard({
   projectId,
   highlight,
-  cutting,
+  chosen,
   busy,
   dismissed,
-  onCut,
+  onChoose,
   onToggleDismissed,
 }: {
   projectId: string;
   highlight: VideoAiHighlight;
-  cutting: boolean;
+  chosen: boolean;
   busy: boolean;
   dismissed: boolean;
-  onCut: () => void;
+  onChoose: () => void;
   onToggleDismissed: () => void;
 }) {
   const [stillFailed, setStillFailed] = useState(false);
@@ -118,7 +125,7 @@ function HighlightCard({
       }}
     >
       <div
-        className="relative aspect-[9/16] overflow-hidden rounded-xl bg-grey-100 text-grey-500 dark:bg-grey-800 dark:text-grey-400"
+        className="relative aspect-[9/16] overflow-hidden rounded-2xl bg-grey-100 text-grey-500 dark:bg-grey-800 dark:text-grey-400"
         onPointerEnter={(e) => {
           if (e.pointerType === 'mouse') startPreview();
         }}
@@ -214,17 +221,20 @@ function HighlightCard({
                   Zurückholen
                 </Button>
               )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="text-primary-600 dark:text-primary-400"
-                onClick={onCut}
-                disabled={busy}
-                aria-label={`„${highlight.titel}“ schneiden`}
-              >
-                {cutting && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
-                Schneiden
-              </Button>
+              {!dismissed && (
+                <button
+                  type="button"
+                  aria-pressed={chosen}
+                  aria-label={`„${highlight.titel}“ auswählen`}
+                  disabled={busy}
+                  onClick={onChoose}
+                  className="group/tick flex size-11 cursor-pointer items-center justify-center"
+                >
+                  <span className="flex size-7 items-center justify-center rounded-full border-2 border-grey-400 text-transparent group-aria-pressed/tick:border-primary-600 group-aria-pressed/tick:bg-primary-600 group-aria-pressed/tick:text-white">
+                    <Check className="size-4" aria-hidden />
+                  </span>
+                </button>
+              )}
             </>
           )}
         </span>
@@ -235,20 +245,38 @@ function HighlightCard({
 
 const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-x-md gap-y-lg';
 
-export default function KiSchnittHighlights({ project }: { project: VideoAiProjectDto }) {
+export default function KiSchnittHighlights({
+  project,
+  compact,
+  onRemove,
+}: {
+  project: VideoAiProjectDto;
+  compact: boolean;
+  onRemove: () => void;
+}) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   // Optimistic until the project query refetches: id → dismissed.
   const [pending, setPending] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [showDismissed, setShowDismissed] = useState(false);
+  const [picked, setPicked] = useState<readonly string[]>([]);
 
   const cut = useMutation({
-    mutationFn: (highlightId: string) => cutHighlight(project.id, highlightId),
-    onSuccess: ({ slugSuffix }) => {
+    // One after another: each books its own trees, and the first refusal stops the rest.
+    mutationFn: async (ids: readonly string[]) => {
+      const slugs: string[] = [];
+      try {
+        for (const id of ids) slugs.push((await cutHighlight(project.id, id)).slugSuffix);
+      } catch (error) {
+        if (slugs.length === 0) throw error;
+        toast.error((error as Error).message);
+      }
+      return slugs;
+    },
+    onSuccess: (slugs) => {
+      // The whole prefix: the list, and this page's own cards ("Zum Clip").
       void queryClient.invalidateQueries({ queryKey: projectsQueryKey });
-      // This page's own project, so the card shows "Zum Clip" when the person comes back.
-      void queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) });
-      void navigate(`/studio/ki-schnitt/${slugSuffix}`);
+      void navigate(slugs.length === 1 ? `/studio/ki-schnitt/${slugs[0]}` : '/studio/ki-schnitt');
     },
     onError: (e) => toast.error(e.message),
   });
@@ -285,43 +313,88 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
   const sorted = [...(project.highlights ?? [])].sort((a, b) => b.score - a.score);
   const shown = sorted.filter((h) => !isDismissed(h));
   const hidden = sorted.filter(isDismissed);
+  const chosen = shown.filter((h) => picked.includes(h.id) && h.childProjectId === null);
+  const units = chosen.reduce((sum, h) => sum + videoAiTreeUnits(h.end - h.start), 0);
 
   const card = (h: VideoAiHighlight) => (
     <HighlightCard
       key={h.id}
       projectId={project.id}
       highlight={h}
-      cutting={cut.isPending && cut.variables === h.id}
+      chosen={chosen.includes(h)}
       busy={cut.isPending}
       dismissed={isDismissed(h)}
-      onCut={() => cut.mutate(h.id)}
+      onChoose={() =>
+        setPicked((list) =>
+          list.includes(h.id) ? list.filter((id) => id !== h.id) : [...list, h.id]
+        )
+      }
       onToggleDismissed={() => dismiss.mutate({ id: h.id, dismissed: !isDismissed(h) })}
     />
   );
 
   return (
-    <section aria-labelledby="ki-schnitt-highlights" className="mt-lg space-y-md">
-      <h2 id="ki-schnitt-highlights" className="text-lg font-semibold text-foreground-heading">
-        {shown.length === 1 ? '1 Vorschlag' : `${shown.length} Vorschläge`}
-      </h2>
-      {shown.length === 0 ? (
-        <p role="status" className="text-grey-500">
-          Keine Vorschläge übrig.
-        </p>
-      ) : (
-        <ul className={GRID}>{shown.map(card)}</ul>
-      )}
-      {hidden.length > 0 && (
-        <div className="space-y-md">
+    <section aria-labelledby="ki-schnitt-highlights" className="flex min-h-full flex-col">
+      <div
+        className={cn(
+          'mx-auto flex w-full max-w-[1100px] flex-1 flex-col gap-8',
+          compact ? 'px-5 pt-3 pb-6' : 'px-10 pt-8 pb-10'
+        )}
+      >
+        <h2
+          id="ki-schnitt-highlights"
+          className={cn(
+            'leading-tight font-semibold',
+            compact ? 'text-[27px]' : 'text-center text-[38px]'
+          )}
+        >
+          {shown.length === 1
+            ? 'In deinem Video steckt 1 Clip'
+            : `In deinem Video stecken ${shown.length} Clips`}
+        </h2>
+        {shown.length > 0 && <ul className={GRID}>{shown.map(card)}</ul>}
+        <div className="flex flex-wrap items-center gap-2">
+          {hidden.length > 0 && (
+            <button
+              type="button"
+              className={textButton}
+              aria-expanded={showDismissed}
+              onClick={() => setShowDismissed((v) => !v)}
+            >
+              {showDismissed ? 'Verworfene ausblenden' : `Verworfene zeigen (${hidden.length})`}
+            </button>
+          )}
+          <button type="button" className={cn(textButton, 'ml-auto')} onClick={onRemove}>
+            In den Papierkorb
+          </button>
+        </div>
+        {showDismissed && hidden.length > 0 && <ul className={GRID}>{hidden.map(card)}</ul>}
+      </div>
+      {shown.some((h) => h.childProjectId === null) && (
+        <div
+          className={cn(
+            'sticky bottom-0 flex items-center justify-center gap-4 border-t bg-background px-5 py-3',
+            line,
+            compact && 'flex-col gap-2'
+          )}
+        >
           <Button
-            size="sm"
-            variant="ghost"
-            aria-expanded={showDismissed}
-            onClick={() => setShowDismissed((v) => !v)}
+            className={cn(primaryButton, compact && 'w-full')}
+            disabled={chosen.length === 0 || cut.isPending}
+            onClick={() => cut.mutate(chosen.map((h) => h.id))}
           >
-            {showDismissed ? 'Verworfene ausblenden' : `Verworfene zeigen (${hidden.length})`}
+            {cut.isPending && (
+              <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+            )}
+            {chosen.length === 0
+              ? 'Wähl einen Clip'
+              : chosen.length === 1
+                ? 'Reel schneiden'
+                : `${chosen.length} Reels schneiden`}
           </Button>
-          {showDismissed && <ul className={GRID}>{hidden.map(card)}</ul>}
+          {chosen.length > 0 && (
+            <span className="text-[15px] text-muted-foreground">{treesText(units)}</span>
+          )}
         </div>
       )}
     </section>

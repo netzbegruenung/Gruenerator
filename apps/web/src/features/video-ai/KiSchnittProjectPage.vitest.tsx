@@ -142,8 +142,8 @@ function render(route: string) {
 }
 
 describe('KiSchnittProjectPage', () => {
-  it('trashes a failed project and shows no empty error line', async () => {
-    serve({ ...failed, error: null });
+  it('says what went wrong, that the files are there, and trashes on demand', async () => {
+    serve({ ...failed, inputs: [{ ...failed.inputs[0], durationSeconds: 150 }] });
     const removed: string[] = [];
     server.use(
       http.delete('http://localhost/api/video-ai/projects/:id', ({ params }) => {
@@ -152,10 +152,13 @@ describe('KiSchnittProjectPage', () => {
       })
     );
     const { container, user } = render('/studio/ki-schnitt/failed1');
-    const trash = await screen.findByRole('button', { name: 'In den Papierkorb' });
-    expect(screen.getByRole('alert').querySelectorAll('p:empty')).toHaveLength(0);
+    expect(await screen.findByRole('heading', { name: 'Das hat nicht geklappt' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'In den Videos wird nichts gesprochen. Deine Videos sind noch da, die 1,25 Bäume hast du zurück.'
+    );
+    expect(screen.getByRole('link', { name: 'Material ändern' })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
-    await user.click(trash);
+    await user.click(screen.getByRole('button', { name: 'In den Papierkorb' }));
     await waitFor(() => expect(removed).toEqual([failed.id]));
   });
 
@@ -164,28 +167,27 @@ describe('KiSchnittProjectPage', () => {
     const { container } = render('/studio/ki-schnitt/cancel1');
     expect(await screen.findByRole('heading', { name: 'Abgebrochen' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Abgebrochen');
-    expect(screen.getByRole('button', { name: 'In den Papierkorb' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Neuen KI-Schnitt anlegen' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent('zurück');
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('marks the running step while the worker is cutting', async () => {
-    serve({ ...active, status: 'cutting' });
+  it('marks the running step and names a clip that is left out', async () => {
+    serve({
+      ...active,
+      status: 'cutting',
+      analysedClipIds: ['c1'],
+      skippedClips: [{ clipId: 'c1', reason: 'Die Datei lässt sich nicht lesen.' }],
+    });
     const { container } = render('/studio/ki-schnitt/active1');
-    expect(await screen.findByText('Schneiden')).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Sichten')).not.toHaveAttribute('aria-current');
-    expect(screen.getByText('Gestalten')).not.toHaveAttribute('aria-current');
+    expect(await screen.findByText('Szenen werden geschnitten')).toHaveAttribute(
+      'aria-current',
+      'step'
+    );
+    expect(screen.getByText('Angesehen')).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('region', { name: 'Stand' })).toHaveTextContent(
+      'IMG_4411.mov ist nicht dabei. Die Datei lässt sich nicht lesen. Der Schnitt läuft weiter.'
+    );
     expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('marks no step while the project is still queued', async () => {
-    serve({ ...active, status: 'queued' });
-    render('/studio/ki-schnitt/active1');
-    await screen.findByText('Sichten');
-    for (const step of ['Sichten', 'Schneiden', 'Gestalten']) {
-      expect(screen.getByText(step)).not.toHaveAttribute('aria-current');
-    }
   });
 
   it('starts a failed project again without a new upload and polls until it is ready', async () => {
@@ -205,7 +207,7 @@ describe('KiSchnittProjectPage', () => {
     );
     const { container, user } = render('/studio/ki-schnitt/failed1');
     await user.click(await screen.findByRole('button', { name: 'Nochmal versuchen' }));
-    const panel = (await screen.findByText('Wartet auf den Start …')).parentElement;
+    const panel = await screen.findByRole('region', { name: 'Stand' });
     expect(retries).toBe(1);
     await waitFor(() => expect(panel).toHaveFocus());
     expect(await axe(container)).toHaveNoViolations();
@@ -213,6 +215,79 @@ describe('KiSchnittProjectPage', () => {
       await screen.findByRole('region', { name: 'Szenen' }, { timeout: 8000 })
     ).toBeInTheDocument();
   }, 12000);
+
+  describe('several topics', () => {
+    const theme = (n: number, title: string, matchesBrief: boolean) => ({
+      id: `t${n}`,
+      title,
+      quote: `Satz ${n}.`,
+      seconds: 65,
+      clipIds: ['c1'],
+      matchesBrief,
+    });
+    const asking = (matches: boolean) =>
+      videoAiProjectDtoSchema.parse({
+        ...base,
+        slugSuffix: 'themes',
+        status: 'ready',
+        themes: [theme(1, 'Leben auf dem Dorf', matches), theme(2, 'Weihnachtsgruß', false)],
+        chosenThemeIds: null,
+      });
+    const answer = () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('http://localhost/api/video-ai/projects/:id/themes', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(
+            { projects: [{ id: ID(1), slugSuffix: 'themes' }] },
+            { status: 202 }
+          );
+        })
+      );
+      return bodies;
+    };
+
+    it('preselects the topic of the brief and cuts one reel', async () => {
+      serve(asking(true));
+      const bodies = answer();
+      const { container, user } = render('/studio/ki-schnitt/themes');
+      expect(
+        await screen.findByRole('heading', { name: 'In deinen Videos stecken zwei Themen' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Leben auf dem Dorf/ })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(await axe(container)).toHaveNoViolations();
+      await user.click(screen.getByRole('button', { name: 'Reel schneiden' }));
+      await waitFor(() => expect(bodies).toEqual([{ themeIds: ['t1'], together: false }]));
+    });
+
+    it('offers one reel per topic, or all in one', async () => {
+      serve(asking(false));
+      const bodies = answer();
+      const { user } = render('/studio/ki-schnitt/themes');
+      expect(await screen.findByRole('button', { name: 'Wähl ein Thema' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: /Leben auf dem Dorf/ }));
+      await user.click(screen.getByRole('button', { name: /Weihnachtsgruß/ }));
+      expect(screen.getByRole('button', { name: '2 Reels schneiden' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Alles in ein Reel' }));
+      await waitFor(() => expect(bodies).toEqual([{ themeIds: ['t1', 't2'], together: true }]));
+    });
+  });
+
+  it('opens the clips under „Material“ and keeps the cut while new files are looked at', async () => {
+    serve({
+      ...ready,
+      status: 'analyzing',
+      inputs: [...ready.inputs, { id: 'c2', mediaId: ID(8), role: 'footage', title: 'neu.mov' }],
+      analysedClipIds: ['c1'],
+    });
+    render('/studio/ki-schnitt/ready1/material');
+    expect(await screen.findByRole('tab', { name: 'Clips', selected: true })).toBeInTheDocument();
+    expect(screen.getByText('neu.mov').closest('li')).toHaveTextContent('Wird angesehen …');
+    expect(screen.getByRole('button', { name: 'Videos, Bilder oder Musik' })).toBeDisabled();
+  });
 
   describe('title', () => {
     it('renames in place and gives the focus back', async () => {

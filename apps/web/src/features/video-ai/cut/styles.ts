@@ -10,3 +10,7 @@ export const pill =
   'flex min-h-9 cursor-pointer items-center rounded-[10px] px-[18px] text-[15px] text-muted-foreground aria-[current=step]:bg-background aria-[current=step]:font-bold aria-[current=step]:text-foreground aria-[current=step]:shadow-sm has-checked:bg-background has-checked:font-bold has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary-500';
 export const line = 'border-grey-200 dark:border-grey-700';
 export const panelHeading = 'text-base font-bold';
+/** The one big step of a screen, on `Button`. */
+export const primaryButton = 'h-[52px] rounded-[14px] px-7 text-[17px] font-bold';
+/** The quieter one beside it. */
+export const secondaryButton = `${textButton} min-h-[52px] justify-center px-[18px] text-base`;
