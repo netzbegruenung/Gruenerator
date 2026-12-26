@@ -130,6 +130,7 @@ Der Auftrag dazu lautete: „Erstelle daraus ein kurzes Ergebnisprotokoll mit Be
 
 ## Weiterlesen
 
+- **[Meeting aufnehmen und auswerten](../meetings-termine/meeting-aufnehmen.mdx)** zeigt den Weg ohne Sally, direkt im Grünerator (Testphase).
 - **[Konnektoren einrichten](./konnektoren-einrichten.mdx)** erklärt Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator.
 - **[Sally: Allgemeines MCP-Setup](https://help.sally.io/de/guides/integrationen/allgemeines-setup/)** beschreibt die Einrichtung auf Sally-Seite.
 - **[Grünerator mit ChatGPT & Co. verbinden](./gruenerator-mit-ki-chat-verbinden.md)** beschreibt den umgekehrten Weg: Grünerator-Funktionen in einem anderen KI-Chat verwenden.

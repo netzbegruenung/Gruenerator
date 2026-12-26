@@ -149,6 +149,18 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebo…"
   },
   {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "title": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "category": "Guides",
+    "lead": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Da…"
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "title": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "category": "Guides",
+    "lead": "Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt."
+  },
+  {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
     "title": "Eigenes Notebook",
     "category": "Guides",
@@ -1600,6 +1612,190 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Eigenes Rezept erstellen oder ein mitgeliefertes anpassen Notebook teilen"
   },
   {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Meetings sehen derzeit nur Instanz-Admins. Das gilt auch für Meetings, die mit anderen geteilt sind."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Bevor du aufnimmst",
+    "anchor": "#bevor-du-aufnimmst",
+    "category": "Guides",
+    "text": "Nimm nur auf, wenn alle Anwesenden davon wissen und einverstanden sind. Ohne das Häkchen dafür startet weder eine Aufnahme noch eine Auswertung. Sag am Anfang der Sitzung am besten auch laut, dass du aufnimmst und wofür."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Das Ergebnis prüfen",
+    "anchor": "#das-ergebnis-prüfen",
+    "category": "Guides",
+    "text": "Die KI kann sich bei Namen, Beschlüssen und Aufgaben irren. Klicke deshalb auf Auswertung ansehen und geh das Ergebnis einmal durch: Stimmen benennen: Der Grünerator schlägt nur Namen vor, die in der Sitzung gefallen sind. Klicke bei den anderen auf Stimme … benennen. Ein Zitat hilft dir beim Zuordnen, du kannst es auch anhören. Bei deiner eigenen Stimme klickst du auf Das bin ich. Texte ändern: Titel und Zusammenfassung bearbeitest du direkt auf der Seite. Beschlüsse und Aufgaben: Klicke auf einen Eintrag, um ihn zu ändern, die Stelle anzuhören oder ihn zu entfernen. Bei Aufgaben legst du unter Zuständig fest, wer sich kümmert. Fehlt etwas, klickst du auf Beschluss ergänzen oder Aufgabe ergänzen. Deine Änderungen werden automatisch gespeichert. Mit Übernehmen schließt du die Prüfung ab. Dabei wird die Tonaufnahme auf dem Server gelöscht."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Die Auswertung abwarten",
+    "anchor": "#die-auswertung-abwarten",
+    "category": "Guides",
+    "text": "Du siehst, welcher Schritt gerade läuft. Sobald „Aufnahme gespeichert“ abgehakt ist, kannst du die Seite schließen. Du bekommst eine Benachrichtigung, wenn alles fertig ist."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Ein Meeting aufnehmen",
+    "anchor": "#ein-meeting-aufnehmen",
+    "category": "Guides",
+    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Aufnehmen. Setze das Häkchen bei „Alle Anwesenden wissen von der Aufnahme und sind einverstanden.“ und klicke auf Starten. Während der Aufnahme kannst du pausieren und weiter aufnehmen. Du kannst auch andere Seiten im Grünerator öffnen, die Aufnahme läuft weiter. Ein Hinweis führt dich zurück. Klicke am Ende auf Beenden. Die Auswertung startet von selbst. Im Browser nimmt der Grünerator nur dein Mikrofon auf. Lass das Gerät entsperrt, solange die Aufnahme läuft. Mit Verwerfen löschst du die laufende Aufnahme, das lässt sich nicht rückgängig machen."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Ein Meeting teilen",
+    "anchor": "#ein-meeting-teilen",
+    "category": "Guides",
+    "text": "Klicke auf Teilen und wähle Projekte oder einzelne Personen aus. Sie können das Meeting lesen, dazu Fragen stellen und Aufgaben exportieren, aber nichts ändern. Prüfe die Auswertung am besten vorher. Löschst du das Meeting, liegt es im Papierkorb. Auch alle, mit denen du es geteilt hast, sehen es dann nicht mehr."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Eine Aufnahme hochladen",
+    "anchor": "#eine-aufnahme-hochladen",
+    "category": "Guides",
+    "text": "Klicke unter Meetings auf Neu → Hochladen. Wähle deine Datei aus: Audio bis 500 MB oder Video bis 3 GB. Bestätige das Einverständnis und klicke auf Auswerten. In der App auf dem Handy kannst du Aufnahmen hochladen, aber nicht direkt aufnehmen. Lass die App offen, bis die Datei hochgeladen ist."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "Das Video zeigt den ganzen Weg: aufnehmen, auswerten lassen, prüfen, Protokoll erstellen und Aufgaben in ein Board übernehmen. Es enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Die gezeigte Sitzung ist erfunden."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Mit dem Meeting weiterarbeiten",
+    "anchor": "#mit-dem-meeting-weiterarbeiten",
+    "category": "Guides",
+    "text": "Protokoll erstellen: Wähle in der Karte Zusammenfassung ein Sitzungsprotokoll, Ergebnisprotokoll oder Verlaufsprotokoll. Es öffnet sich als Dokument, das du weiter bearbeiten und teilen kannst. Aufgaben in ein Board übernehmen: Klicke bei Aufgaben auf ⋯ → Aufgaben in Board exportieren und wähle ein neues oder vorhandenes Board. Aus jeder Aufgabe wird eine Karte. Mit Als Liste kopieren nimmst du die Aufgaben als Text mit. Nachfragen: Klicke unten links auf Chat und stell deine Frage, zum Beispiel „Was sind meine Aufgaben?“ oder „Was wurde beschlossen?“. Suchen: Oben durchsuchst du das ganze Meeting. Auf der Übersicht findest du Meetings nach Thema, Person oder Zitat."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Videokonferenzen mit der Mac-App",
+    "anchor": "#videokonferenzen-mit-der-mac-app",
+    "category": "Guides",
+    "text": "Die Desktop-App für den Mac nimmt zusätzlich den Ton deines Macs auf, also auch die anderen in einer Videokonferenz. Du brauchst dafür macOS 14.4 oder neuer. Im Dialog findest du außerdem: Hinweis für den Chat kopieren: ein fertiger Text, mit dem du die anderen über die Aufnahme informierst. Tastenkürzel ⌃⌥⌘M: öffnet den Dialog und stoppt eine laufende Aufnahme. Bei Gesprächen fragen, ob ich aufnehmen will: Der Grünerator fragt nach, wenn ein Gespräch beginnt. Von selbst startet er nie eine Aufnahme."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Was mit der Tonaufnahme passiert",
+    "anchor": "#was-mit-der-tonaufnahme-passiert",
+    "category": "Guides",
+    "text": "Auf dem Server bleibt der Ton, bis du auf Übernehmen klickst, höchstens aber 7 Tage. Danach kannst du Stellen nicht mehr anhören. Transkript und Auswertung bleiben. Anhören kannst nur du die Aufnahme, auch bei geteilten Meetings. Eine Aufnahme, die noch nicht ausgewertet ist, liegt auf deinem Gerät. Unter Meetings kannst du sie auswerten oder löschen. Nach 7 Tagen oder beim Abmelden wird sie gelöscht."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Einen Termin finden für die nächste Sitzung Protokoll mit Sally, wenn ihr Videokonferenzen schon mit Sally aufzeichnet"
+  },
+  {
+    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
+    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Meetings fehlt in der Seitenleiste: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Terminumfragen erstellen und verwalten können derzeit nur Instanz-Admins. Antworten können alle, die den Link bekommen."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Auf eine Umfrage antworten",
+    "anchor": "#auf-eine-umfrage-antworten",
+    "category": "Guides",
+    "text": "Öffne den Link. Tippe auf die Termine: einmal für Ja, zweimal für zur Not. Termine, an denen du nicht kannst, lässt du frei. Klicke auf Antwort speichern. Über Meine Antwort ändern passt du deine Antwort an oder ziehst sie zurück. Wer ohne Konto antwortet, kann das nur im selben Browser."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Den Link verschicken",
+    "anchor": "#den-link-verschicken",
+    "category": "Guides",
+    "text": "Nach dem Erstellen öffnet sich das Fenster zum Teilen. Klicke auf Link kopieren und verschicke ihn per Mail oder Messenger. Mit In ein Projekt legen finden die Mitglieder die Umfrage auch in eurem Projekt. Mit dem Schalter Auch ohne Konto können auch Menschen antworten, die den Grünerator nicht nutzen. Sie geben nur ihren Namen ein. Gäste sehen deinen Namen und wie viele an einem Termin können, aber nicht, wer das ist."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Den Termin festlegen",
+    "anchor": "#den-termin-festlegen",
+    "category": "Guides",
+    "text": "Sobald Antworten da sind, steht oben, welcher Termin am besten passt: der mit den meisten Zusagen, bei Gleichstand der mit den meisten „zur Not“. Darunter vergleichst du alle Termine. Klicke auf einen anderen, wenn du ihn lieber nehmen willst. Klicke auf Termin festlegen und bestätige mit Ja, festlegen. Danach kann niemand mehr antworten. Alle, die mit Konto geantwortet haben, bekommen eine Benachrichtigung. Gästen sagst du selbst Bescheid. Mit In Kalender speichern lädst du den Termin als Kalenderdatei herunter. Ändert sich etwas, machst du die Umfrage mit Wieder öffnen wieder auf."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Eine Terminumfrage erstellen",
+    "anchor": "#eine-terminumfrage-erstellen",
+    "category": "Guides",
+    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Terminumfrage. Gib einen Titel ein. Bei Bedarf ergänzt du Beschreibung und Ort, zum Beispiel den Link zur Videokonferenz. Lege fest, wie lange neue Termine dauern, und klicke im Kalender auf alle Tage, die infrage kommen. Rechts änderst du die Uhrzeiten. Für alle Tage übernehmen überträgt sie auf die anderen Tage, Weitere Uhrzeit ergänzt einen zweiten Termin am selben Tag. Setze bei Bedarf unter Antworten bis eine Frist. Klicke auf Umfrage erstellen. Lieber in der Wochenansicht? Schalte oben rechts auf Woche um und klicke auf freie Zeiten. Ein zweiter Klick entfernt den Termin wieder. Eine Umfrage kann bis zu 50 Termine enthalten, höchstens zwei Jahre im Voraus."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Eine Umfrage ändern oder löschen",
+    "anchor": "#eine-umfrage-ändern-oder-löschen",
+    "category": "Guides",
+    "text": "Klicke auf den Titel der Umfrage. Dort findest du Bearbeiten, Antworten verwalten und Löschen. Änderst oder entfernst du einen Termin, zu dem es schon Antworten gibt, gehen die Antworten zu diesem Termin verloren. Der Grünerator fragt vorher nach. Gelöschte Umfragen liegen im Papierkorb, der Link funktioniert dann nicht mehr. Ohne dein Zutun wird eine Umfrage 90 Tage nach dem letzten vorgeschlagenen Tag gelöscht. Das genaue Datum steht unten auf der Seite."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "Das Video zeigt, wie du eine Terminumfrage erstellst, den Link teilst, antwortest und den Termin festlegst. Es enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Terminumfragen im Chat",
+    "anchor": "#terminumfragen-im-chat",
+    "category": "Guides",
+    "text": "Du kannst auch einfach schreiben, was du brauchst: „Erstell eine Terminumfrage für unser Aktiventreffen: 8., 9. oder 11. März, jeweils um 18 Uhr.“ „Wer hat bei der Umfrage zum Aktiventreffen schon geantwortet?“ Bevor der Grünerator für dich antwortet, eine Umfrage teilt, den Termin festlegt oder sie löscht, bestätigst du das im Chat. Hast du deinen Google- oder Outlook-Kalender verbunden, gleicht der Chat die Termine mit deinem Hauptkalender ab: „Schau in meinen Kalender und schlag mir vor, was ich bei der Umfrage zum Aktiventreffen antworte.“ In deinem Kalender ändert er dabei nichts."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Weiterlesen",
+    "anchor": "#weiterlesen",
+    "category": "Guides",
+    "text": "Meeting aufnehmen und auswerten, wenn der Termin steht"
+  },
+  {
+    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
+    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Terminumfrage fehlt im Menü: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Beim Öffnen steht „Anmeldung nötig“: Die Umfrage ist nur für Menschen mit Konto freigegeben. Wer sie erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel der Umfrage und Bearbeiten."
+  },
+  {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
     "pageTitle": "Eigenes Notebook",
     "heading": "Eigenes Notebook",
@@ -3013,7 +3209,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Konnektoren einrichten erklärt Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator. Sally: Allgemeines MCP-Setup beschreibt die Einrichtung auf Sally-Seite. Grünerator mit ChatGPT & Co. verbinden beschreibt den umgekehrten Weg: Grünerator-Funktionen in einem anderen KI-Chat verwenden. Oberflächen und Sally-Verbindung am 26. Oktober 2026 geprüft. Die Screenshots zeigen Einrichtung, Konnektorstatus und gekennzeichnete fiktive Chat-Beispiele; persönliche Kontodaten, echte Meetinginhalte und vorhandene Schlüssel sind nicht abgebildet."
+    "text": "Meeting aufnehmen und auswerten zeigt den Weg ohne Sally, direkt im Grünerator (Testphase). Konnektoren einrichten erklärt Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator. Sally: Allgemeines MCP-Setup beschreibt die Einrichtung auf Sally-Seite. Grünerator mit ChatGPT & Co. verbinden beschreibt den umgekehrten Weg: Grünerator-Funktionen in einem anderen KI-Chat verwenden. Oberflächen und Sally-Verbindung am 26. Oktober 2026 geprüft. Die Screenshots zeigen Einrichtung, Konnektorstatus und gekennzeichnete fiktive Chat-Beispiele; persönliche Kontodaten, echte Meetinginhalte und vorhandene Schlüssel sind nicht abgebildet."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -3029,7 +3225,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videoguides",
     "anchor": "",
     "category": "Guides",
-    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide"
+    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
