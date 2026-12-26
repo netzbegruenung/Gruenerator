@@ -49,8 +49,8 @@ interface StudioFormatDef {
   ratio: readonly [number, number];
   /** The document title a new design of this format gets. */
   newTitle?: string;
-  /** Instance admins only for now; web's `adminToolsGate` gates the page itself. */
-  adminOnly?: boolean;
+  /** Instance admins and accounts unlocked for KI-Schnitt; web's `adminToolsGate` gates the page itself. */
+  kiSchnittOnly?: boolean;
   /** Only accounts unlocked for Sites; `sitesEntitlement.ts` in the API decides. */
   sitesOnly?: boolean;
   target: StudioFormatTarget;
@@ -180,7 +180,7 @@ export const STUDIO_FORMATS = [
     title: 'KI-Schnitt',
     detail: 'Video',
     ratio: [9, 16],
-    adminOnly: true,
+    kiSchnittOnly: true,
     target: { kind: 'path', path: '/studio/ki-schnitt' },
   },
   wide('post-landscape'),

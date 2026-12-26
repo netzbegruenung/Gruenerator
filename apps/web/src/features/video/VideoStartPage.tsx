@@ -10,15 +10,15 @@ import { type KeyboardEvent, useRef, useState } from 'react';
 import { PiFilmSlate, PiMagicWand, PiSubtitles } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { type PickedFile, SortableFileList } from './SortableFileList';
+import { type VideoStartState } from './videoStartState';
+
 import PageContainer from '@/components/common/PageContainer';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
-import { useCanSeeAdminTools } from '@/config/adminToolsGate';
+import { useMayUseTool } from '@/config/adminToolsGate';
 import { getToolGradient } from '@/config/toolTheme';
 import { cn } from '@/utils/cn';
-
-import { type PickedFile, SortableFileList } from './SortableFileList';
-import { type VideoStartState } from './videoStartState';
 
 const VIDEO_ACCEPT = {
   'video/mp4': ['.mp4', '.m4v'],
@@ -81,8 +81,8 @@ function VideoStart() {
   const [files, setFiles] = useState<PickedFile[]>([]);
   const [error, setError] = useState<string | null>(null);
   useAnnouncement(error ?? '', 'assertive');
-  // KI-Schnitt is still behind the admin tool gate (adminToolsGate.tsx).
-  const canSeeKiSchnitt = useCanSeeAdminTools();
+  // KI-Schnitt is still behind the tool gate (adminToolsGate.tsx).
+  const canSeeKiSchnitt = useMayUseTool('studio-ki-schnitt');
   const ways = WAYS.filter((w) => w.id !== 'ki-schnitt' || canSeeKiSchnitt);
   const current = ways.find((w) => w.id === way) ?? ways[0];
   // Untertitel and the editor take videos only; pictures and music stay listed for KI-Schnitt.
