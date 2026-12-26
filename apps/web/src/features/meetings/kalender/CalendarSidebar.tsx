@@ -11,6 +11,8 @@ export interface SidebarCalendar {
   /** The colour of its entries. */
   color: string;
   isUnreadable: boolean;
+  /** A project: off until it is ticked. */
+  isOptIn?: boolean;
 }
 
 export interface CalendarGroup {
@@ -19,9 +21,11 @@ export interface CalendarGroup {
   note?: ReactNode;
 }
 
-function CalendarToggle({ id, name, Icon, color, isUnreadable }: SidebarCalendar) {
-  const isShown = useCalendarStore((state) => !state.hidden.includes(id));
-  const setShown = useCalendarStore((state) => state.setShown);
+function CalendarToggle({ id, name, Icon, color, isUnreadable, isOptIn }: SidebarCalendar) {
+  const isShown = useCalendarStore((state) =>
+    isOptIn ? state.projects.includes(id) : !state.hidden.includes(id)
+  );
+  const setShown = useCalendarStore((state) => (isOptIn ? state.setProjectShown : state.setShown));
   return (
     <label className="flex min-h-9 cursor-pointer items-center gap-2.5 text-widget text-foreground max-md:min-h-11">
       <Checkbox
@@ -52,7 +56,8 @@ export function CalendarGroups({
       <div
         role="group"
         aria-label="Kalenderauswahl"
-        className="flex flex-wrap items-center gap-x-4"
+        // Many projects scroll, so the calendar keeps its room.
+        className="flex max-h-36 shrink-0 flex-wrap items-center gap-x-4 overflow-y-auto"
       >
         {groups.flatMap(({ calendars }) =>
           calendars.map((calendar) => <CalendarToggle key={calendar.id} {...calendar} />)

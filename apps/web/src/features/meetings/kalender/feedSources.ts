@@ -1,0 +1,197 @@
+import {
+  type EventInput,
+  type EventSourceFuncInfo,
+  type EventSourceInput,
+} from '@fullcalendar/react';
+import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+/** One request, which answers one or more calendars of a page. */
+export interface Feed {
+  /** The query key; the range is appended. Has to name the same request as `load`. */
+  key: string[];
+  /** A load that waits its turn reads `signal`: it is aborted once nothing shows the range. */
+  load: (from: string, to: string, query: { signal: AbortSignal }) => Promise<CalendarView>;
+  /** Named in notices and on entries; null for what the page is about. */
+  project: string | null;
+}
+
+/** One calendar of the sidebar: a FullCalendar event source. */
+export interface PageCalendar {
+  /** The id of its checkbox and of its event source. */
+  id: string;
+  feed: Feed;
+  /** The entries of one kind of the feed; null: all of them. */
+  kind: CalendarSource | null;
+  /** A `--calendar-*` token of index.css. */
+  color: string;
+  isShown: boolean;
+}
+
+export interface FeedRange {
+  from: string;
+  to: string;
+}
+
+const NOT_ASKED: FeedRange = { from: '', to: '' };
+const feedId = (feed: Feed) => feed.key.join();
+
+export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
+  queryKey: [...key, from, to],
+  queryFn: (query: { signal: AbortSignal }) => load(from, to, query),
+  staleTime: 60_000,
+  // The answer can be here before the watcher of the calendar has subscribed to it.
+  gcTime: 5 * 60_000,
+  // The page says itself what went wrong.
+  meta: { silent: true },
+});
+
+const entriesOf = ({ kind }: PageCalendar, { entries }: CalendarView) =>
+  kind ? entries.filter((entry) => entry.source === kind) : entries;
+
+function toEvent(entry: CalendarEntry, project: string | null): EventInput {
+  const { id, title, start, end, allDay, path } = entry;
+  return {
+    id,
+    title,
+    start,
+    end,
+    allDay,
+    ...(path ? { url: path } : {}),
+    extendedProps: { entry, project },
+  };
+}
+
+/**
+ * One event source per ticked calendar. FullCalendar tells sources apart by the object, so
+ * each keeps its own for as long as the calendar stays the same: ticking another one does
+ * not load it again.
+ *
+ * An entry of several calendars shows once, in the first of them in the order of the sidebar.
+ * A calendar of everything in a feed (a project) therefore leaves out what those above it
+ * show. When they change it is loaded again with `refetch`, not replaced: what it shows stays
+ * until the answer is there.
+ */
+export function useFeedSources(
+  main: Feed,
+  calendars: PageCalendar[],
+  onView: (view: CalendarView) => void,
+  refetch: (sourceId: string) => void
+) {
+  const queryClient = useQueryClient();
+  const [ranges, setRanges] = useState<Record<string, FeedRange>>({});
+  const [cache] = useState(() => new Map<string, EventSourceInput>());
+  /** What each calendar leaves out, read when its source loads. */
+  const [aboveOf] = useState(() => new Map<string, PageCalendar[]>());
+  /** The range each feed was last asked for. */
+  const [onScreen] = useState(() => new Map<string, string>());
+
+  const fetchFeed = useCallback(
+    async (feed: Feed, { startStr, endStr }: EventSourceFuncInfo) => {
+      const from = startStr.slice(0, 10);
+      const to = endStr.slice(0, 10);
+      // FullCalendar also asks while it renders.
+      await Promise.resolve();
+      setRanges((current) => {
+        const last = current[feedId(feed)];
+        return last?.from === from && last.to === to
+          ? current
+          : { ...current, [feedId(feed)]: { from, to } };
+      });
+      const query = feedQuery(feed, { from, to });
+      const isSameRange = onScreen.get(feedId(feed)) === `${from}/${to}`;
+      onScreen.set(feedId(feed), `${from}/${to}`);
+      // A calendar above a project was ticked: the project keeps what it shows, however old,
+      // instead of being empty while it asks again. „Nochmal versuchen“ invalidates first.
+      const last = queryClient.getQueryState<CalendarView>(query.queryKey);
+      if (isSameRange && last?.data && !last.isInvalidated && last.fetchStatus === 'idle') {
+        return last.data;
+      }
+      return queryClient.fetchQuery(query);
+    },
+    [queryClient, onScreen]
+  );
+
+  const cached = (key: string, create: () => EventSourceInput) => {
+    const source = cache.get(key) ?? create();
+    cache.set(key, source);
+    return source;
+  };
+
+  const shown = calendars.filter((calendar) => calendar.isShown);
+  const eventSources = shown.map((calendar, index) => {
+    const { id, feed, kind, color } = calendar;
+    aboveOf.set(id, kind ? [] : shown.slice(0, index));
+    const key = [feedId(feed), id, color, feed.project];
+    return cached(key.join('|'), () => ({
+      id,
+      color,
+      contrastColor: 'var(--white)',
+      editable: false,
+      events: async (info: EventSourceFuncInfo) => {
+        const above = aboveOf.get(id) ?? [];
+        const [view, ...taken] = await Promise.all([
+          fetchFeed(feed, info).then((answer) => {
+            if (feedId(feed) === feedId(main)) onView(answer);
+            return answer;
+          }),
+          ...above.map((other) =>
+            fetchFeed(other.feed, info).then(
+              (answer) => entriesOf(other, answer),
+              // What cannot be read is not shown above either.
+              () => []
+            )
+          ),
+        ]);
+        const ids = new Set(taken.flat().map((entry) => entry.id));
+        return entriesOf(calendar, view)
+          .filter((entry) => !ids.has(entry.id))
+          .map((entry) => toEvent(entry, feed.project));
+      },
+    }));
+  });
+  // The page is asked even with every calendar of its own unticked: only its answer says
+  // what is connected, and whether it could be read.
+  if (!shown.some(({ feed }) => feedId(feed) === feedId(main))) {
+    eventSources.push(
+      cached(feedId(main), () => ({
+        id: 'unticked',
+        events: async (info: EventSourceFuncInfo) => {
+          onView(await fetchFeed(main, info));
+          return [];
+        },
+      }))
+    );
+  }
+
+  const leftOut = JSON.stringify(
+    shown.map(({ id }) => [id, aboveOf.get(id)?.map((other) => other.id)])
+  );
+  const lastLeftOut = useRef(new Map<string, string>());
+  useEffect(() => {
+    const next = new Map(
+      (JSON.parse(leftOut) as [string, string[]][]).map(([id, above]) => [id, above.join()])
+    );
+    // A source that is new loads anyway.
+    for (const [id, above] of next) {
+      if ((lastLeftOut.current.get(id) ?? above) !== above) refetch(id);
+    }
+    lastLeftOut.current = next;
+  }, [leftOut, refetch]);
+
+  const feeds = [
+    ...new Map(
+      [main, ...shown.map(({ feed }) => feed)].map((feed) => [feedId(feed), feed])
+    ).values(),
+  ];
+  // Only watches: the notices belong to the range on screen, whichever answer came last.
+  const answers = useQueries({
+    queries: feeds.map((feed) => ({
+      ...feedQuery(feed, ranges[feedId(feed)] ?? NOT_ASKED),
+      enabled: false,
+    })),
+  });
+
+  return { eventSources, feeds, answers };
+}

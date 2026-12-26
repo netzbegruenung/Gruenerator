@@ -5,7 +5,12 @@
 import AdmZip from 'adm-zip';
 import { describe, expect, it } from 'vitest';
 
-import { buildExportZip, DataExportTooLargeError, type ExportData } from './dataExport.js';
+import {
+  buildExportZip,
+  DataExportTooLargeError,
+  type ExportData,
+  importedFile,
+} from './dataExport.js';
 
 function data(overrides: Partial<ExportData> = {}): ExportData {
   return {
@@ -61,6 +66,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
     },
+    kalender: { abos: [{ name: 'Verein', art: 'link' }], links: [] },
     ...overrides,
   };
 }
@@ -83,6 +89,7 @@ describe('buildExportZip', () => {
       'dokumente/satzung-doc00000.md',
       'erinnerungen.json',
       'geteilte-inhalte.json',
+      'kalender.json',
       'medien-liste.json',
       'meetings.json',
       'nutzung.json',
@@ -143,4 +150,13 @@ it('packs own appointments with their calendars', () => {
     termine: [{ titel: 'Zahnarzt' }],
   });
   expect(zip.readAsText('README.txt')).toContain('termine.json');
+});
+
+describe('eine importierte Kalenderdatei', () => {
+  it('wird benannt statt den Export zu kippen, wenn sie sich nicht entschlüsseln lässt', () => {
+    expect(importedFile('kein:gueltiger:wert')).toEqual({
+      datei: null,
+      hinweis: 'Die Datei konnte nicht entschlüsselt werden.',
+    });
+  });
 });

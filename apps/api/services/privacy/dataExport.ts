@@ -13,6 +13,8 @@ import AdmZip from 'adm-zip';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import {
+  calendarFeeds,
+  calendarSubscriptions,
   chatMessages,
   chatThreads,
   documents,
@@ -37,6 +39,7 @@ import {
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { notTrashed } from '../../database/trash.js';
 import { toIsoOrNull } from '../../utils/toIsoString.js';
+import { decryptCredential } from '../../utils/validation/encryption.js';
 import { memoryService } from '../memory/index.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
@@ -97,6 +100,17 @@ export interface ExportData {
   termine: { kalender: unknown[]; termine: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
+  /** Added calendars (imported files included, addresses are secrets) and own links, without the secret. */
+  kalender: { abos: unknown[]; links: unknown[] };
+}
+
+/** One file that cannot be decrypted must not cost the person their export. */
+export function importedFile(encrypted: string): { datei: string | null; hinweis?: string } {
+  try {
+    return { datei: decryptCredential(encrypted) };
+  } catch {
+    return { datei: null, hinweis: 'Die Datei konnte nicht entschlüsselt werden.' };
+  }
 }
 
 function json(value: unknown): string {
@@ -124,6 +138,7 @@ function readme(data: ExportData): string {
     `  termine.json            Deine eigenen Termine und Kalender (${data.termine.termine.length})`,
     `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
+    `  kalender.json           Deine hinzugefügten Kalender, ohne die geheimen Adressen (${data.kalender.abos.length})`,
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -150,6 +165,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['terminumfragen.json', json(data.terminumfragen)],
     ['termine.json', json(data.termine)],
     ['reisekosten.json', json(data.reisekosten)],
+    ['kalender.json', json(data.kalender)],
   ];
   for (const chat of data.chats) {
     files.push([
@@ -436,7 +452,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(eq(schedulePollAnswers.user_id, userId))
     .orderBy(asc(schedulePollOptions.day), asc(schedulePollOptions.start_time));
 
-  const calendarRows = await db
+  const ownCalendarRows = await db
     .select({ id: calendars.id, name: calendars.name, farbe: calendars.color })
     .from(calendars)
     .where(eq(calendars.user_id, userId))
@@ -456,6 +472,26 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .from(calendarEvents)
     .where(and(eq(calendarEvents.user_id, userId), notTrashed(calendarEvents)))
     .orderBy(asc(calendarEvents.created_at));
+
+  const calendarRows = await db
+    .select({
+      name: calendarSubscriptions.name,
+      art: calendarSubscriptions.kind,
+      inhalt: calendarSubscriptions.content_encrypted,
+      created_at: calendarSubscriptions.created_at,
+    })
+    .from(calendarSubscriptions)
+    .where(eq(calendarSubscriptions.user_id, userId))
+    .orderBy(asc(calendarSubscriptions.created_at));
+
+  const feedRows = await db
+    .select({
+      projekt: calendarFeeds.group_id,
+      arten: calendarFeeds.sources,
+      created_at: calendarFeeds.created_at,
+    })
+    .from(calendarFeeds)
+    .where(eq(calendarFeeds.user_id, userId));
 
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
@@ -494,7 +530,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     media,
     support: [...support.values()],
     meetings: { eigene: meetingRows, chats: meetingChats },
-    termine: { kalender: calendarRows, termine: eventRows },
+    termine: { kalender: ownCalendarRows, termine: eventRows },
     terminumfragen: { eigene: pollRows, antworten: pollAnswers },
     reisekosten: {
       angaben: reisekostenAngaben ?? null,
@@ -505,6 +541,19 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         belege: r.belege,
         createdAt: toIsoOrNull(r.created_at),
         updatedAt: toIsoOrNull(r.updated_at),
+      })),
+    },
+    kalender: {
+      abos: calendarRows.map((r) => ({
+        name: r.name,
+        art: r.art,
+        ...(r.art === 'file' && importedFile(r.inhalt)),
+        createdAt: toIsoOrNull(r.created_at),
+      })),
+      links: feedRows.map((r) => ({
+        projekt: r.projekt,
+        arten: r.arten,
+        createdAt: toIsoOrNull(r.created_at),
       })),
     },
   };

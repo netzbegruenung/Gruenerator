@@ -26,6 +26,7 @@ import { listDecidedPolls } from '../schedulePolls/pollRepository.js';
 import { pollPath } from '../schedulePolls/pollService.js';
 
 import { listEventEntries } from './events/eventRepository.js';
+import { loadSubscriptions } from './ics/subscriptions.js';
 
 const log = createLogger('calendar');
 
@@ -90,7 +91,7 @@ export function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry
     allDay: true,
     start: card.dueDate,
     end: shiftDay(card.dueDate, 1),
-    path: `/boards/${card.boardId}?card=${card.cardId}`,
+    path: `/boards/${card.boardId}?card=${encodeURIComponent(card.cardId)}`,
     calendarId: null,
     editable: false,
   };
@@ -200,7 +201,7 @@ export async function loadCalendarView({
 }): Promise<CalendarView> {
   const { attempt, failed } = sourceAttempts({ userId });
 
-  const [recordings, polls, cards, calendars, events] = await Promise.all([
+  const [recordings, polls, cards, calendars, events, subscribed] = await Promise.all([
     attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
       const meetings = await listMeetingsBetween(
         userId,
@@ -223,12 +224,18 @@ export async function loadCalendarView({
       if (!complete) failed.push('event');
       return entries;
     }),
+    external
+      ? attempt('subscription', ['subscription'], EXTERNAL_TIMEOUT_MS, () =>
+          loadSubscriptions(userId, berlinInstant(from, '00:00'), berlinInstant(to, '00:00'))
+        )
+      : null,
   ]);
 
   const unavailable = new Set([
     ...failed,
     ...(cards?.unavailable ?? []),
     ...(calendars?.unavailable ?? []),
+    ...(subscribed?.subscriptions.some((s) => s.status !== 'ok') ? ['subscription' as const] : []),
   ]);
   return {
     entries: [
@@ -237,8 +244,10 @@ export async function loadCalendarView({
       ...(cards?.entries ?? []),
       ...(calendars?.entries ?? []),
       ...(events ?? []),
+      ...(subscribed?.entries ?? []),
     ].sort(byStart),
     unavailable: calendarSourceSchema.options.filter((source) => unavailable.has(source)),
     connected: calendars?.connected ?? null,
+    subscriptions: subscribed?.subscriptions ?? [],
   };
 }

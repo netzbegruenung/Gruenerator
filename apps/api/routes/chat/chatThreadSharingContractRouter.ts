@@ -118,7 +118,7 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
 
       const rows = await db.query(
         `SELECT t.id, t.slug_suffix, t.title, t.agent_id, t.created_at, t.updated_at,
-                COALESCE(t.share_mode, 'private') AS share_mode,
+                COALESCE(t.share_mode, 'private') AS share_mode, t.holds_private_content,
                 p.display_name AS owner_name
          FROM chat_threads t
          LEFT JOIN profiles p ON p.id = t.user_id
@@ -143,6 +143,8 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
           agentId: String(row.agent_id),
           createdAt: toIsoString(row.created_at as Date | string),
           updatedAt: toIsoString(row.updated_at as Date | string),
+          // Only the owner decides about sharing; readers are not told.
+          ...(level === 'owner' ? { holdsPrivateContent: row.holds_private_content === true } : {}),
         },
       };
     } catch (error) {

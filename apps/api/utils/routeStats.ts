@@ -4,6 +4,8 @@
  * Extracted from routes.js for better modularity
  */
 
+import { type NextFunction, type Request, type Response } from 'express';
+
 /**
  * Normalize a route path by replacing dynamic segments with placeholders
  */
@@ -73,5 +75,22 @@ export class RouteStatsTracker {
     return batch;
   }
 }
+
+// The last segment of a calendar feed is its secret token.
+const UNCOUNTED = /^\/api\/calendar\/feed\//i;
+
+/** Counts finished API requests; mounted on `/api/*splat` before every router. */
+export const trackRoutes =
+  (tracker: RouteStatsTracker) =>
+  (req: Request, _res: Response, next: NextFunction): void => {
+    // Decided now: afterwards `req.path` is what a router left of it, which for
+    // the feed is the token alone.
+    const counted = !UNCOUNTED.test(req.originalUrl);
+    next();
+    if (!counted) return;
+    setImmediate(() => {
+      tracker.track(req.method, req.path);
+    });
+  };
 
 export default RouteStatsTracker;

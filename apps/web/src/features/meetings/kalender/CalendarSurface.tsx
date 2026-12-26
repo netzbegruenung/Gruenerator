@@ -2,22 +2,22 @@ import {
   type DatesSetInfo,
   type EventClickInfo,
   type EventDisplayInfo,
-  type EventInput,
-  type EventSourceFuncInfo,
   useCalendarController,
 } from '@fullcalendar/react';
 import deLocale from '@fullcalendar/react/locales/de';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { ApiError } from '@gruenerator/shared/api';
 import { Button, cn, useAnnouncement, WidgetNote } from '@gruenerator/ui';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { quietButton } from '../components/buttons';
+import { messageOf } from '../useMeetings';
 
-import { useCalendarStore } from './calendarStore';
 import { EventCalendar } from './event-calendar';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
+import { type Feed, type PageCalendar, useFeedSources } from './feedSources';
 import { listedSources, SOURCES } from './sources';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
@@ -32,50 +32,71 @@ const VIEW_OPTIONS_LIST = {
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIST };
 
-function toEvent(entry: CalendarEntry): EventInput {
-  const { id, title, start, end, allDay, path, source } = entry;
-  return {
-    id,
-    title,
-    start,
-    end,
-    allDay,
-    ...(path ? { url: path } : {}),
-    color: SOURCES[source].color,
-    contrastColor: 'var(--white)',
-    extendedProps: { entry },
-  };
-}
-
-function eventContent({ event, timeText, timeClass, titleClass, view }: EventDisplayInfo) {
+function eventContent(info: EventDisplayInfo) {
+  const { event, timeText, timeClass, titleClass, view, isShort } = info;
   const isList = view.type.startsWith('list');
   const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
+  const project = event.extendedProps.project as string | null;
+  // A line of its own, so a long title does not cut it off. A short block of the time grid has
+  // no room for one, and the list has room beside the title.
+  const isShortBlock = view.type.startsWith('timeGrid') && !event.allDay && isShort;
+  const isBelow = !!project && !isList && !isShortBlock;
+  // Cut with an ellipsis; the whole title stays in the tooltip and for screen readers.
+  const title = (
+    <div
+      className={cn(
+        titleClass,
+        'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
+        isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
+      )}
+      title={project ? `${event.title} · ${project}` : event.title}
+    >
+      <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
+      <span className="sr-only">
+        {name}
+        {project && `, Projekt ${project}`}:{' '}
+      </span>
+      {event.title}
+      {/* The colour of a project is shared by others, so its name is written out. */}
+      {project && !isBelow && (
+        <span aria-hidden className={cn(isList && 'text-muted-foreground')}>
+          {' '}
+          · {project}
+        </span>
+      )}
+    </div>
+  );
   return (
     <>
       {timeText && (
         <div className={cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')}>{timeText}</div>
       )}
-      {/* Cut with an ellipsis; the whole title stays in the tooltip and for screen readers. */}
-      <div
-        className={cn(
-          titleClass,
-          'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
-          isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
-        )}
-        title={event.title}
-      >
-        <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
-        <span className="sr-only">{name}: </span>
-        {event.title}
-      </div>
+      {isBelow ? (
+        <div className="min-w-0 overflow-hidden">
+          {title}
+          <div
+            aria-hidden
+            className={cn(titleClass, 'overflow-hidden text-ellipsis whitespace-nowrap')}
+          >
+            {project}
+          </div>
+        </div>
+      ) : (
+        title
+      )}
     </>
   );
 }
 
 export interface CalendarSurfaceProps {
-  /** Both have to be stable: a new one loads the calendar again. */
-  queryKey: string;
-  load: (from: string, to: string) => Promise<CalendarView>;
+  /** What the page is about. */
+  main: Feed;
+  /** Every calendar of the page, in the order of the sidebar. */
+  calendars: PageCalendar[];
+  /** Calendars the page does not know yet, or could not find out about. */
+  unknown?: { isPending: boolean; problem: string | null; retry: () => void };
+  /** The calendar the page is about does not exist, or not for this person. */
+  onMissing?: (message: string) => void;
   initialView: string;
   initialDate: string | null;
   onShow: (view: string, date: Date) => void;
@@ -90,12 +111,14 @@ export interface CalendarSurfaceProps {
 }
 
 /**
- * The calendar with what stands beside it; where the entries come from is up to the page.
+ * The calendar with what stands beside it; which calendars it shows is up to the page.
  * Fills the height of a flex column.
  */
 export function CalendarSurface({
-  queryKey,
-  load,
+  main,
+  calendars,
+  unknown,
+  onMissing,
   initialView,
   initialDate,
   onShow,
@@ -107,43 +130,28 @@ export function CalendarSurface({
   const controller = useCalendarController();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const hidden = useCalendarStore((state) => state.hidden);
-  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [connected, setConnected] = useState<CalendarView['connected']>(null);
   const [external, setExternal] = useState<{ entry: CalendarEntry; el: HTMLElement } | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
-
-  const query = useCallback(
-    (from: string, to: string) => ({
-      queryKey: [queryKey, from, to],
-      queryFn: () => load(from, to),
-      staleTime: 60_000,
-      // The answer can be here before the watcher below has subscribed to it.
-      gcTime: 5 * 60_000,
-      // The page says itself what went wrong.
-      meta: { silent: true },
-    }),
-    [queryKey, load]
+  const onView = useCallback((view: CalendarView) => {
+    if (view.connected) setConnected(view.connected);
+  }, []);
+  const refetch = useCallback(
+    (sourceId: string) => controller.view?.calendar.getEventSourceById(sourceId)?.refetch(),
+    [controller]
   );
-  // Only watches: the notices belong to the range on screen, whichever answer came last.
-  const shown = useQuery({ ...query(range?.from ?? '', range?.to ?? ''), enabled: false });
-
-  const events = useCallback(
-    async ({ startStr, endStr }: EventSourceFuncInfo) => {
-      const from = startStr.slice(0, 10);
-      const to = endStr.slice(0, 10);
-      // FullCalendar also asks while it renders.
-      await Promise.resolve();
-      setRange({ from, to });
-      const view = await queryClient.fetchQuery(query(from, to));
-      if (view.connected) setConnected(view.connected);
-      return view.entries.filter((entry) => !hidden.includes(entry.source)).map(toEvent);
-    },
-    [queryClient, query, hidden]
-  );
+  const { eventSources, feeds, answers } = useFeedSources(main, calendars, onView, refetch);
+  const mainError = answers[0]?.error;
+  const missing = mainError instanceof ApiError && mainError.status === 404 ? mainError : null;
+  useEffect(() => {
+    if (missing) onMissing?.(messageOf(missing));
+  }, [missing, onMissing]);
 
   const retry = () => {
-    void queryClient.invalidateQueries({ queryKey: [queryKey], refetchType: 'none' });
+    for (const { key } of feeds) {
+      void queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' });
+    }
+    unknown?.retry();
     controller.view?.calendar.refetchEvents();
   };
 
@@ -161,26 +169,45 @@ export function CalendarSurface({
     [onShow]
   );
 
-  const view = shown.isError ? null : shown.data;
-  const problems = shown.isError
-    ? ['Der Kalender konnte nicht geladen werden.']
-    : (view?.unavailable ?? []).map((source) => SOURCES[source].unavailable);
+  // The feed of the page is always the first.
+  const view = answers[0]?.isError ? null : (answers[0]?.data ?? null);
+  const problems = feeds.flatMap(({ project }, index) => {
+    const answer = answers[index];
+    if (answer?.isError) {
+      return [
+        project
+          ? `Der Kalender des Projekts „${project}“ konnte nicht geladen werden.`
+          : 'Der Kalender konnte nicht geladen werden.',
+      ];
+    }
+    return (answer?.data?.unavailable ?? []).map((source) =>
+      project ? `Projekt „${project}“: ${SOURCES[source].unavailable}` : SOURCES[source].unavailable
+    );
+  });
+  if (unknown?.problem) problems.push(unknown.problem);
+  const isPending =
+    !!unknown?.isPending || answers.some((answer) => !answer.data && !answer.isError);
   // „All“ only about exactly what the sidebar lists, and only once it is known what that is.
-  const listed = listedSources(view ?? null, connected);
-  const isAllHidden =
-    connected !== null && [...listed.own, ...listed.external].every((id) => hidden.includes(id));
+  const listed = listedSources(view, connected);
+  const listedKinds = [...listed.own, ...listed.external];
+  const isNoneTicked =
+    !unknown?.isPending &&
+    !unknown?.problem &&
+    calendars.every(
+      ({ kind, isShown }) => !isShown || (kind !== null && !listedKinds.includes(kind))
+    );
+  const isConnectable = calendars.some(({ kind }) => kind === 'google-calendar');
+  const isAllHidden = isNoneTicked && (!isConnectable || connected !== null);
   const hiddenNote = isAllHidden ? 'Alle Kalender sind ausgeblendet.' : '';
   useAnnouncement(hiddenNote);
   // Never „no appointments“ while something is left out: hidden, or not readable.
-  const emptyText = isAllHidden
+  const emptyText = isNoneTicked
     ? ''
-    : view
-      ? view.unavailable.length === 0
+    : isPending
+      ? 'Wird geladen …'
+      : problems.length === 0
         ? 'Keine Termine in diesem Zeitraum'
-        : ''
-      : shown.isError
-        ? ''
-        : 'Wird geladen …';
+        : '';
 
   // The dialog has no trigger of its own that Radix could return the focus to.
   const restoreFocus = (event: Event) => {
@@ -208,7 +235,7 @@ export function CalendarSurface({
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
-        {sidebar({ view: view ?? null, connected, gotoDate: (day) => controller.gotoDate(day) })}
+        {sidebar({ view, connected, gotoDate: (day) => controller.gotoDate(day) })}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {/* The calendar takes what is left; on a very low screen the page scrolls instead. */}
@@ -242,7 +269,9 @@ export function CalendarSurface({
               nowIndicator
               dayMaxEvents
               eventInteractive
-              events={events}
+              eventSources={eventSources}
+              // One slow calendar does not hold back the others.
+              progressiveEventRendering
               eventContent={eventContent}
               eventClick={eventClick}
               datesSet={datesSet}

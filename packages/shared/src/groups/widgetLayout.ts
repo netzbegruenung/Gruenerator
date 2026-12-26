@@ -18,6 +18,8 @@ export interface WidgetAvailability {
   hasAustausch: boolean;
   /** Wiederkehrende Aufträge (nur Web, experimentelle Einstellung). */
   hasRecurring: boolean;
+  /** Kalender-Widget: die Person sieht „Termine“. */
+  hasCalendar: boolean;
 }
 
 /** Namen der Widgets, wie sie im Kopf und in der Auswahl stehen. */
@@ -28,6 +30,7 @@ export const PROJECT_SIDEBAR_CARD_LABELS: Record<ProjectSidebarCard, string> = {
   projektwissen: 'Anweisungen, Kontext, Rezepte',
   gedaechtnis: 'Gedächtnis',
   aufgaben: 'Aufgaben',
+  kalender: 'Kalender',
   chats: 'Chats',
   wiederkehrend: 'Wiederkehrend',
   links: 'Links',
@@ -46,6 +49,7 @@ export const PROJECT_WIDGET_DESCRIPTIONS: Partial<Record<ProjectSidebarCard, str
   austausch: 'Die neuesten Beiträge im Projekt',
   projektwissen: 'Was der Grünerator im Projekt weiß',
   aufgaben: 'Was im Board offen ist',
+  kalender: 'Die nächsten Termine im Projekt',
   chats: 'Die letzten Chats im Projekt',
   wiederkehrend: 'Aufträge, die regelmäßig laufen',
   links: 'Die Links des Projekts',
@@ -98,6 +102,7 @@ export function availableWidgets(a: WidgetAvailability): ProjectSidebarCard[] {
     projektwissen: true,
     gedaechtnis: false,
     aufgaben: a.hasTasks && !a.isSystem,
+    kalender: a.hasCalendar && !a.isSystem,
     chats: a.hasChats,
     wiederkehrend: a.hasRecurring && !a.isSystem,
     links: a.hasLinks,
@@ -227,7 +232,12 @@ export function removeWidget(
 }
 
 /** Diese zeigen auf dem Handy Inhalt; alle anderen sind dort eine Zeile. */
-const MOBILE_SECTIONS: readonly ProjectSidebarCard[] = ['workplace', 'aktivitaet', 'aufgaben'];
+const MOBILE_SECTIONS: readonly ProjectSidebarCard[] = [
+  'workplace',
+  'aktivitaet',
+  'aufgaben',
+  'kalender',
+];
 export const isMobileSection = (card: ProjectSidebarCard): boolean =>
   MOBILE_SECTIONS.includes(card);
 

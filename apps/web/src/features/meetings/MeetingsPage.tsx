@@ -24,11 +24,14 @@ import { ExpensesRow } from './components/ExpensesRow';
 import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
 import { CalendarRow, type CalendarRowProps } from './kalender/CalendarRow';
-import { loadCalendar } from './kalender/loadCalendar';
+import { limited } from './kalender/limited';
+import { loadCalendar, loadProjectCalendar } from './kalender/loadCalendar';
+import { useCalendarProjects } from './kalender/projects';
 import {
   CALENDAR_PATH,
   EXPENSES_PATH,
   MY_CALENDAR_PATH,
+  projectCalendarPath,
   RECENT_PATH,
   RECORDINGS_PATH,
 } from './paths';
@@ -49,16 +52,17 @@ const TABS = [
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
-/** The rows of the tab „Kalender“; it always has at least this one. */
-const CALENDARS: CalendarRowProps[] = [
-  {
-    name: 'Mein Kalender',
-    href: MY_CALENDAR_PATH,
-    badge: null,
-    queryKey: 'calendar',
-    load: loadCalendar,
-  },
-];
+/** The first row of the tab „Kalender“; the projects follow it. */
+const MY_CALENDAR: CalendarRowProps = {
+  name: 'Mein Kalender',
+  href: MY_CALENDAR_PATH,
+  badge: null,
+  queryKey: ['calendar'],
+  load: loadCalendar,
+};
+
+// Every row asks for its next appointment; with many projects, a few at a time.
+const loadProjectRow = limited(3, loadProjectCalendar);
 
 /** What an empty list says. */
 const EMPTY: Record<string, string> = {
@@ -91,13 +95,29 @@ function MeetingsPage() {
   const meetings = useMeetings(search, hasMeetings);
   const polls = usePolls(hasPolls);
   const claims = useAbrechnungen(hasClaims);
+  const projects = useCalendarProjects(isCalendar);
+  const calendars: CalendarRowProps[] = isCalendar
+    ? [
+        MY_CALENDAR,
+        ...projects.listed.map((project) => ({
+          name: project.name,
+          href: projectCalendarPath(project),
+          badge: 'Projekt' as const,
+          queryKey: ['calendar-project', project.id],
+          load: (from: string, to: string) => loadProjectRow(project.id, from, to),
+        })),
+      ]
+    : [];
   const shown = [
     ...(hasMeetings ? [meetings] : []),
     ...(hasPolls ? [polls] : []),
     ...(hasClaims ? [claims] : []),
   ];
   const isPending = shown.some((query) => query.isPending);
-  const failed = shown.filter((query) => query.isError && !query.data);
+  // „Mein Kalender“ does not wait for the projects, but their failure is named.
+  const failed = [...shown, ...(isCalendar ? [projects.query] : [])].filter(
+    (query) => query.isError && !query.data
+  );
 
   const term = search.toLocaleLowerCase('de');
   const found: Entry[] = [
@@ -114,7 +134,7 @@ function MeetingsPage() {
         `${titel} ${state.reise.ziel}`.toLocaleLowerCase('de').includes(term)
       )
       .map((item) => ({ kind: 'claim' as const, item, at: Date.parse(item.createdAt) })),
-    ...(isCalendar ? CALENDARS : [])
+    ...calendars
       .filter(({ name }) => name.toLocaleLowerCase('de').includes(term))
       .map((item) => ({ kind: 'calendar' as const, item, at: 0 })),
   ];

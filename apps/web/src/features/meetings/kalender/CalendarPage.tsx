@@ -1,4 +1,4 @@
-import { isoDaySchema, type CalendarView } from '@gruenerator/contracts';
+import { isoDaySchema, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,
   FloatingPill,
@@ -6,20 +6,34 @@ import {
   PillTitle,
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsBreakpoint } from '@gruenerator/shared/hooks';
-import { Calendar, ConfirmDialogProvider, NewButton, WidgetNote } from '@gruenerator/ui';
+import { extractSlugSuffix } from '@gruenerator/shared/utils';
+import { Calendar, NewButton, WidgetNote } from '@gruenerator/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiArrowLeft } from 'react-icons/fi';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { PiUsersThree } from 'react-icons/pi';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { ActionMenu } from '../../../components/common/ActionMenu';
+import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
-import { CALENDAR_PATH } from '../paths';
-import { useNewEntry } from '../useNewEntry';
+import { isEmbedded } from '../../../utils/platform';
+import { CALENDAR_PATH, RECENT_PATH } from '../paths';
 
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
+import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
-import { berlinDay, loadCalendar } from './loadCalendar';
-import { listedSources, SOURCES } from './sources';
+import { type Feed, type PageCalendar } from './feedSources';
+import { limited } from './limited';
+import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
+import { projectColor, useCalendarProjects } from './projects';
+import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
+
+const MY_FEED: Feed = { key: ['calendar'], load: loadCalendar, project: null };
+
+/**
+ * What „Neu“ offers here: only what adds to a calendar. Appointments, subscriptions and
+ * imports bring their entries; without one there is no button.
+ */
+const CALENDAR_ACTIONS: MenuAction[] = [];
 
 /** What the address calls the views. */
 const VIEW_BY_NAME: Record<string, string> = {
@@ -33,24 +47,66 @@ const VIEW_BY_NAME: Record<string, string> = {
 const toLocalDate = (day: string) => new Date(`${day}T00:00`);
 const toDay = new Intl.DateTimeFormat('en-CA');
 
-function calendarGroups(
-  view: CalendarView | null,
-  known: CalendarView['connected']
-): CalendarGroup[] {
-  const calendar = (source: keyof typeof SOURCES): SidebarCalendar => {
-    const { filterLabel, Icon, color } = SOURCES[source];
-    const isUnreadable = view?.unavailable.includes(source) ?? false;
-    return { id: source, name: filterLabel, Icon, color, isUnreadable };
-  };
-  const { own, external } = listedSources(view, known);
+interface GroupsInput {
+  /** The slug of the project the page is about; null for „Mein Kalender“. */
+  slug: string | null;
+  calendars: PageCalendar[];
+  view: CalendarView | null;
+  connected: CalendarView['connected'];
+  /** The list of projects could not be read. */
+  hasNoProjects: boolean;
+}
+
+function calendarGroups({
+  slug,
+  calendars,
+  view,
+  connected,
+  hasNoProjects,
+}: GroupsInput): CalendarGroup[] {
+  const ofKinds = (kinds: CalendarSource[]): SidebarCalendar[] =>
+    calendars.flatMap(({ id, kind }) => {
+      if (!kind || !kinds.includes(kind)) return [];
+      const { filterLabel, Icon, color } = SOURCES[kind];
+      const isUnreadable = view?.unavailable.includes(kind) ?? false;
+      return [{ id, name: filterLabel, Icon, color, isUnreadable }];
+    });
+  const { own, external } = listedSources(view, connected);
+  if (slug) return [{ label: 'Projektkalender', calendars: ofKinds(own) }];
+
+  const projects = calendars.flatMap(({ id, kind, feed, color }) =>
+    kind
+      ? []
+      : [
+          {
+            id,
+            name: feed.project ?? '',
+            Icon: PiUsersThree,
+            color,
+            isUnreadable: false,
+            isOptIn: true,
+          },
+        ]
+  );
   return [
-    { label: 'Meine Kalender', calendars: own.map(calendar) },
+    { label: 'Meine Kalender', calendars: ofKinds(own) },
+    ...(projects.length > 0 || hasNoProjects
+      ? [
+          {
+            label: 'Projekte',
+            calendars: projects,
+            note: hasNoProjects && (
+              <WidgetNote>Deine Projekte konnten nicht geladen werden.</WidgetNote>
+            ),
+          },
+        ]
+      : []),
     {
       label: 'Verbundene Kalender',
-      calendars: external.map(calendar),
-      note: (view || known) && external.length === 0 && (
+      calendars: ofKinds(external),
+      note: (view || connected) && external.length === 0 && (
         <WidgetNote>
-          {known ? (
+          {connected ? (
             <Link to="/settings/konnektoren" className="text-foreground underline">
               Verbinde deinen Kalender, um auch diese Termine zu sehen.
             </Link>
@@ -63,8 +119,11 @@ function calendarGroups(
   ];
 }
 
-/** „Mein Kalender“ on the whole page, with view and date in the address. */
-function CalendarPage() {
+/**
+ * „Mein Kalender“, or with a slug the calendar of that project, on the whole page, with view
+ * and date in the address.
+ */
+function CalendarPage({ slug }: { slug: string | null }) {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // Read once; afterwards the calendar leads and the address follows.
@@ -86,7 +145,65 @@ function CalendarPage() {
     setMonth(toLocalDate(datum));
     if (ansicht) setShown({ ansicht, datum });
   }, []);
-  const { actions, dialogs } = useNewEntry();
+  const hidden = useCalendarStore((state) => state.hidden);
+  const ticked = useCalendarStore((state) => state.projects);
+  const projects = useCalendarProjects();
+  const [missing, setMissing] = useState<string | null>(null);
+  const inAddress = slug && (extractSlugSuffix(slug) ?? slug);
+  const project = projects.all.find((g) => g.id === slug || g.slug_suffix === inAddress);
+  /** The same for both addresses of a project, and after it is renamed. */
+  const projectKey = project?.slug_suffix ?? inAddress;
+  // The ticked projects wait for each other, never the own calendar for them.
+  const [loadTicked] = useState(() =>
+    limited(3, (id: string, from: string, to: string, signal: AbortSignal) => {
+      // Its range was left while it waited.
+      signal.throwIfAborted();
+      return loadProjectCalendar(id, from, to);
+    })
+  );
+  const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
+
+  const main: Feed = slug
+    ? {
+        key: ['calendar-project', slug],
+        load: (from, to) => loadProjectCalendar(slug, from, to),
+        project: null,
+      }
+    : MY_FEED;
+  const ofKind = (kind: CalendarSource): PageCalendar => {
+    const id = projectKey ? `project:${projectKey}:${kind}` : kind;
+    return { id, feed: main, kind, color: SOURCES[kind].color, isShown: !hidden.includes(id) };
+  };
+  const ofProject = ({ id, name }: (typeof projects.listed)[number]): PageCalendar => ({
+    id,
+    feed: {
+      key: ['calendar-project', id],
+      load: (from, to, { signal }) => loadTicked(id, from, to, signal),
+      project: name,
+    },
+    kind: null,
+    color: projectColor(id),
+    isShown: ticked.includes(id),
+  });
+  // The order of the sidebar: an entry of several calendars shows in the first of them.
+  const calendars = slug
+    ? OWN_SOURCES.map(ofKind)
+    : [
+        ...OWN_SOURCES.map(ofKind),
+        ...projects.listed.map(ofProject),
+        ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),
+      ];
+  const isWaiting = !slug && ticked.length > 0;
+  const unknown = {
+    isPending: isWaiting && projects.query.isPending,
+    problem:
+      isWaiting && projects.query.isError && !projects.query.data
+        ? 'Deine Projekte konnten nicht geladen werden. Ihre Termine fehlen hier.'
+        : null,
+    retry: () => {
+      if (projects.query.isError) void projects.query.refetch();
+    },
+  };
   const isDesktop = useIsBreakpoint('min', 768);
 
   // Only when the calendar moves: on the way to another page this one must not write.
@@ -106,9 +223,16 @@ function CalendarPage() {
     view: CalendarView | null;
     connected: CalendarView['connected'];
     gotoDate: (day: string) => void;
-  }) =>
+  }) => {
+    const groups = calendarGroups({
+      slug,
+      calendars,
+      view,
+      connected,
+      hasNoProjects: projects.query.isError && !projects.query.data,
+    });
     // On a phone there is no room beside the calendar, so only the selection stands above it.
-    isDesktop ? (
+    return isDesktop ? (
       <aside
         aria-label="Kalenderauswahl"
         className="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto"
@@ -128,11 +252,30 @@ function CalendarPage() {
             setShown((current) => current && { ...current, datum });
           }}
         />
-        <CalendarGroups groups={calendarGroups(view, connected)} />
+        <CalendarGroups groups={groups} />
       </aside>
     ) : (
-      <CalendarGroups groups={calendarGroups(view, connected)} isCompact />
+      <CalendarGroups groups={groups} isCompact />
     );
+  };
+
+  if (missing) {
+    return (
+      <div className="grid min-h-dvh place-content-center justify-items-center gap-4 bg-background p-6 text-center">
+        <h1 className="m-0 text-2xl">Kalender</h1>
+        <p className="m-0">{missing}</p>
+        {/* In the app the list is a native screen under this page. */}
+        {!isEmbedded() && (
+          <Link
+            to={RECENT_PATH}
+            className="font-bold text-primary-700 underline dark:text-primary-200"
+          >
+            Zu den Terminen
+          </Link>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-dvh flex-col bg-background px-4 pb-4 max-md:px-2 max-md:pb-2">
@@ -148,36 +291,37 @@ function CalendarPage() {
               >
                 <FiArrowLeft />
               </PillButton>
-              <PillTitle title="Mein Kalender" />
+              <PillTitle title={title} />
             </FloatingPill>
           }
           end={
-            <ActionMenu actions={actions}>
-              {/* On the list it floats over the foot of a phone, where here the calendar is. */}
-              <NewButton className="max-md:static max-md:translate-x-0 max-md:shadow-none" />
-            </ActionMenu>
+            CALENDAR_ACTIONS.length > 0 && (
+              <ActionMenu actions={CALENDAR_ACTIONS}>
+                {/* On the list it floats over the foot of a phone, where here the calendar is. */}
+                <NewButton className="max-md:static max-md:translate-x-0 max-md:shadow-none" />
+              </ActionMenu>
+            )
           }
         />
       </div>
       <CalendarSurface
-        queryKey="calendar"
-        load={loadCalendar}
+        main={main}
+        calendars={calendars}
+        unknown={unknown}
+        onMissing={setMissing}
         initialView={initial.view}
         initialDate={initial.date}
         onShow={onShow}
         sidebar={sidebar}
       />
-      {dialogs}
     </div>
   );
 }
 
 function CalendarRoute() {
-  return (
-    <ConfirmDialogProvider>
-      <CalendarPage />
-    </ConfirmDialogProvider>
-  );
+  const { projekt = null } = useParams();
+  // Another calendar starts afresh.
+  return <CalendarPage key={projekt ?? ''} slug={projekt} />;
 }
 
-export default withAuthRequired(CalendarRoute, { title: 'Mein Kalender' });
+export default withAuthRequired(CalendarRoute, { title: 'Kalender' });

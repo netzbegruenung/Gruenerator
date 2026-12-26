@@ -129,11 +129,11 @@ const SITES_TILE: ToolDef = {
   route: '/(focused)/sites',
 };
 
-/** „Termine“: recordings and Terminumfragen, two of the tabs on web (`/meetings`), admin-only like there. */
+/** „Termine“: calendar, recordings and Terminumfragen, the tabs of web (`/meetings`), admin-only like there. */
 const MEETINGS_TILE: ToolDef = {
   id: 'meetings',
   title: 'Termine',
-  description: 'Aufnahmen & Terminumfragen',
+  description: 'Kalender, Aufnahmen & Umfragen',
   icon: toolIconKey('meetings'),
   route: '/(focused)/meetings',
 };

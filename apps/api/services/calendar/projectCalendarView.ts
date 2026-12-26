@@ -30,7 +30,7 @@ import { listEventEntries } from './events/eventRepository.js';
 
 const log = createLogger('projectCalendar');
 
-async function isInProject(userId: string, groupId: string): Promise<boolean> {
+export async function isInProject(userId: string, groupId: string): Promise<boolean> {
   const rows = await getPostgresInstance().query(
     `SELECT 1 FROM (${activeProjectsSql('$1')}) mine WHERE mine.group_id = $2`,
     [userId, groupId]
@@ -97,5 +97,6 @@ export async function loadProjectCalendarView({
     entries: entries.flatMap((found) => found ?? []).sort(byStart),
     unavailable: calendarSourceSchema.options.filter((source) => failed.includes(source)),
     connected: null,
+    subscriptions: [],
   };
 }

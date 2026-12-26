@@ -8,6 +8,7 @@ const listDecidedPolls = vi.hoisted(() => vi.fn());
 const listEventEntries = vi.hoisted(() => vi.fn());
 const listMyOpenCards = vi.hoisted(() => vi.fn());
 const readConnectedCalendars = vi.hoisted(() => vi.fn());
+const loadSubscriptions = vi.hoisted(() => vi.fn());
 const env = vi.hoisted(() => ({ NANGO_SECRET_KEY: 'secret' as string | undefined }));
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
@@ -18,6 +19,7 @@ vi.mock('../meetings/meetingRepository.js', () => ({
 vi.mock('../schedulePolls/pollRepository.js', () => ({ listDecidedPolls }));
 vi.mock('./events/eventRepository.js', () => ({ listEventEntries }));
 vi.mock('../boards/myOpenCards.js', () => ({ listMyOpenCards }));
+vi.mock('./ics/subscriptions.js', () => ({ loadSubscriptions }));
 vi.mock('../connections/connectedCalendars.js', () => ({ readConnectedCalendars }));
 vi.mock('../../config/env.js', () => ({ env }));
 vi.mock('../../utils/logger.js', () => ({ createLogger: () => log }));
@@ -54,6 +56,7 @@ beforeEach(() => {
   listEventEntries.mockResolvedValue({ entries: [], complete: true });
   listMyOpenCards.mockResolvedValue([]);
   readConnectedCalendars.mockResolvedValue([]);
+  loadSubscriptions.mockResolvedValue({ entries: [], subscriptions: [] });
 });
 
 describe('calendarRangeSchema', () => {
@@ -170,6 +173,16 @@ describe('loadCalendarView', () => {
     });
   });
 
+  it('encodes the card id, which is free text from the board, in its path', async () => {
+    listMyOpenCards.mockResolvedValue([
+      { boardId: 'b1', boardTitle: 'B', cardId: 'a&b\r\nc', title: 't', dueDate: '2027-01-12' },
+    ]);
+    const view = await loadCalendarView({ ...WEEK, external: false });
+    expect(view.entries.find((e) => e.source === 'card')?.path).toBe(
+      '/boards/b1?card=a%26b%0D%0Ac'
+    );
+  });
+
   it('names both providers when Nango is down', async () => {
     readConnectedCalendars.mockRejectedValue(new Error('nango down'));
     const view = await loadCalendarView({ ...WEEK, external: true });
@@ -275,5 +288,24 @@ describe('loadCalendarView', () => {
       return [];
     });
     expect((await loadCalendarView({ ...WEEK, external: false })).unavailable).toEqual(['card']);
+  });
+
+  it('shows subscribed calendars and names one that cannot be read', async () => {
+    const subscription = { id: 's1', name: 'Verein', kind: 'link', status: 'unavailable' };
+    loadSubscriptions.mockResolvedValue({ entries: [], subscriptions: [subscription] });
+    const view = await loadCalendarView({ ...WEEK, external: true });
+    expect(view.unavailable).toEqual(['subscription']);
+    expect(view.subscriptions).toEqual([subscription]);
+    expect(loadSubscriptions).toHaveBeenCalledWith(
+      'u1',
+      new Date('2027-01-10T23:00:00.000Z'),
+      new Date('2027-01-17T23:00:00.000Z')
+    );
+  });
+
+  it('never reads subscriptions when external is false', async () => {
+    const view = await loadCalendarView({ ...WEEK, external: false });
+    expect(loadSubscriptions).not.toHaveBeenCalled();
+    expect(view.subscriptions).toEqual([]);
   });
 });

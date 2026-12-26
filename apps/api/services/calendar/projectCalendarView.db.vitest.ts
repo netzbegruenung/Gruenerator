@@ -228,6 +228,7 @@ describe.skipIf(!url)('project calendar', () => {
       ],
       unavailable: [],
       connected: null,
+      subscriptions: [],
     });
     expect(await view(FRIEND)).toEqual(own);
     expect(readConnectedCalendars).not.toHaveBeenCalled();
@@ -238,7 +239,12 @@ describe.skipIf(!url)('project calendar', () => {
     await poll('other', { group: OTHER });
     await board([{ id: 'c', title: 'other card', due: '2027-01-12' }], { group: OTHER });
 
-    expect(await view(OWNER)).toEqual({ entries: [], unavailable: [], connected: null });
+    expect(await view(OWNER)).toEqual({
+      entries: [],
+      unavailable: [],
+      connected: null,
+      subscriptions: [],
+    });
   });
 
   it('shows the open dated cards of the linked task board only', async () => {
@@ -268,6 +274,7 @@ describe.skipIf(!url)('project calendar', () => {
       ],
       unavailable: [],
       connected: null,
+      subscriptions: [],
     };
     expect(await view(OWNER)).toEqual(expected);
     expect(await view(FRIEND)).toEqual(expected);

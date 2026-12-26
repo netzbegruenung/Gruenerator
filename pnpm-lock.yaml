@@ -542,6 +542,9 @@ importers:
       http-errors:
         specifier: ^2.0.1
         version: 2.0.1
+      ical.js:
+        specifier: 2.2.1
+        version: 2.2.1
       jose:
         specifier: ^6.3.1
         version: 6.3.1
@@ -1859,6 +1862,9 @@ importers:
       jsdom:
         specifier: 31.0.1
         version: 31.0.1(@napi-rs/canvas@1.2.1)(@noble/hashes@2.4.0)
+      msw:
+        specifier: ^3.0.12
+        version: 3.0.12(@types/node@26.6.11)(graphql@16.14.2)(supports-color@11.0.0)(typescript@6.0.3)(vite@8.4.4(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(sass-embedded@1.99.0)(sass@1.108.2)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
       pyodide:
         specifier: ^314.0.8
         version: 314.0.8
@@ -14380,6 +14386,9 @@ packages:
 
   hyphenate-style-name@1.1.0:
     resolution: {integrity: sha512-WDC/ui2VVRrz3jOVi+XtjqkDjiVjTtFaAGiW37k6b+ohyQ5wYDOGkvCZa8+H0nx3gyvv0+BST9xuOgIyGQ00gw==}
+
+  ical.js@2.2.1:
+    resolution: {integrity: sha512-yK/UlPbEs316igb/tjRgbFA8ZV75rCsBJp/hWOatpyaPNlgw0dGDmU+FoicOcwX4xXkeXOkYiOmCqNPFpNPkQg==}
 
   iconv-lite@0.4.24:
     resolution: {integrity: sha512-v3MXnZAcvnywkTUEZomIActle7RXXeedOR31wwl7VlyoXO4Qi9arvSenNQWne1TcRwhCL1HwLI21bEqdpj8/rA==}
@@ -34503,6 +34512,8 @@ snapshots:
 
   hyphenate-style-name@1.1.0:
     optional: true
+
+  ical.js@2.2.1: {}
 
   iconv-lite@0.4.24:
     dependencies:

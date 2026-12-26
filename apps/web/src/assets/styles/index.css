@@ -201,6 +201,13 @@
   --calendar-card: #94671c; /* ochre */
   --calendar-google: #3b70b0; /* blue */
   --calendar-microsoft: #ac5269; /* rose */
+  /* One per project, taken from its id; the name always stands beside it. */
+  --calendar-project-1: #2a7b80; /* teal */
+  --calendar-project-2: #92508f; /* plum */
+  --calendar-project-3: #a5583c; /* rust */
+  --calendar-project-4: #5d6d92; /* slate */
+  --calendar-project-5: #68762c; /* olive */
+  --calendar-project-6: #6263b0; /* indigo */
 }
 
 @theme {
