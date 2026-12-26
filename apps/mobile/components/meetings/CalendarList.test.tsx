@@ -1,0 +1,147 @@
+/* eslint-disable import-x/order -- `@jest/globals` MUST stay the first import:
+   babel-plugin-jest-hoist lifts the `jest.mock` calls above the other requires. */
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { Text } from 'react-native';
+
+import { actionUrlToRoute } from '../../utils/actionUrl';
+
+import { CalendarList } from './CalendarList';
+
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({
+  useRouter: () => ({ push: mockPush }),
+  useFocusEffect: () => {},
+}));
+jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
+jest.mock('@gruenerator/shared/hooks', () => ({ useAuth: () => ({ locale: 'de-DE' }) }));
+
+const ENTRY: CalendarEntry = {
+  id: 'poll:1',
+  source: 'poll',
+  title: 'Vorstandssitzung',
+  allDay: false,
+  start: '2027-01-12T17:00:00.000Z',
+  end: '2027-01-12T19:00:00.000Z',
+  path: '/termine/tok',
+};
+
+const get = jest.fn<(request: unknown) => Promise<unknown>>();
+
+async function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  await render(
+    <QueryClientProvider client={client}>
+      <CalendarList header={<Text>Reiter</Text>} />
+    </QueryClientProvider>
+  );
+}
+
+function answer(over: Partial<CalendarView>) {
+  get.mockResolvedValue({
+    status: 200,
+    body: { entries: [], unavailable: [], connected: [], ...over },
+  });
+}
+
+const EMPTY = 'Keine Termine in den nächsten sechs Wochen.';
+const FAILED = 'Der Kalender konnte nicht geladen werden.';
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  // Only the clock: the queries and `findBy` need real timers.
+  jest.useFakeTimers({
+    doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask'],
+  });
+  jest.setSystemTime(new Date('2027-01-12T08:00:00.000Z'));
+  (getContractsClient as jest.Mock).mockReturnValue({ calendar: { get } });
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+describe('CalendarList', () => {
+  it('asks for six weeks and lists them under their days', async () => {
+    answer({
+      entries: [
+        ENTRY,
+        {
+          ...ENTRY,
+          id: 'card:1',
+          source: 'card',
+          title: 'Antrag',
+          allDay: true,
+          start: '2027-01-13',
+          end: '2027-01-14',
+        },
+      ],
+    });
+    await mount();
+    expect(await screen.findByText('Dienstag, 12. Januar')).toBeTruthy();
+    expect(screen.getByText('Mittwoch, 13. Januar')).toBeTruthy();
+    expect(screen.getByText('Ganztägig · Aufgabe')).toBeTruthy();
+    expect(get).toHaveBeenCalledWith({ query: { from: '2027-01-12', to: '2027-02-23' } });
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  it.each([
+    ['recording', '/meetings/abcd23'],
+    ['poll', '/termine/tok'],
+    ['card', '/boards/b1?card=c1'],
+  ] as const)('opens the %s behind an entry', async (source, path) => {
+    answer({ entries: [{ ...ENTRY, source, path }] });
+    await mount();
+    await fireEvent.press(
+      await screen.findByRole('button', { name: /^Vorstandssitzung, 18:00–20:00, / })
+    );
+    expect(mockPush).toHaveBeenCalledWith(actionUrlToRoute(path));
+  });
+
+  it.each([
+    ['google-calendar', 'Google Kalender'],
+    ['microsoft-calendar', 'Outlook'],
+    ['subscription', 'Kalender'],
+  ])('names the source of a %s entry and opens nothing', async (source, name) => {
+    answer({ entries: [{ ...ENTRY, source: source as CalendarEntry['source'], path: null }] });
+    await mount();
+    expect(await screen.findByLabelText(`Vorstandssitzung, 18:00–20:00, ${name}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Vorstandssitzung/ })).toBeNull();
+  });
+
+  it('names a source it cannot read, and does not call the calendar empty', async () => {
+    answer({ unavailable: ['microsoft-calendar'] });
+    await mount();
+    expect(
+      await screen.findByText('Outlook ist gerade nicht lesbar. Termine von dort fehlen.')
+    ).toBeTruthy();
+    expect(screen.queryByText(EMPTY)).toBeNull();
+    expect(screen.queryByText(FAILED)).toBeNull();
+  });
+
+  it('reads a source it does not know as missing, not as nothing', async () => {
+    answer({ unavailable: ['subscription' as CalendarEntry['source']] });
+    await mount();
+    expect(
+      await screen.findByText('Ein Kalender ist gerade nicht lesbar. Termine von dort fehlen.')
+    ).toBeTruthy();
+  });
+
+  it('says that the calendar could not be loaded, and nothing about it being empty', async () => {
+    get.mockResolvedValue({ status: 500, body: {} });
+    await mount();
+    expect(await screen.findByText(FAILED)).toBeTruthy();
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  it('says that there is nothing coming, without what has ended', async () => {
+    answer({
+      entries: [{ ...ENTRY, start: '2027-01-12T05:00:00.000Z', end: '2027-01-12T06:00:00.000Z' }],
+    });
+    await mount();
+    expect(await screen.findByText(EMPTY)).toBeTruthy();
+    expect(screen.queryByText('Vorstandssitzung')).toBeNull();
+  });
+});
