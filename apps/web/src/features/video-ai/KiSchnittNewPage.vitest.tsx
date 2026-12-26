@@ -101,6 +101,19 @@ describe('KiSchnittNewPage', () => {
     expect(screen.getByText(/Bis zu 10 Videos, zusammen höchstens 15 Minuten/)).toBeInTheDocument();
   });
 
+  it('says that several videos become one reel', async () => {
+    serveList([]);
+    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
+      route: '/studio/ki-schnitt',
+    });
+    const input = () => container.querySelector<HTMLInputElement>('input[type="file"]')!;
+    await user.upload(input(), new File(['x'], 'IMG_1.mp4', { type: 'video/mp4' }));
+    await screen.findByRole('button', { name: 'Schnitt starten' });
+    expect(screen.queryByText(/Aus allen Videos entsteht ein Reel/)).not.toBeInTheDocument();
+    await user.upload(input(), new File(['x'], 'IMG_2.mp4', { type: 'video/mp4' }));
+    expect(await screen.findByText(/Aus allen Videos entsteht ein Reel/)).toBeInTheDocument();
+  });
+
   it.each([
     ['Rohaufnahmen schneiden', 'Schnitt starten', null],
     ['Aus langem Video Clips finden', 'Clips finden', 'highlights'],

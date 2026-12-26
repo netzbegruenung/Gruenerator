@@ -302,13 +302,14 @@ export function assetBox(
   return box;
 }
 
-/** Logo box, top right; `ecke` and `abspann` differ only in when the logo shows. */
-export function logoBox(canvas: { width: number; height: number }): Box {
+/** Logo box, top right; top left when the face it would share the picture with is on the right. */
+export function logoBox(canvas: { width: number; height: number }, face: FaceBox | null): Box {
   const short = Math.min(canvas.width, canvas.height);
   const width = Math.round(short * LOGO_SHARE);
+  const margin = short * LOGO_MARGIN;
   return {
-    left: Math.round(canvas.width - width - short * LOGO_MARGIN),
-    top: Math.round(short * LOGO_MARGIN),
+    left: Math.round(face && face.x + face.w / 2 > 0.5 ? margin : canvas.width - width - margin),
+    top: Math.round(margin),
     width,
     height: Math.round(width * 0.5),
   };
@@ -403,8 +404,9 @@ export async function buildOverlayImages(
         t.to
       );
     } else {
-      const box = logoBox(output);
       const from = o.placement === 'ecke' ? 0 : Math.max(0, total - ABSPANN_SECONDS);
+      // Shown all along it keeps one corner, whoever is in the picture.
+      const box = logoBox(output, o.placement === 'ecke' ? null : faceAt(from));
       try {
         await place(await renderImageBox(logos[timeline.locale], box, 'contain'), box, from, total);
       } catch (error) {

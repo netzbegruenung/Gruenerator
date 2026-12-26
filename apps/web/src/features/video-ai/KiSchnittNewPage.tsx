@@ -433,6 +433,13 @@ function KiSchnittNew() {
             </ul>
           )}
 
+          {videos.length > 1 && (
+            <p className="w-full max-w-[600px] text-sm text-foreground">
+              Aus allen Videos entsteht ein Reel. Am besten nur Aufnahmen zu einem Thema zusammen
+              hochladen.
+            </p>
+          )}
+
           {(files.length > 0 || pending.length > 0) && <KeytermsField {...keyterms.field} />}
 
           {videos.length > 0 && (

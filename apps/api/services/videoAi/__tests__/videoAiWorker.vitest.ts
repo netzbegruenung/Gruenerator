@@ -186,6 +186,7 @@ describe('project name', () => {
           },
         ],
       },
+      validation: { ok: true as const, timeline: { pieces: [], words: [], duration: 0 } },
     })),
   });
 

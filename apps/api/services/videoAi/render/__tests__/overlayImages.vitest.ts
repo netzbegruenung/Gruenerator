@@ -132,7 +132,9 @@ describe('geometry', () => {
   });
 
   it('logo: one box, top right at 30 %', () => {
-    expect(logoBox(OUT)).toEqual({ left: 702, top: 54, width: 324, height: 162 });
+    expect(logoBox(OUT, null)).toEqual({ left: 702, top: 54, width: 324, height: 162 });
+    expect(logoBox(OUT, face({ x: 0.1 })).left).toBe(702);
+    expect(logoBox(OUT, face({ x: 0.6 })).left).toBe(54);
   });
 
   it('fits the font size into the box like the editor', () => {
@@ -249,6 +251,16 @@ describe('buildOverlayImages', () => {
       opts()
     );
     expect(r.overlays[2].y + boxFor('hook', OUT).height).toBe(Math.round(1920 * (0.585 - 0.02)));
+  });
+
+  it('logo: the Abspann leaves the corner to a face on the right, the corner logo stays', async () => {
+    const t = timeline([
+      { kind: 'logo', placement: 'ecke' },
+      { kind: 'logo', placement: 'abspann' },
+    ]);
+    const pieces = t.pieces.map((p) => ({ ...p, faceBox: face({ x: 0.6 }) }));
+    const { overlays } = await buildOverlayImages({ ...t, pieces }, OUT, opts());
+    expect(overlays.map((o) => o.x)).toEqual([702, 54]);
   });
 
   it('logo: corner for the whole video, Abspann in the same box for the last 2.5 s, variant per locale', async () => {
