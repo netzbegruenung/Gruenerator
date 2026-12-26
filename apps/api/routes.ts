@@ -7,6 +7,8 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { env } from './config/env.js';
 import { requireAdminToken } from './middleware/adminTokenMiddleware.js';
+import { requireApiKey } from './middleware/apiKeyMiddleware.js';
+import { apiKeyRateLimit } from './middleware/apiKeyRateLimitMiddleware.js';
 import authMiddleware from './middleware/authMiddleware.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
@@ -190,6 +192,7 @@ import { mountVideoProjectsContractRouter } from './routes/videoProjects/videoPr
 import { mountVideoRenderContractRouter } from './routes/videoRender/videoRenderContractRouter.js';
 import agentSessionRouter from './routes/voice/agentSessionController.js';
 import { mountSpeechContractRouter } from './routes/voice/speechContractRouter.js';
+import { mountPushIngestContractRouter } from './routes/v1/pushIngestContractRouter.js';
 import ttsRouter from './routes/voice/ttsController.js';
 import { mountVoiceContractRouter } from './routes/voice/voiceContractRouter.js';
 import voiceRouter from './routes/voice/voiceController.js';
@@ -602,6 +605,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Auth: per-route Bearer API key middleware (requireApiKey). Rate-limited
   // per-key via apiKeyRateLimit. LV scope enforced inside each handler.
   app.use('/api/v1/notebooks', v1NotebooksRouter);
+  // External push-ingest API (WordPress gruenerator-sync plugin). ts-rest contract
+  // router, so the API-key + rate-limit middleware must be applied at the prefix
+  // before createExpressEndpoints registers the absolute paths on `app`.
+  app.use('/api/v1/push', requireApiKey, apiKeyRateLimit('push'));
+  mountPushIngestContractRouter(app);
   // OpenAI-compatible model access for headless clients with their own agent
   // loop (Excel add-in). Same Bearer-API-key auth, plus a 'chat:completions'
   // scope check and a model allowlist inside the router.

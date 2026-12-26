@@ -112,6 +112,7 @@ export { sitesContract } from './sitesContract.js';
 export { siteBlogContract } from './siteBlogContract.js';
 export { chatbotsContract } from './chatbotsContract.js';
 export { texteContract } from './texteContract.js';
+export { pushIngestContract } from './pushIngestContract.js';
 export { reisekostenContract } from './reisekostenContract.js';
 export { promptsContract } from './promptsContract.js';
 export { skillPromptContract } from './skillPromptContract.js';

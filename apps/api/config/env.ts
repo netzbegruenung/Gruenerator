@@ -509,6 +509,12 @@ const envSchema = z.object({
   GREENPT_DOCLING_INTERVAL_MS: numStr(3_000),
   REMBG_URL: z.string().optional(),
 
+  // How long a single WordPress-plugin push keeps a Landesverband source
+  // "push-active" so the scheduled scraper backs off (see pushIngestion). 26h
+  // means one push/day comfortably covers the daily scrape; if pushes stop, the
+  // scraper auto-resumes within this window.
+  LV_PUSH_FRESHNESS_HOURS: numStr(26),
+
   // ── Hocuspocus / Yjs ──────────────────────────────────────────────────
   HOCUSPOCUS_ENABLED: boolFlag(false),
 
