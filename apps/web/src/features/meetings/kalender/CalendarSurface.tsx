@@ -38,10 +38,13 @@ function eventContent(info: EventDisplayInfo) {
   const isList = view.type.startsWith('list');
   const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
   const project = event.extendedProps.project as string | null;
+  const calendar = event.extendedProps.calendar as string | null;
+  // Where it comes from, in words: the colour alone says that to nobody.
+  const origin = project ?? calendar;
   // A line of its own, so a long title does not cut it off. A short block of the time grid has
   // no room for one, and the list has room beside the title.
   const isShortBlock = view.type.startsWith('timeGrid') && !event.allDay && isShort;
-  const isBelow = !!project && !isList && !isShortBlock;
+  const isBelow = !!origin && !isList && !isShortBlock;
   // Cut with an ellipsis; the whole title stays in the tooltip and for screen readers.
   const title = (
     <div
@@ -50,19 +53,20 @@ function eventContent(info: EventDisplayInfo) {
         'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
         isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
       )}
-      title={project ? `${event.title} · ${project}` : event.title}
+      title={origin ? `${event.title} · ${origin}` : event.title}
     >
       <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
       <span className="sr-only">
         {name}
-        {project && `, Projekt ${project}`}:{' '}
+        {project && `, Projekt ${project}`}
+        {calendar && `, Kalender ${calendar}`}:{' '}
       </span>
       {event.title}
-      {/* The colour of a project is shared by others, so its name is written out. */}
-      {project && !isBelow && (
+      {/* A colour may be shared, so the name is written out. */}
+      {origin && !isBelow && (
         <span aria-hidden className={cn(isList && 'text-muted-foreground')}>
           {' '}
-          · {project}
+          · {origin}
         </span>
       )}
     </div>
@@ -79,7 +83,7 @@ function eventContent(info: EventDisplayInfo) {
             aria-hidden
             className={cn(titleClass, 'overflow-hidden text-ellipsis whitespace-nowrap')}
           >
-            {project}
+            {origin}
           </div>
         </div>
       ) : (

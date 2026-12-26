@@ -195,7 +195,8 @@
  */
 /* The calendars of „Termine“, named after `CALENDAR_COLORS`. One value for both themes: each
    carries white text (4.5:1 or more) and stands out on the light and the dark page (3:1 or
-   more). The name of a calendar or the icon of its kind always stands beside the colour. */
+   more). In the list of calendars the name stands beside the colour; an entry
+   carries the icon of its kind, and the name of its project or subscribed calendar. */
 :root {
   --calendar-red: #c13b32;
   --calendar-orange: #b85a14;

@@ -242,7 +242,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const chooseColor = useCalendarStore((state) => state.chooseColor);
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
-  const [subscriptions, setSubscriptions] = useState<CalendarView['subscriptions']>([]);
+  /** Null until an answer says which there are. */
+  const [subscriptions, setSubscriptions] = useState<CalendarView['subscriptions'] | null>(null);
   const [dialog, setDialog] = useState<PageDialog | null>(null);
   const [revision, setRevision] = useState(0);
   const reload = () => setRevision((current) => current + 1);
@@ -262,7 +263,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       onSuccess: () => {
         // Its menu, which had the focus, goes with it.
         addButton.current?.focus();
-        setSubscriptions((current) => current.filter((other) => other.id !== id));
+        setSubscriptions((current) => current?.filter((other) => other.id !== id) ?? null);
         reload();
       },
       onError: (error) => toast.error(messageOf(error)),
@@ -313,7 +314,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
     : MY_FEED;
   const ofKind = (kind: CalendarSource): PageCalendar => {
     const id = projectKey ? `project:${projectKey}:${kind}` : kind;
-    return { id, feed: main, kind, color: KIND_COLORS[kind], isShown: !hidden.includes(id) };
+    const color = KIND_COLORS[kind] ?? null;
+    return { id, feed: main, kind, color, isShown: !hidden.includes(id) };
   };
   const ofProject = ({ id, name }: (typeof projects.listed)[number]): PageCalendar => ({
     id,
@@ -340,19 +342,29 @@ function CalendarPage({ slug }: { slug: string | null }) {
     : [
         ...OWN_SOURCES.map(ofKind),
         ...projects.listed.map(ofProject),
-        ...subscriptions.map(ofSubscription),
+        ...(subscriptions ?? []).map(ofSubscription),
         ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),
       ];
-  // Projects and subscribed calendars are given a colour; the kinds have theirs.
+  // Projects and subscribed calendars are given a colour; the kinds have theirs. Subscribed
+  // ones after the projects, which stand above them in the sidebar.
   const toPaint = unpainted.filter(
-    ({ id, kind, calendarId, isShown }) => isShown && (!kind || calendarId) && !chosen[id]
+    ({ id, kind, calendarId, isShown }) =>
+      isShown && (!kind || (calendarId && !projects.query.isPending)) && !chosen[id]
   );
+  /** Calendars the page does not list only because it does not know them yet. */
+  const notYetListed = slug
+    ? []
+    : [
+        ...(projects.query.data ? [] : ticked),
+        ...(subscriptions
+          ? []
+          : [...holding, ...Object.keys(chosen)].filter(
+              (id) => id.startsWith('subscription:') && !hidden.includes(id)
+            )),
+      ];
   const taken = [
     ...unpainted.flatMap(({ id, isShown }) => (isShown ? (chosen[id] ?? []) : [])),
-    // Ticked projects the page does not list yet keep theirs.
-    ...(slug ? [] : ticked)
-      .filter((id) => !unpainted.some((calendar) => calendar.id === id))
-      .flatMap((id) => chosen[id] ?? colors[id] ?? []),
+    ...[...new Set(notYetListed)].flatMap((id) => chosen[id] ?? colors[id] ?? []),
   ];
   const given = assignColors(
     toPaint.map(({ id }) => id),
@@ -402,7 +414,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       calendars,
       view,
       connected,
-      subscriptions,
+      subscriptions: subscriptions ?? [],
       hasNoProjects: projects.query.isError && !projects.query.data,
       colorAction: (id, name) => ({
         label: 'Farbe ändern',
@@ -528,10 +540,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
         <RenameCalendarDialog
           subscription={dialog.subscription}
           onRenamed={(name) => {
-            setSubscriptions((current) =>
-              current.map((other) =>
-                other.id === dialog.subscription.id ? { ...other, name } : other
-              )
+            setSubscriptions(
+              (current) =>
+                current?.map((other) =>
+                  other.id === dialog.subscription.id ? { ...other, name } : other
+                ) ?? null
             );
             reload();
           }}

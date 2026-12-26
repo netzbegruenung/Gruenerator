@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
-import { type CalendarColor } from './colors';
+import { CALENDAR_COLORS, type CalendarColor } from './colors';
 
 interface CalendarViewState {
   /** The ids that are switched off, so a calendar that is new shows by itself. */
@@ -21,6 +21,28 @@ interface CalendarViewState {
   chooseColor: (id: string, color: CalendarColor | null) => void;
 }
 
+/** The stored state may be damaged, or written by a newer version: take what can be read. */
+function readable(stored: unknown) {
+  const state = (stored ?? {}) as Record<string, unknown>;
+  const ids = (value: unknown) =>
+    Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : [];
+  const colors = (value: unknown) =>
+    Object.fromEntries(
+      Object.entries(
+        typeof value === 'object' && !Array.isArray(value) ? (value ?? {}) : {}
+      ).filter((entry): entry is [string, CalendarColor] =>
+        (CALENDAR_COLORS as readonly unknown[]).includes(entry[1])
+      )
+    );
+  return {
+    hidden: ids(state.hidden),
+    projects: ids(state.projects),
+    colors: colors(state.colors),
+    holding: ids(state.holding),
+    chosen: colors(state.chosen),
+  };
+}
+
 const toggled = (ids: string[], id: string, isIn: boolean) => {
   const others = ids.filter((other) => other !== id);
   return isIn ? [...others, id] : others;
@@ -28,7 +50,7 @@ const toggled = (ids: string[], id: string, isIn: boolean) => {
 
 export const useCalendarStore = create<CalendarViewState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       hidden: [],
       projects: [],
       colors: {},
@@ -44,18 +66,19 @@ export const useCalendarStore = create<CalendarViewState>()(
           projects: toggled(projects, id, isShown),
           holding: isShown ? holding : toggled(holding, id, false),
         })),
-      keepColors: (given) =>
-        set((state) => {
-          const isNew = Object.entries(given).some(
-            ([id, color]) => state.colors[id] !== color || !state.holding.includes(id)
-          );
-          return isNew
-            ? {
-                colors: { ...state.colors, ...given },
-                holding: [...new Set([...state.holding, ...Object.keys(given)])],
-              }
-            : state;
-        }),
+      keepColors: (given) => {
+        const { colors, holding } = get();
+        const isNew = Object.entries(given).some(
+          ([id, color]) => colors[id] !== color || !holding.includes(id)
+        );
+        // Not through `set` without a change: every one of them writes to storage, and a
+        // tab that is out of date would put back what it has.
+        if (!isNew) return;
+        set({
+          colors: { ...colors, ...given },
+          holding: [...new Set([...holding, ...Object.keys(given)])],
+        });
+      },
       chooseColor: (id, color) =>
         set(({ chosen, holding }) => {
           const { [id]: _, ...others } = chosen;
@@ -69,14 +92,8 @@ export const useCalendarStore = create<CalendarViewState>()(
       name: 'gruenerator-kalender',
       version: 3,
       // Version 1 had only what was switched off, version 2 no colours.
-      migrate: (state) =>
-        ({
-          projects: [],
-          colors: {},
-          holding: [],
-          chosen: {},
-          ...(state as object),
-        }) as CalendarViewState,
+      migrate: (state) => state as CalendarViewState,
+      merge: (stored, current) => ({ ...current, ...readable(stored) }),
     }
   )
 );

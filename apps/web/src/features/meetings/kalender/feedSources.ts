@@ -74,7 +74,12 @@ const entriesOf = ({ kind, calendarId }: PageCalendar, { entries }: CalendarView
       )
     : entries;
 
-function toEvent(entry: CalendarEntry, project: string | null): EventInput {
+function toEvent(
+  entry: CalendarEntry,
+  project: string | null,
+  /** The subscribed calendar the entry is in. */
+  calendar: string | null
+): EventInput {
   const { id, title, start, end, allDay, path } = entry;
   return {
     id,
@@ -83,7 +88,7 @@ function toEvent(entry: CalendarEntry, project: string | null): EventInput {
     end,
     allDay,
     ...(path ? { url: path } : {}),
-    extendedProps: { entry, project },
+    extendedProps: { entry, project, calendar },
   };
 }
 
@@ -172,7 +177,10 @@ export function useFeedSources(
         const ids = new Set(taken.flat().map((entry) => entry.id));
         return entriesOf(calendar, view)
           .filter((entry) => !ids.has(entry.id))
-          .map((entry) => toEvent(entry, feed.project));
+          .map((entry) => {
+            const subscribed = view.subscriptions.find((other) => other.id === entry.calendarId);
+            return toEvent(entry, feed.project, subscribed?.name ?? null);
+          });
       },
     }));
   });

@@ -1,7 +1,7 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor, within } from '@testing-library/react';
-import { HttpResponse } from 'msw';
+import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -106,7 +106,7 @@ beforeEach(() => {
 describe('the colour a calendar is given', () => {
   it('has none before the first tick, then one of its own that it keeps', async () => {
     const { user } = await mount();
-    await screen.findByTitle('Kreistag');
+    await screen.findByTitle('Kreistag · Kreis');
     expect(colorOf('Aachen')).toBeNull();
     const kreis = colorOf('Kreis');
     expect(kreis).not.toBeNull();
@@ -121,7 +121,7 @@ describe('the colour a calendar is given', () => {
     const all = [...fixed, kreis, aachen, bonn];
     expect(new Set(all).size).toBe(all.length);
     expect(paintOf('Treffen Aachen · Aachen')).toBe(aachen);
-    expect(paintOf('Kreistag')).toBe(kreis);
+    expect(paintOf('Kreistag · Kreis')).toBe(kreis);
 
     await user.click(box('Aachen'));
     expect(colorOf('Aachen')).toBe(aachen);
@@ -132,7 +132,7 @@ describe('the colour a calendar is given', () => {
 
   it('loads nothing again when a colour is given', async () => {
     const { user } = await mount();
-    await screen.findByTitle('Kreistag');
+    await screen.findByTitle('Kreistag · Kreis');
     await user.click(box('Aachen'));
     await screen.findByTitle('Treffen Aachen · Aachen');
     await settle();
@@ -162,10 +162,131 @@ describe('the colour a calendar is given', () => {
   });
 });
 
+/** Stores a state as another tab or an older version would have left it. */
+const stored = async (state: object, version = 3) => {
+  localStorage.setItem('gruenerator-kalender', JSON.stringify({ state, version }));
+  await act(async () => void (await useCalendarStore.persist.rehydrate()));
+};
+/** An answer that waits until the test lets it go. */
+const held = () => {
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  return { wait, release: () => release() };
+};
+
+/** Chosen for the kinds, so of the automatic colours only indigo is left over. */
+const ALL_BUT_INDIGO = {
+  recording: 'orange',
+  poll: 'teal',
+  card: 'pink',
+  event: 'olive',
+  'google-calendar': 'red',
+  'microsoft-calendar': 'grey',
+} as const;
+
+describe('keeping the colours', () => {
+  it('writes to storage only when there is a new one', async () => {
+    const { user } = await mount();
+    await screen.findByTitle('Kreistag · Kreis');
+    await user.click(box('Aachen'));
+    await screen.findByTitle('Treffen Aachen · Aachen');
+    await settle();
+    const written = vi.spyOn(Storage.prototype, 'setItem');
+
+    const dialog = await openColors(user, 'Kreis');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await settle();
+
+    expect(written.mock.calls.filter(([key]) => key === 'gruenerator-kalender')).toEqual([]);
+    written.mockRestore();
+  });
+
+  it('frees the colour of a ticked project that no longer exists', async () => {
+    useCalendarStore.setState({
+      projects: ['gone'],
+      holding: ['gone'],
+      colors: { gone: 'indigo' },
+      chosen: ALL_BUT_INDIGO,
+    });
+    await mount();
+    await screen.findByTitle('Kreistag · Kreis');
+
+    expect(colorOf('Kreis')).toBe('indigo');
+  });
+
+  it('leaves a held subscription its colour while the list is still unknown', async () => {
+    const gate = held();
+    server.use(
+      calendarGet(API, async () => {
+        await gate.wait;
+        return HttpResponse.json(view);
+      })
+    );
+    useCalendarStore.setState({
+      holding: ['subscription:id-Kreis'],
+      colors: { 'subscription:id-Kreis': 'indigo' },
+      chosen: ALL_BUT_INDIGO,
+    });
+    const { user } = await mount();
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Aachen' }));
+    expect(colorOf('Aachen')).toBe('orange');
+
+    gate.release();
+    await screen.findByTitle('Kreistag · Kreis');
+    expect(colorOf('Kreis')).toBe('indigo');
+  });
+
+  it('colours in sidebar order also when the subscriptions arrive first', async () => {
+    const gate = held();
+    server.use(
+      http.get('http://localhost/api/auth/groups', async () => {
+        await gate.wait;
+        return HttpResponse.json({ success: true, groups: NAMES.map((name) => project(name)) });
+      })
+    );
+    await stored({ hidden: [], projects: ['id-Bonn', 'id-Aachen'] }, 2);
+    await mount();
+    await screen.findByTitle('Kreistag · Kreis');
+
+    gate.release();
+    await screen.findByTitle('Treffen Bonn · Bonn');
+
+    expect(['Aachen', 'Bonn', 'Kreis'].map(colorOf)).toEqual(['indigo', 'orange', 'teal']);
+  });
+
+  it('drops what it cannot read from storage', async () => {
+    await stored({
+      hidden: 'card',
+      projects: [1, 'id-Aachen'],
+      colors: { 'id-Aachen': 'mauve', 'subscription:id-Kreis': 'teal' },
+      holding: null,
+      chosen: { poll: 'ultraviolet' },
+    });
+    await mount();
+    await screen.findByTitle('Treffen Aachen · Aachen');
+
+    expect(box('Aufgaben')).toBeChecked();
+    expect(box('Aachen')).toBeChecked();
+    expect(colorOf('Aachen')).toBe('indigo');
+    expect(colorOf('Kreis')).toBe('teal');
+    expect(colorOf('Umfragen')).toBe('purple');
+  });
+
+  it('names the subscribed calendar in its entries', async () => {
+    await mount();
+
+    const entry = await screen.findByTitle('Kreistag · Kreis');
+    expect(entry).toHaveTextContent('Abonnierter Kalender, Kalender Kreis: Kreistag');
+    expect(entry).toHaveTextContent('· Kreis');
+  });
+});
+
 describe('the colour a person chooses', () => {
   it('recolours without a request, survives a reload and goes back to automatic', async () => {
     const { user } = await mount();
-    await screen.findByTitle('Kreistag');
+    await screen.findByTitle('Kreistag · Kreis');
     const automatic = colorOf('Kreis');
     await settle();
     const before = calls;
@@ -178,8 +299,8 @@ describe('the colour a person chooses', () => {
     await settle();
     expect(colorOf('Kreis')).toBe('green');
     expect(colorOf('Aufnahmen')).toBe('green');
-    expect(paintOf('Kreistag')).toBe('green');
-    expect(screen.getByTitle('Kreistag')).toBeInTheDocument();
+    expect(paintOf('Kreistag · Kreis')).toBe('green');
+    expect(screen.getByTitle('Kreistag · Kreis')).toBeInTheDocument();
     expect(calls).toBe(before);
 
     const stored = localStorage.getItem('gruenerator-kalender')!;
@@ -191,7 +312,7 @@ describe('the colour a person chooses', () => {
     await user.click(radio(dialog, 'Automatisch'));
     await settle();
     expect(colorOf('Kreis')).toBe(automatic);
-    expect(paintOf('Kreistag')).toBe(automatic);
+    expect(paintOf('Kreistag · Kreis')).toBe(automatic);
     expect(calls).toBe(before);
     await user.keyboard('{Escape}');
 
@@ -202,7 +323,7 @@ describe('the colour a person chooses', () => {
 
   it('shows on a calendar never ticked and is avoided by the automatic one', async () => {
     const { user } = await mount();
-    await screen.findByTitle('Kreistag');
+    await screen.findByTitle('Kreistag · Kreis');
     let dialog = await openColors(user, 'Celle');
     await user.click(radio(dialog, 'Orange'));
     await user.keyboard('{Escape}');
@@ -238,7 +359,7 @@ describe('the colour a person chooses', () => {
 
   it('has no accessibility violations', async () => {
     const { user, container } = await mount();
-    await screen.findByTitle('Kreistag');
+    await screen.findByTitle('Kreistag · Kreis');
     expect(await axe(container)).toHaveNoViolations();
 
     const dialog = await openColors(user, 'Kreis');

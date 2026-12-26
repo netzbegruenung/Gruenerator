@@ -1,3 +1,5 @@
+import { type CalendarSource } from '@gruenerator/contracts';
+
 /**
  * The colours of the calendars, one `--calendar-<name>` token of index.css each. The names are
  * stored, here and later on the server, so they never change.
@@ -37,23 +39,18 @@ export const COLOR_NAMES: Record<CalendarColor, string> = {
 
 export const colorValue = (color: CalendarColor): string => `var(--calendar-${color})`;
 
-/** The kinds of entry have a colour of their own, which nobody else gets by itself. */
-export const KIND_COLORS = {
+/** The kinds of entry have a colour of their own; subscribed calendars are given one each. */
+export const KIND_COLORS: Partial<Record<CalendarSource, CalendarColor>> = {
   recording: 'green',
   poll: 'purple',
   card: 'yellow',
   event: 'brown',
   'google-calendar': 'blue',
   'microsoft-calendar': 'rose',
-  // Each subscribed calendar is given one of the others.
-  subscription: 'teal',
-} as const satisfies Record<string, CalendarColor>;
+};
 
-const RESERVED: CalendarColor[] = ['green', 'purple', 'yellow', 'brown', 'blue', 'rose'];
-/** What is given to projects and subscriptions, neighbours in the list far apart. */
-const AUTOMATIC: CalendarColor[] = (
-  ['indigo', 'orange', 'teal', 'pink', 'olive', 'red', 'grey'] satisfies CalendarColor[]
-).filter((color) => !RESERVED.includes(color));
+/** What is given to projects and subscriptions: none of a kind, neighbours far apart. */
+const AUTOMATIC: CalendarColor[] = ['indigo', 'orange', 'teal', 'pink', 'olive', 'red', 'grey'];
 
 /**
  * A colour for each of the calendars `ids`, the ticked ones in the order of the sidebar.

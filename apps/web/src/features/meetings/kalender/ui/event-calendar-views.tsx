@@ -94,9 +94,8 @@ export function EventCalendarViews({ views: userViews, ...restOptions }: EventCa
 
       blockEventClass={(info) =>
         cn(
-          'group relative border-transparent print:border-(--fc-event-color) bg-(--fc-event-color) hover:bg-[color-mix(in_oklab,var(--fc-event-color)_92%,var(--fc-event-contrast-color))] print:bg-white',
-          info.isInteractive &&
-            'active:bg-[color-mix(in_oklab,var(--fc-event-color)_85%,var(--fc-event-contrast-color))]',
+          'group relative border-transparent print:border-(--fc-event-color) bg-(--fc-event-color) hover:bg-[color-mix(in_oklab,var(--fc-event-color)_92%,black)] print:bg-white',
+          info.isInteractive && 'active:bg-[color-mix(in_oklab,var(--fc-event-color)_85%,black)]',
           !info.isSelected && info.isDragging && 'opacity-75'
         )
       }
