@@ -57,6 +57,17 @@ Single workspace: `pnpm --filter @gruenerator/api test`, `pnpm --filter @gruener
 - **MCP server** (`https://mcp.gruenerator.eu`) — läuft in `apps/api` (`routes/mcp-server/`), siehe `docs/CLAUDE-mcp.md`.
 - **`services/nlp`** — FastAPI + spaCy, außerhalb des pnpm-Workspace: `pnpm test` erfasst es nicht, die Tests laufen mit `pytest`.
 
+### Produkte: Grünerator und Greendesk
+
+**Ein Repo, zwei Produkte.** „Greendesk“ ist der Grünerator ohne Parteibezug, für NGOs und Verbände (Chat, Dokumente, Tabellen, Boards, Projekte, Notebooks; noch nicht: Sharepics, Präsentationen, Sprache, Konnektoren, Cloud, KI-Spalten in Boards; eine gemeinsame Instanz, in der sich alle selbst anmelden). Was ein Produkt ausliefert, steht an genau einer Stelle: `packages/shared/src/products/index.ts`. Jede Instanz (`shared/instances`) gehört zu einem Produkt.
+
+- **Freigabelisten, keine Sperrlisten.** `null` heißt „keine Einschränkung“ (Grünerator), Greendesk nennt jeden API-Präfix, Webpfad, Job, Intent und jedes Chat-Werkzeug, das es führt. Neues ist dort also erst einmal nicht da. Wer es dort haben will, trägt es ein.
+- **Gelesen** wird das Produkt über `CURRENT_PRODUCT` (`apps/api/config/product.ts` aus `PRODUCT`, `apps/web/src/config/product.ts` aus der Instanz), im Chat-Paket über `lib/instanceState.ts`. Verzweigt wird nach Eigenschaft (`partyMembership`, `publicContent`, `metered`), nicht nach der Produkt-Id.
+- **Neuer Prompt oder Text, den Greendesk erreicht:** kein Parteibezug ohne Zweig auf `partyMembership`; `services/chat/partyFree.vitest.ts` durchsucht die Prompts, neue dort eintragen. Den Namen dekliniert `services/chat/assistantName.ts`.
+- **Neue KI-Tür:** `meterAi(<pfad>)` in `routes.ts`, sonst zählt sie nicht aufs Tageskontingent.
+- **Fremde sehen einander nicht** (`publicContent: false`): Regeln und bekannte Grenzen in `docs/greendesk-sichtbarkeit.md`, Test `strangers.db.vitest.ts`. Konten verknüpft Greendesk nur bei bestätigter E-Mail-Adresse.
+- **Rolle und Rezepte** liegen unter `apps/api/content/greendesk` (nicht parteiintern, dürfen ins Repo). Lokal starten: `docs/greendesk-lokal.md`, immer mit eigener Datenbank und eigenem Qdrant.
+
 ### Page Layout Modes
 
 `layoutMode` in `routes.ts` (type `LayoutMode` in `PageLayout.tsx`): `default` (full header + `mt-lg`), `fullscreen` (header + `pt-12` + `h-dvh`), `immersive` (no header, `h-dvh`), `sidebarOnly` (SidebarToggle only), `rail` (app rail without the floating mobile toggle; the page brings its own back/menu control), `noChrome` (bare content).

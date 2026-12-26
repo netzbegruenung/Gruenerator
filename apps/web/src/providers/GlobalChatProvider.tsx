@@ -3,6 +3,7 @@ import {
   TooltipProvider,
   preloadChatRuntime,
   requestThreadListReload,
+  setMentionInstance,
   type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
@@ -14,6 +15,7 @@ import {
   type SharepicQuickEditBody,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient, type UnauthorizedInfo } from '@gruenerator/shared/api';
+import { isAllowed } from '@gruenerator/shared/products';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Suspense,
@@ -28,6 +30,8 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
+import { CURRENT_INSTANCE } from '../config/instance';
+import { CURRENT_PRODUCT } from '../config/product';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
 import {
   ChatPdfLetterheadExportHost,
@@ -54,6 +58,11 @@ import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
+
+// Tells the chat package which instance (and product) it runs as: @-mentions,
+// texts, dictation. At module scope and here, not on the chat page: the instance is
+// fixed for the lifetime of the bundle, and the runtime starts before that page.
+setMentionInstance(CURRENT_INSTANCE);
 
 const ArtifactShareBridge = lazy(() =>
   import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))
@@ -304,8 +313,10 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         void import('../features/chat/artifactLink').then((m) => m.announceCanvasCopy(newCanvasId)),
       // Deferred past the plus menu's close, like the sidebar's settings rows:
       // closing menu and opening dialog would fight over Radix's focus lock.
-      onOpenConnectorSettings: () =>
-        setTimeout(() => useSettingsDialogStore.getState().openSettings('konnektoren'), 0),
+      ...(isAllowed(CURRENT_PRODUCT.settingsTabs, 'konnektoren') && {
+        onOpenConnectorSettings: () =>
+          setTimeout(() => useSettingsDialogStore.getState().openSettings('konnektoren'), 0),
+      }),
       // The memory review („Von selbst merken") only runs for a client that
       // names itself as web — the one with memory management (Einstellungen →
       // Erinnerungen) to review or delete what it keeps.

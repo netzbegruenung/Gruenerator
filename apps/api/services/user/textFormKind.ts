@@ -23,16 +23,17 @@ import {
   type TextFormKind,
   type TextFormType,
 } from '@gruenerator/contracts';
-import { canonicalSkillMention, hasSystemRecipe, SKILLS } from '@gruenerator/shared/agents';
+import { canonicalSkillMention, hasSystemRecipe } from '@gruenerator/shared/agents';
 
 import { checkRecipeOverride } from '../../routes/userTextForms/recipeOverrideAccess.js';
+import { PRODUCT_SKILLS } from '../skills/productSkills.js';
 
 export type TextFormKindVerdict =
   | { ok: true; kind: TextFormKind; textType: TextFormType | null; mention: string }
   | { ok: false; status: 400 | 403 | 409; message: string };
 
 /** Alle Mentions, die einem mitgelieferten Systemrezept gehören. */
-const SKILL_MENTIONS = new Set<string>(SKILLS.map((s) => s.mention));
+const SKILL_MENTIONS = new Set<string>(PRODUCT_SKILLS.map((s) => s.mention));
 /** Die vier Textyp-Schlüssel aus `textFormTypeSchema`. */
 const PRESET_TYPES = new Set<string>(textFormTypeSchema.options);
 

@@ -39,6 +39,7 @@ import { lastUserText } from '../../../agents/langgraph/ChatGraph/nodes/classifi
 import { looksLikeRecurringOrder } from '../../../agents/langgraph/ChatGraph/nodes/classifierSignals.js';
 import { forbidsNewResearch } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { env } from '../../../config/env.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { isBrowserAgentConfigured } from '../../../services/browserAgent/runToken.js';
 import { buildProductKnowledgeBlock } from '../../../services/chat/productKnowledge.js';
 import { crawlAndDistill } from '../../../services/search/index.js';
@@ -1115,9 +1116,11 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     // carries it, and the connected-servers read runs only on MCP questions.
     if (state.enabledTools?.['product_knowledge'] !== false) {
       tools.product_knowledge = tool({
-        description: `Beantwortet Fragen über den Grünerator selbst: verfügbare Grüneratoren (Assistenten), Werkzeuge, eigene Begriffe (Modellstufen Klein/Mittel/Ultra/Panda, Explainable, Podcast, Öko-Modus, Marktplatz, Papierkorb, Konto, App …), MCP-Server/Anbindungen und durchsuchbare Wissenssammlungen.
+        description: CURRENT_PRODUCT.partyMembership
+          ? `Beantwortet Fragen über den Grünerator selbst: verfügbare Grüneratoren (Assistenten), Werkzeuge, eigene Begriffe (Modellstufen Klein/Mittel/Ultra/Panda, Explainable, Podcast, Öko-Modus, Marktplatz, Papierkorb, Konto, App …), MCP-Server/Anbindungen und durchsuchbare Wissenssammlungen.
 
-NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grünerators gefragt wird ("was kannst du", "was ist Panda", "welche MCP-Server kennst du"). Schritt-für-Schritt-Anleitungen zur Bedienung ("wie erstelle ich ein Sharepic", "wo finde ich …") liefert gruenerator_docs_search. NICHT für politische Inhalte oder Recherche — und NICHT für die persönlichen Wolke-/Nextcloud-, OneDrive- oder Google-Drive-Verbindungen oder -Dateien der Person: welche Ablagen verbunden sind, beantwortet 'cloud_files' (list_connections).`,
+NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grünerators gefragt wird ("was kannst du", "was ist Panda", "welche MCP-Server kennst du"). Schritt-für-Schritt-Anleitungen zur Bedienung ("wie erstelle ich ein Sharepic", "wo finde ich …") liefert gruenerator_docs_search. NICHT für politische Inhalte oder Recherche — und NICHT für die persönlichen Wolke-/Nextcloud-, OneDrive- oder Google-Drive-Verbindungen oder -Dateien der Person: welche Ablagen verbunden sind, beantwortet 'cloud_files' (list_connections).`
+          : `Beantwortet Fragen über ${CURRENT_PRODUCT.name} selbst: Funktionen, Werkzeuge und Begriffe. NUTZE WENN nach Funktionen oder Fähigkeiten gefragt wird ("was kannst du", "wie erstelle ich ein Dokument"). NICHT für inhaltliche Fragen oder Recherche.`,
         inputSchema: z.object({
           topic: z
             .string()
@@ -1612,20 +1615,23 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // das Sharepic, und das Modell meldete die Präsentation als erstellt (#5957).
     // Grenze: Sobald ein Artefakt steht, nimmt `forceFinish` alle Werkzeuge weg; beide
     // entstehen nur, wenn das Modell sie im selben Schritt ruft.
-    if (
-      loop.req &&
-      !editorSurface &&
-      state.compoundGenerationKind !== 'presentation' &&
-      state.enabledTools?.create_presentation !== false
-    ) {
-      tools.create_presentation = artifactTool('presentation', {
-        sse,
-        state,
-        req: loop.req,
-        threadId: loop.threadId ?? null,
-        sourceRegistry,
-        researchBanned,
-      });
+    // Ein Produkt mit eigener Werkzeugliste führt keine Präsentationen; dort hängen
+    // so seine drei Erstell-Werkzeuge: „Lege ein Board an“ trägt kein erkanntes Verb.
+    if (loop.req && !editorSurface) {
+      const kinds: readonly ArtifactKindId[] =
+        CURRENT_PRODUCT.chatTools === null ? ['presentation'] : ['document', 'sheet', 'board'];
+      for (const kind of kinds) {
+        const { loopToolName } = artifactKind(kind);
+        if (tools[loopToolName] || state.enabledTools?.[loopToolName] === false) continue;
+        tools[loopToolName] = artifactTool(kind, {
+          sse,
+          state,
+          req: loop.req,
+          threadId: loop.threadId ?? null,
+          sourceRegistry,
+          researchBanned,
+        });
+      }
     }
   }
 

@@ -81,6 +81,9 @@ ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
 ENV VITE_APP_ENV=$VITE_APP_ENV
 ENV VITE_MAINTENANCE_MODE=$VITE_MAINTENANCE_MODE
 ENV VITE_SENTRY_DSN=$VITE_SENTRY_DSN
+# Unset for the Grünerator, which resolves its instance from the host name;
+# `greendesk` for the Greendesk image. No ENV line: an empty value is not unset.
+ARG VITE_INSTANCE_ID
 
 # Build the frontend
 RUN pnpm --filter @gruenerator/web build
@@ -451,8 +454,11 @@ RUN ls -la /usr/share/nginx/html/
 # The sub_filter rules above match the BUILT index.html as plain text. Vite
 # rewrites that file (it resolves asset URLs and strips attributes), so a rule
 # that no longer matches would silently bring back relative preview URLs and a
-# canonical link of "/". Fail the image build instead.
-RUN for needle in 'content="/og-image.png"' 'property="og:url" content="/"' \
+# canonical link of "/". Fail the image build instead. Greendesk ships its own
+# small shell (greendesk.html), noindex and without preview tags.
+ARG VITE_INSTANCE_ID
+RUN case "$VITE_INSTANCE_ID" in greendesk*) exit 0 ;; esac; \
+    for needle in 'content="/og-image.png"' 'property="og:url" content="/"' \
         'name="twitter:url" content="/"' 'rel="canonical" href="/"' '"url": "/"'; do \
         grep -qF "$needle" /usr/share/nginx/html/index.html \
             || { echo "index.html lost the sub_filter target: $needle"; exit 1; }; \

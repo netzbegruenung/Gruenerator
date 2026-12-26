@@ -21,6 +21,7 @@
 import { docsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { aiObject } from '../../services/ai/generate.js';
 import { viaLaxParser, withContent } from '../../services/ai/structuredParsing.js';
@@ -362,7 +363,12 @@ export const docsContractRouter = s.router(docsContract, {
         type: 'user' as const,
         user_id: profile.id,
         display_name: profile.display_name,
-        email: profile.email,
+        // Without public content a reader may be from another organisation:
+        // only the document's creator sees other people's addresses.
+        email:
+          CURRENT_PRODUCT.publicContent || document.created_by === userId || profile.id === userId
+            ? profile.email
+            : null,
         avatar_url: profile.avatar_url,
         avatar_robot_id: profile.avatar_robot_id,
         permission_level: permissions[profile.id].level,

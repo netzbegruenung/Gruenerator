@@ -32,6 +32,8 @@ import {
   type PDFRef,
 } from '@cantoo/pdf-lib';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
+
 /** Standard structure types (PDF 32000-1, 14.8.4) — no RoleMap needed. */
 export type StructTag =
   | 'Document'
@@ -282,7 +284,7 @@ export class PdfTagger {
         xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">
       <dc:title><rdf:Alt><rdf:li xml:lang="x-default">${esc(this.opts.title)}</rdf:li></rdf:Alt></dc:title>
       <dc:language><rdf:Bag><rdf:li>${esc(this.opts.language)}</rdf:li></rdf:Bag></dc:language>
-      <xmp:CreatorTool>Grünerator</xmp:CreatorTool>
+      <xmp:CreatorTool>${CURRENT_PRODUCT.name}</xmp:CreatorTool>
       <pdfuaid:part>1</pdfuaid:part>
     </rdf:Description>
   </rdf:RDF>

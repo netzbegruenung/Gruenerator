@@ -9,6 +9,7 @@ import {
 
 import { COLLECTION_MAP } from './collectionMap.js';
 import { CURRENT_INSTANCE } from './instance.js';
+import { CURRENT_PRODUCT } from './product.js';
 import { getSystemCollectionConfig } from './systemCollectionsConfig.js';
 
 /**
@@ -38,7 +39,7 @@ export const DISABLED_NOTEBOOK_IDS: ReadonlySet<string> = new Set<string>([
  * Maps notebook IDs to their corresponding search collection keys.
  * Collection keys match the keys in directSearch.ts COLLECTION_MAP.
  */
-export const NOTEBOOK_COLLECTION_MAP: Record<string, string[]> = {
+const PARTY_NOTEBOOK_COLLECTIONS: Record<string, string[]> = {
   'gruenerator-notebook': [
     'deutschland',
     'bundestagsfraktion',
@@ -74,6 +75,10 @@ export const NOTEBOOK_COLLECTION_MAP: Record<string, string[]> = {
   'gruenblog-notebook': ['gruenblog'],
   'ricarda-lang-notebook': ['ricarda-lang-tweets'],
 };
+
+/** Empty for a product without system collections: no system notebook exists there. */
+export const NOTEBOOK_COLLECTION_MAP: Record<string, string[]> =
+  CURRENT_PRODUCT.systemCollections === 'all' ? PARTY_NOTEBOOK_COLLECTIONS : {};
 
 export function resolveNotebookCollections(notebookIds: string[]): string[] {
   const collections = new Set<string>();

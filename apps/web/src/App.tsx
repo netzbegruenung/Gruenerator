@@ -25,6 +25,7 @@ import { shouldRetryQuery } from './components/utils/queryRetry';
 import ScrollToTop from './components/utils/ScrollToTop';
 import { toastApiError } from './components/utils/toastError';
 import { useCanSeeAdminTools } from './config/adminToolsGate';
+import { CURRENT_PRODUCT, servesPath } from './config/product';
 import { routes } from './config/routes';
 import { seedRestoredSession } from './features/auth/restoredSession';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
@@ -150,7 +151,7 @@ const RouteLogger = () => {
 /** A running recording and what belongs to it. In the app also signed out: somebody has to be able to stop. */
 const Meetings = () => {
   const canRecord = useCanSeeAdminTools();
-  if ((!canRecord && !isDesktopApp()) || isInlineEmbed()) return null;
+  if (!servesPath('/meetings') || (!canRecord && !isDesktopApp()) || isInlineEmbed()) return null;
   return (
     <Suspense fallback={null}>
       <MeetingsHost />
@@ -160,13 +161,14 @@ const Meetings = () => {
 
 // WCAG 2.4.2: titles come from the route registry. A title a page set itself
 // (useDocumentTitle) is left alone: we only overwrite what we wrote last.
-const DEFAULT_TITLE = 'Grünerator - Grüne KI';
+const DEFAULT_TITLE =
+  CURRENT_PRODUCT.id === 'gruenerator' ? 'Grünerator - Grüne KI' : CURRENT_PRODUCT.name;
 const RouteTitle = () => {
   const { pathname } = useLocation();
   const applied = useRef<string | null>(null);
   useEffect(() => {
     const match = routes.find((r) => r.path !== '*' && matchPath(r.path, pathname));
-    const next = match?.title ? `${match.title} – Grünerator` : DEFAULT_TITLE;
+    const next = match?.title ? `${match.title} – ${CURRENT_PRODUCT.name}` : DEFAULT_TITLE;
     if (applied.current === null || document.title === applied.current) {
       document.title = next;
       applied.current = next;

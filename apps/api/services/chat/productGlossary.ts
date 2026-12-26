@@ -21,6 +21,8 @@
 
 import { MODEL_OPTIONS } from '@gruenerator/core';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
+
 interface GlossaryEntry {
   readonly id: string;
   /** Shown in the loop's vocabulary line. */
@@ -237,6 +239,8 @@ export function matchGlossary(text: string): (typeof PRODUCT_GLOSSARY)[number][]
  * term up. No call is forced.
  */
 export function buildGlossaryVocabularyNote(): string {
+  // The glossary describes the Grünerator; another product has no terms here.
+  if (!CURRENT_PRODUCT.partyMembership) return '';
   return `
 
 ## GRÜNERATOR-BEGRIFFE
@@ -253,7 +257,7 @@ Diese Wörter bezeichnen Funktionen des Grünerators: ${PRODUCT_GLOSSARY.map((e)
  * answered „Konto löschen" and „Öko-Modus" from priors without calling a tool.
  */
 export function buildGlossaryDefinitionsNote(text: string): string {
-  const named = matchGlossary(text);
+  const named = CURRENT_PRODUCT.partyMembership ? matchGlossary(text) : [];
   if (named.length === 0) return '';
   return `
 

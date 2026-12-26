@@ -86,6 +86,7 @@ import { useBeforeUnload, useNavigate, useParams, useSearchParams } from 'react-
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { HAS_VOICE, productPath } from '../../config/product';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
@@ -221,7 +222,7 @@ function EditorFAB({
 
 function EditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/workplace');
+  const handleBack = useHostAwareBack(productPath('/workplace'));
   const [searchParams, setSearchParams] = useSearchParams();
   // The chat panel's docked preview iframe (ArtifactPanel). Distinct from
   // `isEmbedded()` in utils/platform, which is the mobile WebView host and
@@ -955,7 +956,7 @@ function EditorContent() {
       {isEditable && editor && nativeDictation && (
         <DictationPill dictating={nativeDictation.listening} onToggle={nativeDictation.toggle} />
       )}
-      {isEditable && editor && !nativeDictation && !hasNativeHost() && (
+      {HAS_VOICE && isEditable && editor && !nativeDictation && !hasNativeHost() && (
         <BrowserDictationPill editor={editor} />
       )}
       {!isGuest && canEdit && (

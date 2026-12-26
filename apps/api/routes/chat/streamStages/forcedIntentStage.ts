@@ -19,8 +19,11 @@ import {
   skillForMention,
   type ChatIntentId,
 } from '@gruenerator/shared/chat-intents';
+import { isAllowed } from '@gruenerator/shared/products';
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { createLogger } from '../../../utils/logger.js';
+import { artifactKind } from '../services/artifactKindRegistry.js';
 import { extractCompoundTopic } from '../services/compoundTopicExtractor.js';
 import { loadLastGeneratedImage } from '../services/lastGeneratedImage.js';
 import { resolveReferentialQuery } from '../services/referentialTopic.js';
@@ -294,6 +297,7 @@ export async function runForcedIntentStage({
     if (!matched) continue;
     if (!isIntentAllowedForLocale(route.localeIntent ?? route.intent, initialState.userLocale))
       continue;
+    if (!isAllowed(CURRENT_PRODUCT.chatIntents, route.intent)) continue;
     classifiedState.intent = route.intent;
     // Was die Person GEWÄHLT hat — `intent` allein sagt das nicht, ein Verdikt
     // des Klassifikators sieht dort genauso aus. Der Loop nennt damit seinen
@@ -337,7 +341,9 @@ export async function runForcedIntentStage({
   // nachgefüllt (die Erstellrouten lesen den Text selbst).
   for (const token of forcedTools ?? []) {
     const kind = artifactKindForCreateToken(token);
-    if (kind) classifiedState.mentionPinnedArtifactKind = kind;
+    if (kind && isAllowed(CURRENT_PRODUCT.chatTools, artifactKind(kind).loopToolName)) {
+      classifiedState.mentionPinnedArtifactKind = kind;
+    }
   }
 
   // @deepresearch — a VARIANT of `research`, routed like one, but the only
@@ -383,7 +389,9 @@ export async function runForcedIntentStage({
         ? (['research', 'web', 'search', 'sharepic', 'image', 'image_edit', 'summary'] as const)
         : (['sharepic', 'image', 'image_edit', 'summary', 'research', 'web', 'search'] as const);
 
-    const forced = TOOL_PRIORITY.find((t) => forcedTools.includes(t));
+    const forced = TOOL_PRIORITY.find(
+      (t) => forcedTools.includes(t) && isAllowed(CURRENT_PRODUCT.chatIntents, t)
+    );
     if (forced && !universalEditForced) {
       // The merged "Recherche" tool (identifier 'research', alias
       // 'websearch') forces *search-class* without pinning a depth: keep the

@@ -21,6 +21,7 @@ import { PiSortAscending, PiStorefront } from 'react-icons/pi';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ListHeader } from '../../../components/common/ListHeader';
+import { CURRENT_PRODUCT, servesPath } from '../../../config/product';
 import { useItemUsage } from '../../usage/useItemUsage';
 import { type useGroups } from '../hooks/useGroups';
 
@@ -202,7 +203,7 @@ export function ProjekteOverview({
         tools={
           current === PROJECTS && active.length > 1 ? (
             <SortMenu sort={sort} onSort={setSort} />
-          ) : current === NOTEBOOKS ? (
+          ) : current === NOTEBOOKS && servesPath('/marktplatz') ? (
             <Button
               asChild
               variant="ghost"
@@ -263,11 +264,13 @@ export function ProjekteOverview({
               </EntryList>
             </details>
           )}
-          <PublicGroupsSection
-            search={search}
-            onSuccessMessage={onSuccessMessage}
-            onErrorMessage={onErrorMessage}
-          />
+          {CURRENT_PRODUCT.publicContent && (
+            <PublicGroupsSection
+              search={search}
+              onSuccessMessage={onSuccessMessage}
+              onErrorMessage={onErrorMessage}
+            />
+          )}
         </>
       )}
       {current === NOTEBOOKS && <NotebooksTab search={search} />}

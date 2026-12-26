@@ -18,6 +18,7 @@ import {
 
 import { getIcon } from '../../config/icons';
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { CURRENT_PRODUCT, servesPath } from '../../config/product';
 
 import type { IconType } from '../../config/icons';
 import type { ToolSearchId } from '../../config/toolRegistry';
@@ -328,6 +329,9 @@ export function getToolCatalog(): ToolCatalogEntry[] {
   return CATALOG.filter(
     (entry) =>
       isChannelVisibleIn(entry.channel, CURRENT_INSTANCE) &&
-      isToolOfferedIn(entry.id, CURRENT_INSTANCE)
+      isToolOfferedIn(entry.id, CURRENT_INSTANCE) &&
+      servesPath(entry.path) &&
+      // Served path (`/chat`), but the product's chat cannot draw pictures.
+      (CURRENT_PRODUCT.chatTools === null || entry.id !== 'tool-imagine')
   );
 }

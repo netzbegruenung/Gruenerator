@@ -281,6 +281,10 @@ export async function executeDirectSearch(params: {
   }
 
   const resolved = mapping || COLLECTION_MAP.deutschland;
+  // A product without system collections has no `deutschland` to fall back to.
+  if (!resolved) {
+    return { collection, query, searchMode, resultsCount: 0, results: [] };
+  }
   const { systemId } = resolved;
   const searchTarget =
     'remoteSource' in resolved

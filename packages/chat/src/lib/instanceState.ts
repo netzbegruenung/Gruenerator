@@ -13,7 +13,8 @@
  * would close an import cycle, and the one that closed it left `agentsList`
  * undefined at module-init time.
  */
-import { DEFAULT_INSTANCE_ID, type InstanceId } from '@gruenerator/shared/instances';
+import { DEFAULT_INSTANCE_ID, getInstance, type InstanceId } from '@gruenerator/shared/instances';
+import { getProduct, isAllowed } from '@gruenerator/shared/products';
 
 let mentionInstance: InstanceId = DEFAULT_INSTANCE_ID;
 
@@ -23,4 +24,28 @@ export function setMentionInstance(instanceId: InstanceId): void {
 
 export function getMentionInstance(): InstanceId {
   return mentionInstance;
+}
+
+function currentProduct() {
+  return getProduct(getInstance(mentionInstance).product);
+}
+
+export function getProductName(): string {
+  return currentProduct().name;
+}
+
+/** Accessible name of the message field. */
+export function getMessageInputLabel(): string {
+  const product = currentProduct();
+  return `Nachricht an ${product.id === 'gruenerator' ? 'den Grünerator' : product.name}`;
+}
+
+/** Dictation and reading aloud need the voice API, which not every product serves. */
+export function hasVoiceApi(): boolean {
+  return isAllowed(currentProduct().apiPrefixes, '/api/voice');
+}
+
+/** Whether files can come from a connected cloud. */
+export function hasCloudFiles(): boolean {
+  return isAllowed(currentProduct().apiPrefixes, '/api/nextcloud');
 }

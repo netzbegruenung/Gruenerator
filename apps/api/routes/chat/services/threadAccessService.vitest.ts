@@ -85,9 +85,9 @@ describe('getThreadAccessLevel — owner path', () => {
     const result = await getThreadAccessLevel(THREAD_ID, USER_ID);
 
     expect(result).toBe('owner');
-    // Direct-access query was called with (threadId, userId).
+    // Direct-access query was called with (threadId, userId, publicContent).
     const firstCall = queryMock.mock.calls[0];
-    expect(firstCall?.[1]).toEqual([THREAD_ID, USER_ID]);
+    expect(firstCall?.[1]).toEqual([THREAD_ID, USER_ID, true]);
     // Group query NOT called because direct access short-circuited.
     expect(queryMock).toHaveBeenCalledTimes(1);
   });

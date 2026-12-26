@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 import { PiMinusCircle, PiPencilSimple, PiShareNetwork } from 'react-icons/pi';
 
 import { EntryRow } from '../../../components/common/EntryRow';
+import { servesPath } from '../../../config/product';
 import { useMarketCards } from '../../agentura/hooks/useMarketCards';
 import { useMyRecipes } from '../../agentura/hooks/useMyRecipes';
 import { sortBy, type MarketItem } from '../../agentura/lib/marketItems';
@@ -44,7 +45,12 @@ function RecipeRow({
   ].filter(Boolean);
   return (
     <EntryRow
-      href={`/agentura/rezept/${encodeURIComponent(entry.mention)}`}
+      // Without the recipe detail page only one's own recipes open, in the editor.
+      {...(servesPath('/agentura/rezept/x')
+        ? { href: `/agentura/rezept/${encodeURIComponent(entry.mention)}` }
+        : actions.onEdit && {
+            href: `/projekte/rezept/${encodeURIComponent(entry.mention)}/bearbeiten`,
+          })}
       title={entry.title}
       thumb={<RecipeThumb />}
       detail={[isMixed ? 'Rezept' : null, entry.shareLabel, entry.description]}

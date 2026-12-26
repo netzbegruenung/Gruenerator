@@ -1,3 +1,4 @@
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { ownsThreadSql } from '../../../services/groups/projectThreadScope.js';
 import { type ThreadId, type UserId } from '../../../utils/types/branded.js';
@@ -47,12 +48,12 @@ export async function getThreadAccessLevel(
     is_link_shared: boolean;
   }>(
     `SELECT ${ownsThreadSql('ct', '$2')} AS is_owner,
-            (ct.permissions ? $2::text OR ct.is_public = true) AS has_write_grant,
+            (ct.permissions ? $2::text OR ($3::boolean AND ct.is_public = true)) AS has_write_grant,
             (COALESCE(ct.share_mode, 'private') = 'authenticated') AS is_link_shared
      FROM chat_threads ct
      WHERE ct.id = $1 AND ct.deleted_at IS NULL
      LIMIT 1`,
-    [threadId, userId]
+    [threadId, userId, CURRENT_PRODUCT.publicContent]
   );
   if (directRows.length === 0) return 'none';
   const direct = directRows[0];

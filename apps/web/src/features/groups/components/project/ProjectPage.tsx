@@ -22,6 +22,7 @@ import { cn, StatusBanner, useIsMobile } from '@gruenerator/ui';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { IS_GRUENERATOR } from '../../../../config/product';
 import { isEmbedded } from '../../../../utils/platform';
 import { useScheduledTasksEnabled } from '../../../recurring-tasks/useScheduledTasksEnabled';
 import { useProjekteTour } from '../../../tours/useProjekteTour';
@@ -54,6 +55,8 @@ import { ProjectContextDialog } from './widgets/ProjectContextDialog';
 import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
 import { WidgetBoard } from './widgets/WidgetBoard';
+
+const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'cloud']);
 
 export interface GroupInfo {
   id?: string;
@@ -285,7 +288,8 @@ const ProjectPage = memo(
         hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
         hasAustausch,
         hasRecurring,
-      }),
+        // Boards, scheduled tasks and Wolke are Grünerator features.
+      }).filter((card) => IS_GRUENERATOR || !GRUENERATOR_WIDGETS.has(card)),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,
       savedMain: membership?.main_widgets,
@@ -360,7 +364,8 @@ const ProjectPage = memo(
     const dialogOpen =
       membersOpen || editOpen || contextOpen || invite.open || linkOpen || deleteOpen || leaveOpen;
     useProjekteTour(
-      isTeam &&
+      IS_GRUENERATOR &&
+        isTeam &&
         isMember &&
         !isArchived &&
         view === 'uebersicht' &&

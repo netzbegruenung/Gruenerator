@@ -12,9 +12,15 @@
  *     the intent registry and were typeahead-only for exactly that reason.
  */
 
+import { DEFAULT_INSTANCE_ID } from '@gruenerator/shared/instances';
 import { describe, expect, it } from 'vitest';
 
-import { setMentionLocale } from './mentionables';
+import {
+  filterMentionables,
+  resolveMentionable,
+  setMentionInstance,
+  setMentionLocale,
+} from './mentionables';
 import { creationMentionables, functionMentionables } from './plusMenu';
 
 const mentions = (list: { mention: string }[]) => list.map((m) => m.mention);
@@ -98,5 +104,28 @@ describe('creationMentionables', () => {
     );
     for (const slug of creation) expect(all).toContain(slug);
     expect(creation.length).toBeLessThan(all.size);
+  });
+});
+
+describe('a product with fewer tools', () => {
+  it('offers, finds and resolves only what it can create', () => {
+    setMentionInstance('greendesk-local');
+    try {
+      const got = mentions(creationMentionables());
+      for (const slug of ['dokument-erstellen', 'tabelle-erstellen', 'board-erstellen']) {
+        expect(got).toContain(slug);
+        expect(resolveMentionable(slug)).not.toBeNull();
+      }
+      expect(got).not.toContain('praesentation-erstellen');
+      expect(resolveMentionable('praesentation-erstellen')).toBeNull();
+      const { boards, docs } = filterMentionables('erstellen');
+      expect(mentions([...boards, ...docs])).toEqual([
+        'board-erstellen',
+        'dokument-erstellen',
+        'tabelle-erstellen',
+      ]);
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
   });
 });

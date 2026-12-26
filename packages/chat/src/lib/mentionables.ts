@@ -2,10 +2,14 @@ import {
   agentRef,
   isAdminVisibleSkill,
   isLvItemVisibleForRoles,
+  isRestrictedProduct,
   isSkillOfferedIn,
+  isSkillOfProduct,
+  isUserFacingSkill,
   LANDESVERBAENDE,
   landesverbandAgentIds,
   skillRole,
+  SKILLS,
 } from '@gruenerator/shared/agents';
 import {
   allIntentMentions,
@@ -41,6 +45,7 @@ import {
   PiCalculator,
   PiRepeat,
 } from '@gruenerator/shared/icons';
+import { getInstance, type InstanceId } from '@gruenerator/shared/instances';
 import { NOTEBOOK_ICONS } from '@gruenerator/shared/notebook-icons';
 import {
   NOTEBOOK_REGISTRY,
@@ -48,10 +53,12 @@ import {
   isNotebookOfferedIn,
   getNotebooksForAudience,
 } from '@gruenerator/shared/notebooks';
+import { getProduct, isAllowed, type ProductDefinition } from '@gruenerator/shared/products';
 import { mcpBrandColor, slugifyName } from '@gruenerator/shared/utils';
 
 import { agentsList, type AgentListItem, type SkillCategory } from './agents';
-import { getMentionInstance } from './instanceState';
+import { getMentionInstance, setMentionInstance as setInstanceState } from './instanceState';
+import { resolveSkillIcon } from './skillIcons';
 
 export type MentionableType =
   | 'agent'
@@ -251,9 +258,45 @@ export function getMentionLocale(): string {
 
 // Which instance the host app runs as — decides which notebooks and recipes the
 // picker offers. Lives in `instanceState.ts` (see the note there on why it is
-// not in this file) and is re-exported here, where every caller already looks
-// for it.
-export { getMentionInstance, setMentionInstance } from './instanceState';
+// not in this file) and is offered here, where every caller already looks for
+// it. Setting it rebuilds the lookup map, because the product follows from it.
+export { getMentionInstance } from './instanceState';
+
+export function setMentionInstance(instanceId: InstanceId): void {
+  setInstanceState(instanceId);
+  rebuildMentionableMap();
+}
+
+const mentionProduct = (): ProductDefinition =>
+  getProduct(getInstance(getMentionInstance()).product);
+
+/** Lists of things only the unrestricted product has: Wolke, connectors, templates … */
+const fullProductOnly = (list: Mentionable[]): Mentionable[] =>
+  mentionProduct().chatTools === null ? list : [];
+
+/** `list` where the product has the tool that serves it. */
+const withTool = (tool: string, list: Mentionable[]): Mentionable[] =>
+  isAllowed(mentionProduct().chatTools, tool) ? list : [];
+
+/** The entries that create something and live outside the intent registry. */
+export const surfaceCreationMentionables = (): Mentionable[] => [
+  ...docToolMentionables.filter((m) => m.identifier === ARTIFACT_CREATE_TOKENS.document),
+  ...withTool('create_sheet', sheetToolMentionables),
+  ...withTool('create_presentation', presentationToolMentionables),
+  ...withTool('create_board', boardToolMentionables),
+];
+
+/**
+ * A restricted product's own recipes. `agentsList` leaves them out, because
+ * their owning agent is the universal one, which is hidden from inventory.
+ */
+function productRecipeMentionables(): Mentionable[] {
+  const id = getInstance(getMentionInstance()).product;
+  if (!isRestrictedProduct(id)) return [];
+  return SKILLS.filter((s) => isUserFacingSkill(s) && isSkillOfProduct(s, id)).map((s) =>
+    agentToMentionable({ ...s, icon: resolveSkillIcon(s.iconKey) })
+  );
+}
 
 // Rezept `mention`s an admin hid from discovery on this deployment
 // (admin_hidden_skills). Set by `useHiddenSkillMentions` — same pattern as
@@ -309,7 +352,7 @@ function isOfferedSkill(m: Mentionable): boolean {
 }
 
 export function getAgentMentionables(): Mentionable[] {
-  return agentMentionables.filter(
+  return [...agentMentionables, ...productRecipeMentionables()].filter(
     (m) => isOfferedSkill(m) && isLvItemVisibleForRoles(m.identifier, mentionLandesverbaende)
   );
 }
@@ -345,8 +388,19 @@ export function landesverbandRecipeMentionables(notebookId: string | null): Ment
  * filtered; resolution is not. Same split the notebooks use.
  */
 export function visibleToolMentionables(): Mentionable[] {
+  const { chatIntents, chatTools } = mentionProduct();
+  const offered = new Set(
+    allIntentMentions()
+      .filter(
+        ({ intent, mention }) =>
+          isAllowed(chatIntents, intent.id) &&
+          (mention.pinsTool == null || isAllowed(chatTools, mention.pinsTool))
+      )
+      .map(({ mention }) => mention.slug)
+  );
   return toolMentionables.filter(
     (m) =>
+      offered.has(m.mention) &&
       (m.audience === undefined || m.audience === 'all' || m.audience === mentionLocale) &&
       (scheduledTasksEnabled || m.mention !== 'wiederkehrend')
   );
@@ -376,6 +430,7 @@ export function visibleToolMentionables(): Mentionable[] {
  * chat in it, but typing `@bayern` offered nothing.
  */
 export function visibleNotebookMentionables(): Mentionable[] {
+  if (mentionProduct().systemCollections === 'none') return [];
   const locale = mentionLocale === 'de-AT' ? 'de-AT' : 'de-DE';
   // Mit der Instanz: ohne sie gilt `production`, und die bedient nur `stable` —
   // dann bot der Picker auch auf beta und lokal kein Vorschau-Notebook an.
@@ -1148,18 +1203,18 @@ export function getAllMentionables(): Mentionable[] {
     ...dynamicUserNotebookMentionables,
     ...visibleNotebookMentionables(),
     ...visibleToolMentionables(),
-    ...dynamicMcpServerMentionables,
-    ...boardToolMentionables,
-    ...dynamicBoardMentionables,
+    ...fullProductOnly(dynamicMcpServerMentionables),
+    ...withTool('create_board', boardToolMentionables),
+    ...withTool('create_board', dynamicBoardMentionables),
     ...docToolMentionables,
     ...dynamicDocMentionables,
-    ...sheetToolMentionables,
-    ...dynamicSheetMentionables,
-    ...presentationToolMentionables,
+    ...withTool('create_sheet', sheetToolMentionables),
+    ...withTool('create_sheet', dynamicSheetMentionables),
+    ...withTool('create_presentation', presentationToolMentionables),
     ...documentMentionables,
-    ...wolkeMentionables,
-    ...connectMentionables,
-    ...vorlagenMentionables,
+    ...fullProductOnly(wolkeMentionables),
+    ...fullProductOnly(connectMentionables),
+    ...fullProductOnly(vorlagenMentionables),
     ...webpageMentionables,
   ];
 }
@@ -1168,7 +1223,7 @@ const mentionableMap = new Map<string, Mentionable>();
 
 function rebuildMentionableMap(): void {
   mentionableMap.clear();
-  const orderedSources = [
+  const fullSources = [
     agentMentionables,
     userAgentMentionables,
     customAgentMentionables,
@@ -1191,6 +1246,26 @@ function rebuildMentionableMap(): void {
     vorlagenMentionables,
     webpageMentionables,
   ];
+  // A restricted product resolves only what its picker offers.
+  const orderedSources =
+    mentionProduct().chatTools === null
+      ? fullSources
+      : [
+          productRecipeMentionables(),
+          userAgentMentionables,
+          customAgentMentionables,
+          textformMentionables,
+          dynamicUserNotebookMentionables,
+          visibleToolMentionables(),
+          withTool('create_board', boardToolMentionables),
+          withTool('create_board', dynamicBoardMentionables),
+          docToolMentionables,
+          dynamicDocMentionables,
+          withTool('create_sheet', sheetToolMentionables),
+          withTool('create_sheet', dynamicSheetMentionables),
+          documentMentionables,
+          webpageMentionables,
+        ];
   for (const source of orderedSources) {
     for (const m of source) {
       const key = m.mention.toLowerCase();
@@ -1229,31 +1304,33 @@ export function filterMentionables(query: string): {
   connect: Mentionable[];
   vorlagen: Mentionable[];
 } {
-  const allBoards = [...boardToolMentionables, ...dynamicBoardMentionables];
+  const allBoards = withTool('create_board', [
+    ...boardToolMentionables,
+    ...dynamicBoardMentionables,
+  ]);
   const allDocs = [
     ...docToolMentionables,
     ...dynamicDocMentionables,
-    ...sheetToolMentionables,
-    ...dynamicSheetMentionables,
-    ...presentationToolMentionables,
+    ...withTool('create_sheet', [...sheetToolMentionables, ...dynamicSheetMentionables]),
+    ...withTool('create_presentation', presentationToolMentionables),
   ];
+  const mcpServers = fullProductOnly(dynamicMcpServerMentionables);
+  const wolke = fullProductOnly(wolkeMentionables);
+  const connect = fullProductOnly(connectMentionables);
+  const vorlagen = fullProductOnly(vorlagenMentionables);
   if (!query) {
     return {
       agents: getAgentMentionables(),
       customAgents: [...userAgentMentionables, ...customAgentMentionables, ...textformMentionables],
       notebooks: visibleNotebookMentionables(),
       userNotebooks: dynamicUserNotebookMentionables,
-      tools: [
-        ...visibleToolMentionables(),
-        ...dynamicMcpServerMentionables,
-        ...webpageMentionables,
-      ],
+      tools: [...visibleToolMentionables(), ...mcpServers, ...webpageMentionables],
       boards: allBoards,
       docs: allDocs,
       documents: documentMentionables,
-      wolke: wolkeMentionables,
-      connect: connectMentionables,
-      vorlagen: vorlagenMentionables,
+      wolke,
+      connect,
+      vorlagen,
     };
   }
   const q = query.toLowerCase();
@@ -1285,17 +1362,13 @@ export function filterMentionables(query: string): {
     userNotebooks: isNotebookCategoryQuery
       ? dynamicUserNotebookMentionables
       : dynamicUserNotebookMentionables.filter(matchFn),
-    tools: [
-      ...visibleToolMentionables(),
-      ...dynamicMcpServerMentionables,
-      ...webpageMentionables,
-    ].filter(matchFn),
+    tools: [...visibleToolMentionables(), ...mcpServers, ...webpageMentionables].filter(matchFn),
     boards: 'board'.startsWith(q) || q.startsWith('board') ? allBoards : allBoards.filter(matchFn),
     docs: 'dok'.startsWith(q) || q.startsWith('dok') ? allDocs : allDocs.filter(matchFn),
     documents: documentMentionables.filter(matchFn),
-    wolke: wolkeMentionables.filter(matchFn),
-    connect: connectMentionables.filter(matchFn),
-    vorlagen: vorlagenMentionables.filter(matchFn),
+    wolke: wolke.filter(matchFn),
+    connect: connect.filter(matchFn),
+    vorlagen: vorlagen.filter(matchFn),
   };
 }
 

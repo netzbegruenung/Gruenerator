@@ -12,6 +12,8 @@ import {
 import { useState, useEffect, useCallback } from 'react';
 import { PiPaperclip, PiX } from 'react-icons/pi';
 
+import { IS_GRUENERATOR } from '../../../config/product';
+
 import type React from 'react';
 
 /** Was die Erstellung über den Namen hinaus mitgibt. */
@@ -168,7 +170,7 @@ const GroupsCreateSection: React.FC<GroupsCreateSectionProps> = ({
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               maxLength={GROUP_DESCRIPTION_MAX}
-              placeholder="Zum Beispiel: Material und Texte für den Kommunalwahlkampf im Ortsverband."
+              placeholder={`Zum Beispiel: Material und Texte für ${IS_GRUENERATOR ? 'den Kommunalwahlkampf im Ortsverband' : 'die Mitgliederversammlung'}.`}
               disabled={isCreatingGroup}
             />
           </label>

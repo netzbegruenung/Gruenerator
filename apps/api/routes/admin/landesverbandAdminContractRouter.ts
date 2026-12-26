@@ -7,7 +7,7 @@
  * behind scope isolation between Landesverbände.
  */
 import { landesverbandAdminContract } from '@gruenerator/contracts';
-import { SKILLS, isUserFacingSkill, lvIdForAgentIdentifier } from '@gruenerator/shared/agents';
+import { isUserFacingSkill, lvIdForAgentIdentifier } from '@gruenerator/shared/agents';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -45,6 +45,7 @@ import {
   hideSkillForLandesverband,
   unhideSkillForLandesverband,
 } from '../../services/skills/LandesverbandHiddenSkillsService.js';
+import { PRODUCT_SKILLS } from '../../services/skills/productSkills.js';
 import { requireLandesverbandAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -69,7 +70,7 @@ interface MyScopeRow {
 }
 
 const KNOWN_SKILL_MENTIONS = new Set<string>(
-  SKILLS.filter(isUserFacingSkill).map((s) => s.mention)
+  PRODUCT_SKILLS.filter(isUserFacingSkill).map((s) => s.mention)
 );
 
 /**
@@ -81,7 +82,7 @@ function ownedRecipeSections(
   landesverbandId: string,
   mention: string
 ): { title: string; sections: RecipeSection[] } | null {
-  const skill = SKILLS.find((s) => s.mention === mention && isUserFacingSkill(s));
+  const skill = PRODUCT_SKILLS.find((s) => s.mention === mention && isUserFacingSkill(s));
   if (!skill || lvIdForAgentIdentifier(skill.identifier) !== landesverbandId) return null;
   const body = getInternalSkillPrompt(skill.mention);
   return { title: skill.title, sections: body ? parseRecipeSections(body) : [] };
@@ -198,7 +199,7 @@ export const landesverbandAdminContractRouter = s.router(landesverbandAdminContr
       const globallyHiddenSet = new Set(globallyHidden);
       const lvHiddenSet = new Set(lvHidden);
 
-      const data = SKILLS.filter(isUserFacingSkill).map((skill) => {
+      const data = PRODUCT_SKILLS.filter(isUserFacingSkill).map((skill) => {
         const owned = ownedRecipeSections(landesverbandId, skill.mention);
         return {
           mention: skill.mention,

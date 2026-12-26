@@ -340,6 +340,18 @@
       "import": "./dist/instances/index.js",
       "default": "./dist/instances/index.js"
     },
+    "./neutral-templates": {
+      "development": "./src/neutral-templates/index.ts",
+      "types": "./src/neutral-templates/index.ts",
+      "import": "./dist/neutral-templates/index.js",
+      "default": "./dist/neutral-templates/index.js"
+    },
+    "./products": {
+      "development": "./src/products/index.ts",
+      "types": "./src/products/index.ts",
+      "import": "./dist/products/index.js",
+      "default": "./dist/products/index.js"
+    },
     "./chat-intents": {
       "development": "./src/chat-intents/index.ts",
       "types": "./src/chat-intents/index.ts",

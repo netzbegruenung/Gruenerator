@@ -8,6 +8,7 @@ import { SettingsFormSkeleton } from '../components/SettingsSkeleton';
 
 import { readCustomPrompt } from './customPromptField';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '@/config/product';
 import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
@@ -74,7 +75,9 @@ const CustomPromptSection = () => {
   return (
     <SettingsSection
       title="Anweisungen"
-      description="Persönliche Hinweise, die der Grünerator bei jeder Antwort berücksichtigt."
+      description={`Persönliche Hinweise, die ${
+        IS_GRUENERATOR ? 'der Grünerator' : CURRENT_PRODUCT.name
+      } bei jeder Antwort berücksichtigt.`}
     >
       <div className="flex flex-col gap-sm pt-3">
         <textarea

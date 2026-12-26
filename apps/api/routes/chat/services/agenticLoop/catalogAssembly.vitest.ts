@@ -13,7 +13,7 @@
  *    dass jede spätere Stufe eine frühere gleichen Namens überschreibt.
  */
 import { jsonSchema, tool } from 'ai';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import {
   assembleToolCatalog,
@@ -1505,6 +1505,46 @@ describe('assembleToolCatalog — Projekt-Rezept des vorigen Turns', () => {
     );
     expect(resolveRecipe).not.toHaveBeenCalledWith(
       expect.objectContaining({ recipeId: PROJECT_RECIPE })
+    );
+  });
+});
+
+describe('assembleToolCatalog — a product with a tool allowlist', () => {
+  afterEach(() => {
+    vi.doUnmock('../../../../config/product.js');
+    vi.resetModules();
+  });
+
+  it('mounts nothing outside the list, connector tools included', async () => {
+    vi.resetModules();
+    const { getProduct } = await import('@gruenerator/shared/products');
+    const greendesk = getProduct('greendesk');
+    vi.doMock('../../../../config/product.js', () => ({ CURRENT_PRODUCT: greendesk }));
+    const restricted = await import('./catalogAssembly.js');
+
+    const assembled = await restricted.assembleToolCatalog(
+      {
+        state: fakeState({ mcpServerScope: 'wetter' }),
+        sourceRegistry: createSourceRegistry(),
+        sse: fakeSse().sse,
+        threadId: null,
+      },
+      deps({
+        buildChatToolCatalog: (() => ({
+          tools: {
+            web_search: stubTool(async () => ({})),
+            sharepic: stubTool(async () => ({})),
+            gruenerator_search: stubTool(async () => ({})),
+          },
+        })) as unknown as CatalogDeps['buildChatToolCatalog'],
+        loadMcpCatalog: async () =>
+          mcpCatalog({ tools: { wetter__heute: stubTool(async () => ({})) } }),
+      })
+    );
+
+    expect(Object.keys(assembled.tools)).toContain('web_search');
+    expect(Object.keys(assembled.tools).filter((n) => !greendesk.chatTools?.includes(n))).toEqual(
+      []
     );
   });
 });

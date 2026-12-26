@@ -14,6 +14,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { CANVAS_RENDER_SERVICE_HEADER } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import compression from 'compression';
 import cors from 'cors';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
@@ -27,6 +28,7 @@ import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
 import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
+import { assertProductConfig, CURRENT_PRODUCT } from './config/product.js';
 import { getServerConfig } from './config/serverConfig.js';
 import { siteOrigin } from './config/sitesOrigin.js';
 import { uploadsPath } from './config/uploadsRoot.js';
@@ -36,6 +38,7 @@ import { shouldSkipBodyParser } from './middleware/bodyParserConfig.js';
 import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
 import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
+import { createProductGate } from './middleware/productGate.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import { createPublicHealthHandler } from './routes/publicHealth.js';
 import {
@@ -131,6 +134,18 @@ const isDev = env.NODE_ENV !== 'production';
 const workerCount = env.WORKER_COUNT;
 const skipCluster = isDev || workerCount <= 0;
 
+// Before forking or connecting to anything.
+assertProductConfig({
+  product: env.PRODUCT,
+  instanceId: env.INSTANCE_ID,
+  primaryDomain: process.env.PRIMARY_DOMAIN,
+});
+
+/** Runs a background job only where the product lists it. */
+function startJob(name: string, start: () => void): void {
+  if (isAllowed(CURRENT_PRODUCT.jobs, name)) start();
+}
+
 if (skipCluster) {
   // Dev mode or WORKER_COUNT=0: run directly without clustering (tsx can't fork workers)
   log.info(`Running in single-process mode (pid: ${process.pid})`);
@@ -153,19 +168,19 @@ if (skipCluster) {
   }
 
   // Start cleanup schedulers
-  startExportCleanup();
-  startUploadsCleanup();
-  startNotebookLinkCleanup();
-  startTrashPurge();
-  startTemporaryThreadSweeper();
-  startSchedulePollSweeper();
-  startSharepicQualitySweeper();
-  startPushDeviceSweeper();
-  startCustomDomainCheck();
-  startDomainOrderSync();
-  startNotificationCleanup();
-  startDeepResearchCleanup();
-  startModelLatencyCleanup();
+  startJob('exportCleanup', startExportCleanup);
+  startJob('uploadsCleanup', startUploadsCleanup);
+  startJob('notebookLinkCleanup', startNotebookLinkCleanup);
+  startJob('trashPurge', startTrashPurge);
+  startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
+  startJob('schedulePollSweeper', startSchedulePollSweeper);
+  startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
+  startJob('pushDeviceSweeper', startPushDeviceSweeper);
+  startJob('customDomainCheck', startCustomDomainCheck);
+  startJob('domainOrderSync', startDomainOrderSync);
+  startJob('notificationCleanup', startNotificationCleanup);
+  startJob('deepResearchCleanup', startDeepResearchCleanup);
+  startJob('modelLatencyCleanup', startModelLatencyCleanup);
 
   await startWorker();
 } else if (cluster.isPrimary) {
@@ -243,19 +258,19 @@ if (skipCluster) {
   }
 
   // Start cleanup schedulers (runs in master process only)
-  startExportCleanup();
-  startUploadsCleanup();
-  startNotebookLinkCleanup();
-  startTrashPurge();
-  startTemporaryThreadSweeper();
-  startSchedulePollSweeper();
-  startSharepicQualitySweeper();
-  startPushDeviceSweeper();
-  startCustomDomainCheck();
-  startDomainOrderSync();
-  startNotificationCleanup();
-  startDeepResearchCleanup();
-  startModelLatencyCleanup();
+  startJob('exportCleanup', startExportCleanup);
+  startJob('uploadsCleanup', startUploadsCleanup);
+  startJob('notebookLinkCleanup', startNotebookLinkCleanup);
+  startJob('trashPurge', startTrashPurge);
+  startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
+  startJob('schedulePollSweeper', startSchedulePollSweeper);
+  startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
+  startJob('pushDeviceSweeper', startPushDeviceSweeper);
+  startJob('customDomainCheck', startCustomDomainCheck);
+  startJob('domainOrderSync', startDomainOrderSync);
+  startJob('notificationCleanup', startNotificationCleanup);
+  startJob('deepResearchCleanup', startDeepResearchCleanup);
+  startJob('modelLatencyCleanup', startModelLatencyCleanup);
 
   const { shutdown: _shutdown, registerSignalHandlers } = createMasterShutdownHandler({
     workerTimeout: 10000,
@@ -281,7 +296,7 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
-  startMemoryRecorder();
+  startJob('memoryRecorder', startMemoryRecorder);
 
   const app: Express = express();
   const config = getServerConfig();
@@ -289,6 +304,9 @@ async function startWorker(): Promise<void> {
 
   // Trust proxy for secure cookies behind nginx/load balancer
   app.set('trust proxy', 1);
+
+  // First handler on purpose: whatever the product does not serve ends here.
+  app.use(createProductGate(CURRENT_PRODUCT));
 
   // Must stay before CORS, the upload routes, the session and the Redis cache: each of them
   // would answer, or set a cookie, on the sites host before the gate could.
@@ -305,7 +323,7 @@ async function startWorker(): Promise<void> {
     const origin = siteOrigin(env.SITES_HOST, config.port);
     const ownDomains = assets !== null && customDomainTarget() !== null;
     if (ownDomains) {
-      startCustomHostRefresh();
+      startJob('customHostRefresh', startCustomHostRefresh);
       app.get(CUSTOM_DOMAIN_LIST_PATH, sitesReadLimiter, customDomainListHandler);
     }
     app.use(
@@ -430,53 +448,53 @@ async function startWorker(): Promise<void> {
 
   // Misst mit, wie schnell jedes Modell antwortet, und wärmt die Basislinie aus
   // den letzten 24 h vor. Braucht die Postgres-Init oben.
-  startModelLatencyRollup();
+  startJob('modelLatencyRollup', startModelLatencyRollup);
 
   // The chat's docs index follows the live docs site, not the copy bundled
   // with this image — the two are rolled out separately (#5013).
-  startDocsIndexRefresh();
+  startJob('docsIndexRefresh', startDocsIndexRefresh);
 
   // Async board agent: drains the agent_tasks queue (@gruenerator delegations).
   // Safe to run in every cluster worker — claiming uses FOR UPDATE SKIP LOCKED.
-  startBoardAgentWorker();
+  startJob('boardAgent', startBoardAgentWorker);
 
   // Reminds card watchers about cards due today/tomorrow (idempotent via reminded_at).
-  startCardDueReminderWorker();
+  startJob('cardDueReminder', startCardDueReminderWorker);
 
   // Fires due board schedules (recurring KI-Spalte runs) → enqueues agent tasks.
   // Cluster-safe: the claim advances next_run_at under FOR UPDATE SKIP LOCKED.
-  startBoardScheduleWorker();
+  startJob('boardSchedule', startBoardScheduleWorker);
 
   // EXPERIMENTAL: fires due standalone recurring tasks (recurring_tasks) → runs the
   // agent + delivers inline. Same cluster-safe claim pattern.
-  startRecurringTaskWorker();
+  startJob('recurringTask', startRecurringTaskWorker);
 
   // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
   // friend and day, claimed in the friend_runs ledger → cluster-safe.
-  startFriendWorker();
+  startJob('friend', startFriendWorker);
 
   // Turns uploaded documents into vectors. Same cluster-safe claim; also
   // reclaims rows whose processing died with a previous process, which used to
   // strand them on 'processing' forever.
-  startDocumentIngestWorker();
+  startJob('documentIngest', startDocumentIngestWorker);
   // Keeps project-shared Docs/Sheets/Decks searchable in Qdrant after a quiet period
   // (per-document Redis claim; idempotent via the content hash).
-  startCollabSearchIndexWorker();
-  startDocumentMetaWorker();
+  startJob('collabSearchIndex', startCollabSearchIndexWorker);
+  startJob('documentMeta', startDocumentMetaWorker);
   // Draws the illustrations of new explainables. Same cluster-safe claim.
-  startExplainableImageWorker();
+  startJob('explainableImage', startExplainableImageWorker);
   // Writes and voices queued podcasts. Same cluster-safe claim.
-  startPodcastWorker();
+  startJob('podcast', startPodcastWorker);
   // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
-  startMeetingWorker();
+  startJob('meetings', startMeetingWorker);
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
-  startVideoAiWorker();
+  startJob('videoAi', startVideoAiWorker);
   // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
-  startVideoAiRenderWorker();
+  startJob('videoAiRender', startVideoAiRenderWorker);
 
   // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
   // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
-  startContentSyncDispatcher();
+  startJob('contentSync', startContentSyncDispatcher);
 
   // Upload endpoints — registered before compression and the body parsers, so
   // `req` stays the raw byte stream and writes straight to disk. All of them
@@ -1036,9 +1054,12 @@ async function startWorker(): Promise<void> {
 
   // Attach realtime voice WebSocket handler
   try {
-    const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
-    attachRealtimeWebSocket(server);
-    log.debug('Realtime voice WebSocket handler attached');
+    // An upgrade never passes the product gate, which is Express middleware.
+    if (isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice')) {
+      const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
+      attachRealtimeWebSocket(server);
+      log.debug('Realtime voice WebSocket handler attached');
+    }
   } catch (error) {
     log.warn(`Realtime voice WebSocket init failed: ${(error as Error).message}`);
   }
@@ -1063,8 +1084,10 @@ async function startWorker(): Promise<void> {
     );
 
     // Warm the research filter cache in the background (non-blocking)
-    import('./routes/research/researchController.js')
-      .then(({ warmFilterCache }) => warmFilterCache())
-      .catch(() => {});
+    startJob('researchFilterCache', () => {
+      import('./routes/research/researchController.js')
+        .then(({ warmFilterCache }) => warmFilterCache())
+        .catch(() => {});
+    });
   });
 }

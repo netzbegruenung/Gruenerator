@@ -40,6 +40,7 @@ import { PageShell, PageHeroSearch } from '../../../../components/common/PageHer
 import { PillTabs, type PillTab } from '../../../../components/common/PillTabs';
 import ErrorBoundary from '../../../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../../../components/hooks/useDocumentTitle';
+import { CURRENT_PRODUCT } from '../../../../config/product';
 import { useAuthStore } from '../../../../stores/authStore';
 import { webAppDocsAdapter } from '../../../docs/docsAdapter';
 import { notebookCollectionKey } from '../../hooks/useNotebookCollection';
@@ -73,7 +74,7 @@ const TAB_META: Record<HubTab, Omit<PillTab<HubTab>, 'key'>> = {
 const SOURCE_KIND_TEXT: Record<HubTab, { label: string; description: string }> = {
   upload: { label: 'Dateien', description: `${DOCUMENT_UPLOAD_FORMAT_HINT} hochladen` },
   wolke: { label: 'Wolke', description: 'Nextcloud-Ordner per Freigabelink' },
-  docs: { label: 'Docs', description: 'Grünerator-Dokumente verknüpfen' },
+  docs: { label: 'Docs', description: `${CURRENT_PRODUCT.name}-Dokumente verknüpfen` },
   wordpress: { label: 'WordPress', description: 'Beiträge einer Website importieren · Beta' },
 };
 

@@ -32,6 +32,7 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { productPath } from '../../config/product';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
@@ -60,7 +61,7 @@ const PresentMode = lazyWithRetry(() =>
 
 function PresentationsEditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/workplace');
+  const handleBack = useHostAwareBack(productPath('/workplace'));
   const location = useLocation();
   const adapter = useDocsAdapter();
 

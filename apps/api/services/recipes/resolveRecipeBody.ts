@@ -30,7 +30,7 @@
  * noch gespeichert, und er ist kein Werkzeug-Ergebnis.
  */
 import { type TextFormKind, type VisualBlockKind } from '@gruenerator/contracts';
-import { hasSystemRecipe, lvIdForAgentIdentifier, SKILLS } from '@gruenerator/shared/agents';
+import { hasSystemRecipe, lvIdForAgentIdentifier } from '@gruenerator/shared/agents';
 
 import { createLogger } from '../../utils/logger.js';
 import { embedUntrusted } from '../ai/untrustedContent.js';
@@ -43,6 +43,7 @@ import {
 } from '../landesverband/landesverbandContent.js';
 import { CODE_RECIPE_BODIES } from '../skills/codeRecipes.js';
 import { getInternalSkillPrompt } from '../skills/internalPrompts.js';
+import { PRODUCT_SKILLS } from '../skills/productSkills.js';
 import { normalizeTextFormMention } from '../user/textFormKind.js';
 import {
   getTextFormForInjection,
@@ -85,7 +86,7 @@ function fromUserForm(
   form: TextFormInjection,
   layer: LandesverbandRecipeLayer | null
 ): ResolvedRecipeBody {
-  const skill = SKILLS.find((s) => s.mention === form.mention);
+  const skill = PRODUCT_SKILLS.find((s) => s.mention === form.mention);
   // Eine persönliche Fassung kann die `{{lv:…}}`-Platzhalter aus dem
   // Systemrumpf mitgenommen haben; sie steht ganz im Zaun, also hier ohne
   // eigenen Zaun einsetzen.
@@ -117,7 +118,7 @@ async function landesverbandLayerFor(
   userId: string | null
 ): Promise<LandesverbandRecipeLayer | null> {
   try {
-    const skill = SKILLS.find((s) => s.mention === mention);
+    const skill = PRODUCT_SKILLS.find((s) => s.mention === mention);
     const recipeLv = skill ? lvIdForAgentIdentifier(skill.identifier) : null;
     const lvId = recipeLv ?? (userId ? await getProfileLandesverbandId(userId) : null);
     if (!lvId) return null;
@@ -176,7 +177,7 @@ export async function resolveRecipeBody(params: {
     if (form) return fromUserForm(form, await landesverbandLayerFor(form.mention, userId));
   }
 
-  const skill = mention ? SKILLS.find((s) => s.mention === mention) : undefined;
+  const skill = mention ? PRODUCT_SKILLS.find((s) => s.mention === mention) : undefined;
   if (!skill) return null;
   const codeBody = CODE_RECIPE_BODIES[skill.mention];
   const internal = codeBody

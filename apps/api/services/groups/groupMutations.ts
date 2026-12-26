@@ -17,6 +17,7 @@ import {
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 import { v4 as uuidv4 } from 'uuid';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { type GroupRow } from '../../database/schema/groups.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
@@ -24,6 +25,7 @@ import { closeGroupCollabRooms } from '../collab/collabRooms.js';
 import { forgetProjectMemories } from '../memory/index.js';
 import { notifyGroupMembers } from '../notifications/index.js';
 import { dismissGroup } from '../notifications/NotificationService.js';
+import { PUBLIC_CONTENT_DISABLED } from '../user/personVisibility.js';
 
 import { getPostgresAndCheckMembership } from './groupMembership.js';
 import { SYSTEM_GROUP_FORBIDDEN } from './systemGroup.js';
@@ -298,6 +300,7 @@ export async function setGroupVisibility(
   const { postgres, isSystem } = await getPostgresAndCheckMembership(groupId, userId, true);
   // Everyone is already in the system group; listing it publicly means nothing.
   if (isSystem) throw new Error(SYSTEM_GROUP_FORBIDDEN);
+  if (input.is_public && !CURRENT_PRODUCT.publicContent) throw new Error(PUBLIC_CONTENT_DISABLED);
   return (await postgres.queryOne(
     `UPDATE groups SET is_public = $1, audience = $2, updated_at = CURRENT_TIMESTAMP
        WHERE id = $3

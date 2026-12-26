@@ -43,6 +43,7 @@ export const promptsContract = c.router(
       responses: {
         200: promptMutationResponseSchema,
         400: promptErrorResponseSchema,
+        403: promptErrorResponseSchema,
         500: promptErrorResponseSchema,
       },
       summary: 'Create a custom prompt',

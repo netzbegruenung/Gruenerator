@@ -17,6 +17,7 @@ import { useSettingsDialogStore } from '../settingsDialogStore';
 
 import ProfilePictureSection from './ProfilePictureSection';
 
+import { IS_GRUENERATOR } from '@/config/product';
 import { QUERY_KEYS } from '@/features/profile/hooks/useProfileData';
 import { profileApiService } from '@/features/profile/services/profileApiService';
 import { useOptimizedAuth } from '@/hooks/useAuth';
@@ -42,14 +43,15 @@ const AccountTab = () => {
 
   return (
     <div className="flex flex-col gap-8">
-      {hasUser && (
+      {/* The picture is a Friend or an own upload; only the Grünerator has Friends. */}
+      {hasUser && IS_GRUENERATOR && (
         <SettingsSection title="Profil">
           <ProfilePictureSection />
         </SettingsSection>
       )}
 
       {hasUser && (
-        <SettingsSection title="Grüner Login">
+        <SettingsSection title={IS_GRUENERATOR ? 'Grüner Login' : 'Anmeldung'}>
           <AccountIdentityRow />
         </SettingsSection>
       )}

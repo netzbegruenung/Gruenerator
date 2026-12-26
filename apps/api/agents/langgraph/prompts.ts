@@ -2,6 +2,8 @@
  * Minimal, protocol-style prompts for the deterministic QA agent
  */
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
+
 import { SOURCE_LINK_RULE } from './ChatGraph/nodes/sourceLinkRule.js';
 
 /**
@@ -167,7 +169,9 @@ function buildDraftPrompt(
 }
 
 export function buildDraftPromptGrundsatz(
-  collectionName: string = 'Grüne Grundsatzprogramme',
+  collectionName: string = CURRENT_PRODUCT.partyMembership
+    ? 'Grüne Grundsatzprogramme'
+    : 'Dokumente',
   surface: AnswerSurface = 'app'
 ): PromptConfig {
   return buildDraftPrompt(collectionName, true, surface);
@@ -222,7 +226,9 @@ function buildConcisePrompt(collectionName: string, isPolitical: boolean): Promp
 }
 
 export function buildConcisePromptGrundsatz(
-  collectionName: string = 'Grüne Grundsatzprogramme'
+  collectionName: string = CURRENT_PRODUCT.partyMembership
+    ? 'Grüne Grundsatzprogramme'
+    : 'Dokumente'
 ): PromptConfig {
   return buildConcisePrompt(collectionName, true);
 }

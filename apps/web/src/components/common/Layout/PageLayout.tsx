@@ -19,6 +19,7 @@ import {
 } from '../../../utils/platform';
 import { Sidebar } from '../../layout/Sidebar';
 import SidebarToggle from '../../layout/SidebarToggle';
+import { ProductWordmark } from '../ProductWordmark';
 
 import type { LayoutMode } from '../../../config/routes';
 
@@ -168,21 +169,7 @@ const PageLayout = ({
         <header className="fixed top-0 left-0 right-0 z-[1002] flex items-center px-2.5 h-12 pointer-events-none">
           <div className={cn(floatingToggleClass, 'flex items-center gap-0')}>
             <SidebarToggle />
-            {sidebarOpen && (
-              <>
-                <img
-                  src="/images/gruenerator_logo_gruen.svg"
-                  alt="Grünerator"
-                  className="h-7 w-auto shrink-0 dark:hidden"
-                />
-                <img
-                  src="/images/gruenerator_logo_weiss.svg"
-                  alt="Grünerator"
-                  aria-hidden="true"
-                  className="hidden h-7 w-auto shrink-0 dark:block"
-                />
-              </>
-            )}
+            {sidebarOpen && <ProductWordmark />}
           </div>
         </header>
       ) : isSidebarOnly && !isRail ? (

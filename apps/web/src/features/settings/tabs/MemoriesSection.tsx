@@ -49,6 +49,7 @@ import {
 
 import type React from 'react';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '@/config/product';
 import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
@@ -273,7 +274,7 @@ export default memo(function MemoriesSection() {
               placeholder={
                 newKind === 'anweisung'
                   ? 'z.B. „Immer in der Sie-Form schreiben."'
-                  : 'z.B. „Ich bin Kreisverbandsvorstand in Berlin-Mitte."'
+                  : `z.B. „Ich bin ${IS_GRUENERATOR ? 'Kreisverbandsvorstand' : 'im Vereinsvorstand'} in Berlin-Mitte."`
               }
               aria-label="Neue Erinnerung"
               className={memoryTextareaClass}
@@ -348,7 +349,7 @@ export default memo(function MemoriesSection() {
             projectNames={projectNames}
             empty={
               memories.length === 0
-                ? 'Noch keine Erinnerungen. Sag dem Grünerator im Chat „merk dir …" — oder trag hier etwas ein.'
+                ? `Noch keine Erinnerungen. Sag ${IS_GRUENERATOR ? 'dem Grünerator' : CURRENT_PRODUCT.name} im Chat „merk dir …" — oder trag hier etwas ein.`
                 : 'Keine Erinnerungen gefunden.'
             }
           />
@@ -412,7 +413,8 @@ export default memo(function MemoriesSection() {
           <DialogHeader>
             <DialogTitle>Alle Erinnerungen löschen?</DialogTitle>
             <DialogDescription>
-              Diese Aktion löscht alle gespeicherten Erinnerungen unwiderruflich. Der Grünerator
+              Diese Aktion löscht alle gespeicherten Erinnerungen unwiderruflich.{' '}
+              {IS_GRUENERATOR ? 'Der Grünerator' : CURRENT_PRODUCT.name}
               berücksichtigt danach nichts mehr aus früheren Gesprächen.
             </DialogDescription>
           </DialogHeader>

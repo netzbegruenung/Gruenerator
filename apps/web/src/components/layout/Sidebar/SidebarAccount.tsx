@@ -1,4 +1,5 @@
 import { getFriendName, shouldShowRobotAvatar } from '@gruenerator/shared/avatar';
+import { isAllowed } from '@gruenerator/shared/products';
 import {
   Badge,
   canRequestFeedback,
@@ -21,6 +22,7 @@ import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
 import { useProfile } from '../../../features/profile/hooks/useProfileData';
 import {
@@ -100,9 +102,10 @@ const SidebarAccount = memo(function SidebarAccount({
 
   const displayName = profile?.display_name || '';
   const avatarRobotId = profile?.avatar_robot_id ?? null;
-  const friendName = shouldShowRobotAvatar(avatarRobotId)
-    ? getFriendName(avatarRobotId)
-    : undefined;
+  const friendName =
+    IS_GRUENERATOR && shouldShowRobotAvatar(avatarRobotId)
+      ? getFriendName(avatarRobotId)
+      : undefined;
   // "Vorname + Friend" (z.B. "Moritz + Feuri") statt des vollen Namens. Bei
   // sehr langen Vornamen bricht das Label auf zwei Zeilen um (line-clamp-2
   // unten) statt einzeilig abzuschneiden.
@@ -175,15 +178,17 @@ const SidebarAccount = memo(function SidebarAccount({
         <FiSliders className="size-4" />
         <span>Anweisungen</span>
       </DropdownMenuItem>
-      <DropdownMenuItem
-        onSelect={() => openSettingsDeferred('konnektoren')}
-        onPointerEnter={() => warmSettingsTab('konnektoren')}
-        onFocus={() => warmSettingsTab('konnektoren')}
-        onPointerLeave={cancelSettingsHoverPreload}
-      >
-        <FiServer className="size-4" />
-        <span>Konnektoren</span>
-      </DropdownMenuItem>
+      {isAllowed(CURRENT_PRODUCT.settingsTabs, 'konnektoren') && (
+        <DropdownMenuItem
+          onSelect={() => openSettingsDeferred('konnektoren')}
+          onPointerEnter={() => warmSettingsTab('konnektoren')}
+          onFocus={() => warmSettingsTab('konnektoren')}
+          onPointerLeave={cancelSettingsHoverPreload}
+        >
+          <FiServer className="size-4" />
+          <span>Konnektoren</span>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem asChild>
         <Link to="/papierkorb">
           <Trash2 aria-hidden="true" className="size-4" />

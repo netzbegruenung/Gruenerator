@@ -31,6 +31,7 @@ import useSidebarFavouritesStore, {
   projektFavouriteId,
 } from '../../../stores/sidebarFavouritesStore';
 import useSidebarStore from '../../../stores/sidebarStore';
+import { ProductWordmark } from '../../common/ProductWordmark';
 import { StatusBadge } from '../../common/StatusBadge';
 import {
   GLOBAL_SEARCH_ITEM_ID,
@@ -50,6 +51,7 @@ import { headerIconButtonClass, iconClass, menuLinkClass } from './sidebarStyles
 import { useSidebarHoverClose, useSidebarHoverOpen } from './useSidebarHover';
 
 import { CURRENT_INSTANCE } from '@/config/instance';
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '@/config/product';
 import {
   FiSidebar,
   FiX,
@@ -114,7 +116,9 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   const profileHydrated = useUserProfileStore((s) => s.isHydrated);
   const roleShortcuts = useMemo(
     () =>
-      profileHydrated ? buildRoleShortcuts(profileRoles, profileLocale, CURRENT_INSTANCE) : [],
+      profileHydrated && CURRENT_PRODUCT.partyMembership
+        ? buildRoleShortcuts(profileRoles, profileLocale, CURRENT_INSTANCE)
+        : [],
     [profileHydrated, profileRoles, profileLocale]
   );
 
@@ -334,17 +338,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           brings its own row, as in the ChatGPT app: the wordmark, then search and close. */}
       {isMobile && !isDesktop && (
         <div className="flex h-14 shrink-0 items-center gap-1 pr-2 pl-4">
-          <img
-            src="/images/gruenerator_logo_gruen.svg"
-            alt="Grünerator"
-            className="mr-auto h-7 w-auto shrink-0 dark:hidden"
-          />
-          <img
-            src="/images/gruenerator_logo_weiss.svg"
-            alt=""
-            aria-hidden="true"
-            className="mr-auto hidden h-7 w-auto shrink-0 dark:block"
-          />
+          <ProductWordmark className="mr-auto" />
           {searchItem?.icon && (
             <button
               type="button"
@@ -385,16 +379,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
                   className="mr-auto flex min-w-0 items-center"
                   onClick={() => handleLinkClick(startTabLink('chat'))}
                 >
-                  <img
-                    src="/images/gruenerator_logo_gruen.svg"
-                    alt="Grünerator"
-                    className="h-7 w-auto shrink-0 dark:hidden"
-                  />
-                  <img
-                    src="/images/gruenerator_logo_weiss.svg"
-                    alt="Grünerator"
-                    className="hidden h-7 w-auto shrink-0 dark:block"
-                  />
+                  <ProductWordmark />
                 </Link>
               )}
               {searchItem?.icon && (
@@ -504,7 +489,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
         {/* Registers the slot node synchronously (ref callback fires during
             commit), so the global chat runtime's thread-list portal follows it
             atomically across per-route remounts — no flicker. */}
-        {user && <FriendsSidebarSection onNavigate={handleLinkClick} />}
+        {user && IS_GRUENERATOR && <FriendsSidebarSection onNavigate={handleLinkClick} />}
         <div ref={setThreadListSlot} id="chat-thread-portal-slot" className="mt-2" />
       </div>
 
