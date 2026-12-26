@@ -24,7 +24,7 @@ export const ShareSection = memo(function ShareSection({ boardId }: ShareSection
     : `${getPublicAppOrigin()}/boards/${boardId}`;
 
   return (
-    <section className="flex w-full max-w-[42rem] flex-col gap-md">
+    <section className="flex w-full max-w-[42rem] min-w-0 flex-col gap-md">
       <ShareDialogBody
         sharing={sharing}
         shareUrl={shareUrl}

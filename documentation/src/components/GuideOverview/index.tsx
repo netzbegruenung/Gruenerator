@@ -65,7 +65,7 @@ const VIDEOS: Video[] = [
   },
   {
     title: 'Aufgaben im Board planen',
-    duration: '1:00',
+    duration: '1:34',
     src: '/videos/board-aufgaben.mp4',
     poster: '/img/guides/videos/board-aufgaben.webp',
     to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
