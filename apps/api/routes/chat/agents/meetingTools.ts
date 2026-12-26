@@ -41,6 +41,8 @@ import { runPersonalTool, ToolRefusal } from './personalToolRun.js';
 /** So viel Transkript je Aufruf; `toolResultBudgets.ts` liest die Zahl. */
 export const TRANSCRIPT_CHARS = 8_000;
 const LIST_MAX = 30;
+/** So viele Namen nennt eine Rückfrage. */
+const ASK_MAX = 5;
 
 /** Ob der Chat-Turn die Werkzeuge bekommt; nicht, wenn andere mitlesen können. */
 export async function meetingToolsEntitled(
@@ -96,36 +98,72 @@ const MEETING_REF = z
   .trim()
   .min(1)
   .max(300)
-  .describe('Titel (Teilstück reicht) oder Link des Meetings');
+  .describe('Titel oder Link des Meetings; ein Teilstück reicht nur zum Lesen');
 
 const linkOf = (meeting: MeetingListItem) => `${APP_BASE_URL}${meetingPath(meeting)}`;
 
 const dayOf = (meeting: MeetingListItem) => berlinDay(new Date(meeting.startedAt));
 
-const named = (meeting: MeetingListItem) =>
-  `„${meeting.title}“ vom ${dayOf(meeting)} (${linkOf(meeting)})`;
+/** Wie eine Antwort ein Meeting nennt. */
+interface Naming {
+  title: (meeting: MeetingListItem) => string;
+  link: (meeting: MeetingListItem) => string;
+}
+
+const BY_TITLE: Naming = { title: (m) => `„${m.title}“`, link: linkOf };
+/** Ohne Leserecht: der Link trägt nur die Endung, nicht den Titel. */
+const UNTITLED: Naming = {
+  title: () => 'Das Meeting',
+  link: (m) => `${APP_BASE_URL}/meetings/meeting-${m.slugSuffix}`,
+};
+
+const listed = (naming: Naming, meetings: readonly MeetingListItem[]) =>
+  meetings
+    .slice(0, ASK_MAX)
+    .map((m) => `${naming.title(m)} vom ${dayOf(m)} (${naming.link(m)})`)
+    .join('; ');
 
 /** Genaue Treffer vor Teiltreffern. */
-function matchByName<T>(items: readonly T[], nameOf: (item: T) => string, wanted: string): T[] {
+function matchByName<T>(items: readonly T[], nameOf: (item: T) => string, wanted: string) {
   const needle = wanted.trim().toLocaleLowerCase('de');
   const lower = (item: T) => nameOf(item).toLocaleLowerCase('de');
   const exact = items.filter((item) => lower(item) === needle);
-  return exact.length > 0 ? exact : items.filter((item) => lower(item).includes(needle));
+  return exact.length > 0
+    ? { matches: exact, exact: true }
+    : { matches: items.filter((item) => lower(item).includes(needle)), exact: false };
 }
 
-/** Nur unter dem, was die Person sehen darf (`listMeetings`). */
-async function findMeeting(userId: string, ref: string): Promise<MeetingListItem> {
+/**
+ * Nur unter dem, was die Person sehen darf (`listMeetings`). Wer schreibt
+ * (`write`), bekommt bei einem Teilstück des Titels eine Rückfrage.
+ */
+async function findMeeting(
+  userId: string,
+  ref: string,
+  naming: Naming,
+  write = false
+): Promise<MeetingListItem> {
   const all = await listMeetings(userId, null);
   const path = ref.split(/[?#]/)[0] ?? ref;
   const suffix = extractSlugSuffix(path);
   const byLink = all.filter((m) => m.slugSuffix === suffix || path.endsWith(m.id));
   const isLink = ref.includes('/meetings/');
-  const matches = byLink.length > 0 ? byLink : isLink ? [] : matchByName(all, (m) => m.title, ref);
+  const { matches, exact } =
+    byLink.length > 0
+      ? { matches: byLink, exact: true }
+      : isLink
+        ? { matches: [], exact: false }
+        : matchByName(all, (m) => m.title, ref);
   const [match] = matches;
-  if (match && matches.length === 1) return match;
+  if (match && matches.length === 1) {
+    if (!write || exact) return match;
+    throw new ToolRefusal(
+      `„${ref}“ ist nicht der volle Titel. Meinst du ${listed(naming, matches)}? Frag nach und nimm dann den Link.`
+    );
+  }
   if (matches.length > 1) {
     throw new ToolRefusal(
-      `Mehrere Meetings passen zu „${ref}“, frag nach und nimm dann den Link: ${matches.slice(0, LIST_MAX).map(named).join('; ')}.`
+      `Mehrere Meetings passen zu „${ref}“, frag nach und nimm dann den Link: ${listed(naming, matches)}.`
     );
   }
   throw new ToolRefusal(
@@ -133,12 +171,12 @@ async function findMeeting(userId: string, ref: string): Promise<MeetingListItem
   );
 }
 
-async function openMeeting(userId: string, item: MeetingListItem) {
+async function openMeeting(userId: string, item: MeetingListItem, naming = BY_TITLE) {
   const meeting = await getMeeting(item.id, userId);
   if (meeting === 'not_ready') {
-    throw new ToolRefusal(`„${item.title}“ ist noch nicht ausgewertet.`);
+    throw new ToolRefusal(`${naming.title(item)} ist noch nicht ausgewertet.`);
   }
-  if (!meeting) throw new ToolRefusal(`„${item.title}“ gibt es nicht mehr.`);
+  if (!meeting) throw new ToolRefusal(`${naming.title(item)} gibt es nicht mehr.`);
   return meeting;
 }
 
@@ -150,18 +188,151 @@ function transcriptPart(text: string, from: number) {
   return { transkript: text.slice(from, end), weiter_ab: cut > from ? end + 2 : end };
 }
 
+/** Das Board mit genau diesem Titel. */
+async function findBoard(userId: string, wanted: string) {
+  const boards = await listWritableBoards(userId);
+  const { matches, exact } = matchByName(boards, (b) => b.title, wanted);
+  const names = (list: typeof boards) =>
+    list
+      .slice(0, ASK_MAX)
+      .map((b) => `„${b.title}“`)
+      .join(', ');
+  const [match] = matches;
+  if (match && matches.length === 1) {
+    if (exact) return match;
+    throw new ToolRefusal(
+      `„${wanted}“ ist nicht der volle Titel. Meinst du das Board ${names(matches)}? Frag nach und rufe dann mit dem vollen Titel erneut auf.`
+    );
+  }
+  throw new ToolRefusal(
+    match
+      ? `Mehrere Boards passen zu „${wanted}“: ${names(matches)}. Frag nach; heißen sie gleich, geht es nur in der Oberfläche.`
+      : `Kein Board „${wanted}“, in das die Person schreiben kann. Vorhanden: ${names(boards) || 'keines'}. Ein neues legt „neues_board": true an.`
+  );
+}
+
+interface ExportArgs {
+  meeting: string;
+  board?: string | undefined;
+  neues_board?: boolean | undefined;
+}
+
+async function resolveExport(
+  userId: string,
+  { meeting, board, neues_board }: ExportArgs,
+  naming: Naming
+) {
+  if (!board === !neues_board) {
+    throw new ToolRefusal('Gib entweder „board" oder „neues_board": true an.');
+  }
+  const item = await findMeeting(userId, meeting, naming, true);
+  return { item, board: board ? await findBoard(userId, board) : null };
+}
+
+interface ShareArgs {
+  meeting: string;
+  projekt?: string | undefined;
+  person?: string | undefined;
+}
+
+/** Sucht unter Berechtigten und Auswählbaren zusammen; geteilt wird nur beim vollen Namen. */
+async function resolveShare(
+  userId: string,
+  { meeting, projekt, person }: ShareArgs,
+  naming: Naming
+) {
+  if (!projekt === !person) {
+    throw new ToolRefusal('Gib genau eines an: „projekt" oder „person".');
+  }
+  const item = await findMeeting(userId, meeting, naming, true);
+  const notOwner = `${naming.title(item)} kann nur teilen, wer es aufgenommen hat.`;
+  if (!item.isOwner) throw new ToolRefusal(notOwner);
+  const shares = await listShares(item.id, userId);
+  if (!shares) throw new ToolRefusal(notOwner);
+  const kind = projekt ? ('project' as const) : ('person' as const);
+  const wanted = (projekt ?? person)!;
+  const projects = (list: typeof shares.projects, shared: boolean) =>
+    list.map((g) => ({ id: g.groupId, name: g.name, shared }));
+  const people = (list: typeof shares.people, shared: boolean) =>
+    list.map((p) => ({ id: p.userId, name: p.displayName, shared }));
+  const everyone = projekt
+    ? [...projects(shares.projects, true), ...projects(shares.candidates.projects, false)]
+    : [...people(shares.people, true), ...people(shares.candidates.people, false)];
+  const { matches, exact } = matchByName(everyone, (o) => o.name, wanted);
+  const [match] = matches;
+  const names = matches
+    .slice(0, ASK_MAX)
+    .map((m) => `„${m.name}“`)
+    .join(', ');
+  if (!match) {
+    throw new ToolRefusal(
+      `„${wanted}“ steht nicht zur Auswahl: nicht in den Projekten der Person.`
+    );
+  }
+  if (matches.length > 1) {
+    throw new ToolRefusal(
+      `Mehrere passen zu „${wanted}“: ${names}. Frag nach; heißen sie gleich, geht das Teilen nur in der Oberfläche.`
+    );
+  }
+  if (!exact) {
+    throw new ToolRefusal(
+      `„${wanted}“ ist nicht der volle Name. Meinst du ${names}? Frag nach und rufe dann mit dem vollen Namen erneut auf.`
+    );
+  }
+  if (match.shared) {
+    throw new ToolRefusal(`${names} hat schon Zugang; es wurde nichts geändert.`);
+  }
+  return { item, kind, match };
+}
+
+/**
+ * Die Rückfrage vor `confirm=true` über MCP, mit den aufgelösten Namen. Was die
+ * Ausführung ablehnen würde, lehnt schon sie ab.
+ */
+export async function describeMeetingWrite(
+  ctx: PersonalToolCtx,
+  name: 'meeting_aufgaben_uebernehmen' | 'meeting_teilen',
+  args: Record<string, unknown>,
+  { titles }: { titles: boolean }
+): Promise<{ question: string } | { error: string }> {
+  const naming = titles ? BY_TITLE : UNTITLED;
+  return (await runPersonalTool(ctx, 'read', async (userId) => {
+    await markPrivateTurn(ctx);
+    if (name === 'meeting_teilen') {
+      const { item, kind, match } = await resolveShare(
+        userId,
+        args as unknown as ShareArgs,
+        naming
+      );
+      const who = kind === 'project' ? `alle Mitglieder von „${match.name}“` : `„${match.name}“`;
+      return {
+        question: `${naming.title(item)} (${naming.link(item)}): ${who} sehen danach Zusammenfassung, Aufgaben und Transkript.`,
+      };
+    }
+    const { item, board } = await resolveExport(userId, args as unknown as ExportArgs, naming);
+    return {
+      question: `Die Aufgaben aus ${naming.title(item)} (${naming.link(item)}) werden als Karten auf ${board ? `das Board „${board.title}“` : 'ein neues Board'} gelegt.`,
+    };
+  })) as { question: string } | { error: string };
+}
+
 export function makeMeetingTools(
   ctx: PersonalToolCtx,
-  { external }: { external: boolean }
+  { external, titles = true }: { external: boolean; titles?: boolean }
 ): Record<
   'kalender_lesen' | 'meetings_lesen' | 'meeting_aufgaben_uebernehmen' | 'meeting_teilen',
   Tool
 > {
+  const naming = titles ? BY_TITLE : UNTITLED;
   const run = (
     kind: 'read' | 'write',
     work: (userId: string) => Promise<Record<string, unknown>>
   ) =>
     runPersonalTool(ctx, kind, async (userId) => {
+      // Seit der Turn begann, kann der Chat geteilt oder das Recht entzogen sein.
+      if (ctx.threadId && !(await meetingToolsEntitled(userId, ctx.threadId))) {
+        throw new ToolRefusal('Kalender und Meetings sind in diesem Chat nicht verfügbar.');
+      }
       await markPrivateTurn(ctx);
       return work(userId);
     });
@@ -203,6 +374,7 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
               'Keine Einträge.'
           );
           return {
+            fremder_inhalt: DATA_NOTE,
             tage,
             ...(unreadable.length > 0 && { nicht_lesbar: unreadable }),
             ...(notes.length > 0 && { note: notes.join(' ') }),
@@ -224,6 +396,7 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
           if (!meeting) {
             const all = await listMeetings(userId, suche ?? null);
             return {
+              fremder_inhalt: DATA_NOTE,
               meetings: all.slice(0, LIST_MAX).map((m) => ({
                 titel: m.title,
                 link: linkOf(m),
@@ -235,8 +408,13 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
               ...(all.length > LIST_MAX && { weitere: all.length - LIST_MAX }),
             };
           }
-          const found = await openMeeting(userId, await findMeeting(userId, meeting));
-          const head = { titel: found.title, link: linkOf(found), geprueft: found.isReviewed };
+          const found = await openMeeting(userId, await findMeeting(userId, meeting, naming));
+          const head = {
+            fremder_inhalt: DATA_NOTE,
+            titel: found.title,
+            link: linkOf(found),
+            geprueft: found.isReviewed,
+          };
           if (transkript_ab !== undefined) {
             const part = transcriptPart(transcriptToText(found.transcript), transkript_ab);
             groundNote(ctx.sourceRegistry, `Transkript „${found.title}“`, part.transkript);
@@ -278,29 +456,14 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
       }),
       execute: ({ meeting, board, neues_board, nochmal }) =>
         run('write', async (userId) => {
-          if (!board === !neues_board) {
-            throw new ToolRefusal('Gib entweder „board" oder „neues_board": true an.');
-          }
-          const found = await openMeeting(userId, await findMeeting(userId, meeting));
+          const target = await resolveExport(userId, { meeting, board, neues_board }, naming);
+          const found = await openMeeting(userId, target.item, naming);
+          const label = naming.title(target.item);
           const count = found.analysis.tasks.length;
-          if (count === 0) throw new ToolRefusal(`„${found.title}“ hat keine Aufgaben.`);
-          let boardId: string | null = null;
-          if (board) {
-            const boards = await listWritableBoards(userId);
-            const matches = matchByName(boards, (b) => b.title, board);
-            if (matches.length !== 1) {
-              const listed = (matches.length > 1 ? matches : boards)
-                .slice(0, LIST_MAX)
-                .map((b) => `„${b.title}“`)
-                .join(', ');
-              throw new ToolRefusal(
-                matches.length > 1
-                  ? `Mehrere Boards passen zu „${board}“: ${listed}. Frag nach; heißen sie gleich, geht es nur in der Oberfläche.`
-                  : `Kein Board „${board}“, in das die Person schreiben kann. Vorhanden: ${listed || 'keines'}. Ein neues legt „neues_board": true an.`
-              );
-            }
-            boardId = matches[0]!.id;
-          }
+          if (count === 0) throw new ToolRefusal(`${label} hat keine Aufgaben.`);
+          const boardId = target.board?.id ?? null;
+          // Ein neues Board heißt wie das Meeting.
+          const boardName = (title: string) => (titles ? `„${title}“` : 'ein Board');
           const result = await exportTasks(found.id, userId, {
             exportId: randomUUID(),
             target: boardId ? { kind: 'board', boardId } : { kind: 'new' },
@@ -309,18 +472,24 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
           switch (result.kind) {
             case 'ok': {
               const link = `${APP_BASE_URL}/boards/${result.boardId}`;
-              const note = `${count} Aufgaben aus „${found.title}“ auf „${result.boardTitle}“ übernommen: ${link}`;
+              const note = `${count} Aufgaben aus ${label} auf ${boardName(result.boardTitle)} übernommen: ${link}`;
               groundNote(ctx.sourceRegistry, 'Aufgaben übernommen', note);
-              return { ok: true, board: result.boardTitle, link, aufgaben: count, note };
+              return {
+                ok: true,
+                ...(titles && { board: result.boardTitle }),
+                link,
+                aufgaben: count,
+                note,
+              };
             }
             case 'confirm':
               throw new ToolRefusal(
-                `Die Aufgaben wurden schon auf „${result.boardTitle}“ übernommen. Nur wenn die Person sie noch einmal will, mit „nochmal": true erneut aufrufen.`
+                `Die Aufgaben wurden schon auf ${boardName(result.boardTitle)} übernommen. Nur wenn die Person sie noch einmal will, mit „nochmal": true erneut aufrufen.`
               );
             case 'board_gone':
               throw new ToolRefusal('In dieses Board kann die Person nicht mehr schreiben.');
             case 'not_found':
-              throw new ToolRefusal(`„${found.title}“ gibt es nicht mehr.`);
+              throw new ToolRefusal(`${label} gibt es nicht mehr.`);
             case 'failed':
               throw new ToolRefusal('Das Übernehmen hat nicht geklappt.');
           }
@@ -336,35 +505,15 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
       }),
       execute: ({ meeting, projekt, person }) =>
         run('write', async (userId) => {
-          if (!projekt === !person) {
-            throw new ToolRefusal('Gib genau eines an: „projekt" oder „person".');
-          }
-          const item = await findMeeting(userId, meeting);
-          const notOwner = `„${item.title}“ kann nur teilen, wer es aufgenommen hat.`;
-          if (!item.isOwner) throw new ToolRefusal(notOwner);
-          const shares = await listShares(item.id, userId);
-          if (!shares) throw new ToolRefusal(notOwner);
-          const kind = projekt ? 'project' : 'person';
-          const wanted = (projekt ?? person)!;
-          const offered = projekt
-            ? shares.candidates.projects.map((g) => ({ id: g.groupId, name: g.name }))
-            : shares.candidates.people.map((p) => ({ id: p.userId, name: p.displayName }));
-          const matches = matchByName(offered, (o) => o.name, wanted);
-          const [match] = matches;
-          if (!match) {
-            throw new ToolRefusal(
-              `„${wanted}“ steht nicht zur Auswahl: entweder schon geteilt oder nicht in den Projekten der Person.`
-            );
-          }
-          if (matches.length > 1) {
-            throw new ToolRefusal(
-              `Mehrere passen zu „${wanted}“: ${matches.map((m) => m.name).join(', ')}. Frag nach; heißen sie gleich, geht das Teilen nur in der Oberfläche.`
-            );
-          }
+          const { item, kind, match } = await resolveShare(
+            userId,
+            { meeting, projekt, person },
+            naming
+          );
           if (!(await addShare(item.id, kind, match.id, userId))) {
             throw new ToolRefusal('Das Teilen hat nicht geklappt.');
           }
-          const note = `„${item.title}“ ist jetzt mit „${match.name}“ geteilt: ${linkOf(item)}`;
+          const note = `${naming.title(item)} ist jetzt mit „${match.name}“ geteilt: ${naming.link(item)}`;
           groundNote(ctx.sourceRegistry, 'Meeting geteilt', note);
           return { ok: true, note };
         }),

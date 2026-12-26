@@ -23,15 +23,21 @@ export function confirmDescription(base: Tool): string {
   );
 }
 
-export function confirmed(base: Tool, question: string): Tool {
+/** Eine Funktion nennt Aufgelöstes oder lehnt schon die Rückfrage ab. */
+type Question =
+  string | ((args: Record<string, unknown>) => Promise<{ question: string } | { error: string }>);
+
+export function confirmed(base: Tool, question: Question): Tool {
   return {
     ...base,
     execute: async (args: Record<string, unknown>, options) => {
       const { confirm, ...rest } = args;
       if (confirm !== true) {
+        const asked = typeof question === 'string' ? { question } : await question(rest);
+        if ('error' in asked) return asked;
         return {
           needsConfirmation: true,
-          note: `${JSON.stringify(rest)} – ${question} Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`,
+          note: `${JSON.stringify(rest)} – ${asked.question} Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`,
         };
       }
       return (await base.execute!(rest as never, options)) as Record<string, unknown>;

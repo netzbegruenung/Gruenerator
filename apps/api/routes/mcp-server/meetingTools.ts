@@ -4,7 +4,7 @@
  * Outlook gehen nie über MCP hinaus (`external: false`). Die beiden schreibenden
  * verlangen `confirm=true`.
  */
-import { makeMeetingTools } from '../chat/agents/meetingTools.js';
+import { describeMeetingWrite, makeMeetingTools } from '../chat/agents/meetingTools.js';
 
 import { makeMcpPersonalCtx, registerAiTool } from './chatToolBridge.js';
 import { CONFIRM_SHAPE, confirmDescription, confirmed } from './confirmStep.js';
@@ -22,9 +22,10 @@ export function registerMeetingTools(
     share: boolean;
   }
 ): void {
-  const tools = makeMeetingTools(makeMcpPersonalCtx(opts.userId, opts.userLocale), {
-    external: false,
-  });
+  const ctx = makeMcpPersonalCtx(opts.userId, opts.userLocale);
+  // Ohne Leserecht nennt keine Antwort einen Meeting-Titel.
+  const titles = opts.read;
+  const tools = makeMeetingTools(ctx, { external: false, titles });
   if (opts.read) {
     registerAiTool(server, 'kalender_lesen', tools.kalender_lesen, {
       title: 'Kalender lesen',
@@ -36,22 +37,22 @@ export function registerMeetingTools(
     });
   }
   if (!opts.write) return;
-  const asking = (name: keyof typeof tools, title: string, question: string) =>
-    registerAiTool(server, name, confirmed(tools[name], question), {
-      title,
-      description: confirmDescription(tools[name]),
-      extraShape: CONFIRM_SHAPE,
-    });
-  asking(
-    'meeting_aufgaben_uebernehmen',
-    'Aufgaben aus einem Meeting übernehmen',
-    'Die Aufgaben des Meetings werden als Karten auf dem Board angelegt.'
-  );
-  if (opts.share) {
-    asking(
-      'meeting_teilen',
-      'Meeting teilen',
-      'Die Person oder alle Mitglieder des Projekts sehen danach Zusammenfassung, Aufgaben und Transkript.'
+  const asking = (
+    name: 'meeting_aufgaben_uebernehmen' | 'meeting_teilen',
+    title: string,
+    destructive: boolean
+  ) =>
+    registerAiTool(
+      server,
+      name,
+      confirmed(tools[name], (args) => describeMeetingWrite(ctx, name, args, { titles })),
+      {
+        title,
+        description: confirmDescription(tools[name]),
+        extraShape: CONFIRM_SHAPE,
+        destructive,
+      }
     );
-  }
+  asking('meeting_aufgaben_uebernehmen', 'Aufgaben aus einem Meeting übernehmen', false);
+  if (opts.share) asking('meeting_teilen', 'Meeting teilen', true);
 }

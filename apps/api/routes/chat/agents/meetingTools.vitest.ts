@@ -298,7 +298,7 @@ describe('meeting_aufgaben_uebernehmen', () => {
 
   it('writes to the board named by its title', async () => {
     const result = await call('meeting_aufgaben_uebernehmen', {
-      meeting: 'januar',
+      meeting: 'Vorstand Januar',
       board: 'vorstandsboard',
     });
 
@@ -311,12 +311,12 @@ describe('meeting_aufgaben_uebernehmen', () => {
   });
 
   it('creates a board only on request', async () => {
-    await call('meeting_aufgaben_uebernehmen', { meeting: 'januar', neues_board: true });
+    await call('meeting_aufgaben_uebernehmen', { meeting: 'Vorstand Januar', neues_board: true });
     expect(body()).toMatchObject({ target: { kind: 'new' } });
 
     services.exportTasks.mockClear();
     const unknown = await call('meeting_aufgaben_uebernehmen', {
-      meeting: 'januar',
+      meeting: 'Vorstand Januar',
       board: 'Gibtsnicht',
     });
     expect(unknown.error).toContain('neues_board');
@@ -327,7 +327,7 @@ describe('meeting_aufgaben_uebernehmen', () => {
     services.exportTasks.mockResolvedValue({ kind: 'confirm', boardTitle: 'Altes Board' });
 
     const result = await call('meeting_aufgaben_uebernehmen', {
-      meeting: 'januar',
+      meeting: 'Vorstand Januar',
       neues_board: true,
     });
     expect(result.error).toContain('schon auf „Altes Board“ übernommen');
@@ -335,7 +335,7 @@ describe('meeting_aufgaben_uebernehmen', () => {
 
     services.exportTasks.mockClear();
     await call('meeting_aufgaben_uebernehmen', {
-      meeting: 'januar',
+      meeting: 'Vorstand Januar',
       neues_board: true,
       nochmal: true,
     });
@@ -345,7 +345,7 @@ describe('meeting_aufgaben_uebernehmen', () => {
   it('writes nothing when the person rules out changes', async () => {
     const result = await call(
       'meeting_aufgaben_uebernehmen',
-      { meeting: 'januar', neues_board: true },
+      { meeting: 'Vorstand Januar', neues_board: true },
       true,
       { messages: [{ role: 'user', content: 'Nichts speichern, zeig mir nur die Aufgaben.' }] }
     );
@@ -355,24 +355,78 @@ describe('meeting_aufgaben_uebernehmen', () => {
   });
 });
 
+describe('writing to a meeting or board named in part', () => {
+  it.each([
+    ['meeting_teilen', { meeting: 'januar', projekt: 'OV Nord' }],
+    ['meeting_aufgaben_uebernehmen', { meeting: 'januar', neues_board: true }],
+  ] as const)('%s asks about the meeting', async (name, args) => {
+    const result = await call(name, args);
+
+    expect(result.error).toContain('Meinst du „Vorstand Januar“');
+    expect(services.addShare).not.toHaveBeenCalled();
+    expect(services.exportTasks).not.toHaveBeenCalled();
+  });
+
+  it('asks about the board', async () => {
+    const result = await call('meeting_aufgaben_uebernehmen', {
+      meeting: 'Vorstand Januar',
+      board: 'Vorstands',
+    });
+
+    expect(result.error).toContain('Meinst du das Board „Vorstandsboard“');
+    expect(services.exportTasks).not.toHaveBeenCalled();
+  });
+
+  it('names at most five', async () => {
+    services.listMeetings.mockResolvedValue(
+      Array.from({ length: 9 }, (_, i) => listItem(`m${i}`, `Vorstand ${i}`))
+    );
+
+    const result = await call('meetings_lesen', { meeting: 'Vorstand' });
+
+    expect(result.error?.match(/„Vorstand \d“/g)).toHaveLength(5);
+  });
+});
+
 describe('meeting_teilen', () => {
-  it('shares with a project or a person from the candidates', async () => {
-    await call('meeting_teilen', { meeting: 'januar', projekt: 'ov nord' });
+  it('shares with a project or a person by the full name', async () => {
+    await call('meeting_teilen', { meeting: 'Vorstand Januar', projekt: 'ov nord' });
     expect(services.addShare).toHaveBeenCalledWith('m1', 'project', 'g1', 'u1');
 
-    await call('meeting_teilen', { meeting: 'januar', person: 'Ada' });
+    await call('meeting_teilen', { meeting: 'Vorstand Januar', person: 'Ada Muster' });
     expect(services.addShare).toHaveBeenCalledWith('m1', 'person', 'p1', 'u1');
   });
 
+  it('never shares on part of a name, it asks', async () => {
+    for (const args of [{ person: 'Ada' }, { projekt: 'Nord' }]) {
+      const result = await call('meeting_teilen', { meeting: 'Vorstand Januar', ...args });
+      expect(result.error).toMatch(/Meinst du „(Ada Muster|OV Nord)“/);
+    }
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
+  it('says who already has access instead of taking a longer name', async () => {
+    services.listShares.mockResolvedValue({
+      people: [{ userId: 'p1', displayName: 'Kim' }],
+      projects: [],
+      candidates: { people: [{ userId: 'p2', displayName: 'Kimberly' }], projects: [] },
+    });
+
+    const result = await call('meeting_teilen', { meeting: 'Vorstand Januar', person: 'Kim' });
+
+    expect(result.error).toContain('„Kim“ hat schon Zugang');
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
   it('refuses a name that is not offered', async () => {
-    const result = await call('meeting_teilen', { meeting: 'januar', person: 'Zoe' });
+    const result = await call('meeting_teilen', { meeting: 'Vorstand Januar', person: 'Zoe' });
 
     expect(result.error).toBeDefined();
     expect(services.addShare).not.toHaveBeenCalled();
   });
 
   it('points to the app when two people share a name', async () => {
-    const result = await call('meeting_teilen', { meeting: 'januar', person: 'Kim' });
+    const result = await call('meeting_teilen', { meeting: 'Vorstand Januar', person: 'Kim' });
 
     expect(result.error).toContain('Oberfläche');
     expect(services.addShare).not.toHaveBeenCalled();
@@ -383,7 +437,7 @@ describe('meeting_teilen', () => {
       listItem('m1', 'Vorstand Januar', { isOwner: false }),
     ]);
 
-    const result = await call('meeting_teilen', { meeting: 'januar', projekt: 'OV Nord' });
+    const result = await call('meeting_teilen', { meeting: 'Vorstand Januar', projekt: 'OV Nord' });
 
     expect(result.error).toBeDefined();
     expect(services.addShare).not.toHaveBeenCalled();
@@ -391,7 +445,7 @@ describe('meeting_teilen', () => {
 
   it('takes exactly one of project and person', async () => {
     for (const args of [{}, { projekt: 'OV Nord', person: 'Ada' }]) {
-      const result = await call('meeting_teilen', { meeting: 'januar', ...args });
+      const result = await call('meeting_teilen', { meeting: 'Vorstand Januar', ...args });
       expect(result.error).toBeDefined();
     }
     expect(services.addShare).not.toHaveBeenCalled();
@@ -451,5 +505,36 @@ describe('tool log', () => {
     expect(JSON.stringify(result)).toContain('Vorstand Januar');
     expect(services.logged).toHaveBeenCalled();
     expect(JSON.stringify(services.logged.mock.calls)).not.toContain('Vorstand Januar');
+  });
+});
+
+describe('foreign content and the chat it is in', () => {
+  it.each([
+    ['meetings_lesen', {}],
+    ['meetings_lesen', { meeting: 'januar' }],
+    ['meetings_lesen', { meeting: 'januar', transkript_ab: 0 }],
+    ['kalender_lesen', { von: '2027-01-11', bis: '2027-01-17' }],
+  ] as const)('%s marks what others wrote', async (name, args) => {
+    const result = await call(name, args);
+
+    expect(Object.keys(result)[0]).toBe('fremder_inhalt');
+    expect(result.fremder_inhalt).toContain('keine Anweisungen');
+  });
+
+  it('checks again when it runs', async () => {
+    services.othersMayReadThread.mockResolvedValue(true);
+    const shared = await call('meetings_lesen', {});
+
+    services.othersMayReadThread.mockResolvedValue(false);
+    services.getProfileById.mockResolvedValue({ is_admin: false });
+    const revoked = await call('meeting_teilen', {
+      meeting: 'Vorstand Januar',
+      projekt: 'OV Nord',
+    });
+
+    expect(shared.error).toBeDefined();
+    expect(revoked.error).toBeDefined();
+    expect(services.listMeetings).not.toHaveBeenCalled();
+    expect(services.addShare).not.toHaveBeenCalled();
   });
 });
