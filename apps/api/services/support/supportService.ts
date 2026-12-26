@@ -23,7 +23,7 @@ import {
   type SupportThreadStatus,
   type SupportThreadSummary,
 } from '@gruenerator/contracts';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, lt, sql } from 'drizzle-orm';
 
 import { profiles } from '../../database/schema/core.js';
 import {
@@ -454,6 +454,23 @@ export async function ownAttachment(
     .innerJoin(supportThreads, eq(supportThreads.id, supportMessages.thread_id))
     .where(and(eq(supportAttachments.id, attachmentId), eq(supportThreads.user_id, userId)));
   return row ?? null;
+}
+
+/**
+ * Deletes threads resolved more than 12 months ago; messages and screenshots
+ * go by CASCADE. One statement, so a thread reopened meanwhile stays.
+ */
+export async function deleteExpiredThreads(): Promise<number> {
+  const deleted = await getDrizzleInstance()
+    .delete(supportThreads)
+    .where(
+      and(
+        eq(supportThreads.status, 'resolved'),
+        lt(supportThreads.resolved_at, sql`now() - interval '12 months'`)
+      )
+    )
+    .returning({ id: supportThreads.id });
+  return deleted.length;
 }
 
 // ── Admin side ──────────────────────────────────────────────────────────────
