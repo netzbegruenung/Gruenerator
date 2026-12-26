@@ -4,6 +4,8 @@ import { type MediaItem, useWorkplaceManifest } from '@gruenerator/shared/media-
 import { Button } from '@gruenerator/ui';
 import {
   Fragment,
+  lazy,
+  Suspense,
   useCallback,
   useMemo,
   useRef,
@@ -41,7 +43,11 @@ import { MediaToolbar } from '../media-library/components/MediaToolbar';
 import { UploadQueueList } from '../media-library/components/UploadQueueList';
 import { useMediaDownload } from '../media-library/hooks/useMediaDownload';
 import { useMediaLibraryFilters } from '../media-library/hooks/useMediaLibraryFilters';
-import { useMediathek, type MediathekEntry } from '../media-library/hooks/useMediathek';
+import {
+  useMediathek,
+  type EditableEntry,
+  type LinkedEntry,
+} from '../media-library/hooks/useMediathek';
 import { useUploadQueue } from '../media-library/hooks/useUploadQueue';
 import { mediaTitle } from '../media-library/mediaFormat';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
@@ -58,6 +64,10 @@ import { useEntryActions } from './useEntryActions';
 import { useWorkplaceActions } from './useWorkplaceActions';
 
 import { cn } from '@/utils/cn';
+
+// The Sites package belongs to few accounts: loaded with the first website or filter.
+const SiteLibraryCard = lazy(() => import('../sites/SiteLibraryCard'));
+const SiteChatbots = lazy(() => import('../sites/SiteChatbots'));
 
 const DUPLICATE_FAILED = 'Duplizieren fehlgeschlagen. Bitte versuche es erneut.';
 
@@ -161,7 +171,7 @@ function Workplace(): JSX.Element {
 
   // DELETE /api/media/:id takes the row id; the trash addresses a share by its token.
   const handleDeleteEntry = useCallback(
-    async (entry: MediathekEntry) => {
+    async (entry: EditableEntry) => {
       if (!(await remove(entry))) return;
       if (entry.kind === 'media') {
         setOpenId((current) => (current === entry.id ? null : current));
@@ -181,17 +191,17 @@ function Workplace(): JSX.Element {
     [handleDeleteEntry]
   );
   const handleOpenLinked = useCallback(
-    (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>) => void navigate(entry.href),
+    (entry: LinkedEntry) => void navigate(entry.href),
     [navigate]
   );
   const handleDeleteLinked = useCallback(
-    (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>) => void handleDeleteEntry(entry),
+    (entry: LinkedEntry) => void handleDeleteEntry(entry),
     [handleDeleteEntry]
   );
 
   const actions = useEntryActions({ rename });
   const handleDuplicate = useCallback(
-    (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>) =>
+    (entry: LinkedEntry) =>
       void duplicate(entry).then(
         (ok) =>
           ok ? toast.success(`Kopie von „${entry.title}“ angelegt`) : toast.error(DUPLICATE_FAILED),
@@ -210,7 +220,7 @@ function Workplace(): JSX.Element {
   );
   const handleDownload = useCallback((item: MediaItem) => void download(item), [download]);
   const handleDeleteOffice = useCallback(
-    (entry: MediathekEntry) => void handleDeleteEntry(entry),
+    (entry: EditableEntry) => void handleDeleteEntry(entry),
     [handleDeleteEntry]
   );
 
@@ -317,6 +327,13 @@ function Workplace(): JSX.Element {
                         onSubtitle={actions.subtitle}
                         onOpenInVideoEditor={actions.openMediaInVideoEditor}
                       />
+                    ) : entry.kind === 'site' ? (
+                      <Suspense
+                        key={`site-${entry.id}`}
+                        fallback={<GallerySkeleton count={1} className="aspect-[4/5]" />}
+                      >
+                        <SiteLibraryCard entry={entry} />
+                      </Suspense>
                     ) : (
                       <LinkedEntryCard
                         key={`${entry.kind}-${entry.id}`}
@@ -341,20 +358,30 @@ function Workplace(): JSX.Element {
 
             {settled && entries.length === 0 && (
               <GalleryEmptyState
-                {...(filters.isFiltered
+                {...(filters.type === 'site' && !filters.searchInput.trim()
                   ? {
-                      title: 'Nichts gefunden',
-                      hint: 'Versuche einen anderen Suchbegriff oder Filter.',
+                      title: 'Noch keine Website',
+                      hint: 'Erstelle eine Website für deine Kandidatur oder dein Projekt.',
                       action: (
-                        <Button variant="outline" size="sm" onClick={filters.reset}>
-                          Alle Inhalte anzeigen
+                        <Button asChild size="sm">
+                          <Link to="/sites/erstellen">Website erstellen</Link>
                         </Button>
                       ),
                     }
-                  : {
-                      title: 'Noch keine Inhalte',
-                      hint: 'Leg oben etwas Neues an oder zieh Bilder, Videos oder ein PDF hierher. Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels und Audios.',
-                    })}
+                  : filters.isFiltered
+                    ? {
+                        title: 'Nichts gefunden',
+                        hint: 'Versuche einen anderen Suchbegriff oder Filter.',
+                        action: (
+                          <Button variant="outline" size="sm" onClick={filters.reset}>
+                            Alle Inhalte anzeigen
+                          </Button>
+                        ),
+                      }
+                    : {
+                        title: 'Noch keine Inhalte',
+                        hint: 'Leg oben etwas Neues an oder zieh Bilder, Videos oder ein PDF hierher. Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels und Audios.',
+                      })}
               />
             )}
 
@@ -379,6 +406,12 @@ function Workplace(): JSX.Element {
               </Button>
             )}
           </>
+        )}
+
+        {filters.type === 'site' && (
+          <Suspense fallback={null}>
+            <SiteChatbots />
+          </Suspense>
         )}
       </section>
     </>

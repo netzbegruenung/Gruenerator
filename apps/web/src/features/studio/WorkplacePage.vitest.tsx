@@ -11,6 +11,7 @@ import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAuthStore } from '../../stores/authStore';
 import { server } from '../../test/msw-server';
 import { PRINT_VORLAGEN_FIXTURE } from '../../test/printVorlagenFixture';
 
@@ -18,9 +19,18 @@ import WorkplacePage from './WorkplacePage';
 
 import { axe, renderWithProviders, userEvent } from '@/test-utils';
 
-vi.mock('../../hooks/useAuth', () => ({
-  useOptimizedAuth: () => ({ isAuthenticated: true, loading: false }),
-}));
+vi.mock('../../hooks/useAuth', () => {
+  const auth = {
+    user: { id: 'u', email: 'anna@example.org', display_name: 'Anna', locale: 'de-DE' },
+    isAuthenticated: true,
+    loading: false,
+    error: null,
+    logout: async () => {},
+  };
+  return { default: () => auth, useOptimizedAuth: () => auth };
+});
+// The editor's chat; no card opens it.
+vi.mock('../sites/SitesChat', () => ({ SITES_ASSISTANT: null }));
 
 // The real module pulls in the canvas editor and its renderer; the card only hands over.
 const designActions = vi.hoisted(() => ({
@@ -105,7 +115,31 @@ const officeDoc = (id: string, title: string): OfficeEntryItem => ({
   group_shares: [],
 });
 
-type Entry = MediaItem | VideoContentItem | CanvasContentItem | VideoProjectItem | OfficeEntryItem;
+type SiteItem = Extract<MediathekItem, { kind: 'site' }>;
+
+const siteEntry = (subdomain: string, title: string): SiteItem => ({
+  kind: 'site',
+  id: subdomain,
+  subdomain,
+  site_title: title,
+  is_published: true,
+  last_published: null,
+  moderation: 'ok',
+  updated_at: new Date().toISOString(),
+  profile_image: null,
+  theme: null,
+  preview: null,
+  role: 'admin',
+  group: null,
+  is_creator: true,
+  public_origin: 'https://grsites.de',
+});
+
+type Entry =
+  MediaItem | VideoContentItem | CanvasContentItem | VideoProjectItem | OfficeEntryItem | SiteItem;
+
+const titleOf = (entry: Entry) =>
+  'kind' in entry && entry.kind === 'site' ? entry.site_title : entry.title;
 
 const toWire = (entry: Entry): MediathekItem =>
   'kind' in entry
@@ -167,9 +201,10 @@ function serve(
             (typ === 'reel' && 'kind' in item && item.kind === 'video') ||
             (typ === 'design' && 'kind' in item && item.kind === 'canvas') ||
             (typ === 'doc' && 'kind' in item && item.kind === 'office') ||
+            (typ === 'site' && 'kind' in item && item.kind === 'site') ||
             mediaTypeOf(item) === typ) &&
           (!format || ('kind' in item && item.kind === 'canvas' && item.format === format)) &&
-          (!search || (item.title ?? '').toLowerCase().includes(search))
+          (!search || (titleOf(item) ?? '').toLowerCase().includes(search))
       );
       return HttpResponse.json({
         items: data.map(toWire),
@@ -289,6 +324,10 @@ function CanvasProbe() {
   );
 }
 
+function SitesProbe() {
+  return <p>Sites {useLocation().pathname}</p>;
+}
+
 function VideoEditorProbe() {
   return <p>Video-Editor {useLocation().search}</p>;
 }
@@ -315,6 +354,7 @@ function renderPage(route = '/studio') {
       <Route path="/studio/videoeditor" element={<VideoEditorProbe />} />
       <Route path="/studio/videoeditor/:slug" element={<VideoProjectProbe />} />
       <Route path="/chat" element={<p>Chat</p>} />
+      <Route path="/sites/:handle" element={<SitesProbe />} />
       <Route path="/boards/:id" element={<p>Whiteboard-Editor</p>} />
     </Routes>,
     { route }
@@ -327,6 +367,7 @@ beforeAll(() => {
 
 beforeEach(() => {
   localStorage.clear();
+  useAuthStore.setState({ user: null });
 });
 
 describe('WorkplacePage', () => {
@@ -931,5 +972,122 @@ describe('WorkplacePage', () => {
 
     fireEvent.dragLeave(tile, { dataTransfer: files });
     expect(screen.queryByText('Dateien hier ablegen')).toBeNull();
+  });
+
+  describe('Websites', () => {
+    // Both are lazy; the first import transforms the whole Sites package, longer than `findBy` waits.
+    beforeAll(async () => {
+      await Promise.all([import('../sites/SiteLibraryCard'), import('../sites/SiteChatbots')]);
+    }, 60_000);
+
+    const unlockSites = () =>
+      useAuthStore.setState({ user: { id: 'u', sites_unlocked: true } as never });
+
+    function serveSites(entries: Entry[], chatbots: unknown[] = []) {
+      serve(entries);
+      server.use(
+        http.get(`${API}/chatbots`, () =>
+          HttpResponse.json({ chatbots, limit: 10, publicOrigin: 'https://grsites.de' })
+        )
+      );
+    }
+
+    const chatbot = {
+      id: 'b1',
+      slug: 'frag-anna-ab12cd',
+      url: 'https://grsites.de/bot/frag-anna-ab12cd',
+      name: 'Frag Anna',
+      enabled: true,
+      problem: null,
+      site: null,
+      questions_today: 3,
+    };
+
+    it('asks for sites and shows one as a card that opens its editor', async () => {
+      unlockSites();
+      serveSites([siteEntry('anna', 'Anna'), mediaItem('a')]);
+      renderPage();
+
+      const card = await screen.findByRole('link', { name: 'Anna bearbeiten' });
+      expect(card).toHaveAttribute('href', '/sites/anna');
+      expect(screen.getByRole('button', { name: 'Bild a' })).toBeInTheDocument();
+      expect(listQueries[0]?.get('sites')).toBe('1');
+
+      await userEvent.click(card);
+      expect(await screen.findByText('Sites /sites/anna')).toBeInTheDocument();
+    });
+
+    it('offers the filter „Websites“ to unlocked accounts', async () => {
+      unlockSites();
+      serveSites([siteEntry('anna', 'Anna'), mediaItem('a')]);
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.click(await screen.findByRole('button', { name: 'Filter' }));
+      await user.click(await screen.findByRole('menuitemradio', { name: 'Websites' }));
+      expect(await screen.findByRole('button', { name: 'Filter: Websites' })).toBeInTheDocument();
+      expect(screen.getByLabelText('Adresse')).toHaveTextContent('?typ=site');
+      expect(listQueries.at(-1)?.get('typ')).toBe('site');
+    });
+
+    it('has no filter „Websites“ without Sites and reads ?typ=site as everything', async () => {
+      serveSites([mediaItem('a')], [chatbot]);
+      const user = userEvent.setup();
+      renderPage('/studio?typ=site');
+
+      expect(await screen.findByRole('button', { name: 'Bild a' })).toBeInTheDocument();
+      expect(listQueries[0]?.get('typ') ?? 'all').toBe('all');
+      expect(screen.queryByRole('region', { name: 'Chatbots' })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Filter' }));
+      expect(await screen.findByRole('menuitemradio', { name: 'Boards' })).toBeInTheDocument();
+      expect(screen.queryByRole('menuitemradio', { name: 'Websites' })).toBeNull();
+    });
+
+    it('shows the Chatbots in the filter „Websites“', async () => {
+      unlockSites();
+      serveSites([siteEntry('anna', 'Anna')], [chatbot]);
+      const { container } = renderPage('/studio?typ=site');
+
+      const chatbots = within(await screen.findByRole('region', { name: 'Chatbots' }));
+      expect(chatbots.getByRole('link', { name: /Frag Anna/ })).toHaveAttribute(
+        'href',
+        '/sites/chatbots/frag-anna-ab12cd'
+      );
+      expect(await screen.findByRole('link', { name: 'Anna bearbeiten' })).toBeInTheDocument();
+      expect(await axe(container)).toHaveNoViolations();
+    });
+
+    it('keeps the Chatbots out of „Alle“', async () => {
+      unlockSites();
+      serveSites([siteEntry('anna', 'Anna')], [chatbot]);
+      renderPage();
+
+      expect(await screen.findByRole('link', { name: 'Anna bearbeiten' })).toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: 'Chatbots' })).toBeNull();
+    });
+
+    it('offers to create a website when there is none, with the Chatbots below', async () => {
+      unlockSites();
+      serveSites([mediaItem('a')], [chatbot]);
+      renderPage('/studio?typ=site');
+
+      expect(await screen.findByText('Noch keine Website')).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Website erstellen' })).toHaveAttribute(
+        'href',
+        '/sites/erstellen'
+      );
+      expect(await screen.findByRole('region', { name: 'Chatbots' })).toBeInTheDocument();
+    });
+
+    it('says „Nichts gefunden“ for a search without a match', async () => {
+      unlockSites();
+      serveSites([siteEntry('anna', 'Anna')]);
+      renderPage('/studio?typ=site');
+
+      expect(await screen.findByRole('link', { name: 'Anna bearbeiten' })).toBeInTheDocument();
+      await userEvent.type(screen.getByRole('searchbox'), 'zzz');
+      expect(await screen.findByText('Nichts gefunden')).toBeInTheDocument();
+      expect(screen.queryByText('Noch keine Website')).toBeNull();
+    });
   });
 });
