@@ -16,12 +16,16 @@ Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freige
 
 ## Website erstellen
 
-Beim ersten Öffnen von Sites wählst du, wie du startest:
+Eine neue Website beginnt im **Workplace** mit der Kachel **Website**. Du wählst, wie du startest:
 
 - **Aus einer kurzen Beschreibung:** Du schreibst, wer du bist und wofür du antrittst; die KI erstellt daraus die Website.
 - **Aus einem Flyer:** Du lädst deinen Flyer als PDF hoch (höchstens 20 MB und 100 Seiten); die KI liest ihn aus und übernimmt Inhalte und Themen.
 
 Beides setzt die **Einwilligung zur KI-Nutzung** voraus, weil dein Text oder Flyer an einen KI-Anbieter geht. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten.
+
+## Websites wiederfinden
+
+Deine Websites stehen im **Workplace** unter **Deine Inhalte**, auch die mit dir geteilten und die aus deinen Projekten. Der Filter **Websites** zeigt nur sie; darunter findest du deine **Chatbots**. Ein Klick auf eine Karte öffnet den Editor. Über das Menü der Karte kannst du die Website umbenennen, duplizieren, teilen und löschen, soweit deine Rolle das erlaubt.
 
 ## Bearbeiten
 

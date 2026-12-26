@@ -37,6 +37,7 @@ import {
   type PollData,
   type ResolveSharedThreadResponse,
   type SchedulePoll,
+  type SiteListItem,
   type TrashListResponse,
   type UserProfile,
   type VideoAiProjectDto,
@@ -197,13 +198,38 @@ const officeResponse = {
   hasMore: false,
 } satisfies OfficeResponse;
 
+const SITES_PUBLIC_ORIGIN = 'https://sites.example.org';
+
+/** One website: in the library below, and what the Sites pages read from `/api/sites`. */
+const PRUEF_SITE = {
+  id: 's1',
+  subdomain: 'pruef-site',
+  site_title: 'Prüf-Site',
+  is_published: true,
+  last_published: ZEITPUNKT,
+  moderation: 'ok',
+  updated_at: ZEITPUNKT,
+  profile_image: null,
+  preview: null,
+  theme: 'hell',
+  role: 'admin',
+  group: null,
+  is_creator: true,
+} satisfies SiteListItem;
+
+const eigeneSites = { sites: [PRUEF_SITE], public_origin: SITES_PUBLIC_ORIGIN, limit: 3 };
+
 /**
  * The Workplace library (`/workplace`): the same office cards, as the Mediathek
  * lists them with `office=1`, so the audit covers their menus, not an empty grid.
+ * The website comes second, as the API sends it to accounts that may see Sites.
  */
 const mediathekResponse = {
-  items: officeResponse.items.map((item) => ({ ...item, kind: 'office' as const })),
-  total: officeResponse.total,
+  items: [
+    ...officeResponse.items.map((item) => ({ ...item, kind: 'office' as const })),
+    { ...PRUEF_SITE, kind: 'site' as const, public_origin: SITES_PUBLIC_ORIGIN },
+  ],
+  total: officeResponse.total + 1,
   limit: 50,
   offset: 0,
   hasMore: false,
@@ -1111,28 +1137,6 @@ const pruefMeeting: Meeting = {
     ],
   },
   lastExport: { boardId: '11111111-1111-4111-8111-111111111111', boardTitle: 'Prüf-Board' },
-};
-
-/** Die Übersicht leitet bei leerer Liste auf `/sites/erstellen` weiter. */
-const eigeneSites = {
-  sites: [
-    {
-      id: 's1',
-      subdomain: 'pruef-site',
-      site_title: 'Prüf-Site',
-      is_published: true,
-      last_published: ZEITPUNKT,
-      moderation: 'ok',
-      updated_at: ZEITPUNKT,
-      profile_image: null,
-      theme: 'hell',
-      role: 'admin',
-      group: null,
-      is_creator: true,
-    },
-  ],
-  public_origin: 'https://sites.example.org',
-  limit: 3,
 };
 
 // `/transparenz`: ohne genug Personen zeigt die Seite nur den Datenschutz-Hinweis und keine Überschrift.

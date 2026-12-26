@@ -67,7 +67,9 @@ export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps
         <p className="m-0 text-grey-600 dark:text-grey-400">
           Unter dieser Adresse hast du keine Website.
         </p>
-        <Button onClick={() => void navigate(paths.overview)}>Zu deinen Websites</Button>
+        <Button onClick={onExit ?? (() => void navigate(paths.overview))}>
+          Zu deinen Websites
+        </Button>
       </div>
     );
   }

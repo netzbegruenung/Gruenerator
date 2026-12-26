@@ -13,6 +13,7 @@ import {
   MEDIATHEK_QUERY_KEY,
   mediathekQueryKey,
   renameMediathekItem,
+  type EditableMediathekItem,
   type MediaImageMetadata,
   type MediaItem,
   type MediaUpdateParams,
@@ -34,7 +35,7 @@ const TRASH_KIND = {
   video: 'subtitler_project',
   videoProject: 'collaborative_document',
   office: 'collaborative_document',
-} as const satisfies Record<MediathekItem['kind'], TrashKind>;
+} as const satisfies Record<EditableMediathekItem['kind'], TrashKind>;
 
 /** The card and dialog components speak `MediaItem`; the wire is a little wider. */
 export function toMediaItem({
@@ -59,6 +60,12 @@ export function toMediaItem({
 export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
+/** Everything but websites: their card acts through the Sites API. */
+export type EditableEntry = Exclude<MediathekEntry, { kind: 'site' }>;
+
+/** A design, Reel or Video-Editor project: its card opens an editor. */
+export type LinkedEntry = Exclude<EditableEntry, { kind: 'media' | 'office' }>;
+
 /** A document, sheet, office presentation or board of the Workplace. */
 export type { OfficeEntry } from '@gruenerator/shared/media-library';
 
@@ -71,7 +78,7 @@ export function useMediathek(filters: {
 }) {
   const format = filters.format ?? null;
   const queryClient = useQueryClient();
-  const q = { typ: filters.typ, search: filters.search, sort: filters.sort, format };
+  const q = { typ: filters.typ, search: filters.search, sort: filters.sort, format, sites: true };
   const query = useInfiniteQuery({
     queryKey: mediathekQueryKey(q),
     queryFn: ({ pageParam }) => fetchMediathekPage(q, pageParam, PAGE_SIZE),
@@ -98,7 +105,7 @@ export function useMediathek(filters: {
 
   /** Moves the entry to the Papierkorb; true when that worked. */
   const remove = useCallback(
-    async (entry: MediathekEntry): Promise<boolean> => {
+    async (entry: EditableEntry): Promise<boolean> => {
       if (!(await deleteMediathekItem(entry))) return false;
       // Every list of that kind, not just this one: the Studio strips and
       // „Zuletzt" show the same item. `['content']` covers the Mediathek itself.
@@ -119,7 +126,7 @@ export function useMediathek(filters: {
 
   /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
   const duplicate = useCallback(
-    async (entry: Exclude<MediathekEntry, { kind: 'media' | 'office' }>): Promise<boolean> => {
+    async (entry: LinkedEntry): Promise<boolean> => {
       const ok = await duplicateMediathekItem(entry);
       if (ok) refresh();
       return ok;
@@ -129,7 +136,7 @@ export function useMediathek(filters: {
 
   /** A new title for any entry; true when that worked. */
   const rename = useCallback(
-    async (entry: MediathekEntry, title: string): Promise<boolean> => {
+    async (entry: EditableEntry, title: string): Promise<boolean> => {
       if (entry.kind === 'media') return update(entry.id, { title });
       const ok = await renameMediathekItem(entry, title);
       if (ok) refresh();

@@ -12,7 +12,7 @@ import { ShareMediaModal } from '../../components/common/ShareMediaModal';
 import apiClient from '../../components/utils/apiClient';
 import { OfficeShareDialog } from '../docs/OfficeShareDialog';
 import { OPEN_CHAT_STATE } from '../image-studio/openTabState';
-import { type MediathekEntry } from '../media-library/hooks/useMediathek';
+import { type EditableEntry, type LinkedEntry } from '../media-library/hooks/useMediathek';
 import { mediaTitle } from '../media-library/mediaFormat';
 import { videoFileFromShare } from '../shared-media/GenerateCaptionsButton';
 import { RenameDialog } from '../studio-assets/StudioAssetDialogs';
@@ -20,11 +20,10 @@ import { type VideoStartState } from '../video/videoStartState';
 
 import { type OfficeDownloadFormat } from './components/OfficeEntryCard';
 
-type DesignEntry = Extract<MediathekEntry, { kind: 'canvas' }>;
-type ReelEntry = Extract<MediathekEntry, { kind: 'video' }>;
-type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' | 'office' }>;
-type ShareableEntry = Exclude<MediathekEntry, { kind: 'media' }>;
-type OfficeEntry = Extract<MediathekEntry, { kind: 'office' }>;
+type DesignEntry = Extract<EditableEntry, { kind: 'canvas' }>;
+type ReelEntry = Extract<EditableEntry, { kind: 'video' }>;
+type ShareableEntry = Exclude<EditableEntry, { kind: 'media' }>;
+type OfficeEntry = Extract<EditableEntry, { kind: 'office' }>;
 
 // The renderer and the dialogs pull in the canvas editor: loaded on the first click.
 const designActions = () => import('../image-studio/designCardActions');
@@ -47,7 +46,7 @@ const LazySaveAsTemplateDialog = lazy(() =>
   }))
 );
 
-const entryTitle = (entry: MediathekEntry) =>
+const entryTitle = (entry: EditableEntry) =>
   entry.kind === 'media' ? mediaTitle(entry.item) : entry.title;
 
 /**
@@ -57,12 +56,12 @@ const entryTitle = (entry: MediathekEntry) =>
 export function useEntryActions({
   rename,
 }: {
-  rename: (entry: MediathekEntry, title: string) => Promise<boolean>;
+  rename: (entry: EditableEntry, title: string) => Promise<boolean>;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [renaming, setRenaming] = useState<MediathekEntry | null>(null);
+  const [renaming, setRenaming] = useState<EditableEntry | null>(null);
   const [renameBusy, setRenameBusy] = useState(false);
   const [sharing, setSharing] = useState<ShareableEntry | null>(null);
   const [templating, setTemplating] = useState<CanvasDocument | null>(null);

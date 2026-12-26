@@ -1,8 +1,5 @@
-import {
-  type CanvasFormatId,
-  type MediathekFilter,
-  type MediathekItem,
-} from '@gruenerator/contracts';
+import { type CanvasFormatId, type MediathekFilter } from '@gruenerator/contracts';
+import { type EditableMediathekItem } from '@gruenerator/shared/media-library';
 import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -34,7 +31,7 @@ const FORMAT_CHIPS: ChipOption[] = [
   ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
 ];
 
-type Canvas = Extract<MediathekItem, { kind: 'canvas' }>;
+type Canvas = Extract<EditableMediathekItem, { kind: 'canvas' }>;
 
 /**
  * „Deine Inhalte": everything in the person's Workplace — designs, documents,
@@ -49,7 +46,7 @@ export function LibrarySection({ search }: { search: string }) {
   const [typ, setTyp] = useState<MediathekFilter>('all');
   const [format, setFormat] = useState<CanvasFormatId | null>(null);
   const library = useMediathek({ typ, search, format: typ === 'design' ? format : null });
-  const [active, setActive] = useState<MediathekItem | null>(null);
+  const [active, setActive] = useState<EditableMediathekItem | null>(null);
   const [renaming, setRenaming] = useState<RenamableItem | null>(null);
   // The action that waits for the menu to leave: a second sheet cannot rise
   // while the first is still sliding out (see `BottomSheet.onDismissed`).
@@ -65,7 +62,7 @@ export function LibrarySection({ search }: { search: string }) {
   const shown = expanded ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
   const canExpand = !expanded && (cards.length > shown.length || library.hasMore);
 
-  const open = (item: MediathekItem) => {
+  const open = (item: EditableMediathekItem) => {
     switch (item.kind) {
       case 'office':
         pushOfficeItem(router, officeItemOf(item));
@@ -111,7 +108,7 @@ export function LibrarySection({ search }: { search: string }) {
     setActive(null);
   };
 
-  const confirmDelete = (item: MediathekItem) => {
+  const confirmDelete = (item: EditableMediathekItem) => {
     const title = item.kind === 'media' ? (item.title ?? 'Ohne Titel') : item.title;
     Alert.alert(
       'Löschen?',

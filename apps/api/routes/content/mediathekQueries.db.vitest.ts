@@ -26,6 +26,16 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => adapter,
 }));
 
+// Roles and the entitlement have their own tests; here the ids they allow go through the real SQL.
+const sites = vi.hoisted(() => ({ list: vi.fn(async (): Promise<unknown[]> => []) }));
+vi.mock('../../services/sites/siteService.js', () => ({
+  listSitesFor: sites.list,
+  publicSiteOrigin: () => null,
+}));
+vi.mock('../../services/user/sitesEntitlement.js', () => ({
+  isUserSitesEntitled: async () => true,
+}));
+
 const { listMediathek } = await import('./mediathekQueries.js');
 const { fetchCanvases } = await import('./contentQueries.js');
 const { listOffice } = await import('./officeQueries.js');
@@ -159,6 +169,29 @@ describe.skipIf(!url)('listMediathek gegen Postgres', () => {
       (await listMediathek(owner, { office: '1', typ: 'sheet' })).items.map((i) => i.id)
     ).toEqual([sheet]);
     expect((await listMediathek(owner, { office: '1', search: 'radweg' })).total).toBe(1);
+  });
+
+  it('lists, counts and searches the sites it is given, without a trashed one', async () => {
+    const newSite = async (subdomain: string, title: string, trashed: boolean) => {
+      const rows = await pool.query<{ id: string }>(
+        `INSERT INTO user_sites (user_id, subdomain, site_title, deleted_at)
+         VALUES ($1, $2, $3, CASE WHEN $4 THEN NOW() END) RETURNING id::text AS id`,
+        [owner, subdomain, title, trashed]
+      );
+      return rows.rows[0]!.id;
+    };
+    const live = await newSite('anna-wien', 'Kandidatur', false);
+    const trashed = await newSite('anna-alt', 'Kandidatur alt', true);
+    sites.list.mockResolvedValue([{ id: live }, { id: trashed }]);
+    const ids = async (query: Parameters<typeof listMediathek>[1]) =>
+      (await listMediathek(owner, { ...query, sites: '1' })).items.map((item) => item.id);
+
+    expect(await ids({ typ: 'site' })).toEqual([live]);
+    expect(await ids({ typ: 'site', search: 'kandidatur' })).toEqual([live]);
+    expect(await ids({ search: 'anna-wien' })).toEqual([live]);
+    expect((await listMediathek(owner, { office: '1', sites: '1' })).total).toBe(5);
+    expect((await listMediathek(owner, { office: '1' })).total).toBe(4);
+    await pool.query('DELETE FROM user_sites WHERE user_id = $1', [owner]);
   });
 
   describe('with designs saved as a Vorlage', () => {
