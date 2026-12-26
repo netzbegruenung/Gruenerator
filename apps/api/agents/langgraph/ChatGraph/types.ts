@@ -1198,6 +1198,9 @@ export interface ChatGraphState {
   /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
    *  honesty note when the person asks to be remembered. */
   temporaryChat?: boolean;
+  /** Der Chat hat Kalender- oder Meeting-Inhalte gelesen: Langfuse bekommt keinen
+   *  Inhalt mehr (`routes/chat/services/privateTurn.ts`). */
+  privateContent?: boolean;
   /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
   scheduledTasksEnabled: boolean;
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */

@@ -30,7 +30,7 @@ import {
   startActiveObservation,
 } from '@langfuse/tracing';
 import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk';
-import { context } from '@opentelemetry/api';
+import { context, trace } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 
@@ -83,6 +83,36 @@ export function maskSensitive(data: unknown): unknown {
   return data;
 }
 
+/** Traces that must reach Langfuse without any content; cleared with their root span. */
+const hiddenTraces = new Set<string>();
+
+/** Model, duration and token counts — nothing else under `gen_ai.` survives a hidden trace. */
+const KEPT_GEN_AI_RE =
+  /^gen_ai\.(usage\.|request\.|response\.|operation\.name$|provider\.name$|tool\.name$)/;
+const CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'langfuse.observation.input',
+  'langfuse.observation.output',
+  'langfuse.observation.status_message',
+  'langfuse.trace.input',
+  'langfuse.trace.output',
+]);
+
+/** From here on the running trace carries no content (calendar, meetings). */
+export function hideTraceContent(): void {
+  const traceId = trace.getActiveSpan()?.spanContext().traceId;
+  if (traceId) hiddenTraces.add(traceId);
+}
+
+function dropContent(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void {
+  for (const key of Object.keys(span.attributes)) {
+    if (CONTENT_ATTRIBUTES.has(key) || (key.startsWith('gen_ai.') && !KEPT_GEN_AI_RE.test(key))) {
+      delete span.attributes[key];
+    }
+  }
+  span.events.length = 0;
+  delete span.status.message;
+}
+
 // @langfuse/vercel-ai-sdk 6.2 delegates to @ai-sdk/otel. Its message and
 // tool payloads bypass the SDK mask, which only sees Langfuse attributes.
 // This provider is private to Langfuse, so redact before batching and media handling.
@@ -104,6 +134,11 @@ class ChatSpanProcessor extends LangfuseSpanProcessor {
       for (const [key, value] of Object.entries(event.attributes)) {
         if (typeof value === 'string') event.attributes[key] = maskText(value);
       }
+    }
+    const { traceId } = span.spanContext();
+    if (hiddenTraces.has(traceId)) {
+      dropContent(span);
+      if (!span.parentSpanContext) hiddenTraces.delete(traceId);
     }
     super.onEnd(span);
   }
@@ -209,6 +244,8 @@ interface TraceOptions {
   sessionId?: string;
   metadata?: Record<string, string>;
   tags?: string[];
+  /** The turn holds private content: export model, duration and token counts only. */
+  hideContent?: boolean;
 }
 
 /**
@@ -261,12 +298,13 @@ export function withLangfuseTrace<T>(
 
   return propagateAttributes(attrs, () =>
     startActiveObservation(opts.name, async (span) => {
-      const trace: LangfuseTrace = {
+      if (opts.hideContent) hideTraceContent();
+      const handle: LangfuseTrace = {
         traceId: span.otelSpan.spanContext().traceId,
         update: (patch) => span.update(patch),
       };
       try {
-        return await fn(trace);
+        return await fn(handle);
       } catch (err) {
         span.update({
           level: 'ERROR',

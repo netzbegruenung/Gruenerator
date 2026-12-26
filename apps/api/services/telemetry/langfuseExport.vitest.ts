@@ -1,10 +1,12 @@
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-node';
-import { generateText } from 'ai';
+import { generateText, isStepCount, tool } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 import {
   buildAiTelemetry,
+  hideTraceContent,
   initLangfuseTelemetry,
   shutdownLangfuseTelemetry,
   withLangfuseTrace,
@@ -65,13 +67,90 @@ it('exports masked chat generations under their turn and skips unrelated AI call
       throw failure;
     })
   ).rejects.toBe(failure);
+
+  // Calendar turn: hidden from the start, and marked by a tool in the middle.
+  const usage = {
+    inputTokens: { total: 3, noCache: 3, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 4, text: 4, reasoning: 0 },
+  };
+  const toolModel = () => {
+    let step = 0;
+    return new MockLanguageModelV4({
+      doGenerate: async () =>
+        step++ === 0
+          ? {
+              content: [{ type: 'tool-call', toolCallId: 'c1', toolName: 'lesen', input: '{}' }],
+              finishReason: { unified: 'tool-calls', raw: 'tool-calls' },
+              usage,
+              warnings: [],
+            }
+          : {
+              content: [{ type: 'text', text: 'Zahnarzt um 14 Uhr' }],
+              finishReason: { unified: 'stop', raw: 'stop' },
+              usage,
+              warnings: [],
+            },
+    });
+  };
+  const ask = async (onRead: () => void, prompt = 'Zahnarzt 14 Uhr') => {
+    const telemetry = buildAiTelemetry('chat-graph.agentic.gather');
+    if (!telemetry) throw new Error('Expected enabled telemetry');
+    const result = await generateText({
+      model: toolModel(),
+      prompt,
+      tools: {
+        lesen: tool({
+          inputSchema: z.object({}),
+          execute: async () => {
+            onRead();
+            return 'Zahnarzt';
+          },
+        }),
+      },
+      stopWhen: isStepCount(2),
+      experimental_telemetry: telemetry,
+    });
+    return result.text;
+  };
+  const hiddenFromStart = await withLangfuseTrace(
+    { name: 'hidden-turn', hideContent: true },
+    async (trace) => {
+      trace.update({ input: 'Zahnarzt', output: await ask(() => {}) });
+      return trace.traceId;
+    }
+  );
+  const markedMidTurn = await withLangfuseTrace({ name: 'marked-turn' }, async (trace) => {
+    hideTraceContent();
+    trace.update({ input: 'Zahnarzt', output: await ask(() => {}) });
+    return trace.traceId;
+  });
+  const markedByTool = await withLangfuseTrace({ name: 'tool-marked-turn' }, async (trace) => {
+    // Steps before the tool ran keep their content, so this prompt holds none.
+    trace.update({ output: await ask(hideTraceContent, 'Was steht an?') });
+    return trace.traceId;
+  });
+  await expect(
+    withLangfuseTrace({ name: 'hidden-failed-turn', hideContent: true }, async () => {
+      throw new Error('Zahnarzt');
+    })
+  ).rejects.toThrow('Zahnarzt');
   await shutdownLangfuseTelemetry();
 
   const exported = exporter.getFinishedSpans();
   const failed = exported.find((s) => s.name === 'failed-turn');
   expect(failed?.status.message).toBe('Failure for [email]');
   expect(failed?.attributes['langfuse.observation.status_message']).toBe('Failure for [email]');
-  const spans = exported.filter((s) => s !== failed);
+  const hiddenIds = [hiddenFromStart, markedMidTurn, markedByTool];
+  const hidden = exported.filter(
+    (s) => hiddenIds.includes(s.spanContext().traceId) || s.name === 'hidden-failed-turn'
+  );
+  expect(hidden.length).toBeGreaterThan(6);
+  expect(JSON.stringify(hidden.map((s) => [s.attributes, s.events, s.status]))).not.toContain(
+    'Zahnarzt'
+  );
+  expect(hidden.some((s) => s.attributes['gen_ai.usage.input_tokens'] === 3)).toBe(true);
+  expect(hidden.some((s) => s.attributes['gen_ai.response.model'] === 'mock-model-id')).toBe(true);
+  const spans = exported.filter((s) => s !== failed && !hidden.includes(s));
   const root = spans.find((s) => s.name === 'chat-turn');
   expect(root?.attributes).toMatchObject({ 'session.id': 'thread-1', 'user.id': 'user-1' });
   expect(spans.every((s) => s.spanContext().traceId === traceId)).toBe(true);

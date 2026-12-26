@@ -140,6 +140,7 @@ export async function loadTaskConversation(
 
   return {
     history: {
+      threadId,
       messages: (compacted.messages as ModelMessage[]).filter(
         (m) => typeof m.content !== 'string' || m.content.trim() !== ''
       ),

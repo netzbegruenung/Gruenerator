@@ -26,6 +26,7 @@ import {
 import { type ProjectRunContext } from '../../../../services/groups/projectRunContext.js';
 import { withLangfuseTrace } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { threadHoldsPrivateContent } from '../privateTurn.js';
 import { createNullSSE } from '../sseHelpers.js';
 
 import { streamAgenticResponse } from './agenticRespondService.js';
@@ -74,6 +75,8 @@ export interface HeadlessTurnHistory {
   systemSuffix: string;
   /** Wie der Lauf den Verlauf lesen soll — steht hinter der Anweisung. */
   note: string;
+  /** Der fortgesetzte Chat: hat er private Inhalte gelesen, bleibt der Trace leer. */
+  threadId: string;
 }
 
 export interface HeadlessTurnParams {
@@ -153,6 +156,11 @@ export async function runHeadlessAgenticTurn(
       ...(p.project && { project: p.project }),
     }));
 
+  // Unlesbar zählt als privat, wie im Request-Pfad.
+  const privateContent = p.history
+    ? await threadHoldsPrivateContent(p.history.threadId).catch(() => true)
+    : false;
+
   // Schreibende Werkzeuge abschalten, BEVOR der Katalog gebaut wird. Das Gate
   // sitzt in `toolCatalog` auf `state.enabledTools[key] !== false`, also genügt
   // die Zustandsänderung — kein zweiter Katalog-Pfad. Als Kopie, weil ein
@@ -163,6 +171,7 @@ export async function runHeadlessAgenticTurn(
     ...prepared.finalState,
     enabledTools: { ...prepared.finalState.enabledTools, ...withheld },
     headlessAllowWrites: p.allowWrites === true,
+    ...(privateContent && { privateContent: true }),
   };
 
   // `retrievalExpected` wie im Request-Pfad: der Prompt entsteht, bevor ein
@@ -212,6 +221,7 @@ export async function runHeadlessAgenticTurn(
       {
         name: 'headless-turn',
         userId: p.userId,
+        hideContent: finalState.privateContent === true,
         metadata: {
           requestId: p.slotLabel,
           ...(p.agentId ? { agentId: p.agentId } : {}),
