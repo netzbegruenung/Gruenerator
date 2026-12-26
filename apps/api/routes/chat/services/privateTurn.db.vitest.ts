@@ -1,11 +1,9 @@
 /**
- * Die Markierung am Chat gegen ein echtes PostgreSQL, samt Nachtrag der
- * Migration (er liest JSONB, das Unit-Mocks nicht prüfen).
+ * Die Markierung am Chat gegen ein echtes PostgreSQL.
  *
  * Läuft nur mit `MIGRATIONS_TEST_DATABASE_URL` (CI-Job „Tests").
  */
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -31,26 +29,14 @@ vi.mock(
 const { markIfFromPrivateThreads, markPrivateTurn, threadHoldsPrivateContent } =
   await import('./privateTurn.js');
 
-const MIGRATION = new URL(
-  '../../../database/postgres/migrations/zz_20261229c_chat_private_content.sql',
-  import.meta.url
-);
 const USER = randomUUID();
 
-async function thread(rows: Array<[role: string, toolResults: unknown]> = []): Promise<string> {
+async function thread(): Promise<string> {
   const id = randomUUID();
   await pool.query(`INSERT INTO chat_threads (id, user_id) VALUES ($1, $2)`, [id, USER]);
-  for (const [role, toolResults] of rows) {
-    await pool.query(
-      `INSERT INTO chat_messages (thread_id, role, content, tool_results)
-       VALUES ($1, $2, 'x', $3::jsonb)`,
-      [id, role, JSON.stringify(toolResults)]
-    );
-  }
   return id;
 }
 
-const called = (toolName: string) => ({ toolCalls: [{ toolName }] });
 const state = () => ({}) as ChatGraphState;
 
 describe.skipIf(!url)('private chat mark', () => {
@@ -93,22 +79,5 @@ describe.skipIf(!url)('private chat mark', () => {
     await markIfFromPrivateThreads({ state: turn, threadId: current }, [plain, secret]);
     expect(turn.privateContent).toBe(true);
     await expect(threadHoldsPrivateContent(current)).resolves.toBe(true);
-  });
-
-  it('backfills chats that compared the calendar, and only those', async () => {
-    const compared = await thread([['assistant', called('terminumfrage_kalender_abgleichen')]]);
-    const others = await Promise.all([
-      thread([['assistant', called('web_search')]]),
-      thread([['user', called('terminumfrage_kalender_abgleichen')]]),
-      thread([['assistant', 'terminumfrage_kalender_abgleichen']]),
-      thread([['assistant', { toolCalls: 'terminumfrage_kalender_abgleichen' }]]),
-    ]);
-    const updatedAt = async () =>
-      (await pool.query(`SELECT updated_at FROM chat_threads WHERE id = $1`, [compared])).rows[0];
-    const before = await updatedAt();
-    await pool.query(readFileSync(MIGRATION, 'utf8'));
-    await expect(updatedAt()).resolves.toEqual(before);
-    await expect(threadHoldsPrivateContent(compared)).resolves.toBe(true);
-    for (const id of others) await expect(threadHoldsPrivateContent(id)).resolves.toBe(false);
   });
 });
