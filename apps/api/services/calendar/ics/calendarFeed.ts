@@ -14,11 +14,13 @@ import {
 import { calendarToIcs } from '@gruenerator/shared/utils';
 
 import { env } from '../../../config/env.js';
+import { createLogger } from '../../../utils/logger.js';
 import { decryptCredential, encryptCredential } from '../../../utils/validation/encryption.js';
 import { berlinDay, shiftDay } from '../../briefing/time.js';
 import { resolveGroupId } from '../../groups/resolveGroupId.js';
 import { profileMayUseMeetings } from '../../meetings/adminOnlyGate.js';
 import { loadCalendarView } from '../calendarView.js';
+import { readEventDetails } from '../events/eventRepository.js';
 import { isInProject, loadProjectCalendarView } from '../projectCalendarView.js';
 
 import {
@@ -29,10 +31,14 @@ import {
   upsertFeed,
 } from './feedRepository.js';
 
+const log = createLogger('calendar');
+
 const DAYS_BACK = 90;
 const DAYS_AHEAD = 365;
+/** More than a page shows: a subscriber reads the whole window at once. */
+export const CALENDAR_FEED_MAX_EVENTS = 5000;
 // Like the feed, a download holds no recordings unless they are asked for.
-const FILE_SOURCES: readonly CalendarFeedSource[] = ['poll', 'card'];
+const FILE_SOURCES: readonly CalendarFeedSource[] = ['poll', 'card', 'event'];
 
 const NOT_FOUND = { status: 404 as const, error: 'Kalender nicht gefunden' };
 const INCOMPLETE = {
@@ -63,6 +69,7 @@ async function render(
     userId,
     from: shiftDay(today, -DAYS_BACK),
     to: shiftDay(today, DAYS_AHEAD + 1),
+    maxEvents: CALENDAR_FEED_MAX_EVENTS,
   };
   const view =
     groupId === null
@@ -72,11 +79,25 @@ async function render(
   if (sources.some((source) => view.unavailable.includes(source))) return INCOMPLETE;
   const project = groupId === null ? null : await getProjectName(groupId);
   const wanted = new Set<string>(sources);
+  const entries = view.entries.filter((entry) => wanted.has(entry.source));
+  const details = await readEventDetails(
+    userId,
+    entries.flatMap((entry) => (entry.source === 'event' ? [entry.id] : []))
+  ).catch((error: Error) => {
+    log.warn('calendar file: appointment details failed', { error: error.message });
+    return null;
+  });
+  if (!details) return INCOMPLETE;
   return {
     ics: calendarToIcs(
       {
         name: `Grünerator: ${groupId === null ? 'Mein Kalender' : (project ?? 'Projekt')}`,
-        entries: view.entries.filter((entry) => wanted.has(entry.source)),
+        // An appointment without details was trashed or taken away just now.
+        entries: entries.flatMap((entry) => {
+          if (entry.source !== 'event') return [entry];
+          const found = details.get(entry.id);
+          return found ? [{ ...entry, ...found }] : [];
+        }),
         origin: baseUrl(env.WEB_BASE_URL ?? env.BASE_URL),
       },
       now

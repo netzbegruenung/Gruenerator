@@ -61,6 +61,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       chats: [{ meetingId: 'm1', role: 'user', text: 'Was wurde beschlossen?', createdAt: null }],
     },
     terminumfragen: { eigene: [{ titel: 'Vorstand' }], antworten: [] },
+    termine: { kalender: [{ name: 'Partei' }], termine: [{ titel: 'Zahnarzt' }] },
     reisekosten: {
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
@@ -96,6 +97,7 @@ describe('buildExportZip', () => {
       'reisekosten.json',
       'rezepte.json',
       'support.json',
+      'termine.json',
       'terminumfragen.json',
       'vorlagen.json',
     ]);
@@ -139,6 +141,15 @@ it('packs own meetings and own questions about shared ones', () => {
   expect(meetings.eigene[0].notizen).toBe('nur für mich');
   expect(meetings.chats[0].text).toBe('Was wurde beschlossen?');
   expect(zip.readAsText('README.txt')).toContain('meetings.json');
+});
+
+it('packs own appointments with their calendars', () => {
+  const zip = new AdmZip(buildExportZip(data()));
+  expect(JSON.parse(zip.readAsText('termine.json'))).toEqual({
+    kalender: [{ name: 'Partei' }],
+    termine: [{ titel: 'Zahnarzt' }],
+  });
+  expect(zip.readAsText('README.txt')).toContain('termine.json');
 });
 
 describe('eine importierte Kalenderdatei', () => {

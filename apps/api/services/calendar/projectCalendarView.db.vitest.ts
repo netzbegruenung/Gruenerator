@@ -212,6 +212,7 @@ describe.skipIf(!url)('project calendar', () => {
           end: '2027-01-12T17:30:00.000Z',
           path: `/meetings/sitzung-${shared.suffix}`,
           calendarId: null,
+          editable: false,
         },
         {
           id: 'poll:klausur',
@@ -222,6 +223,7 @@ describe.skipIf(!url)('project calendar', () => {
           end: '2027-01-13T18:00:00.000Z',
           path: expect.stringContaining('klausur'),
           calendarId: null,
+          editable: false,
         },
       ],
       unavailable: [],
@@ -267,6 +269,7 @@ describe.skipIf(!url)('project calendar', () => {
           end: '2027-01-13',
           path: `/boards/${id}?card=due`,
           calendarId: null,
+          editable: false,
         },
       ],
       unavailable: [],

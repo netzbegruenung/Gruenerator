@@ -18,6 +18,7 @@
 import { isNull, type SQL } from 'drizzle-orm';
 import { type PgColumn } from 'drizzle-orm/pg-core';
 
+import { calendarEvents } from './schema/calendarEvents.js';
 import { chatThreads } from './schema/chat.js';
 import { collaborative_documents } from './schema/collaborative.js';
 import { documents } from './schema/documents.js';
@@ -61,6 +62,7 @@ export const TRASHABLE_TABLES = {
   podcasts,
   meetings,
   schedule_polls: schedulePolls,
+  calendar_events: calendarEvents,
   studio_assets: studioAssets,
 } as const;
 

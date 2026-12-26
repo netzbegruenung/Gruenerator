@@ -24,6 +24,10 @@ const SOURCES: Record<CalendarSource, SourceText> = {
     name: 'Aufgabe',
     unavailable: 'Aufgaben sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
   },
+  event: {
+    name: 'Termin',
+    unavailable: 'Termine sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
+  },
   'google-calendar': {
     name: 'Google Kalender',
     unavailable: 'Google Kalender ist gerade nicht lesbar. Termine von dort fehlen.',

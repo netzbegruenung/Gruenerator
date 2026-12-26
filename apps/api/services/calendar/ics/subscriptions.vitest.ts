@@ -90,6 +90,7 @@ describe('loadSubscriptions', () => {
         end: '2027-01-12T18:00:00.000Z',
         path: null,
         calendarId: 'a',
+        editable: false,
       },
     ]);
     expect(JSON.stringify(log.warn.mock.calls)).not.toContain('geheim');

@@ -42,16 +42,17 @@ export const KIND_COLORS = {
   recording: 'green',
   poll: 'purple',
   card: 'yellow',
+  event: 'brown',
   'google-calendar': 'blue',
   'microsoft-calendar': 'rose',
   // Each subscribed calendar is given one of the others.
   subscription: 'teal',
 } as const satisfies Record<string, CalendarColor>;
 
-const RESERVED: CalendarColor[] = ['green', 'purple', 'yellow', 'blue', 'rose'];
+const RESERVED: CalendarColor[] = ['green', 'purple', 'yellow', 'brown', 'blue', 'rose'];
 /** What is given to projects and subscriptions, neighbours in the list far apart. */
 const AUTOMATIC: CalendarColor[] = (
-  ['indigo', 'orange', 'teal', 'pink', 'olive', 'red', 'grey', 'brown'] satisfies CalendarColor[]
+  ['indigo', 'orange', 'teal', 'pink', 'olive', 'red', 'grey'] satisfies CalendarColor[]
 ).filter((color) => !RESERVED.includes(color));
 
 /**

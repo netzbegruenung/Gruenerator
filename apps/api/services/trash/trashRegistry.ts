@@ -23,6 +23,9 @@ import {
   trashThread,
   type TrashedThreadRow,
 } from '../../routes/chat/services/threadTrashService.js';
+import { CalendarError } from '../calendar/events/calendarError.js';
+import { trashedEventRights } from '../calendar/events/eventAccess.js';
+import { CALENDAR_EVENT_TRASH, removeEvent } from '../calendar/events/eventRepository.js';
 import {
   getTrashedCollaborativeDocument,
   listExpiredCollaborativeDocuments,
@@ -118,6 +121,7 @@ import {
 } from '../videoAi/projectRepository.js';
 
 import {
+  deleteTrashedRow,
   getTrashedOwnedRow,
   isRowId,
   listExpiredOwnedRows,
@@ -175,6 +179,8 @@ export interface TrashKindHandler {
    * purge-now both go through this, so their rights are the delete rights.
    */
   getTrashed(userId: string, id: string): Promise<TrashLookup>;
+  /** Only where fewer people may destroy an item than may restore it. */
+  getPurgeable?(userId: string, id: string): Promise<TrashLookup>;
   trash(userId: string, id: string): Promise<'ok' | 'not_found' | 'forbidden'>;
   restore(userId: string, id: string): Promise<'ok' | 'not_found' | 'forbidden' | 'conflict'>;
   /**
@@ -579,6 +585,53 @@ const schedulePollHandler = ownedRowHandler<Titled>({
   purge: purgeSchedulePoll,
 });
 
+/** Listed and destroyed by their author; a project admin may undo what they removed. */
+const calendarEventRows = ownedRowHandler<Titled>({
+  kind: 'calendar_event',
+  table: CALENDAR_EVENT_TRASH,
+  title: (row) => titled(row.title, 'Unbenannter Termin'),
+  get: async (userId, id) => {
+    const rights = await trashedEventRights(userId, id);
+    if (!rights) return 'not_found';
+    return rights.mayDelete
+      ? getTrashedOwnedRow<Titled>(CALENDAR_EVENT_TRASH, rights.authorId, id)
+      : 'forbidden';
+  },
+  restore: async (userId, id) => {
+    const rights = await trashedEventRights(userId, id);
+    if (!rights) return 'not_found';
+    return rights.mayDelete
+      ? restoreOwnedRow(CALENDAR_EVENT_TRASH, rights.authorId, id)
+      : 'forbidden';
+  },
+  trash: async (userId, id) => {
+    try {
+      await removeEvent(userId, id);
+      return 'ok';
+    } catch (error) {
+      if (error instanceof CalendarError) return error.status === 403 ? 'forbidden' : 'not_found';
+      throw error;
+    }
+  },
+  purge: async (id, cutoff) => (await deleteTrashedRow(CALENDAR_EVENT_TRASH, id, cutoff)) !== null,
+});
+
+const calendarEventHandler: TrashKindHandler = {
+  ...calendarEventRows,
+  async getPurgeable(userId, id) {
+    const own = await getTrashedOwnedRow<Titled>(CALENDAR_EVENT_TRASH, userId, id);
+    // Somebody else's answers like an unknown one.
+    if (typeof own === 'string') return 'not_found';
+    return toTrashItem({
+      kind: 'calendar_event',
+      id: own.id,
+      title: titled(own.title, 'Unbenannter Termin'),
+      subtype: null,
+      deletedAt: new Date(own.deleted_at),
+    });
+  },
+};
+
 const videoAiProjectHandler = ownedRowHandler<Titled>({
   kind: 'video_ai_project',
   table: VIDEO_AI_PROJECT_TRASH,
@@ -652,6 +705,7 @@ export const TRASH_KINDS = {
   site_post: sitePostHandler,
   meeting: meetingHandler,
   schedule_poll: schedulePollHandler,
+  calendar_event: calendarEventHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

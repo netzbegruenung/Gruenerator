@@ -22,6 +22,8 @@ import { resolveGroupId } from '../../services/groups/resolveGroupId.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { calendarEventHandlers, ownCalendarHandlers } from './calendarEventHandlers.js';
+
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';
 
@@ -38,6 +40,8 @@ const DONE = { status: 200 as const, body: { success: true as const } };
 const NOT_FOUND = { status: 404 as const, body: { error: 'Kalender nicht gefunden' } };
 
 export const calendarContractRouter = s.router(calendarContract, {
+  events: calendarEventHandlers,
+  calendars: ownCalendarHandlers,
   get: async ({ req, res, query }) => {
     res.setHeader('Cache-Control', 'no-store');
     return {

@@ -32,6 +32,7 @@ export const trashKindSchema = z.enum([
   'site_post',
   'meeting',
   'schedule_poll',
+  'calendar_event',
 ]);
 export type TrashKind = z.infer<typeof trashKindSchema>;
 

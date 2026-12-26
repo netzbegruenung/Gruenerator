@@ -32,6 +32,7 @@ const entry = (title: string, start: string, end: string, allDay = false): Calen
   end,
   path: null,
   calendarId: null,
+  editable: false,
 });
 
 const view = (over: Partial<CalendarView> = {}): CalendarView => ({

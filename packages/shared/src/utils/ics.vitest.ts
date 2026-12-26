@@ -13,6 +13,7 @@ const entry = (over: Partial<CalendarEntry>): CalendarEntry => ({
   end: '2027-01-12T18:00:00.000Z',
   path: '/termine/abc',
   calendarId: null,
+  editable: false,
   ...over,
 });
 const write = (...entries: CalendarEntry[]) =>
@@ -45,6 +46,16 @@ describe('calendarToIcs', () => {
     }
   });
 
+  it('cuts no character in two and loses none when folding', () => {
+    const title = 'a€😀ü'.repeat(60);
+    const ics = write(entry({ title }));
+    expect(ics.replaceAll('\r\n ', '')).toContain(`SUMMARY:${title}\r\n`);
+    for (const line of ics.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+      expect(line).not.toMatch(/\p{Surrogate}/u);
+    }
+  });
+
   it('lets no control character of an id or a path start a line', () => {
     const ics = write(
       entry({ id: 'card:1:x\r\nATTACH:a', path: '/boards/1?card=x\r\nATTACH:b\u0000' })
@@ -52,5 +63,24 @@ describe('calendarToIcs', () => {
     expect(ics).not.toMatch(/^ATTACH/m);
     expect(ics).toContain('UID:card:1:xATTACH:a@gruenerator\r\n');
     expect(ics).toContain('URL:https://gruenerator.eu/boards/1?card=xATTACH:b\r\n');
+  });
+
+  it('writes place, note and last change of an entry that has them, escaped', () => {
+    const ics = write({
+      ...entry({ id: 'event:1', source: 'event' }),
+      location: 'Haus, 1. Stock; links',
+      description: 'Zeile 1\nBEGIN:VALARM',
+      modified: '2027-01-05T10:00:00.000Z',
+    });
+    expect(ics).toContain('LOCATION:Haus\\, 1. Stock\\; links\r\n');
+    expect(ics).toContain('DESCRIPTION:Zeile 1\\nBEGIN:VALARM\r\n');
+    expect(ics).toContain('LAST-MODIFIED:20270105T100000Z\r\n');
+    expect(ics).not.toMatch(/^BEGIN:VALARM/m);
+    expect(write(entry({}))).not.toMatch(/LOCATION|DESCRIPTION|LAST-MODIFIED/);
+  });
+
+  it('gives no end to an entry that ends when it begins', () => {
+    const at = '2027-01-12T17:00:00.000Z';
+    expect(write(entry({ start: at, end: at }))).not.toContain('DTEND');
   });
 });

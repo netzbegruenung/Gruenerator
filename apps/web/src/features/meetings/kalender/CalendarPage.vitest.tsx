@@ -28,6 +28,7 @@ const entry = (
   end: '2027-01-12T18:00:00.000Z',
   path: null,
   calendarId: null,
+  editable: false,
   ...over,
 });
 
@@ -170,7 +171,7 @@ describe('CalendarPage', () => {
       const { user } = await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
       await screen.findByText('Fraktion');
 
-      for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Google']) {
+      for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Termine', 'Google']) {
         await user.click(screen.getByRole('checkbox', { name }));
       }
 
@@ -181,7 +182,7 @@ describe('CalendarPage', () => {
   );
 
   it('does not say „all“ while the connected calendars are not known', async () => {
-    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card'] });
+    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card', 'event'] });
     respond(view({ entries: [], connected: null }));
     await mount();
 
@@ -190,7 +191,7 @@ describe('CalendarPage', () => {
   });
 
   it('says nothing about an empty list while every listed calendar is unticked', async () => {
-    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card'] });
+    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card', 'event'] });
     respond(view({ entries: [], connected: null }));
     await mount();
 

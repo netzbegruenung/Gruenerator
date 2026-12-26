@@ -1,5 +1,6 @@
 export * from './auth.js';
 export * from './oauthProvider.js';
+export * from './calendarEvents.js';
 export * from './chat.js';
 export * from './core.js';
 export * from './documents.js';

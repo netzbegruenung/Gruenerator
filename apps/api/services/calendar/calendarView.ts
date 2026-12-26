@@ -1,6 +1,6 @@
 /**
- * The calendar of one person: recordings, decided Terminumfragen, due board cards
- * and the connected external calendars. A source that fails is named in
+ * The calendar of one person: appointments, recordings, decided Terminumfragen,
+ * due board cards and the connected external calendars. A source that fails is named in
  * `unavailable`; the others are still shown.
  */
 import {
@@ -25,6 +25,7 @@ import { ASSUMED_DURATION_SECONDS, listMeetingsBetween } from '../meetings/meeti
 import { listDecidedPolls } from '../schedulePolls/pollRepository.js';
 import { pollPath } from '../schedulePolls/pollService.js';
 
+import { listEventEntries } from './events/eventRepository.js';
 import { loadSubscriptions } from './ics/subscriptions.js';
 
 const log = createLogger('calendar');
@@ -53,6 +54,7 @@ export function meetingEntry(meeting: MeetingListItem): CalendarEntry {
     end: later(new Date(meeting.startedAt), seconds * 1000),
     path: recordingPath(meeting),
     calendarId: null,
+    editable: false,
   };
 }
 
@@ -77,6 +79,7 @@ export function pollEntry(
     ...slotTimes(poll.slot),
     path: pollPath(poll.shareToken),
     calendarId: null,
+    editable: false,
   };
 }
 
@@ -90,6 +93,7 @@ export function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry
     end: shiftDay(card.dueDate, 1),
     path: `/boards/${card.boardId}?card=${encodeURIComponent(card.cardId)}`,
     calendarId: null,
+    editable: false,
   };
 }
 
@@ -147,6 +151,7 @@ async function loadExternal(userId: string, from: string, to: string): Promise<E
           end,
           path: null,
           calendarId: null,
+          editable: false,
         },
       ];
     })
@@ -188,15 +193,18 @@ export async function loadCalendarView({
   from,
   to,
   external,
+  maxEvents,
 }: {
   userId: string;
   from: string;
   to: string;
   external: boolean;
+  /** Appointments at most; without it what a page shows. */
+  maxEvents?: number;
 }): Promise<CalendarView> {
   const { attempt, failed } = sourceAttempts({ userId });
 
-  const [recordings, polls, cards, calendars, subscribed] = await Promise.all([
+  const [recordings, polls, cards, calendars, events, subscribed] = await Promise.all([
     attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
       const meetings = await listMeetingsBetween(
         userId,
@@ -214,6 +222,11 @@ export async function loadCalendarView({
           loadExternal(userId, from, to)
         )
       : null,
+    attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
+      const { entries, complete } = await listEventEntries(userId, from, to, null, maxEvents);
+      if (!complete) failed.push('event');
+      return entries;
+    }),
     external
       ? attempt('subscription', ['subscription'], EXTERNAL_TIMEOUT_MS, () =>
           loadSubscriptions(userId, berlinInstant(from, '00:00'), berlinInstant(to, '00:00'))
@@ -233,6 +246,7 @@ export async function loadCalendarView({
       ...(polls ?? []),
       ...(cards?.entries ?? []),
       ...(calendars?.entries ?? []),
+      ...(events ?? []),
       ...(subscribed?.entries ?? []),
     ].sort(byStart),
     unavailable: calendarSourceSchema.options.filter((source) => unavailable.has(source)),

@@ -169,6 +169,7 @@ export async function loadSubscriptions(
         ...entry,
         path: null,
         calendarId: id,
+        editable: false,
       }))
     );
     subscriptions.push({ ...view, status: parsed.complete ? 'ok' : 'incomplete' });

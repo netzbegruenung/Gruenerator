@@ -1,6 +1,6 @@
 /**
- * The calendar of one project: its shared recordings, its decided Terminumfragen
- * and the due cards of its task board. Every member sees the same; nothing
+ * The calendar of one project: its appointments, its shared recordings, its
+ * decided Terminumfragen and the due cards of its task board. Every member sees the same; nothing
  * personal (external calendars, unshared recordings, other boards) is read.
  */
 import {
@@ -26,6 +26,7 @@ import {
   SOURCE_TIMEOUT_MS,
   sourceAttempts,
 } from './calendarView.js';
+import { listEventEntries } from './events/eventRepository.js';
 
 const log = createLogger('projectCalendar');
 
@@ -62,11 +63,14 @@ export async function loadProjectCalendarView({
   groupId,
   from,
   to,
+  maxEvents,
 }: {
   userId: string;
   groupId: string;
   from: string;
   to: string;
+  /** Appointments at most; without it what a page shows. */
+  maxEvents?: number;
 }): Promise<CalendarView | null> {
   if (!(await isInProject(userId, groupId))) return null;
 
@@ -85,6 +89,17 @@ export async function loadProjectCalendarView({
       (await listProjectDecidedPolls(groupId, from, to)).map(pollEntry)
     ),
     attempt('card', ['card'], CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to)),
+    attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
+      const { entries: found, complete } = await listEventEntries(
+        userId,
+        from,
+        to,
+        groupId,
+        maxEvents
+      );
+      if (!complete) failed.push('event');
+      return found;
+    }),
   ]);
 
   return {

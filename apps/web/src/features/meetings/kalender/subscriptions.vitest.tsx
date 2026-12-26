@@ -155,7 +155,7 @@ describe('subscribed calendars', () => {
   });
 
   it('does not count as hidden while the own calendars are unticked', async () => {
-    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card'] });
+    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card', 'event'] });
     respond(view());
     const { user } = await mount();
     await screen.findByText('Kreistag');

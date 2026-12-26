@@ -30,6 +30,7 @@ const ENTRY: CalendarEntry = {
   start: '2027-01-12T17:00:00.000Z',
   end: '2027-01-12T19:00:00.000Z',
   path: '/termine/tok',
+  editable: false,
 };
 
 const get = jest.fn<(request: unknown) => Promise<unknown>>();

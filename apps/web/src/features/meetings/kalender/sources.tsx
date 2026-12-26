@@ -1,6 +1,7 @@
 import { type CalendarSource, type CalendarView } from '@gruenerator/contracts';
 import { type ComponentType } from 'react';
 import {
+  PiCalendarBlank,
   PiCalendarCheck,
   PiCheckSquare,
   PiGoogleLogo,
@@ -36,6 +37,12 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     Icon: PiCheckSquare,
     unavailable: 'Aufgaben sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
   },
+  event: {
+    name: 'Termin',
+    filterLabel: 'Termine',
+    Icon: PiCalendarBlank,
+    unavailable: 'Termine sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
+  },
   'google-calendar': {
     name: 'Google Kalender',
     filterLabel: 'Google',
@@ -57,7 +64,7 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
   },
 };
 
-export const OWN_SOURCES: CalendarSource[] = ['recording', 'poll', 'card'];
+export const OWN_SOURCES: CalendarSource[] = ['recording', 'poll', 'card', 'event'];
 const CONNECTED_SOURCES: CalendarSource[] = ['google-calendar', 'microsoft-calendar'];
 /** One calendar per kind, in the order of the sidebar; subscribed ones are listed by name. */
 export const SOURCE_IDS: CalendarSource[] = [...OWN_SOURCES, ...CONNECTED_SOURCES];

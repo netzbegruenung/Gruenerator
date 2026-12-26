@@ -122,6 +122,16 @@ beforeEach(() => {
 });
 
 describe('kalender_lesen', () => {
+  it('says that it reads own appointments', () => {
+    for (const external of [true, false]) {
+      const tools = makeMeetingTools(
+        { state: {}, sourceRegistry: createSourceRegistry(), threadId: 't1' } as never,
+        { external }
+      );
+      expect(tools.kalender_lesen.description).toContain('eigene Termine');
+    }
+  });
+
   const entry = (over: object) => ({
     id: 'x',
     source: 'poll',
