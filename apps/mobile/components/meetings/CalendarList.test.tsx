@@ -4,17 +4,20 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { AppState, type AppStateStatus, Text } from 'react-native';
 
 import { actionUrlToRoute } from '../../utils/actionUrl';
 
 import { CalendarList } from './CalendarList';
 
 const mockPush = jest.fn();
+const mockFocus = new Set<() => void>();
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
-  useFocusEffect: () => {},
+  useFocusEffect: (effect: () => void) => {
+    mockFocus.add(effect);
+  },
 }));
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
 jest.mock('@gruenerator/shared/hooks', () => ({ useAuth: () => ({ locale: 'de-DE' }) }));
@@ -52,14 +55,14 @@ const FAILED = 'Der Kalender konnte nicht geladen werden.';
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // Only the clock: the queries and `findBy` need real timers.
-  jest.useFakeTimers({
-    doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'queueMicrotask'],
-  });
+  mockFocus.clear();
+  // Timers too: the list renders its cells later, which has to happen inside `act`.
+  jest.useFakeTimers();
   jest.setSystemTime(new Date('2027-01-12T08:00:00.000Z'));
   (getContractsClient as jest.Mock).mockReturnValue({ calendar: { get } });
 });
-afterEach(() => {
+afterEach(async () => {
+  await act(() => jest.runOnlyPendingTimers());
   jest.useRealTimers();
 });
 
@@ -134,6 +137,45 @@ describe('CalendarList', () => {
     await mount();
     expect(await screen.findByText(FAILED)).toBeTruthy();
     expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  const TOMORROW = new Date('2027-01-13T08:00:00.000Z');
+  const NEXT_RANGE = { query: { from: '2027-01-13', to: '2027-02-24' } };
+
+  it('moves on to the new day on the way back to the screen', async () => {
+    answer({ entries: [ENTRY] });
+    await mount();
+    expect(await screen.findByText('Vorstandssitzung')).toBeTruthy();
+
+    jest.setSystemTime(TOMORROW);
+    await act(() => mockFocus.forEach((effect) => effect()));
+
+    expect(await screen.findByText(EMPTY)).toBeTruthy();
+    expect(screen.queryByText('Vorstandssitzung')).toBeNull();
+    expect(get).toHaveBeenLastCalledWith(NEXT_RANGE);
+  });
+
+  it('does the same when the app comes to the front, and loads again', async () => {
+    // React Native's own mock keeps what was subscribed.
+    const toFront = () =>
+      act(() =>
+        jest
+          .mocked(AppState.addEventListener)
+          .mock.calls.forEach(([, listener]) => listener('active' as AppStateStatus))
+      );
+    answer({ entries: [ENTRY] });
+    await mount();
+    expect(await screen.findByText('Vorstandssitzung')).toBeTruthy();
+
+    const before = get.mock.calls.length;
+    await toFront();
+    await act(() => jest.runOnlyPendingTimers());
+    expect(get.mock.calls.length).toBeGreaterThan(before);
+
+    jest.setSystemTime(TOMORROW);
+    await toFront();
+    expect(await screen.findByText(EMPTY)).toBeTruthy();
+    expect(get).toHaveBeenLastCalledWith(NEXT_RANGE);
   });
 
   it('says that there is nothing coming, without what has ended', async () => {

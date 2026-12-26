@@ -121,6 +121,19 @@ describe('actionUrlToRoute for Meetings', () => {
     });
   });
 
+  it('keeps the entry a calendar link points at, in the web viewer', () => {
+    for (const url of [
+      '/meetings/kalender/mein?termin=poll%3Atok',
+      '/meetings/kalender?termin=poll%3Atok',
+      '/meetings/kalender/ortsverband-abcd23?termin=poll%3Atok',
+    ]) {
+      expect(actionUrlToRoute(url)).toEqual({
+        pathname: '/(fullscreen)/web-viewer',
+        params: { path: url, title: 'Kalender' },
+      });
+    }
+  });
+
   it('opens another calendar in the web viewer, named as one', () => {
     expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23')).toEqual({
       pathname: '/(fullscreen)/web-viewer',

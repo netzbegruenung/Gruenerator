@@ -2,8 +2,8 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { agendaDays, berlinDay, formatPollDay, upcomingEntries } from '@gruenerator/shared/utils';
 import { useQuery } from '@tanstack/react-query';
-import { type ReactElement } from 'react';
-import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
+import { type ReactElement, useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { spacing, typography } from '../../theme';
@@ -22,7 +22,9 @@ export function CalendarList({ header }: { header: ReactElement }) {
   const theme = useTheme();
   const { locale } = useAuth();
   const dateLocale = locale === 'de-AT' ? 'de-AT' : 'de-DE';
-  const from = berlinDay(new Date());
+  // Kept, because unchanged data renders nothing: the day has to move on by itself.
+  const [now, setNow] = useState(() => new Date());
+  const from = berlinDay(now);
   // Only `['monitor', …]` is written to the device (`monitorCache`), so this is not.
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['calendar', from],
@@ -34,9 +36,19 @@ export function CalendarList({ header }: { header: ReactElement }) {
       return res.body;
     },
   });
-  const { refreshing, handleRefresh } = useReload(refetch);
+  const reload = useCallback(() => {
+    setNow(new Date());
+    return refetch();
+  }, [refetch]);
+  const { refreshing, handleRefresh } = useReload(reload);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reload();
+    });
+    return () => subscription.remove();
+  }, [reload]);
 
-  const sections = agendaDays(upcomingEntries(data?.entries ?? [], new Date()), from).map(
+  const sections = agendaDays(upcomingEntries(data?.entries ?? [], now), from).map(
     ({ day, entries }) => ({ day, data: entries })
   );
   const notices = [
