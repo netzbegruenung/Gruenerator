@@ -838,7 +838,8 @@ export const VIDEO_AI_MAX_VERSIONS = 100;
 /** Direct changes from the preview (restore a sentence, fix a caption word); no model. */
 export const applyVideoAiOpsBodySchema = z.object({
   baseVersion: z.number().int().min(1),
-  ops: z.array(videoAiOpSchema).min(1).max(20),
+  /** One op per sentence when a whole clip comes in: more than 15 minutes of speech hold. */
+  ops: z.array(videoAiOpSchema).min(1).max(1000),
   summary: z.string().trim().min(1).max(80).nullish(),
 });
 export type ApplyVideoAiOpsBody = z.infer<typeof applyVideoAiOpsBodySchema>;

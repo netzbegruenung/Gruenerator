@@ -15,7 +15,6 @@ import { accentButton, panelHeading } from './styles';
 
 type Input = VideoAiProjectDto['inputs'][number];
 const ASSET_SECONDS = 3;
-const MAX_OPS = 20;
 
 /** What putting a file in means. Free: nothing of it asks the model. */
 function opsToAdd(project: VideoAiProjectDto, input: Input, atUnit: string): VideoAiOp[] {
@@ -27,7 +26,6 @@ function opsToAdd(project: VideoAiProjectDto, input: Input, atUnit: string): Vid
         own.slice(i + 1).some((later) => later.takes.includes(s.unitId));
       return own
         .filter((s, i) => !repeated(s, i))
-        .slice(0, MAX_OPS)
         .map((s) => ({ kind: 'restore_unit', unitId: s.unitId }));
     }
     case 'broll':
