@@ -1,6 +1,6 @@
 'use client';
 
-import { pollDayParts, pollTime } from '@gruenerator/shared/utils';
+import { formatPollSpan, pollDayParts, pollTime } from '@gruenerator/shared/utils';
 
 import { parseSchedulePoll } from '../../lib/schedulePoll';
 import { useUserProfileStore } from '../../stores/userProfileStore';
@@ -35,29 +35,36 @@ export function SchedulePollToolUI({
       className="my-2 rounded-xl border border-solid border-border bg-background p-4"
     >
       <h2 className="m-0 text-lg leading-snug font-bold break-words">{poll.title}</h2>
+      <p className="m-0 text-sm">{formatPollSpan(poll.allDays, locale)}</p>
       <p className="m-0 text-sm text-foreground-muted">{poll.answers}</p>
       <ul className="m-0 my-3 grid list-none grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2 p-0">
-        {poll.dates.map((date) => {
-          const parts = pollDayParts(date.slot.day, locale);
+        {poll.days.map(({ day, dates }) => {
+          const parts = pollDayParts(day, locale);
           return (
             <li
-              key={date.label}
+              key={day}
               className="rounded-xl bg-primary-50 px-1 py-2.5 text-center text-sm leading-tight dark:bg-primary-900"
             >
-              <span className="sr-only">{date.label}</span>
               <span aria-hidden>
                 <span className="block">{parts.weekday}</span>
                 <span className="block text-[26px] font-bold">{parts.date}</span>
                 <span className="block">{parts.month}</span>
-                <strong className="mt-1 block">{pollTime(date.slot)}</strong>
               </span>
-              {date.isDecided && <strong className="mt-1 block">Termin steht</strong>}
-              {date.votes && <span className="mt-1 block">{date.votes}</span>}
+              {dates.map((date) => (
+                <span key={date.label} className="mt-1 block">
+                  <span className="sr-only">{date.label}</span>
+                  <strong aria-hidden className="block">
+                    {pollTime(date.slot)}
+                  </strong>
+                  {date.isDecided && <strong className="block">Termin steht</strong>}
+                  {date.votes && <span className="block">{date.votes}</span>}
+                </span>
+              ))}
             </li>
           );
         })}
       </ul>
-      {poll.hiddenCount > 0 && <p className="m-0 mb-3 text-sm">und {poll.hiddenCount} weitere</p>}
+      {poll.hidden && <p className="m-0 mb-3 text-sm">{poll.hidden}</p>}
       <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
         <a
           href={poll.link}

@@ -37,16 +37,35 @@ describe('SchedulePollToolUI', () => {
     expect(screen.getByRole('link', { name: 'Öffnen' })).toHaveAttribute('href', LINK);
   });
 
-  it('stops at eight dates and says how many are left', () => {
+  it('puts the times of a day into one tile and names the whole span', () => {
     const [date] = result.termine;
     show({
       ...result,
       antworten: 0,
-      termine: Array.from({ length: 10 }, (_, i) => ({ ...date, termin: `Termin ${i}` })),
+      termine: Array.from({ length: 28 }, (_, i) => ({
+        ...date,
+        termin: `Termin ${i}`,
+        tag: `2031-01-${11 + Math.floor(i / 2)}`,
+        von: i % 2 ? '20:00' : '18:00',
+      })),
     });
-    expect(screen.getAllByRole('listitem')).toHaveLength(8);
-    expect(screen.getByText('und 2 weitere')).toBeInTheDocument();
+    expect(screen.getByText('28 Termine, 11.–24. Januar 2031')).toBeInTheDocument();
+    const tiles = screen.getAllByRole('listitem');
+    expect(tiles).toHaveLength(14);
+    expect(tiles[0]).toHaveTextContent(/ab 18:00.*ab 20:00/);
+    expect(screen.queryByText(/weitere/)).not.toBeInTheDocument();
     expect(screen.getByText('Noch keine Antworten')).toBeInTheDocument();
+  });
+
+  it('stops after two weeks and says how many days are left', () => {
+    const [date] = result.termine;
+    show({
+      ...result,
+      termine: Array.from({ length: 16 }, (_, i) => ({ ...date, tag: `2031-01-${11 + i}` })),
+    });
+    expect(screen.getAllByRole('listitem')).toHaveLength(14);
+    expect(screen.getByText('und 2 weitere Tage')).toBeInTheDocument();
+    expect(screen.getByText('16 Termine, 11.–26. Januar 2031')).toBeInTheDocument();
   });
 
   it.each([
