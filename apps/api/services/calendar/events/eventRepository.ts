@@ -1,0 +1,251 @@
+/**
+ * Own appointments. Who may do what is answered by `eventAccess.ts`; titles,
+ * places and notes never reach a log.
+ */
+import {
+  CALENDAR_EVENT_MAX_DAYS,
+  type CalendarEntry,
+  type CalendarEvent,
+  type CalendarEventCreate,
+  type CalendarEventPlace,
+  type CalendarEventUpdate,
+  type CalendarEventWhenInput,
+} from '@gruenerator/contracts';
+import { buildGroupSlug } from '@gruenerator/shared/utils';
+
+import { type CalendarEventRow } from '../../../database/schema/calendarEvents.js';
+import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { berlinInstant, daysBetween, shiftDay } from '../../briefing/time.js';
+import { isRowId, trashOwnedRow } from '../../trash/ownedRowTrash.js';
+
+import { CalendarError } from './calendarError.js';
+import {
+  assertMayWriteToProject,
+  assertOwnCalendar,
+  editRights,
+  type EventOwnership,
+  eventProjectSql,
+  isActiveMember,
+  readableEventsSql,
+} from './eventAccess.js';
+
+export const CALENDAR_EVENT_TRASH = { table: 'calendar_events', columns: 'id, title' };
+
+type Row = Pick<
+  CalendarEventRow,
+  | 'id'
+  | 'user_id'
+  | 'calendar_id'
+  | 'title'
+  | 'location'
+  | 'description'
+  | 'starts_at'
+  | 'ends_at'
+  | 'first_day'
+  | 'last_day'
+> &
+  EventOwnership & { group_name: string | null; slug_suffix: string | null };
+
+// Days as text: pg would turn a DATE into an instant of the server's zone.
+const SELECT = `
+  SELECT e.id, e.user_id, e.calendar_id, e.title, e.location, e.description,
+         e.starts_at, e.ends_at, e.first_day::text AS first_day, e.last_day::text AS last_day,
+         g.id AS project_id, g.name AS group_name, g.slug_suffix
+    FROM calendar_events e
+    LEFT JOIN groups g ON g.id = ${eventProjectSql} AND g.deleted_at IS NULL
+   WHERE e.deleted_at IS NULL`;
+
+const notFound = () => new CalendarError(404, 'Termin nicht gefunden.');
+const forbidden = () =>
+  new CalendarError(403, 'Du darfst diesen Termin nicht ändern oder löschen.');
+
+async function readRow(userId: string, eventId: string): Promise<Row> {
+  if (!isRowId(eventId)) throw notFound();
+  const [row] = await getPostgresInstance().query<Row>(
+    `${SELECT} AND e.id = $1 AND ${readableEventsSql('$2')}`,
+    [eventId, userId]
+  );
+  if (!row) throw notFound();
+  return row;
+}
+
+async function editableRow(userId: string, eventId: string): Promise<Row> {
+  const row = await readRow(userId, eventId);
+  if (!(await editRights(userId, [row]))(row)) throw forbidden();
+  return row;
+}
+
+const placeOf = (row: Row): CalendarEventPlace =>
+  row.project_id
+    ? { kind: 'project', groupId: row.project_id }
+    : { kind: 'own', calendarId: row.calendar_id };
+
+export async function getEvent(userId: string, eventId: string): Promise<CalendarEvent> {
+  const row = await readRow(userId, eventId);
+  const canEdit = (await editRights(userId, [row]))(row);
+  const base = {
+    id: row.id,
+    title: row.title,
+    location: row.location,
+    description: row.description,
+    place: placeOf(row),
+    canEdit,
+  };
+  return row.first_day !== null
+    ? { ...base, allDay: true, firstDay: row.first_day, lastDay: row.last_day! }
+    : {
+        ...base,
+        allDay: false,
+        startsAt: row.starts_at!.toISOString(),
+        endsAt: row.ends_at!.toISOString(),
+      };
+}
+
+/** The columns of a time, checked. */
+function timeColumns(when: CalendarEventWhenInput) {
+  const tooLong = () =>
+    new CalendarError(400, `Ein Termin kann höchstens ${CALENDAR_EVENT_MAX_DAYS} Tage lang sein.`);
+  const backwards = () => new CalendarError(400, 'Das Ende liegt vor dem Beginn.');
+  if (when.allDay) {
+    const length = daysBetween(when.firstDay, when.lastDay);
+    if (length < 0) throw backwards();
+    if (length >= CALENDAR_EVENT_MAX_DAYS) throw tooLong();
+    return { starts_at: null, ends_at: null, first_day: when.firstDay, last_day: when.lastDay };
+  }
+  const instant = (value: string) => berlinInstant(value.slice(0, 10), value.slice(11));
+  const starts_at = instant(when.startsAt);
+  const ends_at = instant(when.endsAt);
+  if (ends_at < starts_at) throw backwards();
+  if (ends_at.getTime() - starts_at.getTime() > CALENDAR_EVENT_MAX_DAYS * 86_400_000) {
+    throw tooLong();
+  }
+  return { starts_at, ends_at, first_day: null, last_day: null };
+}
+
+const placeColumns = (place: CalendarEventPlace) => ({
+  group_id: place.kind === 'project' ? place.groupId : null,
+  calendar_id: place.kind === 'own' ? place.calendarId : null,
+});
+
+export async function createEvent(
+  userId: string,
+  input: CalendarEventCreate
+): Promise<CalendarEvent> {
+  const { place } = input;
+  if (place.kind === 'project') await assertMayWriteToProject(userId, place.groupId);
+  else if (place.calendarId) await assertOwnCalendar(userId, place.calendarId);
+
+  const columns = {
+    user_id: userId,
+    title: input.title,
+    location: input.location,
+    description: input.description,
+    ...placeColumns(place),
+    ...timeColumns(input.when),
+  };
+  const names = Object.keys(columns);
+  const [row] = await getPostgresInstance().query<{ id: string }>(
+    `INSERT INTO calendar_events (${names.join(', ')})
+     VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')})
+     RETURNING id`,
+    Object.values(columns)
+  );
+  return getEvent(userId, row.id);
+}
+
+/** Who may move it where: origin is checked by `editableRow`, the target here. */
+async function assertMayMove(userId: string, row: Row, place: CalendarEventPlace) {
+  const isAuthor = row.user_id === userId;
+  if (place.kind === 'own') {
+    // An own calendar is the author's; nobody else pulls an appointment into theirs.
+    if (!isAuthor) throw forbidden();
+    if (place.calendarId) await assertOwnCalendar(userId, place.calendarId);
+    return;
+  }
+  if (place.groupId === row.project_id) return;
+  await assertMayWriteToProject(userId, place.groupId);
+  if (!isAuthor && !(await isActiveMember(row.user_id, place.groupId))) {
+    throw new CalendarError(403, 'Wer den Termin angelegt hat, ist nicht in diesem Projekt.');
+  }
+}
+
+export async function updateEvent(
+  userId: string,
+  eventId: string,
+  patch: CalendarEventUpdate
+): Promise<CalendarEvent> {
+  const row = await editableRow(userId, eventId);
+  if (patch.place) await assertMayMove(userId, row, patch.place);
+
+  const columns = Object.entries({
+    title: patch.title,
+    location: patch.location,
+    description: patch.description,
+    ...(patch.place ? placeColumns(patch.place) : {}),
+    ...(patch.when ? timeColumns(patch.when) : {}),
+  }).filter(([, value]) => value !== undefined);
+
+  if (columns.length > 0) {
+    await getPostgresInstance().query(
+      `UPDATE calendar_events
+          SET ${columns.map(([name], i) => `${name} = $${i + 2}`).join(', ')}, updated_at = now()
+        WHERE id = $1 AND deleted_at IS NULL`,
+      [eventId, ...columns.map(([, value]) => value)]
+    );
+  }
+  return getEvent(userId, eventId);
+}
+
+export async function removeEvent(userId: string, eventId: string): Promise<void> {
+  const row = await editableRow(userId, eventId);
+  // The Papierkorb step is owner-bound; the right to delete was answered above.
+  if ((await trashOwnedRow(CALENDAR_EVENT_TRASH, row.user_id, eventId)) !== 'ok') throw notFound();
+}
+
+function entryOf(row: Row, editable: boolean): CalendarEntry {
+  const project =
+    row.project_id && row.slug_suffix
+      ? buildGroupSlug(row.group_name ?? '', row.slug_suffix)
+      : row.project_id;
+  return {
+    id: `event:${row.id}`,
+    source: 'event',
+    title: row.title,
+    ...(row.first_day !== null
+      ? { allDay: true, start: row.first_day, end: shiftDay(row.last_day!, 1) }
+      : { allDay: false, start: row.starts_at!.toISOString(), end: row.ends_at!.toISOString() }),
+    path: `/meetings/kalender/${project ?? 'mein'}?termin=${row.id}`,
+    calendarId: row.project_id ? null : row.calendar_id,
+    editable,
+  };
+}
+
+/**
+ * Appointments reaching into the days `from` to `to` (exclusive): with `groupId`
+ * those of one project, else everything the person can read.
+ */
+export async function listEventEntries(
+  userId: string,
+  from: string,
+  to: string,
+  groupId: string | null
+): Promise<CalendarEntry[]> {
+  const params: unknown[] = [
+    userId,
+    berlinInstant(from, '00:00'),
+    berlinInstant(to, '00:00'),
+    from,
+    to,
+  ];
+  if (groupId) params.push(groupId);
+  const rows = await getPostgresInstance().query<Row>(
+    `${SELECT}
+      AND ${readableEventsSql('$1')}
+        AND ((e.starts_at < $3 AND (e.ends_at > $2 OR e.starts_at >= $2))
+          OR (e.first_day < $5::date AND e.last_day >= $4::date))
+        ${groupId ? `AND e.group_id = $6 AND g.id = $6` : ''}`,
+    params
+  );
+  const mayEdit = await editRights(userId, rows);
+  return rows.map((row) => entryOf(row, mayEdit(row)));
+}

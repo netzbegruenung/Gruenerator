@@ -23,6 +23,9 @@ import {
   trashThread,
   type TrashedThreadRow,
 } from '../../routes/chat/services/threadTrashService.js';
+import { CalendarError } from '../calendar/events/calendarError.js';
+import { trashedEventRights } from '../calendar/events/eventAccess.js';
+import { CALENDAR_EVENT_TRASH, removeEvent } from '../calendar/events/eventRepository.js';
 import {
   getTrashedCollaborativeDocument,
   listExpiredCollaborativeDocuments,
@@ -118,6 +121,7 @@ import {
 } from '../videoAi/projectRepository.js';
 
 import {
+  deleteTrashedRow,
   getTrashedOwnedRow,
   isRowId,
   listExpiredOwnedRows,
@@ -579,6 +583,37 @@ const schedulePollHandler = ownedRowHandler<Titled>({
   purge: purgeSchedulePoll,
 });
 
+/** Listed for their author; a project admin may undo what they removed. */
+const calendarEventHandler = ownedRowHandler<Titled>({
+  kind: 'calendar_event',
+  table: CALENDAR_EVENT_TRASH,
+  title: (row) => titled(row.title, 'Unbenannter Termin'),
+  get: async (userId, id) => {
+    const rights = await trashedEventRights(userId, id);
+    if (!rights) return 'not_found';
+    return rights.mayDelete
+      ? getTrashedOwnedRow<Titled>(CALENDAR_EVENT_TRASH, rights.authorId, id)
+      : 'forbidden';
+  },
+  restore: async (userId, id) => {
+    const rights = await trashedEventRights(userId, id);
+    if (!rights) return 'not_found';
+    return rights.mayDelete
+      ? restoreOwnedRow(CALENDAR_EVENT_TRASH, rights.authorId, id)
+      : 'forbidden';
+  },
+  trash: async (userId, id) => {
+    try {
+      await removeEvent(userId, id);
+      return 'ok';
+    } catch (error) {
+      if (error instanceof CalendarError) return error.status === 403 ? 'forbidden' : 'not_found';
+      throw error;
+    }
+  },
+  purge: async (id, cutoff) => (await deleteTrashedRow(CALENDAR_EVENT_TRASH, id, cutoff)) !== null,
+});
+
 const videoAiProjectHandler = ownedRowHandler<Titled>({
   kind: 'video_ai_project',
   table: VIDEO_AI_PROJECT_TRASH,
@@ -652,6 +687,7 @@ export const TRASH_KINDS = {
   site_post: sitePostHandler,
   meeting: meetingHandler,
   schedule_poll: schedulePollHandler,
+  calendar_event: calendarEventHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

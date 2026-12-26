@@ -68,6 +68,7 @@ const SOURCE: Record<CalendarSource, { entry: string; source: string }> = {
   card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards' },
   'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender' },
   'microsoft-calendar': { entry: 'Outlook', source: 'Outlook' },
+  event: { entry: 'Termin', source: 'eigene Termine' },
 };
 
 /** Die Einträge je Tag von `von` bis `bis`; mehrtägige stehen an jedem ihrer Tage. */

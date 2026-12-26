@@ -16,6 +16,8 @@ import {
   chatMessages,
   chatThreads,
   documents,
+  calendarEvents,
+  calendars,
   meetingChatMessages,
   meetings,
   schedulePollAnswers,
@@ -91,6 +93,8 @@ export interface ExportData {
   meetings: { eigene: unknown[]; chats: unknown[] };
   /** Own Terminumfragen with their dates, and own answers in any of them. */
   terminumfragen: { eigene: unknown[]; antworten: unknown[] };
+  /** Own appointments and calendars. */
+  termine: { kalender: unknown[]; termine: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
 }
@@ -117,6 +121,7 @@ function readme(data: ExportData): string {
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
     `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
     `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
+    `  termine.json            Deine eigenen Termine und Kalender (${data.termine.termine.length})`,
     `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     '',
@@ -143,6 +148,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['support.json', json(data.support)],
     ['meetings.json', json(data.meetings)],
     ['terminumfragen.json', json(data.terminumfragen)],
+    ['termine.json', json(data.termine)],
     ['reisekosten.json', json(data.reisekosten)],
   ];
   for (const chat of data.chats) {
@@ -430,6 +436,27 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(eq(schedulePollAnswers.user_id, userId))
     .orderBy(asc(schedulePollOptions.day), asc(schedulePollOptions.start_time));
 
+  const calendarRows = await db
+    .select({ id: calendars.id, name: calendars.name, farbe: calendars.color })
+    .from(calendars)
+    .where(eq(calendars.user_id, userId))
+    .orderBy(asc(calendars.created_at));
+  const eventRows = await db
+    .select({
+      titel: calendarEvents.title,
+      ort: calendarEvents.location,
+      notiz: calendarEvents.description,
+      beginn: calendarEvents.starts_at,
+      ende: calendarEvents.ends_at,
+      ersterTag: calendarEvents.first_day,
+      letzterTag: calendarEvents.last_day,
+      kalenderId: calendarEvents.calendar_id,
+      projektId: calendarEvents.group_id,
+    })
+    .from(calendarEvents)
+    .where(and(eq(calendarEvents.user_id, userId), notTrashed(calendarEvents)))
+    .orderBy(asc(calendarEvents.created_at));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -467,6 +494,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     media,
     support: [...support.values()],
     meetings: { eigene: meetingRows, chats: meetingChats },
+    termine: { kalender: calendarRows, termine: eventRows },
     terminumfragen: { eigene: pollRows, antworten: pollAnswers },
     reisekosten: {
       angaben: reisekostenAngaben ?? null,

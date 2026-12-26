@@ -50,6 +50,8 @@ export function meetingEntry(meeting: MeetingListItem): CalendarEntry {
     start: meeting.startedAt,
     end: later(new Date(meeting.startedAt), seconds * 1000),
     path: recordingPath(meeting),
+    calendarId: null,
+    editable: false,
   };
 }
 
@@ -73,6 +75,8 @@ export function pollEntry(
     title: poll.title,
     ...slotTimes(poll.slot),
     path: pollPath(poll.shareToken),
+    calendarId: null,
+    editable: false,
   };
 }
 
@@ -85,6 +89,8 @@ export function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry
     start: card.dueDate,
     end: shiftDay(card.dueDate, 1),
     path: `/boards/${card.boardId}?card=${card.cardId}`,
+    calendarId: null,
+    editable: false,
   };
 }
 
@@ -141,6 +147,8 @@ async function loadExternal(userId: string, from: string, to: string): Promise<E
           start,
           end,
           path: null,
+          calendarId: null,
+          editable: false,
         },
       ];
     })

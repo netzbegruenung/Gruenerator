@@ -11,6 +11,8 @@ import {
   calendarViewSchema,
 } from '../schemas/calendar.js';
 
+import { calendarEventsContract, ownCalendarsContract } from './calendarEventContract.js';
+
 const c = initContract();
 
 export const calendarContract = c.router(
@@ -31,6 +33,8 @@ export const calendarContract = c.router(
       responses: { 200: calendarViewSchema, 404: calendarErrorSchema },
       summary: 'What the members of a project share in its calendar',
     },
+    events: calendarEventsContract,
+    calendars: ownCalendarsContract,
   },
   { pathPrefix: '' }
 );

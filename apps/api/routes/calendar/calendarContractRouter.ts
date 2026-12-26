@@ -11,6 +11,8 @@ import { resolveGroupId } from '../../services/groups/resolveGroupId.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { calendarEventHandlers, ownCalendarHandlers } from './calendarEventHandlers.js';
+
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';
 
@@ -24,6 +26,8 @@ function userIdOf(req: Request): string {
 }
 
 export const calendarContractRouter = s.router(calendarContract, {
+  events: calendarEventHandlers,
+  calendars: ownCalendarHandlers,
   get: async ({ req, res, query }) => {
     res.setHeader('Cache-Control', 'no-store');
     return {
