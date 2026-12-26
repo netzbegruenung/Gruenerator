@@ -293,7 +293,6 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   { muster: '/voice-agent-test', url: '/voice-agent-test', admin: true },
-  { muster: '/sites', url: '/sites', inhalt: 'Prüf-Site', admin: true },
 ];
 
 const weiter = (url: string): Ausnahme => ({ art: 'weiterleitung', url });
@@ -306,6 +305,8 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/studio': weiter('/studio'),
   '/office': weiter('/office'),
   '/workplace/arbeiten': weiter('/workplace/arbeiten'),
+  // Die Übersicht der Websites ist der Filter `typ=site` im Workplace.
+  '/sites': weiter('/sites'),
   '/agentura/rezept/neu': weiter('/agentura/rezept/neu'),
   '/agentura/rezept/:mention/bearbeiten': weiter('/agentura/rezept/pruef-rezept/bearbeiten'),
   '/agentura/skill/:mention': weiter('/agentura/skill/antrag'),

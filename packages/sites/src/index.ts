@@ -4,7 +4,6 @@ export { CreatePreviewPage } from './create/CreatePreviewPage';
 export { ChatbotPage } from './pages/ChatbotPage';
 export { CreateSitePage } from './pages/CreateSitePage';
 export { EditPage } from './pages/EditPage';
-export { SitesOverviewPage } from './pages/SitesOverviewPage';
 
 export { ChatbotsSection } from './chatbots/ChatbotsSection';
 export { SiteTile } from './components/SiteTile';
