@@ -24,7 +24,7 @@ const { CALENDAR_MAX_EVENTS, createEvent, getEvent, listEventEntries, removeEven
   await import('./eventRepository.js');
 const { createCalendar, deleteCalendar, listCalendars, updateCalendar } =
   await import('./calendarRepository.js');
-const { buildCalendarFile } = await import('../ics/calendarFeed.js');
+const { buildCalendarFile, CALENDAR_FEED_MAX_EVENTS } = await import('../ics/calendarFeed.js');
 const { getFeed, upsertFeed } = await import('../ics/feedRepository.js');
 const { loadCalendarView } = await import('../calendarView.js');
 const { loadProjectCalendarView } = await import('../projectCalendarView.js');
@@ -576,12 +576,21 @@ describe.skipIf(!db.url)('appointments in the calendar file and feed', () => {
     expect(ics).not.toMatch(/ORGANIZER|ATTENDEE|Person|example\.org/);
   });
 
-  it('writes no half calendar beyond the limit or when the appointments are unreadable', async () => {
-    await db.query(
+  const fill = (count: number) =>
+    db.query(
       `INSERT INTO calendar_events (user_id, title, first_day, last_day)
        SELECT $1, 'viele', '2027-03-02', '2027-03-02' FROM generate_series(1, $2::int)`,
-      [OWNER, CALENDAR_MAX_EVENTS + 1]
+      [OWNER, count]
     );
+
+  it('holds more than a page shows', async () => {
+    await fill(CALENDAR_MAX_EVENTS + 1);
+    const ics = await file(OWNER);
+    expect(String(ics).match(/BEGIN:VEVENT/g)).toHaveLength(CALENDAR_MAX_EVENTS + 1);
+  });
+
+  it('writes no half calendar beyond the limit or when the appointments are unreadable', async () => {
+    await fill(CALENDAR_FEED_MAX_EVENTS + 1);
     expect(await file(OWNER)).toBe(503);
 
     await db.query('DELETE FROM calendar_events');

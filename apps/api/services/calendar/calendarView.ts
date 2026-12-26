@@ -193,11 +193,14 @@ export async function loadCalendarView({
   from,
   to,
   external,
+  maxEvents,
 }: {
   userId: string;
   from: string;
   to: string;
   external: boolean;
+  /** Appointments at most; without it what a page shows. */
+  maxEvents?: number;
 }): Promise<CalendarView> {
   const { attempt, failed } = sourceAttempts({ userId });
 
@@ -220,7 +223,7 @@ export async function loadCalendarView({
         )
       : null,
     attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
-      const { entries, complete } = await listEventEntries(userId, from, to, null);
+      const { entries, complete } = await listEventEntries(userId, from, to, null, maxEvents);
       if (!complete) failed.push('event');
       return entries;
     }),

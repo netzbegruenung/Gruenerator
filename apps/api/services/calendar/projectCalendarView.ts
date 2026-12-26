@@ -63,11 +63,14 @@ export async function loadProjectCalendarView({
   groupId,
   from,
   to,
+  maxEvents,
 }: {
   userId: string;
   groupId: string;
   from: string;
   to: string;
+  /** Appointments at most; without it what a page shows. */
+  maxEvents?: number;
 }): Promise<CalendarView | null> {
   if (!(await isInProject(userId, groupId))) return null;
 
@@ -87,7 +90,13 @@ export async function loadProjectCalendarView({
     ),
     attempt('card', ['card'], CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to)),
     attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
-      const { entries: found, complete } = await listEventEntries(userId, from, to, groupId);
+      const { entries: found, complete } = await listEventEntries(
+        userId,
+        from,
+        to,
+        groupId,
+        maxEvents
+      );
       if (!complete) failed.push('event');
       return found;
     }),

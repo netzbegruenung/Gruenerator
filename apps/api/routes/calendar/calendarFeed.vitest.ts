@@ -16,10 +16,12 @@ const repo = vi.hoisted(() => ({
 }));
 const project = vi.hoisted(() => ({ isInProject: vi.fn(), loadProjectCalendarView: vi.fn() }));
 const resolveGroupId = vi.hoisted(() => vi.fn());
+const readEventDetails = vi.hoisted(() => vi.fn());
 const loadCalendarView = vi.hoisted(() => vi.fn());
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
 vi.mock('../../services/calendar/ics/feedRepository.js', () => repo);
+vi.mock('../../services/calendar/events/eventRepository.js', () => ({ readEventDetails }));
 vi.mock('../../services/calendar/calendarView.js', () => ({ loadCalendarView }));
 vi.mock('../../services/calendar/projectCalendarView.js', () => project);
 vi.mock('../../services/groups/resolveGroupId.js', () => ({ resolveGroupId }));
@@ -81,6 +83,7 @@ const feed = (over = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  readEventDetails.mockResolvedValue(new Map());
   repo.findFeedByHash.mockResolvedValue(feed());
   project.isInProject.mockResolvedValue(true);
   project.loadProjectCalendarView.mockResolvedValue(view());
@@ -173,6 +176,33 @@ describe('the written calendar', () => {
     expect(file).toHaveProperty('ics', expect.not.stringContaining('Aufnahme'));
     const all = await buildCalendarFile('u1', 'mine', ['recording', 'poll']);
     expect(all).toHaveProperty('ics', expect.stringContaining('Aufnahme'));
+  });
+
+  it('leaves appointments out of a feed stored without them', async () => {
+    loadCalendarView.mockResolvedValue({
+      ...view(),
+      entries: [entry('poll', 'Vorstand'), entry('event', 'Sitzung')],
+    });
+    const { text } = await get();
+    expect(text).toContain('Vorstand');
+    expect(text).not.toContain('Sitzung');
+  });
+
+  it('answers 503, not an error, when the notes cannot be read', async () => {
+    loadCalendarView.mockResolvedValue({ ...view(), entries: [entry('event', 'Sitzung')] });
+    readEventDetails.mockRejectedValue(new Error('db down'));
+    expect(await buildCalendarFile('u1', 'mine')).toMatchObject({ status: 503 });
+  });
+
+  it('writes an appointment into the file without being asked for it', async () => {
+    loadCalendarView.mockResolvedValue({ ...view(), entries: [entry('event', 'Sitzung')] });
+    readEventDetails.mockResolvedValue(
+      new Map([
+        ['event:1', { location: 'Saal', description: null, modified: '2027-01-01T00:00:00.000Z' }],
+      ])
+    );
+    const file = await buildCalendarFile('u1', 'mine');
+    expect(file).toHaveProperty('ics', expect.stringContaining('SUMMARY:Sitzung\r\n'));
   });
 
   it('holds appointments without being asked for them', async () => {

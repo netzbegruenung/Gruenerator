@@ -272,7 +272,8 @@ export async function listEventEntries(
   userId: string,
   from: string,
   to: string,
-  groupId: string | null
+  groupId: string | null,
+  max: number = CALENDAR_MAX_EVENTS
 ): Promise<{ entries: CalendarEntry[]; complete: boolean }> {
   const params: unknown[] = [
     userId,
@@ -289,11 +290,11 @@ export async function listEventEntries(
           OR (e.first_day < $5::date AND e.last_day >= $4::date))
         ${groupId ? `AND e.group_id = $6 AND g.id = $6` : ''}
       ORDER BY (e.user_id = $1) DESC, COALESCE(e.starts_at, e.first_day::timestamptz), e.id
-      LIMIT ${CALENDAR_MAX_EVENTS + 1}`,
+      LIMIT ${max + 1}`,
     params
   );
-  const complete = rows.length <= CALENDAR_MAX_EVENTS;
-  rows.length = Math.min(rows.length, CALENDAR_MAX_EVENTS);
+  const complete = rows.length <= max;
+  rows.length = Math.min(rows.length, max);
   const mayEdit = await editRights(userId, rows);
   return { entries: rows.map((row) => entryOf(row, mayEdit(row))), complete };
 }

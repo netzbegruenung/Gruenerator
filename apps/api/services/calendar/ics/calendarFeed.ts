@@ -14,6 +14,7 @@ import {
 import { calendarToIcs } from '@gruenerator/shared/utils';
 
 import { env } from '../../../config/env.js';
+import { createLogger } from '../../../utils/logger.js';
 import { decryptCredential, encryptCredential } from '../../../utils/validation/encryption.js';
 import { berlinDay, shiftDay } from '../../briefing/time.js';
 import { resolveGroupId } from '../../groups/resolveGroupId.js';
@@ -30,8 +31,12 @@ import {
   upsertFeed,
 } from './feedRepository.js';
 
+const log = createLogger('calendar');
+
 const DAYS_BACK = 90;
 const DAYS_AHEAD = 365;
+/** More than a page shows: a subscriber reads the whole window at once. */
+export const CALENDAR_FEED_MAX_EVENTS = 5000;
 // Like the feed, a download holds no recordings unless they are asked for.
 const FILE_SOURCES: readonly CalendarFeedSource[] = ['poll', 'card', 'event'];
 
@@ -64,6 +69,7 @@ async function render(
     userId,
     from: shiftDay(today, -DAYS_BACK),
     to: shiftDay(today, DAYS_AHEAD + 1),
+    maxEvents: CALENDAR_FEED_MAX_EVENTS,
   };
   const view =
     groupId === null
@@ -77,7 +83,11 @@ async function render(
   const details = await readEventDetails(
     userId,
     entries.flatMap((entry) => (entry.source === 'event' ? [entry.id] : []))
-  );
+  ).catch((error: Error) => {
+    log.warn('calendar file: appointment details failed', { error: error.message });
+    return null;
+  });
+  if (!details) return INCOMPLETE;
   return {
     ics: calendarToIcs(
       {
