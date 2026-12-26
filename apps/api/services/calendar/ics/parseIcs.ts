@@ -40,7 +40,9 @@ const DAY_MS = 86_400_000;
 
 type Range = { from: Date; to: Date };
 
-const formatters = new Map<string, Intl.DateTimeFormat | null>();
+const formatters = new Map<string, Intl.DateTimeFormat>();
+/** Names of the file being parsed that `Intl` does not know; emptied after it. */
+const unknownZones = new Set<string>();
 
 /** Null for a name `Intl` does not know, such as „W. Europe Standard Time“. */
 function formatter(name: string): Intl.DateTimeFormat | null {
@@ -48,8 +50,9 @@ function formatter(name: string): Intl.DateTimeFormat | null {
   // `Intl` ignores case, so one entry serves every spelling.
   const zone = name.toLowerCase();
   const cached = formatters.get(zone);
-  if (cached !== undefined) return cached;
-  let created: Intl.DateTimeFormat | null = null;
+  if (cached) return cached;
+  if (unknownZones.has(zone)) return null;
+  let created: Intl.DateTimeFormat;
   try {
     created = new Intl.DateTimeFormat('en-US', {
       timeZone: zone,
@@ -62,11 +65,13 @@ function formatter(name: string): Intl.DateTimeFormat | null {
       hourCycle: 'h23',
     });
   } catch {
-    created = null;
+    unknownZones.add(zone);
+    return null;
   }
   // The names come from the file: drop the oldest instead of growing without end.
   if (formatters.size >= MAX_ZONES) formatters.delete(formatters.keys().next().value!);
-  formatters.set(zone, created);
+  // A real copy: a slice of the file as key would keep the whole file.
+  formatters.set(Buffer.from(zone).toString(), created);
   return created;
 }
 
@@ -314,6 +319,8 @@ export function parseIcs(text: string, range: Range, budgetMs = BUDGET_MS): Pars
       throw new Error('Die Kalenderdatei ist nicht lesbar');
     }
     state.complete = false;
+  } finally {
+    unknownZones.clear();
   }
   return { entries, complete: state.complete };
 }

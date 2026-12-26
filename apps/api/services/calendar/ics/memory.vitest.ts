@@ -22,6 +22,7 @@ vi.mock('../../../utils/validation/encryption.js', () => ({
 vi.mock('../../../utils/logger.js', () => ({ createLogger: () => ({ warn: () => {} }) }));
 
 const { loadSubscriptions } = await import('./subscriptions.js');
+const { parseIcs } = await import('./parseIcs.js');
 
 setFlagsFromString('--expose-gc');
 const gc = runInNewContext('gc') as () => void;
@@ -35,14 +36,14 @@ const FILES = 20;
 const from = new Date('2027-01-01T00:00:00Z');
 const to = new Date('2027-02-01T00:00:00Z');
 /** Two megabytes, of which one short event is read. */
-const file = (i: number) =>
+const file = (i: number, zone = '') =>
   Buffer.from(
     [
       'BEGIN:VCALENDAR',
       'BEGIN:VEVENT',
       `UID:a-rather-long-uid-${i}@example.org`,
       `SUMMARY:Ein ausreichend langer Titel ${i}`,
-      'DTSTART:20270105T180000Z',
+      zone ? `DTSTART;TZID=${zone}:20270105T180000` : 'DTSTART:20270105T180000Z',
       `DESCRIPTION:${'x'.repeat(2_000_000)}`,
       'END:VEVENT',
       'END:VCALENDAR',
@@ -59,5 +60,15 @@ describe('memory held after reading', () => {
     const before = heap();
     for (let i = 0; i < FILES; i++) await read(i);
     expect((heap() - before) / 1e6).toBeLessThan(10);
+  });
+
+  // Lower case already, so `toLowerCase` hands back the slice of the file itself.
+  it.each([
+    ['unknown zone names', (i: number) => `zone/unknown-name-${i}`],
+    ['known zone names', (i: number) => ['europe/berlin', 'america/new_york'][i % 2]!],
+  ])('keeps %s without the files they came from', (_name, zone) => {
+    const before = heap();
+    for (let i = 0; i < FILES; i++) parseIcs(file(i, zone(i)), { from, to });
+    expect((heap() - before) / 1e6).toBeLessThan(3);
   });
 });

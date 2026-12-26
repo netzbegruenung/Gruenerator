@@ -201,4 +201,14 @@ describe('parseIcs', () => {
     expect(zones.filter((zone) => zone === 'asia/tokyo')).toHaveLength(1);
     expect(zones.filter((zone) => zone === 'not/azone')).toHaveLength(1);
   });
+
+  it('keeps no unknown zone name beyond the file it came from', () => {
+    const spy = vi.spyOn(Intl, 'DateTimeFormat');
+    const text = calendar(['UID:a', 'DTSTART;TZID=Not/Kept:20270105T180000']);
+    parseIcs(text, range('2027-01-01', '2027-02-01'));
+    parseIcs(text, range('2027-01-01', '2027-02-01'));
+    const asked = spy.mock.calls.filter(([, o]) => o?.timeZone?.toLowerCase() === 'not/kept');
+    spy.mockRestore();
+    expect(asked).toHaveLength(2);
+  });
 });
