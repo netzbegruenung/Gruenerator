@@ -10,7 +10,7 @@ import { getPostgresInstance } from '../../../database/services/PostgresService.
 import {
   ARCHIVED_PROJECT_READ_ONLY,
   assertCanShareToGroup,
-  getPostgresAndCheckMembership,
+  projectRights,
   SHARE_ADMINS_ONLY_MESSAGE,
 } from '../../groups/groupMembership.js';
 import { activeProjectsSql } from '../../meetings/meetingAccess.js';
@@ -46,21 +46,15 @@ export async function isActiveMember(userId: string, groupId: string): Promise<b
   return rows.length > 0;
 }
 
-/** `canEdit` for appointments the person can read; asks once per project. */
+/** `canEdit` for appointments the person can read. */
 export async function editRights(
   userId: string,
   events: readonly EventOwnership[]
 ): Promise<(event: EventOwnership) => boolean> {
   const ids = [...new Set(events.flatMap((e) => (e.project_id ? [e.project_id] : [])))];
-  const projects = new Map(
-    await Promise.all(
-      ids.map(async (id) => {
-        // An author outside the project has no project id here, so the person is a member.
-        const { isAdmin, isArchived } = await getPostgresAndCheckMembership(id, userId);
-        return [id, { isAdmin, isArchived }] as const;
-      })
-    )
-  );
+  // An author outside the project has no project id here; a membership that just
+  // ended is missing from the answer and so grants nothing beyond authorship.
+  const projects = await projectRights(ids, userId);
   return (event) => {
     const project = event.project_id ? projects.get(event.project_id) : null;
     if (project?.isArchived) return false;

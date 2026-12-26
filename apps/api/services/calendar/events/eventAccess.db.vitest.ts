@@ -220,3 +220,27 @@ describe.skipIf(!db.url)('appointment index', () => {
     expect(plan).not.toContain('Seq Scan on calendar_events');
   });
 });
+
+describe.skipIf(!db.url)('rights for a whole list', () => {
+  it('asks once, and keeps the list when a membership ends in between', async () => {
+    await join(db, MEMBER, OTHER);
+    await createEvent(OWNER, input('Sitzung', inProject()));
+    await createEvent(OWNER, input('Stammtisch', inProject(OTHER)));
+    const rightsQuery = /FROM group_memberships gm JOIN groups/;
+    db.before(rightsQuery, () =>
+      db.query('DELETE FROM group_memberships WHERE group_id = $1 AND user_id = $2', [
+        PROJECT,
+        MEMBER,
+      ])
+    );
+    db.asked.length = 0;
+
+    const entries = await listEventEntries(MEMBER, RANGE.from, RANGE.to, null);
+
+    expect(entries.map((e) => [e.title, e.editable]).sort()).toEqual([
+      ['Sitzung', false],
+      ['Stammtisch', false],
+    ]);
+    expect(db.asked.filter((q) => rightsQuery.test(q.text))).toHaveLength(1);
+  });
+});
