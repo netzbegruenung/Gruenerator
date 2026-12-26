@@ -79,6 +79,22 @@ const VIDEOS: Video[] = [
     to: '/docs/guides/chat/texte-im-chat-schreiben',
     Drawing: Drawings.VideoTexteImChat,
   },
+  {
+    title: 'Termin finden',
+    duration: '1:15',
+    src: '/videos/terminumfragen.mp4',
+    poster: '/img/guides/videos/terminumfragen.webp',
+    to: '/docs/guides/meetings-termine/terminumfrage-erstellen',
+    Drawing: Drawings.VideoTerminumfrage,
+  },
+  {
+    title: 'Meetings auswerten',
+    duration: '1:35',
+    src: '/videos/meetings.mp4',
+    poster: '/img/guides/videos/meetings.webp',
+    to: '/docs/guides/meetings-termine/meeting-aufnehmen',
+    Drawing: Drawings.VideoMeetings,
+  },
 ];
 
 /** The children stand between the tiles and the videos. */

@@ -1,0 +1,10 @@
+{
+  "label": "Meetings & Termine",
+  "position": 4.2,
+  "collapsible": false,
+  "description": "Gemeinsam einen Termin finden, Sitzungen aufnehmen und daraus Zusammenfassung, Beschlüsse und Aufgaben machen.",
+  "link": {
+    "type": "generated-index",
+    "description": "Gemeinsam einen Termin finden, Sitzungen aufnehmen und daraus Zusammenfassung, Beschlüsse und Aufgaben machen."
+  }
+}

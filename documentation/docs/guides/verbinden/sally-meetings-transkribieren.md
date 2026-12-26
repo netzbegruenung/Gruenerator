@@ -10,7 +10,7 @@ description: 'Videokonferenzen mit Sally transkribieren und im Grünerator darau
 
 Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? **Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter**, etwa zu einem Ergebnisprotokoll, einem Briefing für den nächsten Termin oder einem Textentwurf.
 
-Dieser Guide zeigt den Weg über den **Sally-Konnektor im Grünerator-Chat**. Du verbindest beide Dienste einmalig und rufst anschließend gezielt die benötigten Gesprächsinhalte ab.
+Dieser Guide zeigt den Weg über den **Sally-Konnektor im Grünerator-Chat**. Du verbindest beide Dienste einmalig und rufst anschließend gezielt die benötigten Gesprächsinhalte ab. Ohne Sally geht es auch direkt im Grünerator: [Meeting aufnehmen und auswerten](../meetings-termine/meeting-aufnehmen.mdx) (Testphase).
 
 :::warning[Experimentelles Feature]
 Konnektoren sind derzeit experimentell. Anmeldung, verfügbare Werkzeuge und Oberfläche können sich ändern.

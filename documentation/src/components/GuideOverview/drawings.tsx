@@ -178,3 +178,59 @@ export function VideoTexteImChat(): ReactNode {
     </Drawing>
   );
 }
+
+export function VideoTerminumfrage(): ReactNode {
+  return (
+    <Drawing viewBox="0 0 320 180">
+      <rect x="92" y="34" width="136" height="118" rx="10" fill="var(--bild-flaeche, #ffffff)" />
+      <path
+        d="M92 58V44a10 10 0 0 1 10-10h116a10 10 0 0 1 10 10v14z"
+        fill="var(--bild-mittel, #a9c3b7)"
+      />
+      <rect x="104" y="70" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="133" y="70" width="25" height="18" rx="5" fill="var(--bild-hell, #d5e1dc)" />
+      <rect x="162" y="70" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="191" y="70" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="104" y="96" width="25" height="18" rx="5" fill="var(--bild-hell, #d5e1dc)" />
+      <rect x="133" y="96" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="162" y="96" width="25" height="18" rx="5" fill="var(--bild-mittel, #a9c3b7)" />
+      <rect x="191" y="96" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="104" y="122" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="133" y="122" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="162" y="122" width="25" height="18" rx="5" fill="var(--bild-hell, #d5e1dc)" />
+      <rect x="191" y="122" width="25" height="18" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <path
+        d="M168.500 105l4.500 4.500 8-8.500"
+        fill="none"
+        stroke="var(--bild-flaeche, #ffffff)"
+        strokeWidth="3"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </Drawing>
+  );
+}
+
+export function VideoMeetings(): ReactNode {
+  return (
+    <Drawing viewBox="0 0 320 180">
+      <rect x="78" y="30" width="120" height="46" rx="23" fill="var(--bild-mittel, #a9c3b7)" />
+      <rect x="98.0" y="49.0" width="4" height="8" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="107.5" y="44.0" width="4" height="18" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="117.0" y="40.0" width="4" height="26" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="126.5" y="46.0" width="4" height="14" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="136.0" y="42.0" width="4" height="22" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="145.5" y="48.0" width="4" height="10" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="155.0" y="41.0" width="4" height="24" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="164.5" y="45.0" width="4" height="16" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="174.0" y="49.0" width="4" height="8" rx="2" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="112" y="88" width="130" height="64" rx="10" fill="var(--bild-flaeche, #ffffff)" />
+      <circle cx="128" cy="104" r="4.500" fill="var(--bild-mittel, #a9c3b7)" />
+      <rect x="140" y="101" width="74" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+      <circle cx="128" cy="121" r="4.500" fill="var(--bild-mittel, #a9c3b7)" />
+      <rect x="140" y="118" width="84" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+      <circle cx="128" cy="138" r="4.500" fill="var(--bild-mittel, #a9c3b7)" />
+      <rect x="140" y="135" width="56" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+    </Drawing>
+  );
+}
