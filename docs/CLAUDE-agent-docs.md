@@ -23,6 +23,7 @@ Skills nutzen progressive disclosure: beim Start lädt nur Name + Beschreibung, 
 | Sentry | Plugin `sentry@claude-plugins-official` (`sentry-instrument`, `sentry-debug-issue`, `sentry-feature-setup`, …) | Quell-Repo `getsentry/sentry-for-ai` ist **nicht** direkt installierbar; Skills auch per HTTP unter `skills.sentry.dev` |
 | Langfuse | `langfuse` (offiziell: `langfuse/skills`) | Deckt CLI-Zugriff auf Traces/Prompts/Datasets **und** Doku-Lookup ab |
 | mem0 | `mem0` (SDK, Default), `mem0-integrate` (offiziell: `mem0ai/mem0`) | `github.com/mem0ai/mem0/blob/main/docs/llms.txt`. Weitere Skills im Repo: `mem0-cli`, `mem0-vercel-ai-sdk`, `mem0-oss-to-platform` |
+| FullCalendar | im Paket: `node_modules/@fullcalendar/react/skills/fullcalendar-react-theming/SKILL.md` | `fullcalendar.io/docs/llms.txt`, jede Seite + `.md`; v6-Beispiele gelten nicht |
 | Linkup | `linkup-search`, `-fetch`, `-research`, `-extract`, `-workflow` | `docs.linkup.so/llms.txt` |
 | Turborepo | `turborepo` | `turborepo.com/llms.txt` |
 | Tiptap | `tiptap` | `tiptap.dev/llms.txt` |
