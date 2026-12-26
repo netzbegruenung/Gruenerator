@@ -314,6 +314,14 @@ function isErrorResult(value: unknown): boolean {
   );
 }
 
+/** Their refusals name meetings and boards of the person; those never reach a log. */
+const UNLOGGED_ERROR_TOOLS: ReadonlySet<string> = new Set([
+  'kalender_lesen',
+  'meetings_lesen',
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
+]);
+
 /** One-line German summary for the tool card. */
 function summarize(result: unknown): string | undefined {
   if (!result || typeof result !== 'object') return undefined;
@@ -738,7 +746,9 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // now logged, so a failing connector call (e.g. Tally "no workspace")
       // shows up in the server logs instead of vanishing into the single
       // end-of-turn `steps=N` line. Failures log at WARN with the error text.
-      const outcomeDetail = summarize(output) ?? (ok ? 'ok' : 'Fehler');
+      const outcomeDetail =
+        (UNLOGGED_ERROR_TOOLS.has(toolName) ? undefined : summarize(output)) ??
+        (ok ? 'ok' : 'Fehler');
       // Bei Konnektoren dazu die Namen der Argumente (nie die Werte, die können
       // persönliche Daten tragen) und die Dauer: ob ein langsamer Aufruf an
       // fehlenden Parametern lag, stand sonst nirgends (#6456).

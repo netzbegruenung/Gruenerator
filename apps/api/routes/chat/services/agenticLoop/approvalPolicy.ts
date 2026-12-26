@@ -47,6 +47,9 @@ export type ApprovalVerdict =
  * `terminumfrage_teilen` benachrichtigt andere oder öffnet die Umfrage für alle mit
  * dem Link, `terminumfrage_festlegen` benachrichtigt andere Personen,
  * `_loeschen` kann Antworten vernichten; Anlegen und Bearbeiten bemerkt niemand.
+ *
+ * `meeting_aufgaben_uebernehmen` schreibt auf ein Board, das andere lesen können,
+ * `meeting_teilen` gibt Zusammenfassung und Transkript an andere weiter.
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
@@ -63,6 +66,8 @@ export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<str
   'terminumfrage_teilen',
   'terminumfrage_festlegen',
   'terminumfrage_loeschen',
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
 ]);
 
 /**

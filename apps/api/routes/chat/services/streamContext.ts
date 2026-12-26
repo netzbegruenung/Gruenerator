@@ -86,6 +86,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
 import { ThreadId, UserId } from '../../../utils/types/branded.js';
 import { withTimeout } from '../../../utils/withTimeout.js';
+import { meetingToolsEntitled } from '../agents/meetingTools.js';
 import { notebookIdFromSteps } from '../agents/notebookSourceTools.js';
 import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/index.js';
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
@@ -1658,6 +1659,7 @@ async function buildStreamContextInner({
   initialState.schedulePollsEntitled = await getProfileService()
     .getProfileById(user.id)
     .then(profileMayUseSchedulePolls, () => false);
+  initialState.meetingsEntitled = await meetingToolsEntitled(user.id, actualThreadId ?? null);
   // Fresh from the database like the REST gate, not from the session snapshot. The app only in
   // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
   if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {

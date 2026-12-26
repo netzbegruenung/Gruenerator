@@ -1207,6 +1207,8 @@ export interface ChatGraphState {
   sitesEntitled?: boolean;
   /** May create Terminumfragen (`profileMayUseSchedulePolls`), read fresh per turn. */
   schedulePollsEntitled?: boolean;
+  /** Calendar and meeting tools (`meetingToolsEntitled`): the gate, and nobody else reads the chat. */
+  meetingsEntitled?: boolean;
   /**
    * May set up Website Chatbots (`profileMayUseChatbots`: Sites, instance switch and, while
    * the gate stands, instance admin), read fresh per turn. Mounts the `chatbot_*` tools.
