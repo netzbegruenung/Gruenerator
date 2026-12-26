@@ -74,12 +74,13 @@ function serve({
 
 function open() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
+  const dialog = (isOpen: boolean) => (
     <QueryClientProvider client={client}>
-      <ShareThreadDialog threadId={THREAD_ID} open onOpenChange={() => {}} />
+      <ShareThreadDialog threadId={THREAD_ID} open={isOpen} onOpenChange={() => {}} />
     </QueryClientProvider>
   );
-  return userEvent.setup();
+  const view = render(dialog(true));
+  return { ...userEvent.setup(), setOpen: (isOpen: boolean) => view.rerender(dialog(isOpen)) };
 }
 
 const group = () => screen.findByRole('button', { name: /KV Musterstadt/ });
@@ -160,5 +161,56 @@ describe('ShareThreadDialog: calendar and meeting content', () => {
       { shareMode: 'authenticated' },
       { groupId: 'g1', mode: 'write' },
     ]);
+  });
+
+  it('starts every opening as unknown, not with the cached answer', async () => {
+    serve({ resolve: () => HttpResponse.json(thread({ holdsPrivateContent: false })) });
+    const { setOpen } = open();
+    await group();
+    await waitFor(() => expect(linkSwitch()).toBeEnabled());
+
+    setOpen(false);
+    // A turn in between read the calendar. Opening asks twice (mount and
+    // `reload()`), so every held request gets the answer.
+    const held: ((res: Response) => void)[] = [];
+    serve({ resolve: () => new Promise<Response>((done) => held.push(done)) });
+    setOpen(true);
+
+    await new Promise((done) => setTimeout(done, 100));
+    expect(screen.queryByRole('button', { name: /KV Musterstadt/ })).not.toBeInTheDocument();
+    expect(linkSwitch()).toBeDisabled();
+
+    for (const done of held) done(HttpResponse.json(thread({ holdsPrivateContent: true })));
+    expect(await screen.findByText(PRIVATE_CONTENT_SHARE_NOTICE)).toBeInTheDocument();
+    expect(await group()).toBeInTheDocument();
+    expect(linkSwitch()).toBeEnabled();
+  });
+
+  it('leaves sharing usable and claims nothing when the thread cannot be loaded', async () => {
+    serve({ resolve: () => new HttpResponse(null, { status: 500 }) });
+    open();
+
+    expect(await group()).toBeInTheDocument();
+    await waitFor(() => expect(linkSwitch()).toBeEnabled());
+    expect(screen.queryByText(PRIVATE_CONTENT_SHARE_NOTICE)).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('');
+  });
+
+  it('keeps the note when a later reload fails', async () => {
+    let calls = 0;
+    serve({
+      resolve: () =>
+        calls++ === 0
+          ? HttpResponse.json(thread({ holdsPrivateContent: true }))
+          : new HttpResponse(null, { status: 500 }),
+    });
+    const user = open();
+    await screen.findByText(PRIVATE_CONTENT_SHARE_NOTICE);
+
+    await user.click(linkSwitch());
+
+    await waitFor(() => expect(calls).toBe(2));
+    await new Promise((done) => setTimeout(done, 100));
+    expect(screen.getByText(PRIVATE_CONTENT_SHARE_NOTICE)).toBeInTheDocument();
   });
 });
