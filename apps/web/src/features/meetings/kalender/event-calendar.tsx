@@ -1,5 +1,9 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `cn` from @gruenerator/ui, no multimonth plugin and view, opted out of React Compiler.
-import { type CalendarOptions, useCalendarController } from '@fullcalendar/react';
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `cn` from @gruenerator/ui, no multimonth plugin and view, opted out of React Compiler, the controller can come from outside.
+import {
+  type CalendarController,
+  type CalendarOptions,
+  useCalendarController,
+} from '@fullcalendar/react';
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import interactionPlugin from '@fullcalendar/react/interaction';
 import listPlugin from '@fullcalendar/react/list';
@@ -21,6 +25,8 @@ export interface EventCalendarProps extends Omit<
 > {
   className?: string;
   availableViews?: string[];
+  /** For a control beside the calendar; the owner has to render this again on its changes. */
+  controller?: CalendarController;
   addButton?: {
     isPrimary?: boolean;
     text?: string;
@@ -37,12 +43,14 @@ export function EventCalendar({
   contentHeight,
   direction,
   plugins: userPlugins = [],
+  controller: outerController,
   ...restOptions
 }: EventCalendarProps) {
   // The controller is one stable object that mutates inside; React Compiler would cache
   // what we read from it forever.
   'use no memo';
-  const controller = useCalendarController();
+  const ownController = useCalendarController();
+  const controller = outerController ?? ownController;
 
   const hasBorderX = !(restOptions.borderlessX ?? restOptions.borderless);
   const hasBorderTop = !(restOptions.borderlessTop ?? restOptions.borderless);

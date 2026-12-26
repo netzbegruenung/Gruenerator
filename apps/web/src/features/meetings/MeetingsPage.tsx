@@ -12,7 +12,7 @@ import {
   WidgetNote,
 } from '@gruenerator/ui';
 import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
 import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
@@ -23,8 +23,6 @@ import { quietButton } from './components/buttons';
 import { ExpensesRow } from './components/ExpensesRow';
 import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
-import { RecordDialog } from './components/RecordDialog';
-import { UploadDialog } from './components/UploadDialog';
 import { CalendarRow, type CalendarRowProps } from './kalender/CalendarRow';
 import { loadCalendar } from './kalender/loadCalendar';
 import {
@@ -34,10 +32,11 @@ import {
   RECENT_PATH,
   RECORDINGS_PATH,
 } from './paths';
-import { NEW_POLL_PATH, POLLS_PATH } from './termine/paths';
+import { POLLS_PATH } from './termine/paths';
 import { PollRow } from './termine/PollRow';
 import { usePolls } from './termine/usePolls';
 import { messageOf, useMeetings } from './useMeetings';
+import { useNewEntry } from './useNewEntry';
 
 /** „Zuletzt“ is a look back; everything stands on the other tabs. */
 const RECENT_COUNT = 20;
@@ -79,17 +78,11 @@ type Entry = { at: number } & (
 );
 
 function MeetingsPage() {
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const isCalendar = pathname === CALENDAR_PATH;
   const current = isCalendar || pathname in EMPTY ? pathname : RECENT_PATH;
   const isRecent = current === RECENT_PATH;
-  // In the address, so the shortcut and the recording pill can open the dialog.
-  const [params, setParams] = useSearchParams();
-  const isRecordOpen = params.has('aufnehmen');
-  const setRecordOpen = (isOpen: boolean) =>
-    setParams(isOpen ? { aufnehmen: '1' } : {}, { replace: true });
-  const [upload, setUpload] = useState<{ recordingId: string | null } | null>(null);
+  const { actions, dialogs, upload } = useNewEntry();
   const [search, setSearch] = useState('');
 
   const hasMeetings = isRecent || current === RECORDINGS_PATH;
@@ -138,12 +131,7 @@ function MeetingsPage() {
         searchLabel="Termine durchsuchen"
         searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
         onSearch={setSearch}
-        actions={[
-          { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
-          { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
-          { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
-          { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
-        ]}
+        actions={actions}
       />
 
       {hasMeetings && <PendingRecordings />}
@@ -170,7 +158,7 @@ function MeetingsPage() {
                 key={entry.item.id}
                 meeting={entry.item}
                 kind={isRecent ? 'Aufnahme' : null}
-                onUpload={(recordingId) => setUpload({ recordingId })}
+                onUpload={upload}
               />
             ) : entry.kind === 'poll' ? (
               <PollRow
@@ -197,8 +185,7 @@ function MeetingsPage() {
         )
       )}
 
-      {isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
-      {upload && <UploadDialog {...upload} onClose={() => setUpload(null)} />}
+      {dialogs}
     </PageContainer>
   );
 }

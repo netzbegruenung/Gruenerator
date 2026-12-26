@@ -193,6 +193,16 @@
  * Maps existing CSS variables to Tailwind's theme system.
  * Usage: bg-primary-500, text-grey-800, p-md, shadow-lg, etc.
  */
+/* The calendars of „Termine“. One value for both themes: each carries white text (4.6:1 or
+   more) and stands out on the light and the dark page (3:1 or more). */
+:root {
+  --calendar-recording: #3d7a62; /* green */
+  --calendar-poll: #7a64ae; /* violet */
+  --calendar-card: #94671c; /* ochre */
+  --calendar-google: #3b70b0; /* blue */
+  --calendar-microsoft: #ac5269; /* rose */
+}
+
 @theme {
   /* Primary Color System */
   --color-primary-50: var(--primary-50);

@@ -9,6 +9,7 @@ import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
 
 import CalendarPage from './CalendarPage';
+import { useCalendarStore } from './calendarStore';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -80,6 +81,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  useCalendarStore.setState({ hidden: [] });
   localStorage.clear();
   window.innerWidth = 1024;
 });
@@ -196,15 +198,122 @@ describe('CalendarPage', () => {
     expect(link).toHaveAttribute('href', '/settings/konnektoren');
   });
 
-  it('says nothing about connectors when that is not known', async () => {
-    respond(view({ connected: null }));
+  it('says that the connections are not known instead of asking to connect', async () => {
+    respond(view({ entries: [], connected: null }));
     await mount();
 
-    await screen.findByText('Fraktion');
+    expect(
+      await screen.findByText('Ob Kalender verbunden sind, ist gerade nicht bekannt.')
+    ).toBeVisible();
     expect(screen.queryByText(/Verbinde deinen Kalender/)).not.toBeInTheDocument();
   });
 
-  it('keeps a hidden source hidden', async () => {
+  it('lists only the connected calendars, and an unreadable one by name', async () => {
+    respond(view({ entries: [], connected: null, unavailable: ['microsoft-calendar'] }));
+    await mount();
+
+    expect(await screen.findByRole('checkbox', { name: /Outlook.*nicht lesbar/ })).toBeVisible();
+    expect(screen.queryByRole('checkbox', { name: /Google/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Aufnahmen' })).toBeChecked();
+  });
+
+  it('folds a group of calendars', async () => {
+    respond(view());
+    const { user } = await mount();
+    await screen.findByRole('checkbox', { name: 'Google' });
+
+    await user.click(screen.getByRole('button', { name: 'Meine Kalender' }));
+
+    expect(screen.queryByRole('checkbox', { name: 'Aufnahmen' })).not.toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Google' })).toBeVisible();
+  });
+
+  it('moves the calendar to the day chosen in the mini month', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(API, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(view());
+      })
+    );
+    const { user } = await mount();
+    await screen.findByText('Fraktion');
+    const day = (name: RegExp) =>
+      within(screen.getByRole('grid', { name: /Januar 2027/ })).getByRole('button', { name });
+
+    // Within the shown week: only the mark and the address move.
+    await user.click(day(/14\. Januar/));
+    await waitFor(() => expect(location()).toContain('datum=2027-01-14'));
+    expect(asked).toHaveLength(1);
+
+    await user.click(day(/27\. Januar/));
+    await waitFor(() => expect(asked).toContain('?from=2027-01-25&to=2027-02-01'));
+    expect(location()).toContain('datum=2027-01-27');
+    expect(day(/27\. Januar/).closest('[data-selected="true"]')).not.toBeNull();
+  });
+
+  it('lets the mini month follow the calendar', async () => {
+    respond(view({ entries: [] }));
+    const { user } = await mount('/meetings/kalender/mein?ansicht=monat&datum=2027-01-12');
+    await screen.findByRole('grid', { name: /Januar 2027/ });
+
+    await user.click(screen.getByRole('button', { name: 'Nächster Monat' }));
+
+    expect(await screen.findByRole('grid', { name: /Februar 2027/ })).toBeVisible();
+  });
+
+  it('always shows the sidebar, without a button to fold it', async () => {
+    respond(view());
+    await mount();
+
+    const sidebar = screen.getByRole('complementary', { name: 'Kalenderauswahl' });
+    expect(within(sidebar).getByRole('grid', { name: /Januar 2027/ })).toBeVisible();
+    expect(within(sidebar).queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Kalenderauswahl' })).not.toBeInTheDocument();
+  });
+
+  it('puts the selection above the calendar on a phone, without the mini month', async () => {
+    window.innerWidth = 375;
+    respond(view({ connected: [], entries: [] }));
+    await mount();
+
+    const selection = screen.getByRole('group', { name: 'Kalenderauswahl' });
+    expect(within(selection).getByRole('checkbox', { name: 'Aufgaben' })).toBeChecked();
+    expect(
+      await within(selection).findByRole('link', { name: /Verbinde deinen Kalender/ })
+    ).toBeVisible();
+    expect(screen.queryByRole('grid', { name: /Januar 2027/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Neu' })).toBeVisible();
+  });
+
+  it('offers the same new entries as the list, with their dialogs', async () => {
+    respond(view());
+    const { user } = await mount();
+
+    await user.click(screen.getByRole('button', { name: 'Neu' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Aufnehmen',
+      'Hochladen',
+      'Terminumfrage',
+      'Reisekosten',
+    ]);
+    await user.click(screen.getByRole('menuitem', { name: 'Hochladen' }));
+
+    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(location()).toContain('/meetings/kalender/mein?ansicht=liste');
+  });
+
+  it('shows week numbers and opens a day from its heading', async () => {
+    respond(view());
+    const { user } = await mount('/meetings/kalender/mein?ansicht=woche&datum=2027-01-12');
+    await screen.findByText('Fraktion');
+
+    await user.click(screen.getByRole('link', { name: /13\. Januar 2027/ }));
+
+    await waitFor(() => expect(location()).toContain('ansicht=tag&datum=2027-01-13'));
+  });
+
+  it('keeps a switched-off calendar hidden', async () => {
     respond(view());
     const first = await mount();
 
@@ -212,21 +321,14 @@ describe('CalendarPage', () => {
     await first.user.click(screen.getByRole('checkbox', { name: 'Aufgaben' }));
     await waitFor(() => expect(screen.queryByText('Pressemitteilung')).not.toBeInTheDocument());
     expect(screen.getByText('Klausur')).toBeVisible();
+    // Stored is what is switched off, so a new calendar shows by itself.
+    expect(localStorage.getItem('gruenerator-kalender')).toContain('"hidden":["card"]');
     first.unmount();
 
     await mount();
     expect(await screen.findByText('Klausur')).toBeVisible();
     expect(screen.getByRole('checkbox', { name: 'Aufgaben' })).not.toBeChecked();
     expect(screen.queryByText('Pressemitteilung')).not.toBeInTheDocument();
-  });
-
-  it('ignores unknown names in the stored sources', async () => {
-    localStorage.setItem('gruenerator-kalender-ausgeblendet', '["fax","poll"]');
-    respond(view());
-    await mount();
-
-    expect(await screen.findByText('Fraktion')).toBeVisible();
-    expect(screen.queryByText('Klausur')).not.toBeInTheDocument();
   });
 
   it('keeps notices and entries of the shown week when an older answer arrives last', async () => {

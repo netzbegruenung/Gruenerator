@@ -23,13 +23,14 @@ const calendarComponents: React.ComponentProps<typeof DayPicker>['components'] =
     return <ChevronDownIcon className={cn('size-4', className)} {...props} />;
   },
   DayButton: CalendarDayButton,
-  WeekNumber: ({ children, ...props }) => {
+  // A `th`, because react-day-picker gives the cell a `scope`; `week` is not an attribute.
+  WeekNumber: ({ week: _week, children, ...props }) => {
     return (
-      <td {...props}>
-        <div className="flex size-(--cell-size) items-center justify-center text-center">
+      <th {...props}>
+        <div className="flex size-(--cell-size) items-center justify-center text-center font-normal">
           {children}
         </div>
-      </td>
+      </th>
     );
   },
 };
