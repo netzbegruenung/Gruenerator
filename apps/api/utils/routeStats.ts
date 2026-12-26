@@ -4,20 +4,7 @@
  * Extracted from routes.js for better modularity
  */
 
-/**
- * Normalize a route path by replacing dynamic segments with placeholders
- */
-export function normalizeRoute(path: string): string {
-  return (
-    path
-      // Replace UUIDs
-      .replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/:uuid')
-      // Replace numeric IDs
-      .replace(/\/\d+/g, '/:id')
-      // Replace MongoDB ObjectIDs
-      .replace(/\/[0-9a-f]{24}/g, '/:objectid')
-  );
-}
+import { type RequestHandler } from 'express';
 
 /**
  * Route usage statistics tracker
@@ -33,14 +20,9 @@ export class RouteStatsTracker {
   /**
    * Track a route access
    */
-  track(method: string, path: string): void {
-    try {
-      const routePattern = normalizeRoute(path);
-      const key = `${method} ${routePattern}`;
-      this.stats.set(key, (this.stats.get(key) || 0) + 1);
-    } catch {
-      // Ignore tracking errors
-    }
+  track(method: string, routePattern: string): void {
+    const key = `${method} ${routePattern}`;
+    this.stats.set(key, (this.stats.get(key) || 0) + 1);
   }
 
   /**
@@ -74,4 +56,35 @@ export class RouteStatsTracker {
   }
 }
 
-export default RouteStatsTracker;
+/** Counted when no registered route took the request (404, middleware reply). */
+export const UNMATCHED_ROUTE = '(unmatched)';
+
+/**
+ * Counts each request under the registered pattern of its route, never its path:
+ * paths carry share tokens. The pattern is read when Express matches the route,
+ * because `req.baseUrl` is reset once a handler passes an error on.
+ *
+ * `req.baseUrl` is the requested text of the mount, so a router must not be
+ * mounted on a path with parameters (guarded in routeStats.vitest.ts).
+ */
+export function trackRoutes(tracker: RouteStatsTracker): RequestHandler {
+  return (req, res, next) => {
+    let route: { path: string | RegExp | string[] } | undefined;
+    let pattern = UNMATCHED_ROUTE;
+    Object.defineProperty(req, 'route', {
+      configurable: true,
+      enumerable: true,
+      get: () => route,
+      set: (matched: typeof route) => {
+        route = matched;
+        if (!matched) return;
+        const path = String(matched.path);
+        // The SPA catch-all only passes API requests on.
+        pattern = path === '{*splat}' ? UNMATCHED_ROUTE : req.baseUrl.toLowerCase() + path;
+      },
+    });
+    // 'close' also fires for streams the client aborts.
+    res.once('close', () => tracker.track(req.method, pattern));
+    next();
+  };
+}
