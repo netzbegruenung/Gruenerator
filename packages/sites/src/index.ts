@@ -6,6 +6,8 @@ export { CreateSitePage } from './pages/CreateSitePage';
 export { EditPage } from './pages/EditPage';
 export { SitesOverviewPage } from './pages/SitesOverviewPage';
 
+export { ChatbotsSection } from './chatbots/ChatbotsSection';
+export { SiteTile } from './components/SiteTile';
 export { SiteMediaPicker } from './components/media/SiteMediaPicker';
 
 export {

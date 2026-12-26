@@ -34,8 +34,14 @@ function NotFound({ onBack }: { onBack: () => void }) {
   );
 }
 
-/** `/sites/chatbots/<slug>`: the Chatbot form of a standalone Chatbot or one of a Website. */
-export function ChatbotPage({ slug }: { slug: string }) {
+const BACK_CLASS =
+  'inline-flex min-h-11 items-center gap-xs text-sm text-grey-600 dark:text-grey-400';
+
+/**
+ * `/sites/chatbots/<slug>`: the Chatbot form of a standalone Chatbot or one of a Website.
+ * `onExit` leaves where there is no overview to go to: in the app's WebView it closes the page.
+ */
+export function ChatbotPage({ slug, onExit }: { slug: string; onExit?: () => void }) {
   const paths = useSitesPaths();
   const navigate = useNavigate();
   const toast = useToast();
@@ -48,7 +54,7 @@ export function ChatbotPage({ slug }: { slug: string }) {
   const id = entry?.id ?? null;
   const { data, isLoading, error, refetch, save, remove, isBusy } = useChatbot(id);
   const [confirming, setConfirming] = useState(false);
-  const toOverview = () => void navigate(paths.overview);
+  const leave = onExit ?? (() => void navigate(paths.overview, { replace: true }));
 
   const canonical = entry?.slug ?? null;
   useEffect(() => {
@@ -66,19 +72,31 @@ export function ChatbotPage({ slug }: { slug: string }) {
       />
     );
   } else if (!id || !data?.chatbot) {
-    body = <NotFound onBack={toOverview} />;
+    body = <NotFound onBack={leave} />;
   } else {
     const chatbot = data.chatbot;
+    const backLabel = (
+      <>
+        <FiArrowLeft aria-hidden="true" className="size-4" />
+        Zurück zu deinen Websites
+      </>
+    );
     body = (
       <>
         <header className="mb-lg grid gap-xs">
-          <Link
-            to={paths.overview}
-            className="inline-flex min-h-11 items-center gap-xs text-sm text-grey-600 dark:text-grey-400"
-          >
-            <FiArrowLeft aria-hidden="true" className="size-4" />
-            Zurück zu deinen Websites
-          </Link>
+          {onExit ? (
+            <button
+              type="button"
+              onClick={onExit}
+              className={`${BACK_CLASS} cursor-pointer justify-self-start border-none bg-transparent p-0`}
+            >
+              {backLabel}
+            </button>
+          ) : (
+            <Link to={paths.overview} className={BACK_CLASS}>
+              {backLabel}
+            </Link>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-sm">
             <h1 className="m-0 text-2xl font-extrabold text-foreground-heading [overflow-wrap:anywhere]">
               {chatbot.name}
@@ -136,7 +154,7 @@ export function ChatbotPage({ slug }: { slug: string }) {
                   void remove().then(
                     () => {
                       toast.success('Chatbot gelöscht');
-                      void navigate(paths.overview, { replace: true });
+                      leave();
                     },
                     (err: unknown) => handleApiError(err, toast)
                   );

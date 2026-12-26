@@ -44,7 +44,7 @@ export function SitesEditPage() {
   return (
     <SitesProviderWeb>
       {chatbotSlug ? (
-        <ChatbotPage slug={chatbotSlug} />
+        <ChatbotPage slug={chatbotSlug} {...(isEmbedded() ? { onExit: back } : {})} />
       ) : previewing ? (
         <CreatePreviewPage />
       ) : !handle ? (
