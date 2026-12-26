@@ -3,6 +3,8 @@
  * `MIGRATIONS_TEST_DATABASE_URL` (CI job „Tests"), in a database of its own.
  */
 import { randomUUID } from 'node:crypto';
+import { createServer, type Server } from 'node:http';
+import { type AddressInfo } from 'node:net';
 
 import {
   CALENDAR_MAX_OWN,
@@ -11,6 +13,7 @@ import {
   calendarEventUpdateSchema,
   type CalendarEventWhenInput,
 } from '@gruenerator/contracts';
+import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { eventTestDatabase, join } from './eventTestDatabase.js';
@@ -24,6 +27,7 @@ const { createCalendar, deleteCalendar, listCalendars, updateCalendar } =
 const { loadCalendarView } = await import('../calendarView.js');
 const { loadProjectCalendarView } = await import('../projectCalendarView.js');
 const { TRASH_KINDS } = await import('../../trash/trashRegistry.js');
+const { mountTrashContractRouter } = await import('../../../routes/trash/trashContractRouter.js');
 
 const [OWNER, MEMBER] = [randomUUID(), randomUUID()];
 const PROJECT = randomUUID();
@@ -298,6 +302,62 @@ describe.skipIf(!db.url)('appointments in the Papierkorb', () => {
     await db.query('DELETE FROM profiles WHERE id = $1', [leaver]);
     expect(await rows()).toEqual([]);
     expect(await db.query('SELECT id FROM calendars')).toEqual([]);
+  });
+});
+
+describe.skipIf(!db.url)('appointments through /api/trash', () => {
+  let server: Server;
+  let base = '';
+  let actor = '';
+
+  beforeAll(async () => {
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      (req as unknown as { user: { id: string } }).user = { id: actor };
+      next();
+    });
+    mountTrashContractRouter(app);
+    server = createServer(app);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/trash`;
+  });
+
+  afterAll(() => new Promise<void>((resolve) => server.close(() => resolve())));
+
+  const call = async (user: string, method: string, path: string) => {
+    actor = user;
+    const res = await fetch(`${base}${path}`, { method });
+    return { status: res.status, body: (await res.json()) as unknown };
+  };
+  /** MEMBER's appointment, removed by OWNER, who is the project's admin. */
+  async function removedByAdmin() {
+    const event = await createEvent(
+      MEMBER,
+      input('Sitzung', undefined, { kind: 'project', groupId: PROJECT })
+    );
+    await removeEvent(OWNER, event.id);
+    return `/calendar_event/${event.id}`;
+  }
+  const left = async () => (await db.query('SELECT id FROM calendar_events')).length;
+
+  it('lets an admin restore but never destroy the appointment of somebody else', async () => {
+    const path = await removedByAdmin();
+    expect((await call(OWNER, 'DELETE', path)).status).toBe(404);
+    expect(await left()).toBe(1);
+    expect((await call(OWNER, 'POST', `${path}/restore`)).status).toBe(200);
+  });
+
+  it('lets the author destroy it, also in an archived project', async () => {
+    const path = await removedByAdmin();
+    await db.query('UPDATE groups SET archived_at = now() WHERE id = $1', [PROJECT]);
+    try {
+      expect((await call(MEMBER, 'POST', `${path}/restore`)).status).toBe(403);
+      expect(await call(MEMBER, 'DELETE', path)).toEqual({ status: 200, body: { purged: 1 } });
+      expect(await left()).toBe(0);
+    } finally {
+      await db.query('UPDATE groups SET archived_at = NULL WHERE id = $1', [PROJECT]);
+    }
   });
 });
 
