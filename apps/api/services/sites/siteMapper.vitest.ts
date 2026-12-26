@@ -41,6 +41,8 @@ function row(overrides: Partial<UserSiteRow> = {}): UserSiteRow {
       email: 'anna@example.org',
     },
     moderation: 'ok',
+    languages_enabled: false,
+    translation_notice: true,
     ...overrides,
   };
 }

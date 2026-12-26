@@ -485,8 +485,8 @@ describe('recording in the Mac app', () => {
     expect(await screen.findByRole('heading', { name: 'Aufnahme läuft' })).toBeInTheDocument();
     expect(path()).toBe('/meetings/aufnahme');
     await user.click(await button('Beenden'));
-    await waitFor(() => expect(created).toHaveLength(1));
-    expect(path()).toBe('/meetings/auswertung/m1');
+    await waitFor(() => expect(path()).toBe('/meetings/auswertung/m1'));
+    expect(created).toHaveLength(1);
     expect(created[0]).toMatchObject({ recordingId: 'm1', source: 'mac' });
     const [file] = uploadAudio.mock.calls[0];
     expect(file.name).toMatch(/^Meeting \d{4}-\d\d-\d\d \d\d\.\d\d\.m4a$/);

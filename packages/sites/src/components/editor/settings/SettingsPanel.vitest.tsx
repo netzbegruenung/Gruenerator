@@ -9,6 +9,8 @@ const hoisted = vi.hoisted(() => ({
   role: { current: 'admin' as 'admin' | 'editor' },
   openSupport: { current: null as (() => void) | null },
   chatbotAvailable: { current: false },
+  languages: { current: { enabled: false, versions: [] as unknown[] } },
+  updateLanguages: vi.fn(),
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({
@@ -37,6 +39,13 @@ vi.mock('../../../hooks/useSiteChatbot', () => ({
     available: hoisted.chatbotAvailable.current,
   }),
 }));
+vi.mock('../../../hooks/useSiteLanguages', () => ({
+  useSiteLanguages: () => ({
+    data: hoisted.languages.current,
+    update: hoisted.updateLanguages,
+    isBusy: false,
+  }),
+}));
 // One live article puts „Blog“ into the header menu, and so into the panel.
 vi.mock('../../../blog/blogApi', () => ({ useLatestPostsPreview: () => [{ slug: 'a' }] }));
 vi.mock('../../../SitesContext', () => ({
@@ -59,6 +68,8 @@ describe('SettingsPanel', () => {
     hoisted.role.current = 'admin';
     hoisted.openSupport.current = null;
     hoisted.chatbotAvailable.current = false;
+    hoisted.languages.current = { enabled: false, versions: [] };
+    hoisted.updateLanguages.mockReset().mockResolvedValue({});
     useEditorStore.setState({ focusedField: null });
     useEditorPrefs.setState({ multiPage: false, layers: false });
   });
@@ -85,6 +96,21 @@ describe('SettingsPanel', () => {
     const { user } = renderWithDraft(<SettingsPanel />);
     await user.click(screen.getByRole('button', { name: /^Chatbot/ }));
     expect(screen.getByText('Chatbot-Formular')).toBeInTheDocument();
+  });
+
+  it('switches languages on, and then leads to their tab', async () => {
+    const { user, unmount } = renderWithDraft(<SettingsPanel />);
+    const languages = screen.getByRole('switch', { name: 'Sprachen' });
+    expect(languages).not.toBeChecked();
+    expect(screen.queryByRole('button', { name: 'Sprachen bearbeiten' })).toBeNull();
+    await user.click(languages);
+    expect(hoisted.updateLanguages).toHaveBeenCalledWith({ enabled: true });
+    unmount();
+
+    hoisted.languages.current = { enabled: true, versions: [] };
+    const again = renderWithDraft(<SettingsPanel />);
+    await again.user.click(screen.getByRole('button', { name: 'Sprachen bearbeiten' }));
+    expect(useEditorStore.getState().sidebarTab).toBe('sprachen');
   });
 
   it('keeps „Mehrere Seiten“ off for a one-pager until switched on', async () => {

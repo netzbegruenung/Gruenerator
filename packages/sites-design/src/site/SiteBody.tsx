@@ -6,7 +6,7 @@ import { heroOnPhoto, type PublishedSiteSnapshot, type SiteBlock } from '@gruene
 import { siteCopy } from '../model/copy.js';
 import { isHomePage, resolveLink, sitePageOf } from '../model/pages.js';
 import { type SiteBlogData } from '../model/blog.js';
-import { type SiteLinks, sitePaths } from '../model/paths.js';
+import { pageLanguage, type SiteLinks, sitePaths } from '../model/paths.js';
 import { SAMPLE_POSTS } from '../model/samples.js';
 import { blockGrounds, joinedToAbove } from '../model/grounds.js';
 import { blockAnchors, type SiteRenderMode, visibleBlocks } from '../model/visibility.js';
@@ -37,7 +37,34 @@ import { SiteFooter } from './SiteFooter.js';
 import { SiteHeader } from './SiteHeader.js';
 
 export const SKIP_LINK =
-  'site:sr-only site:focus:not-sr-only site:focus:fixed site:focus:top-3 site:focus:left-3 site:focus:z-50 site:focus:inline-flex site:focus:min-h-11 site:focus:items-center site:focus:rounded-pill site:focus:bg-ground site:focus:px-5 site:focus:font-[700] site:focus:text-link site:focus-visible:outline-offset-[-6px]';
+  'site:sr-only site:focus:not-sr-only site:focus:fixed site:focus:top-3 site:focus:start-3 site:focus:z-50 site:focus:inline-flex site:focus:min-h-11 site:focus:items-center site:focus:rounded-pill site:focus:bg-ground site:focus:px-5 site:focus:font-[700] site:focus:text-link site:focus-visible:outline-offset-[-6px]';
+
+/** Above the footer of a translated page; the site's admins can switch it off. */
+function TranslationNotice({
+  snapshot,
+  links,
+}: {
+  snapshot: PublishedSiteSnapshot;
+  links: SiteLinks;
+}) {
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
+  return (
+    <aside data-ground="paper" data-translation-notice="">
+      <p
+        className={`${CONTAINER} site:flex site:flex-wrap site:items-center site:justify-center site:gap-x-3 site:py-3 site:text-small`}
+      >
+        {copy.machineTranslated}
+        <a
+          href={links.languages?.entries[0]?.href}
+          hrefLang="de"
+          className="site:inline-flex site:min-h-11 site:items-center site:text-link site:underline site:underline-offset-4 site:hover:decoration-2"
+        >
+          {copy.germanOriginal}
+        </a>
+      </p>
+    </aside>
+  );
+}
 
 export function SiteShell({
   snapshot,
@@ -60,7 +87,7 @@ export function SiteShell({
   inBlog?: boolean;
   children: ReactNode;
 }) {
-  const copy = siteCopy(snapshot.locale);
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
   // The first block is the hero; a full photo there carries the header (legal pages have none).
   const top = visible[0];
   const overPhoto = backHome === null && heroOnPhoto(top);
@@ -85,6 +112,9 @@ export function SiteShell({
       <main id="inhalt" tabIndex={-1} className="site:grow site:outline-none">
         {children}
       </main>
+      {pageLanguage(links) !== null && links.languages?.notice && (
+        <TranslationNotice snapshot={snapshot} links={links} />
+      )}
       <SiteFooter snapshot={snapshot} links={links} />
     </div>
   );
@@ -127,7 +157,8 @@ export function SiteBody({
   const ctx: SectionContext = {
     snapshot,
     mode,
-    copy: siteCopy(snapshot.locale),
+    language: pageLanguage(links),
+    copy: siteCopy(snapshot.locale, pageLanguage(links)),
     blocks,
     liveAnchors: shown.map((block) => `#${anchors.get(block.id)}`),
     resolveLink: (raw) => resolveLink(raw, snapshot, links),
@@ -190,6 +221,7 @@ export function SiteBlockPreview({ snapshot }: { snapshot: PublishedSiteSnapshot
   const ctx: SectionContext = {
     snapshot,
     mode: 'preview',
+    language: null,
     copy: siteCopy(snapshot.locale),
     blocks,
     liveAnchors: [`#${anchor}`],

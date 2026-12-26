@@ -14,6 +14,8 @@ import { type SiteChatView } from '@gruenerator/sites-design/server';
 import express, { type Request, type Response } from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { type SitePagesOptions } from './sitePages.js';
+
 const cacheDir = join(tmpdir(), `site-pages-thumb-cache-${process.pid}`);
 vi.mock('../../../config/env.js', () => ({ env: { THUMBNAIL_CACHE_DIR: cacheDir } }));
 vi.mock('../../../services/sharepicCreator/catalog.js', () => ({
@@ -104,6 +106,7 @@ const ORIGIN = 'https://grsites.de';
 const STOCK = `/api/image-picker/stock-image/${LARGEST}`;
 const WITH_PROFILE = snapshot({ profile_image: STOCK });
 
+const languages = vi.fn<NonNullable<SitePagesOptions['languages']>>();
 const loadSnapshot = vi.fn<(handle: string) => Promise<PublishedSiteSnapshot | null>>();
 const customHostnameFor = vi.fn<(handle: string) => string | null>();
 const loadPreview =
@@ -220,6 +223,7 @@ beforeAll(async () => {
       robots: 'noindex',
       loadSnapshot,
       blog,
+      languages,
       unsplashCredits,
       customHostnameFor,
       loadPreview,
@@ -254,6 +258,9 @@ beforeEach(() => {
   blog.publicBlogIndex.mockReset().mockResolvedValue({ posts: [], terms: [] });
   blog.publicPostsUseUnsplash.mockReset().mockResolvedValue(false);
   unsplashCredits.mockReset().mockResolvedValue({});
+  languages
+    .mockReset()
+    .mockResolvedValue({ languages: [], translations: null, easyText: null, notice: true });
   chatbot.view.mockReset().mockResolvedValue(null);
   chatbot.answer.mockReset().mockImplementation(async (req, res) => {
     res.json({ asked: (req.body as { question?: unknown }).question });
@@ -267,6 +274,53 @@ beforeEach(() => {
   });
   chatbot.voteBot.mockReset().mockImplementation(async (_req, res) => {
     res.status(204).end();
+  });
+});
+
+describe('Sprachfassungen', () => {
+  const versions = { languages: ['ar' as const, 'leichte-sprache' as const], notice: false };
+
+  it('links the versions from the home page and lists them in the sitemap', async () => {
+    languages.mockResolvedValue({ ...versions, translations: null, easyText: null });
+    expect(await (await get('/anna')).text()).toContain('href="/anna/ar"');
+    expect(await (await get('/anna/sitemap.xml')).text()).toContain('/anna/leichte-sprache</loc>');
+  });
+
+  it('serves a translation under the style hash of its own fonts', async () => {
+    languages.mockResolvedValue({ ...versions, translations: {}, easyText: null });
+    const res = await get('/anna/ar');
+    const html = await res.text();
+    expect(res.status).toBe(200);
+    expect(html).toContain('dir="rtl"');
+    const style = /<style>([^]*?)<\/style>/.exec(html)![1]!;
+    expect(cspHash(style)).toBe(assets.styleHash('de-DE', 'ar'));
+    expect(res.headers.get('content-security-policy')).toContain(assets.styleHash('de-DE', 'ar'));
+  });
+
+  it('serves the text in Leichter Sprache', async () => {
+    languages.mockResolvedValue({ ...versions, translations: null, easyText: '# Anna\n\nHallo.' });
+    const html = await (await get('/anna/leichte-sprache')).text();
+    expect(html).toContain('Hallo.');
+  });
+
+  it('answers 404 for a language the Website does not have, without asking for other paths', async () => {
+    languages.mockResolvedValue({ ...versions, translations: null, easyText: null });
+    expect((await get('/anna/en')).status).toBe(404);
+    languages.mockClear();
+    expect((await get('/anna/xx')).status).toBe(404);
+    expect(languages).not.toHaveBeenCalled();
+  });
+
+  it('a further page whose path is a language code keeps it', async () => {
+    const [home] = GERMAN.sections.pages;
+    loadSnapshot.mockResolvedValue({
+      ...GERMAN,
+      sections: {
+        ...GERMAN.sections,
+        pages: [home!, { ...GERMAN.sections.pages[1]!, slug: 'en', title: 'Engagement' }],
+      },
+    });
+    expect(await (await get('/anna/en')).text()).toContain('Engagement');
   });
 });
 

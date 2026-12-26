@@ -1,9 +1,15 @@
-import { type BrandFontFile, type SupportedLocale } from '@gruenerator/contracts';
+import {
+  type BrandFontFile,
+  type SiteLanguage,
+  type SupportedLocale,
+} from '@gruenerator/contracts';
 
 export const SITE_BUNDLED_FONT_FILES = [
   'PTSans-Regular.woff2',
   'PTSans-Bold.woff2',
   'PTSans-Italic.woff2',
+  'NotoSansArabic-Regular.woff2',
+  'NotoSansArabic-Bold.woff2',
 ] as const;
 
 export type SiteFontFile = BrandFontFile | (typeof SITE_BUNDLED_FONT_FILES)[number];
@@ -14,6 +20,8 @@ interface Face {
   style: 'normal' | 'italic';
   woff2: SiteFontFile;
   woff: SiteFontFile | null;
+  /** Only these characters come from the file; the rest from the face of the same name. */
+  unicodeRange?: string;
 }
 
 const FACES: Record<SupportedLocale, readonly Face[]> = {
@@ -66,12 +74,51 @@ const FACES: Record<SupportedLocale, readonly Face[]> = {
   ],
 };
 
-export function siteFontFiles(locale: SupportedLocale): readonly SiteFontFile[] {
-  return FACES[locale].flatMap((face) => (face.woff ? [face.woff2, face.woff] : [face.woff2]));
+const PT_SANS = FACES['de-DE'].filter((face) => face.family === 'GrSite Text');
+const PT_SANS_ONLY: readonly Face[] = [
+  {
+    family: 'GrSite Display',
+    weight: 400,
+    style: 'normal',
+    woff2: 'PTSans-Bold.woff2',
+    woff: null,
+  },
+  ...PT_SANS,
+];
+
+const ARABIC_RANGE = 'U+0600-06FF,U+0750-077F,U+08A0-08FF,U+200C-200E,U+FB50-FDFF,U+FE70-FEFC';
+const ARABIC: readonly Face[] = [
+  ['GrSite Display', 400, 'NotoSansArabic-Bold.woff2'],
+  ['GrSite Text', 400, 'NotoSansArabic-Regular.woff2'],
+  ['GrSite Text', 700, 'NotoSansArabic-Bold.woff2'],
+].map(
+  ([family, weight, woff2]) =>
+    ({ family, weight, style: 'normal', woff2, woff: null, unicodeRange: ARABIC_RANGE }) as Face
+);
+
+/** The brand faces have no Cyrillic, and Gotham Narrow no Romanian `ț`: PT Sans sets those pages. */
+function facesOf(locale: SupportedLocale, language: SiteLanguage | null): readonly Face[] {
+  if (language === 'ar') return [...FACES[locale], ...ARABIC];
+  if (language === 'uk' || language === 'ru') return PT_SANS_ONLY;
+  if (language === 'ro' && locale === 'de-AT') return PT_SANS_ONLY;
+  return FACES[locale];
 }
 
-export function siteFontPreloads(locale: SupportedLocale): readonly SiteFontFile[] {
-  const faces = FACES[locale];
+export function siteFontFiles(
+  locale: SupportedLocale,
+  language: SiteLanguage | null = null
+): readonly SiteFontFile[] {
+  return facesOf(locale, language).flatMap((face) =>
+    face.woff ? [face.woff2, face.woff] : [face.woff2]
+  );
+}
+
+export function siteFontPreloads(
+  locale: SupportedLocale,
+  language: SiteLanguage | null = null
+): readonly SiteFontFile[] {
+  // Last first: on an Arabic page the text is in the added face, not in the Latin one.
+  const faces = [...facesOf(locale, language)].reverse();
   const display = faces.find((f) => f.family === 'GrSite Display');
   const text = faces.find(
     (f) => f.family === 'GrSite Text' && f.weight === 400 && f.style === 'normal'
@@ -87,13 +134,14 @@ function safeUrl(url: string): string {
 
 export function siteFontFaceCss(
   locale: SupportedLocale,
-  fontUrl: (file: SiteFontFile) => string
+  fontUrl: (file: SiteFontFile) => string,
+  language: SiteLanguage | null = null
 ): string {
-  return FACES[locale]
+  return facesOf(locale, language)
     .map((face) => {
       const sources = [`url("${safeUrl(fontUrl(face.woff2))}") format("woff2")`];
       if (face.woff) sources.push(`url("${safeUrl(fontUrl(face.woff))}") format("woff")`);
-      return `@font-face{font-family:"${face.family}";src:${sources.join(',')};font-weight:${face.weight};font-style:${face.style};font-display:swap}`;
+      return `@font-face{font-family:"${face.family}";src:${sources.join(',')};font-weight:${face.weight};font-style:${face.style};font-display:swap${face.unicodeRange ? `;unicode-range:${face.unicodeRange}` : ''}}`;
     })
     .join('\n');
 }

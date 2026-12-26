@@ -8,7 +8,7 @@ import {
 import { siteCopy } from '../model/copy.js';
 import { HEADER_GROUND } from '../model/grounds.js';
 import { furtherPages, sitePageOf } from '../model/pages.js';
-import { type SiteLinks } from '../model/paths.js';
+import { headerLanguages, pageLanguage, type SiteLinks } from '../model/paths.js';
 import { SECTION_ANCHORS, type SiteRenderMode, visibleBlocks } from '../model/visibility.js';
 
 import { CONTAINER } from './layout.js';
@@ -63,7 +63,7 @@ function navEntries(
   pageId: string | undefined,
   inBlog: boolean
 ): { entries: NavEntry[]; current: string } {
-  const copy = siteCopy(snapshot.locale);
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
   const settings = navSettings(snapshot);
   const home = snapshot.sections.pages[0]!;
   const further = furtherPages(snapshot);
@@ -119,7 +119,7 @@ function PagesNav({
   mode: SiteRenderMode;
   inBlog: boolean;
 }) {
-  const copy = siteCopy(snapshot.locale);
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
   const home = snapshot.sections.pages[0]!;
   const { entries, current } = navEntries(snapshot, links, mode, pageId, inBlog);
   const contactHere = visible.some((block) => block.type === 'contact');
@@ -151,7 +151,7 @@ function PagesNav({
       ))}
       {contact !== null && (
         <li>
-          <a href={contact} className={settings.highlight ? `${NAV_CTA} site:md:ml-2` : NAV_LINK}>
+          <a href={contact} className={settings.highlight ? `${NAV_CTA} site:md:ms-2` : NAV_LINK}>
             {settings.label('contact', copy.navContact)}
           </a>
         </li>
@@ -171,6 +171,46 @@ function PagesNav({
         </nav>
       </details>
     </>
+  );
+}
+
+/**
+ * Plain links in a `<details>`: works without a script, by keyboard and by touch. The header shows
+ * only the flag of the current language; Leichte Sprache has none and is German.
+ */
+function LanguageMenu({ snapshot, links }: { snapshot: PublishedSiteSnapshot; links: SiteLinks }) {
+  const entries = headerLanguages(links);
+  if (!links.languages || entries.length === 0) return null;
+  const { current } = links.languages;
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
+  return (
+    <details data-language-menu="" className="site:relative site:md:ms-auto">
+      <summary className={`${MENU_SUMMARY} site:min-w-11 site:justify-center`}>
+        <span className="site:sr-only">{`${copy.languageMenu}: ${current.name}`}</span>
+        <span aria-hidden="true" className="site:text-[1.5rem] site:leading-none">
+          {current.flag ?? entries[0]!.flag}
+        </span>
+      </summary>
+      <ul
+        data-ground="paper"
+        className="site:absolute site:end-0 site:top-full site:z-20 site:flex site:w-max site:max-w-[calc(100vw-2.5rem)] site:flex-col site:rounded-card site:border site:border-ink/15 site:py-2"
+      >
+        {entries.map((entry) => (
+          <li key={entry.code}>
+            <a
+              href={entry.href}
+              hrefLang={entry.code}
+              lang={entry.code}
+              {...(entry.code === current.code ? { 'aria-current': 'page' as const } : {})}
+              className={`${NAV_LINK} site:w-full site:gap-3 site:px-4 site:aria-[current=page]:underline`}
+            >
+              <span aria-hidden="true">{entry.flag}</span>
+              {entry.name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -195,7 +235,8 @@ export function SiteHeader({
   /** A page of the blog: its entry is the current one. */
   inBlog?: boolean;
 }) {
-  const copy = siteCopy(snapshot.locale);
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
+  const hasLanguageMenu = headerLanguages(links).length > 0;
   const hasPages = furtherPages(snapshot).length > 0 || links.blog !== null;
   // The first block of each type is the one its anchor names.
   const settings = navSettings(snapshot);
@@ -231,7 +272,12 @@ export function SiteHeader({
           overPhoto ? HEADER_OVER_PHOTO : `${CONTAINER} ${sunflower ? '' : 'site:py-4'}`
         } site:flex site:flex-wrap site:items-center site:justify-between site:gap-x-8 site:gap-y-3`}
       >
-        <div className="site:flex site:min-w-0 site:items-center site:gap-4 site:md:gap-6">
+        <div
+          className={`site:flex site:min-w-0 site:items-center site:gap-4 site:md:gap-6${
+            // Beside the language menu a long name wraps instead of pushing the menu down.
+            hasLanguageMenu ? ' site:flex-1 site:md:flex-none' : ''
+          }`}
+        >
           {sunflower &&
             (overPhoto ? (
               // On the band the yellow keeps 3:1 against a white photo (photoContrast.vitest.ts).
@@ -252,11 +298,18 @@ export function SiteHeader({
                 {name}
               </p>
             )}
-            <p className="site:text-small">{copy.partyShort}</p>
+            <p className="site:text-small">
+              <bdi lang="de">{copy.partyShort}</bdi>
+            </p>
           </div>
         </div>
+        <LanguageMenu snapshot={snapshot} links={links} />
         {backHome !== null ? (
-          <a href={backHome} className={NAV_LINK}>
+          <a
+            href={backHome}
+            // On a phone it gets its own row beside the menu, flush with the name's column.
+            className={`${NAV_LINK} ${hasLanguageMenu ? 'site:max-md:-ms-3 site:max-md:basis-full' : ''}`}
+          >
             {copy.backHome}
           </a>
         ) : hasPages ? (
@@ -279,7 +332,7 @@ export function SiteHeader({
                     <a
                       href={`#${SECTION_ANCHORS[id]}`}
                       className={
-                        id === 'contact' && settings.highlight ? `${NAV_CTA} site:ml-2` : NAV_LINK
+                        id === 'contact' && settings.highlight ? `${NAV_CTA} site:ms-2` : NAV_LINK
                       }
                     >
                       {settings.label(id, copy[label])}

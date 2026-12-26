@@ -24,7 +24,7 @@ vi.mock('../../../services/ai/execution/index.js', () => ({
 
 const { _resetModelHealthForTests } = await import('../../../services/ai/modelHealth.js');
 const { getPipelineAgent } = await import('../agents/pipelines/index.js');
-const { resolveOriginalText, checkAndRevise, trimSectionFrame } =
+const { resolveOriginalText, checkAndRevise, transferText, trimSectionFrame } =
   await import('./agentPipeline.js');
 
 import type { ThreadAttachment } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -817,5 +817,27 @@ describe('trimSectionFrame', () => {
     expect(trimSectionFrame(ABSCHNITT, 0, 3)).not.toContain('Original-Text');
     expect(trimSectionFrame(ABSCHNITT, 2, 3)).toContain('Der Original-Text ist ein Beitrag.');
     expect(trimSectionFrame(ABSCHNITT, 2, 3)).not.toContain('# Titel');
+  });
+});
+
+describe('transferText', () => {
+  beforeEach(() => _resetModelHealthForTests());
+
+  it.each([
+    ['nichts', freigabe, null],
+    ['eine ausgefallene Prüfung', null, 'unchecked'],
+    ['offene Punkte', mitHoch, 'open'],
+  ])('meldet zum Text: %s', async (_was, bericht, check) => {
+    fakePool({
+      [ES.steps.fassung.requestType]: FASSUNG,
+      [RUECK_TYPE]: 'Fachdeutsch.',
+      [PRUEF_TYPE]: bericht,
+      [UEBER_TYPE]: FASSUNG,
+      [NACH_TYPE]: nichtBehoben(1),
+    });
+    expect(await transferText({ pipeline: ES, original: ORIGINAL, requestId: 't' })).toEqual({
+      text: FASSUNG.trim(),
+      check,
+    });
   });
 });
