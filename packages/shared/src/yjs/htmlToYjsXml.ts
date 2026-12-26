@@ -76,7 +76,7 @@ const INLINE_MARKS = new Map([
  */
 export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): void {
   const $ = load(html, null, false);
-  if ($(BLOCK_SELECTOR).length === 0) return;
+  if ($(`${BLOCK_SELECTOR},img`).length === 0) return;
 
   const blocks = readFlow($, $.root().contents().toArray());
   if (blocks.length === 0) return;

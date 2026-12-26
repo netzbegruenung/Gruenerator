@@ -315,6 +315,10 @@ describe('injectHtmlIntoFragment — nothing visible is lost', () => {
     ]);
   });
 
+  it('keeps a document that is only an image', () => {
+    expect(outline('<img src="/api/share/t/preview" alt="B">')).toEqual(['image: ']);
+  });
+
   it('keeps checkboxes on their own item, not on the parent of a nested one', () => {
     expect(
       outline(
