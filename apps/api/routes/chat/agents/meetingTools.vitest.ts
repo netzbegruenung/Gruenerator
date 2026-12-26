@@ -10,7 +10,7 @@ const services = vi.hoisted(() => ({
   listShares: vi.fn(),
   addShare: vi.fn(async () => true),
   markPrivateTurn: vi.fn(async () => {}),
-  isSharedThread: vi.fn(async () => false),
+  othersMayReadThread: vi.fn(async () => false),
   getProfileById: vi.fn(),
   logged: vi.fn(),
 }));
@@ -41,8 +41,8 @@ vi.mock('../../../services/meetings/meetingShares.js', () => ({
   addShare: services.addShare,
 }));
 vi.mock('../services/privateTurn.js', () => ({ markPrivateTurn: services.markPrivateTurn }));
-vi.mock('../streamStages/memoryReviewStage.js', () => ({
-  isSharedThread: services.isSharedThread,
+vi.mock('../services/threadAudience.js', () => ({
+  othersMayReadThread: services.othersMayReadThread,
 }));
 vi.mock('../../../services/user/ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: services.getProfileById }),
@@ -96,7 +96,7 @@ const call = (name: Name, args: unknown, external = true, state: object = {}) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
-  services.isSharedThread.mockResolvedValue(false);
+  services.othersMayReadThread.mockResolvedValue(false);
   services.getProfileById.mockResolvedValue({ is_admin: true });
   services.loadCalendarView.mockResolvedValue({ entries: [], unavailable: [], connected: [] });
   services.listMeetings.mockResolvedValue([VORSTAND, FRAKTION]);
@@ -403,16 +403,16 @@ describe('meetingToolsEntitled', () => {
     expect(await meetingToolsEntitled('u1', 't1')).toBe(true);
     expect(await meetingToolsEntitled('u1', null)).toBe(true);
 
-    services.isSharedThread.mockResolvedValue(true);
+    services.othersMayReadThread.mockResolvedValue(true);
     expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
 
-    services.isSharedThread.mockResolvedValue(false);
+    services.othersMayReadThread.mockResolvedValue(false);
     services.getProfileById.mockResolvedValue({ is_admin: false });
     expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
   });
 
   it('stays off when a check fails', async () => {
-    services.isSharedThread.mockRejectedValue(new Error('db'));
+    services.othersMayReadThread.mockRejectedValue(new Error('db'));
     expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
 
     services.getProfileById.mockRejectedValue(new Error('db'));

@@ -33,7 +33,7 @@ import { addShare, listShares } from '../../../services/meetings/meetingShares.j
 import { transcriptToText } from '../../../services/meetings/meetingTranscript.js';
 import { getProfileService } from '../../../services/user/ProfileService.js';
 import { markPrivateTurn } from '../services/privateTurn.js';
-import { isSharedThread } from '../streamStages/memoryReviewStage.js';
+import { othersMayReadThread } from '../services/threadAudience.js';
 
 import { groundNote, type PersonalToolCtx } from './personalDataTools.js';
 import { runPersonalTool, ToolRefusal } from './personalToolRun.js';
@@ -42,7 +42,7 @@ import { runPersonalTool, ToolRefusal } from './personalToolRun.js';
 export const TRANSCRIPT_CHARS = 8_000;
 const LIST_MAX = 30;
 
-/** Ob der Chat-Turn die Werkzeuge bekommt; in geteilten Chats läsen andere mit. */
+/** Ob der Chat-Turn die Werkzeuge bekommt; nicht, wenn andere mitlesen können. */
 export async function meetingToolsEntitled(
   userId: string,
   threadId: string | null
@@ -50,7 +50,7 @@ export async function meetingToolsEntitled(
   try {
     const profile = await getProfileService().getProfileById(userId);
     if (!profileMayUseMeetings(profile)) return false;
-    return !threadId || !(await isSharedThread(threadId));
+    return !threadId || !(await othersMayReadThread(threadId));
   } catch {
     return false;
   }
