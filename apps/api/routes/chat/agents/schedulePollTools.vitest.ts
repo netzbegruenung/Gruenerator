@@ -28,6 +28,9 @@ vi.mock('../../../services/user/ProfileService.js', () => ({
 const readConnectedCalendars = vi.hoisted(() => vi.fn());
 vi.mock('../../../services/connections/connectedCalendars.js', () => ({ readConnectedCalendars }));
 
+const othersMayReadThread = vi.hoisted(() => vi.fn(async () => false));
+vi.mock('../services/threadAudience.js', () => ({ othersMayReadThread }));
+
 const { PollError } = await import('../../../services/schedulePolls/pollError.js');
 const { makePollCalendarTool, makeSchedulePollTools, pickOption } =
   await import('./schedulePollTools.js');
@@ -342,6 +345,18 @@ describe('matching the calendar', () => {
       gelesen: ['Google Kalender'],
       nicht_lesbar: ['Outlook-Kalender'],
     });
+  });
+
+  it('reads no calendar in a chat others can read', async () => {
+    othersMayReadThread.mockResolvedValueOnce(true);
+    const tool = makePollCalendarTool({
+      state: { agentConfig: { userId: 'u1' }, userLocale: 'de-DE', messages: [] },
+      sourceRegistry: createSourceRegistry(),
+      threadId: 't1',
+    } as never);
+    const result = (await tool.execute!({ umfrage: 'Vorstand' }, {} as never)) as Result;
+    expect(result.error).toContain('nur in privaten Chats');
+    expect(readConnectedCalendars).not.toHaveBeenCalled();
   });
 
   it('says where to connect one', async () => {

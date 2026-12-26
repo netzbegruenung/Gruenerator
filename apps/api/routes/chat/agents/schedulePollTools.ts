@@ -57,6 +57,7 @@ import {
 } from '../../../services/schedulePolls/pollService.js';
 import { getProfileService } from '../../../services/user/ProfileService.js';
 import { markPrivateTurn } from '../services/privateTurn.js';
+import { othersMayReadThread } from '../services/threadAudience.js';
 
 import { groundNote, type PersonalToolCtx } from './personalDataTools.js';
 import { runPersonalTool, ToolRefusal } from './personalToolRun.js';
@@ -464,6 +465,11 @@ DANACH:
     inputSchema: z.object({ umfrage: POLL_REF }),
     execute: ({ umfrage }) =>
       run(ctx, 'read', async (userId, locale) => {
+        if (ctx.threadId && (await othersMayReadThread(ctx.threadId))) {
+          throw new ToolRefusal(
+            'Kalender liest der Grünerator nur in privaten Chats; hier können andere mitlesen. Die Person kann in einem eigenen Chat danach fragen.'
+          );
+        }
         const { token, poll } = await findPoll(userId, umfrage);
         await markPrivateTurn(ctx);
         const windows = await Promise.all(
