@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler.
 import { type CalendarController } from '@fullcalendar/react';
 import { Button, Tabs, TabsList, TabsTrigger, cn } from '@gruenerator/ui';
 
@@ -22,6 +22,9 @@ export function EventCalendarToolbar({
   availableViews,
   addButton,
 }: EventCalendarToolbarProps) {
+  // The controller is one stable object that mutates inside; React Compiler would cache
+  // what we read from it forever.
+  'use no memo';
   const buttons = controller.getButtonState();
 
   return (
