@@ -162,11 +162,6 @@
   --ifm-navbar-height: 3.5rem;
 }
 
-/* Only shown in the mobile menu, never in the bar. */
-.navbar__items .navbar-menu-only {
-  display: none;
-}
-
 /* Opens the sidebar on narrow windows; same look as the toggle in the app. */
 .navbar__toggle {
   align-items: center;
@@ -213,6 +208,19 @@
 
 .navbar-cta.navbar__link:hover {
   background: var(--primary-700);
+}
+
+/* The theme hides bar items in narrow windows; the button stays as long as it
+   fits. On phones the footer links to the app. */
+@media (min-width: 600px) {
+  .navbar-cta.navbar__item {
+    display: inline-block;
+  }
+
+  /* The theme takes the search out of the row there, on top of the button. */
+  .navbar__items--right > :has(.navbar__search) {
+    position: static;
+  }
 }
 
 /* The external-link icon stays for screen readers ("opens in new tab"),
@@ -314,6 +322,13 @@
   padding-bottom: 0.25rem;
 }
 
+/* Single pages on the top level carry the same weight as the categories. */
+.menu > .menu__list > .menu__list-item > .menu__link {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ifm-font-color-base);
+}
+
 .menu__list-item:not(:first-child) > .menu__list-item-collapsible {
   margin-top: 1.25rem;
 }
@@ -331,7 +346,8 @@
 
 /* Mobile menu: groups collapse (src/theme/DocSidebar/Mobile), so they get
    their caret back, tap-sized rows and an indent for the open group. */
-.navbar-sidebar .menu__link {
+.navbar-sidebar .menu__link,
+.navbar-sidebar .menu > .menu__list > .menu__list-item > .menu__link {
   font-size: 0.9375rem;
   padding: 0.6rem 0.75rem;
 }
