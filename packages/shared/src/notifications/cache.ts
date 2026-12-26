@@ -10,21 +10,36 @@ export type NotificationListScope = (typeof NOTIFICATION_LIST_SCOPES)[number];
 
 export const NOTIFICATIONS_PAGE_SIZE = 20;
 
-export type NotificationPages = InfiniteData<NotificationDto[], number>;
+/**
+ * `hasMore` is what the server answered. It cannot be read off `rows` later:
+ * removing one from a full page would make it look like the last one.
+ */
+export interface NotificationPage {
+  rows: NotificationDto[];
+  hasMore: boolean;
+}
 
-/** Offset of the next page, or null when the last page was not full. */
-export function nextNotificationOffset(pages: NotificationDto[][]): number | null {
-  const last = pages.at(-1);
-  if (!last || last.length < NOTIFICATIONS_PAGE_SIZE) return null;
-  return pages.reduce((sum, page) => sum + page.length, 0);
+export type NotificationPages = InfiniteData<NotificationPage, number>;
+
+export function toNotificationPage(rows: NotificationDto[]): NotificationPage {
+  return { rows, hasMore: rows.length === NOTIFICATIONS_PAGE_SIZE };
+}
+
+/** Offset of the next page, or null when there is none. */
+export function nextNotificationOffset(pages: NotificationPage[]): number | null {
+  if (!pages.at(-1)?.hasMore) return null;
+  return pages.reduce((sum, page) => sum + page.rows.length, 0);
 }
 
 export function withoutNotification(data: NotificationPages, id: string): NotificationPages {
-  return { ...data, pages: data.pages.map((page) => page.filter((n) => n.id !== id)) };
+  return {
+    ...data,
+    pages: data.pages.map((page) => ({ ...page, rows: page.rows.filter((n) => n.id !== id) })),
+  };
 }
 
 export function withoutNotifications(data: NotificationPages): NotificationPages {
-  return { ...data, pages: data.pages.map(() => []) };
+  return { ...data, pages: data.pages.map(() => ({ rows: [], hasMore: false })) };
 }
 
 export function withNotificationRead(
@@ -36,8 +51,9 @@ export function withNotificationRead(
   const read_at = new Date().toISOString();
   return {
     ...data,
-    pages: data.pages.map((page) =>
-      page.map((n) => (n.id === id ? { ...n, is_read: true, read_at } : n))
-    ),
+    pages: data.pages.map((page) => ({
+      ...page,
+      rows: page.rows.map((n) => (n.id === id ? { ...n, is_read: true, read_at } : n)),
+    })),
   };
 }

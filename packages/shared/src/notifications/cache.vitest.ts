@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   NOTIFICATIONS_PAGE_SIZE,
   nextNotificationOffset,
+  toNotificationPage,
   withNotificationRead,
   withoutNotification,
   withoutNotifications,
@@ -26,23 +27,25 @@ const row = (id: string): NotificationDto => ({
 const fullPage = (prefix: string) =>
   Array.from({ length: NOTIFICATIONS_PAGE_SIZE }, (_, i) => row(`${prefix}${i}`));
 const data = (...pages: NotificationDto[][]): NotificationPages => ({
-  pages,
+  pages: pages.map(toNotificationPage),
   pageParams: pages.map((_, i) => i * NOTIFICATIONS_PAGE_SIZE),
 });
-const ids = (d: NotificationPages) => d.pages.map((p) => p.map((n) => n.id));
+const ids = (d: NotificationPages) => d.pages.map((p) => p.rows.map((n) => n.id));
 
 describe('nextNotificationOffset', () => {
   it('continues after full pages and stops at a short or empty one', () => {
-    expect(nextNotificationOffset([fullPage('a')])).toBe(NOTIFICATIONS_PAGE_SIZE);
-    expect(nextNotificationOffset([fullPage('a'), [row('b')]])).toBeNull();
-    expect(nextNotificationOffset([[]])).toBeNull();
+    expect(nextNotificationOffset(data(fullPage('a')).pages)).toBe(NOTIFICATIONS_PAGE_SIZE);
+    expect(nextNotificationOffset(data(fullPage('a'), [row('b')]).pages)).toBeNull();
+    expect(nextNotificationOffset(data([]).pages)).toBeNull();
   });
 
   // Counting pages instead of rows would skip as many as were removed.
   it('counts rows, so a removed one does not skip an unseen one', () => {
-    expect(nextNotificationOffset([fullPage('a').slice(1), fullPage('b')])).toBe(
-      2 * NOTIFICATIONS_PAGE_SIZE - 1
-    );
+    const before = data(fullPage('a'), fullPage('b'));
+    const offset = 2 * NOTIFICATIONS_PAGE_SIZE - 1;
+    expect(nextNotificationOffset(withoutNotification(before, 'a0').pages)).toBe(offset);
+    // Also on the last page: it was full when it came, so more may follow.
+    expect(nextNotificationOffset(withoutNotification(before, 'b0').pages)).toBe(offset);
   });
 });
 
@@ -55,16 +58,18 @@ describe('list patches', () => {
   });
 
   it('empties every page', () => {
-    expect(ids(withoutNotifications(data([row('a')], [row('b')])))).toEqual([[], []]);
+    const emptied = withoutNotifications(data(fullPage('a'), fullPage('b')));
+    expect(ids(emptied)).toEqual([[], []]);
+    expect(nextNotificationOffset(emptied.pages)).toBeNull();
   });
 
   it('drops a read row from the unread list and only marks it in the full one', () => {
     const before = data([row('a'), row('b')]);
     expect(ids(withNotificationRead(before, 'a', 'unread'))).toEqual([['b']]);
 
-    const all = withNotificationRead(before, 'a', 'all').pages[0]!;
+    const all = withNotificationRead(before, 'a', 'all').pages[0]!.rows;
     expect(all.map((n) => n.is_read)).toEqual([true, false]);
     expect(all[0]!.read_at).not.toBeNull();
-    expect(before.pages[0]![0]!.is_read).toBe(false);
+    expect(before.pages[0]!.rows[0]!.is_read).toBe(false);
   });
 });
