@@ -44,6 +44,7 @@ import {
   appendToTaskThread,
   findTaskThread,
   loadTaskConversation,
+  markTaskThreadPrivate,
   rememberTaskThread,
   runRowMetadata,
   verifyInstructionWithFeedback,
@@ -139,6 +140,7 @@ async function runRecurringTaskInternal(
       turn,
       content: verified,
       verdict: v,
+      privateContent,
     } = await runVerifiedTurn(
       {
         instruction: withLastRunNote(task),
@@ -212,6 +214,7 @@ async function runRecurringTaskInternal(
       // Ohne das Projekt, das nur gerade nicht ladbar war, ist dieser Chat ein
       // Ausweich — die nächsten Läufe sollen in den bisherigen zurückfinden.
       rememberThread: !projectLoadFailed,
+      privateContent,
     });
   } catch (error) {
     const err = error as Error;
@@ -308,7 +311,7 @@ async function deliver(
   task: RecurringTask,
   content: string,
   groupId: string | null,
-  opts: { rememberThread: boolean }
+  opts: { rememberThread: boolean; privateContent: boolean }
 ): Promise<{ actionUrl: string | null; notifyTitle: string; notifyBody: string }> {
   if (task.delivery === 'document') {
     const docTitle = deriveTitle(task.title, content);
@@ -324,7 +327,10 @@ async function deliver(
   if (task.delivery === 'thread') {
     const continues = continuesThread(task);
     const existing = continues ? await findTaskThread(task, groupId) : null;
-    if (existing && (await appendToTaskThread(task, groupId, existing, content))) {
+    if (
+      existing &&
+      (await appendToTaskThread(task, groupId, existing, content, opts.privateContent))
+    ) {
       return threadResult(task, existing.id);
     }
     const agentId = task.agent_identifier ?? 'gruenerator-universal';
@@ -336,6 +342,7 @@ async function deliver(
             createdVia: 'job',
           })
         : await createThread(task.user_id, agentId, task.title, 'chat', { createdVia: 'job' });
+    if (opts.privateContent) await markTaskThreadPrivate(thread.id);
     const rowMeta = continues ? runRowMetadata(task) : undefined;
     await createMessage(thread.id, 'user', task.instruction, rowMeta, task.user_id);
     await createMessage(

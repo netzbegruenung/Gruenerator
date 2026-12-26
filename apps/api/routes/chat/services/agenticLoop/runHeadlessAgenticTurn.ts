@@ -102,6 +102,9 @@ export interface HeadlessTurnParams {
    *  — hängt an der Aufgabe in der User-Message, nicht im Systemprompt. */
   contextBlock?: string;
   history?: HeadlessTurnHistory;
+  /** Ein früherer Durchgang desselben Laufs hat private Inhalte gelesen (sein
+   *  Entwurf steckt in `feedback`): der Trace bleibt von Anfang an leer. */
+  privateContent?: boolean;
   /** Schon klassifizierter Zustand für genau diese `instruction` — spart die
    *  zweite Klassifikation, wenn der Aufrufer den Intent vorab brauchte. */
   prepared?: PreparedAgentState;
@@ -130,6 +133,9 @@ export interface HeadlessTurnResult {
   citations: Citation[];
   sources: SearchResult[];
   modelName: string;
+  /** Der Lauf hat private Inhalte gelesen: wer das Ergebnis in einen Chat
+   *  schreibt, markiert den Chat vorher. */
+  privateContent: boolean;
 }
 
 export interface HeadlessTurnDeps {
@@ -157,9 +163,9 @@ export async function runHeadlessAgenticTurn(
     }));
 
   // Unlesbar zählt als privat, wie im Request-Pfad.
-  const privateContent = p.history
-    ? await threadHoldsPrivateContent(p.history.threadId).catch(() => true)
-    : false;
+  const privateContent =
+    p.privateContent === true ||
+    (p.history ? await threadHoldsPrivateContent(p.history.threadId).catch(() => true) : false);
 
   // Schreibende Werkzeuge abschalten, BEVOR der Katalog gebaut wird. Das Gate
   // sitzt in `toolCatalog` auf `state.enabledTools[key] !== false`, also genügt
@@ -271,6 +277,7 @@ export async function runHeadlessAgenticTurn(
       citations: outcome.citations,
       sources: outcome.sources,
       modelName: outcome.modelName,
+      privateContent: finalState.privateContent === true,
     };
   }
 
@@ -289,6 +296,7 @@ export async function runHeadlessAgenticTurn(
       citations: outcome.citations,
       sources: outcome.sources,
       modelName: outcome.modelName,
+      privateContent: finalState.privateContent === true,
     };
   }
 
@@ -300,5 +308,6 @@ export async function runHeadlessAgenticTurn(
     citations: outcome.citations,
     sources: outcome.sources,
     modelName: outcome.modelName,
+    privateContent: finalState.privateContent === true,
   };
 }

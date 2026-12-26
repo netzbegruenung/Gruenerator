@@ -96,6 +96,18 @@ describe('runHeadlessAgenticTurn', () => {
     expect(messages[1]!.content).toContain('Alter Entwurf');
   });
 
+  it('meldet, dass ein Werkzeug des Laufs private Inhalte gelesen hat', async () => {
+    const { deps } = makeDeps({});
+    deps.streamAgenticResponse = vi.fn(async (p: { finalState: { privateContent?: boolean } }) => {
+      p.finalState.privateContent = true;
+      return outcome();
+    }) as unknown as HeadlessTurnDeps['streamAgenticResponse'];
+
+    await expect(runHeadlessAgenticTurn(baseParams, deps)).resolves.toMatchObject({
+      privateContent: true,
+    });
+  });
+
   it('reicht degraded durch', async () => {
     const { deps } = makeDeps({ outcome: outcome({ degraded: 'no_answer', fullText: '' }) });
     const result = await runHeadlessAgenticTurn(baseParams, deps);

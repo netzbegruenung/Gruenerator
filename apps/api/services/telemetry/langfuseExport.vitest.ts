@@ -1,4 +1,5 @@
 import { startObservation } from '@langfuse/tracing';
+import { context, trace } from '@opentelemetry/api';
 import { InMemorySpanExporter } from '@opentelemetry/sdk-trace-node';
 import { generateText, isStepCount, tool } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
@@ -140,9 +141,31 @@ it('exports masked chat generations under their turn and skips unrelated AI call
     startObservation('late-child', { input: 'Zahnarzt' })
   );
   late.update({ output: 'Zahnarzt' }).end();
+  // Under a foreign parent span (Sentry in prod) both turns share one trace id.
+  const foreignTraceId = 'f'.repeat(32);
+  const parent = trace.wrapSpanContext({
+    traceId: foreignTraceId,
+    spanId: '1'.repeat(16),
+    traceFlags: 1,
+  });
+  await context.with(trace.setSpan(context.active(), parent), async () => {
+    await withLangfuseTrace({ name: 'foreign-private' }, async (turn) => {
+      turn.update({ output: await ask(hideTraceContent, 'Was steht an?') });
+    });
+    await withLangfuseTrace({ name: 'foreign-open' }, async (turn) => {
+      turn.update({ input: 'Radwege', output: await ask(() => {}, 'Radwege') });
+    });
+  });
   await shutdownLangfuseTelemetry();
 
-  const exported = exporter.getFinishedSpans();
+  const all = exporter.getFinishedSpans();
+  const foreign = all.filter((s) => s.spanContext().traceId === foreignTraceId);
+  const openRoot = foreign.find((s) => s.name === 'foreign-open');
+  const privateRoot = foreign.find((s) => s.name === 'foreign-private');
+  expect(privateRoot?.attributes['langfuse.observation.output']).toBeUndefined();
+  expect(openRoot?.attributes['langfuse.observation.input']).toBe('Radwege');
+  expect(JSON.stringify(openRoot?.attributes)).toContain('Zahnarzt um 14 Uhr');
+  const exported = all.filter((s) => !foreign.includes(s));
   const failed = exported.find((s) => s.name === 'failed-turn');
   expect(failed?.status.message).toBe('Failure for [email]');
   expect(failed?.attributes['langfuse.observation.status_message']).toBe('Failure for [email]');

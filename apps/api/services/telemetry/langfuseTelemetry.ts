@@ -30,7 +30,7 @@ import {
   startActiveObservation,
 } from '@langfuse/tracing';
 import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk';
-import { context, trace } from '@opentelemetry/api';
+import { context, createContextKey } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 
@@ -83,10 +83,21 @@ export function maskSensitive(data: unknown): unknown {
   return data;
 }
 
-/** Traces that must reach Langfuse without any content. */
-const hiddenTraces = new Set<string>();
-/** Child spans can end after their root (aborted streams), so the mark outlives it. */
-const HIDDEN_TRACE_TTL_MS = 10 * 60_000;
+/**
+ * Whether one turn's spans must reach Langfuse without any content. Travels in
+ * the OTel context, not under the trace id: with a foreign parent span (Sentry)
+ * several turns share one trace.
+ */
+interface TraceContentMark {
+  hidden: boolean;
+}
+const CONTENT_MARK = createContextKey('langfuse-content-mark');
+/** Read again when the span ends, which may be after its turn (aborted streams). */
+const spanMarks = new WeakMap<object, TraceContentMark>();
+
+function activeMark(): TraceContentMark | null {
+  return (context.active().getValue(CONTENT_MARK) as TraceContentMark | undefined) ?? null;
+}
 
 /** Model, duration and token counts — nothing else under `gen_ai.` survives a hidden trace. */
 const KEPT_GEN_AI_RE =
@@ -99,10 +110,10 @@ const CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
   'langfuse.trace.output',
 ]);
 
-/** From here on the running trace carries no content (calendar, meetings). */
+/** From here on the running turn carries no content (calendar, meetings). */
 export function hideTraceContent(): void {
-  const traceId = trace.getActiveSpan()?.spanContext().traceId;
-  if (traceId) hiddenTraces.add(traceId);
+  const mark = activeMark();
+  if (mark) mark.hidden = true;
 }
 
 function dropContent(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void {
@@ -119,6 +130,13 @@ function dropContent(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void 
 // tool payloads bypass the SDK mask, which only sees Langfuse attributes.
 // This provider is private to Langfuse, so redact before batching and media handling.
 class ChatSpanProcessor extends LangfuseSpanProcessor {
+  override onStart(...args: Parameters<LangfuseSpanProcessor['onStart']>): void {
+    const [span, parentContext] = args;
+    const mark = parentContext.getValue(CONTENT_MARK) as TraceContentMark | undefined;
+    if (mark) spanMarks.set(span, mark);
+    super.onStart(...args);
+  }
+
   override onEnd(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void {
     for (const [key, value] of Object.entries(span.attributes)) {
       if (!key.startsWith('gen_ai.') && key !== 'langfuse.observation.status_message') continue;
@@ -137,13 +155,7 @@ class ChatSpanProcessor extends LangfuseSpanProcessor {
         if (typeof value === 'string') event.attributes[key] = maskText(value);
       }
     }
-    const { traceId } = span.spanContext();
-    if (hiddenTraces.has(traceId)) {
-      dropContent(span);
-      if (!span.parentSpanContext) {
-        setTimeout(() => hiddenTraces.delete(traceId), HIDDEN_TRACE_TTL_MS).unref();
-      }
-    }
+    if (spanMarks.get(span)?.hidden) dropContent(span);
     super.onEnd(span);
   }
 }
@@ -300,9 +312,11 @@ export function withLangfuseTrace<T>(
     ...(opts.tags && { tags: opts.tags }),
   };
 
-  return propagateAttributes(attrs, () =>
+  // A nested trace belongs to the same turn and shares its mark.
+  const mark = activeMark() ?? { hidden: false };
+  if (opts.hideContent) mark.hidden = true;
+  const run = () =>
     startActiveObservation(opts.name, async (span) => {
-      if (opts.hideContent) hideTraceContent();
       const handle: LangfuseTrace = {
         traceId: span.otelSpan.spanContext().traceId,
         update: (patch) => span.update(patch),
@@ -316,7 +330,10 @@ export function withLangfuseTrace<T>(
         });
         throw err;
       }
-    })
+    });
+
+  return context.with(context.active().setValue(CONTENT_MARK, mark), () =>
+    propagateAttributes(attrs, run)
   );
 }
 
