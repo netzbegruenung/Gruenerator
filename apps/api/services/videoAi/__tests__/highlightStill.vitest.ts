@@ -4,6 +4,7 @@ import {
   extractStill,
   faceCenterAt,
   highlightFocusX,
+  resolveMaterialStill,
   resolvePreviewToken,
   resolveStillSource,
   stillArgs,
@@ -147,4 +148,26 @@ describe.skipIf(!TESTSET)('extractStill (real ffmpeg)', () => {
     expect(jpeg[0]).toBe(0xff);
     expect(jpeg[1]).toBe(0xd8);
   }, 60_000);
+});
+
+describe('resolveMaterialStill', () => {
+  const words = [
+    { text: 'Hallo.', start: 4, end: 5 },
+    { text: 'Tschüss.', start: 9, end: 13 },
+  ];
+  const material = {
+    clips: [{ clipId: 'c1', proxyShareToken: 'tok', duration: 20, words, unitBreaks: [0, 1] }],
+    assets: [],
+  } as unknown as ProjectRow['analysis'];
+
+  it('finds a sentence and a clip, nothing else', () => {
+    expect(resolveMaterialStill(material, 'c1.s2', path)).toMatchObject({
+      path: '/media/tok/media.mp4',
+      seconds: 10,
+    });
+    expect(resolveMaterialStill(material, 'c1', path)?.seconds).toBe(1);
+    expect(resolveMaterialStill(material, 'c1.s9', path)).toBeNull();
+    expect(resolveMaterialStill(material, 'c2', path)).toBeNull();
+    expect(resolveMaterialStill(null, 'c1', path)).toBeNull();
+  });
 });

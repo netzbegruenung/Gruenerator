@@ -13,6 +13,7 @@ import {
   buildCaptionsAss,
   brandFontsPresent,
   captionFontsDir,
+  colourForBt709,
   groupCaptionWords,
   KI_CAPTION_STYLES,
   wordsPerCaption,
@@ -49,8 +50,10 @@ describe('KI_CAPTION_STYLES', () => {
         .split('\n')
         .find((l) => l.startsWith('Style: Default'))!
         .split(',');
-      const bgr = (hex: string) =>
-        `&H00${hex.slice(5, 7)}${hex.slice(3, 5)}${hex.slice(1, 3)}`.toUpperCase();
+      const bgr = (spec: string) => {
+        const hex = colourForBt709(spec);
+        return `&H00${hex.slice(5, 7)}${hex.slice(3, 5)}${hex.slice(1, 3)}`.toUpperCase();
+      };
       expect(style[3]).toBe(bgr(spec.primary));
       expect(style[4]).toBe(bgr(spec.highlight));
       expect(style[1]).toBe(spec.fontName);
@@ -72,9 +75,9 @@ describe('KI_CAPTION_STYLES', () => {
       KI_CAPTION_STYLES['balken-tanne'],
       opts
     );
-    expect(tanne).toContain(',&H00385500,'); // #005538
+    expect(tanne).toContain(',&H00386007,'); // #005538 as BT.709
     const gras = buildCaptionsAss({ words: words(['a']) }, OUT, KI_CAPTION_STYLES.klar, opts);
-    expect(gras).toContain('&H0024BD8A'); // #8ABD24
+    expect(gras).toContain('&H002ACD8D'); // #8ABD24 as BT.709
   });
 });
 
@@ -113,10 +116,10 @@ describe('events', () => {
     const lines = dialogues(
       buildCaptionsAss({ words: words(['Ein', 'Satz']) }, OUT, KI_CAPTION_STYLES.klar, opts)
     );
-    expect(lines[0]).toContain('{\\1c&H0024BD8A&\\1a&H00&\\fscx100\\fscy100}Ein');
+    expect(lines[0]).toContain('{\\1c&H002ACD8D&\\1a&H00&\\fscx100\\fscy100}Ein');
     expect(lines[0]).toContain('\\1a&H26&\\fscx100\\fscy100}Satz');
     expect(lines[1]).toContain('\\1a&H26&\\fscx100\\fscy100}Ein');
-    expect(lines[0]).toContain('\\pos(540,1536)');
+    expect(lines[0]).toContain('\\pos(540,1334)');
   });
 
   it('draws the spoken word on a filled box, one event under the text', () => {
@@ -131,7 +134,7 @@ describe('events', () => {
     expect(ass).toContain('Style: Box,');
     expect(box).toMatch(/^Dialogue: 0,.*,Box,/);
     expect(text).toMatch(/^Dialogue: 1,.*,Default,/);
-    expect(box).toContain('\\3c&H00385500&'); // #005538, the fill
+    expect(box).toContain('\\3c&H00386007&'); // #005538 as BT.709, the fill
     expect(box).toMatch(/\\xbord[\d.]+\\ybord[\d.]+/);
     // every word but the spoken one is invisible in the box event
     expect(box).toContain('{\\alpha&HFF&\\fscx100\\fscy100}Satz');
@@ -140,6 +143,24 @@ describe('events', () => {
       buildCaptionsAss({ words: words(['Ein']) }, OUT, KI_CAPTION_STYLES.klar, opts)
     );
     expect(klar.every((l) => l.startsWith('Dialogue: 1,'))).toBe(true);
+  });
+
+  it('breaks lines where the editor does and sets them as far apart', () => {
+    const ass = buildCaptionsAss(
+      { words: words(['und', 'mittlere', 'CSDs', 'supporten,']) },
+      OUT,
+      KI_CAPTION_STYLES['balken-tanne'],
+      opts
+    );
+    expect(ass).toContain('WrapStyle: 2');
+    // One event per line and spoken word.
+    const [first, second] = dialogues(ass);
+    expect(first.match(/und|mittlere|CSDs|supporten/g)).toEqual(['und', 'mittlere', 'CSDs']);
+    expect(second.match(/und|mittlere|CSDs|supporten/g)).toEqual(['supporten']);
+    const y = (line: string) => Number(/\\pos\(540,(\d+)\)/.exec(line)![1]);
+    expect(y(second) - y(first)).toBe(147); // 1.905 x 77 px
+    expect((y(first) + y(second)) / 2).toBeCloseTo(1334, -1);
+    expect(ass).not.toContain('\\1a&H26&'); // no dimmed words on a bar
   });
 
   it('adds the editor word gap and tracking', () => {
@@ -188,6 +209,39 @@ describe('events', () => {
 });
 
 describe('libass', () => {
+  it.skipIf(!existsSync(ffmpegPath))('puts the brand green on a BT.709 video', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'captions-colour-'));
+    try {
+      const file = path.join(dir, 'c.ass');
+      const style = KI_CAPTION_STYLES['balken-tanne'];
+      await writeFile(
+        file,
+        buildCaptionsAss({ words: words(['Wort']) }, OUT, style, {
+          fontsAvailable: brandFontsPresent(),
+        })
+      );
+      const { stdout } = await run(
+        ffmpegPath,
+        [
+          ...['-v', 'error', '-f', 'lavfi', '-i', 'color=black:size=1080x1920:rate=30:duration=1'],
+          '-vf',
+          // Left padding of the bar, read the way a player reads HD video.
+          `format=yuv420p,ass=${file}:fontsdir=${captionFontsDir()},scale=in_color_matrix=bt709,format=rgb24,crop=1080:2:0:1334`,
+          ...['-frames:v', '1', '-f', 'rawvideo', '-'],
+        ],
+        { encoding: 'buffer' }
+      );
+      const first = Array.from({ length: 1080 }, (_, x) => [...stdout.subarray(x * 3, x * 3 + 3)]);
+      // Eight pixels in, clear of the soft edge.
+      const bar = first[first.findIndex(([, g]) => g > 60) + 8];
+      [0, 0x55, 0x38].forEach((want, i) =>
+        expect(Math.abs((bar?.[i] ?? 255) - want)).toBeLessThanOrEqual(4)
+      );
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
   // CI installs with --ignore-scripts, so ffmpeg-static may be missing there.
   it.skipIf(!existsSync(ffmpegPath))('accepts the file (render a frame with ffmpeg)', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'captions-ass-'));

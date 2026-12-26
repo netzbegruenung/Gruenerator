@@ -6,6 +6,6 @@ Schnell und direkt, für Reels und TikTok. Die Technik setzt Punch-in-Zooms auf 
 - Hook-Titel am Anfang, groß und kurz; ein Statement-Titel zur Kernaussage.
 - B-Roll und Bilder dürfen öfter kommen, etwa alle zwei bis drei Stücke, jeweils 1,5 bis 3 Sekunden.
 - Sticker sparsam für Betonung.
-- Logo in der Ecke.
+- Logo im Abspann.
 
 Nicht: Einblendungen länger als 4 Sekunden, zwei Einblendungen gleichzeitig, Vollbild über dem Hook.

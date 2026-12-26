@@ -3,28 +3,35 @@
  * prefix in routes.ts; `create` additionally behind aiGenerationLimiter +
  * requireAiConsent. The work happens in services/videoAi/videoAiWorker.ts.
  */
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
 import {
   videoAiContract,
   videoAiHighlightTreeUnits,
   videoAiTreeUnits,
 } from '@gruenerator/contracts';
+import { slugifyName } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
+import { z } from 'zod';
 
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { importUpload } from '../../services/media/uploadImport.js';
 import { getSharedMediaService } from '../../services/sharedMediaService.js';
 import { probeVideoMetadata } from '../../services/subtitler/videoMetadata.js';
 import { getTreeBudget } from '../../services/trees/index.js';
+import { addMaterial } from '../../services/videoAi/addMaterial.js';
 import { completeBrief, reserveVideoAiTrees } from '../../services/videoAi/defaults.js';
 import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js';
 import { dismissHighlight } from '../../services/videoAi/highlights/dismissHighlight.js';
 import {
   extractStill,
+  resolveMaterialStill,
   resolvePreviewToken,
   resolveStillSource,
 } from '../../services/videoAi/highlights/highlightStill.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
-import { applyDirectOps, reviseProject } from '../../services/videoAi/projectEditing.js';
+import { applyDirectOps, reviseProject, setChange } from '../../services/videoAi/projectEditing.js';
 import {
   cancelVideoAiProject,
   getOwnVideoAiProject,
@@ -33,6 +40,7 @@ import {
   listOwnVideoAiProjects,
   loadOwnMedia,
   loadOwnProjectRow,
+  probeMissingDurations,
   HIGHLIGHTS_NO_CUT_MESSAGE,
   isHighlightsParent,
   markHandedOff,
@@ -41,11 +49,16 @@ import {
   renameVideoAiProject,
   requeueVideoAiProject,
   toProjectDtoWithRenders,
+  toRenderDto,
   trashVideoAiProject,
   type MediaForInput,
   type ProjectRow,
 } from '../../services/videoAi/projectRepository.js';
 import { compileTimeline } from '../../services/videoAi/projectTimeline.js';
+import { loadOwnRender, updateRender } from '../../services/videoAi/render/renderSettings.js';
+import { postTextsFile, zipChunks } from '../../services/videoAi/render/renderZip.js';
+import { chooseThemes } from '../../services/videoAi/themes/chooseThemes.js';
+import { isRetryPaid } from '../../services/videoAi/uploadPrice.js';
 import { STALE_CLAIM_MS } from '../../services/videoAi/videoAiWorker.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
@@ -65,34 +78,15 @@ function getUser(req: Pick<Request, 'user'>): UserProfile {
   return user;
 }
 
-/** Lengths for videos whose Mediathek row has none; unreadable ones stay missing. */
-async function probeMissingDurations(
-  media: readonly MediaForInput[]
-): Promise<Map<string, number>> {
-  const durations = new Map<string, number>();
-  const service = getSharedMediaService();
-  for (const row of media) {
-    if (row.media_type !== 'video' || row.duration !== null) continue;
-    const file = service.getMediaFilePath(row.file_path);
-    if (!file) continue;
-    try {
-      const duration = Number((await probeVideoMetadata(file)).duration);
-      if (Number.isFinite(duration) && duration > 0) durations.set(row.id, duration);
-    } catch (error) {
-      log.warn(`Probe of media ${row.id} failed: ${(error as Error).message}`);
-    }
-  }
-  return durations;
-}
-
 const ALREADY_RUNNING = 'Ein KI-Schnitt läuft schon. Warte, bis er fertig ist, oder brich ihn ab.';
 
-/** What a retry books: the same price as the first run of this project. */
+/** What a retry books: the same price as the first run, or nothing while that one still counts. */
 async function retryUnits(
   userId: string,
   row: ProjectRow
-): Promise<{ ok: true; units: number } | { ok: false; error: string }> {
+): Promise<{ ok: true; units: number | null } | { ok: false; error: string }> {
   const mode = row.brief.mode ?? 'statement';
+  if (await isRetryPaid(row.id)) return { ok: true, units: null };
   if (row.parent_project_id !== null) {
     // A highlight child is its saved selection; the long source is not read again.
     const words = row.analysis?.clips.flatMap((c) => c.words) ?? [];
@@ -142,7 +136,7 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     try {
       created = await insertVideoAiProject({
         userId: user.id,
-        brief: completeBrief(material.inputs, mode, body.keyterms ?? []),
+        brief: completeBrief(material.inputs, mode, body),
         inputs: material.inputs,
         locale: extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE',
         treeUnits: units,
@@ -184,11 +178,9 @@ export const videoAiContractRouter = s.router(videoAiContract, {
 
   cancel: async ({ req, params }) => {
     const userId = getUser(req).id;
-    const cancelled = await cancelVideoAiProject(params.id, userId);
-    if (cancelled) {
-      if (cancelled.refundUnits > 0 && cancelled.treeDay) {
-        await getTreeBudget().release(userId, cancelled.refundUnits, cancelled.treeDay);
-      }
+    const refunds = await cancelVideoAiProject(params.id, userId);
+    if (refunds) {
+      for (const { units, day } of refunds) await getTreeBudget().release(userId, units, day);
       return { status: 200 as const, body: { success: true as const } };
     }
     return (await getOwnVideoAiProject(params.id, userId))
@@ -213,9 +205,16 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     }
     const price = await retryUnits(userId, row);
     if (!price.ok) return { status: 409 as const, body: { error: price.error } };
-    const reservation = await reserveVideoAiTrees(userId, price.units);
+    const reservation =
+      price.units !== null
+        ? await reserveVideoAiTrees(userId, price.units)
+        : ({ ok: true, day: null } as const);
     if (!reservation.ok) return { status: reservation.status, body: { error: reservation.error } };
-    const release = () => getTreeBudget().release(userId, price.units, reservation.day);
+    const release = async () => {
+      if (price.units !== null && reservation.day) {
+        await getTreeBudget().release(userId, price.units, reservation.day);
+      }
+    };
 
     let queued: ProjectRow | null;
     try {
@@ -241,6 +240,21 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       };
     }
     return { status: 202 as const, body: await toProjectDtoWithRenders(queued) };
+  },
+
+  addMaterial: async ({ req, params, body }) => {
+    const userId = getUser(req).id;
+    const result = await addMaterial(userId, params.id, body.inputs);
+    if (!result.ok) return { status: result.status, body: { error: result.error } };
+    const row = await loadOwnProjectRow(params.id, userId);
+    return row ? { status: 202 as const, body: await toProjectDtoWithRenders(row) } : NOT_FOUND;
+  },
+
+  chooseThemes: async ({ req, params, body }) => {
+    const result = await chooseThemes(getUser(req).id, params.id, body);
+    return result.ok
+      ? { status: 202 as const, body: { projects: result.projects } }
+      : { status: result.status, body: { error: result.error } };
   },
 
   rename: async ({ req, params, body }) => {
@@ -278,6 +292,13 @@ export const videoAiContractRouter = s.router(videoAiContract, {
           body: { project: await toProjectDtoWithRenders(result.row), reply: result.reply },
         }
       : { status: result.status as 404 | 409 | 429 | 503, body: { error: result.error } };
+  },
+
+  setChange: async ({ req, params, body }) => {
+    const result = await setChange(params.id, getUser(req).id, params.changeId, body);
+    return result.ok
+      ? { status: 200 as const, body: await toProjectDtoWithRenders(result.row) }
+      : { status: result.status as 404 | 409, body: { error: result.error } };
   },
 
   selectVersion: async ({ req, params }) => {
@@ -340,6 +361,13 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       : { status: result.status, body: { error: result.error } };
   },
 
+  updateRender: async ({ req, params, body }) => {
+    const result = await updateRender(params.id, params.renderId, getUser(req).id, body);
+    return result.ok
+      ? { status: 200 as const, body: result.render }
+      : { status: result.status, body: { error: result.error } };
+  },
+
   remove: async ({ req, params }) => {
     // 'forbidden' answers like 'not_found': someone else's project does not exist for you.
     const result = await trashVideoAiProject(getUser(req).id, params.id);
@@ -348,25 +376,28 @@ export const videoAiContractRouter = s.router(videoAiContract, {
 });
 
 /**
- * A still frame of one highlight proposal. Plain route, not in the contract:
- * the answer is an image for an <img>, not JSON. requireAuth sits at the prefix.
+ * A still frame of the material, for an <img>. Plain routes, not in the
+ * contract: the answer is no JSON. requireAuth sits at the prefix.
  */
-async function sendHighlightStill(req: Request, res: Response): Promise<void> {
-  const { id, highlightId } = req.params as { id: string; highlightId: string };
+async function sendStill(
+  req: Request,
+  res: Response,
+  resolve: (row: ProjectRow) => ReturnType<typeof resolveStillSource>
+): Promise<void> {
   try {
-    const row = await loadOwnProjectRow(id, getUser(req).id);
-    const source = row ? resolveStillSource(row, highlightId) : null;
+    const row = await loadOwnProjectRow(req.params.id as string, getUser(req).id);
+    const source = row ? resolve(row) : null;
     if (!source) {
-      res.status(404).json({ error: 'Vorschlag nicht gefunden.' });
+      res.status(404).json({ error: 'Vorschaubild nicht gefunden.' });
       return;
     }
     const jpeg = await extractStill(source.path, source.seconds, source.centerX);
-    // A proposal's range never changes, so the frame does not either.
+    // Neither a proposal's range nor a sentence's ever changes, so the frame does not either.
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.send(jpeg);
   } catch (error) {
-    log.error('highlight still failed', error);
+    log.error('still failed', error);
     if (!res.headersSent) res.status(500).json({ error: 'Vorschaubild nicht verfügbar.' });
   }
 }
@@ -393,9 +424,59 @@ async function redirectHighlightPreview(req: Request, res: Response): Promise<vo
   }
 }
 
+async function sendRenderZip(req: Request, res: Response): Promise<void> {
+  const { id, renderId } = req.params as { id: string; renderId: string };
+  const userId = getUser(req).id;
+  try {
+    const project = z.guid().safeParse(renderId).success
+      ? await loadOwnProjectRow(id, userId)
+      : null;
+    const row = project && (await loadOwnRender(project.id, renderId, userId));
+    const render = row ? toRenderDto(row) : null;
+    const service = getSharedMediaService();
+    const fileOf = async (token: string | null) => {
+      const share = token ? await service.getShareByToken(token) : null;
+      return share?.user_id === userId ? service.getMediaFilePath(share.file_path) : null;
+    };
+    const video = await fileOf(render?.videoShareToken ?? null);
+    if (!project || !render || !video) {
+      res.status(404).json({ error: 'Dieses Video gibt es nicht (mehr).' });
+      return;
+    }
+    const cover = await fileOf(render.coverShareToken);
+    const name = slugifyName(project.title, 'ki-schnitt');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
+    await pipeline(
+      Readable.from(
+        zipChunks([
+          { name: `${name}.mp4`, path: video },
+          ...(cover ? [{ name: 'titelbild.jpg', path: cover }] : []),
+          ...(render.postTexts
+            ? [{ name: 'post-texte.txt', text: postTextsFile(render.postTexts) }]
+            : []),
+        ])
+      ),
+      res
+    );
+  } catch (error) {
+    // The person closed the page during the download.
+    if ((error as NodeJS.ErrnoException).code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+    log.error('zip failed', error);
+    if (!res.headersSent) res.status(500).json({ error: 'Das ZIP ließ sich nicht erstellen.' });
+  }
+}
+
 export function mountVideoAiContractRouter(app: Application): void {
+  app.get('/api/video-ai/projects/:id/renders/:renderId/zip', (req, res) => {
+    void sendRenderZip(req, res);
+  });
   app.get('/api/video-ai/projects/:id/highlights/:highlightId/still', (req, res) => {
-    void sendHighlightStill(req, res);
+    void sendStill(req, res, (row) => resolveStillSource(row, req.params.highlightId));
+  });
+  // `ref` is a sentence (`c1.s3`) or a clip (`c1`).
+  app.get('/api/video-ai/projects/:id/stills/:ref', (req, res) => {
+    void sendStill(req, res, (row) => resolveMaterialStill(row.analysis, req.params.ref));
   });
   app.get('/api/video-ai/projects/:id/highlights/:highlightId/preview', (req, res) => {
     void redirectHighlightPreview(req, res);

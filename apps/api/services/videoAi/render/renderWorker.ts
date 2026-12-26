@@ -36,6 +36,7 @@ import { probeVideoMetadata } from '../../subtitler/videoMetadata.js';
 import { FFMPEG_LIMITS_MS, runCapture } from '../ffmpegAnalysis.js';
 import { loadOwnMedia, type MediaForInput, type ProjectRow } from '../projectRepository.js';
 import { compileTimeline } from '../projectTimeline.js';
+import { type StoredVideoAiAnalysis } from '../projectTypes.js';
 import { HEARTBEAT_MS, JOB_BUDGET_MS, STALE_CLAIM_MS } from '../videoAiWorker.js';
 
 import {
@@ -84,6 +85,8 @@ export interface ClaimedRender {
   user_id: string;
   version: number;
   attempts: number;
+  /** Sentence chosen for the cover, here or for the video before; null = pick one. */
+  cover_unit: string | null;
 }
 
 export interface SourceProbe {
@@ -103,7 +106,12 @@ export interface RenderWorkerDeps {
   proxyFile: (shareToken: string) => string | null;
   probe: (file: string) => Promise<SourceProbe>;
   /** Runs ffmpeg with a kill limit; rejects on non-zero exit and on timeout. */
-  runFfmpeg: (args: string[], label: string, limitMs: number) => Promise<void>;
+  runFfmpeg: (
+    args: string[],
+    label: string,
+    limitMs: number,
+    onSeconds?: (seconds: number) => void
+  ) => Promise<void>;
   buildOverlays: typeof buildOverlayImages;
   /** The cover JPEG: the frame with the hook title over it. */
   composeCover: (input: {
@@ -143,7 +151,7 @@ export const CLAIM_SQL = `UPDATE video_ai_renders r
        FOR UPDATE SKIP LOCKED
      LIMIT 1
   )
-  RETURNING r.id, r.project_id, r.user_id, r.version, r.attempts`;
+  RETURNING r.id, r.project_id, r.user_id, r.version, r.attempts, r.cover_unit`;
 
 /** Out of attempts after crashes (the claim went stale each time): fail instead of looping. */
 export const GIVE_UP_SQL = `UPDATE video_ai_renders
@@ -156,7 +164,7 @@ export const GIVE_UP_SQL = `UPDATE video_ai_renders
        AND (claim_at IS NULL OR claim_at < now() - ($2::text || ' milliseconds')::interval)
        FOR UPDATE SKIP LOCKED
   )
-  RETURNING id, project_id, user_id, version, attempts`;
+  RETURNING id, project_id, user_id, version, attempts, cover_unit`;
 
 export const HEARTBEAT_SQL = `UPDATE video_ai_renders SET claim_at = now()
   WHERE id = $1 AND status = 'rendering' AND deleted_at IS NULL`;
@@ -168,8 +176,27 @@ const PROJECT_SQL = `SELECT id, user_id, slug_suffix, title, locale, status, err
 
 const READY_SQL = `UPDATE video_ai_renders
     SET status = 'ready', video_share_token = $2, cover_share_token = $3, post_texts = $4,
-        error = NULL, claim_at = NULL, updated_at = now()
+        progress = 100, error = NULL, claim_at = NULL, updated_at = now()
   WHERE id = $1 AND status = 'rendering' AND deleted_at IS NULL
+  RETURNING id, cover_unit`;
+
+const PROGRESS_SQL = `UPDATE video_ai_renders SET progress = $2
+  WHERE id = $1 AND status = 'rendering' AND deleted_at IS NULL`;
+
+const TEXTS_SQL = `UPDATE video_ai_renders SET post_texts = $2
+  WHERE id = $1 AND status = 'rendering' AND deleted_at IS NULL`;
+
+/** Only over what the claim saw: a choice made in between stays. */
+const COVER_UNIT_SQL = `UPDATE video_ai_renders SET cover_unit = $2
+  WHERE id = $1 AND cover_unit IS NOT DISTINCT FROM $3 AND deleted_at IS NULL`;
+
+const CHOSEN_COVER_SQL = `SELECT cover_unit FROM video_ai_renders
+  WHERE id = $1 AND deleted_at IS NULL`;
+
+/** $4 = the cover it replaces: of two choices at once, one wins and the other is undone. */
+const REPLACE_COVER_SQL = `UPDATE video_ai_renders
+    SET cover_share_token = $2, cover_unit = $3, updated_at = now()
+  WHERE id = $1 AND cover_share_token IS NOT DISTINCT FROM $4 AND deleted_at IS NULL
   RETURNING id`;
 
 const FAIL_SQL = `UPDATE video_ai_renders
@@ -253,69 +280,198 @@ async function assertWanted(deps: RenderWorkerDeps, render: ClaimedRender): Prom
   return row;
 }
 
-export async function processRender(render: ClaimedRender, deps: RenderWorkerDeps): Promise<void> {
-  const project = await assertWanted(deps, render);
-  const version = project.versions.find((v) => v.version === render.version);
+/** Compiles a version; a plan that no longer fits its material is a user error. */
+async function timelineOf(
+  project: ProjectRow,
+  versionNumber: number,
+  deps: Pick<RenderWorkerDeps, 'loadMedia'>
+): Promise<{ timeline: VideoAiTimeline; analysis: StoredVideoAiAnalysis }> {
+  const version = project.versions.find((v) => v.version === versionNumber);
   if (!project.analysis || !version) {
     throw new RenderUserError('Diese Version gibt es nicht mehr.');
   }
-  const analysis = project.analysis;
-
   const media = await deps.loadMedia(
-    render.user_id,
+    project.user_id,
     project.inputs.map((i) => i.mediaId)
   );
   const tokens = new Map(media.map((m) => [m.id, m.share_token]));
-  let timeline: VideoAiTimeline;
   try {
-    timeline = compileTimeline(project, analysis, version, tokens);
+    return {
+      timeline: compileTimeline(project, project.analysis, version, tokens),
+      analysis: project.analysis,
+    };
   } catch (error) {
-    log.warn(`render ${render.id}: timeline does not compile: ${(error as Error).message}`);
+    log.warn(`project ${project.id}: timeline does not compile: ${(error as Error).message}`);
     throw new RenderUserError(
       'Dieser Schnitt lässt sich nicht mehr rendern. Bitte erstelle eine neue Version.'
     );
   }
+}
+
+/** The file a clip is rendered from: the working copy, or the original for a tight crop. */
+async function clipSource(
+  project: ProjectRow,
+  analysis: StoredVideoAiAnalysis,
+  timeline: VideoAiTimeline,
+  clipId: string,
+  deps: Pick<RenderWorkerDeps, 'proxyFile' | 'probe' | 'mediaFile'>
+): Promise<RenderSource> {
+  const output = outputSize(timeline.edl.format);
+  const clip = analysis.clips.find((c) => c.clipId === clipId);
+  const proxy = clip ? deps.proxyFile(clip.proxyShareToken) : null;
+  if (!clip || !proxy) {
+    throw new RenderUserError('Eine Arbeitskopie fehlt. Leg den KI-Schnitt neu an.');
+  }
+  const probed = await deps.probe(proxy);
+  const window = smallestWindowWidth(
+    timeline.pieces.filter((p) => p.clipId === clipId),
+    timeline.edl,
+    probed,
+    output
+  );
+  if (needsOriginal(window, output.width)) {
+    const input = project.inputs.find((i) => i.id === clipId);
+    const original = input ? await deps.mediaFile(project.user_id, input.mediaId) : null;
+    if (original) {
+      // Picture from the original, sound from the levelled working copy (same timeline).
+      return {
+        path: original,
+        ...(await deps.probe(original)),
+        hasAudio: probed.hasAudio,
+        audioPath: proxy,
+      };
+    }
+    log.warn(`project ${project.id}: original of ${clipId} not found, using the working copy`);
+  }
+  return { path: proxy, ...probed, audioPath: null };
+}
+
+const unitOf = (timeline: VideoAiTimeline, piece: VideoAiTimeline['pieces'][number]) =>
+  timeline.edl.segments[piece.segmentIndex]?.unitId ?? null;
+
+/** The wanted sentence while the cut has it, else the one with the best picture. */
+export function coverUnit(
+  wanted: string | null,
+  analysis: StoredVideoAiAnalysis,
+  timeline: VideoAiTimeline
+): string | null {
+  if (wanted !== null && timeline.pieces.some((p) => unitOf(timeline, p) === wanted)) {
+    return wanted;
+  }
+  const at = coverFrame(analysis, timeline);
+  const piece = timeline.pieces.find((p) => p.outStart <= at && at < p.outEnd);
+  return piece ? unitOf(timeline, piece) : null;
+}
+
+type CoverDeps = Pick<
+  RenderWorkerDeps,
+  'loadMedia' | 'proxyFile' | 'probe' | 'mediaFile' | 'runFfmpeg' | 'composeCover' | 'tmpRoot'
+>;
+
+/** The best picture of one sentence with the title over it, as a JPEG. */
+async function composeVersionCover(
+  project: ProjectRow,
+  version: number,
+  unit: string | null,
+  deps: CoverDeps
+): Promise<Buffer> {
+  const { timeline, analysis } = await timelineOf(project, version, deps);
+  const own = timeline.pieces.filter((p) => unitOf(timeline, p) === unit);
+  const pieces = own.length > 0 ? own : timeline.pieces;
+  const output = outputSize(timeline.edl.format);
+  const at = coverFrame(analysis, { pieces, duration: timeline.duration });
+  const piece = stillPiece(pieces, at, output.fps);
+  if (!piece) throw new RenderUserError('Aus diesem Satz gibt es kein Bild.');
+  const dir = await fs.mkdtemp(path.join(deps.tmpRoot, `video-ai-cover-${randomUUID()}-`));
+  try {
+    const framePath = path.join(dir, 'frame.jpg');
+    // From the sources, not from the video: no captions, b-roll, logo or titles on the cover.
+    await deps.runFfmpeg(
+      buildRenderGraph({
+        timeline: { pieces: [piece], edl: timeline.edl },
+        sources: new Map([
+          [piece.clipId, await clipSource(project, analysis, timeline, piece.clipId, deps)],
+        ]),
+        overlays: [],
+        assPath: null,
+        output,
+        outputPath: framePath,
+        still: true,
+      }),
+      'video-ai-render-cover',
+      FFMPEG_LIMITS_MS.frame
+    );
+    return await deps.composeCover({
+      framePath,
+      title: hookTitle(timeline, project.title),
+      face: piece.faceBox ?? null,
+      fontsAvailable: brandFontsPresent(),
+    });
+  } finally {
+    await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+}
+
+const shareLabel = (project: Pick<ProjectRow, 'title'>, version: number) =>
+  `KI-Schnitt: ${project.title} – Version ${version}`;
+
+const createCoverShare = (
+  project: ProjectRow,
+  version: number,
+  cover: Buffer,
+  deps: Pick<RenderWorkerDeps, 'createImageShare'>
+) =>
+  deps.createImageShare(project.user_id, {
+    imageBase64: `data:image/jpeg;base64,${cover.toString('base64')}`,
+    title: `${shareLabel(project, version)} (Cover)`,
+  });
+
+/** Gives a finished video another cover. A new share, so no cache shows the old picture. */
+export async function replaceCover(
+  render: { id: string; version: number; cover_share_token: string | null },
+  project: ProjectRow,
+  unit: string,
+  deps: CoverDeps & Pick<RenderWorkerDeps, 'db' | 'createImageShare' | 'deleteShare'>
+): Promise<boolean> {
+  const cover = await composeVersionCover(project, render.version, unit, deps);
+  const { shareToken } = await createCoverShare(project, render.version, cover, deps);
+  const rows = await deps.db.query<{ id: string }>(REPLACE_COVER_SQL, [
+    render.id,
+    shareToken,
+    unit,
+    render.cover_share_token,
+  ]);
+  const replaced = rows.length > 0;
+  const unused = replaced ? render.cover_share_token : shareToken;
+  if (unused) {
+    await deps.deleteShare(project.user_id, unused).catch((error: unknown) => {
+      log.warn(`render ${render.id}: share ${unused} not removed: ${(error as Error).message}`);
+    });
+  }
+  return replaced;
+}
+
+export async function processRender(render: ClaimedRender, deps: RenderWorkerDeps): Promise<void> {
+  const project = await assertWanted(deps, render);
+  const { timeline, analysis } = await timelineOf(project, render.version, deps);
   if (timeline.duration > MAX_RENDER_SECONDS) {
     throw new RenderUserError(
       `Das Video ist länger als ${MAX_RENDER_SECONDS} Sekunden. Kürze den Schnitt und versuch es noch einmal.`
     );
   }
   const output = outputSize(timeline.edl.format);
+  const picked = coverUnit(render.cover_unit, analysis, timeline);
+  if (picked !== render.cover_unit) {
+    await deps.db.query(COVER_UNIT_SQL, [render.id, picked, render.cover_unit]);
+  }
 
   const dir = await fs.mkdtemp(path.join(deps.tmpRoot, `video-ai-render-${randomUUID()}-`));
   try {
     // --- sources -----------------------------------------------------------
     const inputById = new Map(project.inputs.map((i) => [i.id, i]));
     const sources = new Map<string, RenderSource>();
-    const usedClips = [...new Set(timeline.pieces.map((p) => p.clipId))];
-    for (const clipId of usedClips) {
-      const clip = analysis.clips.find((c) => c.clipId === clipId);
-      const proxy = clip ? deps.proxyFile(clip.proxyShareToken) : null;
-      if (!clip || !proxy) {
-        throw new RenderUserError('Eine Arbeitskopie fehlt. Leg den KI-Schnitt neu an.');
-      }
-      let file = proxy;
-      let audioPath: string | null = null;
-      let probed = await deps.probe(proxy);
-      const window = smallestWindowWidth(
-        timeline.pieces.filter((p) => p.clipId === clipId),
-        timeline.edl,
-        probed,
-        output
-      );
-      if (needsOriginal(window, output.width)) {
-        const input = inputById.get(clipId);
-        const original = input ? await deps.mediaFile(render.user_id, input.mediaId) : null;
-        if (original) {
-          // Picture from the original, sound from the levelled working copy (same timeline).
-          file = original;
-          audioPath = proxy;
-          probed = { ...(await deps.probe(original)), hasAudio: probed.hasAudio };
-        } else {
-          log.warn(`render ${render.id}: original of ${clipId} not found, using the working copy`);
-        }
-      }
-      sources.set(clipId, { path: file, ...probed, audioPath });
+    for (const clipId of new Set(timeline.pieces.map((p) => p.clipId))) {
+      sources.set(clipId, await clipSource(project, analysis, timeline, clipId, deps));
     }
 
     // --- overlays, music, b-roll, captions ---------------------------------
@@ -361,71 +517,62 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
       outputPath,
     });
     await assertWanted(deps, render);
-    try {
-      await deps.runFfmpeg(args, 'video-ai-render', RENDER_LIMIT_MS);
-    } catch (error) {
-      if (/took longer than/.test((error as Error).message)) {
-        throw new RenderUserError(TIMEOUT_FAILURE);
-      }
-      throw error;
-    }
-
-    // --- cover and texts, before anything is created -----------------------
-    await assertWanted(deps, render);
-    const coverAt = coverFrame(analysis, timeline);
-    const coverPiece = stillPiece(timeline.pieces, coverAt, output.fps);
-    const framePath = path.join(dir, 'frame.jpg');
-    // From the sources, not from render.mp4: no captions, b-roll, logo or titles on the cover.
-    await deps.runFfmpeg(
-      buildRenderGraph({
-        timeline: { pieces: coverPiece ? [coverPiece] : [], edl: timeline.edl },
-        sources,
-        overlays: [],
-        assPath: null,
-        output,
-        outputPath: framePath,
-        still: true,
-      }),
-      'video-ai-render-cover',
-      FFMPEG_LIMITS_MS.frame
-    );
-    const title = hookTitle(timeline, project.title);
-    const cover = await deps.composeCover({
-      framePath,
-      title,
-      face: coverPiece?.faceBox ?? null,
-      fontsAvailable,
-    });
     const words = timeline.words.map((w) => w.text);
-    const postTexts = await runWorkerWithUserContexts(render.user_id, 'video_ai', () =>
-      deps.postTexts({
-        hookTitle: title,
-        transcriptText: words.join(' '),
-        transcriptWords: words,
-        brief: {
-          topic: project.brief.topic ?? null,
-          format: timeline.edl.format,
-          target: null,
-          hints: null,
+    // Beside the video, so the person can work on them while it is written.
+    const writeTexts = async () => {
+      const texts = await runWorkerWithUserContexts(render.user_id, 'video_ai', () =>
+        deps.postTexts({
+          hookTitle: hookTitle(timeline, project.title),
+          transcriptText: words.join(' '),
+          transcriptWords: words,
+          brief: {
+            topic: project.brief.topic ?? null,
+            format: timeline.edl.format,
+            target: null,
+            hints: null,
+            locale: timeline.locale,
+          },
           locale: timeline.locale,
-        },
-        locale: timeline.locale,
-      })
-    );
+        })
+      );
+      await deps.db.query(TEXTS_SQL, [render.id, JSON.stringify(texts)]);
+      return texts;
+    };
+    const writeVideo = async () => {
+      try {
+        await deps.runFfmpeg(args, 'video-ai-render', RENDER_LIMIT_MS, (seconds) => {
+          // 100 is the finished video, cover included.
+          const percent = Math.min(99, Math.round((seconds / timeline.duration) * 100));
+          deps.db.query(PROGRESS_SQL, [render.id, percent]).catch((error: unknown) => {
+            log.warn(`render ${render.id}: progress not saved: ${(error as Error).message}`);
+          });
+        });
+      } catch (error) {
+        if (/took longer than/.test((error as Error).message)) {
+          throw new RenderUserError(TIMEOUT_FAILURE);
+        }
+        throw error;
+      }
+    };
+    const [postTexts] = await Promise.all([writeTexts(), writeVideo()]);
+
+    // --- the cover chosen by now, before anything is created ----------------
+    await assertWanted(deps, render);
+    const [chosen] = await deps.db.query<{ cover_unit: string | null }>(CHOSEN_COVER_SQL, [
+      render.id,
+    ]);
+    const unit = chosen?.cover_unit ?? picked;
+    const cover = await composeVersionCover(project, render.version, unit, deps);
 
     // --- Mediathek: the last check, then the two items ---------------------
     await assertWanted(deps, render);
-    const label = `KI-Schnitt: ${project.title} – Version ${render.version}`;
     const video = await deps.createVideoShare(render.user_id, {
       videoPath: outputPath,
-      title: label,
+      title: shareLabel(project, render.version),
       duration: timeline.duration,
     });
-    const image = await deps.createImageShare(render.user_id, {
-      imageBase64: `data:image/jpeg;base64,${cover.toString('base64')}`,
-      title: `${label} (Cover)`,
-    });
-    const rows = await deps.db.query<{ id: string }>(READY_SQL, [
+    const image = await createCoverShare(project, render.version, cover, deps);
+    const rows = await deps.db.query<{ id: string; cover_unit: string | null }>(READY_SQL, [
       render.id,
       video.shareToken,
       image.shareToken,
@@ -439,6 +586,14 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
         });
       }
       throw new RenderCancelledError();
+    }
+    // Another cover was chosen while this one was made.
+    const latest = rows[0]?.cover_unit;
+    if (latest && latest !== unit) {
+      const ready = { ...render, cover_share_token: image.shareToken };
+      await replaceCover(ready, project, latest, deps).catch((error: unknown) => {
+        log.warn(`render ${render.id}: cover not replaced: ${(error as Error).message}`);
+      });
     }
     await deps.notify(render, project, 'ready');
   } finally {
@@ -571,8 +726,8 @@ export function defaultDeps(): RenderWorkerDeps {
     },
     proxyFile: (shareToken) => getSharedMediaService().getMediaFilePath(`${shareToken}/media.mp4`),
     probe: probeSource,
-    runFfmpeg: async (args, label, limitMs) => {
-      await runCapture(args, label, limitMs);
+    runFfmpeg: async (args, label, limitMs, onSeconds) => {
+      await runCapture(args, label, limitMs, onSeconds);
     },
     buildOverlays: buildOverlayImages,
     composeCover,
@@ -598,7 +753,7 @@ export function defaultDeps(): RenderWorkerDeps {
             ? `„${project.title}“ (Version ${render.version}) liegt in deiner Mediathek.`
             : `Das fertige Video zu „${project.title}“ konnte nicht erstellt werden.`,
         metadata: { videoAiProjectId: project.id, videoAiRenderId: render.id },
-        actionUrl: `/studio/ki-schnitt/${project.slug_suffix}`,
+        actionUrl: `/studio/ki-schnitt/${project.slug_suffix}/teilen`,
       }).catch((error: unknown) => {
         log.warn(`Notification for render ${render.id} failed: ${(error as Error).message}`);
         return null;

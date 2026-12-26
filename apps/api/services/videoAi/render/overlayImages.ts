@@ -22,7 +22,7 @@
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type VideoAiTimeline } from '@gruenerator/contracts';
+import { VIDEO_AI_LAYOUT, type VideoAiTimeline } from '@gruenerator/contracts';
 import sharp from 'sharp';
 
 import { createLogger } from '../../../utils/logger.js';
@@ -34,6 +34,7 @@ import {
   type RenderMusicInput,
   type RenderOverlayInput,
 } from './renderGraph.js';
+import { fitFontSize } from './titleLines.js';
 
 type Locale = VideoAiTimeline['locale'];
 type Overlay = VideoAiTimeline['edl']['overlays'][number];
@@ -46,27 +47,18 @@ const TANNE = '#005538';
 const WHITE = '#FFFFFF';
 
 const MUSIC_VOLUME = { leise: 0.12, mittel: 0.25 } as const;
-const LOGO_SHARE = 0.3;
-const LOGO_MARGIN = 0.05;
+/** Gap between the canvas edge and stickers or pictures beside a face, as a share of the short side. */
+const ASIDE_MARGIN = 0.05;
 const ABSPANN_SECONDS = 2.5;
 /** A face starting at or above this share of the height pushes titles down. */
 const TITLE_FACE_LIMIT = 0.3;
-/** Captions start at 70 % height; titles keep TITLE_GAP above them. */
-const CAPTION_TOP = 0.7;
+/** A title moved down keeps this gap above the captions. */
 const TITLE_GAP = 0.02;
 const PIP_MAX_SHARE = 0.48;
 const FRAME = 1 / 30;
 const LINE_HEIGHT = 1.15;
 
 type TextBlock = 'hook' | 'statement' | 'name' | 'rolle';
-
-/** Shares of the canvas (editor BOXES). */
-const BOXES: Record<TextBlock, Box> = {
-  hook: { left: 0.08, top: 0.13, width: 0.84, height: 0.15 },
-  statement: { left: 0.1, top: 0.42, width: 0.8, height: 0.12 },
-  name: { left: 0.06, top: 0.585, width: 0.62, height: 0.055 },
-  rolle: { left: 0.06, top: 0.64, width: 0.62, height: 0.04 },
-};
 
 const BLOCK_STYLE: Record<
   TextBlock,
@@ -123,30 +115,13 @@ export interface OverlayImages {
 const px = (share: number, total: number) => Math.round(share * total);
 
 export function boxFor(block: TextBlock, canvas: { width: number; height: number }): Box {
-  const b = BOXES[block];
+  const b = VIDEO_AI_LAYOUT[block];
   return {
     left: px(b.left, canvas.width),
     top: px(b.top, canvas.height),
     width: px(b.width, canvas.width),
     height: px(b.height, canvas.height),
   };
-}
-
-/** Editor text layer: font size fitted into the box (its padding maths reads `em` as 0). */
-export function fitFontSize(content: string, box: { width: number; height: number }): number {
-  const lines = content.split('\n');
-  const maxLen = Math.max(...lines.map((l) => l.length));
-  if (!content.trim() || maxLen === 0) return Math.min(48, box.height * 0.6);
-  const availW = Math.max(20, box.width);
-  const availH = Math.max(20, box.height);
-  let size = Math.min(availH / lines.length / LINE_HEIGHT, availW / (maxLen * 0.5));
-  size *= 0.95;
-  if (maxLen > 40) size *= Math.max(0.85, 1 - (maxLen - 40) / 200);
-  if (lines.length > 4) size *= Math.max(0.9, 1 - (lines.length - 4) * 0.02);
-  if (box.width < 60 || box.height < 20) size *= 0.9;
-  const min = Math.max(8, Math.min(16, box.height * 0.1));
-  const max = Math.min(box.height * 0.8, box.width * 0.15, 200);
-  return Math.max(min, Math.min(size, max));
 }
 
 const escapeMarkup = (s: string) =>
@@ -188,7 +163,7 @@ export async function renderTextBlock(
   const style = BLOCK_STYLE[block];
   const size = Math.round(fitFontSize(content, box));
   const padX = 0.5 * size;
-  const padY = 0.25 * size;
+  const padY = 0.1 * size;
   const textMax = Math.max(1, box.width - 2 * padX);
 
   // pango's own line pitch differs from the editor's 1.15: measure it, then set the spacing.
@@ -257,7 +232,7 @@ export function titleBox(
 ): Box {
   const box = boxFor(block, canvas);
   if (face && face.y <= TITLE_FACE_LIMIT) {
-    const limit = lowerThirdRunning ? boxFor('name', canvas).top / canvas.height : CAPTION_TOP;
+    const limit = lowerThirdRunning ? VIDEO_AI_LAYOUT.name.top : VIDEO_AI_LAYOUT.captions.top;
     box.top = Math.round(canvas.height * (limit - TITLE_GAP) - box.height);
   }
   return box;
@@ -287,7 +262,7 @@ export function assetBox(
             height: Math.round(short * 0.35),
           };
   if (face && layout !== 'vollbild') {
-    const margin = Math.round(short * LOGO_MARGIN);
+    const margin = Math.round(short * ASIDE_MARGIN);
     if (layout === 'bild-im-bild') {
       const width = Math.min(
         box.width,
@@ -305,11 +280,11 @@ export function assetBox(
 /** Logo box, top right; top left when the face it would share the picture with is on the right. */
 export function logoBox(canvas: { width: number; height: number }, face: FaceBox | null): Box {
   const short = Math.min(canvas.width, canvas.height);
-  const width = Math.round(short * LOGO_SHARE);
-  const margin = short * LOGO_MARGIN;
+  const width = Math.round(short * VIDEO_AI_LAYOUT.logo.width);
+  const margin = canvas.width * VIDEO_AI_LAYOUT.logo.right;
   return {
     left: Math.round(face && face.x + face.w / 2 > 0.5 ? margin : canvas.width - width - margin),
-    top: Math.round(margin),
+    top: px(VIDEO_AI_LAYOUT.logo.top, canvas.height),
     width,
     height: Math.round(width * 0.5),
   };

@@ -432,7 +432,7 @@ const ProjektePage = lazy(() => import('../features/groups/pages/ProjektePage'))
 // Studio and Office are one page, the Workplace. Their old addresses lead there
 // with their `?typ=`, and the former per-type office overviews open it filtered.
 const ToWorkplace = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
-const workplaceOfType = (typ: 'doc' | 'sheet' | 'pres' | 'board') =>
+const workplaceOfType = (typ: 'doc' | 'sheet' | 'pres' | 'board' | 'site') =>
   lazy(() =>
     Promise.resolve({
       default: () =>
@@ -501,6 +501,10 @@ const SitesEditPage = lazy(async () => {
   const { default: Page } = await import('../features/sites/SitesEditPage');
   return { default: withSitesGate(Page) };
 });
+// The overview of the websites is the Workplace, filtered.
+const SitesToWorkplace = lazy(() =>
+  Promise.resolve({ default: withSitesGate(workplaceOfType('site')) })
+);
 const SitesLegacyRedirect = lazy(() => Promise.resolve({ default: createRedirect('/sites') }));
 const AgentBuilderPage = lazy(() => import('../features/agents/AgentBuilderPage'));
 const AgentCreatorPage = lazy(() => import('../features/agents/AgentCreatorPage'));
@@ -1063,8 +1067,9 @@ const standardRoutes: RouteConfig[] = [
     layoutMode: 'immersive',
   },
   // KI-Schnitt: before /studio/:category, like every literal studio path.
-  { path: '/studio/ki-schnitt', component: KiSchnittNewPage },
-  { path: '/studio/ki-schnitt/:slug', component: KiSchnittProjectPage },
+  { path: '/studio/ki-schnitt', component: KiSchnittNewPage, layoutMode: 'rail' },
+  { path: '/studio/ki-schnitt/:slug', component: KiSchnittProjectPage, layoutMode: 'rail' },
+  { path: '/studio/ki-schnitt/:slug/:step', component: KiSchnittProjectPage, layoutMode: 'rail' },
   {
     path: '/parteitage',
     component: ParteitageListPage,
@@ -1179,7 +1184,7 @@ const standardRoutes: RouteConfig[] = [
   { path: '/boards/public/:id', component: PublicBoardPage, layoutMode: 'noChrome', public: true },
   { path: '/boards/:id', component: BoardPage, layoutMode: 'sidebarOnly' },
   // Sites Feature Routes — embedded candidate site builder
-  { path: '/sites', title: 'Sites', component: SitesEditPage, layoutMode: 'sidebarOnly' },
+  { path: '/sites', component: SitesToWorkplace, layoutMode: 'sidebarOnly' },
   // The creator keeps the sidebar; only the editor goes full screen.
   { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // Only the creator's phone, for the app's native creator (it embeds this page).

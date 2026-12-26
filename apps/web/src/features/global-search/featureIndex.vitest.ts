@@ -87,7 +87,7 @@ describe('sites entry gate', () => {
     expect(hitsFor(false)).toHaveLength(0);
   });
 
-  it('finds Sites via "website" for unlocked accounts', () => {
-    expect(hitsFor(true).length).toBeGreaterThan(0);
+  it('finds Sites once via "website" for unlocked accounts', () => {
+    expect(hitsFor(true)).toHaveLength(1);
   });
 });

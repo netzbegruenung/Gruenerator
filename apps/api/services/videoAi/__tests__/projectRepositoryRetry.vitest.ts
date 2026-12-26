@@ -11,7 +11,6 @@ vi.mock('../../sharedMediaService.js', () => ({
 }));
 
 import {
-  cancelVideoAiProject,
   renameVideoAiProject,
   requeueVideoAiProject,
   toProjectDto,
@@ -22,13 +21,6 @@ const ID = '3f1c2a9e-8f5b-4a3e-9d2a-1b2c3d4e5f60';
 
 beforeEach(() => {
   query.mockClear();
-});
-
-describe('cancelVideoAiProject', () => {
-  it('keeps the claim, so a retry can tell that a step is still running', async () => {
-    await cancelVideoAiProject(ID, 'user');
-    expect(query.mock.calls[0][0]).not.toContain('claim_at = NULL');
-  });
 });
 
 describe('requeueVideoAiProject', () => {
@@ -51,7 +43,7 @@ describe('requeueVideoAiProject', () => {
     expect(sql).toContain('attempts = 0');
     expect(sql).toContain('error = NULL');
     // The saved clips are a checkpoint, and a highlight child's selection.
-    expect(sql).not.toContain('analysis =');
+    expect(sql.match(/analysis = [^,\n]*/g)).toEqual(["analysis = analysis - 'skipped'"]);
     expect(params?.slice(0, 4)).toEqual([ID, 'user', 100, '2026-12-26']);
   });
 });
@@ -92,7 +84,13 @@ describe('toProjectDto omitted sentences', () => {
     versions: [
       {
         version: 1,
-        edl: null,
+        edl: {
+          version: 1,
+          format: '9:16',
+          segments: [{ unitId: 'c1.s1' }],
+          captions: { enabled: true },
+          overlays: [],
+        },
         summary: 'Erster Schnitt',
         omitted: { 'c1.s2': 'durch s1 ersetzt' },
         rationale: 'c1.s1 (s2) trägt die Aussage.',

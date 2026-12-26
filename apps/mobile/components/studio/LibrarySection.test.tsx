@@ -1,4 +1,4 @@
-import { type MediathekItem } from '@gruenerator/contracts';
+import { type EditableMediathekItem } from '@gruenerator/shared/media-library';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -50,7 +50,7 @@ const design = {
   date: '2026-12-01T10:00:00Z',
   href: '/studio/canvas/c1',
   format: 'story-portrait',
-} as unknown as MediathekItem;
+} as unknown as EditableMediathekItem;
 const upload = {
   kind: 'media',
   id: 'm1',
@@ -58,9 +58,9 @@ const upload = {
   createdAt: '2026-12-01T10:00:00Z',
   shareToken: 'tok',
   mediaType: 'image',
-} as unknown as MediathekItem;
+} as unknown as EditableMediathekItem;
 
-function library(items: MediathekItem[], overrides: Partial<Library> = {}): Library {
+function library(items: EditableMediathekItem[], overrides: Partial<Library> = {}): Library {
   return {
     items,
     hasMore: false,
@@ -151,7 +151,7 @@ describe('LibrarySection', () => {
   it('opens on two rows and shows the rest on „Mehr anzeigen"', async () => {
     const designs = Array.from(
       { length: 12 },
-      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as MediathekItem
+      (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as EditableMediathekItem
     );
     mockUseMediathek.mockReturnValue(library(designs));
     await render(<LibrarySection search="" />);

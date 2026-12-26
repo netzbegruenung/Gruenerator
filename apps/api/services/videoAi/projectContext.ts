@@ -4,13 +4,20 @@
  * context. Deterministic from the stored analysis, so a correction round sees
  * exactly the units the first cut saw.
  */
-import { type VideoAiBrief } from '@gruenerator/contracts';
+import { type VideoAiBrief, type VideoAiEdl } from '@gruenerator/contracts';
 
 import { type CutInput } from './decideCut.js';
 import { type DesignInput } from './decideDesign.js';
 import { clipSummary, framingFor, hasBurnedInCaptions } from './framing.js';
-import { clipUnits, type StoredVideoAiAnalysis, type StoredVideoAiInput } from './projectTypes.js';
+import {
+  clipUnits,
+  type StoredVideoAiAnalysis,
+  type StoredVideoAiInput,
+  type StoredVideoAiThemes,
+} from './projectTypes.js';
 import { findTakeGroups } from './takeGroups.js';
+import { reelScope, type ReelScope } from './themes/reelScope.js';
+import { buildTimeline } from './timeline.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
 import { type ValidationContext } from './validateEdl.js';
 
@@ -18,6 +25,7 @@ export interface ProjectBasics {
   locale: 'de-DE' | 'de-AT';
   brief: VideoAiBrief;
   inputs: readonly StoredVideoAiInput[];
+  themes?: StoredVideoAiThemes | null;
 }
 
 export interface PlanContext {
@@ -27,17 +35,28 @@ export interface PlanContext {
   designBase: Omit<DesignInput, 'cut'>;
 }
 
-export function planContext(row: ProjectBasics, analysis: StoredVideoAiAnalysis): PlanContext {
+/**
+ * `scope` = what of the material counts: by default the topics of this reel.
+ * Null = everything, for what the person does by hand and for playing it.
+ */
+export function planContext(
+  row: ProjectBasics,
+  analysis: StoredVideoAiAnalysis,
+  scope: ReelScope | null = reelScope(row.themes)
+): PlanContext {
+  const clips = analysis.clips.filter((c) => scope === null || scope.clips.has(c.clipId));
   const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
-  const footage = analysis.clips.filter((c) => c.role === 'footage');
-  const ordered = footage.flatMap((c) => clipUnits(c));
+  const footage = clips.filter((c) => c.role === 'footage');
+  const ordered = footage
+    .flatMap((c) => clipUnits(c))
+    .filter((u) => scope === null || scope.units.has(u.id));
   const units = new Map(ordered.map((u) => [u.id, u]));
   const cellsByClip = new Map(analysis.clips.map((c) => [c.clipId, c.cells]));
   const assets = analysis.assets.map((a) => ({ id: a.id, kind: a.kind }));
   const brief = {
     topic: row.brief.topic ?? null,
     format: row.brief.format,
-    target: row.brief.target ?? null,
+    target: feasibleTarget(row.brief.target ?? null, ordered),
     hints: row.brief.hints ?? null,
     locale: row.locale,
   };
@@ -46,7 +65,7 @@ export function planContext(row: ProjectBasics, analysis: StoredVideoAiAnalysis)
     ordered,
     cutInput: {
       brief,
-      clips: analysis.clips.map((c) => ({
+      clips: clips.map((c) => ({
         id: c.clipId,
         role: c.role,
         duration: c.duration,
@@ -65,7 +84,7 @@ export function planContext(row: ProjectBasics, analysis: StoredVideoAiAnalysis)
           : null,
       },
       units,
-      clips: analysis.clips.map((c) => ({
+      clips: clips.map((c) => ({
         id: c.clipId,
         role: c.role,
         duration: c.duration,
@@ -79,6 +98,33 @@ export function planContext(row: ProjectBasics, analysis: StoredVideoAiAnalysis)
       burnedInCaptions: hasBurnedInCaptions(footage.flatMap((c) => c.cells)),
     },
   };
+}
+
+/**
+ * A wanted length the material cannot fill would fail every cut and end in the
+ * fallback plan: then only the upper bound counts.
+ */
+function feasibleTarget(
+  target: VideoAiBrief['target'] | null,
+  units: readonly TranscriptUnit[]
+): { minSeconds: number; maxSeconds: number } | null {
+  if (!target) return null;
+  const spoken = units.reduce((sum, u) => sum + (u.end - u.start), 0);
+  return spoken * 0.7 >= target.minSeconds
+    ? target
+    : { minSeconds: Math.min(5, spoken * 0.5), maxSeconds: target.maxSeconds };
+}
+
+export function cutSeconds(
+  edl: VideoAiEdl,
+  units: ReadonlyMap<string, TranscriptUnit>,
+  analysis: StoredVideoAiAnalysis
+): number {
+  return buildTimeline({
+    unitIds: edl.segments.map((s) => s.unitId),
+    units,
+    clipDurations: new Map(analysis.clips.map((c) => [c.clipId, c.duration])),
+  }).duration;
 }
 
 /** The same checks as the first cut; `target: null` lets the person decide the length. */

@@ -81,7 +81,7 @@ function SiteCover({ site, locale }: { site: SiteSummary; locale: SupportedLocal
 }
 
 /**
- * One site on `/sites`, shaped like the Projekte `TileCard`: one tab stop for the whole card
+ * One site in the Workplace library, shaped like the Projekte `TileCard`: one tab stop for the whole card
  * (opens the editor), the "…" menu stays its own control. The menu carries what needs no open
  * draft, by role; publishing stays in the editor, where its checks can point at the field.
  * Renaming writes the draft and the listed title; a copy starts as a new, unpublished site.
