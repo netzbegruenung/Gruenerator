@@ -275,6 +275,10 @@ describe('the list', () => {
       '/reisekosten/ldk-bielefeld-abc123'
     );
     expect(screen.getByText(/5\.12\.2026 · .*€ · Entwurf/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /^Reisekosten\s*Experimentell$/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
     expect(await axe(container)).toHaveNoViolations();
     await user.click(await button(/Aktionen|Optionen|Mehr/));
     await user.click(await item(/Löschen|Papierkorb/));

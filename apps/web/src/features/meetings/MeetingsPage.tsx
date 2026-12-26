@@ -38,7 +38,7 @@ const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
   { href: RECORDINGS_PATH, label: 'Aufnahmen' },
   { href: POLLS_PATH, label: 'Terminumfragen' },
-  { href: EXPENSES_PATH, label: 'Reisekosten' },
+  { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
 const EMPTY: Record<string, string> = {
