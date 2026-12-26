@@ -720,6 +720,8 @@ export async function setupRoutes(app: Application): Promise<void> {
     ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
     authenticatedReadLimiter
   );
+  // Adding a calendar fetches an address of the person's choosing.
+  app.post('/api/calendar/subscriptions', standardMutationLimiter);
   mountCalendarContractRouter(app);
   // Terminumfragen. The shared routes come first: opening and answering works for
   // everybody with the link (guests too, if the poll allows it). Managing sits

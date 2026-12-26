@@ -1919,3 +1919,15 @@ ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS created_via TEXT DE
     CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
     CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
+
+-- zz_20261230_calendar_subscriptions.sql
+CREATE TABLE IF NOT EXISTS calendar_subscriptions (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id           UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    name              TEXT NOT NULL,
+    kind              TEXT NOT NULL CHECK (kind IN ('link', 'file')),
+    content_encrypted TEXT NOT NULL,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_subscriptions_user ON calendar_subscriptions (user_id);

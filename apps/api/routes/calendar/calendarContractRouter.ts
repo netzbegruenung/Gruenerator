@@ -6,6 +6,11 @@ import { calendarContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { loadCalendarView } from '../../services/calendar/calendarView.js';
+import {
+  removeSubscription,
+  renameSubscription,
+} from '../../services/calendar/ics/subscriptionRepository.js';
+import { addSubscription } from '../../services/calendar/ics/subscriptions.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -21,6 +26,9 @@ function userIdOf(req: Request): string {
   return user.id;
 }
 
+const DONE = { status: 200 as const, body: { success: true as const } };
+const NOT_FOUND = { status: 404 as const, body: { error: 'Kalender nicht gefunden' } };
+
 export const calendarContractRouter = s.router(calendarContract, {
   get: async ({ req, res, query }) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -33,6 +41,18 @@ export const calendarContractRouter = s.router(calendarContract, {
         external: true,
       }),
     };
+  },
+  subscriptions: {
+    create: async ({ req, body }) => {
+      const result = await addSubscription(userIdOf(req), body);
+      return 'error' in result
+        ? { status: result.status, body: { error: result.error } }
+        : { status: 201 as const, body: result };
+    },
+    rename: async ({ req, params, body }) =>
+      (await renameSubscription(userIdOf(req), params.id, body.name)) ? DONE : NOT_FOUND,
+    remove: async ({ req, params }) =>
+      (await removeSubscription(userIdOf(req), params.id)) ? DONE : NOT_FOUND,
   },
 });
 

@@ -60,6 +60,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
     },
+    kalender: { abos: [{ name: 'Verein', art: 'link' }] },
     ...overrides,
   };
 }
@@ -81,6 +82,7 @@ describe('buildExportZip', () => {
       'dokumente/index.json',
       'dokumente/satzung-doc00000.md',
       'erinnerungen.json',
+      'kalender.json',
       'geteilte-inhalte.json',
       'medien-liste.json',
       'meetings.json',

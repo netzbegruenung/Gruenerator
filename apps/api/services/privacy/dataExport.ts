@@ -13,6 +13,7 @@ import AdmZip from 'adm-zip';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import {
+  calendarSubscriptions,
   chatMessages,
   chatThreads,
   documents,
@@ -35,6 +36,7 @@ import {
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { notTrashed } from '../../database/trash.js';
 import { toIsoOrNull } from '../../utils/toIsoString.js';
+import { decryptCredential } from '../../utils/validation/encryption.js';
 import { memoryService } from '../memory/index.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
@@ -93,6 +95,8 @@ export interface ExportData {
   terminumfragen: { eigene: unknown[]; antworten: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
+  /** Added calendars. Imported files are included, addresses are secrets and are not. */
+  kalender: { abos: unknown[] };
 }
 
 function json(value: unknown): string {
@@ -119,6 +123,7 @@ function readme(data: ExportData): string {
     `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
     `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
+    `  kalender.json           Deine hinzugefügten Kalender, ohne die geheimen Adressen (${data.kalender.abos.length})`,
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -144,6 +149,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['meetings.json', json(data.meetings)],
     ['terminumfragen.json', json(data.terminumfragen)],
     ['reisekosten.json', json(data.reisekosten)],
+    ['kalender.json', json(data.kalender)],
   ];
   for (const chat of data.chats) {
     files.push([
@@ -430,6 +436,17 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(eq(schedulePollAnswers.user_id, userId))
     .orderBy(asc(schedulePollOptions.day), asc(schedulePollOptions.start_time));
 
+  const calendarRows = await db
+    .select({
+      name: calendarSubscriptions.name,
+      art: calendarSubscriptions.kind,
+      inhalt: calendarSubscriptions.content_encrypted,
+      created_at: calendarSubscriptions.created_at,
+    })
+    .from(calendarSubscriptions)
+    .where(eq(calendarSubscriptions.user_id, userId))
+    .orderBy(asc(calendarSubscriptions.created_at));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -477,6 +494,14 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         belege: r.belege,
         createdAt: toIsoOrNull(r.created_at),
         updatedAt: toIsoOrNull(r.updated_at),
+      })),
+    },
+    kalender: {
+      abos: calendarRows.map((r) => ({
+        name: r.name,
+        art: r.art,
+        ...(r.art === 'file' && { datei: decryptCredential(r.inhalt) }),
+        createdAt: toIsoOrNull(r.created_at),
       })),
     },
   };
