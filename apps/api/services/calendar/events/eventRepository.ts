@@ -16,7 +16,7 @@ import { buildGroupSlug } from '@gruenerator/shared/utils';
 import { type CalendarEventRow } from '../../../database/schema/calendarEvents.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { berlinInstant, daysBetween, shiftDay } from '../../briefing/time.js';
-import { isRowId, trashOwnedRow } from '../../trash/ownedRowTrash.js';
+import { isRowId } from '../../trash/ownedRowTrash.js';
 
 import { CalendarError } from './calendarError.js';
 import {
@@ -44,11 +44,16 @@ type Row = Pick<
   | 'first_day'
   | 'last_day'
 > &
-  EventOwnership & { group_name: string | null; slug_suffix: string | null };
+  EventOwnership & {
+    /** As stored; `project_id` is null once the author is out of the project. */
+    group_id: string | null;
+    group_name: string | null;
+    slug_suffix: string | null;
+  };
 
 // Days as text: pg would turn a DATE into an instant of the server's zone.
 const SELECT = `
-  SELECT e.id, e.user_id, e.calendar_id, e.title, e.location, e.description,
+  SELECT e.id, e.user_id, e.group_id, e.calendar_id, e.title, e.location, e.description,
          e.starts_at, e.ends_at, e.first_day::text AS first_day, e.last_day::text AS last_day,
          g.id AS project_id, g.name AS group_name, g.slug_suffix
     FROM calendar_events e
@@ -144,13 +149,50 @@ export async function createEvent(
     ...timeColumns(input.when),
   };
   const names = Object.keys(columns);
-  const [row] = await getPostgresInstance().query<{ id: string }>(
-    `INSERT INTO calendar_events (${names.join(', ')})
-     VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')})
-     RETURNING id`,
-    Object.values(columns)
+  const [row] = await unlessCalendarGone(
+    getPostgresInstance().query<{ id: string }>(
+      `INSERT INTO calendar_events (${names.join(', ')})
+       VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')})
+       RETURNING id`,
+      Object.values(columns)
+    )
   );
   return getEvent(userId, row.id);
+}
+
+/** The calendar was deleted after it was checked. */
+async function unlessCalendarGone<T>(write: Promise<T>): Promise<T> {
+  try {
+    return await write;
+  } catch (error) {
+    if (!(error as Error).message.includes('calendar_events_calendar_id_fkey')) throw error;
+    throw new CalendarError(404, 'Kalender nicht gefunden.');
+  }
+}
+
+/**
+ * Writes only while the appointment is still where it was checked and the person
+ * still reads it: else they might change what has become private meanwhile.
+ */
+async function writeRow(
+  userId: string,
+  row: Row,
+  columns: ReadonlyArray<readonly [string, unknown]>
+): Promise<void> {
+  const set = columns.map(([name], i) => `${name} = $${i + 4}`);
+  const written = await unlessCalendarGone(
+    getPostgresInstance().query(
+      `UPDATE calendar_events e
+          SET ${[...set, 'updated_at = now()'].join(', ')}
+        WHERE e.id = $1 AND e.deleted_at IS NULL AND e.group_id IS NOT DISTINCT FROM $2
+          AND ${readableEventsSql('$3')}
+        RETURNING e.id`,
+      [row.id, row.group_id, userId, ...columns.map(([, value]) => value)]
+    )
+  );
+  if (written.length > 0) return;
+  await readRow(userId, row.id);
+  throw new CalendarError(409, 'Der Termin wurde inzwischen verschoben. Bitte versuch es erneut.');
 }
 
 /** Who may move it where: origin is checked by `editableRow`, the target here. */
@@ -185,21 +227,13 @@ export async function updateEvent(
     ...(patch.when ? timeColumns(patch.when) : {}),
   }).filter(([, value]) => value !== undefined);
 
-  if (columns.length > 0) {
-    await getPostgresInstance().query(
-      `UPDATE calendar_events
-          SET ${columns.map(([name], i) => `${name} = $${i + 2}`).join(', ')}, updated_at = now()
-        WHERE id = $1 AND deleted_at IS NULL`,
-      [eventId, ...columns.map(([, value]) => value)]
-    );
-  }
+  if (columns.length > 0) await writeRow(userId, row, columns);
   return getEvent(userId, eventId);
 }
 
 export async function removeEvent(userId: string, eventId: string): Promise<void> {
   const row = await editableRow(userId, eventId);
-  // The Papierkorb step is owner-bound; the right to delete was answered above.
-  if ((await trashOwnedRow(CALENDAR_EVENT_TRASH, row.user_id, eventId)) !== 'ok') throw notFound();
+  await writeRow(userId, row, [['deleted_at', new Date()]]);
 }
 
 function entryOf(row: Row, editable: boolean): CalendarEntry {

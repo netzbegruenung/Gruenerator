@@ -207,6 +207,76 @@ describe.skipIf(!db.url)('appointments', () => {
   });
 });
 
+describe.skipIf(!db.url)('changes between the check and the write', () => {
+  const shared = () =>
+    createEvent(MEMBER, input('Sitzung', undefined, { kind: 'project', groupId: PROJECT }));
+  const stored = () =>
+    db.query<{ title: string; deleted_at: Date | null }>(
+      'SELECT title, deleted_at FROM calendar_events'
+    );
+  const takeHome = (id: string) => () =>
+    updateEvent(MEMBER, id, { place: { kind: 'own', calendarId: null } });
+
+  it('writes nothing once the author took the appointment out of the project', async () => {
+    const event = await shared();
+    db.before(/UPDATE calendar_events/, takeHome(event.id));
+    await expect(updateEvent(OWNER, event.id, { title: 'fremd' })).rejects.toMatchObject({
+      status: 404,
+    });
+
+    await db.query('UPDATE calendar_events SET group_id = $1', [PROJECT]);
+    db.before(/UPDATE calendar_events/, takeHome(event.id));
+    await expect(removeEvent(OWNER, event.id)).rejects.toMatchObject({ status: 404 });
+    expect(await stored()).toEqual([{ title: 'Sitzung', deleted_at: null }]);
+  });
+
+  it('writes nothing once the author left the project', async () => {
+    const event = await shared();
+    db.before(/UPDATE calendar_events/, () =>
+      db.query('UPDATE group_memberships SET is_active = FALSE WHERE user_id = $1', [MEMBER])
+    );
+    try {
+      await expect(updateEvent(OWNER, event.id, { title: 'fremd' })).rejects.toMatchObject({
+        status: 404,
+      });
+    } finally {
+      await join(db, MEMBER, PROJECT);
+    }
+    expect(await stored()).toEqual([{ title: 'Sitzung', deleted_at: null }]);
+  });
+
+  it('says so when the appointment moved under its author', async () => {
+    const event = await shared();
+    db.before(/UPDATE calendar_events/, takeHome(event.id));
+    await expect(updateEvent(MEMBER, event.id, { title: 'neu' })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+
+  it('answers a calendar deleted meanwhile like an unknown one', async () => {
+    const gone = async () => {
+      const calendar = await createCalendar(OWNER, { name: 'K', color: 'red' });
+      return {
+        place: { kind: 'own' as const, calendarId: calendar.id },
+        drop: () => deleteCalendar(OWNER, calendar.id),
+      };
+    };
+
+    const first = await gone();
+    db.before(/INSERT INTO calendar_events/, first.drop);
+    await expect(createEvent(OWNER, input('x', undefined, first.place))).rejects.toMatchObject({
+      status: 404,
+    });
+
+    const event = await createEvent(OWNER, input('x'));
+    const second = await gone();
+    db.before(/UPDATE calendar_events/, second.drop);
+    await expect(updateEvent(OWNER, event.id, { place: second.place })).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+});
+
 describe.skipIf(!db.url)('own calendars', () => {
   it('lists, renames and keeps them to their owner', async () => {
     const calendar = await createCalendar(OWNER, { name: 'Partei', color: 'green' });

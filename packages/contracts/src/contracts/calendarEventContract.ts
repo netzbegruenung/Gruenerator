@@ -23,6 +23,7 @@ const refused = {
   400: calendarErrorSchema,
   403: calendarErrorSchema,
   404: calendarErrorSchema,
+  409: calendarErrorSchema,
 };
 
 export const calendarEventsContract = c.router({
