@@ -44,4 +44,13 @@ describe('calendarToIcs', () => {
       expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
     }
   });
+
+  it('lets no control character of an id or a path start a line', () => {
+    const ics = write(
+      entry({ id: 'card:1:x\r\nATTACH:a', path: '/boards/1?card=x\r\nATTACH:b\u0000' })
+    );
+    expect(ics).not.toMatch(/^ATTACH/m);
+    expect(ics).toContain('UID:card:1:xATTACH:a@gruenerator\r\n');
+    expect(ics).toContain('URL:https://gruenerator.eu/boards/1?card=xATTACH:b\r\n');
+  });
 });

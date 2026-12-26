@@ -12,6 +12,7 @@ const repo = vi.hoisted(() => ({
   getFeed: vi.fn(),
   upsertFeed: vi.fn(),
   deleteFeed: vi.fn(),
+  getProjectName: vi.fn(),
 }));
 const project = vi.hoisted(() => ({ isInProject: vi.fn(), loadProjectCalendarView: vi.fn() }));
 const resolveGroupId = vi.hoisted(() => vi.fn());
@@ -84,6 +85,7 @@ beforeEach(() => {
   project.loadProjectCalendarView.mockResolvedValue(view());
   resolveGroupId.mockImplementation(async (ref: string) => (ref === 'weg' ? null : 'g1'));
   loadCalendarView.mockResolvedValue(view());
+  repo.getProjectName.mockResolvedValue('Fraktion');
 });
 
 describe('GET /api/calendar/feed/<token>.ics', () => {
@@ -152,6 +154,24 @@ describe('GET /api/calendar/feed/<token>.ics', () => {
     expect((await get('?calendar=mine')).status).toBe(418);
     expect((await get('/%zz')).status).toBe(404);
     expect((await call(`/${TOKEN}.ics`, 'POST')).status).toBe(404);
+  });
+});
+
+describe('the written calendar', () => {
+  it('is named after what it holds, a project name escaped', async () => {
+    expect((await get()).text).toContain('X-WR-CALNAME:Grünerator: Mein Kalender\r\n');
+    repo.findFeedByHash.mockResolvedValue(feed({ group_id: 'g1' }));
+    repo.getProjectName.mockResolvedValue('Rat, Kreis\r\nATTACH:x');
+    const { text } = await get();
+    expect(text).toContain('X-WR-CALNAME:Grünerator: Rat\\, Kreis\\nATTACH:x\r\n');
+    expect(text).not.toMatch(/^ATTACH/m);
+  });
+
+  it('leaves recordings out of the file unless they are asked for', async () => {
+    const file = await buildCalendarFile('u1', 'mine');
+    expect(file).toHaveProperty('ics', expect.not.stringContaining('Aufnahme'));
+    const all = await buildCalendarFile('u1', 'mine', ['recording', 'poll']);
+    expect(all).toHaveProperty('ics', expect.stringContaining('Aufnahme'));
   });
 });
 

@@ -21,10 +21,18 @@ import { profileMayUseMeetings } from '../../meetings/adminOnlyGate.js';
 import { loadCalendarView } from '../calendarView.js';
 import { isInProject, loadProjectCalendarView } from '../projectCalendarView.js';
 
-import { deleteFeed, findFeedByHash, getFeed, upsertFeed } from './feedRepository.js';
+import {
+  deleteFeed,
+  findFeedByHash,
+  getFeed,
+  getProjectName,
+  upsertFeed,
+} from './feedRepository.js';
 
 const DAYS_BACK = 90;
 const DAYS_AHEAD = 365;
+// Like the feed, a download holds no recordings unless they are asked for.
+const FILE_SOURCES: readonly CalendarFeedSource[] = ['poll', 'card'];
 
 const NOT_FOUND = { status: 404 as const, error: 'Kalender nicht gefunden' };
 const INCOMPLETE = {
@@ -62,11 +70,12 @@ async function render(
       : await loadProjectCalendarView({ ...range, groupId });
   if (!view) return NOT_FOUND;
   if (sources.some((source) => view.unavailable.includes(source))) return INCOMPLETE;
+  const project = groupId === null ? null : await getProjectName(groupId);
   const wanted = new Set<string>(sources);
   return {
     ics: calendarToIcs(
       {
-        name: 'Grünerator',
+        name: `Grünerator: ${groupId === null ? 'Mein Kalender' : (project ?? 'Projekt')}`,
         entries: view.entries.filter((entry) => wanted.has(entry.source)),
         origin: baseUrl(env.WEB_BASE_URL ?? env.BASE_URL),
       },
@@ -78,7 +87,7 @@ async function render(
 export async function buildCalendarFile(
   userId: string,
   calendar: string,
-  sources: readonly CalendarFeedSource[] = calendarFeedSourceSchema.options,
+  sources: readonly CalendarFeedSource[] = FILE_SOURCES,
   now = new Date()
 ) {
   const groupId = await groupIdOf(calendar);

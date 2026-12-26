@@ -4,6 +4,7 @@ const listSubscriptions = vi.hoisted(() => vi.fn());
 const insertSubscription = vi.hoisted(() => vi.fn());
 const fetchIcs = vi.hoisted(() => vi.fn());
 const redis = vi.hoisted(() => new Map<string, string>());
+const parsing = vi.hoisted(() => ({ before: vi.fn() }));
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
 vi.mock('./subscriptionRepository.js', () => ({
@@ -11,6 +12,15 @@ vi.mock('./subscriptionRepository.js', () => ({
   insertSubscription,
   cacheKey: (id: string) => id,
 }));
+vi.mock('./parseIcs.js', async (original) => {
+  const real = await original<typeof import('./parseIcs.js')>();
+  return {
+    parseIcs: (...args: Parameters<typeof real.parseIcs>) => {
+      parsing.before();
+      return real.parseIcs(...args);
+    },
+  };
+});
 vi.mock('./fetchIcs.js', async (original) => ({
   ...(await original<object>()),
   fetchIcs,
@@ -94,6 +104,47 @@ describe('loadSubscriptions', () => {
   });
 });
 
+describe('the cost of reading', () => {
+  it('parses a calendar once per content and range, never for another subscription', async () => {
+    listSubscriptions.mockResolvedValue([stored('p1', 'file', ICS)]);
+    const first = await loadSubscriptions('u1', from, to);
+    expect(await loadSubscriptions('u1', from, to)).toEqual(first);
+    expect(parsing.before).toHaveBeenCalledTimes(1);
+
+    await loadSubscriptions('u1', from, new Date('2027-01-25T00:00:00Z'));
+    expect(parsing.before).toHaveBeenCalledTimes(2);
+    listSubscriptions.mockResolvedValue([stored('p1', 'file', ICS.replace('Sitzung', 'Neu'))]);
+    expect((await loadSubscriptions('u1', from, to)).entries[0]?.title).toBe('Neu');
+    listSubscriptions.mockResolvedValue([stored('p2', 'file', ICS)]);
+    expect((await loadSubscriptions('u2', from, to)).entries[0]?.calendarId).toBe('p2');
+    expect(parsing.before).toHaveBeenCalledTimes(4);
+  });
+
+  it('lets other work run between two files', async () => {
+    const order: string[] = [];
+    parsing.before.mockImplementation(() => {
+      order.push('parse');
+      setImmediate(() => order.push('other'));
+    });
+    listSubscriptions.mockResolvedValue([stored('y1', 'file', ICS), stored('y2', 'file', ICS)]);
+    await loadSubscriptions('u1', from, to);
+    expect(order.slice(0, 3)).toEqual(['parse', 'other', 'parse']);
+    parsing.before.mockReset();
+  });
+
+  it('starts every link at once, so slow ones delay nobody', async () => {
+    const ids = Array.from({ length: 12 }, (_, i) => `s${i}`);
+    listSubscriptions.mockResolvedValue(ids.map((id) => stored(id, 'link', `${URL}?${id}`)));
+    const release: (() => void)[] = [];
+    fetchIcs.mockImplementation(() => new Promise((resolve) => release.push(() => resolve(ICS))));
+    const loading = loadSubscriptions('u1', from, to);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(fetchIcs).toHaveBeenCalledTimes(12);
+    release.forEach((done) => done());
+    expect((await loading).entries).toHaveLength(12);
+  });
+});
+
 describe('addSubscription', () => {
   it('keeps the https form of a link and never returns it', async () => {
     const result = await addSubscription('u1', {
@@ -115,6 +166,14 @@ describe('addSubscription', () => {
     [{ kind: 'file', name: 'x', content: 'ä'.repeat(1_100_000) }],
   ] as const)('refuses what it cannot read (%#)', async (input) => {
     expect(await addSubscription('u1', input)).toMatchObject({ status: 400 });
+    expect(insertSubscription).not.toHaveBeenCalled();
+  });
+
+  it('refuses a link that answers with nothing', async () => {
+    fetchIcs.mockResolvedValue('');
+    expect(await addSubscription('u1', { kind: 'link', name: 'x', url: URL })).toMatchObject({
+      status: 400,
+    });
     expect(insertSubscription).not.toHaveBeenCalled();
   });
 

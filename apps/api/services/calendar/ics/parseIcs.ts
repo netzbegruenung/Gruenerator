@@ -23,7 +23,7 @@ export interface IcsEntry {
 
 export interface ParsedIcs {
   entries: IcsEntry[];
-  /** False when a limit was reached or a series could not be read. */
+  /** False when a limit was reached or a series or time zone could not be read. */
   complete: boolean;
 }
 
@@ -32,6 +32,8 @@ const MAX_ENTRIES = 2_000;
 const MAX_SERIES_STEPS = 20_000;
 const MAX_STEPS = 200_000;
 const MAX_TEXT = 300;
+const MAX_ZONES = 1_000;
+const MAX_ZONE_NAME = 64;
 const BUDGET_MS = 1_000;
 const HOME_ZONE = 'Europe/Berlin';
 const DAY_MS = 86_400_000;
@@ -41,7 +43,10 @@ type Range = { from: Date; to: Date };
 const formatters = new Map<string, Intl.DateTimeFormat | null>();
 
 /** Null for a name `Intl` does not know, such as „W. Europe Standard Time“. */
-function formatter(zone: string): Intl.DateTimeFormat | null {
+function formatter(name: string): Intl.DateTimeFormat | null {
+  if (name.length > MAX_ZONE_NAME) return null;
+  // `Intl` ignores case, so one entry serves every spelling.
+  const zone = name.toLowerCase();
   const cached = formatters.get(zone);
   if (cached !== undefined) return cached;
   let created: Intl.DateTimeFormat | null = null;
@@ -59,8 +64,9 @@ function formatter(zone: string): Intl.DateTimeFormat | null {
   } catch {
     created = null;
   }
-  // The names come from the file; keep only the real ones, of which there are few.
-  if (created) formatters.set(zone, created);
+  // The names come from the file: drop the oldest instead of growing without end.
+  if (formatters.size >= MAX_ZONES) formatters.delete(formatters.keys().next().value!);
+  formatters.set(zone, created);
   return created;
 }
 
@@ -80,8 +86,8 @@ function offsetAt(instant: number, format: Intl.DateTimeFormat): number {
 
 /**
  * The instant of an `ical.js` time. A known `TZID` is resolved with `Intl`, an
- * unknown one with the file's own VTIMEZONE; without either it is Berlin, never
- * the zone of the server.
+ * unknown one with the file's own VTIMEZONE; without either the time is NaN,
+ * never a guess. A time without any `TZID` is Berlin, never the zone of the server.
  */
 function instantOf(time: ICAL.Time, tzid: string | null): number {
   const wall = Date.UTC(time.year, time.month - 1, time.day, time.hour, time.minute, time.second);
@@ -90,6 +96,7 @@ function instantOf(time: ICAL.Time, tzid: string | null): number {
   let format = tzid ? formatter(tzid) : null;
   if (!format) {
     if (zone && zone !== 'floating') return time.toUnixTime() * 1000;
+    if (tzid) return Number.NaN;
     format = formatter(HOME_ZONE)!;
   }
   const first = wall - offsetAt(wall, format);
@@ -115,7 +122,8 @@ interface Event {
   cancelled: boolean;
 }
 
-function readEvent(component: ICAL.Component, index: number): Event | null {
+/** 'unreadable' when a time of it lies in a zone nobody describes. */
+function readEvent(component: ICAL.Component, index: number): Event | 'unreadable' | null {
   const start = component.getFirstPropertyValue('dtstart');
   if (!(start instanceof ICAL.Time)) return null;
   const tzid = tzidOf(component, 'dtstart');
@@ -129,6 +137,7 @@ function readEvent(component: ICAL.Component, index: number): Event | null {
   } else if (duration instanceof ICAL.Duration) {
     length = start.isDate ? Math.round(duration.toSeconds() / 86_400) : duration.toSeconds() * 1000;
   }
+  if (!start.isDate && Number.isNaN(instantOf(start, tzid) + length)) return 'unreadable';
   const summary = component.getFirstPropertyValue('summary');
   const uid = component.getFirstPropertyValue('uid');
   return {
@@ -148,16 +157,18 @@ function instants(component: ICAL.Component, name: string): number[] {
   return component.getAllProperties(name).flatMap((property) => {
     const value = property.getParameter('tzid');
     const tzid = typeof value === 'string' ? value : null;
-    return property
-      .getValues()
-      .flatMap((time: unknown) => (time instanceof ICAL.Time ? [instantOf(time, tzid)] : []));
+    return property.getValues().flatMap((value: unknown) => {
+      const time = value instanceof ICAL.Period ? value.start : value;
+      return time instanceof ICAL.Time ? [instantOf(time, tzid)] : [];
+    });
   });
 }
 
 function collect(text: string, range: Range, out: IcsEntry[], state: { complete: boolean }) {
   const jcal = ICAL.parse(text) as unknown[];
-  // Several calendars in one file come as a list of them.
+  // Several calendars in one file come as a list of them; an empty text as none.
   const calendars = typeof jcal[0] === 'string' ? [jcal] : jcal;
+  if (calendars.length === 0) throw new Error('not a calendar');
   const events: Event[] = [];
   for (const calendar of calendars) {
     const root = new ICAL.Component(calendar as unknown[]);
@@ -168,7 +179,8 @@ function collect(text: string, range: Range, out: IcsEntry[], state: { complete:
         break;
       }
       const event = readEvent(component, events.length);
-      if (event) events.push(event);
+      if (event === 'unreadable') state.complete = false;
+      else if (event) events.push(event);
     }
   }
 
@@ -176,7 +188,7 @@ function collect(text: string, range: Range, out: IcsEntry[], state: { complete:
   const [from, to] = [range.from.getTime(), range.to.getTime()];
 
   /** Puts one occurrence into the list if it reaches into the range. */
-  const add = (event: Event, time: ICAL.Time): boolean => {
+  const add = (event: Event, time: ICAL.Time, tzid = event.tzid): boolean => {
     let start: string;
     let end: string;
     if (time.isDate) {
@@ -184,7 +196,11 @@ function collect(text: string, range: Range, out: IcsEntry[], state: { complete:
       end = shiftDay(start, event.length);
       if (end <= fromDay || start >= toDay) return true;
     } else {
-      const begin = instantOf(time, event.tzid);
+      const begin = instantOf(time, tzid);
+      if (Number.isNaN(begin)) {
+        state.complete = false;
+        return true;
+      }
       const finish = begin + event.length;
       if (begin >= to || (finish <= from && begin < from)) return true;
       start = new Date(begin).toISOString();
@@ -204,6 +220,7 @@ function collect(text: string, range: Range, out: IcsEntry[], state: { complete:
     const moved = instants(event.component, 'recurrence-id');
     if (moved.length === 0) continue;
     const set = replaced.get(event.uid) ?? new Set();
+    if (moved.some(Number.isNaN)) state.complete = false;
     moved.forEach((instant) => set.add(instant));
     replaced.set(event.uid, set);
   }
@@ -219,6 +236,37 @@ function collect(text: string, range: Range, out: IcsEntry[], state: { complete:
       continue;
     }
     if (event.cancelled) continue;
+    if (instants(component, 'exdate').some(Number.isNaN)) state.complete = false;
+    // `RecurExpansion` drops the first date of a series without a rule, and its
+    // dates need no expanding: DTSTART and every RDATE, each in its own zone.
+    if (!component.hasProperty('rrule')) {
+      const excluded = new Set([
+        ...instants(component, 'exdate'),
+        ...(replaced.get(event.uid) ?? []),
+      ]);
+      const dates: [ICAL.Time, string | null][] = [[event.start, event.tzid]];
+      for (const property of component.getAllProperties('rdate')) {
+        const zone = property.getParameter('tzid');
+        for (const value of property.getValues() as unknown[]) {
+          const time = value instanceof ICAL.Period ? value.start : value;
+          if (time instanceof ICAL.Time) {
+            dates.push([time, typeof zone === 'string' ? zone : null]);
+          }
+        }
+      }
+      for (const [time, tzid] of dates) {
+        if (steps >= MAX_STEPS) {
+          state.complete = false;
+          break;
+        }
+        steps++;
+        const instant = instantOf(time, tzid);
+        if (excluded.has(instant) && !Number.isNaN(instant)) continue;
+        excluded.add(instant);
+        if (!add(event, time, tzid)) return;
+      }
+      continue;
+    }
     const skipped = new Set([...instants(component, 'exdate'), ...(replaced.get(event.uid) ?? [])]);
     // Past this, no occurrence can reach the range any more.
     const last = to + DAY_MS;

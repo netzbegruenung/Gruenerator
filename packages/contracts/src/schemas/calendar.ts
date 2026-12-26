@@ -72,7 +72,7 @@ export const calendarFeedCreateSchema = z.object({
 });
 export const calendarFileQuerySchema = z.object({
   calendar: calendarRefSchema,
-  /** Comma separated; without it the file holds every kind. */
+  /** Comma separated; without it the file holds no recordings, like the feed. */
   sources: z
     .string()
     .transform((value) => value.split(','))

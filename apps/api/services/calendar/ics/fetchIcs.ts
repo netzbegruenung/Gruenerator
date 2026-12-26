@@ -21,10 +21,9 @@ export function calendarAddress(link: string): string | null {
   return URL.canParse(url) && new URL(url).protocol === 'https:' ? url : null;
 }
 
-export async function fetchIcs(link: string, signal?: AbortSignal): Promise<string> {
+export async function fetchIcs(link: string): Promise<string> {
   const url = calendarAddress(link);
   if (!url) throw new IcsFetchError('Nur Adressen mit https:// oder webcal://');
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
   try {
     // GlitchTip records every outgoing request with its full address otherwise.
     const response = await Sentry.suppressTracing(() =>
@@ -32,7 +31,7 @@ export async function fetchIcs(link: string, signal?: AbortSignal): Promise<stri
         url,
         {
           headers: { accept: 'text/calendar' },
-          signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
         },
         // Holds for every redirect too.
         { allowedProtocols: ['https:'] }

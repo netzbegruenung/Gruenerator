@@ -24,6 +24,11 @@ function fold(line: string): string {
   return out;
 }
 
+// A line break inside a value would start a property of its own. Text is escaped
+// before this; ids and links are free text that is not.
+// eslint-disable-next-line no-control-regex
+const CONTROL_CHARS = /[\u0000-\u0008\u000a-\u001f\u007f]/g;
+
 /** The lines between the header and the end, as a whole file. */
 export function icsFile(lines: readonly string[]): string {
   const all = [
@@ -33,7 +38,7 @@ export function icsFile(lines: readonly string[]): string {
     ...lines,
     'END:VCALENDAR',
   ];
-  return `${all.map(fold).join('\r\n')}\r\n`;
+  return `${all.map((line) => fold(line.replace(CONTROL_CHARS, ''))).join('\r\n')}\r\n`;
 }
 
 /** `20270112T170000Z` */

@@ -2,6 +2,7 @@
  * The calendars of other services that a person added: by link or as a file.
  * Their entries are content of others and only ever shown to that person.
  */
+import { createHash } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import {
@@ -17,7 +18,7 @@ import { redisClient } from '../../../utils/redis/index.js';
 import { decryptCredential, encryptCredential } from '../../../utils/validation/encryption.js';
 
 import { calendarAddress, fetchIcs, IcsFetchError } from './fetchIcs.js';
-import { parseIcs } from './parseIcs.js';
+import { type ParsedIcs, parseIcs } from './parseIcs.js';
 import {
   cacheKey,
   insertSubscription,
@@ -28,12 +29,33 @@ import {
 const log = createLogger('calendarSubscriptions');
 
 const CACHE_SECONDS = 15 * 60;
-/** Below the time the calendar gives this source, so one slow link fails alone. */
-const FETCH_DEADLINE_MS = 12_000;
-const PARALLEL_FETCHES = 5;
 /** Parsing blocks the process: for all calendars of one request together. */
 const PARSE_BUDGET_MS = 3_000;
 const PARSE_FILE_MS = 1_000;
+/** Across everybody, oldest out first: an entry is a few hundred bytes. */
+const PARSED_ENTRIES_KEPT = 50_000;
+
+/**
+ * What reading a file gave, so the next view does not block the process again.
+ * A subscription belongs to one person, so no result is ever shared.
+ */
+const parsedFiles = new Map<string, ParsedIcs>();
+let keptEntries = 0;
+
+/** An empty result counts too, or the keys would grow without end. */
+const weight = (parsed: ParsedIcs) => parsed.entries.length + 1;
+
+function keep(key: string, parsed: ParsedIcs): void {
+  const replaced = parsedFiles.get(key);
+  if (replaced) keptEntries -= weight(replaced);
+  parsedFiles.set(key, parsed);
+  keptEntries += weight(parsed);
+  for (const [oldest, old] of parsedFiles) {
+    if (keptEntries <= PARSED_ENTRIES_KEPT) break;
+    parsedFiles.delete(oldest);
+    keptEntries -= weight(old);
+  }
+}
 
 async function cached(id: string): Promise<string | null> {
   try {
@@ -54,12 +76,12 @@ async function remember(id: string, text: string): Promise<void> {
   }
 }
 
-async function textOf(subscription: StoredSubscription, deadline: AbortSignal): Promise<string> {
+async function textOf(subscription: StoredSubscription): Promise<string> {
   const { id, kind } = subscription;
   if (kind === 'file') return decryptCredential(subscription.content_encrypted);
   const hit = await cached(id);
   if (hit !== null) return hit;
-  const text = await fetchIcs(decryptCredential(subscription.content_encrypted), deadline);
+  const text = await fetchIcs(decryptCredential(subscription.content_encrypted));
   await remember(id, text);
   return text;
 }
@@ -70,51 +92,69 @@ export async function loadSubscriptions(
   to: Date
 ): Promise<{ entries: CalendarEntry[]; subscriptions: CalendarSubscription[] }> {
   const stored = await listSubscriptions(userId);
-  const deadline = AbortSignal.timeout(FETCH_DEADLINE_MS);
-  const texts: (string | null)[] = [];
-  for (let i = 0; i < stored.length; i += PARALLEL_FETCHES) {
-    texts.push(
-      ...(await Promise.all(
-        stored.slice(i, i + PARALLEL_FETCHES).map((subscription) =>
-          textOf(subscription, deadline).catch((error: unknown) => {
-            log.warn('calendar subscription not readable', {
-              subscriptionId: subscription.id,
-              // Only our own messages are known to be free of the address.
-              ...(error instanceof IcsFetchError && { error: error.message }),
-            });
-            return null;
-          })
-        )
-      ))
-    );
-  }
+  // All at once, at most CALENDAR_MAX_SUBSCRIPTIONS: each link has its own time
+  // limit, so a slow one never makes another look unavailable.
+  const texts = await Promise.all(
+    stored.map((subscription) =>
+      textOf(subscription).catch((error: unknown) => {
+        log.warn('calendar subscription not readable', {
+          subscriptionId: subscription.id,
+          // Only our own messages are known to be free of the address.
+          ...(error instanceof IcsFetchError && { error: error.message }),
+        });
+        return null;
+      })
+    )
+  );
 
   const entries: CalendarEntry[] = [];
+  const subscriptions: CalendarSubscription[] = [];
   let budget = PARSE_BUDGET_MS;
-  const subscriptions = stored.map(({ id, name, kind }, index): CalendarSubscription => {
-    const text = texts[index];
+  for (const [index, { id, name, kind }] of stored.entries()) {
+    const text = texts[index]!;
     const view = { id, name, kind };
-    if (text === null) return { ...view, status: 'unavailable' };
-    if (budget <= 0) return { ...view, status: 'incomplete' };
-    const started = Date.now();
-    try {
-      const parsed = parseIcs(text, { from, to }, Math.min(budget, PARSE_FILE_MS));
-      entries.push(
-        ...parsed.entries.map(({ key, ...entry }) => ({
-          id: `subscription:${id}:${key}`,
-          source: 'subscription' as const,
-          ...entry,
-          path: null,
-          calendarId: id,
-        }))
-      );
-      return { ...view, status: parsed.complete ? 'ok' : 'incomplete' };
-    } catch {
-      return { ...view, status: 'unavailable' };
-    } finally {
-      budget -= Date.now() - started;
+    if (text === null) {
+      subscriptions.push({ ...view, status: 'unavailable' });
+      continue;
     }
-  });
+    const key = [
+      id,
+      from.getTime(),
+      to.getTime(),
+      createHash('sha256').update(text).digest('base64'),
+    ].join(':');
+    let parsed = parsedFiles.get(key);
+    if (!parsed) {
+      if (budget <= 0) {
+        subscriptions.push({ ...view, status: 'incomplete' });
+        continue;
+      }
+      // Parsing is synchronous: let waiting requests in between two files.
+      await new Promise((resolve) => setImmediate(resolve));
+      const allowed = Math.min(budget, PARSE_FILE_MS);
+      const started = Date.now();
+      try {
+        parsed = parseIcs(text, { from, to }, allowed);
+      } catch {
+        subscriptions.push({ ...view, status: 'unavailable' });
+        continue;
+      } finally {
+        budget -= Date.now() - started;
+      }
+      // A file cut short by what others used up gets its full time next time.
+      if (parsed.complete || allowed === PARSE_FILE_MS) keep(key, parsed);
+    }
+    entries.push(
+      ...parsed.entries.map(({ key: entryKey, ...entry }) => ({
+        id: `subscription:${id}:${entryKey}`,
+        source: 'subscription' as const,
+        ...entry,
+        path: null,
+        calendarId: id,
+      }))
+    );
+    subscriptions.push({ ...view, status: parsed.complete ? 'ok' : 'incomplete' });
+  }
   return { entries, subscriptions };
 }
 

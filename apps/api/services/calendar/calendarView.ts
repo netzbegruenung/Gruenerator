@@ -88,7 +88,7 @@ export function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry
     allDay: true,
     start: card.dueDate,
     end: shiftDay(card.dueDate, 1),
-    path: `/boards/${card.boardId}?card=${card.cardId}`,
+    path: `/boards/${card.boardId}?card=${encodeURIComponent(card.cardId)}`,
     calendarId: null,
   };
 }

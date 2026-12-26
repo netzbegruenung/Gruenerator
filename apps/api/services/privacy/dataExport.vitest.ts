@@ -5,7 +5,12 @@
 import AdmZip from 'adm-zip';
 import { describe, expect, it } from 'vitest';
 
-import { buildExportZip, DataExportTooLargeError, type ExportData } from './dataExport.js';
+import {
+  buildExportZip,
+  DataExportTooLargeError,
+  type ExportData,
+  importedFile,
+} from './dataExport.js';
 
 function data(overrides: Partial<ExportData> = {}): ExportData {
   return {
@@ -134,4 +139,13 @@ it('packs own meetings and own questions about shared ones', () => {
   expect(meetings.eigene[0].notizen).toBe('nur für mich');
   expect(meetings.chats[0].text).toBe('Was wurde beschlossen?');
   expect(zip.readAsText('README.txt')).toContain('meetings.json');
+});
+
+describe('eine importierte Kalenderdatei', () => {
+  it('wird benannt statt den Export zu kippen, wenn sie sich nicht entschlüsseln lässt', () => {
+    expect(importedFile('kein:gueltiger:wert')).toEqual({
+      datei: null,
+      hinweis: 'Die Datei konnte nicht entschlüsselt werden.',
+    });
+  });
 });

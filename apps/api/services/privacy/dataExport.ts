@@ -101,6 +101,15 @@ export interface ExportData {
   kalender: { abos: unknown[]; links: unknown[] };
 }
 
+/** One file that cannot be decrypted must not cost the person their export. */
+export function importedFile(encrypted: string): { datei: string | null; hinweis?: string } {
+  try {
+    return { datei: decryptCredential(encrypted) };
+  } catch {
+    return { datei: null, hinweis: 'Die Datei konnte nicht entschlüsselt werden.' };
+  }
+}
+
 function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
@@ -511,7 +520,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
       abos: calendarRows.map((r) => ({
         name: r.name,
         art: r.art,
-        ...(r.art === 'file' && { datei: decryptCredential(r.inhalt) }),
+        ...(r.art === 'file' && importedFile(r.inhalt)),
         createdAt: toIsoOrNull(r.created_at),
       })),
       links: feedRows.map((r) => ({

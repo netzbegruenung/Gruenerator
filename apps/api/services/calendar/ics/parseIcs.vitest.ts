@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { parseIcs } from './parseIcs.js';
 
@@ -146,5 +146,59 @@ describe('parseIcs', () => {
         /^Die Kalenderdatei ist nicht lesbar$/
       );
     }
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['blank lines', '\r\n\r\n'],
+  ])('takes %s for a broken file, not for an empty calendar', (_name, text) => {
+    expect(() => parseIcs(text, range('2027-01-01', '2027-02-01'))).toThrow('nicht lesbar');
+  });
+
+  it('keeps the first date of a series that only has RDATE', () => {
+    const text = calendar([
+      'UID:r',
+      'SUMMARY:Sitzung',
+      'DTSTART;TZID=Europe/Berlin:20270105T180000',
+      'DTEND;TZID=Europe/Berlin:20270105T190000',
+      'RDATE;TZID=Europe/Berlin:20270119T180000,20270105T180000',
+      'RDATE;TZID=Europe/London:20270112T170000',
+    ]);
+    const { entries, complete } = parseIcs(text, range('2027-01-01', '2027-02-01'));
+    expect(complete).toBe(true);
+    expect(entries.map((e) => e.start).sort()).toEqual([
+      '2027-01-05T17:00:00.000Z',
+      '2027-01-12T17:00:00.000Z',
+      '2027-01-19T17:00:00.000Z',
+    ]);
+  });
+
+  it('leaves out a time in a zone nobody describes and says so', () => {
+    const text = calendar(
+      ['UID:a', 'SUMMARY:Unklar', 'DTSTART;TZID=Nowhere/Town:20270105T180000'],
+      [
+        'UID:b',
+        'SUMMARY:Ende unklar',
+        'DTSTART:20270105T180000Z',
+        'DTEND;TZID=Nowhere/Town:20270105T190000',
+      ],
+      ['UID:c', 'SUMMARY:Klar', 'DTSTART:20270106T180000Z']
+    );
+    const { entries, complete } = parseIcs(text, range('2027-01-01', '2027-02-01'));
+    expect(entries.map((e) => e.title)).toEqual(['Klar']);
+    expect(complete).toBe(false);
+  });
+
+  it('looks a zone name up once, however it is written and whether it exists', () => {
+    const spy = vi.spyOn(Intl, 'DateTimeFormat');
+    const names = ['Asia/Tokyo', 'asia/tokyo', 'ASIA/TOKYO', 'Not/AZone', 'Not/AZone'];
+    const text = calendar(
+      ...names.map((name, i) => [`UID:${i}`, `DTSTART;TZID=${name}:20270105T180000`])
+    );
+    parseIcs(text, range('2027-01-01', '2027-02-01'));
+    const zones = spy.mock.calls.map(([, options]) => options?.timeZone?.toLowerCase());
+    spy.mockRestore();
+    expect(zones.filter((zone) => zone === 'asia/tokyo')).toHaveLength(1);
+    expect(zones.filter((zone) => zone === 'not/azone')).toHaveLength(1);
   });
 });

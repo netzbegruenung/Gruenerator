@@ -52,3 +52,12 @@ export async function findFeedByHash(tokenHash: string): Promise<FeedWithAccount
   );
   return (rows[0] as FeedWithAccount | undefined) ?? null;
 }
+
+/** For the name of a subscribed project calendar. */
+export async function getProjectName(groupId: string): Promise<string | null> {
+  const rows = await getPostgresInstance().query(
+    'SELECT name FROM groups WHERE id = $1 AND deleted_at IS NULL',
+    [groupId]
+  );
+  return (rows[0] as { name: string } | undefined)?.name ?? null;
+}

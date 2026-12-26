@@ -170,6 +170,16 @@ describe('loadCalendarView', () => {
     });
   });
 
+  it('encodes the card id, which is free text from the board, in its path', async () => {
+    listMyOpenCards.mockResolvedValue([
+      { boardId: 'b1', boardTitle: 'B', cardId: 'a&b\r\nc', title: 't', dueDate: '2027-01-12' },
+    ]);
+    const view = await loadCalendarView({ ...WEEK, external: false });
+    expect(view.entries.find((e) => e.source === 'card')?.path).toBe(
+      '/boards/b1?card=a%26b%0D%0Ac'
+    );
+  });
+
   it('names both providers when Nango is down', async () => {
     readConnectedCalendars.mockRejectedValue(new Error('nango down'));
     const view = await loadCalendarView({ ...WEEK, external: true });
