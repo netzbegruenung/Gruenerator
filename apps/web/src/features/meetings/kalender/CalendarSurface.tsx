@@ -1,4 +1,5 @@
 import {
+  type DateSelectInfo,
   type DatesSetInfo,
   type EventClickInfo,
   type EventDisplayInfo,
@@ -17,6 +18,7 @@ import { messageOf } from '../useMeetings';
 
 import { colorValue } from './colors';
 import { EventCalendar } from './event-calendar';
+import { newTimes, type EventTimes } from './eventTimes';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
 import { colorVariable, type Feed, type PageCalendar, useFeedSources } from './feedSources';
 import { listedSources, SOURCES } from './sources';
@@ -77,7 +79,8 @@ function eventContent(info: EventDisplayInfo) {
         <div className={cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')}>{timeText}</div>
       )}
       {isBelow ? (
-        <div className="min-w-0 overflow-hidden">
+        // `clip`, not `hidden`: the title of a tall block stays in sight while scrolling.
+        <div className="min-w-0 overflow-clip">
           {title}
           <div
             aria-hidden
@@ -117,6 +120,10 @@ export interface CalendarSurfaceProps {
   onShow: (view: string, date: Date) => void;
   /** Counts up when the page changed something the server answers: it asks again. */
   revision?: number;
+  /** An appointment was clicked. */
+  onOpenEvent: (id: string) => void;
+  /** A free day or time was clicked, or a range dragged. */
+  onSelect: (times: EventTimes) => void;
   /** What stands beside the calendar, with what is known about the shown range. */
   sidebar: (calendar: {
     view: CalendarView | null;
@@ -141,6 +148,8 @@ export function CalendarSurface({
   onView,
   onShow,
   revision = 0,
+  onOpenEvent,
+  onSelect,
   sidebar,
 }: CalendarSurfaceProps) {
   // The controller is one stable object that mutates inside; the calendar below has to render
@@ -186,8 +195,9 @@ export function CalendarSurface({
   useEffect(() => {
     if (askedFor.current === revision) return;
     askedFor.current = revision;
-    void askAgain([main.key]);
-  }, [revision, main, askAgain]);
+    // Appointments can lie in the own calendar and in every project.
+    void askAgain([['calendar'], ['calendar-project']]);
+  }, [revision, askAgain]);
 
   const retry = () => {
     unknown?.retry();
@@ -200,8 +210,17 @@ export function CalendarSurface({
     // With a modifier key the browser opens the link itself.
     if (jsEvent.metaKey || jsEvent.ctrlKey || jsEvent.shiftKey || jsEvent.altKey) return;
     jsEvent.preventDefault();
-    void navigate(entry.path);
+    if (entry.source !== 'event') return void navigate(entry.path);
+    // Opens here; its dialog gives the focus back to what has it now.
+    el.focus();
+    onOpenEvent(entry.id.slice('event:'.length));
   };
+
+  // A click with a mouse comes through both, one with a finger only as `dateClick`.
+  const select = ({ startStr, endStr, allDay }: DateSelectInfo) =>
+    onSelect(newTimes(startStr, endStr, allDay));
+  const dateClick = ({ dateStr, allDay }: { dateStr: string; allDay: boolean }) =>
+    onSelect(newTimes(dateStr, null, allDay));
 
   const datesSet = useCallback(
     ({ view }: DatesSetInfo) => onShow(view.type, view.calendar.getDate()),
@@ -328,6 +347,9 @@ export function CalendarSurface({
               progressiveEventRendering
               eventContent={eventContent}
               eventClick={eventClick}
+              selectable
+              select={select}
+              dateClick={dateClick}
               datesSet={datesSet}
               noEventsContent={() => <>{emptyText}</>}
             />

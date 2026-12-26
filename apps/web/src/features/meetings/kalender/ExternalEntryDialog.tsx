@@ -23,7 +23,11 @@ const times = new Intl.DateTimeFormat('de-DE', {
   timeZone: 'Europe/Berlin',
 });
 
-function when({ allDay, start, end }: CalendarEntry): string {
+export function when({
+  allDay,
+  start,
+  end,
+}: Pick<CalendarEntry, 'allDay' | 'start' | 'end'>): string {
   if (!allDay) return times.formatRange(new Date(start), new Date(end));
   // The end of an all-day entry is the first day after it.
   const last = new Date(Date.parse(end) - 86_400_000);

@@ -268,7 +268,8 @@ describe('the calendar of a project', () => {
     expect(await screen.findByRole('heading', { name: 'Klimaschutz' })).toBeVisible();
     expect(screen.getAllByRole('checkbox')).toHaveLength(4);
     expect(screen.queryByText(/Verbinde deinen Kalender|Ob Kalender verbunden/)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
+    // Only an appointment can be added here.
+    expect(screen.getByRole('button', { name: 'Neu' })).toBeVisible();
     expect(asked).toEqual(['?from=2027-01-11&to=2027-01-18']);
   });
 

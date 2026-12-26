@@ -230,19 +230,20 @@ const clickBeside = async () => {
 };
 
 describe('adding a calendar', () => {
-  it('offers exactly two things under „Neu“', async () => {
+  it('offers an appointment and two ways to add a calendar under „Neu“', async () => {
     respond(view());
     const { user } = await mount();
 
     await user.click(screen.getByRole('button', { name: 'Neu' }));
 
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Termin',
       'Kalender abonnieren',
       'Kalender importieren',
     ]);
   });
 
-  it('has neither „Neu“ nor „Kalender hinzufügen“ on the calendar of a project', async () => {
+  it('has no „Kalender hinzufügen“ on the calendar of a project', async () => {
     server.use(
       calendarGet(projectApi('klima-Ab3xK9'), () => HttpResponse.json(view({ subscriptions: [] })))
     );
@@ -255,7 +256,6 @@ describe('adding a calendar', () => {
     await screen.findByRole('checkbox', { name: 'Aufnahmen' });
     await settle();
 
-    expect(screen.queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Kalender hinzufügen' })).not.toBeInTheDocument();
   });
 

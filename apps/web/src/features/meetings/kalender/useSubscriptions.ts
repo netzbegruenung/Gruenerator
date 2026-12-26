@@ -10,7 +10,7 @@ import { failure, messageOf, SILENT } from '../useMeetings';
  * A dialog says itself why it was refused. Closed while saving, that is a toast; what belongs
  * to a success goes into the mutation’s own options, which outlive the dialog too.
  */
-function useToastAfterClose() {
+export function useToastAfterClose() {
   const isOpen = useRef(true);
   useEffect(() => {
     isOpen.current = true;

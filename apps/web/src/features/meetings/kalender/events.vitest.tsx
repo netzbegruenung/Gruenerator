@@ -1,0 +1,463 @@
+import {
+  calendarEventCreateSchema,
+  calendarEventUpdateSchema,
+  type CalendarEntry,
+  type CalendarEvent,
+  type CalendarEventCreate,
+  type CalendarEventUpdate,
+  type CalendarView,
+} from '@gruenerator/contracts';
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { toast, Toaster } from '@gruenerator/ui';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { type ComponentType } from 'react';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { server } from '../../../test/msw-server';
+import { axe, renderWithProviders, screen, type userEvent } from '../../../test-utils';
+
+import CalendarPage from './CalendarPage';
+import { useCalendarStore } from './calendarStore';
+import { type EventCalendarProps } from './event-calendar';
+import { calendarGet, project, projectApi, projectsAre, projectView } from './testProjects';
+
+vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
+  default: (Component: unknown) => Component,
+}));
+
+/** The calendar is the real one; its props are kept, for what jsdom cannot drag or click. */
+const calendar: { props: EventCalendarProps | null } = { props: null };
+vi.mock('./event-calendar', async (original) => {
+  const real = await original<{ EventCalendar: ComponentType<EventCalendarProps> }>();
+  return {
+    EventCalendar: (props: EventCalendarProps) => {
+      'use no memo';
+      calendar.props = props;
+      return <real.EventCalendar {...props} />;
+    },
+  };
+});
+
+const API = 'http://localhost/api/calendar';
+const QUERY = '?ansicht=woche&datum=2027-01-12';
+const MINE = `/meetings/kalender/mein${QUERY}`;
+const CLIMATE = `/meetings/kalender/klimaschutz-Ab3xK9${QUERY}`;
+const GROUP = '11111111-1111-4111-8111-111111111111';
+const EVENT = '22222222-2222-4222-8222-222222222222';
+const PROJECTS = [project('Klimaschutz', { id: GROUP })];
+
+const entry = (title: string, over: Partial<CalendarEntry> = {}): CalendarEntry => ({
+  id: `event:${EVENT}`,
+  source: 'event',
+  title,
+  allDay: false,
+  start: '2027-01-12T17:00:00.000Z',
+  end: '2027-01-12T18:00:00.000Z',
+  path: `/meetings/kalender/mein?termin=${EVENT}`,
+  calendarId: null,
+  editable: true,
+  ...over,
+});
+
+const appointment = (over: Record<string, unknown> = {}): CalendarEvent =>
+  ({
+    id: EVENT,
+    title: 'Plakate kleben',
+    location: 'Marktplatz',
+    description: null,
+    place: { kind: 'own', calendarId: null },
+    canEdit: true,
+    allDay: false,
+    startsAt: '2027-01-12T17:00:00.000Z',
+    endsAt: '2027-01-12T18:00:00.000Z',
+    ...over,
+  }) as CalendarEvent;
+
+const view = (entries: CalendarEntry[] = []): CalendarView => ({
+  entries,
+  unavailable: [],
+  connected: [],
+  subscriptions: [],
+});
+
+let entries: CalendarEntry[] = [];
+const posted: CalendarEventCreate[] = [];
+const patched: CalendarEventUpdate[] = [];
+let removed = 0;
+
+const refusal = (error: string, status: number) => HttpResponse.json({ error }, { status });
+
+const eventApi = (event: CalendarEvent = appointment()) => [
+  http.get(`${API}/events/:id`, ({ params }) =>
+    params.id === event.id ? HttpResponse.json(event) : refusal('Termin nicht gefunden.', 404)
+  ),
+  http.post(`${API}/events`, async ({ request }) => {
+    const body = calendarEventCreateSchema.safeParse(await request.json());
+    if (!body.success) return refusal(body.error.issues[0]!.message, 400);
+    posted.push(body.data);
+    entries = [entry(body.data.title)];
+    return HttpResponse.json(event, { status: 201 });
+  }),
+  http.patch(`${API}/events/:id`, async ({ request }) => {
+    const body = calendarEventUpdateSchema.safeParse(await request.json());
+    if (!body.success) return refusal(body.error.issues[0]!.message, 400);
+    patched.push(body.data);
+    if (body.data.title) entries = [entry(body.data.title)];
+    return HttpResponse.json(event);
+  }),
+  http.delete(`${API}/events/:id`, () => {
+    removed += 1;
+    entries = [];
+    return HttpResponse.json({ trashed: true });
+  }),
+];
+
+function Location() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+const location = () => screen.getByTestId('location').textContent!;
+
+async function mount(route = MINE) {
+  const rendered = renderWithProviders(
+    <>
+      <Location />
+      <Toaster />
+      <Routes>
+        <Route path="/meetings/kalender/mein" element={<CalendarPage />} />
+        <Route path="/meetings/kalender/:projekt" element={<CalendarPage />} />
+      </Routes>
+    </>,
+    { route }
+  );
+  await act(async () => {});
+  await screen.findByRole('checkbox', { name: 'Termine', hidden: true });
+  return rendered;
+}
+
+type UserEvent = ReturnType<typeof userEvent.setup>;
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+const api = () => calendar.props!.controller!.view!.calendar;
+
+const newAppointment = async (user: UserEvent) => {
+  await user.click(screen.getByRole('button', { name: 'Neu' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Termin' }));
+  return screen.findByRole('dialog', { name: 'Neuer Termin' });
+};
+const openEntry = async (user: UserEvent, title: string | RegExp) => {
+  await user.click(await screen.findByTitle(title));
+  return screen.findByRole('dialog', { name: 'Termin bearbeiten' });
+};
+const field = (dialog: HTMLElement, label: string) =>
+  within(dialog).getByLabelText(label, { exact: true });
+const type = (dialog: HTMLElement, label: string, value: string) =>
+  fireEvent.change(field(dialog, label), { target: { value } });
+const clickBeside = async () => {
+  await settle();
+  const beside = document.querySelector('[data-slot="dialog-overlay"]')!;
+  fireEvent.pointerDown(beside);
+  fireEvent.pointerUp(beside);
+  fireEvent.click(beside);
+  await settle();
+};
+
+beforeAll(() => {
+  // jsdom has none; a toast takes the pointer to be swiped away.
+  Element.prototype.setPointerCapture ??= () => {};
+  setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+});
+
+beforeEach(() => {
+  useCalendarStore.setState({ hidden: [], projects: [], chosen: {}, colors: {}, holding: [] });
+  localStorage.clear();
+  window.innerWidth = 1024;
+  entries = [];
+  removed = 0;
+  posted.length = 0;
+  patched.length = 0;
+  server.use(
+    projectsAre(...PROJECTS),
+    calendarGet(API, () => {
+      return HttpResponse.json(view(entries));
+    }),
+    calendarGet(projectApi(GROUP), () => HttpResponse.json(projectView(entries))),
+    calendarGet(projectApi('klimaschutz-Ab3xK9'), () => HttpResponse.json(projectView(entries))),
+    ...eventApi()
+  );
+});
+
+afterEach(() => toast.dismiss());
+
+describe('a new appointment', () => {
+  it('is entered from „Neu“ and shows at once', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    expect(field(dialog, 'Titel')).toHaveFocus();
+    expect(field(dialog, 'Beginn')).toHaveValue('2027-01-12');
+
+    await user.type(field(dialog, 'Titel'), 'Infostand');
+    type(dialog, 'Beginn, Uhrzeit', '10:00');
+    type(dialog, 'Ende, Uhrzeit', '11:30');
+    await user.type(field(dialog, 'Ort'), 'Markt');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(posted).toEqual([
+      {
+        title: 'Infostand',
+        location: 'Markt',
+        description: null,
+        place: { kind: 'own', calendarId: null },
+        when: { allDay: false, startsAt: '2027-01-12T10:00', endsAt: '2027-01-12T11:30' },
+      },
+    ]);
+    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
+  });
+
+  it('keeps its length when the start moves, and tells an end before the start', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await user.type(field(dialog, 'Titel'), 'Infostand');
+    type(dialog, 'Beginn, Uhrzeit', '10:00');
+    type(dialog, 'Ende, Uhrzeit', '12:00');
+
+    type(dialog, 'Beginn, Uhrzeit', '23:00');
+    expect(field(dialog, 'Ende')).toHaveValue('2027-01-13');
+    expect(field(dialog, 'Ende, Uhrzeit')).toHaveValue('01:00');
+    // An input is empty while it is typed into.
+    type(dialog, 'Beginn', '');
+    type(dialog, 'Beginn', '2027-02-01');
+    expect(field(dialog, 'Ende')).toHaveValue('2027-02-02');
+
+    type(dialog, 'Ende', '2027-01-01');
+    expect(field(dialog, 'Ende')).toHaveAccessibleDescription('Das Ende liegt vor dem Beginn.');
+    expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  });
+
+  it('can last whole days, in a project everyone in it sees', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await user.type(field(dialog, 'Titel'), 'Klausur');
+    await user.click(field(dialog, 'Ganztägig'));
+    expect(within(dialog).queryByLabelText('Beginn, Uhrzeit')).not.toBeInTheDocument();
+    type(dialog, 'Ende', '2027-01-14');
+    await user.selectOptions(field(dialog, 'Kalender'), 'Klimaschutz');
+    expect(within(dialog).getByText('Alle im Projekt sehen den Termin.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).toMatchObject({
+      place: { kind: 'project', groupId: GROUP },
+      when: { allDay: true, firstDay: '2027-01-12', lastDay: '2027-01-14' },
+    });
+  });
+
+  it('is the only thing „Neu“ adds on a project’s calendar, with the project chosen', async () => {
+    const { user } = await mount(CLIMATE);
+    await user.click(await screen.findByRole('button', { name: 'Neu' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Neuer Termin' });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(field(dialog, 'Kalender')).toHaveValue(`project:${GROUP}`);
+  });
+
+  it('takes the time of a selection in the calendar', async () => {
+    await mount();
+
+    await act(async () => api().select('2027-01-13T14:00:00', '2027-01-13T16:30:00'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Neuer Termin' });
+    expect(field(dialog, 'Beginn')).toHaveValue('2027-01-13');
+    expect(field(dialog, 'Beginn, Uhrzeit')).toHaveValue('14:00');
+    expect(field(dialog, 'Ende, Uhrzeit')).toHaveValue('16:30');
+  });
+
+  it('takes the days of a selection of whole days', async () => {
+    await mount();
+
+    await act(async () => api().select({ start: '2027-01-13', end: '2027-01-15', allDay: true }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Neuer Termin' });
+    expect(field(dialog, 'Ganztägig')).toBeChecked();
+    expect(field(dialog, 'Beginn')).toHaveValue('2027-01-13');
+    expect(field(dialog, 'Ende')).toHaveValue('2027-01-14');
+  });
+
+  it('takes the time a finger tapped, for an hour', async () => {
+    await mount();
+
+    await act(async () =>
+      calendar.props!.dateClick!({ dateStr: '2027-01-13T09:30:00+01:00', allDay: false } as never)
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: 'Neuer Termin' });
+    expect(field(dialog, 'Beginn, Uhrzeit')).toHaveValue('09:30');
+    expect(field(dialog, 'Ende, Uhrzeit')).toHaveValue('10:30');
+  });
+
+  it('is not lost by a click beside the dialog, and Escape closes it', async () => {
+    const { user } = await mount();
+    await newAppointment(user);
+    await clickBeside();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const dialog = await newAppointment(user);
+    await user.type(field(dialog, 'Titel'), 'Infostand');
+    await clickBeside();
+    expect(screen.getByRole('dialog')).toBeVisible();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('tells a refusal, also once the dialog is closed', async () => {
+    const told = vi.spyOn(toast, 'error');
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http.post(`${API}/events`, async () => {
+        await gate;
+        return refusal('Kalender nicht gefunden.', 404);
+      })
+    );
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await user.type(field(dialog, 'Titel'), 'Infostand');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+
+    release();
+
+    await waitFor(() => expect(told).toHaveBeenCalledWith('Kalender nicht gefunden.'));
+    told.mockRestore();
+  });
+
+  it('has no accessibility violations', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+
+    expect(await axe(dialog)).toHaveNoViolations();
+  });
+});
+
+describe('an appointment', () => {
+  beforeEach(() => {
+    entries = [entry('Plakate kleben')];
+  });
+
+  it('opens from the calendar, and saves only what was changed', async () => {
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+    expect(location()).toContain(`termin=${EVENT}`);
+    expect(field(dialog, 'Beginn, Uhrzeit')).toHaveValue('18:00');
+    expect(field(dialog, 'Ort')).toHaveValue('Marktplatz');
+    expect(await axe(dialog)).toHaveNoViolations();
+
+    await user.clear(field(dialog, 'Titel'));
+    await user.type(field(dialog, 'Titel'), 'Plakate abhängen');
+    await clickBeside();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(patched).toEqual([{ title: 'Plakate abhängen' }]);
+    expect(location()).not.toContain('termin=');
+    expect(await screen.findByTitle('Plakate abhängen')).toBeVisible();
+  });
+
+  it('asks nothing of the server when nothing changed', async () => {
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(patched).toEqual([]);
+  });
+
+  it('gives the focus back to its entry', async () => {
+    const { user } = await mount();
+    await openEntry(user, 'Plakate kleben');
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.getByTitle('Plakate kleben').closest('a')).toHaveFocus());
+    expect(location()).not.toContain('termin=');
+  });
+
+  it('is deleted, and „Rückgängig“ brings it back', async () => {
+    server.use(
+      http.post('http://localhost/api/trash/calendar_event/:id/restore', () => {
+        entries = [entry('Plakate kleben')];
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+
+    await waitFor(() => expect(screen.queryByTitle('Plakate kleben')).not.toBeInTheDocument());
+    expect(removed).toBe(1);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(await screen.findByTitle('Plakate kleben')).toBeVisible();
+  });
+
+  it('is only shown to who may not change it', async () => {
+    server.use(
+      ...eventApi(appointment({ canEdit: false, place: { kind: 'project', groupId: GROUP } }))
+    );
+    const { user } = await mount();
+    await user.click(await screen.findByTitle('Plakate kleben'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Plakate kleben' });
+    expect(within(dialog).getByText(/12\. Januar 2027.*18:00.*19:00/)).toBeVisible();
+    expect(within(dialog).getByText('Klimaschutz')).toBeVisible();
+    expect(within(dialog).getByText('Marktplatz')).toBeVisible();
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Löschen' })).not.toBeInTheDocument();
+    expect(await axe(dialog)).toHaveNoViolations();
+  });
+
+  it('opens by its address, and the address keeps it through the first view', async () => {
+    const { user } = await mount(`${MINE}&termin=${EVENT}`);
+
+    const dialog = await screen.findByRole('dialog', { name: 'Termin bearbeiten' });
+    await settle();
+    expect(location()).toContain(`termin=${EVENT}`);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    expect(location()).toBe(`/meetings/kalender/mein${QUERY}`);
+  });
+
+  it('that is gone says so', async () => {
+    await mount(`${MINE}&termin=33333333-3333-4333-8333-333333333333`);
+
+    expect(
+      await screen.findByText('Diesen Termin gibt es nicht, oder du darfst ihn nicht sehen.')
+    ).toBeVisible();
+  });
+
+  it('of a project stands once with the project ticked', async () => {
+    useCalendarStore.setState({ projects: [GROUP] });
+    await mount();
+    await screen.findByTitle('Plakate kleben');
+    await settle();
+
+    expect(screen.getAllByTitle('Plakate kleben')).toHaveLength(1);
+  });
+
+  it('is asked for again in every ticked calendar after a change', async () => {
+    useCalendarStore.setState({ projects: [GROUP], hidden: ['event'] });
+    const { user } = await mount();
+    const dialog = await openEntry(user, /Plakate kleben/);
+
+    await user.type(field(dialog, 'Titel'), ' morgen');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByTitle(/Plakate kleben morgen/)).toBeVisible();
+  });
+});

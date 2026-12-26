@@ -64,7 +64,7 @@ const colorOf = (name: string) =>
 /** The colour the entry with this title is drawn in. */
 const paintOf = (title: string) => {
   const painted = screen.getByTitle(title).closest<HTMLElement>('[style*="--kalender-"]')!;
-  const variable = /var\((--kalender-[\w-]+)\)/.exec(painted.getAttribute('style')!)![1]!;
+  const variable = /var\((--kalender-[\w-]+)[,)]/.exec(painted.getAttribute('style')!)![1]!;
   const sheet = document.querySelector('style[data-calendar-colors]')!.textContent!;
   return new RegExp(`${variable}:var\\(--calendar-([a-z]+)\\)`).exec(sheet)?.[1] ?? null;
 };

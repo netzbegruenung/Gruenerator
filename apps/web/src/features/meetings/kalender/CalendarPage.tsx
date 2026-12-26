@@ -40,6 +40,8 @@ import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
 import { ColorDialog } from './ColorDialog';
 import { assignColors, KIND_COLORS, type CalendarColor } from './colors';
+import { type EventDraft, EventDialog, type EventPlaces } from './EventDialog';
+import { defaultTimes, type EventTimes } from './eventTimes';
 import { FeedDialog, FileDialog } from './ExportDialogs';
 import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
@@ -47,6 +49,9 @@ import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
 import { useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
 import { useRemoveSubscription, useRenameSubscription } from './useSubscriptions';
+
+/** On the list it floats over the foot of a phone, where here the calendar is. */
+const NEW_BUTTON = 'max-md:static max-md:translate-x-0 max-md:shadow-none';
 
 const MY_FEED: Feed = { key: ['calendar'], load: loadCalendar, project: null };
 
@@ -181,6 +186,7 @@ function calendarGroups({
 
 type PageDialog =
   | { kind: 'color'; id: string; name: string }
+  | { kind: 'event'; draft: EventDraft }
   | { kind: 'add'; way: AddWay }
   | { kind: 'rename'; subscription: CalendarSubscription }
   | { kind: 'file' }
@@ -281,8 +287,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
     { label: 'Als Datei laden (.ics)', opensDialog: true, run: () => setDialog({ kind: 'file' }) },
     { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
   ];
-  /** Only what adds to a calendar; appointments and own calendars join here. */
+  /** Only what adds to a calendar. */
   const newActions: MenuAction[] = [
+    { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
   ];
@@ -304,6 +311,30 @@ function CalendarPage({ slug }: { slug: string | null }) {
     })
   );
   const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
+  const places: EventPlaces = { own: [], projects: projects.listed };
+  /** A new appointment lies where the person is: the project of the page, else „Termine“. */
+  const newEvent = (times: EventTimes) => {
+    // On a project's page not before the project is known.
+    if (slug && !project) return;
+    const place: EventDraft['place'] = project
+      ? { kind: 'project', groupId: project.id }
+      : { kind: 'own', calendarId: null };
+    setDialog({ kind: 'event', draft: { times, place } });
+  };
+  const shownDay = () => shown?.datum ?? berlinDay(new Date());
+
+  /** In the address, so a link opens an appointment; opening and closing is no step back. */
+  const openedId = params.get('termin');
+  const openEvent = (id: string | null) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (id) next.set('termin', id);
+        else next.delete('termin');
+        return next;
+      },
+      { replace: true }
+    );
 
   const main: Feed = slug
     ? {
@@ -397,7 +428,15 @@ function CalendarPage({ slug }: { slug: string | null }) {
     if (!shown || written.current === shown) return;
     written.current = shown;
     if (params.get('ansicht') === shown.ansicht && params.get('datum') === shown.datum) return;
-    setParams(shown, { replace: true });
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.set('ansicht', shown.ansicht);
+        next.set('datum', shown.datum);
+        return next;
+      },
+      { replace: true }
+    );
   }, [shown, params, setParams]);
 
   const sidebar = ({
@@ -497,10 +536,18 @@ function CalendarPage({ slug }: { slug: string | null }) {
                   </PillButton>
                 </ActionMenu>
               </FloatingPill>
-              {!slug && (
+              {slug ? (
+                // One thing to add: no menu.
+                project && (
+                  <NewButton
+                    // No caret: it opens the dialog, not a menu.
+                    className={`${NEW_BUTTON} [&>svg:last-child]:hidden`}
+                    onClick={() => newEvent(defaultTimes(shownDay()))}
+                  />
+                )
+              ) : (
                 <ActionMenu actions={newActions}>
-                  {/* On the list it floats over the foot of a phone, where here the calendar is. */}
-                  <NewButton className="max-md:static max-md:translate-x-0 max-md:shadow-none" />
+                  <NewButton className={NEW_BUTTON} />
                 </ActionMenu>
               )}
             </>
@@ -517,8 +564,30 @@ function CalendarPage({ slug }: { slug: string | null }) {
         onView={onView}
         onShow={onShow}
         revision={revision}
+        onOpenEvent={openEvent}
+        onSelect={newEvent}
         sidebar={sidebar}
       />
+      {openedId ? (
+        <EventDialog
+          key={openedId}
+          id={openedId}
+          draft={null}
+          places={places}
+          onChanged={reload}
+          onClose={() => openEvent(null)}
+        />
+      ) : (
+        dialog?.kind === 'event' && (
+          <EventDialog
+            id={null}
+            draft={dialog.draft}
+            places={places}
+            onChanged={reload}
+            onClose={() => setDialog(null)}
+          />
+        )
+      )}
       {dialog?.kind === 'color' && (
         <ColorDialog
           name={dialog.name}

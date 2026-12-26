@@ -41,7 +41,7 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     name: 'Termin',
     filterLabel: 'Termine',
     Icon: PiCalendarBlank,
-    unavailable: 'Termine sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
+    unavailable: 'Nicht alle Termine konnten geladen werden. Einige fehlen vielleicht.',
   },
   'google-calendar': {
     name: 'Google Kalender',
