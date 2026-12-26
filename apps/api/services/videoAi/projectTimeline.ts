@@ -4,7 +4,7 @@
  * corrections), and where each clip and asset streams from. The editor turns
  * this into its own overlays; nothing about its format leaks in here.
  */
-import { type VideoAiTimeline } from '@gruenerator/contracts';
+import { VIDEO_AI_LAYOUT, type VideoAiTimeline } from '@gruenerator/contracts';
 
 import { captionWordText } from './captionMatch.js';
 import { deriveCrop, faceBoxFor } from './faces/cropTrack.js';
@@ -102,5 +102,6 @@ export function compileTimeline(
       };
     }),
     person: row.brief.person ? { name: row.brief.person.name, role: row.brief.person.role } : null,
+    layout: VIDEO_AI_LAYOUT,
   };
 }

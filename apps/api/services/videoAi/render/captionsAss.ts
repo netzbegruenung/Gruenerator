@@ -6,9 +6,8 @@
  * templates: `GRUENERATOR_CAPTION_TEMPLATES`, `captionFontSize` and
  * `wordsPerCaption` in the private editor repo (src/captionStyles.ts), the
  * grouping in `groupWordsIntoCaptions` (src/transcription.ts), the per-word
- * rendering in caption-layer-content.tsx, and the geometry in
- * src/ki/edlToOverlays.ts (caption box: 5 % margin, top at 70 % of the height,
- * 20 % high, text centred in it, so the block is centred on 80 %).
+ * rendering in caption-layer-content.tsx. The box is `VIDEO_AI_LAYOUT.captions`,
+ * which the editor gets with the timeline; the text is centred in it.
  *
  * Highlight: one event per spoken word, with that word coloured (and, for the
  * looks that have one, outlined in a background colour). `\k` would sweep the
@@ -20,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   VIDEO_AI_CAPTION_LOOKS,
+  VIDEO_AI_LAYOUT,
   type VideoAiCaptionLook,
   type VideoAiCaptionTemplate,
   type VideoAiTimeline,
@@ -152,6 +152,7 @@ export function buildCaptionsAss(
   style: AssStyleSpec,
   options: { fontsAvailable: boolean }
 ): string {
+  const area = VIDEO_AI_LAYOUT.captions;
   const fontName = options.fontsAvailable ? style.fontName : FALLBACK_FACE;
   // CSS font-size of the editor (px); libass wants the line height (ascent + descent) instead.
   const em = captionFontPx(output);
@@ -184,12 +185,12 @@ export function buildCaptionsAss(
     outline: 0,
     shadow: bar ? 0 : Math.round(em * style.shadow),
     alignment: 5,
-    marginL: Math.round(output.width * 0.05),
-    marginR: Math.round(output.width * 0.05),
+    marginL: Math.round(output.width * area.left),
+    marginR: Math.round(output.width * (1 - area.left - area.width)),
     marginV: 0,
   };
 
-  const pos = `\\pos(${Math.round(output.width / 2)},${Math.round(output.height * 0.8)})`;
+  const pos = `\\pos(${Math.round(output.width * (area.left + area.width / 2))},${Math.round(output.height * (area.top + area.height / 2))})`;
   const gapDelta = Math.round((wordGapPx(style, em) - metrics.spaceEm * em) * 10) / 10;
   const separator = `{\\fsp${gapDelta}} {\\fsp${spacing}}`;
   const events: string[] = [];

@@ -904,6 +904,38 @@ export type VideoAiFaceBox = z.infer<typeof videoAiFaceBoxSchema>;
 // timeline, in seconds.
 // ---------------------------------------------------------------------------
 
+const videoAiLayoutBoxSchema = z.object({
+  left: z.number(),
+  top: z.number(),
+  width: z.number(),
+  height: z.number(),
+});
+/** Where text and logo sit, as shares of the canvas. */
+export const videoAiLayoutSchema = z.object({
+  captions: videoAiLayoutBoxSchema,
+  hook: videoAiLayoutBoxSchema,
+  statement: videoAiLayoutBoxSchema,
+  name: videoAiLayoutBoxSchema,
+  rolle: videoAiLayoutBoxSchema,
+  /** Width as a share of the short side; margins as shares of width and height. */
+  logo: z.object({ width: z.number(), right: z.number(), top: z.number() }),
+});
+export type VideoAiLayout = z.infer<typeof videoAiLayoutSchema>;
+
+/**
+ * The one place for these numbers: the renderer reads them here, the preview and
+ * the video editor get them with the timeline. The apps cover the bottom fifth
+ * and the lower right edge of a reel, so everything stays clear of both.
+ */
+export const VIDEO_AI_LAYOUT: VideoAiLayout = {
+  hook: { left: 0.1, top: 0.12, width: 0.8, height: 0.15 },
+  statement: { left: 0.1, top: 0.36, width: 0.8, height: 0.12 },
+  name: { left: 0.06, top: 0.5, width: 0.62, height: 0.055 },
+  rolle: { left: 0.06, top: 0.555, width: 0.62, height: 0.04 },
+  captions: { left: 0.14, top: 0.62, width: 0.72, height: 0.15 },
+  logo: { width: 0.24, right: 0.06, top: 0.05 },
+};
+
 export const videoAiTimelineSchema = z.object({
   projectId: z.string().guid(),
   version: z.number().int().min(1),
@@ -956,6 +988,8 @@ export const videoAiTimelineSchema = z.object({
     })
   ),
   person: z.object({ name: z.string(), role: z.string() }).nullable(),
+  /** Absent from older servers. */
+  layout: videoAiLayoutSchema.nullish(),
 });
 export type VideoAiTimeline = z.infer<typeof videoAiTimelineSchema>;
 

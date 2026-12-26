@@ -98,21 +98,21 @@ const meta = (file: string) => sharp(file).metadata();
 
 describe('geometry', () => {
   it('text boxes are the editor shares of the canvas', () => {
-    expect(boxFor('hook', OUT)).toEqual({ left: 86, top: 250, width: 907, height: 288 });
-    expect(boxFor('statement', OUT)).toEqual({ left: 108, top: 806, width: 864, height: 230 });
-    expect(boxFor('name', OUT).top).toBe(1123);
+    expect(boxFor('hook', OUT)).toEqual({ left: 108, top: 230, width: 864, height: 288 });
+    expect(boxFor('statement', OUT)).toEqual({ left: 108, top: 691, width: 864, height: 230 });
+    expect(boxFor('name', OUT).top).toBe(960);
   });
 
   it('a face in the top 30 % pushes the title just above the captions', () => {
     const box = titleBox('hook', OUT, face({ y: 0.1 }), false);
-    expect(box.top + box.height).toBe(Math.round(1920 * (0.7 - 0.02)));
-    expect(titleBox('hook', OUT, face({ y: 0.4 }), false).top).toBe(250);
-    expect(titleBox('hook', OUT, null, false).top).toBe(250);
+    expect(box.top + box.height).toBe(Math.round(1920 * (0.62 - 0.02)));
+    expect(titleBox('hook', OUT, face({ y: 0.4 }), false).top).toBe(230);
+    expect(titleBox('hook', OUT, null, false).top).toBe(230);
   });
 
   it('a running lower third pushes it above that instead', () => {
     const box = titleBox('statement', OUT, face(), true);
-    expect(box.top + box.height).toBe(Math.round(1920 * (0.585 - 0.02)));
+    expect(box.top + box.height).toBe(Math.round(1920 * (0.5 - 0.02)));
   });
 
   it('images go to the side without the face', () => {
@@ -131,10 +131,10 @@ describe('geometry', () => {
     });
   });
 
-  it('logo: one box, top right at 30 %', () => {
-    expect(logoBox(OUT, null)).toEqual({ left: 702, top: 54, width: 324, height: 162 });
-    expect(logoBox(OUT, face({ x: 0.1 })).left).toBe(702);
-    expect(logoBox(OUT, face({ x: 0.6 })).left).toBe(54);
+  it('logo: one box, top right, clear of the hook title', () => {
+    expect(logoBox(OUT, null)).toEqual({ left: 756, top: 96, width: 259, height: 130 });
+    expect(logoBox(OUT, face({ x: 0.1 })).left).toBe(756);
+    expect(logoBox(OUT, face({ x: 0.6 })).left).toBe(65);
   });
 
   it('fits the font size into the box like the editor', () => {
@@ -210,7 +210,7 @@ describe('buildOverlayImages', () => {
       OUT,
       opts()
     );
-    expect(withFace.overlays[0].y).toBe(Math.round(1920 * 0.68 - boxFor('statement', OUT).height));
+    expect(withFace.overlays[0].y).toBe(Math.round(1920 * 0.6 - boxFor('statement', OUT).height));
   });
 
   it('lower third: name and role at their boxes; role skipped when empty, nothing without person', async () => {
@@ -250,7 +250,7 @@ describe('buildOverlayImages', () => {
       OUT,
       opts()
     );
-    expect(r.overlays[2].y + boxFor('hook', OUT).height).toBe(Math.round(1920 * (0.585 - 0.02)));
+    expect(r.overlays[2].y + boxFor('hook', OUT).height).toBe(Math.round(1920 * (0.5 - 0.02)));
   });
 
   it('logo: the Abspann leaves the corner to a face on the right, the corner logo stays', async () => {
@@ -260,7 +260,7 @@ describe('buildOverlayImages', () => {
     ]);
     const pieces = t.pieces.map((p) => ({ ...p, faceBox: face({ x: 0.6 }) }));
     const { overlays } = await buildOverlayImages({ ...t, pieces }, OUT, opts());
-    expect(overlays.map((o) => o.x)).toEqual([702, 54]);
+    expect(overlays.map((o) => o.x)).toEqual([756, 65]);
   });
 
   it('logo: corner for the whole video, Abspann in the same box for the last 2.5 s, variant per locale', async () => {
@@ -273,10 +273,10 @@ describe('buildOverlayImages', () => {
       opts()
     );
     const [corner, abspann] = de.overlays;
-    expect(corner).toMatchObject({ x: 702, y: 54, from: 0, to: 10 });
+    expect(corner).toMatchObject({ x: 756, y: 96, from: 0, to: 10 });
     expect(abspann).toMatchObject({ x: corner.x, y: corner.y, from: 7.5, to: 10 });
     const m = await meta(abspann.path);
-    expect([m.width, m.height]).toEqual([324, 162]);
+    expect([m.width, m.height]).toEqual([259, 130]);
 
     // Same tmpDir, same file names: read each variant before drawing the next.
     const pixels = async (locale: 'de-DE' | 'de-AT') => {

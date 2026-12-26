@@ -116,7 +116,7 @@ describe('events', () => {
     expect(lines[0]).toContain('{\\1c&H0024BD8A&\\1a&H00&\\fscx100\\fscy100}Ein');
     expect(lines[0]).toContain('\\1a&H26&\\fscx100\\fscy100}Satz');
     expect(lines[1]).toContain('\\1a&H26&\\fscx100\\fscy100}Ein');
-    expect(lines[0]).toContain('\\pos(540,1536)');
+    expect(lines[0]).toContain('\\pos(540,1334)');
   });
 
   it('draws the spoken word on a filled box, one event under the text', () => {
