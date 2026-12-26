@@ -114,8 +114,8 @@ export const getDirectMenuItems = ({
     items.meetings = {
       id: 'meetings',
       path: '/meetings',
-      title: 'Meetings',
-      description: 'Gespräche aufnehmen und nachlesen',
+      title: 'Termine',
+      description: 'Aufnahmen, Grudels und Reisekosten',
       icon: getIcon('navigation', 'meetings'),
       activePaths: ['/meetings'],
     };

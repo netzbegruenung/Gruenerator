@@ -58,3 +58,23 @@ function qualityMarks(unit: TranscriptUnit, ranges: readonly QualityRange[]): st
   }
   return [...marks];
 }
+
+const UNIT_ID = String.raw`(?:(?:Satz|Sätze|Take)\s+)?(?<![\p{L}\d])(?:c\d+\.)?s\d+(?![\p{L}\d])`;
+const UNIT_IDS = `${UNIT_ID}(?:\\s*(?:,|und|oder|bis|–|-)\\s*${UNIT_ID})*`;
+const IN_PARENTHESES = new RegExp(String.raw`\s*\((?:siehe\s+|vgl\.\s+)?${UNIT_IDS}\)`, 'gu');
+const AFTER_WORD = new RegExp(`(?:(durch|für|gegen|von|in|mit|zu|bei|aus)\\s+)?${UNIT_IDS}`, 'gu');
+const ACCUSATIVE = new Set(['durch', 'für', 'gegen']);
+
+/**
+ * Sentence ids are the model's handle, not the person's: its reasons name them
+ * anyway ("durch s9 ersetzt"), so they are replaced before anyone reads them.
+ */
+export function withoutUnitIds(text: string): string {
+  const replaced = text
+    .replace(IN_PARENTHESES, '')
+    .replace(AFTER_WORD, (_match, word: string | undefined) => {
+      if (!word) return 'ein anderer Satz';
+      return ACCUSATIVE.has(word) ? `${word} einen anderen Satz` : `${word} einem anderen Satz`;
+    });
+  return replaced.startsWith('ein anderer') ? `E${replaced.slice(1)}` : replaced;
+}

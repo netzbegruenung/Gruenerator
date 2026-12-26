@@ -575,6 +575,34 @@ describe('query rewrite in deep', () => {
   });
 });
 
+describe('rewriteFollowUp (Chatbot einer Website)', () => {
+  const followUp = async (extra: Partial<Parameters<typeof handleNotebookStream>[0]>) => {
+    const { req, res, sse } = makeReqRes();
+    expandQuery.mockResolvedValue({ primary: 'Windkraft Bayern', alternatives: [] });
+    await handleNotebookStream({
+      req,
+      res,
+      sse,
+      messages: HISTORY_MESSAGES as Parameters<typeof handleNotebookStream>[0]['messages'],
+      collectionId: 'grundsatz-system',
+      mode: 'fast',
+      closeStream: false,
+      ...extra,
+    });
+  };
+
+  it('searches a follow-up with its topic in fast, unlogged when untraced', async () => {
+    await followUp({ rewriteFollowUp: true, untraced: true });
+    expect(expandQuery.mock.calls[0][1]).toMatchObject({ variants: 0, unlogged: true });
+    expect(getSearchContext.mock.calls[0][0]).toMatchObject({ queries: ['Windkraft Bayern'] });
+  });
+
+  it('leaves fast alone without the option', async () => {
+    await followUp({});
+    expect(expandQuery).not.toHaveBeenCalled();
+  });
+});
+
 describe('citation validation', () => {
   it('warns when the model cites an id that is not in the reference map', async () => {
     vi.clearAllMocks();

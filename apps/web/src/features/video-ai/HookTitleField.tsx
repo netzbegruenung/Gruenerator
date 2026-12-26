@@ -43,6 +43,7 @@ export function HookTitleField({
       <Input
         id={`${id}-hook`}
         value={draft}
+        readOnly={pending}
         maxLength={VIDEO_AI_LIMITS.maxOverlayTextChars}
         onChange={(e) => setDraft(e.target.value)}
         onBlur={() => save(draft)}

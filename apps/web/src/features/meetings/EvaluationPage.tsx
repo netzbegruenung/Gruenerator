@@ -128,7 +128,7 @@ function Evaluation({
         <div className="flex flex-wrap gap-2 max-md:flex-col">
           {children}
           <Link to="/meetings" className={cn(plainButton, 'no-underline')}>
-            Zu allen Meetings
+            Zu den Terminen
           </Link>
         </div>
       </div>

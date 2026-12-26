@@ -57,6 +57,7 @@ const {
   countUnansweredThreads,
   countUnreadReplies,
   createThread,
+  deleteExpiredThreads,
   InvalidScreenshotError,
   listOwnThreads,
   listThreads,
@@ -240,6 +241,41 @@ describe.skipIf(!url)('Support (supportService)', () => {
       })
     ).rejects.toBeInstanceOf(InvalidScreenshotError);
     expect(await listOwnThreads(eva.id)).toHaveLength(before.length);
+  });
+
+  it('deletes only threads resolved more than 12 months ago, with their content', async () => {
+    const make = async (message: string, resolvedAgo: string | null) => {
+      const { thread } = await createThread(eva, { message, screenshot: JPEG });
+      if (resolvedAgo) {
+        await setOwnThreadStatus(person, thread.id, 'resolved');
+        await pool.query(
+          'UPDATE support_threads SET resolved_at = now() - $2::interval WHERE id = $1',
+          [thread.id, resolvedAgo]
+        );
+      }
+      return thread.id;
+    };
+    const expired = await make('Abgelaufen', '12 months 1 day');
+    const recent = await make('Noch in der Frist', '11 months 28 days');
+    const reopened = await make('Wieder offen', '13 months');
+    await sendUserMessage(eva, reopened, { message: 'Doch nicht erledigt' });
+    const open = await make('Alt und offen', null);
+    await pool.query(
+      "UPDATE support_threads SET created_at = now() - interval '3 years', last_message_at = now() - interval '3 years' WHERE id = $1",
+      [open]
+    );
+
+    expect(await deleteExpiredThreads()).toBe(1);
+
+    const left = await pool.query<{ id: string }>('SELECT id FROM support_threads');
+    expect(left.rows.map((r) => r.id).sort()).toEqual([recent, reopened, open].sort());
+    const content = await pool.query(
+      `SELECT (SELECT count(*) FROM support_messages WHERE thread_id = $1)::int AS messages,
+              (SELECT count(*) FROM support_attachments)::int AS attachments`,
+      [expired]
+    );
+    expect(content.rows[0]).toEqual({ messages: 0, attachments: 3 });
+    expect(await deleteExpiredThreads()).toBe(0);
   });
 
   it('removes threads, messages and screenshots with the profile', async () => {

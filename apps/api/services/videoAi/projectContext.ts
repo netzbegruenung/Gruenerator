@@ -13,7 +13,6 @@ import { clipUnits, type StoredVideoAiAnalysis, type StoredVideoAiInput } from '
 import { findTakeGroups } from './takeGroups.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
 import { type ValidationContext } from './validateEdl.js';
-import { MIN_FOOTAGE_WORDS } from './warnings.js';
 
 export interface ProjectBasics {
   locale: 'de-DE' | 'de-AT';
@@ -99,12 +98,14 @@ export function validationContext(
 
 /**
  * Every uploaded video starts as footage; the page asks for no roles. After
- * the transcription, a clip in which hardly anything is said becomes b-roll —
- * but only while another clip carries the speech, so a quiet single clip is
- * not turned into a video without a speaker.
+ * the transcription, a clip without a single recognised word becomes b-roll —
+ * but only while another clip carries the speech, so a silent single clip is
+ * not turned into a video without a speaker. A clip with a few words stays
+ * footage: its sentences are either in the cut or listed as omitted, never
+ * muted under someone else's.
  */
 export function withAutoRoles(analysis: StoredVideoAiAnalysis): StoredVideoAiAnalysis {
-  const speaks = (c: StoredVideoAiAnalysis['clips'][number]) => c.words.length >= MIN_FOOTAGE_WORDS;
+  const speaks = (c: StoredVideoAiAnalysis['clips'][number]) => c.words.length > 0;
   if (!analysis.clips.some((c) => c.role === 'footage' && speaks(c))) return analysis;
   if (!analysis.clips.some((c) => c.role === 'footage' && !speaks(c))) return analysis;
   return {

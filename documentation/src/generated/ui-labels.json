@@ -219,8 +219,8 @@
     "path": "/workplace"
   },
   "catalog.tool-meetings": {
-    "title": "Meetings",
-    "subtitle": "Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen",
+    "title": "Termine",
+    "subtitle": "Meetings aufnehmen, Termine finden und Reisekosten abrechnen",
     "path": "/meetings"
   },
   "catalog.tool-notebooks": {
@@ -274,7 +274,7 @@
     "path": "/suche"
   },
   "catalog.tool-terminumfragen": {
-    "title": "Terminumfragen",
+    "title": "Grudels",
     "subtitle": "Termine vorschlagen und herausfinden, wann alle können",
     "path": "/meetings/termine"
   },
@@ -394,8 +394,8 @@
     "path": "/grueneratoren"
   },
   "menu.meetings": {
-    "title": "Meetings",
-    "subtitle": "Gespräche aufnehmen und nachlesen",
+    "title": "Termine",
+    "subtitle": "Aufnahmen, Grudels und Reisekosten",
     "path": "/meetings"
   },
   "menu.notebooks": {

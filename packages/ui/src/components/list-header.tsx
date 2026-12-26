@@ -3,6 +3,7 @@ import { PiCaretDown, PiMagnifyingGlass, PiPlus } from 'react-icons/pi';
 
 import { cn } from '../lib/cn';
 
+import { Badge } from './badge';
 import { Button } from './button';
 import { followInApp } from './entry-list';
 
@@ -30,8 +31,11 @@ export function NewButton({ className, ...props }: ComponentProps<'button'>) {
 
 export interface ListHeaderProps {
   title: string;
-  /** Empty for a list without areas. */
-  tabs: readonly { href: string; label: string }[];
+  /**
+   * Empty for a list without areas. `badge`: a small warning next to the label,
+   * e.g. „Experimentell“.
+   */
+  tabs: readonly { href: string; label: string; badge?: string }[];
   /** The `href` of the open tab. */
   current: string;
   onNavigate?: (href: string) => void;
@@ -75,7 +79,7 @@ export function ListHeader({
             aria-label="Bereiche"
             className="mr-auto -ml-4 flex flex-wrap gap-x-1 gap-y-2 max-md:ml-0 max-md:gap-x-0"
           >
-            {tabs.map(({ href, label }) => {
+            {tabs.map(({ href, label, badge }) => {
               const isCurrent = href === current;
               return (
                 <a
@@ -93,6 +97,11 @@ export function ListHeader({
                   )}
                 >
                   {label}
+                  {badge && (
+                    <Badge className="ml-2 bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+                      {badge}
+                    </Badge>
+                  )}
                 </a>
               );
             })}

@@ -985,7 +985,7 @@ const parteitag = {
 
 const PRUEF_UMFRAGE_TOKEN = 'a'.repeat(32);
 const pruefUmfrage: SchedulePoll = {
-  title: 'Prüf-Terminumfrage',
+  title: 'Prüf-Grudel',
   description: 'Wann können alle?',
   location: 'Geschäftsstelle',
   status: 'open',
@@ -1284,6 +1284,7 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     group: { id: PROJEKT_ID, name: 'Prüf-Projekt' },
     alreadyMember: false,
   },
+  '/api/reisekosten/abrechnungen': { abrechnungen: [abrechnung] },
   '/api/reisekosten/abrechnungen/pruef-reise-abc123': abrechnung,
   // Ohne Profil bleibt der Editor im Ladezustand (`profil.isPending`).
   '/api/reisekosten/profil': {

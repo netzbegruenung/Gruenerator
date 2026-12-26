@@ -66,7 +66,7 @@ describe('Greendesk pages', () => {
 
 it('shows the polls as an area of their own, without the recordings', () => {
   renderWithProviders(<MeetingsPage />);
-  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Terminumfragen');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grudels');
   expect(screen.queryByText('Aufnahmen')).not.toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
 });

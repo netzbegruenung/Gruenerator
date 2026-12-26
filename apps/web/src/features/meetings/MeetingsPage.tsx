@@ -1,4 +1,8 @@
-import { type MeetingListItem, type SchedulePollListItem } from '@gruenerator/contracts';
+import {
+  type Abrechnung,
+  type MeetingListItem,
+  type SchedulePollListItem,
+} from '@gruenerator/contracts';
 import {
   Button,
   ConfirmDialogProvider,
@@ -15,39 +19,47 @@ import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
 import { servesPath } from '../../config/product';
+import { useAbrechnungen } from '../reisekosten/api';
 
 import { quietButton } from './components/buttons';
+import { ExpensesRow } from './components/ExpensesRow';
 import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
 import { RecordDialog } from './components/RecordDialog';
 import { UploadDialog } from './components/UploadDialog';
-import { RECENT_PATH, RECORDINGS_PATH } from './paths';
+import { EXPENSES_PATH, RECENT_PATH, RECORDINGS_PATH } from './paths';
 import { NEW_POLL_PATH, POLLS_PATH } from './termine/paths';
 import { PollRow } from './termine/PollRow';
 import { usePolls } from './termine/usePolls';
 import { messageOf, useMeetings } from './useMeetings';
 
-/** „Zuletzt“ is a look back; everything stands on the other two tabs. */
+/** „Zuletzt“ is a look back; everything stands on the other tabs. */
 const RECENT_COUNT = 20;
 
 /** Without recordings the polls are the whole page. */
 const HAS_RECORDINGS = servesPath(RECENT_PATH);
-const TITLE = HAS_RECORDINGS ? 'Meetings' : 'Terminumfragen';
+const TITLE = HAS_RECORDINGS ? 'Termine' : 'Grudels';
 
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
   { href: RECORDINGS_PATH, label: 'Aufnahmen' },
-  { href: POLLS_PATH, label: 'Terminumfragen' },
+  { href: POLLS_PATH, label: 'Grudels' },
+  { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
 const EMPTY: Record<string, string> = {
-  [RECENT_PATH]: 'Noch nichts da. Nimm ein Meeting auf oder frag nach einem Termin.',
+  [RECENT_PATH]:
+    'Noch nichts da. Nimm ein Meeting auf, frag nach einem Termin oder rechne eine Reise ab.',
   [RECORDINGS_PATH]: 'Noch keine Meetings. Nimm eins auf oder lade eine Aufnahme hoch.',
-  [POLLS_PATH]: 'Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum.',
+  [POLLS_PATH]: 'Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum.',
+  [EXPENSES_PATH]:
+    'Noch keine Abrechnungen. Wähl eine Veranstaltung, den Rest füllen wir so weit wie möglich vor.',
 };
 
 type Entry = { at: number } & (
-  { kind: 'meeting'; item: MeetingListItem } | { kind: 'poll'; item: SchedulePollListItem }
+  | { kind: 'meeting'; item: MeetingListItem }
+  | { kind: 'poll'; item: SchedulePollListItem }
+  | { kind: 'claim'; item: Abrechnung }
 );
 
 function MeetingsPage() {
@@ -63,14 +75,19 @@ function MeetingsPage() {
   const [upload, setUpload] = useState<{ recordingId: string | null } | null>(null);
   const [search, setSearch] = useState('');
 
-  const hasMeetings = current !== POLLS_PATH;
-  const hasPolls = current !== RECORDINGS_PATH;
+  const hasMeetings = isRecent || current === RECORDINGS_PATH;
+  const hasPolls = isRecent || current === POLLS_PATH;
+  const hasClaims = isRecent || current === EXPENSES_PATH;
   const meetings = useMeetings(search, hasMeetings);
   const polls = usePolls(hasPolls);
-  const isPending = (hasMeetings && meetings.isPending) || (hasPolls && polls.isPending);
-  const failed = [...(hasMeetings ? [meetings] : []), ...(hasPolls ? [polls] : [])].filter(
-    (query) => query.isError && !query.data
-  );
+  const claims = useAbrechnungen(hasClaims);
+  const shown = [
+    ...(hasMeetings ? [meetings] : []),
+    ...(hasPolls ? [polls] : []),
+    ...(hasClaims ? [claims] : []),
+  ];
+  const isPending = shown.some((query) => query.isPending);
+  const failed = shown.filter((query) => query.isError && !query.data);
 
   const term = search.toLocaleLowerCase('de');
   const found: Entry[] = [
@@ -82,6 +99,11 @@ function MeetingsPage() {
     ...((hasPolls && polls.data) || [])
       .filter(({ title }) => title.toLocaleLowerCase('de').includes(term))
       .map((item) => ({ kind: 'poll' as const, item, at: Date.parse(item.createdAt) })),
+    ...((hasClaims && claims.data) || [])
+      .filter(({ titel, state }) =>
+        `${titel} ${state.reise.ziel}`.toLocaleLowerCase('de').includes(term)
+      )
+      .map((item) => ({ kind: 'claim' as const, item, at: Date.parse(item.createdAt) })),
   ];
   if (isRecent) found.sort((a, b) => b.at - a.at);
   const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
@@ -103,7 +125,10 @@ function MeetingsPage() {
         onSearch={setSearch}
         actions={[
           ...(HAS_RECORDINGS ? recordingActions : []),
-          { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
+          { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) },
+          ...(HAS_RECORDINGS
+            ? [{ label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') }]
+            : []),
         ]}
       />
 
@@ -133,11 +158,13 @@ function MeetingsPage() {
                 kind={isRecent ? 'Aufnahme' : null}
                 onUpload={(recordingId) => setUpload({ recordingId })}
               />
+            ) : entry.kind === 'poll' ? (
+              <PollRow key={entry.item.id} poll={entry.item} kind={isRecent ? 'Grudel' : null} />
             ) : (
-              <PollRow
+              <ExpensesRow
                 key={entry.item.id}
-                poll={entry.item}
-                kind={isRecent ? 'Terminumfrage' : null}
+                claim={entry.item}
+                kind={isRecent ? 'Reisekosten' : null}
               />
             )
           )}

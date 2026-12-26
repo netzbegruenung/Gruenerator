@@ -73,11 +73,11 @@ function Review({ initial }: { initial: Meeting }) {
             <Link
               // In the app the list is a native screen under this page.
               to={isEmbedded() ? meetingPath(meeting) : '/meetings'}
-              aria-label={isEmbedded() ? 'Zurück zum Meeting' : 'Zurück zu allen Meetings'}
+              aria-label={isEmbedded() ? 'Zurück zum Meeting' : 'Zurück zu „Termine“'}
               className="flex h-11 items-center gap-2 rounded-full px-4 text-base text-foreground no-underline hover:bg-hover-alt"
             >
               <PiArrowLeft aria-hidden className="size-5" />
-              {isEmbedded() ? 'Meeting' : 'Meetings'}
+              {isEmbedded() ? 'Meeting' : 'Termine'}
             </Link>
           </FloatingPill>
         </header>

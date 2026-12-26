@@ -67,13 +67,13 @@ describe('Sidebar favourites in the collapsed rail', () => {
   });
 });
 
-describe('Meetings in the sidebar', () => {
+describe('Termine in the sidebar', () => {
   afterEach(() => useAuthStore.setState({ user: null }));
 
   it.each([true, false])('is an entry of its own while admins test it (admin: %s)', (is_admin) => {
     useAuthStore.setState({ user: { id: 'u1', is_admin } as never });
     renderWithProviders(<Sidebar />);
-    expect(screen.queryAllByRole('link', { name: 'Meetings' })).toHaveLength(is_admin ? 1 : 0);
+    expect(screen.queryAllByRole('link', { name: 'Termine' })).toHaveLength(is_admin ? 1 : 0);
   });
 });
 

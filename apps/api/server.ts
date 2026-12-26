@@ -68,6 +68,7 @@ import { startCardDueReminderWorker } from './services/boards/cardDueReminderWor
 import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
 import { startSchedulePollSweeper } from './services/cleanup/schedulePollSweeper.js';
+import { startSupportThreadSweeper } from './services/cleanup/supportThreadSweeper.js';
 import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
 import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
@@ -174,6 +175,7 @@ if (skipCluster) {
   startJob('trashPurge', startTrashPurge);
   startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
   startJob('schedulePollSweeper', startSchedulePollSweeper);
+  startJob('supportThreadSweeper', startSupportThreadSweeper);
   startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
   startJob('pushDeviceSweeper', startPushDeviceSweeper);
   startJob('customDomainCheck', startCustomDomainCheck);
@@ -264,6 +266,7 @@ if (skipCluster) {
   startJob('trashPurge', startTrashPurge);
   startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
   startJob('schedulePollSweeper', startSchedulePollSweeper);
+  startJob('supportThreadSweeper', startSupportThreadSweeper);
   startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
   startJob('pushDeviceSweeper', startPushDeviceSweeper);
   startJob('customDomainCheck', startCustomDomainCheck);

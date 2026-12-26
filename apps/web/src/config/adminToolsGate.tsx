@@ -21,6 +21,8 @@ import { type ToolId } from './toolRegistry';
  *   `services/schedulePolls/adminOnlyGate.ts`. Its path lies under `/meetings`, so
  *   opening it before Meetings also needs an exception there. `/termine/:token`,
  *   where people answer, is open to everybody with the link.
+ *   Reisekosten are open to everybody too: once Meetings opens, `/reisekosten`
+ *   can redirect for all (`ReisekostenListPage`) and its Experimente tile can go.
  *
  * A product with a path list of its own is not gated: naming the path there is
  * its decision to serve the page to everybody, and what it does not name has no

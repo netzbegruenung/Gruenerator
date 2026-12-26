@@ -26,6 +26,7 @@ import {
   type OwnedTrashTable,
 } from '../trash/ownedRowTrash.js';
 
+import { withoutUnitIds } from './footageBrief.js';
 import { highlightFocusX } from './highlights/highlightStill.js';
 import {
   clipUnits,
@@ -33,6 +34,7 @@ import {
   type StoredVideoAiInput,
   type StoredVideoAiVersion,
 } from './projectTypes.js';
+import { type TranscriptUnit } from './transcriptUnits.js';
 
 export interface MediaForInput {
   id: string;
@@ -338,13 +340,13 @@ export async function queueVideoAiRender(
   return { ok: true, render: toRenderDto(row) };
 }
 
-function unitTexts(analysis: StoredVideoAiAnalysis | null): Map<string, string> {
-  const texts = new Map<string, string>();
+function footageUnits(analysis: StoredVideoAiAnalysis | null): Map<string, TranscriptUnit> {
+  const units = new Map<string, TranscriptUnit>();
   for (const clip of analysis?.clips ?? []) {
     if (clip.role !== 'footage') continue;
-    for (const unit of clipUnits(clip)) texts.set(unit.id, unit.text);
+    for (const unit of clipUnits(clip)) units.set(unit.id, unit);
   }
-  return texts;
+  return units;
 }
 
 const reportedBadHighlights = new Set<string>();
@@ -352,7 +354,9 @@ const reportedBadHighlights = new Set<string>();
 export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
   const version = row.versions.find((v) => v.version === row.current_version) ?? null;
   // A highlights parent has no cut, so nothing is omitted: skip the (large) text index.
-  const texts = row.versions.length > 0 ? unitTexts(row.analysis) : new Map<string, string>();
+  const units =
+    row.versions.length > 0 ? footageUnits(row.analysis) : new Map<string, TranscriptUnit>();
+  const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
   const parsed =
     row.highlights === null ? null : videoAiHighlightSchema.array().safeParse(row.highlights);
   if (parsed && !parsed.success && !reportedBadHighlights.has(row.id)) {
@@ -378,12 +382,17 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
       summary: v.summary,
       createdAt: v.createdAt,
     })),
-    omitted: Object.entries(version?.omitted ?? {}).map(([unitId, reason]) => ({
-      unitId,
-      text: texts.get(unitId) ?? '',
-      reason,
-    })),
-    rationale: version?.rationale ?? null,
+    omitted: Object.entries(version?.omitted ?? {}).map(([unitId, reason]) => {
+      const unit = units.get(unitId);
+      return {
+        unitId,
+        text: unit?.text ?? '',
+        reason: withoutUnitIds(reason),
+        clipTitle: unit ? (titles.get(unit.clipId) ?? null) : null,
+        start: unit?.start ?? null,
+      };
+    }),
+    rationale: version?.rationale ? withoutUnitIds(version.rationale) : null,
     handedOff: row.handed_off_at !== null,
     highlights: parsed?.success
       ? parsed.data.map((h) => ({ ...h, focusX: highlightFocusX(row.analysis, h) }))
@@ -419,7 +428,8 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
 
 /**
  * Marks a queued or running job as cancelled. The worker notices between
- * steps; a step already running finishes, nothing after it. Returns the trees
+ * steps; a step already running finishes, nothing after it. The claim stays: it
+ * is how `retry` knows that step is still running. Returns the trees
  * to give back: all of them while the job had not started, none once it had.
  */
 export async function cancelVideoAiProject(
@@ -434,7 +444,7 @@ export async function cancelVideoAiProject(
         FOR UPDATE
      )
      UPDATE video_ai_projects p
-        SET status = 'cancelled', claim_at = NULL, updated_at = now(),
+        SET status = 'cancelled', updated_at = now(),
             tree_units = CASE WHEN before.status = 'queued' THEN 0 ELSE p.tree_units END
        FROM before
       WHERE p.id = before.id
@@ -444,6 +454,58 @@ export async function cancelVideoAiProject(
   );
   const row = rows[0];
   return row ? { refundUnits: row.refund_units, treeDay: row.tree_day } : null;
+}
+
+/**
+ * A failed or cancelled project back into the queue, or null when it is not one
+ * (any more), another KI-Schnitt of the person is active, or a step of the
+ * cancelled run is still finishing. The saved analysis stays: it is the
+ * checkpoint of the finished clips, and for a highlight child it is the
+ * selection itself.
+ */
+export async function requeueVideoAiProject(input: {
+  id: string;
+  userId: string;
+  treeUnits: number;
+  treeDay: string;
+  staleClaimMs: number;
+}): Promise<ProjectRow | null> {
+  const rows = await getPostgresInstance().query<ProjectRow>(
+    `UPDATE video_ai_projects
+        SET status = 'queued', attempts = 0, error = NULL, claim_at = NULL, warnings = '[]'::jsonb,
+            tree_units = $3, tree_day = $4, updated_at = now()
+      WHERE id = $1 AND user_id = $2 AND status IN ('failed', 'cancelled') AND deleted_at IS NULL
+        AND (claim_at IS NULL OR claim_at < now() - ($5::text || ' milliseconds')::interval)
+        AND NOT EXISTS (SELECT 1 FROM video_ai_projects other
+                         WHERE other.user_id = $2 AND other.status = ANY($6::text[])
+                           AND other.deleted_at IS NULL)
+      RETURNING ${PROJECT_COLUMNS}`,
+    [
+      input.id,
+      input.userId,
+      input.treeUnits,
+      input.treeDay,
+      String(input.staleClaimMs),
+      [...VIDEO_AI_ACTIVE_STATUSES],
+    ]
+  );
+  return rows[0] ?? null;
+}
+
+/** Only the title column: the brief keeps the file name it started with. */
+export async function renameVideoAiProject(
+  id: string,
+  userId: string,
+  title: string
+): Promise<ProjectRow | null> {
+  const rows = await getPostgresInstance().query<ProjectRow>(
+    `UPDATE video_ai_projects
+        SET title = $3, updated_at = now()
+      WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+      RETURNING ${PROJECT_COLUMNS}`,
+    [id, userId, title]
+  );
+  return rows[0] ?? null;
 }
 
 /**

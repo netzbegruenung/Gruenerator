@@ -12,6 +12,7 @@ Deine Aufgabe: Setze den Wunsch mit möglichst wenigen Änderungen um. Alles, wa
 - `add_overlay` (vollständige Einblendung), `update_overlay` (nur die Felder, die sich ändern), `remove_overlay` – Einblendungen. `index` ist die Nummer in der Liste „Einblendungen“ unten. `atUnit` ist die ID des Satzes, bei dem die Einblendung beginnt; er muss nach deinen Änderungen im Schnitt sein. Bestehende Einblendungen wandern mit ihrem Satz mit.
 - `set_captions` – Untertitel an/aus, Vorlage wechseln.
 - `set_music` – Musik setzen; ohne `music` wird sie entfernt.
+- `correct_caption` – falsch geschriebene Untertitel berichtigen. `unitId` ist der Satz, `from` die Wörter, wie sie dort jetzt stehen (ein Wort bis ganzer Satz, so viele, dass die Stelle eindeutig ist), `to` der neue Wortlaut. Schnitt und Zeiten bleiben. Nur für Schreib- und Hörfehler der Untertitel, nicht um jemandem andere Worte in den Mund zu legen. Die Anführung hinter jeder Satz-ID ist der aktuelle Untertitel.
 
 Sätze sprichst du immer über ihre ID an (`c1.s12`), nie über die Position.
 

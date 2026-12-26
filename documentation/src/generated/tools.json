@@ -187,9 +187,9 @@
       "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios"
     },
     "tool-meetings": {
-      "title": "Meetings",
+      "title": "Termine",
       "path": "/meetings",
-      "subtitle": "Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen"
+      "subtitle": "Meetings aufnehmen, Termine finden und Reisekosten abrechnen"
     },
     "tool-notebooks": {
       "title": "Notebooks",
@@ -242,7 +242,7 @@
       "subtitle": "Recherche im Netz"
     },
     "tool-terminumfragen": {
-      "title": "Terminumfragen",
+      "title": "Grudels",
       "path": "/meetings/termine",
       "subtitle": "Termine vorschlagen und herausfinden, wann alle können"
     },

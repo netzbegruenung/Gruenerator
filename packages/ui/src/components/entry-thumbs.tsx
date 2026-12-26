@@ -73,6 +73,20 @@ export function PollThumb(props: ThumbProps) {
   );
 }
 
+/** A receipt, torn off at the bottom. */
+export function ExpensesThumb(props: ThumbProps) {
+  return (
+    <Tile {...props}>
+      <path
+        opacity=".5"
+        d="M13 13a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v20l-3-2.5-3 2.5-3-2.5-3 2.5-3-2.5-3 2.5z"
+      />
+      <rect x="17" y="16" width="10" height="2.5" rx="1.25" />
+      <rect x="17" y="21.5" width="10" height="2.5" rx="1.25" />
+    </Tile>
+  );
+}
+
 /** A folder. */
 export function ProjectThumb(props: ThumbProps) {
   return (

@@ -1,31 +1,30 @@
 /**
  * /studio/ki-schnitt/:slug — one KI-Schnitt: progress while the worker runs,
- * then the preview (the editor app in player-only mode), correction rounds,
- * the versions, what was cut out, and the hand-off to the editor.
+ * then the preview (the editor app in player-only mode) with everything that can
+ * be put right about the cut beside it, the finished video, what was cut out
+ * and the versions.
  */
 import { type VideoAiProjectDto, type VideoAiStatus } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Button, Textarea, useAnnouncement } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Check,
-  Circle,
-  CircleAlert,
-  Clock,
-  Loader2,
-  Scissors,
-  TriangleAlert,
-  Undo2,
-  X,
-} from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Check, Circle, CircleAlert, Loader2, TriangleAlert, X } from 'lucide-react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { CaptionLookPicker } from './CaptionLookPicker';
+import { CaptionSentences } from './CaptionSentences';
 import { ClipPager, ClipRatings } from './ClipPager';
+import { CorrectionSection } from './CorrectionSection';
 import { FinishedVideoBlock } from './FinishedVideoBlock';
+import { isPortrait } from './format';
 import { HookTitleField } from './HookTitleField';
 import KiSchnittHighlights from './KiSchnittHighlights';
+import { OmittedList } from './OmittedList';
+import { ProjectTitle } from './ProjectTitle';
+import { useCaptionDrafts } from './useCaptionDrafts';
+import { useProjectStore } from './useProjectStore';
 import {
   applyOps,
   cancelProject,
@@ -36,19 +35,13 @@ import {
   projectQueryKey,
   projectsQueryKey,
   removeProject,
-  revise,
+  retryProject,
   selectVersion,
   STATUS_LABEL,
 } from './videoAiApi';
 
 import PageContainer from '@/components/common/PageContainer';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
-
-const formatTime = (s: number) =>
-  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-const isPortrait = (project: VideoAiProjectDto) =>
-  project.brief.format === '9:16' || project.brief.format === '4:5';
 
 /** The worker's three phases; `queued` has none running yet. */
 const STEPS = [
@@ -109,52 +102,33 @@ function Preview({ project, onTime }: { project: VideoAiProjectDto; onTime: (s: 
   );
 }
 
-function ProjectBody({ project }: { project: VideoAiProjectDto }) {
+/** A finished cut: preview on the left, what can be changed about it beside it. */
+function ReadyCut({ project, trash }: { project: VideoAiProjectDto; trash: ReactNode }) {
   const id = useId();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [time, setTime] = useState(0);
-  const [times, setTimes] = useState<number[]>([]);
-  const [feedback, setFeedback] = useState('');
-  const key = projectQueryKey(project.slugSuffix);
-  const store = (next: VideoAiProjectDto) => queryClient.setQueryData(key, next);
+  const { scope, store, baseVersion } = useProjectStore(project);
+  const captions = useCaptionDrafts(project);
   const onError = (error: Error) => toast.error(error.message);
 
-  const round = useMutation({
-    mutationFn: () =>
-      revise(project.id, { baseVersion: project.version ?? 1, feedback: feedback.trim(), times }),
-    onSuccess: ({ project: next, reply }) => {
-      store(next);
-      setFeedback('');
-      setTimes([]);
-      toast.success(reply);
-    },
-    onError,
-  });
-  const restore = useMutation({
-    mutationFn: (unitId: string) =>
-      applyOps(project.id, {
-        baseVersion: project.version ?? 1,
-        ops: [{ kind: 'restore_unit', unitId }],
-      }),
-    onSuccess: store,
-    onError,
-  });
   const hookTitle = useMutation({
+    scope,
     mutationFn: (text: string) =>
       applyOps(project.id, {
-        baseVersion: project.version ?? 1,
+        baseVersion: baseVersion(),
         ops: [{ kind: 'set_hook_title', text }],
       }),
     onSuccess: store,
     onError,
   });
   const choose = useMutation({
+    scope,
     mutationFn: (v: number) => selectVersion(project.id, v),
     onSuccess: store,
     onError,
   });
   const toEditor = useMutation({
+    scope,
     mutationFn: () => handOff(project.id),
     onSuccess: (next) => {
       store(next);
@@ -164,11 +138,137 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     },
     onError,
   });
+
+  const hookVariants = project.edl?.hookTitleVariants ?? [];
+  const currentHook = project.edl?.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+  const currentHookText = currentHook?.kind === 'titel' ? currentHook.text : null;
+  const captionsShown = project.edl?.captions.enabled !== false;
+
+  return (
+    <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div
+        className={`space-y-sm lg:sticky lg:top-lg lg:self-start ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}
+      >
+        <Preview project={project} onTime={setTime} />
+        {project.handedOff && (
+          <>
+            <Button
+              className="w-full"
+              onClick={() => toEditor.mutate()}
+              disabled={toEditor.isPending}
+            >
+              Im Editor weiterbearbeiten
+            </Button>
+            <p className="text-xs text-muted-foreground">
+              Der KI-Schnitt liegt im Editor. Änderungen machst du jetzt dort.
+            </p>
+          </>
+        )}
+      </div>
+
+      <div className="min-w-0 space-y-lg">
+        {!project.handedOff && (
+          <>
+            <CorrectionSection project={project} time={time} />
+            {currentHookText !== null && (
+              <HookTitleField
+                current={currentHookText}
+                variants={hookVariants}
+                pending={hookTitle.isPending}
+                onSave={(text) => hookTitle.mutate(text)}
+              />
+            )}
+            {captionsShown && <CaptionSentences captions={captions} />}
+            <CaptionLookPicker project={project} />
+          </>
+        )}
+
+        <FinishedVideoBlock
+          project={project}
+          onEditor={() => toEditor.mutate()}
+          editorPending={toEditor.isPending}
+          unsavedCaptions={captionsShown && captions.changed.length > 0}
+        />
+
+        {project.warnings.length > 0 && (
+          <section aria-labelledby={`${id}-warn`}>
+            <h2 id={`${id}-warn`} className="sr-only">
+              Hinweise zum Material
+            </h2>
+            <div className="flex gap-xs rounded-lg bg-amber-50 p-sm text-sm text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <ul className="space-y-1">
+                {project.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        )}
+        {project.rationale && <p className="text-sm text-grey-500">{project.rationale}</p>}
+        {project.parentProjectId && (
+          <ClipRatings parentId={project.parentProjectId} currentId={project.id} />
+        )}
+
+        <OmittedList project={project} />
+
+        {project.versions.length > 1 && (
+          <section aria-labelledby={`${id}-versions`} className="space-y-xs">
+            <h2 id={`${id}-versions`} className="text-lg font-semibold text-foreground-heading">
+              Versionen
+            </h2>
+            <ol className="space-y-1 text-sm">
+              {[...project.versions].reverse().map((v) => (
+                <li key={v.version} className="flex min-h-6 items-center">
+                  {v.version === project.version ? (
+                    <span className="font-medium">
+                      {v.version}. {v.summary} (angezeigt)
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="min-h-6 text-left underline underline-offset-2 disabled:opacity-60"
+                      onClick={() => choose.mutate(v.version)}
+                      disabled={project.handedOff || choose.isPending}
+                    >
+                      {v.version}. {v.summary}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+
+        {trash}
+      </div>
+    </div>
+  );
+}
+
+function ProjectBody({ project }: { project: VideoAiProjectDto }) {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const { store, refetch } = useProjectStore(project);
+  const onError = (error: Error) => toast.error(error.message);
+
   const cancel = useMutation({
     mutationFn: () => cancelProject(project.id),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: key }),
+    onSuccess: () => void refetch(),
     onError,
   });
+  const retry = useMutation({
+    mutationFn: () => retryProject(project.id),
+    // The status is active again, so the page polls again.
+    onSuccess: store,
+    onError,
+  });
+  // "Nochmal versuchen" disappears with its panel: the focus moves on to the progress.
+  const progress = useRef<HTMLDivElement>(null);
+  const retried = retry.isSuccess && isActive(project.status);
+  useEffect(() => {
+    if (retried) progress.current?.focus();
+  }, [retried]);
   const remove = useMutation({
     mutationFn: () => removeProject(project.id),
     onSuccess: () => {
@@ -180,10 +280,6 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
 
   useAnnouncement(isActive(project.status) ? `${STATUS_LABEL[project.status]} …` : '', 'polite');
 
-  const hookVariants = project.edl?.hookTitleVariants ?? [];
-  const currentHook = project.edl?.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
-  const currentHookText = currentHook?.kind === 'titel' ? currentHook.text : null;
-
   const trash = (
     <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
       In den Papierkorb
@@ -192,7 +288,11 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
 
   if (isActive(project.status)) {
     return (
-      <div className="mt-lg rounded-xl border border-grey-200 p-lg text-center dark:border-grey-700">
+      <div
+        ref={progress}
+        tabIndex={-1}
+        className="mt-lg rounded-xl border border-grey-200 p-lg text-center outline-none dark:border-grey-700"
+      >
         <Loader2 className="mx-auto h-8 w-8 animate-spin text-grey-500" aria-hidden />
         <p className="mt-sm font-medium">{STATUS_LABEL[project.status]} …</p>
         {/* A highlights search stays at `analyzing` until its proposals are ready. */}
@@ -214,11 +314,20 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
   }
 
   const endActions = (
-    <div className="mt-md flex flex-wrap items-center justify-center gap-sm">
-      <Button asChild>
-        <Link to="/studio/ki-schnitt">Neuen KI-Schnitt anlegen</Link>
+    <div className="mt-md space-y-sm">
+      <Button onClick={() => retry.mutate()} disabled={retry.isPending}>
+        {retry.isPending && <Loader2 className="animate-spin" aria-hidden />}
+        Nochmal versuchen
       </Button>
-      {trash}
+      <p className="text-sm text-muted-foreground">
+        Mit denselben Dateien, ohne neues Hochladen. Kostet so viele Bäume wie beim ersten Mal.
+      </p>
+      <div className="flex flex-wrap items-center justify-center gap-sm">
+        <Button asChild variant="outline" size="sm">
+          <Link to="/studio/ki-schnitt">Neuen KI-Schnitt anlegen</Link>
+        </Button>
+        {trash}
+      </div>
     </div>
   );
 
@@ -263,171 +372,7 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     );
   }
 
-  return (
-    <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div className={`space-y-sm ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}>
-        <Preview project={project} onTime={setTime} />
-        {project.handedOff && (
-          <Button
-            className="w-full"
-            onClick={() => toEditor.mutate()}
-            disabled={toEditor.isPending}
-          >
-            Im Editor weiterbearbeiten
-          </Button>
-        )}
-        <p className="text-xs text-grey-500">
-          {project.handedOff
-            ? 'Der KI-Schnitt liegt im Editor. Änderungen machst du jetzt dort.'
-            : 'Danach endet die Korrektur mit der KI; im Editor geht alles von Hand weiter. Der Editor läuft am besten am Computer.'}
-        </p>
-      </div>
-
-      <div className="space-y-lg">
-        {project.warnings.length > 0 && (
-          <section aria-labelledby={`${id}-warn`}>
-            <h2 id={`${id}-warn`} className="sr-only">
-              Hinweise zum Material
-            </h2>
-            <div className="flex gap-xs rounded-lg bg-amber-50 p-sm text-sm text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <ul className="space-y-1">
-                {project.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )}
-        {project.rationale && <p className="text-sm text-grey-500">{project.rationale}</p>}
-        {project.parentProjectId && (
-          <ClipRatings parentId={project.parentProjectId} currentId={project.id} />
-        )}
-
-        {!project.handedOff && currentHookText !== null && (
-          <HookTitleField
-            current={currentHookText}
-            variants={hookVariants}
-            pending={hookTitle.isPending}
-            onSave={(text) => hookTitle.mutate(text)}
-          />
-        )}
-
-        <FinishedVideoBlock
-          project={project}
-          onEditor={() => toEditor.mutate()}
-          editorPending={toEditor.isPending}
-        />
-
-        {!project.handedOff && (
-          <section aria-labelledby={`${id}-fix`} className="space-y-xs">
-            <h2 id={`${id}-fix`} className="text-lg font-semibold text-foreground-heading">
-              Was soll anders werden?
-            </h2>
-            <Textarea
-              aria-labelledby={`${id}-fix`}
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Zum Beispiel: Den Satz an der Stelle raus, und das Logo ans Ende."
-            />
-            <div className="flex flex-wrap items-center gap-xs">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const at = Math.round(time * 10) / 10;
-                  setTimes((t) => (t.length < 5 && !t.includes(at) ? [...t, at] : t));
-                }}
-              >
-                <Clock className="mr-xs h-4 w-4" aria-hidden /> Stelle {formatTime(time)} merken
-              </Button>
-              {times.map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setTimes((list) => list.filter((x) => x !== t))}
-                  className="inline-flex min-h-6 items-center gap-1 rounded-full bg-grey-100 px-xs py-0.5 text-xs dark:bg-grey-800"
-                  aria-label={`Stelle ${formatTime(t)} entfernen`}
-                >
-                  @{formatTime(t)} <X className="h-3 w-3" aria-hidden />
-                </button>
-              ))}
-            </div>
-            <Button
-              onClick={() => round.mutate()}
-              disabled={feedback.trim().length < 2 || round.isPending}
-            >
-              {round.isPending && <Loader2 className="mr-xs h-4 w-4 animate-spin" aria-hidden />}
-              Korrigieren (0,1 Baum)
-            </Button>
-          </section>
-        )}
-
-        {project.omitted.length > 0 && (
-          <section aria-labelledby={`${id}-cut`} className="space-y-xs">
-            <h2
-              id={`${id}-cut`}
-              className="flex items-center gap-xs text-lg font-semibold text-foreground-heading"
-            >
-              <Scissors className="h-4 w-4" aria-hidden /> Rausgeschnitten
-            </h2>
-            <ul className="space-y-xs">
-              {project.omitted.map((o) => (
-                <li
-                  key={o.unitId}
-                  className="flex flex-col items-start gap-xs text-sm sm:flex-row sm:gap-sm"
-                >
-                  <span className="flex-1">
-                    „{o.text}“ <span className="text-grey-500">– {o.reason}</span>
-                  </span>
-                  {!project.handedOff && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => restore.mutate(o.unitId)}
-                      disabled={restore.isPending}
-                    >
-                      <Undo2 className="mr-1 h-4 w-4" aria-hidden /> Zurückholen
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-        {project.versions.length > 1 && (
-          <section aria-labelledby={`${id}-versions`} className="space-y-xs">
-            <h2 id={`${id}-versions`} className="text-lg font-semibold text-foreground-heading">
-              Versionen
-            </h2>
-            <ol className="space-y-1 text-sm">
-              {[...project.versions].reverse().map((v) => (
-                <li key={v.version} className="flex min-h-6 items-center">
-                  {v.version === project.version ? (
-                    <span className="font-medium">
-                      {v.version}. {v.summary} (angezeigt)
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="min-h-6 text-left underline underline-offset-2 disabled:opacity-60"
-                      onClick={() => choose.mutate(v.version)}
-                      disabled={project.handedOff || choose.isPending}
-                    >
-                      {v.version}. {v.summary}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
-        {trash}
-      </div>
-    </div>
-  );
+  return <ReadyCut project={project} trash={trash} />;
 }
 
 export default function KiSchnittProjectPage() {
@@ -445,7 +390,8 @@ export default function KiSchnittProjectPage() {
   useDocumentTitle(data ? `${data.title} – KI-Schnitt – Grünerator` : 'KI-Schnitt – Grünerator');
 
   return (
-    <PageContainer maxWidth="lg" gradient={false}>
+    // Room at the end, so the floating Support button covers none of the last actions.
+    <PageContainer maxWidth="lg" gradient={false} className="pb-28">
       <div className="flex min-h-8 items-center justify-between gap-md">
         <Link
           to={
@@ -469,8 +415,9 @@ export default function KiSchnittProjectPage() {
         </p>
       ) : (
         <>
-          <h1 className="mt-xs text-2xl font-semibold text-foreground-heading">{data.title}</h1>
-          <ProjectBody project={data} />
+          {/* Keyed: paging to another clip must not carry unsaved edits along. */}
+          <ProjectTitle key={`title-${data.id}`} project={data} />
+          <ProjectBody key={data.id} project={data} />
         </>
       )}
     </PageContainer>

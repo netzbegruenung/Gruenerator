@@ -27,5 +27,6 @@ export function formatGermanDate(date: Date = new Date()): string {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
+    timeZone: 'Europe/Berlin',
   });
 }

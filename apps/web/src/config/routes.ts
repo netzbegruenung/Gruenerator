@@ -1096,7 +1096,7 @@ const standardRoutes: RouteConfig[] = [
     component: ParteitagPage,
     layoutMode: 'default',
   },
-  { path: '/meetings', title: 'Meetings', component: MeetingsPage, layoutMode: 'sidebarOnly' },
+  { path: '/meetings', title: 'Termine', component: MeetingsPage, layoutMode: 'sidebarOnly' },
   // Literal segments before /meetings/:slug; a slug always ends in its suffix.
   {
     path: '/meetings/aufnahmen',
@@ -1118,27 +1118,33 @@ const standardRoutes: RouteConfig[] = [
   },
   {
     path: '/meetings/termine',
-    title: 'Terminumfragen',
+    title: 'Grudels',
+    component: MeetingsPage,
+    layoutMode: 'sidebarOnly',
+  },
+  {
+    path: '/meetings/reisekosten',
+    title: 'Reisekosten',
     component: MeetingsPage,
     layoutMode: 'sidebarOnly',
   },
   {
     path: '/meetings/termine/neu',
-    title: 'Neue Terminumfrage',
+    title: 'Neuer Grudel',
     component: NewPollPage,
     layoutMode: 'sidebarOnly',
   },
   // The link that is sent around. The API answers 401 unless guests may answer.
   {
     path: '/termine/:token',
-    title: 'Terminumfrage',
+    title: 'Grudel',
     component: PollPage,
     public: true,
     layoutMode: 'noChrome',
   },
   {
     path: '/termine/:token/bearbeiten',
-    title: 'Terminumfrage bearbeiten',
+    title: 'Grudel bearbeiten',
     component: EditPollPage,
     layoutMode: 'sidebarOnly',
   },

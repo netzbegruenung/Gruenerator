@@ -311,7 +311,7 @@ export const DEFERRABLE_GROUPS = [
       tool: 'terminumfrage_anlegen',
       hint: /nuudel|dudle|abstimmungslink|umfragelink/i,
       loaderDescription:
-        'Schaltet die nuudel-Werkzeuge frei: Umfragen auf nuudel.digitalcourage.de anlegen, lesen, bearbeiten und löschen.\n\nNUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen gibt es die Terminumfragen des Grünerators (terminumfragen_werkzeuge_laden).',
+        'Schaltet die nuudel-Werkzeuge frei: Umfragen auf nuudel.digitalcourage.de anlegen, lesen, bearbeiten und löschen.\n\nNUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen gibt es die Grudels des Grünerators (terminumfragen_werkzeuge_laden).',
     },
   },
   {
@@ -328,9 +328,9 @@ export const DEFERRABLE_GROUPS = [
       'terminumfrage_festlegen',
       'terminumfrage_loeschen',
     ],
-    hint: /doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
+    hint: /grudel|doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
     loaderDescription: productText(
-      `Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten,${isAllowed(CURRENT_PRODUCT.chatTools, 'terminumfrage_kalender_abgleichen') ? ' mit dem eigenen Google- oder Outlook-Kalender abgleichen,' : ''} in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage („Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
+      `Schaltet die Grudels des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten,${isAllowed(CURRENT_PRODUCT.chatTools, 'terminumfrage_kalender_abgleichen') ? ' mit dem eigenen Google- oder Outlook-Kalender abgleichen,' : ''} in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um einen bestehenden Grudel („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
     ),
   },
   {
