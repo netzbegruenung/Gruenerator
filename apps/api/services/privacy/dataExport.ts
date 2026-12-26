@@ -117,7 +117,7 @@ function readme(data: ExportData): string {
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
     `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
     `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
-    `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
+    `  terminumfragen.json     Deine Grudels und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     '',
     'Nicht enthalten:',

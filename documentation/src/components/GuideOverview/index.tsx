@@ -85,7 +85,7 @@ const VIDEOS: Video[] = [
     src: '/videos/terminumfragen.mp4',
     poster: '/img/guides/videos/terminumfragen.webp',
     to: '/docs/guides/meetings-termine/terminumfrage-erstellen',
-    Drawing: Drawings.VideoTerminumfrage,
+    Drawing: Drawings.VideoGrudel,
   },
   {
     title: 'Meetings auswerten',
