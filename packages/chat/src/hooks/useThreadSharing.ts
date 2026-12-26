@@ -61,7 +61,9 @@ export function useThreadSharing(threadId: string | null) {
       const res = await getContractsClient().chatThreadSharing.resolveShared({
         params: { slugOrId: threadId! },
       });
-      if (res.status !== 200) return null;
+      // A throw keeps the last answer; `true` never turns back into `false`.
+      if (res.status !== 200)
+        throw new ApiError(res.status, `Chat konnte nicht geladen werden (HTTP ${res.status})`);
       return res.body;
     },
     enabled: Boolean(threadId),
@@ -69,6 +71,9 @@ export function useThreadSharing(threadId: string | null) {
     // has no reload of its own.
     refetchOnMount: 'always',
   });
+  // A cached answer is from an earlier opening: unknown until this one has its
+  // own, success or failure.
+  const threadUnknown = Boolean(threadId) && !shareModeQuery.isFetchedAfterMount;
 
   const invalidateShares = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: sharesKey });
@@ -157,7 +162,7 @@ export function useThreadSharing(threadId: string | null) {
     userGroups: userGroupsQuery.data ?? [],
     // Includes the thread itself: no project is offered before the note on
     // calendar or meeting content could be shown.
-    loading: sharesQuery.isLoading || userGroupsQuery.isLoading || shareModeQuery.isLoading,
+    loading: sharesQuery.isLoading || userGroupsQuery.isLoading || threadUnknown,
     shareWithGroup,
     unshare,
     reload,
@@ -165,7 +170,7 @@ export function useThreadSharing(threadId: string | null) {
     shareMode: (shareModeQuery.data?.shareMode ?? 'private') as ThreadShareMode,
     slugSuffix: shareModeQuery.data?.slugSuffix ?? null,
     threadTitle: shareModeQuery.data?.title ?? null,
-    shareModeLoading: shareModeQuery.isLoading || shareModeMutation.isPending,
+    shareModeLoading: threadUnknown || shareModeMutation.isPending,
     setShareMode,
     /** False also while unknown: say nothing then, never "this chat is safe". */
     holdsPrivateContent: shareModeQuery.data?.holdsPrivateContent === true,

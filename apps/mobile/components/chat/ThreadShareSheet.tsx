@@ -1,7 +1,15 @@
 import { PRIVATE_CONTENT_SHARE_NOTICE, useThreadSharing } from '@gruenerator/chat';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { memo, useCallback, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AccessibilityInfo,
+  View,
+  Text,
+  Pressable,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 
 import { colors, spacing, borderRadius, chatType } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
@@ -68,6 +76,13 @@ export const ThreadShareSheet = memo(function ThreadShareSheet({
   const { sharedGroups, userGroups, loading, shareWithGroup, unshare, holdsPrivateContent } =
     useThreadSharing(threadId);
   const [pendingId, setPendingId] = useState<string | null>(null);
+
+  // `accessibilityLiveRegion` is Android only; VoiceOver has to be told.
+  useEffect(() => {
+    if (holdsPrivateContent && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(PRIVATE_CONTENT_SHARE_NOTICE);
+    }
+  }, [holdsPrivateContent]);
 
   const groups = useMemo(
     () => buildShareableGroups(userGroups, sharedGroups),
