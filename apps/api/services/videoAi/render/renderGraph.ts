@@ -374,13 +374,21 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     current = `vb${j}`;
   });
 
+  // `enable` is judged by the frame ffmpeg has read ahead, so on the last frame it
+  // can lie past the end of the video: an overlay that runs to the end gets no upper bound.
+  const end = Math.max(...pieces.map((p) => p.outStart + p.sourceEnd - p.sourceStart));
+
   overlays.forEach((o, k) => {
     const index = pieces.length + k;
     args.push('-loop', '1', '-framerate', String(output.fps), '-i', o.path);
     chains.push(`[${index}:v]format=rgba[o${k}]`);
+    const enable =
+      o.to >= end - 1 / output.fps
+        ? `gte(t,${num(o.from)})`
+        : `between(t,${num(o.from)},${num(o.to)})`;
     chains.push(
       `[${current}][o${k}]overlay=${num(o.x)}:${num(o.y)}:` +
-        `enable=${esc(`between(t,${num(o.from)},${num(o.to)})`)}:shortest=1[vo${k}]`
+        `enable=${esc(enable)}:shortest=1[vo${k}]`
     );
     current = `vo${k}`;
   });

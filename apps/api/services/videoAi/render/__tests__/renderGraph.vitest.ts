@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
@@ -330,14 +331,14 @@ describe('buildRenderGraph', () => {
   it('adds overlays with an escaped enable window and burns the ass last', () => {
     const args = buildRenderGraph(
       input([piece({ segmentIndex: 0, outStart: 0 })], [], {
-        overlays: [{ path: '/o/t.png', x: 40, y: 100, from: 1, to: 3.5 }],
+        overlays: [{ path: '/o/t.png', x: 40, y: 100, from: 0.5, to: 1.5 }],
         assPath: '/tmp/c.ass',
         fontsDir: '/fonts',
       })
     );
     const g = graphOf(args);
     expect(args).toContain('/o/t.png');
-    expect(g).toContain('overlay=40:100:enable=between(t\\,1\\,3.5):shortest=1[vo0]');
+    expect(g).toContain('overlay=40:100:enable=between(t\\,0.5\\,1.5):shortest=1[vo0]');
     expect(g).toMatch(/\[vo0\]ass=\/tmp\/c\.ass:fontsdir=\/fonts\[vout\]$/);
   });
 });
@@ -450,6 +451,99 @@ describe('frame-exact pieces', () => {
     expect(g).toContain('trim=end_frame=38');
     expect(g).toContain('apad,atrim=end=1.26667,');
   });
+});
+
+describe('overlays that run to the end', () => {
+  const pieces = [piece({ segmentIndex: 0, outStart: 0, sourceStart: 0, sourceEnd: 2.49 })];
+
+  it('have no upper bound, earlier ones keep theirs', () => {
+    const g = graphOf(
+      buildRenderGraph(
+        input(pieces, [], {
+          overlays: [
+            { path: '/logo.png', x: 0, y: 0, from: 1, to: 2.49 },
+            { path: '/title.png', x: 0, y: 0, from: 0, to: 1.5 },
+          ],
+        })
+      )
+    );
+    expect(g).toContain('overlay=0:0:enable=gte(t\\,1):shortest=1[vo0]');
+    expect(g).toContain('overlay=0:0:enable=between(t\\,0\\,1.5):shortest=1[vo1]');
+  });
+
+  // 3.49 s is 105 frames: ffmpeg judges the last one by a read-ahead frame at 3.5 s.
+  it.skipIf(!existsSync(ffmpegPath))(
+    'are on the last encoded frame',
+    async () => {
+      const dir = await mkdtemp(path.join(tmpdir(), 'render-graph-end-'));
+      const ff = (args: string[]) =>
+        run(ffmpegPath, ['-hide_banner', '-loglevel', 'error', ...args], {
+          encoding: 'buffer',
+          maxBuffer: 1e8,
+        });
+      try {
+        const source = path.join(dir, 's.mp4');
+        const red = path.join(dir, 'red.png');
+        const outputPath = path.join(dir, 'out.mp4');
+        const lavfi = (spec: string) => ['-f', 'lavfi', '-i', spec];
+        await ff([
+          ...lavfi('color=c=black:s=320x568:r=30:d=12'),
+          ...lavfi('sine=d=12'),
+          '-pix_fmt',
+          'yuv420p',
+          '-c:a',
+          'aac',
+          source,
+        ]);
+        await ff([...lavfi('color=c=red:s=40x40'), '-frames:v', '1', red]);
+        let outStart = 0;
+        const moving = [1, 1, 1, 0.49].map((seconds, i) => {
+          const p = piece({
+            segmentIndex: 0,
+            outStart,
+            sourceStart: i * 4,
+            sourceEnd: i * 4 + seconds,
+            crop: {
+              mode: 'crop',
+              keys: [
+                { t: outStart, x: 0.3 },
+                { t: outStart + seconds, x: 0.7 },
+              ],
+            },
+          });
+          outStart += seconds;
+          return p;
+        });
+        await ff(
+          buildRenderGraph(
+            input(moving, [], {
+              sources: new Map([['c1', { path: source, width: 320, height: 568, hasAudio: true }]]),
+              overlays: [{ path: red, x: 0, y: 0, from: 0, to: outStart }],
+              output: { width: 360, height: 640, fps: 30 },
+              outputPath,
+            })
+          )
+        );
+        const { stdout } = await ff([
+          '-i',
+          outputPath,
+          '-vf',
+          'crop=2:2:10:10',
+          '-f',
+          'rawvideo',
+          '-pix_fmt',
+          'rgb24',
+          '-',
+        ]);
+        const redChannel = stdout.filter((_, i) => i % 12 === 0);
+        expect(redChannel).toHaveLength(105);
+        expect(redChannel[104]).toBeGreaterThan(200);
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    60_000
+  );
 });
 
 const TESTSET = process.env.VIDEO_AI_TESTSET_DIR;
