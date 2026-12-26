@@ -100,6 +100,11 @@ export interface NotebookStreamOptions {
   recipe?: { title: string; body: string; untrusted: boolean };
   /** Custom message when too few results survive reranking (Layer 4). */
   noResultsMessage?: string;
+  /**
+   * Eine Folgefrage („Und was kostet das?") mit dem Verlauf zur eigenständigen Suchanfrage
+   * umformulieren, auch wo die Stufe es nicht tut (`fast`). Fehlt ⇒ die Stufe entscheidet.
+   */
+  rewriteFollowUp?: boolean;
   /** Minimum results after rerank to proceed with generation (default: 0 = no gate). */
   minResultsForGeneration?: number;
   /**
@@ -343,7 +348,8 @@ export async function handleNotebookStream(
     // Paraphrasen, wenn die Stufe mehr als eine Formulierung sucht. Beides ist
     // EIN expandQuery-Aufruf; ohne Verlauf und mit einer Variante gibt es keinen.
     let queries = [question];
-    const wantsRewrite = profile.queryRewrite && incomingHistory.length > 0;
+    const wantsRewrite =
+      (options.rewriteFollowUp ?? profile.queryRewrite) && incomingHistory.length > 0;
     if (wantsRewrite || profile.queryVariants > 1) {
       const expanded = await expandQuery(
         question,
@@ -353,8 +359,9 @@ export async function handleNotebookStream(
               // `deep` rewrites but keeps a single query — asking for
               // alternatives it would immediately slice away is wasted spend.
               ...(profile.queryVariants <= 1 && { variants: 0 }),
+              ...(options.untraced && { unlogged: true }),
             }
-          : {}
+          : { ...(options.untraced && { unlogged: true }) }
       );
       queries = [expanded.primary, ...expanded.alternatives].slice(
         0,
