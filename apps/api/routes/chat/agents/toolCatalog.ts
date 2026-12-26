@@ -115,6 +115,7 @@ import { makeFriendSettingsTool } from './friendSettingsTool.js';
 import { makeGroupsTool } from './groupTools.js';
 import { makeBildAnsehenTool } from './imageTools.js';
 import { makeLandtagTool, makeNationalratTool } from './landtagTool.js';
+import { makeMeetingTools } from './meetingTools.js';
 import { makeMemoryTool } from './memoryTools.js';
 import {
   CRAWL_SNIPPET_CHARS,
@@ -1321,6 +1322,14 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     if (state.schedulePollsEntitled) {
       Object.assign(tools, makeSchedulePollTools(personalCtx));
       tools.terminumfrage_kalender_abgleichen = makePollCalendarTool(personalCtx);
+    }
+    // Hinter der Gruppe `meetings`; Aufgaben übernehmen und Teilen fragen über das Gate.
+    if (state.meetingsEntitled) {
+      const meetingTools = makeMeetingTools(personalCtx, { external: true });
+      tools.kalender_lesen = meetingTools.kalender_lesen;
+      tools.meetings_lesen = meetingTools.meetings_lesen;
+      tools.meeting_aufgaben_uebernehmen = meetingTools.meeting_aufgaben_uebernehmen;
+      tools.meeting_teilen = meetingTools.meeting_teilen;
     }
     // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
     // Website-Creator der App (`sitesToolsAllowed`);

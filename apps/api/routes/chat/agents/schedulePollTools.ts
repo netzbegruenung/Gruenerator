@@ -58,13 +58,8 @@ import {
 import { getProfileService } from '../../../services/user/ProfileService.js';
 import { markPrivateTurn } from '../services/privateTurn.js';
 
-import {
-  NO_SESSION,
-  groundNote,
-  refuseForbiddenAction,
-  requireUserId,
-  type PersonalToolCtx,
-} from './personalDataTools.js';
+import { groundNote, type PersonalToolCtx } from './personalDataTools.js';
+import { runPersonalTool, ToolRefusal } from './personalToolRun.js';
 
 const SLOT = z.object({
   tag: isoDaySchema.describe('„YYYY-MM-DD"'),
@@ -105,13 +100,6 @@ const FIELDS = {
     .describe('true = alle mit dem Link können antworten, auch ohne Grünerator-Konto'),
 };
 const DEADLINE = isoDaySchema.describe('Letzter Tag zum Antworten, „YYYY-MM-DD"');
-
-/** Ein Nein an das Modell, das kein `PollError` ist. */
-class ToolRefusal extends Error {
-  constructor(readonly userText: string) {
-    super(userText);
-  }
-}
 
 const toSlot = (slot: Slot): SchedulePollSlot => ({
   day: slot.tag,
@@ -254,23 +242,20 @@ function whoCanWhen(poll: SchedulePoll, locale: Locale) {
   }));
 }
 
-/** Sitzung, „ändere nichts" und jedes Nein des Dienstes, einmal für alle Werkzeuge. */
-async function run(
-  { state }: PersonalToolCtx,
+/** `runPersonalTool`, dazu jedes Nein des Umfrage-Dienstes. */
+function run(
+  ctx: PersonalToolCtx,
   kind: 'read' | 'write',
   work: (userId: string, locale: Locale) => Promise<Record<string, unknown>>
 ): Promise<Record<string, unknown>> {
-  const userId = requireUserId(state);
-  if (!userId) return { error: NO_SESSION };
-  const forbidden = kind === 'write' ? refuseForbiddenAction(state) : null;
-  if (forbidden) return forbidden;
-  try {
-    return await work(userId, state.userLocale === 'de-AT' ? 'de-AT' : 'de-DE');
-  } catch (error) {
-    if (error instanceof PollError || error instanceof ToolRefusal)
-      return { error: error.userText };
-    throw error;
-  }
+  return runPersonalTool(ctx, kind, async (userId, locale) => {
+    try {
+      return await work(userId, locale);
+    } catch (error) {
+      if (error instanceof PollError) return { error: error.userText };
+      throw error;
+    }
+  });
 }
 
 /** Der Stand nach einer Änderung, mit dem Satz für die Antwort. */

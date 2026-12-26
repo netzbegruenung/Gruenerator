@@ -159,6 +159,17 @@ describe('Terminumfragen', () => {
   });
 });
 
+describe('Meetings', () => {
+  it('fragt vor dem Schreiben, nicht vor dem Lesen', () => {
+    const asks = (toolName: string) =>
+      evaluateApproval({ toolName, allowlist: new Set() }).required;
+    expect(asks('meeting_aufgaben_uebernehmen')).toBe(true);
+    expect(asks('meeting_teilen')).toBe(true);
+    expect(asks('meetings_lesen')).toBe(false);
+    expect(asks('kalender_lesen')).toBe(false);
+  });
+});
+
 describe('site_veroeffentlichen', () => {
   it('fragt vor dem Veröffentlichen, Lesen und Entwurf ändern nicht', () => {
     expect(evaluateApproval({ toolName: 'site_veroeffentlichen', allowlist: new Set() })).toEqual({

@@ -1,0 +1,409 @@
+import { type Meeting, type MeetingListItem } from '@gruenerator/contracts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const services = vi.hoisted(() => ({
+  loadCalendarView: vi.fn(),
+  listMeetings: vi.fn(),
+  getMeeting: vi.fn(),
+  exportTasks: vi.fn(),
+  listWritableBoards: vi.fn(),
+  listShares: vi.fn(),
+  addShare: vi.fn(async () => true),
+  markPrivateTurn: vi.fn(async () => {}),
+  isSharedThread: vi.fn(async () => false),
+  getProfileById: vi.fn(),
+}));
+vi.mock('../../../services/calendar/calendarView.js', () => ({
+  loadCalendarView: services.loadCalendarView,
+}));
+vi.mock('../../../services/meetings/meetingRepository.js', () => ({
+  listMeetings: services.listMeetings,
+  getMeeting: services.getMeeting,
+}));
+vi.mock('../../../services/meetings/meetingExport.js', () => ({
+  exportTasks: services.exportTasks,
+}));
+vi.mock('../../../services/meetings/meetingBoards.js', () => ({
+  listWritableBoards: services.listWritableBoards,
+}));
+vi.mock('../../../services/meetings/meetingShares.js', () => ({
+  listShares: services.listShares,
+  addShare: services.addShare,
+}));
+vi.mock('../services/privateTurn.js', () => ({ markPrivateTurn: services.markPrivateTurn }));
+vi.mock('../streamStages/memoryReviewStage.js', () => ({
+  isSharedThread: services.isSharedThread,
+}));
+vi.mock('../../../services/user/ProfileService.js', () => ({
+  getProfileService: () => ({ getProfileById: services.getProfileById }),
+}));
+
+const { makeMeetingTools, meetingToolsEntitled, TRANSCRIPT_CHARS } =
+  await import('./meetingTools.js');
+const { createSourceRegistry } = await import('../services/agenticLoop/sourceRegistry.js');
+
+const listItem = (id: string, title: string, over: Partial<MeetingListItem> = {}) =>
+  ({
+    id,
+    slugSuffix: `abc${id}`.padEnd(6, 'x').slice(0, 6),
+    title,
+    preview: 'Geheime Vorschau',
+    startedAt: '2027-01-11T17:00:00.000Z',
+    durationSeconds: 3600,
+    status: 'ready',
+    isOwner: true,
+    isReviewed: false,
+    ...over,
+  }) as MeetingListItem;
+const VORSTAND = listItem('m1', 'Vorstand Januar');
+const FRAKTION = listItem('m2', 'Vorstand Fraktion');
+const MEETING = {
+  ...VORSTAND,
+  analysis: {
+    summary: 'Es ging um den Haushalt.',
+    topics: ['Haushalt'],
+    decisions: [{ id: 'd', text: 'Haushalt beschlossen', at: 1 }],
+    tasks: [{ id: 't', text: 'Antrag schreiben', at: 2, voice: null, person: 'Ada', unsure: true }],
+  },
+  transcript: [{ start: 0, end: 1, voice: 'a', speaker: 'Ada', text: 'Hallo zusammen' }],
+} as unknown as Meeting;
+
+type Result = Record<string, unknown> & { error?: string; note?: string };
+type Name = keyof ReturnType<typeof makeMeetingTools>;
+const call = (name: Name, args: unknown, external = true, state: object = {}) => {
+  const tools = makeMeetingTools(
+    {
+      state: { agentConfig: { userId: 'u1' }, userLocale: 'de-DE', messages: [], ...state },
+      sourceRegistry: createSourceRegistry(),
+      threadId: 't1',
+    } as never,
+    { external }
+  );
+  return tools[name].execute!(args as never, {} as never) as Promise<Result>;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  services.isSharedThread.mockResolvedValue(false);
+  services.getProfileById.mockResolvedValue({ is_admin: true });
+  services.loadCalendarView.mockResolvedValue({ entries: [], unavailable: [], connected: [] });
+  services.listMeetings.mockResolvedValue([VORSTAND, FRAKTION]);
+  services.getMeeting.mockResolvedValue(MEETING);
+  services.listWritableBoards.mockResolvedValue([{ id: 'b1', title: 'Vorstandsboard' }]);
+  services.exportTasks.mockResolvedValue({
+    kind: 'ok',
+    boardId: 'b1',
+    boardTitle: 'Vorstandsboard',
+  });
+  services.listShares.mockResolvedValue({
+    people: [],
+    projects: [],
+    candidates: {
+      people: [
+        { userId: 'p1', displayName: 'Ada Muster' },
+        { userId: 'p2', displayName: 'Kim' },
+        { userId: 'p3', displayName: 'Kim' },
+      ],
+      projects: [{ groupId: 'g1', name: 'OV Nord' }],
+    },
+  });
+});
+
+describe('kalender_lesen', () => {
+  const entry = (over: object) => ({
+    id: 'x',
+    source: 'poll',
+    title: 'Vorstand',
+    allDay: false,
+    start: '2027-01-12T17:00:00.000Z',
+    end: '2027-01-12T19:00:00.000Z',
+    path: null,
+    ...over,
+  });
+
+  it('reads through the last day and answers by day', async () => {
+    services.loadCalendarView.mockResolvedValue({
+      entries: [
+        entry({
+          source: 'card',
+          title: 'Plakate',
+          allDay: true,
+          start: '2027-01-12',
+          end: '2027-01-13',
+        }),
+        entry({}),
+        entry({ title: 'Klausur', allDay: true, start: '2027-01-16', end: '2027-01-19' }),
+      ],
+      unavailable: [],
+      connected: [],
+    });
+
+    const result = await call('kalender_lesen', { von: '2027-01-11', bis: '2027-01-17' });
+
+    expect(services.loadCalendarView).toHaveBeenCalledWith({
+      userId: 'u1',
+      from: '2027-01-11',
+      to: '2027-01-18',
+      external: true,
+    });
+    expect(result.tage).toEqual([
+      {
+        tag: '2027-01-12',
+        eintraege: [
+          'ganztägig „Plakate“ (Aufgabe fällig)',
+          '18:00–20:00 „Vorstand“ (Terminumfrage)',
+        ],
+      },
+      { tag: '2027-01-16', eintraege: ['ganztägig „Klausur“ (Terminumfrage)'] },
+      { tag: '2027-01-17', eintraege: ['ganztägig „Klausur“ (Terminumfrage)'] },
+    ]);
+    expect(result).not.toHaveProperty('nicht_lesbar');
+  });
+
+  it('names what could not be read and does not call the person free', async () => {
+    services.loadCalendarView.mockResolvedValue({
+      entries: [],
+      unavailable: ['microsoft-calendar'],
+      connected: ['microsoft-calendar'],
+    });
+
+    const result = await call('kalender_lesen', { von: '2027-01-11', bis: '2027-01-11' });
+
+    expect(result.nicht_lesbar).toEqual(['Outlook']);
+    expect(result.note).toMatch(/nicht.*frei/);
+  });
+
+  it('says that external calendars are never included without them', async () => {
+    const result = await call('kalender_lesen', { von: '2027-01-11', bis: '2027-01-11' }, false);
+
+    expect(services.loadCalendarView).toHaveBeenCalledWith(
+      expect.objectContaining({ external: false })
+    );
+    expect(result.note).toMatch(/Google und Outlook.*nie enthalten/);
+  });
+
+  it('refuses 43 days without reading', async () => {
+    const result = await call('kalender_lesen', { von: '2027-01-01', bis: '2027-02-12' });
+
+    expect(result.error).toBeDefined();
+    expect(services.loadCalendarView).not.toHaveBeenCalled();
+  });
+
+  it('reads nothing when the chat cannot be marked private', async () => {
+    services.markPrivateTurn.mockRejectedValueOnce(new Error('db'));
+
+    await expect(call('kalender_lesen', { von: '2027-01-11', bis: '2027-01-11' })).rejects.toThrow(
+      'db'
+    );
+    expect(services.loadCalendarView).not.toHaveBeenCalled();
+  });
+});
+
+describe('meetings_lesen', () => {
+  it('lists meetings without their content', async () => {
+    const result = await call('meetings_lesen', {});
+
+    expect(JSON.stringify(result)).toContain('Vorstand Januar');
+    expect(JSON.stringify(result)).not.toContain('Geheime Vorschau');
+    expect(services.getMeeting).not.toHaveBeenCalled();
+  });
+
+  it('gives one meeting by title, marked as unchecked, without the transcript', async () => {
+    const result = await call('meetings_lesen', { meeting: 'januar' });
+
+    expect(services.getMeeting).toHaveBeenCalledWith('m1', 'u1');
+    expect(result).toMatchObject({
+      titel: 'Vorstand Januar',
+      geprueft: false,
+      zusammenfassung: 'Es ging um den Haushalt.',
+      beschluesse: ['Haushalt beschlossen'],
+      aufgaben: [{ aufgabe: 'Antrag schreiben', wer: 'Ada', unsicher: true }],
+    });
+    expect(result).not.toHaveProperty('transkript');
+  });
+
+  it('finds a meeting by its link', async () => {
+    await call('meetings_lesen', {
+      meeting: `https://gruenerator.eu/meetings/alter-name-${FRAKTION.slugSuffix}`,
+    });
+
+    expect(services.getMeeting).toHaveBeenCalledWith('m2', 'u1');
+  });
+
+  it('asks back with links when several match', async () => {
+    const result = await call('meetings_lesen', { meeting: 'Vorstand' });
+
+    expect(result.error).toContain(`/meetings/vorstand-januar-${VORSTAND.slugSuffix}`);
+    expect(result.error).toContain(`/meetings/vorstand-fraktion-${FRAKTION.slugSuffix}`);
+    expect(services.getMeeting).not.toHaveBeenCalled();
+  });
+
+  it('knows nothing about a meeting of somebody else', async () => {
+    const result = await call('meetings_lesen', {
+      meeting: 'https://gruenerator.eu/meetings/fremd-zzzzzz',
+    });
+
+    expect(result.error).toBeDefined();
+    expect(services.getMeeting).not.toHaveBeenCalled();
+  });
+
+  it('gives the transcript in parts', async () => {
+    const block = (n: number) => ({ speaker: 'Ada', text: `${n}`.repeat(590) });
+    services.getMeeting.mockResolvedValue({
+      ...MEETING,
+      transcript: Array.from({ length: 20 }, (_, i) => block(i % 10)),
+    });
+
+    let from: number | undefined = 0;
+    let joined = '';
+    let parts = 0;
+    while (from !== undefined && parts < 10) {
+      const part = (await call('meetings_lesen', {
+        meeting: 'januar',
+        transkript_ab: from,
+      })) as Result & { transkript: string; weiter_ab?: number };
+      expect(part.transkript.length).toBeLessThanOrEqual(TRANSCRIPT_CHARS);
+      joined += `${joined ? '\n\n' : ''}${part.transkript}`;
+      from = part.weiter_ab;
+      parts += 1;
+    }
+
+    expect(parts).toBeGreaterThan(1);
+    expect(joined).toBe(
+      Array.from({ length: 20 }, (_, i) => `Ada: ${block(i % 10).text}`).join('\n\n')
+    );
+  });
+
+  it('marks the chat private before reading', async () => {
+    await call('meetings_lesen', {});
+
+    expect(services.markPrivateTurn).toHaveBeenCalled();
+  });
+});
+
+describe('meeting_aufgaben_uebernehmen', () => {
+  const body = () => services.exportTasks.mock.calls[0]?.[2];
+
+  it('writes to the board named by its title', async () => {
+    const result = await call('meeting_aufgaben_uebernehmen', {
+      meeting: 'januar',
+      board: 'vorstandsboard',
+    });
+
+    expect(services.exportTasks).toHaveBeenCalledWith('m1', 'u1', expect.anything());
+    expect(body()).toMatchObject({ target: { kind: 'board', boardId: 'b1' }, confirmed: false });
+    expect(body().exportId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(result.ok).toBe(true);
+    // The result carries the meeting's content, so the chat is private from here on.
+    expect(services.markPrivateTurn).toHaveBeenCalled();
+  });
+
+  it('creates a board only on request', async () => {
+    await call('meeting_aufgaben_uebernehmen', { meeting: 'januar', neues_board: true });
+    expect(body()).toMatchObject({ target: { kind: 'new' } });
+
+    services.exportTasks.mockClear();
+    const unknown = await call('meeting_aufgaben_uebernehmen', {
+      meeting: 'januar',
+      board: 'Gibtsnicht',
+    });
+    expect(unknown.error).toContain('neues_board');
+    expect(services.exportTasks).not.toHaveBeenCalled();
+  });
+
+  it('confirms a second export only when asked again', async () => {
+    services.exportTasks.mockResolvedValue({ kind: 'confirm', boardTitle: 'Altes Board' });
+
+    const result = await call('meeting_aufgaben_uebernehmen', {
+      meeting: 'januar',
+      neues_board: true,
+    });
+    expect(result.error).toContain('schon auf „Altes Board“ übernommen');
+    expect(body().confirmed).toBe(false);
+
+    services.exportTasks.mockClear();
+    await call('meeting_aufgaben_uebernehmen', {
+      meeting: 'januar',
+      neues_board: true,
+      nochmal: true,
+    });
+    expect(body().confirmed).toBe(true);
+  });
+
+  it('writes nothing when the person rules out changes', async () => {
+    const result = await call(
+      'meeting_aufgaben_uebernehmen',
+      { meeting: 'januar', neues_board: true },
+      true,
+      { messages: [{ role: 'user', content: 'Nichts speichern, zeig mir nur die Aufgaben.' }] }
+    );
+
+    expect(result.ok).not.toBe(true);
+    expect(services.exportTasks).not.toHaveBeenCalled();
+  });
+});
+
+describe('meeting_teilen', () => {
+  it('shares with a project or a person from the candidates', async () => {
+    await call('meeting_teilen', { meeting: 'januar', projekt: 'ov nord' });
+    expect(services.addShare).toHaveBeenCalledWith('m1', 'project', 'g1', 'u1');
+
+    await call('meeting_teilen', { meeting: 'januar', person: 'Ada' });
+    expect(services.addShare).toHaveBeenCalledWith('m1', 'person', 'p1', 'u1');
+  });
+
+  it('refuses a name that is not offered', async () => {
+    const result = await call('meeting_teilen', { meeting: 'januar', person: 'Zoe' });
+
+    expect(result.error).toBeDefined();
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
+  it('points to the app when two people share a name', async () => {
+    const result = await call('meeting_teilen', { meeting: 'januar', person: 'Kim' });
+
+    expect(result.error).toContain('Oberfläche');
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
+  it('is for the owner only', async () => {
+    services.listMeetings.mockResolvedValue([
+      listItem('m1', 'Vorstand Januar', { isOwner: false }),
+    ]);
+
+    const result = await call('meeting_teilen', { meeting: 'januar', projekt: 'OV Nord' });
+
+    expect(result.error).toBeDefined();
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
+  it('takes exactly one of project and person', async () => {
+    for (const args of [{}, { projekt: 'OV Nord', person: 'Ada' }]) {
+      const result = await call('meeting_teilen', { meeting: 'januar', ...args });
+      expect(result.error).toBeDefined();
+    }
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+});
+
+describe('meetingToolsEntitled', () => {
+  it('needs the gate and a chat nobody else reads', async () => {
+    expect(await meetingToolsEntitled('u1', 't1')).toBe(true);
+    expect(await meetingToolsEntitled('u1', null)).toBe(true);
+
+    services.isSharedThread.mockResolvedValue(true);
+    expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
+
+    services.isSharedThread.mockResolvedValue(false);
+    services.getProfileById.mockResolvedValue({ is_admin: false });
+    expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
+  });
+
+  it('stays off when a check fails', async () => {
+    services.isSharedThread.mockRejectedValue(new Error('db'));
+    expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
+
+    services.getProfileById.mockRejectedValue(new Error('db'));
+    expect(await meetingToolsEntitled('u1', null)).toBe(false);
+  });
+});

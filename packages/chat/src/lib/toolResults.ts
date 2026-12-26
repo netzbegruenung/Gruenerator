@@ -461,6 +461,37 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  meetings_werkzeuge_laden: {
+    label: 'Kalender und Meetings',
+    activeLabel: 'Öffne Kalender und Meetings',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Kalender und Meetings freigeschaltet',
+  },
+  kalender_lesen: {
+    label: 'Kalender',
+    activeLabel: 'Lese deinen Kalender …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meetings_lesen: {
+    label: 'Meetings',
+    activeLabel: 'Lese das Meeting …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meeting_aufgaben_uebernehmen: {
+    label: 'Aufgaben übernehmen',
+    activeLabel: 'Übernehme die Aufgaben …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meeting_teilen: {
+    label: 'Meeting teilen',
+    activeLabel: 'Teile das Meeting …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   nuudel_werkzeuge_laden: {
     label: 'nuudel-Werkzeuge',
     activeLabel: 'Öffne die nuudel-Werkzeuge',
