@@ -23,9 +23,14 @@ export const eventProjectSql = `(
   SELECT mine.group_id FROM (${activeProjectsSql('e.user_id')}) mine
    WHERE mine.group_id = e.group_id)`;
 
-/** Whether person `$n` may read appointment `e`, apart from the Papierkorb. */
+/**
+ * Whether person `$n` may read appointment `e`, apart from the Papierkorb. The
+ * first line alone decides nothing more; it lets the indexes on author and
+ * project find the rows.
+ */
 export const readableEventsSql = (userParam: string) => `(
-  e.user_id = ${userParam} OR ${eventProjectSql} IN (${activeProjectsSql(userParam)}))`;
+  (e.user_id = ${userParam} OR e.group_id = ANY(ARRAY(${activeProjectsSql(userParam)})))
+  AND (e.user_id = ${userParam} OR ${eventProjectSql} IS NOT NULL))`;
 
 export interface EventOwnership {
   user_id: string;

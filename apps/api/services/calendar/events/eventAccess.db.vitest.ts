@@ -3,6 +3,7 @@
  * with `MIGRATIONS_TEST_DATABASE_URL` (CI job „Tests"), in a database of its own.
  */
 import { randomUUID } from 'node:crypto';
+import { writeFileSync } from 'node:fs';
 
 import { type CalendarEventCreate } from '@gruenerator/contracts';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -195,5 +196,27 @@ describe.skipIf(!db.url)('appointment rights', () => {
     expect((await updateEvent(ADMIN, event.id, { place: inProject(OTHER) })).place).toEqual(
       inProject(OTHER)
     );
+  });
+});
+
+describe.skipIf(!db.url)('appointment index', () => {
+  it("reads the personal calendar without scanning everybody's appointments", async () => {
+    await db.query(
+      `INSERT INTO calendar_events (user_id, title, first_day, last_day)
+       SELECT $1, 'x', date '2027-01-12', date '2027-01-12' FROM generate_series(1, 20000)`,
+      [STRANGER]
+    );
+    await createEvent(OWNER, input('Sitzung', inProject()));
+    await db.query('ANALYZE calendar_events');
+
+    db.asked.length = 0;
+    await listEventEntries(OWNER, RANGE.from, RANGE.to, null);
+    const listed = db.asked.find((q) => q.text.includes('FROM calendar_events'))!;
+    const plan = (await db.query<{ 'QUERY PLAN': string }>(`EXPLAIN ${listed.text}`, listed.params))
+      .map((row) => row['QUERY PLAN'])
+      .join('\n');
+    if (process.env.PLAN_OUT) writeFileSync(process.env.PLAN_OUT, plan);
+
+    expect(plan).not.toContain('Seq Scan on calendar_events');
   });
 });
