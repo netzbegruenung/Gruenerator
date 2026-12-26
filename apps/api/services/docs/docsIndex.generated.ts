@@ -161,12 +161,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Ein Rezept ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per @mention auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein…"
   },
   {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "title": "Wie nutze ich Projektwissen im Chat?",
-    "category": "Guides",
-    "lead": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
-  },
-  {
     "url": "/docs/guides/projekte/projekt-erstellen",
     "title": "Wie erstelle ich ein Projekt und lade andere ein?",
     "category": "Guides",
@@ -1580,46 +1574,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Ein Rezept je Textsorte — mische nicht mehrere Anlässe in eine Anleitung. Keine Fakten oder Namen in die Anleitung — die gibst du beim Aufruf im Chat mit. Kombiniere Rezept + Quelle + Thema im Chat, z. B. @presse @grundsatz Klimaschutz in Kommunen. Schau dir ähnliche Rezepte im Marktplatz an, bevor du eines neu baust — vielleicht reicht ein angepasster Stil eines mitgelieferten Rezepts."
   },
   {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Wie nutze ich Projektwissen im Chat?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Entscheiden, wer den Chat sieht",
-    "anchor": "#entscheiden-wer-den-chat-sieht",
-    "category": "Guides",
-    "text": "Unter dem Eingabefeld ist Im Projekt teilen beim Start eingeschaltet. So können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Schalte die Freigabe vor dem Senden aus, wenn du den Entwurf zunächst für dich behalten willst. Dein privater Projektchat kann weiterhin Projektwissen verwenden. Geteilt: Privat:"
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Ergebnisse im Projekt ablegen",
-    "anchor": "#ergebnisse-im-projekt-ablegen",
-    "category": "Guides",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach im Workplace. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Im Projekt chatten",
-    "anchor": "#im-projekt-chatten",
-    "category": "Guides",
-    "text": "Öffne dein Projekt und klicke in das Eingabefeld unter dem Projektnamen. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Mit Projektwissen arbeiten",
-    "anchor": "#mit-projektwissen-arbeiten",
-    "category": "Guides",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Kontext, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
-  },
-  {
     "url": "/docs/guides/projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
     "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
@@ -1665,7 +1619,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Links und Notebooks in einer gemeinsamen Liste. Docs, Tabellen, Präsentationen und Boards findest du im Workplace. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Neue Inhalte legst du im Widget Workplace über „Hinzufügen“ direkt im Projekt an, etwa mit „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“."
+    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Links und Notebooks in einer gemeinsamen Liste. Docs, Tabellen, Präsentationen und Boards findest du im Workplace. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, erfährst du unter Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Neue Inhalte legst du im Widget Workplace über „Hinzufügen“ direkt im Projekt an, etwa mit „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1678,10 +1632,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Entscheiden, wer den Chat sieht",
+    "anchor": "#entscheiden-wer-den-chat-sieht",
+    "category": "Guides",
+    "text": "Prüfe vor dem Senden den Schalter Im Projekt teilen unter dem Eingabefeld. Ist er eingeschaltet, können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Ist er ausgeschaltet, bleibt das Gespräch privat, nutzt aber weiterhin das Projektwissen. Der Startwert und die Berechtigung zum Teilen hängen von den Projekteinstellungen ab."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Ergebnisse im Projekt ablegen",
+    "anchor": "#ergebnisse-im-projekt-ablegen",
+    "category": "Guides",
+    "text": "Prüfe die Quellen. Bitte im geteilten Projektchat etwa „Lege die Einladung als Doc an“. Das Dokument erscheint im Chat und im Workplace des Projekts. Mit „Welche offenen Karten gibt es auf unseren Boards?“ kannst du auch die gemeinsamen Aufgaben abfragen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
     "heading": "Im Projekt chatten",
     "anchor": "#im-projekt-chatten",
     "category": "Guides",
-    "text": "Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt Im Projekt chatten."
+    "text": "Starte ein Gespräch im Eingabefeld unter dem Projektnamen. Der Chat greift auf die Anweisungen und das durchsuchbare Wissen des Projekts zu."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1706,6 +1676,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#menschen-einladen",
     "category": "Guides",
     "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Klicke auf der Projektseite in der Zeile Mitglieder auf „Einladen“ und wähle „Per E-Mail einladen“. Den Knopf sehen nur Admins. Auf dem Handy und in der App tippst du erst auf Mitglieder; „Einladen“ steht dann oben rechts. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, wähle Einladen → Einladungslink kopieren. Ein Klick auf die Zeile Mitglieder öffnet die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Mit Projektwissen arbeiten",
+    "anchor": "#mit-projektwissen-arbeiten",
+    "category": "Guides",
+    "text": "Stelle eine Frage oder gib einen Schreibauftrag, etwa: „Fasse die Beschlüsse unserer Klima-AG zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen.“ Mit @ kannst du ein bestimmtes Notebook oder Rezept auswählen, mit @docs ein Dokument. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Im Kontext siehst du, ob eine Datei bereits durchsuchbar ist. Ist ein Landesverband für das Projekt eingestellt, stehen auch dessen Rezepte und Wissensdatenbank zur Verfügung."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",

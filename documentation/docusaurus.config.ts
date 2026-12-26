@@ -182,8 +182,11 @@ const config: Config = {
             to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
-            from: '/docs/guides/wissen-projekte/im-projekt-chatten',
-            to: '/docs/guides/projekte/im-projekt-chatten',
+            from: [
+              '/docs/guides/wissen-projekte/im-projekt-chatten',
+              '/docs/guides/projekte/im-projekt-chatten',
+            ],
+            to: '/docs/guides/projekte/projekt-erstellen#im-projekt-chatten',
           },
           {
             from: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
@@ -554,7 +557,7 @@ const config: Config = {
           },
           {
             from: '/docs/chat/im-projekt-chatten',
-            to: '/docs/guides/projekte/im-projekt-chatten',
+            to: '/docs/guides/projekte/projekt-erstellen#im-projekt-chatten',
           },
           { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
           {
