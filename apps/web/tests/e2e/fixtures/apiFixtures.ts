@@ -1408,6 +1408,22 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     ],
   },
   '/api/meetings/abcd23': pruefMeeting,
+  '/api/calendar': {
+    entries: [
+      {
+        id: 'recording:pruef-meeting',
+        source: 'recording',
+        title: 'Prüf-Termin',
+        allDay: false,
+        // Von jetzt an gerechnet: Liste und Kalender zeigen nur, was nah ist.
+        start: new Date().toISOString(),
+        end: new Date(Date.now() + 3_600_000).toISOString(),
+        path: '/meetings/pruef-meeting-abcd23',
+      },
+    ],
+    unavailable: [],
+    connected: [],
+  },
   '/api/schedule-polls': {
     polls: [
       {

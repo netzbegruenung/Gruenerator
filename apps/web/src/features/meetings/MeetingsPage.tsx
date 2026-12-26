@@ -25,7 +25,15 @@ import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
 import { RecordDialog } from './components/RecordDialog';
 import { UploadDialog } from './components/UploadDialog';
-import { EXPENSES_PATH, RECENT_PATH, RECORDINGS_PATH } from './paths';
+import { CalendarRow, type CalendarRowProps } from './kalender/CalendarRow';
+import { loadCalendar } from './kalender/loadCalendar';
+import {
+  CALENDAR_PATH,
+  EXPENSES_PATH,
+  MY_CALENDAR_PATH,
+  RECENT_PATH,
+  RECORDINGS_PATH,
+} from './paths';
 import { NEW_POLL_PATH, POLLS_PATH } from './termine/paths';
 import { PollRow } from './termine/PollRow';
 import { usePolls } from './termine/usePolls';
@@ -36,11 +44,24 @@ const RECENT_COUNT = 20;
 
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
+  { href: CALENDAR_PATH, label: 'Kalender' },
   { href: RECORDINGS_PATH, label: 'Aufnahmen' },
   { href: POLLS_PATH, label: 'Terminumfragen' },
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
+/** The rows of the tab „Kalender“; it always has at least this one. */
+const CALENDARS: CalendarRowProps[] = [
+  {
+    name: 'Mein Kalender',
+    href: MY_CALENDAR_PATH,
+    badge: null,
+    queryKey: 'calendar',
+    load: loadCalendar,
+  },
+];
+
+/** What an empty list says. */
 const EMPTY: Record<string, string> = {
   [RECENT_PATH]:
     'Noch nichts da. Nimm ein Meeting auf, frag nach einem Termin oder rechne eine Reise ab.',
@@ -54,12 +75,14 @@ type Entry = { at: number } & (
   | { kind: 'meeting'; item: MeetingListItem }
   | { kind: 'poll'; item: SchedulePollListItem }
   | { kind: 'claim'; item: Abrechnung }
+  | { kind: 'calendar'; item: CalendarRowProps }
 );
 
 function MeetingsPage() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const current = pathname in EMPTY ? pathname : RECENT_PATH;
+  const isCalendar = pathname === CALENDAR_PATH;
+  const current = isCalendar || pathname in EMPTY ? pathname : RECENT_PATH;
   const isRecent = current === RECENT_PATH;
   // In the address, so the shortcut and the recording pill can open the dialog.
   const [params, setParams] = useSearchParams();
@@ -98,6 +121,9 @@ function MeetingsPage() {
         `${titel} ${state.reise.ziel}`.toLocaleLowerCase('de').includes(term)
       )
       .map((item) => ({ kind: 'claim' as const, item, at: Date.parse(item.createdAt) })),
+    ...(isCalendar ? CALENDARS : [])
+      .filter(({ name }) => name.toLocaleLowerCase('de').includes(term))
+      .map((item) => ({ kind: 'calendar' as const, item, at: 0 })),
   ];
   if (isRecent) found.sort((a, b) => b.at - a.at);
   const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
@@ -152,6 +178,8 @@ function MeetingsPage() {
                 poll={entry.item}
                 kind={isRecent ? 'Terminumfrage' : null}
               />
+            ) : entry.kind === 'calendar' ? (
+              <CalendarRow key={entry.item.href} {...entry.item} />
             ) : (
               <ExpensesRow
                 key={entry.item.id}

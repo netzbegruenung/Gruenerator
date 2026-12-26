@@ -5,6 +5,8 @@ export { evaluationPath, meetingPath } from '@gruenerator/shared/utils';
 
 /** What is new in all three, then each on its own. */
 export const RECENT_PATH = '/meetings';
+export const CALENDAR_PATH = '/meetings/kalender';
+export const MY_CALENDAR_PATH = `${CALENDAR_PATH}/mein`;
 export const RECORDINGS_PATH = '/meetings/aufnahmen';
 /** The Reisekosten are not limited to admins, so their own pages stay under `/reisekosten`. */
 export const EXPENSES_PATH = '/meetings/reisekosten';

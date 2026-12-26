@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler, the view tabs name no panel.
 import { type CalendarController } from '@fullcalendar/react';
 import { Button, Tabs, TabsList, TabsTrigger, cn } from '@gruenerator/ui';
 
@@ -70,6 +70,8 @@ export function EventCalendarToolbar({
             <TabsTrigger
               key={availableView}
               value={availableView}
+              // There is no panel per tab: the calendar below is the one for all of them.
+              aria-controls={undefined}
               onClick={() => controller.changeView(availableView)}
               aria-label={buttons[availableView]?.hint}
             >

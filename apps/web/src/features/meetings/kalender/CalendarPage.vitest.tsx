@@ -1,0 +1,317 @@
+import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { useLocation } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { server } from '../../../test/msw-server';
+import { axe, renderWithProviders, screen } from '../../../test-utils';
+
+import CalendarPage from './CalendarPage';
+
+vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
+  default: (Component: unknown) => Component,
+}));
+
+const API = 'http://localhost/api/calendar';
+const ROUTE = '/meetings/kalender/mein?ansicht=liste&datum=2027-01-12';
+
+const entry = (
+  over: Partial<CalendarEntry> & Pick<CalendarEntry, 'source' | 'title'>
+): CalendarEntry => ({
+  id: `${over.source}:${over.title}`,
+  allDay: false,
+  start: '2027-01-12T17:00:00.000Z',
+  end: '2027-01-12T18:00:00.000Z',
+  path: null,
+  ...over,
+});
+
+const ENTRIES: CalendarEntry[] = [
+  entry({ source: 'recording', title: 'Vorstandssitzung', path: '/meetings/vorstand-abc123' }),
+  entry({ source: 'poll', title: 'Klausur', path: '/termine/token' }),
+  entry({
+    source: 'card',
+    title: 'Pressemitteilung',
+    allDay: true,
+    start: '2027-01-13',
+    end: '2027-01-14',
+    path: '/boards/redaktion',
+  }),
+  entry({
+    source: 'google-calendar',
+    title: 'Fraktion',
+    start: '2027-01-14T08:00:00.000Z',
+    end: '2027-01-14T09:30:00.000Z',
+  }),
+];
+
+const view = (over: Partial<CalendarView> = {}): CalendarView => ({
+  entries: ENTRIES,
+  unavailable: [],
+  connected: ['google-calendar'],
+  ...over,
+});
+
+const respond = (body: CalendarView) => server.use(http.get(API, () => HttpResponse.json(body)));
+
+function Location() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+
+const location = () => screen.getByTestId('location').textContent;
+
+async function mount(route = ROUTE) {
+  const rendered = renderWithProviders(
+    <>
+      <Location />
+      <CalendarPage />
+    </>,
+    { route }
+  );
+  await act(async () => {});
+  return rendered;
+}
+
+beforeAll(() => {
+  setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  window.innerWidth = 1024;
+});
+
+describe('CalendarPage', () => {
+  it('shows every entry and links those the app can open', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(API, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(view());
+      })
+    );
+    const { user } = await mount();
+
+    expect(await screen.findByRole('link', { name: /Vorstandssitzung/ })).toHaveAttribute(
+      'href',
+      '/meetings/vorstand-abc123'
+    );
+    expect(screen.getByRole('link', { name: /Klausur/ })).toHaveAttribute('href', '/termine/token');
+    expect(screen.getByRole('link', { name: /Pressemitteilung/ })).toHaveAttribute(
+      'href',
+      '/boards/redaktion'
+    );
+    expect(screen.getByText('Fraktion')).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Fraktion/ })).not.toBeInTheDocument();
+    // The source is named, not only coloured.
+    expect(screen.getByRole('link', { name: /Aufnahme:\s*Vorstandssitzung/ })).toBeVisible();
+    expect(asked).toEqual(['?from=2027-01-11&to=2027-01-18']);
+
+    // With a modifier key the browser opens the link itself.
+    let isLeftToBrowser = false;
+    const stop = (event: Event) => {
+      isLeftToBrowser = !event.defaultPrevented;
+      // jsdom cannot follow it.
+      event.preventDefault();
+    };
+    window.addEventListener('click', stop, { once: true });
+    fireEvent.click(screen.getByRole('link', { name: /Vorstandssitzung/ }), { ctrlKey: true });
+    expect(isLeftToBrowser).toBe(true);
+    expect(location()).toContain('/meetings/kalender/mein');
+
+    await user.click(screen.getByRole('link', { name: /Vorstandssitzung/ }));
+    expect(location()).toBe('/meetings/vorstand-abc123');
+  });
+
+  it('keeps a cut title reachable and leads back to the list', async () => {
+    respond(view());
+    const { user } = await mount();
+
+    expect(await screen.findByTitle('Fraktion')).toHaveTextContent('Google Kalender: Fraktion');
+    expect(screen.getByRole('heading', { name: 'Mein Kalender' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Zurück zur Kalender-Liste' }));
+    expect(location()).toBe('/meetings/kalender');
+  });
+
+  it('opens a dialog for an external entry', async () => {
+    respond(view());
+    const { user } = await mount();
+
+    await user.click(await screen.findByText('Fraktion'));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Fraktion' });
+    expect(within(dialog).getByText('Google Kalender')).toBeVisible();
+    expect(within(dialog).getByText(/14\. Januar 2027.*09:00.*10:30/)).toBeVisible();
+    expect(location()).toContain('/meetings/kalender/mein');
+  });
+
+  it('says which calendar is unreadable and asks again', async () => {
+    let calls = 0;
+    server.use(
+      http.get(API, () => {
+        calls += 1;
+        return HttpResponse.json(
+          view(calls === 1 ? { unavailable: ['microsoft-calendar'] } : { unavailable: [] })
+        );
+      })
+    );
+    const { user } = await mount();
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Outlook ist gerade nicht lesbar. Termine von dort fehlen.');
+    await user.click(within(alert).getByRole('button', { name: 'Nochmal versuchen' }));
+
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(calls).toBe(2);
+  });
+
+  it('says that the calendar could not be loaded, not that nothing is connected', async () => {
+    server.use(http.get(API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })));
+    await mount();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Der Kalender konnte nicht geladen werden.'
+    );
+    expect(screen.queryByText(/Verbinde deinen Kalender/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  });
+
+  it('names an empty range', async () => {
+    respond(view({ entries: [] }));
+    await mount();
+
+    expect(await screen.findByText('Keine Termine in diesem Zeitraum')).toBeVisible();
+  });
+
+  it('points to the connectors while no calendar is connected', async () => {
+    respond(view({ connected: [] }));
+    await mount();
+
+    const link = await screen.findByRole('link', {
+      name: 'Verbinde deinen Kalender, um auch diese Termine zu sehen.',
+    });
+    expect(link).toHaveAttribute('href', '/settings/konnektoren');
+  });
+
+  it('says nothing about connectors when that is not known', async () => {
+    respond(view({ connected: null }));
+    await mount();
+
+    await screen.findByText('Fraktion');
+    expect(screen.queryByText(/Verbinde deinen Kalender/)).not.toBeInTheDocument();
+  });
+
+  it('keeps a hidden source hidden', async () => {
+    respond(view());
+    const first = await mount();
+
+    await screen.findByText('Pressemitteilung');
+    await first.user.click(screen.getByRole('checkbox', { name: 'Aufgaben' }));
+    await waitFor(() => expect(screen.queryByText('Pressemitteilung')).not.toBeInTheDocument());
+    expect(screen.getByText('Klausur')).toBeVisible();
+    first.unmount();
+
+    await mount();
+    expect(await screen.findByText('Klausur')).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: 'Aufgaben' })).not.toBeChecked();
+    expect(screen.queryByText('Pressemitteilung')).not.toBeInTheDocument();
+  });
+
+  it('ignores unknown names in the stored sources', async () => {
+    localStorage.setItem('gruenerator-kalender-ausgeblendet', '["fax","poll"]');
+    respond(view());
+    await mount();
+
+    expect(await screen.findByText('Fraktion')).toBeVisible();
+    expect(screen.queryByText('Klausur')).not.toBeInTheDocument();
+  });
+
+  it('keeps notices and entries of the shown week when an older answer arrives last', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let isAnswered = false;
+    const week = (day: string, title: string, unavailable: CalendarView['unavailable']) =>
+      view({
+        unavailable,
+        entries: [
+          entry({
+            source: 'poll',
+            title,
+            start: `${day}T10:00:00.000Z`,
+            end: `${day}T11:00:00.000Z`,
+          }),
+        ],
+      });
+    server.use(
+      http.get(API, async ({ request }) => {
+        const from = new URL(request.url).searchParams.get('from');
+        if (from === '2027-01-18') {
+          await held;
+          isAnswered = true;
+          return HttpResponse.json(week('2027-01-19', 'Zweite Woche', ['microsoft-calendar']));
+        }
+        if (from === '2027-01-25') {
+          return HttpResponse.json(week('2027-01-26', 'Dritte Woche', ['google-calendar']));
+        }
+        return HttpResponse.json(view());
+      })
+    );
+    const { user } = await mount();
+    await screen.findByText('Fraktion');
+
+    await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+    await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+    await screen.findByText('Dritte Woche');
+    await act(async () => release());
+    await waitFor(() => expect(isAnswered).toBe(true));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByText('Dritte Woche')).toBeVisible();
+    expect(screen.queryByText('Zweite Woche')).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Google Kalender');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Outlook');
+  });
+
+  it('keeps view and date in the address', async () => {
+    respond(view());
+    const { user } = await mount();
+    await screen.findByText('Fraktion');
+    expect(location()).toBe(ROUTE);
+
+    await user.click(screen.getByRole('tab', { name: 'Monat' }));
+
+    await waitFor(() =>
+      expect(location()).toBe('/meetings/kalender/mein?ansicht=monat&datum=2027-01-12')
+    );
+  });
+
+  it.each([
+    [1024, 'woche'],
+    [375, 'liste'],
+  ])('starts at %i px with the view „%s“', async (width, ansicht) => {
+    window.innerWidth = width;
+    respond(view({ entries: [] }));
+    await mount('/meetings/kalender/mein');
+
+    await waitFor(() => expect(location()).toContain(`ansicht=${ansicht}&datum=`));
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Tag',
+      'Woche',
+      'Monat',
+      'Liste',
+    ]);
+  });
+
+  it('has no accessibility violations', async () => {
+    respond(view({ unavailable: ['microsoft-calendar'], connected: [] }));
+    const { container } = await mount();
+    await screen.findByText('Fraktion');
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
