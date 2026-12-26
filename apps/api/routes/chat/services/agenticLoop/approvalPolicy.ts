@@ -42,6 +42,8 @@ export type ApprovalVerdict =
  * `chatbot_einrichten` gibt Notebooks für alle Besucher*innen einer Website frei
  * (oder nimmt den Chatbot vom Netz), `chatbot_entfernen` löscht ihn samt Zählern.
  *
+ * `terminumfrage_antworten` sagt anderen im Namen der Person zu oder ab, auch nach
+ * einem Kalenderabgleich: sie sieht vorher, was eingetragen wird.
  * `terminumfrage_teilen` benachrichtigt andere oder öffnet die Umfrage für alle mit
  * dem Link, `terminumfrage_festlegen` benachrichtigt andere Personen,
  * `_loeschen` kann Antworten vernichten; Anlegen und Bearbeiten bemerkt niemand.
@@ -57,6 +59,7 @@ export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<str
   'blog_artikel_loeschen',
   'chatbot_einrichten',
   'chatbot_entfernen',
+  'terminumfrage_antworten',
   'terminumfrage_teilen',
   'terminumfrage_festlegen',
   'terminumfrage_loeschen',

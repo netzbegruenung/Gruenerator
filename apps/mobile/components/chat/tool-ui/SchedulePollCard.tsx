@@ -1,8 +1,8 @@
 import { type SchedulePollCardView } from '@gruenerator/chat';
 import { useAuth } from '@gruenerator/shared/hooks';
-import { pollDayParts, pollTime } from '@gruenerator/shared/utils';
+import { formatPollSpan, pollDayParts, pollTime } from '@gruenerator/shared/utils';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { StyleSheet, Text, View, useColorScheme } from 'react-native';
 
 import { copyToClipboard } from '../../../services/share';
@@ -15,7 +15,7 @@ import type { Theme } from '../../../theme/colors';
 /** Native counterpart of web's `SchedulePollToolUI`: the poll's dates as tiles. */
 export function SchedulePollCard({ poll, theme }: { poll: SchedulePollCardView; theme: Theme }) {
   const router = useRouter();
-  const { locale } = useAuth();
+  const locale = useAuth().locale === 'de-AT' ? 'de-AT' : 'de-DE';
   const isDark = useColorScheme() === 'dark';
   const [isCopied, setCopied] = useState(false);
   const text = { color: theme.text };
@@ -24,15 +24,17 @@ export function SchedulePollCard({ poll, theme }: { poll: SchedulePollCardView; 
       <Text style={[styles.title, text]} accessibilityRole="header">
         {poll.title}
       </Text>
+      <Text style={[styles.meta, text]}>{formatPollSpan(poll.allDays, locale)}</Text>
       <Text style={[styles.meta, { color: theme.textSecondary }]}>{poll.answers}</Text>
       <View style={styles.dates}>
-        {poll.dates.map((date) => {
-          const parts = pollDayParts(date.slot.day, locale === 'de-AT' ? 'de-AT' : 'de-DE');
+        {poll.days.map(({ day, dates }) => {
+          const parts = pollDayParts(day, locale);
           return (
             <View
-              key={date.label}
+              key={day}
               accessible
-              accessibilityLabel={[date.label, date.isDecided && 'Termin steht', date.votes]
+              accessibilityLabel={dates
+                .flatMap((date) => [date.label, date.isDecided && 'Termin steht', date.votes])
                 .filter(Boolean)
                 .join(', ')}
               style={[
@@ -43,18 +45,20 @@ export function SchedulePollCard({ poll, theme }: { poll: SchedulePollCardView; 
               <Text style={[styles.meta, text]}>{parts.weekday}</Text>
               <Text style={[styles.day, text]}>{parts.date}</Text>
               <Text style={[styles.meta, text]}>{parts.month}</Text>
-              <Text style={[styles.meta, styles.strong, text]}>{pollTime(date.slot)}</Text>
-              {date.isDecided ? (
-                <Text style={[styles.meta, styles.strong, text]}>Termin steht</Text>
-              ) : null}
-              {date.votes ? <Text style={[styles.meta, text]}>{date.votes}</Text> : null}
+              {dates.map((date) => (
+                <Fragment key={date.label}>
+                  <Text style={[styles.meta, styles.strong, text]}>{pollTime(date.slot)}</Text>
+                  {date.isDecided ? (
+                    <Text style={[styles.meta, styles.strong, text]}>Termin steht</Text>
+                  ) : null}
+                  {date.votes ? <Text style={[styles.meta, text]}>{date.votes}</Text> : null}
+                </Fragment>
+              ))}
             </View>
           );
         })}
       </View>
-      {poll.hiddenCount > 0 ? (
-        <Text style={[styles.meta, text]}>und {poll.hiddenCount} weitere</Text>
-      ) : null}
+      {poll.hidden ? <Text style={[styles.meta, text]}>{poll.hidden}</Text> : null}
       <View style={styles.actions}>
         <Button onPress={() => router.push(actionUrlToRoute(new URL(poll.link).pathname))}>
           Öffnen
