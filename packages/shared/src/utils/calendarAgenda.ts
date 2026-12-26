@@ -54,7 +54,19 @@ export function agendaDays(
     .map(([day, list]) => ({ day, entries: list }));
 }
 
-/** „18:00–20:00“ or „Ganztägig“. */
+/** `YYYY-MM-DD` as „12.1.“ */
+const shortDay = (day: string) => `${Number(day.slice(8, 10))}.${Number(day.slice(5, 7))}.`;
+
+/**
+ * „18:00–20:00“ or „Ganztägig“; over several days they follow: „18:00–10:00 (12.1.–14.1.)“.
+ * The first clock time stays in front, the app shows only that.
+ */
 export function entryTimeLabel({ allDay, start, end }: CalendarEntry): string {
-  return allDay ? 'Ganztägig' : `${berlin(start).time}–${berlin(end).time}`;
+  if (allDay) return 'Ganztägig';
+  const from = berlin(start);
+  const to = berlin(end);
+  const times = `${from.time}–${to.time}`;
+  // Until midnight is not into the next day.
+  const lastDay = berlin(new Date(Math.max(Date.parse(end) - 1, Date.parse(start)))).day;
+  return lastDay === from.day ? times : `${times} (${shortDay(from.day)}–${shortDay(to.day)})`;
 }

@@ -90,6 +90,18 @@ describe('berlinDay', () => {
 });
 
 describe('entryTimeLabel', () => {
+  it('names the days of an appointment over several of them', () => {
+    expect(entryTimeLabel(timed('k', '2027-01-12T17:00:00.000Z', '2027-01-14T09:00:00.000Z'))).toBe(
+      '18:00–10:00 (12.1.–14.1.)'
+    );
+  });
+
+  it('counts an end at midnight to the day before', () => {
+    expect(entryTimeLabel(timed('n', '2027-01-12T21:00:00.000Z', '2027-01-12T23:00:00.000Z'))).toBe(
+      '22:00–00:00'
+    );
+  });
+
   it('writes the time in Berlin, in summer and winter', () => {
     expect(entryTimeLabel(timed('w', '2027-01-12T17:00:00.000Z', '2027-01-12T19:00:00.000Z'))).toBe(
       '18:00–20:00'
