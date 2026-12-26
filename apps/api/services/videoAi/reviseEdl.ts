@@ -10,12 +10,13 @@ import { z } from 'zod';
 
 import { aiObject } from '../ai/generate.js';
 
-import { applyOps } from './applyOps.js';
+import { applyOps, summarizeOps, type OpsResult } from './applyOps.js';
+import { captionText } from './captionMatch.js';
 import { checkDesign } from './decideDesign.js';
 import { type PlanContext } from './projectContext.js';
 import { type StoredVideoAiVersion } from './projectTypes.js';
 import { videoAiPrompt } from './prompts.js';
-import { outputToSource, segmentText, type Timeline } from './timeline.js';
+import { outputToSource, type Timeline } from './timeline.js';
 import { validateEdl, type ValidationContext } from './validateEdl.js';
 
 export const REVISED_REASON = 'In der Korrektur entfernt';
@@ -58,19 +59,22 @@ const TOOL_SCHEMA = {
         properties: {
           kind: {
             type: 'string',
-            enum: videoAiOpSchema.options.map((o) => o.shape.kind.value),
+            // The model corrects captions by wording; it has no word times.
+            enum: videoAiOpSchema.options
+              .map((o) => o.shape.kind.value)
+              .filter((kind) => kind !== 'set_caption_text'),
           },
           unitId: { type: 'string', description: 'Satz-ID wie c1.s12' },
           withUnitId: { type: 'string', description: 'swap_take: der andere Anlauf' },
           framing: { type: 'string', enum: ['links', 'mitte', 'rechts'] },
           zoom: { type: 'string', enum: ['normal', 'nah'] },
           index: { type: 'integer', description: 'Nummer der Einblendung' },
-          text: {
+          text: { type: 'string', description: 'set_hook_title: der neue Text des Hook-Titels' },
+          from: {
             type: 'string',
-            description:
-              'set_hook_title: der neue Text des Hook-Titels; set_caption_text: das Wort',
+            description: 'correct_caption: die Wörter, wie sie jetzt im Satz stehen',
           },
-          start: { type: 'number', description: 'set_caption_text: Startzeit des Worts in s' },
+          to: { type: 'string', description: 'correct_caption: was dort stehen soll' },
           overlay: {
             type: 'object',
             description:
@@ -109,13 +113,17 @@ const TOOL_SCHEMA = {
 export function buildRevisePrompt(input: ReviseInput): string {
   const { current, timeline, ctx } = input;
   const edl = current.edl;
+  const shown = (unitId: string): string => {
+    const unit = ctx.units.get(unitId);
+    return unit ? captionText(unit, edl.captionFixes ?? []) : '';
+  };
   const lines = [`# Aktueller Schnitt (${timeline.duration.toFixed(1)} s)`];
   edl.segments.forEach((s, i) => {
     const pieces = timeline.pieces.filter((p) => p.segmentIndex === i);
     const from = pieces[0]?.outStart ?? 0;
     const to = pieces.at(-1)?.outEnd ?? from;
     lines.push(
-      `#${i} ${s.unitId} [${from.toFixed(1)}–${to.toFixed(1)} s] „${segmentText(timeline, i)}“` +
+      `#${i} ${s.unitId} [${from.toFixed(1)}–${to.toFixed(1)} s] „${shown(s.unitId)}“` +
         ` (Ausschnitt ${s.framing ?? 'mitte'}, Zoom ${s.zoom ?? 'normal'})`
     );
   });
@@ -132,7 +140,7 @@ export function buildRevisePrompt(input: ReviseInput): string {
   const omitted = Object.entries(current.omitted);
   if (omitted.length === 0) lines.push('Nichts.');
   for (const [id, reason] of omitted) {
-    lines.push(`${id} „${ctx.units.get(id)?.text ?? ''}“ – ${reason}`);
+    lines.push(`${id} „${shown(id)}“ – ${reason}`);
   }
   if (ctx.cutInput.takes.length > 0) {
     lines.push('', '# Anläufe derselben Aussage');
@@ -160,7 +168,7 @@ export function buildRevisePrompt(input: ReviseInput): string {
       const hit = outputToSource(timeline, t);
       lines.push(
         hit
-          ? `${t.toFixed(1)} s → #${hit.piece.segmentIndex} ${hit.piece.unitId} „${segmentText(timeline, hit.piece.segmentIndex)}“`
+          ? `${t.toFixed(1)} s → #${hit.piece.segmentIndex} ${hit.piece.unitId} „${shown(hit.piece.unitId)}“`
           : `${t.toFixed(1)} s → hinter dem Ende`
       );
     }
@@ -192,7 +200,81 @@ function withNullDefaults(raw: unknown): unknown {
 
 type Checked = { ok: true; revision: Revision } | { ok: false; error: string };
 
-export function checkRevision(answer: Answer, input: ReviseInput): Checked {
+type Applied = Extract<OpsResult, { ok: true }>;
+
+/** The ops on the current plan, held to the same rules as the first cut. */
+function applyChecked(ops: readonly VideoAiOp[], input: ReviseInput): OpsResult {
+  const applied = applyOps(input.current.edl, ops, {
+    units: input.ctx.units,
+    omitted: input.current.omitted,
+    removedReason: REVISED_REASON,
+  });
+  if (!applied.ok) return applied;
+  const v = validateEdl(applied.edl, input.validation, { baseline: input.current.edl });
+  const problems = [...checkDesign(applied.edl, input.ctx.designBase), ...(v.ok ? [] : v.errors)];
+  return problems.length > 0 ? { ok: false, error: problems.join('\n') } : applied;
+}
+
+/**
+ * The largest set of ops that passes, grown one op at a time in their given
+ * order. Repeated until nothing more fits: an op may need a later one (a title
+ * on a sentence the round restores).
+ */
+function validSubset(
+  ops: readonly VideoAiOp[],
+  input: ReviseInput
+): { accepted: VideoAiOp[]; applied: Applied | null; dropped: { op: VideoAiOp; error: string }[] } {
+  const taken = new Set<number>();
+  const errors = new Map<number, string>();
+  let applied: Applied | null = null;
+  let grew = true;
+  while (grew) {
+    grew = false;
+    ops.forEach((_, i) => {
+      if (taken.has(i)) return;
+      const result = applyChecked(
+        ops.filter((_, j) => j === i || taken.has(j)),
+        input
+      );
+      if (result.ok) {
+        taken.add(i);
+        applied = result;
+        grew = true;
+      } else errors.set(i, result.error);
+    });
+  }
+  return {
+    accepted: ops.filter((_, i) => taken.has(i)),
+    applied,
+    dropped: ops.flatMap((op, i) =>
+      taken.has(i) ? [] : [{ op, error: errors.get(i) ?? 'Das ging nicht.' }]
+    ),
+  };
+}
+
+/** What a dropped op wanted, for the reply. */
+function wish(op: VideoAiOp): string {
+  if (op.kind === 'correct_caption') return `Untertitel „${op.from}“ → „${op.to}“`;
+  if (op.kind === 'set_hook_title') return `Hook-Titel „${op.text}“`;
+  return summarizeOps([op]);
+}
+
+/** Errors are written for the model; the person gets no ids or list numbers. */
+function forPerson(error: string, input: ReviseInput): string {
+  return error
+    .replace(/(?:Overlay|Einblendung) \d+(?: \([a-z]+\))?: /g, '')
+    .replace(/\bc\d+\.s\d+\b/g, (id) => {
+      const text = input.ctx.units.get(id)?.text;
+      return text ? `„${text.length > 40 ? `${text.slice(0, 40)}…` : text}“` : 'der Satz';
+    })
+    .replace(/\s*\n\s*/g, ' ');
+}
+
+/**
+ * `partial` is the last model attempt: what still does not work then is left
+ * out, and the reply is written here, so it claims nothing that was dropped.
+ */
+function checkRevision(answer: Answer, input: ReviseInput, partial: boolean): Checked {
   const ops: VideoAiOp[] = [];
   const errors: string[] = [];
   answer.ops.forEach((raw, i) => {
@@ -207,30 +289,36 @@ export function checkRevision(answer: Answer, input: ReviseInput): Checked {
             : '')
       );
   });
-  if (errors.length > 0) return { ok: false, error: errors.join('\n') };
 
-  const applied = applyOps(input.current.edl, ops, {
-    units: input.ctx.units,
-    omitted: input.current.omitted,
-    removedReason: REVISED_REASON,
-  });
-  if (!applied.ok) return { ok: false, error: applied.error };
-  const problems = [
-    ...checkDesign(applied.edl, input.ctx.designBase),
-    ...(() => {
-      const v = validateEdl(applied.edl, input.validation, { baseline: input.current.edl });
-      return v.ok ? [] : v.errors;
-    })(),
-  ];
-  if (problems.length > 0) return { ok: false, error: problems.join('\n') };
+  const all = errors.length === 0 ? applyChecked(ops, input) : null;
+  if (all?.ok) {
+    return {
+      ok: true,
+      revision: {
+        edl: all.edl,
+        omitted: all.omitted,
+        summary: answer.zusammenfassung.trim().slice(0, 80),
+        reply: answer.antwort.trim(),
+        changed: ops.length > 0,
+      },
+    };
+  }
+  const failure = all ? all.error : errors.join('\n');
+  if (!partial) return { ok: false, error: failure };
+
+  const { accepted, applied, dropped } = validSubset(ops, input);
+  if (!applied) return { ok: false, error: failure };
+  const summary = summarizeOps(accepted);
+  const missed = dropped.map((d) => `${wish(d.op)}: ${forPerson(d.error, input)}`);
+  if (errors.length > 0) missed.push('Eine Änderung war unvollständig.');
   return {
     ok: true,
     revision: {
       edl: applied.edl,
       omitted: applied.omitted,
-      summary: answer.zusammenfassung.trim().slice(0, 80),
-      reply: answer.antwort.trim(),
-      changed: ops.length > 0,
+      summary,
+      reply: `Ich konnte nur einen Teil umsetzen. Erledigt: ${summary}. Nicht gegangen – ${missed.join(' ')}`,
+      changed: true,
     },
   };
 }
@@ -248,10 +336,10 @@ export async function reviseEdl(input: ReviseInput): Promise<Revision> {
     maxOutputTokens: 8000,
     timeoutMs: 90_000,
     label: 'video_ai_revise',
-    validate: (raw) => {
+    validate: (raw, attempt, attempts) => {
       const parsed = answerSchema.safeParse(raw);
       if (!parsed.success) return { ok: false, error: parsed.error.message };
-      const checked = checkRevision(parsed.data, input);
+      const checked = checkRevision(parsed.data, input, attempt >= attempts);
       return checked.ok ? { ok: true, value: checked.revision } : checked;
     },
   });

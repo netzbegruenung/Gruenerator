@@ -6,7 +6,7 @@ import { type ProjectRow } from '../projectRepository.js';
 import { compileTimeline } from '../projectTimeline.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from '../projectTypes.js';
 
-import { radwegWords, RADWEG_DURATION } from './fixtures.js';
+import { radwegUnits, radwegWords, RADWEG_DURATION } from './fixtures.js';
 
 const ROW = {
   id: '3f1c2a9e-8f5b-4a3e-9d2a-1b2c3d4e5f60',
@@ -104,5 +104,18 @@ describe('compileTimeline face boxes', () => {
   it('gives no faceBox without a face track', () => {
     const t = compileTimeline(ROW, analysis(false), version(false), new Map());
     for (const p of t.pieces) expect('faceBox' in p).toBe(false);
+  });
+});
+
+describe('compileTimeline caption words', () => {
+  it('leaves hidden words out and names the sentence of every word', () => {
+    const plain = compileTimeline(ROW, analysis(false), version(false), new Map());
+    const v = version(false);
+    const hidden = radwegUnits().get('c1.s5')!.words[0];
+    v.edl.captionFixes = [{ unitId: 'c1.s5', start: hidden.start, text: '' }];
+    const t = compileTimeline(ROW, analysis(false), v, new Map());
+    expect(t.words).toHaveLength(plain.words.length - 1);
+    expect(t.words.some((w) => w.text === '')).toBe(false);
+    expect(new Set(t.words.map((w) => w.unitId))).toEqual(new Set(['c1.s5', 'c1.s6', 'c1.s7']));
   });
 });
