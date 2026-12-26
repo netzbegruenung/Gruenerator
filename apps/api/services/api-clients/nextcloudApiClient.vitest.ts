@@ -418,3 +418,57 @@ describe('NextcloudHttpError', () => {
     expect(statusOf('not even an error')).toBeUndefined();
   });
 });
+
+describe('logging', () => {
+  it('names no share token, path or URL, on success and on failure', async () => {
+    const token = `Tok${randomUUID().replace(/-/g, '')}`;
+    const lines: string[] = [];
+    const capture = (...args: unknown[]) => void lines.push(JSON.stringify(args));
+    const spies = [
+      vi.spyOn(console, 'log').mockImplementation(capture),
+      vi.spyOn(console, 'error').mockImplementation(capture),
+    ];
+    let status = 200;
+    const server = createServer((_req, res) => {
+      res.statusCode = status;
+      res.end('geheim.txt body');
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const client = new NextcloudApiClient({
+        shareLink: `https://wolke.example.org/s/${token}`,
+        password: SECRET,
+      });
+      // The constructor insists on https; point the built client at the local server.
+      const base = `http://127.0.0.1:${port}`;
+      Object.assign(client, { baseURL: base, webdavUrl: `${base}${PREFIX}` });
+      Object.assign(
+        (client as unknown as { axiosInstance: { defaults: object } }).axiosInstance.defaults,
+        {
+          lookup: undefined,
+        }
+      );
+
+      await client.downloadFile('Personalakten/geheim.txt');
+      status = 404;
+      await expect(client.downloadFile('Personalakten/geheim.txt')).rejects.toThrow();
+      await expect(client.listFolder('Personalakten')).rejects.toThrow();
+
+      const all = lines.join('\n');
+      expect(all).toContain('404');
+      for (const secret of [
+        token.substring(0, 8),
+        'Personalakten',
+        'geheim',
+        'http',
+        'wolke.example.org',
+      ]) {
+        expect(all).not.toContain(secret);
+      }
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+      server.close();
+    }
+  });
+});

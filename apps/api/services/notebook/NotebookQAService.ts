@@ -1165,7 +1165,9 @@ export class NotebookQAService {
     // eine gescheiterte Suche sähe aus wie eine leere (#5325). Die Meldung
     // erreicht Nutzer*innen über `toUserFacingMessage`, der Grund nur das Log.
     if (resp.success === false) {
-      log.warn(`[QA] search failed for "${query.slice(0, 60)}": ${resp.message ?? resp.error}`);
+      log.warn(
+        `[QA] search failed (query of ${query.length} chars): ${resp.message ?? resp.error}`
+      );
       // Eine ausgefallene Remote-Quelle nennt sich selbst („Bundestag-Quelle
       // gerade nicht erreichbar") — das ist der Satz, den Nutzer*innen brauchen.
       if (isSourceUnavailable(resp) && resp.error) throw new Error(resp.error);
