@@ -302,6 +302,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   },
 
   // Nur für Instanz-Admins (adminToolsGate, RequireAdmin, sitesGate).
+  { muster: '/next', url: '/next', inhalt: 'KI-Schnitt' },
   { muster: '/wrapped', url: '/wrapped', admin: true },
   { muster: '/wrapped/:lvId', url: '/wrapped/berlin', inhalt: 'Berlin', admin: true },
   { muster: '/admin/:section?/:documentId?', url: '/admin', admin: true },
