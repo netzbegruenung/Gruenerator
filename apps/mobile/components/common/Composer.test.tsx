@@ -26,7 +26,7 @@ jest.mock('../../hooks/useSpeechToText', () => ({
 }));
 jest.mock('../../services/documentPicker', () => ({}));
 jest.mock('../chat/AttachmentUI', () => ({}));
-jest.mock('../chat/ComposerActionSheet', () => ({}));
+jest.mock('../chat/ComposerPlusMenu', () => ({}));
 jest.mock('../chat/DocumentBrowserSheet', () => ({ DocumentBrowserSheet: () => null }));
 jest.mock('../chat/MentionPickerSheet', () => ({ MentionPickerSheet: () => null }));
 jest.mock('../chat/MentionSuggestions', () => ({

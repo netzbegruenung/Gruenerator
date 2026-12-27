@@ -22,6 +22,7 @@ import {
   useState,
 } from 'react';
 import {
+  AccessibilityInfo,
   View,
   Text,
   TextInput,
@@ -34,7 +35,7 @@ import {
   useWindowDimensions,
   Platform,
 } from 'react-native';
-import { KeyboardEvents } from 'react-native-keyboard-controller';
+import { KeyboardController, KeyboardEvents } from 'react-native-keyboard-controller';
 
 import { useContentColumn } from '../../hooks/useLayout';
 import { useMentionablesSync } from '../../hooks/useMentionablesSync';
@@ -50,12 +51,13 @@ import {
 } from '../../services/documentPicker';
 import { chatType, colors, spacing } from '../../theme';
 import { ComposerAttachmentUI } from '../chat/AttachmentUI';
-import { ComposerActionSheet } from '../chat/ComposerActionSheet';
+import { ComposerPlusMenu } from '../chat/ComposerPlusMenu';
 import { DocumentBrowserSheet } from '../chat/DocumentBrowserSheet';
 import { MentionPickerSheet, type MentionPickerSource } from '../chat/MentionPickerSheet';
 import { MentionSuggestions } from '../chat/MentionSuggestions';
 import { ModelButton } from '../chat/ModelButton';
 import { ModelSheet } from '../chat/ModelSheet';
+import { type PlusAnchor } from '../chat/plusMenuLayout';
 
 import { composerIsExpanded, composerTrailing } from './composerAdaptive';
 import {
@@ -78,6 +80,7 @@ import type {
   TextInputInstance,
   TextInputSelectionChangeEvent,
   StyleProp,
+  ViewInstance,
   ViewStyle,
 } from 'react-native';
 
@@ -158,10 +161,12 @@ export interface ComposerProps {
   surface?: 'plate' | 'floating';
   /** `@`-mentions. On by default; off for surfaces where a mention is meaningless. */
   showMentions?: boolean;
-  /** Left toolbar "+" button opening `ComposerActionSheet`. Under the `runtime`
+  /** Left toolbar "+" button opening `ComposerPlusMenu`. Under the `runtime`
    *  binding it also offers the attach tiles (file pickers write into the
    *  thread's attachments); a local composer gets the settings rows only. */
   showActionSheet?: boolean;
+  /** Upper edge of the open "+" menu in window coordinates, `null` while closed. */
+  onPlusMenuTop?: (top: number | null) => void;
   /** Left toolbar button for a caller-owned settings sheet. Ignored when
    *  `showActionSheet` is on — the two share the same slot. */
   onSettings?: () => void;
@@ -477,7 +482,9 @@ function ComposerBody({
   const enterSubmits = props.submitOnEnter ?? false;
   const iconSize = composerIconSize(variant);
   const showMentions = props.showMentions ?? true;
-  const [actionSheetVisible, setActionSheetVisible] = useState(false);
+  const [plusMenuVisible, setPlusMenuVisible] = useState(false);
+  const [plusAnchor, setPlusAnchor] = useState<PlusAnchor | null>(null);
+  const plusRef = useRef<ViewInstance>(null);
   const [docBrowserVisible, setDocBrowserVisible] = useState(false);
   const [pickerSource, setPickerSource] = useState<MentionPickerSource | null>(null);
 
@@ -501,6 +508,27 @@ function ComposerBody({
     else setHeldOpen(false);
     refocusAfterSheet.current = false;
   }, [inputRef]);
+
+  // The card grows out of the button, so the button has to be where it stays: the
+  // composer comes down with the keyboard first.
+  const refocusAfterMenu = useRef(false);
+  const openPlusMenu = useCallback(() => {
+    refocusAfterMenu.current = focused;
+    void KeyboardController.dismiss().then(() =>
+      plusRef.current?.measureInWindow((x, y, width, height) => {
+        setPlusAnchor({ x, y, width, height });
+        setPlusMenuVisible(true);
+      })
+    );
+  }, [focused]);
+  const onPlusMenuDismissed = useCallback(
+    (returnFocus: boolean) => {
+      if (!returnFocus) return;
+      if (refocusAfterMenu.current) inputRef.current?.focus();
+      else if (plusRef.current) AccessibilityInfo.sendAccessibilityEvent(plusRef.current, 'focus');
+    },
+    [inputRef]
+  );
 
   // Android's back button closes the keyboard but leaves the field focused, so an
   // empty composer would stay large. A hardware keyboard never sends this event.
@@ -611,14 +639,17 @@ function ComposerBody({
     </Pressable>
   ) : props.showActionSheet ? (
     <Pressable
-      onPress={() => setActionSheetVisible(true)}
+      ref={plusRef}
+      onPress={openPlusMenu}
       style={({ pressed }) => [
         composerIconButtonStyle(variant),
         plate,
         pressed && COMPOSER_PRESSED,
       ]}
       hitSlop={6}
+      accessibilityRole="button"
       accessibilityLabel="Anhänge und Werkzeuge"
+      accessibilityState={{ expanded: plusMenuVisible }}
     >
       <Ionicons name="add" size={iconSize + 2} color={toolGlyph} />
     </Pressable>
@@ -831,20 +862,26 @@ function ComposerBody({
       )}
       {props.showActionSheet && (
         <>
-          <ComposerActionSheet
-            visible={actionSheetVisible}
-            onClose={() => setActionSheetVisible(false)}
-            {...(addAttachment
-              ? {
-                  onPickFile: () => void attachPicked(pickDocument()),
-                  onPickImage: () => void attachPicked(pickImageFromLibrary()),
-                  onTakePhoto: () => void attachPicked(takePhoto()),
-                  onOpenDocBrowser: () => setDocBrowserVisible(true),
-                  onOpenCloud: () => setPickerSource('wolke'),
-                }
-              : {})}
-            onInsertMention={input.insertMention}
-          />
+          {plusAnchor && (
+            <ComposerPlusMenu
+              visible={plusMenuVisible}
+              anchor={plusAnchor}
+              onClose={() => setPlusMenuVisible(false)}
+              onDismissed={onPlusMenuDismissed}
+              onCardTop={props.onPlusMenuTop}
+              showModel={!isAdaptive}
+              {...(addAttachment
+                ? {
+                    onPickFile: () => void attachPicked(pickDocument()),
+                    onPickImage: () => void attachPicked(pickImageFromLibrary()),
+                    onTakePhoto: () => void attachPicked(takePhoto()),
+                    onOpenDocBrowser: () => setDocBrowserVisible(true),
+                    onOpenCloud: () => setPickerSource('wolke'),
+                  }
+                : {})}
+              onInsertMention={input.insertMention}
+            />
+          )}
           <DocumentBrowserSheet
             visible={docBrowserVisible}
             theme={theme}

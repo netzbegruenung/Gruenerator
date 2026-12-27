@@ -23,6 +23,7 @@ export function BottomComposerBar({
   onSend,
   onSettings,
   showActionSheet,
+  onPlusMenuTop,
   onAttach,
   keyboardVerticalOffset = 0,
   autoFocus = false,
@@ -47,6 +48,7 @@ export function BottomComposerBar({
   onSend: (text: string) => void | false;
   onSettings?: () => void;
   showActionSheet?: boolean;
+  onPlusMenuTop?: ComposerProps['onPlusMenuTop'];
   onAttach?: ComposerProps['onAttach'];
   keyboardVerticalOffset?: number;
   autoFocus?: boolean;
@@ -115,6 +117,7 @@ export function BottomComposerBar({
           onSubmit={onSend}
           onSettings={onSettings}
           showActionSheet={showActionSheet}
+          onPlusMenuTop={onPlusMenuTop}
           onAttach={onAttach}
           autoFocus={autoFocus}
           onDismissEmpty={onDismissEmpty}

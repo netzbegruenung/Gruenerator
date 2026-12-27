@@ -638,7 +638,7 @@ export {
   type FileSummary,
 } from './lib/fileUtils';
 
-// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerActionSheet
+// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerPlusMenu
 export {
   quickSkillMentionables,
   functionMentionables,

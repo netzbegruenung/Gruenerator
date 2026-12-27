@@ -2,7 +2,7 @@ import { type CreateAttachment } from '@assistant-ui/react-native';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
@@ -13,8 +13,9 @@ import { usePendingAttachmentStore } from '../../stores/pendingAttachmentStore';
 import { routeWithParams } from '../../types/routes';
 import { mobileGreeting } from '../../utils/greeting';
 import { BottomComposerBar } from '../common/BottomComposerBar';
-import { CenteredGreeting } from '../common/CenteredGreeting';
 import { WaveformIcon } from '../voice/WaveformIcon';
+
+import { YieldingGreeting } from './YieldingGreeting';
 
 /**
  * The Start tab's chat: the greeting in the middle and the composer docked at
@@ -62,6 +63,8 @@ export function WorkplaceChatPage() {
     [router]
   );
 
+  const [menuTop, setMenuTop] = useState<number | null>(null);
+
   const openDrawer = useDrawerStore((s) => s.openDrawer);
   const swipe = useTabSwipe({ onSwipeRight: openDrawer });
 
@@ -70,13 +73,14 @@ export function WorkplaceChatPage() {
       <View style={styles.flex}>
         {/* Tapping beside the composer closes the keyboard, which folds it up. */}
         <Pressable style={styles.flex} onPress={() => Keyboard.dismiss()} accessible={false}>
-          <CenteredGreeting title={greeting} />
+          <YieldingGreeting title={greeting} cardTop={menuTop} />
         </Pressable>
         <BottomComposerBar
           variant="adaptive"
           placeholder="Frage oder Aufgabe…"
           onSend={handleSend}
           showActionSheet
+          onPlusMenuTop={setMenuTop}
           onAttach={handleAttach}
           {...(canCall && {
             accessoryBesideAction: true,
