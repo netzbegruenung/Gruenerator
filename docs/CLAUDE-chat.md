@@ -18,7 +18,7 @@ Was im Chat-Composer auswählbar ist (Modi, Werkzeuge, Recherchetiefe, Modelle),
 Die Registries importieren keine Icon-Bibliothek. Sie tragen Schlüssel (`ComposerIconKey`, `ComposerToolIconKey`, `SearchDepthIconKey`, `NotebookDepthIconKey`), und jede Plattform bildet sie ab:
 
 - **Web:** `MODE_ICONS` / `TOOL_ICONS` in `packages/chat/src/components/thread/PlusMenu.tsx` (lucide), `DEPTH_ICONS` in `components/SearchDepthToggle.tsx` und `components/notebook/NotebookSettingsPopover.tsx`.
-- **Mobile:** `MODE_ICONS` / `TOOL_ICONS` / `DEPTH_ICONS` in `apps/mobile/components/chat/ComposerActionSheet.tsx` (Ionicons).
+- **Mobile:** `MODE_ICONS` / `TOOL_ICONS` / `DEPTH_ICONS` in `apps/mobile/components/chat/ComposerPlusMenu.tsx` (Ionicons).
 
 Die Abbildungen sind als `Record<…IconKey, …>` typisiert. Ein neuer Schlüssel bricht deshalb den Typecheck beider Plattformen, bis beide ihn abbilden — so ist es gewollt.
 
@@ -26,12 +26,12 @@ Die Abbildungen sind als `Record<…IconKey, …>` typisiert. Ein neuer Schlüss
 
 | Registry | Web | Mobile |
 |---|---|---|
-| `COMPOSER_MODES` | `PlusMenu.tsx` (listet unter `eigener` zusätzlich die einzelnen Rollen) | `ComposerActionSheet.tsx` |
-| `COMPOSER_TOOLS` | `PlusMenu.tsx` | `ComposerActionSheet.tsx` |
-| `SEARCH_DEPTHS` / `showsSearchDepth` | `SearchDepthToggle.tsx` über `GrueneratorComposer.tsx` | `ComposerActionSheet.tsx` |
+| `COMPOSER_MODES` | `PlusMenu.tsx` (listet unter `eigener` zusätzlich die einzelnen Rollen) | `ComposerPlusMenu.tsx` |
+| `COMPOSER_TOOLS` | `PlusMenu.tsx` | `ComposerPlusMenu.tsx` |
+| `SEARCH_DEPTHS` / `showsSearchDepth` | `SearchDepthToggle.tsx` über `GrueneratorComposer.tsx` | `ComposerPlusMenu.tsx` |
 | `NOTEBOOK_DEPTHS` | `components/notebook/NotebookSettingsPopover.tsx` | `apps/mobile/components/notebook/NotebookResearchPanel.tsx` |
 | `NOTEBOOK_COMPOSER_MODES` | `components/notebook/NotebookComposer.tsx` | — |
-| `MODEL_OPTIONS` | `components/thread/ModelPicker.tsx` (Präferenzen über `ModelPreferencesContext`) | `ComposerActionSheet.tsx` (Präferenzen über `apps/mobile/hooks/useEnabledModelIds.ts`, nur lesend) |
+| `MODEL_OPTIONS` | `components/thread/ModelPicker.tsx` (Präferenzen über `ModelPreferencesContext`) | `ModelSheet.tsx`, ohne Modellknopf `ComposerPlusMenu.tsx`; beide über `apps/mobile/hooks/useModelChoice.ts` (Präferenzen nur lesend) |
 
 ## Regeln
 

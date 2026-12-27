@@ -3,10 +3,13 @@ import { pollSlotToIcs, pollTime } from '@gruenerator/shared/utils';
 import { toast } from '@gruenerator/ui';
 import { type Ref, useEffect, useRef, useState } from 'react';
 import { PiCheckBold, PiTildeBold, PiXBold } from 'react-icons/pi';
+import { Link } from 'react-router-dom';
 
+import { useMayUseTool } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadBlob } from '../../../utils/downloadFile';
 import { plainButton, primaryButton } from '../components/buttons';
+import { MY_CALENDAR_PATH } from '../paths';
 import { messageOf } from '../useMeetings';
 
 import { pollPath } from './paths';
@@ -97,6 +100,13 @@ export function ResultCard({
   ref: Ref<HTMLElement>;
 }) {
   const locale = useAuthStore((s) => s.locale);
+  // The calendar shows the fixed date to the owner and to those who answered with an account; not
+  // everybody has the calendar yet.
+  const hasCalendar = useMayUseTool('kalender');
+  const isInCalendar =
+    hasCalendar &&
+    option.isChosen &&
+    (poll.viewer === 'owner' || (poll.viewer === 'account' && poll.myAnswer !== null));
   const save = () => {
     const ics = pollSlotToIcs({
       ...option,
@@ -145,11 +155,26 @@ export function ResultCard({
         ) : (
           <p className="m-0 mt-3">{countText(option)}</p>
         )}
+        {isInCalendar && (
+          <p className="m-0 mt-3">
+            Steht in deinem Kalender.{' '}
+            <Link
+              to={`${MY_CALENDAR_PATH}?ansicht=liste&datum=${option.day}`}
+              className="font-bold text-primary-700 underline dark:text-primary-200"
+            >
+              Im Kalender ansehen
+            </Link>
+          </p>
+        )}
       </div>
       {option.isChosen ? (
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={primaryButton} onClick={save}>
-            In Kalender speichern
+          <button
+            type="button"
+            className={isInCalendar ? plainButton : primaryButton}
+            onClick={save}
+          >
+            {isInCalendar ? 'Als Datei laden (.ics)' : 'In Kalender speichern'}
           </button>
           {onReopen && (
             <button type="button" disabled={isSaving} className={plainButton} onClick={onReopen}>
