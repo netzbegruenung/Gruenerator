@@ -1,8 +1,8 @@
 /**
  * Stufe „fetch" für das Abgeordnetenhaus: Kandidat → Volltext aus dem PDF.
- * PARDOK liefert auch einen Volltext (`f.volltext_anzeigen`), den der Scraper
- * bewusst nicht nutzt (keine Zeilenumbrüche, Konverterfehler als Text) — hier
- * gilt dasselbe: der Text kommt aus dem PDF, und nur von pardok.parlament-berlin.de.
+ * PARDOK liefert auch einen Volltext (`f.volltext_anzeigen`), der hier
+ * bewusst ungenutzt bleibt (keine Zeilenumbrüche, Konverterfehler als Text):
+ * der Text kommt aus dem PDF, und nur von pardok.parlament-berlin.de.
  */
 import { type BundestagCandidate } from '@gruenerator/contracts';
 

@@ -32,6 +32,7 @@ const renderAt = (route: string) =>
     <Routes>
       <Route path="/notebooks/:idOrSlug" element={<NotebookResolver />} />
       <Route path="/notebooks/hessen" element={<LocationProbe />} />
+      <Route path="/chat" element={<LocationProbe />} />
     </Routes>,
     { route }
   );
@@ -72,6 +73,22 @@ describe('NotebookResolver', () => {
     renderAt('/notebooks/hessen-notebook?thread=t1');
 
     expect(screen.getByText('at:/notebooks/hessen?thread=t1')).toBeInTheDocument();
+  });
+
+  // Alte Links auf das abgeschaltete Berliner Parlaments-Notebook.
+  it.each(['landtag-berlin', 'landtag-berlin-notebook'])(
+    'sends the retired %s to the chat tool',
+    (segment) => {
+      renderAt(`/notebooks/${segment}`);
+
+      expect(screen.getByText('at:/chat?werkzeug=abgeordnetenhaus')).toBeInTheDocument();
+    }
+  );
+
+  it('keeps an old conversation of the retired notebook readable', () => {
+    renderAt('/notebooks/landtag-berlin?thread=t1');
+
+    expect(screen.getByText('system')).toBeInTheDocument();
   });
 
   it('calls a segment without a slug tail unknown', () => {

@@ -3,7 +3,11 @@ import { Navigate, useLocation, useParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import { useRecordItemUsage } from '../../usage/useItemUsage';
-import { getNotebookPath, getSystemNotebookConfig } from '../config/notebookPagesConfig';
+import {
+  getNotebookPath,
+  getRetiredNotebookLink,
+  getSystemNotebookConfig,
+} from '../config/notebookPagesConfig';
 import { getNotebookById, getNotebookByPath } from '../config/notebooksConfig';
 
 import { DynamicNotebookPage, NotebookPageContent } from './NotebookPage';
@@ -34,6 +38,12 @@ function NotebookResolverPage() {
         <p>Kein Notebook ausgewählt.</p>
       </div>
     );
+  }
+
+  // Abgeschaltet: der Link führt in den Chat, ein altes Gespräch bleibt lesbar.
+  const retiredLink = getRetiredNotebookLink(idOrSlug);
+  if (retiredLink && !new URLSearchParams(location.search).has('thread')) {
+    return <Navigate to={retiredLink} replace />;
   }
 
   // Projekt-Feed, „Zuletzt" und Chat führen ein System-Notebook unter seiner

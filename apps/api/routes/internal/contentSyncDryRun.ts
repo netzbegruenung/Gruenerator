@@ -28,8 +28,8 @@ const DRY_RUN_SUPPORT: Record<ContentSyncSource, boolean> = {
   abgeordnetenwatch: true,
   // LandtagNrwScraper: lädt und zerlegt, bettet aber nicht ein und schreibt nicht.
   'landtag-nrw': true,
-  // LandtagBerlinScraper: ebenso.
-  'landtag-berlin': true,
+  // Abgeschaltet, der Router lehnt die Quelle ab.
+  'landtag-berlin': false,
   // LandtagBayernScraper: ebenso.
   'landtag-bayern': true,
   // ParteitageScraper: ebenso.

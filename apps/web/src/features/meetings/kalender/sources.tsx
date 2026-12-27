@@ -3,12 +3,12 @@ import { CALENDAR_SOURCE_TEXT } from '@gruenerator/shared/utils';
 import { type ComponentType } from 'react';
 import {
   PiCalendarBlank,
-  PiCalendarCheck,
+  PiCalendarDots,
   PiCheckSquare,
   PiGoogleLogo,
-  PiMicrophone,
   PiMicrosoftOutlookLogo,
   PiRss,
+  PiWaveform,
 } from 'react-icons/pi';
 
 interface SourceMeta {
@@ -33,13 +33,13 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     ...CALENDAR_SOURCE_TEXT.recording,
     filterLabel: 'Aufnahmen',
     group: 'own',
-    Icon: PiMicrophone,
+    Icon: PiWaveform,
   },
   poll: {
     ...CALENDAR_SOURCE_TEXT.poll,
     filterLabel: 'Grudels',
     group: 'own',
-    Icon: PiCalendarCheck,
+    Icon: PiCalendarDots,
   },
   card: {
     ...CALENDAR_SOURCE_TEXT.card,

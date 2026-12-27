@@ -284,33 +284,8 @@ async function loadSource(sourceId: ContentSyncSource): Promise<SourceConfig> {
       };
       break;
     }
-    case 'landtag-berlin': {
-      const { getLandtagBerlinScraper } =
-        await import('../../services/scrapers/implementations/LandtagBerlinScraper/index.js');
-      const service = getLandtagBerlinScraper();
-      config = {
-        name: 'Abgeordnetenhaus Berlin',
-        // Inkrementell: was PARDOK in den letzten zwei Wochen geändert hat. Die
-        // Erstbefüllung läuft lokal über scripts/backfill-landtag-berlin.ts.
-        timeoutMs: 30 * 60 * 1000,
-        init: () => service.init(),
-        run: async (opts) => {
-          const result = await service.run({
-            mode: 'incremental',
-            force: opts.forceUpdate,
-            dryRun: opts.dryRun,
-          });
-          return {
-            stored: result.stored,
-            updated: 0,
-            skipped: result.skipped + result.excluded,
-            errors: result.failed,
-            errorSamples: result.errors.slice(0, 20),
-          };
-        },
-      };
-      break;
-    }
+    case 'landtag-berlin':
+      throw new Error('Content sync for landtag-berlin is retired');
     case 'landtag-bayern': {
       const { getLandtagBayernScraper } =
         await import('../../services/scrapers/implementations/LandtagBayernScraper/index.js');
@@ -773,7 +748,10 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
   },
 
   listSources: async () => {
-    return { status: 200 as const, body: { sources: [...contentSyncSourceSchema.options] } };
+    return {
+      status: 200 as const,
+      body: { sources: contentSyncSourceSchema.exclude(['landtag-berlin']).options },
+    };
   },
 
   getStats: async () => {

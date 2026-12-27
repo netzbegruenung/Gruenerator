@@ -11,6 +11,7 @@ import { formatRelativeDate } from '../../../../utils/dateFormatter';
 import { WrappedOverviewLink } from '../../../wrapped/WrappedOverviewLink';
 import {
   getNotebookPath,
+  getRetiredNotebookLink,
   getSystemNotebookConfig,
   type NotebookConfig,
 } from '../../config/notebookPagesConfig';
@@ -184,8 +185,14 @@ function NotebookOverviewPage() {
   const { idOrSlug } = useParams<{ idOrSlug: string }>();
   const config = idOrSlug ? getSystemNotebookConfig(idOrSlug) : undefined;
 
-  // User notebooks have no overview; their chat page is the one surface.
-  if (!config || config.collectionType !== 'single') {
+  // User notebooks have no overview; their chat page is the one surface. A
+  // retired notebook goes there too and is forwarded.
+  if (
+    !idOrSlug ||
+    !config ||
+    config.collectionType !== 'single' ||
+    getRetiredNotebookLink(idOrSlug)
+  ) {
     return <Navigate to={`/notebooks/${idOrSlug ?? ''}`} replace />;
   }
 

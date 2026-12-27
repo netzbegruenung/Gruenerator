@@ -56,7 +56,8 @@ import {
   PiImageSquare,
   PiArchive,
   PiUser,
-  PiUsersThree,
+  PiCalendarBlank,
+  PiCalendarDots,
   PiWrench,
   PiPlus,
   PiPencilSimple,
@@ -168,6 +169,7 @@ export type NavigationIconName =
   | 'desk'
   | 'transkription'
   | 'meetings'
+  | 'terminumfragen'
   | 'voice'
   | 'monitor'
   | 'transparenz'
@@ -300,7 +302,8 @@ export const ICONS: IconRegistry = {
     research: PiBrain,
     desk: PiDesktop,
     transkription: HiMicrophone,
-    meetings: PiUsersThree,
+    meetings: PiCalendarBlank,
+    terminumfragen: PiCalendarDots,
     voice: PiSpeakerHigh,
     monitor: PiChartBar,
     transparenz: PiLeaf,

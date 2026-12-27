@@ -69,6 +69,15 @@ describe('useRecipeDeepLink', () => {
     expect(screen.getByRole('status')).toHaveTextContent('?projekt=p1');
   });
 
+  it('requests a tool chip for ?werkzeug= and drops the parameter', async () => {
+    renderWithProviders(<Probe />, { route: '/chat?werkzeug=abgeordnetenhaus' });
+
+    await act(async () => {});
+
+    expect(requested).toEqual([{ mention: 'abgeordnetenhaus', recipeId: null }]);
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+  });
+
   it('switches a thread view to the empty chat before requesting', async () => {
     useAgentStore.getState().setChatViewMode('thread');
 
