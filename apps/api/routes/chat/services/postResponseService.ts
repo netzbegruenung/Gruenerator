@@ -408,18 +408,17 @@ export async function seedThreadTitleIfUnnamed(params: {
   }
   log.info(`[ChatGraph] Triggering title generation for ${threadId}`, {
     userTextLen: userText.length,
-    userTextPreview: userText.slice(0, 100),
     fullTextLen: fullText.length,
-    fullTextPreview: fullText.slice(0, 100),
     imageGenerated,
   });
   // One model call names the thread AND tags it (threadTitleService). Embed
   // the thread for semantic recall AFTER both land, so the recall point
   // carries them. Fire-and-forget: recall is best-effort.
   generateThreadTitle(threadId, userText, fullText, { imageGenerated, waitForAi: true })
-    .catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err))
+    // Only the error's name: its message may quote the text.
+    .catch((err: Error) => log.warn(`[ChatGraph] Thread title generation failed: ${err.name}`))
     .then(() => upsertThreadRecallPoint(threadId))
-    .catch((err) => log.warn('[ChatGraph] Thread recall embedding failed:', err));
+    .catch((err: Error) => log.warn(`[ChatGraph] Thread recall embedding failed: ${err.name}`));
 }
 
 /** `metadata.offer`, wenn die Antwort ein Erstell-Angebot wirklich stellt —

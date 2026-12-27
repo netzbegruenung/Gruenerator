@@ -21,6 +21,12 @@ const generateThreadTitle = vi.fn();
 const isThreadTemporary = vi.fn();
 const upsertThreadRecallPoint = vi.fn(async () => undefined);
 
+const logged: unknown[][] = [];
+vi.mock('../../../utils/logger.js', () => {
+  const record = (...args: unknown[]) => void logged.push(args);
+  return { createLogger: () => ({ info: record, warn: record, error: record, debug: record }) };
+});
+
 vi.mock('./threadPersistenceService.js', () => ({
   createMessage,
   finalizeAssistantMessage,
@@ -248,6 +254,23 @@ describe('persistResumedResponse names a thread that is still unnamed', () => {
       imageGenerated: false,
       waitForAi: true,
     });
+  });
+
+  it('logs no part of the message or the answer', async () => {
+    threadNeedsTitle.mockResolvedValue(true);
+    logged.length = 0;
+    await persistResumedResponse({
+      ...base,
+      userId: 'user-1',
+      userText: 'Zahnarzttermin Quittenweg eintragen',
+      fullText: 'Eingetragen: Holunderpraxis.',
+    });
+    await vi.waitFor(() => expect(generateThreadTitle).toHaveBeenCalled());
+    const everything = JSON.stringify(logged);
+    expect(everything).toContain('Triggering title generation');
+    for (const marker of ['Zahnarzttermin', 'Quittenweg', 'Holunderpraxis']) {
+      expect(everything).not.toContain(marker);
+    }
   });
 
   it('leaves an already named thread alone', async () => {
