@@ -41,6 +41,9 @@ vi.mock('../../../services/calendar/events/eventRepository.js', async (original)
   updateEvent: services.updateEvent,
   removeEvent: services.removeEvent,
 }));
+vi.mock('../../../services/calendar/events/reminderRepository.js', () => ({
+  defaultReminder: async () => '1h',
+}));
 vi.mock('../../../services/calendar/events/calendarRepository.js', () => ({
   listCalendars: services.listCalendars,
 }));
@@ -191,6 +194,7 @@ describe('termin_anlegen', () => {
       ),
       'Ort: „Büro“',
       'Alle Mitglieder von „OV Nord“ sehen ihn.',
+      'Erinnerung für dich: keine.',
     ]);
     expect(written()).toHaveLength(0);
   });
@@ -240,6 +244,44 @@ describe('termin_anlegen', () => {
 
     expect(result.error).toBe('Das Projekt ist archiviert.');
     expect(written()).toHaveLength(0);
+  });
+});
+
+describe('the reminder', () => {
+  it('takes the one asked for and says which one there is', async () => {
+    services.createEvent.mockResolvedValue({ ...EVENT, reminder: '1d' });
+    const args = { titel: 'Zahnarzt', tag: '2027-01-12', von: '09:00', erinnerung: '1d' };
+
+    expect((await preview('termin_anlegen', args)).question).toContain(
+      'Erinnerung für dich: 1 Tag vorher.'
+    );
+    const result = await call('termin_anlegen', args);
+
+    expect(services.createEvent.mock.calls[0]![1].reminder).toBe('1d');
+    expect(result.note).toContain('Erinnerung für die Person: 1 Tag vorher.');
+  });
+
+  it('names the default without setting it, and the evening before for a whole day', async () => {
+    const args = { titel: 'Zahnarzt', tag: '2027-01-12' };
+    expect((await preview('termin_anlegen', { ...args, von: '09:00' })).question).toContain(
+      'Erinnerung für dich: 1 Stunde vorher.'
+    );
+    expect((await preview('termin_anlegen', args)).question).toContain(
+      'Erinnerung für dich: am Vorabend.'
+    );
+    await call('termin_anlegen', args);
+    expect(services.createEvent.mock.calls[0]![1].reminder).toBeUndefined();
+  });
+
+  it('changes and removes it', async () => {
+    services.getEvent.mockResolvedValue({ ...EVENT, reminder: '30m' });
+    const args = { termin: LINK, tag: '2027-01-12', erinnerung: 'keine' };
+
+    expect((await preview('termin_bearbeiten', args)).question).toContain(
+      'Erinnerung für dich: 30 Minuten vorher → keine'
+    );
+    await call('termin_bearbeiten', args);
+    expect(services.updateEvent.mock.calls[0]![2]).toEqual({ reminder: null });
   });
 });
 

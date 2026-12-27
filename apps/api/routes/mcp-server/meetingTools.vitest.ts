@@ -31,6 +31,9 @@ const mocks = vi.hoisted(() => ({
     subscriptions: [],
   })),
 }));
+vi.mock('../../services/calendar/events/reminderRepository.js', () => ({
+  defaultReminder: async () => '1h',
+}));
 vi.mock('../../services/calendar/events/eventRepository.js', () => ({
   getEvent: mocks.getEvent,
   createEvent: mocks.createEvent,
