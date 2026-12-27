@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupGreenptWords, listenWithGreenpt, type GreenptWord } from '../greenptListen.js';
 
 function word(w: string, start: number, end: number, speaker: number | null = null): GreenptWord {
-  return { word: w, start, end, speaker };
+  return { word: w, start, end, speaker, confidence: null };
 }
 
 describe('groupGreenptWords', () => {
@@ -116,12 +116,13 @@ describe('listenWithGreenpt', () => {
     respond({
       transcript: 'Hallo Welt.',
       words: [
-        { word: 'hallo', punctuated_word: 'Hallo', start: 0, end: 0.4 },
+        { word: 'hallo', punctuated_word: 'Hallo', start: 0, end: 0.4, confidence: 0.7 },
         { word: 'welt', punctuated_word: 'Welt.', start: 0.4, end: 0.8 },
       ],
     });
     const result = await listenWithGreenpt(Buffer.from('audio'), 'clip.mp3');
     expect(result.words.map((w) => w.word)).toEqual(['Hallo', 'Welt.']);
+    expect(result.words.map((w) => w.confidence)).toEqual([0.7, null]);
   });
 
   it('throws instead of returning an empty transcript when the shape changes', async () => {
