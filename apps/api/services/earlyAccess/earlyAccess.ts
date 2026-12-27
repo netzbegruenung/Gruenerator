@@ -5,6 +5,10 @@
  *
  * Read fresh from the database, not from the session, so an unlock works
  * without signing in again.
+ *
+ * Websites had an unlock before (`profiles.sites_unlocked`, `sitesEntitlement.ts`),
+ * and that stays what the API and Hocuspocus ask. Whoever writes one writes the
+ * other in the same statement: here and in `setUserSites` of the user list.
  */
 import {
   EARLY_ACCESS_FEATURES,
@@ -20,6 +24,7 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { createLogger } from '../../utils/logger.js';
 import { createNotification } from '../notifications/NotificationService.js';
+import { closeSiteRoomsOf } from '../sites/userSiteTrash.js';
 
 const log = createLogger('earlyAccess');
 
@@ -135,21 +140,23 @@ export async function setEarlyAccessGranted(
   adminId: string
 ): Promise<boolean> {
   const postgres = getPostgresInstance();
-  const changed = granted
-    ? await postgres.queryOne(
-        `UPDATE early_access_requests SET granted_at = NOW(), granted_by = $3
-         WHERE user_id = $1 AND feature = $2 AND granted_at IS NULL
-         RETURNING feature`,
-        [userId, feature, adminId]
-      )
-    : await postgres.queryOne(
-        `UPDATE early_access_requests SET granted_at = NULL, granted_by = NULL
-         WHERE user_id = $1 AND feature = $2 AND granted_at IS NOT NULL
-         RETURNING feature`,
-        [userId, feature]
-      );
+  const changed = await postgres.queryOne(
+    `WITH changed AS (
+       UPDATE early_access_requests
+          SET granted_at = CASE WHEN $3::boolean THEN NOW() END,
+              granted_by = CASE WHEN $3::boolean THEN $4::uuid END
+        WHERE user_id = $1::uuid AND feature = $2 AND (granted_at IS NOT NULL) <> $3::boolean
+        RETURNING user_id, feature
+     ), sites AS (
+       UPDATE profiles SET sites_unlocked = $3::boolean
+        WHERE id IN (SELECT user_id FROM changed WHERE feature = 'sites')
+     )
+     SELECT feature FROM changed`,
+    [userId, feature, granted, adminId]
+  );
   if (changed) {
     if (granted) await notifyGranted(userId, feature);
+    else if (feature === 'sites') await closeSiteRoomsOf(userId);
     return true;
   }
   const existing = await postgres.queryOne(

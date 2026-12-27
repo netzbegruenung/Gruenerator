@@ -35,10 +35,14 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 const createNotification = vi.hoisted(() => vi.fn(async (_p: Record<string, unknown>) => null));
 vi.mock('../notifications/NotificationService.js', () => ({ createNotification }));
 
+const closeSiteRoomsOf = vi.hoisted(() => vi.fn(async (_userId: string) => {}));
+vi.mock('../sites/userSiteTrash.js', () => ({ closeSiteRoomsOf }));
+
 const person = randomUUID();
 const admin = randomUUID();
 vi.mock('../../utils/adminAuthz.js', () => ({
   isInstanceAdmin: async (id: string) => id === admin,
+  requireInstanceAdmin: async (id: string) => id === admin,
 }));
 
 const {
@@ -76,7 +80,9 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
 
   beforeEach(async () => {
     createNotification.mockClear();
+    closeSiteRoomsOf.mockClear();
     await pool.query('DELETE FROM early_access_requests');
+    await pool.query('UPDATE profiles SET sites_unlocked = NULL');
   });
 
   it('ersetzt die Auswahl, lässt Freigeschaltetes aber stehen', async () => {
@@ -113,6 +119,38 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
     expect(await hasEarlyAccess(admin, 'meetings')).toBe(true);
     await setEarlyAccessGranted(person, 'kalender', false, admin);
     expect(await hasEarlyAccess(person, 'kalender')).toBe(false);
+  });
+
+  it('schaltet mit Websites auch das Konto dafür frei und nimmt beides zurück', async () => {
+    const unlocked = async () =>
+      (await pool.query('SELECT sites_unlocked FROM profiles WHERE id = $1', [person])).rows[0]
+        .sites_unlocked;
+    await replaceEarlyAccessRequests(person, ['kalender', 'sites']);
+    await setEarlyAccessGranted(person, 'kalender', true, admin);
+    expect(await unlocked()).toBeNull();
+    await setEarlyAccessGranted(person, 'sites', true, admin);
+    expect(await unlocked()).toBe(true);
+    await setEarlyAccessGranted(person, 'kalender', false, admin);
+    expect(await unlocked()).toBe(true);
+    expect(closeSiteRoomsOf).not.toHaveBeenCalled();
+    await setEarlyAccessGranted(person, 'sites', false, admin);
+    expect(await unlocked()).toBe(false);
+    expect(closeSiteRoomsOf).toHaveBeenCalledExactlyOnceWith(person);
+  });
+
+  it('führt die Freischaltung aus der Nutzerliste mit', async () => {
+    const { instanceAdminOverviewContractRouter: router } =
+      await import('../../routes/admin/instanceAdminOverviewContractRouter.js');
+    const setSites = (enabled: boolean) =>
+      router.setUserSites({
+        req: { user: { id: admin, email: 'ada@example.org' } },
+        params: { userId: person },
+        body: { enabled },
+      } as never);
+    expect((await setSites(true)).status).toBe(200);
+    expect(await listOwnEarlyAccess(person)).toEqual([{ feature: 'sites', status: 'granted' }]);
+    expect((await setSites(false)).status).toBe(200);
+    expect(await hasEarlyAccess(person, 'sites')).toBe(false);
   });
 
   it('kennt ohne Anfrage nichts zum Freischalten und listet Offenes zuerst', async () => {
