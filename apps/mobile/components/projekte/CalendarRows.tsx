@@ -6,7 +6,7 @@ import { BODY_FONT } from '../../theme';
 import { actionUrlToRoute } from '../../utils/actionUrl';
 import { SkeletonRows } from '../common/Skeleton';
 import { sourceText } from '../meetings/CalendarEntryRow';
-import { useCalendar } from '../meetings/useCalendar';
+import { useUpcomingEntries } from '../meetings/useCalendar';
 
 import { ProjectAreaRow, ProjectCard, ProjectListItem } from './ProjectList';
 import { useProjectSurface } from './projectSurface';
@@ -17,8 +17,8 @@ const SHOWN = 3;
 export function CalendarRows({ groupId, onOpen }: { groupId: string; onOpen: () => void }) {
   const router = useRouter();
   const surface = useProjectSurface();
-  const { entries, from, notices, isPending, dateLocale } = useCalendar(groupId);
-  const next = agendaDays(entries, from)
+  const { entries, today, notices, isPending, dateLocale } = useUpcomingEntries(groupId);
+  const next = agendaDays(entries, today)
     .flatMap(({ day, entries: list }) => list.map((entry) => ({ day, entry })))
     .slice(0, SHOWN);
 

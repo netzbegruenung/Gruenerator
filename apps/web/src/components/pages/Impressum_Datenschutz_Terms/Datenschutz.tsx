@@ -71,7 +71,10 @@
  * abonnierte Kalender, Link zum Abonnieren, Kalender im Chat und über MCP):
  * was gelesen und weitergegeben wird, steht in `apps/api/services/calendar/`
  * und `routes/chat/agents/meetingTools.ts`; was Langfuse bei solchen Chats
- * nicht mehr bekommt, in `routes/chat/services/privateTurn.ts`.
+ * nicht mehr bekommt, in `routes/chat/services/privateTurn.ts`. Dazu
+ * Erinnerungen und Meldungen an Projekte (`services/calendar/events/`), der
+ * Abgleich beim Antworten auf einen Grudel (`services/schedulePolls/`) und die
+ * Termine im Tagesbriefing (`services/friends/assistenz/`).
  */
 
 const Datenschutz = () => {
@@ -712,6 +715,28 @@ const Datenschutz = () => {
         Projekte gelegt hast.
       </p>
       <p>
+        Auf Wunsch erinnert Dich der GRÜNERATOR an einen Termin. Dafür speichern wir, wie lange
+        vorher Du erinnert werden möchtest, und Deine Voreinstellung für neue eigene Termine. Deine
+        Erinnerungen sehen andere nicht. Kommt ein Termin in ein Projekt, verschiebt er sich, ändert
+        sich sein Ort oder entfällt er, benachrichtigen wir die anderen Mitglieder des Projekts. Die
+        Benachrichtigungen enthalten Titel, Zeit und gegebenenfalls den Ort. Du bekommst sie im
+        GRÜNERATOR und, je nach Deinen Einstellungen, als Push-Mitteilung (siehe „Push-Mitteilungen
+        der GRÜNERATOR-App“); Änderungen in Projekten können auch per E-Mail kommen.
+      </p>
+      <p>
+        Öffnest Du angemeldet einen Grudel, um zu antworten, vergleicht der GRÜNERATOR die
+        vorgeschlagenen Zeiten mit Deinen eigenen Terminen, den Terminen Deiner Projekte,
+        festgelegten Grudels sowie abonnierten und verbundenen Kalendern. Das Ergebnis siehst nur
+        Du. Es wird nicht gespeichert, und ein KI-Modell ist daran nicht beteiligt.
+      </p>
+      <p>
+        Hast Du in Groalas Einstellungen das Tagesbriefing und darin den Kalender eingeschaltet,
+        liest der GRÜNERATOR dafür Deine Termine von heute und morgen, auch aus Projekten sowie aus
+        abonnierten und verbundenen Kalendern. Titel und Uhrzeit der nächsten Termine verarbeitet
+        ein KI-Modell (siehe „KI-Textgenerierung und Chat“), und sie stehen danach im Chat mit
+        Groala, bis das nächste Briefing sie ersetzt oder Du den Chat löschst.
+      </p>
+      <p>
         Liest der GRÜNERATOR Deinen Kalender im Chat oder für ein Programm, das Du über MCP
         verbunden hast, bekommt das KI-Modell des Chats bzw. das Programm zu den Einträgen im
         gefragten Zeitraum Titel, Zeit und Art sowie gegebenenfalls Ort, Notiz, den Namen von
@@ -777,17 +802,18 @@ const Datenschutz = () => {
         Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
         belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Im Kalender unter „Termine“ liest er
         den Zeitraum, den Du gerade ansiehst. Dort werden die Termine nur angezeigt und nicht
-        gespeichert. Fragst Du im Chat nach Deinen Terminen, verarbeitet das KI-Modell des Chats
-        Titel, Beginn und Ende der Einträge im gefragten Zeitraum, und die Antwort bleibt im
-        Chatverlauf gespeichert, bis Du den Chat löschst. An Programme, die Du über MCP verbindest,
-        geben wir diese Termine nicht weiter. Bittest Du im Chat darum, einen Grudel mit Deinem
-        Kalender abzugleichen, liest er den Zeitraum, in dem die Termine des Grudels liegen,
-        einschließlich der Tage dazwischen und je eines Tages davor und danach. Das Ergebnis je
-        Termin, mit Titel und Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben
-        liegen, verarbeitet das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es
-        bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. Der Zugriff auf Dein
-        Google-Konto ist rein lesend; der GRÜNERATOR legt dort keine Termine an und ändert oder
-        löscht keine.
+        gespeichert. Beim Antworten auf einen Grudel und im Tagesbriefing liest er den Kalender wie
+        unter „Kalender und eigene Termine“ beschrieben. Fragst Du im Chat nach Deinen Terminen,
+        verarbeitet das KI-Modell des Chats Titel, Beginn und Ende der Einträge im gefragten
+        Zeitraum, und die Antwort bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. An
+        Programme, die Du über MCP verbindest, geben wir diese Termine nicht weiter. Bittest Du im
+        Chat darum, einen Grudel mit Deinem Kalender abzugleichen, liest er den Zeitraum, in dem die
+        Termine des Grudels liegen, einschließlich der Tage dazwischen und je eines Tages davor und
+        danach. Das Ergebnis je Termin, mit Titel und Uhrzeit der Einträge, die sich damit
+        überschneiden oder knapp daneben liegen, verarbeitet das KI-Modell des Chats (siehe
+        „KI-Textgenerierung und Chat“), und es bleibt im Chatverlauf gespeichert, bis Du den Chat
+        löschst. Der Zugriff auf Dein Google-Konto ist rein lesend; der GRÜNERATOR legt dort keine
+        Termine an und ändert oder löscht keine.
       </p>
       <p>
         <strong>Microsoft Outlook Kalender:</strong> Für ihn gilt dasselbe wie für den Google

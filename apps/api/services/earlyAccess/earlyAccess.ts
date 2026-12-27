@@ -22,6 +22,7 @@ import { type RequestHandler } from 'express';
 import { type EarlyAccessRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
+import { isAdminByEmail } from '../../utils/adminEmails.js';
 import { createLogger } from '../../utils/logger.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { closeSiteRoomsOf } from '../sites/userSiteTrash.js';
@@ -75,6 +76,29 @@ export async function hasEarlyAccess(
     [userId, feature]
   );
   return row !== null;
+}
+
+/** `hasEarlyAccess` for many people in one query: those of `userIds` who may use it. */
+export async function whoHasEarlyAccess(
+  userIds: readonly string[],
+  feature: EarlyAccessFeature
+): Promise<Set<string>> {
+  if (userIds.length === 0) return new Set();
+  const rows = await getPostgresInstance().query<{
+    id: string;
+    email: string | null;
+    is_allowed: boolean;
+  }>(
+    `SELECT p.id, p.email, (p.is_admin IS TRUE OR r.user_id IS NOT NULL) AS is_allowed
+     FROM profiles p
+     LEFT JOIN early_access_requests r
+       ON r.user_id = p.id AND r.feature = $2 AND r.granted_at IS NOT NULL
+     WHERE p.id = ANY($1::uuid[])`,
+    [userIds, feature]
+  );
+  return new Set(
+    rows.filter((row) => row.is_allowed || isAdminByEmail(row.email)).map(({ id }) => id)
+  );
 }
 
 /** Route gate. Run after `requireAuth`. */
