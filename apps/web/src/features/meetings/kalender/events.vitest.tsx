@@ -607,7 +607,8 @@ describe('the reminder', () => {
     await waitFor(() => expect(defaultReminder).toBeNull());
 
     const next = await newAppointment(user);
-    expect(field(next, 'Erinnerung')).toHaveDisplayValue('Keine');
+    // The tests keep nothing in the cache, so it is loaded again.
+    await waitFor(() => expect(field(next, 'Erinnerung')).toHaveDisplayValue('Keine'));
   });
 });
 
