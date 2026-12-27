@@ -12,6 +12,9 @@
 import { createHash } from 'node:crypto';
 
 import {
+  CALENDAR_EVENT_DESCRIPTION_MAX,
+  CALENDAR_EVENT_LOCATION_MAX,
+  CALENDAR_EVENT_TITLE_MAX,
   type CalendarEvent,
   calendarEventCreateSchema,
   type CalendarEventPlace,
@@ -20,7 +23,7 @@ import {
   clockTimeSchema,
   isoDaySchema,
 } from '@gruenerator/contracts';
-import { buildGroupSlug, formatPollDay } from '@gruenerator/shared/utils';
+import { appointmentPath, buildGroupSlug, formatPollDay } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -48,9 +51,9 @@ import { findGroups } from '../../../services/groups/groupQueries.js';
 
 import { DEFAULT_CALENDAR } from './calendarFilter.js';
 import { runMeetingTool } from './meetingTools.js';
-import { oneLine } from './oneLine.js';
+import { NAME_DATA_NOTE, oneLine } from './oneLine.js';
 import { groundNote, type PersonalToolCtx } from './personalDataTools.js';
-import { ToolRefusal } from './personalToolRun.js';
+import { matchByName, ToolRefusal } from './personalToolRun.js';
 import { findProject } from './projectLookup.js';
 
 export type AppointmentToolName = 'termin_anlegen' | 'termin_bearbeiten' | 'termin_loeschen';
@@ -83,7 +86,7 @@ const assertGroups = (access: AppointmentAccess, ofProject: boolean) => {
 
 const day = isoDaySchema.describe('„YYYY-MM-DD"');
 const clock = clockTimeSchema.describe('„HH:MM", Ortszeit');
-const title = z.string().trim().min(1).max(200);
+const title = z.string().trim().min(1).max(CALENDAR_EVENT_TITLE_MAX);
 const text = (max: number) => z.string().trim().max(max);
 const name = z.string().trim().min(1).max(200);
 
@@ -93,8 +96,8 @@ const createShape = {
   von: clock.optional(),
   bis: clock.optional(),
   bis_tag: day.optional().describe('Letzter Tag, wenn er später endet'),
-  ort: text(300).optional(),
-  notiz: text(5000).optional(),
+  ort: text(CALENDAR_EVENT_LOCATION_MAX).optional(),
+  notiz: text(CALENDAR_EVENT_DESCRIPTION_MAX).optional(),
   kalender: name.optional().describe(`„${DEFAULT_CALENDAR}" oder ein eigener Kalender`),
   projekt: name.optional().describe('Voller Name des Projekts'),
 };
@@ -110,8 +113,8 @@ const updateShape = {
   bis: clock.optional(),
   bis_tag: day.optional(),
   ganztaegig: z.boolean().optional(),
-  ort: text(300).optional().describe('"" entfernt den Ort'),
-  notiz: text(5000).optional().describe('"" entfernt die Notiz'),
+  ort: text(CALENDAR_EVENT_LOCATION_MAX).optional().describe('"" entfernt den Ort'),
+  notiz: text(CALENDAR_EVENT_DESCRIPTION_MAX).optional().describe('"" entfernt die Notiz'),
   kalender: name.optional(),
   projekt: text(200).optional().describe('Voller Name; "" = zurück in den eigenen Kalender'),
 };
@@ -202,15 +205,17 @@ const quoted = (value: string | null) => {
 };
 
 const linkOf = (id: string, project: Project | null) =>
-  `${APP_BASE_URL}/meetings/kalender/${project?.slug ?? 'mein'}?termin=${id}`;
+  `${APP_BASE_URL}${appointmentPath(project?.slug ?? null, id)}`;
+
+const projectOf = (group: { id: string; name: string; slug_suffix?: string | null }): Project => ({
+  id: group.id,
+  name: group.name,
+  slug: group.slug_suffix ? buildGroupSlug(group.name, group.slug_suffix) : null,
+});
 
 async function projectById(userId: string, groupId: string): Promise<Project> {
   const found = (await findGroups(userId, '', 200)).find((g) => g.id === groupId);
-  return {
-    id: groupId,
-    name: found?.name ?? 'dem Projekt',
-    slug: found?.slug_suffix ? buildGroupSlug(found.name, found.slug_suffix) : null,
-  };
+  return found ? projectOf(found) : { id: groupId, name: 'dem Projekt', slug: null };
 }
 
 /** Wer in ein Projekt schreibt, nennt seinen vollen Namen. */
@@ -227,15 +232,11 @@ async function projectToWrite(
   if (found.name.toLocaleLowerCase('de') !== wanted.toLocaleLowerCase('de')) {
     if (!access.names) throw unknown();
     throw new ToolRefusal(
-      `„${oneLine(wanted)}“ ist nicht der volle Name. Meinst du „${oneLine(found.name)}“? Frag nach und rufe dann mit dem vollen Namen erneut auf.`
+      `„${oneLine(wanted)}“ ist nicht der volle Name. Meinst du „${oneLine(found.name)}“? Frag nach und rufe dann mit dem vollen Namen erneut auf. ${NAME_DATA_NOTE}`
     );
   }
   await assertMayWriteToProject(userId, found.id);
-  return {
-    id: found.id,
-    name: found.name,
-    slug: found.slug_suffix ? buildGroupSlug(found.name, found.slug_suffix) : null,
-  };
+  return projectOf(found);
 }
 
 async function ownCalendar(userId: string, wanted: string, access: AppointmentAccess) {
@@ -248,7 +249,7 @@ async function ownCalendar(userId: string, wanted: string, access: AppointmentAc
   if (match) return { id: match.id, name: match.name };
   const listed = [DEFAULT_CALENDAR, ...calendars.map((c) => oneLine(c.name))];
   throw new ToolRefusal(
-    `Kein eigener Kalender „${oneLine(wanted)}“.${access.names ? ` Vorhanden: ${listed.map((n) => `„${n}“`).join(', ')}.` : ''}`
+    `Kein eigener Kalender „${oneLine(wanted)}“.${access.names ? ` Vorhanden: ${listed.map((n) => `„${n}“`).join(', ')}. ${NAME_DATA_NOTE}` : ''}`
   );
 }
 
@@ -274,18 +275,15 @@ async function findAppointment(userId: string, ref: string, tag: string): Promis
   const linked = /[?&]termin=([0-9a-f-]{36})/i.exec(ref)?.[1];
   if (linked) return getEvent(userId, linked);
   const { entries, complete } = await listEventEntries(userId, tag, shiftDay(tag, 1), null);
-  const needle = ref.toLocaleLowerCase('de');
-  const lower = entries.map((e) => ({ entry: e, title: e.title.toLocaleLowerCase('de') }));
-  const exact = lower.filter((e) => e.title === needle);
-  const matches = exact.length > 0 ? exact : lower.filter((e) => e.title.includes(needle));
+  const { matches, exact } = matchByName(entries, (e) => e.title, ref);
   const listed = matches
     .slice(0, ASK_MAX)
-    .map(({ entry }) => `„${oneLine(entry.title)}“ (${APP_BASE_URL}${entry.path})`)
+    .map((entry) => `„${oneLine(entry.title)}“ (${APP_BASE_URL}${entry.path})`)
     .join('; ');
   const [match] = matches;
   // Ohne die ganze Liste könnte ein zweiter gleichnamiger fehlen.
-  if (match && matches.length === 1 && exact.length === 1 && complete) {
-    return getEvent(userId, match.entry.id.slice('event:'.length));
+  if (match && matches.length === 1 && exact && complete) {
+    return getEvent(userId, match.id.slice('event:'.length));
   }
   if (!match) {
     throw new ToolRefusal(

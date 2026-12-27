@@ -1,7 +1,7 @@
 /**
  * The calendar of one person: appointments, recordings, decided Terminumfragen,
- * due board cards and the connected external calendars. A source that fails is named in
- * `unavailable`; the others are still shown.
+ * due board cards, the connected external calendars and the subscribed ones. A source
+ * that fails is named in `unavailable`; the others are still shown.
  */
 import {
   type CalendarEntry,
@@ -32,7 +32,7 @@ const log = createLogger('calendar');
 
 export const SOURCE_TIMEOUT_MS = 5_000;
 export const CARDS_TIMEOUT_MS = 10_000;
-const EXTERNAL_TIMEOUT_MS = 15_000;
+export const EXTERNAL_TIMEOUT_MS = 15_000;
 const CARDS_MAX_BOARDS = 200;
 const ASSUMED_POLL_MS = 60 * 60_000;
 

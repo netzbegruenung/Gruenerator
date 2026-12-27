@@ -58,7 +58,7 @@ const iso = (value: string | number) => new Date(value).toISOString();
 const graphIso = (value: string) =>
   iso(/(?:Z|[+-]\d{2}:\d{2})$/i.test(value) ? value : `${value}Z`);
 
-function freeIntervals(start: string, end: string, busy: Interval[]): Interval[] {
+export function freeIntervals(start: string, end: string, busy: Interval[]): Interval[] {
   let cursor = Date.parse(start);
   const limit = Date.parse(end);
   const blocks = busy

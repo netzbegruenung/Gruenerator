@@ -41,6 +41,12 @@ vi.mock('../../../services/calendar/ics/subscriptions.js', () => ({
 }));
 vi.mock('./meetingTools.js', () => ({ meetingToolsEntitled: own.meetingToolsEntitled }));
 
+const logged = vi.hoisted(() => [] as unknown[][]);
+vi.mock('../../../utils/logger.js', () => {
+  const record = (...args: unknown[]) => void logged.push(args);
+  return { createLogger: () => ({ info: record, warn: record, error: record, debug: record }) };
+});
+
 const othersMayReadThread = vi.hoisted(() => vi.fn(async () => false));
 vi.mock('../services/threadAudience.js', () => ({ othersMayReadThread }));
 
@@ -493,6 +499,29 @@ describe('matching the calendar', () => {
       own.loadSubscriptions.mockRejectedValue(new Error('db'));
 
       expect((await match(state)).error).toContain('nicht lesbar: eigene Termine');
+    });
+
+    it('stops waiting for a read that hangs and logs counts only', async () => {
+      vi.useFakeTimers();
+      try {
+        logged.length = 0;
+        readConnectedCalendars.mockResolvedValue([google]);
+        own.listEventEntries.mockReturnValue(new Promise(() => {}));
+        own.loadSubscriptions.mockRejectedValue(new Error('Sprechstunde im Büro'));
+
+        const pending = match(state);
+        await vi.advanceTimersByTimeAsync(15_000);
+        const result = await pending;
+
+        expect(result.nicht_lesbar).toEqual(['eigene Termine', 'abonnierte Kalender']);
+        expect(logged).toContainEqual([
+          '[PollCalendar] own calendar read failed',
+          { userId: 'u1', windows: 1, eventsFailed: 1, subscriptionsFailed: 1 },
+        ]);
+        expect(JSON.stringify(logged)).not.toContain('Sprechstunde');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('reads no appointments without the entitlement', async () => {

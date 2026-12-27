@@ -30,8 +30,10 @@ import { z } from 'zod';
 
 import { APP_BASE_URL } from '../../../config/mcpServer.js';
 import { berlinDay, shiftDay } from '../../../services/briefing/time.js';
+import { EXTERNAL_TIMEOUT_MS, SOURCE_TIMEOUT_MS } from '../../../services/calendar/calendarView.js';
 import { listEventEntries } from '../../../services/calendar/events/eventRepository.js';
 import { loadSubscriptions } from '../../../services/calendar/ics/subscriptions.js';
+import { freeIntervals } from '../../../services/connections/calendar.js';
 import { readConnectedCalendars } from '../../../services/connections/connectedCalendars.js';
 import { shareContentToGroup } from '../../../services/groups/groupContent.js';
 import {
@@ -56,6 +58,8 @@ import {
   withdrawAnswer,
 } from '../../../services/schedulePolls/pollService.js';
 import { getProfileService } from '../../../services/user/ProfileService.js';
+import { createLogger } from '../../../utils/logger.js';
+import { withTimeout } from '../../../utils/withTimeout.js';
 import { markPrivateTurn } from '../services/privateTurn.js';
 import { othersMayReadThread } from '../services/threadAudience.js';
 
@@ -426,34 +430,14 @@ const SUGGESTION = {
   belegt: 'nein',
 } as const satisfies Record<SlotFit, keyof typeof VOTE>;
 
+const log = createLogger('pollCalendar');
+
 const CONNECTORS_LINK = `${APP_BASE_URL}/settings/konnektoren`;
 
 const CALENDAR_NAME = {
   'google-calendar': 'Google Kalender',
   'microsoft-calendar': 'Outlook-Kalender',
 } as const;
-
-/** Was zwischen den Einträgen mit Uhrzeit bleibt; Ganztägiges blockiert nichts. */
-function freeTimes(window: { start: Date; end: Date }, events: CalendarData['events']) {
-  const busy = events
-    .filter((e) => !e.allDay)
-    .map((e) => ({ from: Date.parse(e.start), to: Date.parse(e.end) }))
-    .filter((b) => b.to > b.from)
-    .sort((a, b) => a.from - b.from);
-  const free: CalendarData['free'] = [];
-  let from = window.start.getTime();
-  const add = (to: number) => {
-    if (to > from) {
-      free.push({ start: new Date(from).toISOString(), end: new Date(to).toISOString() });
-    }
-  };
-  for (const b of busy) {
-    add(Math.min(b.from, window.end.getTime()));
-    from = Math.max(from, b.to);
-  }
-  add(window.end.getTime());
-  return free;
-}
 
 /**
  * Die eigenen Termine im Grünerator und die abonnierten Kalender, wie ein
@@ -463,9 +447,23 @@ function freeTimes(window: { start: Date; end: Date }, events: CalendarData['eve
 async function readOwnCalendars(userId: string, windows: { start: Date; end: Date }[]) {
   const loaded = await Promise.all(
     windows.map(async (window) => {
+      // Die Fristen der Kalenderansicht.
       const [events, subscribed] = await Promise.allSettled([
-        listEventEntries(userId, berlinDay(window.start), shiftDay(berlinDay(window.end), 1), null),
-        loadSubscriptions(userId, window.start, window.end),
+        withTimeout(
+          listEventEntries(
+            userId,
+            berlinDay(window.start),
+            shiftDay(berlinDay(window.end), 1),
+            null
+          ),
+          SOURCE_TIMEOUT_MS,
+          'event'
+        ),
+        withTimeout(
+          loadSubscriptions(userId, window.start, window.end),
+          EXTERNAL_TIMEOUT_MS,
+          'subscription'
+        ),
       ]);
       return { window, events, subscribed };
     })
@@ -482,6 +480,15 @@ async function readOwnCalendars(userId: string, windows: { start: Date; end: Dat
   // zählt sie ganz nicht, wie ein verbundener Kalender.
   const ownFailed = loaded.some((l) => l.events.status === 'rejected');
   const subscriptionsFailed = loaded.some((l) => l.subscribed.status === 'rejected');
+  if (ownFailed || subscriptionsFailed) {
+    // Nur Zahlen: eine Fehlermeldung kann aus dem Kalender zitieren.
+    log.warn('[PollCalendar] own calendar read failed', {
+      userId,
+      windows: loaded.length,
+      eventsFailed: loaded.filter((l) => l.events.status === 'rejected').length,
+      subscriptionsFailed: loaded.filter((l) => l.subscribed.status === 'rejected').length,
+    });
+  }
   for (const { events, subscribed } of loaded) {
     if (!ownFailed && events.status === 'fulfilled') {
       add(events.value.entries);
@@ -499,7 +506,17 @@ async function readOwnCalendars(userId: string, windows: { start: Date; end: Dat
   // Ohne jedes Gelesene gibt es nichts, worin die Person „frei“ sein könnte.
   const data: CalendarData | null =
     read.size > 0
-      ? { events, free: loaded.flatMap(({ window }) => freeTimes(window, events)) }
+      ? {
+          events,
+          // Ganztägiges blockiert nichts.
+          free: loaded.flatMap(({ window }) =>
+            freeIntervals(
+              window.start.toISOString(),
+              window.end.toISOString(),
+              events.filter((e) => !e.allDay)
+            )
+          ),
+        }
       : null;
   return { data, read: [...read], unreadable: [...unreadable] };
 }

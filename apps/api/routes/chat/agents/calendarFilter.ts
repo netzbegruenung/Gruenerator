@@ -3,7 +3,7 @@
  * Kinds und Suchbegriff wählen aus der fertigen Ansicht, gelesen wird nicht anders.
  */
 import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
-import { buildGroupSlug } from '@gruenerator/shared/utils';
+import { appointmentProjectRef, buildGroupSlug } from '@gruenerator/shared/utils';
 import { z } from 'zod';
 
 import { APP_BASE_URL } from '../../../config/mcpServer.js';
@@ -11,36 +11,31 @@ import { listCalendars } from '../../../services/calendar/events/calendarReposit
 import { readEventDetails } from '../../../services/calendar/events/eventRepository.js';
 import { findGroups } from '../../../services/groups/groupQueries.js';
 
-import { ToolRefusal } from './personalToolRun.js';
+import { NAME_DATA_NOTE, oneLine } from './oneLine.js';
+import { matchByName, ToolRefusal } from './personalToolRun.js';
 
 /** „Termine“ ist der eigene Kalender ohne eigene Zeile. */
 export const DEFAULT_CALENDAR = 'Termine';
 const NOTE_MAX = 200;
-const OWN_PATH = '/meetings/kalender/mein?';
-const PROJECT_PATH = /^\/meetings\/kalender\/([^?]+)\?/;
 
-export const SOURCE: Record<CalendarSource, { entry: string; source: string }> = {
-  recording: { entry: 'Aufnahme', source: 'Aufnahmen' },
-  poll: { entry: 'Grudel', source: 'Grudels' },
-  card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards' },
-  'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender' },
-  'microsoft-calendar': { entry: 'Outlook', source: 'Outlook' },
-  event: { entry: 'Termin', source: 'eigene Termine' },
-  subscription: { entry: 'abonnierter Kalender', source: 'abonnierte Kalender' },
-};
+/**
+ * Die Wörter je Quelle: Eintrag, Mehrzahl und `kind` für den Filter `quellen`.
+ * Die Reihenfolge ist die der Werte im Werkzeugschema.
+ */
+export const SOURCE = {
+  recording: { entry: 'Aufnahme', source: 'Aufnahmen', kind: 'aufnahmen' },
+  poll: { entry: 'Grudel', source: 'Grudels', kind: 'grudels' },
+  card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards', kind: 'aufgaben' },
+  event: { entry: 'Termin', source: 'eigene Termine', kind: 'termine' },
+  'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender', kind: 'google' },
+  'microsoft-calendar': { entry: 'Outlook', source: 'Outlook', kind: 'outlook' },
+  subscription: { entry: 'abonnierter Kalender', source: 'abonnierte Kalender', kind: 'abos' },
+} as const satisfies Record<CalendarSource, { entry: string; source: string; kind: string }>;
 
-const KINDS = {
-  aufnahmen: 'recording',
-  grudels: 'poll',
-  aufgaben: 'card',
-  termine: 'event',
-  google: 'google-calendar',
-  outlook: 'microsoft-calendar',
-  abos: 'subscription',
-} as const satisfies Record<string, CalendarSource>;
+type Kind = (typeof SOURCE)[CalendarSource]['kind'];
 
 export const calendarKindSchema = z.enum(
-  Object.keys(KINDS) as [keyof typeof KINDS, ...(keyof typeof KINDS)[]]
+  Object.values(SOURCE).map((s) => s.kind) as [Kind, ...Kind[]]
 );
 
 export interface CalendarFilter {
@@ -51,8 +46,11 @@ export interface CalendarFilter {
 
 const lower = (text: string) => text.toLocaleLowerCase('de');
 
+/** Ein Termin-Link ohne Projekt. */
+const isOwnPath = (path: string | null) => !!path && appointmentProjectRef(path) === null;
+
 const isDefault = (entry: CalendarEntry) =>
-  entry.source === 'event' && entry.calendarId === null && !!entry.path?.startsWith(OWN_PATH);
+  entry.source === 'event' && entry.calendarId === null && isOwnPath(entry.path);
 
 /** Der gemeinte Kalender: welche Einträge dazugehören und welche Quelle ihn liefert. */
 async function namedCalendar(userId: string, view: CalendarView, wanted: string) {
@@ -72,15 +70,17 @@ async function namedCalendar(userId: string, view: CalendarView, wanted: string)
       has: (e: CalendarEntry) => e.source === 'subscription' && e.calendarId === id,
     })),
   ];
-  const needle = lower(wanted.trim());
-  const exact = options.filter((o) => lower(o.name) === needle);
-  const matches = exact.length > 0 ? exact : options.filter((o) => lower(o.name).includes(needle));
-  const names = (list: typeof options) => list.map((o) => `„${o.name}“`).join(', ');
+  const { matches, exact } = matchByName(options, (o) => o.name, wanted);
+  const names = (list: typeof options) => list.map((o) => `„${oneLine(o.name)}“`).join(', ');
   if (matches.length === 0) {
-    throw new ToolRefusal(`Kein Kalender „${wanted}“. Vorhanden: ${names(options)}.`);
+    throw new ToolRefusal(
+      `Kein Kalender „${oneLine(wanted)}“. Vorhanden: ${names(options)}. ${NAME_DATA_NOTE}`
+    );
   }
-  if (exact.length === 0 && matches.length > 1) {
-    throw new ToolRefusal(`Mehrere Kalender passen zu „${wanted}“: ${names(matches)}. Frag nach.`);
+  if (!exact && matches.length > 1) {
+    throw new ToolRefusal(
+      `Mehrere Kalender passen zu „${oneLine(wanted)}“: ${names(matches)}. Frag nach. ${NAME_DATA_NOTE}`
+    );
   }
   return matches;
 }
@@ -94,7 +94,7 @@ async function namesFor(userId: string, entries: readonly CalendarEntry[]) {
   if (entries.some((e) => e.source === 'event' && e.calendarId)) {
     for (const c of await listCalendars(userId).catch(() => [])) calendars.set(c.id, c.name);
   }
-  if (entries.some((e) => e.source === 'event' && !e.path?.startsWith(OWN_PATH))) {
+  if (entries.some((e) => e.source === 'event' && !isOwnPath(e.path))) {
     for (const g of await findGroups(userId, '', 200).catch(() => [])) {
       if (!g.role) continue;
       projects.set(g.id, g.name);
@@ -115,9 +115,10 @@ export async function selectEntries(
   projekt: string | null
 ) {
   const chosen = kalender ? await namedCalendar(userId, view, kalender) : null;
-  const kinds = quellen?.length ? new Set<CalendarSource>(quellen.map((q) => KINDS[q])) : null;
+  const kinds = quellen?.length ? new Set<Kind>(quellen) : null;
+  const ofKind = (source: CalendarSource) => !kinds || kinds.has(SOURCE[source].kind);
   let entries = view.entries.filter(
-    (e) => (!kinds || kinds.has(e.source)) && (!chosen || chosen.some((c) => c.has(e)))
+    (e) => ofKind(e.source) && (!chosen || chosen.some((c) => c.has(e)))
   );
 
   const eventIds = entries.filter((e) => e.source === 'event').map((e) => e.id);
@@ -154,7 +155,7 @@ export async function selectEntries(
       const name = names.calendars.get(e.calendarId);
       return name ? `Kalender „${name}“` : null;
     }
-    const slug = e.path && PROJECT_PATH.exec(e.path)?.[1];
+    const slug = e.path && appointmentProjectRef(e.path);
     const name = slug && names.projects.get(slug);
     return name ? `Projekt „${name}“` : null;
   };
@@ -179,7 +180,7 @@ export async function selectEntries(
   };
 
   const asked = (source: CalendarSource) =>
-    (!kinds || kinds.has(source)) && (!chosen || chosen.some((c) => c.source === source));
+    ofKind(source) && (!chosen || chosen.some((c) => c.source === source));
   const subscriptionIds = chosen?.flatMap((c) => (c.source === 'subscription' ? [c.id] : []));
   const unreadable = view.unavailable.filter(asked).flatMap((source) => {
     if (source !== 'subscription') return [SOURCE[source].source];

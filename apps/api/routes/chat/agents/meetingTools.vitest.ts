@@ -70,6 +70,21 @@ const { createSourceRegistry } = await import('../services/agenticLoop/sourceReg
 const { createToolLoopGuards } = await import('../services/agenticLoop/loopGuards.js');
 const { wrapToolsForLoop } = await import('../services/agenticLoop/wrapTools.js');
 
+describe('kalender_lesen schema', () => {
+  it('offers one kind per source, in this order', async () => {
+    const { calendarKindSchema } = await import('./calendarFilter.js');
+    expect(calendarKindSchema.options).toEqual([
+      'aufnahmen',
+      'grudels',
+      'aufgaben',
+      'termine',
+      'google',
+      'outlook',
+      'abos',
+    ]);
+  });
+});
+
 const listItem = (id: string, title: string, over: Partial<MeetingListItem> = {}) =>
   ({
     id,
@@ -301,6 +316,16 @@ describe('kalender_lesen with filters', () => {
         ['event:c', { location: null, description: 'Tagesordnung Haushalt', modified: '' }],
       ])
     );
+  });
+
+  it('keeps a calendar name and the asked name on one line in a refusal', async () => {
+    services.listCalendars.mockResolvedValue([{ id: 'cal1', name: 'Sport\nVerein', color: 'sky' }]);
+
+    const { error } = await call('kalender_lesen', { ...WEEK, kalender: 'Ur\nlaub' });
+
+    expect(error).toContain('Kein Kalender „Ur laub“');
+    expect(error).toContain('„Sport Verein“');
+    expect(error).not.toContain('\n');
   });
 
   it('names calendar or project, link and place, and keeps notes out of a plain read', async () => {

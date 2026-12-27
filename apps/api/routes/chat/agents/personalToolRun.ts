@@ -16,6 +16,16 @@ export class ToolRefusal extends Error {
   }
 }
 
+/** Genaue Treffer vor Teiltreffern. */
+export function matchByName<T>(items: readonly T[], nameOf: (item: T) => string, wanted: string) {
+  const needle = wanted.trim().toLocaleLowerCase('de');
+  const lower = (item: T) => nameOf(item).toLocaleLowerCase('de');
+  const exact = items.filter((item) => lower(item) === needle);
+  return exact.length > 0
+    ? { matches: exact, exact: true }
+    : { matches: items.filter((item) => lower(item).includes(needle)), exact: false };
+}
+
 export async function runPersonalTool(
   { state }: PersonalToolCtx,
   kind: 'read' | 'write',

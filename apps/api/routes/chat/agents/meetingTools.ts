@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  CALENDAR_MAX_DAYS,
   calendarRangeSchema,
   type CalendarEntry,
   isoDaySchema,
@@ -46,7 +47,7 @@ import { othersMayReadThread } from '../services/threadAudience.js';
 
 import { calendarKindSchema, selectEntries } from './calendarFilter.js';
 import { groundNote, type PersonalToolCtx } from './personalDataTools.js';
-import { runPersonalTool, ToolRefusal } from './personalToolRun.js';
+import { matchByName, runPersonalTool, ToolRefusal } from './personalToolRun.js';
 import { findProject } from './projectLookup.js';
 
 /** So viel Transkript je Aufruf; `toolResultBudgets.ts` liest die Zahl. */
@@ -130,16 +131,6 @@ const listed = (naming: Naming, meetings: readonly MeetingListItem[]) =>
     .slice(0, ASK_MAX)
     .map((m) => `${naming.title(m)} vom ${dayOf(m)} (${naming.link(m)})`)
     .join('; ');
-
-/** Genaue Treffer vor Teiltreffern. */
-function matchByName<T>(items: readonly T[], nameOf: (item: T) => string, wanted: string) {
-  const needle = wanted.trim().toLocaleLowerCase('de');
-  const lower = (item: T) => nameOf(item).toLocaleLowerCase('de');
-  const exact = items.filter((item) => lower(item) === needle);
-  return exact.length > 0
-    ? { matches: exact, exact: true }
-    : { matches: items.filter((item) => lower(item).includes(needle)), exact: false };
-}
 
 /**
  * Nur unter dem, was die Person sehen darf (`listMeetings`). Wer schreibt
@@ -366,7 +357,7 @@ export function makeMeetingTools(
 
   return {
     kalender_lesen: tool({
-      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Grudels (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
+      description: `Liest den Kalender der Person für höchstens ${CALENDAR_MAX_DAYS} Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Grudels (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
 Eingrenzen: „projekt“ (nur der Kalender dieses Projekts, ohne Persönliches), „kalender“ („Termine“ oder ein eigener${external ? ' oder abonnierter' : ''} Kalender), „quellen“ (Arten), „suche“ (Titel, bei Terminen auch Ort und Notiz). Ort und Link stehen am Eintrag, Notizen nur mit „projekt“, „kalender“ oder „suche“.
 

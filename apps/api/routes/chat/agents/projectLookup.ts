@@ -5,7 +5,7 @@
 import { findGroups } from '../../../services/groups/groupQueries.js';
 import { SYSTEM_GROUP_NAME } from '../../../services/groups/systemGroup.js';
 
-import { oneLine } from './oneLine.js';
+import { NAME_DATA_NOTE, oneLine } from './oneLine.js';
 import { ToolRefusal } from './personalToolRun.js';
 
 /** Das eine Projekt der Person. Das System-Projekt gehört allen und zählt nicht. */
@@ -21,7 +21,7 @@ export async function findProject(userId: string, name: string) {
   if (match && matches.length === 1) return match;
   throw new ToolRefusal(
     matches.length > 1
-      ? `Mehrere Projekte passen zu „${oneLine(name)}", frag nach dem genauen Namen: ${matches.map((g) => oneLine(g.name)).join('; ')}.`
+      ? `Mehrere Projekte passen zu „${oneLine(name)}", frag nach dem genauen Namen: ${matches.map((g) => oneLine(g.name)).join('; ')}. ${NAME_DATA_NOTE}`
       : `Kein Projekt „${oneLine(name)}" gefunden, dem die Person angehört.`
   );
 }
