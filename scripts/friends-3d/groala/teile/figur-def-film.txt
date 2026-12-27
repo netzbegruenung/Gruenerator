@@ -120,6 +120,9 @@ function figure(root){
  const [zst,hand]=makeEuka(root,arms[0][0],plain);root.updateMatrixWorld(true);body.attach(zst);body.attach(hand);RIG.zweig=zst;RIG.hand=hand;
  for(const im of hairs)if(im.material===fur){let p=im,z=false;while(p){z||=p===zst;p=p.parent}if(!z)im.material=im.parent===head?furK:furA}
  biege(zst);
+ // Schopf unter der Cap: nur im Akt cap sichtbar. Steht am Ende, damit die uebrigen Haare gleich bleiben
+ {const k0=hairs.length;down(head,headF,hc,760000,{...kopf,mess:.3,lift:p=>mix(.7,.3,sm(-.12,.3,capBelow(p))),flow:flowK(false),len:p=>.17*mix(1,.36,sm(-.22,.3,capBelow(p))),skip:p=>capBelow(p)>.46||p.z>0&&aD(p)<.06||rnd()<sm(.0,.46,capBelow(p))});
+  const S=hairs.slice(k0);S.forEach(im=>{im.material=furS;im.visible=false});RIG.schopf=v=>S.forEach(im=>{im.visible=v})}
  // Puffer auf die wirklich gesetzten Haare kuerzen
  for(const im of hairs){const g=im.geometry,k=im.count;for(const [q,n] of [['instanceMatrix',16],['instanceColor',3]])if(im[q].count>k)im[q]=new T.InstancedBufferAttribute(im[q].array.slice(0,k*n),n);if(g.attributes.aSn.count>k&&!RIG.lochFell?.has(im))g.setAttribute('aSn',new T.InstancedBufferAttribute(g.attributes.aSn.array.slice(0,k*4),4))}
 }

@@ -21,5 +21,5 @@ export async function shot(canvas,stil,haltung='steht'){pose=haltung;
  return async(t,N,blur)=>{quad.material=qm;r.setRenderTarget(B);r.setClearColor(0,1);r.clear();qm.uniforms.k.value=1/N;
   for(let i=0;i<N;i++){const a=h(i,2),b=h(i,3),c=h(i,5),d=h(i,7);spiel(t+((i+.5)/N-.5)*blur);
    key.position.set(-4+(a-.5)*3.6,6+(b-.5)*3,6.4+(c-.5)*2);const y=.12+.88*c,q=Math.sqrt(1-y*y),w=6.2832*d;sky.position.set(8*q*Math.cos(w),8*y,8*q*Math.sin(w)+1.5);rim.position.set(4.6+(b-.5)*3,4.4+(c-.5)*3,-6);
-   hairs.forEach(m=>m.castShadow=i%10<3);cam.setViewOffset(W,H,a-.5,b-.5,W,H);r.setRenderTarget(A);r.clear();r.render(s,cam);r.setRenderTarget(B);r.render(qs,qc);if(i%6===5)await new Promise(f=>setTimeout(f))}
+   hairs.forEach(m=>m.castShadow=i%10<3);cam.setViewOffset(W,H,a-.5,b-.5,W,H);r.setRenderTarget(A);r.clear();r.render(s,cam);r.setRenderTarget(B);r.render(qs,qc);{r.readRenderTargetPixels(B,0,0,1,1,new Float32Array(4));await new Promise(f=>setTimeout(f))} /* nach jedem Durchgang warten, sonst bricht die Grafikkarte zu lange Pakete ab */}
   quad.material=aus;r.setRenderTarget(null);r.clear();r.render(qs,qc);return canvas.toDataURL('image/png')}}
