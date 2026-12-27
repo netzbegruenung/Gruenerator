@@ -1327,12 +1327,16 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     // Hinter der Gruppe `meetings`; Aufgaben übernehmen und Teilen fragen über das Gate.
     // Kalender und Meetings sind einzeln freigeschaltet.
     if (state.calendarEntitled || state.meetingsEntitled) {
-      const { kalender_lesen, ...meetingTools } = makeMeetingTools(personalCtx, { external: true });
+      const meetingTools = makeMeetingTools(personalCtx, { external: true });
       if (state.calendarEntitled) {
-        tools.kalender_lesen = kalender_lesen;
+        tools.kalender_lesen = meetingTools.kalender_lesen;
         Object.assign(tools, makeAppointmentTools(personalCtx));
       }
-      if (state.meetingsEntitled) Object.assign(tools, meetingTools);
+      if (state.meetingsEntitled) {
+        tools.meetings_lesen = meetingTools.meetings_lesen;
+        tools.meeting_aufgaben_uebernehmen = meetingTools.meeting_aufgaben_uebernehmen;
+        tools.meeting_teilen = meetingTools.meeting_teilen;
+      }
     }
     // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
     // Website-Creator der App (`sitesToolsAllowed`);
