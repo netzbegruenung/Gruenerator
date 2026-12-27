@@ -456,17 +456,21 @@ function failedStepRetryNudge(step: PreparedStepView | null): string | null {
  * Der Rückblick auf frühere Gespräche ändert sich mit jeder Frage. Als eigene
  * System-Nachricht HINTER dem Prompt bleibt dessen Prefix (samt Werkzeugen, die
  * der Anbieter danach rendert) cachebar. Direkt hinter der ersten, nie nach einer
- * Assistenten-Nachricht: GreenPT lehnt das ab.
+ * Assistenten-Nachricht: GreenPT lehnt das ab. Das Kalenderblatt bekommt seine
+ * eigene Nachricht: am Ende des Rückblicks stehend las Gemma 5 von 15 Fragen
+ * nach einem Datum richtig ab, so 15 von 15 (27.12.2026, voller Prompt).
  */
 export function withTurnContext(
   system: string,
-  turnContext: string | null | undefined
+  turnContext: string | null | undefined,
+  calendarSheet?: string | null
 ): string | SystemModelMessage[] {
-  if (!turnContext) return system;
-  return [
-    { role: 'system', content: system },
-    { role: 'system', content: turnContext },
-  ];
+  const extras = turnMessages(turnContext, calendarSheet);
+  return extras.length > 0 ? [{ role: 'system', content: system }, ...extras] : system;
+}
+
+function turnMessages(...contents: (string | null | undefined)[]): SystemModelMessage[] {
+  return contents.flatMap((content) => (content ? [{ role: 'system' as const, content }] : []));
 }
 
 /**
@@ -477,17 +481,18 @@ export function withTurnContext(
  */
 function withTurnContextOnSteps<
   F extends (...args: never[]) => { system?: string | SystemModelMessage[] },
->(prepare: F, turnContext: string | null | undefined): F {
-  if (!turnContext) return prepare;
+>(prepare: F, turnContext: string | null | undefined, calendarSheet?: string | null): F {
+  const extras = turnMessages(turnContext, calendarSheet);
+  if (extras.length === 0) return prepare;
   return ((...args: Parameters<F>) => {
     const step = prepare(...args);
     if (step.system === undefined) return step;
     if (typeof step.system === 'string')
-      return { ...step, system: withTurnContext(step.system, turnContext) };
+      return { ...step, system: withTurnContext(step.system, turnContext, calendarSheet) };
     const [first, ...rest] = step.system;
     return {
       ...step,
-      system: [first, { role: 'system' as const, content: turnContext }, ...rest],
+      system: [first, ...extras, ...rest],
     };
   }) as F;
 }
@@ -614,6 +619,8 @@ export interface LoopEngineParams {
   toolSystem: string;
   /** Per-turn recall, sent as a second system message (see {@link withTurnContext}). */
   turnContext?: string | null;
+  /** Wochentage und Feiertage (`dayTable`), als eigene Nachricht hinter `turnContext`. */
+  calendarSheet?: string | null;
   /**
    * Der Rezeptkatalog, angehängt an `turnContext` — nur in der Werkzeugphase:
    * der Reparatur-Schreiber hat kein `rezept_laden`, ihm wäre er Lärm.
@@ -904,7 +911,7 @@ async function streamWithTools(
   const toolTurnContext = p.turnContext ? `${p.turnContext}${p.turnRecipeCatalog ?? ''}` : null;
   const prefillMs = prefillAllowanceForModel(
     model,
-    `${unifiedSystem}${toolTurnContext ?? ''}`,
+    `${unifiedSystem}${toolTurnContext ?? ''}${p.calendarSheet ?? ''}`,
     p.messages
   );
   const { idle, idleMs } = createToolPhaseIdle(p, model, prefillMs);
@@ -926,7 +933,11 @@ async function streamWithTools(
     p.getRecipeBlock,
     p.activeTools
   );
-  const prepareStepWithContext = withTurnContextOnSteps(prepareStep, toolTurnContext);
+  const prepareStepWithContext = withTurnContextOnSteps(
+    prepareStep,
+    toolTurnContext,
+    p.calendarSheet
+  );
   let wrappedUp = false as boolean;
   // The SDK asks only when the step made tool calls and the loop would go on,
   // so a `true` here means the turn really was cut short.
@@ -936,7 +947,7 @@ async function streamWithTools(
   };
   const result = deps.streamText({
     model,
-    system: withTurnContext(unifiedSystem, toolTurnContext),
+    system: withTurnContext(unifiedSystem, toolTurnContext, p.calendarSheet),
     messages: p.messages,
     tools: toolsForProvider(p.tools),
     stopWhen: [isStepCount(p.maxSteps), wrapUp],
@@ -1299,7 +1310,7 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
     const idle = createIdleDeadline(idleMs, () => new SynthStallError(idleMs));
     const result = deps.streamText({
       model,
-      system: withTurnContext(system, p.turnContext),
+      system: withTurnContext(system, p.turnContext, p.calendarSheet),
       messages: passMessages,
       temperature: p.temperature,
       ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),

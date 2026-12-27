@@ -48,7 +48,7 @@ export function createToolApprovalGate(params: {
   grantedOnce?: ReadonlyMap<string, number>;
   /**
    * Die `scopeKey`s, die die Person in der Entscheidung zu dieser Fortsetzung
-   * abgelehnt hat. Ohne die Sperre rief das Modell live (19.11.2026, nuudel)
+   * ohne Begründung abgelehnt hat. Ohne die Sperre rief das Modell live (19.11.2026, nuudel)
    * nach „Ablehnen" sofort dasselbe Werkzeug mit neu geratenen Argumenten auf,
    * und die Person bekam die nächste Karte statt einer Frage.
    */
