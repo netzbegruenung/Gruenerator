@@ -31,6 +31,7 @@ import withAuthRequired from '../../../components/common/LoginRequired/withAuthR
 import { useAuthStore } from '../../../stores/authStore';
 import { isEmbedded } from '../../../utils/platform';
 import { CALENDAR_PATH, RECENT_PATH } from '../paths';
+import { NEW_POLL_PATH } from '../termine/paths';
 import { messageOf } from '../useMeetings';
 
 import { type AddWay } from './AddCalendarDialog';
@@ -148,9 +149,10 @@ function CalendarPage({ slug }: { slug: string | null }) {
     { label: 'Als Datei laden (.ics)', opensDialog: true, run: () => setDialog({ kind: 'file' }) },
     { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
   ];
-  /** Only what adds to a calendar. */
+  /** Only what adds to a calendar; a new Grudel is the person's own, so not in a project's. */
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
+    ...(slug ? [] : [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }]),
     { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },

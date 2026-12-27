@@ -238,7 +238,7 @@ const clickBeside = async () => {
 };
 
 describe('adding a calendar', () => {
-  it('offers an appointment and two ways to add a calendar under „Neu“', async () => {
+  it('offers an appointment, a Grudel and two ways to add a calendar under „Neu“', async () => {
     respond(view());
     const { user } = await mount();
 
@@ -246,6 +246,7 @@ describe('adding a calendar', () => {
 
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Termin',
+      'Grudel',
       'Kalender anlegen',
       'Kalender abonnieren',
       'Kalender importieren',

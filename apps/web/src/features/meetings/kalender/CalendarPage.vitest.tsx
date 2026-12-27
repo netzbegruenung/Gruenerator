@@ -163,6 +163,15 @@ describe('CalendarPage', () => {
     expect(location()).toBe('/meetings/kalender');
   });
 
+  it('leads to a new Grudel', async () => {
+    respond(view());
+    const { user } = await mount();
+
+    await user.click(screen.getByRole('button', { name: 'Neu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Grudel' }));
+    expect(location()).toBe('/meetings/termine/neu');
+  });
+
   it('opens a dialog for an external entry', async () => {
     respond(view());
     const { user } = await mount();
