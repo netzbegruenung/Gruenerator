@@ -19,7 +19,7 @@ import {
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import { AdminEmptyState, AdminPanel } from '../components/adminUi';
+import { AdminEmptyState, AdminPanel, AdminStat, AdminStatGrid } from '../components/adminUi';
 import { useAdminEarlyAccess, useSetEarlyAccessGranted } from '../hooks/useAdminEarlyAccess';
 
 type Filter = EarlyAccessFeature | 'alle';
@@ -27,10 +27,30 @@ type Filter = EarlyAccessFeature | 'alle';
 const formatDate = (value: string) =>
   new Date(value).toLocaleDateString('de-DE', { day: '2-digit', month: 'short', year: 'numeric' });
 
+/** One row per person. The list has open requests first, so people who wait stay on top. */
+function groupByPerson(entries: EarlyAccessAdminEntry[]) {
+  const people = new Map<
+    string,
+    {
+      id: string;
+      name: string | null;
+      email: string | null;
+      byFeature: Partial<Record<EarlyAccessFeature, EarlyAccessAdminEntry>>;
+    }
+  >();
+  for (const entry of entries) {
+    const { userId: id, name, email } = entry;
+    const person = people.get(id) ?? { id, name, email, byFeature: {} };
+    person.byFeature[entry.feature] = entry;
+    people.set(id, person);
+  }
+  return [...people.values()];
+}
+
 const isSameEntry = (a: EarlyAccessAdminEntry, b: { userId: string; feature: string }) =>
   a.userId === b.userId && a.feature === b.feature;
 
-/** Who asked for which feature on /next, open requests first. Unlocking tells the person. */
+/** Who wants to test what on /next, in numbers and person by person. Unlocking tells the person. */
 export default function EarlyAccessTab() {
   const [filter, setFilter] = useState<Filter>('alle');
   const { data, isError } = useAdminEarlyAccess();
@@ -41,11 +61,14 @@ export default function EarlyAccessTab() {
   }
   if (!data) return <Skeleton className="h-64 w-full rounded-xl" />;
 
-  const openCount = (feature: Filter) =>
-    data.filter(
-      (entry) => entry.status === 'requested' && (feature === 'alle' || entry.feature === feature)
-    ).length;
-  const entries = data.filter((entry) => filter === 'alle' || entry.feature === filter);
+  const people = groupByPerson(data);
+  const open = data.filter((entry) => entry.status === 'requested');
+  const openOf = (feature: EarlyAccessFeature) =>
+    open.filter((entry) => entry.feature === feature).length;
+  const totalOf = (feature: EarlyAccessFeature) =>
+    data.filter((entry) => entry.feature === feature).length;
+  const shownFeatures = filter === 'alle' ? earlyAccessFeatureSchema.options : [filter];
+  const shownPeople = people.filter((person) => shownFeatures.some((f) => person.byFeature[f]));
 
   const setGranted = (entry: EarlyAccessAdminEntry, granted: boolean) => {
     const { title } = EARLY_ACCESS_FEATURES[entry.feature];
@@ -64,6 +87,26 @@ export default function EarlyAccessTab() {
 
   return (
     <div className="flex flex-col gap-md">
+      <AdminStatGrid>
+        <AdminStat label="Personen" value={people.length} />
+        <AdminStat
+          label="Offene Anfragen"
+          value={open.length}
+          hint={open[0] && `älteste vom ${formatDate(open[0].requestedAt)}`}
+        />
+        <AdminStat label="Freischaltungen" value={data.length - open.length} />
+      </AdminStatGrid>
+      <AdminStatGrid>
+        {earlyAccessFeatureSchema.options.map((feature) => (
+          <AdminStat
+            key={feature}
+            label={EARLY_ACCESS_FEATURES[feature].title}
+            value={totalOf(feature)}
+            hint={`${openOf(feature)} offen, ${totalOf(feature) - openOf(feature)} freigeschaltet`}
+          />
+        ))}
+      </AdminStatGrid>
+
       <ToggleGroup
         type="single"
         variant="outline"
@@ -72,53 +115,66 @@ export default function EarlyAccessTab() {
         aria-label="Nach Funktion filtern"
         className="flex-wrap"
       >
-        <ToggleGroupItem value="alle">Alle ({openCount('alle')} offen)</ToggleGroupItem>
+        <ToggleGroupItem value="alle">Alle</ToggleGroupItem>
         {earlyAccessFeatureSchema.options.map((feature) => (
           <ToggleGroupItem key={feature} value={feature}>
-            {EARLY_ACCESS_FEATURES[feature].title} ({openCount(feature)} offen)
+            {EARLY_ACCESS_FEATURES[feature].title}
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
 
-      {entries.length === 0 ? (
+      {shownPeople.length === 0 ? (
         <AdminEmptyState>Noch keine Anfragen.</AdminEmptyState>
       ) : (
         <AdminPanel flush>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>E-Mail</TableHead>
-                <TableHead>Funktion</TableHead>
-                <TableHead>Angefragt</TableHead>
-                <TableHead>Freigeschaltet</TableHead>
+                <TableHead>Person</TableHead>
+                {shownFeatures.map((feature) => (
+                  <TableHead key={feature}>{EARLY_ACCESS_FEATURES[feature].title}</TableHead>
+                ))}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {entries.map((entry) => {
-                const { title } = EARLY_ACCESS_FEATURES[entry.feature];
-                const granted = entry.status === 'granted';
-                return (
-                  <TableRow key={`${entry.userId}:${entry.feature}`}>
-                    <TableCell className="font-medium text-foreground-heading">
-                      {entry.name ?? 'Ohne Namen'}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{entry.email ?? '—'}</TableCell>
-                    <TableCell>{title}</TableCell>
-                    <TableCell>{formatDate(entry.requestedAt)}</TableCell>
-                    <TableCell>
-                      <Switch
-                        checked={granted}
-                        disabled={isPending && isSameEntry(entry, variables)}
-                        onCheckedChange={(checked) => setGranted(entry, checked)}
-                        aria-label={`${title} für ${entry.name ?? entry.email ?? 'die Person'} ${
-                          granted ? 'sperren' : 'freischalten'
-                        }`}
-                      />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
+              {shownPeople.map((person) => (
+                <TableRow key={person.id}>
+                  <TableCell>
+                    <span className="block font-medium text-foreground-heading">
+                      {person.name ?? 'Ohne Namen'}
+                    </span>
+                    <span className="block text-muted-foreground">{person.email ?? '—'}</span>
+                  </TableCell>
+                  {shownFeatures.map((feature) => {
+                    const entry = person.byFeature[feature];
+                    if (!entry) {
+                      return (
+                        <TableCell key={feature} className="text-muted-foreground">
+                          —
+                        </TableCell>
+                      );
+                    }
+                    const { title } = EARLY_ACCESS_FEATURES[feature];
+                    return (
+                      <TableCell key={feature}>
+                        <Switch
+                          checked={entry.status === 'granted'}
+                          disabled={isPending && isSameEntry(entry, variables)}
+                          onCheckedChange={(checked) => setGranted(entry, checked)}
+                          aria-label={`${title} für ${person.name ?? person.email ?? 'die Person'} ${
+                            entry.status === 'granted' ? 'sperren' : 'freischalten'
+                          }`}
+                        />
+                        <span className="mt-1 block whitespace-nowrap text-xs text-muted-foreground">
+                          {entry.grantedAt
+                            ? `frei seit ${formatDate(entry.grantedAt)}`
+                            : `angefragt ${formatDate(entry.requestedAt)}`}
+                        </span>
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
             </TableBody>
           </Table>
         </AdminPanel>
