@@ -17,6 +17,8 @@ const service = vi.hoisted(() => ({
   withdrawAnswer: vi.fn(),
 }));
 vi.mock('../../services/schedulePolls/pollService.js', () => service);
+const matchPollCalendar = vi.hoisted(() => vi.fn());
+vi.mock('../../services/schedulePolls/pollCalendar.js', () => ({ matchPollCalendar }));
 
 const { PollError } = await import('../../services/schedulePolls/pollError.js');
 const { pollAccess } = await import('../../services/schedulePolls/pollAccess.js');
@@ -41,6 +43,7 @@ interface Answer {
   status: number;
   cookie: string | null;
   body: { code?: string };
+  cacheControl: string | null;
 }
 
 /** One request as this person; null is a guest. */
@@ -48,15 +51,20 @@ async function send(
   userId: string | null,
   method: string,
   path: string,
-  { body, cookie }: { body?: unknown; cookie?: string } = {}
+  { body, cookie, isAdmin }: { body?: unknown; cookie?: string; isAdmin?: boolean } = {}
 ): Promise<Answer> {
   const app = express();
   app.use(express.json());
   app.use((req: Request, _res, next) => {
-    if (userId) (req as { user?: unknown }).user = { id: userId };
+    if (userId) (req as { user?: unknown }).user = { id: userId, is_admin: isAdmin ?? false };
     next();
   });
   mountPublicSchedulePollsContractRouter(app);
+  // As in routes.ts, where the whole prefix sits behind requireAuth.
+  app.use('/api/schedule-polls', (req, res, next) => {
+    if ((req as { user?: unknown }).user) next();
+    else res.status(401).json({});
+  });
   mountSchedulePollsContractRouter(app);
   server?.close();
   const listening = app.listen(0, '127.0.0.1');
@@ -75,6 +83,7 @@ async function send(
     status: res.status,
     cookie: res.headers.getSetCookie()[0] ?? null,
     body: (await res.json()) as Answer['body'],
+    cacheControl: res.headers.get('cache-control'),
   };
 }
 
@@ -218,5 +227,55 @@ describe('managing', () => {
     ]);
     expect(service.removeAnswerOf).toHaveBeenCalledWith('anna', ID, ID);
     expect(service.trashPoll).toHaveBeenCalledWith('anna', ID);
+  });
+});
+
+describe('matching my calendar', () => {
+  const MATCH = `/api/schedule-polls/match/${TOKEN}`;
+  const options = [{ id: ID }];
+  const nothing = { options: [], read: [], unreadable: [], hasConnected: false };
+
+  beforeEach(() => {
+    service.openPoll.mockResolvedValue({ ...poll, options });
+    matchPollCalendar.mockResolvedValue(nothing);
+  });
+
+  it('refuses without a login', async () => {
+    expect((await send(null, 'GET', MATCH)).status).toBe(401);
+    expect(matchPollCalendar).not.toHaveBeenCalled();
+  });
+
+  it('says how each date fits, and keeps that out of caches', async () => {
+    matchPollCalendar.mockResolvedValue({
+      options: [{ optionId: ID, fit: 'belegt', events: ['17:00–18:00 „Vorstand“'] }],
+      read: ['eigene Termine'],
+      unreadable: ['Google Kalender'],
+      hasConnected: true,
+    });
+    const res = await send('anna', 'GET', MATCH, { isAdmin: true });
+    expect(res).toMatchObject({ status: 200, cacheControl: 'no-store' });
+    expect(res.body).toEqual({
+      options: [{ optionId: ID, fit: 'busy', events: ['17:00–18:00 „Vorstand“'] }],
+      read: ['eigene Termine'],
+      unreadable: ['Google Kalender'],
+    });
+    expect(service.openPoll).toHaveBeenCalledWith(TOKEN, { userId: 'anna', guestSecret: null });
+    expect(matchPollCalendar).toHaveBeenCalledWith('anna', options, { withOwn: true });
+  });
+
+  it('leaves own appointments out for who may not use the calendar', async () => {
+    expect((await send('anna', 'GET', MATCH)).status).toBe(200);
+    expect(matchPollCalendar).toHaveBeenCalledWith('anna', options, { withOwn: false });
+  });
+
+  it('answers empty when no calendar exists', async () => {
+    const res = await send('anna', 'GET', MATCH);
+    expect(res.body).toEqual({ options: [], read: [], unreadable: [] });
+  });
+
+  it('knows no calendar for a poll that does not exist', async () => {
+    service.openPoll.mockRejectedValue(new PollError('NOT_FOUND'));
+    expect((await send('anna', 'GET', MATCH)).status).toBe(404);
+    expect(matchPollCalendar).not.toHaveBeenCalled();
   });
 });
