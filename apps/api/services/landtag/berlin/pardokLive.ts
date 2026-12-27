@@ -1,9 +1,7 @@
 /**
  * Lesender Live-Zugriff auf die PARDOK-API des Abgeordnetenhauses für das
- * Chat-Werkzeug `landtag`. Der Scraper (`LandtagBerlinScraper/pardokClient.ts`)
- * läuft über sein eigenes Höflichkeits-Gatter und blättert alles durch; hier
- * wird genau eine Seite je Abfrage geholt, mit Takt, Zeitlimit und Wiederholung
- * wie beim `DipClient`.
+ * Chat-Werkzeug `landtag`: genau eine Seite je Abfrage, mit Takt, Zeitlimit und
+ * Wiederholung wie beim `DipClient`.
  *
  * Gemessen am 28.10.2026: `f.urheber` und `f.drucksachtyp` sind exakt, und
  * wiederholt gesendet gewinnt bei `f.drucksachtyp` der letzte, bei `f.urheber`
@@ -15,7 +13,6 @@
  */
 import { env } from '../../../config/env.js';
 import { createLogger } from '../../../utils/logger.js';
-import { type PardokRecord } from '../../scrapers/implementations/LandtagBerlinScraper/pardokClient.js';
 
 const log = createLogger('PardokLive');
 
@@ -26,6 +23,8 @@ const VOLLTEXT_TIMEOUT_MS = 60_000;
 const DEFAULT_PACING_MS = 200;
 const DEFAULT_MAX_ATTEMPTS = 3;
 const MAX_RETRY_AFTER_MS = 30_000;
+
+export type PardokRecord = Record<string, Record<string, string>[] | string | undefined>;
 
 export type PardokLiveEndpoint = 'drucksache' | 'plenarprotokoll';
 

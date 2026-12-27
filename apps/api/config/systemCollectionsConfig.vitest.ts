@@ -4,6 +4,7 @@ import { COLLECTION_MAP } from './collectionMap.js';
 import { LANDESVERBAENDE_CONFIG } from './landesverbaendeConfig.js';
 import {
   applyDefaultFilter,
+  RETIRED_COLLECTION_NOTICES,
   SYSTEM_COLLECTIONS,
   contentTypeLabel,
   getSystemCollectionConfig,
@@ -42,8 +43,14 @@ describe('canonical registry invariants', () => {
 
   it('exposes the released Landtag notebooks, but not the internal Bayern one', () => {
     expect(getSystemCollectionConfig('landtag-nrw-system')?.mcpExposed).toBe(true);
-    expect(getSystemCollectionConfig('landtag-berlin-system')?.mcpExposed).toBe(true);
     expect(getSystemCollectionConfig('landtag-bayern-system')?.mcpExposed).toBe(false);
+  });
+
+  it('has no config left for a retired collection, only the notice', () => {
+    for (const id of Object.keys(RETIRED_COLLECTION_NOTICES)) {
+      expect(getSystemCollectionConfig(id)).toBeUndefined();
+    }
+    expect(RETIRED_COLLECTION_NOTICES['landtag-berlin-system']).toContain('@abgeordnetenhaus');
   });
 
   it('uses the correct bayern default filter (LV + Fraktion)', () => {

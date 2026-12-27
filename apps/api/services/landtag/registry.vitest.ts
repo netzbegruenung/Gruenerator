@@ -100,6 +100,11 @@ describe('landtageFor', () => {
     expect(landtageFor(null).map((m) => m.id)).toEqual(['berlin', 'nrw']);
   });
 
+  it('sagt bei Berliner Plenarprotokollen, wo sie stehen, statt „gibt es nicht"', () => {
+    const r = resolveFilters(be, { typ: ['Plenarprotokoll'] });
+    expect(r.empty).toMatch(/PARDOK/);
+  });
+
   it('kennt den Fragesteller nur in Berlin und meldet ihn sonst als nicht angewendet', () => {
     expect(resolveFilters(be, { person: 'Antje Kapek' })).toMatchObject({
       person: 'Antje Kapek',

@@ -67,7 +67,6 @@ export const NOTEBOOK_COLLECTION_MAP: Record<string, string[]> = {
   'bundesrat-notebook': ['bundesrat'],
   'boell-stiftung-notebook': ['boell-stiftung'],
   'landtag-nrw-notebook': ['landtag-nrw'],
-  'landtag-berlin-notebook': ['landtag-berlin'],
   'landtag-bayern-notebook': ['landtag-bayern'],
   'parteitage-notebook': ['parteitage'],
   'wahlpruefsteine-notebook': ['wahlpruefsteine'],

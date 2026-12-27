@@ -84,6 +84,7 @@ const BEFORE: Row[] = [
     mention: 'abgeordnetenhaus',
     title: 'Abgeordnetenhaus Berlin',
     audience: 'de-DE',
+    aliases: ['agh'],
   },
   {
     identifier: 'antragsgruen',
@@ -393,6 +394,11 @@ describe('mentionable slug uniqueness across sources', () => {
       }
     }
     expect(shadowed).toEqual([]);
+  });
+
+  it('gives a retired notebook slug to the tool, and keeps the others resolving', () => {
+    expect(resolveMentionable('agh')).toMatchObject({ type: 'tool', mention: 'abgeordnetenhaus' });
+    expect(resolveMentionable('hamburg')?.identifier).toBe('hamburg-notebook');
   });
 });
 

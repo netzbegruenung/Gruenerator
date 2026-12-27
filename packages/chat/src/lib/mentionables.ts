@@ -1174,8 +1174,7 @@ function rebuildMentionableMap(): void {
     customAgentMentionables,
     textformMentionables,
     dynamicUserNotebookMentionables,
-    // Full set (incl. disabled) so historical `@hamburg`/`@sh` tokens still resolve.
-    allNotebookMentionables,
+    notebookMentionables,
     toolMentionables,
     dynamicMcpServerMentionables,
     boardToolMentionables,
@@ -1190,6 +1189,9 @@ function rebuildMentionableMap(): void {
     connectMentionables,
     vorlagenMentionables,
     webpageMentionables,
+    // Full set (incl. disabled) so historical `@hamburg`/`@sh` tokens still
+    // resolve — last, so a live mention can take over the slug (`@agh`).
+    allNotebookMentionables,
   ];
   for (const source of orderedSources) {
     for (const m of source) {

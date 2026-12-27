@@ -42,7 +42,7 @@
   "mentionables": {
     "abgeordnetenhaus": {
       "title": "Abgeordnetenhaus Berlin",
-      "description": "Anfragen, Anträge und Debatten im Berliner Landesparlament, live aus PARDOK",
+      "description": "Anfragen, Antworten und Anträge im Berliner Landesparlament, live aus PARDOK",
       "mention": "@abgeordnetenhaus",
       "audience": "de-DE"
     },
@@ -1210,15 +1210,6 @@
       "mention": "@landtagnrw",
       "title": "Landtag NRW",
       "description": "Drucksachen und Protokolle des Landtags NRW",
-      "avatar": "🏛️",
-      "category": "parlamente",
-      "audience": "de-DE"
-    },
-    {
-      "id": "landtag-berlin-notebook",
-      "mention": "@agh",
-      "title": "Abgeordnetenhaus Berlin",
-      "description": "Drucksachen und Protokolle des Abgeordnetenhauses",
       "avatar": "🏛️",
       "category": "parlamente",
       "audience": "de-DE"
