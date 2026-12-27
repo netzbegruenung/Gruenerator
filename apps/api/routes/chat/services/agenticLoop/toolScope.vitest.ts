@@ -512,35 +512,37 @@ describe('createToolScope — eigene Terminumfragen neben nuudel', () => {
   });
 });
 
-describe('createToolScope — Kalender und Meetings', () => {
-  const MEETINGS = DEFERRABLE_GROUPS.find((g) => g.id === 'meetings')!;
-  const open = (userText: string) => {
-    const active = createToolScope({
-      toolNames: ['web_search', ...MEETINGS.tools],
-      userText,
+describe('createToolScope — Termine', () => {
+  const scope = () =>
+    createToolScope({
+      toolNames: [
+        'web_search',
+        'kalender_lesen',
+        'termin_anlegen',
+        'meetings_lesen',
+        'terminumfragen_lesen',
+        'terminumfrage_festlegen',
+      ],
+      userText: 'Trag mir Freitag halb acht den Zahnarzt ein',
       enforce: true,
-    }).activeTools();
-    return !active || MEETINGS.tools.every((t) => active.includes(t));
-  };
+    });
 
-  it('öffnet bei Kalender und Meetings', () => {
-    for (const t of [
-      'Was steht morgen in meinem Kalender?',
-      'Was haben wir im letzten Meeting beschlossen?',
-      'Fass https://gruenerator.eu/meetings/vorstand-abc234 zusammen',
-    ]) {
-      expect(open(t), t).toBe(true);
-    }
-  });
-
-  it('nennt die Termin-Werkzeuge in der Gruppe und im Lader', () => {
-    expect(MEETINGS.tools).toEqual(
-      expect.arrayContaining(['termin_anlegen', 'termin_bearbeiten', 'termin_loeschen'])
+  it('stellt Kalender und Meetings nie zurück, von den Grudels nur das Schreiben', () => {
+    expect(scope().activeTools()).toEqual(
+      expect.arrayContaining([
+        'kalender_lesen',
+        'termin_anlegen',
+        'meetings_lesen',
+        'terminumfragen_lesen',
+      ])
     );
-    expect(MEETINGS.loaderDescription).toContain('anlegen, ändern und löschen');
+    expect(scope().activeTools()).not.toContain('terminumfrage_festlegen');
   });
 
-  it('bleibt bei Redaktionsplänen zu', () => {
-    expect(open('Schreib mir einen Redaktionskalenderbeitrag')).toBe(false);
+  it('öffnet die Grudel-Werkzeuge, sobald einer gelesen wurde', () => {
+    const active = scope().activeTools([
+      { content: [{ type: 'tool-result', toolName: 'terminumfragen_lesen' }] },
+    ]);
+    expect(active === undefined || active.includes('terminumfrage_festlegen')).toBe(true);
   });
 });

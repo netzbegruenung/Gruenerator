@@ -4,6 +4,7 @@ import {
   calendarReminderSchema,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { CALENDAR_REMINDER_TEXT } from '@gruenerator/shared/utils';
 import { Dialog, DialogFrame } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -16,13 +17,6 @@ import { failure, messageOf, SILENT } from '../useMeetings';
 import { APPOINTMENT_KEY } from './useAppointments';
 
 const SETTINGS_KEY = ['calendar-settings'];
-
-const LEAD_TEXT: Record<CalendarReminder, string> = {
-  '10m': '10 Minuten vorher',
-  '30m': '30 Minuten vorher',
-  '1h': '1 Stunde vorher',
-  '1d': '1 Tag vorher',
-};
 
 export function useCalendarSettings() {
   return useQuery({
@@ -73,7 +67,7 @@ export function ReminderSelect({
           ) : (
             calendarReminderSchema.options.map((lead) => (
               <option key={lead} value={lead}>
-                {LEAD_TEXT[lead]}
+                {CALENDAR_REMINDER_TEXT[lead]}
               </option>
             ))
           )}

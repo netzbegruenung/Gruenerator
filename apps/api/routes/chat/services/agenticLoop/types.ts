@@ -146,6 +146,9 @@ export function readMcpResult(result: Record<string, unknown> | undefined): McpR
   return { ok: true, content, error: null };
 }
 
+/** So beginnt das Ergebnis eines Aufrufs, dessen Freigabe die Person verweigert hat. */
+export const DENIED_PREFIX = 'Vom Nutzer abgelehnt';
+
 /** Bounds for a single loop turn. */
 export interface LoopBudget {
   /** Max LLM steps (each tool round trip is one step). */

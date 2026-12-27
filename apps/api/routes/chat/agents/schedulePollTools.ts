@@ -257,7 +257,7 @@ export function makePollReadTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Liest Grudels (so heißen die Terminumfragen) des Grünerators: ohne „umfrage" die Liste (eigene und aus den eigenen Projekten), mit „umfrage" Termine, Zahlen und wer wann kann.
 
-NUTZE, wenn die Person wissen will, wie ein Grudel steht oder welcher Termin passt, auch wenn sie einen Link mit /termine/ schickt. Nenne dann den Termin mit „passt_am_besten“ (meiste Ja, dann meiste Zur Not). Fehlt das Feld, liegt keiner vorn: sag das.`,
+NUTZE, wenn die Person wissen will, wie ein Grudel steht, welcher Termin passt oder wann sie selbst dabei kann, und als ersten Schritt, wenn sie einen beantworten, teilen, ändern, festlegen oder löschen will. Sie sagt dazu oft „Umfrage“, nennt nur den Titel oder schickt einen Link mit /termine/. Nenne dann den Termin mit „passt_am_besten“ (meiste Ja, dann meiste Zur Not). Fehlt das Feld, liegt keiner vorn: sag das.`,
     inputSchema: z.object({ umfrage: POLL_REF.optional() }),
     execute: ({ umfrage }) =>
       run(ctx, 'read', async (userId, locale) => {

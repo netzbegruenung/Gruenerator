@@ -417,7 +417,9 @@ export function makeMeetingTools(
     kalender_lesen: tool({
       description: `Liest den Kalender der Person für höchstens ${CALENDAR_MAX_DAYS} Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Grudels (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
-Eingrenzen: „projekt“ (nur der Kalender dieses Projekts, ohne Persönliches), „kalender“ („Termine“ oder ein eigener${external ? ' oder abonnierter' : ''} Kalender), „quellen“ (Arten), „suche“ (Titel, bei Terminen auch Ort und Notiz). Ort und Link stehen am Eintrag, Notizen nur mit „projekt“, „kalender“ oder „suche“.
+NUTZE als ersten Schritt auch, wenn die Person etwas verschieben, absagen oder ändern will, das ein Termin sein kann (Zahnarzt, Sitzung, Telefonat). Nennt sie keinen Tag, lies ab heute die nächsten Wochen, nicht nur heute.
+
+Eingrenzen: „projekt“ (nur der Kalender dieses Projekts, ohne Persönliches), „kalender“ („Termine“ oder ein eigener${external ? ' oder abonnierter' : ''} Kalender), „quellen“ (Arten), „suche“ (Titel, bei Terminen auch Ort, Notiz und Name des Projekts oder Kalenders). Ort und Link stehen am Eintrag, Notizen nur mit „projekt“, „kalender“ oder „suche“.
 
 Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die Person frei ist. ${DATA_NOTE}${external ? '' : ' Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist. Abonnierte Kalender fehlen ebenso.'}`,
       inputSchema: z.object({
@@ -428,8 +430,12 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
         quellen: z.array(calendarKindSchema).optional(),
         suche: z.string().trim().min(1).max(200).optional(),
       }),
-      execute: ({ von, bis, projekt, ...filter }) =>
+      execute: ({ von, bis: wanted, projekt, ...filter }) =>
         runMeetingTool(ctx, 'kalender', 'read', async (userId) => {
+          // Das Modell verzählt sich beim Fenster um einen Tag; eine Ablehnung
+          // las es als „technisches Problem" und gab auf (27.12.2026).
+          const last = shiftDay(von, CALENDAR_MAX_DAYS - 1);
+          const bis = wanted > last ? last : wanted;
           const range = calendarRangeSchema.safeParse({ from: von, to: shiftDay(bis, 1) });
           if (!range.success) {
             throw new ToolRefusal(range.error.issues[0]?.message ?? 'Ungültiger Zeitraum.');
@@ -446,6 +452,9 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
           const tage = byDay(selected.entries, von, bis, selected.describe);
           const { unreadable } = selected;
           const notes = [
+            ...(bis < wanted
+              ? [`Gelesen nur bis ${bis} (höchstens ${CALENDAR_MAX_DAYS} Tage auf einmal).`]
+              : []),
             ...(unreadable.length > 0
               ? [
                   `Nicht lesbar oder unvollständig: ${unreadable.join(', ')}. Aus einer Lücke folgt nicht, dass die Person frei ist.`,
@@ -458,6 +467,13 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
               : []),
             ...(selected.filtered
               ? ['Gefiltert: aus einer Lücke folgt nicht, dass die Person frei ist.']
+              : []),
+            // „Pressetelefonat" heißt im Kalender „Telefonat Pressestelle", und
+            // offene Grudels stehen gar nicht darin (27.12.2026).
+            ...(filter.suche && selected.entries.length === 0
+              ? [
+                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ' Oder es ist ein offener Grudel gemeint: terminumfragen_lesen.' : ''}`,
+                ]
               : []),
             ...(external || project
               ? []

@@ -312,10 +312,14 @@ export const DEFERRABLE_GROUPS = [
   },
   {
     // Terminumfragen des Grünerators, nur mit `schedulePollsEntitled` montiert.
+    // `terminumfragen_lesen` ist der immer sichtbare Einstieg: „die Umfrage zur
+    // Klausur" oder ein bloßer Titel trifft keinen Hinweis (27.12.2026: in 3 von
+    // 4 Fällen hieß es „kein Zugriff"). Kalender und Meetings haben aus demselben
+    // Grund keine Gruppe: wer sie nutzen darf, hat sie in jedem Turn.
     id: 'terminumfragen',
     loaderTool: 'terminumfragen_werkzeuge_laden',
+    opensOn: ['terminumfragen_lesen'],
     tools: [
-      'terminumfragen_lesen',
       'terminumfrage_anlegen',
       'terminumfrage_bearbeiten',
       'terminumfrage_antworten',
@@ -327,23 +331,6 @@ export const DEFERRABLE_GROUPS = [
     hint: /grudel|doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
     loaderDescription:
       'Schaltet die Grudels des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, mit den eigenen Kalendern abgleichen, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um einen bestehenden Grudel („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
-  },
-  {
-    // Kalender und Meetings, nur mit `calendarEntitled` bzw. `meetingsEntitled` montiert.
-    id: 'meetings',
-    loaderTool: 'meetings_werkzeuge_laden',
-    tools: [
-      'kalender_lesen',
-      'meetings_lesen',
-      'meeting_aufgaben_uebernehmen',
-      'meeting_teilen',
-      'termin_anlegen',
-      'termin_bearbeiten',
-      'termin_loeschen',
-    ],
-    hint: /\b(?:termin)?kalender\b|\bmeetings?\b|\/meetings\//i,
-    loaderDescription:
-      'Schaltet Kalender und Meetings der Person frei: Termine eines Zeitraums lesen (eigene, aus Projekten, eigene und abonnierte Kalender), Termine anlegen, ändern und löschen, aufgenommene Meetings lesen (Zusammenfassung, Beschlüsse, Aufgaben, Transkript), Aufgaben auf ein Board übernehmen, ein Meeting teilen.\n\nNUTZE WENN es darum geht, was ansteht, wann die Person Zeit hat oder was in einem Meeting besprochen wurde. NICHT um einen gemeinsamen Termin zu finden (dafür terminumfragen_werkzeuge_laden).',
   },
   {
     // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und

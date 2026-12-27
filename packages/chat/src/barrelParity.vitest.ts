@@ -65,6 +65,7 @@ const PLATFORM_ONLY_LIB_MODULES: Readonly<Record<string, string>> = {
     'web only — loads the Google Picker script from apis.google.com; mobile has no picker',
   '@gruenerator/shared/python':
     'native only — web renders compute results through its own tool-ui cards',
+  './lib/answerOpenCard': 'native only — web calls it inside GrueneratorComposer',
   './lib/mathSegments': 'native only — web math rendering goes through streamdown/KaTeX',
   './lib/narrationView': 'native only — web narrates via ToolCallUI',
   './lib/normalizeMathDelimiters': 'native only — same, part of the native math path',

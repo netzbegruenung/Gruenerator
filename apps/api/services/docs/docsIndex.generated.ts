@@ -1485,7 +1485,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Kalender im Chat und im Tagesbriefing",
     "anchor": "#kalender-im-chat-und-im-tagesbriefing",
     "category": "Guides",
-    "text": "Im Chat fragst du nach Terminen oder lässt sie eintragen: „Was steht nächste Woche an?“ „Trag am 12. März um 19 Uhr die Vorstandssitzung ein.“ Groala nennt im Tagesbriefing auch die Termine aus dem Grünerator-Kalender. Den Kalender schaltest du in Groalas Einstellungen ein oder aus."
+    "text": "Im Chat fragst du nach Terminen oder lässt sie eintragen: „Was steht nächste Woche an?“ „Trag am 12. März um 19 Uhr die Vorstandssitzung ein.“ „Erinnere mich einen Tag vorher an die Vorstandssitzung.“ Bevor sich etwas ändert, zeigt dir der Chat eine Karte mit allen Angaben, auch mit der Erinnerung. Die Erinnerung gilt nur für dich. Passt etwas nicht, schreib einfach ins Eingabefeld, was anders sein soll: Der Vorschlag gilt dann als abgelehnt und der Chat antwortet auf deine Nachricht. Groala nennt im Tagesbriefing auch die Termine aus dem Grünerator-Kalender. Den Kalender schaltest du in Groalas Einstellungen ein oder aus."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",

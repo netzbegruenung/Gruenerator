@@ -36,6 +36,7 @@ import {
   SYNTH_RETRY_SYSTEM_SUFFIX,
 } from './loopEngine.js';
 import { type PersistedStep } from './types.js';
+import { replaceUnexecutedClaims, type UnexecutedWrite } from './unexecutedWrites.js';
 
 /**
  * Output-integrity check on the loop answer: broken JSON, mid-sentence
@@ -115,6 +116,8 @@ export function finalizeAnswerText(input: {
   guardedArtifacts?: ReadonlySet<EditableArtifactKind>;
   /** Der Turn hat ein Artefakt erzeugt — nur dann darf eine Erstellung angekündigt sein. */
   createdArtifact?: boolean;
+  /** Geschriebenes, das in diesem Turn abgelehnt wurde oder scheiterte (`unexecutedWrites`). */
+  unexecuted?: readonly UnexecutedWrite[];
   /** Rendered source block, the user's own words, attachments, open document —
    *  everything the model may legitimately name. */
   seenTexts: readonly string[];
@@ -191,6 +194,17 @@ export function finalizeAnswerText(input: {
     text = phantomFailure.text;
   }
 
+  // „Ich habe den Termin gelöscht" nach abgelehnter Karte (live 27.12.2026).
+  const wroteOther = input.createdArtifact === true || (input.editedArtifacts?.size ?? 0) > 0;
+  const phantomWrite = replaceUnexecutedClaims(text, wroteOther ? [] : (input.unexecuted ?? []));
+  if (phantomWrite.removed.length > 0) {
+    // Ohne den Satz: er nennt Titel und Zeit von Terminen.
+    warnings.push(
+      `[Agentic] Removed ${phantomWrite.removed.length} success claim(s) for a write that did not run`
+    );
+    text = phantomWrite.text;
+  }
+
   if (
     defersToSearchDespiteSources(text, { sources: input.sourceCount, toolCalls: input.stepCount })
   ) {
@@ -248,7 +262,8 @@ export function finalizeAnswerText(input: {
     phantomNote.removed.length > 0 ||
     phantomEdit.removed.length > 0 ||
     phantomCreation.removed.length > 0 ||
-    phantomFailure.removed.length > 0;
+    phantomFailure.removed.length > 0 ||
+    phantomWrite.removed.length > 0;
   if (replaced) text = clamp.text;
 
   return { text, replaced, warnings };

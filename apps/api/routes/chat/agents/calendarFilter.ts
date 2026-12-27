@@ -133,34 +133,32 @@ export async function selectEntries(
       detailsFailed = true;
     }
   }
+  const names = await namesFor(userId, entries);
+  const subscriptions = new Map(view.subscriptions.map((s) => [s.id, s.name]));
+  const containerOf = (e: CalendarEntry): { kind: 'Kalender' | 'Projekt'; name: string } | null => {
+    const container = (kind: 'Kalender' | 'Projekt', name: string | null | undefined) =>
+      name ? { kind, name: oneLine(name) } : null;
+    if (e.source === 'subscription') {
+      return container('Kalender', e.calendarId && subscriptions.get(e.calendarId));
+    }
+    if (projekt) return container('Projekt', projekt);
+    if (e.source !== 'event') return null;
+    if (isDefault(e)) return container('Kalender', DEFAULT_CALENDAR);
+    if (e.calendarId) return container('Kalender', names.calendars.get(e.calendarId));
+    const slug = e.path && appointmentProjectRef(e.path);
+    return container('Projekt', slug && names.projects.get(slug));
+  };
   if (suche) {
     const needle = lower(suche);
     entries = entries.filter((e) => {
       const detail = details.get(e.id);
-      return [e.title, detail?.location, detail?.description].some(
+      // „was ist beim KV" sucht oft nach dem Namen des Projekts oder Kalenders.
+      const place = projekt || kalender || isDefault(e) ? null : containerOf(e)?.name;
+      return [e.title, detail?.location, detail?.description, place].some(
         (text) => text && lower(text).includes(needle)
       );
     });
   }
-
-  const names = await namesFor(userId, entries);
-  const subscriptions = new Map(view.subscriptions.map((s) => [s.id, s.name]));
-  const containerOf = (e: CalendarEntry): string | null => {
-    if (e.source === 'subscription') {
-      const name = e.calendarId && subscriptions.get(e.calendarId);
-      return name ? `Kalender „${oneLine(name)}“` : null;
-    }
-    if (projekt) return `Projekt „${oneLine(projekt)}“`;
-    if (e.source !== 'event') return null;
-    if (isDefault(e)) return `Kalender „${DEFAULT_CALENDAR}“`;
-    if (e.calendarId) {
-      const name = names.calendars.get(e.calendarId);
-      return name ? `Kalender „${oneLine(name)}“` : null;
-    }
-    const slug = e.path && appointmentProjectRef(e.path);
-    const name = slug && names.projects.get(slug);
-    return name ? `Projekt „${oneLine(name)}“` : null;
-  };
   // Notizen erst, wenn die Auswahl enger ist: sie sind lang und oft fremd.
   const withNotes = !!(kalender || suche || projekt);
 
@@ -170,7 +168,7 @@ export async function selectEntries(
     const detail = details.get(e.id);
     const note = oneLine(detail?.description ?? '');
     return [
-      `„${oneLine(e.title)}“ (${[SOURCE[e.source].entry, container].filter(Boolean).join(', ')})`,
+      `„${oneLine(e.title)}“ (${[SOURCE[e.source].entry, container && `${container.kind} „${container.name}“`].filter(Boolean).join(', ')})`,
       detail?.location ? `Ort: ${oneLine(detail.location)}` : null,
       withNotes && note
         ? `Notiz: ${note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX)}…` : note}`
