@@ -795,7 +795,8 @@ const Datenschutz = () => {
         verbinden. Die Verbindung kommt nur zustande, wenn Du sie selbst startest und im
         Zustimmungsdialog des Anbieters freigibst. Der GRÜNERATOR erhält dabei Zugangstoken, die er
         auf eigenen Servern über einen selbst betriebenen OAuth-Dienst (Nango) speichert. Mit ihnen
-        greift er nur im freigegebenen Umfang und nur auf Deine Anforderung hin auf Dein Konto zu.
+        greift er nur im freigegebenen Umfang auf Dein Konto zu, und nur, wenn Du eine Funktion
+        aufrufst oder eingeschaltet hast, die das Konto nutzt.
       </p>
       <p>
         <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
@@ -820,9 +821,21 @@ const Datenschutz = () => {
         Kalender.
       </p>
       <p>
+        <strong>Kalender in den Friends:</strong> In den Einstellungen eines Friends kannst Du
+        erlauben, dass er Deinen Kalender liest. Voreingestellt ist das aus. Schaltest Du es ein,
+        ruft der Friend bei seinen regelmäßigen Läufen auch ohne einzelne Anfrage Deine Termine der
+        nächsten Tage ab. Titel und Zeiten verarbeitet ein KI-Modell (siehe „KI-Textgenerierung und
+        Chat“). Greift der Friend einen Termin in einer Nachricht auf, bleibt er mit dieser
+        Nachricht im Chatverlauf gespeichert. Du kannst den Zugriff dort jederzeit wieder
+        ausschalten.
+      </p>
+      <p>
         <strong>Google Drive, Docs und Sheets:</strong> Der GRÜNERATOR liest nur die Dateien, die Du
         auswählst, und verarbeitet sie für die Funktion, für die Du sie ausgewählt hast, zum
-        Beispiel als Anhang im Chat (siehe „KI-Textgenerierung und Chat“).
+        Beispiel als Anhang im Chat (siehe „KI-Textgenerierung und Chat“). Wählst Du in den
+        Einstellungen eines Friends Google Drive aus, prüft er bei seinen Läufen, ob es dort neue
+        Dateien gibt. Dabei liest er Name, Ablageort und Änderungsdatum, nicht den Inhalt; diese
+        Angaben kann ein KI-Modell verarbeiten.
       </p>
       <p>
         Die Nutzung und Übermittlung von Informationen, die der GRÜNERATOR über Google-APIs erhält,
@@ -835,10 +848,10 @@ const Datenschutz = () => {
           Google API Services User Data Policy
         </a>
         , einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“). Daten aus
-        Deinem Google-Konto werden nur für die Funktionen verwendet, die Du aufrufst. Sie werden
-        nicht verkauft, nicht für Werbung verwendet und nicht zum Training von KI-Modellen genutzt.
-        Menschen sehen sie nur, wenn Du ausdrücklich zustimmst, es aus Sicherheitsgründen oder zur
-        Erfüllung gesetzlicher Pflichten nötig ist.
+        Deinem Google-Konto werden nur für die Funktionen verwendet, die Du aufrufst oder
+        einschaltest. Sie werden nicht verkauft, nicht für Werbung verwendet und nicht zum Training
+        von KI-Modellen genutzt. Menschen sehen sie nur, wenn Du ausdrücklich zustimmst, es aus
+        Sicherheitsgründen oder zur Erfüllung gesetzlicher Pflichten nötig ist.
       </p>
       <p>
         Unter „Konnektoren“ kannst Du eine Verbindung jederzeit trennen; dabei werden die
