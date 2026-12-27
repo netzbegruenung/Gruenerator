@@ -198,7 +198,7 @@ beforeEach(() => {
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [], chosen: {}, colors: {}, holding: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   entries = [];
   removed = 0;
   posted.length = 0;

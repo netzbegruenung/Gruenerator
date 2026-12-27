@@ -83,7 +83,7 @@ beforeEach(() => {
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   server.use(projectsAre());
 });
 
@@ -175,12 +175,13 @@ describe('subscribed calendars', () => {
     expect(await screen.findByText('Alle Kalender sind ausgeblendet.')).toBeVisible();
   });
 
-  it('are listed above the calendar on a phone', async () => {
+  it('are listed in the selection on a phone', async () => {
     window.innerWidth = 375;
     respond(view());
-    await mount();
+    const { user } = await mount();
 
-    const selection = screen.getByRole('group', { name: 'Kalenderauswahl' });
+    await user.click(screen.getByRole('button', { name: 'Kalender auswählen' }));
+    const selection = await screen.findByRole('dialog', { name: 'Kalenderauswahl' });
     expect(await within(selection).findByRole('checkbox', { name: 'Kreis' })).toBeChecked();
   });
 
