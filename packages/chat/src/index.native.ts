@@ -231,6 +231,7 @@ export {
   type ModelAnimalId,
 } from './lib/modelAnimals';
 export {
+  REASONING_LEVELS,
   reasoningForModel,
   type ReasoningLevel,
   type SavedModelSettings,
@@ -638,7 +639,7 @@ export {
   type FileSummary,
 } from './lib/fileUtils';
 
-// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerActionSheet
+// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerPlusMenu
 export {
   quickSkillMentionables,
   functionMentionables,
