@@ -23,7 +23,7 @@ const dismissGroup = vi.fn();
 const closeGroupCollabRooms = vi.fn();
 const forgetProjectMemories = vi.fn();
 const removeMemberWolkeShares = vi.fn();
-const deleteFeed = vi.fn();
+const deleteFeed = vi.fn(async (..._args: unknown[]) => {});
 
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({
@@ -205,6 +205,8 @@ describe('removeGroupMember', () => {
 
   it('renews the invite link, so the removed person cannot rejoin with the old one', async () => {
     queryOne.mockResolvedValue({ join_token: 'c'.repeat(32) });
+    // A failed clean-up of the calendar link must not keep the old invite link alive.
+    deleteFeed.mockRejectedValueOnce(new Error('down'));
     await removeGroupMember('g1', 'admin2', 'm1');
     expect(queryOne).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE groups SET join_token'),

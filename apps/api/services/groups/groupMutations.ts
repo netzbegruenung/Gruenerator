@@ -389,8 +389,11 @@ export async function removeGroupMember(
   void closeGroupCollabRooms(groupId, memberId);
   // Projekt-Gedächtnis: entries are bound to the membership.
   await forgetProjectMemories(memberId, groupId);
-  // The person's subscription link to the project calendar goes with the membership.
-  await deleteFeed({ userId: memberId, groupId });
+  // The person's subscription link to the project calendar goes with the membership. Never throws:
+  // the steps below must run, and reading the link checks the membership anyway.
+  await deleteFeed({ userId: memberId, groupId }).catch((err: unknown) =>
+    log.error('[removeGroupMember] Kalender-Link nicht gelöscht', { groupId, err })
+  );
   await removeMemberWolkeShares(groupId, memberId);
   // Die Person soll keine Benachrichtigungen eines Projekts behalten, das sie nicht mehr sieht.
   void dismissGroup(`group:${groupId}`, memberId).catch(() => {});

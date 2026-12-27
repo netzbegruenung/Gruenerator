@@ -523,7 +523,7 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
           };
           if (transkript_ab !== undefined) {
             const part = transcriptPart(transcriptToText(found.transcript), transkript_ab);
-            groundNote(ctx.sourceRegistry, `Transkript „${found.title}“`, part.transkript);
+            groundNote(ctx.sourceRegistry, `Transkript „${oneLine(found.title)}“`, part.transkript);
             return { ...head, ...part };
           }
           const { summary, topics, decisions, tasks } = found.analysis;
@@ -534,7 +534,7 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
           }));
           groundNote(
             ctx.sourceRegistry,
-            `Meeting „${found.title}“${found.isReviewed ? '' : ' (ungeprüft)'}`,
+            `Meeting „${oneLine(found.title)}“${found.isReviewed ? '' : ' (ungeprüft)'}`,
             [
               summary,
               ...decisions.map((d) => oneLine(`Beschluss: ${d.text}`)),

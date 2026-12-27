@@ -763,8 +763,11 @@ export const coreRoutes = {
       void closeGroupCollabRooms(groupId, userId);
       // Projekt-Gedächtnis: entries are bound to the membership.
       await forgetProjectMemories(userId, groupId);
-      // The person's subscription link to the project calendar goes with the membership.
-      await deleteFeed({ userId, groupId });
+      // The person's subscription link to the project calendar goes with the membership. Never throws:
+      // the steps below must run, and reading the link checks the membership anyway.
+      await deleteFeed({ userId, groupId }).catch((err: unknown) =>
+        log.error('[groupsContract.leaveGroup] Kalender-Link nicht gelöscht', { groupId, err })
+      );
       await removeMemberWolkeShares(groupId, userId);
 
       const leaverName = (args.req.user as UserProfile | undefined)?.display_name || 'Jemand';

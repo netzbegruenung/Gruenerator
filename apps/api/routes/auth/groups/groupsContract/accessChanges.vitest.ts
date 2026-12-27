@@ -19,7 +19,7 @@ const {
   closeShareRoom: vi.fn(),
   closeGroupCollabRooms: vi.fn(),
   forgetProjectMemories: vi.fn(),
-  deleteFeed: vi.fn(),
+  deleteFeed: vi.fn(async () => {}),
   db: { queryOne: vi.fn(), exec: vi.fn(), query: vi.fn(), ensureInitialized: vi.fn() },
 }));
 
