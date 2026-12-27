@@ -1,4 +1,8 @@
-import { requestSavedThreadReload, requestThreadListReload } from '@gruenerator/chat';
+import {
+  markMemoryUpdated,
+  requestSavedThreadReload,
+  requestThreadListReload,
+} from '@gruenerator/chat';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useCallback } from 'react';
 
@@ -100,6 +104,20 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
     // says nothing, and this one just said something.
     es.addEventListener('unavailable', () => {
       infraDropRef.current = true;
+    });
+
+    // „Von selbst merken" kept something after an answer — no bell entry, just
+    // the line under that answer and a fresh list in the settings.
+    es.addEventListener('memory_updated', (event: Event) => {
+      void queryClient.invalidateQueries({ queryKey: ['memories'] });
+      try {
+        const { messageId } = JSON.parse((event as MessageEvent<string>).data) as {
+          messageId?: string;
+        };
+        if (messageId) markMemoryUpdated(messageId);
+      } catch {
+        // ignore parse errors
+      }
     });
 
     es.addEventListener('notification', (event: Event) => {

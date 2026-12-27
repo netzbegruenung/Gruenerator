@@ -161,7 +161,6 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
         lastIsPaste: promptIsPastedText,
         gate: {
           memoryEnabled,
-          autoEnabled: sessionUser?.memory_auto_enabled === true,
           aiConsent: sessionUser ? sessionHasAiConsent(sessionUser) : false,
           temporary: initialState.temporaryChat === true,
           regenerate: args.body.regenerate === true,

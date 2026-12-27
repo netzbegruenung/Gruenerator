@@ -95,10 +95,5 @@ export const USER_ADDITIONAL_FIELDS = {
     input: false,
     defaultValue: false,
   },
-  memory_auto_enabled: {
-    type: 'boolean',
-    required: false,
-    input: false,
-    defaultValue: false,
-  },
+  memory_auto_enabled: { type: 'boolean', required: false, input: false, defaultValue: true },
 } as const;

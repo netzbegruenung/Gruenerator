@@ -1,5 +1,5 @@
 /**
- * „Von selbst merken": the gate (off by default, turn 1 then every third),
+ * „Von selbst merken": the gate (turn 1 then every third),
  * what the model may read (typed text only — no paste, no material, no long
  * text), the answer gate (replace only on the review's own entries in the
  * same scope), and apply (origin auto, the 20-entry cap). No real model call —
@@ -65,7 +65,6 @@ function fakeService(rows: UserMemoryRow[] = []): MemoryService {
 
 const gate = (over: Partial<ReviewGate> = {}): ReviewGate => ({
   memoryEnabled: true,
-  autoEnabled: true,
   aiConsent: true,
   temporary: false,
   regenerate: false,
@@ -91,8 +90,7 @@ describe('shouldReview', () => {
     expect(shouldReview(gate({ userTurn: 0 }))).toBe(false);
   });
 
-  it('stays off without the switch, the Gedächtnis or the consent', () => {
-    expect(shouldReview(gate({ autoEnabled: false }))).toBe(false);
+  it('stays off without the Gedächtnis or the consent', () => {
     expect(shouldReview(gate({ memoryEnabled: false }))).toBe(false);
     expect(shouldReview(gate({ aiConsent: false }))).toBe(false);
   });
