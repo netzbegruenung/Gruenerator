@@ -79,6 +79,27 @@ function scrollToMonth({
   observer.observe(item);
 }
 
+/**
+ * FullCalendar names the link over a day „21. Dezember 2026“ and has no option for it. It shows
+ * „Mo. 21“, and the spoken name has to contain that (WCAG 2.5.3).
+ */
+function nameDayWithWeekday({ el, weekdayText }: { el: HTMLElement; weekdayText: string }) {
+  const link = el.querySelector('[role="link"][aria-label]');
+  const name = link?.getAttribute('aria-label');
+  if (!link || !name || !weekdayText || name.startsWith(weekdayText)) return;
+  link.setAttribute('aria-label', `${weekdayText} ${name}`);
+}
+
+const monthName = new Intl.DateTimeFormat('de-DE', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** FullCalendar hands over a day as „21. Dezember 2026“, but a month of the year as „2026-12“. */
+const navLinkHint = (text: string) =>
+  `Gehe zu ${/^\d{4}-\d{2}$/.test(text) ? monthName.format(new Date(text)) : text}`;
+
 function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
   const { event, timeText, timeClass, titleClass, view, isShort } = info;
   const isList = view.type.startsWith('list');
@@ -440,6 +461,7 @@ export function CalendarSurface({
               weekNumbers
               weekNumberFormat={WEEK_NUMBER}
               navLinks
+              navLinkHint={navLinkHint}
               timeZone="Europe/Berlin"
               locales={LOCALES}
               locale="de"
@@ -467,6 +489,7 @@ export function CalendarSurface({
               eventResize={move}
               datesSet={datesSet}
               viewDidMount={scrollToMonth}
+              dayHeaderDidMount={nameDayWithWeekday}
               noEventsContent={() => <>{emptyText}</>}
             />
           </div>

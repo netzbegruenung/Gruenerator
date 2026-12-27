@@ -630,7 +630,7 @@ describe('CalendarPage, the year', () => {
       const { user } = await mount(YEAR);
       await findEntry('Plakate');
 
-      await user.click(screen.getByText('November', { exact: true }));
+      await user.click(screen.getByRole('link', { name: 'Gehe zu November 2027' }));
 
       await waitFor(() => expect(location()).toContain('ansicht=monat&datum=2027-11-01'));
     } finally {
