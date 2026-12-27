@@ -1573,7 +1573,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videokonferenzen mit der Mac-App",
     "anchor": "#videokonferenzen-mit-der-mac-app",
     "category": "Guides",
-    "text": "Die Desktop-App für den Mac nimmt zusätzlich den Ton deines Macs auf, also auch die anderen in einer Videokonferenz. Du brauchst dafür macOS 14.4 oder neuer. Im Dialog findest du außerdem: Hinweis für den Chat kopieren: ein fertiger Text, mit dem du die anderen über die Aufnahme informierst. Tastenkürzel ⌃⌥⌘M: öffnet den Dialog und stoppt eine laufende Aufnahme. Bei Gesprächen fragen, ob ich aufnehmen will: Der Grünerator fragt nach, wenn ein Gespräch beginnt. Von selbst startet er nie eine Aufnahme. Zeichnet ihr eure Videokonferenzen schon mit Sally auf, hilft dir Protokoll mit Sally weiter."
+    "text": "Die Desktop-App für den Mac nimmt zusätzlich den Ton deines Macs auf, also auch die anderen in einer Videokonferenz. Du brauchst dafür macOS 14.4 oder neuer. Im Dialog findest du außerdem: Hinweis für den Chat kopieren: ein fertiger Text, mit dem du die anderen über die Aufnahme informierst. Tastenkürzel ⌃⌥⌘M: öffnet den Dialog und stoppt eine laufende Aufnahme. Bei Gesprächen fragen, ob ich aufnehmen will: Der Grünerator fragt nach, wenn ein Gespräch beginnt. Ist das Gespräch vorbei und die Aufnahme läuft noch, erinnert er dich ans Beenden. Von selbst startet er nie eine Aufnahme. Zeichnet ihr eure Videokonferenzen schon mit Sally auf, hilft dir Protokoll mit Sally weiter."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1589,7 +1589,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Meetings fehlt in der Seitenleiste: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
+    "text": "Meetings fehlt in der Seitenleiste: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
