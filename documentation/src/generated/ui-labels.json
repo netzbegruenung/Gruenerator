@@ -384,9 +384,7 @@
     "path": "/grueneratoren"
   },
   "menu.meetings": {
-    "title": "Termine",
-    "subtitle": "Aufnahmen, Grudels und Reisekosten",
-    "path": "/meetings"
+    "title": "Termine"
   },
   "menu.startseite": {
     "title": "Chat",
