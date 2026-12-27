@@ -2,7 +2,7 @@
  * What the composer's "+" menu offers, independent of how a platform draws it.
  *
  * Web renders these as dropdown submenus (`thread/PlusMenu`), mobile as rows
- * that open a detail list (`ComposerActionSheet`). Both need the SAME set — the
+ * that open a detail list (`ComposerPlusMenu`). Both need the SAME set — the
  * menu is the only place several of these mentionables are browsable at all —
  * so the assembly lives here rather than in either renderer. A section added on
  * one platform is a section the other silently lacks; that is exactly how mobile

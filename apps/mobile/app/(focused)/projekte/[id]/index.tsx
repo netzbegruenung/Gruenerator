@@ -18,6 +18,7 @@ import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components
 import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { CalendarRows } from '../../../../components/projekte/CalendarRows';
+import { LinkedProject } from '../../../../components/projekte/LinkedProject';
 import {
   PROJECT_AREA_TITLES,
   type ProjectArea,
@@ -47,16 +48,35 @@ interface AreaRow {
   onPress: () => void;
 }
 
+export default function ProjektScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <LinkedProject link={id} title="Projekt" skeleton={<OverviewSkeleton />}>
+      {(projectId) => <OverviewScreen id={projectId} />}
+    </LinkedProject>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <View style={styles.loading}>
+      <SkeletonGroup>
+        <SkeletonBar width="100%" height={48} radius={24} />
+      </SkeletonGroup>
+      <SkeletonRows count={4} leading={44} />
+    </View>
+  );
+}
+
 /**
  * Ein Projekt in der App: die Widgets der Person in
  * derselben Reihenfolge wie im Web (angepasst wird nur dort), unten die Eingabe.
  * Workplace, Aktivität, Aufgaben und Kalender zeigen Inhalt, alles andere ist eine Zeile und öffnet
  * seine Seite (`[bereich].tsx`); Hinzufügen und Anpassen liegen dort.
  */
-export default function ProjektScreen() {
+function OverviewScreen({ id }: { id: string }) {
   // Aus Links und Benachrichtigungen: `beitrag` und `ansicht` öffnen gleich die passende Seite.
-  const { id, beitrag, ansicht, art } = useLocalSearchParams<{
-    id: string;
+  const { beitrag, ansicht, art } = useLocalSearchParams<{
     beitrag?: string;
     ansicht?: string;
     art?: string;
@@ -147,12 +167,7 @@ export default function ProjektScreen() {
     return (
       <ProjectScreen title="Projekt">
         {project.details.isPending ? (
-          <View style={styles.loading}>
-            <SkeletonGroup>
-              <SkeletonBar width="100%" height={48} radius={24} />
-            </SkeletonGroup>
-            <SkeletonRows count={4} leading={44} />
-          </View>
+          <OverviewSkeleton />
         ) : (
           <View style={styles.centered}>
             <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />

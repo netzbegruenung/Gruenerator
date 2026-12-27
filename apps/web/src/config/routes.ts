@@ -12,6 +12,7 @@ import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { loadCollabDocRoute } from '../features/docs/officeEditors';
 import { CanvasEditorRouteSkeleton } from '../features/image-studio/CanvasEditorRouteSkeleton';
 import { loadCanvasStudioPage } from '../features/image-studio/routeChunks';
+import { CalendarPageSkeleton } from '../features/meetings/kalender/CalendarPageSkeleton';
 import { type BriefingCardId } from '../features/monitor/briefing/BriefingCard';
 import { BriefingSkeleton } from '../features/monitor/briefing/BriefingSkeleton';
 import { loadNotebookOverview, loadNotebookPage } from '../features/notebook/routeChunks';
@@ -1097,12 +1098,14 @@ const standardRoutes: RouteConfig[] = [
     path: '/meetings/kalender/mein',
     title: 'Mein Kalender',
     component: CalendarPage,
+    fallback: createElement(CalendarPageSkeleton),
     layoutMode: 'rail',
   },
   {
     path: '/meetings/kalender/:projekt',
     title: 'Kalender',
     component: CalendarPage,
+    fallback: createElement(CalendarPageSkeleton),
     layoutMode: 'rail',
   },
   {

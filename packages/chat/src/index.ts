@@ -95,6 +95,7 @@ export {
   type ModelAnimalId,
 } from './lib/modelAnimals';
 export {
+  REASONING_LEVELS,
   reasoningForModel,
   type ReasoningLevel,
   type SavedModelSettings,
@@ -767,7 +768,7 @@ export { ModalThread, type ModalThreadProps } from './components/gruen-o-mat/Mod
 export { ChatIcon } from './components/icons/ChatIcon';
 export { default as GrueneratorHomeIconLoading } from './components/icons/GrueneratorHomeIconLoading';
 
-// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerActionSheet
+// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerPlusMenu
 export {
   quickSkillMentionables,
   functionMentionables,

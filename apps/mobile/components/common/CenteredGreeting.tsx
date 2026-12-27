@@ -1,4 +1,4 @@
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, View, useColorScheme, type LayoutChangeEvent } from 'react-native';
 
 import { useLayout } from '../../hooks/useLayout';
 import { darkTheme, lightTheme, spacing, HEADING_FONT_BOLD } from '../../theme';
@@ -14,7 +14,15 @@ export const GREETING_MAX_FONT_SCALE = 1.5;
 
 /** The large centred greeting above a docked composer — the start page's
  *  „Hallo …“ and a notebook's „Berlin / Was möchtest du wissen?“. */
-export function CenteredGreeting({ title, subtitle }: { title: string; subtitle?: string }) {
+export function CenteredGreeting({
+  title,
+  subtitle,
+  onTitleLayout,
+}: {
+  title: string;
+  subtitle?: string;
+  onTitleLayout?: (event: LayoutChangeEvent) => void;
+}) {
   const theme = useColorScheme() === 'dark' ? darkTheme : lightTheme;
   const { isTablet } = useLayout();
   return (
@@ -22,6 +30,7 @@ export function CenteredGreeting({ title, subtitle }: { title: string; subtitle?
       <Text
         maxFontSizeMultiplier={GREETING_MAX_FONT_SCALE}
         style={[styles.greeting, isTablet && styles.greetingWide, { color: theme.text }]}
+        onLayout={onTitleLayout}
         {...wholeWords(title)}
       >
         {title}

@@ -112,7 +112,11 @@ export function calendarGroups({
   return [
     {
       label: 'Meine Kalender',
-      calendars: [...ofKinds(own), ...ownCalendars],
+      calendars: [
+        ...ofKinds(['event']),
+        ...ownCalendars,
+        ...ofKinds(own.filter((kind) => kind !== 'event')),
+      ],
       note: (
         <button
           ref={createButton}

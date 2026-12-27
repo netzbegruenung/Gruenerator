@@ -154,7 +154,7 @@ describe('KiSchnittProjectPage', () => {
     const { container, user } = render('/studio/ki-schnitt/failed1');
     expect(await screen.findByRole('heading', { name: 'Das hat nicht geklappt' })).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'In den Videos wird nichts gesprochen. Deine Videos sind noch da, die 1,25 Bäume hast du zurück.'
+      'In den Videos wird nichts gesprochen. Deine Videos sind noch da, 1,25 Bäume hast du zurück.'
     );
     expect(screen.getByRole('link', { name: 'Material ändern' })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
@@ -176,6 +176,59 @@ describe('KiSchnittProjectPage', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('status')).not.toHaveTextContent('zurück');
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('asks before it stops a running cut and says that the trees are gone', async () => {
+    let cancels = 0;
+    const running = { ...active, inputs: [{ ...active.inputs[0], durationSeconds: 150 }] };
+    serve(running);
+    server.use(
+      http.post('http://localhost/api/video-ai/projects/:id/cancel', () => {
+        cancels += 1;
+        serve({ ...running, status: 'cancelled' });
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const { user } = render('/studio/ki-schnitt/active1');
+    await user.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    const dialog = screen.getByRole('alertdialog', { name: 'KI-Schnitt abbrechen?' });
+    expect(dialog).toHaveTextContent(
+      'Deine Videos bleiben da. 1,25 Bäume bekommst du nicht zurück, der KI-Schnitt läuft schon.'
+    );
+    expect(await axe(dialog)).toHaveNoViolations();
+    await user.click(screen.getByRole('button', { name: 'Weiterlaufen lassen' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(cancels).toBe(0);
+    await user.click(screen.getByRole('button', { name: 'Abbrechen' }));
+    await user.click(screen.getByRole('button', { name: 'Ja, abbrechen' }));
+    expect(await screen.findByRole('heading', { name: 'Abgebrochen' })).toHaveFocus();
+    expect(cancels).toBe(1);
+  });
+
+  it('corrects the answer when the cut starts while the question is open', async () => {
+    serve(base);
+    const { user } = render('/studio/ki-schnitt/abc123');
+    await user.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('bekommst du zurück, solange');
+    serve({ ...base, status: 'cutting' });
+    await waitFor(() => expect(dialog).toHaveTextContent('bekommst du nicht zurück'), {
+      timeout: 8000,
+    });
+    await user.click(screen.getByRole('button', { name: 'Weiterlaufen lassen' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
+  }, 15000);
+
+  it.each([
+    ['promises the trees back while a cut waits', null, 'bekommst du zurück, solange'],
+    ['promises nothing for a waiting reel of a shared upload', [], 'Deine Videos bleiben da.'],
+  ])('%s', async (_name, themes, text) => {
+    serve({ ...base, themes });
+    const { user } = render('/studio/ki-schnitt/abc123');
+    await user.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent(text);
+    if (themes) expect(dialog).not.toHaveTextContent('Bäume');
   });
 
   it('marks the running step and names a clip that is left out', async () => {
