@@ -1,6 +1,12 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, Text as MockText, View as MockView } from 'react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useSyncExternalStore as mockUseSyncExternalStore } from 'react';
+import {
+  Pressable as MockPressable,
+  StyleSheet,
+  Text as MockText,
+  View as MockView,
+} from 'react-native';
 
 import { Composer } from './Composer';
 
@@ -12,7 +18,34 @@ jest.mock('react-native-reanimated', () => ({
 jest.mock('react-native-keyboard-controller', () => ({}));
 jest.mock('react-native-worklets', () => ({}));
 jest.mock('./GlassSurface', () => ({ GlassSurface: MockView }));
-jest.mock('@assistant-ui/react-native', () => ({}));
+const mockRuntime = {
+  text: '',
+  sent: [] as string[],
+  listeners: new Set<() => void>(),
+  composer: {
+    getState: () => ({ text: mockRuntime.text }),
+    setText: (text: string) => {
+      mockRuntime.text = text;
+      mockRuntime.listeners.forEach((listener) => listener());
+    },
+    send: () => {
+      mockRuntime.sent.push(mockRuntime.text);
+      mockRuntime.composer.setText('');
+    },
+  },
+};
+jest.mock('@assistant-ui/react-native', () => ({
+  useAui: () => mockRuntime,
+  useAuiState: (select: (s: unknown) => unknown) =>
+    mockUseSyncExternalStore(
+      (listener) => {
+        mockRuntime.listeners.add(listener);
+        return () => mockRuntime.listeners.delete(listener);
+      },
+      () => select({ thread: { isRunning: false }, composer: { text: mockRuntime.text } })
+    ),
+  ComposerPrimitive: { Root: MockView, Attachments: () => null },
+}));
 jest.mock('@gruenerator/chat', () => ({
   detectMention: jest.requireActual<{ detectMention: unknown }>(
     '../../../../packages/chat/src/lib/mentionDetection'
@@ -28,7 +61,11 @@ jest.mock('../../services/documentPicker', () => ({}));
 jest.mock('../chat/AttachmentUI', () => ({}));
 jest.mock('../chat/ComposerPlusMenu', () => ({}));
 jest.mock('../chat/DocumentBrowserSheet', () => ({ DocumentBrowserSheet: () => null }));
-jest.mock('../chat/MentionPickerSheet', () => ({ MentionPickerSheet: () => null }));
+jest.mock('../chat/MentionPickerSheet', () => ({
+  MentionPickerSheet: ({ onAttach }: { onAttach: (files: unknown[]) => void }) => (
+    <MockPressable accessibilityLabel="Zwei Dateien" onPress={() => onAttach(['a', 'b'])} />
+  ),
+}));
 jest.mock('../chat/MentionSuggestions', () => ({
   MentionSuggestions: ({ query }: { query: string }) => (
     <MockText>{`Vorschläge:${query}`}</MockText>
@@ -78,5 +115,34 @@ describe('Composer on iOS', () => {
 
     await fireEvent(mirror, 'layout', layout(200, 105));
     expect(StyleSheet.flatten(field().props.style)).toMatchObject({ minHeight: 105 });
+  });
+});
+
+describe('Composer draft hand-off', () => {
+  it('hands the draft over with everything picked, in one call', async () => {
+    const onAttach = jest.fn();
+    const onSubmit = jest.fn<() => void>();
+    await render(
+      <Composer variant="bar" showActionSheet onSubmit={onSubmit} onAttach={onAttach} />
+    );
+    await type('Fass das zusammen ');
+    await fireEvent.press(screen.getByLabelText('Zwei Dateien'));
+    expect(onAttach.mock.calls).toEqual([[['a', 'b'], 'Fass das zusammen ']]);
+    // Moved, not copied, and never sent.
+    expect(screen.queryByLabelText('Senden')).toBeNull();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('takes over text that a screen writes into the thread composer', async () => {
+    mockRuntime.text = '';
+    mockRuntime.sent = [];
+    await render(<Composer binding="runtime" variant="bar" />);
+    expect(screen.queryByLabelText('Senden')).toBeNull();
+    await act(async () => mockRuntime.composer.setText('Vorbelegt '));
+    expect(mockRuntime.sent).toEqual([]);
+
+    await fireEvent.press(screen.getByLabelText('Senden'));
+    expect(mockRuntime.sent).toEqual(['Vorbelegt']);
+    expect(screen.queryByLabelText('Senden')).toBeNull();
   });
 });

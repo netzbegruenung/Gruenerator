@@ -208,9 +208,11 @@ export interface ComposerProps {
    * Local binding only: what to do with a file or document the user picked.
    * A local composer has no thread to attach to, so its screen decides — the
    * start screen queues the attachment and opens a new conversation with it.
+   * Everything picked together arrives in one call, with the draft: both move to
+   * where the screen takes them, so the field is empty afterwards.
    * Omit it and the "+" sheet shows no attach tiles.
    */
-  onAttach?: (attachment: CreateAttachment) => void;
+  onAttach?: (attachments: CreateAttachment[], draft: string) => void;
   /**
    * Renders a close button in the leading slot (where the settings button would
    * sit) — a way back that does not depend on the field being empty. Ignored
@@ -399,6 +401,7 @@ function useComposerInput({
 
   return {
     textRef,
+    pushText,
     hasText,
     draft: MEASURES_DRAFT ? draft : null,
     mention,
@@ -426,7 +429,7 @@ type ComposerInput = ReturnType<typeof useComposerInput>;
  */
 async function attachPickedDocument(
   pending: Promise<PickedDocument | null>,
-  addAttachment: ((attachment: CreateAttachment) => void) | undefined
+  addAttachments: ((attachments: CreateAttachment[]) => void) | undefined
 ): Promise<void> {
   // `await pending` inside the try so a native picker/manipulator rejection
   // (camera unavailable, permission API throwing, HEIC→JPEG failure)
@@ -435,7 +438,7 @@ async function attachPickedDocument(
     const doc = await pending;
     if (!doc) return;
     if (!validatePickedDocument(doc)) return;
-    addAttachment?.(await pickedDocumentToAttachment(doc));
+    addAttachments?.([await pickedDocumentToAttachment(doc)]);
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Fehler beim Anhängen';
     Alert.alert('Anhang fehlgeschlagen', msg);
@@ -450,7 +453,7 @@ function ComposerBody({
   attachments,
   sendButton,
   cancelButton,
-  addAttachment,
+  addAttachments,
 }: {
   props: ComposerProps;
   input: ComposerInput;
@@ -467,7 +470,7 @@ function ComposerBody({
    * screen does with it — so the picking, validating and error handling below
    * exist once instead of once per binding. Absent ⇒ no attach affordance.
    */
-  addAttachment?: (attachment: CreateAttachment) => void;
+  addAttachments?: (attachments: CreateAttachment[]) => void;
 }) {
   const resolvedTheme = useTheme();
   const theme = props.theme ?? resolvedTheme;
@@ -540,24 +543,24 @@ function ComposerBody({
   // Four mention types are not text to insert but a source to pick from. Web
   // opens a separate floating popover per type; on a phone they are the same
   // gesture, so one sheet serves all four — three browse lists and, for a link,
-  // a URL field. Without an `addAttachment` there is nothing to attach to, and
+  // a URL field. Without an `addAttachments` there is nothing to attach to, and
   // the mention falls back to being plain text.
   const handleMentionSelect = useCallback(
     (mentionable: Mentionable) => {
       const source = asPickerSource(mentionable.type);
-      if (source && addAttachment) {
+      if (source && addAttachments) {
         input.dismissMention();
         setPickerSource(source);
         return;
       }
       input.onMentionSelect(mentionable);
     },
-    [input, addAttachment]
+    [input, addAttachments]
   );
 
   const attachPicked = useCallback(
-    (pending: Promise<PickedDocument | null>) => attachPickedDocument(pending, addAttachment),
-    [addAttachment]
+    (pending: Promise<PickedDocument | null>) => attachPickedDocument(pending, addAttachments),
+    [addAttachments]
   );
 
   // Mounting the composer warms the dynamic mentionable lists, as on web.
@@ -864,7 +867,7 @@ function ComposerBody({
               onDismissed={onPlusMenuDismissed}
               onCardTop={props.onPlusMenuTop}
               showModel={!isAdaptive}
-              {...(addAttachment
+              {...(addAttachments
                 ? {
                     onPickFile: () => void attachPicked(pickDocument()),
                     onPickImage: () => void attachPicked(pickImageFromLibrary()),
@@ -884,7 +887,7 @@ function ComposerBody({
               // which the model adapter turns into `documentIds`/`textIds`. The
               // former `@datei:<slug>` text went through an in-memory map that a
               // reload empties — an unresolvable slug was dropped in silence.
-              addAttachment?.(buildDocumentMentionAttachment(doc) as CreateAttachment);
+              addAttachments?.([buildDocumentMentionAttachment(doc) as CreateAttachment]);
               setDocBrowserVisible(false);
             }}
             onDismiss={() => setDocBrowserVisible(false)}
@@ -893,7 +896,7 @@ function ComposerBody({
             source={pickerSource}
             theme={theme}
             onClose={() => setPickerSource(null)}
-            onAttach={(attachment) => addAttachment?.(attachment)}
+            onAttach={(attachments) => addAttachments?.(attachments)}
           />
         </>
       )}
@@ -911,7 +914,7 @@ function LocalComposer(props: ComposerProps) {
   const noop = useCallback(() => {}, []);
   const variant = props.variant ?? 'card';
   const input = useComposerInput({ setText: props.onTextChange ?? noop, inputRef });
-  const onSubmit = props.onSubmit;
+  const { onSubmit, onAttach } = props;
   const busy = props.busy ?? false;
 
   const handleSubmit = useCallback(() => {
@@ -922,6 +925,14 @@ function LocalComposer(props: ComposerProps) {
     input.reset();
   }, [onSubmit, input, busy]);
 
+  const handleAttach = useCallback(
+    (attachments: CreateAttachment[]) => {
+      onAttach?.(attachments, input.textRef.current);
+      input.reset();
+    },
+    [onAttach, input]
+  );
+
   return (
     <ComposerBody
       props={props}
@@ -930,7 +941,7 @@ function LocalComposer(props: ComposerProps) {
       onSubmitEditing={handleSubmit}
       // No thread of its own to attach to — only a screen that passed `onAttach`
       // gets the attach tiles (see the prop's note).
-      addAttachment={props.onAttach}
+      addAttachments={onAttach && handleAttach}
       sendButton={
         <Pressable
           testID={props.testIDPrefix ? `${props.testIDPrefix}-send` : undefined}
@@ -971,9 +982,30 @@ function RuntimeComposer(props: ComposerProps) {
   const internalInputRef = useRef<TextInputInstance>(null);
   const inputRef = props.inputRef ?? internalInputRef;
 
-  const setText = useCallback((value: string) => aui.composer.setText(value), [aui]);
+  // The thread's text as this field knows it; anything else came from outside.
+  const knownText = useRef('');
+  const setText = useCallback(
+    (value: string) => {
+      knownText.current = value;
+      aui.composer.setText(value);
+    },
+    [aui]
+  );
   const variant = props.variant ?? 'card';
   const input = useComposerInput({ setText, inputRef });
+
+  // The field is uncontrolled, so a draft a screen writes into the thread (a
+  // prefilled mention, the start tab's text) has to be put into it. Compared with
+  // the live text: the rendered one lags behind fast typing.
+  const threadText = useAuiState((s) => s.composer.text);
+  const { pushText } = input;
+  useEffect(() => {
+    const text = aui.composer.getState().text;
+    if (text === knownText.current) return;
+    knownText.current = text;
+    if (text) pushText(text, text.length);
+  }, [threadText, aui, pushText]);
+
   const onSubmit = props.onSubmit;
 
   // A surface can intercept the text instead of sending it into this thread
@@ -984,10 +1016,10 @@ function RuntimeComposer(props: ComposerProps) {
   const handleIntercept = useCallback(() => {
     const trimmed = input.textRef.current.trim();
     if (!trimmed) return;
-    aui.composer.setText('');
+    setText('');
     input.reset();
     onSubmit?.(trimmed);
-  }, [onSubmit, aui, input]);
+  }, [onSubmit, setText, input]);
 
   /**
    * Send into this thread.
@@ -1009,10 +1041,10 @@ function RuntimeComposer(props: ComposerProps) {
   const handleSend = useCallback(() => {
     const trimmed = input.textRef.current.trim();
     if (!trimmed) return;
-    aui.composer.setText(trimmed);
+    setText(trimmed);
     aui.composer.send();
     input.reset();
-  }, [aui, input]);
+  }, [aui, setText, input]);
 
   return (
     <ComposerBody
@@ -1020,7 +1052,9 @@ function RuntimeComposer(props: ComposerProps) {
       input={input}
       inputRef={inputRef}
       onSubmitEditing={onSubmit ? handleIntercept : handleSend}
-      addAttachment={(attachment) => void aui.composer.addAttachment(attachment)}
+      addAttachments={(attachments) => {
+        for (const attachment of attachments) void aui.composer.addAttachment(attachment);
+      }}
       attachments={
         <View style={styles.attachmentsRow}>
           <ComposerPrimitive.Attachments>{renderComposerAttachment}</ComposerPrimitive.Attachments>

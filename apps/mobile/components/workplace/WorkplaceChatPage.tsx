@@ -23,7 +23,8 @@ import { YieldingGreeting } from './YieldingGreeting';
  * the thread happen in the same place.
  *
  * The composer starts a conversation rather than posting into one, so a picked
- * file is queued and the new thread's composer picks it up on mount.
+ * file is queued and the new thread's composer picks it up on mount, along with
+ * the text typed so far, which waits there unsent.
  *
  * A right drag opens the thread drawer; the swipe claims rightward drags only.
  */
@@ -34,9 +35,14 @@ export function WorkplaceChatPage() {
   const greeting = mobileGreeting(locale, firstName);
 
   const handleAttach = useCallback(
-    (attachment: CreateAttachment) => {
-      usePendingAttachmentStore.getState().add(attachment);
-      router.push(routeWithParams('/(focused)/chat-conversation', { threadId: 'new' }));
+    (attachments: CreateAttachment[], draft: string) => {
+      attachments.forEach(usePendingAttachmentStore.getState().add);
+      router.push(
+        routeWithParams('/(focused)/chat-conversation', {
+          threadId: 'new',
+          ...(draft.trim() && { initialComposerText: draft }),
+        })
+      );
     },
     [router]
   );
