@@ -312,6 +312,17 @@ describe('createToolApprovalGate', () => {
     // Ein anderer Aufruf desselben Werkzeugs wird weiterhin zurückgehalten.
     expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(true);
   });
+
+  it('verbraucht je freigegebenem Aufruf eine Scope-Freigabe, ein dritter Aufruf fragt neu', () => {
+    const gate = gateFor({
+      grantedOnce: new Map([[approvalScopeKey('x', mcpOrigin), 2]]),
+      approvedCallIds: new Set(['c1', 'c2']),
+    });
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+    expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(false);
+    expect(gate.refusal('x', 'c3')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c3', args: {} })).toBe(true);
+  });
 });
 
 describe('a gate that waits for a preview', () => {

@@ -130,17 +130,12 @@ export function createToolApprovalGate(params: {
       const verdict = evaluateApproval({ toolName, origin, allowlist: params.allowlist });
       if (!verdict.required) return false;
 
-      // Aufruf-genaue Freigabe: dieser konkrete Aufruf wurde freigegeben und
-      // darf laufen, ohne eine Scope-Freigabe zu verbrauchen (#7057).
-      if (approvedCallIds.has(stepId)) {
-        return false;
-      }
-
+      // Auch ein aufruf-genau freigegebener Aufruf (#7057) verbraucht seine
+      // Scope-Freigabe: `grantedOnce` zählt eine je freigegebener Karte, ein
+      // Rest ließe einen weiteren Aufruf desselben Werkzeugs ungefragt durch.
       const grants = remainingGrants.get(verdict.scopeKey) ?? 0;
-      if (grants > 0) {
-        remainingGrants.set(verdict.scopeKey, grants - 1);
-        return false;
-      }
+      if (grants > 0) remainingGrants.set(verdict.scopeKey, grants - 1);
+      if (grants > 0 || approvedCallIds.has(stepId)) return false;
 
       // Geschwister-Aufrufe desselben Model-Steps laufen nebenläufig: der erste
       // bricht ab, die übrigen sammeln sich noch ein und werden mitgefragt.
