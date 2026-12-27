@@ -88,7 +88,7 @@ export async function saveTagsIfEmpty(threadId: string, tags: string[]): Promise
     .returning({ id: chatThreads.id });
 
   if (updated.length > 0) {
-    log.info(`[ThreadTag] Saved auto-tags for ${threadId}: ${JSON.stringify(tags)}`);
+    log.info(`[ThreadTag] Saved ${tags.length} auto-tags for ${threadId}`);
   } else {
     log.info(`[ThreadTag] Thread ${threadId} already tagged, skipping auto-tags`);
   }

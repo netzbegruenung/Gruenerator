@@ -13,3 +13,10 @@ it('drops the token of a poll from paths and referrers, and nothing else', () =>
   );
   expect(redactLinkTokens(`/api/share/${token}`)).toBe(`/api/share/${token}`);
 });
+
+it('drops the token of a calendar feed however the path is written', () => {
+  const token = 'Ab3_-'.repeat(8) + 'xyz';
+  expect(redactLinkTokens(`GET /API/Calendar/Feed/${token}.ics`)).toBe(
+    'GET /API/Calendar/Feed/[token].ics'
+  );
+});

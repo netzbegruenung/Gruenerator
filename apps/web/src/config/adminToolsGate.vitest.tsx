@@ -34,11 +34,11 @@ describe('admin tools gate', () => {
   it('shows the not-found page without a grant, but not before that is certain', async () => {
     let answer = (_: unknown) => {};
     list.mockReturnValue(new Promise((resolve) => (answer = resolve)));
-    mount('terminumfragen');
+    mount('kalender');
     expect(screen.queryByText(NOT_FOUND)).toBeNull();
     answer({
       status: 200,
-      body: { entries: [{ feature: 'terminumfragen', status: 'requested' }] },
+      body: { entries: [{ feature: 'kalender', status: 'requested' }] },
     });
     expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
   });
@@ -51,9 +51,9 @@ describe('admin tools gate', () => {
   });
 
   it('opens exactly the tool that was unlocked', async () => {
-    withEntries([{ feature: 'terminumfragen', status: 'granted' }]);
-    const { unmount } = mount('meetings', 'terminumfragen');
-    expect(await screen.findByText('Inhalt von /meetings/termine')).toBeTruthy();
+    withEntries([{ feature: 'kalender', status: 'granted' }]);
+    const { unmount } = mount('meetings', 'kalender');
+    expect(await screen.findByText('Inhalt von /meetings/kalender')).toBeTruthy();
     unmount();
     mount('meetings');
     expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
@@ -61,7 +61,7 @@ describe('admin tools gate', () => {
 
   it('asks signed-out people to sign in, so the link in the mail works', () => {
     useAuthStore.setState({ user: null });
-    mount('terminumfragen');
+    mount('kalender');
     expect(screen.queryByText(NOT_FOUND)).toBeNull();
     expect(list).not.toHaveBeenCalled();
   });
@@ -72,6 +72,7 @@ describe('admin tools gate', () => {
     expect(gatedToolOf('/studio/ki-schnitt/radweg-a1b2c3')).toBe('studio-ki-schnitt');
     expect(gatedToolOf('/meetings/fraktion-a1b2c3')).toBe('meetings');
     expect(gatedToolOf('/meetings/termine/neu')).toBe('terminumfragen');
+    expect(gatedToolOf('/meetings/kalender/mein')).toBe('kalender');
     expect(gatedToolOf('/wrapped/berlin')).toBeNull();
     expect(gatedToolOf('/studio/videoeditor')).toBeNull();
   });
@@ -82,7 +83,7 @@ describe('admin tools gate', () => {
         .map((hit) => hit.path)
         .filter((path) => gatedToolOf(path));
     expect(gatedPaths()).toEqual([]);
-    expect(gatedPaths(new Set(['terminumfragen']))).toEqual(['/meetings/termine']);
+    expect(gatedPaths(new Set(['kalender']))).toEqual(['/meetings/kalender']);
     expect(gatedPaths(new Set(['parteitage', 'studio-ki-schnitt']))).toEqual(
       expect.arrayContaining(['/parteitage', '/studio/ki-schnitt'])
     );

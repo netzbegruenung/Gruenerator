@@ -194,6 +194,8 @@ export const CATALOG: ToolCatalogEntry[] = [
     path: '/meetings',
     icon: nav('meetings'),
     keywords: [
+      'kalender',
+      'termine',
       'meeting',
       'sitzung',
       'aufnahme',
@@ -204,6 +206,14 @@ export const CATALOG: ToolCatalogEntry[] = [
       'fahrtkosten',
       'abrechnung',
     ],
+  },
+  {
+    id: 'tool-kalender',
+    title: 'Kalender',
+    subtitle: 'Termine, Fristen und Aufgaben auf einen Blick',
+    path: '/meetings/kalender',
+    icon: nav('meetings'),
+    keywords: ['kalender', 'termin', 'termine', 'frist', 'ics', 'abonnieren'],
   },
   {
     id: 'tool-terminumfragen',

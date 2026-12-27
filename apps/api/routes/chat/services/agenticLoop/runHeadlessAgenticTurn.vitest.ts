@@ -6,6 +6,9 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 
+const { holdsPrivate } = vi.hoisted(() => ({ holdsPrivate: vi.fn(async () => true) }));
+vi.mock('../privateTurn.js', () => ({ threadHoldsPrivateContent: holdsPrivate }));
+
 import { runHeadlessAgenticTurn, type HeadlessTurnDeps } from './runHeadlessAgenticTurn.js';
 
 import type { AgenticResponseOutcome } from './agenticRespondService.js';
@@ -93,6 +96,18 @@ describe('runHeadlessAgenticTurn', () => {
     expect(messages[1]!.content).toContain('Alter Entwurf');
   });
 
+  it('meldet, dass ein Werkzeug des Laufs private Inhalte gelesen hat', async () => {
+    const { deps } = makeDeps({});
+    deps.streamAgenticResponse = vi.fn(async (p: { finalState: { privateContent?: boolean } }) => {
+      p.finalState.privateContent = true;
+      return outcome();
+    }) as unknown as HeadlessTurnDeps['streamAgenticResponse'];
+
+    await expect(runHeadlessAgenticTurn(baseParams, deps)).resolves.toMatchObject({
+      privateContent: true,
+    });
+  });
+
   it('reicht degraded durch', async () => {
     const { deps } = makeDeps({ outcome: outcome({ degraded: 'no_answer', fullText: '' }) });
     const result = await runHeadlessAgenticTurn(baseParams, deps);
@@ -176,6 +191,7 @@ describe('runHeadlessAgenticTurn', () => {
           messages: [{ role: 'user', content: 'Lass Sport weg.' }],
           systemSuffix: 'ZUSAMMENFASSUNG',
           note: 'HINWEIS',
+          threadId: 'th',
         },
       },
       deps
@@ -186,6 +202,8 @@ describe('runHeadlessAgenticTurn', () => {
       { role: 'user', content: 'Fasse die Woche zusammen.\n\nHINWEIS' },
     ]);
     expect(call.systemMessage).toMatch(/ZUSAMMENFASSUNG$/);
+    expect(call.finalState).toMatchObject({ privateContent: true });
+    expect(holdsPrivate).toHaveBeenCalledWith('th');
     expect(vi.mocked(deps.prepareAgentState).mock.calls[0]![0]).toBe('Fasse die Woche zusammen.');
   });
 

@@ -355,7 +355,12 @@ const ParteitagPage = lazy(async () => {
 // One page for all tabs of „Termine“; it hides the tabs of a tool the person lacks.
 const MeetingsPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingsPage');
-  return { default: withAdminToolGate(Page, 'meetings', 'terminumfragen') };
+  return { default: withAdminToolGate(Page, 'meetings', 'kalender', 'terminumfragen') };
+});
+// FullCalendar comes only with this page.
+const CalendarPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/kalender/CalendarPage');
+  return { default: withAdminToolGate(Page, 'kalender') };
 });
 const RecordingPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/RecordingPage');
@@ -1079,6 +1084,24 @@ const standardRoutes: RouteConfig[] = [
   },
   { path: '/meetings', title: 'Termine', component: MeetingsPage, layoutMode: 'sidebarOnly' },
   // Literal segments before /meetings/:slug; a slug always ends in its suffix.
+  {
+    path: '/meetings/kalender',
+    title: 'Kalender',
+    component: MeetingsPage,
+    layoutMode: 'sidebarOnly',
+  },
+  {
+    path: '/meetings/kalender/mein',
+    title: 'Mein Kalender',
+    component: CalendarPage,
+    layoutMode: 'rail',
+  },
+  {
+    path: '/meetings/kalender/:projekt',
+    title: 'Kalender',
+    component: CalendarPage,
+    layoutMode: 'rail',
+  },
   {
     path: '/meetings/aufnahmen',
     title: 'Aufnahmen',

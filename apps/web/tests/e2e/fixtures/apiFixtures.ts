@@ -1305,6 +1305,26 @@ const transparenzNutzung = {
   ],
 };
 
+const pruefKalender = {
+  entries: [
+    {
+      id: 'recording:pruef-meeting',
+      source: 'recording',
+      title: 'Prüf-Termin',
+      allDay: false,
+      // Von jetzt an gerechnet: Liste und Kalender zeigen nur, was nah ist.
+      start: new Date().toISOString(),
+      end: new Date(Date.now() + 3_600_000).toISOString(),
+      path: '/meetings/pruef-meeting-abcd23',
+      calendarId: null,
+      editable: false,
+    },
+  ],
+  unavailable: [],
+  connected: [],
+  subscriptions: [],
+};
+
 const PARAMETER_ROUTEN: Record<string, unknown> = {
   // Teilen-Dialoge und der Aufgaben-Editor lesen die eigenen Projekte als nacktes Array.
   '/api/auth/groups/me': [],
@@ -1466,6 +1486,9 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     ],
   },
   '/api/meetings/abcd23': pruefMeeting,
+  '/api/calendar': pruefKalender,
+  [`/api/calendar/projects/${PROJEKT_ID}`]: pruefKalender,
+  '/api/calendar/calendars': { calendars: [] },
   '/api/schedule-polls': {
     polls: [
       {
@@ -1562,7 +1585,20 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/user-agents/public': { agents: [] },
     // `getProfile` liest `res.body.user`; ohne Eintrag zeigte „Konto" den Fehlerzustand.
     '/api/auth/profile': eigenesProfil,
-    '/api/auth/groups': { groups: [] },
+    // The page of a project calendar finds its project in this list.
+    '/api/auth/groups': {
+      success: true,
+      groups: [
+        {
+          id: PROJEKT_ID,
+          name: 'Prüf-Projekt',
+          role: 'admin',
+          isAdmin: true,
+          is_system: false,
+          slug_suffix: 'abc123',
+        },
+      ],
+    },
     '/api/auth/notebook-collections': { success: true, collections: [] },
     '/api/auth/notebook-collections/public': { success: true, collections: [] },
     '/api/auth/notebook-collections/likes': { success: true, liked_ids: [] },

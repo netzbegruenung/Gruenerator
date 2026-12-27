@@ -11,7 +11,7 @@ vi.mock('../../services/earlyAccess/earlyAccess.js', () => service);
 vi.mock('../../utils/adminAuthz.js', () => ({ requireInstanceAdmin }));
 
 const req = { user: { id: 'me', email: 'me@example.org' } } as never;
-const params = { userId: '6f1c1d1e-8f3a-4c2b-9a51-2b7f0c4d9e10', feature: 'terminumfragen' };
+const params = { userId: '6f1c1d1e-8f3a-4c2b-9a51-2b7f0c4d9e10', feature: 'kalender' };
 const loadRouter = async () =>
   (await import('./earlyAccessContractRouter.js')).earlyAccessContractRouter;
 
@@ -23,12 +23,12 @@ beforeEach(() => {
 
 describe('earlyAccessContractRouter', () => {
   it('replaces the selection of the signed-in person', async () => {
-    const entries = [{ feature: 'terminumfragen', status: 'requested' }];
+    const entries = [{ feature: 'kalender', status: 'requested' }];
     service.replaceEarlyAccessRequests.mockResolvedValue(entries);
     const router = await loadRouter();
-    const res = await router.update({ req, body: { features: ['terminumfragen'] } } as never);
+    const res = await router.update({ req, body: { features: ['kalender'] } } as never);
     expect(res).toEqual({ status: 200, body: { entries } });
-    expect(service.replaceEarlyAccessRequests).toHaveBeenCalledWith('me', ['terminumfragen']);
+    expect(service.replaceEarlyAccessRequests).toHaveBeenCalledWith('me', ['kalender']);
   });
 
   it('refuses the admin side to everybody else and changes nothing', async () => {
@@ -48,7 +48,7 @@ describe('earlyAccessContractRouter', () => {
     expect(await grant()).toEqual({ status: 200, body: { status: 'granted' } });
     expect(service.setEarlyAccessGranted).toHaveBeenCalledWith(
       params.userId,
-      'terminumfragen',
+      'kalender',
       true,
       'me'
     );

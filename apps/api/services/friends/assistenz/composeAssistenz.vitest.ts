@@ -89,6 +89,18 @@ describe('composeAssistenz', () => {
     expect(aiObject).toHaveBeenCalledTimes(1);
   });
 
+  it('markiert den Chat nur, wenn Termine im Briefing stehen', async () => {
+    aiObject.mockRejectedValue(new Error('down'));
+    expect(await run()).not.toHaveProperty('privateContent');
+    collectBriefingInputs.mockResolvedValue(
+      inputs({ events: [{ title: 'Vorstand', day: '2027-01-07', clock: '18:00' }] })
+    );
+    expect(await run()).toMatchObject({
+      privateContent: true,
+      content: expect.stringContaining('Vorstand'),
+    });
+  });
+
   it('schweigt ohne Fakten, ohne ein Modell zu fragen', async () => {
     collectBriefingInputs.mockResolvedValue(inputs({ cards: [] }));
     expect(await run()).toMatchObject({ outcome: 'silent' });

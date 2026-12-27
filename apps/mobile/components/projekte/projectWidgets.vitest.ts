@@ -9,6 +9,7 @@ const all = {
   hasLinks: true,
   hasAustausch: true,
   hasRecurring: true,
+  hasCalendar: true,
 };
 const nothingSaved = { order: null, hidden: null, main: null };
 
@@ -35,6 +36,14 @@ describe('projectWidgetGroups', () => {
         { main: ['aktivitaet'], side: [] }
       )
     ).toEqual([['chats'], ['workplace'], ['projektwissen', 'cloud']]);
+  });
+
+  it('shows the calendar only where someone put it and there is one', () => {
+    const saved = { order: ['kalender', 'workplace'], hidden: [], main: ['kalender', 'workplace'] };
+    expect(projectWidgetGroups(all, saved, null)[0]).toEqual(['kalender']);
+    expect(projectWidgetGroups({ ...all, hasCalendar: false }, saved, null)[0]).toEqual([
+      'workplace',
+    ]);
   });
 
   it('falls back to the default of the project', () => {

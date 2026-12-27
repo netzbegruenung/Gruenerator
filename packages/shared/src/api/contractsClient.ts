@@ -351,6 +351,7 @@ const NAMESPACES = {
   pdfEditor: { contract: 'pdfEditorContract', opts: 'plain' },
   podcasts: { contract: 'podcastsContract', opts: 'plain' },
   meetings: { contract: 'meetingsContract', opts: 'plain' },
+  calendar: { contract: 'calendarContract', opts: 'plain' },
   videoAi: { contract: 'videoAiContract', opts: 'plain' },
   mediaImport: { contract: 'mediaImportContract', opts: 'plain' },
   briefing: { contract: 'briefingContract', opts: 'plain' },

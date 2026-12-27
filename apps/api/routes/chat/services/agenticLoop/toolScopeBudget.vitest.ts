@@ -61,7 +61,13 @@ afterAll(() => {
 
 function buildFor(
   userText: string,
-  { sitesEntitled = false, schedulePollsEntitled = false, siteCreate = false } = {}
+  {
+    sitesEntitled = false,
+    schedulePollsEntitled = false,
+    calendarEntitled = false,
+    meetingsEntitled = false,
+    siteCreate = false,
+  } = {}
 ): ToolSet {
   const state = {
     userLocale: 'de-DE',
@@ -74,6 +80,8 @@ function buildFor(
     // Die `chatbot_*`-Werkzeuge der Gruppe kommen mit der Chatbot-Freischaltung dazu.
     chatbotsEntitled: sitesEntitled,
     schedulePollsEntitled,
+    calendarEntitled,
+    meetingsEntitled,
     // `site_skizze` gibt es nur im Website-Creator.
     siteCreate,
   } as unknown as ChatGraphState;
@@ -108,6 +116,8 @@ describe('Werkzeugkatalog — Budget je Aufruf', () => {
     const tools = buildFor(RECHERCHE_TURN, {
       sitesEntitled: true,
       schedulePollsEntitled: true,
+      calendarEntitled: true,
+      meetingsEntitled: true,
       siteCreate: true,
     });
     for (const group of DEFERRABLE_GROUPS) {
@@ -157,7 +167,12 @@ describe('Werkzeugkatalog — Budget je Aufruf', () => {
   });
 
   it('kostet jeder Lader weniger als 250 Tokens', () => {
-    const tools = buildFor(RECHERCHE_TURN, { sitesEntitled: true, schedulePollsEntitled: true });
+    const tools = buildFor(RECHERCHE_TURN, {
+      sitesEntitled: true,
+      schedulePollsEntitled: true,
+      calendarEntitled: true,
+      meetingsEntitled: true,
+    });
     const loaders = createToolScope({
       toolNames: Object.keys(tools),
       userText: RECHERCHE_TURN,

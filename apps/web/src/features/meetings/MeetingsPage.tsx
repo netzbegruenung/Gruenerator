@@ -12,9 +12,8 @@ import {
   WidgetNote,
 } from '@gruenerator/ui';
 import { useState } from 'react';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 
-import { type MenuAction } from '../../components/common/ActionMenu';
 import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
@@ -26,30 +25,61 @@ import { quietButton } from './components/buttons';
 import { ExpensesRow } from './components/ExpensesRow';
 import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
-import { RecordDialog } from './components/RecordDialog';
-import { UploadDialog } from './components/UploadDialog';
-import { EXPENSES_PATH, RECENT_PATH, RECORDINGS_PATH } from './paths';
-import { NEW_POLL_PATH, POLLS_PATH } from './termine/paths';
+import { CalendarRow, type CalendarRowProps } from './kalender/CalendarRow';
+import { limited } from './kalender/limited';
+import { calendarKeys, loadCalendar, loadProjectCalendar } from './kalender/loadCalendar';
+import { useCalendarProjects } from './kalender/projects';
+import {
+  CALENDAR_PATH,
+  EXPENSES_PATH,
+  MY_CALENDAR_PATH,
+  projectCalendarPath,
+  RECENT_PATH,
+  RECORDINGS_PATH,
+} from './paths';
+import { POLLS_PATH } from './termine/paths';
 import { PollRow } from './termine/PollRow';
 import { usePolls } from './termine/usePolls';
 import { messageOf, useMeetings } from './useMeetings';
+import { useNewEntry } from './useNewEntry';
 
 /** „Zuletzt“ is a look back; everything stands on the other tabs. */
 const RECENT_COUNT = 20;
 
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
+  { href: CALENDAR_PATH, label: 'Kalender' },
   { href: RECORDINGS_PATH, label: 'Aufnahmen' },
   { href: POLLS_PATH, label: 'Grudels' },
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
-/** Which tools show a tab. Reisekosten are open to whoever gets to this page. */
+/** Which tool shows a tab. Reisekosten are open to whoever gets to this page. */
+const TOOL_OF_TAB: Partial<Record<string, GatedToolId>> = {
+  [RECENT_PATH]: 'meetings',
+  [CALENDAR_PATH]: 'kalender',
+  [RECORDINGS_PATH]: 'meetings',
+  [POLLS_PATH]: 'terminumfragen',
+};
+
 function mayOpenTab(href: string, tools: ReadonlySet<GatedToolId>): boolean {
-  if (href === EXPENSES_PATH) return true;
-  return tools.has(href === POLLS_PATH ? 'terminumfragen' : 'meetings');
+  const tool = TOOL_OF_TAB[href];
+  return !tool || tools.has(tool);
 }
 
+/** The first row of the tab „Kalender“; the projects follow it. */
+const MY_CALENDAR: CalendarRowProps = {
+  name: 'Mein Kalender',
+  href: MY_CALENDAR_PATH,
+  badge: null,
+  queryKey: calendarKeys.mine,
+  load: loadCalendar,
+};
+
+// Every row asks for its next appointment; with many projects, a few at a time.
+const loadProjectRow = limited(3, loadProjectCalendar);
+
+/** What an empty list says. */
 const EMPTY: Record<string, string> = {
   [RECENT_PATH]:
     'Noch nichts da. Nimm ein Meeting auf, frag nach einem Termin oder rechne eine Reise ab.',
@@ -63,37 +93,47 @@ type Entry = { at: number } & (
   | { kind: 'meeting'; item: MeetingListItem }
   | { kind: 'poll'; item: SchedulePollListItem }
   | { kind: 'claim'; item: Abrechnung }
+  | { kind: 'calendar'; item: CalendarRowProps }
 );
 
 function MeetingsPage() {
-  const navigate = useNavigate();
   const { tools } = useAllowedTools();
-  const canRecord = tools.has('meetings');
-  const canPoll = tools.has('terminumfragen');
   const { pathname } = useLocation();
-  const current = pathname in EMPTY ? pathname : RECENT_PATH;
+  const isCalendar = pathname === CALENDAR_PATH;
+  const current = isCalendar || pathname in EMPTY ? pathname : RECENT_PATH;
   const isRecent = current === RECENT_PATH;
-  // In the address, so the shortcut and the recording pill can open the dialog.
-  const [params, setParams] = useSearchParams();
-  const isRecordOpen = params.has('aufnehmen');
-  const setRecordOpen = (isOpen: boolean) =>
-    setParams(isOpen ? { aufnehmen: '1' } : {}, { replace: true });
-  const [upload, setUpload] = useState<{ recordingId: string | null } | null>(null);
+  const { actions, dialogs, upload } = useNewEntry();
   const [search, setSearch] = useState('');
 
   const hasMeetings = isRecent || current === RECORDINGS_PATH;
-  const hasPolls = (isRecent && canPoll) || current === POLLS_PATH;
+  const hasPolls = (isRecent && tools.has('terminumfragen')) || current === POLLS_PATH;
   const hasClaims = isRecent || current === EXPENSES_PATH;
   const meetings = useMeetings(search, hasMeetings);
   const polls = usePolls(hasPolls);
   const claims = useAbrechnungen(hasClaims);
+  const projects = useCalendarProjects(isCalendar);
+  const calendars: CalendarRowProps[] = isCalendar
+    ? [
+        MY_CALENDAR,
+        ...projects.listed.map((project) => ({
+          name: project.name,
+          href: projectCalendarPath(project),
+          badge: 'Projekt' as const,
+          queryKey: calendarKeys.project(project.id),
+          load: (from: string, to: string) => loadProjectRow(project.id, from, to),
+        })),
+      ]
+    : [];
   const shown = [
     ...(hasMeetings ? [meetings] : []),
     ...(hasPolls ? [polls] : []),
     ...(hasClaims ? [claims] : []),
   ];
   const isPending = shown.some((query) => query.isPending);
-  const failed = shown.filter((query) => query.isError && !query.data);
+  // „Mein Kalender“ does not wait for the projects, but their failure is named.
+  const failed = [...shown, ...(isCalendar ? [projects.query] : [])].filter(
+    (query) => query.isError && !query.data
+  );
 
   const term = search.toLocaleLowerCase('de');
   const found: Entry[] = [
@@ -110,21 +150,13 @@ function MeetingsPage() {
         `${titel} ${state.reise.ziel}`.toLocaleLowerCase('de').includes(term)
       )
       .map((item) => ({ kind: 'claim' as const, item, at: Date.parse(item.createdAt) })),
+    ...calendars
+      .filter(({ name }) => name.toLocaleLowerCase('de').includes(term))
+      .map((item) => ({ kind: 'calendar' as const, item, at: 0 })),
   ];
   if (isRecent) found.sort((a, b) => b.at - a.at);
   const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
   useAnnouncement(search && !isPending ? `${entries.length} Treffer` : '');
-
-  const recordActions: MenuAction[] = [
-    { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
-    { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
-  ];
-  const pollAction: MenuAction = { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) };
-  const actions: MenuAction[] = [
-    ...(canRecord ? recordActions : []),
-    ...(canPoll ? [pollAction] : []),
-    { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
-  ];
 
   return (
     <PageContainer bgClassName="bg-background" className={entryListPage}>
@@ -162,10 +194,12 @@ function MeetingsPage() {
                 key={entry.item.id}
                 meeting={entry.item}
                 kind={isRecent ? 'Aufnahme' : null}
-                onUpload={(recordingId) => setUpload({ recordingId })}
+                onUpload={upload}
               />
             ) : entry.kind === 'poll' ? (
               <PollRow key={entry.item.id} poll={entry.item} kind={isRecent ? 'Grudel' : null} />
+            ) : entry.kind === 'calendar' ? (
+              <CalendarRow key={entry.item.href} {...entry.item} />
             ) : (
               <ExpensesRow
                 key={entry.item.id}
@@ -183,8 +217,7 @@ function MeetingsPage() {
         )
       )}
 
-      {canRecord && isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
-      {upload && <UploadDialog {...upload} onClose={() => setUpload(null)} />}
+      {dialogs}
     </PageContainer>
   );
 }

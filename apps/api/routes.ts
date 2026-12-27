@@ -55,6 +55,9 @@ import { mountPublicBoardsContractRouter } from './routes/boards/publicBoardsCon
 import { mountBriefingContractRouter } from './routes/briefing/briefingContractRouter.js';
 import browserAgentLlmRouter from './routes/browserAgent/llmProxyRouter.js';
 import { mountBundestagQaContractRouter } from './routes/bundestag/bundestagQaContractRouter.js';
+import { mountCalendarContractRouter } from './routes/calendar/calendarContractRouter.js';
+import { calendarFeedRouter } from './routes/calendar/calendarFeedRouter.js';
+import { subscriptionAddLimiter } from './routes/calendar/subscriptionAddLimiter.js';
 import { mountCanvasContractRouter } from './routes/canvas/canvasContractRouter.js';
 import { mountChatGraphContractRouter } from './routes/chat/chatGraphContractRouter.js';
 import { mountChatThreadSharingContractRouter } from './routes/chat/chatThreadSharingContractRouter.js';
@@ -202,6 +205,7 @@ import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRout
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
+import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -707,15 +711,24 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMeetingsContractRouter(app);
   app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
+  // The subscription link of a calendar is fetched without a login; the token in
+  // it is checked, with the access behind it, on every request. Before the auth.
+  app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
+  // Calendar of the „Termine“ area. Test phase: instance admins and whoever was unlocked.
+  app.use('/api/calendar', requireAuth, requireEarlyAccess('kalender'), authenticatedReadLimiter);
+  // Adding a calendar fetches an address of the person's choosing.
+  app.post('/api/calendar/subscriptions', subscriptionAddLimiter);
+  app.post('/api/calendar/feed', standardMutationLimiter);
+  mountCalendarContractRouter(app);
   // Terminumfragen. The shared routes come first: opening and answering works for
   // everybody with the link (guests too, if the poll allows it). Managing sits
-  // behind requireAuth and early access (instance admins and whoever was unlocked).
+  // behind requireAuth and the feature switch.
   app.use('/api/schedule-polls/shared', optionalAuth, publicReadLimiter, pollAnswerLimiter);
   mountPublicSchedulePollsContractRouter(app);
   app.use(
     '/api/schedule-polls',
     requireAuth,
-    requireEarlyAccess('terminumfragen'),
+    ...(SCHEDULE_POLLS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
     authenticatedReadLimiter,
     standardMutationLimiter
   );
