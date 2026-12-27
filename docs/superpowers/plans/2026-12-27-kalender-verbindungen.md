@@ -121,26 +121,7 @@ export function matchPollCalendar(
 
 **Dateien:** Migration `zz_20270101_calendar_event_reminders.sql`, `schema.sql`, `database/schema/calendarEvents.ts`, `packages/contracts/src/schemas/calendar.ts`, neu `services/calendar/events/reminderRepository.ts` und `reminderRepository.db.vitest.ts`, `services/privacy/dataExport.ts`
 
-```sql
-CREATE TABLE IF NOT EXISTS calendar_event_reminders (
-    event_id  UUID NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
-    user_id   UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    lead      TEXT NOT NULL CHECK (lead IN ('10m', '30m', '1h', '1d')),
-    -- Der Beginn, an den schon erinnert wurde. Ein verschobener Termin hat einen anderen.
-    sent_for  TIMESTAMPTZ,
-    PRIMARY KEY (event_id, user_id)
-);
-
--- Wartende Meldungen an ein Projekt (C4): je Termin und Projekt höchstens eine.
-CREATE TABLE IF NOT EXISTS calendar_event_notices (
-    event_id  UUID NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
-    group_id  UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
-    actor_id  UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
-    kind      TEXT NOT NULL CHECK (kind IN ('created', 'changed', 'cancelled')),
-    due_at    TIMESTAMPTZ NOT NULL,
-    PRIMARY KEY (event_id, group_id)
-);
-```
+Tabellen: `calendar_event_reminders` (Termin, Person, Vorlauf, `set_at`, `sent_for`) und `calendar_event_notices` (Termin, Projekt, wer geändert hat, `known`, `due_at`), siehe Migration. Beim Bauen vereinfacht: Statt einer Art merkt sich eine wartende Meldung den Stand, den die Mitglieder zuletzt kannten. Verglichen wird erst beim Verschicken, dadurch entfallen die Sonderfälle in C4.
 
 **Liefert:** `calendarReminderSchema = z.enum(['10m', '30m', '1h', '1d'])`, `setReminder(userId, eventId, lead | null)`, `getReminder`, `defaultReminder(userId)`, `setDefaultReminder(userId, lead | null)`.
 
@@ -151,7 +132,7 @@ CREATE TABLE IF NOT EXISTS calendar_event_notices (
 
 ### C2: Dienst
 
-**Dateien:** neu `services/calendar/events/reminderWorker.ts` und `reminderWorker.db.vitest.ts`, `server.ts`
+**Dateien:** neu `services/calendar/events/eventNoticeWorker.ts` und `eventNoticeWorker.db.vitest.ts`, `server.ts`
 
 - [ ] `createIntervalWorker`, jede Minute. **Ein** `UPDATE … RETURNING` setzt `sent_for` auf den Beginn und liefert, was fällig ist. So schickt auch bei mehreren Prozessen nur einer.
 - [ ] Fällig heißt: Zeitpunkt erreicht, Beginn liegt noch vor uns, `sent_for` ungleich Beginn, Termin nicht im Papierkorb, für die Person noch lesbar. Ganztägig: Vortag 18 Uhr in Berlin, Beginn ist Mitternacht.
