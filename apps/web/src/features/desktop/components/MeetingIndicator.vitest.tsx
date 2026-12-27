@@ -327,6 +327,17 @@ describe('MeetingIndicator', () => {
     expect(screen.getByRole('link', { name: /Aufnahme unterbrochen/ })).toBeInTheDocument();
   });
 
+  it('shows a silent microphone', async () => {
+    status = RUNNING;
+    await mount();
+    status = { ...RUNNING, seconds: 85, systemLevel: 0.3 };
+    await act(async () => native.emit['meeting-changed']());
+    expect(screen.getByRole('link', { name: /Mikrofon ohne Ton/ })).toBeInTheDocument();
+    status = { ...RUNNING, seconds: 86, micLevel: 0.01 };
+    await act(async () => native.emit['meeting-changed']());
+    expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toBeInTheDocument();
+  });
+
   it('shows a recording that already runs and leads to it', async () => {
     status = RUNNING;
     const { container } = await mount();

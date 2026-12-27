@@ -10,7 +10,7 @@ import { submitRecording } from '../../meetings/recorder/submissions';
 import { useIsOnRecordingPage } from '../../meetings/recorder/useIsOnRecordingPage';
 import { meetingBridge, meetingError, type MeetingPhase } from '../meetingBridge';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
-import { useMeetingStore } from '../stores/meetingStore';
+import { isMicSilent, useMeetingStore } from '../stores/meetingStore';
 
 /** What this computer and this person may do. */
 function useMeetingAccess() {
@@ -130,7 +130,8 @@ export default function MeetingIndicator() {
   const navigate = useNavigate();
   const isOnRecordingPage = useIsOnRecordingPage();
   const setAsksInCalls = useMeetingSettingsStore((settings) => settings.setAsksInCalls);
-  const { phase, seconds, interrupted, sync, stop } = useMeetingStore();
+  const recording = useMeetingStore();
+  const { phase, seconds, interrupted, sync, stop } = recording;
   const isVisible = phase !== 'idle' && !isOnRecordingPage;
   const access = useMeetingAccess();
   useMeetingShortcut(access);
@@ -206,7 +207,9 @@ export default function MeetingIndicator() {
           ? 'Aufnahme pausiert'
           : interrupted
             ? 'Aufnahme unterbrochen'
-            : 'Aufnahme läuft'
+            : isMicSilent(recording)
+              ? 'Mikrofon ohne Ton'
+              : 'Aufnahme läuft'
       }
       seconds={seconds}
       onStop={end}

@@ -5,6 +5,8 @@ import { meetingBridge, type MeetingStatus } from '../meetingBridge';
 interface MeetingStore extends MeetingStatus {
   /** Recorded seconds up to which other programs were last heard. */
   systemHeardAt: number;
+  /** The same for the microphone. */
+  micHeardAt: number;
   /** The recording that just ended and is to be evaluated. */
   finishedId: string | null;
   /** What is being recorded gets deleted: a recording that stops now is not sent off. */
@@ -22,6 +24,19 @@ interface MeetingStore extends MeetingStatus {
   takeFinished: () => string | null;
 }
 
+const SILENCE_HINT_SECONDS = 20;
+
+/** Only digital silence counts: a working microphone always picks up some noise. */
+const isSilentSince = ({ phase, seconds }: MeetingStatus, heardAt: number) =>
+  phase === 'recording' && seconds - heardAt >= SILENCE_HINT_SECONDS;
+
+export const isSystemSilent = (store: MeetingStore): boolean =>
+  isSilentSince(store, store.systemHeardAt);
+
+/** Sound arrives, but none from the microphone: muted, or the wrong one. */
+export const isMicSilent = (store: MeetingStore): boolean =>
+  !store.interrupted && isSilentSince(store, store.micHeardAt);
+
 /** The running recording. Rust owns it; this is what the page last heard. */
 export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   phase: 'idle',
@@ -32,6 +47,7 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   interrupted: false,
   error: null,
   systemHeardAt: 0,
+  micHeardAt: 0,
   finishedId: null,
   isDiscarding: false,
   shortcutError: null,
@@ -40,10 +56,13 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
     const status = await meetingBridge.status();
     set((last) => {
       const ended = last.phase !== 'idle' && status.phase === 'idle' && !status.error;
-      const isHeard = status.systemLevel > 0 || status.id !== last.id || status.phase === 'paused';
+      const isUncounted = status.id !== last.id || status.phase === 'paused';
+      const heardAt = (level: number, before: number) =>
+        level > 0 || isUncounted ? status.seconds : before;
       return {
         ...status,
-        systemHeardAt: isHeard ? status.seconds : last.systemHeardAt,
+        systemHeardAt: heardAt(status.systemLevel, last.systemHeardAt),
+        micHeardAt: heardAt(status.micLevel, last.micHeardAt),
         finishedId: ended ? last.id : last.finishedId,
       };
     });
