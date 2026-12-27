@@ -11,6 +11,7 @@ import { CalendarList } from '../../components/meetings/CalendarList';
 import { MeetingList } from '../../components/meetings/MeetingList';
 import { PollList } from '../../components/meetings/PollList';
 import { UploadSheet } from '../../components/meetings/UploadSheet';
+import { useHasProjectCalendar } from '../../components/meetings/useCalendar';
 import { SubpageScreen } from '../../components/navigation/SubpageScreen';
 import {
   discardRecording,
@@ -38,7 +39,10 @@ export default function MeetingsScreen() {
   const insets = useSafeAreaInsets();
   // A link to `/meetings/kalender` or `/meetings/termine` names its tab.
   const { tab: linkedTab } = useLocalSearchParams<{ tab?: string }>();
-  const [tab, setTab] = useState(linkedTab ?? 'Aufnahmen');
+  const [chosen, setTab] = useState(linkedTab ?? 'Aufnahmen');
+  // Same gate as a project's calendar; a link there lands on the default tab.
+  const hasCalendar = useHasProjectCalendar(false);
+  const tab = chosen === 'Kalender' && !hasCalendar ? 'Aufnahmen' : chosen;
   const [term, setTerm] = useState('');
   const isMeetings = tab === 'Aufnahmen';
   const queryClient = useQueryClient();
@@ -73,7 +77,7 @@ export default function MeetingsScreen() {
 
   const tabs = (
     <SegmentedControl
-      options={TABS}
+      options={hasCalendar ? TABS : TABS.filter((t) => t.value !== 'Kalender')}
       value={tab}
       onChange={handleTab}
       accessibilityLabel="Bereich"
