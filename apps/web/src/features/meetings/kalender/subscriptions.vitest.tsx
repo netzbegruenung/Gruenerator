@@ -41,6 +41,7 @@ const entry = (title: string, calendarId: string): CalendarEntry => ({
   start: '2027-01-12T17:00:00.000Z',
   end: '2027-01-12T18:00:00.000Z',
   path: null,
+  editable: false,
   calendarId,
 });
 

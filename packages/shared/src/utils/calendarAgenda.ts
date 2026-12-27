@@ -48,12 +48,12 @@ const BERLIN = new Intl.DateTimeFormat('en-GB', {
 });
 
 function berlin(instant: string | Date): { day: string; time: string } {
-  const parts = Object.fromEntries(
-    BERLIN.formatToParts(new Date(instant)).map(({ type, value }) => [type, value])
-  );
+  const parts = BERLIN.formatToParts(new Date(instant));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((found) => found.type === type)?.value ?? '';
   return {
-    day: `${parts.year}-${parts.month}-${parts.day}`,
-    time: `${parts.hour}:${parts.minute}`,
+    day: `${part('year')}-${part('month')}-${part('day')}`,
+    time: `${part('hour')}:${part('minute')}`,
   };
 }
 

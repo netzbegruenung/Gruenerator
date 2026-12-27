@@ -26,6 +26,7 @@ const entry = (day: number, over: Partial<CalendarEntry> = {}): CalendarEntry =>
   start: `2099-01-${day}T17:00:00.000Z`,
   end: `2099-01-${day}T19:00:00.000Z`,
   path: `/termine/t${day}`,
+  calendarId: null,
   editable: false,
   ...over,
 });

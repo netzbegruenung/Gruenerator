@@ -4,7 +4,7 @@ import { assignColors, CALENDAR_COLORS, KIND_COLORS, type CalendarColor } from '
 
 const ids = (count: number) => Array.from({ length: count }, (_, index) => `p${index}`);
 const none = new Set<string>();
-const fixed = new Set<CalendarColor>(Object.values(KIND_COLORS));
+const fixed = new Set<CalendarColor | null>(Object.values(KIND_COLORS));
 /** What the automatic assignment has to give away. */
 const POOL = CALENDAR_COLORS.filter((color) => !fixed.has(color));
 

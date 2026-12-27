@@ -17,6 +17,8 @@ const timed = (id: string, start: string, end: string): CalendarEntry => ({
   start,
   end,
   path: null,
+  calendarId: null,
+  editable: false,
 });
 /** `end` is the first day after the entry. */
 const allDay = (id: string, start: string, end: string): CalendarEntry => ({

@@ -1,7 +1,7 @@
 import { type CalendarEntry } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { calendarToIcs } from './ics.js';
+import { calendarToIcs, type IcsEntry } from './ics.js';
 
 const now = new Date('2027-01-01T08:00:00Z');
 const entry = (over: Partial<CalendarEntry>): CalendarEntry => ({
@@ -16,7 +16,7 @@ const entry = (over: Partial<CalendarEntry>): CalendarEntry => ({
   editable: false,
   ...over,
 });
-const write = (...entries: CalendarEntry[]) =>
+const write = (...entries: IcsEntry[]) =>
   calendarToIcs({ name: 'Mein Kalender', entries, origin: 'https://gruenerator.eu' }, now);
 
 describe('calendarToIcs', () => {

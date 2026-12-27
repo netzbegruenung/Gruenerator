@@ -25,7 +25,7 @@ const server = setupServer();
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: API, authMode: 'cookie' }));
-  server.listen({ onUnhandledRequest: 'error' });
+  server.listen({ onUnhandledFrame: 'error' });
 });
 afterEach(() => server.resetHandlers());
 afterAll(() => server.close());

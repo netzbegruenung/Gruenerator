@@ -33,6 +33,7 @@ const entry = (over: Partial<CalendarEntry> & Pick<CalendarEntry, 'source' | 'ti
   end: '2027-01-12T18:00:00.000Z',
   path: null,
   calendarId: null,
+  editable: false,
   ...over,
 });
 

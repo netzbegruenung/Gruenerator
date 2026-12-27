@@ -59,7 +59,7 @@ export function CalendarList({
         ) : // With a source missing, nobody can say that there is nothing.
         notices.length === 0 ? (
           <Text style={message}>Keine Termine in den nächsten sechs Wochen.</Text>
-        ) : null
+        ) : undefined
       }
     />
   );

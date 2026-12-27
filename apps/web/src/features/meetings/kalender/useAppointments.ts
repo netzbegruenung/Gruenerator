@@ -50,11 +50,13 @@ export function useSaveAppointment(onChanged: (change: EventChange) => void) {
       input: { id: null; body: CalendarEventCreate } | { id: string; body: CalendarEventUpdate }
     ) => {
       const events = getContractsClient().calendar.events;
-      const res =
-        input.id === null
-          ? await events.create({ body: input.body })
-          : await events.update({ params: { eventId: input.id }, body: input.body });
-      if (res.status !== 200 && res.status !== 201) throw failure(res);
+      if (input.id === null) {
+        const res = await events.create({ body: input.body });
+        if (res.status !== 201) throw failure(res);
+        return res.body;
+      }
+      const res = await events.update({ params: { eventId: input.id }, body: input.body });
+      if (res.status !== 200) throw failure(res);
       return res.body;
     },
     onSuccess: (saved) => {
