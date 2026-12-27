@@ -87,7 +87,7 @@ export default function EarlyAccessTab() {
 
   return (
     <div className="flex flex-col gap-md">
-      <AdminStatGrid>
+      <AdminStatGrid className="grid-cols-1 sm:grid-cols-3">
         <AdminStat label="Personen" value={people.length} />
         <AdminStat
           label="Offene Anfragen"
@@ -96,7 +96,7 @@ export default function EarlyAccessTab() {
         />
         <AdminStat label="Freischaltungen" value={data.length - open.length} />
       </AdminStatGrid>
-      <AdminStatGrid>
+      <AdminStatGrid className="grid-cols-2 xl:grid-cols-4">
         {earlyAccessFeatureSchema.options.map((feature) => (
           <AdminStat
             key={feature}
