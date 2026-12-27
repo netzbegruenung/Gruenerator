@@ -49,6 +49,7 @@ import { ElicitationCard } from '../tool-ui/ElicitationCard';
 import { GrueneratorToolFallback } from '../tool-ui/GrueneratorToolUIs';
 
 import { useChatDensity, useChatMessageActions } from './chatDensityContext';
+import { MemoryUpdatedNotice } from './MemoryUpdatedNotice';
 
 import type { ChatMessageMetadata } from '../../types/messageMetadata';
 
@@ -467,6 +468,13 @@ export const AssistantMessage = memo(function AssistantMessage() {
             <p className="mt-1 text-xs text-foreground-muted">
               Rezept: {recipesUsed.map((r) => r.title).join(' · ')}
             </p>
+          )}
+
+          {!isStreaming && (
+            <MemoryUpdatedNotice
+              persisted={custom?.memoryUpdated === true}
+              messageId={custom?.persistedMessageId ?? null}
+            />
           )}
         </div>
       </MessagePrimitive.Root>
