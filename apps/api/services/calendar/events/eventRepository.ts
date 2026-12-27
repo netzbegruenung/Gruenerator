@@ -11,7 +11,7 @@ import {
   type CalendarEventUpdate,
   type CalendarEventWhenInput,
 } from '@gruenerator/contracts';
-import { buildGroupSlug } from '@gruenerator/shared/utils';
+import { appointmentPath, buildGroupSlug } from '@gruenerator/shared/utils';
 
 import { type CalendarEventRow } from '../../../database/schema/calendarEvents.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
@@ -276,7 +276,7 @@ function entryOf(row: Row, editable: boolean): CalendarEntry {
     ...(row.first_day !== null
       ? { allDay: true, start: row.first_day, end: shiftDay(row.last_day!, 1) }
       : { allDay: false, start: row.starts_at!.toISOString(), end: row.ends_at!.toISOString() }),
-    path: `/meetings/kalender/${project ?? 'mein'}?termin=${row.id}`,
+    path: appointmentPath(project, row.id),
     calendarId: row.project_id ? null : row.calendar_id,
     editable,
   };

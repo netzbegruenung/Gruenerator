@@ -14,7 +14,7 @@ const repo = vi.hoisted(() => ({
   deleteFeed: vi.fn(),
   getProjectName: vi.fn(),
 }));
-const project = vi.hoisted(() => ({ isInProject: vi.fn(), loadProjectCalendarView: vi.fn() }));
+const project = vi.hoisted(() => ({ isActiveMember: vi.fn(), loadProjectCalendarView: vi.fn() }));
 const resolveGroupId = vi.hoisted(() => vi.fn());
 const readEventDetails = vi.hoisted(() => vi.fn());
 const loadCalendarView = vi.hoisted(() => vi.fn());
@@ -24,6 +24,7 @@ vi.mock('../../services/calendar/ics/feedRepository.js', () => repo);
 vi.mock('../../services/calendar/events/eventRepository.js', () => ({ readEventDetails }));
 vi.mock('../../services/calendar/calendarView.js', () => ({ loadCalendarView }));
 vi.mock('../../services/calendar/projectCalendarView.js', () => project);
+vi.mock('../../services/calendar/events/eventAccess.js', () => project);
 vi.mock('../../services/groups/resolveGroupId.js', () => ({ resolveGroupId }));
 vi.mock('../../config/env.js', () => ({
   env: { BASE_URL: 'https://gruenerator.eu/', SESSION_SECRET: 'test' },
@@ -85,7 +86,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   readEventDetails.mockResolvedValue(new Map());
   repo.findFeedByHash.mockResolvedValue(feed());
-  project.isInProject.mockResolvedValue(true);
+  project.isActiveMember.mockResolvedValue(true);
   project.loadProjectCalendarView.mockResolvedValue(view());
   resolveGroupId.mockImplementation(async (ref: string) => (ref === 'weg' ? null : 'g1'));
   loadCalendarView.mockResolvedValue(view());
@@ -229,7 +230,7 @@ describe('managing the link', () => {
   it('takes a project by slug and only from its members', async () => {
     expect(await createFeed('u1', 'fraktion-Ab3xK9', ['poll'])).toHaveProperty('url');
     expect(repo.upsertFeed.mock.calls[0][0]).toEqual({ userId: 'u1', groupId: 'g1' });
-    project.isInProject.mockResolvedValue(false);
+    project.isActiveMember.mockResolvedValue(false);
     expect(await createFeed('u1', 'g1', ['poll'])).toMatchObject({ status: 404 });
     expect(repo.upsertFeed).toHaveBeenCalledOnce();
   });

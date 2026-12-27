@@ -9,11 +9,9 @@ import {
   type CalendarView,
 } from '@gruenerator/contracts';
 
-import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { berlinInstant } from '../briefing/time.js';
 import { loadProjectTaskBoard } from '../groups/projectTaskBoard.js';
-import { activeProjectsSql } from '../meetings/meetingAccess.js';
 import { listProjectMeetingsBetween } from '../meetings/meetingRepository.js';
 import { listProjectDecidedPolls } from '../schedulePolls/pollRepository.js';
 
@@ -26,17 +24,10 @@ import {
   SOURCE_TIMEOUT_MS,
   sourceAttempts,
 } from './calendarView.js';
+import { isActiveMember } from './events/eventAccess.js';
 import { listEventEntries } from './events/eventRepository.js';
 
 const log = createLogger('projectCalendar');
-
-export async function isInProject(userId: string, groupId: string): Promise<boolean> {
-  const rows = await getPostgresInstance().query(
-    `SELECT 1 FROM (${activeProjectsSql('$1')}) mine WHERE mine.group_id = $2`,
-    [userId, groupId]
-  );
-  return rows.length > 0;
-}
 
 async function cardEntries(
   userId: string,
@@ -72,7 +63,7 @@ export async function loadProjectCalendarView({
   /** Appointments at most; without it what a page shows. */
   maxEvents?: number;
 }): Promise<CalendarView | null> {
-  if (!(await isInProject(userId, groupId))) return null;
+  if (!(await isActiveMember(userId, groupId))) return null;
 
   const { attempt, failed } = sourceAttempts({ groupId }, log);
 

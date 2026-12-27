@@ -20,8 +20,9 @@ import { berlinDay, shiftDay } from '../../briefing/time.js';
 import { resolveGroupId } from '../../groups/resolveGroupId.js';
 import { profileMayUseMeetings } from '../../meetings/adminOnlyGate.js';
 import { loadCalendarView } from '../calendarView.js';
+import { isActiveMember } from '../events/eventAccess.js';
 import { readEventDetails } from '../events/eventRepository.js';
-import { isInProject, loadProjectCalendarView } from '../projectCalendarView.js';
+import { loadProjectCalendarView } from '../projectCalendarView.js';
 
 import {
   deleteFeed,
@@ -122,7 +123,7 @@ export async function createFeed(
 ): Promise<CalendarFeed | typeof NOT_FOUND> {
   const groupId = await groupIdOf(calendar);
   if (groupId === undefined) return NOT_FOUND;
-  if (groupId !== null && !(await isInProject(userId, groupId))) return NOT_FOUND;
+  if (groupId !== null && !(await isActiveMember(userId, groupId))) return NOT_FOUND;
   const token = randomBytes(32).toString('base64url');
   const chosen = calendarFeedSourceSchema.options.filter((source) => sources.includes(source));
   await upsertFeed(

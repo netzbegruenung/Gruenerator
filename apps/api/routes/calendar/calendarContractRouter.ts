@@ -5,6 +5,7 @@
 import { CALENDAR_MAX_DAYS, calendarContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { daysBetween } from '../../services/briefing/time.js';
 import { loadCalendarView } from '../../services/calendar/calendarView.js';
 import {
   buildCalendarFile,
@@ -42,9 +43,7 @@ const NOT_FOUND = { status: 404 as const, body: { error: 'Kalender nicht gefunde
 
 /** A year holds more appointments than the limit of a page is made for. */
 const eventLimit = ({ from, to }: { from: string; to: string }) =>
-  (Date.parse(to) - Date.parse(from)) / 86_400_000 > CALENDAR_MAX_DAYS
-    ? { maxEvents: CALENDAR_FEED_MAX_EVENTS }
-    : {};
+  daysBetween(from, to) > CALENDAR_MAX_DAYS ? { maxEvents: CALENDAR_FEED_MAX_EVENTS } : {};
 
 export const calendarContractRouter = s.router(calendarContract, {
   events: calendarEventHandlers,
