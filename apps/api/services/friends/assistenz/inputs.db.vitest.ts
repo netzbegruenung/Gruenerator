@@ -295,7 +295,8 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
       'google-calendar',
       't',
       NOW.toISOString(),
-      '2027-01-08T23:00:00.000Z'
+      '2027-01-08T23:00:00.000Z',
+      { eventsOnly: false }
     );
   });
 

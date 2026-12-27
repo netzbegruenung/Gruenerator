@@ -155,6 +155,7 @@ export async function runDeepAgentTurn(params: {
       budget,
       ...(notebookScope ? { notebookScope } : {}),
       userId,
+      ...(state.privateContent && { hideContent: true }),
       progress: {
         onPlan: (steps) => sse.send('research_log_update', { id: logId, plan: toLogSteps(steps) }),
         onStep: (step) => sse.send('research_log_update', { id: logId, steps: toLogSteps([step]) }),

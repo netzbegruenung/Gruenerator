@@ -80,50 +80,50 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
   });
 
   it('ersetzt die Auswahl, lässt Freigeschaltetes aber stehen', async () => {
-    await replaceEarlyAccessRequests(person, ['terminumfragen', 'meetings']);
-    await setEarlyAccessGranted(person, 'terminumfragen', true, admin);
+    await replaceEarlyAccessRequests(person, ['kalender', 'meetings']);
+    await setEarlyAccessGranted(person, 'kalender', true, admin);
     const changed = await replaceEarlyAccessRequests(person, ['studio-ki-schnitt']);
     expect(changed.sort(byFeature)).toEqual([
+      { feature: 'kalender', status: 'granted' },
       { feature: 'studio-ki-schnitt', status: 'requested' },
-      { feature: 'terminumfragen', status: 'granted' },
     ]);
     expect(await replaceEarlyAccessRequests(person, [])).toEqual([
-      { feature: 'terminumfragen', status: 'granted' },
+      { feature: 'kalender', status: 'granted' },
     ]);
   });
 
   it('schreibt der Person beim Freischalten genau einmal', async () => {
-    await replaceEarlyAccessRequests(person, ['terminumfragen']);
-    expect(await setEarlyAccessGranted(person, 'terminumfragen', true, admin)).toBe(true);
-    expect(await setEarlyAccessGranted(person, 'terminumfragen', true, admin)).toBe(true);
+    await replaceEarlyAccessRequests(person, ['kalender']);
+    expect(await setEarlyAccessGranted(person, 'kalender', true, admin)).toBe(true);
+    expect(await setEarlyAccessGranted(person, 'kalender', true, admin)).toBe(true);
     expect(createNotification).toHaveBeenCalledOnce();
     expect(createNotification.mock.calls[0][0]).toMatchObject({
       userId: person,
       type: 'early_access_granted',
-      actionUrl: '/meetings/termine',
+      actionUrl: '/meetings/kalender',
     });
   });
 
   it('gibt Zugang nur für das Freigeschaltete, Admins immer', async () => {
-    await replaceEarlyAccessRequests(person, ['terminumfragen', 'meetings']);
-    expect(await hasEarlyAccess(person, 'terminumfragen')).toBe(false);
-    await setEarlyAccessGranted(person, 'terminumfragen', true, admin);
-    expect(await hasEarlyAccess(person, 'terminumfragen')).toBe(true);
+    await replaceEarlyAccessRequests(person, ['kalender', 'meetings']);
+    expect(await hasEarlyAccess(person, 'kalender')).toBe(false);
+    await setEarlyAccessGranted(person, 'kalender', true, admin);
+    expect(await hasEarlyAccess(person, 'kalender')).toBe(true);
     expect(await hasEarlyAccess(person, 'meetings')).toBe(false);
     expect(await hasEarlyAccess(admin, 'meetings')).toBe(true);
-    await setEarlyAccessGranted(person, 'terminumfragen', false, admin);
-    expect(await hasEarlyAccess(person, 'terminumfragen')).toBe(false);
+    await setEarlyAccessGranted(person, 'kalender', false, admin);
+    expect(await hasEarlyAccess(person, 'kalender')).toBe(false);
   });
 
   it('kennt ohne Anfrage nichts zum Freischalten und listet Offenes zuerst', async () => {
     expect(await setEarlyAccessGranted(person, 'meetings', true, admin)).toBe(false);
     expect(createNotification).not.toHaveBeenCalled();
-    await replaceEarlyAccessRequests(person, ['terminumfragen', 'meetings']);
-    await setEarlyAccessGranted(person, 'terminumfragen', true, admin);
+    await replaceEarlyAccessRequests(person, ['kalender', 'meetings']);
+    await setEarlyAccessGranted(person, 'kalender', true, admin);
     const all = await listAllEarlyAccess();
     expect(all.map(({ feature, status }) => [feature, status])).toEqual([
       ['meetings', 'requested'],
-      ['terminumfragen', 'granted'],
+      ['kalender', 'granted'],
     ]);
     expect(all[0]).toMatchObject({ userId: person, name: 'Eva', email: 'eva@example.org' });
     expect(await listOwnEarlyAccess(admin)).toEqual([]);

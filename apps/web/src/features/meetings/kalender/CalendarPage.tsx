@@ -1,0 +1,394 @@
+import {
+  type CalendarEntry,
+  type CalendarEvent,
+  type CalendarSubscription,
+  type CalendarView,
+  type OwnCalendar,
+} from '@gruenerator/contracts';
+import {
+  FloatingEditorHeader,
+  FloatingPill,
+  PillButton,
+  PillTitle,
+} from '@gruenerator/shared/components/EditorChrome';
+import { useIsBreakpoint } from '@gruenerator/shared/hooks';
+import { appointmentProjectRef, extractSlugSuffix } from '@gruenerator/shared/utils';
+import { Calendar, ConfirmDialogProvider, NewButton, toast, useConfirm } from '@gruenerator/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
+import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
+import { isEmbedded } from '../../../utils/platform';
+import { CALENDAR_PATH } from '../paths';
+import { messageOf } from '../useMeetings';
+
+import { type AddWay } from './AddCalendarDialog';
+import { calendarGroups } from './calendarGroups';
+import { CalendarPageDialogs, type PageDialog } from './CalendarPageDialogs';
+import { CalendarGroups } from './CalendarSidebar';
+import { CalendarSurface } from './CalendarSurface';
+import { type EventDraft, EventDialog, type EventPlaces } from './EventDialog';
+import { berlinWall, defaultTimes, type EventChange, type EventTimes } from './eventTimes';
+import { useCalendarProjects } from './projects';
+import { toLocalDate, useCalendarAddress } from './useCalendarAddress';
+import { useDeleteCalendar, OWN_CALENDARS_KEY, useOwnCalendars } from './useOwnCalendars';
+import { usePageCalendars } from './usePageCalendars';
+import { useRemoveSubscription } from './useSubscriptions';
+
+/** On the list it floats over the foot of a phone, where here the calendar is. */
+const NEW_BUTTON = 'max-md:static max-md:translate-x-0 max-md:shadow-none';
+
+const toDay = new Intl.DateTimeFormat('en-CA');
+
+/**
+ * „Mein Kalender“, or with a slug the calendar of that project, on the whole page, with view
+ * and date in the address.
+ */
+function CalendarPage({ slug }: { slug: string | null }) {
+  const navigate = useNavigate();
+  const projects = useCalendarProjects();
+  const [missing, setMissing] = useState<string | null>(null);
+  /** Null until an answer says which there are. */
+  const [subscriptions, setSubscriptions] = useState<CalendarView['subscriptions'] | null>(null);
+  const [dialog, setDialog] = useState<PageDialog | null>(null);
+  const [revision, setRevision] = useState(0);
+  const reload = () => setRevision((current) => current + 1);
+  const [change, setChange] = useState<EventChange | null>(null);
+  const changed = (next: EventChange) => {
+    setChange(next);
+    reload();
+  };
+  const newButton = useRef<HTMLButtonElement>(null);
+  /** The calendar is moved to an appointment opened by its address. */
+  const [goto, setGoto] = useState<string | null>(null);
+  const clicked = useRef<string | null>(null);
+  const showAppointment = useCallback((event: CalendarEvent) => {
+    if (clicked.current === event.id) return;
+    setGoto(event.allDay ? event.firstDay : berlinWall(event.startsAt).slice(0, 10));
+  }, []);
+  const queryClient = useQueryClient();
+  const confirm = useConfirm();
+  const removal = useRemoveSubscription();
+  const own = useOwnCalendars();
+  const ownCalendars = own.data ?? [];
+  const deletion = useDeleteCalendar();
+  const createButton = useRef<HTMLButtonElement>(null);
+  const create = () => setDialog({ kind: 'create' });
+  const deleteCalendar = async ({ id, name }: OwnCalendar) => {
+    const isSure = await confirm({
+      title: `„${name}“ löschen?`,
+      description: 'Die Termine darin wandern nach „Termine“.',
+      confirmLabel: 'Löschen',
+    });
+    if (!isSure) return;
+    deletion.mutate(id, {
+      onSuccess: () => {
+        // Its menu, which had the focus, goes with it.
+        createButton.current?.focus();
+        reload();
+      },
+      onError: (error) => toast.error(messageOf(error)),
+    });
+  };
+  const ownActionsOf = (id: string): MenuAction[] => {
+    const calendar = ownCalendars.find((other) => other.id === id)!;
+    return [
+      {
+        label: 'Umbenennen',
+        opensDialog: true,
+        run: () => setDialog({ kind: 'rename-own', calendar }),
+      },
+      { label: 'Löschen', opensDialog: true, run: () => void deleteCalendar(calendar) },
+    ];
+  };
+  const addButton = useRef<HTMLButtonElement>(null);
+  const add = (way: AddWay) => setDialog({ kind: 'add', way });
+  const remove = async ({ id, name }: CalendarSubscription) => {
+    const isSure = await confirm({
+      title: `„${name}“ entfernen?`,
+      description:
+        'Die Termine dieses Kalenders verschwinden hier. Beim ursprünglichen Dienst bleibt alles erhalten.',
+      confirmLabel: 'Entfernen',
+    });
+    if (!isSure) return;
+    removal.mutate(id, {
+      onSuccess: () => {
+        // Its menu, which had the focus, goes with it.
+        addButton.current?.focus();
+        setSubscriptions((current) => current?.filter((other) => other.id !== id) ?? null);
+        reload();
+      },
+      onError: (error) => toast.error(messageOf(error)),
+    });
+  };
+  const actionsOf = (subscription: CalendarSubscription): MenuAction[] => [
+    {
+      label: 'Umbenennen',
+      opensDialog: true,
+      run: () => setDialog({ kind: 'rename', subscription }),
+    },
+    { label: 'Entfernen', opensDialog: true, run: () => void remove(subscription) },
+  ];
+  const exportActions: MenuAction[] = [
+    { label: 'Als Datei laden (.ics)', opensDialog: true, run: () => setDialog({ kind: 'file' }) },
+    { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
+  ];
+  /** Only what adds to a calendar. */
+  const newActions: MenuAction[] = [
+    { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
+    { label: 'Kalender anlegen', opensDialog: true, run: create },
+    { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
+    { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
+  ];
+  const onView = useCallback(
+    (view: CalendarView) => {
+      const known = queryClient.getQueryData<OwnCalendar[]>(OWN_CALENDARS_KEY);
+      // An own calendar added elsewhere since the list was read.
+      const isNewer =
+        !!known &&
+        view.entries.some(
+          ({ source, calendarId }) =>
+            source === 'event' && calendarId && !known.some(({ id }) => id === calendarId)
+        );
+      if (isNewer) {
+        void queryClient.invalidateQueries(
+          { queryKey: OWN_CALENDARS_KEY },
+          { cancelRefetch: false }
+        );
+      }
+      // An answer that could not read any of them does not say that there are none.
+      if (view.subscriptions.length === 0 && view.unavailable.includes('subscription')) return;
+      setSubscriptions(view.subscriptions);
+    },
+    [queryClient]
+  );
+  const { project, main, calendars, unknown } = usePageCalendars({
+    slug,
+    projects,
+    own,
+    subscriptions,
+  });
+  const { initial, shown, setShown, month, setMonth, onShow, shownDay, openedId, openEvent } =
+    useCalendarAddress();
+  // Closed: the same address, opened again, has to move the calendar again.
+  if (!openedId && goto !== null) setGoto(null);
+  useEffect(() => {
+    if (!openedId) clicked.current = null;
+  }, [openedId]);
+  const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
+  const places: EventPlaces = { own: ownCalendars, projects: projects.listed };
+  /** A new appointment lies where the person is: the project of the page, else „Termine“. */
+  const newEvent = (times: EventTimes) => {
+    // On a project's page not before the project is known.
+    if (slug && !project) return;
+    const place: EventDraft['place'] = project
+      ? { kind: 'project', groupId: project.id }
+      : { kind: 'own', calendarId: null };
+    setDialog({ kind: 'event', draft: { times, place } });
+  };
+  const isDesktop = useIsBreakpoint('min', 768);
+  /** The project an appointment lies in, as its address says. */
+  const projectOf = ({ source, path }: CalendarEntry) => {
+    const ref = source === 'event' && path ? appointmentProjectRef(path) : null;
+    if (!ref) return null;
+    const suffix = extractSlugSuffix(ref) ?? ref;
+    return projects.all.find((g) => g.id === ref || g.slug_suffix === suffix)?.name ?? null;
+  };
+
+  const sidebar = ({
+    view,
+    connected,
+    gotoDate,
+  }: {
+    view: CalendarView | null;
+    connected: CalendarView['connected'];
+    gotoDate: (day: string) => void;
+  }) => {
+    const groups = calendarGroups({
+      slug,
+      calendars,
+      view,
+      connected,
+      subscriptions: subscriptions ?? [],
+      hasNoProjects: projects.query.isError && !projects.query.data,
+      colorAction: (id, name) => ({
+        label: 'Farbe ändern',
+        opensDialog: true,
+        run: () => setDialog({ kind: 'color', id, name }),
+      }),
+      actionsOf,
+      onAdd: () => add('link'),
+      addButton,
+      ownActionsOf,
+      onCreate: create,
+      createButton,
+    });
+    // On a phone there is no room beside the calendar, so only the selection stands above it.
+    return isDesktop ? (
+      <aside
+        aria-label="Kalenderauswahl"
+        // The padding keeps focus rings from being cut off where it scrolls.
+        className="-mx-1 -mt-1 flex w-62 shrink-0 flex-col gap-4 overflow-y-auto px-1 pt-1"
+      >
+        <Calendar
+          mode="single"
+          required
+          showWeekNumber
+          className="p-0 [--cell-size:--spacing(7)]"
+          selected={shown ? toLocalDate(shown.datum) : undefined}
+          month={month}
+          onMonthChange={setMonth}
+          onSelect={(day) => {
+            const datum = toDay.format(day);
+            gotoDate(datum);
+            // Within the shown range the calendar does not move and reports nothing.
+            setShown((current) => current && { ...current, datum });
+          }}
+        />
+        <CalendarGroups groups={groups} />
+      </aside>
+    ) : (
+      <CalendarGroups groups={groups} isCompact />
+    );
+  };
+
+  if (missing) {
+    return (
+      <div className="grid min-h-dvh place-content-center justify-items-center gap-4 bg-background p-6 text-center">
+        <h1 className="m-0 text-2xl">Kalender</h1>
+        <p className="m-0">{missing}</p>
+        {/* In the app the list is a native screen under this page. */}
+        {!isEmbedded() && (
+          <Link
+            to={CALENDAR_PATH}
+            className="font-bold text-primary-700 underline dark:text-primary-200"
+          >
+            Zu den Terminen
+          </Link>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-dvh flex-col bg-background px-4 pb-4 max-md:px-2 max-md:pb-2">
+      {/* As wide as the page: the header brings its own padding. */}
+      <div className="-mx-4 max-md:-mx-2">
+        <FloatingEditorHeader
+          inline
+          start={
+            <FloatingPill className="min-w-0">
+              {/* Not one step back in history: writing the address counts as a step too. */}
+              <PillButton
+                aria-label="Zurück zur Kalender-Liste"
+                onClick={() => void navigate(CALENDAR_PATH)}
+              >
+                <FiArrowLeft />
+              </PillButton>
+              <PillTitle title={title} />
+            </FloatingPill>
+          }
+          end={
+            <>
+              <FloatingPill>
+                <ActionMenu actions={exportActions}>
+                  <PillButton aria-label="Kalender teilen und exportieren">
+                    <FiMoreHorizontal />
+                  </PillButton>
+                </ActionMenu>
+              </FloatingPill>
+              {slug ? (
+                // One thing to add: no menu.
+                project && (
+                  <NewButton
+                    ref={newButton}
+                    // No caret: it opens the dialog, not a menu.
+                    className={`${NEW_BUTTON} [&>svg:last-child]:hidden`}
+                    onClick={() => newEvent(defaultTimes(shownDay()))}
+                  />
+                )
+              ) : (
+                <ActionMenu actions={newActions}>
+                  <NewButton ref={newButton} className={NEW_BUTTON} />
+                </ActionMenu>
+              )}
+            </>
+          }
+        />
+      </div>
+      <CalendarSurface
+        main={main}
+        calendars={calendars}
+        unknown={unknown}
+        onMissing={setMissing}
+        initialView={initial.view}
+        initialDate={initial.date}
+        onView={onView}
+        onShow={onShow}
+        revision={revision}
+        change={change}
+        goto={goto}
+        isEntering={dialog?.kind === 'event'}
+        {...(!slug && { projectOf })}
+        onOpenEvent={(id) => {
+          clicked.current = id;
+          openEvent(id);
+        }}
+        onSelect={newEvent}
+        sidebar={sidebar}
+      />
+      {openedId ? (
+        <EventDialog
+          key={openedId}
+          id={openedId}
+          draft={null}
+          places={places}
+          onChanged={changed}
+          onLoaded={showAppointment}
+          focusAfterWrite={newButton}
+          onClose={() => openEvent(null)}
+        />
+      ) : (
+        dialog?.kind === 'event' && (
+          <EventDialog
+            id={null}
+            draft={dialog.draft}
+            places={places}
+            onChanged={changed}
+            focusAfterWrite={newButton}
+            onClose={() => setDialog(null)}
+          />
+        )
+      )}
+      <CalendarPageDialogs
+        dialog={dialog}
+        slug={slug}
+        ownCalendars={ownCalendars}
+        onAdded={reload}
+        onRenamedSubscription={(id, name) => {
+          setSubscriptions(
+            (current) =>
+              current?.map((other) => (other.id === id ? { ...other, name } : other)) ?? null
+          );
+          reload();
+        }}
+        onClose={() => setDialog(null)}
+      />
+    </div>
+  );
+}
+
+function CalendarRoute() {
+  const { projekt = null } = useParams();
+  // Another calendar starts afresh.
+  return (
+    <ConfirmDialogProvider>
+      <CalendarPage key={projekt ?? ''} slug={projekt} />
+    </ConfirmDialogProvider>
+  );
+}
+
+export default withAuthRequired(CalendarRoute, { title: 'Kalender' });

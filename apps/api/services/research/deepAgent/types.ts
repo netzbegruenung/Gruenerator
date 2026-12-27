@@ -98,6 +98,8 @@ export interface DeepAgentRunParams {
    * Omitted means an unattributed trace, not a disabled one.
    */
   userId?: string;
+  /** The question comes from a private chat: trace without content. */
+  hideContent?: boolean;
   /**
    * Run key in `deep_research_runs`. Omitted means a fresh one per run — pass an
    * existing id to continue a research whose process died.

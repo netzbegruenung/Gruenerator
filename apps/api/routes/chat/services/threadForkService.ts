@@ -72,7 +72,7 @@ export async function forkThread(params: ForkThreadParams): Promise<ForkedThread
          INSERT INTO chat_threads
            (user_id, agent_id, title, thread_type, slug_suffix, created_via, kept_at, group_id,
             custom_system_prompt, custom_enabled_tools, role_ref,
-            notebook_collection_id, notebook_collection_ids)
+            notebook_collection_id, notebook_collection_ids, holds_private_content)
          SELECT $2::uuid, s.agent_id, $3, COALESCE(s.thread_type, 'chat'), $4, 'copy', s.kept_at,
                 CASE WHEN $5::boolean THEN (
                   SELECT g.id FROM groups g
@@ -86,7 +86,8 @@ export async function forkThread(params: ForkThreadParams): Promise<ForkedThread
                 CASE WHEN $5::boolean THEN s.custom_enabled_tools END,
                 CASE WHEN $5::boolean THEN s.role_ref END,
                 CASE WHEN $5::boolean THEN s.notebook_collection_id END,
-                CASE WHEN $5::boolean THEN s.notebook_collection_ids END
+                CASE WHEN $5::boolean THEN s.notebook_collection_ids END,
+                s.holds_private_content
            FROM source s
          RETURNING id, slug_suffix, title
        ), picked AS MATERIALIZED (

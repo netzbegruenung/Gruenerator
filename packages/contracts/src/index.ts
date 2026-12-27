@@ -56,6 +56,7 @@ export {
   publicSchedulePollsContract,
   podcastsContract,
   meetingsContract,
+  calendarContract,
   pdfEditorContract,
   videoAiContract,
   sharesContract,
@@ -160,6 +161,7 @@ export * from './schemas/schedulePolls.js';
 export * from './schemas/podcasts.js';
 export * from './schemas/meetings.js';
 export * from './schemas/meetingReview.js';
+export * from './schemas/calendar.js';
 export * from './schemas/artifactPanelMessages.js';
 export * from './schemas/videoAi.js';
 export * from './schemas/studioAssets.js';

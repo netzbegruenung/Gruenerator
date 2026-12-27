@@ -187,6 +187,27 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Löscht den ganzen Grudel (30 Tage im Papierkorb, der Link ist sofort tot) oder nur die genannten Termine. Antworten auf einzeln gelöschte Termine sind endgültig weg.',
   },
+  meeting_aufgaben_uebernehmen: {
+    title: 'Aufgaben übernehmen',
+    description: 'Legt die Aufgaben des Meetings als Karten auf dem Board an.',
+  },
+  meeting_teilen: {
+    title: 'Meeting teilen',
+    description:
+      'Die Person oder alle Mitglieder des Projekts sehen danach Zusammenfassung, Aufgaben und Transkript.',
+  },
+  termin_anlegen: {
+    title: 'Termin anlegen',
+    description: 'Legt den Termin im Kalender an.',
+  },
+  termin_bearbeiten: {
+    title: 'Termin ändern',
+    description: 'Ändert den Termin im Kalender.',
+  },
+  termin_loeschen: {
+    title: 'Termin löschen',
+    description: 'Legt den Termin in den Papierkorb; 30 Tage lang lässt er sich wiederherstellen.',
+  },
   site_neu_aufbauen: {
     title: 'Startseite neu aufbauen',
     description:
@@ -225,6 +246,15 @@ export function internalApprovalDisplay(
   return INTERNAL_APPROVAL_DISPLAY[toolName] ?? null;
 }
 
+/** Werkzeuge, deren Sätze der Server auflöst (`vorschau`). */
+const PREVIEWED_TOOLS: ReadonlySet<string> = new Set([
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
+]);
+
 const POLL_VOTE_LABELS = { ja: 'Ja', zur_not: 'Zur Not', nein: 'Nein' } as const;
 
 const pollAnswerArgsSchema = z.object({
@@ -251,6 +281,10 @@ export function approvalDetailLines(
   args: Record<string, unknown>,
   locale: 'de-DE' | 'de-AT' = 'de-DE'
 ): string[] {
+  if (PREVIEWED_TOOLS.has(toolName)) {
+    const lines = z.array(z.string()).safeParse(args.vorschau);
+    return lines.success ? lines.data : [];
+  }
   if (toolName !== 'terminumfrage_antworten') return [];
   const parsed = pollAnswerArgsSchema.safeParse(args);
   if (!parsed.success) return [];

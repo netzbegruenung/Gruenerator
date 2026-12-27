@@ -492,6 +492,8 @@ const TOOLS = [
       id: 'tool-meetings',
       subtitle: 'Meetings aufnehmen, Termine finden und Reisekosten abrechnen',
       keywords: [
+        'kalender',
+        'termine',
         'meeting',
         'sitzung',
         'aufnahme',
@@ -502,6 +504,17 @@ const TOOLS = [
         'fahrtkosten',
         'abrechnung',
       ],
+    },
+  },
+  {
+    id: 'kalender',
+    title: 'Kalender',
+    path: '/meetings/kalender',
+    icon: { navigation: 'meetings' },
+    search: {
+      id: 'tool-kalender',
+      subtitle: 'Termine, Fristen und Aufgaben auf einen Blick',
+      keywords: ['kalender', 'termin', 'termine', 'frist', 'ics', 'abonnieren'],
     },
   },
   {
@@ -750,6 +763,7 @@ const SEARCH_ORDER = [
   'tool-scanner',
   'tool-transkription',
   'tool-meetings',
+  'tool-kalender',
   'tool-terminumfragen',
   'tool-voice',
   'tool-zeichenzaehler',

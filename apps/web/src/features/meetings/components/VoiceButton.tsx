@@ -6,6 +6,7 @@ import { speakerName } from '../people';
 
 import { plainButton, primaryButton } from './buttons';
 import { ClipButton } from './ClipButton';
+import { textField } from './fields';
 
 const QUOTE_CHARS = 200;
 const QUOTE_SECONDS = 15;
@@ -85,7 +86,7 @@ function NameForm({
           maxLength={80}
           value={name}
           onChange={(event) => onName(event.target.value)}
-          className="h-12 w-full rounded-control border border-solid border-grey-400 bg-background px-3 font-[inherit] text-base text-foreground dark:border-grey-600"
+          className={textField}
         />
       </div>
       <div className="flex items-center justify-between gap-2">

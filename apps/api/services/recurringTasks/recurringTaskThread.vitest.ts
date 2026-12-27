@@ -77,6 +77,13 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe('appendToTaskThread — private Inhalte', () => {
+  it('markiert den Chat, bevor die erste Nachricht steht', async () => {
+    await appendToTaskThread(TASK, null, { id: 'th', archived: false }, 'Ergebnis', true);
+    expect(h.events.slice(0, 2)).toEqual(['UPDATE chat_threads', 'user']);
+  });
+});
+
 describe('loadTaskConversation', () => {
   it('reads the reply between two runs as feedback, the old instruction only as a date', async () => {
     h.rows = [...RUN_ROWS, row('user', 'Lass Sport ab jetzt weg.')];
