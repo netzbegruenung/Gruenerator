@@ -75,7 +75,7 @@ export interface MeetingWorkerDeps {
   /** false: the upload is gone, trying again is pointless. */
   keepAudio: (id: string, uploadId: string) => Promise<boolean>;
   /** null: the audio is gone. */
-  transcribe: (id: string) => Promise<TranscriptionResult | null>;
+  transcribe: (id: string, userId: string) => Promise<TranscriptionResult | null>;
   nameVoices: (diarizedText: string) => Promise<Record<string, string>>;
   analyse: (transcript: MeetingSegment[]) => Promise<MeetingReading>;
   deleteUpload: (uploadId: string) => Promise<void>;
@@ -125,7 +125,7 @@ async function transcribeStep(
       return null;
     }
   }
-  const heard = await deps.transcribe(row.id);
+  const heard = await deps.transcribe(row.id, row.user_id);
   if (!heard) throw new FinalError(STEP_FAILED.transcription);
   const { voices, transcript } = toMeetingTranscript(heard);
   if (transcript.length === 0) throw new FinalError(NOTHING_HEARD);
