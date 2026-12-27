@@ -25,7 +25,11 @@ import {
 } from '../../routes/chat/services/threadTrashService.js';
 import { CalendarError } from '../calendar/events/calendarError.js';
 import { trashedEventRights } from '../calendar/events/eventAccess.js';
-import { CALENDAR_EVENT_TRASH, removeEvent } from '../calendar/events/eventRepository.js';
+import {
+  CALENDAR_EVENT_TRASH,
+  noteRestored,
+  removeEvent,
+} from '../calendar/events/eventRepository.js';
 import {
   getTrashedCollaborativeDocument,
   listExpiredCollaborativeDocuments,
@@ -600,9 +604,10 @@ const calendarEventRows = ownedRowHandler<Titled>({
   restore: async (userId, id) => {
     const rights = await trashedEventRights(userId, id);
     if (!rights) return 'not_found';
-    return rights.mayDelete
-      ? restoreOwnedRow(CALENDAR_EVENT_TRASH, rights.authorId, id)
-      : 'forbidden';
+    if (!rights.mayDelete) return 'forbidden';
+    const result = await restoreOwnedRow(CALENDAR_EVENT_TRASH, rights.authorId, id);
+    if (result === 'ok') await noteRestored(userId, id);
+    return result;
   },
   trash: async (userId, id) => {
     try {

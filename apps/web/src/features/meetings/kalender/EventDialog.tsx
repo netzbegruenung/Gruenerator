@@ -1,6 +1,7 @@
 import {
   type CalendarEvent,
   type CalendarEventPlace,
+  type CalendarReminder,
   CALENDAR_EVENT_TITLE_MAX,
   CALENDAR_EVENT_LOCATION_MAX,
   CALENDAR_EVENT_DESCRIPTION_MAX,
@@ -27,6 +28,7 @@ import {
   whenOf,
 } from './eventTimes';
 import { when } from './ExternalEntryDialog';
+import { OwnReminder, ReminderSelect, useCalendarSettings } from './Reminders';
 import { useAppointment, useRemoveAppointment, useSaveAppointment } from './useAppointments';
 
 /** The calendars an appointment can lie in. */
@@ -67,6 +69,8 @@ interface Fields {
   /** `placeValue` */
   place: string;
   times: EventTimes;
+  /** Undefined: left to the default, which for a new one the server knows. */
+  reminder?: CalendarReminder | null;
 }
 
 const fieldsOf = (event: CalendarEvent): Fields => ({
@@ -75,6 +79,7 @@ const fieldsOf = (event: CalendarEvent): Fields => ({
   description: event.description ?? '',
   place: placeValue(event.place),
   times: timesOfEvent(event),
+  reminder: event.reminder,
 });
 
 const newFields = ({ times, place }: EventDraft): Fields => ({
@@ -97,6 +102,7 @@ function changes(before: Fields, after: Fields) {
     ...(JSON.stringify(whenOf(after.times)) !== JSON.stringify(whenOf(before.times)) && {
       when: whenOf(after.times),
     }),
+    ...(after.reminder !== before.reminder && { reminder: after.reminder }),
   };
 }
 
@@ -227,6 +233,7 @@ function EventForm({
   const [fields, setFields] = useState(initial);
   /** The last complete start, from which the length is kept. */
   const lastStart = useRef(stamp(initial.times.startDay, initial.times.startTime));
+  const settings = useCalendarSettings();
   const save = useSaveAppointment(onChanged);
   const removal = useRemoveAppointment(onChanged);
   const isBusy = save.isPending || removal.isPending;
@@ -250,6 +257,13 @@ function EventForm({
   const isBackwards = isComplete(times) && endsBeforeStart(times);
   const isReady = !!fields.title.trim() && isComplete(times) && !isBackwards;
   const error = save.error ?? removal.error;
+  const isInProject = placeOf(fields.place).kind === 'project';
+  const reminder =
+    fields.reminder !== undefined
+      ? fields.reminder
+      : isInProject
+        ? null
+        : settings.data?.defaultReminder;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -264,6 +278,7 @@ function EventForm({
             description: text(fields.description),
             place: placeOf(fields.place),
             when: whenOf(times),
+            ...(fields.reminder !== undefined && { reminder: fields.reminder }),
           },
         },
         { onSuccess: onSaved }
@@ -322,6 +337,12 @@ function EventForm({
         </div>
       )}
       <PlaceSelect value={fields.place} places={places} onChange={(place) => set({ place })} />
+      <ReminderSelect
+        value={reminder}
+        allDay={times.allDay}
+        {...(isInProject && { hint: 'Nur du wirst erinnert.' })}
+        onChange={(chosen) => set({ reminder: chosen })}
+      />
       <label className="flex flex-col gap-1">
         Ort
         <input
@@ -375,6 +396,7 @@ function EventDetails({ event, places }: { event: CalendarEvent; places: EventPl
       {event.description && (
         <p className="m-0 break-words whitespace-pre-wrap">{event.description}</p>
       )}
+      <OwnReminder event={event} />
     </div>
   );
 }
