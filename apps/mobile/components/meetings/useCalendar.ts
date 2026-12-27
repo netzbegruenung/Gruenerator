@@ -3,8 +3,8 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { useUserGroups } from '@gruenerator/shared/groups';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import { addDays, berlinDay } from '@gruenerator/shared/utils';
-import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { addDays, berlinDay, upcomingEntries } from '@gruenerator/shared/utils';
+import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
@@ -24,6 +24,78 @@ export function useHasProjectCalendar(isSystem: boolean): boolean {
   return isAdmin && !isSystem;
 }
 
+/** One range of the own calendar (`null`) or of a project; null: there is no such project. */
+const feedQuery = (feed: string | null, query: { from: string; to: string }) => ({
+  // Only `['monitor', …]` is written to the device (`monitorCache`), so this is not.
+  queryKey: ['calendar', feed, query.from, query.to],
+  queryFn: async () => {
+    const { calendar } = getContractsClient();
+    const res =
+      feed === null
+        ? await calendar.get({ query })
+        : await calendar.project({ params: { groupId: feed }, query });
+    // Unknown and foreign projects answer alike; asking again changes nothing.
+    if (res.status === 404 && feed !== null) return null;
+    if (res.status !== 200) throw new Error('Der Kalender konnte nicht geladen werden');
+    return res.body;
+  },
+});
+
+/** What is missing in these answers. */
+const missing = (results: UseQueryResult<CalendarView | null>[]) => [
+  ...new Set([
+    ...(results.some((r) => r.data === null) ? [PROJECT_NOT_FOUND] : []),
+    ...(results.some((r) => r.isError) ? ['Der Kalender konnte nicht geladen werden.'] : []),
+    ...results.flatMap((r) =>
+      (r.data?.unavailable ?? []).map((source) => sourceText(source).unavailable)
+    ),
+  ]),
+];
+
+/** The time of the last load: coming back to the app loads again, and the day moves on. */
+function useNow(refetch: () => Promise<unknown>) {
+  // Kept, because unchanged data renders nothing: the day has to move on by itself.
+  const [now, setNow] = useState(() => new Date());
+  const reload = useCallback(() => {
+    setNow(new Date());
+    return refetch();
+  }, [refetch]);
+  const { refreshing, handleRefresh } = useReload(reload);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void reload();
+    });
+    return () => subscription.remove();
+  }, [reload]);
+  return { now, refreshing, handleRefresh };
+}
+
+const dateLocaleOf = (locale: string | undefined) =>
+  locale === 'de-AT' ? ('de-AT' as const) : ('de-DE' as const);
+
+/** What is still to come in a project's calendar, within six weeks. */
+export function useUpcomingEntries(groupId: string) {
+  const { locale } = useAuth();
+  const queryClient = useQueryClient();
+  const { now } = useNow(
+    useCallback(
+      () => queryClient.refetchQueries({ queryKey: ['calendar', groupId], type: 'active' }),
+      [queryClient, groupId]
+    )
+  );
+  const today = berlinDay(now);
+  const result = useQuery(
+    feedQuery(groupId, { from: today, to: addDays(today, CALENDAR_MAX_DAYS) })
+  );
+  return {
+    entries: upcomingEntries(result.data?.entries ?? [], now),
+    today,
+    notices: missing([result]),
+    isPending: result.isPending,
+    dateLocale: dateLocaleOf(locale),
+  };
+}
+
 /**
  * The month of the chosen day in the own calendar, or with `groupId` (slug or uuid) in the one
  * of a project; in the current month also six weeks ahead. `notices` names what is missing:
@@ -31,8 +103,17 @@ export function useHasProjectCalendar(isSystem: boolean): boolean {
  */
 export function useCalendar(groupId: string | null) {
   const { locale } = useAuth();
-  // Kept, because unchanged data renders nothing: the day has to move on by itself.
-  const [now, setNow] = useState(() => new Date());
+  const queryClient = useQueryClient();
+  const { now, refreshing, handleRefresh } = useNow(
+    useCallback(() => {
+      if (groupId !== null) {
+        return queryClient.refetchQueries({ queryKey: ['calendar', groupId], type: 'active' });
+      }
+      // The own calendar's page also shows projects and names the own calendars.
+      void queryClient.refetchQueries({ queryKey: ['own-calendars'], type: 'active' });
+      return queryClient.refetchQueries({ queryKey: ['calendar'], type: 'active' });
+    }, [queryClient, groupId])
+  );
   const today = berlinDay(now);
   // Without a choice the selected day is today, and moves with it.
   const [chosen, setChosen] = useState<string | null>(null);
@@ -45,7 +126,6 @@ export function useCalendar(groupId: string | null) {
     month === monthOf(today)
       ? [grid, { from: today, to: addDays(today, CALENDAR_MAX_DAYS) }]
       : [grid];
-  // Only `['monitor', …]` is written to the device (`monitorCache`), so this is not.
   // Which calendars are on screen is chosen for the own calendar only; a project has one.
   const isOwn = groupId === null;
   const hidden = useCalendarChoiceStore((s) => s.hidden);
@@ -68,24 +148,8 @@ export function useCalendar(groupId: string | null) {
     : [];
   const tickedProjects = projects.filter((project) => ticked.includes(project.id));
   const feeds = [groupId, ...tickedProjects.map((project) => project.id)];
-  // Only `['monitor', …]` is written to the device (`monitorCache`), so this is not.
   const answers = useQueries({
-    queries: feeds.flatMap((feed) =>
-      ranges.map((query) => ({
-        queryKey: ['calendar', feed, query.from, query.to],
-        queryFn: async () => {
-          const { calendar } = getContractsClient();
-          const res =
-            feed === null
-              ? await calendar.get({ query })
-              : await calendar.project({ params: { groupId: feed }, query });
-          // Unknown and foreign projects answer alike; asking again changes nothing.
-          if (res.status === 404 && feed !== null) return null;
-          if (res.status !== 200) throw new Error('Der Kalender konnte nicht geladen werden');
-          return res.body;
-        },
-      }))
-    ),
+    queries: feeds.flatMap((feed) => ranges.map((range) => feedQuery(feed, range))),
   });
   const answersOf = (index: number) =>
     answers.slice(index * ranges.length, (index + 1) * ranges.length);
@@ -109,35 +173,10 @@ export function useCalendar(groupId: string | null) {
   });
   /** What is missing of one feed, said with the project's name if it is one. */
   const noticesOf = (index: number, project: string | null) => {
-    const results = answersOf(index);
-    const texts = [
-      ...(results.some((r) => r.data === null) ? [PROJECT_NOT_FOUND] : []),
-      ...(results.some((r) => r.isError) ? ['Der Kalender konnte nicht geladen werden.'] : []),
-      ...results.flatMap((r) =>
-        (r.data?.unavailable ?? []).map((source) => sourceText(source).unavailable)
-      ),
-    ];
+    const texts = missing(answersOf(index));
     return texts.map((text) => (project === null ? text : `${project}: ${text}`));
   };
   const isWaitingForProjects = isOwn && ticked.length > 0;
-  const queryClient = useQueryClient();
-  const reload = useCallback(() => {
-    setNow(new Date());
-    // The own calendar's page also shows projects and names the own calendars.
-    if (groupId !== null) {
-      return queryClient.refetchQueries({ queryKey: ['calendar', groupId], type: 'active' });
-    }
-    void queryClient.refetchQueries({ queryKey: ['own-calendars'], type: 'active' });
-    return queryClient.refetchQueries({ queryKey: ['calendar'], type: 'active' });
-  }, [queryClient, groupId]);
-  const { refreshing, handleRefresh } = useReload(reload);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void reload();
-    });
-    return () => subscription.remove();
-  }, [reload]);
-
   return {
     entries: shownEntries({
       entries: entriesOf(0),
@@ -170,7 +209,7 @@ export function useCalendar(groupId: string | null) {
       answers.some((r) => r.isPending) ||
       (isOwn && ownCalendars.isPending) ||
       (isWaitingForProjects && userGroups.isPending),
-    dateLocale: locale === 'de-AT' ? ('de-AT' as const) : ('de-DE' as const),
+    dateLocale: dateLocaleOf(locale),
     refreshing,
     handleRefresh,
   };
