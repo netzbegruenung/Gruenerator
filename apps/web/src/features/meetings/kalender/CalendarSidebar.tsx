@@ -93,7 +93,8 @@ export function CalendarGroups({
         role="group"
         aria-label="Kalenderauswahl"
         // Many projects scroll, so the calendar keeps its room.
-        className="flex max-h-36 shrink-0 flex-wrap items-center gap-x-4 overflow-y-auto"
+        // The padding keeps focus rings from being cut off where it scrolls.
+        className="-m-1 flex max-h-36 shrink-0 flex-wrap items-center gap-x-4 overflow-y-auto p-1"
       >
         {groups.flatMap(({ calendars }) =>
           calendars.map((calendar) => <CalendarToggle key={calendar.id} {...calendar} />)

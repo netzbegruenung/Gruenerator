@@ -18,9 +18,16 @@ import { messageOf } from '../useMeetings';
 
 import { colorValue } from './colors';
 import { EventCalendar } from './event-calendar';
-import { newTimes, type EventTimes } from './eventTimes';
+import { type EventChange, newTimes, type EventTimes } from './eventTimes';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
-import { colorVariable, type Feed, type PageCalendar, useFeedSources } from './feedSources';
+import {
+  colorVariable,
+  entriesOf,
+  type Feed,
+  type PageCalendar,
+  toEvent,
+  useFeedSources,
+} from './feedSources';
 import { listedSources, SOURCES } from './sources';
 import { useMoveAppointment } from './useAppointments';
 
@@ -36,11 +43,15 @@ const VIEW_OPTIONS_LIST = {
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIST };
 
-function eventContent(info: EventDisplayInfo) {
+type ProjectOf = (entry: CalendarEntry) => string | null;
+
+function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
   const { event, timeText, timeClass, titleClass, view, isShort } = info;
   const isList = view.type.startsWith('list');
-  const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
-  const project = event.extendedProps.project as string | null;
+  const entry = event.extendedProps.entry as CalendarEntry;
+  const { name, Icon } = SOURCES[entry.source];
+  // Also said where a project's appointment stands under one of the person's own calendars.
+  const project = (event.extendedProps.project as string | null) ?? projectOf?.(entry) ?? null;
   const calendar = event.extendedProps.calendar as string | null;
   // Where it comes from, in words: the colour alone says that to nobody.
   const origin = project ?? calendar;
@@ -121,6 +132,14 @@ export interface CalendarSurfaceProps {
   onShow: (view: string, date: Date) => void;
   /** Counts up when the page changed something the server answers: it asks again. */
   revision?: number;
+  /** An appointment the server has just written or deleted. */
+  change?: EventChange | null;
+  /** `YYYY-MM-DD` to move to. */
+  goto?: string | null;
+  /** A selection stays painted while this is true. */
+  isEntering?: boolean;
+  /** The project of an entry that stands in no calendar of that project. */
+  projectOf?: ProjectOf;
   /** An appointment was clicked. */
   onOpenEvent: (id: string) => void;
   /** A free day or time was clicked, or a range dragged. */
@@ -149,6 +168,10 @@ export function CalendarSurface({
   onView,
   onShow,
   revision = 0,
+  change = null,
+  goto = null,
+  isEntering = false,
+  projectOf,
   onOpenEvent,
   onSelect,
   sidebar,
@@ -198,6 +221,39 @@ export function CalendarSurface({
     [askAgain]
   );
   const move = useMoveAppointment(() => void askForAppointments());
+
+  // In microtasks: FullCalendar renders at once, which React does not allow within an effect.
+  const applied = useRef(change);
+  useEffect(() => {
+    if (!change || applied.current === change) return;
+    applied.current = change;
+    queueMicrotask(() => {
+      const api = controller.view?.calendar;
+      if (!api) return;
+      const { id, entry, groupId } = change;
+      for (const event of api.getEvents()) {
+        if (event.id === `event:${id}`) event.remove();
+      }
+      if (!entry) return;
+      const home = calendars.find(
+        (calendar) =>
+          calendar.isShown &&
+          (!calendar.feed.groupId || calendar.feed.groupId === groupId) &&
+          entriesOf(calendar, { entries: [entry] }).length > 0
+      );
+      if (!home || !api.getEventSourceById(home.id)) return;
+      // Tied to its source, so the answer on its way replaces it.
+      api.addEvent(toEvent(entry, home.feed.project, home.name ?? null), home.id);
+    });
+  }, [change, calendars, controller]);
+
+  useEffect(() => {
+    if (goto) queueMicrotask(() => controller.view?.calendar.gotoDate(goto));
+  }, [goto, controller]);
+
+  useEffect(() => {
+    if (!isEntering) queueMicrotask(() => controller.view?.calendar.unselect());
+  }, [isEntering, controller]);
 
   const askedFor = useRef(revision);
   useEffect(() => {
@@ -352,9 +408,11 @@ export function CalendarSurface({
               eventSources={eventSources}
               // One slow calendar does not hold back the others.
               progressiveEventRendering
-              eventContent={eventContent}
+              eventContent={(info: EventDisplayInfo) => eventContent(info, projectOf)}
               eventClick={eventClick}
               selectable
+              // A click in the dialog must not take away what it is about.
+              unselectAuto={false}
               select={select}
               dateClick={dateClick}
               // Dragged between all day and a time, an appointment takes the default length.

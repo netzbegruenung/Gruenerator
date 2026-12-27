@@ -16,6 +16,7 @@ export function DialogFrame({
   actions,
   className,
   initialFocus,
+  returnFocus,
   onInteractOutside,
   children,
 }: {
@@ -31,6 +32,11 @@ export function DialogFrame({
    * fokussiert, ist zu früh: Dieses Feld gälte dann als das, von dem aus geöffnet wurde.
    */
   initialFocus?: RefObject<HTMLElement | null>;
+  /**
+   * Steht beim Schließen hier etwas, bekommt es den Fokus statt des Öffners. Für Dialoge,
+   * deren Öffner dabei ersetzt wird oder verschwindet.
+   */
+  returnFocus?: RefObject<HTMLElement | null>;
   /** Ein Klick daneben; `preventDefault()` hält den Dialog offen. */
   onInteractOutside?: ComponentProps<typeof DialogContent>['onInteractOutside'];
   children: ReactNode;
@@ -49,9 +55,10 @@ export function DialogFrame({
       }}
       // Radix gibt den Fokus nur an einen `DialogTrigger` zurück, sonst geht er verloren.
       onCloseAutoFocus={(event) => {
-        if (!(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+        const target = returnFocus?.current ?? opener.current;
+        if (!(target instanceof HTMLElement) || !target.isConnected) return;
         event.preventDefault();
-        opener.current.focus();
+        target.focus();
       }}
       className={cn(
         'flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:rounded-widget',

@@ -17,6 +17,8 @@ export interface Feed {
   load: (from: string, to: string, query: { signal: AbortSignal }) => Promise<CalendarView>;
   /** Named in notices and on entries; null for what the page is about. */
   project: string | null;
+  /** The project whose appointments it holds, and no others; absent for „Mein Kalender“. */
+  groupId?: string;
 }
 
 /** One calendar of the sidebar: a FullCalendar event source. */
@@ -26,8 +28,10 @@ export interface PageCalendar {
   feed: Feed;
   /** The entries of one kind of the feed; null: all of them. */
   kind: CalendarSource | null;
-  /** Of that kind only the entries of one subscribed or own calendar; null: of none. */
-  calendarId?: string | null;
+  /** Of that kind only the entries of one subscribed or own calendar. */
+  calendarId?: string;
+  /** „Termine“: of that kind all but the entries of these own calendars. */
+  except?: string[];
   /** An own calendar, said on its entries. */
   name?: string;
   /** Null: never ticked, so it has no colour yet. */
@@ -69,15 +73,20 @@ export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
   meta: { silent: true },
 });
 
-const entriesOf = ({ kind, calendarId }: PageCalendar, { entries }: CalendarView) =>
+export const entriesOf = (
+  { kind, calendarId, except }: PageCalendar,
+  { entries }: Pick<CalendarView, 'entries'>
+) =>
   kind
     ? entries.filter(
         (entry) =>
-          entry.source === kind && (calendarId === undefined || entry.calendarId === calendarId)
+          entry.source === kind &&
+          (calendarId === undefined || entry.calendarId === calendarId) &&
+          !except?.includes(entry.calendarId ?? '')
       )
     : entries;
 
-function toEvent(
+export function toEvent(
   entry: CalendarEntry,
   project: string | null,
   /** The own or subscribed calendar the entry is in. */
@@ -118,6 +127,8 @@ export function useFeedSources(
   const [cache] = useState(() => new Map<string, EventSourceInput>());
   /** What each calendar leaves out, read when its source loads. */
   const [aboveOf] = useState(() => new Map<string, PageCalendar[]>());
+  /** Each calendar as last rendered, for what a source keeps beyond its creation. */
+  const [latest] = useState(() => new Map<string, PageCalendar>());
   /** The range each feed was last asked for. */
   const [onScreen] = useState(() => new Map<string, string>());
 
@@ -157,6 +168,7 @@ export function useFeedSources(
   const eventSources = shown.map((calendar, index) => {
     const { id, feed, kind } = calendar;
     aboveOf.set(id, kind ? [] : shown.slice(0, index));
+    latest.set(id, calendar);
     const key = [feedId(feed), id, feed.project, calendar.name];
     return cached(key.join('|'), () => ({
       id,
@@ -181,7 +193,7 @@ export function useFeedSources(
           ),
         ]);
         const ids = new Set(taken.flat().map((entry) => entry.id));
-        return entriesOf(calendar, view)
+        return entriesOf(latest.get(id)!, view)
           .filter((entry) => !ids.has(entry.id))
           .map((entry) => {
             const subscribed = view.subscriptions.find((other) => other.id === entry.calendarId);
@@ -206,7 +218,10 @@ export function useFeedSources(
   }
 
   const leftOut = JSON.stringify(
-    shown.map(({ id }) => [id, aboveOf.get(id)?.map((other) => other.id)])
+    shown.map(({ id, except }) => [
+      id,
+      [...(aboveOf.get(id)?.map((other) => other.id) ?? []), ...(except ?? [])],
+    ])
   );
   const lastLeftOut = useRef(new Map<string, string>());
   useEffect(() => {

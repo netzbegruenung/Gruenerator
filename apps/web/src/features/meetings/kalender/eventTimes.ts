@@ -105,7 +105,8 @@ export const whenOf = (times: EventTimes): CalendarEventWhenInput =>
 /** When an appointment is after it was dragged or resized in the calendar. */
 export function movedWhen(
   { allDay, startStr, endStr }: Pick<EventApi, 'allDay' | 'startStr' | 'endStr'>,
-  before: Pick<CalendarEntry, 'allDay' | 'start' | 'end'>
+  before: Pick<CalendarEntry, 'allDay' | 'start' | 'end'>,
+  isResized: boolean
 ): CalendarEventWhenInput {
   if (allDay) {
     const firstDay = startStr.slice(0, 10);
@@ -116,7 +117,36 @@ export function movedWhen(
     };
   }
   const startsAt = startStr.slice(0, 16);
-  // One without a length stays without: FullCalendar draws it an hour long.
-  const isPoint = !before.allDay && before.start === before.end;
+  // One without a length stays without when moved: FullCalendar draws it an hour long.
+  const isPoint = !isResized && !before.allDay && before.start === before.end;
   return { allDay, startsAt, endsAt: isPoint || !endStr ? startsAt : endStr.slice(0, 16) };
+}
+
+/** An appointment as the server confirmed it, for the calendar to show before it asks again. */
+export interface EventChange {
+  id: string;
+  /** Null: deleted. */
+  entry: CalendarEntry | null;
+  /** The project it lies in. */
+  groupId: string | null;
+}
+
+export function changeOf(event: CalendarEvent): EventChange {
+  const { id, title, allDay, place, canEdit } = event;
+  const groupId = place.kind === 'project' ? place.groupId : null;
+  return {
+    id,
+    groupId,
+    entry: {
+      id: `event:${id}`,
+      source: 'event',
+      title,
+      allDay,
+      start: event.allDay ? event.firstDay : event.startsAt,
+      end: event.allDay ? addDays(event.lastDay, 1) : event.endsAt,
+      path: `/meetings/kalender/${groupId ?? 'mein'}?termin=${id}`,
+      calendarId: place.kind === 'own' ? place.calendarId : null,
+      editable: canEdit,
+    },
+  };
 }

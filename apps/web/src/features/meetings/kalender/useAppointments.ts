@@ -1,6 +1,7 @@
 import { type EventDropInfo, type EventResizeDoneInfo } from '@fullcalendar/react';
 import {
   type CalendarEntry,
+  type CalendarEvent,
   type CalendarEventCreate,
   type CalendarEventUpdate,
 } from '@gruenerator/contracts';
@@ -13,7 +14,7 @@ import { invalidateAfterTrashChange } from '../../trash/invalidateAfterTrashChan
 import { showTrashUndoToast } from '../../trash/trashUndoToast';
 import { failure, messageOf, SILENT } from '../useMeetings';
 
-import { movedWhen } from './eventTimes';
+import { changeOf, type EventChange, movedWhen } from './eventTimes';
 import { useToastAfterClose } from './useSubscriptions';
 
 /** Everything that lists appointments asks again: calendars, rows, widgets and the Papierkorb. */
@@ -37,8 +38,11 @@ export function useAppointment(id: string | null) {
   });
 }
 
-/** `onChanged`: the calendar on screen asks again; it outlives the dialog that saved. */
-export function useSaveAppointment(onChanged: () => void) {
+/**
+ * `onChanged`: the calendar on screen shows the change and asks again; it outlives the
+ * dialog that saved.
+ */
+export function useSaveAppointment(onChanged: (change: EventChange) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     meta: SILENT,
@@ -53,29 +57,30 @@ export function useSaveAppointment(onChanged: () => void) {
       if (res.status !== 200 && res.status !== 201) throw failure(res);
       return res.body;
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       refreshAppointments(queryClient);
-      onChanged();
+      onChanged(changeOf(saved));
     },
     onError: useToastAfterClose(),
   });
 }
 
-export function useRemoveAppointment(onChanged: () => void) {
+export function useRemoveAppointment(onChanged: (change: EventChange) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     meta: SILENT,
-    mutationFn: async ({ id }: { id: string; title: string }) => {
+    mutationFn: async ({ id }: CalendarEvent) => {
       const res = await getContractsClient().calendar.events.remove({ params: { eventId: id } });
       if (res.status !== 200) throw failure(res);
     },
-    onSuccess: (_, { id, title }) => {
+    onSuccess: (_, deleted) => {
+      const { id, title } = deleted;
       refreshAppointments(queryClient);
-      onChanged();
+      onChanged({ id, entry: null, groupId: null });
       showTrashUndoToast(
         queryClient,
         { kind: 'calendar_event', id, title },
-        { onRestored: onChanged }
+        { onRestored: () => onChanged(changeOf(deleted)) }
       );
     },
     onError: useToastAfterClose(),
@@ -104,7 +109,8 @@ export function useMoveAppointment(onChanged: () => void) {
       onChanged();
     },
   });
-  return async ({ event, revert }: EventDropInfo | EventResizeDoneInfo) => {
+  return async (info: EventDropInfo | EventResizeDoneInfo) => {
+    const { event, revert } = info;
     const entry = event.extendedProps.entry as CalendarEntry;
     const id = entry.id.slice('event:'.length);
     if (saving.has(id)) {
@@ -114,7 +120,7 @@ export function useMoveAppointment(onChanged: () => void) {
     }
     saving.add(id);
     try {
-      await mutateAsync({ id, body: { when: movedWhen(event, entry) } });
+      await mutateAsync({ id, body: { when: movedWhen(event, entry, 'endDelta' in info) } });
     } catch (error) {
       revert();
       toast.error(messageOf(error));

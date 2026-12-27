@@ -7,12 +7,12 @@ import { failure, messageOf, SILENT } from '../useMeetings';
 
 import { useToastAfterClose } from './useSubscriptions';
 
-const KEY = ['own-calendars'];
+export const OWN_CALENDARS_KEY = ['own-calendars'];
 
 /** The own calendars, without „Termine“, which everyone has. */
 export function useOwnCalendars() {
   return useQuery({
-    queryKey: KEY,
+    queryKey: OWN_CALENDARS_KEY,
     staleTime: 60_000,
     meta: SILENT,
     queryFn: async () => {
@@ -28,9 +28,12 @@ function useListChange() {
   const queryClient = useQueryClient();
   return async (change: (calendars: OwnCalendar[]) => OwnCalendar[]) => {
     // A list on its way from before would undo it.
-    await queryClient.cancelQueries({ queryKey: KEY });
-    queryClient.setQueryData<OwnCalendar[]>(KEY, (current) => current && change(current));
-    void queryClient.invalidateQueries({ queryKey: KEY });
+    await queryClient.cancelQueries({ queryKey: OWN_CALENDARS_KEY });
+    queryClient.setQueryData<OwnCalendar[]>(
+      OWN_CALENDARS_KEY,
+      (current) => current && change(current)
+    );
+    void queryClient.invalidateQueries({ queryKey: OWN_CALENDARS_KEY });
   };
 }
 
@@ -79,13 +82,13 @@ export function useColorCalendar() {
       if (res.status !== 200) throw failure(res);
     },
     onMutate: async ({ id, color }) => {
-      await queryClient.cancelQueries({ queryKey: KEY });
-      queryClient.setQueryData<OwnCalendar[]>(KEY, (list) =>
+      await queryClient.cancelQueries({ queryKey: OWN_CALENDARS_KEY });
+      queryClient.setQueryData<OwnCalendar[]>(OWN_CALENDARS_KEY, (list) =>
         list?.map((other) => (other.id === id ? { ...other, color } : other))
       );
     },
     onError: (error) => toast.error(messageOf(error)),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: OWN_CALENDARS_KEY }),
   });
 }
 

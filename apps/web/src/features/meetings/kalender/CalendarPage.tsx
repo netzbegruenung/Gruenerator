@@ -1,5 +1,7 @@
 import {
   isoDaySchema,
+  type CalendarEntry,
+  type CalendarEvent,
   type CalendarSource,
   type CalendarSubscription,
   type CalendarView,
@@ -23,6 +25,7 @@ import {
   useConfirm,
   WidgetNote,
 } from '@gruenerator/ui';
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState, type Ref } from 'react';
 import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
 import { PiPlus, PiUsersThree } from 'react-icons/pi';
@@ -44,7 +47,7 @@ import { CalendarSurface } from './CalendarSurface';
 import { ColorDialog } from './ColorDialog';
 import { assignColors, KIND_COLORS, type CalendarColor } from './colors';
 import { type EventDraft, EventDialog, type EventPlaces } from './EventDialog';
-import { defaultTimes, type EventTimes } from './eventTimes';
+import { berlinWall, defaultTimes, type EventChange, type EventTimes } from './eventTimes';
 import { FeedDialog, FileDialog } from './ExportDialogs';
 import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
@@ -54,6 +57,7 @@ import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
 import {
   useColorCalendar,
   useDeleteCalendar,
+  OWN_CALENDARS_KEY,
   useOwnCalendars,
   useRenameCalendar,
 } from './useOwnCalendars';
@@ -319,6 +323,20 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const [dialog, setDialog] = useState<PageDialog | null>(null);
   const [revision, setRevision] = useState(0);
   const reload = () => setRevision((current) => current + 1);
+  const [change, setChange] = useState<EventChange | null>(null);
+  const changed = (next: EventChange) => {
+    setChange(next);
+    reload();
+  };
+  const newButton = useRef<HTMLButtonElement>(null);
+  /** The calendar is moved to an appointment opened by its address. */
+  const [goto, setGoto] = useState<string | null>(null);
+  const clicked = useRef<string | null>(null);
+  const showAppointment = useCallback((event: CalendarEvent) => {
+    if (clicked.current === event.id) return;
+    setGoto(event.allDay ? event.firstDay : berlinWall(event.startsAt).slice(0, 10));
+  }, []);
+  const queryClient = useQueryClient();
   const confirm = useConfirm();
   const removal = useRemoveSubscription();
   const own = useOwnCalendars();
@@ -393,11 +411,28 @@ function CalendarPage({ slug }: { slug: string | null }) {
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
   ];
-  const onView = useCallback((view: CalendarView) => {
-    // An answer that could not read any of them does not say that there are none.
-    if (view.subscriptions.length === 0 && view.unavailable.includes('subscription')) return;
-    setSubscriptions(view.subscriptions);
-  }, []);
+  const onView = useCallback(
+    (view: CalendarView) => {
+      const known = queryClient.getQueryData<OwnCalendar[]>(OWN_CALENDARS_KEY);
+      // An own calendar added elsewhere since the list was read.
+      const isNewer =
+        !!known &&
+        view.entries.some(
+          ({ source, calendarId }) =>
+            source === 'event' && calendarId && !known.some(({ id }) => id === calendarId)
+        );
+      if (isNewer) {
+        void queryClient.invalidateQueries(
+          { queryKey: OWN_CALENDARS_KEY },
+          { cancelRefetch: false }
+        );
+      }
+      // An answer that could not read any of them does not say that there are none.
+      if (view.subscriptions.length === 0 && view.unavailable.includes('subscription')) return;
+      setSubscriptions(view.subscriptions);
+    },
+    [queryClient]
+  );
   const inAddress = slug && (extractSlugSuffix(slug) ?? slug);
   const project = projects.all.find((g) => g.id === slug || g.slug_suffix === inAddress);
   /** The same for both addresses of a project, and after it is renamed. */
@@ -441,6 +476,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
         key: ['calendar-project', slug],
         load: (from, to) => loadProjectCalendar(slug, from, to),
         project: null,
+        ...(project && { groupId: project.id }),
       }
     : MY_FEED;
   const ofKind = (kind: CalendarSource): PageCalendar => {
@@ -451,7 +487,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       feed: main,
       kind,
       // „Termine“ holds what is in none of the own calendars.
-      ...(kind === 'event' && !slug && { calendarId: null }),
+      ...(kind === 'event' && !slug && { except: ownCalendars.map((other) => other.id) }),
       color,
       isShown: !hidden.includes(id),
     };
@@ -471,6 +507,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       key: ['calendar-project', id],
       load: (from, to, { signal }) => loadTicked(id, from, to, signal),
       project: name,
+      groupId: id,
     },
     kind: null,
     color: null,
@@ -541,6 +578,10 @@ function CalendarPage({ slug }: { slug: string | null }) {
       ...(isWaiting && projects.query.isError && !projects.query.data
         ? ['Deine Projekte konnten nicht geladen werden. Ihre Termine fehlen hier.']
         : []),
+      // A project's page has „Neu“ and the selection only with the project known.
+      ...(slug && projects.query.isError && !projects.query.data
+        ? ['Deine Projekte konnten nicht geladen werden. Eintragen geht gerade nicht.']
+        : []),
       ...(!slug && own.isError && !own.data
         ? ['Deine eigenen Kalender konnten nicht geladen werden. Ihre Termine fehlen hier.']
         : []),
@@ -568,6 +609,14 @@ function CalendarPage({ slug }: { slug: string | null }) {
       { replace: true }
     );
   }, [shown, params, setParams]);
+
+  /** The project an appointment lies in, as its address says. */
+  const projectOf = ({ source, path }: CalendarEntry) => {
+    const ref = source === 'event' ? path?.match(/\/kalender\/([^?]+)/)?.[1] : null;
+    if (!ref || ref === 'mein') return null;
+    const suffix = extractSlugSuffix(ref) ?? ref;
+    return projects.all.find((g) => g.id === ref || g.slug_suffix === suffix)?.name ?? null;
+  };
 
   const sidebar = ({
     view,
@@ -601,7 +650,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
     return isDesktop ? (
       <aside
         aria-label="Kalenderauswahl"
-        className="flex w-60 shrink-0 flex-col gap-4 overflow-y-auto"
+        // The padding keeps focus rings from being cut off where it scrolls.
+        className="-mx-1 flex w-62 shrink-0 flex-col gap-4 overflow-y-auto px-1"
       >
         <Calendar
           mode="single"
@@ -678,6 +728,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
                 // One thing to add: no menu.
                 project && (
                   <NewButton
+                    ref={newButton}
                     // No caret: it opens the dialog, not a menu.
                     className={`${NEW_BUTTON} [&>svg:last-child]:hidden`}
                     onClick={() => newEvent(defaultTimes(shownDay()))}
@@ -685,7 +736,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
                 )
               ) : (
                 <ActionMenu actions={newActions}>
-                  <NewButton className={NEW_BUTTON} />
+                  <NewButton ref={newButton} className={NEW_BUTTON} />
                 </ActionMenu>
               )}
             </>
@@ -702,7 +753,14 @@ function CalendarPage({ slug }: { slug: string | null }) {
         onView={onView}
         onShow={onShow}
         revision={revision}
-        onOpenEvent={openEvent}
+        change={change}
+        goto={goto}
+        isEntering={dialog?.kind === 'event'}
+        {...(!slug && { projectOf })}
+        onOpenEvent={(id) => {
+          clicked.current = id;
+          openEvent(id);
+        }}
         onSelect={newEvent}
         sidebar={sidebar}
       />
@@ -712,7 +770,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
           id={openedId}
           draft={null}
           places={places}
-          onChanged={reload}
+          onChanged={changed}
+          onLoaded={showAppointment}
+          focusAfterWrite={newButton}
           onClose={() => openEvent(null)}
         />
       ) : (
@@ -721,7 +781,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
             id={null}
             draft={dialog.draft}
             places={places}
-            onChanged={reload}
+            onChanged={changed}
+            focusAfterWrite={newButton}
             onClose={() => setDialog(null)}
           />
         )

@@ -129,6 +129,29 @@ describe('own calendars', () => {
     expect(screen.getByTitle(/Stammtisch/)).toBeVisible();
   });
 
+  it('shows an appointment of a calendar it does not know yet, and asks for the list', async () => {
+    let asked = 0;
+    server.use(
+      http.get(OWN_CALENDARS_API, () => {
+        asked += 1;
+        // Added on another device after the first list was read.
+        return HttpResponse.json({ calendars: asked > 1 ? calendars : [] });
+      })
+    );
+    await mount();
+
+    expect(await screen.findByRole('checkbox', { name: 'Partei' })).toBeChecked();
+    expect(await screen.findByTitle(/Stammtisch · Partei/)).toBeVisible();
+    expect(screen.getAllByTitle(/Stammtisch/)).toHaveLength(1);
+  });
+
+  it('keeps it under „Termine“ while the list still does not have it', async () => {
+    server.use(http.get(OWN_CALENDARS_API, () => HttpResponse.json({ calendars: [] })));
+    await mount();
+
+    expect(await screen.findByTitle('Stammtisch')).toBeVisible();
+  });
+
   it('does not call the range empty while their list cannot be read', async () => {
     entries = [];
     server.use(http.get(OWN_CALENDARS_API, () => refusal('kaputt', 500)));

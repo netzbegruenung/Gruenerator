@@ -490,7 +490,11 @@ describe('moving an appointment', () => {
     const revert = vi.fn();
     await act(async () => {
       event.setDates(start, end, { allDay });
-      (calendar.props![how] as (info: unknown) => void)({ event, revert });
+      (calendar.props![how] as (info: unknown) => void)({
+        event,
+        revert,
+        ...(how === 'eventResize' && { endDelta: {} }),
+      });
     });
     return revert;
   };
@@ -570,5 +574,215 @@ describe('moving an appointment', () => {
     release();
     await settle();
     expect(patched).toHaveLength(1);
+  });
+});
+
+describe('what the server confirmed', () => {
+  /** From now on the calendar does not answer until the test ends. */
+  const holdBack = () => {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      calendarGet(API, async () => {
+        await gate;
+        return HttpResponse.json(view(entries));
+      })
+    );
+    return release;
+  };
+  const saved = (title: string) =>
+    appointment({
+      title,
+      startsAt: '2027-01-12T09:00:00.000Z',
+      endsAt: '2027-01-12T10:00:00.000Z',
+    });
+
+  it('is there before the calendar has answered: a new one, once', async () => {
+    server.use(
+      http.post(`${API}/events`, () => {
+        entries = [entry('Infostand')];
+        return HttpResponse.json(saved('Infostand'), { status: 201 });
+      })
+    );
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await user.type(field(dialog, 'Titel'), 'Infostand');
+    const release = holdBack();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    release();
+    await settle();
+    expect(screen.getAllByTitle('Infostand')).toHaveLength(1);
+  });
+
+  it('is there before the calendar has answered: an edited one', async () => {
+    entries = [entry('Plakate kleben')];
+    server.use(
+      http.patch(`${API}/events/:id`, () => {
+        entries = [entry('Plakate abhängen')];
+        return HttpResponse.json(saved('Plakate abhängen'));
+      })
+    );
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+    await user.clear(field(dialog, 'Titel'));
+    await user.type(field(dialog, 'Titel'), 'Plakate abhängen');
+    const release = holdBack();
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+
+    expect(await screen.findByTitle('Plakate abhängen')).toBeVisible();
+    expect(screen.queryByTitle('Plakate kleben')).not.toBeInTheDocument();
+    release();
+    await settle();
+    expect(screen.getAllByTitle('Plakate abhängen')).toHaveLength(1);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus());
+  });
+
+  it('is there before the calendar has answered: a deleted one, and it brought back', async () => {
+    entries = [entry('Plakate kleben')];
+    server.use(
+      http.post('http://localhost/api/trash/calendar_event/:id/restore', () => {
+        entries = [entry('Plakate kleben')];
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+    const release = holdBack();
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+
+    await waitFor(() => expect(screen.queryByTitle('Plakate kleben')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus());
+
+    await user.click(await screen.findByRole('button', { name: 'Rückgängig' }));
+    expect(await screen.findByTitle('Plakate kleben')).toBeVisible();
+    release();
+    await settle();
+    expect(screen.getAllByTitle('Plakate kleben')).toHaveLength(1);
+  });
+});
+
+describe('the selection', () => {
+  it('stays while the dialog is open and goes when it closes', async () => {
+    const { user } = await mount();
+    const unselect = vi.spyOn(api(), 'unselect');
+    await act(async () => api().select('2027-01-13T14:00:00', '2027-01-13T15:00:00'));
+    await screen.findByRole('dialog', { name: 'Neuer Termin' });
+    expect(calendar.props!.unselectAuto).toBe(false);
+    unselect.mockClear();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(unselect).toHaveBeenCalled());
+  });
+});
+
+describe('dragging and resizing', () => {
+  const moveWith = async (
+    info: Record<string, unknown>,
+    dates: [string, string | null],
+    allDay = false
+  ) => {
+    await mount();
+    await screen.findByTitle('Plakate kleben');
+    const event = api().getEventById(`event:${EVENT}`)!;
+    await act(async () => {
+      event.setDates(dates[0], dates[1], { allDay });
+      (calendar.props!.eventDrop as (info: unknown) => void)({ event, revert: vi.fn(), ...info });
+    });
+    await waitFor(() => expect(patched).toHaveLength(1));
+    return patched[0]!.when;
+  };
+  const point = () =>
+    entry('Plakate kleben', { start: '2027-01-12T17:00:00.000Z', end: '2027-01-12T17:00:00.000Z' });
+
+  it('keeps a point in time a point when moved', async () => {
+    entries = [point()];
+    expect(await moveWith({}, ['2027-01-13T09:00:00', '2027-01-13T10:00:00'])).toEqual({
+      allDay: false,
+      startsAt: '2027-01-13T09:00',
+      endsAt: '2027-01-13T09:00',
+    });
+  });
+
+  it('gives a point in time the end it is resized to', async () => {
+    entries = [point()];
+    expect(
+      await moveWith({ endDelta: {} }, ['2027-01-12T18:00:00', '2027-01-12T20:00:00'])
+    ).toEqual({ allDay: false, startsAt: '2027-01-12T18:00', endsAt: '2027-01-12T20:00' });
+  });
+
+  it('gives an all-day one dragged to a time the default length', async () => {
+    entries = [entry('Plakate kleben', { allDay: true, start: '2027-01-12', end: '2027-01-13' })];
+    expect(await moveWith({}, ['2027-01-13T09:00:00', null])).toEqual({
+      allDay: false,
+      startsAt: '2027-01-13T09:00',
+      endsAt: '2027-01-13T10:00',
+    });
+  });
+
+  it('gives a timed one dragged to the all-day row one day', async () => {
+    entries = [entry('Plakate kleben')];
+    expect(await moveWith({}, ['2027-01-13', null], true)).toEqual({
+      allDay: true,
+      firstDay: '2027-01-13',
+      lastDay: '2027-01-13',
+    });
+  });
+});
+
+describe('where an appointment lies', () => {
+  it('names the project of one that stands under „Termine“', async () => {
+    entries = [entry('Klausur', { path: `/meetings/kalender/klimaschutz-Ab3xK9?termin=${EVENT}` })];
+    await mount();
+
+    expect(await screen.findByTitle('Klausur · Klimaschutz')).toHaveTextContent(
+      'Projekt Klimaschutz'
+    );
+  });
+
+  it('is shown by the calendar when opened by its address', async () => {
+    server.use(
+      ...eventApi(
+        appointment({ startsAt: '2027-03-02T17:00:00.000Z', endsAt: '2027-03-02T18:00:00.000Z' })
+      )
+    );
+    await mount(`${MINE}&termin=${EVENT}`);
+    await screen.findByRole('dialog', { name: 'Termin bearbeiten' });
+
+    await waitFor(() => expect(location()).toContain('datum=2027-03-02'));
+    expect(location()).toContain(`termin=${EVENT}`);
+  });
+
+  it('leaves the calendar where it is when opened by a click', async () => {
+    entries = [entry('Plakate kleben')];
+    server.use(
+      ...eventApi(
+        appointment({ startsAt: '2027-03-02T17:00:00.000Z', endsAt: '2027-03-02T18:00:00.000Z' })
+      )
+    );
+    const { user } = await mount();
+    await openEntry(user, 'Plakate kleben');
+    await settle();
+
+    expect(location()).toContain('datum=2027-01-12');
+  });
+
+  it('cannot be chosen on a project page without the projects, which is said', async () => {
+    server.use(http.get('http://localhost/api/auth/groups', () => refusal('kaputt', 500)));
+    renderWithProviders(
+      <Routes>
+        <Route path="/meetings/kalender/:projekt" element={<CalendarPage />} />
+      </Routes>,
+      { route: CLIMATE }
+    );
+
+    expect(
+      await screen.findByText(
+        'Deine Projekte konnten nicht geladen werden. Eintragen geht gerade nicht.'
+      )
+    ).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nochmal versuchen' })).toBeVisible();
   });
 });

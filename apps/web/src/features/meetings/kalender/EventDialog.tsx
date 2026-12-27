@@ -11,6 +11,7 @@ import { messageOf } from '../useMeetings';
 import { addDays } from './dates';
 import {
   endsBeforeStart,
+  type EventChange,
   type EventTimes,
   isComplete,
   keepLength,
@@ -190,21 +191,27 @@ function TimeRow({
 
 function EventForm({
   id,
+  stored,
   initial,
   places,
   titleRef,
   isDirty,
   onChanged,
+  onSaved,
   onClose,
 }: {
   /** Null: a new one. */
   id: string | null;
+  /** The appointment as it was read; null for a new one. */
+  stored: CalendarEvent | null;
   initial: Fields;
   places: EventPlaces;
   titleRef: RefObject<HTMLInputElement | null>;
   /** Told to the dialog, which then ignores a click beside it. */
   isDirty: RefObject<boolean>;
-  onChanged: () => void;
+  onChanged: (change: EventChange) => void;
+  /** Closes after the server has written something. */
+  onSaved: () => void;
   onClose: () => void;
 }) {
   const [before] = useState(initial);
@@ -249,13 +256,13 @@ function EventForm({
             when: whenOf(times),
           },
         },
-        { onSuccess: onClose }
+        { onSuccess: onSaved }
       );
       return;
     }
     const body = changes(before, fields);
     if (Object.keys(body).length === 0) return onClose();
-    save.mutate({ id, body }, { onSuccess: onClose });
+    save.mutate({ id, body }, { onSuccess: onSaved });
   };
 
   return (
@@ -326,12 +333,12 @@ function EventForm({
       </label>
       {error && <ErrorText>{messageOf(error)}</ErrorText>}
       <div className="flex flex-wrap items-center justify-end gap-2">
-        {id !== null && (
+        {stored && (
           <button
             type="button"
             disabled={isBusy}
             className={`${plainButton} mr-auto`}
-            onClick={() => removal.mutate({ id, title: before.title }, { onSuccess: onClose })}
+            onClick={() => removal.mutate(stored, { onSuccess: onSaved })}
           >
             Löschen
           </button>
@@ -367,17 +374,31 @@ export function EventDialog({
   draft,
   places,
   onChanged,
+  onLoaded,
+  focusAfterWrite,
   onClose,
 }: {
   id: string | null;
   draft: EventDraft | null;
   places: EventPlaces;
-  onChanged: () => void;
+  onChanged: (change: EventChange) => void;
+  /** The appointment with `id` was read. */
+  onLoaded?: (event: CalendarEvent) => void;
+  /** Stays on the page, while the entry the dialog was opened from is replaced or gone. */
+  focusAfterWrite: RefObject<HTMLElement | null>;
   onClose: () => void;
 }) {
   const { data, error, refetch } = useAppointment(id);
   const titleRef = useRef<HTMLInputElement>(null);
   const isDirty = useRef(false);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const saved = () => {
+    returnFocus.current = focusAfterWrite.current;
+    onClose();
+  };
+  useEffect(() => {
+    if (data) onLoaded?.(data);
+  }, [data, onLoaded]);
   const isGone = error instanceof ApiError && error.status === 404;
   const title =
     id === null
@@ -387,9 +408,11 @@ export function EventDialog({
           ? 'Termin bearbeiten'
           : data.title
         : 'Termin';
-  const form = (initial: Fields) => (
+  const form = (initial: Fields, stored: CalendarEvent | null) => (
     <EventForm
       id={id}
+      stored={stored}
+      onSaved={saved}
       initial={initial}
       places={places}
       titleRef={titleRef}
@@ -404,16 +427,17 @@ export function EventDialog({
         title={title}
         className="sm:max-w-[480px]"
         {...(id === null && { initialFocus: titleRef })}
+        returnFocus={returnFocus}
         // A stray click must not throw away what was entered.
         onInteractOutside={(event) => {
           if (isDirty.current) event.preventDefault();
         }}
       >
         {id === null ? (
-          draft && form(newFields(draft))
+          draft && form(newFields(draft), null)
         ) : data ? (
           data.canEdit ? (
-            form(fieldsOf(data))
+            form(fieldsOf(data), data)
           ) : (
             <EventDetails event={data} places={places} />
           )
