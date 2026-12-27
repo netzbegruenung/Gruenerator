@@ -596,7 +596,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // Antwort für ein Geschwister, das den Abbruch noch überholt.
       // Gerade abgelehnt: kein zweites Gate, sondern eine Absage wie ein Guard
       // (`guard` hält die Wiederholungs-Nudge davon ab, „versuch es erneut" zu sagen).
-      const refused = ctx.approvalGate?.refusal?.(toolName);
+      const refused = ctx.approvalGate?.refusal?.(toolName, stepId);
       if (refused) return { error: refused, guard: 'approval_denied' };
 
       // Ein Werkzeug, das seine Rückfrage selbst auflöst (`approvalPreview`),

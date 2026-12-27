@@ -427,6 +427,15 @@ export async function streamAgenticResponse(
       ...(resumeApproval?.denied.length
         ? { deniedOnce: new Set(resumeApproval.denied.map((d) => d.call.scopeKey)) }
         : {}),
+      // Aufruf-genaue Entscheidungen (#7057): bei zwei Karten desselben
+      // Werkzeugs darf die Freigabe der einen nicht die Ablehnung der anderen
+      // mit ausführen — und umgekehrt.
+      ...(resumeApproval?.approved.length
+        ? { approvedCallIds: new Set(resumeApproval.approved.map((c) => c.toolCallId)) }
+        : {}),
+      ...(resumeApproval?.denied.length
+        ? { deniedCallIds: new Set(resumeApproval.denied.map((d) => d.call.toolCallId)) }
+        : {}),
     });
     askGate = createAskHumanGate();
     clientToolGate = createClientToolGate(async (call) => {

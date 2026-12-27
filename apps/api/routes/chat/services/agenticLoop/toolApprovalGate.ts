@@ -20,10 +20,14 @@ export interface ToolApprovalGate {
    */
   defer(): () => void;
   /**
-   * Die Absage für ein Werkzeug, das die Person in DIESER Fortsetzung gerade
+   * Die Absage für einen Aufruf, den die Person in DIESER Fortsetzung gerade
    * abgelehnt hat, sonst null. Der Aufrufer führt dann weder aus noch fragt er.
+   *
+   * Die Entscheidung hängt am einzelnen Aufruf (`toolCallId`), nicht nur am
+   * Werkzeug: bei zwei Karten desselben Werkzeugs darf die Freigabe der einen
+   * nicht die Ablehnung der anderen mit ausführen — und umgekehrt.
    */
-  refusal(toolName: string): string | null;
+  refusal(toolName: string, toolCallId?: string): string | null;
   pending(): PendingToolCall[];
   hasPending(): boolean;
   /** Bricht den Loop ab, sobald der erste Aufruf zurückgehalten wurde. */
@@ -53,10 +57,26 @@ export function createToolApprovalGate(params: {
    * und die Person bekam die nächste Karte statt einer Frage.
    */
   deniedOnce?: ReadonlySet<string>;
+  /**
+   * Die `toolCallId`s der Aufrufe, die die Person in dieser Fortsetzung
+   * ausdrücklich FREIGEGEBEN hat. Die Freigabe gilt pro Aufruf, nicht pro
+   * Werkzeug: bei zwei Karten desselben Werkzeugs darf die eine nicht die
+   * Ablehnung der anderen mit ausführen (#7057).
+   */
+  approvedCallIds?: ReadonlySet<string>;
+  /**
+   * Die `toolCallId`s der Aufrufe, die die Person in dieser Fortsetzung
+   * ausdrücklich ABGELEHNT hat. Wie `approvedCallIds` gilt die Ablehnung pro
+   * Aufruf, damit eine freigegebene Schwester-Karte desselben Werkzeugs
+   * trotzdem läuft (#7057).
+   */
+  deniedCallIds?: ReadonlySet<string>;
 }): ToolApprovalGate {
   const controller = new AbortController();
   const held = new Map<string, PendingToolCall>();
   const remainingGrants = new Map<string, number>(params.grantedOnce ?? []);
+  const approvedCallIds = params.approvedCallIds ?? new Set<string>();
+  const deniedCallIds = params.deniedCallIds ?? new Set<string>();
   let deferred = 0;
   const abortWhenReady = () => {
     if (deferred === 0 && held.size > 0) controller.abort();
@@ -79,8 +99,25 @@ export function createToolApprovalGate(params: {
         abortWhenReady();
       };
     },
-    refusal(toolName) {
-      if (!params.enabled || !params.deniedOnce?.size) return null;
+    refusal(toolName, toolCallId) {
+      if (!params.enabled) return null;
+
+      // Aufruf-genaue Entscheidung zuerst: hat die Person DIESEN Aufruf
+      // abgelehnt, wird er abgewiesen — auch wenn eine Schwester-Karte
+      // desselben Werkzeugs freigegeben wurde (#7057).
+      if (toolCallId != null && deniedCallIds.has(toolCallId)) {
+        log.info(
+          `[Freigabe] ${toolName} (${toolCallId}) nach Ablehnung erneut versucht — abgewiesen`
+        );
+        return 'Die Person hat diesen Aufruf gerade abgelehnt. Ruf das Werkzeug in dieser Antwort nicht erneut auf. Sag knapp, dass nichts passiert ist, und frag, was anders sein soll.';
+      }
+      // Hat die Person DIESEN Aufruf freigegeben, gilt die scope-weite Sperre
+      // nicht für ihn.
+      if (toolCallId != null && approvedCallIds.has(toolCallId)) return null;
+
+      // Fallback auf die Scope-Ebene (abwärtskompatibel für Aufrufer ohne
+      // toolCallId): wurde das Werkzeug in dieser Fortsetzung abgelehnt?
+      if (!params.deniedOnce?.size) return null;
       const origin = params.originFor(toolName);
       const verdict = evaluateApproval({ toolName, origin, allowlist: params.allowlist });
       if (!verdict.required || !params.deniedOnce.has(verdict.scopeKey)) return null;
@@ -93,11 +130,12 @@ export function createToolApprovalGate(params: {
       const verdict = evaluateApproval({ toolName, origin, allowlist: params.allowlist });
       if (!verdict.required) return false;
 
+      // Auch ein aufruf-genau freigegebener Aufruf (#7057) verbraucht seine
+      // Scope-Freigabe: `grantedOnce` zählt eine je freigegebener Karte, ein
+      // Rest ließe einen weiteren Aufruf desselben Werkzeugs ungefragt durch.
       const grants = remainingGrants.get(verdict.scopeKey) ?? 0;
-      if (grants > 0) {
-        remainingGrants.set(verdict.scopeKey, grants - 1);
-        return false;
-      }
+      if (grants > 0) remainingGrants.set(verdict.scopeKey, grants - 1);
+      if (grants > 0 || approvedCallIds.has(stepId)) return false;
 
       // Geschwister-Aufrufe desselben Model-Steps laufen nebenläufig: der erste
       // bricht ab, die übrigen sammeln sich noch ein und werden mitgefragt.
