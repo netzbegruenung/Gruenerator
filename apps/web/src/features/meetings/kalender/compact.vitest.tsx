@@ -20,6 +20,7 @@ import {
   projectApi,
   projectsAre,
   projectView,
+  signInAsAdmin,
 } from './testProjects';
 import { viewFor } from './useCalendarAddress';
 
@@ -114,6 +115,7 @@ beforeEach(() => {
   server.use(ownCalendarsAre(), projectsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
+  signInAsAdmin();
   useAuthStore.setState({ locale: 'de-DE' });
   window.innerWidth = PHONE;
 });
