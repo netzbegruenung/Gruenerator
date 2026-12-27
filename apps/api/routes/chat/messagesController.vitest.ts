@@ -118,6 +118,17 @@ describe('GET /api/chat-service/messages — recipe attribution', () => {
   });
 });
 
+describe('GET /api/chat-service/messages — „Gedächtnis aktualisiert"', () => {
+  it('tells only the person whose memory changed, and never who that was', async () => {
+    const own = await load({ intent: 'direct', memoryUpdatedFor: 'u1' });
+    expect(own.memoryUpdated).toBe(true);
+    expect(own).not.toHaveProperty('memoryUpdatedFor');
+    const other = await load({ intent: 'direct', memoryUpdatedFor: 'u2' });
+    expect(other).not.toHaveProperty('memoryUpdated');
+    expect(other).not.toHaveProperty('memoryUpdatedFor');
+  });
+});
+
 describe('GET /api/chat-service/messages — attachment preview', () => {
   it('strips the page markers a PDF attachment carries for the model', async () => {
     query.mockResolvedValueOnce([
