@@ -58,7 +58,8 @@ export function BottomComposerBar({
   accessory?: ComposerProps['accessory'];
   accessoryBesideAction?: ComposerProps['accessoryBesideAction'];
   accentColor?: ComposerProps['accentColor'];
-  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill. */
+  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill;
+   *  `adaptive` is a pill that grows into two rows while someone writes. */
   variant?: ComposerProps['variant'];
   minHeight?: ComposerProps['minHeight'];
   toolbarTone?: ComposerProps['toolbarTone'];

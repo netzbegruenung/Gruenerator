@@ -231,6 +231,7 @@ export {
   type ModelAnimalId,
 } from './lib/modelAnimals';
 export {
+  REASONING_LEVELS,
   reasoningForModel,
   type ReasoningLevel,
   type SavedModelSettings,

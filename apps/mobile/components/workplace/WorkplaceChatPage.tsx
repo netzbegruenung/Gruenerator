@@ -3,7 +3,7 @@ import { useAuth } from '@gruenerator/shared/hooks';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { useDrawerStore } from '../../hooks/useDrawerStore';
@@ -68,8 +68,12 @@ export function WorkplaceChatPage() {
   return (
     <GestureDetector gesture={swipe}>
       <View style={styles.flex}>
-        <CenteredGreeting title={greeting} />
+        {/* Tapping beside the composer closes the keyboard, which folds it up. */}
+        <Pressable style={styles.flex} onPress={() => Keyboard.dismiss()} accessible={false}>
+          <CenteredGreeting title={greeting} />
+        </Pressable>
         <BottomComposerBar
+          variant="adaptive"
           placeholder="Frage oder Aufgabe…"
           onSend={handleSend}
           showActionSheet

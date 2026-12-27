@@ -12,7 +12,15 @@ import {
   type Mentionable,
 } from '@gruenerator/chat';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { type ComponentType, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {
   View,
   Text,
@@ -24,7 +32,9 @@ import {
   Keyboard,
   useColorScheme,
   useWindowDimensions,
+  Platform,
 } from 'react-native';
+import { KeyboardEvents } from 'react-native-keyboard-controller';
 
 import { useContentColumn } from '../../hooks/useLayout';
 import { useMentionablesSync } from '../../hooks/useMentionablesSync';
@@ -44,7 +54,10 @@ import { ComposerActionSheet } from '../chat/ComposerActionSheet';
 import { DocumentBrowserSheet } from '../chat/DocumentBrowserSheet';
 import { MentionPickerSheet, type MentionPickerSource } from '../chat/MentionPickerSheet';
 import { MentionSuggestions } from '../chat/MentionSuggestions';
+import { ModelButton } from '../chat/ModelButton';
+import { ModelSheet } from '../chat/ModelSheet';
 
+import { composerIsExpanded, composerTrailing } from './composerAdaptive';
 import {
   ComposerShell,
   composerActionButtonStyle,
@@ -74,7 +87,8 @@ import type {
  *
  * Two things vary, and only two:
  *
- * - **Look** — `variant`, handled entirely by `ComposerShell` (`card` | `bar`).
+ * - **Look** — `variant`, drawn by `ComposerShell` (`card` | `bar` | `adaptive`).
+ *   `adaptive` also carries the model button and its sheet.
  * - **Where the text lives** — `binding`. `local` (default) keeps the draft in
  *   this component and hands the finished text to `onSubmit`. `runtime` writes
  *   through to the surrounding assistant-ui thread, which unlocks attachments
@@ -242,6 +256,15 @@ function rememberSkill(mentionable: Mentionable): void {
 }
 
 /**
+ * React Native on iOS (0.88, still so on its main branch) never measures what is
+ * typed into an uncontrolled field that started empty: its state keeps a NaN font
+ * scale, `attributedStringBoxToMeasure` (BaseTextInputShadowNode.h) takes that for
+ * unusable and measures the placeholder. The field stays one line high, so the
+ * composer measures the text itself (#7042).
+ */
+const MEASURES_DRAFT = Platform.OS === 'ios';
+
+/**
  * Everything about the composer that does not depend on where the text lives:
  * draft tracking, `@`-mention detection and insertion, dictation, and the
  * has-text flag driving the mic/send merge. Both bindings drive their store
@@ -257,6 +280,8 @@ function useComposerInput({
   const textRef = useRef('');
   const selectionRef = useRef(0);
   const [hasText, setHasText] = useState(false);
+  // The text as state, only where `ComposerBody` has to measure it.
+  const [draft, setDraft] = useState('');
   const [mention, setMention] = useState<MentionState | null>(null);
   const { isListening, toggle: toggleSpeech } = useSpeechToText();
 
@@ -266,6 +291,7 @@ function useComposerInput({
     (value: string, cursor: number) => {
       textRef.current = value;
       setHasText(value.trim().length > 0);
+      if (MEASURES_DRAFT) setDraft(value);
       setText(value);
       inputRef.current?.setNativeProps({ text: value });
       selectionRef.current = cursor;
@@ -273,26 +299,41 @@ function useComposerInput({
     [setText, inputRef]
   );
 
+  const detectAtCaret = useCallback(() => {
+    const value = textRef.current;
+    const detected = detectMention(value, Math.min(selectionRef.current, value.length));
+    setMention(
+      detected
+        ? { visible: true, query: detected.query, mentionStart: detected.mentionStart }
+        : null
+    );
+  }, []);
+
+  // iOS reports the text before the caret that belongs to it, so the detection
+  // runs again once the caret has arrived (#7043). Only then: moving the caret
+  // into an old mention does not reopen the list.
+  const awaitsCaret = useRef(false);
   const onChangeText = useCallback(
     (value: string) => {
       textRef.current = value;
       setHasText(value.trim().length > 0);
+      if (MEASURES_DRAFT) setDraft(value);
       setText(value);
-
-      const cursorPos = selectionRef.current <= value.length ? selectionRef.current : value.length;
-      const detected = detectMention(value, cursorPos);
-      setMention(
-        detected
-          ? { visible: true, query: detected.query, mentionStart: detected.mentionStart }
-          : null
-      );
+      awaitsCaret.current = true;
+      detectAtCaret();
     },
-    [setText]
+    [setText, detectAtCaret]
   );
 
-  const onSelectionChange = useCallback((e: TextInputSelectionChangeEvent) => {
-    selectionRef.current = e.nativeEvent.selection.end;
-  }, []);
+  const onSelectionChange = useCallback(
+    (e: TextInputSelectionChangeEvent) => {
+      selectionRef.current = e.nativeEvent.selection.end;
+      if (!awaitsCaret.current) return;
+      awaitsCaret.current = false;
+      detectAtCaret();
+    },
+    [detectAtCaret]
+  );
 
   const onMentionSelect = useCallback(
     (mentionable: Mentionable) => {
@@ -352,6 +393,7 @@ function useComposerInput({
     setClearRequest((n) => n + 1);
     textRef.current = '';
     setHasText(false);
+    setDraft('');
     setMention(null);
     selectionRef.current = 0;
   }, []);
@@ -359,6 +401,7 @@ function useComposerInput({
   return {
     textRef,
     hasText,
+    draft: MEASURES_DRAFT ? draft : null,
     mention,
     dismissMention: useCallback(() => setMention(null), []),
     onChangeText,
@@ -438,6 +481,40 @@ function ComposerBody({
   const [docBrowserVisible, setDocBrowserVisible] = useState(false);
   const [pickerSource, setPickerSource] = useState<MentionPickerSource | null>(null);
 
+  const isAdaptive = variant === 'adaptive';
+  const [focused, setFocused] = useState(false);
+  const [modelSheetVisible, setModelSheetVisible] = useState(false);
+  // Outlives `modelSheetVisible` until the field has its focus back: the composer
+  // would otherwise shrink behind the sheet and jump up again when it closes.
+  const [heldOpen, setHeldOpen] = useState(false);
+  const refocusAfterSheet = useRef(false);
+  const expanded = isAdaptive && composerIsExpanded({ focused, hasText: input.hasText, heldOpen });
+
+  const openModelSheet = useCallback(() => {
+    refocusAfterSheet.current = focused;
+    setHeldOpen(true);
+    setModelSheetVisible(true);
+    Keyboard.dismiss();
+  }, [focused]);
+  const onModelSheetDismissed = useCallback(() => {
+    if (refocusAfterSheet.current) inputRef.current?.focus();
+    else setHeldOpen(false);
+    refocusAfterSheet.current = false;
+  }, [inputRef]);
+
+  // Android's back button closes the keyboard but leaves the field focused, so an
+  // empty composer would stay large. A hardware keyboard never sends this event.
+  useEffect(() => {
+    if (!isAdaptive || Platform.OS !== 'android') return;
+    const sub = KeyboardEvents.addListener('keyboardDidHide', () => inputRef.current?.blur());
+    return () => sub.remove();
+  }, [isAdaptive, inputRef]);
+
+  // The height of the typed text, where the field cannot tell (`MEASURES_DRAFT`).
+  const [draftHeight, setDraftHeight] = useState(0);
+  const [inputWidth, setInputWidth] = useState(0);
+  const inputStyle = composerInputStyle(variant, fontScale);
+
   // Four mention types are not text to insert but a source to pick from. Web
   // opens a separate floating popover per type; on a phone they are the same
   // gesture, so one sheet serves all four — three browse lists and, for a link,
@@ -499,8 +576,12 @@ function ComposerBody({
     props.accessory && !props.accessory.label ? (
       <Pressable
         onPress={props.accessory.onPress}
-        style={({ pressed }) => [composerIconButtonStyle(variant), pressed && COMPOSER_PRESSED]}
-        hitSlop={6}
+        style={({ pressed }) => [
+          composerIconButtonStyle(variant),
+          variant === 'adaptive' && { backgroundColor: softFill },
+          pressed && COMPOSER_PRESSED,
+        ]}
+        hitSlop={variant === 'adaptive' ? 0 : 6}
         accessibilityLabel={props.accessory.accessibilityLabel}
       >
         <AccessoryGlyph
@@ -597,10 +678,48 @@ function ComposerBody({
     </Pressable>
   ) : null;
 
+  const micButton = (
+    <Pressable
+      onPress={input.onDictate}
+      style={({ pressed }) => [
+        composerActionButtonStyle(variant),
+        input.isListening
+          ? { backgroundColor: colors.error[500] }
+          : { backgroundColor: isCard ? softFill : 'transparent' },
+        pressed && COMPOSER_PRESSED,
+      ]}
+      hitSlop={isAdaptive ? 0 : 6}
+      accessibilityLabel={input.isListening ? 'Diktat beenden' : 'Diktieren'}
+    >
+      <Ionicons
+        name={input.isListening ? 'stop' : 'mic'}
+        size={iconSize}
+        color={input.isListening ? colors.white : toolGlyph}
+      />
+    </Pressable>
+  );
+
+  // `adaptive` keeps the mic while typing; the place right of it is send, cancel,
+  // the accessory (the voice call) or free.
+  const trailing = {
+    cancel: cancelButton,
+    send: sendButton,
+    accessory: accessoryIcon,
+    none: null,
+  }[
+    composerTrailing({
+      running: !!cancelButton,
+      hasText: input.hasText,
+      hasAccessory: !!accessoryIcon,
+    })
+  ];
+
   return (
     <>
       <ComposerShell
         variant={variant}
+        expanded={expanded}
+        inputRef={inputRef}
         theme={theme}
         minHeight={props.minHeight}
         style={props.style}
@@ -619,78 +738,97 @@ function ComposerBody({
           </>
         }
         input={
-          <TextInput
-            ref={inputRef}
-            testID={props.testIDPrefix ? `${props.testIDPrefix}-input` : undefined}
-            style={[composerInputStyle(variant, fontScale), { color: theme.text }]}
-            placeholder={props.placeholder ?? 'Grünerator schreiben…'}
-            placeholderTextColor={theme.textSecondary}
-            {...(props.accentColor && {
-              cursorColor: props.accentColor,
-              selectionColor: props.accentColor,
-            })}
-            accessibilityLabel="Nachricht eingeben"
-            multiline
-            textAlignVertical="top"
-            returnKeyType={
-              enterSubmits ? (props.submitAs === 'search' ? 'search' : 'send') : 'default'
-            }
-            blurOnSubmit={enterSubmits}
-            onSubmitEditing={enterSubmits ? onSubmitEditing : undefined}
-            onChangeText={input.onChangeText}
-            onSelectionChange={input.onSelectionChange}
-            autoFocus={props.autoFocus}
-            onBlur={
-              props.onDismissEmpty
-                ? () => {
-                    if (!input.hasText) props.onDismissEmpty?.();
-                  }
-                : undefined
-            }
-          />
+          <>
+            <TextInput
+              ref={inputRef}
+              testID={props.testIDPrefix ? `${props.testIDPrefix}-input` : undefined}
+              style={[
+                inputStyle,
+                input.draft !== null && {
+                  minHeight: Math.max(draftHeight, Number(inputStyle.minHeight ?? 0)),
+                },
+                { color: theme.text },
+              ]}
+              placeholder={props.placeholder ?? 'Grünerator schreiben…'}
+              placeholderTextColor={theme.textSecondary}
+              {...(props.accentColor && {
+                cursorColor: props.accentColor,
+                selectionColor: props.accentColor,
+              })}
+              accessibilityLabel="Nachricht eingeben"
+              multiline
+              textAlignVertical="top"
+              returnKeyType={
+                enterSubmits ? (props.submitAs === 'search' ? 'search' : 'send') : 'default'
+              }
+              blurOnSubmit={enterSubmits}
+              onSubmitEditing={enterSubmits ? onSubmitEditing : undefined}
+              // `adaptive` gives the copy its width by layout: here it would report
+              // every frame of the growing.
+              onLayout={
+                input.draft !== null && !isAdaptive
+                  ? (e) => setInputWidth(e.nativeEvent.layout.width)
+                  : undefined
+              }
+              onChangeText={input.onChangeText}
+              onSelectionChange={input.onSelectionChange}
+              autoFocus={props.autoFocus}
+              onFocus={() => {
+                setFocused(true);
+                if (!modelSheetVisible) setHeldOpen(false);
+              }}
+              onBlur={() => {
+                setFocused(false);
+                if (!input.hasText) props.onDismissEmpty?.();
+              }}
+            />
+            {input.draft !== null && (
+              <Text
+                style={[
+                  inputStyle,
+                  styles.draftMirror,
+                  isAdaptive ? styles.draftMirrorFill : { width: inputWidth },
+                ]}
+                testID="composer-draft-mirror"
+                onLayout={(e) => setDraftHeight(e.nativeEvent.layout.height)}
+                accessibilityElementsHidden
+                importantForAccessibility="no-hide-descendants"
+              >
+                {/* The zero-width space makes a line of a trailing line break. */}
+                {`${input.draft}\u200b`}
+              </Text>
+            )}
+          </>
         }
         {...(props.surface && { surface: props.surface })}
         leading={leading}
         toolbarExtra={
-          isCard && accessoryPill && !props.accessoryBesideAction
-            ? accessoryPill
-            : props.accessoryBesideAction
-              ? null
-              : accessoryIcon
+          isAdaptive ? (
+            <ModelButton expanded={expanded} onPress={openModelSheet} />
+          ) : isCard && accessoryPill && !props.accessoryBesideAction ? (
+            accessoryPill
+          ) : props.accessoryBesideAction ? null : (
+            accessoryIcon
+          )
         }
         beforeAction={
-          isCard && !props.accessoryBesideAction
-            ? null
-            : (accessoryPill ?? (props.accessoryBesideAction ? accessoryIcon : null))
+          isAdaptive
+            ? micButton
+            : isCard && !props.accessoryBesideAction
+              ? null
+              : (accessoryPill ?? (props.accessoryBesideAction ? accessoryIcon : null))
         }
         // One merged button: cancel while a request runs, mic while empty, send
         // once there is text.
-        action={
-          cancelButton ??
-          (input.hasText ? (
-            sendButton
-          ) : (
-            <Pressable
-              onPress={input.onDictate}
-              style={({ pressed }) => [
-                composerActionButtonStyle(variant),
-                input.isListening
-                  ? { backgroundColor: colors.error[500] }
-                  : { backgroundColor: isCard ? softFill : 'transparent' },
-                pressed && COMPOSER_PRESSED,
-              ]}
-              hitSlop={6}
-              accessibilityLabel={input.isListening ? 'Diktat beenden' : 'Diktieren'}
-            >
-              <Ionicons
-                name={input.isListening ? 'stop' : 'mic'}
-                size={iconSize}
-                color={input.isListening ? colors.white : toolGlyph}
-              />
-            </Pressable>
-          ))
-        }
+        action={isAdaptive ? trailing : (cancelButton ?? (input.hasText ? sendButton : micButton))}
       />
+      {isAdaptive && (
+        <ModelSheet
+          visible={modelSheetVisible}
+          onClose={() => setModelSheetVisible(false)}
+          onDismissed={onModelSheetDismissed}
+        />
+      )}
       {props.showActionSheet && (
         <>
           <ComposerActionSheet
@@ -740,8 +878,8 @@ function LocalComposer(props: ComposerProps) {
   // The hook's own `textRef` already holds the current draft, so a local
   // composer has no store to write through to.
   const noop = useCallback(() => {}, []);
-  const input = useComposerInput({ setText: props.onTextChange ?? noop, inputRef });
   const variant = props.variant ?? 'card';
+  const input = useComposerInput({ setText: props.onTextChange ?? noop, inputRef });
   const onSubmit = props.onSubmit;
   const busy = props.busy ?? false;
 
@@ -781,9 +919,9 @@ function LocalComposer(props: ComposerProps) {
             name={
               props.submitAs === 'search'
                 ? 'search'
-                : variant === 'bar'
-                  ? 'arrow-up'
-                  : 'arrow-forward'
+                : variant === 'card'
+                  ? 'arrow-forward'
+                  : 'arrow-up'
             }
             size={composerIconSize(variant)}
             color={colors.white}
@@ -803,8 +941,8 @@ function RuntimeComposer(props: ComposerProps) {
   const inputRef = props.inputRef ?? internalInputRef;
 
   const setText = useCallback((value: string) => aui.composer.setText(value), [aui]);
-  const input = useComposerInput({ setText, inputRef });
   const variant = props.variant ?? 'card';
+  const input = useComposerInput({ setText, inputRef });
   const onSubmit = props.onSubmit;
 
   // A surface can intercept the text instead of sending it into this thread
@@ -878,7 +1016,7 @@ function RuntimeComposer(props: ComposerProps) {
             accessibilityLabel="Senden"
           >
             <Ionicons
-              name={variant === 'bar' ? 'arrow-up' : 'arrow-forward'}
+              name={variant === 'card' ? 'arrow-forward' : 'arrow-up'}
               size={composerIconSize(variant)}
               color={colors.white}
             />
@@ -896,7 +1034,7 @@ function RuntimeComposer(props: ComposerProps) {
             accessibilityLabel="Senden"
           >
             <Ionicons
-              name={variant === 'bar' ? 'arrow-up' : 'arrow-forward'}
+              name={variant === 'card' ? 'arrow-forward' : 'arrow-up'}
               size={composerIconSize(variant)}
               color={colors.white}
             />
@@ -925,6 +1063,8 @@ const ACCESSORY_CHIP_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
 
 const styles = StyleSheet.create({
   sendBusy: { opacity: 0.4 },
+  draftMirror: { position: 'absolute', opacity: 0, pointerEvents: 'none' },
+  draftMirrorFill: { left: 0, right: 0 },
   attachmentsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
