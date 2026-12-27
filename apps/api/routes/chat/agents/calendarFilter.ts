@@ -146,18 +146,18 @@ export async function selectEntries(
   const containerOf = (e: CalendarEntry): string | null => {
     if (e.source === 'subscription') {
       const name = e.calendarId && subscriptions.get(e.calendarId);
-      return name ? `Kalender „${name}“` : null;
+      return name ? `Kalender „${oneLine(name)}“` : null;
     }
-    if (projekt) return `Projekt „${projekt}“`;
+    if (projekt) return `Projekt „${oneLine(projekt)}“`;
     if (e.source !== 'event') return null;
     if (isDefault(e)) return `Kalender „${DEFAULT_CALENDAR}“`;
     if (e.calendarId) {
       const name = names.calendars.get(e.calendarId);
-      return name ? `Kalender „${name}“` : null;
+      return name ? `Kalender „${oneLine(name)}“` : null;
     }
     const slug = e.path && appointmentProjectRef(e.path);
     const name = slug && names.projects.get(slug);
-    return name ? `Projekt „${name}“` : null;
+    return name ? `Projekt „${oneLine(name)}“` : null;
   };
   // Notizen erst, wenn die Auswahl enger ist: sie sind lang und oft fremd.
   const withNotes = !!(kalender || suche || projekt);
@@ -166,10 +166,10 @@ export async function selectEntries(
   const describe = (e: CalendarEntry): string => {
     const container = containerOf(e);
     const detail = details.get(e.id);
-    const note = detail?.description?.replace(/\s+/g, ' ').trim();
+    const note = oneLine(detail?.description ?? '');
     return [
-      `„${e.title}“ (${[SOURCE[e.source].entry, container].filter(Boolean).join(', ')})`,
-      detail?.location ? `Ort: ${detail.location}` : null,
+      `„${oneLine(e.title)}“ (${[SOURCE[e.source].entry, container].filter(Boolean).join(', ')})`,
+      detail?.location ? `Ort: ${oneLine(detail.location)}` : null,
       withNotes && note
         ? `Notiz: ${note.length > NOTE_MAX ? `${note.slice(0, NOTE_MAX)}…` : note}`
         : null,
@@ -190,7 +190,7 @@ export async function selectEntries(
     if (broken.length === 0) return subscriptionIds ? [] : [SOURCE.subscription.source];
     return broken.map(
       (s) =>
-        `abonnierter Kalender „${s.name}“ (${s.status === 'incomplete' ? 'unvollständig' : 'nicht lesbar'})`
+        `abonnierter Kalender „${oneLine(s.name)}“ (${s.status === 'incomplete' ? 'unvollständig' : 'nicht lesbar'})`
     );
   });
   if (detailsFailed && asked('event')) unreadable.push('Ort und Notiz der Termine');

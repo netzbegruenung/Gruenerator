@@ -9,13 +9,14 @@
  * Aufgaben übernehmen und Teilen fragen über das Freigabe-Gate
  * (`INTERNAL_APPROVAL_REQUIRED_TOOLS`).
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import {
   CALENDAR_MAX_DAYS,
   calendarRangeSchema,
   type CalendarEntry,
   isoDaySchema,
+  type Meeting,
   type MeetingListItem,
 } from '@gruenerator/contracts';
 import { extractSlugSuffix, meetingPath } from '@gruenerator/shared/utils';
@@ -46,6 +47,7 @@ import { markPrivateTurn } from '../services/privateTurn.js';
 import { othersMayReadThread } from '../services/threadAudience.js';
 
 import { calendarKindSchema, selectEntries } from './calendarFilter.js';
+import { oneLine } from './oneLine.js';
 import { groundNote, type PersonalToolCtx } from './personalDataTools.js';
 import { matchByName, runPersonalTool, ToolRefusal } from './personalToolRun.js';
 import { findProject } from './projectLookup.js';
@@ -295,35 +297,77 @@ async function resolveShare(
   return { item, kind, match };
 }
 
+/** Bindet die Zustimmung an die aufgelösten Kennungen, die gezeigt wurden. */
+const standOf = (value: unknown) =>
+  createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 16);
+
+const shareStand = ({ item, kind, match }: Awaited<ReturnType<typeof resolveShare>>) =>
+  standOf([item.id, kind, match.id]);
+
+const exportStand = (boardId: string | null, meeting: Meeting) =>
+  standOf([meeting.id, boardId, meeting.analysis.tasks.map((t) => [t.id, t.text, t.person])]);
+
+/** `stand` kommt mit der Zustimmung; er steht in keinem Schema. */
+function assertShown(input: object, current: string): void {
+  const { stand } = input as { stand?: unknown };
+  if (stand !== undefined && stand !== current) {
+    throw new ToolRefusal(
+      'Seit der Rückfrage hat sich etwas geändert; es wurde nichts geschrieben. Rufe das Werkzeug erneut auf.'
+    );
+  }
+}
+
+type MeetingWriteName = 'meeting_aufgaben_uebernehmen' | 'meeting_teilen';
+
+interface MeetingWrite {
+  question: string;
+  /** Für die Freigabe-Karte, jeder Satz auf einer Zeile. */
+  lines: string[];
+  stand: string;
+}
+
 /**
- * Die Rückfrage vor `confirm=true` über MCP, mit den aufgelösten Namen. Was die
- * Ausführung ablehnen würde, lehnt schon sie ab.
+ * Die Rückfrage vor dem Schreiben, mit den aufgelösten Namen: über MCP die vor
+ * `confirm=true`, im Chat die Freigabe-Karte. Was die Ausführung ablehnen würde,
+ * lehnt schon sie ab.
  */
 export async function describeMeetingWrite(
   ctx: PersonalToolCtx,
-  name: 'meeting_aufgaben_uebernehmen' | 'meeting_teilen',
+  name: MeetingWriteName,
   args: Record<string, unknown>,
   { titles }: { titles: boolean }
-): Promise<{ question: string } | { error: string }> {
+): Promise<MeetingWrite | { error: string }> {
   const naming = titles ? BY_TITLE : UNTITLED;
-  return (await runPersonalTool(ctx, 'read', async (userId) => {
-    await markPrivateTurn(ctx);
+  const heading = (meeting: MeetingListItem) =>
+    oneLine(`Meeting: ${naming.title(meeting)} vom ${dayOf(meeting)}`);
+  return (await runMeetingTool(ctx, 'write', async (userId) => {
     if (name === 'meeting_teilen') {
-      const { item, kind, match } = await resolveShare(
-        userId,
-        args as unknown as ShareArgs,
-        naming
-      );
+      const share = await resolveShare(userId, args as unknown as ShareArgs, naming);
+      const { item, kind, match } = share;
       const who = kind === 'project' ? `alle Mitglieder von „${match.name}“` : `„${match.name}“`;
       return {
         question: `${naming.title(item)} (${naming.link(item)}): ${who} sehen danach Zusammenfassung, Aufgaben und Transkript.`,
+        lines: [heading(item), oneLine(`Teilen mit: ${who}`)],
+        stand: shareStand(share),
       };
     }
     const { item, board } = await resolveExport(userId, args as unknown as ExportArgs, naming);
+    const found = await openMeeting(userId, item, naming);
+    const { tasks } = found.analysis;
+    if (tasks.length === 0) throw new ToolRefusal(`${naming.title(item)} hat keine Aufgaben.`);
     return {
       question: `Die Aufgaben aus ${naming.title(item)} (${naming.link(item)}) werden als Karten auf ${board ? `das Board „${board.title}“` : 'ein neues Board'} gelegt.`,
+      lines: [
+        heading(item),
+        board ? oneLine(`Board: „${board.title}“`) : 'Board: neues Board',
+        `Aufgaben (${tasks.length}):`,
+        ...(titles
+          ? tasks.map((t) => oneLine(`– ${t.text}${t.person ? ` (${t.person})` : ''}`))
+          : []),
+      ],
+      stand: exportStand(board?.id ?? null, found),
     };
-  })) as { question: string } | { error: string };
+  })) as unknown as MeetingWrite | { error: string };
 }
 
 /** Der Rahmen aller Kalender- und Meeting-Werkzeuge: berechtigt und privat. */
@@ -354,6 +398,17 @@ export function makeMeetingTools(
     kind: 'read' | 'write',
     work: (userId: string) => Promise<Record<string, unknown>>
   ) => runMeetingTool(ctx, kind, work);
+
+  /** `wrapTools` fragt hiermit, bevor es den Aufruf zurückhält. */
+  const previewed = (name: MeetingWriteName, base: Tool): Tool =>
+    Object.assign(base, {
+      approvalPreview: async (input: Record<string, unknown>) => {
+        const asked = await describeMeetingWrite(ctx, name, input, { titles });
+        if ('error' in asked) return asked;
+        const { question, lines, stand } = asked;
+        return { args: { ...input, vorschau: lines, stand }, question };
+      },
+    });
 
   return {
     kalender_lesen: tool({
@@ -482,8 +537,8 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
             `Meeting „${found.title}“${found.isReviewed ? '' : ' (ungeprüft)'}`,
             [
               summary,
-              ...decisions.map((d) => `Beschluss: ${d.text}`),
-              ...tasks.map((t) => `Aufgabe: ${t.person ? `${t.person}: ` : ''}${t.text}`),
+              ...decisions.map((d) => oneLine(`Beschluss: ${d.text}`)),
+              ...tasks.map((t) => oneLine(`Aufgabe: ${t.person ? `${t.person}: ` : ''}${t.text}`)),
             ].join('\n')
           );
           return {
@@ -497,77 +552,83 @@ Ist „geprueft" false, sag dazu, dass die Auswertung noch niemand geprüft hat.
         }),
     }),
 
-    meeting_aufgaben_uebernehmen: tool({
-      description: `Legt die Aufgaben eines Meetings als Karten auf ein Board: „board" (Titel eines vorhandenen) oder „neues_board": true. „nochmal" nur, wenn das Werkzeug gemeldet hat, dass die Aufgaben schon übernommen wurden, und die Person sie noch einmal will. ${ASKED_NOTE} ${DATA_NOTE}`,
-      inputSchema: z.object({
-        meeting: MEETING_REF,
-        board: z.string().trim().min(1).max(200).optional().describe('Titel des Boards'),
-        neues_board: z.boolean().optional(),
-        nochmal: z.boolean().optional(),
-      }),
-      execute: ({ meeting, board, neues_board, nochmal }) =>
-        run('write', async (userId) => {
-          const target = await resolveExport(userId, { meeting, board, neues_board }, naming);
-          const found = await openMeeting(userId, target.item, naming);
-          const label = naming.title(target.item);
-          const count = found.analysis.tasks.length;
-          if (count === 0) throw new ToolRefusal(`${label} hat keine Aufgaben.`);
-          const boardId = target.board?.id ?? null;
-          // Ein neues Board heißt wie das Meeting.
-          const boardName = (title: string) => (titles ? `„${title}“` : 'ein Board');
-          const result = await exportTasks(found.id, userId, {
-            exportId: randomUUID(),
-            target: boardId ? { kind: 'board', boardId } : { kind: 'new' },
-            confirmed: nochmal === true,
-          });
-          switch (result.kind) {
-            case 'ok': {
-              const link = `${APP_BASE_URL}/boards/${result.boardId}`;
-              const note = `${count} Aufgaben aus ${label} auf ${boardName(result.boardTitle)} übernommen: ${link}`;
-              groundNote(ctx.sourceRegistry, 'Aufgaben übernommen', note);
-              return {
-                ok: true,
-                ...(titles && { board: result.boardTitle }),
-                link,
-                aufgaben: count,
-                note,
-              };
+    meeting_aufgaben_uebernehmen: previewed(
+      'meeting_aufgaben_uebernehmen',
+      tool({
+        description: `Legt die Aufgaben eines Meetings als Karten auf ein Board: „board" (Titel eines vorhandenen) oder „neues_board": true. „nochmal" nur, wenn das Werkzeug gemeldet hat, dass die Aufgaben schon übernommen wurden, und die Person sie noch einmal will. ${ASKED_NOTE} ${DATA_NOTE}`,
+        inputSchema: z.object({
+          meeting: MEETING_REF,
+          board: z.string().trim().min(1).max(200).optional().describe('Titel des Boards'),
+          neues_board: z.boolean().optional(),
+          nochmal: z.boolean().optional(),
+        }),
+        execute: (input) =>
+          run('write', async (userId) => {
+            const { meeting, board, neues_board, nochmal } = input;
+            const target = await resolveExport(userId, { meeting, board, neues_board }, naming);
+            const found = await openMeeting(userId, target.item, naming);
+            const label = naming.title(target.item);
+            const count = found.analysis.tasks.length;
+            if (count === 0) throw new ToolRefusal(`${label} hat keine Aufgaben.`);
+            const boardId = target.board?.id ?? null;
+            assertShown(input, exportStand(boardId, found));
+            // Ein neues Board heißt wie das Meeting.
+            const boardName = (title: string) => (titles ? `„${title}“` : 'ein Board');
+            const result = await exportTasks(found.id, userId, {
+              exportId: randomUUID(),
+              target: boardId ? { kind: 'board', boardId } : { kind: 'new' },
+              confirmed: nochmal === true,
+            });
+            switch (result.kind) {
+              case 'ok': {
+                const link = `${APP_BASE_URL}/boards/${result.boardId}`;
+                const note = `${count} Aufgaben aus ${label} auf ${boardName(result.boardTitle)} übernommen: ${link}`;
+                groundNote(ctx.sourceRegistry, 'Aufgaben übernommen', note);
+                return {
+                  ok: true,
+                  ...(titles && { board: result.boardTitle }),
+                  link,
+                  aufgaben: count,
+                  note,
+                };
+              }
+              case 'confirm':
+                throw new ToolRefusal(
+                  `Die Aufgaben wurden schon auf ${boardName(result.boardTitle)} übernommen. Nur wenn die Person sie noch einmal will, mit „nochmal": true erneut aufrufen.`
+                );
+              case 'board_gone':
+                throw new ToolRefusal('In dieses Board kann die Person nicht mehr schreiben.');
+              case 'not_found':
+                throw new ToolRefusal(`${label} gibt es nicht mehr.`);
+              case 'failed':
+                throw new ToolRefusal('Das Übernehmen hat nicht geklappt.');
             }
-            case 'confirm':
-              throw new ToolRefusal(
-                `Die Aufgaben wurden schon auf ${boardName(result.boardTitle)} übernommen. Nur wenn die Person sie noch einmal will, mit „nochmal": true erneut aufrufen.`
-              );
-            case 'board_gone':
-              throw new ToolRefusal('In dieses Board kann die Person nicht mehr schreiben.');
-            case 'not_found':
-              throw new ToolRefusal(`${label} gibt es nicht mehr.`);
-            case 'failed':
-              throw new ToolRefusal('Das Übernehmen hat nicht geklappt.');
-          }
-        }),
-    }),
+          }),
+      })
+    ),
 
-    meeting_teilen: tool({
-      description: `Teilt ein eigenes Meeting mit genau einem „projekt" oder einer „person" aus den Projekten der Person: sie sehen danach Zusammenfassung, Aufgaben und Transkript. Nur auf Wunsch der Person. ${ASKED_NOTE} ${DATA_NOTE}`,
-      inputSchema: z.object({
-        meeting: MEETING_REF,
-        projekt: z.string().trim().min(1).max(200).optional().describe('Name des Projekts'),
-        person: z.string().trim().min(1).max(200).optional().describe('Name der Person'),
-      }),
-      execute: ({ meeting, projekt, person }) =>
-        run('write', async (userId) => {
-          const { item, kind, match } = await resolveShare(
-            userId,
-            { meeting, projekt, person },
-            naming
-          );
-          if (!(await addShare(item.id, kind, match.id, userId))) {
-            throw new ToolRefusal('Das Teilen hat nicht geklappt.');
-          }
-          const note = `${naming.title(item)} ist jetzt mit „${match.name}“ geteilt: ${naming.link(item)}`;
-          groundNote(ctx.sourceRegistry, 'Meeting geteilt', note);
-          return { ok: true, note };
+    meeting_teilen: previewed(
+      'meeting_teilen',
+      tool({
+        description: `Teilt ein eigenes Meeting mit genau einem „projekt" oder einer „person" aus den Projekten der Person: sie sehen danach Zusammenfassung, Aufgaben und Transkript. Nur auf Wunsch der Person. ${ASKED_NOTE} ${DATA_NOTE}`,
+        inputSchema: z.object({
+          meeting: MEETING_REF,
+          projekt: z.string().trim().min(1).max(200).optional().describe('Name des Projekts'),
+          person: z.string().trim().min(1).max(200).optional().describe('Name der Person'),
         }),
-    }),
+        execute: (input) =>
+          run('write', async (userId) => {
+            const share = await resolveShare(userId, input, naming);
+            assertShown(input, shareStand(share));
+            const { item, kind, match } = share;
+            if (!(await addShare(item.id, kind, match.id, userId))) {
+              throw new ToolRefusal('Das Teilen hat nicht geklappt.');
+            }
+            const note = `${naming.title(item)} ist jetzt mit „${match.name}“ geteilt: ${naming.link(item)}`;
+            groundNote(ctx.sourceRegistry, 'Meeting geteilt', note);
+            return { ok: true, note };
+          }),
+      })
+    ),
   };
 }

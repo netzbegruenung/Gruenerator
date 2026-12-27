@@ -120,6 +120,11 @@ beforeEach(() => {
   mocks.listMeetings.mockResolvedValue([
     { id: 'm1', slugSuffix: 'abc123', title: 'Vorstand Januar', isOwner: true, startedAt: START },
   ]);
+  // The question before taking tasks over reads them.
+  mocks.getMeeting.mockResolvedValue({
+    id: 'm1',
+    analysis: { tasks: [{ id: 't', text: 'Antrag' }] },
+  });
   mocks.listShares.mockResolvedValue({
     people: [],
     projects: [],

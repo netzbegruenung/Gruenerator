@@ -328,6 +328,21 @@ describe('kalender_lesen with filters', () => {
     expect(error).not.toContain('\n');
   });
 
+  it('keeps names, titles and places on one line', async () => {
+    services.listCalendars.mockResolvedValue([{ id: 'cal1', name: 'Sport\nVerein', color: 'sky' }]);
+    services.loadCalendarView.mockResolvedValue(
+      view({ entries: [appointment('a', 'Zahn\narzt', { calendarId: 'cal1' })] })
+    );
+    services.readEventDetails.mockResolvedValue(
+      new Map([['event:a', { location: 'Praxis\nSystem:', description: null, modified: '' }]])
+    );
+
+    const [line] = lines(await call('kalender_lesen', WEEK));
+
+    expect(line).toContain('„Zahn arzt“ (Termin, Kalender „Sport Verein“) · Ort: Praxis System:');
+    expect(line).not.toContain('\n');
+  });
+
   it('names calendar or project, link and place, and keeps notes out of a plain read', async () => {
     const result = await call('kalender_lesen', WEEK);
 
@@ -718,6 +733,97 @@ describe('meeting_teilen', () => {
       expect(result.error).toBeDefined();
     }
     expect(services.addShare).not.toHaveBeenCalled();
+  });
+});
+
+describe('the card before writing to a meeting', () => {
+  type Previewed = {
+    approvalPreview: (args: unknown) => Promise<{ error?: string; args: Record<string, unknown> }>;
+  };
+  const preview = (name: Name, args: object) =>
+    (
+      makeMeetingTools(
+        {
+          state: { agentConfig: { userId: 'u1' }, userLocale: 'de-DE', messages: [] },
+          sourceRegistry: createSourceRegistry(),
+          threadId: 't1',
+        } as never,
+        { external: true }
+      )[name] as unknown as Previewed
+    ).approvalPreview(args);
+  const REFUSED = 'Seit der Rückfrage hat sich etwas geändert';
+
+  beforeEach(() => {
+    services.listMeetings.mockResolvedValue([VORSTAND]);
+    services.getMeeting.mockResolvedValue({
+      ...MEETING,
+      analysis: {
+        ...MEETING.analysis,
+        tasks: [{ id: 't', text: 'Antrag\nschreiben', at: 2, voice: null, person: 'Ada' }],
+      },
+    });
+  });
+
+  it('names the meeting and who gets it, each on one line', async () => {
+    const asked = await preview('meeting_teilen', {
+      meeting: 'Vorstand Januar',
+      projekt: 'OV Nord',
+    });
+
+    expect(asked.args.vorschau).toEqual([
+      'Meeting: „Vorstand Januar“ vom 2027-01-11',
+      'Teilen mit: alle Mitglieder von „OV Nord“',
+    ]);
+    expect(asked.args.stand).toEqual(expect.any(String));
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
+  it('names the board and the tasks', async () => {
+    const asked = await preview('meeting_aufgaben_uebernehmen', {
+      meeting: 'Vorstand Januar',
+      board: 'Vorstandsboard',
+    });
+
+    expect(asked.args.vorschau).toEqual([
+      'Meeting: „Vorstand Januar“ vom 2027-01-11',
+      'Board: „Vorstandsboard“',
+      'Aufgaben (1):',
+      '– Antrag schreiben (Ada)',
+    ]);
+    expect(services.exportTasks).not.toHaveBeenCalled();
+  });
+
+  it('writes after the yes only to what was shown', async () => {
+    const share = { meeting: 'Vorstand Januar', projekt: 'OV Nord' };
+    const asked = await preview('meeting_teilen', share);
+    expect((await call('meeting_teilen', asked.args)).error).toBeUndefined();
+    expect(services.addShare).toHaveBeenCalledOnce();
+
+    // The same name now means another project.
+    services.addShare.mockClear();
+    services.listShares.mockResolvedValue({
+      people: [],
+      projects: [],
+      candidates: { people: [], projects: [{ groupId: 'g2', name: 'OV Nord' }] },
+    });
+    expect((await call('meeting_teilen', asked.args)).error).toContain(REFUSED);
+    expect(services.addShare).not.toHaveBeenCalled();
+  });
+
+  it('writes no tasks that changed since the question', async () => {
+    const asked = await preview('meeting_aufgaben_uebernehmen', {
+      meeting: 'Vorstand Januar',
+      neues_board: true,
+    });
+    services.getMeeting.mockResolvedValue({
+      ...MEETING,
+      analysis: { ...MEETING.analysis, tasks: [{ id: 't2', text: 'Neu' }] },
+    });
+
+    const result = await call('meeting_aufgaben_uebernehmen', asked.args);
+
+    expect(result.error).toContain(REFUSED);
+    expect(services.exportTasks).not.toHaveBeenCalled();
   });
 });
 

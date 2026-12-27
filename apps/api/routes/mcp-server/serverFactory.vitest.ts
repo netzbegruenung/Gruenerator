@@ -60,6 +60,7 @@ interface Built {
   tools: Map<string, { config: Record<string, unknown> }>;
   prompts: Map<string, { config: Record<string, unknown> }>;
   resources: Map<string, string>;
+  instructions: string;
 }
 
 function build(
@@ -70,7 +71,12 @@ function build(
     meetingsEntitled?: boolean;
   } = {}
 ): Built {
-  const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
+  const out: Built = {
+    tools: new Map(),
+    prompts: new Map(),
+    resources: new Map(),
+    instructions: '',
+  };
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation((name, config) => {
       out.tools.set(name as string, { config: config as Record<string, unknown> });
@@ -86,13 +92,14 @@ function build(
     }),
   ];
   try {
-    buildAuthenticatedMcpServer({
+    const server = buildAuthenticatedMcpServer({
       userId: 'user-1',
       scopes: new Set(scopes),
       userLocale: 'de-DE',
       ...extra,
       req: { app: { locals: {} } } as never,
     });
+    out.instructions = (server.server as unknown as { _instructions: string })._instructions;
   } finally {
     spies.forEach((s) => s.mockRestore());
   }
@@ -506,5 +513,15 @@ describe('text_uebersetzen', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('the instructions', () => {
+  it('name calendar and meeting tools only for accounts that may use them', () => {
+    const without = build(['content:read', 'content:write']).instructions;
+    expect(without).toContain('gruenerator_search');
+    expect(without).not.toMatch(/kalender_lesen|termin_|meetings_lesen/);
+    const entitled = build(['content:read'], { meetingsEntitled: true }).instructions;
+    expect(entitled).toMatch(/kalender_lesen.*termin_anlegen.*meetings_lesen/);
   });
 });

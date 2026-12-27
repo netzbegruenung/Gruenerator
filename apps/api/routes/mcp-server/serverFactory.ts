@@ -170,7 +170,14 @@ export function renderNotebookAnswer(result: QAResponse, notebookName: string): 
   return `${result.answer}\n\nQuellen (${notebookName}):\n${lines.join('\n')}`;
 }
 
-const INSTRUCTIONS = `Grünerator MCP (angemeldet): Zugriff auf die eigenen Grünerator-Inhalte der angemeldeten Person (Dokumente, Boards/Aufgaben, Notebooks, Projekte, Medien) plus die Programm- und Beschlusssuche von Bündnis 90/Die Grünen (DE) und den Grünen (AT).
+/** Named only for accounts that have the tools. */
+const MEETING_INSTRUCTION =
+  '- Termine, Kalender und Meetings: kalender_lesen, termin_anlegen/_bearbeiten/_loeschen (zweistufig), meetings_lesen. Google-, Outlook- und abonnierte Kalender sind hier nie enthalten: schließe aus einer Lücke nicht, dass jemand frei ist. Nur, wo die Werkzeuge in der Liste stehen.';
+const POLL_INSTRUCTION = '- Terminumfragen heißen Grudels (terminumfragen_lesen, terminumfrage_*).';
+
+const instructions = (
+  extra: readonly string[]
+) => `Grünerator MCP (angemeldet): Zugriff auf die eigenen Grünerator-Inhalte der angemeldeten Person (Dokumente, Boards/Aufgaben, Notebooks, Projekte, Medien) plus die Programm- und Beschlusssuche von Bündnis 90/Die Grünen (DE) und den Grünen (AT).
 
 Für belegte Antworten aus mehreren Quellen gilt ein festes Vorgehen: die Resource gruenerator://methode beschreibt Ablauf und Zitierprotokoll, gruenerator://sammlungen listet die durchsuchbaren Sammlungen. Die Prompts "recherche" und "notebook-antwort" bringen beides fertig mit.
 
@@ -180,8 +187,7 @@ Regeln:
 - Lesen und Schreiben sind getrennte Werkzeuge: \`<name>\` liest, \`<name>_write\` legt an oder ändert, \`<name>_delete\` löscht.
 - Ein ref benennt eine Sache über Aufrufe hinweg: zitiere darüber (nicht über rank, der nur innerhalb einer Antwort gilt), führe zwei Treffer mit gleichem ref als eine Quelle, nummeriere deine Quellenliste selbst — und gib ihn dort zurück, wo ein Tool ihn erwartet. IDs und refs stammen immer aus einem vorherigen list-/search-Aufruf, niemals raten.
 - Destruktive oder nach außen sichtbare Aktionen (löschen, teilen) verlangen das zweistufige Protokoll: erster Aufruf ohne confirm liefert eine Rückfrage; erst nach Zustimmung der Person mit confirm=true erneut aufrufen.
-- Termine, Kalender und Meetings: kalender_lesen, termin_anlegen/_bearbeiten/_loeschen (zweistufig), meetings_lesen; Terminumfragen heißen Grudels (terminumfragen_lesen, terminumfrage_*). Google-, Outlook- und abonnierte Kalender sind hier nie enthalten: schließe aus einer Lücke nicht, dass jemand frei ist. Nur, wo die Werkzeuge in der Liste stehen.
-- create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
+${extra.map((line) => `${line}\n`).join('')}- create_document/create_board erzeugen echte Inhalte im Konto — Ergebnis-Link nennen.
 - create_sharepic entwirft ein Sharepic; ein Karussell ist EIN Aufruf mit allen Folien im Auftrag, nie ein Aufruf je Folie. Gezeichnet, geprüft und gespeichert wird es im Widget, das der Client anzeigt. Form (form) und Vorlage (vorlage, Ids aus sharepic_vorlagen) darfst du vorschlagen; gesetzt wird nur, was die Person wählt oder bestätigt. Änderungswünsche an einem Entwurf gehen mit dessen Kennung (entwurf) an sharepic_ueberarbeiten, nicht als neuer Entwurf.
 - Antworten auf Deutsch, Quellen-URLs nennen.`;
 
@@ -469,7 +475,10 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     { name: 'gruenerator', version: '3.0.0' },
     {
       capabilities: { tools: {}, prompts: {}, resources: {} },
-      instructions: INSTRUCTIONS,
+      instructions: instructions([
+        ...(meetingsEntitled === true ? [MEETING_INSTRUCTION] : []),
+        ...(schedulePollsEntitled === true ? [POLL_INSTRUCTION] : []),
+      ]),
     }
   );
 

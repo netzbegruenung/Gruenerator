@@ -246,7 +246,10 @@ export function internalApprovalDisplay(
   return INTERNAL_APPROVAL_DISPLAY[toolName] ?? null;
 }
 
-const APPOINTMENT_TOOLS: ReadonlySet<string> = new Set([
+/** Werkzeuge, deren Sätze der Server auflöst (`vorschau`). */
+const PREVIEWED_TOOLS: ReadonlySet<string> = new Set([
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
   'termin_anlegen',
   'termin_bearbeiten',
   'termin_loeschen',
@@ -278,8 +281,7 @@ export function approvalDetailLines(
   args: Record<string, unknown>,
   locale: 'de-DE' | 'de-AT' = 'de-DE'
 ): string[] {
-  // Die Termin-Werkzeuge lösen ihre Sätze auf dem Server auf (`vorschau`).
-  if (APPOINTMENT_TOOLS.has(toolName)) {
+  if (PREVIEWED_TOOLS.has(toolName)) {
     const lines = z.array(z.string()).safeParse(args.vorschau);
     return lines.success ? lines.data : [];
   }
