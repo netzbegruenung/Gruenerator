@@ -10,7 +10,16 @@ const log = createLogger('NotificationPubSub');
 
 const redisUrl = env.REDIS_URL;
 
-type NotificationCallback = (notification: Notification) => void;
+/** Not a notification (no bell entry, no toast): tells open tabs that „Von
+ *  selbst merken" changed something for this answer. */
+export interface MemoryUpdatedSignal {
+  signal: 'memory_updated';
+  messageId: string;
+}
+
+export type UserStreamMessage = Notification | MemoryUpdatedSignal;
+
+type NotificationCallback = (message: UserStreamMessage) => void;
 
 /**
  * Ein Nutzer, beliebig viele offene Ströme.
@@ -97,9 +106,9 @@ export async function subscribeToUserNotifications(
   try {
     const client = await getSubscriberClient();
     await client.subscribe(channelFor(userId), (message) => {
-      let notification: Notification;
+      let notification: UserStreamMessage;
       try {
-        notification = parseJSON<Notification>(message);
+        notification = parseJSON<UserStreamMessage>(message);
       } catch (err) {
         log.warn('Failed to parse notification message', { userId, error: String(err) });
         return;
@@ -166,13 +175,21 @@ export function _resetNotificationSubscriptionsForTests(): void {
   subscriptions.clear();
 }
 
-export async function publishNotification(
-  userId: string,
-  notification: Notification
-): Promise<void> {
+async function publish(userId: string, message: UserStreamMessage): Promise<void> {
   if (!redisUrl) return;
 
   const { redisClient } = await import('../../utils/redis/client.js');
 
-  await redisClient.publish(channelFor(userId), JSON.stringify(notification));
+  await redisClient.publish(channelFor(userId), JSON.stringify(message));
+}
+
+export async function publishNotification(
+  userId: string,
+  notification: Notification
+): Promise<void> {
+  await publish(userId, notification);
+}
+
+export async function publishMemoryUpdated(userId: string, messageId: string): Promise<void> {
+  await publish(userId, { signal: 'memory_updated', messageId });
 }

@@ -1,13 +1,15 @@
 /**
  * „Von selbst merken" in the stream: the automatic memory review COMPUTES next
- * to the answer and WRITES only after the answer was saved. Nothing of it is
- * shown in the chat — the entries appear in Einstellungen → Erinnerungen.
+ * to the answer and WRITES only after the answer was saved. When it wrote
+ * something, the saved answer is marked and open tabs are told, so the line
+ * „Gedächtnis aktualisiert" appears under it; what was kept is shown only in
+ * Einstellungen → Erinnerungen.
  *
  * - `startMemoryReview` runs right after `buildStreamContext`, never awaited.
  *   It only plans (`memoryReview.plan`); a failure settles as „nothing".
  * - The persist stage calls `applyMemoryReviewAfterPersist` once the assistant
  *   message was saved and not discarded — after the stream ended, never
- *   awaited. It waits for the plan (bounded) and writes it.
+ *   awaited. It waits for the plan (bounded), writes it and announces it.
  * Every other path (no saved message, early handlers, suspends, aborted
  * streams) never writes: the plan is simply never applied.
  */
@@ -20,6 +22,7 @@ import {
   type ReviewInput,
   type ReviewOp,
 } from '../../../services/memory/memoryReview.js';
+import { publishMemoryUpdated } from '../../../services/notifications/notificationPubSub.js';
 import { createLogger } from '../../../utils/logger.js';
 
 const log = createLogger('MemoryReview');
@@ -29,10 +32,44 @@ const REVIEW_MAX_WAIT_MS = 90_000;
 
 export interface MemoryReviewDeps {
   review: MemoryReview;
+  /** The „Von selbst merken" switch. */
+  isAutoEnabled(userId: string): Promise<boolean>;
   /** Shared into a project („Für das Team") or by link — the review then stays out. */
   isSharedThread(threadId: string): Promise<boolean>;
   /** How many of the person's latest turns the review may read. */
   countReviewableTurns(threadId: string, userId: string): Promise<number>;
+  /** Marks the saved answer and tells the person's open tabs. */
+  announce(messageId: string, userId: string): Promise<void>;
+}
+
+/**
+ * The switch from the profile row, not from the session: Better Auth freezes
+ * the user into the session for up to 30 days (betterAuthSessionUser.ts), so a
+ * changed default would not reach anyone who is logged in.
+ */
+export async function isAutoEnabled(userId: string): Promise<boolean> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT memory_auto_enabled FROM profiles WHERE id = $1::uuid`,
+    [userId]
+  )) as { memory_auto_enabled: boolean }[];
+  return rows[0]?.memory_auto_enabled === true;
+}
+
+/**
+ * `memoryUpdatedFor` holds the person, not a flag: the row can be read by
+ * others later (chat shared into a project, copied chat), and the line is only
+ * true for the person whose memory changed (messagesController.ts compares).
+ */
+export async function announceMemoryUpdate(messageId: string, userId: string): Promise<void> {
+  await getPostgresInstance().query(
+    `UPDATE chat_messages
+        SET tool_results = COALESCE(tool_results, '{}'::jsonb)
+                           || jsonb_build_object('memoryUpdatedFor', $2::text)
+      WHERE id = $1::uuid
+        AND (tool_results IS NULL OR jsonb_typeof(tool_results) = 'object')`,
+    [messageId, userId]
+  );
+  await publishMemoryUpdated(userId, messageId);
 }
 
 /**
@@ -100,8 +137,10 @@ export function lastUserTurns(
 
 const defaultDeps: MemoryReviewDeps = {
   review: defaultMemoryReview,
+  isAutoEnabled,
   isSharedThread,
   countReviewableTurns,
+  announce: announceMemoryUpdate,
 };
 
 export interface MemoryReviewRun {
@@ -133,6 +172,7 @@ export function startMemoryReview(
   const { threadId } = args;
   if (!threadId || !shouldReview(args.gate)) return null;
   const settled = (async (): Promise<readonly ReviewOp[]> => {
+    if (!(await deps.isAutoEnabled(args.userId))) return [];
     if (await deps.isSharedThread(threadId)) return [];
     const turns = await deps.countReviewableTurns(threadId, args.userId);
     if (turns === 0) return [];
@@ -152,10 +192,13 @@ export function startMemoryReview(
 
 /**
  * Called only after the assistant message of the turn was saved: waits for
- * the plan (bounded) and writes it. Never throws — a failed or late review is
- * logged and dropped.
+ * the plan (bounded), writes it and announces it on that message. Never throws —
+ * a failed or late review is logged and dropped.
  */
-export async function applyMemoryReviewAfterPersist(run: MemoryReviewRun): Promise<void> {
+export async function applyMemoryReviewAfterPersist(
+  run: MemoryReviewRun,
+  messageId: string
+): Promise<void> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), REVIEW_MAX_WAIT_MS);
@@ -168,7 +211,9 @@ export async function applyMemoryReviewAfterPersist(run: MemoryReviewRun): Promi
     }
     if (ops.length === 0) return;
     const written = await run.deps.review.apply(run.userId, run.groupId, run.threadId, ops);
-    if (written.length > 0) log.info(`[MemoryReview] wrote ${written.length} automatic entries`);
+    if (written.length === 0) return;
+    log.info(`[MemoryReview] wrote ${written.length} automatic entries`);
+    await run.deps.announce(messageId, run.userId);
   } catch (err) {
     log.warn(`[MemoryReview] apply failed: ${err instanceof Error ? err.message : err}`);
   } finally {

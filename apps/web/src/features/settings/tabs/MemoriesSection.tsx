@@ -4,7 +4,7 @@
  *
  * A row exists because the person said "merk dir …" in a chat (origin
  * `chat`), typed it in below (`manual`), imported it from another assistant
- * or an own export (`import`), or — with „Von selbst merken" switched on —
+ * or an own export (`import`), or — unless „Von selbst merken" is switched off —
  * because the automatic review kept it (`auto`, filter „Automatisch").
  * Two kinds: an Anweisung is followed on every answer, a Fakt is used when it
  * fits the question. Search and the kind filter are client-side — the list is
@@ -114,7 +114,7 @@ export default memo(function MemoriesSection() {
   const { data: profileData } = useProfile(userId);
   const profile = profileData as Profile | undefined;
   const memoryEnabled = profile?.memory_enabled ?? true;
-  const memoryAutoEnabled = profile?.memory_auto_enabled ?? false;
+  const memoryAutoEnabled = profile?.memory_auto_enabled ?? true;
 
   const {
     data: memories = [],

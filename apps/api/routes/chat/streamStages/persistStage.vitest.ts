@@ -51,6 +51,9 @@ vi.mock('../../../services/memory/memoryService.js', () => ({
   MemoryRejectedError: class extends Error {},
 }));
 vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
+vi.mock('../../../services/notifications/notificationPubSub.js', () => ({
+  publishMemoryUpdated: vi.fn(async () => {}),
+}));
 
 const { runPersistStage } = await import('./persistStage.js');
 
@@ -140,6 +143,7 @@ describe('persist stage — „Von selbst merken"', () => {
         }),
       },
       isSharedThread: vi.fn(async (_threadId: string) => false),
+      announce: vi.fn(async (_messageId: string, _userId: string) => {}),
     };
     return { run: { userId: 'u1', groupId: null, threadId: 't1', settled, deps }, deps };
   }
@@ -154,7 +158,7 @@ describe('persist stage — „Von selbst merken"', () => {
 
   const events = (sse: { send: ReturnType<typeof vi.fn> }) => sse.send.mock.calls.map((c) => c[0]);
 
-  it('writes only after the message was saved, and sends nothing to the client', async () => {
+  it('writes only after the message was saved and announces it on that message', async () => {
     const { run: memoryReviewRun, deps } = reviewRun();
     persistReturns({ ok: true, messageId: 'msg1' });
     const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
@@ -162,6 +166,7 @@ describe('persist stage — „Von selbst merken"', () => {
 
     await vi.waitFor(() => expect(deps.review.apply).toHaveBeenCalledWith('u1', null, 't1', OPS));
     expect(order).toEqual(['persist', 'review-apply']);
+    await vi.waitFor(() => expect(deps.announce).toHaveBeenCalledWith('msg1', 'u1'));
     expect(events(sse)).toContain('done');
     expect(events(sse).some((e) => String(e).startsWith('memory'))).toBe(false);
     const persisted = persistAssistantResponse.mock.calls[0]![0] as {
