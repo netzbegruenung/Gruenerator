@@ -1421,7 +1421,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nutze ich den Kalender im Grünerator?",
     "anchor": "",
     "category": "Guides",
-    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins. Du findest ihn in der Seitenleiste unter Termine im Reiter Kalender."
+    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
@@ -1442,6 +1442,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
     "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Den Kalender öffnen",
+    "anchor": "#den-kalender-öffnen",
+    "category": "Guides",
+    "text": "Du findest den Kalender in der Seitenleiste unter Termine im Reiter Kalender."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
     "heading": "Den Kalender woanders nutzen",
     "anchor": "#den-kalender-woanders-nutzen",
     "category": "Guides",
@@ -1454,6 +1462,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#einen-termin-eintragen",
     "category": "Guides",
     "text": "Klicke auf Neu → Termin oder direkt auf eine freie Zeit im Kalender. Gib Titel, Beginn und Ende ein, oder setze das Häkchen bei Ganztägig. Wähle unter Kalender, wohin der Termin gehört: in einen deiner Kalender oder in ein Projekt. Einen Termin in einem Projekt sehen alle Mitglieder. Speichere den Termin. Zum Verschieben ziehst du den Termin an eine andere Stelle. Ein Klick öffnet ihn zum Bearbeiten oder Löschen. Gelöschte Termine liegen im Papierkorb."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "Das Video zeigt die wichtigsten Schritte: einen Termin eintragen und verschieben, Projektkalender einblenden, andere Kalender abonnieren und den Kalender auf dem Handy ansehen. Es enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Die gezeigten Termine sind erfunden."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
