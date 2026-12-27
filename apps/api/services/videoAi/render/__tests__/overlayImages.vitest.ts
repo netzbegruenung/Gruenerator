@@ -264,7 +264,7 @@ describe('buildOverlayImages', () => {
           { kind: 'titel', preset: 'hook', text: 'Titel', atUnit: 'c1.s1', durationSeconds: 3 },
         ],
         {},
-        face({ y: 0.35, h: 0.106 })
+        face({ y: 0.1 })
       ),
       OUT,
       opts()
