@@ -52,7 +52,7 @@ function limitHashtags(text: string, spoken: ReadonlySet<string>, max: number): 
   });
   return out
     .split('\n')
-    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trimEnd())
+    .map((line) => line.replace(/[ \t]{2,}/g, ' ').trim())
     .join('\n')
     .replace(/\s+([.,!?;:])/g, '$1')
     .trim();

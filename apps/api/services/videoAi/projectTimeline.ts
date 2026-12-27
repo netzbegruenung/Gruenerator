@@ -4,13 +4,14 @@
  * corrections), and where each clip and asset streams from. The editor turns
  * this into its own overlays; nothing about its format leaks in here.
  */
-import { type VideoAiTimeline } from '@gruenerator/contracts';
+import { VIDEO_AI_LAYOUT, type VideoAiTimeline } from '@gruenerator/contracts';
 
 import { captionWordText } from './captionMatch.js';
 import { deriveCrop, faceBoxFor } from './faces/cropTrack.js';
 import { planContext } from './projectContext.js';
 import { type ProjectRow } from './projectRepository.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
+import { withTitleLines } from './render/titleLines.js';
 import { buildTimeline } from './timeline.js';
 
 export function compileTimeline(
@@ -19,7 +20,7 @@ export function compileTimeline(
   version: StoredVideoAiVersion,
   assetShareTokens: ReadonlyMap<string, string>
 ): VideoAiTimeline {
-  const ctx = planContext(row, analysis);
+  const ctx = planContext(row, analysis, null);
   const edl = version.edl;
   const timeline = buildTimeline({
     unitIds: edl.segments.map((s) => s.unitId),
@@ -64,7 +65,7 @@ export function compileTimeline(
     projectId: row.id,
     version: version.version,
     locale: row.locale,
-    edl,
+    edl: withTitleLines(edl),
     duration: timeline.duration,
     pieces,
     // A word corrected away is not shown anywhere, so it is not in the list.
@@ -102,5 +103,6 @@ export function compileTimeline(
       };
     }),
     person: row.brief.person ? { name: row.brief.person.name, role: row.brief.person.role } : null,
+    layout: VIDEO_AI_LAYOUT,
   };
 }

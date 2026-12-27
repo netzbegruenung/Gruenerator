@@ -53,12 +53,12 @@ beforeAll(() => {
 });
 
 describe('PublishToBlogDialog', () => {
-  it('points to /sites when no Website is writable, hiding viewer roles', async () => {
+  it('points to the creator when no Website is writable, hiding viewer roles', async () => {
     listSites([site(SITE_A, 'anna', 'viewer')]);
     renderDialog();
     expect(await screen.findByRole('link', { name: 'Website anlegen' })).toHaveAttribute(
       'href',
-      '/sites'
+      '/sites/erstellen'
     );
     expect(screen.getByRole('button', { name: 'Entwurf anlegen' })).toBeDisabled();
   });

@@ -93,12 +93,6 @@
           "title": "Projekte",
           "description": "Chats & Inhalte bündeln",
           "path": "/projekte"
-        },
-        {
-          "id": "sites",
-          "title": "Sites",
-          "description": "Website für deine Kandidatur",
-          "path": "/sites"
         }
       ]
     },

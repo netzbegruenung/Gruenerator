@@ -102,6 +102,11 @@ export type ChatMessageMetadata = {
    * zugscheibenlokal, siehe threadMessageConversion.ts.
    */
   evidenceWeak?: string;
+  /** „Von selbst merken" changed the memory after this answer (reload half; live:
+   *  memoryUpdateStore). */
+  memoryUpdated?: boolean;
+  /** Server id of the assistant row, once the turn is saved. */
+  persistedMessageId?: string;
   // Notebook specific
   rawCitations?: RawCitation[];
   sources?: Source[];

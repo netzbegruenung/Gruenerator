@@ -1,9 +1,11 @@
 /**
  * One correction round on a plan, without a model: the ops of
  * contracts/videoAi.ts in a fixed order. Sentence changes first (addressed by
- * unit id, so their order within the round does not matter; `set_hook` last
- * of them; the cut is then `edl.hook` first and the rest in spoken order),
- * then overlay changes (addressed by index in the plan before the round).
+ * unit id, so their order within the round does not matter; then `set_hook`,
+ * then the person's own moves), then overlay changes (addressed by id, or by
+ * index in the plan before the round). The order of the cut is that of the
+ * scenes (scenes.ts): spoken order with the hook in front, unless the person
+ * moved something.
  * Overlays are anchored by unit id and keep their sentence: removing the
  * sentence under an overlay moves it to the next surviving one.
  *
@@ -19,13 +21,16 @@ import {
 } from '@gruenerator/contracts';
 
 import { correctCaption } from './captionMatch.js';
-import { pulledHook, spokenBefore, type TranscriptUnit } from './transcriptUnits.js';
+import { ensureScenes, placeSpoken, segmentsInOrder, type PlanWithScenes } from './scenes.js';
+import { type TranscriptUnit } from './transcriptUnits.js';
 
 export type OpsResult =
-  { ok: true; edl: VideoAiEdl; omitted: Record<string, string> } | { ok: false; error: string };
+  { ok: true; edl: PlanWithScenes; omitted: Record<string, string> } | { ok: false; error: string };
 
 export interface OpsContext {
   units: ReadonlyMap<string, TranscriptUnit>;
+  /** The sentences of this reel's topics; missing = all of `units`. */
+  reelUnitIds?: readonly string[];
   /** The "Rausgeschnitten" list of the plan before the round. */
   omitted: Readonly<Record<string, string>>;
   /** Reason the round gives for a sentence it takes out. */
@@ -69,7 +74,19 @@ function opLabel(op: VideoAiOp): string {
     case 'correct_caption':
       return 'Untertitel korrigiert';
     case 'set_hook_title':
-      return 'Hook-Titel geändert';
+      return 'Titel geändert';
+    case 'move_unit':
+      return 'Satz verschoben';
+    case 'move_scene':
+      return 'Szene verschoben';
+    case 'set_scene_enabled':
+      return op.enabled ? 'Szene zurückgeholt' : 'Szene entfernt';
+    case 'set_logo':
+      return op.mode === 'aus'
+        ? 'Logo entfernt'
+        : op.mode === 'ende'
+          ? 'Logo nur am Ende'
+          : 'Logo durchgehend';
   }
 }
 
@@ -83,66 +100,166 @@ export function summarizeOps(ops: readonly VideoAiOp[]): string {
   return summary;
 }
 
-const bySpokenOrder = (a: VideoAiSegment, b: VideoAiSegment): number =>
-  spokenBefore(a.unitId, b.unitId) ? -1 : spokenBefore(b.unitId, a.unitId) ? 1 : 0;
+/** Moves `items[from]` one place past the next item `counts` accepts; null when there is none. */
+function moved<T>(
+  items: readonly T[],
+  from: number,
+  direction: 'earlier' | 'later',
+  counts: (item: T) => boolean
+): T[] | null {
+  const step = direction === 'earlier' ? -1 : 1;
+  let to = from + step;
+  while (to >= 0 && to < items.length && !counts(items[to])) to += step;
+  if (to < 0 || to >= items.length) return null;
+  const next = [...items];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
 
-export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsContext): OpsResult {
+/** Position of the overlay an op means, -1 when it is gone. */
+export function overlayAt(
+  edl: Pick<VideoAiEdl, 'overlays'>,
+  op: { overlayId?: string | null | undefined; index?: number | null | undefined }
+): number {
+  if (op.overlayId) return edl.overlays.findIndex((o) => o.id === op.overlayId);
+  const index = op.index ?? -1;
+  return index < edl.overlays.length ? index : -1;
+}
+
+export function applyOps(
+  stored: VideoAiEdl,
+  ops: readonly VideoAiOp[],
+  ctx: OpsContext
+): OpsResult {
+  const edl = ensureScenes(stored, ctx.reelUnitIds ?? ctx.units.keys());
   const omitted: Record<string, string> = { ...ctx.omitted };
   const originalOrder = edl.segments.map((s) => s.unitId);
-  let segments = edl.segments.map((s) => ({ ...s }));
-  const find = (unitId: string) => segments.findIndex((s) => s.unitId === unitId);
-
-  // The hook is state of the plan, not something read off the list order:
-  // plans stored before `hook` existed get it inferred once, here.
-  let hook: string | null = edl.hook === null ? null : (edl.hook ?? pulledHook(originalOrder));
+  const live = new Map<string, VideoAiSegment>(edl.segments.map((s) => [s.unitId, { ...s }]));
+  let scenes = edl.scenes;
+  let hook = edl.hook ?? null;
+  const missing = (unitId: string) =>
+    ({ ok: false, error: `${unitId} ist nicht im Schnitt.` }) as const;
 
   for (const op of ops) {
     if (op.kind === 'remove_segment') {
-      if (find(op.unitId) < 0) return { ok: false, error: `${op.unitId} ist nicht im Schnitt.` };
-      segments = segments.filter((s) => s.unitId !== op.unitId);
+      if (!live.delete(op.unitId)) return missing(op.unitId);
       omitted[op.unitId] = ctx.removedReason;
-      if (hook === op.unitId) hook = null;
     } else if (op.kind === 'restore_unit') {
       if (!ctx.units.has(op.unitId)) return { ok: false, error: `${op.unitId} gibt es nicht.` };
-      if (find(op.unitId) >= 0) continue;
-      segments.push({ unitId: op.unitId, framing: null, zoom: 'normal' });
+      if (live.has(op.unitId)) continue;
+      // From another topic: no scene lists it yet.
+      if (!scenes.some((s) => s.unitIds.includes(op.unitId))) {
+        scenes = placeSpoken(scenes, op.unitId, hook);
+      }
+      live.set(op.unitId, { unitId: op.unitId, framing: null, zoom: 'normal' });
       delete omitted[op.unitId];
     } else if (op.kind === 'swap_take') {
-      const i = find(op.unitId);
-      if (i < 0) return { ok: false, error: `${op.unitId} ist nicht im Schnitt.` };
+      const segment = live.get(op.unitId);
+      if (!segment) return missing(op.unitId);
       if (!ctx.units.has(op.withUnitId)) {
         return { ok: false, error: `${op.withUnitId} gibt es nicht.` };
       }
-      segments[i] = { ...segments[i], unitId: op.withUnitId };
-      omitted[op.unitId] = ctx.removedReason;
-      delete omitted[op.withUnitId];
-      if (hook === op.unitId) hook = op.withUnitId;
+      if (live.has(op.withUnitId)) {
+        return { ok: false, error: `${op.withUnitId} ist schon im Schnitt.` };
+      }
+      // The other take says the same thing: it takes the place of this one.
+      const { unitId, withUnitId } = op;
+      scenes = scenes.map((s) => ({
+        ...s,
+        unitIds: s.unitIds.map((id) =>
+          id === unitId ? withUnitId : id === withUnitId ? unitId : id
+        ),
+      }));
+      live.delete(unitId);
+      live.set(withUnitId, { ...segment, unitId: withUnitId });
+      omitted[unitId] = ctx.removedReason;
+      delete omitted[withUnitId];
+      if (hook === unitId) hook = withUnitId;
     } else if (op.kind === 'set_framing' || op.kind === 'set_zoom') {
-      const i = find(op.unitId);
-      if (i < 0) return { ok: false, error: `${op.unitId} ist nicht im Schnitt.` };
-      segments[i] =
+      const segment = live.get(op.unitId);
+      if (!segment) return missing(op.unitId);
+      live.set(
+        op.unitId,
         op.kind === 'set_framing'
-          ? { ...segments[i], framing: op.framing, framingManual: true }
-          : { ...segments[i], zoom: op.zoom };
+          ? { ...segment, framing: op.framing, framingManual: true }
+          : { ...segment, zoom: op.zoom }
+      );
+    } else if (op.kind === 'set_scene_enabled') {
+      const scene = scenes.find((s) => s.id === op.sceneId);
+      if (!scene) return { ok: false, error: 'Diese Szene gibt es nicht.' };
+      const inCut = scene.unitIds.flatMap((id) => live.get(id) ?? []);
+      if (op.enabled === inCut.length > 0) continue;
+      if (op.enabled) {
+        const parked = (scene.parked ?? []).filter((s) => scene.unitIds.includes(s.unitId));
+        if (parked.length === 0) {
+          return { ok: false, error: 'Hol die Sätze dieser Szene einzeln zurück.' };
+        }
+        for (const segment of parked) {
+          live.set(segment.unitId, segment);
+          delete omitted[segment.unitId];
+        }
+      } else {
+        for (const { unitId } of inCut) {
+          live.delete(unitId);
+          omitted[unitId] = ctx.removedReason;
+        }
+      }
+      scenes = scenes.map((s) =>
+        s.id === scene.id ? { ...s, parked: op.enabled ? null : inCut } : s
+      );
     }
   }
-  if (segments.length === 0) return { ok: false, error: 'Mindestens ein Satz muss bleiben.' };
+  if (live.size === 0) return { ok: false, error: 'Mindestens ein Satz muss bleiben.' };
 
   // After the other sentence ops, so a sentence restored in the same round
   // can be the hook. The last one wins.
   let setHook: Extract<VideoAiOp, { kind: 'set_hook' }> | null = null;
   for (const op of ops) if (op.kind === 'set_hook') setHook = op;
-  if (setHook) {
-    if (setHook.unitId !== null && find(setHook.unitId) < 0) {
-      return { ok: false, error: `${setHook.unitId} ist nicht im Schnitt.` };
-    }
-    hook = setHook.unitId;
+  if (setHook && setHook.unitId !== null && !live.has(setHook.unitId)) {
+    return missing(setHook.unitId);
   }
-  if (hook !== null && find(hook) < 0) hook = null;
+  const nextHook = setHook ? setHook.unitId : hook !== null && live.has(hook) ? hook : null;
+  if (nextHook !== hook) {
+    // The old hook goes back to where it was said, the new one to the front.
+    const without = (id: string) =>
+      scenes.map((s) => ({ ...s, unitIds: s.unitIds.filter((u) => u !== id) }));
+    if (hook !== null) scenes = placeSpoken(without(hook), hook, null);
+    if (nextHook !== null) {
+      const front = without(nextHook);
+      const opening = Math.max(
+        0,
+        front.findIndex((s) => s.unitIds.some((id) => live.has(id)))
+      );
+      scenes = front.map((s, i) =>
+        i === opening ? { ...s, unitIds: [nextHook, ...s.unitIds] } : s
+      );
+    }
+    scenes = scenes.filter((s) => s.unitIds.length > 0);
+    hook = nextHook;
+  }
 
-  // Hook first, the rest in spoken order — whatever order the ops came in.
-  segments.sort(bySpokenOrder);
-  if (hook !== null) segments.unshift(...segments.splice(find(hook), 1));
+  let reordered = setHook !== null;
+  for (const op of ops) {
+    if (op.kind === 'move_unit') {
+      const scene = scenes.find((s) => s.unitIds.includes(op.unitId));
+      if (!scene || !live.has(op.unitId)) return missing(op.unitId);
+      const from = scene.unitIds.indexOf(op.unitId);
+      const unitIds = moved(scene.unitIds, from, op.direction, (id) => live.has(id));
+      if (!unitIds) return { ok: false, error: 'Weiter geht es in dieser Szene nicht.' };
+      scenes = scenes.map((s) => (s.id === scene.id ? { ...s, unitIds } : s));
+    } else if (op.kind === 'move_scene') {
+      const from = scenes.findIndex((s) => s.id === op.sceneId);
+      if (from < 0) return { ok: false, error: 'Diese Szene gibt es nicht.' };
+      const next = moved(scenes, from, op.direction, () => true);
+      if (!next) return { ok: false, error: 'Weiter lässt sich die Szene nicht verschieben.' };
+      scenes = next;
+    } else continue;
+    reordered = true;
+  }
+
+  const segments = segmentsInOrder(scenes, live);
+  if (hook !== segments[0].unitId) hook = null;
+  const find = (unitId: string) => segments.findIndex((s) => s.unitId === unitId);
 
   // Existing overlays follow their sentence (or the take swapped in for it);
   // a removed one hands over to the next surviving sentence of the old order,
@@ -157,8 +274,8 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
     return segments[segments.length - 1].unitId;
   };
   // The opening title belongs to the opening, not to its sentence: when
-  // set_hook puts another unit first, it moves to the new first one.
-  const openingChanged = setHook !== null && segments[0].unitId !== originalOrder[0];
+  // set_hook or a move puts another unit first, it moves to the new first one.
+  const openingChanged = reordered && segments[0].unitId !== originalOrder[0];
   const follow = (o: VideoAiEdl['overlays'][number], unitId: string): string =>
     openingChanged && o.kind === 'titel' && o.preset === 'hook' && unitId === originalOrder[0]
       ? segments[0].unitId
@@ -168,25 +285,27 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
   const updated = new Map<number, VideoAiEdl['overlays'][number]>();
   for (const op of ops) {
     if (op.kind !== 'remove_overlay' && op.kind !== 'update_overlay') continue;
-    if (op.index >= edl.overlays.length) {
-      return { ok: false, error: `Einblendung ${op.index} gibt es nicht.` };
+    const index = overlayAt(edl, op);
+    if (index < 0) {
+      return { ok: false, error: `Einblendung ${op.index ?? ''} gibt es nicht.` };
     }
     if (op.kind === 'remove_overlay') {
-      removed.add(op.index);
+      removed.add(index);
       continue;
     }
-    const merged = videoAiOverlaySchema.safeParse({ ...edl.overlays[op.index], ...op.overlay });
+    const before = edl.overlays[index];
+    const merged = videoAiOverlaySchema.safeParse({ ...before, ...op.overlay, id: before.id });
     if (!merged.success) {
       return {
         ok: false,
-        error: `Einblendung ${op.index}: ${merged.error.issues.map((x) => `${x.path.join('.')} ${x.message}`).join('; ')}`,
+        error: `Einblendung ${index}: ${merged.error.issues.map((x) => `${x.path.join('.')} ${x.message}`).join('; ')}`,
       };
     }
     // Moved by the round: it stays where it was put.
-    updated.set(op.index, merged.data);
+    updated.set(index, merged.data);
     if ('atUnit' in op.overlay) continue;
     const o = merged.data;
-    if ('atUnit' in o) updated.set(op.index, { ...o, atUnit: follow(o, o.atUnit) });
+    if ('atUnit' in o) updated.set(index, { ...o, atUnit: follow(o, o.atUnit) });
   }
   const overlays: VideoAiEdl['overlays'] = [];
   // A text or image overlay whose sentence is gone does not stack on a sentence that already
@@ -222,6 +341,15 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
     if (i < 0) return { ok: false, error: 'Im Schnitt gibt es keinen Hook-Titel.' };
     const o = overlays[i];
     if (o.kind === 'titel') overlays[i] = { ...o, text: op.text };
+  }
+  for (const op of ops) {
+    if (op.kind !== 'set_logo') continue;
+    const others = overlays.filter((o) => o.kind !== 'logo');
+    overlays.splice(0, overlays.length, ...others);
+    if (op.mode === 'aus') continue;
+    const placement = op.mode === 'immer' ? 'ecke' : 'abspann';
+    const same = edl.overlays.find((o) => o.kind === 'logo' && o.placement === placement);
+    overlays.push(same ?? { id: 'logo', kind: 'logo', placement });
   }
 
   let captions = edl.captions;
@@ -260,7 +388,7 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
 
   return {
     ok: true,
-    edl: { ...edl, segments, hook, overlays, captions, music, captionFixes },
+    edl: { ...edl, segments, scenes, hook, overlays, captions, music, captionFixes },
     omitted,
   };
 }

@@ -4,6 +4,7 @@ import {
   type MediathekItem,
   type MediathekMediaItem,
   type MediathekResponse,
+  type MediathekSiteItem,
   type MediathekVideoProjectItem,
 } from '@gruenerator/contracts';
 import { buildVideoProjectSlug } from '@gruenerator/shared/utils';
@@ -16,6 +17,8 @@ import {
 } from '../../services/canvas/canvasRepository.js';
 import { docsAccessWhere, OFFICE_SUBTYPES } from '../../services/docs/constants.js';
 import { LIBRARY_ITEM_CLAUSE } from '../../services/sharedMediaFilters.js';
+import { listSitesFor, publicSiteOrigin } from '../../services/sites/siteService.js';
+import { isUserSitesEntitled } from '../../services/user/sitesEntitlement.js';
 import { VIDEO_SUBTYPE } from '../../services/videoProjects/videoProjectRepository.js';
 import { createLogger } from '../../utils/logger.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
@@ -51,6 +54,7 @@ const FILTER_WHERE: Record<MediathekFilter, string> = {
   sheet: `(kind = 'office' AND subtype IN ('sheets', 'tabelle'))`,
   pres: `((kind = 'office' AND subtype IN ('presentations', 'canvas')) OR (kind = 'canvas' AND format = 'slide-16-9'))`,
   board: `(kind = 'office' AND subtype = 'boards')`,
+  site: `kind = 'site'`,
 };
 
 export interface MediathekQuery {
@@ -61,12 +65,14 @@ export interface MediathekQuery {
   limit?: string | undefined;
   offset?: string | undefined;
   office?: '1' | undefined;
+  sites?: '1' | undefined;
 }
 
 /**
  * The Mediathek: the user's media files, Reels, Video-Editor projects and
  * canvas Sharepics as one list; with `office=1` (the Workplace) also the
- * documents, sheets, presentations and boards the user may open.
+ * documents, sheets, presentations and boards the user may open, with `sites=1`
+ * their websites.
  *
  * Uploaded videos stay out: they are the raw clips of a Video-Editor project,
  * and the project is the tile that stands for them. The editor's own Uploads
@@ -100,6 +106,18 @@ export async function listMediathek(
          AND (cd.document_subtype <> 'canvas'
               OR (cd.created_by <> $1 AND ${slideCanvasExists('cd')} AND ${NOT_VORLAGE_SNAPSHOT}))
          AND ${NOT_ARCHIVED_BOARD}`;
+  }
+  // `listSitesFor` decides who may see which site; the union only sorts and searches those ids.
+  const canHoldSites = (filter === 'all' || filter === 'site') && !query.format;
+  const sites = query.sites === '1' && canHoldSites ? await fetchSites(userId, filter) : [];
+  let siteArm = '';
+  if (sites.length > 0) {
+    params.push(sites.map((site) => site.id));
+    siteArm = `UNION ALL
+       SELECT 'site', us.id::text, COALESCE(us.updated_at, us.created_at), us.site_title,
+              us.subdomain, NULL, NULL, NULL, NULL
+       FROM user_sites us
+       WHERE us.deleted_at IS NULL AND us.id = ANY($${params.length}::uuid[])`;
   }
   let searchWhere = 'TRUE';
   const search = query.search?.trim();
@@ -153,6 +171,7 @@ export async function listMediathek(
            OR EXISTS (SELECT 1 FROM collaborative_documents_init i WHERE i.document_id = cd.id)
          )
        ${officeArm}
+       ${siteArm}
      ),
      filtered AS (
        SELECT kind, id, date FROM entries
@@ -182,7 +201,7 @@ export async function listMediathek(
   ]);
   const officeItems = office.map((item) => ({ ...item, kind: 'office' as const }));
   const byKey = new Map<string, MediathekItem>(
-    [...media, ...videos, ...canvases, ...videoProjects, ...officeItems].map((item) => [
+    [...media, ...videos, ...canvases, ...videoProjects, ...officeItems, ...sites].map((item) => [
       `${item.kind}:${item.id}`,
       item,
     ])
@@ -191,6 +210,19 @@ export async function listMediathek(
   // A row trashed between the two reads drops out instead of failing the page.
   const items = page.flatMap((row) => byKey.get(`${row.kind}:${row.id}`) ?? []);
   return { items, total, limit, offset, hasMore: offset + page.length < total };
+}
+
+async function fetchSites(userId: string, filter: MediathekFilter): Promise<MediathekSiteItem[]> {
+  try {
+    if (!(await isUserSitesEntitled(userId))) return [];
+    const public_origin = publicSiteOrigin();
+    return (await listSitesFor(userId)).map((site) => ({ ...site, kind: 'site', public_origin }));
+  } catch (error) {
+    // Asked for sites alone, an empty list would read as "none yet"; among others, the rest stays.
+    if (filter === 'site') throw error;
+    log.error('[listMediathek] Sites left out:', error);
+    return [];
+  }
 }
 
 async function fetchMediaByIds(userId: string, ids: string[]): Promise<MediathekMediaItem[]> {

@@ -202,6 +202,7 @@ export {
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
 export { requestSavedThreadReload } from './runtime/savedThreadReload';
+export { markMemoryUpdated } from './stores/memoryUpdateStore';
 export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
 export { buildThreadPath } from './lib/threadPath';

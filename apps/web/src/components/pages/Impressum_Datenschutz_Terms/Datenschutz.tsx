@@ -545,16 +545,17 @@ const Datenschutz = () => {
         andere Mitglieder sehen sie nicht, und wenn Du das Projekt verlässt, werden sie gelöscht.
       </p>
       <p>
-        Mit dem Schalter „Von selbst merken“ kannst Du zusätzlich erlauben, dass ein KI-Modell in
-        regelmäßigen Abständen liest, was Du selbst in den Chat geschrieben hast, und Dauerhaftes
-        über Dich als Erinnerung anlegt. Der Schalter ist ausgeschaltet, bis Du ihn einschaltest.
-        Anhänge, eingefügte längere Texte und Suchergebnisse liest das Modell dafür nicht; in
-        temporären Chats, in geteilten Chats und in der App findet keine solche Durchsicht statt.
-        Das Modell ist angewiesen, keine Angaben über andere Personen, keine Angaben zu Gesundheit,
-        Religion oder Weltanschauung, sexueller Orientierung, Herkunft, Gewerkschaftszugehörigkeit
-        und Finanzen sowie keine Zugangsdaten zu speichern. Technisch ausschließen lässt sich ein
-        solcher Eintrag nicht; Du erkennst automatisch angelegte Erinnerungen in den Einstellungen
-        an der Kennzeichnung „Automatisch“.
+        Zusätzlich liest ein KI-Modell in regelmäßigen Abständen, was Du selbst in den Chat
+        geschrieben hast, und legt Dauerhaftes über Dich als Erinnerung an. Diese Funktion („Von
+        selbst merken“) ist standardmäßig eingeschaltet; Du kannst sie jederzeit unter Einstellungen
+        → Erinnerungen ausschalten. Hat das Modell etwas angelegt oder geändert, steht unter der
+        Antwort im Chat der Hinweis „Gedächtnis aktualisiert“. Anhänge, eingefügte längere Texte und
+        Suchergebnisse liest das Modell dafür nicht; in temporären Chats, in geteilten Chats und in
+        der App findet keine solche Durchsicht statt. Das Modell ist angewiesen, keine Angaben über
+        andere Personen, keine Angaben zu Gesundheit, Religion oder Weltanschauung, sexueller
+        Orientierung, Herkunft, Gewerkschaftszugehörigkeit und Finanzen sowie keine Zugangsdaten zu
+        speichern. Technisch ausschließen lässt sich ein solcher Eintrag nicht; Du erkennst
+        automatisch angelegte Erinnerungen in den Einstellungen an der Kennzeichnung „Automatisch“.
       </p>
       <p>
         Unter Einstellungen → Erinnerungen siehst Du alle Einträge, kannst sie ändern, einzeln

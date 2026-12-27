@@ -10,6 +10,7 @@ import {
   MEDIATHEK_QUERY_KEY,
   mediathekQueryKey,
   renameMediathekItem,
+  type EditableMediathekItem,
 } from '@gruenerator/shared/media-library';
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
@@ -44,8 +45,12 @@ export function useMediathek(filters: {
     placeholderData: keepPreviousData,
   });
 
-  const items = useMemo<MediathekItem[]>(
-    () => (query.data?.pages ?? []).flatMap((page) => page.items),
+  const items = useMemo<EditableMediathekItem[]>(
+    // Without `sites: true` the server sends none; the app lists websites in its own screen.
+    () =>
+      (query.data?.pages ?? []).flatMap((page) =>
+        page.items.filter((item) => item.kind !== 'site')
+      ),
     [query.data]
   );
 
@@ -58,7 +63,7 @@ export function useMediathek(filters: {
 
   /** Moves the item to the Papierkorb; true when that worked. */
   const remove = useCallback(
-    async (item: MediathekItem): Promise<boolean> => {
+    async (item: EditableMediathekItem): Promise<boolean> => {
       const ok = await deleteMediathekItem(item);
       if (ok) refreshAll();
       return ok;

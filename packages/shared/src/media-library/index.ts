@@ -110,6 +110,7 @@ export {
   MEDIATHEK_QUERY_KEY,
   mediathekQueryKey,
   renameMediathekItem,
+  type EditableMediathekItem,
   type MediathekItemRef,
   type MediathekQuery,
 } from './mediathek.js';

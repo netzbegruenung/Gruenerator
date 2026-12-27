@@ -1,12 +1,12 @@
-/** Optional "Namen und Orte" on the start page, so the captions spell them right. */
-import { FieldError, Textarea } from '@gruenerator/ui';
+/** Optional "Namen und Orte", so the captions spell them right. */
+import { FieldError, Input } from '@gruenerator/ui';
 import { type RefObject, useId, useRef, useState } from 'react';
 
 import { parseKeyterms } from './keyterms';
 
-export function useKeyterms() {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const [value, setValue] = useState('');
+export function useKeyterms(initial = '') {
+  const ref = useRef<HTMLInputElement>(null);
+  const [value, setValue] = useState(initial);
   const [checked, setChecked] = useState(false);
   const { terms, error } = parseKeyterms(value);
   return {
@@ -35,7 +35,7 @@ export function KeytermsField({
   onChange,
   onBlur,
 }: {
-  ref: RefObject<HTMLTextAreaElement | null>;
+  ref: RefObject<HTMLInputElement | null>;
   value: string;
   error: string | null;
   onChange: (value: string) => void;
@@ -43,21 +43,20 @@ export function KeytermsField({
 }) {
   const id = useId();
   return (
-    <div className="w-full max-w-[600px]">
-      <label htmlFor={`${id}-terms`} className="font-medium text-foreground-heading">
-        Namen und Orte <span className="font-normal">(freiwillig)</span>
+    <div className="flex flex-col gap-2">
+      <label htmlFor={`${id}-terms`} className="font-bold">
+        Namen und Orte
       </label>
-      <p id={`${id}-hint`} className="mb-xs text-sm text-foreground">
-        Damit die Untertitel sie richtig schreiben, z. B. Alfter, Bornheim
-      </p>
-      <Textarea
+      <Input
         ref={ref}
         id={`${id}-terms`}
         value={value}
+        placeholder="Zum Beispiel: Alfter, Bornheim"
+        className="h-[50px] rounded-[14px] bg-background px-4 text-base md:text-base"
         onChange={(e) => onChange(e.target.value)}
         onBlur={onBlur}
         aria-invalid={error !== null}
-        aria-describedby={error === null ? `${id}-hint` : `${id}-hint ${id}-error`}
+        aria-describedby={error === null ? undefined : `${id}-error`}
       />
       <FieldError id={`${id}-error`}>{error}</FieldError>
     </div>

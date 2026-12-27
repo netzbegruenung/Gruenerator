@@ -81,8 +81,9 @@ export async function notificationStreamHandler(req: Request, res: Response): Pr
   let unsubscribe: (() => Promise<void>) | null = null;
   let closed = false;
 
-  subscribeToUserNotifications(userId, (notification) => {
-    writeSse(`event: notification\ndata: ${JSON.stringify(notification)}\n\n`);
+  subscribeToUserNotifications(userId, (message) => {
+    const event = 'signal' in message ? message.signal : 'notification';
+    writeSse(`event: ${event}\ndata: ${JSON.stringify(message)}\n\n`);
   })
     .then((dispose) => {
       unsubscribe = dispose;

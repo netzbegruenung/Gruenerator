@@ -10,7 +10,7 @@
  * The model's answer passes through validateEdl before anyone sees it; a
  * violation goes back verbatim as the repair turn.
  */
-import { type VideoAiEdl, type VideoAiFormat } from '@gruenerator/contracts';
+import { type VideoAiEdl, type VideoAiFormat, type VideoAiScene } from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import { aiObject } from '../ai/generate.js';
@@ -45,6 +45,8 @@ export interface CutInput {
 
 export interface CutDecision {
   unitIds: string[];
+  /** The same sentences in named scenes. */
+  scenes?: VideoAiScene[];
   /** Unit id → short reason, for the "Rausgeschnitten" list. */
   omitted: Record<string, string>;
   rationale: string;
@@ -61,8 +63,13 @@ function systemPrompt(locale: CutBrief['locale']): string {
   );
 }
 
+/** `videoAiSceneSchema.name`; the scene cards have room for less. */
+const SCENE_NAME_MAX = 40;
+
 const answerSchema = z.object({
-  segmente: z.array(z.string()).min(1),
+  szenen: z
+    .array(z.object({ name: z.string().trim().min(1), segmente: z.array(z.string()).min(1) }))
+    .min(1),
   ausgelassen: z
     .array(z.object({ id: z.string(), grund: z.string() }))
     .nullish()
@@ -74,10 +81,21 @@ const answerSchema = z.object({
 const TOOL_SCHEMA = {
   type: 'object',
   properties: {
-    segmente: {
+    szenen: {
       type: 'array',
-      items: { type: 'string' },
-      description: 'Satz-IDs (z. B. "c1.s5") in der Reihenfolge des fertigen Videos',
+      description: 'Die Szenen in der Reihenfolge des fertigen Videos',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'Ein bis drei Wörter' },
+          segmente: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Satz-IDs (z. B. "c1.s5") in der Reihenfolge des fertigen Videos',
+          },
+        },
+        required: ['name', 'segmente'],
+      },
     },
     ausgelassen: {
       type: 'array',
@@ -87,9 +105,14 @@ const TOOL_SCHEMA = {
         required: ['id', 'grund'],
       },
     },
-    begruendung: { type: 'string', description: 'Höchstens zwei Sätze' },
+    begruendung: {
+      type: 'string',
+      description:
+        'Höchstens zwei Sätze an die Person, die das Video macht: was in dem Reel vorkommt. ' +
+        'Alltagswörter, „Einstieg“ statt „Hook“',
+    },
   },
-  required: ['segmente', 'ausgelassen'],
+  required: ['szenen', 'ausgelassen'],
 };
 
 export function buildCutPrompt(input: CutInput): string {
@@ -153,12 +176,18 @@ export async function decideCut(
     validate: (raw) => {
       const parsed = answerSchema.safeParse(raw);
       if (!parsed.success) return { ok: false, error: parsed.error.message };
-      const validation = validateEdl(cutOnlyEdl(parsed.data.segmente, input.brief.format), ctx);
+      const unitIds = parsed.data.szenen.flatMap((s) => s.segmente);
+      const validation = validateEdl(cutOnlyEdl(unitIds, input.brief.format), ctx);
       if (!validation.ok) return { ok: false, error: validation.errors.join('\n') };
       return {
         ok: true,
         value: {
-          unitIds: parsed.data.segmente,
+          unitIds,
+          scenes: parsed.data.szenen.map((s, i) => ({
+            id: `s${i + 1}`,
+            name: s.name.slice(0, SCENE_NAME_MAX).trim(),
+            unitIds: s.segmente,
+          })),
           omitted: Object.fromEntries(parsed.data.ausgelassen.map((o) => [o.id, o.grund])),
           rationale: parsed.data.begruendung ?? '',
           validation,
