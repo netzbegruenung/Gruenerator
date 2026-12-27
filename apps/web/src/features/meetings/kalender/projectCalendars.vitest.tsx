@@ -113,10 +113,10 @@ describe('the projects on „Mein Kalender“', () => {
       .getAllByRole('checkbox')
       .map((input) => input.closest('label')!.textContent);
     expect(names).toEqual([
+      'Termine',
       'Aufnahmen',
       'Grudels',
       'Aufgaben',
-      'Termine',
       'Klimaschutz',
       'Ortsverband',
     ]);

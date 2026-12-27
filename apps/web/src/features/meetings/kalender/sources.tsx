@@ -23,6 +23,12 @@ interface SourceMeta {
 
 /** The order of the sidebar. */
 export const SOURCES: Record<CalendarSource, SourceMeta> = {
+  event: {
+    ...CALENDAR_SOURCE_TEXT.event,
+    filterLabel: 'Termine',
+    group: 'own',
+    Icon: PiCalendarBlank,
+  },
   recording: {
     ...CALENDAR_SOURCE_TEXT.recording,
     filterLabel: 'Aufnahmen',
@@ -40,12 +46,6 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     filterLabel: 'Aufgaben',
     group: 'own',
     Icon: PiCheckSquare,
-  },
-  event: {
-    ...CALENDAR_SOURCE_TEXT.event,
-    filterLabel: 'Termine',
-    group: 'own',
-    Icon: PiCalendarBlank,
   },
   'google-calendar': {
     ...CALENDAR_SOURCE_TEXT['google-calendar'],
