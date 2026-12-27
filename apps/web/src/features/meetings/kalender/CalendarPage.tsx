@@ -13,7 +13,14 @@ import {
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsBreakpoint } from '@gruenerator/shared/hooks';
 import { appointmentProjectRef, extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Calendar, ConfirmDialogProvider, NewButton, toast, useConfirm } from '@gruenerator/ui';
+import {
+  austrianLocale,
+  Calendar,
+  ConfirmDialogProvider,
+  NewButton,
+  toast,
+  useConfirm,
+} from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
@@ -21,8 +28,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
+import { useMayUseTool } from '../../../config/adminToolsGate';
+import { useAuthStore } from '../../../stores/authStore';
 import { isEmbedded } from '../../../utils/platform';
 import { CALENDAR_PATH } from '../paths';
+import { NEW_POLL_PATH } from '../termine/paths';
 import { messageOf } from '../useMeetings';
 
 import { type AddWay } from './AddCalendarDialog';
@@ -38,8 +48,12 @@ import { useDeleteCalendar, OWN_CALENDARS_KEY, useOwnCalendars } from './useOwnC
 import { usePageCalendars } from './usePageCalendars';
 import { useRemoveSubscription } from './useSubscriptions';
 
-/** On the list it floats over the foot of a phone, where here the calendar is. */
-const NEW_BUTTON = 'max-md:static max-md:translate-x-0 max-md:shadow-none';
+/**
+ * On the list it floats over the foot of a phone, where here the calendar is. Without its caret
+ * there is room for the title.
+ */
+const NEW_BUTTON =
+  'max-md:static max-md:translate-x-0 max-md:px-4 max-md:shadow-none max-md:[&>svg:last-child]:hidden';
 
 const toDay = new Intl.DateTimeFormat('en-CA');
 
@@ -48,6 +62,7 @@ const toDay = new Intl.DateTimeFormat('en-CA');
  * and date in the address.
  */
 function CalendarPage({ slug }: { slug: string | null }) {
+  const mayPoll = useMayUseTool('terminumfragen');
   const navigate = useNavigate();
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
@@ -136,9 +151,10 @@ function CalendarPage({ slug }: { slug: string | null }) {
     { label: 'Als Datei laden (.ics)', opensDialog: true, run: () => setDialog({ kind: 'file' }) },
     { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
   ];
-  /** Only what adds to a calendar. */
+  /** Only what adds to a calendar; a new Grudel is the person's own, so not in a project's. */
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
+    ...(mayPoll && !slug ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }] : []),
     { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
@@ -189,7 +205,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
       : { kind: 'own', calendarId: null };
     setDialog({ kind: 'event', draft: { times, place } });
   };
-  const isDesktop = useIsBreakpoint('min', 768);
+  const hasSidebar = useIsBreakpoint('min', 1024);
+  const locale = useAuthStore((state) => state.locale);
   /** The project an appointment lies in, as its address says. */
   const projectOf = ({ source, path }: CalendarEntry) => {
     const ref = source === 'event' && path ? appointmentProjectRef(path) : null;
@@ -226,8 +243,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
       onCreate: create,
       createButton,
     });
-    // On a phone there is no room beside the calendar, so only the selection stands above it.
-    return isDesktop ? (
+    // On a phone or an upright tablet there is no room beside the calendar, so only the selection
+    // stands above it.
+    return hasSidebar ? (
       <aside
         aria-label="Kalenderauswahl"
         // The padding keeps focus rings from being cut off where it scrolls.
@@ -237,6 +255,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
           mode="single"
           required
           showWeekNumber
+          {...(locale === 'de-AT' && { locale: austrianLocale })}
           className="p-0 [--cell-size:--spacing(7)]"
           selected={shown ? toLocalDate(shown.datum) : undefined}
           month={month}

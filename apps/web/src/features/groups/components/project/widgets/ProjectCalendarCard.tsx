@@ -20,6 +20,7 @@ import { useContext } from 'react';
 import { PiCalendarBlank } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { useAuthStore } from '../../../../../stores/authStore';
 import { quietButton } from '../../../../meetings/components/buttons';
 import { dayLabel } from '../../../../meetings/kalender/dates';
 import { calendarKeys, loadProjectCalendar } from '../../../../meetings/kalender/loadCalendar';
@@ -94,6 +95,7 @@ function Appointments({
   shown: number;
   isComplete: boolean;
 }) {
+  const locale = useAuthStore((state) => state.locale);
   const next = agendaDays(entries, today)
     .flatMap(({ day, entries: ofDay }) => ofDay.map((entry) => ({ day, entry })))
     .slice(0, shown);
@@ -109,7 +111,7 @@ function Appointments({
             <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-sm text-muted-foreground">
-                {dayLabel(day, today)} · {entryTimeLabel(entry)}
+                {dayLabel(day, today, locale)} · {entryTimeLabel(entry)}
               </span>
               <span className="truncate">
                 <span className="sr-only">{name}: </span>
