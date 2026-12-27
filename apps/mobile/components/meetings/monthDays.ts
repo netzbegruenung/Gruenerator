@@ -49,6 +49,6 @@ const byStart = (a: CalendarEntry, b: CalendarEntry): number =>
   Date.parse(a.start) - Date.parse(b.start);
 
 /** Two answers that overlap, each entry once. */
-export function mergeEntries(a: CalendarEntry[], b: CalendarEntry[]): CalendarEntry[] {
+export function mergeEntries<T extends CalendarEntry>(a: T[], b: T[] = []): T[] {
   return [...new Map([...a, ...b].map((entry) => [entry.id, entry])).values()].sort(byStart);
 }
