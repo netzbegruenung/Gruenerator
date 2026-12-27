@@ -1,4 +1,5 @@
 import {
+  type CalendarApi,
   type DateSelectInfo,
   type DatesSetInfo,
   type EventClickInfo,
@@ -8,6 +9,7 @@ import {
 import deLocale from '@fullcalendar/react/locales/de';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
+import { berlinDay } from '@gruenerator/shared/utils';
 import { Button, cn, useAnnouncement, WidgetNote } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -49,6 +51,33 @@ const VIEW_OPTIONS = {
 };
 
 type ProjectOf = (entry: CalendarEntry) => string | null;
+
+/**
+ * Opens the year at the month of its date. FullCalendar (7.2) scrolls there before the months
+ * have their width, at times, takes that scroll for the person's own and does not scroll again:
+ * a year of one column then stays months too early. So once more, when the month has its width.
+ */
+function scrollToMonth({
+  view,
+  el,
+}: {
+  view: { type: string; calendar: CalendarApi };
+  el: HTMLElement;
+}) {
+  if (view.type !== 'multiMonthYear') return;
+  const month = el.querySelector(`[data-date="${berlinDay(view.calendar.getDate()).slice(0, 7)}"]`);
+  // FullCalendar's scroller, its list of months and the month's item, which gets the width.
+  const item = month?.parentElement;
+  const list = item?.parentElement;
+  const scroller = list?.parentElement;
+  if (!item || !list || !scroller) return;
+  const observer = new ResizeObserver(() => {
+    if (!item.style.width) return;
+    observer.disconnect();
+    scroller.scrollTop = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+  });
+  observer.observe(item);
+}
 
 function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
   const { event, timeText, timeClass, titleClass, view, isShort } = info;
@@ -437,6 +466,7 @@ export function CalendarSurface({
               eventDrop={move}
               eventResize={move}
               datesSet={datesSet}
+              viewDidMount={scrollToMonth}
               noEventsContent={() => <>{emptyText}</>}
             />
           </div>
