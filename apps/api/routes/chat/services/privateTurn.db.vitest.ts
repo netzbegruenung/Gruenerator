@@ -40,9 +40,15 @@ async function thread(): Promise<string> {
 const state = () => ({}) as ChatGraphState;
 
 describe.skipIf(!url)('private chat mark', () => {
+  const dbName = `private_turn_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
-    await runMigrations(pool);
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
+    expect(await runMigrations(pool)).toBe(true);
     await pool.query(`INSERT INTO profiles (id, email) VALUES ($1, $2)`, [
       USER,
       `${USER}@example.invalid`,
@@ -50,8 +56,9 @@ describe.skipIf(!url)('private chat mark', () => {
   }, 120_000);
 
   afterAll(async () => {
-    await pool.query(`DELETE FROM profiles WHERE id = $1`, [USER]);
-    await pool.end();
+    await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   it('marks state and chat, and stays without the answer that read', async () => {

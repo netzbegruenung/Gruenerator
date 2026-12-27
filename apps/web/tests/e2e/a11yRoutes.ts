@@ -203,6 +203,12 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   {
+    muster: '/meetings/kalender/:projekt',
+    url: '/meetings/kalender/pruef-projekt-abc123',
+    inhalt: 'Prüf-Projekt',
+    admin: true,
+  },
+  {
     muster: '/meetings/aufnahmen',
     url: '/meetings/aufnahmen',
     inhalt: 'Prüf-Meeting',
