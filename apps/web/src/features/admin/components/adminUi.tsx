@@ -98,9 +98,21 @@ export function AdminStat({ label, value, hint }: AdminStatProps) {
 }
 
 /** Kacheln mit Haarlinien dazwischen — eine Zeile Kennzahlen. */
-export function AdminStatGrid({ children }: { children: ReactNode }) {
+export function AdminStatGrid({
+  className,
+  children,
+}: {
+  /** Feste Spalten (`grid-cols-…`), wenn sonst ein leeres Feld übrig bliebe. */
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-px overflow-hidden rounded-xl border border-grey-200 bg-grey-200 dark:border-grey-800 dark:bg-grey-800">
+    <div
+      className={cn(
+        'grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-px overflow-hidden rounded-xl border border-grey-200 bg-grey-200 dark:border-grey-800 dark:bg-grey-800',
+        className
+      )}
+    >
       {children}
     </div>
   );
