@@ -1,5 +1,5 @@
 /**
- * ts-rest router for meetings. requireAuth and requireInstanceAdmin sit at the
+ * ts-rest router for meetings. requireAuth and requireEarlyAccess sit at the
  * `/api/meetings` prefix in routes.ts. Who may see what is decided in
  * services/meetings/meetingAccess.ts; no access answers like „not there“.
  */
