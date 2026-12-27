@@ -7,6 +7,7 @@ type Owner = { userId: string; groupId: string | null };
 
 export type FeedWithAccount = Pick<CalendarFeedRow, 'user_id' | 'group_id' | 'sources'> & {
   is_admin: boolean | null;
+  email: string | null;
 };
 
 export async function upsertFeed(
@@ -44,7 +45,7 @@ export async function deleteFeed({ userId, groupId }: Owner): Promise<void> {
 
 export async function findFeedByHash(tokenHash: string): Promise<FeedWithAccount | null> {
   const rows = await getPostgresInstance().query(
-    `SELECT f.user_id, f.group_id, f.sources, p.is_admin
+    `SELECT f.user_id, f.group_id, f.sources, p.is_admin, p.email
        FROM calendar_feeds f
        JOIN profiles p ON p.id = f.user_id
       WHERE f.token_hash = $1`,

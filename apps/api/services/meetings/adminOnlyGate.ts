@@ -1,3 +1,4 @@
+import { isAdminByEmail } from '../../utils/adminEmails.js';
 import { type UserProfile } from '../user/types.js';
 
 /**
@@ -12,6 +13,10 @@ import { type UserProfile } from '../user/types.js';
  */
 export const MEETINGS_ADMIN_ONLY = true;
 
-export function profileMayUseMeetings(profile: Pick<UserProfile, 'is_admin'> | null): boolean {
-  return profile !== null && (!MEETINGS_ADMIN_ONLY || profile.is_admin === true);
+/** Same rule as `isInstanceAdmin`: a caller that selects columns needs `email` too. */
+export function profileMayUseMeetings(
+  profile: Pick<UserProfile, 'is_admin' | 'email'> | null
+): boolean {
+  if (!profile) return false;
+  return !MEETINGS_ADMIN_ONLY || profile.is_admin === true || isAdminByEmail(profile.email);
 }

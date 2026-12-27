@@ -62,6 +62,7 @@ import {
 import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
+import { startCalendarNoticeWorker } from './services/calendar/events/eventNoticeWorker.js';
 import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
 import { startSchedulePollSweeper } from './services/cleanup/schedulePollSweeper.js';
@@ -445,6 +446,10 @@ async function startWorker(): Promise<void> {
 
   // Reminds card watchers about cards due today/tomorrow (idempotent via reminded_at).
   startCardDueReminderWorker();
+
+  // Reminds of appointments and tells projects about new and moved ones.
+  // Cluster-safe: whoever claims a row sends it.
+  startCalendarNoticeWorker();
 
   // Fires due board schedules (recurring KI-Spalte runs) → enqueues agent tasks.
   // Cluster-safe: the claim advances next_run_at under FOR UPDATE SKIP LOCKED.

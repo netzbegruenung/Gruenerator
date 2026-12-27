@@ -21,10 +21,12 @@ import { useToastAfterClose } from './useSubscriptions';
 export const refreshAppointments = (queryClient: QueryClient) =>
   invalidateAfterTrashChange(queryClient, 'calendar_event');
 
+export const APPOINTMENT_KEY = 'calendar-event';
+
 export function useAppointment(id: string | null) {
   return useQuery({
     enabled: id !== null,
-    queryKey: ['calendar-event', id],
+    queryKey: [APPOINTMENT_KEY, id],
     // Others may change it, and the form compares with what it read.
     gcTime: 0,
     retry: false,

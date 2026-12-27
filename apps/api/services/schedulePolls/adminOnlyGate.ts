@@ -1,3 +1,4 @@
+import { isAdminByEmail } from '../../utils/adminEmails.js';
 import { type UserProfile } from '../user/types.js';
 
 /**
@@ -8,6 +9,9 @@ import { type UserProfile } from '../user/types.js';
  */
 export const SCHEDULE_POLLS_ADMIN_ONLY = true;
 
-export function profileMayUseSchedulePolls(profile: Pick<UserProfile, 'is_admin'> | null): boolean {
-  return profile !== null && (!SCHEDULE_POLLS_ADMIN_ONLY || profile.is_admin === true);
+export function profileMayUseSchedulePolls(
+  profile: Pick<UserProfile, 'is_admin' | 'email'> | null
+): boolean {
+  if (!profile) return false;
+  return !SCHEDULE_POLLS_ADMIN_ONLY || profile.is_admin === true || isAdminByEmail(profile.email);
 }

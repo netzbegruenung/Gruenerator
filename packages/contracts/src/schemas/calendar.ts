@@ -216,12 +216,33 @@ const eventTitleSchema = z
   .min(1, 'Bitte gib einen Titel an')
   .max(CALENDAR_EVENT_TITLE_MAX);
 
+/**
+ * How long before its beginning a person is reminded of an appointment. An all-day one
+ * reminds on the evening before, whatever the lead.
+ */
+export const calendarReminderSchema = z.enum(['10m', '30m', '1h', '1d']);
+export type CalendarReminder = z.infer<typeof calendarReminderSchema>;
+export const CALENDAR_DEFAULT_REMINDER: CalendarReminder = '30m';
+
+/** Null: no reminder. */
+export const calendarEventReminderSchema = z.object({
+  reminder: calendarReminderSchema.nullable(),
+});
+
+/** What new own appointments start with. */
+export const calendarSettingsSchema = z.object({
+  defaultReminder: calendarReminderSchema.nullable(),
+});
+export type CalendarSettings = z.infer<typeof calendarSettingsSchema>;
+
 export const calendarEventCreateSchema = z.object({
   title: eventTitleSchema,
   location: optionalText(CALENDAR_EVENT_LOCATION_MAX).default(null),
   description: optionalText(CALENDAR_EVENT_DESCRIPTION_MAX).default(null),
   place: calendarEventPlaceSchema,
   when: calendarEventWhenInputSchema,
+  /** For oneself. Without it an own appointment takes the default, a project's none. */
+  reminder: calendarReminderSchema.nullish(),
 });
 export type CalendarEventCreate = z.infer<typeof calendarEventCreateSchema>;
 
@@ -232,6 +253,8 @@ export const calendarEventUpdateSchema = z.object({
   description: optionalText(CALENDAR_EVENT_DESCRIPTION_MAX).optional(),
   place: calendarEventPlaceSchema.optional(),
   when: calendarEventWhenInputSchema.optional(),
+  /** Only for oneself. */
+  reminder: calendarReminderSchema.nullish(),
 });
 export type CalendarEventUpdate = z.infer<typeof calendarEventUpdateSchema>;
 
@@ -242,6 +265,8 @@ const eventBaseSchema = z.object({
   description: z.string().nullable(),
   place: calendarEventPlaceSchema,
   canEdit: z.boolean(),
+  /** The reminder of who asks. */
+  reminder: calendarReminderSchema.nullable(),
 });
 
 export const calendarEventSchema = z.discriminatedUnion('allDay', [
