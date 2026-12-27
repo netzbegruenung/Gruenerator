@@ -78,6 +78,7 @@ const renderComposerAttachment = () => <ComposerAttachmentUI />;
 import type { Theme } from '../../theme/colors';
 import type {
   TextInputInstance,
+  TextInputChangeEvent,
   TextInputSelectionChangeEvent,
   StyleProp,
   ViewInstance,
@@ -314,31 +315,24 @@ function useComposerInput({
     );
   }, []);
 
-  // iOS reports the text before the caret that belongs to it, so the detection
-  // runs again once the caret has arrived (#7043). Only then: moving the caret
-  // into an old mention does not reopen the list.
-  const awaitsCaret = useRef(false);
-  const onChangeText = useCallback(
-    (value: string) => {
+  // `onChange`, not `onChangeText`: it carries the caret that belongs to the text.
+  // On iOS `onSelectionChange` reports that caret only afterwards (#7043).
+  const onChange = useCallback(
+    (e: TextInputChangeEvent) => {
+      const { text: value, selection } = e.nativeEvent;
       textRef.current = value;
+      if (selection) selectionRef.current = selection.end;
       setHasText(value.trim().length > 0);
       if (MEASURES_DRAFT) setDraft(value);
       setText(value);
-      awaitsCaret.current = true;
       detectAtCaret();
     },
     [setText, detectAtCaret]
   );
 
-  const onSelectionChange = useCallback(
-    (e: TextInputSelectionChangeEvent) => {
-      selectionRef.current = e.nativeEvent.selection.end;
-      if (!awaitsCaret.current) return;
-      awaitsCaret.current = false;
-      detectAtCaret();
-    },
-    [detectAtCaret]
-  );
+  const onSelectionChange = useCallback((e: TextInputSelectionChangeEvent) => {
+    selectionRef.current = e.nativeEvent.selection.end;
+  }, []);
 
   const onMentionSelect = useCallback(
     (mentionable: Mentionable) => {
@@ -409,7 +403,7 @@ function useComposerInput({
     draft: MEASURES_DRAFT ? draft : null,
     mention,
     dismissMention: useCallback(() => setMention(null), []),
-    onChangeText,
+    onChange,
     onSelectionChange,
     onMentionSelect,
     insertMention,
@@ -801,7 +795,7 @@ function ComposerBody({
                   ? (e) => setInputWidth(e.nativeEvent.layout.width)
                   : undefined
               }
-              onChangeText={input.onChangeText}
+              onChange={input.onChange}
               onSelectionChange={input.onSelectionChange}
               autoFocus={props.autoFocus}
               onFocus={() => {
@@ -1005,7 +999,7 @@ function RuntimeComposer(props: ComposerProps) {
    * It used to be `ComposerPrimitive.Send` with `onPressIn={input.reset}`, on the
    * assumption that `reset()` touches only the native input. It does not:
    * `reset()` calls `TextInput.clear()`, which under the New Architecture comes
-   * back as `onChangeText('')` and so empties the RUNTIME composer as well.
+   * back as an empty `onChange` and so empties the RUNTIME composer as well.
    * `onPressIn` fires before `onPress`, so the primitive then read an empty
    * composer and sent nothing. The message simply vanished — no error, no
    * request. The primitive takes no `onPress` (`Omit<PressableProps,"onPress">`),

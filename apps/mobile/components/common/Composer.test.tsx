@@ -39,25 +39,27 @@ jest.mock('../chat/ModelSheet', () => ({}));
 jest.mock('./SettingsTwoIcon', () => ({}));
 
 const field = () => screen.getByLabelText('Nachricht eingeben');
+const type = (text: string, end = text.length) =>
+  fireEvent(field(), 'change', { nativeEvent: { text, selection: { start: end, end } } });
 const caret = (end: number) =>
   fireEvent(field(), 'selectionChange', { nativeEvent: { selection: { start: end, end } } });
 
 describe('Composer on iOS', () => {
-  it('suggests mentions for the character just typed, although the caret arrives later', async () => {
+  it('suggests mentions for the character just typed, before its caret event', async () => {
     await render(<Composer variant="bar" onSubmit={() => {}} />);
-    await fireEvent.changeText(field(), '@');
-    await caret(1);
+    await type('@');
     expect(screen.getByText('Vorschläge:')).toBeTruthy();
 
-    await fireEvent.changeText(field(), '@p');
+    // Fast typing: the caret events of both keys arrive after the second text.
+    await type('@p');
+    await caret(1);
     await caret(2);
     expect(screen.getByText('Vorschläge:p')).toBeTruthy();
   });
 
   it('does not reopen the list when the caret only moves into a mention', async () => {
     await render(<Composer variant="bar" onSubmit={() => {}} />);
-    await fireEvent.changeText(field(), '@presse Hallo');
-    await caret(13);
+    await type('@presse Hallo');
     await caret(4);
     expect(screen.queryByText(/Vorschläge/)).toBeNull();
   });
@@ -68,7 +70,7 @@ describe('Composer on iOS', () => {
       nativeEvent: { layout: { x: 0, y: 0, width, height } },
     });
     await fireEvent(field(), 'layout', layout(200, 40));
-    await fireEvent.changeText(field(), 'H\n\nA');
+    await type('H\n\nA');
 
     const mirror = screen.getByTestId('composer-draft-mirror', { includeHiddenElements: true });
     expect(mirror.props.children).toBe('H\n\nA\u200b');
