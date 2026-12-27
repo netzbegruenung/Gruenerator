@@ -18,6 +18,7 @@ import {
   chatMessages,
   chatThreads,
   documents,
+  calendarEventReminders,
   calendarEvents,
   calendars,
   meetingChatMessages,
@@ -97,7 +98,7 @@ export interface ExportData {
   /** Own Terminumfragen with their dates, and own answers in any of them. */
   terminumfragen: { eigene: unknown[]; antworten: unknown[] };
   /** Own appointments and calendars. */
-  termine: { kalender: unknown[]; termine: unknown[] };
+  termine: { kalender: unknown[]; termine: unknown[]; erinnerungen: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
   /** Added calendars (imported files included, addresses are secrets) and own links, without the secret. */
@@ -459,6 +460,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .orderBy(asc(calendars.created_at));
   const eventRows = await db
     .select({
+      id: calendarEvents.id,
       titel: calendarEvents.title,
       ort: calendarEvents.location,
       notiz: calendarEvents.description,
@@ -472,6 +474,11 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .from(calendarEvents)
     .where(and(eq(calendarEvents.user_id, userId), notTrashed(calendarEvents)))
     .orderBy(asc(calendarEvents.created_at));
+  // Also on appointments of others in a project, so by id and without their title.
+  const reminderRows = await db
+    .select({ terminId: calendarEventReminders.event_id, vorlauf: calendarEventReminders.lead })
+    .from(calendarEventReminders)
+    .where(eq(calendarEventReminders.user_id, userId));
 
   const calendarRows = await db
     .select({
@@ -530,7 +537,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     media,
     support: [...support.values()],
     meetings: { eigene: meetingRows, chats: meetingChats },
-    termine: { kalender: ownCalendarRows, termine: eventRows },
+    termine: { kalender: ownCalendarRows, termine: eventRows, erinnerungen: reminderRows },
     terminumfragen: { eigene: pollRows, antworten: pollAnswers },
     reisekosten: {
       angaben: reisekostenAngaben ?? null,

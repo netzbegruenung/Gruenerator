@@ -18,7 +18,7 @@ vi.mock('../../../services/friends/friendPrefs.js', async (orig) => ({
 }));
 const access = vi.hoisted(() => ({ canUseFriend: vi.fn() }));
 vi.mock('../../../services/friends/friendAccess.js', () => access);
-const sources = vi.hoisted(() => ({ hasConnectedCalendar: vi.fn(), ownsConnector: vi.fn() }));
+const sources = vi.hoisted(() => ({ hasReadableCalendar: vi.fn(), ownsConnector: vi.fn() }));
 vi.mock('../../../services/friends/friendSources.js', () => sources);
 const ledger = vi.hoisted(() => ({ hasRun: vi.fn() }));
 vi.mock('../../../services/friends/friendLedger.js', async (orig) => ({
@@ -62,7 +62,7 @@ const pending = () => store.store.mock.calls[0]?.[0] as PendingAction;
 beforeEach(() => {
   vi.clearAllMocks();
   access.canUseFriend.mockResolvedValue(true);
-  sources.hasConnectedCalendar.mockResolvedValue(true);
+  sources.hasReadableCalendar.mockResolvedValue(true);
   ledger.hasRun.mockResolvedValue(false);
   prefs.get.mockImplementation(async (_user: string, friendId: 'social' | 'assistenz') => ({
     ...FRIEND_PREF_DEFAULTS[friendId],
@@ -162,7 +162,7 @@ describe('friend_einstellungen', () => {
   });
 
   it('verlinkt Ordner, Konnektoren und einen nicht verbundenen Kalender', async () => {
-    sources.hasConnectedCalendar.mockResolvedValue(false);
+    sources.hasReadableCalendar.mockResolvedValue(false);
     const { run, cards } = setup();
 
     const folders = await run({ aktion: 'aendern', aenderung: { cloudFolders: [] } });

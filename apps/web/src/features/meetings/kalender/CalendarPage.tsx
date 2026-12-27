@@ -147,9 +147,10 @@ function CalendarPage({ slug }: { slug: string | null }) {
     },
     { label: 'Entfernen', opensDialog: true, run: () => void remove(subscription) },
   ];
-  const exportActions: MenuAction[] = [
+  const moreActions: MenuAction[] = [
     { label: 'Als Datei laden (.ics)', opensDialog: true, run: () => setDialog({ kind: 'file' }) },
     { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
+    { label: 'Erinnerungen', opensDialog: true, run: () => setDialog({ kind: 'reminders' }) },
   ];
   /** Only what adds to a calendar; a new Grudel is the person's own, so not in a project's. */
   const newActions: MenuAction[] = [
@@ -313,8 +314,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
           end={
             <>
               <FloatingPill>
-                <ActionMenu actions={exportActions}>
-                  <PillButton aria-label="Kalender teilen und exportieren">
+                <ActionMenu actions={moreActions}>
+                  <PillButton aria-label="Weitere Kalenderfunktionen">
                     <FiMoreHorizontal />
                   </PillButton>
                 </ActionMenu>

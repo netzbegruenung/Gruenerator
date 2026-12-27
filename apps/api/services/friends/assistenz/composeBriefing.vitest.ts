@@ -207,6 +207,10 @@ describe('composeBriefing', () => {
     const calendar = compose({ events: null, unreadable: ['kalender'] });
     expect(calendar.markdown).toContain('Deinen Kalender konnte ich heute nicht lesen.');
     expect(calendar.markdown).not.toMatch(/keine Termine/);
+    // Ein Kalender war lesbar und leer: nicht „der Kalender“ ist unlesbar.
+    expect(compose({ events: [], unreadable: ['kalender'] }).markdown).toContain(
+      'Nicht alle deine Kalender konnte ich heute lesen.'
+    );
     // Teilweise gelesen: die Karten stehen da, der Hinweis auch.
     const partly = compose({ cards: [card('a', null)], unreadable: ['boards'] });
     expect(partly.markdown).toContain('**a**');

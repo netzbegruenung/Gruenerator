@@ -144,6 +144,7 @@ const EVENT = {
   description: null,
   place: { kind: 'own', calendarId: null },
   canEdit: true,
+  reminder: null,
   allDay: true,
   firstDay: '2027-01-12',
   lastDay: '2027-01-12',

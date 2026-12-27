@@ -24,6 +24,8 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
+    (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
   transaction: async <T>(callback: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
     const client = await pool.connect();
     try {
