@@ -324,7 +324,7 @@ export async function collectBriefingInputs({
     await Promise.all([
       prefs.readBoards ? loadCards(userId) : none({ cards: null, unreadable: false }),
       prefs.readCalendar
-        ? loadEvents(userId, day, now, profile.mayUseMeetings)
+        ? loadEvents(userId, day, now, profile.mayUseCalendar)
         : none({ events: null, unreadable: false }),
       prefs.readBoards
         ? safe<BriefingNews[]>('project posts', [], () => loadPosts(userId, since))

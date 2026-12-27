@@ -13,6 +13,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
+import { signInWithCalendarOnly } from '../kalender/testProjects';
 import MeetingsPage from '../MeetingsPage';
 
 import EditPollPage from './EditPollPage';
@@ -372,12 +373,23 @@ describe('the poll page', () => {
     expect(await blob.text()).toContain('SUMMARY:Vorstand im Januar');
   });
 
+  it('leads to the calendar when it was unlocked on „Next“', async () => {
+    server.use(signInWithCalendarOnly());
+    poll = { ...answered({ [EVENING]: 'yes' }), status: 'decided' };
+    poll.options = poll.options.map((o) => ({ ...o, isChosen: o.id === EVENING }));
+    await mount();
+    expect(await screen.findByRole('link', { name: 'Im Kalender ansehen' })).toBeVisible();
+  });
+
   it.each([
     ['who answered', answered({ [EVENING]: 'yes' }), true, true],
     ['who owns it', POLL, true, true],
     ['who did not answer', ACCOUNT_VIEW, true, false],
     ['without the calendar', answered({ [EVENING]: 'yes' }), false, false],
   ])('says that a fixed date is in the calendar: %s', async (_, seen, is_admin, isSaid) => {
+    server.use(
+      http.get('http://localhost/api/early-access', () => HttpResponse.json({ entries: [] }))
+    );
     useAuthStore.setState({ user: { id: 'u1', is_admin } as never });
     poll = { ...seen, status: 'decided' };
     poll.options = poll.options.map((o) => ({ ...o, isChosen: o.id === EVENING }));

@@ -12,7 +12,7 @@ const { hasReadableCalendar } = await import('./friendSources.js');
 
 beforeEach(() => {
   listConnections.mockResolvedValue([]);
-  loadFriendProfile.mockResolvedValue({ mayUseMeetings: true });
+  loadFriendProfile.mockResolvedValue({ mayUseCalendar: true });
 });
 
 describe('hasReadableCalendar', () => {
@@ -22,7 +22,7 @@ describe('hasReadableCalendar', () => {
   });
 
   it('needs a connection without access to the calendar', async () => {
-    loadFriendProfile.mockResolvedValue({ mayUseMeetings: false });
+    loadFriendProfile.mockResolvedValue({ mayUseCalendar: false });
     expect(await hasReadableCalendar('u1', 'assistenz')).toBe(false);
     listConnections.mockResolvedValue([{ provider: 'google-calendar', connected: true }]);
     expect(await hasReadableCalendar('u1', 'assistenz')).toBe(true);

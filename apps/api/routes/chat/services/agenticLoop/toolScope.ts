@@ -329,7 +329,7 @@ export const DEFERRABLE_GROUPS = [
       'Schaltet die Grudels des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, mit den eigenen Kalendern abgleichen, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um einen bestehenden Grudel („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
   },
   {
-    // Kalender und Meetings, nur mit `meetingsEntitled` montiert.
+    // Kalender und Meetings, nur mit `calendarEntitled` bzw. `meetingsEntitled` montiert.
     id: 'meetings',
     loaderTool: 'meetings_werkzeuge_laden',
     tools: [

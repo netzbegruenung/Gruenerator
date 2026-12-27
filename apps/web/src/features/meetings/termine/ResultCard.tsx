@@ -5,7 +5,7 @@ import { type Ref, useEffect, useRef, useState } from 'react';
 import { PiCheckBold, PiTildeBold, PiXBold } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
+import { useMayUseTool } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadBlob } from '../../../utils/downloadFile';
 import { plainButton, primaryButton } from '../components/buttons';
@@ -102,7 +102,7 @@ export function ResultCard({
   const locale = useAuthStore((s) => s.locale);
   // The calendar shows the fixed date to the owner and to those who answered with an account; not
   // everybody has the calendar yet.
-  const hasCalendar = useCanSeeAdminTools();
+  const hasCalendar = useMayUseTool('kalender');
   const isInCalendar =
     hasCalendar &&
     option.isChosen &&

@@ -178,6 +178,7 @@ export async function runHeadlessAgenticTurn(
     enabledTools: { ...prepared.finalState.enabledTools, ...withheld },
     headlessAllowWrites: p.allowWrites === true,
     // Kalender und Meetings liest nur die Person im eigenen Chat.
+    calendarEntitled: false,
     meetingsEntitled: false,
     ...(privateContent && { privateContent: true }),
   };

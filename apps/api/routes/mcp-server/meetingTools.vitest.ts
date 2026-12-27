@@ -158,7 +158,7 @@ function register(read: boolean, share = true) {
       registerTool: (name: string, config: Config, run: Handler) =>
         tools.set(name, { config, run }),
     } as unknown as McpServer,
-    { userId: 'u1', userLocale: 'de-DE', read, write: true, share }
+    { userId: 'u1', userLocale: 'de-DE', calendar: true, meetings: true, read, write: true, share }
   );
 }
 

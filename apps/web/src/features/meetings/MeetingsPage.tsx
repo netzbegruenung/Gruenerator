@@ -17,6 +17,8 @@ import { useLocation } from 'react-router-dom';
 import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
+import NotFound from '../../components/pages/NotFound';
+import { type GatedToolId, useAllowedTools } from '../../config/adminToolsGate';
 import { useAbrechnungen } from '../reisekosten/api';
 
 import { quietButton } from './components/buttons';
@@ -52,6 +54,19 @@ const TABS = [
   { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
 ];
 
+/** Which tool shows a tab. Reisekosten are open to whoever gets to this page. */
+const TOOL_OF_TAB: Partial<Record<string, GatedToolId>> = {
+  [RECENT_PATH]: 'meetings',
+  [CALENDAR_PATH]: 'kalender',
+  [RECORDINGS_PATH]: 'meetings',
+  [POLLS_PATH]: 'terminumfragen',
+};
+
+function mayOpenTab(href: string, tools: ReadonlySet<GatedToolId>): boolean {
+  const tool = TOOL_OF_TAB[href];
+  return !tool || tools.has(tool);
+}
+
 /** The first row of the tab „Kalender“; the projects follow it. */
 const MY_CALENDAR: CalendarRowProps = {
   name: 'Mein Kalender',
@@ -82,6 +97,7 @@ type Entry = { at: number } & (
 );
 
 function MeetingsPage() {
+  const { tools } = useAllowedTools();
   const { pathname } = useLocation();
   const isCalendar = pathname === CALENDAR_PATH;
   const current = isCalendar || pathname in EMPTY ? pathname : RECENT_PATH;
@@ -90,7 +106,7 @@ function MeetingsPage() {
   const [search, setSearch] = useState('');
 
   const hasMeetings = isRecent || current === RECORDINGS_PATH;
-  const hasPolls = isRecent || current === POLLS_PATH;
+  const hasPolls = (isRecent && tools.has('terminumfragen')) || current === POLLS_PATH;
   const hasClaims = isRecent || current === EXPENSES_PATH;
   const meetings = useMeetings(search, hasMeetings);
   const polls = usePolls(hasPolls);
@@ -146,7 +162,7 @@ function MeetingsPage() {
     <PageContainer bgClassName="bg-background" className={entryListPage}>
       <ListHeader
         title="Termine"
-        tabs={TABS}
+        tabs={TABS.filter(({ href }) => mayOpenTab(href, tools))}
         current={current}
         searchLabel="Termine durchsuchen"
         searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
@@ -207,6 +223,9 @@ function MeetingsPage() {
 }
 
 function MeetingsRoute() {
+  const { tools } = useAllowedTools();
+  const { pathname } = useLocation();
+  if (!mayOpenTab(pathname, tools)) return <NotFound />;
   return (
     <ConfirmDialogProvider>
       <MeetingsPage />

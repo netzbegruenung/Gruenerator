@@ -78,7 +78,7 @@ const folderKey = (f: FriendCloudFolder) => `${f.connectionId}|${f.path}`;
  * bei Groala auch der Grünerator-Kalender.
  */
 export async function hasReadableCalendar(userId: string, friendId: FriendId): Promise<boolean> {
-  if (friendId === 'assistenz' && (await loadFriendProfile(userId))?.mayUseMeetings) return true;
+  if (friendId === 'assistenz' && (await loadFriendProfile(userId))?.mayUseCalendar) return true;
   return (await ConnectionService.listConnections(userId)).some(
     (c) => c.connected && FRIEND_CALENDAR_PROVIDERS.some((p) => p === c.provider)
   );

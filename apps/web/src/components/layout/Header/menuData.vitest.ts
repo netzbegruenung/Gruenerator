@@ -26,3 +26,13 @@ describe('getDirectMenuItems — Chat and Workplace', () => {
     expect(items.workplace?.title).toBe('Start');
   });
 });
+
+describe('getDirectMenuItems — Termine', () => {
+  it('shows the entry only with a tool in it, and starts at what is unlocked', () => {
+    expect(getDirectMenuItems().meetings).toBeUndefined();
+    expect(getDirectMenuItems({ terminePath: '/meetings' }).meetings?.path).toBe('/meetings');
+    const onlyCalendar = getDirectMenuItems({ terminePath: '/meetings/kalender' }).meetings;
+    expect(onlyCalendar?.path).toBe('/meetings/kalender');
+    expect(onlyCalendar?.description).toBe('Kalender und Reisekosten');
+  });
+});

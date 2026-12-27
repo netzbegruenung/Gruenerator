@@ -422,7 +422,7 @@ const CONNECTORS_LINK = `${APP_BASE_URL}/settings/konnektoren`;
 
 /** Nur im Chat: die Termine einer Person gehen nicht an fremde MCP-Clients. */
 export function makePollCalendarTool(ctx: PersonalToolCtx): Tool {
-  const calendars = ctx.state.meetingsEntitled
+  const calendars = ctx.state.calendarEntitled
     ? 'den Kalendern der Person ab (eigene Termine im Grünerator, abonnierte Kalender, Google, Outlook)'
     : 'den verbundenen Kalendern der Person ab (Google, Outlook)';
   return tool({
@@ -448,8 +448,8 @@ DANACH:
         await markPrivateTurn(ctx);
         // Eigene Termine nur, wo auch `kalender_lesen` sie lesen darf.
         const withOwn =
-          !!ctx.state.meetingsEntitled &&
-          (await meetingToolsEntitled(userId, ctx.threadId ?? null));
+          !!ctx.state.calendarEntitled &&
+          (await meetingToolsEntitled('kalender', userId, ctx.threadId ?? null));
         const {
           options: matches,
           read,

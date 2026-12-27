@@ -29,9 +29,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
+import { useMayUseTool } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { isEmbedded } from '../../../utils/platform';
-import { CALENDAR_PATH, RECENT_PATH } from '../paths';
+import { CALENDAR_PATH } from '../paths';
 import { NEW_POLL_PATH } from '../termine/paths';
 import { messageOf } from '../useMeetings';
 
@@ -65,6 +66,7 @@ const toDay = new Intl.DateTimeFormat('en-CA');
  * and date in the address.
  */
 function CalendarPage({ slug }: { slug: string | null }) {
+  const mayPoll = useMayUseTool('terminumfragen');
   const navigate = useNavigate();
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
@@ -160,7 +162,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
   /** Only what adds to a calendar; a new Grudel is the person's own, so not in a project's. */
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
-    ...(slug ? [] : [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }]),
+    ...(mayPoll && !slug ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }] : []),
     { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
@@ -360,7 +362,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
         {/* In the app the list is a native screen under this page. */}
         {!isEmbedded() && (
           <Link
-            to={RECENT_PATH}
+            to={CALENDAR_PATH}
             className="font-bold text-primary-700 underline dark:text-primary-200"
           >
             Zu den Terminen

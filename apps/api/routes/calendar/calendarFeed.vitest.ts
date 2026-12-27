@@ -17,6 +17,7 @@ const repo = vi.hoisted(() => ({
 const project = vi.hoisted(() => ({ isActiveMember: vi.fn(), loadProjectCalendarView: vi.fn() }));
 const resolveGroupId = vi.hoisted(() => vi.fn());
 const readEventDetails = vi.hoisted(() => vi.fn());
+const hasEarlyAccess = vi.hoisted(() => vi.fn());
 const loadCalendarView = vi.hoisted(() => vi.fn());
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
@@ -25,6 +26,7 @@ vi.mock('../../services/calendar/events/eventRepository.js', () => ({ readEventD
 vi.mock('../../services/calendar/calendarView.js', () => ({ loadCalendarView }));
 vi.mock('../../services/calendar/projectCalendarView.js', () => project);
 vi.mock('../../services/calendar/events/eventAccess.js', () => project);
+vi.mock('../../services/earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess }));
 vi.mock('../../services/groups/resolveGroupId.js', () => ({ resolveGroupId }));
 vi.mock('../../config/env.js', () => ({
   env: { BASE_URL: 'https://gruenerator.eu/', SESSION_SECRET: 'test' },
@@ -78,7 +80,6 @@ const feed = (over = {}) => ({
   user_id: 'u1',
   group_id: null,
   sources: ['poll', 'card'],
-  is_admin: true,
   ...over,
 });
 
@@ -86,6 +87,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   readEventDetails.mockResolvedValue(new Map());
   repo.findFeedByHash.mockResolvedValue(feed());
+  hasEarlyAccess.mockResolvedValue(true);
   project.isActiveMember.mockResolvedValue(true);
   project.loadProjectCalendarView.mockResolvedValue(view());
   resolveGroupId.mockImplementation(async (ref: string) => (ref === 'weg' ? null : 'g1'));
@@ -114,10 +116,11 @@ describe('GET /api/calendar/feed/<token>.ics', () => {
   });
 
   it.each([
-    ['an unknown, renewed or turned off token', null],
-    ['a person without access to Termine', feed({ is_admin: false })],
-  ])('answers 404 for %s', async (_name, found) => {
+    ['an unknown, renewed or turned off token', null, true],
+    ['a person whose access to the calendar was taken back', feed(), false],
+  ])('answers 404 for %s', async (_name, found, access) => {
     repo.findFeedByHash.mockResolvedValue(found);
+    hasEarlyAccess.mockResolvedValue(access);
     expect((await get()).status).toBe(404);
     expect(loadCalendarView).not.toHaveBeenCalled();
   });

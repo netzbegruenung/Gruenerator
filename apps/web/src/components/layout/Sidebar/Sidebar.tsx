@@ -15,6 +15,7 @@ import { useEffect, useMemo, useCallback, useRef, useState, memo, lazy, Suspense
 import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
+import { useTerminePath } from '../../../config/adminToolsGate';
 import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
 import { useUserAgents } from '../../../features/agents/api';
 import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
@@ -87,6 +88,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
   const locale = useAuthStore((state) => state.locale);
   const isAustrian = locale === 'de-AT';
+  const terminePath = useTerminePath();
   const isAdmin = user?.is_admin === true;
   const combined = useStartLayout() === 'combined';
   const startPage = useAuthStore((s) => s.user?.default_startpage ?? 'chat');
@@ -117,8 +119,8 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   );
 
   const directMenuItems = useMemo(
-    () => getDirectMenuItems({ isAustrian, canSeeMeetings: isAdmin, home, combined }),
-    [isAustrian, isAdmin, home, combined]
+    () => getDirectMenuItems({ isAustrian, terminePath, home, combined }),
+    [isAustrian, terminePath, home, combined]
   );
   const mobileOnlyItems = useMemo(() => getMobileOnlyMenuItems(), []);
   // The "start" icon goes straight to /start (the page picks the user's preferred

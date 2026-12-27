@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
+import { useMayUseTool } from '../../../config/adminToolsGate';
 import { RecordingPill } from '../../meetings/components/RecordingPill';
 import { evaluationPath, RECORD_PATH } from '../../meetings/paths';
 import { submitRecording } from '../../meetings/recorder/submissions';
@@ -14,10 +14,10 @@ import { useMeetingStore } from '../stores/meetingStore';
 
 /** What this computer and this person may do. */
 function useMeetingAccess() {
-  const isAdmin = useCanSeeAdminTools();
+  const mayRecord = useMayUseTool('meetings');
   const [isSupported, setIsSupported] = useState(false);
   useEffect(() => void meetingBridge.isSupported().then(setIsSupported), []);
-  return { isSupported, canRecord: isSupported && isAdmin };
+  return { isSupported, canRecord: isSupported && mayRecord };
 }
 
 type MeetingAccess = ReturnType<typeof useMeetingAccess>;

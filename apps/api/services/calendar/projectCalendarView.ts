@@ -1,6 +1,6 @@
 /**
  * The calendar of one project: its appointments, its shared recordings, its
- * decided Terminumfragen and the due cards of its task board. Every member sees the same; nothing
+ * decided Terminumfragen and the due cards of its task board. Every member sees the same (recordings only with access to meetings); nothing
  * personal (external calendars, unshared recordings, other boards) is read.
  */
 import {
@@ -12,6 +12,7 @@ import {
 
 import { createLogger } from '../../utils/logger.js';
 import { berlinInstant } from '../briefing/time.js';
+import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
 import { loadProjectTaskBoard } from '../groups/projectTaskBoard.js';
 import { listProjectMeetingsBetween } from '../meetings/meetingRepository.js';
 import { listProjectDecidedPolls } from '../schedulePolls/pollRepository.js';
@@ -75,6 +76,8 @@ export async function loadProjectCalendarView({
   const entries = await Promise.all([
     wants('recording')
       ? attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
+          // Whoever may not open meetings does not learn of them here either.
+          if (!(await hasEarlyAccess(userId, 'meetings'))) return [];
           const meetings = await listProjectMeetingsBetween(
             groupId,
             berlinInstant(from, '00:00'),

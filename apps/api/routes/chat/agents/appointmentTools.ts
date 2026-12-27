@@ -584,7 +584,7 @@ export async function previewAppointment(
   input: Record<string, unknown>,
   access: AppointmentAccess = FULL_ACCESS
 ): Promise<AppointmentPreview | { error: string }> {
-  return (await runMeetingTool(ctx, 'write', async (userId, locale) => {
+  return (await runMeetingTool(ctx, 'kalender', 'write', async (userId, locale) => {
     const { args, lines, stand } = await plan(userId, locale, toolName, input, access);
     return {
       args: { ...args, vorschau: lines, stand },
@@ -607,7 +607,7 @@ export function makeAppointmentTools(
         description: `${description} ${EXPLAIN_NOTE} ${ASKED_NOTE} ${APPOINTMENT_DATA_NOTE}`,
         inputSchema: z.object(shape),
         execute: (input) =>
-          runMeetingTool(ctx, 'write', async (userId, locale) => {
+          runMeetingTool(ctx, 'kalender', 'write', async (userId, locale) => {
             const planned = await plan(userId, locale, toolName, input, access);
             // `stand` kommt mit der Zustimmung; er steht in keinem Schema.
             const { stand } = input as { stand?: unknown };

@@ -13,6 +13,7 @@ const listEventEntries = vi.hoisted(() => vi.fn());
 const listMyOpenCards = vi.hoisted(() => vi.fn());
 const readConnectedCalendars = vi.hoisted(() => vi.fn());
 const loadSubscriptions = vi.hoisted(() => vi.fn());
+const hasEarlyAccess = vi.hoisted(() => vi.fn());
 const env = vi.hoisted(() => ({ NANGO_SECRET_KEY: 'secret' as string | undefined }));
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
@@ -23,6 +24,7 @@ vi.mock('../meetings/meetingRepository.js', () => ({
 vi.mock('../schedulePolls/pollRepository.js', () => ({ listDecidedPolls }));
 vi.mock('./events/eventRepository.js', () => ({ listEventEntries }));
 vi.mock('../boards/myOpenCards.js', () => ({ listMyOpenCards }));
+vi.mock('../earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess }));
 vi.mock('./ics/subscriptions.js', () => ({ loadSubscriptions }));
 vi.mock('../connections/connectedCalendars.js', () => ({ readConnectedCalendars }));
 vi.mock('../../config/env.js', () => ({ env }));
@@ -55,6 +57,7 @@ const meeting = (over: Partial<MeetingListItem>): MeetingListItem => ({
 beforeEach(() => {
   vi.clearAllMocks();
   env.NANGO_SECRET_KEY = 'secret';
+  hasEarlyAccess.mockResolvedValue(true);
   listMeetingsBetween.mockResolvedValue([]);
   listDecidedPolls.mockResolvedValue([]);
   listEventEntries.mockResolvedValue({ entries: [], complete: true });
@@ -118,10 +121,11 @@ describe('loadCalendarView', () => {
     listMyOpenCards.mockRejectedValue(new Error('boards'));
     readConnectedCalendars.mockRejectedValue(new Error('nango down'));
     await loadCalendarView({ ...WEEK, external: true });
-    expect(log.warn.mock.calls).toEqual([
-      ['calendar source recording failed', { userId: 'u1', error: 'db' }],
+    // The recordings ask for the access first, so theirs is not the first line.
+    expect([...log.warn.mock.calls].sort()).toEqual([
       ['calendar source card failed', { userId: 'u1', error: 'boards' }],
       ['calendar source external failed', { userId: 'u1', error: 'nango down' }],
+      ['calendar source recording failed', { userId: 'u1', error: 'db' }],
     ]);
   });
 
@@ -161,6 +165,15 @@ describe('loadCalendarView', () => {
     expect(listMeetingsBetween).not.toHaveBeenCalled();
     expect(listDecidedPolls).not.toHaveBeenCalled();
     expect(listMyOpenCards).not.toHaveBeenCalled();
+  });
+
+  it('leaves recordings out for whoever may not use meetings', async () => {
+    hasEarlyAccess.mockResolvedValue(false);
+    listMeetingsBetween.mockResolvedValue([meeting({})]);
+    const view = await loadCalendarView({ ...WEEK, external: false });
+    expect(view).toMatchObject({ entries: [], unavailable: [] });
+    expect(hasEarlyAccess).toHaveBeenCalledWith('u1', 'meetings');
+    expect(listMeetingsBetween).not.toHaveBeenCalled();
   });
 
   it('leads each recording to where it can be opened', async () => {

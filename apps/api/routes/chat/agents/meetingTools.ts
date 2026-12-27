@@ -32,7 +32,7 @@ import {
 } from '../../../services/briefing/time.js';
 import { loadCalendarView } from '../../../services/calendar/calendarView.js';
 import { loadProjectCalendarView } from '../../../services/calendar/projectCalendarView.js';
-import { profileMayUseMeetings } from '../../../services/meetings/adminOnlyGate.js';
+import { hasEarlyAccess } from '../../../services/earlyAccess/earlyAccess.js';
 import { listWritableBoards } from '../../../services/meetings/meetingBoards.js';
 import { exportTasks } from '../../../services/meetings/meetingExport.js';
 import {
@@ -42,7 +42,6 @@ import {
 } from '../../../services/meetings/meetingRepository.js';
 import { addShare, listShares } from '../../../services/meetings/meetingShares.js';
 import { transcriptToText } from '../../../services/meetings/meetingTranscript.js';
-import { getProfileService } from '../../../services/user/ProfileService.js';
 import { markPrivateTurn } from '../services/privateTurn.js';
 import { othersMayReadThread } from '../services/threadAudience.js';
 
@@ -58,14 +57,17 @@ const LIST_MAX = 30;
 /** So viele Namen nennt eine Rückfrage. */
 const ASK_MAX = 5;
 
+/** Kalender und Meetings werden einzeln freigeschaltet. */
+type MeetingArea = 'kalender' | 'meetings';
+
 /** Ob der Chat-Turn die Werkzeuge bekommt; nicht, wenn andere mitlesen können. */
 export async function meetingToolsEntitled(
+  area: MeetingArea,
   userId: string,
   threadId: string | null
 ): Promise<boolean> {
   try {
-    const profile = await getProfileService().getProfileById(userId);
-    if (!profileMayUseMeetings(profile)) return false;
+    if (!(await hasEarlyAccess(userId, area))) return false;
     return !threadId || !(await othersMayReadThread(threadId));
   } catch {
     return false;
@@ -340,7 +342,7 @@ export async function describeMeetingWrite(
   const naming = titles ? BY_TITLE : UNTITLED;
   const heading = (meeting: MeetingListItem) =>
     oneLine(`Meeting: ${naming.title(meeting)} vom ${dayOf(meeting)}`);
-  return (await runMeetingTool(ctx, 'write', async (userId) => {
+  return (await runMeetingTool(ctx, 'meetings', 'write', async (userId) => {
     if (name === 'meeting_teilen') {
       const share = await resolveShare(userId, args as unknown as ShareArgs, naming);
       const { item, kind, match } = share;
@@ -373,12 +375,13 @@ export async function describeMeetingWrite(
 /** Der Rahmen aller Kalender- und Meeting-Werkzeuge: berechtigt und privat. */
 export function runMeetingTool(
   ctx: PersonalToolCtx,
+  area: MeetingArea,
   kind: 'read' | 'write',
   work: (userId: string, locale: 'de-DE' | 'de-AT') => Promise<Record<string, unknown>>
 ): Promise<Record<string, unknown>> {
   return runPersonalTool(ctx, kind, async (userId, locale) => {
     // Seit der Turn begann, kann der Chat geteilt oder das Recht entzogen sein.
-    if (ctx.threadId && !(await meetingToolsEntitled(userId, ctx.threadId))) {
+    if (ctx.threadId && !(await meetingToolsEntitled(area, userId, ctx.threadId))) {
       throw new ToolRefusal('Kalender und Meetings sind in diesem Chat nicht verfügbar.');
     }
     await markPrivateTurn(ctx);
@@ -397,7 +400,7 @@ export function makeMeetingTools(
   const run = (
     kind: 'read' | 'write',
     work: (userId: string) => Promise<Record<string, unknown>>
-  ) => runMeetingTool(ctx, kind, work);
+  ) => runMeetingTool(ctx, 'meetings', kind, work);
 
   /** `wrapTools` fragt hiermit, bevor es den Aufruf zurückhält. */
   const previewed = (name: MeetingWriteName, base: Tool): Tool =>
@@ -426,7 +429,7 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
         suche: z.string().trim().min(1).max(200).optional(),
       }),
       execute: ({ von, bis, projekt, ...filter }) =>
-        run('read', async (userId) => {
+        runMeetingTool(ctx, 'kalender', 'read', async (userId) => {
           const range = calendarRangeSchema.safeParse({ from: von, to: shiftDay(bis, 1) });
           if (!range.success) {
             throw new ToolRefusal(range.error.issues[0]?.message ?? 'Ungültiger Zeitraum.');

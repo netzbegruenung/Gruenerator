@@ -204,6 +204,7 @@ import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContra
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
+import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
 import { MEETINGS_ADMIN_ONLY } from './services/meetings/adminOnlyGate.js';
 import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
@@ -719,13 +720,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // The subscription link of a calendar is fetched without a login; the token in
   // it is checked, with the access behind it, on every request. Before the auth.
   app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
-  // Calendar of the „Termine“ area: same audience as the meetings.
-  app.use(
-    '/api/calendar',
-    requireAuth,
-    ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    authenticatedReadLimiter
-  );
+  // Calendar of the „Termine“ area. Test phase: instance admins and whoever was unlocked.
+  app.use('/api/calendar', requireAuth, requireEarlyAccess('kalender'), authenticatedReadLimiter);
   // Adding a calendar fetches an address of the person's choosing.
   app.post('/api/calendar/subscriptions', subscriptionAddLimiter);
   app.post('/api/calendar/feed', standardMutationLimiter);

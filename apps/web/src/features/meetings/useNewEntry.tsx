@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { type MenuAction } from '../../components/common/ActionMenu';
+import { useAllowedTools } from '../../config/adminToolsGate';
 
 import { RecordDialog } from './components/RecordDialog';
 import { UploadDialog } from './components/UploadDialog';
@@ -14,6 +15,8 @@ export function useNewEntry(): {
   upload: (recordingId: string | null) => void;
 } {
   const navigate = useNavigate();
+  const { tools } = useAllowedTools();
+  const canRecord = tools.has('meetings');
   // In the address, so the shortcut and the recording pill can open the dialog.
   const [params, setParams] = useSearchParams();
   const isRecordOpen = params.has('aufnehmen');
@@ -30,16 +33,22 @@ export function useNewEntry(): {
   const [uploading, setUploading] = useState<{ recordingId: string | null } | null>(null);
   const upload = (recordingId: string | null) => setUploading({ recordingId });
 
+  const recordActions: MenuAction[] = [
+    { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
+    { label: 'Hochladen', run: () => upload(null), opensDialog: true },
+  ];
+
   return {
     actions: [
-      { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
-      { label: 'Hochladen', run: () => upload(null), opensDialog: true },
-      { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) },
+      ...(canRecord ? recordActions : []),
+      ...(tools.has('terminumfragen')
+        ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }]
+        : []),
       { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
     ],
     dialogs: (
       <>
-        {isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
+        {canRecord && isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
         {uploading && <UploadDialog {...uploading} onClose={() => setUploading(null)} />}
       </>
     ),

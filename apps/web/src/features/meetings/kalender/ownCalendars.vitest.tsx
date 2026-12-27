@@ -15,7 +15,7 @@ import { axe, renderWithProviders, screen, type userEvent } from '../../../test-
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { OWN_CALENDARS_API, calendarGet, projectsAre } from './testProjects';
+import { OWN_CALENDARS_API, calendarGet, projectsAre, signInAsAdmin } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -97,6 +97,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   useCalendarStore.setState({ hidden: [], projects: [], chosen: {}, colors: {}, holding: [] });
   localStorage.clear();
   window.innerWidth = 1280;

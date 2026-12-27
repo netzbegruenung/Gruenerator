@@ -1,7 +1,7 @@
 import { STUDIO_FORMATS } from '@gruenerator/shared/studio';
 import { describe, expect, it } from 'vitest';
 
-import { isAdminOnlyPath } from '../../config/adminToolsGate';
+import { gatedToolOf } from '../../config/adminToolsGate';
 
 /**
  * The format strip's admin gate lives on the tile (`adminOnly` in
@@ -14,7 +14,7 @@ describe('admin-only format tiles', () => {
     for (const format of STUDIO_FORMATS) {
       if (format.target.kind !== 'path') continue;
       const adminOnly = 'adminOnly' in format && format.adminOnly === true;
-      expect(adminOnly, format.id).toBe(isAdminOnlyPath(format.target.path));
+      expect(adminOnly, format.id).toBe(gatedToolOf(format.target.path) !== null);
     }
   });
 });

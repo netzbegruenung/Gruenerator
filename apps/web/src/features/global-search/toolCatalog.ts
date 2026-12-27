@@ -208,6 +208,14 @@ export const CATALOG: ToolCatalogEntry[] = [
     ],
   },
   {
+    id: 'tool-kalender',
+    title: 'Kalender',
+    subtitle: 'Termine, Fristen und Aufgaben auf einen Blick',
+    path: '/meetings/kalender',
+    icon: nav('meetings'),
+    keywords: ['kalender', 'termin', 'termine', 'frist', 'ics', 'abonnieren'],
+  },
+  {
     id: 'tool-terminumfragen',
     title: 'Grudels',
     subtitle: 'Termine vorschlagen und herausfinden, wann alle können',

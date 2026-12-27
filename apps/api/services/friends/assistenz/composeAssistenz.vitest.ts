@@ -53,7 +53,7 @@ const run = () =>
       enabled: true,
       hasConsent: true,
       roles: [],
-      mayUseMeetings: false,
+      mayUseCalendar: false,
     },
     thread: { threadId: 't', slugSuffix: 's', threadTitle: 'Groala' },
   });

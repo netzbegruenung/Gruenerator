@@ -72,7 +72,7 @@ const PROFILE: FriendProfile = {
   enabled: true,
   hasConsent: true,
   roles: [],
-  mayUseMeetings: false,
+  mayUseCalendar: false,
 };
 
 const collect = (
@@ -312,7 +312,7 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     );
   });
 
-  const withCalendar = () => collect({ readCalendar: true }, { ...PROFILE, mayUseMeetings: true });
+  const withCalendar = () => collect({ readCalendar: true }, { ...PROFILE, mayUseCalendar: true });
 
   const appointment = (
     title: string,

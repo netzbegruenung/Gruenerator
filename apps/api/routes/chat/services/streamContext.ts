@@ -1659,7 +1659,10 @@ async function buildStreamContextInner({
   initialState.schedulePollsEntitled = await getProfileService()
     .getProfileById(user.id)
     .then(profileMayUseSchedulePolls, () => false);
-  initialState.meetingsEntitled = await meetingToolsEntitled(user.id, actualThreadId ?? null);
+  [initialState.calendarEntitled, initialState.meetingsEntitled] = await Promise.all([
+    meetingToolsEntitled('kalender', user.id, actualThreadId ?? null),
+    meetingToolsEntitled('meetings', user.id, actualThreadId ?? null),
+  ]);
   // Fresh from the database like the REST gate, not from the session snapshot. The app only in
   // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
   if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {

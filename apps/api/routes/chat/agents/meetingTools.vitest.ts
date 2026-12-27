@@ -11,7 +11,7 @@ const services = vi.hoisted(() => ({
   addShare: vi.fn(async () => true),
   markPrivateTurn: vi.fn(async () => {}),
   othersMayReadThread: vi.fn(async () => false),
-  getProfileById: vi.fn(),
+  hasEarlyAccess: vi.fn(),
   logged: vi.fn(),
   loadProjectCalendarView: vi.fn(),
   readEventDetails: vi.fn(),
@@ -60,8 +60,8 @@ vi.mock('../services/privateTurn.js', () => ({ markPrivateTurn: services.markPri
 vi.mock('../services/threadAudience.js', () => ({
   othersMayReadThread: services.othersMayReadThread,
 }));
-vi.mock('../../../services/user/ProfileService.js', () => ({
-  getProfileService: () => ({ getProfileById: services.getProfileById }),
+vi.mock('../../../services/earlyAccess/earlyAccess.js', () => ({
+  hasEarlyAccess: services.hasEarlyAccess,
 }));
 
 const { makeMeetingTools, meetingToolsEntitled, TRANSCRIPT_CHARS } =
@@ -128,7 +128,7 @@ const call = (name: Name, args: unknown, external = true, state: object = {}) =>
 beforeEach(() => {
   vi.clearAllMocks();
   services.othersMayReadThread.mockResolvedValue(false);
-  services.getProfileById.mockResolvedValue({ is_admin: true });
+  services.hasEarlyAccess.mockResolvedValue(true);
   services.loadCalendarView.mockResolvedValue({
     entries: [],
     unavailable: [],
@@ -829,23 +829,31 @@ describe('the card before writing to a meeting', () => {
 
 describe('meetingToolsEntitled', () => {
   it('needs the gate and a chat nobody else reads', async () => {
-    expect(await meetingToolsEntitled('u1', 't1')).toBe(true);
-    expect(await meetingToolsEntitled('u1', null)).toBe(true);
+    expect(await meetingToolsEntitled('meetings', 'u1', 't1')).toBe(true);
+    expect(await meetingToolsEntitled('meetings', 'u1', null)).toBe(true);
 
     services.othersMayReadThread.mockResolvedValue(true);
-    expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
+    expect(await meetingToolsEntitled('meetings', 'u1', 't1')).toBe(false);
 
     services.othersMayReadThread.mockResolvedValue(false);
-    services.getProfileById.mockResolvedValue({ is_admin: false });
-    expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
+    services.hasEarlyAccess.mockResolvedValue(false);
+    expect(await meetingToolsEntitled('meetings', 'u1', 't1')).toBe(false);
+  });
+
+  it('asks for the calendar and for meetings on their own', async () => {
+    services.hasEarlyAccess.mockImplementation(
+      async (_user: string, area: string) => area === 'kalender'
+    );
+    expect(await meetingToolsEntitled('kalender', 'u1', 't1')).toBe(true);
+    expect(await meetingToolsEntitled('meetings', 'u1', 't1')).toBe(false);
   });
 
   it('stays off when a check fails', async () => {
     services.othersMayReadThread.mockRejectedValue(new Error('db'));
-    expect(await meetingToolsEntitled('u1', 't1')).toBe(false);
+    expect(await meetingToolsEntitled('meetings', 'u1', 't1')).toBe(false);
 
-    services.getProfileById.mockRejectedValue(new Error('db'));
-    expect(await meetingToolsEntitled('u1', null)).toBe(false);
+    services.hasEarlyAccess.mockRejectedValue(new Error('db'));
+    expect(await meetingToolsEntitled('meetings', 'u1', null)).toBe(false);
   });
 });
 
@@ -901,7 +909,7 @@ describe('foreign content and the chat it is in', () => {
     const shared = await call('meetings_lesen', {});
 
     services.othersMayReadThread.mockResolvedValue(false);
-    services.getProfileById.mockResolvedValue({ is_admin: false });
+    services.hasEarlyAccess.mockResolvedValue(false);
     const revoked = await call('meeting_teilen', {
       meeting: 'Vorstand Januar',
       projekt: 'OV Nord',

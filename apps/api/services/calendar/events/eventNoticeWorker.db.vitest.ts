@@ -75,7 +75,14 @@ const later = () => new Date(Date.now() + 3 * 60_000);
 beforeAll(async () => {
   await db.setUp([AUTHOR, MEMBER, OUTSIDER, NO_CALENDAR]);
   if (!db.url) return;
-  await db.query('UPDATE profiles SET is_admin = TRUE WHERE id <> $1', [NO_CALENDAR]);
+  await db.query('UPDATE profiles SET is_admin = TRUE WHERE id <> ALL($1::uuid[])', [
+    [MEMBER, NO_CALENDAR],
+  ]);
+  // Not an admin: the calendar was unlocked on „Next“.
+  await db.query(
+    `INSERT INTO early_access_requests (user_id, feature, granted_at) VALUES ($1, 'kalender', NOW())`,
+    [MEMBER]
+  );
   await db.query(
     `INSERT INTO groups (id, name, created_by, join_token, slug_suffix)
      VALUES ($1, 'Fraktion', $2, $3, 'Ab3xK9')`,

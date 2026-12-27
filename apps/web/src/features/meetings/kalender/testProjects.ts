@@ -6,8 +6,22 @@ import {
 } from '@gruenerator/contracts';
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
 
+import { useAuthStore } from '../../../stores/authStore';
+
 export const PROJECTS_API = 'http://localhost/api/auth/groups';
 export const projectApi = (groupId: string) => `http://localhost/api/calendar/projects/${groupId}`;
+
+/** An instance admin may use everything, and nothing is asked about it. */
+export const signInAsAdmin = () =>
+  useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
+
+/** Only the calendar was unlocked on „Next“. */
+export const signInWithCalendarOnly = () => {
+  useAuthStore.setState({ user: { id: 'u2', is_admin: false } as never });
+  return http.get('http://localhost/api/early-access', () =>
+    HttpResponse.json({ entries: [{ feature: 'kalender', status: 'granted' }] })
+  );
+};
 
 interface QuerySchema {
   safeParse: (query: unknown) => {

@@ -6,7 +6,7 @@
 import { schedulePollsContract, type SchedulePollFit } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { profileMayUseMeetings } from '../../services/meetings/adminOnlyGate.js';
+import { hasEarlyAccess } from '../../services/earlyAccess/earlyAccess.js';
 import { matchPollCalendar } from '../../services/schedulePolls/pollCalendar.js';
 import {
   createPoll,
@@ -17,7 +17,6 @@ import {
   trashPoll,
   updatePoll,
 } from '../../services/schedulePolls/pollService.js';
-import { getProfileService } from '../../services/user/ProfileService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -56,12 +55,10 @@ export const schedulePollsContractRouter = s.router(schedulePollsContract, {
     const userId = userIdOf(req);
     try {
       const poll = await openPoll(params.token, { userId, guestSecret: null });
-      // The session keeps the admin flag for weeks, the profile is current.
-      const profile = await getProfileService().getProfileById(userId);
       const { options, read, unreadable } = await matchPollCalendar(
         userId,
         { token: params.token, options: poll.options },
-        { withOwn: profileMayUseMeetings(profile) }
+        { withOwn: await hasEarlyAccess(userId, 'kalender') }
       );
       return {
         status: 200 as const,

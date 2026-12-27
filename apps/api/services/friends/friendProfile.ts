@@ -2,7 +2,7 @@
 import { type UserRole, mdbOfficeContext } from '@gruenerator/shared/roles';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { profileMayUseMeetings } from '../meetings/adminOnlyGate.js';
+import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
 
 import type { BriefingLocale } from '../briefing/types.js';
 
@@ -12,8 +12,8 @@ export interface FriendProfile {
   enabled: boolean;
   hasConsent: boolean;
   roles: UserRole[];
-  /** Darf den Grünerator-Kalender nutzen (`profileMayUseMeetings`). */
-  mayUseMeetings: boolean;
+  /** Darf den Grünerator-Kalender nutzen (`hasEarlyAccess`). */
+  mayUseCalendar: boolean;
 }
 
 /** Der Vorname: `first_name`, sonst das erste Wort des Anzeigenamens. */
@@ -26,8 +26,7 @@ export function firstNameOf(firstName: string | null, displayName: string | null
 
 export async function loadFriendProfile(userId: string): Promise<FriendProfile | null> {
   const rows = (await getPostgresInstance().query(
-    `SELECT first_name, display_name, locale, ai_consent_at, proactive_briefing_enabled, is_admin,
-            email,
+    `SELECT first_name, display_name, locale, ai_consent_at, proactive_briefing_enabled, email,
             user_defaults->'profile'->'roles' AS roles
      FROM profiles WHERE id = $1`,
     [userId]
@@ -37,7 +36,6 @@ export async function loadFriendProfile(userId: string): Promise<FriendProfile |
     locale: string | null;
     ai_consent_at: Date | string | null;
     proactive_briefing_enabled: boolean | null;
-    is_admin: boolean | null;
     email: string | null;
     roles: unknown;
   }>;
@@ -49,10 +47,7 @@ export async function loadFriendProfile(userId: string): Promise<FriendProfile |
     enabled: row.proactive_briefing_enabled === true,
     hasConsent: row.ai_consent_at != null,
     roles: Array.isArray(row.roles) ? (row.roles as UserRole[]) : [],
-    mayUseMeetings: profileMayUseMeetings({
-      is_admin: row.is_admin ?? false,
-      email: row.email ?? undefined,
-    }),
+    mayUseCalendar: await hasEarlyAccess(userId, 'kalender', row.email),
   };
 }
 

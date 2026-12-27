@@ -68,6 +68,7 @@ function build(
   extra: {
     sitesEntitled?: boolean;
     schedulePollsEntitled?: boolean;
+    calendarEntitled?: boolean;
     meetingsEntitled?: boolean;
   } = {}
 ): Built {
@@ -172,12 +173,20 @@ describe('Meeting and calendar tools', () => {
     'termin_bearbeiten',
     'termin_loeschen',
   ];
-  const names = (scopes: string[], meetingsEntitled: boolean) =>
-    [...build(scopes, { meetingsEntitled }).tools.keys()].filter((n) => MEETING_TOOLS.includes(n));
+  const names = (scopes: string[], entitled: boolean, calendarEntitled = entitled) =>
+    [...build(scopes, { calendarEntitled, meetingsEntitled: entitled }).tools.keys()].filter((n) =>
+      MEETING_TOOLS.includes(n)
+    );
 
   it('lists them only for accounts that may use meetings, by scope', () => {
     expect(names(['content:read', 'content:write', 'groups:write'], false)).toEqual([]);
     expect(names(['content:read'], true)).toEqual(['kalender_lesen', 'meetings_lesen']);
+    expect(names(['content:read', 'content:write', 'groups:write'], false, true)).toEqual([
+      'kalender_lesen',
+      'termin_anlegen',
+      'termin_bearbeiten',
+      'termin_loeschen',
+    ]);
     expect(names(['content:read', 'content:write'], true)).toEqual(
       MEETING_TOOLS.filter((n) => n !== 'meeting_teilen')
     );
@@ -332,7 +341,7 @@ describe('connector directory criteria', () => {
   ]);
 
   it('gives every tool a title, both hints and a short name', () => {
-    const built = build(ALL_SCOPES, { meetingsEntitled: true });
+    const built = build(ALL_SCOPES, { calendarEntitled: true, meetingsEntitled: true });
     expect(built.tools.size).toBeGreaterThan(20);
     for (const [name, { config }] of built.tools) {
       expect(name.length, name).toBeLessThanOrEqual(64);
@@ -521,7 +530,10 @@ describe('the instructions', () => {
     const without = build(['content:read', 'content:write']).instructions;
     expect(without).toContain('gruenerator_search');
     expect(without).not.toMatch(/kalender_lesen|termin_|meetings_lesen/);
-    const entitled = build(['content:read'], { meetingsEntitled: true }).instructions;
-    expect(entitled).toMatch(/kalender_lesen.*termin_anlegen.*meetings_lesen/);
+    const entitled = build(['content:read'], {
+      calendarEntitled: true,
+      meetingsEntitled: true,
+    }).instructions;
+    expect(entitled).toMatch(/kalender_lesen.*termin_anlegen[\s\S]*meetings_lesen/);
   });
 });

@@ -18,10 +18,8 @@ const service = vi.hoisted(() => ({
 }));
 vi.mock('../../services/schedulePolls/pollService.js', () => service);
 const matchPollCalendar = vi.hoisted(() => vi.fn());
-const getProfileById = vi.hoisted(() => vi.fn());
-vi.mock('../../services/user/ProfileService.js', () => ({
-  getProfileService: () => ({ getProfileById }),
-}));
+const hasEarlyAccess = vi.hoisted(() => vi.fn());
+vi.mock('../../services/earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess }));
 vi.mock('../../services/schedulePolls/pollCalendar.js', () => ({ matchPollCalendar }));
 
 const { PollError } = await import('../../services/schedulePolls/pollError.js');
@@ -242,7 +240,7 @@ describe('matching my calendar', () => {
   beforeEach(() => {
     service.openPoll.mockResolvedValue({ ...poll, options });
     matchPollCalendar.mockResolvedValue(nothing);
-    getProfileById.mockResolvedValue({ id: 'anna', is_admin: false });
+    hasEarlyAccess.mockResolvedValue(false);
   });
 
   it('refuses without a login', async () => {
@@ -257,8 +255,7 @@ describe('matching my calendar', () => {
       unreadable: ['Google Kalender'],
       hasConnected: true,
     });
-    // Not from the session, which may be weeks old.
-    getProfileById.mockResolvedValue({ id: 'anna', is_admin: true });
+    hasEarlyAccess.mockResolvedValue(true);
     const res = await send('anna', 'GET', MATCH);
     expect(res).toMatchObject({ status: 200, cacheControl: 'no-store' });
     expect(res.body).toEqual({

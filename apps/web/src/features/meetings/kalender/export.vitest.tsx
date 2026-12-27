@@ -17,7 +17,15 @@ import { downloadBlob } from '../../../utils/downloadFile';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { calendarGet, projectApi, projectsAre, projectView, ownCalendarsAre } from './testProjects';
+import {
+  calendarGet,
+  projectApi,
+  projectsAre,
+  projectView,
+  ownCalendarsAre,
+  signInAsAdmin,
+  signInWithCalendarOnly,
+} from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -86,6 +94,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
@@ -116,6 +125,16 @@ describe('a calendar as a file', () => {
   };
   const ics = () =>
     new HttpResponse('BEGIN:VCALENDAR', { headers: { 'Content-Type': 'text/calendar' } });
+
+  it('offers no recordings with the calendar alone', async () => {
+    server.use(signInWithCalendarOnly());
+    const { user } = await mount();
+    const dialog = await openFile(user);
+    expect(box(dialog, 'Termine')).toBeChecked();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Aufnahmen' })).toBeNull();
+    // Nor does the sidebar behind the dialog list them.
+    expect(screen.queryByText('Aufnahmen')).toBeNull();
+  });
 
   it('holds the chosen kinds, recordings only when asked for', async () => {
     const asked = file(ics);

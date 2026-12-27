@@ -18,6 +18,7 @@ import {
   projectView,
   projectsAre,
   ownCalendarsAre,
+  signInAsAdmin,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -95,6 +96,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
@@ -303,7 +305,7 @@ describe('the calendar of a project', () => {
     expect(await screen.findByText('Projekt nicht gefunden.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Zu den Terminen' })).toHaveAttribute(
       'href',
-      '/meetings'
+      '/meetings/kalender'
     );
     expect(screen.queryByRole('region', { name: 'Kalender' })).not.toBeInTheDocument();
   });

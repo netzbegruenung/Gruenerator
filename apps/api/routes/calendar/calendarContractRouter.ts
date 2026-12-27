@@ -1,5 +1,5 @@
 /**
- * ts-rest router for the calendar. requireAuth and requireInstanceAdmin sit at
+ * ts-rest router for the calendar. requireAuth and requireEarlyAccess sit at
  * the `/api/calendar` prefix in routes.ts.
  */
 import { CALENDAR_MAX_DAYS, calendarContract } from '@gruenerator/contracts';

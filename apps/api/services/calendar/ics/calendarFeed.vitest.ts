@@ -6,7 +6,7 @@ const loadProjectCalendarView = vi.hoisted(() => vi.fn());
 vi.mock('../calendarView.js', () => ({ loadCalendarView }));
 vi.mock('../projectCalendarView.js', () => ({ loadProjectCalendarView }));
 vi.mock('../../groups/resolveGroupId.js', () => ({ resolveGroupId: async () => 'g1' }));
-vi.mock('../../meetings/adminOnlyGate.js', () => ({ profileMayUseMeetings: () => true }));
+vi.mock('../../earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess: async () => true }));
 vi.mock('../events/eventAccess.js', () => ({ isActiveMember: async () => true }));
 vi.mock('../events/eventRepository.js', () => ({ readEventDetails: async () => new Map() }));
 vi.mock('./feedRepository.js', () => ({ getProjectName: async () => 'OV Nord' }));

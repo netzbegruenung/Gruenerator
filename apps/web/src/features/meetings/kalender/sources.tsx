@@ -11,6 +11,8 @@ import {
   PiWaveform,
 } from 'react-icons/pi';
 
+import { useMayUseTool } from '../../../config/adminToolsGate';
+
 interface SourceMeta {
   /** What one entry is, said before its title. */
   name: string;
@@ -71,6 +73,11 @@ const sourcesOf = (group: SourceMeta['group']): CalendarSource[] =>
   (Object.keys(SOURCES) as CalendarSource[]).filter((source) => SOURCES[source].group === group);
 
 export const OWN_SOURCES = sourcesOf('own');
+/** Recordings only for whoever may use meetings; the API leaves them out as well. */
+export const useMayReadSource = (): ((source: CalendarSource) => boolean) => {
+  const mayUseMeetings = useMayUseTool('meetings');
+  return (source) => source !== 'recording' || mayUseMeetings;
+};
 const CONNECTED_SOURCES = sourcesOf('connected');
 /** One calendar per kind, in the order of the sidebar; subscribed ones are listed by name. */
 export const SOURCE_IDS: CalendarSource[] = [...OWN_SOURCES, ...CONNECTED_SOURCES];

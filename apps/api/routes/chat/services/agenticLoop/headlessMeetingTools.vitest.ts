@@ -36,6 +36,7 @@ const prepared = {
   userLocale: 'de-DE',
   messages: [],
   agentConfig,
+  calendarEntitled: true,
   meetingsEntitled: true,
 };
 
