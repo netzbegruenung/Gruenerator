@@ -1,7 +1,13 @@
 import { type CalendarEntry } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { agendaDays, berlinDay, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';
+import {
+  addDays,
+  agendaDays,
+  berlinDay,
+  entryTimeLabel,
+  upcomingEntries,
+} from './calendarAgenda.js';
 
 const timed = (id: string, start: string, end: string): CalendarEntry => ({
   id,
@@ -119,5 +125,13 @@ describe('entryTimeLabel', () => {
 
   it('says „Ganztägig“ for a whole day', () => {
     expect(entryTimeLabel(allDay('d', '2027-01-12', '2027-01-13'))).toBe('Ganztägig');
+  });
+});
+
+describe('addDays', () => {
+  it('counts calendar days across a month, a year and the change of the clocks', () => {
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(addDays('2027-03-01', -1)).toBe('2027-02-28');
+    expect(addDays('2027-03-28', 1)).toBe('2027-03-29');
   });
 });

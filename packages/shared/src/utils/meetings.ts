@@ -34,3 +34,18 @@ export const evaluationPath = (recordingId: string): string =>
 /** `/meetings/<title>-<suffix>`: only the suffix is looked up, the title may change. */
 export const meetingPath = ({ title, slugSuffix }: Pick<MeetingListItem, 'title' | 'slugSuffix'>) =>
   `/meetings/${slugifyName(title, 'meeting')}-${slugSuffix}`;
+
+const CALENDAR_PAGE = '/meetings/kalender/';
+/** The person's own calendar in the address; anything else there is a project. */
+const MINE = 'mein';
+
+/** Where the app opens an appointment: in the calendar of its project (slug or uuid), else in one's own. */
+export const appointmentPath = (projectRef: string | null, id: string): string =>
+  `${CALENDAR_PAGE}${projectRef ?? MINE}?termin=${id}`;
+
+/** The project an appointment link leads to; null for one's own calendar and for other links. */
+export function appointmentProjectRef(path: string): string | null {
+  if (!path.startsWith(CALENDAR_PAGE)) return null;
+  const [ref, query] = path.slice(CALENDAR_PAGE.length).split('?');
+  return query === undefined || !ref || ref === MINE ? null : ref;
+}

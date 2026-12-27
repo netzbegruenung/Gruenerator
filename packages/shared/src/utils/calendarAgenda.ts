@@ -2,7 +2,40 @@
  * The calendar as a list, for the project widget and the app. Days and times are those of
  * Europe/Berlin, whatever the device is set to.
  */
-import { type CalendarEntry } from '@gruenerator/contracts';
+import { type CalendarEntry, type CalendarSource } from '@gruenerator/contracts';
+
+/** What one entry of a source is, and what is said when the source is missing (web and app). */
+export const CALENDAR_SOURCE_TEXT: Record<CalendarSource, { name: string; unavailable: string }> = {
+  recording: {
+    name: 'Aufnahme',
+    unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
+  },
+  poll: {
+    name: 'Grudel',
+    unavailable: 'Grudels sind gerade nicht lesbar. Sie fehlen hier.',
+  },
+  card: {
+    name: 'Aufgabe',
+    unavailable: 'Aufgaben sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
+  },
+  event: {
+    name: 'Termin',
+    unavailable: 'Nicht alle Termine konnten geladen werden. Einige fehlen vielleicht.',
+  },
+  'google-calendar': {
+    name: 'Google Kalender',
+    unavailable: 'Google Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
+  },
+  'microsoft-calendar': {
+    name: 'Outlook',
+    unavailable: 'Outlook ist gerade nicht lesbar. Termine von dort fehlen.',
+  },
+  subscription: {
+    name: 'Abonnierter Kalender',
+    unavailable:
+      'Ein abonnierter Kalender ist gerade nicht vollständig lesbar. Einige Termine fehlen vielleicht.',
+  },
+};
 
 const BERLIN = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/Berlin',
@@ -26,6 +59,10 @@ function berlin(instant: string | Date): { day: string; time: string } {
 
 /** `YYYY-MM-DD` of the calendar, for the first day of a range. */
 export const berlinDay = (date: Date): string => berlin(date).day;
+
+/** The day `days` after a `YYYY-MM-DD` day. */
+export const addDays = (day: string, days: number): string =>
+  new Date(Date.parse(day) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Without what has ended; what is still running stays. */
 export function upcomingEntries(entries: CalendarEntry[], now: Date): CalendarEntry[] {

@@ -228,6 +228,8 @@ export {
 
 // Consent, date and length of a meeting as text, and where it opens (web, mobile, API)
 export {
+  appointmentPath,
+  appointmentProjectRef,
   evaluationPath,
   formatMeetingDay,
   formatMeetingDuration,
@@ -236,4 +238,11 @@ export {
 } from './meetings.js';
 
 // The calendar as a list: what is still to come, by day (web widget, mobile)
-export { agendaDays, berlinDay, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';
+export {
+  addDays,
+  agendaDays,
+  berlinDay,
+  CALENDAR_SOURCE_TEXT,
+  entryTimeLabel,
+  upcomingEntries,
+} from './calendarAgenda.js';

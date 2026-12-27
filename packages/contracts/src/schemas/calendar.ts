@@ -106,6 +106,7 @@ export const calendarSubscriptionSchema = z.object({
 export type CalendarSubscription = z.infer<typeof calendarSubscriptionSchema>;
 
 export const CALENDAR_SUBSCRIPTION_NAME_MAX = 80;
+export const CALENDAR_LINK_MAX = 2048;
 
 const calendarNameSchema = z
   .string()
@@ -114,7 +115,11 @@ const calendarNameSchema = z
   .max(CALENDAR_SUBSCRIPTION_NAME_MAX);
 
 export const calendarSubscriptionCreateSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('link'), name: calendarNameSchema, url: z.string().max(2048) }),
+  z.object({
+    kind: z.literal('link'),
+    name: calendarNameSchema,
+    url: z.string().max(CALENDAR_LINK_MAX),
+  }),
   z.object({
     kind: z.literal('file'),
     name: calendarNameSchema,
@@ -143,6 +148,11 @@ export type CalendarView = z.infer<typeof calendarViewSchema>;
  */
 export const CALENDAR_MAX_OWN = 20;
 export const CALENDAR_EVENT_MAX_DAYS = 366;
+/** The name of an own calendar. */
+export const CALENDAR_NAME_MAX = 60;
+export const CALENDAR_EVENT_TITLE_MAX = 200;
+export const CALENDAR_EVENT_LOCATION_MAX = 300;
+export const CALENDAR_EVENT_DESCRIPTION_MAX = 5000;
 
 export const calendarColorSchema = z.enum([
   'red',
@@ -164,7 +174,7 @@ export const ownCalendarSchema = z.object({
 export type OwnCalendar = z.infer<typeof ownCalendarSchema>;
 
 export const ownCalendarCreateSchema = z.object({
-  name: z.string().trim().min(1, 'Bitte gib einen Namen an').max(60),
+  name: z.string().trim().min(1, 'Bitte gib einen Namen an').max(CALENDAR_NAME_MAX),
   color: calendarColorSchema,
 });
 export type OwnCalendarCreate = z.infer<typeof ownCalendarCreateSchema>;
@@ -200,12 +210,16 @@ const optionalText = (max: number) =>
     .nullable()
     .transform((value) => value || null);
 
-const eventTitleSchema = z.string().trim().min(1, 'Bitte gib einen Titel an').max(200);
+const eventTitleSchema = z
+  .string()
+  .trim()
+  .min(1, 'Bitte gib einen Titel an')
+  .max(CALENDAR_EVENT_TITLE_MAX);
 
 export const calendarEventCreateSchema = z.object({
   title: eventTitleSchema,
-  location: optionalText(300).default(null),
-  description: optionalText(5000).default(null),
+  location: optionalText(CALENDAR_EVENT_LOCATION_MAX).default(null),
+  description: optionalText(CALENDAR_EVENT_DESCRIPTION_MAX).default(null),
   place: calendarEventPlaceSchema,
   when: calendarEventWhenInputSchema,
 });
@@ -214,8 +228,8 @@ export type CalendarEventCreate = z.infer<typeof calendarEventCreateSchema>;
 /** Only what is sent is changed. */
 export const calendarEventUpdateSchema = z.object({
   title: eventTitleSchema.optional(),
-  location: optionalText(300).optional(),
-  description: optionalText(5000).optional(),
+  location: optionalText(CALENDAR_EVENT_LOCATION_MAX).optional(),
+  description: optionalText(CALENDAR_EVENT_DESCRIPTION_MAX).optional(),
   place: calendarEventPlaceSchema.optional(),
   when: calendarEventWhenInputSchema.optional(),
 });
