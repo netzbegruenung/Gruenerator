@@ -27,3 +27,12 @@ describe('approvalDetailLines', () => {
     expect(approvalDetailLines('terminumfrage_teilen', { umfrage: 'V' })).toEqual([]);
   });
 });
+
+describe('approvalDetailLines — Termine', () => {
+  it('shows the sentences the server resolved, and nothing else', () => {
+    const vorschau = ['Termin „Vorstand“ am Dienstag, 12. Januar, 18:00–20:00 Uhr löschen.'];
+    expect(approvalDetailLines('termin_loeschen', { termin: 'x', vorschau })).toEqual(vorschau);
+    expect(approvalDetailLines('termin_anlegen', { titel: 'x' })).toEqual([]);
+    expect(approvalDetailLines('meeting_teilen', { vorschau })).toEqual([]);
+  });
+});

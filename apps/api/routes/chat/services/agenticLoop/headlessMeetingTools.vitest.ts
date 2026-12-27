@@ -16,6 +16,9 @@ const MEETING_TOOLS = [
   'meetings_lesen',
   'meeting_aufgaben_uebernehmen',
   'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
 ];
 const agentConfig = { identifier: 'gruenerator-universal', userId: 'u1' };
 
@@ -58,7 +61,7 @@ describe('recurring tasks', () => {
     );
 
     // Gegenprobe: mit Freigabe montiert der Katalog alle vier.
-    expect(mounted(prepared as unknown as ChatGraphState)).toHaveLength(4);
+    expect(mounted(prepared as unknown as ChatGraphState)).toHaveLength(MEETING_TOOLS.length);
     expect(mounted(ran!)).toEqual([]);
   });
 });

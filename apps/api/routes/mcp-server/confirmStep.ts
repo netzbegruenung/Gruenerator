@@ -23,9 +23,15 @@ export function confirmDescription(base: Tool): string {
   );
 }
 
-/** Eine Funktion nennt Aufgelöstes oder lehnt schon die Rückfrage ab. */
+/**
+ * Eine Funktion nennt Aufgelöstes oder lehnt schon die Rückfrage ab. Gibt sie
+ * `args` zurück, ist mit diesen erneut aufzurufen.
+ */
 type Question =
-  string | ((args: Record<string, unknown>) => Promise<{ question: string } | { error: string }>);
+  | string
+  | ((
+      args: Record<string, unknown>
+    ) => Promise<{ question: string; args?: Record<string, unknown> } | { error: string }>);
 
 export function confirmed(base: Tool, question: Question): Tool {
   return {
@@ -33,11 +39,12 @@ export function confirmed(base: Tool, question: Question): Tool {
     execute: async (args: Record<string, unknown>, options) => {
       const { confirm, ...rest } = args;
       if (confirm !== true) {
-        const asked = typeof question === 'string' ? { question } : await question(rest);
+        const asked =
+          typeof question === 'string' ? { question, args: rest } : await question(rest);
         if ('error' in asked) return asked;
         return {
           needsConfirmation: true,
-          note: `${JSON.stringify(rest)} – ${asked.question} Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`,
+          note: `${JSON.stringify(asked.args ?? rest)} – ${asked.question} Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`,
         };
       }
       return (await base.execute!(rest as never, options)) as Record<string, unknown>;

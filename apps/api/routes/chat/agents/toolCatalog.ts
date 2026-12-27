@@ -87,6 +87,7 @@ import {
   makeAntragsgruenLesenTool,
   makeAntragsgruenTool,
 } from './antragsgruenTools.js';
+import { makeAppointmentTools } from './appointmentTools.js';
 import { makeAtlassianTool } from './atlassianTools.js';
 import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
@@ -1330,6 +1331,7 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
       tools.meetings_lesen = meetingTools.meetings_lesen;
       tools.meeting_aufgaben_uebernehmen = meetingTools.meeting_aufgaben_uebernehmen;
       tools.meeting_teilen = meetingTools.meeting_teilen;
+      Object.assign(tools, makeAppointmentTools(personalCtx));
     }
     // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
     // Website-Creator der App (`sitesToolsAllowed`);

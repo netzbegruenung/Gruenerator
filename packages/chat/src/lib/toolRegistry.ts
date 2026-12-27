@@ -160,6 +160,9 @@ export const UI_TOOL_NAMES = z.enum([
   'meetings_lesen',
   'meeting_aufgaben_uebernehmen',
   'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
   // Sites (eigene Websites) und der Lader ihrer Gruppe.
   'sites_werkzeuge_laden',
   'sites_lesen',
@@ -1623,6 +1626,18 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   meeting_teilen: entry('meeting_teilen', 'text-note', (_a, r) => ({
     kind: 'text-note',
     text: getString(r, 'error') ?? getString(r, 'note') ?? 'Meeting geteilt',
+  })),
+  termin_anlegen: entry('termin_anlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Termin angelegt',
+  })),
+  termin_bearbeiten: entry('termin_bearbeiten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Termin geändert',
+  })),
+  termin_loeschen: entry('termin_loeschen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Termin gelöscht',
   })),
   sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',

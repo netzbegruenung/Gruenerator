@@ -294,7 +294,8 @@ export interface WrapToolsContext {
    *  zusätzlich awaitet). */
   hooks?: ToolHooks;
   /** Freigabe-Gate. Nicht gesetzt ⇒ jeder Aufruf läuft wie bisher durch. */
-  approvalGate?: Pick<ToolApprovalGate, 'hold'> & Partial<Pick<ToolApprovalGate, 'refusal'>>;
+  approvalGate?: Pick<ToolApprovalGate, 'hold'> &
+    Partial<Pick<ToolApprovalGate, 'refusal' | 'wouldHold' | 'defer'>>;
   /** Rückfrage-Gate für `ask_human`. Nicht gesetzt ⇒ der Aufruf wird wie ein
    *  gewöhnliches Tool ausgeführt (und liefert nur den defensiven Stub). */
   askGate?: Pick<AskHumanGate, 'hold'>;
@@ -314,12 +315,20 @@ function isErrorResult(value: unknown): boolean {
   );
 }
 
+/** Die Rückfrage eines Werkzeugs, das seine Freigabe selbst beschreibt. */
+type ApprovalPreviewFn = (
+  args: Record<string, unknown>
+) => Promise<{ args: Record<string, unknown> } | { error: string }>;
+
 /** Their refusals name meetings and boards of the person; those never reach a log. */
 const UNLOGGED_ERROR_TOOLS: ReadonlySet<string> = new Set([
   'kalender_lesen',
   'meetings_lesen',
   'meeting_aufgaben_uebernehmen',
   'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
 ]);
 
 /** One-line German summary for the tool card. */
@@ -509,6 +518,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       continue;
     }
 
+    const { approvalPreview } = toolDef as { approvalPreview?: ApprovalPreviewFn };
     const title = ctx.titleFor?.(toolName);
     const serverName = ctx.serverNameFor?.(toolName);
 
@@ -589,8 +599,24 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       const refused = ctx.approvalGate?.refusal?.(toolName);
       if (refused) return { error: refused, guard: 'approval_denied' };
 
-      if (ctx.approvalGate?.hold({ toolName, stepId, args })) {
-        return { error: 'Warte auf die Freigabe durch die Nutzer*in.' };
+      // Ein Werkzeug, das seine Rückfrage selbst auflöst (`approvalPreview`),
+      // legt fest, mit welchen Werten gefragt und nach dem Ja ausgeführt wird.
+      // Was es nicht ausführen könnte, lehnt es ohne Karte ab. Solange es
+      // nachsieht, hält `defer` den Abbruch eines Geschwisters zurück.
+      let heldArgs = args;
+      let release: (() => void) | null = null;
+      try {
+        if (approvalPreview && ctx.approvalGate?.wouldHold?.(toolName)) {
+          release = ctx.approvalGate.defer?.() ?? null;
+          const preview = await approvalPreview(args);
+          if ('error' in preview) return preview;
+          heldArgs = preview.args;
+        }
+        if (ctx.approvalGate?.hold({ toolName, stepId, args: heldArgs })) {
+          return { error: 'Warte auf die Freigabe durch die Nutzer*in.' };
+        }
+      } finally {
+        release?.();
       }
 
       // `ask_human` an derselben Stelle: die Frage hat noch nicht stattgefunden

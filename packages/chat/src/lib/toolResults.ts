@@ -492,6 +492,24 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  termin_anlegen: {
+    label: 'Termin anlegen',
+    activeLabel: 'Lege den Termin an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  termin_bearbeiten: {
+    label: 'Termin ändern',
+    activeLabel: 'Ändere den Termin …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  termin_loeschen: {
+    label: 'Termin löschen',
+    activeLabel: 'Lösche den Termin …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   nuudel_werkzeuge_laden: {
     label: 'nuudel-Werkzeuge',
     activeLabel: 'Öffne die nuudel-Werkzeuge',

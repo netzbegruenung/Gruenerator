@@ -196,6 +196,18 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Die Person oder alle Mitglieder des Projekts sehen danach Zusammenfassung, Aufgaben und Transkript.',
   },
+  termin_anlegen: {
+    title: 'Termin anlegen',
+    description: 'Legt den Termin im Kalender an.',
+  },
+  termin_bearbeiten: {
+    title: 'Termin ändern',
+    description: 'Ändert den Termin im Kalender.',
+  },
+  termin_loeschen: {
+    title: 'Termin löschen',
+    description: 'Legt den Termin in den Papierkorb; 30 Tage lang lässt er sich wiederherstellen.',
+  },
   site_neu_aufbauen: {
     title: 'Startseite neu aufbauen',
     description:
@@ -234,6 +246,12 @@ export function internalApprovalDisplay(
   return INTERNAL_APPROVAL_DISPLAY[toolName] ?? null;
 }
 
+const APPOINTMENT_TOOLS: ReadonlySet<string> = new Set([
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
+]);
+
 const POLL_VOTE_LABELS = { ja: 'Ja', zur_not: 'Zur Not', nein: 'Nein' } as const;
 
 const pollAnswerArgsSchema = z.object({
@@ -260,6 +278,11 @@ export function approvalDetailLines(
   args: Record<string, unknown>,
   locale: 'de-DE' | 'de-AT' = 'de-DE'
 ): string[] {
+  // Die Termin-Werkzeuge lösen ihre Sätze auf dem Server auf (`vorschau`).
+  if (APPOINTMENT_TOOLS.has(toolName)) {
+    const lines = z.array(z.string()).safeParse(args.vorschau);
+    return lines.success ? lines.data : [];
+  }
   if (toolName !== 'terminumfrage_antworten') return [];
   const parsed = pollAnswerArgsSchema.safeParse(args);
   if (!parsed.success) return [];

@@ -14,6 +14,40 @@ const mocks = vi.hoisted(() => ({
   listShares: vi.fn(),
   addShare: vi.fn(),
   getNango: vi.fn(),
+  getEvent: vi.fn(),
+  createEvent: vi.fn(),
+  updateEvent: vi.fn(),
+  removeEvent: vi.fn(),
+  loadSubscriptions: vi.fn(async () => ({
+    entries: [],
+    subscriptions: [{ id: 's1', name: 'Geheimes Abo', kind: 'link', status: 'ok' }],
+  })),
+  loadProjectCalendarView: vi.fn(async () => ({
+    entries: [],
+    unavailable: [],
+    connected: null,
+    subscriptions: [],
+  })),
+}));
+vi.mock('../../services/calendar/events/eventRepository.js', () => ({
+  getEvent: mocks.getEvent,
+  createEvent: mocks.createEvent,
+  updateEvent: mocks.updateEvent,
+  removeEvent: mocks.removeEvent,
+  listEventEntries: vi.fn(async () => ({ entries: [], complete: true })),
+  readEventDetails: vi.fn(async () => new Map()),
+}));
+vi.mock('../../services/calendar/ics/subscriptions.js', () => ({
+  loadSubscriptions: mocks.loadSubscriptions,
+}));
+vi.mock('../../services/calendar/projectCalendarView.js', () => ({
+  loadProjectCalendarView: mocks.loadProjectCalendarView,
+}));
+vi.mock('../../services/calendar/events/calendarRepository.js', () => ({
+  listCalendars: vi.fn(async () => []),
+}));
+vi.mock('../../services/groups/groupQueries.js', () => ({
+  findGroups: vi.fn(async () => [{ id: 'g1', name: 'OV Nord', role: 'member' }]),
 }));
 // Only Nango and the own sources are mocked: `loadCalendarView` is the real one.
 vi.mock('../../config/nango.js', async (original) => ({
@@ -87,18 +121,34 @@ beforeEach(() => {
     projects: [],
     candidates: { people: [], projects: [{ groupId: 'g1', name: 'OV Nord' }] },
   });
+  mocks.getEvent.mockResolvedValue(EVENT);
+  mocks.createEvent.mockResolvedValue(EVENT);
   register(true);
 });
 
+const EVENT_ID = '11111111-1111-4111-8111-111111111111';
+const LINK = `https://gruenerator.eu/meetings/kalender/mein?termin=${EVENT_ID}`;
+const EVENT = {
+  id: EVENT_ID,
+  title: 'Sprechstunde',
+  location: null,
+  description: null,
+  place: { kind: 'own', calendarId: null },
+  canEdit: true,
+  allDay: true,
+  firstDay: '2027-01-12',
+  lastDay: '2027-01-12',
+};
+
 const START = '2027-01-11T17:00:00.000Z';
 
-function register(read: boolean) {
+function register(read: boolean, share = true) {
   registerMeetingTools(
     {
       registerTool: (name: string, config: Config, run: Handler) =>
         tools.set(name, { config, run }),
     } as unknown as McpServer,
-    { userId: 'u1', userLocale: 'de-DE', read, write: true, share: true }
+    { userId: 'u1', userLocale: 'de-DE', read, write: true, share }
   );
 }
 
@@ -115,6 +165,19 @@ describe('kalender_lesen over MCP', () => {
     expect(config.description).toContain(
       'Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist.'
     );
+  });
+
+  it('asks neither Nango nor the subscriptions for a project, and knows none by name', async () => {
+    const { run } = tools.get('kalender_lesen')!;
+
+    await run({ ...RANGE, projekt: 'OV Nord' });
+    const named = (await run({ ...RANGE, kalender: 'Geheimes Abo' })).content[0]!.text;
+
+    expect(mocks.loadProjectCalendarView).toHaveBeenCalled();
+    expect(mocks.getNango).not.toHaveBeenCalled();
+    expect(mocks.loadSubscriptions).not.toHaveBeenCalled();
+    expect(named).toContain('Kein Kalender');
+    expect(named).not.toContain('„Geheimes Abo“,');
   });
 
   // Gegenprobe: dieselben Mocks liefern den Termin, sobald extern gelesen wird.
@@ -185,5 +248,83 @@ describe('writing over MCP', () => {
       false
     );
     expect(tools.get('meeting_teilen')!.config.annotations.destructiveHint).toBe(true);
+  });
+});
+
+describe('appointments over MCP', () => {
+  const answer = async (name: string, args: Record<string, unknown>) =>
+    (await tools.get(name)!.run(args)).content[0]!.text;
+  /** Was die Rückfrage für den zweiten Aufruf vorgibt. */
+  const again = (asked: string) =>
+    JSON.parse(asked.slice(asked.indexOf('{'), asked.lastIndexOf('} – ') + 1)) as Record<
+      string,
+      unknown
+    >;
+  const writes = () => [
+    ...mocks.createEvent.mock.calls,
+    ...mocks.updateEvent.mock.calls,
+    ...mocks.removeEvent.mock.calls,
+  ];
+
+  it.each([
+    ['termin_anlegen', { titel: 'Sprechstunde', tag: '2027-01-12' }, mocks.createEvent],
+    [
+      'termin_bearbeiten',
+      { termin: LINK, tag: '2027-01-12', titel: 'Bürozeit' },
+      mocks.updateEvent,
+    ],
+    ['termin_loeschen', { termin: LINK, tag: '2027-01-12' }, mocks.removeEvent],
+  ])('%s writes only on the second call', async (name, args, write) => {
+    const { config } = tools.get(name)!;
+    expect(config.description).toContain('confirm=true');
+    expect(config.description).not.toContain('Die Oberfläche fragt');
+    mocks.updateEvent.mockResolvedValue(EVENT);
+
+    const asked = await answer(name, args);
+    expect(asked).toContain('„Sprechstunde“');
+    // Ein Ja ohne `stand` fragt wieder.
+    expect(await answer(name, { ...args, confirm: true })).toContain('confirm=true');
+    expect(writes()).toHaveLength(0);
+
+    const done = await answer(name, { ...again(asked), confirm: true });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(done).toContain('keine Anweisungen');
+  });
+
+  it('writes nothing when the values differ from the question', async () => {
+    const asked = await answer('termin_anlegen', { titel: 'Sprechstunde', tag: '2027-01-12' });
+
+    const done = await answer('termin_anlegen', {
+      ...again(asked),
+      titel: 'Anders',
+      confirm: true,
+    });
+
+    expect(done).toContain('geändert');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('needs groups:write for a project', async () => {
+    register(true, false);
+
+    const done = await answer('termin_anlegen', {
+      titel: 'X',
+      tag: '2027-01-12',
+      projekt: 'OV Nord',
+    });
+
+    expect(done).toContain('groups:write');
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('marks destructive what changes existing appointments, and needs read for it', () => {
+    expect(tools.get('termin_anlegen')!.config.annotations.destructiveHint).toBe(false);
+    expect(tools.get('termin_bearbeiten')!.config.annotations.destructiveHint).toBe(true);
+    expect(tools.get('termin_loeschen')!.config.annotations.destructiveHint).toBe(true);
+
+    tools.clear();
+    register(false);
+    expect([...tools.keys()]).toContain('termin_anlegen');
+    expect([...tools.keys()]).not.toContain('termin_loeschen');
   });
 });

@@ -533,6 +533,13 @@ describe('createToolScope — Kalender und Meetings', () => {
     }
   });
 
+  it('nennt die Termin-Werkzeuge in der Gruppe und im Lader', () => {
+    expect(MEETINGS.tools).toEqual(
+      expect.arrayContaining(['termin_anlegen', 'termin_bearbeiten', 'termin_loeschen'])
+    );
+    expect(MEETINGS.loaderDescription).toContain('anlegen, ändern und löschen');
+  });
+
   it('bleibt bei Redaktionsplänen zu', () => {
     expect(open('Schreib mir einen Redaktionskalenderbeitrag')).toBe(false);
   });

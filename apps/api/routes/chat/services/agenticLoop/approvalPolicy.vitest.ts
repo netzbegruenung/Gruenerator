@@ -165,6 +165,9 @@ describe('Meetings', () => {
       evaluateApproval({ toolName, allowlist: new Set() }).required;
     expect(asks('meeting_aufgaben_uebernehmen')).toBe(true);
     expect(asks('meeting_teilen')).toBe(true);
+    for (const name of ['anlegen', 'bearbeiten', 'loeschen']) {
+      expect(asks(`termin_${name}`), name).toBe(true);
+    }
     expect(asks('meetings_lesen')).toBe(false);
     expect(asks('kalender_lesen')).toBe(false);
   });
@@ -261,5 +264,34 @@ describe('createToolApprovalGate', () => {
     const gate = gateFor({ enabled: false });
     expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
     expect(gate.hasPending()).toBe(false);
+  });
+});
+
+describe('a gate that waits for a preview', () => {
+  const gate = (enabled = true) =>
+    createToolApprovalGate({ enabled, allowlist: new Set(), originFor: () => null });
+
+  it('tells whether it would hold, without using up a grant', () => {
+    const granted = createToolApprovalGate({
+      enabled: true,
+      allowlist: new Set(),
+      originFor: () => null,
+      grantedOnce: new Map([['internal/termin_loeschen', 1]]),
+    });
+    expect(granted.wouldHold('termin_loeschen')).toBe(false);
+    expect(granted.hold({ toolName: 'termin_loeschen', stepId: 'c1', args: {} })).toBe(false);
+    expect(granted.wouldHold('termin_loeschen')).toBe(true);
+    expect(gate(false).wouldHold('termin_loeschen')).toBe(false);
+  });
+
+  it('aborts only once every preview is done, so no sibling drops out', () => {
+    const held = gate();
+    const release = held.defer();
+    held.hold({ toolName: 'meeting_teilen', stepId: 'c1', args: {} });
+    expect(held.signal.aborted).toBe(false);
+    held.hold({ toolName: 'termin_loeschen', stepId: 'c2', args: {} });
+    release();
+    expect(held.signal.aborted).toBe(true);
+    expect(held.pending()).toHaveLength(2);
   });
 });

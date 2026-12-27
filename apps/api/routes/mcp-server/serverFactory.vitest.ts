@@ -161,6 +161,9 @@ describe('Meeting and calendar tools', () => {
     'meetings_lesen',
     'meeting_aufgaben_uebernehmen',
     'meeting_teilen',
+    'termin_anlegen',
+    'termin_bearbeiten',
+    'termin_loeschen',
   ];
   const names = (scopes: string[], meetingsEntitled: boolean) =>
     [...build(scopes, { meetingsEntitled }).tools.keys()].filter((n) => MEETING_TOOLS.includes(n));
@@ -168,7 +171,9 @@ describe('Meeting and calendar tools', () => {
   it('lists them only for accounts that may use meetings, by scope', () => {
     expect(names(['content:read', 'content:write', 'groups:write'], false)).toEqual([]);
     expect(names(['content:read'], true)).toEqual(['kalender_lesen', 'meetings_lesen']);
-    expect(names(['content:read', 'content:write'], true)).toEqual(MEETING_TOOLS.slice(0, 3));
+    expect(names(['content:read', 'content:write'], true)).toEqual(
+      MEETING_TOOLS.filter((n) => n !== 'meeting_teilen')
+    );
     expect(names(['content:read', 'content:write', 'groups:write'], true)).toEqual(MEETING_TOOLS);
   });
 });

@@ -50,6 +50,9 @@ export type ApprovalVerdict =
  *
  * `meeting_aufgaben_uebernehmen` schreibt auf ein Board, das andere lesen können,
  * `meeting_teilen` gibt Zusammenfassung und Transkript an andere weiter.
+ *
+ * `termin_anlegen`, `_bearbeiten` und `_loeschen` schreiben in den Kalender, auch
+ * in den eines Projekts; die Karte zeigt, was genau (`vorschau`).
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
@@ -68,6 +71,9 @@ export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<str
   'terminumfrage_loeschen',
   'meeting_aufgaben_uebernehmen',
   'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
 ]);
 
 /**

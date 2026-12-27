@@ -331,6 +331,9 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   meetings_lesen: 20_000,
   meeting_aufgaben_uebernehmen: 20_000,
   meeting_teilen: 20_000,
+  termin_anlegen: 20_000,
+  termin_bearbeiten: 20_000,
+  termin_loeschen: 20_000,
   chatbot_einrichten: 20_000,
   chatbot_entfernen: 15_000,
 };
@@ -437,4 +440,8 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   // Die nächste Woche statt dieser; die Liste, dann ein Meeting, dann das Transkript in Teilen.
   'kalender_lesen',
   'meetings_lesen',
+  // Zwei Termine hintereinander teilen fast alle Argumente.
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
 ]);

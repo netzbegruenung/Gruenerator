@@ -11,6 +11,14 @@ export interface ToolApprovalGate {
    * Der Aufrufer darf das Werkzeug dann NICHT ausführen.
    */
   hold(call: { toolName: string; stepId: string; args: Record<string, unknown> }): boolean;
+  /** Ob `hold` diesen Aufruf zurückhielte, ohne eine Freigabe zu verbrauchen. */
+  wouldHold(toolName: string): boolean;
+  /**
+   * Hält das Abbruch-Signal zurück, bis die zurückgegebene Funktion lief: wer
+   * vor `hold` noch nachsieht, fiele sonst aus der Rückfrage heraus, wenn ein
+   * Geschwister-Aufruf schon abbricht.
+   */
+  defer(): () => void;
   /**
    * Die Absage für ein Werkzeug, das die Person in DIESER Fortsetzung gerade
    * abgelehnt hat, sonst null. Der Aufrufer führt dann weder aus noch fragt er.
@@ -49,11 +57,28 @@ export function createToolApprovalGate(params: {
   const controller = new AbortController();
   const held = new Map<string, PendingToolCall>();
   const remainingGrants = new Map<string, number>(params.grantedOnce ?? []);
+  let deferred = 0;
+  const abortWhenReady = () => {
+    if (deferred === 0 && held.size > 0) controller.abort();
+  };
 
   return {
     signal: controller.signal,
     pending: () => [...held.values()],
     hasPending: () => held.size > 0,
+    wouldHold(toolName) {
+      if (!params.enabled) return false;
+      const origin = params.originFor(toolName);
+      const verdict = evaluateApproval({ toolName, origin, allowlist: params.allowlist });
+      return verdict.required && !remainingGrants.get(verdict.scopeKey);
+    },
+    defer() {
+      deferred += 1;
+      return () => {
+        deferred -= 1;
+        abortWhenReady();
+      };
+    },
     refusal(toolName) {
       if (!params.enabled || !params.deniedOnce?.size) return null;
       const origin = params.originFor(toolName);
@@ -87,7 +112,7 @@ export function createToolApprovalGate(params: {
           : {}),
       });
       log.info(`[Freigabe] ${toolName} zurückgehalten (${verdict.scopeKey})`);
-      controller.abort();
+      abortWhenReady();
       return true;
     },
   };
