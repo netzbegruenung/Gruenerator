@@ -20,7 +20,7 @@ let hook: { match: RegExp; run: () => Promise<unknown> } | null = null;
 let rollbacks = 0;
 
 async function serverQuery<T>(text: string, params: unknown[] = []): Promise<T[]> {
-  if (hook?.match.test(text)) {
+  if (hook?.match.exec(text)) {
     const { run } = hook;
     hook = null;
     await run();

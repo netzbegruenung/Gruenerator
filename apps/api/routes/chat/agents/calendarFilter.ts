@@ -92,9 +92,11 @@ async function namesFor(userId: string, entries: readonly CalendarEntry[]) {
   const calendars = new Map<string, string>();
   const projects = new Map<string, string>();
   if (entries.some((e) => e.source === 'event' && e.calendarId)) {
+    // swallow-ok: only the calendar's name is missing then, the entries stay complete
     for (const c of await listCalendars(userId).catch(() => [])) calendars.set(c.id, c.name);
   }
   if (entries.some((e) => e.source === 'event' && !isOwnPath(e.path))) {
+    // swallow-ok: only the project's name is missing then, the entries stay complete
     for (const g of await findGroups(userId, '', 200).catch(() => [])) {
       if (!g.role) continue;
       projects.set(g.id, g.name);
