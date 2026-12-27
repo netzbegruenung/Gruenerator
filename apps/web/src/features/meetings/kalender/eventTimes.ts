@@ -8,8 +8,7 @@ import {
   type CalendarEvent,
   type CalendarEventWhenInput,
 } from '@gruenerator/contracts';
-
-import { addDays } from './dates';
+import { addDays, appointmentPath } from '@gruenerator/shared/utils';
 
 export interface EventTimes {
   allDay: boolean;
@@ -144,7 +143,7 @@ export function changeOf(event: CalendarEvent): EventChange {
       allDay,
       start: event.allDay ? event.firstDay : event.startsAt,
       end: event.allDay ? addDays(event.lastDay, 1) : event.endsAt,
-      path: `/meetings/kalender/${groupId ?? 'mein'}?termin=${id}`,
+      path: appointmentPath(groupId, id),
       calendarId: place.kind === 'own' ? place.calendarId : null,
       editable: canEdit,
     },

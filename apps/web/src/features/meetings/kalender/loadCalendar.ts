@@ -3,10 +3,15 @@ import { getContractsClient } from '@gruenerator/shared/api';
 
 import { failure } from '../useMeetings';
 
-const berlin = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin' });
-
-/** `YYYY-MM-DD` in the time zone of the calendar. */
-export const berlinDay = (date: Date): string => berlin.format(date);
+/**
+ * The query keys of the calendars. Every write refreshes them by prefix, so they are spelt
+ * here only. A project's prefix alone means all projects.
+ */
+export const calendarKeys = {
+  mine: ['calendar'],
+  projects: ['calendar-project'],
+  project: (id: string) => ['calendar-project', id],
+};
 
 /** The person's own calendar; `to` is the first day that is not part of the range. */
 export async function loadCalendar(from: string, to: string): Promise<CalendarView> {

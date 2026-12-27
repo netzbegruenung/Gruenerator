@@ -1,4 +1,8 @@
-import { CALENDAR_MAX_FILE_BYTES, CALENDAR_SUBSCRIPTION_NAME_MAX } from '@gruenerator/contracts';
+import {
+  CALENDAR_MAX_FILE_BYTES,
+  CALENDAR_SUBSCRIPTION_NAME_MAX,
+  CALENDAR_LINK_MAX,
+} from '@gruenerator/contracts';
 import { Dialog, DialogFrame } from '@gruenerator/ui';
 import { useRef, useState, type ChangeEvent } from 'react';
 
@@ -163,7 +167,7 @@ export function AddCalendarDialog({
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                maxLength={2048}
+                maxLength={CALENDAR_LINK_MAX}
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
                 aria-describedby="calendar-link-note"

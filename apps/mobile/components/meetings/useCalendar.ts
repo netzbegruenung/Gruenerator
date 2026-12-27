@@ -1,7 +1,8 @@
+import { CALENDAR_MAX_DAYS } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import { berlinDay, upcomingEntries } from '@gruenerator/shared/utils';
+import { addDays, berlinDay, upcomingEntries } from '@gruenerator/shared/utils';
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
@@ -12,12 +13,6 @@ import { sourceText } from './CalendarEntryRow';
 import { useReload } from './OverviewList';
 
 export const PROJECT_NOT_FOUND = 'Projekt nicht gefunden.';
-
-/** The longest range the server answers. */
-const DAYS = 42;
-
-const addDays = (day: string, days: number) =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** The calendar is for instance admins so far, and the system project has none. */
 export function useHasProjectCalendar(isSystem: boolean): boolean {
@@ -39,7 +34,7 @@ export function useCalendar(groupId: string | null) {
     queryKey: ['calendar', groupId, from],
     queryFn: async () => {
       const { calendar } = getContractsClient();
-      const query = { from, to: addDays(from, DAYS) };
+      const query = { from, to: addDays(from, CALENDAR_MAX_DAYS) };
       const res =
         groupId === null
           ? await calendar.get({ query })

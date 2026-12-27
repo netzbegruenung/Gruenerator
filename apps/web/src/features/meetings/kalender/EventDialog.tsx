@@ -1,5 +1,12 @@
-import { type CalendarEvent, type CalendarEventPlace } from '@gruenerator/contracts';
+import {
+  type CalendarEvent,
+  type CalendarEventPlace,
+  CALENDAR_EVENT_TITLE_MAX,
+  CALENDAR_EVENT_LOCATION_MAX,
+  CALENDAR_EVENT_DESCRIPTION_MAX,
+} from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
+import { addDays } from '@gruenerator/shared/utils';
 import { cn, Dialog, DialogFrame, Textarea } from '@gruenerator/ui';
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
@@ -8,7 +15,6 @@ import { ErrorText } from '../components/ErrorText';
 import { textField } from '../components/fields';
 import { messageOf } from '../useMeetings';
 
-import { addDays } from './dates';
 import {
   endsBeforeStart,
   type EventChange,
@@ -274,7 +280,7 @@ function EventForm({
           type="text"
           required
           value={fields.title}
-          maxLength={200}
+          maxLength={CALENDAR_EVENT_TITLE_MAX}
           onChange={(e) => set({ title: e.target.value })}
           className={textField}
         />
@@ -317,7 +323,7 @@ function EventForm({
         <input
           type="text"
           value={fields.location}
-          maxLength={300}
+          maxLength={CALENDAR_EVENT_LOCATION_MAX}
           onChange={(e) => set({ location: e.target.value })}
           className={textField}
         />
@@ -326,7 +332,7 @@ function EventForm({
         Notiz
         <Textarea
           value={fields.description}
-          maxLength={5000}
+          maxLength={CALENDAR_EVENT_DESCRIPTION_MAX}
           onChange={(e) => set({ description: e.target.value })}
           className={cn(textField, 'h-auto min-h-20 py-2')}
         />

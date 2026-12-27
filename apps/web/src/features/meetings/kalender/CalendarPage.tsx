@@ -8,6 +8,7 @@ import {
   CALENDAR_SUBSCRIPTION_NAME_MAX,
   calendarColorSchema,
   type OwnCalendar,
+  CALENDAR_NAME_MAX,
 } from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,
@@ -16,7 +17,7 @@ import {
   PillTitle,
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsBreakpoint } from '@gruenerator/shared/hooks';
-import { extractSlugSuffix } from '@gruenerator/shared/utils';
+import { appointmentProjectRef, berlinDay, extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
   Calendar,
   ConfirmDialogProvider,
@@ -51,7 +52,7 @@ import { berlinWall, defaultTimes, type EventChange, type EventTimes } from './e
 import { FeedDialog, FileDialog } from './ExportDialogs';
 import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
-import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
+import { calendarKeys, loadCalendar, loadProjectCalendar } from './loadCalendar';
 import { useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
 import {
@@ -66,7 +67,7 @@ import { useRemoveSubscription, useRenameSubscription } from './useSubscriptions
 /** On the list it floats over the foot of a phone, where here the calendar is. */
 const NEW_BUTTON = 'max-md:static max-md:translate-x-0 max-md:shadow-none';
 
-const MY_FEED: Feed = { key: ['calendar'], load: loadCalendar, project: null };
+const MY_FEED: Feed = { key: calendarKeys.mine, load: loadCalendar, project: null };
 
 /** What the address calls the views. */
 const VIEW_BY_NAME: Record<string, string> = {
@@ -277,7 +278,7 @@ function RenameOwnDialog({
     <NameDialog
       title="Kalender umbenennen"
       initial={name}
-      maxLength={60}
+      maxLength={CALENDAR_NAME_MAX}
       rename={rename}
       onClose={onClose}
     />
@@ -474,7 +475,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
 
   const main: Feed = slug
     ? {
-        key: ['calendar-project', slug],
+        key: calendarKeys.project(slug),
         load: (from, to) => loadProjectCalendar(slug, from, to),
         project: null,
         ...(project && { groupId: project.id }),
@@ -482,7 +483,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     : MY_FEED;
   const ofKind = (kind: CalendarSource): PageCalendar => {
     const id = projectKey ? `project:${projectKey}:${kind}` : kind;
-    const color = KIND_COLORS[kind] ?? null;
+    const color = KIND_COLORS[kind];
     return {
       id,
       feed: main,
@@ -505,7 +506,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const ofProject = ({ id, name }: (typeof projects.listed)[number]): PageCalendar => ({
     id,
     feed: {
-      key: ['calendar-project', id],
+      key: calendarKeys.project(id),
       load: (from, to, { signal }) => loadTicked(id, from, to, signal),
       project: name,
       groupId: id,
@@ -613,8 +614,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
 
   /** The project an appointment lies in, as its address says. */
   const projectOf = ({ source, path }: CalendarEntry) => {
-    const ref = source === 'event' ? path?.match(/\/kalender\/([^?]+)/)?.[1] : null;
-    if (!ref || ref === 'mein') return null;
+    const ref = source === 'event' && path ? appointmentProjectRef(path) : null;
+    if (!ref) return null;
     const suffix = extractSlugSuffix(ref) ?? ref;
     return projects.all.find((g) => g.id === ref || g.slug_suffix === suffix)?.name ?? null;
   };

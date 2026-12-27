@@ -28,6 +28,7 @@ import {
   toEvent,
   useFeedSources,
 } from './feedSources';
+import { calendarKeys } from './loadCalendar';
 import { listedSources, SOURCES } from './sources';
 import { useMoveAppointment } from './useAppointments';
 
@@ -221,7 +222,7 @@ export function CalendarSurface({
 
   // Appointments can lie in the own calendar and in every project.
   const askForAppointments = useCallback(
-    () => askAgain([['calendar'], ['calendar-project']]),
+    () => askAgain([calendarKeys.mine, calendarKeys.projects]),
     [askAgain]
   );
   const move = useMoveAppointment(() => void askForAppointments());

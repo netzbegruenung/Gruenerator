@@ -1,4 +1,5 @@
 import { type CalendarSource, type CalendarView } from '@gruenerator/contracts';
+import { CALENDAR_SOURCE_TEXT } from '@gruenerator/shared/utils';
 import { type ComponentType } from 'react';
 import {
   PiCalendarBlank,
@@ -14,58 +15,63 @@ interface SourceMeta {
   /** What one entry is, said before its title. */
   name: string;
   filterLabel: string;
+  /** Which part of the sidebar lists it. */
+  group: 'own' | 'connected' | 'subscribed';
   Icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
   unavailable: string;
 }
 
+/** The order of the sidebar. */
 export const SOURCES: Record<CalendarSource, SourceMeta> = {
   recording: {
-    name: 'Aufnahme',
+    ...CALENDAR_SOURCE_TEXT.recording,
     filterLabel: 'Aufnahmen',
+    group: 'own',
     Icon: PiMicrophone,
-    unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
   },
   poll: {
-    name: 'Grudel',
+    ...CALENDAR_SOURCE_TEXT.poll,
     filterLabel: 'Grudels',
+    group: 'own',
     Icon: PiCalendarCheck,
-    unavailable: 'Grudels sind gerade nicht lesbar. Sie fehlen hier.',
   },
   card: {
-    name: 'Aufgabe',
+    ...CALENDAR_SOURCE_TEXT.card,
     filterLabel: 'Aufgaben',
+    group: 'own',
     Icon: PiCheckSquare,
-    unavailable: 'Aufgaben sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
   },
   event: {
-    name: 'Termin',
+    ...CALENDAR_SOURCE_TEXT.event,
     filterLabel: 'Termine',
+    group: 'own',
     Icon: PiCalendarBlank,
-    unavailable: 'Nicht alle Termine konnten geladen werden. Einige fehlen vielleicht.',
   },
   'google-calendar': {
-    name: 'Google Kalender',
+    ...CALENDAR_SOURCE_TEXT['google-calendar'],
     filterLabel: 'Google',
+    group: 'connected',
     Icon: PiGoogleLogo,
-    unavailable: 'Google Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
   },
   'microsoft-calendar': {
-    name: 'Outlook',
+    ...CALENDAR_SOURCE_TEXT['microsoft-calendar'],
     filterLabel: 'Outlook',
+    group: 'connected',
     Icon: PiMicrosoftOutlookLogo,
-    unavailable: 'Outlook ist gerade nicht lesbar. Termine von dort fehlen.',
   },
   subscription: {
-    name: 'Abonnierter Kalender',
+    ...CALENDAR_SOURCE_TEXT.subscription,
     filterLabel: 'Abonnierte Kalender',
+    group: 'subscribed',
     Icon: PiRss,
-    unavailable:
-      'Ein abonnierter Kalender ist gerade nicht vollständig lesbar. Einige Termine fehlen vielleicht.',
   },
 };
 
-export const OWN_SOURCES: CalendarSource[] = ['recording', 'poll', 'card', 'event'];
-const CONNECTED_SOURCES: CalendarSource[] = ['google-calendar', 'microsoft-calendar'];
+const sourcesOf = (group: SourceMeta['group']): CalendarSource[] =>
+  (Object.keys(SOURCES) as CalendarSource[]).filter((source) => SOURCES[source].group === group);
+
+export const OWN_SOURCES = sourcesOf('own');
+const CONNECTED_SOURCES = sourcesOf('connected');
 /** One calendar per kind, in the order of the sidebar; subscribed ones are listed by name. */
 export const SOURCE_IDS: CalendarSource[] = [...OWN_SOURCES, ...CONNECTED_SOURCES];
 

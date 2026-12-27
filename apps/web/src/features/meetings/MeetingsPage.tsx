@@ -25,7 +25,7 @@ import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
 import { CalendarRow, type CalendarRowProps } from './kalender/CalendarRow';
 import { limited } from './kalender/limited';
-import { loadCalendar, loadProjectCalendar } from './kalender/loadCalendar';
+import { calendarKeys, loadCalendar, loadProjectCalendar } from './kalender/loadCalendar';
 import { useCalendarProjects } from './kalender/projects';
 import {
   CALENDAR_PATH,
@@ -57,7 +57,7 @@ const MY_CALENDAR: CalendarRowProps = {
   name: 'Mein Kalender',
   href: MY_CALENDAR_PATH,
   badge: null,
-  queryKey: ['calendar'],
+  queryKey: calendarKeys.mine,
   load: loadCalendar,
 };
 
@@ -103,7 +103,7 @@ function MeetingsPage() {
           name: project.name,
           href: projectCalendarPath(project),
           badge: 'Projekt' as const,
-          queryKey: ['calendar-project', project.id],
+          queryKey: calendarKeys.project(project.id),
           load: (from: string, to: string) => loadProjectRow(project.id, from, to),
         })),
       ]

@@ -1,51 +1,16 @@
-import { type CalendarEntry, type CalendarSource } from '@gruenerator/contracts';
-import { entryTimeLabel } from '@gruenerator/shared/utils';
+import { type CalendarEntry } from '@gruenerator/contracts';
+import { CALENDAR_SOURCE_TEXT, entryTimeLabel } from '@gruenerator/shared/utils';
 import { useRouter } from 'expo-router';
 
 import { actionUrlToRoute } from '../../utils/actionUrl';
 
 import { OverviewLine, OverviewRow } from './OverviewList';
 
-interface SourceText {
-  name: string;
-  unavailable: string;
-}
-
-const SOURCES: Record<CalendarSource, SourceText> = {
-  recording: {
-    name: 'Aufnahme',
-    unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
-  },
-  poll: {
-    name: 'Grudel',
-    unavailable: 'Grudels sind gerade nicht lesbar. Sie fehlen hier.',
-  },
-  card: {
-    name: 'Aufgabe',
-    unavailable: 'Aufgaben sind gerade nicht vollständig lesbar. Einige fehlen vielleicht.',
-  },
-  event: {
-    name: 'Termin',
-    unavailable: 'Nicht alle Termine konnten geladen werden. Einige fehlen vielleicht.',
-  },
-  'google-calendar': {
-    name: 'Google Kalender',
-    unavailable: 'Google Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
-  },
-  'microsoft-calendar': {
-    name: 'Outlook',
-    unavailable: 'Outlook ist gerade nicht lesbar. Termine von dort fehlen.',
-  },
-  subscription: {
-    name: 'Abonnierter Kalender',
-    unavailable:
-      'Ein abonnierter Kalender ist gerade nicht vollständig lesbar. Einige Termine fehlen vielleicht.',
-  },
-};
-
 /** An installed app meets newer servers, with sources it has never heard of. */
-export const sourceText = (source: string): SourceText =>
-  (SOURCES as Partial<Record<string, SourceText>>)[source] ?? {
+export const sourceText = (source: string): { name: string; unavailable: string } =>
+  (CALENDAR_SOURCE_TEXT as Partial<Record<string, { name: string; unavailable: string }>>)[
+    source
+  ] ?? {
     name: 'Kalender',
     unavailable: 'Ein Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
   };

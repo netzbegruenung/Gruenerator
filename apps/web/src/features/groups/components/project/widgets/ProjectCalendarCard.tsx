@@ -1,5 +1,11 @@
-import { type CalendarEntry } from '@gruenerator/contracts';
-import { agendaDays, entryTimeLabel, upcomingEntries } from '@gruenerator/shared/utils';
+import { CALENDAR_MAX_DAYS, type CalendarEntry } from '@gruenerator/contracts';
+import {
+  addDays,
+  agendaDays,
+  berlinDay,
+  entryTimeLabel,
+  upcomingEntries,
+} from '@gruenerator/shared/utils';
 import {
   Button,
   WidgetCard,
@@ -15,23 +21,22 @@ import { PiCalendarBlank } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { quietButton } from '../../../../meetings/components/buttons';
-import { addDays, dayLabel } from '../../../../meetings/kalender/dates';
-import { berlinDay, loadProjectCalendar } from '../../../../meetings/kalender/loadCalendar';
+import { dayLabel } from '../../../../meetings/kalender/dates';
+import { calendarKeys, loadProjectCalendar } from '../../../../meetings/kalender/loadCalendar';
 import { SOURCES } from '../../../../meetings/kalender/sources';
 
 /** So viele Termine zeigt die Karte bzw. die Liste auf dem Handy; der Rest steht im Kalender. */
 const SHOWN = 5;
 const SHOWN_IN_LIST = 3;
-const AHEAD_DAYS = 42;
 
 /** „Kalender“: die nächsten Termine, die dem Projekt gehören. Der Titel öffnet den Kalender. */
 export function ProjectCalendarCard({ groupId, onOpen }: { groupId: string; onOpen: () => void }) {
   const placement = useContext(WidgetPlacementContext);
   const today = berlinDay(new Date());
   // `to` is the first day that is not part of the range.
-  const to = addDays(today, AHEAD_DAYS);
+  const to = addDays(today, CALENDAR_MAX_DAYS);
   const { data, isError, refetch } = useQuery({
-    queryKey: ['calendar-project', groupId, today, to],
+    queryKey: [...calendarKeys.project(groupId), today, to],
     queryFn: () => loadProjectCalendar(groupId, today, to),
     staleTime: 60_000,
     // The card says itself what went wrong.

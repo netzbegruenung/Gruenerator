@@ -40,13 +40,14 @@ export const COLOR_NAMES: Record<CalendarColor, string> = {
 export const colorValue = (color: CalendarColor): string => `var(--calendar-${color})`;
 
 /** The kinds of entry have a colour of their own; subscribed calendars are given one each. */
-export const KIND_COLORS: Partial<Record<CalendarSource, CalendarColor>> = {
+export const KIND_COLORS: Record<CalendarSource, CalendarColor | null> = {
   recording: 'green',
   poll: 'purple',
   card: 'yellow',
   event: 'brown',
   'google-calendar': 'blue',
   'microsoft-calendar': 'rose',
+  subscription: null,
 };
 
 /** What is given to projects and subscriptions: none of a kind, neighbours far apart. */

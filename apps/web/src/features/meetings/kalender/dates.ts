@@ -1,14 +1,12 @@
 /** Days as `YYYY-MM-DD`, for the lists of what comes next. */
-const DAY_MS = 86_400_000;
+import { addDays } from '@gruenerator/shared/utils';
+
 const dayParts = new Intl.DateTimeFormat('de-DE', {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
 });
-
-export const addDays = (day: string, days: number) =>
-  new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
 
 /** „Heute“, „Morgen“ or „Mo, 28. Dez“ */
 export function dayLabel(day: string, today: string): string {

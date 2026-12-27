@@ -1,4 +1,4 @@
-import { calendarColorSchema, type OwnCalendar } from '@gruenerator/contracts';
+import { calendarColorSchema, type OwnCalendar, CALENDAR_NAME_MAX } from '@gruenerator/contracts';
 import { Dialog, DialogFrame } from '@gruenerator/ui';
 import { useRef, useState } from 'react';
 
@@ -54,7 +54,7 @@ export function CalendarDialog({
               ref={nameRef}
               type="text"
               value={name}
-              maxLength={60}
+              maxLength={CALENDAR_NAME_MAX}
               onChange={(event) => setName(event.target.value)}
               className={textField}
             />

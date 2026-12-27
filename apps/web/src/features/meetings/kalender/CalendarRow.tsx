@@ -1,10 +1,10 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { addDays, berlinDay } from '@gruenerator/shared/utils';
 import { Badge, CalendarThumb, EntryContent, entryRowLink } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
-import { addDays, dayLabel } from './dates';
-import { berlinDay } from './loadCalendar';
+import { dayLabel } from './dates';
 import { SOURCES } from './sources';
 
 const AHEAD_DAYS = 30;
