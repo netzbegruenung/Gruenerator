@@ -214,7 +214,7 @@
 }
 .next-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
   pointer-events: auto;
 }
@@ -414,6 +414,19 @@
   }
   70% {
     transform: translate(-6px, 7px) rotate(-3deg);
+  }
+}
+
+/* Four tiles: one row, two by two or one below the other, never a single one left over. */
+@media (width < 80rem) {
+  .next-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width < 32rem) {
+  .next-tiles {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
