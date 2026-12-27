@@ -205,7 +205,6 @@ import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRout
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
-import { MEETINGS_ADMIN_ONLY } from './services/meetings/adminOnlyGate.js';
 import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
@@ -695,14 +694,9 @@ export async function setupRoutes(app: Application): Promise<void> {
     next()
   );
   mountPodcastsContractRouter(app);
-  // Meetings: evaluated by services/meetings/meetingWorker.ts. Instance admins
-  // only for now; the web hides it via adminToolsGate.
-  app.use(
-    '/api/meetings',
-    requireAuth,
-    ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    authenticatedReadLimiter
-  );
+  // Meetings: evaluated by services/meetings/meetingWorker.ts. Test phase:
+  // instance admins and whoever was unlocked; the web hides it via adminToolsGate.
+  app.use('/api/meetings', requireAuth, requireEarlyAccess('meetings'), authenticatedReadLimiter);
   app.post(
     [
       '/api/meetings',
