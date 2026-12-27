@@ -39,7 +39,6 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
-import { hasEarlyAccess } from '../../../services/earlyAccess/earlyAccess.js';
 import {
   loadFriendChatContext,
   type FriendChatContext,
@@ -70,10 +69,12 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
+import { profileMayUseSchedulePolls } from '../../../services/schedulePolls/adminOnlyGate.js';
 import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
 import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
+import { getProfileService } from '../../../services/user/ProfileService.js';
 import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
 import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
 import {
@@ -85,6 +86,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
 import { ThreadId, UserId } from '../../../utils/types/branded.js';
 import { withTimeout } from '../../../utils/withTimeout.js';
+import { meetingToolsEntitled } from '../agents/meetingTools.js';
 import { notebookIdFromSteps } from '../agents/notebookSourceTools.js';
 import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/index.js';
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
@@ -117,6 +119,7 @@ import {
 } from './messageHelpers.js';
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
 import { isPdfTableCsvName } from './pdfTableCsv.js';
+import { threadHoldsPrivateContent } from './privateTurn.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
 import { sitesToolsAllowed } from './sitesAccess.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
@@ -1589,6 +1592,15 @@ async function buildStreamContextInner({
   log.info(`[ChatGraph] User ${userId} locale: ${userLocale}`);
 
   initialState.agentConfig.userId = userId;
+  // Unreadable counts as private: better an empty trace than a leaked calendar.
+  if (actualThreadId && !isNewThread) {
+    initialState.privateContent = await threadHoldsPrivateContent(actualThreadId).catch(
+      (err: unknown) => {
+        log.warn('[StreamContext] Private-content check failed — tracing without content:', err);
+        return true;
+      }
+    );
+  }
   // Thread tool memory for the classifier: which tool family the previous
   // substantive turn used ("@tally" is stripped from message text on send, so
   // this is the only carrier a vague follow-up has). Non-fatal on failure.
@@ -1644,11 +1656,13 @@ async function buildStreamContextInner({
   initialState.memoryEnabled = memoryEnabled;
   if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
-  initialState.schedulePollsEntitled = await hasEarlyAccess(
-    user.id,
-    'terminumfragen',
-    user.email
-  ).catch(() => false);
+  initialState.schedulePollsEntitled = await getProfileService()
+    .getProfileById(user.id)
+    .then(profileMayUseSchedulePolls, () => false);
+  [initialState.calendarEntitled, initialState.meetingsEntitled] = await Promise.all([
+    meetingToolsEntitled('kalender', user.id, actualThreadId ?? null),
+    meetingToolsEntitled('meetings', user.id, actualThreadId ?? null),
+  ]);
   // Fresh from the database like the REST gate, not from the session snapshot. The app only in
   // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
   if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {

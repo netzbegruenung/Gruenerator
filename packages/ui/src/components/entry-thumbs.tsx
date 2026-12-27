@@ -73,6 +73,16 @@ export function PollThumb(props: ThumbProps) {
   );
 }
 
+/** A sheet of a calendar. */
+export function CalendarThumb(props: ThumbProps) {
+  return (
+    <Tile {...props}>
+      <path opacity=".5" d="M11 15a3 3 0 0 1 3-3h16a3 3 0 0 1 3 3v3H11z" />
+      <path d="M11 20h22v9a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3zm5 3.5v4h5v-4z" fillRule="evenodd" />
+    </Tile>
+  );
+}
+
 /** A receipt, torn off at the bottom. */
 export function ExpensesThumb(props: ThumbProps) {
   return (

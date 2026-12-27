@@ -59,6 +59,17 @@ describe('readCalendar', () => {
     });
   });
 
+  it('reads only Google events when availability is not asked for', async () => {
+    // Google refuses free/busy over long ranges, so a year view must not ask for it.
+    post.mockRejectedValue(new Error('timeRangeTooLong'));
+    get.mockResolvedValue({
+      data: { items: [{ id: 'one', start: { date: '2026-12-14' }, end: { date: '2026-12-15' } }] },
+    });
+    const result = await readCalendar('google-calendar', 'token', start, end, { eventsOnly: true });
+    expect(result.events.map((e) => e.id)).toEqual(['one']);
+    expect(post).not.toHaveBeenCalled();
+  });
+
   it('does not report all times as free if Google fails to compute availability', async () => {
     post.mockResolvedValue({
       data: { calendars: { primary: { busy: [], errors: [{ reason: 'internalError' }] } } },

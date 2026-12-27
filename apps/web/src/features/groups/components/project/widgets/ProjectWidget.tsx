@@ -13,6 +13,7 @@ import { useProject } from '../ProjectContext';
 import { type ProjectInvite } from '../ProjectHeader';
 
 import { AustauschCard } from './AustauschCard';
+import { ProjectCalendarCard } from './ProjectCalendarCard';
 import { ProjectKnowledgeCard } from './ProjectKnowledgeCard';
 import { WorkplaceCard } from './WorkplaceCard';
 
@@ -47,6 +48,8 @@ export interface ProjectWidgetData {
   onOpenContents: () => void;
   onOpenWorkplace: () => void;
   onOpenTasks: () => void;
+  /** Öffnet den Kalender des Projekts auf seiner eigenen Seite. */
+  onOpenCalendar: () => void;
   austausch: Omit<ComponentProps<typeof AustauschCard>, 'items'>;
   /** Holt ein Element in den Austausch; null: es gibt keinen. */
   onDiscuss: ((item: GroupFeedItem) => void) | null;
@@ -93,6 +96,8 @@ export function ProjectWidget({
           onErrorMessage={p.onErrorMessage}
         />
       );
+    case 'kalender':
+      return <ProjectCalendarCard groupId={p.groupId} onOpen={data.onOpenCalendar} />;
     case 'cloud':
       return (
         <ProjectCloudSourcesCard groupId={p.groupId} isAdmin={p.isAdmin} archived={p.isArchived} />

@@ -49,6 +49,8 @@ export const chatThreads = pgTable(
     // Link-Freigabe: 'authenticated' = lesbar für jede angemeldete Person mit
     // dem /chat/geteilt/<slug>-Link. Nicht is_public (das gewährt Schreibzugriff).
     share_mode: text('share_mode').notNull().default('private'),
+    // Kalender- oder Meeting-Inhalte gelesen: Langfuse bekommt keinen Inhalt mehr.
+    holds_private_content: boolean('holds_private_content').notNull().default(false),
     // Sticky MCP scope: last connected server the loop was scoped to, so an
     // unscoped follow-up re-scopes to it instead of fanning out. No FK (loose).
     // TEXT, not uuid: managed connectors are `system-<key>`.

@@ -286,6 +286,7 @@ export {
   NotebookThumb,
   PeopleThumb,
   PollThumb,
+  CalendarThumb,
   ProjectThumb,
   RecipeThumb,
   RecordingThumb,

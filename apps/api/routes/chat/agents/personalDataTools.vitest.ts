@@ -147,6 +147,10 @@ vi.mock('../services/artifactReader.js', async (importOriginal) => {
     readArtifactContent: (...a: unknown[]) => readArtifactContent(...a),
   };
 });
+const markIfFromPrivateThreads = vi.fn<(...a: unknown[]) => Promise<void>>(async () => {});
+vi.mock('../services/privateTurn.js', () => ({
+  markIfFromPrivateThreads: (...a: unknown[]) => markIfFromPrivateThreads(...a),
+}));
 vi.mock('../services/pastChatRecallService.js', () => ({
   recallPastChats: (...a: unknown[]) => recallPastChats(...a),
   listRecentThreads: (...a: unknown[]) => listRecentThreads(...a),
@@ -2461,6 +2465,7 @@ describe('search_threads', () => {
     expect(out.resultCount).toBe(1);
     expect(out.results[0].title).toBe('Hitzeschutz-Tweets');
     expect(out.results[0].url).toContain('ab12cd');
+    expect(markIfFromPrivateThreads).toHaveBeenCalledWith(expect.anything(), ['th1']);
   });
 
   it('with query → keyword+semantic recall, not the recency list', async () => {

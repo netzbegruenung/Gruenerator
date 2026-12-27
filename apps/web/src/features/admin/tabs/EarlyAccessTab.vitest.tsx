@@ -14,7 +14,7 @@ const entry = (over: Partial<EarlyAccessAdminEntry>): EarlyAccessAdminEntry => (
   userId: 'u-1',
   name: 'Eva',
   email: 'eva@example.org',
-  feature: 'terminumfragen',
+  feature: 'kalender',
   status: 'requested',
   requestedAt: '2026-12-26T10:00:00.000Z',
   grantedAt: null,
@@ -31,7 +31,7 @@ describe('EarlyAccessTab', () => {
     let body: unknown = null;
     server.use(
       http.get(LIST, () => HttpResponse.json({ entries })),
-      http.put(`${LIST}/u-1/terminumfragen`, async ({ request }) => {
+      http.put(`${LIST}/u-1/kalender`, async ({ request }) => {
         body = await request.json();
         entries = [entry({ status: 'granted', grantedAt: '2026-12-26T11:00:00.000Z' })];
         return HttpResponse.json({ status: 'granted' });
@@ -41,12 +41,12 @@ describe('EarlyAccessTab', () => {
     expect(await screen.findByText('Kim')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
-    await user.click(screen.getByRole('radio', { name: 'Grudels (1 offen)' }));
+    await user.click(screen.getByRole('radio', { name: 'Kalender (1 offen)' }));
     expect(screen.queryByText('Kim')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('switch', { name: 'Grudels für Eva freischalten' }));
+    await user.click(screen.getByRole('switch', { name: 'Kalender für Eva freischalten' }));
     await waitFor(() =>
-      expect(screen.getByRole('switch', { name: 'Grudels für Eva sperren' })).toBeChecked()
+      expect(screen.getByRole('switch', { name: 'Kalender für Eva sperren' })).toBeChecked()
     );
     expect(body).toEqual({ granted: true });
   });

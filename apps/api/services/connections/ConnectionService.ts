@@ -68,19 +68,21 @@ export class ConnectionService {
 
   static async listConnections(
     userId: string,
-    { includeHidden = false }: { includeHidden?: boolean } = {}
+    { includeHidden = false, strict = false }: { includeHidden?: boolean; strict?: boolean } = {}
   ): Promise<ConnectionStatus[]> {
     // Connections are created via createConnectSession with end_user.id = userId, so Nango
     // files them under that end-user id and assigns its own random connection_id. Filter by
     // userId (→ ?endUserId=), NOT connectionId (which never equals userId).
     // A Nango outage/misconfig must NOT break the whole connector panel — degrade to
-    // "all disconnected" so MCP connectors still render alongside.
+    // "all disconnected" so MCP connectors still render alongside. `strict` callers need to
+    // tell an outage from "nothing connected" and get the error instead.
     let connections: Awaited<
       ReturnType<ReturnType<typeof getNango>['listConnections']>
     >['connections'] = [];
     try {
       ({ connections } = await getNango().listConnections({ userId }));
     } catch (error) {
+      if (strict) throw error;
       log.error('Nango listConnections failed — reporting all providers as disconnected', error);
     }
 

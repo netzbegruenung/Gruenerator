@@ -701,6 +701,8 @@ export async function composeSocial({
     content,
     refs: refUrls,
     seen: shown,
+    // Termine aus verbundenen Kalendern lagen dem Modell vor, auch ohne in `refs` zu stehen.
+    ...(personal.some((o) => o.kind === 'termin') && { privateContent: true }),
     expectedLast: tail.lastMessageId,
     traits: {
       kind,

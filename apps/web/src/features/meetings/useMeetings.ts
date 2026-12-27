@@ -23,7 +23,7 @@ const meetingKey = (ref: string) => [...MEETINGS_KEY, 'one', ref] as const;
 
 const POLL_MS = 5000;
 /** Whoever calls these says what went wrong; App.tsx would say it a second time. */
-const SILENT = { silent: true };
+export const SILENT = { silent: true };
 
 /** The server's sentence where it has one. */
 export function failure(res: { status: number; body: unknown }): ApiError {

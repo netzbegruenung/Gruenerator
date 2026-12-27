@@ -31,8 +31,8 @@ describe('getDirectMenuItems — Termine', () => {
   it('shows the entry only with a tool in it, and starts at what is unlocked', () => {
     expect(getDirectMenuItems().meetings).toBeUndefined();
     expect(getDirectMenuItems({ terminePath: '/meetings' }).meetings?.path).toBe('/meetings');
-    const onlyPolls = getDirectMenuItems({ terminePath: '/meetings/termine' }).meetings;
-    expect(onlyPolls?.path).toBe('/meetings/termine');
-    expect(onlyPolls?.description).toBe('Grudels und Reisekosten');
+    const onlyCalendar = getDirectMenuItems({ terminePath: '/meetings/kalender' }).meetings;
+    expect(onlyCalendar?.path).toBe('/meetings/kalender');
+    expect(onlyCalendar?.description).toBe('Kalender und Reisekosten');
   });
 });

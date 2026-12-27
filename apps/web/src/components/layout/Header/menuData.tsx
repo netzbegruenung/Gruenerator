@@ -12,7 +12,7 @@ import { RiSpyLine } from '@/config/shellIcons.generated';
 export interface MenuFlags {
   isAustrian?: boolean;
   /** Where „Termine“ starts for this person (`useTerminePath`); null hides the entry. */
-  terminePath?: '/meetings' | '/meetings/termine' | null;
+  terminePath?: '/meetings' | '/meetings/kalender' | null;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
   /** The one-page start layout: Start takes the Grünerator mark, Chat has no entry. */
@@ -105,7 +105,7 @@ export const getDirectMenuItems = ({
       description:
         terminePath === '/meetings'
           ? 'Aufnahmen, Grudels und Reisekosten'
-          : 'Grudels und Reisekosten',
+          : 'Kalender und Reisekosten',
       icon: getIcon('navigation', 'meetings'),
       activePaths: ['/meetings'],
     };

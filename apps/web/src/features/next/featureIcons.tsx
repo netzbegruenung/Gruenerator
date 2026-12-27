@@ -19,6 +19,25 @@ export function CutIcon() {
   );
 }
 
+export function SiteIcon() {
+  return (
+    <svg
+      className="next-art"
+      viewBox="0 0 64 64"
+      fill="none"
+      stroke="#F5F1E9"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="6" y="10" width="52" height="44" rx="8" />
+      <path d="M6 22H58M14 16h.01M21 16h.01M38 33H50M38 42H46" />
+      <rect className="next-acc" x="14" y="30" width="16" height="16" rx="5" />
+    </svg>
+  );
+}
+
 export function MicIcon() {
   return (
     <svg
@@ -51,8 +70,8 @@ export function CalendarIcon() {
     >
       <rect x="8" y="12" width="48" height="45" rx="9" />
       <path d="M8 25H56M21 7V16M43 7V16" />
-      <circle className="next-acc" cx="32" cy="41" r="10" />
-      <path d="M27.5 41.3l3.2 3.2l6 -6.6" stroke="#131418" />
+      <rect className="next-acc" x="32" y="36" width="15" height="12" rx="4" />
+      <path d="M17 36h6M17 47h6" />
     </svg>
   );
 }

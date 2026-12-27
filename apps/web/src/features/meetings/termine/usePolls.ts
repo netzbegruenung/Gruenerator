@@ -7,14 +7,11 @@ import {
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { failure } from '../useMeetings';
+import { failure, SILENT } from '../useMeetings';
 
 /** Also the key `invalidateAfterTrashChange` uses. */
 const POLLS_KEY = ['schedule-polls'] as const;
 const pollKey = (token: string) => [...POLLS_KEY, 'one', token] as const;
-
-/** Whoever calls these says what went wrong; App.tsx would say it a second time. */
-const SILENT = { silent: true };
 
 export function usePolls(enabled: boolean) {
   return useQuery({

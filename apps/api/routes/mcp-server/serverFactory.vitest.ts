@@ -60,13 +60,24 @@ interface Built {
   tools: Map<string, { config: Record<string, unknown> }>;
   prompts: Map<string, { config: Record<string, unknown> }>;
   resources: Map<string, string>;
+  instructions: string;
 }
 
 function build(
   scopes: string[],
-  extra: { sitesEntitled?: boolean; schedulePollsEntitled?: boolean } = {}
+  extra: {
+    sitesEntitled?: boolean;
+    schedulePollsEntitled?: boolean;
+    calendarEntitled?: boolean;
+    meetingsEntitled?: boolean;
+  } = {}
 ): Built {
-  const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
+  const out: Built = {
+    tools: new Map(),
+    prompts: new Map(),
+    resources: new Map(),
+    instructions: '',
+  };
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation((name, config) => {
       out.tools.set(name as string, { config: config as Record<string, unknown> });
@@ -82,13 +93,14 @@ function build(
     }),
   ];
   try {
-    buildAuthenticatedMcpServer({
+    const server = buildAuthenticatedMcpServer({
       userId: 'user-1',
       scopes: new Set(scopes),
       userLocale: 'de-DE',
       ...extra,
       req: { app: { locals: {} } } as never,
     });
+    out.instructions = (server.server as unknown as { _instructions: string })._instructions;
   } finally {
     spies.forEach((s) => s.mockRestore());
   }
@@ -148,6 +160,37 @@ describe('Terminumfragen tools', () => {
     expect(names(['content:read'], true)).toEqual(['terminumfragen_lesen']);
     expect(names(['content:read', 'content:write'], true)).not.toContain('terminumfrage_teilen');
     expect(names(['content:read', 'content:write', 'groups:write'], true)).toHaveLength(7);
+  });
+});
+
+describe('Meeting and calendar tools', () => {
+  const MEETING_TOOLS = [
+    'kalender_lesen',
+    'meetings_lesen',
+    'meeting_aufgaben_uebernehmen',
+    'meeting_teilen',
+    'termin_anlegen',
+    'termin_bearbeiten',
+    'termin_loeschen',
+  ];
+  const names = (scopes: string[], entitled: boolean, calendarEntitled = entitled) =>
+    [...build(scopes, { calendarEntitled, meetingsEntitled: entitled }).tools.keys()].filter((n) =>
+      MEETING_TOOLS.includes(n)
+    );
+
+  it('lists them only for accounts that may use meetings, by scope', () => {
+    expect(names(['content:read', 'content:write', 'groups:write'], false)).toEqual([]);
+    expect(names(['content:read'], true)).toEqual(['kalender_lesen', 'meetings_lesen']);
+    expect(names(['content:read', 'content:write', 'groups:write'], false, true)).toEqual([
+      'kalender_lesen',
+      'termin_anlegen',
+      'termin_bearbeiten',
+      'termin_loeschen',
+    ]);
+    expect(names(['content:read', 'content:write'], true)).toEqual(
+      MEETING_TOOLS.filter((n) => n !== 'meeting_teilen')
+    );
+    expect(names(['content:read', 'content:write', 'groups:write'], true)).toEqual(MEETING_TOOLS);
   });
 });
 
@@ -298,7 +341,7 @@ describe('connector directory criteria', () => {
   ]);
 
   it('gives every tool a title, both hints and a short name', () => {
-    const built = build(ALL_SCOPES);
+    const built = build(ALL_SCOPES, { calendarEntitled: true, meetingsEntitled: true });
     expect(built.tools.size).toBeGreaterThan(20);
     for (const [name, { config }] of built.tools) {
       expect(name.length, name).toBeLessThanOrEqual(64);
@@ -479,5 +522,18 @@ describe('text_uebersetzen', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+});
+
+describe('the instructions', () => {
+  it('name calendar and meeting tools only for accounts that may use them', () => {
+    const without = build(['content:read', 'content:write']).instructions;
+    expect(without).toContain('gruenerator_search');
+    expect(without).not.toMatch(/kalender_lesen|termin_|meetings_lesen/);
+    const entitled = build(['content:read'], {
+      calendarEntitled: true,
+      meetingsEntitled: true,
+    }).instructions;
+    expect(entitled).toMatch(/kalender_lesen.*termin_anlegen[\s\S]*meetings_lesen/);
   });
 });

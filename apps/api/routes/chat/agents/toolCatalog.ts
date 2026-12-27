@@ -87,6 +87,7 @@ import {
   makeAntragsgruenLesenTool,
   makeAntragsgruenTool,
 } from './antragsgruenTools.js';
+import { makeAppointmentTools } from './appointmentTools.js';
 import { makeAtlassianTool } from './atlassianTools.js';
 import { makeBriefingLesenTool } from './briefingLesenTool.js';
 import { makeWebsiteErkundenTool } from './browserAgentTool.js';
@@ -115,6 +116,7 @@ import { makeFriendSettingsTool } from './friendSettingsTool.js';
 import { makeGroupsTool } from './groupTools.js';
 import { makeBildAnsehenTool } from './imageTools.js';
 import { makeLandtagTool, makeNationalratTool } from './landtagTool.js';
+import { makeMeetingTools } from './meetingTools.js';
 import { makeMemoryTool } from './memoryTools.js';
 import {
   CRAWL_SNIPPET_CHARS,
@@ -1321,6 +1323,16 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     if (state.schedulePollsEntitled) {
       Object.assign(tools, makeSchedulePollTools(personalCtx));
       tools.terminumfrage_kalender_abgleichen = makePollCalendarTool(personalCtx);
+    }
+    // Hinter der Gruppe `meetings`; Aufgaben übernehmen und Teilen fragen über das Gate.
+    // Kalender und Meetings sind einzeln freigeschaltet.
+    if (state.calendarEntitled || state.meetingsEntitled) {
+      const { kalender_lesen, ...meetingTools } = makeMeetingTools(personalCtx, { external: true });
+      if (state.calendarEntitled) {
+        tools.kalender_lesen = kalender_lesen;
+        Object.assign(tools, makeAppointmentTools(personalCtx));
+      }
+      if (state.meetingsEntitled) Object.assign(tools, meetingTools);
     }
     // Hinter der Gruppe `sites` (`toolScope.ts`), nur mit Freischaltung, im Web und im
     // Website-Creator der App (`sitesToolsAllowed`);

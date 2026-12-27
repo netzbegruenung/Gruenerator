@@ -19,10 +19,13 @@ import { type ToolId } from './toolRegistry';
  * - `parteitage`: until the system-media volume is live (Salt #5527); API gate
  *   `PARTEITAGE_ADMIN_ONLY` in `services/parteitage/adminOnlyGate.ts`.
  * - `studio-ki-schnitt`: test phase; API gate on `/api/video-ai` in `routes.ts`.
- * - `meetings`: test phase; API gate on `/api/meetings` in `routes.ts`.
- * - `terminumfragen`: test phase; API gate on `/api/schedule-polls` in
- *   `routes.ts`, plus chat and MCP. `/termine/:token`, where people answer, is
- *   open to everybody with the link.
+ * - `meetings`: test phase; API gate `MEETINGS_ADMIN_ONLY` on `/api/meetings`
+ *   in `routes.ts`.
+ * - `kalender`: test phase; API gate on `/api/calendar` in `routes.ts`, plus
+ *   chat, MCP and the subscription link. Recordings show in it only with `meetings`.
+ * - `terminumfragen`: test phase; API gate `SCHEDULE_POLLS_ADMIN_ONLY` in
+ *   `services/schedulePolls/adminOnlyGate.ts`. `/termine/:token`, where people
+ *   answer, is open to everybody with the link.
  *   Reisekosten are open to everybody too: once „Termine“ opens, `/reisekosten`
  *   can redirect for all (`ReisekostenListPage`) and its Experimente tile can go.
  */
@@ -30,7 +33,8 @@ const GATED_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt', earlyAccess: true },
   { id: 'meetings', path: '/meetings' },
-  { id: 'terminumfragen', path: '/meetings/termine', earlyAccess: true },
+  { id: 'kalender', path: '/meetings/kalender', earlyAccess: true },
+  { id: 'terminumfragen', path: '/meetings/termine' },
 ] as const satisfies readonly { id: ToolId; path: string; earlyAccess?: true }[];
 
 export type GatedToolId = (typeof GATED_TOOLS)[number]['id'];
@@ -65,10 +69,10 @@ export function useAllowedTools(): { tools: ReadonlySet<GatedToolId>; isLoading:
 export const useMayUseTool = (id: GatedToolId): boolean => useAllowedTools().tools.has(id);
 
 /** Where „Termine“ starts for this person; null without a tool in it. */
-export function useTerminePath(): '/meetings' | '/meetings/termine' | null {
+export function useTerminePath(): '/meetings' | '/meetings/kalender' | null {
   const { tools } = useAllowedTools();
   if (tools.has('meetings')) return '/meetings';
-  return tools.has('terminumfragen') ? '/meetings/termine' : null;
+  return tools.has('kalender') ? '/meetings/kalender' : null;
 }
 
 /** Wraps a page of the given tools (one is enough): everyone else gets the normal not-found page. */
