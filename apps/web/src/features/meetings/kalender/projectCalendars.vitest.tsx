@@ -98,7 +98,7 @@ beforeEach(() => {
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   server.use(projectsAre(...PROJECTS));
 });
 

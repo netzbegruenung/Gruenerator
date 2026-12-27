@@ -11,19 +11,20 @@ import {
   PillButton,
   PillTitle,
 } from '@gruenerator/shared/components/EditorChrome';
-import { useIsBreakpoint } from '@gruenerator/shared/hooks';
-import { appointmentProjectRef, extractSlugSuffix } from '@gruenerator/shared/utils';
+import { appointmentProjectRef, berlinDay, extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
   austrianLocale,
   Calendar,
+  cn,
   ConfirmDialogProvider,
   NewButton,
   toast,
   useConfirm,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
+import { PiListChecks } from 'react-icons/pi';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
@@ -37,10 +38,13 @@ import { messageOf } from '../useMeetings';
 import { type AddWay } from './AddCalendarDialog';
 import { calendarGroups } from './calendarGroups';
 import { CalendarPageDialogs, type PageDialog } from './CalendarPageDialogs';
+import { CalendarPicker } from './CalendarPicker';
 import { CalendarGroups } from './CalendarSidebar';
-import { CalendarSurface } from './CalendarSurface';
+import { type CalendarHandle, CalendarSurface } from './CalendarSurface';
+import { CompactFooter, CompactHeader, RoundNewButton, ViewTabs } from './CompactChrome';
 import { type EventDraft, EventDialog, type EventPlaces } from './EventDialog';
 import { berlinWall, defaultTimes, type EventChange, type EventTimes } from './eventTimes';
+import { useCalendarLayout } from './layout';
 import { useCalendarProjects } from './projects';
 import { toLocalDate, useCalendarAddress } from './useCalendarAddress';
 import { useDeleteCalendar, OWN_CALENDARS_KEY, useOwnCalendars } from './useOwnCalendars';
@@ -75,6 +79,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
     reload();
   };
   const newButton = useRef<HTMLButtonElement>(null);
+  const layout = useCalendarLayout();
+  const [isPicking, setPicking] = useState(false);
+  const pickerButton = useRef<HTMLButtonElement>(null);
   /** The calendar is moved to an appointment opened by its address. */
   const [goto, setGoto] = useState<string | null>(null);
   const clicked = useRef<string | null>(null);
@@ -99,8 +106,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
     if (!isSure) return;
     deletion.mutate(id, {
       onSuccess: () => {
-        // Its menu, which had the focus, goes with it.
-        createButton.current?.focus();
+        // Its menu, which had the focus, goes with it; a closed selection has only its button.
+        (createButton.current ?? pickerButton.current)?.focus();
         reload();
       },
       onError: (error) => toast.error(messageOf(error)),
@@ -129,8 +136,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
     if (!isSure) return;
     removal.mutate(id, {
       onSuccess: () => {
-        // Its menu, which had the focus, goes with it.
-        addButton.current?.focus();
+        // Its menu, which had the focus, goes with it; a closed selection has only its button.
+        (addButton.current ?? pickerButton.current)?.focus();
         setSubscriptions((current) => current?.filter((other) => other.id !== id) ?? null);
         reload();
       },
@@ -187,7 +194,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     subscriptions,
   });
   const { initial, shown, setShown, month, setMonth, onShow, shownDay, openedId, openEvent } =
-    useCalendarAddress();
+    useCalendarAddress(layout.kind);
   // Closed: the same address, opened again, has to move the calendar again.
   if (!openedId && goto !== null) setGoto(null);
   useEffect(() => {
@@ -204,7 +211,6 @@ function CalendarPage({ slug }: { slug: string | null }) {
       : { kind: 'own', calendarId: null };
     setDialog({ kind: 'event', draft: { times, place } });
   };
-  const hasSidebar = useIsBreakpoint('min', 1024);
   const locale = useAuthStore((state) => state.locale);
   /** The project an appointment lies in, as its address says. */
   const projectOf = ({ source, path }: CalendarEntry) => {
@@ -214,16 +220,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
     return projects.all.find((g) => g.id === ref || g.slug_suffix === suffix)?.name ?? null;
   };
 
-  const sidebar = ({
-    view,
-    connected,
-    gotoDate,
-  }: {
-    view: CalendarView | null;
-    connected: CalendarView['connected'];
-    gotoDate: (day: string) => void;
-  }) => {
-    const groups = calendarGroups({
+  const groupsOf = ({ view, connected }: CalendarHandle) =>
+    calendarGroups({
       slug,
       calendars,
       view,
@@ -242,9 +240,13 @@ function CalendarPage({ slug }: { slug: string | null }) {
       onCreate: create,
       createButton,
     });
-    // On a phone or an upright tablet there is no room beside the calendar, so only the selection
-    // stands above it.
-    return hasSidebar ? (
+
+  const day = shown?.datum ?? initial.date ?? berlinDay(new Date());
+  // Within the shown range the calendar does not move and reports nothing.
+  const chooseDay = (datum: string) => setShown((current) => current && { ...current, datum });
+
+  const sidebar = (calendar: CalendarHandle) =>
+    layout.kind === 'desktop' && (
       <aside
         aria-label="Kalenderauswahl"
         // The padding keeps focus rings from being cut off where it scrolls.
@@ -259,19 +261,96 @@ function CalendarPage({ slug }: { slug: string | null }) {
           selected={shown ? toLocalDate(shown.datum) : undefined}
           month={month}
           onMonthChange={setMonth}
-          onSelect={(day) => {
-            const datum = toDay.format(day);
-            gotoDate(datum);
-            // Within the shown range the calendar does not move and reports nothing.
-            setShown((current) => current && { ...current, datum });
-          }}
+          onSelect={(chosen) => calendar.gotoDate(toDay.format(chosen))}
         />
-        <CalendarGroups groups={groups} />
+        <CalendarGroups groups={groupsOf(calendar)} />
       </aside>
-    ) : (
-      <CalendarGroups groups={groups} isCompact />
     );
-  };
+
+  const more = (
+    <ActionMenu actions={moreActions}>
+      <PillButton
+        aria-label="Weitere Kalenderfunktionen"
+        {...(layout.kind !== 'desktop' && { className: 'size-11! rounded-full!' })}
+      >
+        <FiMoreHorizontal />
+      </PillButton>
+    </ActionMenu>
+  );
+  /** A project's calendar has one thing to add: no menu. */
+  const withNewMenu = (button: ReactNode) =>
+    slug ? project && button : <ActionMenu actions={newActions}>{button}</ActionMenu>;
+  const addInProject = slug ? () => newEvent(defaultTimes(shownDay())) : undefined;
+  const headerNew = withNewMenu(
+    <NewButton
+      ref={newButton}
+      // In a project no caret: it opens the dialog, not a menu.
+      className={slug ? `${NEW_BUTTON} [&>svg:last-child]:hidden` : NEW_BUTTON}
+      onClick={addInProject}
+    />
+  );
+  const hasRoundNew = layout.kind === 'phone' || (layout.kind === 'tablet' && layout.isPortrait);
+
+  const header = (calendar: CalendarHandle) => (
+    <CompactHeader
+      name={title}
+      project={slug ? title : null}
+      day={day}
+      today={berlinDay(new Date())}
+      locale={locale}
+      onBack={() => void navigate(CALENDAR_PATH)}
+      onDay={calendar.gotoDate}
+      steps={layout.kind === 'tablet' ? { prev: calendar.prev, next: calendar.next } : null}
+      tabs={
+        layout.kind === 'tablet' && (
+          <ViewTabs
+            kind="tablet"
+            view={calendar.viewName}
+            onView={calendar.changeView}
+            className="h-12"
+            triggerClassName="min-w-11 px-2.5 lg:px-4"
+          />
+        )
+      }
+      picker={
+        <CalendarPicker
+          isSheet={layout.kind === 'phone'}
+          isOpen={isPicking}
+          onOpenChange={setPicking}
+          groups={groupsOf(calendar)}
+        >
+          <PillButton
+            ref={pickerButton}
+            aria-label="Kalender auswählen"
+            className="size-11! rounded-full! [&_svg]:size-6!"
+          >
+            <PiListChecks />
+          </PillButton>
+        </CalendarPicker>
+      }
+      more={more}
+      action={!hasRoundNew && headerNew}
+    />
+  );
+
+  const footer = (calendar: CalendarHandle) =>
+    hasRoundNew && (
+      <CompactFooter
+        tabs={
+          layout.kind === 'phone' && (
+            <ViewTabs
+              kind="phone"
+              view={calendar.viewName}
+              onView={calendar.changeView}
+              className="pointer-events-auto h-14 min-w-fit flex-1"
+              triggerClassName="flex-1 text-base"
+              listClassName="p-1"
+            />
+          )
+        }
+        action={withNewMenu(<RoundNewButton ref={newButton} onClick={addInProject} />)}
+      />
+    );
 
   if (missing) {
     return (
@@ -292,51 +371,39 @@ function CalendarPage({ slug }: { slug: string | null }) {
   }
 
   return (
-    <div className="flex h-dvh flex-col bg-background px-4 pb-4 max-md:px-2 max-md:pb-2">
-      {/* As wide as the page: the header brings its own padding. */}
-      <div className="-mx-4 max-md:-mx-2">
-        <FloatingEditorHeader
-          inline
-          start={
-            <FloatingPill className="min-w-0">
-              {/* Not one step back in history: writing the address counts as a step too. */}
-              <PillButton
-                aria-label="Zurück zur Kalender-Liste"
-                onClick={() => void navigate(CALENDAR_PATH)}
-              >
-                <FiArrowLeft />
-              </PillButton>
-              <PillTitle title={title} />
-            </FloatingPill>
-          }
-          end={
-            <>
-              <FloatingPill>
-                <ActionMenu actions={moreActions}>
-                  <PillButton aria-label="Weitere Kalenderfunktionen">
-                    <FiMoreHorizontal />
-                  </PillButton>
-                </ActionMenu>
+    <div
+      className={cn(
+        'flex h-dvh flex-col bg-background px-4 max-md:px-2',
+        // Below the desktop the calendar runs to the foot, under what lies over it.
+        layout.kind === 'desktop' && 'pb-4'
+      )}
+    >
+      {layout.kind === 'desktop' && (
+        // As wide as the page: the header brings its own padding.
+        <div className="-mx-4">
+          <FloatingEditorHeader
+            inline
+            start={
+              <FloatingPill className="min-w-0">
+                {/* Not one step back in history: writing the address counts as a step too. */}
+                <PillButton
+                  aria-label="Zurück zur Kalender-Liste"
+                  onClick={() => void navigate(CALENDAR_PATH)}
+                >
+                  <FiArrowLeft />
+                </PillButton>
+                <PillTitle title={title} />
               </FloatingPill>
-              {slug ? (
-                // One thing to add: no menu.
-                project && (
-                  <NewButton
-                    ref={newButton}
-                    // No caret: it opens the dialog, not a menu.
-                    className={`${NEW_BUTTON} [&>svg:last-child]:hidden`}
-                    onClick={() => newEvent(defaultTimes(shownDay()))}
-                  />
-                )
-              ) : (
-                <ActionMenu actions={newActions}>
-                  <NewButton ref={newButton} className={NEW_BUTTON} />
-                </ActionMenu>
-              )}
-            </>
-          }
-        />
-      </div>
+            }
+            end={
+              <>
+                <FloatingPill>{more}</FloatingPill>
+                {headerNew}
+              </>
+            }
+          />
+        </div>
+      )}
       <CalendarSurface
         main={main}
         calendars={calendars}
@@ -344,6 +411,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
         onMissing={setMissing}
         initialView={initial.view}
         initialDate={initial.date}
+        layout={layout}
+        day={day}
+        onDay={chooseDay}
+        header={header}
+        footer={footer}
         onView={onView}
         onShow={onShow}
         revision={revision}
