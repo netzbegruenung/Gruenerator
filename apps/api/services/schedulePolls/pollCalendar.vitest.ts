@@ -21,6 +21,7 @@ vi.mock('../connections/connectedCalendars.js', () => ({
 
 const { matchPollCalendar } = await import('./pollCalendar.js');
 
+const TOKEN = 'b'.repeat(32);
 const OPTION: SchedulePollOption = {
   id: 'o1',
   day: '2027-01-10',
@@ -31,7 +32,7 @@ const OPTION: SchedulePollOption = {
   no: 0,
   isChosen: false,
 };
-const match = () => matchPollCalendar('u1', [OPTION], { withOwn: true });
+const match = () => matchPollCalendar('u1', { token: TOKEN, options: [OPTION] }, { withOwn: true });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -79,6 +80,19 @@ describe('matchPollCalendar', () => {
     expect(sources.listDecidedPolls).toHaveBeenCalledWith('u1', '2027-01-09', '2027-01-12');
   });
 
+  it('a decided poll does not stand in its own way', async () => {
+    sources.listDecidedPolls.mockResolvedValue([
+      {
+        shareToken: TOKEN,
+        title: 'Vorstand',
+        slot: { day: '2027-01-10', startTime: '18:00', endTime: '20:00' },
+      },
+    ]);
+    const result = await match();
+    expect(result.options).toEqual([{ optionId: 'o1', fit: 'frei', events: [] }]);
+    expect(result.read).toEqual(['eigene Termine']);
+  });
+
   it('an unreadable calendar is named and never counts as free', async () => {
     sources.listDecidedPolls.mockRejectedValue(new Error('db'));
     sources.readConnectedCalendars.mockResolvedValue([{ provider: 'google-calendar', data: null }]);
@@ -99,7 +113,9 @@ describe('matchPollCalendar', () => {
   });
 
   it('reads nothing of one’s own without access to the calendar', async () => {
-    expect(await matchPollCalendar('u1', [OPTION], { withOwn: false })).toEqual({
+    expect(
+      await matchPollCalendar('u1', { token: TOKEN, options: [OPTION] }, { withOwn: false })
+    ).toEqual({
       options: [],
       read: [],
       unreadable: [],

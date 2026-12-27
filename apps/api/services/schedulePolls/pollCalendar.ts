@@ -38,7 +38,11 @@ export interface PollCalendarMatch {
  * Kalender, wie ein verbundener Kalender gelesen. Was nicht oder nicht ganz
  * lesbar ist, steht in `unreadable`; „frei“ zählt dann nur für das Gelesene.
  */
-async function readOwnCalendars(userId: string, windows: { start: Date; end: Date }[]) {
+async function readOwnCalendars(
+  userId: string,
+  token: string,
+  windows: { start: Date; end: Date }[]
+) {
   const loaded = await Promise.all(
     windows.map(async (window) => {
       const from = berlinDay(window.start);
@@ -87,8 +91,10 @@ async function readOwnCalendars(userId: string, windows: { start: Date; end: Dat
     } else unreadable.add('eigene Termine');
     // Ohne festgelegten Grudel im Zeitraum gibt es nichts zu nennen.
     if (!pollsFailed && polls.status === 'fulfilled') {
-      add(polls.value.map(pollEntry));
-      if (polls.value.length > 0) read.add('festgelegte Grudels');
+      // Der Grudel selbst steht sich nicht im Weg, auch wenn er schon festgelegt ist.
+      const others = polls.value.filter(({ shareToken }) => shareToken !== token);
+      add(others.map(pollEntry));
+      if (others.length > 0) read.add('festgelegte Grudels');
     } else unreadable.add('festgelegte Grudels');
     if (!subscriptionsFailed && subscribed.status === 'fulfilled') {
       add(subscribed.value.entries);
@@ -118,13 +124,13 @@ async function readOwnCalendars(userId: string, windows: { start: Date; end: Dat
 
 export async function matchPollCalendar(
   userId: string,
-  options: readonly SchedulePollOption[],
+  { token, options }: { token: string; options: readonly SchedulePollOption[] },
   { withOwn }: { withOwn: boolean }
 ): Promise<PollCalendarMatch> {
   const ranges = calendarWindows(options);
   const [windows, mine] = await Promise.all([
     Promise.all(ranges.map(({ start, end }) => readConnectedCalendars(userId, start, end))),
-    withOwn ? readOwnCalendars(userId, ranges) : null,
+    withOwn ? readOwnCalendars(userId, token, ranges) : null,
   ]);
   const calendars = windows.flat();
   const readable: CalendarData[] = [];

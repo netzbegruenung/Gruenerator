@@ -455,7 +455,7 @@ DANACH:
           read,
           unreadable,
           hasConnected,
-        } = await matchPollCalendar(userId, poll.options, { withOwn });
+        } = await matchPollCalendar(userId, { token, options: poll.options }, { withOwn });
         if (read.length === 0 && unreadable.length === 0) {
           throw new ToolRefusal(
             `Es ist kein Kalender verbunden. Google Kalender oder Outlook verbindet die Person unter ${CONNECTORS_LINK}.`

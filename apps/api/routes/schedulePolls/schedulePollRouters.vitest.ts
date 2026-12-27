@@ -260,12 +260,20 @@ describe('matching my calendar', () => {
       unreadable: ['Google Kalender'],
     });
     expect(service.openPoll).toHaveBeenCalledWith(TOKEN, { userId: 'anna', guestSecret: null });
-    expect(matchPollCalendar).toHaveBeenCalledWith('anna', options, { withOwn: true });
+    expect(matchPollCalendar).toHaveBeenCalledWith(
+      'anna',
+      { token: TOKEN, options },
+      { withOwn: true }
+    );
   });
 
   it('leaves own appointments out for who may not use the calendar', async () => {
     expect((await send('anna', 'GET', MATCH)).status).toBe(200);
-    expect(matchPollCalendar).toHaveBeenCalledWith('anna', options, { withOwn: false });
+    expect(matchPollCalendar).toHaveBeenCalledWith(
+      'anna',
+      { token: TOKEN, options },
+      { withOwn: false }
+    );
   });
 
   it('answers empty when no calendar exists', async () => {

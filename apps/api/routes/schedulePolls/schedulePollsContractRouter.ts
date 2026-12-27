@@ -57,9 +57,11 @@ export const schedulePollsContractRouter = s.router(schedulePollsContract, {
     const user = userOf(req);
     try {
       const poll = await openPoll(params.token, { userId: user.id, guestSecret: null });
-      const { options, read, unreadable } = await matchPollCalendar(user.id, poll.options, {
-        withOwn: profileMayUseMeetings(user),
-      });
+      const { options, read, unreadable } = await matchPollCalendar(
+        user.id,
+        { token: params.token, options: poll.options },
+        { withOwn: profileMayUseMeetings(user) }
+      );
       return {
         status: 200 as const,
         body: {

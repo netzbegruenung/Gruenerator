@@ -44,6 +44,7 @@ export function useCalendarMatch(token: string, enabled: boolean) {
   return useQuery({
     enabled,
     queryKey: [...POLLS_KEY, 'match', token],
+    meta: SILENT,
     // Every read asks Google and Outlook.
     staleTime: 60_000,
     retry: false,
