@@ -1,16 +1,29 @@
-import { render, renderHook, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../stores/authStore';
+import { renderWithProviders, screen } from '../test-utils';
 
 import { isSitesPath, useCanSeeSites, withSitesGate } from './sitesGate';
+
+const list = vi.hoisted(() => vi.fn<() => Promise<unknown>>());
+vi.mock('@gruenerator/shared/api', async (original) => ({
+  ...(await original<object>()),
+  getContractsClient: () => ({ earlyAccess: { list } }),
+}));
 
 const Page = withSitesGate(() => <p>Sites-Inhalt</p>);
 const setUser = (user: Record<string, unknown> | null) =>
   useAuthStore.setState({ user: user as never });
 
-beforeEach(() => setUser(null));
+const Answer = () => <p>{useCanSeeSites() ? 'ja' : 'nein'}</p>;
+const withEntries = (entries: unknown[]) =>
+  list.mockResolvedValue({ status: 200, body: { entries } });
+
+beforeEach(() => {
+  setUser(null);
+  list.mockReset();
+  withEntries([]);
+});
 
 describe('sites gate', () => {
   it.each([
@@ -24,28 +37,29 @@ describe('sites gate', () => {
     ['no user', null, false],
   ])('useCanSeeSites with %s', (_label, user, expected) => {
     setUser(user);
-    expect(renderHook(() => useCanSeeSites()).result.current).toBe(expected);
+    renderWithProviders(<Answer />);
+    expect(screen.getByText(expected ? 'ja' : 'nein')).toBeTruthy();
   });
 
-  it('shows the not-found page to non-entitled accounts', () => {
+  it('shows the not-found page to non-entitled accounts', async () => {
     setUser({ id: 'u', sites_unlocked: false });
-    render(
-      <MemoryRouter>
-        <Page />
-      </MemoryRouter>
-    );
+    renderWithProviders(<Page />);
+    expect(await screen.findByText('Seite nicht gefunden')).toBeTruthy();
     expect(screen.queryByText('Sites-Inhalt')).toBeNull();
-    expect(screen.getByText('Seite nicht gefunden')).toBeTruthy();
   });
 
   it('renders the page for unlocked accounts', () => {
     setUser({ id: 'u', sites_unlocked: true });
-    render(
-      <MemoryRouter>
-        <Page />
-      </MemoryRouter>
-    );
+    renderWithProviders(<Page />);
     expect(screen.getByText('Sites-Inhalt')).toBeTruthy();
+  });
+
+  it('opens right after the unlock on „Next“, before the session knows', async () => {
+    withEntries([{ feature: 'sites', status: 'granted' }]);
+    setUser({ id: 'u', sites_unlocked: null });
+    renderWithProviders(<Page />);
+    expect(screen.queryByText('Seite nicht gefunden')).toBeNull();
+    expect(await screen.findByText('Sites-Inhalt')).toBeTruthy();
   });
 
   it('matches only the /sites path segment', () => {

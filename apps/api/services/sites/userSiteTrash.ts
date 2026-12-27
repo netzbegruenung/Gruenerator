@@ -43,6 +43,15 @@ export async function closeSiteRooms(siteIds: string[]): Promise<void> {
   await closeCollabRooms(siteIds.map(siteRoom));
 }
 
+/** The same for all live Websites of a person whose access to Sites was taken back. */
+export async function closeSiteRoomsOf(userId: string): Promise<void> {
+  const live = await getPostgresInstance().query<{ id: string }>(
+    'SELECT id FROM user_sites WHERE user_id = $1 AND deleted_at IS NULL',
+    [userId]
+  );
+  await closeSiteRooms(live.map((r) => r.id));
+}
+
 /**
  * The sidebar chats of purged Websites (`chat_threads.site_id`, no FK): one per person, removed
  * with their attachment vectors and recall points. Best effort, after the site row is gone.
