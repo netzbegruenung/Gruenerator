@@ -23,6 +23,7 @@ const dismissGroup = vi.fn();
 const closeGroupCollabRooms = vi.fn();
 const forgetProjectMemories = vi.fn();
 const removeMemberWolkeShares = vi.fn();
+const deleteFeed = vi.fn(async (..._args: unknown[]) => {});
 
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({
@@ -49,6 +50,9 @@ vi.mock('../collab/collabRooms.js', () => ({
 }));
 vi.mock('../notifications/index.js', () => ({
   notifyGroupMembers: (...a: unknown[]) => notifyGroupMembers(...a),
+}));
+vi.mock('../calendar/ics/feedRepository.js', () => ({
+  deleteFeed: (...a: unknown[]) => deleteFeed(...a),
 }));
 vi.mock('../memory/index.js', () => ({
   forgetProjectMemories: (...a: unknown[]) => forgetProjectMemories(...a),
@@ -195,11 +199,14 @@ describe('removeGroupMember', () => {
     expect(dismissGroup).toHaveBeenCalledWith('group:g1', 'm1');
     // Projekt-Gedächtnis: the removed person's entries for this project go too.
     expect(forgetProjectMemories).toHaveBeenCalledWith('m1', 'g1');
+    expect(deleteFeed).toHaveBeenCalledWith({ userId: 'm1', groupId: 'g1' });
     expect(removeMemberWolkeShares).toHaveBeenCalledWith('g1', 'm1');
   });
 
   it('renews the invite link, so the removed person cannot rejoin with the old one', async () => {
     queryOne.mockResolvedValue({ join_token: 'c'.repeat(32) });
+    // A failed clean-up of the calendar link must not keep the old invite link alive.
+    deleteFeed.mockRejectedValueOnce(new Error('down'));
     await removeGroupMember('g1', 'admin2', 'm1');
     expect(queryOne).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE groups SET join_token'),

@@ -40,6 +40,8 @@ export const composeAssistenz: FriendCompose = async ({ userId, day, now, profil
     reason: counts,
     content: briefing.markdown,
     refs: briefing.refs,
+    // Termine aus verbundenen Kalendern: wie markTaskThreadPrivate bei Aufgaben.
+    ...(!!inputs.events?.length && { privateContent: true }),
     seen: briefing.seen,
     expectedLast: tail.lastMessageId,
     traits: { locale: profile.locale },

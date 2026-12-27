@@ -492,6 +492,8 @@ const TOOLS = [
       id: 'tool-meetings',
       subtitle: 'Meetings aufnehmen, Termine finden und Reisekosten abrechnen',
       keywords: [
+        'kalender',
+        'termine',
         'meeting',
         'sitzung',
         'aufnahme',

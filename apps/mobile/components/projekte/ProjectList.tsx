@@ -27,21 +27,29 @@ export function ProjectListItem({
 }: {
   /** Trennlinie zur Zeile darüber. */
   divider?: boolean;
-  onPress: () => void;
+  /** Ohne gibt es nichts zu öffnen: die Zeile ist dann kein Knopf. */
+  onPress?: () => void;
   accessibilityLabel: string;
   children: ReactNode;
 }) {
   const surface = useProjectSurface();
+  const style = [
+    styles.item,
+    divider && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: surface.line },
+  ];
+  if (!onPress) {
+    return (
+      <View style={style} accessible accessibilityLabel={accessibilityLabel}>
+        {children}
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [
-        styles.item,
-        divider && { borderTopWidth: StyleSheet.hairlineWidth, borderColor: surface.line },
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [...style, pressed && styles.pressed]}
     >
       {children}
     </Pressable>

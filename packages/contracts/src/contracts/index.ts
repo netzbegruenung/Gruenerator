@@ -39,6 +39,7 @@ export { schedulePollsContract } from './schedulePollsContract.js';
 export { publicSchedulePollsContract } from './publicSchedulePollsContract.js';
 export { podcastsContract } from './podcastsContract.js';
 export { meetingsContract } from './meetingsContract.js';
+export { calendarContract } from './calendarContract.js';
 export { pdfEditorContract } from './pdfEditorContract.js';
 export { videoAiContract } from './videoAiContract.js';
 export { sharesContract, sharesReadContract } from './sharesContract.js';

@@ -72,6 +72,12 @@ const PERMANENT_CREATED_COUNT =
 const ALLOWLIST: readonly AllowEntry[] = [
   // ── permanent ──
   [
+    'apps/api/routes/chat/services/privateTurn.ts',
+    'chat_threads',
+    'trace mark only: a trashed chat keeps it, filtering would let its content be traced',
+    'holds_private_content',
+  ],
+  [
     'apps/api/services/meetings/meetingAudio.ts',
     'meetings',
     'account deletion: removes the audio of every meeting of the leaver, trashed or not',

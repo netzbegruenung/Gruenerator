@@ -195,6 +195,8 @@ export const CATALOG: ToolCatalogEntry[] = [
     path: '/meetings',
     icon: nav('meetings'),
     keywords: [
+      'kalender',
+      'termine',
       'meeting',
       'sitzung',
       'aufnahme',

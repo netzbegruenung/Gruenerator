@@ -156,6 +156,7 @@ export async function runResponseStage({
     name: 'chat-turn',
     ...(userId && { userId }),
     ...(actualThreadId && { sessionId: actualThreadId }),
+    hideContent: classifiedState.privateContent === true,
     metadata: {
       requestId,
       intent,

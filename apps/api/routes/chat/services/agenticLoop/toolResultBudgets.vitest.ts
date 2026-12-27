@@ -256,6 +256,7 @@ describe('Wächter: jede Kappe über 6000 steht in der Tabelle oder begründet d
     'routes/chat/agents/antragsgruenSiteTools.ts:ANTRAGSGRUEN_READ_CHARS':
       OWN_CAP_TOOLS.antragsgruen_seite_lesen as number,
     'services/mcp/UserMCPClient.ts:MAX_TOOL_RESULT_CHARS': CONNECTOR_CAPS.mcp,
+    'routes/chat/agents/meetingTools.ts:TRANSCRIPT_CHARS': OWN_CAP_TOOLS.meetings_lesen as number,
   };
 
   const found = files.flatMap((file) =>

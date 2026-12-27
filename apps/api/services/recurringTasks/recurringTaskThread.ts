@@ -69,6 +69,14 @@ export async function findTaskThread(
   return row ? { id: row.id, archived: row.status === 'archived' } : null;
 }
 
+/** Vor dem Speichern eines Ergebnisses, das private Inhalte gelesen hat (routes/chat/services/privateTurn.ts). */
+export async function markTaskThreadPrivate(threadId: string): Promise<void> {
+  await getPostgresInstance().query(
+    `UPDATE chat_threads SET holds_private_content = TRUE WHERE id = $1`,
+    [threadId]
+  );
+}
+
 export async function rememberTaskThread(taskId: string, threadId: string): Promise<void> {
   await getPostgresInstance().query(`UPDATE recurring_tasks SET thread_id = $2 WHERE id = $1`, [
     taskId,
@@ -140,6 +148,7 @@ export async function loadTaskConversation(
 
   return {
     history: {
+      threadId,
       messages: (compacted.messages as ModelMessage[]).filter(
         (m) => typeof m.content !== 'string' || m.content.trim() !== ''
       ),
@@ -195,7 +204,8 @@ export async function appendToTaskThread(
   task: RecurringTask,
   groupId: string | null,
   thread: TaskThread,
-  content: string
+  content: string,
+  privateContent = false
 ): Promise<boolean> {
   const holder = `recurring-task:${task.id}`;
   const deadline = Date.now() + BUSY_WAIT_MS;
@@ -211,6 +221,7 @@ export async function appendToTaskThread(
     // Während des Laufs oder des Wartens kann der Chat gelöscht worden sein.
     const current = await findTaskThread(task, groupId);
     if (current?.id !== thread.id) return false;
+    if (privateContent) await markTaskThreadPrivate(thread.id);
 
     await createMessage(thread.id, 'user', task.instruction, runRowMetadata(task), task.user_id);
     await createMessage(

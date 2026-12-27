@@ -39,6 +39,27 @@ function unnamedCondition() {
 }
 
 /**
+ * A Drizzle error carries the query's parameters, here the title or the tags,
+ * and callers log and report what they catch. So only the operation, the thread
+ * id and the error's name and SQLSTATE travel on: no message, no `cause`.
+ */
+async function threadWrite<T>(
+  operation: 'title' | 'tags',
+  threadId: string,
+  write: () => Promise<T>
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const { name, code, cause } = error as Error & { code?: string; cause?: { code?: string } };
+    const state = cause?.code ?? code;
+    throw new Error(
+      `thread ${operation} write failed for thread ${threadId}: ${name}${state ? ` ${state}` : ''}`
+    );
+  }
+}
+
+/**
  * Does this thread still need a generated title?
  *
  * The gate for the server-side title pass. Reading the row is what makes that
@@ -74,11 +95,13 @@ export async function updateThreadTitleInDB(
   const claim = replacing
     ? or(unnamedCondition(), eq(chatThreads.title, replacing))
     : unnamedCondition();
-  const rows = await db
-    .update(chatThreads)
-    .set({ title, updated_at: new Date() })
-    .where(and(eq(chatThreads.id, threadId), claim))
-    .returning({ id: chatThreads.id });
+  const rows = await threadWrite('title', threadId, () =>
+    db
+      .update(chatThreads)
+      .set({ title, updated_at: new Date() })
+      .where(and(eq(chatThreads.id, threadId), claim))
+      .returning({ id: chatThreads.id })
+  );
   return rows.length > 0 ? title : null;
 }
 
@@ -235,6 +258,8 @@ Protokolle Juni/Juli
 Sharepic Stellenanzeige
 ["stellenanzeige","wahlkampf","sharepic"]`;
 
+const nameOf = (err: unknown) => (err instanceof Error ? err.name : typeof err);
+
 /**
  * Generate a thread title: writes fallback immediately, then fires off an AI call
  * to generate a better title asynchronously. The same call returns the thread's
@@ -272,10 +297,11 @@ export async function generateThreadTitle(
   const fallback =
     extractFallbackTitle(userMessage, options?.imageGenerated) ??
     extractFallbackTitle(assistantText, options?.imageGenerated);
-  log.info(`[ThreadTitle] extractFallbackTitle result: ${JSON.stringify(fallback)}`);
+  // Neither the message, the answer nor the title derived from them is logged.
+  log.info(`[ThreadTitle] extractFallbackTitle result: length ${fallback?.length ?? 0}`);
 
   if (!fallback || fallback.length <= 3) {
-    log.warn(`[ThreadTitle] Skipping — fallback is null/too short (${JSON.stringify(fallback)})`);
+    log.warn(`[ThreadTitle] Skipping — fallback is null/too short (threadId=${threadId})`);
     return null;
   }
 
@@ -285,7 +311,7 @@ export async function generateThreadTitle(
     log.info(`[ThreadTitle] Thread ${threadId} was already named — leaving it alone`);
     return null;
   }
-  log.info(`[ThreadTitle] Fallback title written to DB for ${threadId}: "${fallback}"`);
+  log.info(`[ThreadTitle] Fallback title written to DB for ${threadId} (${fallback.length} chars)`);
 
   // Fire-and-forget AI title generation
   const userSnippet = userMessage.slice(0, 300);
@@ -308,16 +334,15 @@ export async function generateThreadTitle(
   })
     .then(async (content: string) => {
       log.info(`[ThreadTitle] AI worker response for ${threadId}:`, {
-        rawContent: content,
-        type: typeof content,
+        length: content.length,
       });
       // Tags are stored apart from the title: a failed tag write must not
       // cost the thread its AI title, as it could not when they were two calls.
       const tags = parseTags(content);
       const tagsSaved =
         tags.length > 0
-          ? saveTagsIfEmpty(threadId, tags).catch((err: unknown) =>
-              log.warn(`[ThreadTitle] Saving tags failed for ${threadId}:`, err)
+          ? threadWrite('tags', threadId, () => saveTagsIfEmpty(threadId, tags)).catch(
+              (err: Error) => log.warn(`[ThreadTitle] ${err.message}`)
             )
           : null;
       const aiTitle = normalizeAiTitle(content);
@@ -326,16 +351,15 @@ export async function generateThreadTitle(
         // `fallback` as `replacing`: this is the one overwrite that is allowed
         // — our own fallback from a moment ago, never a manual rename.
         await updateThreadTitleInDB(threadId, aiTitle, fallback);
-        log.info(`[ThreadTitle] AI title written to DB for ${threadId}: "${aiTitle}"`);
+        log.info(`[ThreadTitle] AI title written to DB for ${threadId} (${aiTitle.length} chars)`);
       } else {
-        log.warn(
-          `[ThreadTitle] AI title rejected (value=${JSON.stringify(content)}), keeping fallback`
-        );
+        log.warn(`[ThreadTitle] AI title rejected for ${threadId}, keeping fallback`);
       }
       await tagsSaved;
     })
     .catch((err: unknown) => {
-      log.warn(`[ThreadTitle] AI worker FAILED for ${threadId}, keeping fallback:`, err);
+      // Only the name: a provider error may quote the prompt.
+      log.warn(`[ThreadTitle] AI worker FAILED for ${threadId}, keeping fallback: ${nameOf(err)}`);
     });
   const { onAiSettled } = options ?? {};
   if (onAiSettled) void refinement.then(onAiSettled);

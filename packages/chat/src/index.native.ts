@@ -295,6 +295,7 @@ export { useUserLandesverbaende, type UserLandesverbaende } from './hooks/useUse
 // Group-level thread sharing. RN-safe: react-query plus `notify`, which the app
 // routes to its own NoticeToast via `ChatConfig.notify`.
 export { useThreadSharing } from './hooks/useThreadSharing';
+export { PRIVATE_CONTENT_SHARE_NOTICE } from './lib/shareThreadNotice';
 
 // Data sources for the typed-mention pickers (Nextcloud share links, connected
 // accounts). RN-safe: react-query over the configured chat fetch.

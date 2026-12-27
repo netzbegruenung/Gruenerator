@@ -32,6 +32,10 @@ describe('TRASH_KIND_LABELS', () => {
     expect(Object.keys(TRASH_KIND_LABELS).sort()).toEqual([...trashKindSchema.options].sort());
   });
 
+  it('shows an appointment with the icon of the calendar', () => {
+    expect(TRASH_KIND_ICONS.calendar_event.name).toBe('PiCalendarBlank');
+  });
+
   it('names collaborative documents by their real document_subtype', () => {
     const label = (subtype: string) => trashItemLabel({ kind: 'collaborative_document', subtype });
     expect(label('sheets')).toBe('Tabelle');
