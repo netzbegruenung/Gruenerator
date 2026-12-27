@@ -99,6 +99,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   chatbot_attention: 2,
   // Money and a domain at stake: without it the domain is cancelled. Always, with email.
   site_domain_renewal: 1,
+  // Die Person hat angefragt und wartet; die Seite „Next“ verspricht die Mail.
+  early_access_granted: 1,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';

@@ -387,6 +387,11 @@ const EditPollPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/termine/EditPollPage');
   return { default: withAdminToolGate(Page) };
 });
+// „Next“: admins only until the first feature can be unlocked.
+const NextPage = lazy(async () => {
+  const { default: Page } = await import('../features/next/NextPage');
+  return { default: withAdminToolGate(Page) };
+});
 const PollPage = lazy(() => import('../features/meetings/termine/PollPage'));
 const SharedVideoPage = lazy(() => import('../features/subtitler/components/SharedVideoPage'));
 const SharedMediaPage = lazy(() => import('../features/shared-media/SharedMediaPage'));
@@ -575,6 +580,7 @@ const standardRoutes: RouteConfig[] = [
   // optionalem Tab-Segment, damit der Wechsel nichts neu mountet und trotzdem
   // in der History steht. sidebarOnly hält die Leiste an ihrem Platz.
   { path: '/start/:tab?', title: 'Start', component: StartPage, layoutMode: 'sidebarOnly' },
+  { path: '/next', title: 'Next', component: NextPage, layoutMode: 'sidebarOnly' },
   // URLs sind F0: die alten Arbeiten-Pfade leiten dauerhaft auf den Tab.
   { path: '/workplace', title: 'Workplace', component: WorkplacePage, layoutMode: 'sidebarOnly' },
   { path: '/workplace/arbeiten', title: 'Arbeiten', component: ArbeitenRedirect },

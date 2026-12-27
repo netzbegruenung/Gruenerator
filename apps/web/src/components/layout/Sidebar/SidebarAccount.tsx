@@ -16,7 +16,7 @@ import {
   TooltipTrigger,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
+import { Bell, LifeBuoy, LogOut, Rocket, Search, Trash2 } from 'lucide-react';
 import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -184,6 +184,14 @@ const SidebarAccount = memo(function SidebarAccount({
         <FiServer className="size-4" />
         <span>Konnektoren</span>
       </DropdownMenuItem>
+      {user.is_admin === true && (
+        <DropdownMenuItem asChild>
+          <Link to="/next">
+            <Rocket aria-hidden="true" className="size-4" />
+            <span>Next</span>
+          </Link>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem asChild>
         <Link to="/papierkorb">
           <Trash2 aria-hidden="true" className="size-4" />

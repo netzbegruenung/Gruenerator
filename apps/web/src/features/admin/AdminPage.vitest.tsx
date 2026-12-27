@@ -80,6 +80,7 @@ describe('AdminPage', () => {
       'Support',
       'Vorlagen',
       'Nutzer:innen',
+      'Next',
       'Rollen',
       'Landesverbände',
       'Offboarding',

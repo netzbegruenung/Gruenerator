@@ -142,6 +142,7 @@ export {
   monitorContract,
   wrappedContract,
   adminWrappedContract,
+  earlyAccessContract,
   sitesContract,
   siteBlogContract,
   chatbotsContract,
@@ -291,6 +292,7 @@ export * from './schemas/groups.js';
 export * from './schemas/contentSync.js';
 export * from './schemas/monitor.js';
 export * from './schemas/wrapped.js';
+export * from './schemas/earlyAccess.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';
