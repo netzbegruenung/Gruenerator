@@ -59,6 +59,9 @@ export const resolveSharedThreadResponseSchema = z.object({
   agentId: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** The chat read the owner's calendar or meetings. Set for the owner only;
+   *  absent for readers and from older servers. */
+  holdsPrivateContent: z.boolean().optional(),
 });
 export type ResolveSharedThreadResponse = z.infer<typeof resolveSharedThreadResponseSchema>;
 

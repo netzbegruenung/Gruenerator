@@ -37,6 +37,7 @@ import {
   type PollData,
   type ResolveSharedThreadResponse,
   type SchedulePoll,
+  type SiteListItem,
   type TrashListResponse,
   type UserProfile,
   type VideoAiProjectDto,
@@ -197,13 +198,38 @@ const officeResponse = {
   hasMore: false,
 } satisfies OfficeResponse;
 
+const SITES_PUBLIC_ORIGIN = 'https://sites.example.org';
+
+/** One website: in the library below, and what the Sites pages read from `/api/sites`. */
+const PRUEF_SITE = {
+  id: 's1',
+  subdomain: 'pruef-site',
+  site_title: 'Prüf-Site',
+  is_published: true,
+  last_published: ZEITPUNKT,
+  moderation: 'ok',
+  updated_at: ZEITPUNKT,
+  profile_image: null,
+  preview: null,
+  theme: 'hell',
+  role: 'admin',
+  group: null,
+  is_creator: true,
+} satisfies SiteListItem;
+
+const eigeneSites = { sites: [PRUEF_SITE], public_origin: SITES_PUBLIC_ORIGIN, limit: 3 };
+
 /**
  * The Workplace library (`/workplace`): the same office cards, as the Mediathek
  * lists them with `office=1`, so the audit covers their menus, not an empty grid.
+ * The website comes second, as the API sends it to accounts that may see Sites.
  */
 const mediathekResponse = {
-  items: officeResponse.items.map((item) => ({ ...item, kind: 'office' as const })),
-  total: officeResponse.total,
+  items: [
+    ...officeResponse.items.map((item) => ({ ...item, kind: 'office' as const })),
+    { ...PRUEF_SITE, kind: 'site' as const, public_origin: SITES_PUBLIC_ORIGIN },
+  ],
+  total: officeResponse.total + 1,
   limit: 50,
   offset: 0,
   hasMore: false,
@@ -1113,28 +1139,6 @@ const pruefMeeting: Meeting = {
   lastExport: { boardId: '11111111-1111-4111-8111-111111111111', boardTitle: 'Prüf-Board' },
 };
 
-/** Die Übersicht leitet bei leerer Liste auf `/sites/erstellen` weiter. */
-const eigeneSites = {
-  sites: [
-    {
-      id: 's1',
-      subdomain: 'pruef-site',
-      site_title: 'Prüf-Site',
-      is_published: true,
-      last_published: ZEITPUNKT,
-      moderation: 'ok',
-      updated_at: ZEITPUNKT,
-      profile_image: null,
-      theme: 'hell',
-      role: 'admin',
-      group: null,
-      is_creator: true,
-    },
-  ],
-  public_origin: 'https://sites.example.org',
-  limit: 3,
-};
-
 // `/transparenz`: ohne genug Personen zeigt die Seite nur den Datenschutz-Hinweis und keine Überschrift.
 // Gleicher Stand wie in TransparenzView.vitest.tsx.
 const TRANSPARENZ_FUSSABDRUCK = {
@@ -1301,6 +1305,26 @@ const transparenzNutzung = {
   ],
 };
 
+const pruefKalender = {
+  entries: [
+    {
+      id: 'recording:pruef-meeting',
+      source: 'recording',
+      title: 'Prüf-Termin',
+      allDay: false,
+      // Von jetzt an gerechnet: Liste und Kalender zeigen nur, was nah ist.
+      start: new Date().toISOString(),
+      end: new Date(Date.now() + 3_600_000).toISOString(),
+      path: '/meetings/pruef-meeting-abcd23',
+      calendarId: null,
+      editable: false,
+    },
+  ],
+  unavailable: [],
+  connected: [],
+  subscriptions: [],
+};
+
 const PARAMETER_ROUTEN: Record<string, unknown> = {
   // Teilen-Dialoge und der Aufgaben-Editor lesen die eigenen Projekte als nacktes Array.
   '/api/auth/groups/me': [],
@@ -1462,6 +1486,9 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     ],
   },
   '/api/meetings/abcd23': pruefMeeting,
+  '/api/calendar': pruefKalender,
+  [`/api/calendar/projects/${PROJEKT_ID}`]: pruefKalender,
+  '/api/calendar/calendars': { calendars: [] },
   '/api/schedule-polls': {
     polls: [
       {
@@ -1558,7 +1585,20 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/user-agents/public': { agents: [] },
     // `getProfile` liest `res.body.user`; ohne Eintrag zeigte „Konto" den Fehlerzustand.
     '/api/auth/profile': eigenesProfil,
-    '/api/auth/groups': { groups: [] },
+    // The page of a project calendar finds its project in this list.
+    '/api/auth/groups': {
+      success: true,
+      groups: [
+        {
+          id: PROJEKT_ID,
+          name: 'Prüf-Projekt',
+          role: 'admin',
+          isAdmin: true,
+          is_system: false,
+          slug_suffix: 'abc123',
+        },
+      ],
+    },
     '/api/auth/notebook-collections': { success: true, collections: [] },
     '/api/auth/notebook-collections/public': { success: true, collections: [] },
     '/api/auth/notebook-collections/likes': { success: true, liked_ids: [] },

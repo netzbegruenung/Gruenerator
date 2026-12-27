@@ -144,7 +144,9 @@ export const trashContractRouter = s.router(trashContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const handler = trashHandlerFor(args.params.kind);
-      const item = await handler.getTrashed(userId, args.params.id);
+      const item = await (handler.getPurgeable
+        ? handler.getPurgeable(userId, args.params.id)
+        : handler.getTrashed(userId, args.params.id));
       if (item === 'not_found') return NOT_FOUND;
       if (item === 'forbidden') return FORBIDDEN;
 

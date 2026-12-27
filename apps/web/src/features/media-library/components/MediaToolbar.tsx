@@ -9,12 +9,18 @@ import {
   GridSizeToggle,
   type GridSize,
 } from '../../../components/common/Gallery/parts';
+import { useCanSeeSites } from '../../../config/sitesGate';
 
 import type { MediaLibraryFilters, MediaTypeFilter } from '../hooks/useMediaLibraryFilters';
 import type { SortOrder } from '@gruenerator/shared/media-library';
 
 /** The type filter of „Deine Inhalte": designs, then the office kinds, then media. Videos include the Reels. */
-export const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [...STUDIO_LIBRARY_FILTERS];
+const STUDIO_FILTERS: { id: MediaTypeFilter; label: string }[] = [...STUDIO_LIBRARY_FILTERS];
+
+/** With „Websites" after „Boards"; not in the shared list, which the app's library shows too. */
+const FILTERS_WITH_SITES = STUDIO_FILTERS.flatMap((filter) =>
+  filter.id === 'board' ? [filter, { id: 'site' as const, label: 'Websites' }] : [filter]
+);
 
 const ALL_FORMATS = 'all';
 
@@ -30,7 +36,7 @@ const SORT_OPTIONS: { id: SortOrder; label: string }[] = [
 
 /** Label of a `?typ=` value; older links (reel, image) have no menu entry. */
 function studioFilterLabel(type: MediaTypeFilter): string {
-  return STUDIO_FILTERS.find((f) => f.id === type)?.label ?? type;
+  return FILTERS_WITH_SITES.find((f) => f.id === type)?.label ?? type;
 }
 
 /** Filter, sort and tile size — the icon row beside „Deine Inhalte" (as on /vorlagen). */
@@ -43,6 +49,7 @@ export function MediaToolbar({
   gridSize: GridSize;
   onToggleGridSize: () => void;
 }): JSX.Element {
+  const canSeeSites = useCanSeeSites();
   const typeFiltered = filters.type !== 'all';
   // 8 px apart on touch screens: the buttons' 44 px tap areas (#5928) meet, not overlap.
   return (
@@ -51,7 +58,7 @@ export function MediaToolbar({
         label={typeFiltered ? `Filter: ${studioFilterLabel(filters.type)}` : 'Filter'}
         menuLabel="Anzeigen"
         value={filters.type}
-        options={STUDIO_FILTERS}
+        options={canSeeSites ? FILTERS_WITH_SITES : STUDIO_FILTERS}
         onChange={(value) => filters.setType(value as MediaTypeFilter)}
         active={typeFiltered}
         icon={

@@ -525,7 +525,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     friend: 'assistenz',
     platforms: BOTH,
     title: 'Kalender',
-    description: 'Deine Termine von heute und morgen',
+    description: 'Deine Termine von heute und morgen aus Grünerator, Google und Outlook',
   },
   {
     id: 'friends.assistenz.ordner',
@@ -618,7 +618,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     tab: 'erinnerungen',
     title: 'Von selbst merken',
     description:
-      'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen.',
+      'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Hat er etwas behalten, steht unter der Antwort „Gedächtnis aktualisiert“. Die Einträge findest du unten mit dem Filter „Automatisch“; dort kannst du sie ändern oder löschen.',
   },
   {
     id: 'modelle.standard',

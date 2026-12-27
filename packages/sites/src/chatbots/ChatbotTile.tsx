@@ -2,6 +2,8 @@ import { type ChatbotSummary, SITE_CHATBOT_PROBLEM_MESSAGES } from '@gruenerator
 import { FiCheck } from 'react-icons/fi';
 import { Link } from 'react-router-dom';
 
+import { FROM_OVERVIEW_STATE } from '../SitesContext';
+
 /** „grsites.de/bot/<slug>“ without the scheme, as it is read aloud and typed. */
 export function shortUrl(url: string | null): string | null {
   return url ? url.replace(/^https?:\/\//, '') : null;
@@ -31,6 +33,7 @@ export function ChatbotTile({ chatbot, href }: { chatbot: ChatbotSummary; href: 
   return (
     <Link
       to={href}
+      state={FROM_OVERVIEW_STATE}
       className="grid min-h-11 gap-xs rounded-2xl border border-grey-200 bg-background p-md no-underline transition-colors hover:bg-hover-alt focus-visible:ring-[3px] focus-visible:ring-ring focus-visible:outline-none dark:border-grey-700"
     >
       <span className="font-semibold text-foreground [overflow-wrap:anywhere]">{chatbot.name}</span>

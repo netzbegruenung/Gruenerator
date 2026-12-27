@@ -27,6 +27,7 @@ import { z } from 'zod';
 import { boardPreviewSchema } from './boards.js';
 import { canvasFormatIdSchema } from './sharepicVorlagen.js';
 import { storedContentOriginSchema } from './shares.js';
+import { siteListItemSchema } from './sites.js';
 
 export const contentKindSchema = z.enum(['doc', 'board', 'image', 'video', 'canvas']);
 export type ContentKind = z.infer<typeof contentKindSchema>;
@@ -198,6 +199,8 @@ export const mediathekFilterSchema = z.enum([
   'sheet',
   'pres',
   'board',
+  // Answered only with `sites=1`.
+  'site',
 ]);
 export type MediathekFilter = z.infer<typeof mediathekFilterSchema>;
 
@@ -243,6 +246,13 @@ export const mediathekOfficeItemSchema = officeItemSchema.extend({
   kind: z.literal('office'),
 });
 
+/** A website the user may open, as `/api/sites` lists it. Only with `sites=1`. */
+export const mediathekSiteItemSchema = siteListItemSchema.extend({
+  kind: z.literal('site'),
+  /** Origin of the published sites; null where none is configured. */
+  public_origin: z.string().nullable(),
+});
+
 /**
  * Everything the user has in the Mediathek: their media files (minus uploaded
  * videos, which are raw material of the Video Editor), their Reels, their
@@ -255,12 +265,14 @@ export const mediathekItemSchema = z.discriminatedUnion('kind', [
   canvasContentItemSchema,
   mediathekVideoProjectItemSchema,
   mediathekOfficeItemSchema,
+  mediathekSiteItemSchema,
 ]);
 
 export type MediathekItem = z.infer<typeof mediathekItemSchema>;
 export type MediathekMediaItem = z.infer<typeof mediathekMediaItemSchema>;
 export type MediathekVideoProjectItem = z.infer<typeof mediathekVideoProjectItemSchema>;
 export type MediathekOfficeItem = z.infer<typeof mediathekOfficeItemSchema>;
+export type MediathekSiteItem = z.infer<typeof mediathekSiteItemSchema>;
 
 export const mediathekQuerySchema = z.object({
   typ: mediathekFilterSchema.optional(),
@@ -276,6 +288,11 @@ export const mediathekQuerySchema = z.object({
    * `office` kind or matches for its filters.
    */
   office: z.enum(['1']).optional(),
+  /**
+   * `1`: the user's websites join the list. Opt-in like `office`: the app's
+   * shipped binaries would label the unknown kind „Videoprojekt“.
+   */
+  sites: z.enum(['1']).optional(),
 });
 
 export const mediathekResponseSchema = z.object({

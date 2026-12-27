@@ -6,7 +6,7 @@ import {
 } from '@gruenerator/shared/groups';
 import {
   PiBookOpen,
-  PiCalendarCheck,
+  PiCalendarDots,
   PiChatText,
   PiFile,
   PiFilePdf,
@@ -41,7 +41,7 @@ export const FEED_KIND_ICONS: Record<GroupFeedKind, IconType> = {
   document: PiFile,
   pdf: PiFilePdf,
   video: PiVideoCamera,
-  'schedule-poll': PiCalendarCheck,
+  'schedule-poll': PiCalendarDots,
 };
 
 /** Icon der Anzeige-Art: eine Folien-Präsentation trägt das Präsentations-, nicht das Sharepic-Icon. */

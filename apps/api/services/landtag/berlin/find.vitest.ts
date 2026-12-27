@@ -5,7 +5,7 @@ import { Deadline } from '../../../utils/deadline.js';
 import { findBerlin, MIN_VOLLTEXT_MS } from './find.js';
 import { type PardokLister, type PardokPage, type PardokParams } from './pardokLive.js';
 
-import type { PardokRecord } from '../../scrapers/implementations/LandtagBerlinScraper/pardokClient.js';
+import type { PardokRecord } from './pardokLive.js';
 
 const antrag = (nr: string, datum: string, urheber = 'Grüne'): PardokRecord => ({
   dokumentnummer: [{ main: nr }],

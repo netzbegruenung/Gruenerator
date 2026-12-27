@@ -47,7 +47,14 @@ const run = () =>
     friendId: 'assistenz',
     day: '2027-01-07',
     now: new Date('2027-01-07T06:30:00Z'),
-    profile: { firstName: 'Kim', locale: 'de-DE', enabled: true, hasConsent: true, roles: [] },
+    profile: {
+      firstName: 'Kim',
+      locale: 'de-DE',
+      enabled: true,
+      hasConsent: true,
+      roles: [],
+      mayUseMeetings: false,
+    },
     thread: { threadId: 't', slugSuffix: 's', threadTitle: 'Groala' },
   });
 
@@ -87,6 +94,18 @@ describe('composeAssistenz', () => {
       expect(outcome).toHaveProperty('content', expect.stringContaining('Geheim'));
     }
     expect(aiObject).toHaveBeenCalledTimes(1);
+  });
+
+  it('markiert den Chat nur, wenn Termine im Briefing stehen', async () => {
+    aiObject.mockRejectedValue(new Error('down'));
+    expect(await run()).not.toHaveProperty('privateContent');
+    collectBriefingInputs.mockResolvedValue(
+      inputs({ events: [{ title: 'Vorstand', day: '2027-01-07', clock: '18:00' }] })
+    );
+    expect(await run()).toMatchObject({
+      privateContent: true,
+      content: expect.stringContaining('Vorstand'),
+    });
   });
 
   it('schweigt ohne Fakten, ohne ein Modell zu fragen', async () => {

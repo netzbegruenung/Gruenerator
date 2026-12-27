@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     memory_enabled BOOLEAN DEFAULT TRUE,
     proactive_briefing_enabled BOOLEAN NOT NULL DEFAULT FALSE,
     scheduled_tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE,
-    memory_auto_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+    memory_auto_enabled BOOLEAN NOT NULL DEFAULT TRUE,
     panda_enabled BOOLEAN,
     feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off')),
     reduce_motion BOOLEAN NOT NULL DEFAULT FALSE,
@@ -123,7 +123,7 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS bundestag_api_enabled BOOLEAN DEFA
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_enabled BOOLEAN DEFAULT TRUE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS proactive_briefing_enabled BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS scheduled_tasks_enabled BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_auto_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS memory_auto_enabled BOOLEAN NOT NULL DEFAULT TRUE;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS panda_enabled BOOLEAN;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS feedback_button TEXT NOT NULL DEFAULT 'text' CHECK (feedback_button IN ('text', 'icon', 'off'));
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS reduce_motion BOOLEAN NOT NULL DEFAULT FALSE;
@@ -1225,6 +1225,8 @@ ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS cloud_file_refs JSONB;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS notebook_source_refs JSONB;
 -- @doc / saved-text / @link picks (refs only, re-read every turn)
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS mention_refs JSONB;
+-- Read calendar or meeting content once: tracing gets no content any more
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS holds_private_content BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS notebook_collection_id VARCHAR(255);
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS notebook_collection_ids JSONB;
 CREATE INDEX IF NOT EXISTS idx_chat_threads_type ON chat_threads(user_id, thread_type, updated_at DESC);
@@ -1917,3 +1919,99 @@ ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS created_via TEXT DE
     CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
     CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
+
+-- zz_20261230_calendar_subscriptions.sql
+CREATE TABLE IF NOT EXISTS calendar_subscriptions (
+    id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id           UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    name              TEXT NOT NULL,
+    kind              TEXT NOT NULL CHECK (kind IN ('link', 'file')),
+    content_encrypted TEXT NOT NULL,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_subscriptions_user ON calendar_subscriptions (user_id);
+
+-- zz_20261230b_calendar_feeds.sql
+CREATE TABLE IF NOT EXISTS calendar_feeds (
+    id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id         UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    group_id        UUID REFERENCES groups(id) ON DELETE CASCADE,
+    sources         TEXT[] NOT NULL CHECK (sources <@ ARRAY['recording', 'poll', 'card', 'event']),
+    token_hash      TEXT NOT NULL UNIQUE,
+    token_encrypted TEXT NOT NULL,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE NULLS NOT DISTINCT (user_id, group_id)
+);
+
+-- zz_20261231_calendar_events.sql
+CREATE TABLE IF NOT EXISTS calendars (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    name       TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    color      TEXT NOT NULL CHECK (color IN
+                   ('red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'pink')),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_calendars_user ON calendars (user_id);
+
+-- Ohne group_id und calendar_id liegt ein Termin in „Termine“. Mit Uhrzeit sind
+-- starts_at/ends_at gesetzt, ganztägig first_day/last_day (beide eingeschlossen).
+CREATE TABLE IF NOT EXISTS calendar_events (
+    id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    group_id    UUID REFERENCES groups(id) ON DELETE SET NULL,
+    calendar_id UUID REFERENCES calendars(id) ON DELETE SET NULL,
+    title       TEXT NOT NULL CHECK (char_length(title) BETWEEN 1 AND 200),
+    location    TEXT CHECK (char_length(location) <= 300),
+    description TEXT CHECK (char_length(description) <= 5000),
+    starts_at   TIMESTAMPTZ,
+    ends_at     TIMESTAMPTZ,
+    first_day   DATE,
+    last_day    DATE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at  TIMESTAMPTZ,
+    CONSTRAINT calendar_events_one_place CHECK (group_id IS NULL OR calendar_id IS NULL),
+    CONSTRAINT calendar_events_one_time CHECK (
+        (starts_at IS NOT NULL AND ends_at IS NOT NULL AND first_day IS NULL AND last_day IS NULL
+            AND ends_at >= starts_at)
+        OR (starts_at IS NULL AND ends_at IS NULL AND first_day IS NOT NULL AND last_day IS NOT NULL
+            AND last_day >= first_day))
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_events_user
+    ON calendar_events (user_id, starts_at, first_day) WHERE deleted_at IS NULL;
+CREATE INDEX IF NOT EXISTS idx_calendar_events_group
+    ON calendar_events (group_id, starts_at, first_day)
+    WHERE deleted_at IS NULL AND group_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_calendar_events_calendar
+    ON calendar_events (calendar_id) WHERE calendar_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_calendar_events_trashed
+    ON calendar_events (deleted_at) WHERE deleted_at IS NOT NULL;
+
+-- zz_20270101_calendar_event_reminders.sql
+CREATE TABLE IF NOT EXISTS calendar_event_reminders (
+    event_id  UUID NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+    user_id   UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    lead      TEXT NOT NULL CHECK (lead IN ('10m', '30m', '1h', '1d')),
+    -- Was beim Einstellen schon verstrichen war, wird nicht nachgeholt.
+    set_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Der Beginn, an den schon erinnert wurde. Ein verschobener Termin hat einen anderen.
+    sent_for  TIMESTAMPTZ,
+    PRIMARY KEY (event_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_event_reminders_user
+    ON calendar_event_reminders (user_id);
+
+-- Je Termin und Projekt höchstens eine. `known` ist der Stand, den die Mitglieder zuletzt
+-- kannten, NULL für keinen; verglichen wird erst beim Verschicken.
+CREATE TABLE IF NOT EXISTS calendar_event_notices (
+    event_id  UUID NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+    group_id  UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    actor_id  UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    known     JSONB,
+    due_at    TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (event_id, group_id)
+);

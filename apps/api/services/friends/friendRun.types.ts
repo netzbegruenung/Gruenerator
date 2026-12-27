@@ -21,6 +21,8 @@ export interface FriendPost {
   content: string;
   refs: string[];
   seen: string[];
+  /** Die Nachricht nennt private Inhalte; der Chat wird vor dem Speichern markiert. */
+  privateContent?: boolean;
   /** Letzte Nachricht, die der Friend beim Bauen kannte. */
   expectedLast: string | null;
   traits: Pick<Finish, 'kind' | 'topic' | 'landesverband' | 'locale' | 'sharepicVariantId'>;

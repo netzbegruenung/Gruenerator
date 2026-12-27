@@ -9,7 +9,6 @@ import {
   makeLandtagTool,
   makeNationalratTool,
   landtagDeadlineMs,
-  NOTEBOOK_GRACE_MS,
 } from './landtagTool.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -221,11 +220,11 @@ describe('makeLandtagTool', () => {
   it('fragt bei gemischter Art die Liste ohne Protokolle und sagt es', async () => {
     findLandtag.mockResolvedValue({ candidates: [candidate], gesamt: 1, notes: [] });
     const out = (await exec(make(), {
-      parlament: 'berlin',
+      parlament: 'nrw',
       typ: ['Antrag', 'Plenarprotokoll'],
     })) as { hinweise?: string[] };
     expect(findLandtag).toHaveBeenCalledWith(
-      'berlin',
+      'nrw',
       '',
       expect.objectContaining({ typ: ['Antrag'] }),
       expect.any(Deadline)
@@ -351,8 +350,17 @@ describe('makeLandtagTool', () => {
     expect(out).not.toHaveProperty('uiCard');
   });
 
-  describe('Textstellen aus dem Notebook (Berlin)', () => {
-    const frage = 'Was hat der Senat zu Kiezblocks geantwortet?';
+  it('sucht für Berlin nur in der Live-Liste, ohne Notebook', async () => {
+    findLandtag.mockResolvedValue({ candidates: [candidate], gesamt: 1, notes: [] });
+    await exec(make('de-DE', 'Was hat der Senat zu Kiezblocks geantwortet?'), {
+      parlament: 'berlin',
+      query: 'Kiezblock',
+    });
+    expect(directSearch).not.toHaveBeenCalled();
+  });
+
+  describe('Textstellen aus dem Notebook (NRW)', () => {
+    const frage = 'Was gibt es Neues zu Kiezblocks?';
 
     it('sucht mit der ganzen Frage und legt die Textstelle zum selben PDF als Auszug an den Eintrag', async () => {
       findLandtag.mockResolvedValue({ candidates: [candidate], gesamt: 1, notes: [] });
@@ -367,48 +375,20 @@ describe('makeLandtagTool', () => {
         ])
       );
       const out = (await exec(make('de-DE', frage), {
-        parlament: 'berlin',
+        parlament: 'nrw',
         query: 'Kiezblock',
       })) as { resultCount: number; sources: string; hinweis: string };
-      // „geantwortet" setzt die Art Antwort; das Notebook führt sie als `drucksache`.
       expect(directSearch).toHaveBeenCalledWith({
         query: frage,
-        collection: 'landtag-berlin',
+        collection: 'landtag-nrw',
         limit: 4,
         searchMode: 'vector',
-        filters: { content_type: ['drucksache'] },
       });
       // Ein Eintrag mit Auszug plus eine eigene Textstelle — kein zweiter Eintrag fürs selbe PDF.
       expect(out.resultCount).toBe(2);
       expect(out.sources).toContain('Auszug: Der Senat prüft');
       expect(out.sources).toContain('Kiezblocks im Ausschuss');
       expect(out.hinweis).toMatch(/Auszug/);
-    });
-
-    it('lässt ein hängendes Notebook die fertige Live-Liste nur kurz aufhalten (#5559)', async () => {
-      vi.useFakeTimers();
-      try {
-        // Die Liste liegt nach 1 s vor, das Notebook hängt.
-        findLandtag.mockImplementation(
-          () =>
-            new Promise((resolve) =>
-              setTimeout(() => resolve({ candidates: [candidate], gesamt: 1, notes: [] }), 1_000)
-            )
-        );
-        directSearch.mockReturnValue(new Promise(() => {}));
-        let fertig = false;
-        const pending = exec(make('de-DE', frage), { parlament: 'berlin', query: 'Kiezblock' });
-        void pending.then(() => (fertig = true));
-        await vi.advanceTimersByTimeAsync(1_000 + NOTEBOOK_GRACE_MS - 1);
-        expect(fertig).toBe(false);
-        await vi.advanceTimersByTimeAsync(2);
-        const out = (await pending) as { resultCount: number; error?: string };
-        expect(out.error).toBeUndefined();
-        expect(out.resultCount).toBe(1);
-        expect(1_000 + NOTEBOOK_GRACE_MS).toBeLessThan(landtagDeadlineMs('landtag'));
-      } finally {
-        vi.useRealTimers();
-      }
     });
 
     it('wartet auf das Notebook die Restzeit ab, wenn die Live-Seite ausfällt', async () => {
@@ -429,7 +409,7 @@ describe('makeLandtagTool', () => {
               )
             )
         );
-        const pending = exec(make('de-DE', frage), { parlament: 'berlin' });
+        const pending = exec(make('de-DE', frage), { parlament: 'nrw' });
         await vi.advanceTimersByTimeAsync(20_001);
         const out = (await pending) as { resultCount: number; error?: string };
         expect(out.error).toBeUndefined();
@@ -444,7 +424,7 @@ describe('makeLandtagTool', () => {
       directSearch.mockResolvedValue(
         notebook([{ source: 'Kiezblocks retten', url: candidate.pdfUrl, excerpt: 'Text' }])
       );
-      const out = (await exec(make('de-DE', frage), { parlament: 'berlin' })) as {
+      const out = (await exec(make('de-DE', frage), { parlament: 'nrw' })) as {
         resultCount: number;
         hinweise: string[];
         error?: string;
@@ -457,11 +437,11 @@ describe('makeLandtagTool', () => {
     it('lässt das Notebook weg, sobald ein Filter gilt, den es nicht einhalten kann', async () => {
       findLandtag.mockResolvedValue({ candidates: [candidate], gesamt: 1, notes: [] });
       for (const text of ['Anfragen der Grünen zu Kiezblocks', 'Anfragen zu Kiezblocks 2026']) {
-        await exec(make('de-DE', text), { parlament: 'berlin', query: 'Kiezblock' });
+        await exec(make('de-DE', text), { parlament: 'nrw', query: 'Kiezblock' });
       }
       // Anträge führt das Notebook gar nicht.
       await exec(make('de-DE', frage), {
-        parlament: 'berlin',
+        parlament: 'nrw',
         query: 'Kiezblock',
         typ: ['Antrag'],
       });
@@ -472,7 +452,7 @@ describe('makeLandtagTool', () => {
       findLandtag.mockResolvedValue({ candidates: [candidate], gesamt: 1, notes: [] });
       directSearch.mockRejectedValue(new Error('Qdrant 503'));
       const out = (await exec(make('de-DE', frage), {
-        parlament: 'berlin',
+        parlament: 'nrw',
         query: 'Kiezblock',
       })) as {
         resultCount: number;

@@ -11,7 +11,6 @@ vi.mock('../../sharedMediaService.js', () => ({
 }));
 
 import {
-  cancelVideoAiProject,
   renameVideoAiProject,
   requeueVideoAiProject,
   toProjectDto,
@@ -22,13 +21,6 @@ const ID = '3f1c2a9e-8f5b-4a3e-9d2a-1b2c3d4e5f60';
 
 beforeEach(() => {
   query.mockClear();
-});
-
-describe('cancelVideoAiProject', () => {
-  it('keeps the claim, so a retry can tell that a step is still running', async () => {
-    await cancelVideoAiProject(ID, 'user');
-    expect(query.mock.calls[0][0]).not.toContain('claim_at = NULL');
-  });
 });
 
 describe('requeueVideoAiProject', () => {
@@ -124,5 +116,35 @@ describe('toProjectDto omitted sentences', () => {
       },
     ]);
     expect(dto.rationale).toBe('Ein anderer Satz trägt die Aussage.');
+  });
+});
+
+describe('retryPointless', () => {
+  const pointless = (words: { word: string; start: number; end: number }[], clips = ['c1']) =>
+    toProjectDto({
+      id: ID,
+      user_id: 'user',
+      slug_suffix: 'abc123',
+      title: 'x',
+      locale: 'de-DE',
+      status: 'failed',
+      error: 'x',
+      brief: { title: 'x', format: '9:16', style: 'talking-head-ruhig' },
+      inputs: ['c1', 'c2'].map((id) => ({ id, mediaId: ID, role: 'footage', title: id })),
+      warnings: [],
+      analysis: { assets: [], clips: clips.map((clipId) => ({ clipId, words, cells: [] })) },
+      versions: [],
+      current_version: null,
+      handed_off_at: null,
+      highlights: null,
+      parent_project_id: null,
+      themes: null,
+      created_at: new Date(0),
+    } as unknown as ProjectRow).retryPointless;
+
+  it('is true only once every clip was heard and nobody speaks', () => {
+    expect(pointless([], ['c1', 'c2'])).toBe(true);
+    expect(pointless([], ['c1'])).toBe(false);
+    expect(pointless([{ word: 'Ja', start: 0, end: 1 }], ['c1', 'c2'])).toBe(false);
   });
 });

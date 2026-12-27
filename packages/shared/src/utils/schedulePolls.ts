@@ -4,6 +4,8 @@
  */
 import { type SchedulePollSlot } from '@gruenerator/contracts';
 
+import { escapeIcsText, icsFile, icsInstant } from './ics.js';
+
 type Locale = 'de-DE' | 'de-AT';
 
 /** „Dienstag, 12. Januar“ („Jänner“ for de-AT), with the year once it is another one. */
@@ -12,13 +14,17 @@ export function formatPollDay(
   locale: Locale = 'de-DE',
   weekday: 'long' | 'short' = 'long'
 ): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: 'UTC',
-    weekday,
+  const at = new Date(`${day}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(at);
+  // Joined by hand: iOS writes „So. 27. Dezember“, but with a year „Fr., 8. Januar 2027“.
+  const name = part({ weekday });
+  const date = part({
     day: 'numeric',
     month: 'long',
     ...(day.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }),
-  }).format(new Date(`${day}T00:00:00Z`));
+  });
+  return `${weekday === 'short' ? `${name.replace('.', '')}.` : name}, ${date}`;
 }
 
 /** „Dienstag, 12. Januar, 18:00–20:00 Uhr“; without a start time „…, ganztägig“. */
@@ -115,26 +121,6 @@ const TIME_ZONE = [
   'END:VTIMEZONE',
 ];
 
-const escapeText = (text: string) =>
-  text.replace(/[\\;,]/g, (char) => `\\${char}`).replace(/\r\n|\r|\n/g, '\\n');
-
-/** RFC 5545: at most 75 bytes a line, continued with a space, never inside a character. */
-function fold(line: string): string {
-  const encoder = new TextEncoder();
-  let out = '';
-  let bytes = 0;
-  for (const char of line) {
-    const size = encoder.encode(char).length;
-    if (bytes + size > 75) {
-      out += '\r\n ';
-      bytes = 1;
-    }
-    out += char;
-    bytes += size;
-  }
-  return out;
-}
-
 /** `20270112T180000`, `hours` later. */
 function stamp(day: string, time: string, hours = 0): string {
   const at = new Date(`${day}T${time}:00Z`);
@@ -163,20 +149,15 @@ export function pollSlotToIcs(
         `DTSTART;VALUE=DATE:${stamp(day, '00:00').slice(0, 8)}`,
         `DTEND;VALUE=DATE:${stamp(day, '00:00', 24).slice(0, 8)}`,
       ];
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//Gruenerator//DE',
+  return icsFile([
     ...TIME_ZONE,
     'BEGIN:VEVENT',
     `UID:${event.uid}@gruenerator`,
-    `DTSTAMP:${now.toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`,
+    `DTSTAMP:${icsInstant(now)}`,
     ...when,
-    `SUMMARY:${escapeText(event.title)}`,
-    ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
+    `SUMMARY:${escapeIcsText(event.title)}`,
+    ...(event.location ? [`LOCATION:${escapeIcsText(event.location)}`] : []),
     `URL:${event.url}`,
     'END:VEVENT',
-    'END:VCALENDAR',
-  ];
-  return `${lines.map(fold).join('\r\n')}\r\n`;
+  ]);
 }

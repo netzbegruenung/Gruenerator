@@ -95,6 +95,7 @@ export {
   type ModelAnimalId,
 } from './lib/modelAnimals';
 export {
+  REASONING_LEVELS,
   reasoningForModel,
   type ReasoningLevel,
   type SavedModelSettings,
@@ -202,6 +203,7 @@ export {
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
 export { requestSavedThreadReload } from './runtime/savedThreadReload';
+export { markMemoryUpdated } from './stores/memoryUpdateStore';
 export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
 export { buildThreadPath } from './lib/threadPath';
@@ -504,6 +506,8 @@ export { mapRawCitationsToChat, resolveCitations } from './lib/citationUtils';
 // SSE Parsing
 export { parseSSELine, type SSECurrentEvent, type SSEParseResult } from './lib/sseParser';
 
+export { PRIVATE_CONTENT_SHARE_NOTICE } from './lib/shareThreadNotice';
+
 // URL Utilities
 export { domainHue, domainInitial, extractDomain, getHostname } from './lib/urlUtils';
 
@@ -764,7 +768,7 @@ export { ModalThread, type ModalThreadProps } from './components/gruen-o-mat/Mod
 export { ChatIcon } from './components/icons/ChatIcon';
 export { default as GrueneratorHomeIconLoading } from './components/icons/GrueneratorHomeIconLoading';
 
-// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerActionSheet
+// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerPlusMenu
 export {
   quickSkillMentionables,
   functionMentionables,

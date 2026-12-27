@@ -45,9 +45,10 @@ const WORKPLACE_TOOL_ITEMS: FavouriteItemConfig[] = gridFavouriteItems();
 const MENU_TOOL_ITEMS: FavouriteItemConfig[] = menuFavouriteItems();
 
 // Pages that are neither a favourite tool nor a tile: the Briefing and the
-// admin area (both rows of the „Mehr“ menu), plus the Grüneratoren overview,
-// which left that menu but may still be pinned. A starred row must resolve here.
+// admin area (both rows of the „Mehr“ menu), plus the Grüneratoren overview and
+// Sites, which left that menu but may still be pinned. A starred row must resolve here.
 const grueneratoren = toolLink('agents');
+const sites = toolLink('sites');
 const MORE_ONLY_ITEMS: FavouriteItemConfig[] = [
   {
     id: grueneratoren.id,
@@ -55,6 +56,7 @@ const MORE_ONLY_ITEMS: FavouriteItemConfig[] = [
     path: grueneratoren.path ?? '/grueneratoren',
     icon: grueneratoren.icon,
   },
+  { id: sites.id, title: sites.title, path: sites.path ?? '/sites', icon: sites.icon },
   { id: 'briefing', title: 'Briefing', path: '/briefing', icon: PiNewspaper },
   { id: 'admin', title: 'Admin', path: '/admin', icon: PiWrench },
 ];
@@ -73,12 +75,12 @@ const FAVOURITE_ITEMS_MAP = new Map(
 
 /**
  * The sidebar's „Mehr“ menu: the Workplace, the organising tiles (Projekte,
- * Marktplatz, Sites), the Briefing and, for instance admins, the admin area.
+ * Marktplatz), the Briefing and, for instance admins, the admin area.
  * Notebooks and the Grüneratoren overview are reached through the Marktplatz.
  * Starring a row puts it into the rail, exactly like the star on a tile — it is
  * the same favourites list.
  */
-const MORE_MENU_IDS = ['canvas', 'projekte', 'marktplatz', 'briefing', 'sites', 'admin'] as const;
+const MORE_MENU_IDS = ['canvas', 'projekte', 'marktplatz', 'briefing', 'admin'] as const;
 
 // A pin made before an instance hid its tool (e.g. bgst hiding Vorlagen/Reels
 // after a user already starred it) must stop resolving too — "hidden" means
@@ -98,11 +100,11 @@ export const getFavouriteItemsById = (
 };
 
 export const getMoreMenuItems = (
-  { canSeeSites, isAdmin }: { canSeeSites: boolean; isAdmin: boolean },
+  { isAdmin }: { isAdmin: boolean },
   instance: InstanceId = CURRENT_INSTANCE
 ): FavouriteItemConfig[] =>
   getFavouriteItemsById(
-    MORE_MENU_IDS.filter((id) => (id !== 'sites' || canSeeSites) && (id !== 'admin' || isAdmin)),
+    MORE_MENU_IDS.filter((id) => id !== 'admin' || isAdmin),
     instance
   );
 

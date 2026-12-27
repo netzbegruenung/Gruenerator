@@ -29,6 +29,19 @@ interface OverviewListProps<T> {
   emptyText: string;
 }
 
+/** Reload on the way back and on a pull, for the lists of this screen. */
+export function useReload(refetch: () => Promise<unknown>) {
+  // An entry changes in the web viewer, which tells this screen nothing.
+  useFocusEffect(useCallback(() => void refetch(), [refetch]));
+  // Only for a pull: tied to every refetch, the spinner would push the list down on return.
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = () => {
+    setRefreshing(true);
+    void refetch().finally(() => setRefreshing(false));
+  };
+  return { refreshing, handleRefresh };
+}
+
 /** One tab of the Meetings screen: loading, error, empty and pull to refresh. */
 export function OverviewList<T extends { id: string }>({
   items,
@@ -42,14 +55,7 @@ export function OverviewList<T extends { id: string }>({
   emptyText,
 }: OverviewListProps<T>) {
   const theme = useTheme();
-  // An entry changes in the web viewer, which tells this screen nothing.
-  useFocusEffect(useCallback(() => void refetch(), [refetch]));
-  // Only for a pull: tied to every refetch, the spinner would push the list down on return.
-  const [refreshing, setRefreshing] = useState(false);
-  const handleRefresh = () => {
-    setRefreshing(true);
-    void refetch().finally(() => setRefreshing(false));
-  };
+  const { refreshing, handleRefresh } = useReload(refetch);
 
   return (
     <FlatList
@@ -58,7 +64,7 @@ export function OverviewList<T extends { id: string }>({
       renderItem={({ item }) => row(item)}
       // iOS lays the header with its search over the page.
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={overviewStyles.content}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       onRefresh={handleRefresh}
@@ -66,15 +72,15 @@ export function OverviewList<T extends { id: string }>({
       ItemSeparatorComponent={Separator}
       ListHeaderComponent={
         <>
-          <View style={styles.header}>{header}</View>
+          <View style={overviewStyles.header}>{header}</View>
           {pending}
         </>
       }
       ListEmptyComponent={
         isPending ? (
-          <ActivityIndicator accessibilityLabel={loadingLabel} style={styles.loading} />
+          <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
         ) : (
-          <Text style={[styles.message, { color: theme.textSecondary }]}>
+          <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
             {items ? emptyText : errorText}
           </Text>
         )
@@ -85,7 +91,7 @@ export function OverviewList<T extends { id: string }>({
 
 export function Separator() {
   const theme = useTheme();
-  return <View style={[styles.separator, { backgroundColor: theme.border }]} />;
+  return <View style={[overviewStyles.separator, { backgroundColor: theme.border }]} />;
 }
 
 /** Red that reads as text on the page, in both modes. */
@@ -98,6 +104,8 @@ export function OverviewRow({
   onPress,
   hint,
   icon,
+  accessibilityLabel,
+  marker,
   children,
 }: {
   title: string;
@@ -106,26 +114,44 @@ export function OverviewRow({
   hint?: string;
   /** In place of the chevron: something is wrong with this entry. */
   icon?: 'alert-circle-outline';
+  /** Read out in place of the lines, as one. */
+  accessibilityLabel?: string;
+  /** A colour beside the entry, which says nothing by itself. */
+  marker?: string;
   children: ReactNode;
 }) {
   const theme = useTheme();
   const errorColor = useErrorColor();
+  const bar = marker ? <View style={[overviewStyles.marker, { backgroundColor: marker }]} /> : null;
   const text = (
-    <View style={styles.text}>
+    <View style={overviewStyles.text}>
       <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
         {title}
       </Text>
       {children}
     </View>
   );
-  if (!onPress) return <View style={styles.row}>{text}</View>;
+  if (!onPress) {
+    return (
+      <View
+        style={overviewStyles.row}
+        accessible={accessibilityLabel !== undefined}
+        accessibilityLabel={accessibilityLabel}
+      >
+        {bar}
+        {text}
+      </View>
+    );
+  }
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityHint={hint}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [overviewStyles.row, pressed && overviewStyles.pressed]}
     >
+      {bar}
       {text}
       <Ionicons
         name={icon ?? 'chevron-forward'}
@@ -145,7 +171,7 @@ export function OverviewLine({ children, lines }: { children: ReactNode; lines?:
   );
 }
 
-const styles = StyleSheet.create({
+export const overviewStyles = StyleSheet.create({
   content: {
     width: '100%',
     maxWidth: CONTENT_MAX_WIDTH,
@@ -163,6 +189,7 @@ const styles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: 2 },
+  marker: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   separator: { height: StyleSheet.hairlineWidth },
   loading: { paddingTop: spacing.large },
   message: { ...typography.body, textAlign: 'center', paddingTop: spacing.large },

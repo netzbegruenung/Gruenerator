@@ -1,3 +1,4 @@
+import { isApiErrorWithStatus } from '@gruenerator/shared/api';
 import {
   austauschItems,
   buildGroupInviteUrl,
@@ -18,12 +19,15 @@ import {
 } from 'react-native-keyboard-controller';
 
 import { SkeletonRows } from '../../../../components/common';
+import { CalendarList } from '../../../../components/meetings/CalendarList';
+import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { MembersArea } from '../../../../components/projekte/areas/MembersArea';
 import { AustauschFeed } from '../../../../components/projekte/AustauschFeed';
 import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
 import { notebookItems } from '../../../../components/projekte/knowledgeMenu';
+import { LinkedProject, ProjectUnavailable } from '../../../../components/projekte/LinkedProject';
 import {
   isProjectArea,
   PROJECT_AREA_TITLES,
@@ -61,7 +65,15 @@ export default function ProjektBereichScreen() {
   if (!isProjectArea(bereich)) {
     return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
   }
-  return <AreaScreen id={id} area={bereich} />;
+  return (
+    <LinkedProject
+      link={id}
+      title={PROJECT_AREA_TITLES[bereich]}
+      skeleton={<SkeletonRows count={4} leading={44} />}
+    >
+      {(projectId) => <AreaScreen id={projectId} area={bereich} />}
+    </LinkedProject>
+  );
 }
 
 function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
@@ -70,6 +82,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
   const surface = useProjectSurface();
   const project = useProjectPage(id);
   const { group } = project;
+  const hasCalendar = useHasProjectCalendar(project.isSystem);
   const refresh = usePullToRefresh(() =>
     Promise.all([project.feed.refetch(), project.membersQuery.refetch()])
   );
@@ -181,6 +194,27 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
         return null;
     }
   })();
+
+  // A list of its own, outside the scroll view; a link can name it where there is none.
+  if (area === 'kalender') {
+    if (group && !hasCalendar) {
+      return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
+    }
+    const { isError, error, refetch } = project.details;
+    // The server answers 403 to anyone who is not a member, also for a project that is gone.
+    const isMissing = isApiErrorWithStatus(error, 403) || isApiErrorWithStatus(error, 404);
+    return (
+      <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
+        {group ? (
+          <CalendarList groupId={id} />
+        ) : isError ? (
+          <ProjectUnavailable onRetry={isMissing ? null : () => void refetch()} />
+        ) : (
+          <SkeletonRows count={4} leading={44} />
+        )}
+      </ProjectScreen>
+    );
+  }
 
   const body = ((): ReactNode => {
     if (!group || project.isPending) return <SkeletonRows count={4} leading={44} />;

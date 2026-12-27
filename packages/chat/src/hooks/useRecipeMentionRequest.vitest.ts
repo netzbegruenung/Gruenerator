@@ -22,6 +22,11 @@ describe('resolveRecipeLink', () => {
     expect(m?.mention).toBe('presse');
   });
 
+  it('resolves a tool mention', () => {
+    const m = resolveRecipeLink({ mention: 'abgeordnetenhaus', recipeId: null }, null);
+    expect(m).toMatchObject({ type: 'tool', mention: 'abgeordnetenhaus' });
+  });
+
   it('returns null for an unknown system mention', () => {
     expect(resolveRecipeLink({ mention: 'gibt-es-nicht', recipeId: null }, null)).toBeNull();
   });

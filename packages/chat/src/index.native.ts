@@ -231,6 +231,7 @@ export {
   type ModelAnimalId,
 } from './lib/modelAnimals';
 export {
+  REASONING_LEVELS,
   reasoningForModel,
   type ReasoningLevel,
   type SavedModelSettings,
@@ -295,6 +296,7 @@ export { useUserLandesverbaende, type UserLandesverbaende } from './hooks/useUse
 // Group-level thread sharing. RN-safe: react-query plus `notify`, which the app
 // routes to its own NoticeToast via `ChatConfig.notify`.
 export { useThreadSharing } from './hooks/useThreadSharing';
+export { PRIVATE_CONTENT_SHARE_NOTICE } from './lib/shareThreadNotice';
 
 // Data sources for the typed-mention pickers (Nextcloud share links, connected
 // accounts). RN-safe: react-query over the configured chat fetch.
@@ -637,7 +639,7 @@ export {
   type FileSummary,
 } from './lib/fileUtils';
 
-// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerActionSheet
+// Composer plus-menu assembly — shared by web's PlusMenu and mobile's ComposerPlusMenu
 export {
   quickSkillMentionables,
   functionMentionables,

@@ -21,8 +21,8 @@ import { landtagDocTitle } from '../../../services/landtag/docTitle.js';
 import { findLandtag, LANDTAGE, landtageFor } from '../../../services/landtag/index.js';
 import { FRAKTION_LABEL, type LandtagMeta } from '../../../services/landtag/registry.js';
 import { detectLandtagFromWording } from '../../../services/landtag/wording.js';
-import { createLogger } from '../../../utils/logger.js';
 import { ANSWER_MARGIN_MS, Deadline } from '../../../utils/deadline.js';
+import { createLogger } from '../../../utils/logger.js';
 import { TimeoutError, withTimeout } from '../../../utils/withTimeout.js';
 import { type SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from '../services/agenticLoop/types.js';
@@ -139,25 +139,17 @@ async function runProtokollSuche(
   };
 }
 
-/** So viele Textstellen aus dem Parlaments-Notebook kommen zur Live-Liste dazu. */
+/** So viele Textstellen aus dem Parlaments-Notebook kommen zur Liste dazu. */
 const NOTEBOOK_PASSAGES = 4;
 /**
  * Nur die dichte Suche: die serverseitige Hybridsuche brauchte auf
- * `landtag_berlin_documents` 10–12 s (lokal gegen Prod gemessen, 04.11.2026), die
+ * den Parlaments-Sammlungen 10–12 s (lokal gegen Prod gemessen, 04.11.2026), die
  * dichte allein 0,2–3,8 s — und an ihr wurde das Ranking geprüft (6 von 8 Zielen
- * auf Rang 1). Die Live-Liste deckt den wörtlichen Teil ohnehin ab.
+ * auf Rang 1). Die Liste deckt den wörtlichen Teil ohnehin ab.
  */
 const NOTEBOOK_SEARCH_MODE = 'vector';
 
 /** Die Frist eines Aufrufs: Werkzeugfrist des Loops (`landtag` hat einen Eintrag, `nationalrat` die Standardfrist) minus Rand. */
-/**
- * Wie lange die Notebook-Textstellen nach der fertigen Live-Liste noch warten dürfen, wo das
- * Notebook nur Zugabe ist (`liveApi`): die Liste lag live nach ~1 s vor, das hängende Notebook
- * trieb den Aufruf von 29 s auf 57 s (09.11.2026). Ohne Live-Liste, oder wo das Notebook die
- * Quelle ist (NRW, Protokolle), behält es die ganze Restzeit der Frist.
- */
-export const NOTEBOOK_GRACE_MS = 3_000;
-
 export function landtagDeadlineMs(tool: 'landtag' | 'nationalrat'): number {
   const budget = TOOL_TIMEOUT_OVERRIDES_MS[tool] ?? DEFAULT_LOOP_BUDGET.perCallTimeoutMs;
   return budget - ANSWER_MARGIN_MS;
@@ -309,34 +301,10 @@ async function runParlamentSucheMitFrist(
     }
   })();
   // Die ganze Frage, nicht die Stichwörter: das Notebook sucht semantisch.
-  const passagesPromise = notebookPassages(
-    meta.notebook,
-    userText || (query ?? ''),
-    filters,
-    deadline
-  );
-  const found = await foundPromise;
-  let passages: NotebookPassage[];
-  if (found && meta.liveApi) {
-    // Die Liste steht: die Textstellen sind eine Zugabe und warten nur kurz.
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    passages = await Promise.race([
-      passagesPromise,
-      new Promise<NotebookPassage[]>((resolve) => {
-        timer = setTimeout(
-          () => {
-            log.warn(
-              `[landtag] ${parlament}: Notebook nach ${NOTEBOOK_GRACE_MS} ms ohne Textstellen`
-            );
-            resolve([]);
-          },
-          Math.min(NOTEBOOK_GRACE_MS, deadline.remainingMs())
-        );
-      }),
-    ]).finally(() => clearTimeout(timer));
-  } else {
-    passages = await passagesPromise;
-  }
+  const [found, passages] = await Promise.all([
+    foundPromise,
+    notebookPassages(meta.notebook, userText || (query ?? ''), filters, deadline),
+  ]);
   if (!found && passages.length === 0) {
     return {
       resultCount: 0,

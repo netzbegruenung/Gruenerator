@@ -5,6 +5,7 @@ import { Check } from 'lucide-react';
 import { type RefObject } from 'react';
 
 import { ClipStill } from './ClipStill';
+import { SkippedClips } from './SkippedClips';
 
 const PHASE: Partial<Record<VideoAiStatus, number>> = { analyzing: 0, cutting: 1, designing: 2 };
 const MAX_CARDS = 5;
@@ -114,14 +115,7 @@ export function ProgressScreen({
         <p className="text-[17px] text-muted-foreground">
           Du kannst die Seite schließen, wir melden uns.
         </p>
-        {skipped.map(({ clipId, reason }) => (
-          <p key={clipId} className="rounded-[18px] bg-hover-alt px-5 py-[18px] text-[17px]">
-            <strong className="break-words">
-              {project.inputs.find((i) => i.id === clipId)?.title ?? 'Eine Datei'}
-            </strong>{' '}
-            ist nicht dabei. {reason} Der Schnitt läuft weiter.
-          </p>
-        ))}
+        <SkippedClips project={project} note="Der Schnitt läuft weiter." />
       </section>
     </div>
   );

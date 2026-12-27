@@ -7,14 +7,11 @@ import {
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { failure } from '../useMeetings';
+import { failure, SILENT } from '../useMeetings';
 
 /** Also the key `invalidateAfterTrashChange` uses. */
 const POLLS_KEY = ['schedule-polls'] as const;
 const pollKey = (token: string) => [...POLLS_KEY, 'one', token] as const;
-
-/** Whoever calls these says what went wrong; App.tsx would say it a second time. */
-const SILENT = { silent: true };
 
 export function usePolls(enabled: boolean) {
   return useQuery({
@@ -39,6 +36,23 @@ export function usePoll(token: string) {
       return res.body;
     },
     retry: (count, error) => !(error instanceof ApiError && error.status < 500) && count < 2,
+  });
+}
+
+/** How the dates fit the own calendars. It only hints, so a failure is not retried. */
+export function useCalendarMatch(token: string, enabled: boolean) {
+  return useQuery({
+    enabled,
+    queryKey: [...POLLS_KEY, 'match', token],
+    meta: SILENT,
+    // Every read asks Google and Outlook.
+    staleTime: 60_000,
+    retry: false,
+    queryFn: async () => {
+      const res = await getContractsClient().schedulePolls.match({ params: { token } });
+      if (res.status !== 200) throw failure(res);
+      return res.body;
+    },
   });
 }
 

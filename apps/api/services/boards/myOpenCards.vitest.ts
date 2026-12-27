@@ -189,4 +189,22 @@ describe('listMyOpenCards', () => {
       'geteilt/Karte 3',
     ]);
   });
+
+  it('reports left-out boards only to a caller that sets maxBoards', async () => {
+    const onBoardError = vi.fn();
+    listUserBoards.mockImplementation((_user: string, limit: number) =>
+      Promise.resolve(Array.from({ length: limit }, (_, i) => ({ id: `b${i}` })))
+    );
+    loadBoardState.mockImplementation(() => Promise.resolve(null));
+
+    await listMyOpenCards(ME, { onBoardError });
+    expect(onBoardError).not.toHaveBeenCalled();
+    expect(loadBoardState).toHaveBeenCalledTimes(12);
+
+    loadBoardState.mockClear();
+    await listMyOpenCards(ME, { onBoardError, maxBoards: 20 });
+    expect(listUserBoards).toHaveBeenLastCalledWith(ME, 21);
+    expect(onBoardError).toHaveBeenCalledOnce();
+    expect(loadBoardState).toHaveBeenCalledTimes(20);
+  });
 });

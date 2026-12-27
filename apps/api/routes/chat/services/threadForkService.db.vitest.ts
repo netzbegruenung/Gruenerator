@@ -231,10 +231,12 @@ describe.skipIf(!url)('threadForkService gegen Postgres', () => {
       kept_at: keptAt,
       share_mode: 'authenticated',
       compaction_summary: 'x',
+      holds_private_content: true,
     });
     expect(
       await one(
-        `SELECT custom_system_prompt, kept_at, share_mode, compaction_summary, created_via
+        `SELECT custom_system_prompt, kept_at, share_mode, compaction_summary, created_via,
+                holds_private_content
            FROM chat_threads WHERE id = $1`,
         [(await fork(id))!.id]
       )
@@ -244,6 +246,7 @@ describe.skipIf(!url)('threadForkService gegen Postgres', () => {
       share_mode: 'private',
       compaction_summary: null,
       created_via: 'copy',
+      holds_private_content: true,
     });
   });
 

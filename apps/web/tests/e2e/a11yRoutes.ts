@@ -195,6 +195,19 @@ export const GEMESSEN: GemesseneRoute[] = [
   },
   { muster: '/parteitage', url: '/parteitage', admin: true },
   { muster: '/meetings', url: '/meetings', inhalt: 'Prüf-Meeting', admin: true },
+  { muster: '/meetings/kalender', url: '/meetings/kalender', inhalt: 'Prüf-Termin', admin: true },
+  {
+    muster: '/meetings/kalender/mein',
+    url: '/meetings/kalender/mein',
+    inhalt: 'Prüf-Termin',
+    admin: true,
+  },
+  {
+    muster: '/meetings/kalender/:projekt',
+    url: '/meetings/kalender/88888888-8888-4888-8888-888888888888',
+    inhalt: 'Prüf-Projekt',
+    admin: true,
+  },
   {
     muster: '/meetings/aufnahmen',
     url: '/meetings/aufnahmen',
@@ -299,7 +312,6 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   { muster: '/voice-agent-test', url: '/voice-agent-test', admin: true },
-  { muster: '/sites', url: '/sites', inhalt: 'Prüf-Site', admin: true },
 ];
 
 const weiter = (url: string): Ausnahme => ({ art: 'weiterleitung', url });
@@ -312,6 +324,8 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/studio': weiter('/studio'),
   '/office': weiter('/office'),
   '/workplace/arbeiten': weiter('/workplace/arbeiten'),
+  // Die Übersicht der Websites ist der Filter `typ=site` im Workplace.
+  '/sites': weiter('/sites'),
   '/agentura/rezept/neu': weiter('/agentura/rezept/neu'),
   '/agentura/rezept/:mention/bearbeiten': weiter('/agentura/rezept/pruef-rezept/bearbeiten'),
   '/agentura/skill/:mention': weiter('/agentura/skill/antrag'),

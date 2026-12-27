@@ -211,6 +211,9 @@ export { isAllowedMarkdownImageSrc } from './markdownImageOrigin.js';
 // Plain-file exports of Markdown (.txt, .csv) — chat answers and the document editor
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';
 
+// A whole calendar as .ics
+export { calendarToIcs } from './ics.js';
+
 // Dates of a Terminumfrage as text and as .ics
 export {
   bestPollOption,
@@ -223,5 +226,24 @@ export {
   pollTime,
 } from './schedulePolls.js';
 
-// Consent, date and length of a meeting as text (web and mobile)
-export { formatMeetingDay, formatMeetingDuration, MEETING_CONSENT } from './meetings.js';
+// Consent, date and length of a meeting as text, and where it opens (web, mobile, API)
+export {
+  appointmentPath,
+  appointmentProjectRef,
+  evaluationPath,
+  formatMeetingDay,
+  formatMeetingDuration,
+  MEETING_CONSENT,
+  meetingPath,
+  projectCalendarPath,
+} from './meetings.js';
+
+// The calendar as a list: what is still to come, by day (web widget, mobile)
+export {
+  addDays,
+  agendaDays,
+  berlinDay,
+  CALENDAR_SOURCE_TEXT,
+  entryTimeLabel,
+  upcomingEntries,
+} from './calendarAgenda.js';

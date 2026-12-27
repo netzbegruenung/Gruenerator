@@ -12,7 +12,7 @@
  */
 import { type BundestagCandidate } from '@gruenerator/contracts';
 
-import { type PardokRecord } from '../../scrapers/implementations/LandtagBerlinScraper/pardokClient.js';
+import { type PardokRecord } from './pardokLive.js';
 
 export const BERLIN_REF_PREFIX = 'BE';
 export const PARDOK_PDF_HOST = 'pardok.parlament-berlin.de';

@@ -286,6 +286,7 @@ export {
   NotebookThumb,
   PeopleThumb,
   PollThumb,
+  CalendarThumb,
   ProjectThumb,
   RecipeThumb,
   RecordingThumb,
@@ -359,7 +360,7 @@ export {
   TableCell,
   TableCaption,
 } from './components/table';
-export { Calendar, CalendarDayButton } from './components/calendar';
+export { austrianLocale, Calendar, CalendarDayButton } from './components/calendar';
 export {
   ApprovalCard,
   type ApprovalCardProps,

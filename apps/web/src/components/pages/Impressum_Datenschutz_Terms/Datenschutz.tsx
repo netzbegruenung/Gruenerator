@@ -66,13 +66,22 @@
  * Abs. 2 lit. a eingeholt im Dialog vor dem Einschalten
  * (`apps/mobile/components/settings/PushSettingsSection.tsx`). Der Text dort
  * und der hier müssen zusammen geändert werden.
+ *
+ * Am 27.12.2026 um den Kalender im Bereich „Termine“ ergänzt (eigene Termine,
+ * abonnierte Kalender, Link zum Abonnieren, Kalender im Chat und über MCP):
+ * was gelesen und weitergegeben wird, steht in `apps/api/services/calendar/`
+ * und `routes/chat/agents/meetingTools.ts`; was Langfuse bei solchen Chats
+ * nicht mehr bekommt, in `routes/chat/services/privateTurn.ts`. Dazu
+ * Erinnerungen und Meldungen an Projekte (`services/calendar/events/`), der
+ * Abgleich beim Antworten auf einen Grudel (`services/schedulePolls/`) und die
+ * Termine im Tagesbriefing (`services/friends/assistenz/`).
  */
 
 const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 26. Dezember 2026</p>
+      <p>Stand: 27. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -424,6 +433,20 @@ const Datenschutz = () => {
               <td>bis zur Löschung durch die Nutzer*in, spätestens mit dem Konto</td>
             </tr>
             <tr>
+              <td>Eigene Termine und Kalender</td>
+              <td>
+                bis zur Löschung durch die Nutzer*in (gelöschte Termine liegen zunächst im
+                Papierkorb), spätestens mit dem Konto
+              </td>
+            </tr>
+            <tr>
+              <td>Abonnierte und importierte Kalender</td>
+              <td>
+                Adresse bzw. Datei bis zum Entfernen, spätestens mit dem Konto; abgerufene Inhalte
+                höchstens 15 Minuten
+              </td>
+            </tr>
+            <tr>
               <td>Temporärer Chat</td>
               <td>
                 24 Stunden nach der letzten Nachricht; wenn Du ihn behältst, wie jeder andere Chat
@@ -525,16 +548,17 @@ const Datenschutz = () => {
         andere Mitglieder sehen sie nicht, und wenn Du das Projekt verlässt, werden sie gelöscht.
       </p>
       <p>
-        Mit dem Schalter „Von selbst merken“ kannst Du zusätzlich erlauben, dass ein KI-Modell in
-        regelmäßigen Abständen liest, was Du selbst in den Chat geschrieben hast, und Dauerhaftes
-        über Dich als Erinnerung anlegt. Der Schalter ist ausgeschaltet, bis Du ihn einschaltest.
-        Anhänge, eingefügte längere Texte und Suchergebnisse liest das Modell dafür nicht; in
-        temporären Chats, in geteilten Chats und in der App findet keine solche Durchsicht statt.
-        Das Modell ist angewiesen, keine Angaben über andere Personen, keine Angaben zu Gesundheit,
-        Religion oder Weltanschauung, sexueller Orientierung, Herkunft, Gewerkschaftszugehörigkeit
-        und Finanzen sowie keine Zugangsdaten zu speichern. Technisch ausschließen lässt sich ein
-        solcher Eintrag nicht; Du erkennst automatisch angelegte Erinnerungen in den Einstellungen
-        an der Kennzeichnung „Automatisch“.
+        Zusätzlich liest ein KI-Modell in regelmäßigen Abständen, was Du selbst in den Chat
+        geschrieben hast, und legt Dauerhaftes über Dich als Erinnerung an. Diese Funktion („Von
+        selbst merken“) ist standardmäßig eingeschaltet; Du kannst sie jederzeit unter Einstellungen
+        → Erinnerungen ausschalten. Hat das Modell etwas angelegt oder geändert, steht unter der
+        Antwort im Chat der Hinweis „Gedächtnis aktualisiert“. Anhänge, eingefügte längere Texte und
+        Suchergebnisse liest das Modell dafür nicht; in temporären Chats, in geteilten Chats und in
+        der App findet keine solche Durchsicht statt. Das Modell ist angewiesen, keine Angaben über
+        andere Personen, keine Angaben zu Gesundheit, Religion oder Weltanschauung, sexueller
+        Orientierung, Herkunft, Gewerkschaftszugehörigkeit und Finanzen sowie keine Zugangsdaten zu
+        speichern. Technisch ausschließen lässt sich ein solcher Eintrag nicht; Du erkennst
+        automatisch angelegte Erinnerungen in den Einstellungen an der Kennzeichnung „Automatisch“.
       </p>
       <p>
         Unter Einstellungen → Erinnerungen siehst Du alle Einträge, kannst sie ändern, einzeln
@@ -679,6 +703,73 @@ const Datenschutz = () => {
         Abs. 1 lit. f DSGVO (Terminabsprache auf Einladung).
       </p>
 
+      <h3 id="kalender">Kalender und eigene Termine</h3>
+      <p>
+        Im Kalender unter „Termine“ kannst Du eigene Termine anlegen. Der GRÜNERATOR speichert auf
+        eigenen Servern Titel, Tage bzw. Uhrzeiten, Ort und Notiz sowie Namen und Farbe Deiner
+        Kalender. Legst Du einen Termin in ein Projekt, sehen ihn alle Mitglieder des Projekts,
+        solange Du selbst dazugehörst; ändern und löschen können ihn Du und die Admins des Projekts.
+        Trittst Du aus oder wird das Projekt gelöscht, siehst nur noch Du ihn. Gelöschte Termine
+        kommen in den Papierkorb, wo Du Deine wiederherstellen oder endgültig löschen kannst. Mit
+        Deinem Konto werden auch Deine Termine und Kalender gelöscht, ebenso die Termine, die Du in
+        Projekte gelegt hast.
+      </p>
+      <p>
+        Auf Wunsch erinnert Dich der GRÜNERATOR an einen Termin. Dafür speichern wir, wie lange
+        vorher Du erinnert werden möchtest, und Deine Voreinstellung für neue eigene Termine. Deine
+        Erinnerungen sehen andere nicht. Kommt ein Termin in ein Projekt, verschiebt er sich, ändert
+        sich sein Ort oder entfällt er, benachrichtigen wir die anderen Mitglieder des Projekts. Die
+        Benachrichtigungen enthalten Titel, Zeit und gegebenenfalls den Ort. Du bekommst sie im
+        GRÜNERATOR und, je nach Deinen Einstellungen, als Push-Mitteilung (siehe „Push-Mitteilungen
+        der GRÜNERATOR-App“); Änderungen in Projekten können auch per E-Mail kommen.
+      </p>
+      <p>
+        Öffnest Du angemeldet einen Grudel, um zu antworten, vergleicht der GRÜNERATOR die
+        vorgeschlagenen Zeiten mit Deinen eigenen Terminen, den Terminen Deiner Projekte,
+        festgelegten Grudels sowie abonnierten und verbundenen Kalendern. Das Ergebnis siehst nur
+        Du. Es wird nicht gespeichert, und ein KI-Modell ist daran nicht beteiligt.
+      </p>
+      <p>
+        Hast Du in Groalas Einstellungen das Tagesbriefing und darin den Kalender eingeschaltet,
+        liest der GRÜNERATOR dafür Deine Termine von heute und morgen, auch aus Projekten sowie aus
+        abonnierten und verbundenen Kalendern. Titel und Uhrzeit der nächsten Termine verarbeitet
+        ein KI-Modell (siehe „KI-Textgenerierung und Chat“), und sie stehen danach im Chat mit
+        Groala, bis das nächste Briefing sie ersetzt oder Du den Chat löschst.
+      </p>
+      <p>
+        Liest der GRÜNERATOR Deinen Kalender im Chat oder für ein Programm, das Du über MCP
+        verbunden hast, bekommt das KI-Modell des Chats bzw. das Programm zu den Einträgen im
+        gefragten Zeitraum Titel, Zeit und Art sowie gegebenenfalls Ort, Notiz, den Namen von
+        Kalender oder Projekt und den Link in den GRÜNERATOR. Auf Deinen Wunsch können der Chat und
+        solche Programme auch Termine anlegen, ändern und löschen; dabei verarbeiten sie dieselben
+        Angaben. Im Chat bleiben die Antworten im Chatverlauf gespeichert, bis Du den Chat löschst;
+        was ein verbundenes Programm damit macht, richtet sich nach dessen Datenschutzerklärung.
+        Gleichst Du im Chat einen Grudel mit Deinem Kalender ab, werden dafür auch Deine eigenen
+        Termine und abonnierten Kalender gelesen. Termine aus Google, Outlook und abonnierten
+        Kalendern erhalten Programme über MCP nicht.
+      </p>
+      <p>
+        Du kannst Kalender anderer Dienste abonnieren oder als Datei importieren. Die Adresse bzw.
+        den Dateiinhalt speichern wir verschlüsselt. Eine abonnierte Adresse ruft unser Server ab,
+        wenn Du sie hinzufügst und wenn der Kalender gelesen wird (in der Kalenderansicht oder für
+        den Chat); ihr Betreiber sieht dabei unseren Server, nicht Dein Gerät. Den abgerufenen
+        Inhalt halten wir höchstens 15 Minuten zwischen. Die Einträge siehst nur Du; fragst Du im
+        Chat nach Deinen Terminen, verarbeitet das KI-Modell des Chats auch sie (Titel, Zeit und
+        Kalendername). Entfernst Du einen Kalender, löschen wir die Adresse bzw. die Datei.
+      </p>
+      <p>
+        Auf Deinen Wunsch erstellt der GRÜNERATOR einen Link, über den ein anderes Kalenderprogramm
+        Deinen Kalender oder den eines Projekts abonnieren kann. Wer den Link hat, liest ohne
+        Anmeldung die Arten von Einträgen, die Du ausgewählt hast, bei Terminen samt Ort und Notiz;
+        der Link zu Deinem Kalender enthält auch Termine, die andere in Deine Projekte gelegt haben.
+        Google-, Outlook- und abonnierte Kalender sind nie darin. Den Schlüssel im Link speichern
+        wir als Prüfsumme und verschlüsselt. Du kannst den Link jederzeit abschalten oder neu
+        erstellen; der Link zu einem Projekt liefert nichts mehr, wenn Du nicht mehr zum Projekt
+        gehörst. Abgerufen wird der Link von dem Kalenderprogramm, das Du dafür wählst; bei einem
+        Online-Kalender (zum Beispiel von Google, Apple oder Microsoft) erhält dessen Betreiber
+        damit die Einträge. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+      </p>
+
       <h3 id="nuudel">nuudel-Umfragen (experimentell)</h3>
       <p>
         Auf Deinen Wunsch und erst nach Deiner Freigabe im Chat legt der GRÜNERATOR eine Umfrage auf
@@ -710,14 +801,24 @@ const Datenschutz = () => {
       <p>
         <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
         Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
-        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir dort nur
-        angezeigt und nicht gespeichert. Bittest Du im Chat darum, einen Grudel mit Deinem Kalender
-        abzugleichen, liest er den Zeitraum, in dem die Termine des Grudels liegen, einschließlich
-        der Tage dazwischen und je eines Tages davor und danach. Das Ergebnis je Termin, mit Titel
-        und Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben liegen,
-        verarbeitet das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es bleibt im
-        Chatverlauf gespeichert, bis Du den Chat löschst. Der Zugriff ist rein lesend; der
-        GRÜNERATOR legt keine Termine an und ändert oder löscht keine.
+        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Im Kalender unter „Termine“ liest er
+        den Zeitraum, den Du gerade ansiehst. Dort werden die Termine nur angezeigt und nicht
+        gespeichert. Beim Antworten auf einen Grudel und im Tagesbriefing liest er den Kalender wie
+        unter „Kalender und eigene Termine“ beschrieben. Fragst Du im Chat nach Deinen Terminen,
+        verarbeitet das KI-Modell des Chats Titel, Beginn und Ende der Einträge im gefragten
+        Zeitraum, und die Antwort bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. An
+        Programme, die Du über MCP verbindest, geben wir diese Termine nicht weiter. Bittest Du im
+        Chat darum, einen Grudel mit Deinem Kalender abzugleichen, liest er den Zeitraum, in dem die
+        Termine des Grudels liegen, einschließlich der Tage dazwischen und je eines Tages davor und
+        danach. Das Ergebnis je Termin, mit Titel und Uhrzeit der Einträge, die sich damit
+        überschneiden oder knapp daneben liegen, verarbeitet das KI-Modell des Chats (siehe
+        „KI-Textgenerierung und Chat“), und es bleibt im Chatverlauf gespeichert, bis Du den Chat
+        löschst. Der Zugriff auf Dein Google-Konto ist rein lesend; der GRÜNERATOR legt dort keine
+        Termine an und ändert oder löscht keine.
+      </p>
+      <p>
+        <strong>Microsoft Outlook Kalender:</strong> Für ihn gilt dasselbe wie für den Google
+        Kalender.
       </p>
       <p>
         <strong>Kalender in den Friends:</strong> In den Einstellungen eines Friends kannst Du
@@ -853,9 +954,12 @@ const Datenschutz = () => {
         Open-Source-Software Langfuse auf eigenen Servern in Deutschland. Verarbeitet werden
         Chat-Eingaben und -Ausgaben, das verwendete KI-Modell, Token-Zahlen, eine pseudonyme Nutzer-
         und Thread-Kennung, Zeitstempel sowie – sofern Du sie abgibst – Deine Bewertung einer
-        Antwort (Daumen hoch/runter). Eine Weitergabe an Dritte findet nicht statt, ebenso wenig
-        eine Nutzung zum KI-Training. Löschung nach 30 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit.
-        f DSGVO (berechtigtes Interesse an der Qualitätssicherung).
+        Antwort (Daumen hoch/runter). Hat ein Chat Einträge aus Deinem Kalender unter „Termine“ oder
+        aus einem verbundenen Google- oder Outlook-Kalender oder Inhalte von Meetings gelesen,
+        werden Eingaben und Ausgaben dieses Chats ab dann nicht mehr an Langfuse übertragen. Eine
+        Weitergabe an Dritte findet nicht statt, ebenso wenig eine Nutzung zum KI-Training. Löschung
+        nach 30 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse an der
+        Qualitätssicherung).
       </p>
 
       <h3 id="sharepic-qualitaet">Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</h3>

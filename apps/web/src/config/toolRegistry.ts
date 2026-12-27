@@ -209,7 +209,6 @@ const TOOLS = [
     title: 'Sites',
     path: '/sites',
     icon: { component: PiGlobe },
-    tile: { group: 'organisieren', description: 'Website für deine Kandidatur', badge: 'Neu' },
     search: {
       id: 'tool-sites',
       subtitle: 'Eigene Website für Kandidat*innen erstellen',
@@ -493,6 +492,8 @@ const TOOLS = [
       id: 'tool-meetings',
       subtitle: 'Meetings aufnehmen, Termine finden und Reisekosten abrechnen',
       keywords: [
+        'kalender',
+        'termine',
         'meeting',
         'sitzung',
         'aufnahme',
@@ -509,7 +510,7 @@ const TOOLS = [
     id: 'terminumfragen',
     title: 'Grudels',
     path: '/meetings/termine',
-    icon: { navigation: 'meetings' },
+    icon: { navigation: 'terminumfragen' },
     search: {
       id: 'tool-terminumfragen',
       subtitle: 'Termine vorschlagen und herausfinden, wann alle können',

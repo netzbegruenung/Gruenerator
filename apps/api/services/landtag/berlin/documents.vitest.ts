@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { dedupeByRef, isAnfrageRecord, personFraktion, toCandidate } from './documents.js';
 
-import type { PardokRecord } from '../../scrapers/implementations/LandtagBerlinScraper/pardokClient.js';
+import type { PardokRecord } from './pardokLive.js';
 
 const antrag: PardokRecord = {
   dokumentnummer: [{ main: '3519' }],

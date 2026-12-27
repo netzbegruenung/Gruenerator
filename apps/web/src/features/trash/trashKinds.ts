@@ -4,7 +4,8 @@ import { type IconType } from 'react-icons';
 import {
   LuFolderCog,
   PiBrain,
-  PiCalendarCheck,
+  PiCalendarBlank,
+  PiCalendarDots,
   PiChatCircle,
   PiCookingPot,
   PiEnvelope,
@@ -21,7 +22,6 @@ import {
   PiHeadphones,
   PiLightbulb,
   PiLightning,
-  PiMicrophone,
   PiNotebook,
   PiPresentation,
   PiReceipt,
@@ -31,6 +31,7 @@ import {
   PiSticker,
   PiTable,
   PiVideo,
+  PiWaveform,
 } from '@/config/shellIcons.generated';
 
 /** Label per storage kind; the Select offers these, a row refines two of them by `subtype`. */
@@ -59,6 +60,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   video_ai_project: 'KI-Schnitt',
   meeting: 'Meeting',
   schedule_poll: 'Grudel',
+  calendar_event: 'Termin',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -84,8 +86,9 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   podcast: PiHeadphones,
   studio_asset: PiSticker,
   video_ai_project: PiFilmSlate,
-  meeting: PiMicrophone,
-  schedule_poll: PiCalendarCheck,
+  meeting: PiWaveform,
+  schedule_poll: PiCalendarDots,
+  calendar_event: PiCalendarBlank,
 };
 
 interface SubtypeDisplay {

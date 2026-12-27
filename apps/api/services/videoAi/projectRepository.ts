@@ -29,12 +29,13 @@ import {
   type OwnedTrashTable,
 } from '../trash/ownedRowTrash.js';
 
-import { captionText } from './captionMatch.js';
+import { captionText, doubtfulWords } from './captionMatch.js';
 import { withoutUnitIds } from './footageBrief.js';
 import { highlightFocusX } from './highlights/highlightStill.js';
 import { conversationOf } from './history.js';
 import {
   clipUnits,
+  speakersOf,
   type StoredVideoAiAnalysis,
   type StoredVideoAiInput,
   type StoredVideoAiVersion,
@@ -44,6 +45,7 @@ import { findTakeGroups } from './takeGroups.js';
 import { reelScope } from './themes/reelScope.js';
 import { buildTimeline } from './timeline.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
+import { cancelReel, isRetryPaid, type TreeRefund } from './uploadPrice.js';
 
 export interface MediaForInput {
   id: string;
@@ -329,7 +331,12 @@ export async function listProjectRenders(projectId: string): Promise<VideoAiRend
 
 /** `toProjectDto` plus the renders: every answer that carries a project should have them. */
 export async function toProjectDtoWithRenders(row: ProjectRow): Promise<VideoAiProjectDto> {
-  return { ...toProjectDto(row), renders: await listProjectRenders(row.id) };
+  const ended = row.status === 'failed' || row.status === 'cancelled';
+  return {
+    ...toProjectDto(row),
+    renders: await listProjectRenders(row.id),
+    retryPaid: ended ? await isRetryPaid(row.id) : null,
+  };
 }
 
 export type QueueRenderResult =
@@ -418,7 +425,7 @@ function sentencesOf(
   }
   const inCut = new Set(edl.segments.map((s) => s.unitId));
   const takes = new Map<string, string[]>();
-  for (const group of findTakeGroups([...units.values()])) {
+  for (const group of findTakeGroups([...units.values()], speakersOf(analysis.clips))) {
     for (const id of group.unitIds)
       takes.set(
         id,
@@ -434,6 +441,7 @@ function sentencesOf(
     outEnd: shown.get(unit.id)?.end ?? null,
     reason: inCut.has(unit.id) ? null : withoutUnitIds(omitted[unit.id] ?? ''),
     takes: takes.get(unit.id) ?? [],
+    doubtful: doubtfulWords(unit, edl.captionFixes ?? []),
   }));
 }
 
@@ -448,6 +456,12 @@ function skippedClips(row: ProjectRow): { clipId: string; reason: string }[] {
       .filter((i) => (i.role === 'footage' || i.role === 'broll') && !known.has(i.id))
       .map((i) => ({ clipId: i.id, reason: 'Das Ansehen hat nicht geklappt.' })),
   ];
+}
+
+/** Every clip was listened to and nobody speaks: another run hears the same. */
+function nothingSaid({ analysis, inputs }: ProjectRow): boolean {
+  const clips = inputs.filter((i) => i.role === 'footage' || i.role === 'broll');
+  return clips.every((i) => analysis?.clips.some((c) => c.clipId === i.id && c.words.length === 0));
 }
 
 const reportedBadHighlights = new Set<string>();
@@ -519,6 +533,7 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     chosenThemeIds: row.themes?.chosen ?? null,
     analysedClipIds: row.analysis?.clips.map((c) => c.clipId) ?? [],
     skippedClips: skippedClips(row),
+    retryPointless: row.status === 'failed' && nothingSaid(row),
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -569,33 +584,16 @@ export async function listOwnVideoAiProjects(userId: string): Promise<VideoAiPro
  * Marks a queued or running job as cancelled. The worker notices between
  * steps; a step already running finishes, nothing after it. The claim stays: it
  * is how `retry` knows that step is still running. Returns the trees
- * to give back: all of them while the job had not started, none once it had.
+ * to give back: all of them while the job had not started, none once it had or
+ * while another reel of the same upload stands on them.
  * Looking at files added to a finished cut cannot be cancelled: it takes a
  * minute, and the project has a cut to return to.
  */
 export async function cancelVideoAiProject(
   id: string,
   userId: string
-): Promise<{ refundUnits: number; treeDay: string | null } | null> {
-  if (!isRowId(id)) return null;
-  const rows = await getPostgresInstance().query<{ refund_units: number; tree_day: string | null }>(
-    `WITH before AS (
-       SELECT id, status, tree_units FROM video_ai_projects
-        WHERE id = $1 AND user_id = $2 AND status = ANY($3::text[]) AND deleted_at IS NULL
-          AND current_version IS NULL
-        FOR UPDATE
-     )
-     UPDATE video_ai_projects p
-        SET status = 'cancelled', updated_at = now(),
-            tree_units = CASE WHEN before.status = 'queued' THEN 0 ELSE p.tree_units END
-       FROM before
-      WHERE p.id = before.id
-      RETURNING CASE WHEN before.status = 'queued' THEN before.tree_units ELSE 0 END AS refund_units,
-                p.tree_day`,
-    [id, userId, [...VIDEO_AI_ACTIVE_STATUSES]]
-  );
-  const row = rows[0];
-  return row ? { refundUnits: row.refund_units, treeDay: row.tree_day } : null;
+): Promise<TreeRefund[] | null> {
+  return isRowId(id) ? cancelReel(id, userId) : null;
 }
 
 /**
@@ -608,7 +606,8 @@ export async function cancelVideoAiProject(
 export async function requeueVideoAiProject(input: {
   id: string;
   userId: string;
-  treeUnits: number;
+  /** Null: the retry runs on the price already paid, which stays where it is. */
+  treeUnits: number | null;
   treeDay: string | null;
   staleClaimMs: number;
 }): Promise<ProjectRow | null> {
@@ -616,7 +615,7 @@ export async function requeueVideoAiProject(input: {
     `UPDATE video_ai_projects
         SET status = 'queued', attempts = 0, error = NULL, claim_at = NULL, warnings = '[]'::jsonb,
             analysis = analysis - 'skipped',
-            tree_units = $3, tree_day = $4, updated_at = now()
+            tree_units = COALESCE($3::int, tree_units), tree_day = COALESCE($4, tree_day), updated_at = now()
       WHERE id = $1 AND user_id = $2 AND status IN ('failed', 'cancelled') AND deleted_at IS NULL
         AND (claim_at IS NULL OR claim_at < now() - ($5::text || ' milliseconds')::interval)
         AND NOT EXISTS (SELECT 1 FROM video_ai_projects other

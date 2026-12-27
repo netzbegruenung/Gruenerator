@@ -17,11 +17,7 @@
  * answers which reels to cut (themes/chooseThemes.ts), and that queues the job
  * again. A clip that cannot be read is left out and named, not fatal.
  */
-import {
-  VIDEO_AI_ACTIVE_STATUSES,
-  type VideoAiEdl,
-  type VideoAiHighlight,
-} from '@gruenerator/contracts';
+import { type VideoAiEdl, type VideoAiHighlight } from '@gruenerator/contracts';
 
 import { type VideoAiProjectRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -57,8 +53,10 @@ import {
   type StoredVideoAiVersion,
 } from './projectTypes.js';
 import { ensureScenes } from './scenes.js';
+import { findSpeakers } from './speakers.js';
 import { findThemes, MIN_THEME_WORDS, type ThemesInput } from './themes/findThemes.js';
 import { reelScope } from './themes/reelScope.js';
+import { ACTIVE_LIST, failReel } from './uploadPrice.js';
 import { materialWarnings } from './warnings.js';
 
 const log = createLogger('VideoAiWorker');
@@ -110,15 +108,15 @@ export interface VideoAiWorkerDeps {
     job: AnalyzeJob,
     inputs: readonly StoredVideoAiInput[]
   ) => Promise<StoredAssetAnalysis[]>;
+  findSpeakers: typeof findSpeakers;
   decideCut: (input: CutInput) => Promise<CutDecision>;
   decideDesign: (input: DesignInput) => Promise<DesignDecision>;
   findHighlights: (input: Parameters<typeof findHighlights>[0]) => Promise<HighlightCandidate[]>;
   findThemes: (input: ThemesInput) => Promise<StoredVideoAiTheme[]>;
   notify: (row: NotifiedProject, outcome: 'ready' | 'question' | 'failed') => Promise<void>;
+  failReel: typeof failReel;
   releaseTrees: (userId: string, units: number, day: string) => Promise<void>;
 }
-
-const ACTIVE_LIST = `'${VIDEO_AI_ACTIVE_STATUSES.join("', '")}'`;
 
 export const CLAIM_SQL = `UPDATE video_ai_projects p
     SET claim_at = now(), attempts = p.attempts + 1
@@ -136,25 +134,16 @@ export const CLAIM_SQL = `UPDATE video_ai_projects p
             p.themes, p.parent_project_id, p.current_version, p.attempts, p.tree_units, p.tree_day`;
 
 /**
- * Out of attempts after a crash (the claim went stale without an outcome).
- * Zeroes `tree_units` like FAIL_SQL, so nothing hands the trees back twice;
- * RETURNING reads the booked amount from `before`, not the zeroed column.
+ * Jobs that used up their attempts and whose worker is gone. Only a list: `fail`
+ * ends each one, so the trees go back by the same rule as after any other error.
  */
-export const GIVE_UP_SQL = `WITH before AS (
-    SELECT id, tree_units FROM video_ai_projects
-     WHERE status IN (${ACTIVE_LIST})
-       AND deleted_at IS NULL
-       AND attempts >= $1
-       AND (claim_at IS NULL OR claim_at < now() - ($2::text || ' milliseconds')::interval)
-       FOR UPDATE SKIP LOCKED
-  )
-  UPDATE video_ai_projects p
-    SET status = CASE WHEN p.current_version IS NULL THEN 'failed' ELSE 'ready' END,
-        error = CASE WHEN p.current_version IS NULL THEN $3::text END, tree_units = 0, claim_at = NULL, updated_at = now()
-   FROM before
-  WHERE p.id = before.id
-  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, p.current_version, before.tree_units,
-            p.tree_day`;
+export const GIVE_UP_SQL = `SELECT id, user_id, slug_suffix, title, brief, current_version,
+         tree_units, tree_day
+    FROM video_ai_projects
+   WHERE status IN (${ACTIVE_LIST})
+     AND deleted_at IS NULL
+     AND attempts >= $1
+     AND (claim_at IS NULL OR claim_at < now() - ($2::text || ' milliseconds')::interval)`;
 
 /**
  * Keeps a running job's claim fresh; nothing but the claim changes, so a cancel
@@ -211,11 +200,6 @@ const RESUME_SQL = `UPDATE video_ai_projects
         tree_units = CASE WHEN $3::boolean THEN 0 ELSE tree_units END,
         claim_at = NULL, updated_at = now()
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
-  RETURNING id`;
-
-const FAIL_SQL = `UPDATE video_ai_projects
-    SET status = 'failed', error = $2, tree_units = 0, claim_at = NULL, updated_at = now()
-  WHERE id = $1 AND status IN (${ACTIVE_LIST})
   RETURNING id`;
 
 /** Claimable again after RETRY_DELAY_MS, not at once: $2 = STALE_CLAIM_MS - RETRY_DELAY_MS. */
@@ -309,6 +293,31 @@ export async function completeAnalysis(
     await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   }
   return analysis;
+}
+
+/**
+ * Numbers the people as soon as two clips speak, and again when one was added:
+ * the numbers only mean something next to each other. Without an answer the
+ * cut goes on, and similar sentences count as attempts as before.
+ */
+async function withSpeakers(
+  analysis: StoredVideoAiAnalysis,
+  deps: VideoAiWorkerDeps
+): Promise<StoredVideoAiAnalysis> {
+  const speaking = analysis.clips.filter((c) => c.role === 'footage' && c.words.length > 0);
+  if (speaking.length < 2 || speaking.every((c) => c.speaker !== undefined)) return analysis;
+  try {
+    const speakers = await deps.findSpeakers(speaking);
+    return {
+      ...analysis,
+      clips: analysis.clips.map((c) =>
+        speakers.has(c.clipId) ? { ...c, speaker: speakers.get(c.clipId) ?? null } : c
+      ),
+    };
+  } catch (error) {
+    log.warn(`Speakers not told apart: ${(error as Error).message}`);
+    return analysis;
+  }
 }
 
 /** The model's proposals, checked; the speech-density fallback when the model fails. */
@@ -451,7 +460,7 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
   // An answered question goes straight on to the cut.
   if (!row.themes?.chosen) await guarded(deps, SET_STATUS_SQL, [row.id, 'analyzing']);
   const raw = await completeAnalysis(row, deps);
-  const analysis = withAutoRoles(raw);
+  const analysis = await withSpeakers(withAutoRoles(raw), deps);
   if (analysis !== raw) await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   const footageWords = analysis.clips
     .filter((c) => c.role === 'footage')
@@ -522,21 +531,25 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
   await deps.notify({ ...row, title: finished.title ?? row.title }, 'ready');
 }
 
-async function refund(row: ClaimedProject, deps: VideoAiWorkerDeps): Promise<void> {
+type GivenUpProject = NotifiedProject &
+  Pick<ClaimedProject, 'current_version' | 'tree_units' | 'tree_day'>;
+
+/** Files added to a finished cut are booked on their own. */
+async function refund(row: GivenUpProject, deps: VideoAiWorkerDeps): Promise<void> {
   if (row.tree_units > 0 && row.tree_day) {
     await deps.releaseTrees(row.user_id, row.tree_units, row.tree_day);
   }
 }
 
-async function fail(row: ClaimedProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
+async function fail(row: GivenUpProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
   if (row.current_version !== null) {
     const resumed = await deps.db.query<{ id: string }>(RESUME_SQL, [row.id, null, true]);
     if (resumed.length > 0) await refund(row, deps);
     return;
   }
-  const rows = await deps.db.query<{ id: string }>(FAIL_SQL, [row.id, message]);
-  if (rows.length === 0) return;
-  await refund(row, deps);
+  const refunds = await deps.failReel(row.id, message);
+  if (!refunds) return;
+  for (const { units, day } of refunds) await deps.releaseTrees(row.user_id, units, day);
   await deps.notify(row, 'failed');
 }
 
@@ -562,25 +575,11 @@ export async function handleFailure(
 export async function drainVideoAiProjects(
   deps: VideoAiWorkerDeps = defaultDeps()
 ): Promise<boolean> {
-  const givenUp = await deps.db.query<
-    Pick<
-      ClaimedProject,
-      | 'id'
-      | 'user_id'
-      | 'slug_suffix'
-      | 'title'
-      | 'brief'
-      | 'current_version'
-      | 'tree_units'
-      | 'tree_day'
-    >
-  >(GIVE_UP_SQL, [MAX_ATTEMPTS, String(STALE_CLAIM_MS), GENERIC_FAILURE]);
-  for (const row of givenUp) {
-    if (row.tree_units > 0 && row.tree_day) {
-      await deps.releaseTrees(row.user_id, row.tree_units, row.tree_day);
-    }
-    if (row.current_version === null) await deps.notify(row, 'failed');
-  }
+  const givenUp = await deps.db.query<GivenUpProject>(GIVE_UP_SQL, [
+    MAX_ATTEMPTS,
+    String(STALE_CLAIM_MS),
+  ]);
+  for (const row of givenUp) await fail(row, GENERIC_FAILURE, deps);
 
   const rows = await deps.db.query<ClaimedProject>(CLAIM_SQL, [
     MAX_ATTEMPTS,
@@ -623,10 +622,12 @@ export function defaultDeps(): VideoAiWorkerDeps {
     db: { query: <T>(sql: string, params?: unknown[]) => db.query<T>(sql, params) },
     analyzeClip: analyzeOneClip,
     analyzeAssets,
+    findSpeakers,
     decideCut: (input) => decideCut(input),
     decideDesign: (input) => decideDesign(input),
     findHighlights: (input) => findHighlights(input),
     findThemes: (input) => findThemes(input),
+    failReel,
     notify: async (row, outcome) => {
       await createNotification({
         userId: row.user_id,

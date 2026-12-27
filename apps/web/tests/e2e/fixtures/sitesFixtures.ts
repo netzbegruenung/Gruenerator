@@ -214,6 +214,25 @@ export function installSitesApi(
 
   const isSitesApi = (url: URL) =>
     url.pathname === '/api/sites' || url.pathname.startsWith('/api/sites/');
+  // The Workplace library, reduced to the site of this stub.
+  void page.route(
+    (url) => url.pathname === '/api/content/mediathek',
+    (route) => {
+      const items = state.site
+        ? [
+            {
+              ...state.site,
+              kind: 'site',
+              role,
+              group,
+              is_creator: role === 'admin',
+              public_origin: PUBLIC_ORIGIN,
+            },
+          ]
+        : [];
+      return json(route, { items, total: items.length, limit: 50, offset: 0, hasMore: false });
+    }
+  );
   void page.route(isSitesApi, async (route) => {
     const request = route.request();
     const { pathname, searchParams } = new URL(request.url());

@@ -122,6 +122,8 @@ export interface LoadedMessage {
     /** Bestätigungskarten der Antwort, serverseitig persistiert (#6838) —
      *  roh aus der Datenbank, validiert/normalisiert in `buildCustomMetadata`. */
     confirmActions?: unknown[];
+    /** „Von selbst merken" changed this person's memory after the answer. */
+    memoryUpdated?: boolean;
   };
 }
 
@@ -266,6 +268,7 @@ export const PASSTHROUGH_METADATA_FIELDS = [
   'interrupted',
   'turnDurationMs',
   'followUpSuggestions',
+  'memoryUpdated',
 ] as const;
 
 /**
