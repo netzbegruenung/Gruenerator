@@ -452,10 +452,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           <div className="flex flex-col gap-0 p-0">{startItems.map(renderNavItem)}</div>
         )}
 
-        {restItems.length > 0 && (
-          <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
-        )}
-
         {areaItems.length > 0 && (
           <div className="flex flex-col gap-0 p-0">{areaItems.map(renderNavItem)}</div>
         )}
@@ -469,6 +465,11 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           isActive={isActive}
           forceExpanded={forceExpanded}
         />
+
+        {/* „Termine“, below Projekte, which is a favourite or an area */}
+        {restItems.length > 0 && (
+          <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
+        )}
 
         {/* Role quick-select (Landesverband, Grüne Jugend) — also in the collapsed rail */}
         {roleShortcuts.length > 0 && (
