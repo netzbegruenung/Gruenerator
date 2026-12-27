@@ -289,6 +289,9 @@ export interface ChatConfig {
    * verwalten" row is hidden when unset — a route would leave the open chat.
    */
   onOpenConnectorSettings?: () => void;
+  /** Opens the host's list of memories, from „Gedächtnis aktualisiert" under an
+   *  answer. Unset, the line is plain text. */
+  onOpenMemorySettings?: () => void;
   /**
    * Speichert die Rolle, mit der neue Chats starten, in den Konto-Einstellungen
    * der Person (`profile.activeRole`). Injiziert, weil die Nutzer-Voreinstellungen
@@ -482,6 +485,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   chunkInspectorHref?: ChatConfig['chunkInspectorHref'];
   onOpenSourceDocument?: ChatConfig['onOpenSourceDocument'];
   onOpenConnectorSettings?: ChatConfig['onOpenConnectorSettings'];
+  onOpenMemorySettings?: ChatConfig['onOpenMemorySettings'];
   voice?: ChatConfig['voice'];
   /** threadId → context-getter, populated by host surfaces (e.g. docs editor). */
   contextProviders: Map<string, ChatRequestContextProvider>;
@@ -593,6 +597,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
   chunkInspectorHref: undefined,
   onOpenSourceDocument: undefined,
   onOpenConnectorSettings: undefined,
+  onOpenMemorySettings: undefined,
   contextProviders: new Map(),
   documentEditHandlers: new Map(),
   editorOpsHandlers: new Map(),
@@ -638,6 +643,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       chunkInspectorHref: config?.chunkInspectorHref,
       onOpenSourceDocument: config?.onOpenSourceDocument,
       onOpenConnectorSettings: config?.onOpenConnectorSettings,
+      onOpenMemorySettings: config?.onOpenMemorySettings,
       voice: config?.voice,
     });
   },
