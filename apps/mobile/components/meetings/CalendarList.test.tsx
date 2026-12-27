@@ -108,7 +108,9 @@ describe('CalendarList', () => {
   it.each([
     ['google-calendar', 'Google Kalender'],
     ['microsoft-calendar', 'Outlook'],
-    ['subscription', 'Kalender'],
+    ['subscription', 'Abonnierter Kalender'],
+    // A source a newer server knows and the installed app does not.
+    ['holiday', 'Kalender'],
   ])('names the source of a %s entry and opens nothing', async (source, name) => {
     answer({ entries: [{ ...ENTRY, source: source as CalendarEntry['source'], path: null }] });
     await mount();
@@ -127,7 +129,7 @@ describe('CalendarList', () => {
   });
 
   it('reads a source it does not know as missing, not as nothing', async () => {
-    answer({ unavailable: ['subscription' as CalendarEntry['source']] });
+    answer({ unavailable: ['holiday' as CalendarEntry['source']] });
     await mount();
     expect(
       await screen.findByText('Ein Kalender ist gerade nicht lesbar. Termine von dort fehlen.')
