@@ -16,11 +16,14 @@ interface GroupRow {
 // multi-row insert each, so no single statement grows with the user count.
 const DELIVER_CHUNK = 200;
 
-// Addressed to one person: shown on their own instead of folded into the
-// group's bundle in the bell, where only the newest line is clickable.
+// Addressed to one person, or each about something else to open: shown on their
+// own instead of folded into the group's bundle in the bell, where only the
+// newest line is clickable.
 const UNGROUPED_TYPES: ReadonlySet<NotificationType> = new Set([
   'group_user_mentioned',
   'group_mention_all',
+  'calendar_event_created',
+  'calendar_event_changed',
 ]);
 
 interface NotifyGroupParams {
