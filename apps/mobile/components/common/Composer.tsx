@@ -5,6 +5,7 @@ import {
   type CreateAttachment,
 } from '@assistant-ui/react-native';
 import {
+  answerOpenCard,
   buildDocumentMentionAttachment,
   computeMentionInsertion,
   detectMention,
@@ -1042,6 +1043,12 @@ function RuntimeComposer(props: ComposerProps) {
     const trimmed = input.textRef.current.trim();
     if (!trimmed) return;
     setText(trimmed);
+    // An open question or approval takes the text as its answer. It may keep the
+    // draft, and has emptied it otherwise.
+    if (answerOpenCard(aui)) {
+      if (!aui.composer.getState().text) input.reset();
+      return;
+    }
     aui.composer.send();
     input.reset();
   }, [aui, setText, input]);
