@@ -10,6 +10,7 @@ import { addDays } from '@gruenerator/shared/utils';
 import { cn, Dialog, DialogFrame, Textarea } from '@gruenerator/ui';
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
+import { useAuthStore } from '../../../stores/authStore';
 import { plainButton, primaryButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
 import { textField } from '../components/fields';
@@ -362,12 +363,13 @@ function EventForm({
 
 /** What can be read of an appointment one may not change. */
 function EventDetails({ event, places }: { event: CalendarEvent; places: EventPlaces }) {
+  const locale = useAuthStore((state) => state.locale);
   const time = event.allDay
     ? { allDay: true, start: event.firstDay, end: addDays(event.lastDay, 1) }
     : { allDay: false, start: event.startsAt, end: event.endsAt };
   return (
     <div className="flex flex-col gap-2">
-      <p className="m-0">{when(time)}</p>
+      <p className="m-0">{when(time, locale)}</p>
       <p className="m-0 text-sm text-muted-foreground">{placeName(event.place, places)}</p>
       {event.location && <p className="m-0 break-words">{event.location}</p>}
       {event.description && (

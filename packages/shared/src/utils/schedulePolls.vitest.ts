@@ -26,6 +26,14 @@ describe('formatPollSlot', () => {
   });
 });
 
+describe('formatPollDay', () => {
+  it('has a comma after the short weekday, with a year and without', () => {
+    const thisYear = new Date().getFullYear();
+    expect(formatPollDay('2031-01-14', 'de-DE', 'short')).toBe('Di., 14. Januar 2031');
+    expect(formatPollDay(`${thisYear}-01-14`, 'de-DE', 'short')).toMatch(/^\w{2}\., 14\. Januar$/);
+  });
+});
+
 describe('formatPollSpan', () => {
   it.each([
     [['2031-01-11', '2031-01-11', '2031-01-24'], '3 Termine, 11.–24. Januar 2031'],
