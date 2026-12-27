@@ -162,6 +162,20 @@ export const answerSchedulePollBodySchema = z.object({
 });
 export type AnswerSchedulePollBody = z.infer<typeof answerSchedulePollBodySchema>;
 
+export const schedulePollFitSchema = z.enum(['free', 'tight', 'busy']);
+export type SchedulePollFit = z.infer<typeof schedulePollFitSchema>;
+
+/** How the dates of a poll fit the calendars of the person who asks. Never stored. */
+export const schedulePollMatchSchema = z.object({
+  /** Empty when no calendar could be read: a date without one is not free. */
+  options: z.array(
+    z.object({ optionId: z.string(), fit: schedulePollFitSchema, events: z.array(z.string()) })
+  ),
+  read: z.array(z.string()),
+  unreadable: z.array(z.string()),
+});
+export type SchedulePollMatch = z.infer<typeof schedulePollMatchSchema>;
+
 export const schedulePollErrorCodeSchema = z.enum([
   'NOT_FOUND',
   'LOGIN_REQUIRED',
