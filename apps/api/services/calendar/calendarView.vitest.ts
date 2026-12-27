@@ -1,4 +1,8 @@
-import { calendarRangeSchema, type MeetingListItem } from '@gruenerator/contracts';
+import {
+  calendarPageRangeSchema,
+  calendarRangeSchema,
+  type MeetingListItem,
+} from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { shiftDay } from '../briefing/time.js';
@@ -71,6 +75,18 @@ describe('calendarRangeSchema', () => {
   it('refuses an empty or reversed range', () => {
     expect(ok(from)).toBe(false);
     expect(ok(shiftDay(from, -1))).toBe(false);
+  });
+});
+
+describe('calendarPageRangeSchema', () => {
+  const from = '2027-01-01';
+  const ok = (to: string) => calendarPageRangeSchema.safeParse({ from, to }).success;
+
+  it('takes a year with its first and last week filled up, and no more', () => {
+    expect(ok(shiftDay(from, 43))).toBe(true);
+    expect(ok(shiftDay(from, 378))).toBe(true);
+    expect(ok(shiftDay(from, 379))).toBe(false);
+    expect(ok(from)).toBe(false);
   });
 });
 

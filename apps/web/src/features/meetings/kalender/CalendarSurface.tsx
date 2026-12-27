@@ -32,7 +32,7 @@ import { listedSources, SOURCES } from './sources';
 import { useMoveAppointment } from './useAppointments';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
-const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'listWeek'];
+const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'multiMonthYear', 'listWeek'];
 const LOCALES = [deLocale];
 // „KW 52“; the default of the month view is „KW52“.
 const WEEK_NUMBER = { week: 'short' } as const;
@@ -41,7 +41,11 @@ const VIEW_OPTIONS_LIST = {
   listItemEventInnerClass: 'gap-2 text-sm max-md:flex-wrap max-md:gap-y-0.5',
 };
 // A number lets the rows grow instead of hiding every entry of a low row.
-const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIST };
+const VIEW_OPTIONS = {
+  dayGridMonth: { dayMaxEvents: 3 },
+  multiMonth: { moreLinkText: (count: number) => `+${count} weitere` },
+  list: VIEW_OPTIONS_LIST,
+};
 
 type ProjectOf = (entry: CalendarEntry) => string | null;
 
@@ -315,6 +319,8 @@ export function CalendarSurface({
   problems.push(...(unknown?.problems ?? []));
   const isPending =
     !!unknown?.isPending || answers.some((answer) => !answer.data && !answer.isError);
+  // Only the list says by itself that it loads; a year half empty would look complete.
+  const isYearLoading = isPending && controller.view?.type === 'multiMonthYear';
   // „All“ only about exactly what the sidebar lists, and only once it is known what that is.
   const listed = listedSources(view, connected);
   const listedKinds = [...listed.own, ...listed.external];
@@ -368,6 +374,11 @@ export function CalendarSurface({
       {hiddenNote && (
         <div className="mb-4">
           <WidgetNote>{hiddenNote}</WidgetNote>
+        </div>
+      )}
+      {isYearLoading && (
+        <div role="status" className="mb-4">
+          <WidgetNote>Wird geladen …</WidgetNote>
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">

@@ -16,6 +16,22 @@ vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
 }));
 
+// jsdom lays nothing out, and FullCalendar takes its ResizeObserver when it is imported. This one
+// stays silent like the one of the setup, unless a test gives the elements a size.
+const layout = vi.hoisted(() => {
+  const state = { isMeasured: false };
+  globalThis.ResizeObserver = class {
+    constructor(private readonly callback: ResizeObserverCallback) {}
+    observe(target: Element) {
+      if (!state.isMeasured) return;
+      queueMicrotask(() => this.callback([{ target } as ResizeObserverEntry], this));
+    }
+    unobserve() {}
+    disconnect() {}
+  };
+  return state;
+});
+
 const API = 'http://localhost/api/calendar';
 const ROUTE = '/meetings/kalender/mein?ansicht=liste&datum=2027-01-12';
 
@@ -526,6 +542,7 @@ describe('CalendarPage', () => {
       'Tag',
       'Woche',
       'Monat',
+      'Jahr',
       'Liste',
     ]);
   });
@@ -537,4 +554,117 @@ describe('CalendarPage', () => {
 
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+describe('CalendarPage, the year', () => {
+  const YEAR = '/meetings/kalender/mein?ansicht=jahr&datum=2027-01-12';
+  const inMonths = [
+    entry({
+      source: 'card',
+      title: 'Plakate',
+      allDay: true,
+      start: '2027-02-10',
+      end: '2027-02-11',
+      path: '/boards/redaktion',
+    }),
+    entry({
+      source: 'recording',
+      title: 'Jahreshauptversammlung',
+      start: '2027-11-10T17:00:00.000Z',
+      end: '2027-11-10T18:00:00.000Z',
+      path: '/meetings/jhv-abc123',
+    }),
+  ];
+  const asked: string[] = [];
+  // A year's rows are as high as the measured month, and jsdom measures nothing, so
+  // FullCalendar keeps the entries of the year `visibility: hidden`.
+  const findEntry = (title: string) => screen.findByText(title);
+  const dayOf = (title: HTMLElement) => title.closest('[data-date]')?.getAttribute('data-date');
+
+  beforeEach(() => {
+    asked.length = 0;
+    server.use(
+      calendarGet(API, ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(view({ entries: inMonths }));
+      })
+    );
+  });
+
+  it('shows the whole year with one request', async () => {
+    await mount(YEAR);
+
+    expect(dayOf(await findEntry('Plakate'))).toBe('2027-02-10');
+    expect(dayOf(await findEntry('Jahreshauptversammlung'))).toBe('2027-11-10');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(asked).toEqual(['?from=2027-01-01&to=2028-01-01']);
+    expect(screen.getByRole('button', { name: 'Vorheriges Jahr' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Nächstes Jahr' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Jahr' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('is reached by the toolbar, between month and list', async () => {
+    const { user } = await mount('/meetings/kalender/mein?ansicht=monat&datum=2027-01-12');
+
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Tag',
+      'Woche',
+      'Monat',
+      'Jahr',
+      'Liste',
+    ]);
+    await user.click(screen.getByRole('tab', { name: 'Jahr' }));
+
+    expect(dayOf(await findEntry('Jahreshauptversammlung'))).toBe('2027-11-10');
+    await waitFor(() => expect(location()).toContain('ansicht=jahr'));
+  });
+
+  it('leads from a month title to that month', async () => {
+    // Titles are links only with months side by side, which needs a width.
+    const width = vi
+      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+      .mockReturnValue({ width: 1200, height: 800 } as DOMRect);
+    layout.isMeasured = true;
+    try {
+      const { user } = await mount(YEAR);
+      await findEntry('Plakate');
+
+      await user.click(screen.getByText('November', { exact: true }));
+
+      await waitFor(() => expect(location()).toContain('ansicht=monat&datum=2027-11-01'));
+    } finally {
+      layout.isMeasured = false;
+      width.mockRestore();
+    }
+  });
+
+  it('says that it is loading instead of showing an empty year', async () => {
+    let answer = () => {};
+    server.use(
+      calendarGet(API, async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json(view({ entries: inMonths }));
+      })
+    );
+    await mount(YEAR);
+
+    expect(await screen.findByText('Wird geladen …')).toBeVisible();
+    act(() => answer());
+    await findEntry('Plakate');
+    await waitFor(() => expect(screen.queryByText('Wird geladen …')).not.toBeInTheDocument());
+  });
+
+  it('names a source it could not read', async () => {
+    respond(view({ entries: [], unavailable: ['microsoft-calendar'] }));
+    await mount(YEAR);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Outlook');
+  });
+
+  it('has no accessibility violations', async () => {
+    const { container } = await mount(YEAR);
+    await findEntry('Plakate');
+
+    expect(await axe(container)).toHaveNoViolations();
+  }, 30_000);
 });

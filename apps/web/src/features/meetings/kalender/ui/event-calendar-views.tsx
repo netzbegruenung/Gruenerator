@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: `cn` from @gruenerator/ui, no multimonth styles, narrow inline week numbers are inset.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: `cn` from @gruenerator/ui, narrow inline week numbers are inset.
 import FullCalendar, { type CalendarOptions, type DayCellInfo } from '@fullcalendar/react';
 import '@fullcalendar/react/skeleton.css';
 import { cn } from '@gruenerator/ui';
@@ -312,6 +312,22 @@ export function EventCalendarViews({ views: userViews, ...restOptions }: EventCa
       }
       listDayBodyClass="grow min-w-0 py-2 gap-1"
 
+      /* Single Month (in Multi-Month)
+      ----------------------------------------------------------------------------------------- */
+
+      singleMonthClass={(info) =>
+        cn(
+          info.multiMonthColumns > 1 && 'm-4',
+          info.multiMonthColumns === 1 && !info.isLast && 'border-b'
+        )
+      }
+      singleMonthHeaderClass={(info) =>
+        cn(info.multiMonthColumns > 1 ? 'pb-2' : 'py-1 border-b bg-background', 'items-center')
+      }
+      singleMonthHeaderInnerClass={(info) =>
+        cn('px-3 py-1 rounded-full text-base font-bold', info.hasNavLink && 'hover:bg-foreground/5')
+      }
+
       /* Misc Table
       ----------------------------------------------------------------------------------------- */
 
@@ -348,6 +364,15 @@ export function EventCalendarViews({ views: userViews, ...restOptions }: EventCa
           ...dayRowCommonClasses,
           dayCellBottomClass: getShortDayCellBottomClass,
           ...userViews?.dayGrid,
+        },
+        multiMonth: {
+          ...dayRowCommonClasses,
+          dayCellBottomClass: getShortDayCellBottomClass,
+          tableBodyClass: (info) =>
+            cn(info.multiMonthColumns > 1 && 'border rounded-sm overflow-hidden'),
+          dayHeaderInnerClass: (info) => cn(!info.inPopover && 'mb-2'),
+          dayHeaderDividerClass: (info) => cn(info.multiMonthColumns === 1 && 'border-b'),
+          ...userViews?.multiMonth,
         },
         timeGrid: {
           ...dayRowCommonClasses,

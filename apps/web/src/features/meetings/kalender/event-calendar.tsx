@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `cn` from @gruenerator/ui, no multimonth plugin and view, opted out of React Compiler, the controller can come from outside.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `cn` from @gruenerator/ui, no multimonth in the default views, month titles lead to the month view, opted out of React Compiler, the controller can come from outside.
 import {
   type CalendarController,
   type CalendarOptions,
@@ -7,6 +7,7 @@ import {
 import dayGridPlugin from '@fullcalendar/react/daygrid';
 import interactionPlugin from '@fullcalendar/react/interaction';
 import listPlugin from '@fullcalendar/react/list';
+import multiMonthPlugin from '@fullcalendar/react/multimonth';
 import timeGridPlugin from '@fullcalendar/react/timegrid';
 import { cn } from '@gruenerator/ui';
 
@@ -14,10 +15,11 @@ import { EventCalendarCloseIcon } from './event-calendar-icons';
 import { EventCalendarToolbar } from './event-calendar-toolbar';
 import { EventCalendarViews } from './ui/event-calendar-views';
 
-const plugins = [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin];
+const plugins = [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin, multiMonthPlugin];
 const defaultAvailableViews = ['dayGridMonth', 'timeGridWeek', 'timeGridDay', 'listWeek'];
 const navLinkDayClick = 'timeGridDay';
 const navLinkWeekClick = 'timeGridWeek';
+const navLinkMonthClick = 'dayGridMonth';
 
 export interface EventCalendarProps extends Omit<
   CalendarOptions,
@@ -85,6 +87,7 @@ export function EventCalendar({
           initialView={availableViews[0]}
           navLinkDayClick={navLinkDayClick}
           navLinkWeekClick={navLinkWeekClick}
+          navLinkMonthClick={navLinkMonthClick}
           plugins={[...plugins, ...userPlugins]}
           popoverCloseContent={() => <EventCalendarCloseIcon />}
           {...restOptions}

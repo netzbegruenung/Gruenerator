@@ -2,12 +2,13 @@
  * ts-rest router for the calendar. requireAuth and requireInstanceAdmin sit at
  * the `/api/calendar` prefix in routes.ts.
  */
-import { calendarContract } from '@gruenerator/contracts';
+import { CALENDAR_MAX_DAYS, calendarContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { loadCalendarView } from '../../services/calendar/calendarView.js';
 import {
   buildCalendarFile,
+  CALENDAR_FEED_MAX_EVENTS,
   createFeed,
   findFeed,
   removeFeed,
@@ -39,6 +40,12 @@ function userIdOf(req: Request): string {
 const DONE = { status: 200 as const, body: { success: true as const } };
 const NOT_FOUND = { status: 404 as const, body: { error: 'Kalender nicht gefunden' } };
 
+/** A year holds more appointments than the limit of a page is made for. */
+const eventLimit = ({ from, to }: { from: string; to: string }) =>
+  (Date.parse(to) - Date.parse(from)) / 86_400_000 > CALENDAR_MAX_DAYS
+    ? { maxEvents: CALENDAR_FEED_MAX_EVENTS }
+    : {};
+
 export const calendarContractRouter = s.router(calendarContract, {
   events: calendarEventHandlers,
   calendars: ownCalendarHandlers,
@@ -51,6 +58,7 @@ export const calendarContractRouter = s.router(calendarContract, {
         from: query.from,
         to: query.to,
         external: true,
+        ...eventLimit(query),
       }),
     };
   },
@@ -98,7 +106,13 @@ export const calendarContractRouter = s.router(calendarContract, {
     const userId = userIdOf(req);
     const groupId = await resolveGroupId(params.groupId);
     const view = groupId
-      ? await loadProjectCalendarView({ userId, groupId, from: query.from, to: query.to })
+      ? await loadProjectCalendarView({
+          userId,
+          groupId,
+          from: query.from,
+          to: query.to,
+          ...eventLimit(query),
+        })
       : null;
     // Unknown and foreign projects answer alike.
     return view

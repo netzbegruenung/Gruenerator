@@ -73,6 +73,7 @@ const VIEW_BY_NAME: Record<string, string> = {
   tag: 'timeGridDay',
   woche: 'timeGridWeek',
   monat: 'dayGridMonth',
+  jahr: 'multiMonthYear',
   liste: 'listWeek',
 };
 

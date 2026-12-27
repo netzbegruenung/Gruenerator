@@ -21,14 +21,23 @@ export type CalendarSource = z.infer<typeof calendarSourceSchema>;
 
 const daysFrom = (from: string, to: string) => (Date.parse(to) - Date.parse(from)) / 86_400_000;
 
+/**
+ * A page's year view: 54 weeks, a year with its first and last week filled up. One request,
+ * because each one loads all open cards and parses every subscribed file again.
+ */
+export const CALENDAR_PAGE_MAX_DAYS = 378;
+
 /** Calendar days in Europe/Berlin; `to` is the first day that is not part of the range. */
-export const calendarRangeSchema = z
-  .object({ from: isoDaySchema, to: isoDaySchema })
-  .refine(({ from, to }) => to > from, 'Das Ende muss nach dem Beginn liegen')
-  .refine(
-    ({ from, to }) => daysFrom(from, to) <= CALENDAR_MAX_DAYS,
-    `Höchstens ${CALENDAR_MAX_DAYS} Tage`
-  );
+const rangeOfAtMost = (maxDays: number) =>
+  z
+    .object({ from: isoDaySchema, to: isoDaySchema })
+    .refine(({ from, to }) => to > from, 'Das Ende muss nach dem Beginn liegen')
+    .refine(({ from, to }) => daysFrom(from, to) <= maxDays, `Höchstens ${maxDays} Tage`);
+
+/** What the chat and MCP tools read. */
+export const calendarRangeSchema = rangeOfAtMost(CALENDAR_MAX_DAYS);
+/** What a calendar page asks for. */
+export const calendarPageRangeSchema = rangeOfAtMost(CALENDAR_PAGE_MAX_DAYS);
 
 export const calendarEntrySchema = z.object({
   /** `<source>:<id at the source>` */

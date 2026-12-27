@@ -1,5 +1,5 @@
 import {
-  calendarRangeSchema,
+  calendarPageRangeSchema,
   type CalendarEntry,
   type CalendarView,
   type OwnCalendar,
@@ -23,7 +23,7 @@ interface QuerySchema {
 export const calendarGet = (
   url: string,
   resolver: HttpResponseResolver,
-  schema: QuerySchema = calendarRangeSchema
+  schema: QuerySchema = calendarPageRangeSchema
 ) =>
   http.get(url, (info) => {
     const query = Object.fromEntries(new URL(info.request.url).searchParams);
