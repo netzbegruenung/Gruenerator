@@ -2,7 +2,7 @@ import { type CalendarSource } from '@gruenerator/contracts';
 
 /**
  * The colours of the calendars, one `--calendar-<name>` token of index.css each. The names are
- * stored, here and later on the server, so they never change.
+ * stored, here and on the server, so they never change.
  */
 export const CALENDAR_COLORS = [
   'red',
