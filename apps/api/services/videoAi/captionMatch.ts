@@ -44,19 +44,30 @@ export function captionText(unit: TranscriptUnit, fixes: readonly VideoAiCaption
  * verbs and short words score as low when they are right ("bekommen" 0.79).
  */
 const DOUBT = { noun: 0.85, other: 0.6 };
-const NOUN = /^\p{Lu}.{4,}/u;
+const LONG_CAPITAL = /^\p{Lu}.{4,}/u;
 const MIN_WORD = 4;
 
-function isDoubtful({ word, confidence }: TranscriptWord): boolean {
+function isDoubtful({ word, confidence }: TranscriptWord, opensSentence: boolean): boolean {
   if (confidence === undefined || normalizeToken(word).length < MIN_WORD) return false;
-  return confidence < (NOUN.test(word) ? DOUBT.noun : DOUBT.other);
+  // Any word is capitalised at the start of a sentence, so the capital says nothing there.
+  const noun = !opensSentence && LONG_CAPITAL.test(word);
+  return confidence < (noun ? DOUBT.noun : DOUBT.other);
 }
 
-/** Words the captions show as heard although the transcription was not sure of them. */
-export function doubtfulWords(unit: TranscriptUnit, fixes: readonly VideoAiCaptionFix[]): string[] {
-  return shownWords(unit, fixes)
-    .filter((w) => w.text === w.word && isDoubtful(w))
-    .map((w) => w.text);
+/**
+ * Positions in `captionText(…).split(' ')` that show a word as heard although the
+ * transcription was not sure of it. Positions, because a word can come twice.
+ */
+export function doubtfulWords(unit: TranscriptUnit, fixes: readonly VideoAiCaptionFix[]): number[] {
+  const doubtful: number[] = [];
+  let position = 0;
+  for (const w of shownWords(unit, fixes)) {
+    if (w.text === '') continue;
+    if (w.text === w.word && isDoubtful(w, position === 0)) doubtful.push(position);
+    // A fix may show several words for one.
+    position += w.text.split(' ').length;
+  }
+  return doubtful;
 }
 
 interface Token {

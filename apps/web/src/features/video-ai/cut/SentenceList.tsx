@@ -18,7 +18,7 @@ function Caption({ sentence }: { sentence: VideoAiSentence }) {
   return sentence.caption.split(' ').map((word, i) => (
     <Fragment key={i}>
       {i > 0 && ' '}
-      {doubtful.includes(word) ? (
+      {doubtful.includes(i) ? (
         <span className="underline decoration-dotted decoration-2 underline-offset-4">
           {word}
           <span className="sr-only"> (vielleicht falsch gehört)</span>

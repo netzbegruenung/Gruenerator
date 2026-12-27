@@ -148,13 +148,33 @@ describe('doubtfulWords', () => {
   };
 
   it('names the words the transcription guessed, not verbs or short ones', () => {
-    expect(doubtfulWords(unit, [])).toEqual(['Reisekreis', 'Frau']);
+    expect(doubtfulWords(unit, [])).toEqual([1, 2]);
   });
 
   it('is content once a word was corrected, and with clips that carry no confidence', () => {
     const fixes = [{ unitId: 'c1.s1', start: 1, text: 'Rhein-Sieg-Kreis' }];
-    expect(doubtfulWords(unit, fixes)).toEqual(['Frau']);
+    expect(doubtfulWords(unit, fixes)).toEqual([2]);
     const old = { ...unit, words: words.map(({ confidence: _c, ...w }) => w) };
     expect(doubtfulWords(old, [])).toEqual([]);
+  });
+
+  it('marks only the occurrence it was unsure of', () => {
+    const twice = {
+      ...unit,
+      words: [words[0], { ...words[1], confidence: 0.95 }, words[3], words[1]],
+    };
+    expect(doubtfulWords(twice, [])).toEqual([3]);
+  });
+
+  it('counts along when a fix shows several words or none', () => {
+    const fix = (text: string) => [{ unitId: 'c1.s1', start: 0, text }];
+    expect(doubtfulWords(unit, fix('In dem'))).toEqual([2, 3]);
+    // "Der" hidden: everything moves up one, and "Reisekreis" now opens the sentence.
+    expect(doubtfulWords(unit, fix(''))).toEqual([1]);
+  });
+
+  it('is not stricter with the first word just because it is capitalised', () => {
+    const deshalb = { word: 'Deshalb', confidence: 0.8, start: 0, end: 0.5 };
+    expect(doubtfulWords({ ...unit, words: [deshalb, words[4]] }, [])).toEqual([]);
   });
 });

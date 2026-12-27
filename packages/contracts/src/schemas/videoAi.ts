@@ -498,8 +498,8 @@ export const videoAiSentenceSchema = z.object({
   reason: z.string().nullable(),
   /** Other takes of the same statement. */
   takes: z.array(videoAiUnitIdSchema),
-  /** Words of `caption` that may be misheard, as they stand there. */
-  doubtful: z.array(z.string()).nullish(),
+  /** Which words of `caption` (split at spaces, from 0) may be misheard. */
+  doubtful: z.array(z.number().int().min(0)).nullish(),
 });
 export type VideoAiSentence = z.infer<typeof videoAiSentenceSchema>;
 

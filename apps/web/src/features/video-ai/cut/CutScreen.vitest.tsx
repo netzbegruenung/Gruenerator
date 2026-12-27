@@ -394,11 +394,14 @@ describe('CutScreen', () => {
     const base = project(1);
     const { user } = render(
       project(1, {
-        sentences: (base.sentences ?? []).map((s, i) => (i === 0 ? { ...s, doubtful: ['1.'] } : s)),
+        sentences: (base.sentences ?? []).map((s, i) =>
+          i === 0 ? { ...s, caption: 'Kreis für Kreis', doubtful: [2] } : s
+        ),
       })
     );
     await user.click(await screen.findByRole('button', { name: /^Einstieg/ }));
     expect(await screen.findByText('Gepunktet')).toBeInTheDocument();
+    // The word comes twice, only the second one was unclear.
     expect(screen.getAllByText('(vielleicht falsch gehört)')).toHaveLength(1);
   });
 
