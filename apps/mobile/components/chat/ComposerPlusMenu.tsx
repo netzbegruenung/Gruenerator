@@ -242,7 +242,8 @@ function PlusMenuModal({
   const cardHeight = useSharedValue(anchor.height);
   const radius = useSharedValue(anchor.height / 2);
 
-  // Every open starts on the button, before the first paint.
+  // Every open starts on the button, before the first paint. The anchor is only
+  // measured on the way to an open, so it never changes under a shown menu.
   useLayoutEffect(() => {
     if (!shown) return;
     grow.set(0);
@@ -250,8 +251,7 @@ function PlusMenuModal({
     cardWidth.set(anchor.width);
     cardHeight.set(anchor.height);
     radius.set(anchor.height / 2);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the anchor is fixed while the menu is shown
-  }, [shown]);
+  }, [shown, anchor, grow, opacity, cardWidth, cardHeight, radius]);
 
   useEffect(() => {
     if (!visible || height === undefined) return;
@@ -330,13 +330,28 @@ function PlusMenuModal({
 
   const back = () => (level === 'menu' ? onClose() : goTo(parentOf(level)));
 
-  const attach = [
-    onTakePhoto && { icon: 'camera-outline' as const, label: 'Kamera', run: onTakePhoto },
-    onPickImage && { icon: 'image-outline' as const, label: 'Fotos', run: onPickImage },
-    onPickFile && { icon: 'document-attach-outline' as const, label: 'Dateien', run: onPickFile },
-  ].filter((entry) => !!entry);
   const menuRows: { icon: IoniconsIconName; label: string; onPress: () => void }[] = [
-    ...attach.map(({ icon, label, run }) => ({ icon, label, onPress: () => runAction(run) })),
+    ...(onTakePhoto
+      ? [
+          {
+            icon: 'camera-outline' as const,
+            label: 'Kamera',
+            onPress: () => runAction(onTakePhoto),
+          },
+        ]
+      : []),
+    ...(onPickImage
+      ? [{ icon: 'image-outline' as const, label: 'Fotos', onPress: () => runAction(onPickImage) }]
+      : []),
+    ...(onPickFile
+      ? [
+          {
+            icon: 'document-attach-outline' as const,
+            label: 'Dateien',
+            onPress: () => runAction(onPickFile),
+          },
+        ]
+      : []),
     { icon: 'color-wand-outline', label: 'Rezepte', onPress: () => goTo('skills') },
     { icon: 'ellipsis-horizontal', label: 'Mehr', onPress: () => goTo('more') },
   ];
