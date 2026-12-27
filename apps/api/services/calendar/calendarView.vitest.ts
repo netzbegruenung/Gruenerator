@@ -143,11 +143,24 @@ describe('loadCalendarView', () => {
     const range = [new Date('2027-01-10T23:00:00.000Z'), new Date('2027-01-17T23:00:00.000Z')];
     expect(listMeetingsBetween).toHaveBeenCalledWith('u1', ...range);
     expect(listDecidedPolls).toHaveBeenCalledWith('u1', WEEK.from, WEEK.to);
-    expect(readConnectedCalendars).toHaveBeenCalledWith('u1', ...range, { strict: true });
+    expect(readConnectedCalendars).toHaveBeenCalledWith('u1', ...range, {
+      strict: true,
+      eventsOnly: true,
+    });
     expect(listMyOpenCards).toHaveBeenCalledWith(
       'u1',
       expect.objectContaining({ ownUnassigned: true, maxBoards: 200 })
     );
+  });
+
+  it('loads only the wanted sources', async () => {
+    listMeetingsBetween.mockRejectedValue(new Error('db'));
+    const view = await loadCalendarView({ ...WEEK, external: false, sources: ['event'] });
+    expect(view.unavailable).toEqual([]);
+    expect(listEventEntries).toHaveBeenCalledOnce();
+    expect(listMeetingsBetween).not.toHaveBeenCalled();
+    expect(listDecidedPolls).not.toHaveBeenCalled();
+    expect(listMyOpenCards).not.toHaveBeenCalled();
   });
 
   it('leads each recording to where it can be opened', async () => {

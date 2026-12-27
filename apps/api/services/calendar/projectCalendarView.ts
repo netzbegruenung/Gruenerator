@@ -5,6 +5,7 @@
  */
 import {
   type CalendarEntry,
+  type CalendarSource,
   calendarSourceSchema,
   type CalendarView,
 } from '@gruenerator/contracts';
@@ -55,6 +56,7 @@ export async function loadProjectCalendarView({
   from,
   to,
   maxEvents,
+  sources = calendarSourceSchema.options,
 }: {
   userId: string;
   groupId: string;
@@ -62,35 +64,46 @@ export async function loadProjectCalendarView({
   to: string;
   /** Appointments at most; without it what a page shows. */
   maxEvents?: number;
+  /** Which sources are read. */
+  sources?: readonly CalendarSource[];
 }): Promise<CalendarView | null> {
   if (!(await isActiveMember(userId, groupId))) return null;
 
   const { attempt, failed } = sourceAttempts({ groupId }, log);
+  const wants = (source: CalendarSource) => sources.includes(source);
 
   const entries = await Promise.all([
-    attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
-      const meetings = await listProjectMeetingsBetween(
-        groupId,
-        berlinInstant(from, '00:00'),
-        berlinInstant(to, '00:00')
-      );
-      return meetings.map(meetingEntry);
-    }),
-    attempt('poll', ['poll'], SOURCE_TIMEOUT_MS, async () =>
-      (await listProjectDecidedPolls(groupId, from, to)).map(pollEntry)
-    ),
-    attempt('card', ['card'], CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to)),
-    attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
-      const { entries: found, complete } = await listEventEntries(
-        userId,
-        from,
-        to,
-        groupId,
-        maxEvents
-      );
-      if (!complete) failed.push('event');
-      return found;
-    }),
+    wants('recording')
+      ? attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
+          const meetings = await listProjectMeetingsBetween(
+            groupId,
+            berlinInstant(from, '00:00'),
+            berlinInstant(to, '00:00')
+          );
+          return meetings.map(meetingEntry);
+        })
+      : null,
+    wants('poll')
+      ? attempt('poll', ['poll'], SOURCE_TIMEOUT_MS, async () =>
+          (await listProjectDecidedPolls(groupId, from, to)).map(pollEntry)
+        )
+      : null,
+    wants('card')
+      ? attempt('card', ['card'], CARDS_TIMEOUT_MS, () => cardEntries(userId, groupId, from, to))
+      : null,
+    wants('event')
+      ? attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
+          const { entries: found, complete } = await listEventEntries(
+            userId,
+            from,
+            to,
+            groupId,
+            maxEvents
+          );
+          if (!complete) failed.push('event');
+          return found;
+        })
+      : null,
   ]);
 
   return {

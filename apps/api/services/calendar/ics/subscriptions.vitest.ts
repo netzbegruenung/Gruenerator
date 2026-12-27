@@ -4,6 +4,7 @@ const listSubscriptions = vi.hoisted(() => vi.fn());
 const insertSubscription = vi.hoisted(() => vi.fn());
 const fetchIcs = vi.hoisted(() => vi.fn());
 const redis = vi.hoisted(() => new Map<string, string>());
+const ttl = vi.hoisted(() => new Map<string, number | undefined>());
 const parsing = vi.hoisted(() => ({ before: vi.fn() }));
 const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
 
@@ -28,7 +29,10 @@ vi.mock('./fetchIcs.js', async (original) => ({
 vi.mock('../../../utils/redis/index.js', () => ({
   redisClient: {
     get: async (key: string) => redis.get(key) ?? null,
-    set: async (key: string, value: string) => redis.set(key, value),
+    set: async (key: string, value: string, options?: { EX: number }) => {
+      ttl.set(key, options?.EX);
+      return redis.set(key, value);
+    },
   },
 }));
 vi.mock('../../../utils/validation/encryption.js', () => ({
@@ -63,6 +67,7 @@ const stored = (id: string, kind: 'link' | 'file', content: string) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   redis.clear();
+  ttl.clear();
   fetchIcs.mockResolvedValue(ICS);
   insertSubscription.mockResolvedValue('new');
 });
@@ -102,6 +107,31 @@ describe('loadSubscriptions', () => {
     expect((await loadSubscriptions('u1', from, to)).entries).toHaveLength(1);
     expect(fetchIcs).toHaveBeenCalledOnce();
     expect([...redis.values()].join()).toMatch(/^enc:/);
+  });
+});
+
+describe('an address that does not answer', () => {
+  it('is left alone for two minutes and stays unavailable', async () => {
+    listSubscriptions.mockResolvedValue([stored('dead', 'link', URL)]);
+    fetchIcs.mockRejectedValue(new IcsFetchError('Die Adresse ist nicht erreichbar'));
+    for (let i = 0; i < 2; i++) {
+      const view = await loadSubscriptions('u1', from, to);
+      expect(view.subscriptions.map((s) => s.status)).toEqual(['unavailable']);
+    }
+    expect(fetchIcs).toHaveBeenCalledOnce();
+    expect([...ttl.values()]).toEqual([120]);
+    expect([...redis.entries()].join()).not.toMatch(/geheim|erreichbar/);
+  });
+
+  it('is fetched anew when it is added again', async () => {
+    listSubscriptions.mockResolvedValue([stored('new', 'link', URL)]);
+    fetchIcs.mockRejectedValueOnce(new IcsFetchError('Die Adresse ist nicht erreichbar'));
+    await loadSubscriptions('u1', from, to);
+    expect(await addSubscription('u1', { kind: 'link', name: 'x', url: URL })).toMatchObject({
+      id: 'new',
+    });
+    expect(fetchIcs).toHaveBeenCalledTimes(2);
+    expect((await loadSubscriptions('u1', from, to)).entries).toHaveLength(1);
   });
 });
 

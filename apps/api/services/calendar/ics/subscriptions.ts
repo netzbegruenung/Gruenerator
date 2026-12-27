@@ -29,6 +29,9 @@ import {
 const log = createLogger('calendarSubscriptions');
 
 const CACHE_SECONDS = 15 * 60;
+const FAILED_SECONDS = 2 * 60;
+/** In place of the text: says only that the last fetch failed. */
+const FAILED = 'failed';
 /** Parsing blocks the process: for all calendars of one request together. */
 const PARSE_BUDGET_MS = 3_000;
 const PARSE_FILE_MS = 1_000;
@@ -79,6 +82,7 @@ async function cached(id: string): Promise<string | null> {
   try {
     const stored = await redisClient.get(cacheKey(id));
     if (typeof stored !== 'string') return null;
+    if (stored === FAILED) return FAILED;
     return gunzipSync(Buffer.from(decryptCredential(stored), 'base64')).toString('utf8');
   } catch {
     return null;
@@ -94,12 +98,26 @@ async function remember(id: string, text: string): Promise<void> {
   }
 }
 
-async function textOf(subscription: StoredSubscription): Promise<string> {
+async function rememberFailure(id: string): Promise<void> {
+  try {
+    await redisClient.set(cacheKey(id), FAILED, { EX: FAILED_SECONDS });
+  } catch {
+    log.warn('could not cache a calendar', { subscriptionId: id });
+  }
+}
+
+/** Null if the address did not answer a moment ago: it is not asked again yet. */
+async function textOf(subscription: StoredSubscription): Promise<string | null> {
   const { id, kind } = subscription;
   if (kind === 'file') return decryptCredential(subscription.content_encrypted);
   const hit = await cached(id);
-  if (hit !== null) return hit;
-  const text = await fetchIcs(decryptCredential(subscription.content_encrypted));
+  if (hit !== null) return hit === FAILED ? null : hit;
+  const text = await fetchIcs(decryptCredential(subscription.content_encrypted)).catch(
+    async (error: unknown) => {
+      await rememberFailure(id);
+      throw error;
+    }
+  );
   await remember(id, text);
   return text;
 }

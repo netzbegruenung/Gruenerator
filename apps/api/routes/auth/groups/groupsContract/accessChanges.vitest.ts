@@ -12,12 +12,14 @@ const {
   closeShareRoom,
   closeGroupCollabRooms,
   forgetProjectMemories,
+  deleteFeed,
   db,
 } = vi.hoisted(() => ({
   getPostgresAndCheckMembership: vi.fn(),
   closeShareRoom: vi.fn(),
   closeGroupCollabRooms: vi.fn(),
   forgetProjectMemories: vi.fn(),
+  deleteFeed: vi.fn(),
   db: { queryOne: vi.fn(), exec: vi.fn(), query: vi.fn(), ensureInitialized: vi.fn() },
 }));
 
@@ -27,6 +29,7 @@ vi.mock('../../../../services/collab/collabRooms.js', () => ({
   closeGroupCollabRooms,
 }));
 vi.mock('../../../../services/memory/index.js', () => ({ forgetProjectMemories }));
+vi.mock('../../../../services/calendar/ics/feedRepository.js', () => ({ deleteFeed }));
 vi.mock('../../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => db,
 }));
@@ -191,6 +194,7 @@ describe('leaveGroup', () => {
     );
     // Projekt-Gedächtnis: leaving ends the person's entries for this project.
     expect(forgetProjectMemories).toHaveBeenCalledWith('user-leaving', GROUP_ID);
+    expect(deleteFeed).toHaveBeenCalledWith({ userId: 'user-leaving', groupId: GROUP_ID });
     expect(db.query).toHaveBeenCalledWith(
       expect.stringMatching(/DELETE FROM group_content_shares[\s\S]*nextcloud_share_link/),
       [GROUP_ID, 'user-leaving']

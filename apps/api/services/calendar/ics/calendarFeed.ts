@@ -71,6 +71,7 @@ async function render(
     from: shiftDay(today, -DAYS_BACK),
     to: shiftDay(today, DAYS_AHEAD + 1),
     maxEvents: CALENDAR_FEED_MAX_EVENTS,
+    sources,
   };
   const view =
     groupId === null

@@ -24,12 +24,13 @@ export interface ConnectedCalendar {
 /**
  * Alle verbundenen Kalender der Person für einen Zeitraum, wie der Anbieter sie liefert.
  * `strict`: ein Nango-Ausfall wirft, statt wie „nichts verbunden" auszusehen.
+ * `eventsOnly`: ohne Verfügbarkeit, `free` bleibt leer (Google lehnt sie über lange Zeiträume ab).
  */
 export async function readConnectedCalendars(
   userId: string,
   start: Date,
   end: Date,
-  { strict = false }: { strict?: boolean } = {}
+  { strict = false, eventsOnly = false }: { strict?: boolean; eventsOnly?: boolean } = {}
 ): Promise<ConnectedCalendar[]> {
   const connected = new Set(
     (await ConnectionService.listConnections(userId, { strict }))
@@ -41,7 +42,9 @@ export async function readConnectedCalendars(
     providers.map(async (provider): Promise<ConnectedCalendar> => {
       const load = async () => {
         const { accessToken } = await ConnectionService.getConnection(userId, provider);
-        return readCalendar(provider, accessToken, start.toISOString(), end.toISOString());
+        return readCalendar(provider, accessToken, start.toISOString(), end.toISOString(), {
+          eventsOnly,
+        });
       };
       try {
         return { provider, data: await withTimeout(load(), CALENDAR_TIMEOUT_MS, 'calendar') };

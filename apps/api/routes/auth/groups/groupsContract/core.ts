@@ -10,6 +10,7 @@ import { groupsContract } from '@gruenerator/contracts';
 
 import { PRIMARY_URL } from '../../../../config/domains.js';
 import { getPostgresInstance } from '../../../../database/services/PostgresService.js';
+import { deleteFeed } from '../../../../services/calendar/ics/feedRepository.js';
 import { closeGroupCollabRooms } from '../../../../services/collab/collabRooms.js';
 import { sendGroupInviteEmail } from '../../../../services/email/index.js';
 import {
@@ -762,6 +763,8 @@ export const coreRoutes = {
       void closeGroupCollabRooms(groupId, userId);
       // Projekt-Gedächtnis: entries are bound to the membership.
       await forgetProjectMemories(userId, groupId);
+      // The person's subscription link to the project calendar goes with the membership.
+      await deleteFeed({ userId, groupId });
       await removeMemberWolkeShares(groupId, userId);
 
       const leaverName = (args.req.user as UserProfile | undefined)?.display_name || 'Jemand';

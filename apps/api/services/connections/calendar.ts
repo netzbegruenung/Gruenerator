@@ -1,5 +1,5 @@
 import { type CalendarProvider, type CalendarResponse } from '@gruenerator/contracts';
-import axios from 'axios';
+import axios, { type AxiosInstance } from 'axios';
 import { z } from 'zod';
 
 const googleCalendarUrl = 'https://www.googleapis.com/calendar/v3';
@@ -74,19 +74,29 @@ export function freeIntervals(start: string, end: string, busy: Interval[]): Int
   return free;
 }
 
-async function googleSchedule(token: string, start: string, end: string): Promise<CalendarData> {
+async function googleBusyTimes(client: AxiosInstance, start: string, end: string) {
+  const response = await client.post<unknown>(`${googleCalendarUrl}/freeBusy`, {
+    timeMin: start,
+    timeMax: end,
+    items: [{ id: 'primary' }],
+  });
+  const [calendar] = Object.values(googleBusy.parse(response.data).calendars);
+  if (!calendar || calendar.errors?.length) throw new Error('Google free/busy unavailable');
+  return calendar.busy;
+}
+
+async function googleSchedule(
+  token: string,
+  start: string,
+  end: string,
+  eventsOnly: boolean
+): Promise<CalendarData> {
   const client = axios.create({
     headers: { Authorization: `Bearer ${token}` },
     timeout: 10_000,
     maxRedirects: 0,
   });
-  const busyResponse = await client.post<unknown>(`${googleCalendarUrl}/freeBusy`, {
-    timeMin: start,
-    timeMax: end,
-    items: [{ id: 'primary' }],
-  });
-  const [calendar] = Object.values(googleBusy.parse(busyResponse.data).calendars);
-  if (!calendar || calendar.errors?.length) throw new Error('Google free/busy unavailable');
+  const busy = eventsOnly ? null : await googleBusyTimes(client, start, end);
 
   const events: CalendarEvent[] = [];
   let pageToken: string | null = null;
@@ -113,7 +123,7 @@ async function googleSchedule(token: string, start: string, end: string): Promis
       });
     }
     pageToken = parsed.nextPageToken ?? null;
-    if (!pageToken) return { events, free: freeIntervals(start, end, calendar.busy) };
+    if (!pageToken) return { events, free: busy ? freeIntervals(start, end, busy) : [] };
   }
   throw new Error('Google calendar page limit reached');
 }
@@ -175,9 +185,11 @@ export function readCalendar(
   provider: CalendarProvider,
   token: string,
   start: string,
-  end: string
+  end: string,
+  /** For a view of the appointments: no availability is read, `free` stays empty. */
+  { eventsOnly = false }: { eventsOnly?: boolean } = {}
 ) {
   return provider === 'google-calendar'
-    ? googleSchedule(token, start, end)
+    ? googleSchedule(token, start, end, eventsOnly)
     : outlookSchedule(token, start, end);
 }

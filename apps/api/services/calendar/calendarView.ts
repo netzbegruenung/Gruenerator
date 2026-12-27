@@ -132,7 +132,7 @@ async function loadExternal(userId: string, from: string, to: string): Promise<E
     userId,
     berlinInstant(from, '00:00'),
     berlinInstant(to, '00:00'),
-    { strict: true }
+    { strict: true, eventsOnly: true }
   );
   const entries = calendars.flatMap(({ provider, data }) =>
     (data?.events ?? []).flatMap((event): CalendarEntry[] => {
@@ -194,6 +194,7 @@ export async function loadCalendarView({
   to,
   external,
   maxEvents,
+  sources = calendarSourceSchema.options,
 }: {
   userId: string;
   from: string;
@@ -201,32 +202,43 @@ export async function loadCalendarView({
   external: boolean;
   /** Appointments at most; without it what a page shows. */
   maxEvents?: number;
+  /** Which of the Grünerator's own sources are read; external ones go by `external`. */
+  sources?: readonly CalendarSource[];
 }): Promise<CalendarView> {
   const { attempt, failed } = sourceAttempts({ userId });
+  const wants = (source: CalendarSource) => sources.includes(source);
 
   const [recordings, polls, cards, calendars, events, subscribed] = await Promise.all([
-    attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
-      const meetings = await listMeetingsBetween(
-        userId,
-        berlinInstant(from, '00:00'),
-        berlinInstant(to, '00:00')
-      );
-      return meetings.map(meetingEntry);
-    }),
-    attempt('poll', ['poll'], SOURCE_TIMEOUT_MS, async () =>
-      (await listDecidedPolls(userId, from, to)).map(pollEntry)
-    ),
-    attempt('card', ['card'], CARDS_TIMEOUT_MS, () => loadCards(userId, from, to)),
+    wants('recording')
+      ? attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
+          const meetings = await listMeetingsBetween(
+            userId,
+            berlinInstant(from, '00:00'),
+            berlinInstant(to, '00:00')
+          );
+          return meetings.map(meetingEntry);
+        })
+      : null,
+    wants('poll')
+      ? attempt('poll', ['poll'], SOURCE_TIMEOUT_MS, async () =>
+          (await listDecidedPolls(userId, from, to)).map(pollEntry)
+        )
+      : null,
+    wants('card')
+      ? attempt('card', ['card'], CARDS_TIMEOUT_MS, () => loadCards(userId, from, to))
+      : null,
     external
       ? attempt('external', calendarProviderSchema.options, EXTERNAL_TIMEOUT_MS, () =>
           loadExternal(userId, from, to)
         )
       : null,
-    attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
-      const { entries, complete } = await listEventEntries(userId, from, to, null, maxEvents);
-      if (!complete) failed.push('event');
-      return entries;
-    }),
+    wants('event')
+      ? attempt('event', ['event'], SOURCE_TIMEOUT_MS, async () => {
+          const { entries, complete } = await listEventEntries(userId, from, to, null, maxEvents);
+          if (!complete) failed.push('event');
+          return entries;
+        })
+      : null,
     external
       ? attempt('subscription', ['subscription'], EXTERNAL_TIMEOUT_MS, () =>
           loadSubscriptions(userId, berlinInstant(from, '00:00'), berlinInstant(to, '00:00'))

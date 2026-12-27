@@ -20,6 +20,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { type GroupRow } from '../../database/schema/groups.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { deleteFeed } from '../calendar/ics/feedRepository.js';
 import { closeGroupCollabRooms } from '../collab/collabRooms.js';
 import { forgetProjectMemories } from '../memory/index.js';
 import { notifyGroupMembers } from '../notifications/index.js';
@@ -388,6 +389,8 @@ export async function removeGroupMember(
   void closeGroupCollabRooms(groupId, memberId);
   // Projekt-Gedächtnis: entries are bound to the membership.
   await forgetProjectMemories(memberId, groupId);
+  // The person's subscription link to the project calendar goes with the membership.
+  await deleteFeed({ userId: memberId, groupId });
   await removeMemberWolkeShares(groupId, memberId);
   // Die Person soll keine Benachrichtigungen eines Projekts behalten, das sie nicht mehr sieht.
   void dismissGroup(`group:${groupId}`, memberId).catch(() => {});
