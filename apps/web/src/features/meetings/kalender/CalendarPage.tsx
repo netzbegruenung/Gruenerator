@@ -15,7 +15,7 @@ import { useIsBreakpoint } from '@gruenerator/shared/hooks';
 import { appointmentProjectRef, extractSlugSuffix } from '@gruenerator/shared/utils';
 import { Calendar, ConfirmDialogProvider, NewButton, toast, useConfirm } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -173,6 +173,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
   });
   const { initial, shown, setShown, month, setMonth, onShow, shownDay, openedId, openEvent } =
     useCalendarAddress();
+  // Closed: the same address, opened again, has to move the calendar again.
+  if (!openedId && goto !== null) setGoto(null);
+  useEffect(() => {
+    if (!openedId) clicked.current = null;
+  }, [openedId]);
   const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
   const places: EventPlaces = { own: ownCalendars, projects: projects.listed };
   /** A new appointment lies where the person is: the project of the page, else „Termine“. */

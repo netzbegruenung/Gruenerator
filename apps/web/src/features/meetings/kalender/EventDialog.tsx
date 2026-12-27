@@ -201,7 +201,8 @@ function EventForm({
   initial,
   places,
   titleRef,
-  isDirty,
+  isDirtyRef,
+  isWritingRef,
   onChanged,
   onSaved,
   onClose,
@@ -214,7 +215,8 @@ function EventForm({
   places: EventPlaces;
   titleRef: RefObject<HTMLInputElement | null>;
   /** Told to the dialog, which then ignores a click beside it. */
-  isDirty: RefObject<boolean>;
+  isDirtyRef: RefObject<boolean>;
+  isWritingRef: RefObject<boolean>;
   onChanged: (change: EventChange) => void;
   /** Closes after the server has written something. */
   onSaved: () => void;
@@ -229,8 +231,9 @@ function EventForm({
   const isBusy = save.isPending || removal.isPending;
   const isUnsaved = isBusy || JSON.stringify(fields) !== JSON.stringify(before);
   useEffect(() => {
-    isDirty.current = isUnsaved;
-  }, [isDirty, isUnsaved]);
+    isDirtyRef.current = isUnsaved;
+    isWritingRef.current = isBusy;
+  }, [isDirtyRef, isWritingRef, isUnsaved, isBusy]);
 
   const set = (patch: Partial<Fields>) => setFields((current) => ({ ...current, ...patch }));
   const setTimes = (patch: Partial<EventTimes>) => set({ times: { ...fields.times, ...patch } });
@@ -398,8 +401,14 @@ export function EventDialog({
   const titleRef = useRef<HTMLInputElement>(null);
   const isDirty = useRef(false);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const isWriting = useRef(false);
   const saved = () => {
     returnFocus.current = focusAfterWrite.current;
+    onClose();
+  };
+  /** Closed before the answer: it replaces or removes the entry the focus would go back to. */
+  const close = () => {
+    if (isWriting.current) returnFocus.current = focusAfterWrite.current;
     onClose();
   };
   useEffect(() => {
@@ -422,13 +431,14 @@ export function EventDialog({
       initial={initial}
       places={places}
       titleRef={titleRef}
-      isDirty={isDirty}
+      isDirtyRef={isDirty}
+      isWritingRef={isWriting}
       onChanged={onChanged}
       onClose={onClose}
     />
   );
   return (
-    <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
+    <Dialog open onOpenChange={(isOpen) => !isOpen && close()}>
       <DialogFrame
         title={title}
         className="sm:max-w-[480px]"

@@ -12,7 +12,7 @@ import { toast, Toaster } from '@gruenerator/ui';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { type ComponentType } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Route, Routes, useLocation, useNavigate, type NavigateFunction } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
@@ -121,7 +121,10 @@ const eventApi = (event: CalendarEvent = appointment()) => [
   }),
 ];
 
+/** For what only the address can do, like a link from elsewhere. */
+let goTo: NavigateFunction;
 function Location() {
+  goTo = useNavigate();
   const { pathname, search } = useLocation();
   return <output data-testid="location">{pathname + search}</output>;
 }
@@ -222,6 +225,52 @@ describe('a new appointment', () => {
       },
     ]);
     expect(await screen.findByTitle('Infostand')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
+  });
+
+  /** Holds the answer to the next write back until released. */
+  const holdWrite = (method: 'post' | 'patch') => {
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    server.use(
+      http[method](`${API}/events${method === 'post' ? '' : '/:id'}`, async () => {
+        await released;
+        entries = [entry('Infostand')];
+        return HttpResponse.json(appointment({ title: 'Infostand' }), {
+          status: method === 'post' ? 201 : 200,
+        });
+      })
+    );
+    return release;
+  };
+
+  it('leaves the focus on „Neu“ when the dialog is closed before the answer', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await user.type(field(dialog, 'Titel'), 'Infostand');
+    const release = holdWrite('post');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    release();
+
+    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
+  });
+
+  it('does not lose the focus with the entry that a late answer replaces', async () => {
+    entries = [entry('Plakate kleben')];
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+    await user.type(field(dialog, 'Titel'), '!');
+    const release = holdWrite('patch');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    release();
+
+    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    await settle();
     expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
   });
 
@@ -753,6 +802,40 @@ describe('where an appointment lies', () => {
 
     await waitFor(() => expect(location()).toContain('datum=2027-03-02'));
     expect(location()).toContain(`termin=${EVENT}`);
+  });
+
+  const march = appointment({
+    startsAt: '2027-03-02T17:00:00.000Z',
+    endsAt: '2027-03-02T18:00:00.000Z',
+  });
+  const closeDialog = async (user: UserEvent) => {
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(location()).not.toContain('termin='));
+  };
+  const followLink = () => act(async () => goTo(`${MINE}&termin=${EVENT}`));
+
+  it('is shown again when its address is opened again after leafing away', async () => {
+    server.use(...eventApi(march));
+    const { user } = await mount(`${MINE}&termin=${EVENT}`);
+    await waitFor(() => expect(location()).toContain('datum=2027-03-02'));
+    await closeDialog(user);
+
+    await act(async () => api().gotoDate('2027-01-12'));
+    await waitFor(() => expect(location()).toContain('datum=2027-01-12'));
+    await followLink();
+
+    await waitFor(() => expect(location()).toContain('datum=2027-03-02'));
+  });
+
+  it('is shown when its address is opened after it was once opened by a click', async () => {
+    entries = [entry('Plakate kleben')];
+    server.use(...eventApi(march));
+    const { user } = await mount();
+    await openEntry(user, 'Plakate kleben');
+    await closeDialog(user);
+    await followLink();
+
+    await waitFor(() => expect(location()).toContain('datum=2027-03-02'));
   });
 
   it('leaves the calendar where it is when opened by a click', async () => {
