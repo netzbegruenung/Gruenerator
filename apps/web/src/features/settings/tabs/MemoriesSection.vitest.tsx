@@ -109,7 +109,7 @@ describe('MemoriesSection', () => {
     await waitFor(() => expect(sent).toEqual({ memory_enabled: false }));
   });
 
-  it('persists „Von selbst merken" through the profile update', async () => {
+  it('starts with „Von selbst merken" on and persists switching it off through the profile update', async () => {
     server.use(http.get(LIST, () => HttpResponse.json({ memories: [] })));
     let sent: unknown = null;
     server.use(
@@ -117,16 +117,16 @@ describe('MemoriesSection', () => {
         sent = await request.json();
         return HttpResponse.json({
           success: true,
-          profile: { id: 'u1', memory_auto_enabled: true },
+          profile: { id: 'u1', memory_auto_enabled: false },
         });
       })
     );
     const { user } = renderWithProviders(<MemoriesSection />);
     const toggle = await screen.findByRole('switch', { name: 'Von selbst merken einschalten' });
     await waitFor(() => expect(toggle).toBeEnabled());
-    expect(toggle).not.toBeChecked();
+    expect(toggle).toBeChecked();
     await user.click(toggle);
-    await waitFor(() => expect(sent).toEqual({ memory_auto_enabled: true }));
+    await waitFor(() => expect(sent).toEqual({ memory_auto_enabled: false }));
   });
 
   it('locks „Von selbst merken" while the Gedächtnis is off', async () => {
