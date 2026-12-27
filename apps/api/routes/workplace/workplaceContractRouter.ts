@@ -4,7 +4,8 @@
  * `@gruenerator/shared/studio`, the same function the clients fall back to).
  *
  * What only the server knows goes in here: this instance, the person's admin
- * flag as the auth middleware resolved it (env admins included), and which
+ * flag as the auth middleware resolved it (env admins included), what the account
+ * is unlocked for, and which
  * pages the app's web viewer may open, from the WebView handoff allowlist. The
  * last one lets an app binary open a tile it was built without.
  *
@@ -16,6 +17,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { CURRENT_INSTANCE } from '../../config/instance.js';
 import { validateRedirectTarget } from '../../plugins/webViewHandoffRedirect.js';
+import { hasEarlyAccess } from '../../services/earlyAccess/earlyAccess.js';
 import { isUserSitesEntitled } from '../../services/user/sitesEntitlement.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -34,12 +36,17 @@ export const workplaceContractRouter = s.router(workplaceContract, {
     try {
       const user = getAuthedUser(args.req);
       // Without an answer the page loses one tile, not its tiles.
-      const hasSites = await isUserSitesEntitled(user.id).catch((error: unknown) => {
-        log.warn('[workplaceContract.getManifest] Sites entitlement unknown:', error);
+      const unknown = (error: unknown) => {
+        log.warn('[workplaceContract.getManifest] unlock unknown:', error);
         return false;
-      });
+      };
+      const isAdmin = user.is_admin === true;
+      const [hasSites, hasKiSchnitt] = await Promise.all([
+        isUserSitesEntitled(user.id).catch(unknown),
+        isAdmin || hasEarlyAccess(user.id, 'studio-ki-schnitt', user.email).catch(unknown),
+      ]);
       const body = buildWorkplaceManifest(
-        { instance: CURRENT_INSTANCE, isAdmin: user.is_admin === true, hasSites },
+        { instance: CURRENT_INSTANCE, isAdmin, hasSites, hasKiSchnitt },
         isEmbeddable
       );
       return { status: 200 as const, body };

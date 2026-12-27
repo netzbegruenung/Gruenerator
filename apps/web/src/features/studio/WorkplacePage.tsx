@@ -28,7 +28,7 @@ import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
 import PageContainer from '../../components/common/PageContainer';
 import { PageShell } from '../../components/common/PageHero';
 import { ShareMediaModal } from '../../components/common/ShareMediaModal';
-import { useCanSeeAdminTools } from '../../config/adminToolsGate';
+import { useCanSeeAdminTools, useMayUseTool } from '../../config/adminToolsGate';
 import { getIcon } from '../../config/icons';
 import { CURRENT_INSTANCE } from '../../config/instance';
 import { useCanSeeSites } from '../../config/sitesGate';
@@ -146,6 +146,7 @@ function Workplace(): JSX.Element {
     instance: CURRENT_INSTANCE,
     isAdmin: canSeeAdminTools,
     hasSites: useCanSeeSites(),
+    hasKiSchnitt: useMayUseTool('studio-ki-schnitt'),
   });
   const picker = useMemo(() => buildFormatPicker(manifest.tiles), [manifest.tiles]);
   // A dropped PDF opens in the PDF-Editor, as on the former Office page; the rest goes into the Mediathek.

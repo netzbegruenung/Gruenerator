@@ -740,8 +740,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   );
   mountSchedulePollsContractRouter(app);
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
-  // Instance admins only for now (test phase); the web hides it via adminToolsGate.
-  app.use('/api/video-ai', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
+  // Test phase: instance admins and whoever was unlocked; the web hides it via adminToolsGate.
+  app.use('/api/video-ai', requireAuth, requireEarlyAccess('studio-ki-schnitt'));
+  app.use('/api/video-ai', authenticatedReadLimiter);
   app.post('/api/video-ai/projects', aiGenerationLimiter, requireAiConsent, (_req, _res, next) =>
     next()
   );

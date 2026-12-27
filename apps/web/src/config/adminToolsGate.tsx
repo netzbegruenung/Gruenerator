@@ -18,8 +18,7 @@ import { type ToolId } from './toolRegistry';
  *
  * - `parteitage`: until the system-media volume is live (Salt #5527); API gate
  *   `PARTEITAGE_ADMIN_ONLY` in `services/parteitage/adminOnlyGate.ts`.
- * - `studio-ki-schnitt`: test phase; API gate `requireInstanceAdminMiddleware`
- *   on `/api/video-ai` in `routes.ts`.
+ * - `studio-ki-schnitt`: test phase; API gate on `/api/video-ai` in `routes.ts`.
  * - `meetings`: test phase; API gate `MEETINGS_ADMIN_ONLY` on `/api/meetings`
  *   in `routes.ts`.
  * - `kalender`: test phase; API gate on `/api/calendar` in `routes.ts`, plus
@@ -32,7 +31,7 @@ import { type ToolId } from './toolRegistry';
  */
 const GATED_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
-  { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt' },
+  { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt', earlyAccess: true },
   { id: 'meetings', path: '/meetings' },
   { id: 'kalender', path: '/meetings/kalender', earlyAccess: true },
   { id: 'terminumfragen', path: '/meetings/termine' },
