@@ -81,4 +81,17 @@ describe('Erfolgsmeldungen ohne Ausführung', () => {
     );
     expect(answer(text, step('kalender_lesen'))).toBe(text);
   });
+
+  it('lässt sich von einem lesenden Konnektor-Aufruf nicht abhalten', () => {
+    const steps = [
+      step('m1__read_page', undefined, { serverName: 'Notion' }),
+      step('termin_loeschen', DENIED),
+    ];
+    const text = 'Ich habe den Termin gelöscht.';
+    const after = (isReadOnly?: (toolName: string) => boolean) =>
+      replaceUnexecutedClaims(text, unexecutedWrites(steps, null, isReadOnly)).text;
+    expect(after((name) => name === 'm1__read_page')).toMatch(/^Der Termin wurde nicht gelöscht/);
+    // Ohne Angabe des Servers könnte der Aufruf geschrieben haben.
+    expect(after()).toBe(text);
+  });
 });

@@ -72,8 +72,9 @@ const NEVER_CALLED: UnexecutedWrite = {
 
 const succeeded = (step: PersistedStep) => step.ok !== false && readMcpResult(step.result).ok;
 
-const mayHaveWritten = (step: PersistedStep) =>
-  step.serverName != null ||
+/** Ein Konnektor-Aufruf zählt als möglicher Schreibaufruf, solange sein Server ihn nicht als lesend ausweist. */
+const mayHaveWritten = (step: PersistedStep, isReadOnly: (toolName: string) => boolean) =>
+  (step.serverName != null && !isReadOnly(step.toolName)) ||
   step.toolName in WRITES ||
   INTERNAL_APPROVAL_REQUIRED_TOOLS.has(step.toolName);
 
@@ -84,13 +85,15 @@ const mayHaveWritten = (step: PersistedStep) =>
 export function unexecutedWrites(
   steps: readonly PersistedStep[],
   /** Die Schritte früherer Turns; `null`, wenn sie unbekannt sind oder es den Kalender nicht gibt. */
-  earlier: readonly PersistedStep[] | null = null
+  earlier: readonly PersistedStep[] | null = null,
+  isReadOnly: (toolName: string) => boolean = () => false
 ): UnexecutedWrite[] {
+  const wrote = (s: PersistedStep) => mayHaveWritten(s, isReadOnly) && succeeded(s);
   if (steps.length === 0) {
     // „Ja, den habe ich eingetragen" stimmt, wenn es vorhin geschah.
-    return earlier && !earlier.some((s) => mayHaveWritten(s) && succeeded(s)) ? [NEVER_CALLED] : [];
+    return earlier && !earlier.some(wrote) ? [NEVER_CALLED] : [];
   }
-  if (steps.some((s) => mayHaveWritten(s) && succeeded(s))) return [];
+  if (steps.some(wrote)) return [];
   const writes = steps.filter((s) => !s.serverName && s.toolName in WRITES);
   const last = new Map(writes.map((s) => [s.toolName, s]));
   return [...last.values()].map((step) => ({

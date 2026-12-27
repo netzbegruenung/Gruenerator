@@ -267,6 +267,8 @@ export async function streamAgenticResponse(
   // las das Modell live (19.11.2026) zuletzt wieder den Auftrag „Mach ein
   // Doodle …" und plante nach „Ablehnen" das Anlegen von vorn.
   let resumeReplayMessages: ModelMessage[] = [];
+  // Außerhalb des try: das Turn-Ende fragt, ob ein Konnektor-Aufruf nur las.
+  let isReadOnlyTool = (_toolName: string): boolean => false;
   let synthName = '';
   // Außerhalb des try, damit die Attribution nach dem Loop noch erreichbar ist
   // — auch wenn der Loop selbst abgebrochen wurde (das Rezept war dann
@@ -349,6 +351,7 @@ export async function streamAgenticResponse(
       ...(params.resumeApproval && { resumedSteps: params.resumeApproval.priorSteps }),
     });
     const { tools, recipeCatalog, recipeRegistry, toolLabels } = assembled;
+    isReadOnlyTool = (name) => toolLabels.get(name)?.origin?.readOnlyHint === true;
     loadedRecipeRegistry = recipeRegistry;
     mcpCatalog = assembled.mcpCatalog;
     const { staleConnectorName } = assembled;
@@ -934,7 +937,11 @@ export async function streamAgenticResponse(
     memoryRan: steps.some((step) => step.toolName === 'memory' && step.ok !== false),
     editedArtifacts: editedArtifactKinds(steps, finalState),
     guardedArtifacts: guardedArtifactKinds(finalState),
-    unexecuted: unexecutedWrites(steps, finalState.calendarEntitled ? earlierSteps : null),
+    unexecuted: unexecutedWrites(
+      steps,
+      finalState.calendarEntitled ? earlierSteps : null,
+      isReadOnlyTool
+    ),
     createdArtifact:
       (finalState.sharepicVariants?.length ?? 0) > 0 ||
       finalState.generatedImage != null ||
