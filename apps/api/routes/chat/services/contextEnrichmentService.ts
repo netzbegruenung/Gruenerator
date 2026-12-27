@@ -79,7 +79,7 @@ async function docContextPart(
     if (!slidesText) return null;
     const truncated = truncateDocument(slidesText, perDocBudget, mentionQuery);
     log.info(
-      `[ChatGraph] Presentation context loaded: "${d.title}" (${slidesText.length} → ${truncated.length} chars)`
+      `[ChatGraph] Presentation context loaded: ${d.id} (title: ${d.title.length} chars, ${slidesText.length} → ${truncated.length} chars)`
     );
     return `### ${d.title}\n\n${truncated}`;
   }
@@ -102,7 +102,7 @@ async function docContextPart(
     if (!canvasText) return null;
     const truncated = truncateDocument(canvasText, perDocBudget, mentionQuery);
     log.info(
-      `[ChatGraph] Canvas context loaded: "${d.title}" (${canvasText.length} → ${truncated.length} chars)`
+      `[ChatGraph] Canvas context loaded: ${d.id} (title: ${d.title.length} chars, ${canvasText.length} → ${truncated.length} chars)`
     );
     return `### ${d.title}\n\n${truncated}`;
   }
@@ -127,10 +127,12 @@ async function docContextPart(
   const origin = fromYjs?.html?.trim() ? `yjs${fromYjs.live ? '/live' : ''}` : 'preview';
   if (truncated.length < plainText.length) {
     log.info(
-      `[ChatGraph] Doc context truncated: "${d.title}" (${plainText.length} → ${truncated.length} chars, budget: ${perDocBudget}, ${origin})`
+      `[ChatGraph] Doc context truncated: ${d.id} (title: ${d.title.length} chars, ${plainText.length} → ${truncated.length} chars, budget: ${perDocBudget}, ${origin})`
     );
   } else {
-    log.info(`[ChatGraph] Doc context loaded: "${d.title}" (${plainText.length} chars, ${origin})`);
+    log.info(
+      `[ChatGraph] Doc context loaded: ${d.id} (title: ${d.title.length} chars, ${plainText.length} chars, ${origin})`
+    );
   }
   return `### ${d.title}\n\n${truncated}`;
 }
@@ -238,7 +240,7 @@ export async function enrichContext(opts: {
         .filter((s): s is NonNullable<typeof s> => s !== null)
         .map((s) => {
           log.info(
-            `[ChatGraph] Board context loaded: "${s.title}" (${s.fields.length} fields, ${s.rows.length} rows)`
+            `[ChatGraph] Board context loaded: ${s.id} (title: ${s.title.length} chars, ${s.fields.length} fields, ${s.rows.length} rows)`
           );
           return formatBoardAsContext(s);
         });
@@ -275,7 +277,7 @@ export async function enrichContext(opts: {
       const sheetContextParts = sheetStates
         .filter((s): s is NonNullable<typeof s> => s !== null)
         .map((s) => {
-          log.info(`[ChatGraph] Sheet context loaded: "${s.title}"`);
+          log.info(`[ChatGraph] Sheet context loaded: ${s.id} (title: ${s.title.length} chars)`);
           return formatSheetAsContext(s);
         });
 
@@ -463,10 +465,12 @@ export async function enrichContext(opts: {
             documentId: result.id,
             title: result.title,
           });
-          log.info(`[ChatGraph] Indexed attachment as document: ${result.title} (${result.id})`);
+          log.info(
+            `[ChatGraph] Indexed attachment as document: ${result.id} (title: ${result.title.length} chars)`
+          );
         } catch (indexErr) {
           log.warn(
-            `[ChatGraph] Failed to index attachment "${att.name}": ${indexErr instanceof Error ? indexErr.message : String(indexErr)}`
+            `[ChatGraph] Failed to index attachment (name: ${att.name.length} chars): ${indexErr instanceof Error ? indexErr.message : String(indexErr)}`
           );
           failedMentions.push(att.name);
         }
