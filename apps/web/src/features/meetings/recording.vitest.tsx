@@ -561,16 +561,40 @@ describe('recording in the Mac app', () => {
   });
 
   it('hints at silent system audio and a missing microphone', async () => {
-    native.status = { ...RUNNING, seconds: 0, systemLevel: 0 };
+    native.status = { ...RUNNING, seconds: 0, micLevel: 0.2, systemLevel: 0 };
     await mount('/meetings?aufnehmen=1');
-    await tick({ ...RUNNING, seconds: 19, systemLevel: 0 });
+    await tick({ ...RUNNING, seconds: 19, micLevel: 0.2, systemLevel: 0 });
     expect(screen.queryByText(/kein Ton an/)).not.toBeInTheDocument();
-    await tick({ ...RUNNING, seconds: 20, systemLevel: 0 });
+    await tick({ ...RUNNING, seconds: 20, micLevel: 0.2, systemLevel: 0 });
     expect(screen.getByText(/Systemeinstellungen/)).toBeInTheDocument();
     await tick({ ...RUNNING, seconds: 21, systemLevel: 0.2, interrupted: true });
     expect(screen.queryByText(/kein Ton an/)).not.toBeInTheDocument();
     expect(screen.getByText('Aufnahme unterbrochen')).toBeInTheDocument();
     expect(screen.getByText(/Mikrofon liefert keinen Ton/)).toBeInTheDocument();
+  });
+
+  it('hints at a silent microphone while the others are heard', async () => {
+    const hint = () => screen.queryByText(/Von deinem Mikrofon kommt kein Ton an/);
+    native.status = { ...RUNNING, seconds: 0 };
+    await mount('/meetings/aufnahme');
+    await tick({ ...RUNNING, seconds: 19 });
+    expect(hint()).not.toBeInTheDocument();
+    await tick({ ...RUNNING, seconds: 20 });
+    expect(hint()).toBeInTheDocument();
+    // An interruption has a hint of its own.
+    await tick({ ...RUNNING, seconds: 20, interrupted: true });
+    expect(hint()).not.toBeInTheDocument();
+    await tick({ ...RUNNING, seconds: 21, micLevel: 0.01 });
+    expect(hint()).not.toBeInTheDocument();
+  });
+
+  it('does not count a pause as silence of the microphone', async () => {
+    native.status = { ...RUNNING, seconds: 0 };
+    await mount('/meetings/aufnahme');
+    await tick({ ...RUNNING, seconds: 15 });
+    await tick({ ...RUNNING, seconds: 15, phase: 'paused' });
+    await tick({ ...RUNNING, seconds: 25 });
+    expect(screen.queryByText(/Von deinem Mikrofon/)).not.toBeInTheDocument();
   });
 
   it('says why a recording did not start', async () => {
