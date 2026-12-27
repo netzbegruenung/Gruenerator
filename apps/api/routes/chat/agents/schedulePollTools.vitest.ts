@@ -28,6 +28,19 @@ vi.mock('../../../services/user/ProfileService.js', () => ({
 const readConnectedCalendars = vi.hoisted(() => vi.fn());
 vi.mock('../../../services/connections/connectedCalendars.js', () => ({ readConnectedCalendars }));
 
+const own = vi.hoisted(() => ({
+  listEventEntries: vi.fn(),
+  loadSubscriptions: vi.fn(),
+  meetingToolsEntitled: vi.fn(),
+}));
+vi.mock('../../../services/calendar/events/eventRepository.js', () => ({
+  listEventEntries: own.listEventEntries,
+}));
+vi.mock('../../../services/calendar/ics/subscriptions.js', () => ({
+  loadSubscriptions: own.loadSubscriptions,
+}));
+vi.mock('./meetingTools.js', () => ({ meetingToolsEntitled: own.meetingToolsEntitled }));
+
 const othersMayReadThread = vi.hoisted(() => vi.fn(async () => false));
 vi.mock('../services/threadAudience.js', () => ({ othersMayReadThread }));
 
@@ -79,6 +92,9 @@ const inList = (title: string, shareToken = TOKEN) => ({ title, shareToken });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  own.meetingToolsEntitled.mockResolvedValue(true);
+  own.listEventEntries.mockResolvedValue({ entries: [], complete: true });
+  own.loadSubscriptions.mockResolvedValue({ entries: [], subscriptions: [] });
   service.openPoll.mockResolvedValue(POLL);
   service.listPolls.mockResolvedValue([inList('Vorstand')]);
 });
@@ -362,6 +378,108 @@ describe('matching the calendar', () => {
   it('says where to connect one', async () => {
     readConnectedCalendars.mockResolvedValue([]);
     expect((await match()).error).toContain('/settings/konnektoren');
+  });
+
+  describe('with the own appointments', () => {
+    const state = { agentConfig: { userId: 'u1' }, meetingsEntitled: true, messages: [] };
+    // 18:00–19:00 in Berlin on the day of the first two dates.
+    const appointment = (over: object = {}) => ({
+      id: 'event:e1',
+      source: 'event',
+      title: 'Sprechstunde',
+      allDay: false,
+      start: '2027-01-10T17:00:00.000Z',
+      end: '2027-01-10T18:00:00.000Z',
+      ...over,
+    });
+    const fits = (result: Result) =>
+      (result.abgleich as { kalender: string }[]).map((a) => a.kalender);
+
+    beforeEach(() => {
+      readConnectedCalendars.mockResolvedValue([]);
+    });
+
+    it('calls a date taken by an own appointment „belegt“ without any connected calendar', async () => {
+      own.listEventEntries.mockResolvedValue({ entries: [appointment()], complete: true });
+
+      const result = await match(state);
+
+      expect(own.listEventEntries).toHaveBeenCalledWith('u1', '2027-01-09', '2027-01-14', null);
+      expect(fits(result)).toEqual(['belegt', 'frei', 'frei']);
+      expect(result.gelesen).toEqual(['eigene Termine']);
+      expect(result.note).toContain('Kein Google- oder Outlook-Kalender verbunden');
+      expect(Object.keys(result)[0]).toBe('fremder_inhalt');
+    });
+
+    it('lists an all-day appointment without letting it block', async () => {
+      own.listEventEntries.mockResolvedValue({
+        entries: [appointment({ allDay: true, start: '2027-01-12', end: '2027-01-13' })],
+        complete: true,
+      });
+
+      const result = await match(state);
+
+      expect(fits(result)).toEqual(['frei', 'frei', 'frei']);
+      expect((result.abgleich as { eintraege?: string[] }[])[2]!.eintraege).toEqual([
+        'ganztägig „Sprechstunde“',
+      ]);
+    });
+
+    it('reads subscribed calendars and names the broken one', async () => {
+      own.loadSubscriptions.mockResolvedValue({
+        entries: [appointment({ id: 'subscription:s1:a', source: 'subscription' })],
+        subscriptions: [
+          { id: 's1', name: 'Fraktion', kind: 'link', status: 'ok' },
+          { id: 's2', name: 'Kreisverband', kind: 'link', status: 'unavailable' },
+        ],
+      });
+
+      const result = await match(state);
+
+      expect(fits(result)[0]).toBe('belegt');
+      expect(result.gelesen).toEqual(['eigene Termine', 'abonnierter Kalender „Fraktion“']);
+      expect(result.nicht_lesbar).toEqual(['abonnierter Kalender „Kreisverband“']);
+    });
+
+    it('says when not all appointments were read', async () => {
+      own.listEventEntries.mockResolvedValue({ entries: [], complete: false });
+      own.loadSubscriptions.mockRejectedValue(new Error('redis'));
+
+      const result = await match(state);
+
+      expect(result.nicht_lesbar).toEqual(['eigene Termine', 'abonnierte Kalender']);
+    });
+
+    it('joins the connected calendar with the own appointments', async () => {
+      readConnectedCalendars.mockResolvedValue([google]);
+      own.listEventEntries.mockResolvedValue({
+        entries: [
+          appointment({ start: '2027-01-12T09:00:00.000Z', end: '2027-01-12T11:00:00.000Z' }),
+        ],
+        complete: true,
+      });
+
+      const result = await match(state);
+
+      expect(fits(result)).toEqual(['belegt', 'knapp', 'knapp']);
+      expect(result.gelesen).toEqual(['Google Kalender', 'eigene Termine']);
+    });
+
+    it('refuses when nothing at all can be read', async () => {
+      own.listEventEntries.mockRejectedValue(new Error('db'));
+      own.loadSubscriptions.mockRejectedValue(new Error('db'));
+
+      expect((await match(state)).error).toContain('nicht lesbar: eigene Termine');
+    });
+
+    it('reads no appointments without the entitlement', async () => {
+      expect((await match()).error).toContain('/settings/konnektoren');
+      own.meetingToolsEntitled.mockResolvedValue(false);
+      expect((await match(state)).error).toContain('/settings/konnektoren');
+
+      expect(own.listEventEntries).not.toHaveBeenCalled();
+      expect(own.loadSubscriptions).not.toHaveBeenCalled();
+    });
   });
 
   it('stays out of the tools other MCP clients get', () => {
