@@ -78,6 +78,7 @@ export function EventCalendar({
         className="p-4"
         controller={controller}
         availableViews={availableViews}
+        initialView={restOptions.initialView}
         addButton={addButton}
       />
       <div className="grow min-h-0">

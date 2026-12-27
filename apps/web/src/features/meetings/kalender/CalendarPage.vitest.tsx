@@ -1,5 +1,6 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { Announcer } from '@gruenerator/ui';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
@@ -652,6 +653,32 @@ describe('CalendarPage, the year', () => {
     act(() => answer());
     await findEntry('Plakate');
     await waitFor(() => expect(screen.queryByText('Wird geladen …')).not.toBeInTheDocument());
+  });
+
+  it('announces the loading and says it over the calendar, without pushing it down', async () => {
+    let answer = () => {};
+    server.use(
+      calendarGet(API, async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json(view({ entries: inMonths }));
+      })
+    );
+    renderWithProviders(
+      <>
+        <Announcer />
+        <CalendarPage />
+      </>,
+      { route: YEAR }
+    );
+    const calendar = screen.getByRole('region', { name: 'Kalender' });
+
+    expect(await within(calendar).findByText('Wird geladen …')).toBeVisible();
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        'Wird geladen …'
+      )
+    );
+    act(() => answer());
   });
 
   it('names a source it could not read', async () => {

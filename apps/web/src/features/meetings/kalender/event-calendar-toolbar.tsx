@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler, the view tabs name no panel, the title wraps on narrow screens.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler, the view tabs name no panel and mark the initial view before the calendar is there, the title wraps on narrow screens.
 import { type CalendarController } from '@fullcalendar/react';
 import { Button, Tabs, TabsList, TabsTrigger, cn } from '@gruenerator/ui';
 
@@ -8,6 +8,8 @@ export interface EventCalendarToolbarProps {
   className?: string;
   controller: CalendarController;
   availableViews: string[];
+  /** Marked until the calendar below says which view it shows. */
+  initialView?: string;
   addButton?: {
     isPrimary?: boolean;
     text?: string;
@@ -20,6 +22,7 @@ export function EventCalendarToolbar({
   className,
   controller,
   availableViews,
+  initialView = availableViews[0],
   addButton,
 }: EventCalendarToolbarProps) {
   // The controller is one stable object that mutates inside; React Compiler would cache
@@ -64,7 +67,7 @@ export function EventCalendarToolbar({
         </div>
         <div className="text-xl">{controller.view?.title}</div>
       </div>
-      <Tabs value={controller.view?.type ?? availableViews[0]}>
+      <Tabs value={controller.view?.type ?? initialView}>
         <TabsList>
           {availableViews.map((availableView) => (
             <TabsTrigger

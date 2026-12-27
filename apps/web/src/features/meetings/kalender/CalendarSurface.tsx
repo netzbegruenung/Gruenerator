@@ -336,6 +336,8 @@ export function CalendarSurface({
   const isAllHidden = isNoneTicked && (!isConnectable || connected !== null);
   const hiddenNote = isAllHidden ? 'Alle Kalender sind ausgeblendet.' : '';
   useAnnouncement(hiddenNote);
+  const loadingNote = isYearLoading ? 'Wird geladen …' : '';
+  useAnnouncement(loadingNote);
   // Never „no appointments“ while something is left out: hidden, or not readable.
   const emptyText = isNoneTicked
     ? ''
@@ -377,11 +379,6 @@ export function CalendarSurface({
           <WidgetNote>{hiddenNote}</WidgetNote>
         </div>
       )}
-      {isYearLoading && (
-        <div role="status" className="mb-4">
-          <WidgetNote>Wird geladen …</WidgetNote>
-        </div>
-      )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
         {sidebar({ view, connected, gotoDate: (day) => controller.gotoDate(day) })}
 
@@ -392,8 +389,16 @@ export function CalendarSurface({
             role="region"
             aria-label="Kalender"
             tabIndex={-1}
-            className="min-h-[28rem] flex-1"
+            className="relative min-h-[28rem] flex-1"
           >
+            {loadingNote && (
+              // Over the calendar, so nothing moves when it goes.
+              <div className="pointer-events-none absolute inset-x-0 top-24 z-10 flex justify-center">
+                <div className="rounded-md border border-border bg-background px-3 py-1 shadow-sm">
+                  <WidgetNote>{loadingNote}</WidgetNote>
+                </div>
+              </div>
+            )}
             <EventCalendar
               controller={controller}
               availableViews={VIEWS}

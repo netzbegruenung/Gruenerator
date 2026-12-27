@@ -275,7 +275,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
 
   return (
     <div className="flex h-dvh flex-col bg-background px-4 pb-4 max-md:px-2 max-md:pb-2">
-      <div className="-mx-4">
+      {/* As wide as the page: the header brings its own padding. */}
+      <div className="-mx-4 max-md:-mx-2">
         <FloatingEditorHeader
           inline
           start={
