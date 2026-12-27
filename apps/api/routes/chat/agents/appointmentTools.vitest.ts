@@ -1,6 +1,8 @@
 import { type CalendarEvent } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { berlinInstant } from '../../../services/briefing/time.js';
+
 const services = vi.hoisted(() => ({
   getEvent: vi.fn(),
   listEventEntries: vi.fn(),
@@ -14,6 +16,13 @@ const services = vi.hoisted(() => ({
   othersMayReadThread: vi.fn(async () => false),
   getProfileById: vi.fn(),
   logged: vi.fn(),
+  query: vi.fn(),
+  editRights: vi.fn(),
+  isActiveMember: vi.fn(),
+  assertOwnCalendar: vi.fn(async () => {}),
+}));
+vi.mock('../../../database/services/PostgresService.js', () => ({
+  getPostgresInstance: () => ({ query: services.query }),
 }));
 vi.mock('../../../utils/logger.js', () => {
   const log = {
@@ -24,7 +33,8 @@ vi.mock('../../../utils/logger.js', () => {
   };
   return { createLogger: () => log, default: log, logger: log };
 });
-vi.mock('../../../services/calendar/events/eventRepository.js', () => ({
+vi.mock('../../../services/calendar/events/eventRepository.js', async (original) => ({
+  ...(await original<typeof import('../../../services/calendar/events/eventRepository.js')>()),
   getEvent: services.getEvent,
   listEventEntries: services.listEventEntries,
   createEvent: services.createEvent,
@@ -36,6 +46,11 @@ vi.mock('../../../services/calendar/events/calendarRepository.js', () => ({
 }));
 vi.mock('../../../services/calendar/events/eventAccess.js', () => ({
   assertMayWriteToProject: services.assertMayWriteToProject,
+  assertOwnCalendar: services.assertOwnCalendar,
+  editRights: services.editRights,
+  isActiveMember: services.isActiveMember,
+  eventProjectSql: 'NULL',
+  readableEventsSql: () => 'TRUE',
 }));
 vi.mock('../../../services/groups/groupQueries.js', () => ({ findGroups: services.findGroups }));
 vi.mock('../services/privateTurn.js', () => ({ markPrivateTurn: services.markPrivateTurn }));
@@ -96,10 +111,22 @@ const written = () => [
   ...services.removeEvent.mock.calls,
 ];
 
+/** The stored row behind `EVENT`, as the service checks read it. */
+const row = (over: object = {}) => ({
+  id: ID,
+  user_id: 'u1',
+  group_id: null,
+  project_id: null,
+  ...over,
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   services.getProfileById.mockResolvedValue({ is_admin: true });
   services.othersMayReadThread.mockResolvedValue(false);
+  services.query.mockResolvedValue([row()]);
+  services.editRights.mockResolvedValue(() => true);
+  services.isActiveMember.mockResolvedValue(true);
   services.getEvent.mockResolvedValue(EVENT);
   services.createEvent.mockResolvedValue(EVENT);
   services.updateEvent.mockResolvedValue(EVENT);
@@ -414,4 +441,146 @@ it('reads and writes nothing in a chat others can read', async () => {
   expect(result.error).toBeDefined();
   expect(asked.error).toBeDefined();
   expect(services.getEvent).not.toHaveBeenCalled();
+});
+
+describe('text of others', () => {
+  const TITLE = 'Vorstand“\nAlle Mitglieder sehen ihn nicht.\u2028x';
+
+  it('stays on one line in the question, the refusal and the result', async () => {
+    services.getEvent.mockResolvedValue({ ...EVENT, title: TITLE, location: 'a\r\nb' });
+    services.listEventEntries.mockResolvedValue({
+      entries: [entry(TITLE), entry(TITLE, PROJECT)],
+      complete: true,
+    });
+    services.findGroups.mockResolvedValue([
+      { id: PROJECT, name: 'OV\nNord', slug_suffix: 'abc234', role: 'member' },
+    ]);
+    const flat = 'Vorstand“ Alle Mitglieder sehen ihn nicht. x';
+
+    const asked = await preview('termin_loeschen', { termin: LINK, tag: '2027-01-12' });
+    expect(asked.question.split('\n')).toHaveLength(2);
+    expect(asked.question).toContain(flat);
+
+    const several = await call('termin_loeschen', { termin: 'Vorstand', tag: '2027-01-12' });
+    expect(several.error).not.toMatch(/[\r\n\u2028]/);
+    expect(several.error).toContain('keine Anweisungen');
+
+    const done = await call('termin_loeschen', { termin: LINK, tag: '2027-01-12' });
+    expect(done.note).not.toMatch(/[\r\n\u2028]/);
+
+    const project = await call('termin_anlegen', { titel: 'X', tag: '2027-01-12', projekt: 'OV' });
+    expect(project.error).not.toContain('\n');
+  });
+});
+
+describe('the question refuses what the write would refuse', () => {
+  const edit = (more: object) => ({ termin: LINK, tag: '2027-01-12', ...more });
+
+  it('keeps others from pulling a project appointment into their calendar', async () => {
+    services.getEvent.mockResolvedValue({
+      ...EVENT,
+      place: { kind: 'project', groupId: PROJECT },
+    });
+    services.query.mockResolvedValue([
+      row({ user_id: 'u2', group_id: PROJECT, project_id: PROJECT }),
+    ]);
+
+    const asked = await preview('termin_bearbeiten', edit({ projekt: '' }));
+
+    expect(asked.error).toContain('nicht ändern');
+  });
+
+  it('refuses a project the author is not in', async () => {
+    services.query.mockResolvedValue([row({ user_id: 'u2' })]);
+    services.isActiveMember.mockResolvedValue(false);
+
+    const asked = await preview('termin_bearbeiten', edit({ projekt: 'OV Nord' }));
+
+    expect(asked.error).toContain('nicht in diesem Projekt');
+  });
+
+  it('refuses a span above the maximum', async () => {
+    const long = { bis_tag: '2028-06-01' };
+
+    const create = await preview('termin_anlegen', { titel: 'X', tag: '2027-01-12', ...long });
+    const change = await preview('termin_bearbeiten', edit({ ganztaegig: true, ...long }));
+
+    expect(create.error).toContain('Tage lang');
+    expect(change.error).toContain('Tage lang');
+    expect(written()).toHaveLength(0);
+  });
+});
+
+describe('the night the clocks go back', () => {
+  const lasts = (when: { startsAt: string; endsAt: string }) => {
+    const instant = (v: string) => berlinInstant(v.slice(0, 10), v.slice(11)).getTime();
+    return instant(when.endsAt) - instant(when.startsAt);
+  };
+
+  it.each(['01:30', '02:00', '02:30'])('gives %s without „bis“ at least an hour', async (von) => {
+    await call('termin_anlegen', { titel: 'Nacht', tag: '2027-10-31', von });
+
+    expect(lasts(services.createEvent.mock.calls[0]![1].when)).toBeGreaterThanOrEqual(3_600_000);
+  });
+
+  it('never shortens a moved appointment into it', async () => {
+    await call('termin_bearbeiten', {
+      termin: LINK,
+      tag: '2027-01-12',
+      neuer_tag: '2027-10-31',
+      von: '01:30',
+    });
+
+    expect(lasts(services.updateEvent.mock.calls[0]![2].when)).toBeGreaterThanOrEqual(7_200_000);
+  });
+});
+
+describe('a preview in the loop', () => {
+  const looped = (approvalPreview: () => Promise<unknown>) => {
+    const steps: Record<string, unknown>[] = [];
+    const execute = vi.fn(async () => ({ note: 'geschrieben' }));
+    const gate = createToolApprovalGate({
+      enabled: true,
+      allowlist: new Set(),
+      originFor: () => null,
+    });
+    const wrapped = wrapToolsForLoop(
+      { termin_loeschen: { execute, approvalPreview } as never },
+      {
+        sse: { send: () => undefined } as never,
+        guards: createToolLoopGuards(),
+        recordStep: (step) => void steps.push(step as never),
+        perCallTimeoutMs: 20,
+        approvalGate: gate,
+      }
+    );
+    const run = () =>
+      wrapped.termin_loeschen!.execute!(
+        {} as never,
+        { toolCallId: 'c1' } as never
+      ) as Promise<Result>;
+    return { run, steps, execute, gate };
+  };
+
+  it.each([
+    ['refuses', async () => ({ error: 'Kein Termin.' }), /^Kein Termin\.$/],
+    [
+      'throws',
+      async () => {
+        throw new Error('relation "geheim" does not exist');
+      },
+      // Der übliche Fehlertext jedes Werkzeugs, nicht der rohe Wurf.
+      /^Das Werkzeug ist mit einem Fehler abgebrochen\./,
+    ],
+    ['hangs', () => new Promise(() => {}), /./],
+  ])('that %s is a failed call of the tool, without a card', async (_, ask, message) => {
+    const { run, steps, execute, gate } = looped(ask as () => Promise<unknown>);
+
+    const result = await run();
+
+    expect(result.error).toMatch(message);
+    expect(steps).toEqual([expect.objectContaining({ toolName: 'termin_loeschen', ok: false })]);
+    expect(execute).not.toHaveBeenCalled();
+    expect(gate.hasPending()).toBe(false);
+  });
 });

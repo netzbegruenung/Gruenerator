@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
   removeEvent: vi.fn(),
+  listEventEntries: vi.fn(async (): Promise<unknown> => ({ entries: [], complete: true })),
+  listCalendars: vi.fn(async () => [{ id: 'c1', name: 'Sportverein' }]),
   loadSubscriptions: vi.fn(async () => ({
     entries: [],
     subscriptions: [{ id: 's1', name: 'Geheimes Abo', kind: 'link', status: 'ok' }],
@@ -34,7 +36,9 @@ vi.mock('../../services/calendar/events/eventRepository.js', () => ({
   createEvent: mocks.createEvent,
   updateEvent: mocks.updateEvent,
   removeEvent: mocks.removeEvent,
-  listEventEntries: vi.fn(async () => ({ entries: [], complete: true })),
+  checkEventCreate: vi.fn(),
+  checkEventUpdate: vi.fn(),
+  listEventEntries: mocks.listEventEntries,
   readEventDetails: vi.fn(async () => new Map()),
 }));
 vi.mock('../../services/calendar/ics/subscriptions.js', () => ({
@@ -44,7 +48,7 @@ vi.mock('../../services/calendar/projectCalendarView.js', () => ({
   loadProjectCalendarView: mocks.loadProjectCalendarView,
 }));
 vi.mock('../../services/calendar/events/calendarRepository.js', () => ({
-  listCalendars: vi.fn(async () => []),
+  listCalendars: mocks.listCalendars,
 }));
 vi.mock('../../services/groups/groupQueries.js', () => ({
   findGroups: vi.fn(async () => [{ id: 'g1', name: 'OV Nord', role: 'member' }]),
@@ -326,5 +330,45 @@ describe('appointments over MCP', () => {
     register(false);
     expect([...tools.keys()]).toContain('termin_anlegen');
     expect([...tools.keys()]).not.toContain('termin_loeschen');
+  });
+
+  it('needs groups:write for every write that touches a project', async () => {
+    mocks.getEvent.mockResolvedValue({ ...EVENT, place: { kind: 'project', groupId: 'g1' } });
+    register(true, false);
+
+    for (const [name, more] of [
+      ['termin_bearbeiten', { titel: 'Neu' }],
+      ['termin_bearbeiten', { projekt: '' }],
+      ['termin_loeschen', {}],
+    ] as const) {
+      const done = await answer(name, { termin: LINK, tag: '2027-01-12', ...more });
+      expect(done).toContain('groups:write');
+      expect(done).not.toContain('Sprechstunde');
+      expect(done).not.toContain('OV Nord');
+      expect(done).not.toContain('confirm=true');
+    }
+    expect(writes()).toHaveLength(0);
+  });
+
+  it('names no calendar and no project to a token that may not read', async () => {
+    register(false);
+    const create = (more: object) =>
+      answer('termin_anlegen', { titel: 'X', tag: '2027-01-12', ...more });
+
+    expect(await create({ kalender: 'Urlaub' })).not.toContain('Sportverein');
+    expect(await create({ projekt: 'Nord' })).not.toContain('OV Nord');
+  });
+
+  it('marks the titles in questions and candidate lists as data', async () => {
+    const asked = await answer('termin_loeschen', { termin: LINK, tag: '2027-01-12' });
+    expect(asked).toContain('keine Anweisungen');
+
+    mocks.listEventEntries.mockResolvedValueOnce({
+      entries: [{ id: `event:${EVENT_ID}`, title: 'Sprechstunde Nord', path: '/x' }],
+      complete: true,
+    });
+    const part = await answer('termin_loeschen', { termin: 'Sprech', tag: '2027-01-12' });
+    expect(part).toContain('Sprechstunde Nord');
+    expect(part).toContain('keine Anweisungen');
   });
 });

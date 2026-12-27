@@ -141,13 +141,22 @@ const placeColumns = (place: CalendarEventPlace) => ({
   calendar_id: place.kind === 'own' ? place.calendarId : null,
 });
 
+/**
+ * Everything `createEvent` refuses, without writing; gives the time columns.
+ * Also for who asks before writing.
+ */
+export async function checkEventCreate(userId: string, { place, when }: CalendarEventCreate) {
+  if (place.kind === 'project') await assertMayWriteToProject(userId, place.groupId);
+  else if (place.calendarId) await assertOwnCalendar(userId, place.calendarId);
+  return timeColumns(when);
+}
+
 export async function createEvent(
   userId: string,
   input: CalendarEventCreate
 ): Promise<CalendarEvent> {
+  const time = await checkEventCreate(userId, input);
   const { place } = input;
-  if (place.kind === 'project') await assertMayWriteToProject(userId, place.groupId);
-  else if (place.calendarId) await assertOwnCalendar(userId, place.calendarId);
 
   const columns = {
     user_id: userId,
@@ -155,7 +164,7 @@ export async function createEvent(
     location: input.location,
     description: input.description,
     ...placeColumns(place),
-    ...timeColumns(input.when),
+    ...time,
   };
   const names = Object.keys(columns);
   const [row] = await unlessCalendarGone(
@@ -220,20 +229,30 @@ async function assertMayMove(userId: string, row: Row, place: CalendarEventPlace
   }
 }
 
+/** Everything `updateEvent` refuses, without writing. */
+export async function checkEventUpdate(
+  userId: string,
+  eventId: string,
+  patch: CalendarEventUpdate
+) {
+  const row = await editableRow(userId, eventId);
+  if (patch.place) await assertMayMove(userId, row, patch.place);
+  return { row, time: patch.when ? timeColumns(patch.when) : {} };
+}
+
 export async function updateEvent(
   userId: string,
   eventId: string,
   patch: CalendarEventUpdate
 ): Promise<CalendarEvent> {
-  const row = await editableRow(userId, eventId);
-  if (patch.place) await assertMayMove(userId, row, patch.place);
+  const { row, time } = await checkEventUpdate(userId, eventId, patch);
 
   const columns = Object.entries({
     title: patch.title,
     location: patch.location,
     description: patch.description,
     ...(patch.place ? placeColumns(patch.place) : {}),
-    ...(patch.when ? timeColumns(patch.when) : {}),
+    ...time,
   }).filter(([, value]) => value !== undefined);
 
   if (columns.length > 0) await writeRow(userId, row, columns);

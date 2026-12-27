@@ -478,13 +478,17 @@ async function readOwnCalendars(userId: string, windows: { start: Date; end: Dat
       entries.set(`${id}|${start}`, { id, title, start, end, allDay });
     }
   };
+  // Fehlt einer Quelle auch nur ein Zeitraum, hieße der sonst „frei“: dann
+  // zählt sie ganz nicht, wie ein verbundener Kalender.
+  const ownFailed = loaded.some((l) => l.events.status === 'rejected');
+  const subscriptionsFailed = loaded.some((l) => l.subscribed.status === 'rejected');
   for (const { events, subscribed } of loaded) {
-    if (events.status === 'fulfilled') {
+    if (!ownFailed && events.status === 'fulfilled') {
       add(events.value.entries);
       read.add('eigene Termine');
       if (!events.value.complete) unreadable.add('eigene Termine');
     } else unreadable.add('eigene Termine');
-    if (subscribed.status === 'fulfilled') {
+    if (!subscriptionsFailed && subscribed.status === 'fulfilled') {
       add(subscribed.value.entries);
       for (const { name, status } of subscribed.value.subscriptions) {
         (status === 'ok' ? read : unreadable).add(`abonnierter Kalender „${name}“`);

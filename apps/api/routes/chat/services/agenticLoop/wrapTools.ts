@@ -601,18 +601,29 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
 
       // Ein Werkzeug, das seine Rückfrage selbst auflöst (`approvalPreview`),
       // legt fest, mit welchen Werten gefragt und nach dem Ja ausgeführt wird.
-      // Was es nicht ausführen könnte, lehnt es ohne Karte ab. Solange es
+      // Was es nicht ausführen könnte, lehnt es ohne Karte ab: die Absage läuft
+      // dann unten wie ein gewöhnlicher Aufruf (Karte, Schritt, Fehlerzähler),
+      // ebenso ein Wurf oder eine Zeitüberschreitung beim Nachsehen. Solange es
       // nachsieht, hält `defer` den Abbruch eines Geschwisters zurück.
+      let run = original;
       let heldArgs = args;
       let release: (() => void) | null = null;
       try {
         if (approvalPreview && ctx.approvalGate?.wouldHold?.(toolName)) {
           release = ctx.approvalGate.defer?.() ?? null;
-          const preview = await approvalPreview(args);
-          if ('error' in preview) return preview;
-          heldArgs = preview.args;
+          try {
+            const preview = await withTimeout(
+              approvalPreview(args),
+              ctx.perCallTimeoutFor?.(toolName) ?? ctx.perCallTimeoutMs,
+              ctx.sse.personWait
+            );
+            if ('error' in preview) run = () => Promise.resolve(preview);
+            else heldArgs = preview.args;
+          } catch (error) {
+            run = () => Promise.reject(error);
+          }
         }
-        if (ctx.approvalGate?.hold({ toolName, stepId, args: heldArgs })) {
+        if (run === original && ctx.approvalGate?.hold({ toolName, stepId, args: heldArgs })) {
           return { error: 'Warte auf die Freigabe durch die Nutzer*in.' };
         }
       } finally {
@@ -734,7 +745,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
               ? AbortSignal.any([options.abortSignal, abandoned.signal])
               : abandoned.signal;
           output = await withTimeout(
-            Promise.resolve(original(input, { ...options, abortSignal: toolSignal })),
+            Promise.resolve(run(input, { ...options, abortSignal: toolSignal })),
             timeoutMs,
             ctx.sse.personWait,
             () => abandoned.abort(new DOMException('Tool call timed out', 'TimeoutError'))

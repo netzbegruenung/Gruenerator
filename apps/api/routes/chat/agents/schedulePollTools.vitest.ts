@@ -450,6 +450,29 @@ describe('matching the calendar', () => {
       expect(result.nicht_lesbar).toEqual(['eigene Termine', 'abonnierte Kalender']);
     });
 
+    it('reads no date as free when a window of the own appointments failed', async () => {
+      service.openPoll.mockResolvedValue({
+        ...POLL,
+        options: [option('o1', '2027-01-10', '18:00'), option('o2', '2027-06-10', '18:00')],
+      });
+      readConnectedCalendars.mockResolvedValue([google]);
+      own.listEventEntries
+        .mockResolvedValueOnce({ entries: [], complete: true })
+        .mockRejectedValueOnce(new Error('db'));
+
+      const result = await match(state);
+
+      expect(own.listEventEntries).toHaveBeenCalledTimes(2);
+      expect(result.gelesen).toEqual(['Google Kalender']);
+      expect(result.nicht_lesbar).toEqual(['eigene Termine']);
+
+      readConnectedCalendars.mockResolvedValue([]);
+      own.listEventEntries
+        .mockResolvedValueOnce({ entries: [], complete: true })
+        .mockRejectedValueOnce(new Error('db'));
+      expect((await match(state)).error).toContain('nicht lesbar: eigene Termine');
+    });
+
     it('joins the connected calendar with the own appointments', async () => {
       readConnectedCalendars.mockResolvedValue([google]);
       own.listEventEntries.mockResolvedValue({

@@ -7,6 +7,7 @@
 import { z } from 'zod';
 
 import {
+  APPOINTMENT_DATA_NOTE,
   makeAppointmentTools,
   previewAppointment,
   type AppointmentToolName,
@@ -63,17 +64,16 @@ export function registerMeetingTools(
   asking('meeting_aufgaben_uebernehmen', 'Aufgaben aus einem Meeting übernehmen', false);
   if (opts.share) asking('meeting_teilen', 'Meeting teilen', true);
 
-  const appointments = makeAppointmentTools(ctx);
+  // Wo ein Termin liegt, prüft das Werkzeug selbst: erst er sagt, ob ein Projekt betroffen ist.
+  const access = { groups: opts.share, names: opts.read };
+  const appointments = makeAppointmentTools(ctx, access);
   const appointment = (name: AppointmentToolName, title: string, destructive: boolean) => {
-    const refused = (args: Record<string, unknown>) =>
-      !opts.share && !!args.projekt
-        ? { error: 'Termine in ein Projekt zu legen braucht die Berechtigung „groups:write".' }
-        : null;
     const gated = confirmed(appointments[name], async (args) => {
-      const asked = await previewAppointment(ctx, name, args);
+      const asked = await previewAppointment(ctx, name, args, access);
       if ('error' in asked) return asked;
       const { vorschau: _, ...again } = asked.args;
-      return { question: asked.question, args: again };
+      // Titel, Ort und Notiz in der Frage sind wie beim Lesen fremder Inhalt.
+      return { question: `${asked.question}\n(${APPOINTMENT_DATA_NOTE})`, args: again };
     });
     registerAiTool(
       server,
@@ -82,11 +82,10 @@ export function registerMeetingTools(
         ...gated,
         // Ohne den `stand` der Rückfrage gilt kein Ja: es wird zuerst gefragt.
         execute: async (args: Record<string, unknown>, options) =>
-          refused(args) ??
-          ((await gated.execute!(
+          (await gated.execute!(
             (typeof args.stand === 'string' ? args : { ...args, confirm: false }) as never,
             options
-          )) as Record<string, unknown>),
+          )) as Record<string, unknown>,
       },
       {
         title,
