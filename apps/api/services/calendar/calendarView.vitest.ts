@@ -122,7 +122,7 @@ describe('loadCalendarView', () => {
     readConnectedCalendars.mockRejectedValue(new Error('nango down'));
     await loadCalendarView({ ...WEEK, external: true });
     // The recordings ask for the access first, so theirs is not the first line.
-    expect(log.warn.mock.calls.toSorted()).toEqual([
+    expect([...log.warn.mock.calls].sort()).toEqual([
       ['calendar source card failed', { userId: 'u1', error: 'boards' }],
       ['calendar source external failed', { userId: 'u1', error: 'nango down' }],
       ['calendar source recording failed', { userId: 'u1', error: 'db' }],
