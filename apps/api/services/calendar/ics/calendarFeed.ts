@@ -154,6 +154,8 @@ export async function readFeed(
   now = new Date()
 ): Promise<{ ics: string } | typeof NOT_FOUND | typeof INCOMPLETE> {
   const feed = await findFeedByHash(hashToken(token));
-  if (!feed || !profileMayUseMeetings({ is_admin: feed.is_admin ?? false })) return NOT_FOUND;
+  if (!feed) return NOT_FOUND;
+  const account = { is_admin: feed.is_admin ?? false, email: feed.email ?? undefined };
+  if (!profileMayUseMeetings(account)) return NOT_FOUND;
   return render(feed.user_id, feed.group_id, feed.sources, now);
 }

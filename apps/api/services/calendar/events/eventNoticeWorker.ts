@@ -65,12 +65,14 @@ function reminderTitle(event: KnownEvent, now: Date): string {
   return `${when}: ${event.title}`;
 }
 
+type Account = { is_admin: boolean | null; email: string | null };
+const mayUse = ({ is_admin, email }: Account) =>
+  profileMayUseMeetings({ is_admin: is_admin === true, email: email ?? undefined });
+
 export async function sendDueReminders(now = new Date()): Promise<number> {
-  const claimed = await getPostgresInstance().query<{
-    event_id: string;
-    user_id: string;
-    is_admin: boolean | null;
-  }>(
+  const claimed = await getPostgresInstance().query<
+    { event_id: string; user_id: string } & Account
+  >(
     `UPDATE calendar_event_reminders r
         SET sent_for = ${BEGINS}
        FROM calendar_events e, profiles p
@@ -79,12 +81,10 @@ export async function sendDueReminders(now = new Date()): Promise<number> {
         AND ${BEGINS} > $1 AND ${BEGINS} < $1::timestamptz + interval '3 days'
         AND ${DUE} <= $1 AND ${DUE} >= r.set_at
         AND ${readableEventsSql('r.user_id')}
-      RETURNING r.event_id, r.user_id, p.is_admin`,
+      RETURNING r.event_id, r.user_id, p.is_admin, p.email`,
     [now]
   );
-  const wanted = claimed.filter(({ is_admin }) =>
-    profileMayUseMeetings({ is_admin: is_admin === true })
-  );
+  const wanted = claimed.filter(mayUse);
   if (wanted.length === 0) return 0;
   const events = await readForNotice([...new Set(wanted.map(({ event_id }) => event_id))]);
   const sent = await Promise.allSettled(
@@ -159,8 +159,8 @@ export async function sendDueNotices(now = new Date()): Promise<void> {
     const current = found?.groupId === group_id ? found : null;
     const news = newsOf(known, current?.event ?? null, now);
     if (!news) continue;
-    const members = await db.query<{ id: string; is_admin: boolean | null }>(
-      `SELECT p.id, p.is_admin
+    const members = await db.query<{ id: string } & Account>(
+      `SELECT p.id, p.is_admin, p.email
          FROM group_memberships gm JOIN profiles p ON p.id = gm.user_id
         WHERE gm.group_id = $1 AND gm.is_active = TRUE`,
       [group_id]
@@ -168,9 +168,7 @@ export async function sendDueNotices(now = new Date()): Promise<void> {
     await notifyGroupUsers({
       groupId: group_id,
       excludeUserId: actor_id,
-      userIds: members
-        .filter((m) => profileMayUseMeetings({ is_admin: m.is_admin === true }))
-        .map(({ id }) => id),
+      userIds: members.filter(mayUse).map(({ id }) => id),
       type: news.type,
       title: news.title,
       body: news.text,

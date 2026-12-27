@@ -18,6 +18,10 @@ const service = vi.hoisted(() => ({
 }));
 vi.mock('../../services/schedulePolls/pollService.js', () => service);
 const matchPollCalendar = vi.hoisted(() => vi.fn());
+const getProfileById = vi.hoisted(() => vi.fn());
+vi.mock('../../services/user/ProfileService.js', () => ({
+  getProfileService: () => ({ getProfileById }),
+}));
 vi.mock('../../services/schedulePolls/pollCalendar.js', () => ({ matchPollCalendar }));
 
 const { PollError } = await import('../../services/schedulePolls/pollError.js');
@@ -51,12 +55,12 @@ async function send(
   userId: string | null,
   method: string,
   path: string,
-  { body, cookie, isAdmin }: { body?: unknown; cookie?: string; isAdmin?: boolean } = {}
+  { body, cookie }: { body?: unknown; cookie?: string } = {}
 ): Promise<Answer> {
   const app = express();
   app.use(express.json());
   app.use((req: Request, _res, next) => {
-    if (userId) (req as { user?: unknown }).user = { id: userId, is_admin: isAdmin ?? false };
+    if (userId) (req as { user?: unknown }).user = { id: userId };
     next();
   });
   mountPublicSchedulePollsContractRouter(app);
@@ -238,6 +242,7 @@ describe('matching my calendar', () => {
   beforeEach(() => {
     service.openPoll.mockResolvedValue({ ...poll, options });
     matchPollCalendar.mockResolvedValue(nothing);
+    getProfileById.mockResolvedValue({ id: 'anna', is_admin: false });
   });
 
   it('refuses without a login', async () => {
@@ -252,7 +257,9 @@ describe('matching my calendar', () => {
       unreadable: ['Google Kalender'],
       hasConnected: true,
     });
-    const res = await send('anna', 'GET', MATCH, { isAdmin: true });
+    // Not from the session, which may be weeks old.
+    getProfileById.mockResolvedValue({ id: 'anna', is_admin: true });
+    const res = await send('anna', 'GET', MATCH);
     expect(res).toMatchObject({ status: 200, cacheControl: 'no-store' });
     expect(res.body).toEqual({
       options: [{ optionId: ID, fit: 'busy', events: ['17:00–18:00 „Vorstand“'] }],

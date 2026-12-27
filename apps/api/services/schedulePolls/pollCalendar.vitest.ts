@@ -102,6 +102,17 @@ describe('matchPollCalendar', () => {
     expect(result.hasConnected).toBe(true);
   });
 
+  it('an outage of the connections does not look like none', async () => {
+    sources.readConnectedCalendars.mockRejectedValue(new Error('nango'));
+    const result = await match();
+    expect(sources.readConnectedCalendars.mock.calls[0]?.[3]).toEqual({ strict: true });
+    expect(result).toMatchObject({
+      read: ['eigene Termine'],
+      unreadable: ['verbundene Kalender'],
+      hasConnected: true,
+    });
+  });
+
   it('nothing readable gives no options', async () => {
     sources.listEventEntries.mockRejectedValue(new Error('db'));
     sources.loadSubscriptions.mockRejectedValue(new Error('redis'));

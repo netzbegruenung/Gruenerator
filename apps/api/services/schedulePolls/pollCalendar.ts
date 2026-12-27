@@ -29,7 +29,7 @@ export interface PollCalendarMatch {
   options: { optionId: string; fit: SlotFit; events: string[] }[];
   read: string[];
   unreadable: string[];
-  /** Google oder Outlook ist verbunden. */
+  /** Google oder Outlook ist verbunden, oder das war gerade nicht zu erfahren. */
   hasConnected: boolean;
 }
 
@@ -129,13 +129,19 @@ export async function matchPollCalendar(
 ): Promise<PollCalendarMatch> {
   const ranges = calendarWindows(options);
   const [windows, mine] = await Promise.all([
-    Promise.all(ranges.map(({ start, end }) => readConnectedCalendars(userId, start, end))),
+    // `strict`: ein Ausfall der Verbindungen sähe sonst aus wie „nichts verbunden“.
+    Promise.all(
+      ranges.map(({ start, end }) => readConnectedCalendars(userId, start, end, { strict: true }))
+    ).catch((error: unknown) => {
+      log.warn(`[PollCalendar] connections failed: ${(error as Error).message}`);
+      return null;
+    }),
     withOwn ? readOwnCalendars(userId, token, ranges) : null,
   ]);
-  const calendars = windows.flat();
+  const calendars = windows?.flat() ?? [];
   const readable: CalendarData[] = [];
   const read: string[] = [];
-  const unreadable: string[] = [];
+  const unreadable: string[] = windows ? [] : ['verbundene Kalender'];
   for (const provider of new Set(calendars.map((c) => c.provider))) {
     const parts = calendars.filter((c) => c.provider === provider).map((c) => c.data);
     const loaded = parts.filter((data) => data !== null);
@@ -162,6 +168,6 @@ export async function matchPollCalendar(
         : options.map((option) => ({ optionId: option.id, ...matchSlot(option, readable) })),
     read,
     unreadable,
-    hasConnected: calendars.length > 0,
+    hasConnected: !windows || calendars.length > 0,
   };
 }

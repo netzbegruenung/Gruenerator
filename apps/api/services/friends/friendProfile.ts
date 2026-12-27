@@ -27,6 +27,7 @@ export function firstNameOf(firstName: string | null, displayName: string | null
 export async function loadFriendProfile(userId: string): Promise<FriendProfile | null> {
   const rows = (await getPostgresInstance().query(
     `SELECT first_name, display_name, locale, ai_consent_at, proactive_briefing_enabled, is_admin,
+            email,
             user_defaults->'profile'->'roles' AS roles
      FROM profiles WHERE id = $1`,
     [userId]
@@ -37,6 +38,7 @@ export async function loadFriendProfile(userId: string): Promise<FriendProfile |
     ai_consent_at: Date | string | null;
     proactive_briefing_enabled: boolean | null;
     is_admin: boolean | null;
+    email: string | null;
     roles: unknown;
   }>;
   const row = rows[0];
@@ -47,7 +49,10 @@ export async function loadFriendProfile(userId: string): Promise<FriendProfile |
     enabled: row.proactive_briefing_enabled === true,
     hasConsent: row.ai_consent_at != null,
     roles: Array.isArray(row.roles) ? (row.roles as UserRole[]) : [],
-    mayUseMeetings: profileMayUseMeetings({ is_admin: row.is_admin ?? false }),
+    mayUseMeetings: profileMayUseMeetings({
+      is_admin: row.is_admin ?? false,
+      email: row.email ?? undefined,
+    }),
   };
 }
 

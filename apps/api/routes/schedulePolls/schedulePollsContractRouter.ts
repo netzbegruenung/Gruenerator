@@ -17,6 +17,7 @@ import {
   trashPoll,
   updatePoll,
 } from '../../services/schedulePolls/pollService.js';
+import { getProfileService } from '../../services/user/ProfileService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -37,13 +38,11 @@ const FIT = {
   belegt: 'busy',
 } as const satisfies Record<SlotFit, SchedulePollFit>;
 
-function userOf(req: Request): UserProfile {
+function userIdOf(req: Request): string {
   const user = req.user as UserProfile | undefined;
   if (!user?.id) throw new Error('Authentication required');
-  return user;
+  return user.id;
 }
-
-const userIdOf = (req: Request): string => userOf(req).id;
 
 export const schedulePollsContractRouter = s.router(schedulePollsContract, {
   list: async ({ req }) => ({
@@ -54,13 +53,15 @@ export const schedulePollsContractRouter = s.router(schedulePollsContract, {
   match: async ({ req, res, params }) => {
     // Titles from the person's calendars.
     res.setHeader('Cache-Control', 'no-store');
-    const user = userOf(req);
+    const userId = userIdOf(req);
     try {
-      const poll = await openPoll(params.token, { userId: user.id, guestSecret: null });
+      const poll = await openPoll(params.token, { userId, guestSecret: null });
+      // The session keeps the admin flag for weeks, the profile is current.
+      const profile = await getProfileService().getProfileById(userId);
       const { options, read, unreadable } = await matchPollCalendar(
-        user.id,
+        userId,
         { token: params.token, options: poll.options },
-        { withOwn: profileMayUseMeetings(user) }
+        { withOwn: profileMayUseMeetings(profile) }
       );
       return {
         status: 200 as const,
