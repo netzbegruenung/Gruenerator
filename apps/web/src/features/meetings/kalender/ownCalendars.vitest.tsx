@@ -99,7 +99,7 @@ beforeAll(() => {
 beforeEach(() => {
   useCalendarStore.setState({ hidden: [], projects: [], chosen: {}, colors: {}, holding: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   calendars = [{ id: PARTY, name: 'Partei', color: 'pink' }];
   entries = [entry('Stammtisch', PARTY), entry('Zahnarzt', null)];
   sent.length = 0;

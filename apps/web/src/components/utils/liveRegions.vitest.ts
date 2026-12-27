@@ -60,6 +60,10 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/features/groups/components/project/widgets/ProjectCalendarCard.tsx': [1, STATE],
   'apps/web/src/features/meetings/MeetingsPage.tsx': [1, STATE],
   'apps/web/src/features/meetings/kalender/CalendarSurface.tsx': [1, STATE],
+  'apps/web/src/features/meetings/kalender/MonthPicker.tsx': [
+    1,
+    'shown year, there from the start',
+  ],
   'apps/web/src/features/meetings/components/LoadedMeeting.tsx': [1, STATE],
   'apps/web/src/features/meetings/termine/EditPollPage.tsx': [1, STATE],
   'apps/web/src/features/meetings/termine/PollPage.tsx': [1, STATE],

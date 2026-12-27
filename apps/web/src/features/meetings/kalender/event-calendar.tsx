@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `cn` from @gruenerator/ui, no multimonth in the default views, opted out of React Compiler, the controller can come from outside.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `cn` from @gruenerator/ui, no multimonth in the default views, opted out of React Compiler, the controller can come from outside, `isBare` without toolbar and frame.
 import {
   type CalendarController,
   type CalendarOptions,
@@ -28,6 +28,8 @@ export interface EventCalendarProps extends Omit<
   availableViews?: string[];
   /** For a control beside the calendar; the owner has to render this again on its changes. */
   controller?: CalendarController;
+  /** Without toolbar and frame: the page brings its own header. */
+  isBare?: boolean;
   addButton?: {
     isPrimary?: boolean;
     text?: string;
@@ -45,6 +47,7 @@ export function EventCalendar({
   direction,
   plugins: userPlugins = [],
   controller: outerController,
+  isBare = false,
   ...restOptions
 }: EventCalendarProps) {
   // The controller is one stable object that mutates inside; React Compiler would cache
@@ -53,9 +56,9 @@ export function EventCalendar({
   const ownController = useCalendarController();
   const controller = outerController ?? ownController;
 
-  const hasBorderX = !(restOptions.borderlessX ?? restOptions.borderless);
-  const hasBorderTop = !(restOptions.borderlessTop ?? restOptions.borderless);
-  const hasBorderBottom = !(restOptions.borderlessBottom ?? restOptions.borderless);
+  const hasBorderX = !isBare && !(restOptions.borderlessX ?? restOptions.borderless);
+  const hasBorderTop = !isBare && !(restOptions.borderlessTop ?? restOptions.borderless);
+  const hasBorderBottom = !isBare && !(restOptions.borderlessBottom ?? restOptions.borderless);
   const isHeightAuto = height === 'auto' || contentHeight === 'auto';
 
   return (
@@ -73,13 +76,15 @@ export function EventCalendar({
       style={{ height }}
       dir={direction === 'rtl' ? 'rtl' : undefined}
     >
-      <EventCalendarToolbar
-        className="p-4"
-        controller={controller}
-        availableViews={availableViews}
-        initialView={restOptions.initialView}
-        addButton={addButton}
-      />
+      {!isBare && (
+        <EventCalendarToolbar
+          className="p-4"
+          controller={controller}
+          availableViews={availableViews}
+          initialView={restOptions.initialView}
+          addButton={addButton}
+        />
+      )}
       <div className="grow min-h-0">
         <EventCalendarViews
           controller={controller}
