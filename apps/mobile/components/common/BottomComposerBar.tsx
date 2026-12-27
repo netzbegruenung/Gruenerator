@@ -23,6 +23,7 @@ export function BottomComposerBar({
   onSend,
   onSettings,
   showActionSheet,
+  onPlusMenuTop,
   onAttach,
   keyboardVerticalOffset = 0,
   autoFocus = false,
@@ -47,6 +48,7 @@ export function BottomComposerBar({
   onSend: (text: string) => void | false;
   onSettings?: () => void;
   showActionSheet?: boolean;
+  onPlusMenuTop?: ComposerProps['onPlusMenuTop'];
   onAttach?: ComposerProps['onAttach'];
   keyboardVerticalOffset?: number;
   autoFocus?: boolean;
@@ -58,7 +60,8 @@ export function BottomComposerBar({
   accessory?: ComposerProps['accessory'];
   accessoryBesideAction?: ComposerProps['accessoryBesideAction'];
   accentColor?: ComposerProps['accentColor'];
-  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill. */
+  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill;
+   *  `adaptive` is a pill that grows into two rows while someone writes. */
   variant?: ComposerProps['variant'];
   minHeight?: ComposerProps['minHeight'];
   toolbarTone?: ComposerProps['toolbarTone'];
@@ -114,6 +117,7 @@ export function BottomComposerBar({
           onSubmit={onSend}
           onSettings={onSettings}
           showActionSheet={showActionSheet}
+          onPlusMenuTop={onPlusMenuTop}
           onAttach={onAttach}
           autoFocus={autoFocus}
           onDismissEmpty={onDismissEmpty}

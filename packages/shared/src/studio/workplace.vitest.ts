@@ -8,9 +8,13 @@ const ids = (instance: 'production' | 'bgst', isAdmin: boolean) =>
   workplaceFormats({ instance, isAdmin, hasSites: isAdmin }).map((f) => f.id);
 
 describe('workplaceFormats', () => {
-  it('shows the admin-only KI-Schnitt to instance admins alone', () => {
+  it('shows KI-Schnitt to instance admins and unlocked accounts alone', () => {
     expect(ids('production', false)).not.toContain('ki-schnitt');
     expect(ids('production', true)).toContain('ki-schnitt');
+    const unlocked = { instance: 'production', isAdmin: false, hasSites: false } as const;
+    expect(workplaceFormats({ ...unlocked, hasKiSchnitt: true }).map((f) => f.id)).toContain(
+      'ki-schnitt'
+    );
   });
 
   it('shows the Website tile to accounts unlocked for Sites alone', () => {

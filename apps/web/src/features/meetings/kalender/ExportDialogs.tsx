@@ -18,7 +18,7 @@ import { ErrorText } from '../components/ErrorText';
 import { textField } from '../components/fields';
 import { failure, messageOf, SILENT } from '../useMeetings';
 
-import { SOURCES } from './sources';
+import { SOURCES, useMayReadSource } from './sources';
 
 /** Recordings are only ever handed out when they are asked for. */
 const DEFAULT_KINDS: CalendarFeedSource[] = ['poll', 'card', 'event'];
@@ -41,10 +41,11 @@ function Kinds({
   chosen: CalendarFeedSource[];
   onChange: (kinds: CalendarFeedSource[]) => void;
 }) {
+  const mayRead = useMayReadSource();
   return (
     <fieldset className="m-0 flex flex-col border-none p-0">
       <legend className="p-0 font-bold">Was soll darin stehen?</legend>
-      {calendarFeedSourceSchema.options.map((kind) => (
+      {calendarFeedSourceSchema.options.filter(mayRead).map((kind) => (
         <label key={kind} className="flex min-h-11 cursor-pointer items-center gap-2.5">
           <Checkbox
             checked={chosen.includes(kind)}
@@ -60,9 +61,11 @@ function Kinds({
           {SOURCES[kind].filterLabel}
         </label>
       ))}
-      <p id={RECORDINGS_NOTE_ID} className="m-0 text-sm text-muted-foreground">
-        Aufnahmen verraten, mit wem du dich wann getroffen hast.
-      </p>
+      {mayRead('recording') && (
+        <p id={RECORDINGS_NOTE_ID} className="m-0 text-sm text-muted-foreground">
+          Aufnahmen verraten, mit wem du dich wann getroffen hast.
+        </p>
+      )}
       {chosen.length === 0 && <p className="m-0 mt-2">Wähle mindestens eine Art aus.</p>}
     </fieldset>
   );

@@ -579,6 +579,10 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'landtag-berlin-notebook',
     title: 'Abgeordnetenhaus Berlin',
+    // Abgelöst durch `@abgeordnetenhaus` (PARDOK live). Der Eintrag bleibt, weil
+    // gespeicherte Threads und Projekt-Freigaben die Id tragen; die Sammlung
+    // gibt es nicht mehr — wieder einschalten heißt neu befüllen.
+    enabled: false,
     // Nicht „berlin": das ist das Notebook der Berliner Grünen.
     queryAliases: [
       'abgeordnetenhaus',

@@ -71,8 +71,15 @@ export const notificationTypeSchema = z.enum([
   'schedule_poll_answer',
   /** To everybody with an account who answered it. */
   'schedule_poll_decided',
+  /** To who asked to be reminded of an appointment. */
+  'calendar_event_reminder',
+  /** To the members of a project: a new appointment; one that was moved or is off. */
+  'calendar_event_created',
+  'calendar_event_changed',
   // Sites: eine gekaufte Domain muss verlängert werden oder wurde gekündigt.
   'site_domain_renewal',
+  // „Next“: ein Admin hat eine angefragte Funktion freigeschaltet.
+  'early_access_granted',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 
@@ -172,6 +179,7 @@ export const PUSH_NOTIFICATION_GROUPS = [
       'support_reply',
       'friend_attention',
       'chatbot_attention',
+      'calendar_event_changed',
     ],
   },
   {
@@ -191,7 +199,7 @@ export const PUSH_NOTIFICATION_GROUPS = [
     id: 'deadlines',
     label: 'Fristen',
     priority: 'high',
-    types: ['board_due_date_reminder'],
+    types: ['board_due_date_reminder', 'calendar_event_reminder'],
   },
   {
     id: 'briefing',
@@ -210,6 +218,7 @@ export const PUSH_NOTIFICATION_GROUPS = [
       'group_join_requested',
       'group_mention_all',
       'board_comment_added',
+      'calendar_event_created',
     ],
   },
 ] as const satisfies readonly {

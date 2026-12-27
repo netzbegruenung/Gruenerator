@@ -3,13 +3,15 @@ import { CALENDAR_SOURCE_TEXT } from '@gruenerator/shared/utils';
 import { type ComponentType } from 'react';
 import {
   PiCalendarBlank,
-  PiCalendarCheck,
+  PiCalendarDots,
   PiCheckSquare,
   PiGoogleLogo,
-  PiMicrophone,
   PiMicrosoftOutlookLogo,
   PiRss,
+  PiWaveform,
 } from 'react-icons/pi';
+
+import { useMayUseTool } from '../../../config/adminToolsGate';
 
 interface SourceMeta {
   /** What one entry is, said before its title. */
@@ -23,29 +25,29 @@ interface SourceMeta {
 
 /** The order of the sidebar. */
 export const SOURCES: Record<CalendarSource, SourceMeta> = {
+  event: {
+    ...CALENDAR_SOURCE_TEXT.event,
+    filterLabel: 'Termine',
+    group: 'own',
+    Icon: PiCalendarBlank,
+  },
   recording: {
     ...CALENDAR_SOURCE_TEXT.recording,
     filterLabel: 'Aufnahmen',
     group: 'own',
-    Icon: PiMicrophone,
+    Icon: PiWaveform,
   },
   poll: {
     ...CALENDAR_SOURCE_TEXT.poll,
     filterLabel: 'Grudels',
     group: 'own',
-    Icon: PiCalendarCheck,
+    Icon: PiCalendarDots,
   },
   card: {
     ...CALENDAR_SOURCE_TEXT.card,
     filterLabel: 'Aufgaben',
     group: 'own',
     Icon: PiCheckSquare,
-  },
-  event: {
-    ...CALENDAR_SOURCE_TEXT.event,
-    filterLabel: 'Termine',
-    group: 'own',
-    Icon: PiCalendarBlank,
   },
   'google-calendar': {
     ...CALENDAR_SOURCE_TEXT['google-calendar'],
@@ -71,6 +73,11 @@ const sourcesOf = (group: SourceMeta['group']): CalendarSource[] =>
   (Object.keys(SOURCES) as CalendarSource[]).filter((source) => SOURCES[source].group === group);
 
 export const OWN_SOURCES = sourcesOf('own');
+/** Recordings only for whoever may use meetings; the API leaves them out as well. */
+export const useMayReadSource = (): ((source: CalendarSource) => boolean) => {
+  const mayUseMeetings = useMayUseTool('meetings');
+  return (source) => source !== 'recording' || mayUseMeetings;
+};
 const CONNECTED_SOURCES = sourcesOf('connected');
 /** One calendar per kind, in the order of the sidebar; subscribed ones are listed by name. */
 export const SOURCE_IDS: CalendarSource[] = [...OWN_SOURCES, ...CONNECTED_SOURCES];

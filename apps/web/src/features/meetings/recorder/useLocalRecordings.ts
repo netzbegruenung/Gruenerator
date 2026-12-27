@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
+import { useMayUseTool } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { isDesktopApp } from '../../../utils/platform';
 import { meetingBridge } from '../../desktop/meetingBridge';
@@ -28,7 +28,7 @@ export function useMacRecorder(): boolean | null {
 /** What this device still holds for this account. Read again whenever a recording ends. */
 export function useLocalRecordings(): LocalRecording[] {
   const userId = useAuthStore((store) => store.user?.id ?? null);
-  const canRecord = useCanSeeAdminTools();
+  const canRecord = useMayUseTool('meetings');
   const hasMacRecorder = useMacRecorder();
   const macPhase = useMeetingStore((store) => store.phase);
   const browserPhase = useBrowserRecorder((store) => store.phase);

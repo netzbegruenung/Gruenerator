@@ -165,6 +165,11 @@
       "path": "/chat",
       "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten"
     },
+    "tool-kalender": {
+      "title": "Kalender",
+      "path": "/meetings/kalender",
+      "subtitle": "Termine, Fristen und Aufgaben auf einen Blick"
+    },
     "tool-ki-schnitt": {
       "title": "KI-Schnitt",
       "path": "/studio/ki-schnitt",

@@ -2,11 +2,13 @@ import {
   type CalendarApi,
   type DateSelectInfo,
   type DatesSetInfo,
+  type EventApi,
   type EventClickInfo,
   type EventDisplayInfo,
   useCalendarController,
 } from '@fullcalendar/react';
 import deLocale from '@fullcalendar/react/locales/de';
+import deAtLocale from '@fullcalendar/react/locales/de-at';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
 import { berlinDay } from '@gruenerator/shared/utils';
@@ -15,11 +17,15 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { useAuthStore } from '../../../stores/authStore';
 import { quietButton } from '../components/buttons';
 import { messageOf } from '../useMeetings';
 
+import { entriesByDay } from './agenda';
 import { colorValue } from './colors';
-import { EventCalendar } from './event-calendar';
+import { compactContent, listDayOptions, OWN_VIEWS, viewsFor } from './compactViews';
+import { entryOrigin, type ProjectOf } from './EntryRow';
+import { EventCalendar, type EventCalendarProps } from './event-calendar';
 import { type EventChange, newTimes, type EventTimes } from './eventTimes';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
 import {
@@ -30,27 +36,52 @@ import {
   toEvent,
   useFeedSources,
 } from './feedSources';
+import { type CalendarLayout } from './layout';
 import { calendarKeys } from './loadCalendar';
+import { MonthAgenda, MonthDay } from './MonthAgenda';
 import { listedSources, SOURCES } from './sources';
+import { useSwipe } from './swipe';
 import { useMoveAppointment } from './useAppointments';
+import { nameOf, type ViewName, viewFor } from './useCalendarAddress';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
 const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'multiMonthYear', 'listWeek'];
-const LOCALES = [deLocale];
+const COMPACT_VIEW_NAMES = [
+  'timeGridDay',
+  'timeGridThreeDay',
+  'timeGridWeek',
+  'dayGridMonth',
+  'listWeeks',
+];
+const LOCALES = [deLocale, deAtLocale];
 // „KW 52“; the default of the month view is „KW52“.
 const WEEK_NUMBER = { week: 'short' } as const;
+// „09:00“; the default „09 Uhr“ is cut off in a cell.
+const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
 // On a phone the whole time stands above the title, which may take two lines.
 const VIEW_OPTIONS_LIST = {
   listItemEventInnerClass: 'gap-2 text-sm max-md:flex-wrap max-md:gap-y-0.5',
 };
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = {
-  dayGridMonth: { dayMaxEvents: 3 },
-  multiMonth: { moreLinkText: (count: number) => `+${count} weitere` },
+  ...OWN_VIEWS,
+  dayGridMonth: {
+    dayMaxEvents: 3,
+    eventTimeFormat: CLOCK,
+    // To the right, away from „KW 52“ on the left, like in the year and on a phone.
+    dayHeaderAlign: 'end',
+    dayCellTopClass: 'justify-end!',
+  } as const,
+  multiMonth: {
+    eventTimeFormat: CLOCK,
+    moreLinkText: (count: number) => `+${count} weitere`,
+  },
   list: VIEW_OPTIONS_LIST,
 };
 
-type ProjectOf = (entry: CalendarEntry) => string | null;
+/** Only there when it has the focus: swiping pages, but not with a keyboard or a reader. */
+const skipButton =
+  'sr-only focus:not-sr-only focus:absolute focus:start-0 focus:top-0 focus:z-10 focus:min-h-11 focus:rounded-full focus:border focus:border-border focus:bg-background focus:px-4';
 
 /**
  * Opens the year at the month of its date. FullCalendar (7.2) scrolls there before the months
@@ -90,41 +121,47 @@ function nameDayWithWeekday({ el, weekdayText }: { el: HTMLElement; weekdayText:
   link.setAttribute('aria-label', `${weekdayText} ${name}`);
 }
 
-const monthName = new Intl.DateTimeFormat('de-DE', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** FullCalendar hands over a day as „21. Dezember 2026“, but a month of the year as „2026-12“. */
-const navLinkHint = (text: string) =>
-  `Gehe zu ${/^\d{4}-\d{2}$/.test(text) ? monthName.format(new Date(text)) : text}`;
+const navLinkHintIn = (locale: string) => {
+  const monthName = new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return (text: string) =>
+    `Gehe zu ${/^\d{4}-\d{2}$/.test(text) ? monthName.format(new Date(text)) : text}`;
+};
+const NAV_LINK_HINTS = { 'de-DE': navLinkHintIn('de-DE'), 'de-AT': navLinkHintIn('de-AT') };
 
 function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
   const { event, timeText, timeClass, titleClass, view, isShort } = info;
   const isList = view.type.startsWith('list');
-  const entry = event.extendedProps.entry as CalendarEntry;
+  const { entry, project, calendar, origin } = entryOrigin(event, projectOf);
   const { name, Icon } = SOURCES[entry.source];
-  // Also said where a project's appointment stands under one of the person's own calendars.
-  const project = (event.extendedProps.project as string | null) ?? projectOf?.(entry) ?? null;
-  const calendar = event.extendedProps.calendar as string | null;
-  // Where it comes from, in words: the colour alone says that to nobody.
-  const origin = project ?? calendar;
   // A line of its own, so a long title does not cut it off. A short block of the time grid has
   // no room for one, and the list has room beside the title.
-  const isShortBlock = view.type.startsWith('timeGrid') && !event.allDay && isShort;
-  const isBelow = !!origin && !isList && !isShortBlock;
+  const isInTimeGrid = view.type.startsWith('timeGrid') && !event.allDay;
+  const isTallBlock = isInTimeGrid && !isShort;
+  const isBelow = !!origin && !isList && (!isInTimeGrid || isTallBlock);
+  // A narrow column has room for the icon or for the title.
+  const isNarrow = info.isNarrow && !isList;
+  // There a block of the time grid goes down instead: the words wrap.
+  const isWrapped = isNarrow && isTallBlock;
+  const line = isWrapped
+    ? 'hyphens-auto break-words whitespace-normal'
+    : 'overflow-hidden text-ellipsis whitespace-nowrap';
   // Cut with an ellipsis; the whole title stays in the tooltip and for screen readers.
   const title = (
     <div
       className={cn(
-        titleClass,
-        'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
+        !isBelow && !isTallBlock && titleClass,
+        'min-w-0',
+        line,
         isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
       )}
       title={origin ? `${event.title} · ${origin}` : event.title}
     >
-      <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
+      {!isNarrow && <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />}
       <span className="sr-only">
         {name}
         {project && `, Projekt ${project}`}
@@ -140,21 +177,34 @@ function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
       )}
     </div>
   );
+  const time = timeText && (
+    <div
+      className={
+        isWrapped
+          ? // The grid says it already, and the title needs the room.
+            'sr-only'
+          : isTallBlock
+            ? cn('pt-0.5', line)
+            : cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')
+      }
+    >
+      {timeText}
+    </div>
+  );
   return (
     <>
-      {timeText && (
-        <div className={cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')}>{timeText}</div>
-      )}
-      {isBelow ? (
-        // `clip`, not `hidden`: the title of a tall block stays in sight while scrolling.
-        <div className="min-w-0 overflow-clip">
+      {!isTallBlock && time}
+      {isBelow || isTallBlock ? (
+        // FullCalendar keeps what has the title's class in sight while a tall block scrolls: all
+        // the lines in one, or they slide over each other.
+        <div className={cn(titleClass, 'min-w-0')}>
           {title}
-          <div
-            aria-hidden
-            className={cn(titleClass, 'overflow-hidden text-ellipsis whitespace-nowrap')}
-          >
-            {origin}
-          </div>
+          {isBelow && (
+            <div aria-hidden className={line}>
+              {origin}
+            </div>
+          )}
+          {isTallBlock && time}
         </div>
       ) : (
         title
@@ -182,6 +232,11 @@ export interface CalendarSurfaceProps {
   onMissing?: (message: string) => void;
   initialView: string;
   initialDate: string | null;
+  layout: CalendarLayout;
+  /** `YYYY-MM-DD` the calendar is at; the day chosen in the phone's month. */
+  day: string;
+  /** The calendar was moved to a chosen day. */
+  onDay: (day: string) => void;
   /** Every answer about the page's own feed; has to stay the same function. */
   onView?: (view: CalendarView) => void;
   onShow: (view: string, date: Date) => void;
@@ -199,14 +254,24 @@ export interface CalendarSurfaceProps {
   onOpenEvent: (id: string) => void;
   /** A free day or time was clicked, or a range dragged. */
   onSelect: (times: EventTimes) => void;
+  /** What stands above the calendar below the desktop. */
+  header?: (calendar: CalendarHandle) => ReactNode;
+  /** What lies over its foot there. */
+  footer?: (calendar: CalendarHandle) => ReactNode;
   /** What stands beside the calendar, with what is known about the shown range. */
-  sidebar: (calendar: {
-    view: CalendarView | null;
-    /** The last known one, so it does not vanish while another range loads. */
-    connected: CalendarView['connected'];
-    /** `YYYY-MM-DD` */
-    gotoDate: (day: string) => void;
-  }) => ReactNode;
+  sidebar: (calendar: CalendarHandle) => ReactNode;
+}
+
+export interface CalendarHandle {
+  view: CalendarView | null;
+  /** The last known one, so it does not vanish while another range loads. */
+  connected: CalendarView['connected'];
+  /** `YYYY-MM-DD` */
+  gotoDate: (day: string) => void;
+  viewName: ViewName;
+  changeView: (name: ViewName) => void;
+  prev: () => void;
+  next: () => void;
 }
 
 /**
@@ -220,6 +285,11 @@ export function CalendarSurface({
   onMissing,
   initialView,
   initialDate,
+  layout,
+  day,
+  onDay,
+  header,
+  footer,
   onView,
   onShow,
   revision = 0,
@@ -240,6 +310,45 @@ export function CalendarSurface({
   const [connected, setConnected] = useState<CalendarView['connected']>(null);
   const [external, setExternal] = useState<{ entry: CalendarEntry; el: HTMLElement } | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+  /** What the calendar holds, for the lists and dots it does not draw itself. */
+  const [events, setEvents] = useState<EventApi[]>([]);
+  const isCompact = layout.kind !== 'desktop';
+  const viewType = controller.view?.type ?? initialView;
+  const viewName = nameOf(viewType) ?? 'woche';
+  const isPhoneMonth = layout.kind === 'phone' && viewType === 'dayGridMonth';
+  const gotoDate = (chosen: string) => {
+    controller.gotoDate(chosen);
+    onDay(chosen);
+  };
+  const changeView = (name: ViewName) =>
+    controller.view?.calendar.changeView(viewFor(name, layout.kind));
+
+  // Turned or resized: a view the new layout does not have gives way, at the same date.
+  useEffect(() => {
+    queueMicrotask(() => {
+      const api = controller.view?.calendar;
+      if (!api) return;
+      const name = nameOf(api.view.type);
+      const next = name && viewFor(name, layout.kind);
+      if (next && next !== api.view.type) api.changeView(next);
+      // Coming from the desktop, `eventsSet` has said nothing yet about what is already there.
+      setEvents(api.getEvents());
+    });
+  }, [layout.kind, controller]);
+
+  const isSwipeable = layout.kind === 'phone' && (isPhoneMonth || viewName === 'dreitage');
+  const swipe = useSwipe(
+    isSwipeable
+      ? (step) => {
+          if (!isPhoneMonth) return step > 0 ? controller.next() : controller.prev();
+          const month = new Date(`${day.slice(0, 7)}-01T00:00Z`);
+          month.setUTCMonth(month.getUTCMonth() + step);
+          gotoDate(month.toISOString().slice(0, 10));
+        }
+      : null
+  );
+
+  const locale = useAuthStore((state) => state.locale);
   const readView = useCallback(
     (view: CalendarView) => {
       if (view.connected) setConnected(view.connected);
@@ -322,7 +431,11 @@ export function CalendarSurface({
     void askAgain(feeds.map(({ key }) => key));
   };
 
-  const eventClick = ({ event, el, jsEvent }: EventClickInfo) => {
+  const eventClick = ({
+    event,
+    el,
+    jsEvent,
+  }: Pick<EventClickInfo, 'el' | 'jsEvent'> & { event: EventApi }) => {
     const entry = event.extendedProps.entry as CalendarEntry;
     if (!entry.path) return setExternal({ entry, el });
     // With a modifier key the browser opens the link itself.
@@ -335,10 +448,15 @@ export function CalendarSurface({
   };
 
   // A click with a mouse comes through both, one with a finger only as `dateClick`.
-  const select = ({ startStr, endStr, allDay }: DateSelectInfo) =>
-    onSelect(newTimes(startStr, endStr, allDay));
-  const dateClick = ({ dateStr, allDay }: { dateStr: string; allDay: boolean }) =>
+  const select = ({ startStr, endStr, allDay }: DateSelectInfo) => {
+    if (!swipe.hasSwiped.current) onSelect(newTimes(startStr, endStr, allDay));
+  };
+  const dateClick = ({ dateStr, allDay }: { dateStr: string; allDay: boolean }) => {
+    if (swipe.hasSwiped.current) return;
+    // A day of the phone's month is chosen, not filled.
+    if (isPhoneMonth) return gotoDate(dateStr.slice(0, 10));
     onSelect(newTimes(dateStr, null, allDay));
+  };
 
   const datesSet = useCallback(
     ({ view }: DatesSetInfo) => onShow(view.type, view.calendar.getDate()),
@@ -404,105 +522,216 @@ export function CalendarSurface({
     else calendarRef.current?.focus();
   };
 
+  const handle: CalendarHandle = {
+    view,
+    connected,
+    gotoDate,
+    viewName,
+    changeView,
+    prev: () => controller.prev(),
+    next: () => controller.next(),
+  };
+
+  const today = berlinDay(new Date());
+  const activeView = controller.view;
+  const gridStart = activeView ? berlinDay(activeView.activeStart) : day;
+  const gridEnd = activeView ? berlinDay(activeView.activeEnd) : day;
+  const byDay = isCompact ? entriesByDay(events, gridStart, gridEnd) : null;
+
+  const openThreeDays = (date: Date) =>
+    controller.view?.calendar.changeView('timeGridThreeDay', date);
+  const compactOptions: Partial<EventCalendarProps> | null = byDay && {
+    eventsSet: (next) => queueMicrotask(() => setEvents(next)),
+    scrollTime: '08:30',
+    selectable: !isPhoneMonth,
+    // Not an option of a single view: FullCalendar reads it for the calendar as a whole.
+    eventDisplay: viewName === 'monat' ? 'block' : 'auto',
+    ...(layout.kind === 'phone' && {
+      navLinkDayClick: openThreeDays,
+      navLinkWeekClick: openThreeDays,
+    }),
+    // In the phone's month the day is FullCalendar's link: it has the name and the keyboard.
+    ...(isPhoneMonth && {
+      weekNumbers: false,
+      navLinkDayClick: (date: Date) => gotoDate(berlinDay(date)),
+      navLinkHint: (text: string, date: Date) => {
+        const chosen = berlinDay(date);
+        const count = byDay.get(chosen)?.length ?? 0;
+        // While loading, or with a calendar missing, nobody can say that there is nothing.
+        const isKnown = count > 0 || (!isPending && problems.length === 0);
+        const entries = count === 1 ? '1 Eintrag' : `${count} Einträge`;
+        return `${text}${isKnown ? `, ${entries}` : ''}${chosen === day ? ', ausgewählt' : ''}`;
+      },
+      dayCellTopContent: (info) => {
+        const date = berlinDay(info.date);
+        return (
+          <MonthDay
+            number={info.dayNumberText.replace('.', '')}
+            events={byDay.get(date) ?? []}
+            isToday={info.isToday}
+            isSelected={date === day}
+            isOther={info.isOther}
+          />
+        );
+      },
+    }),
+    ...(viewName === 'liste' && listDayOptions([...byDay.keys()], day.slice(0, 7), locale)),
+  };
+
   const paint = calendars
     .flatMap(({ id, color }) => (color ? [`${colorVariable(id)}:${colorValue(color)}`] : []))
     .join(';');
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col pt-2">
-      {/* On the root: FullCalendar puts its „+ more“ popover into the body. */}
-      <style data-calendar-colors>{`:root{${paint}}`}</style>
-      {/* Above both columns, so the sidebar and the calendar keep a common top. */}
-      {problems.length > 0 && (
-        <div role="alert" className="mb-4 flex flex-col items-start gap-sm">
-          {/* Two calendars may bear the same name. */}
-          {[...new Set(problems)].map((problem) => (
-            <WidgetNote key={problem}>{problem}</WidgetNote>
-          ))}
-          <Button variant="brand-outline" className={quietButton} onClick={retry}>
-            Nochmal versuchen
-          </Button>
-        </div>
-      )}
-      {hiddenNote && (
-        <div className="mb-4">
-          <WidgetNote>{hiddenNote}</WidgetNote>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
-        {sidebar({ view, connected, gotoDate: (day) => controller.gotoDate(day) })}
+    <>
+      {isCompact && header && <div className="-mx-4 max-md:-mx-2">{header(handle)}</div>}
+      {isCompact && footer?.(handle)}
+      <div className="flex min-h-0 flex-1 flex-col pt-2">
+        {/* On the root: FullCalendar puts its „+ more“ popover into the body. */}
+        <style data-calendar-colors>{`:root{${paint}}`}</style>
+        {/* Above both columns, so the sidebar and the calendar keep a common top. */}
+        {problems.length > 0 && (
+          <div role="alert" className="mb-4 flex flex-col items-start gap-sm">
+            {/* Two calendars may bear the same name. */}
+            {[...new Set(problems)].map((problem) => (
+              <WidgetNote key={problem}>{problem}</WidgetNote>
+            ))}
+            <Button variant="brand-outline" className={quietButton} onClick={retry}>
+              Nochmal versuchen
+            </Button>
+          </div>
+        )}
+        {hiddenNote && (
+          <div className="mb-4">
+            <WidgetNote>{hiddenNote}</WidgetNote>
+          </div>
+        )}
+        <div className="flex min-h-0 flex-1 flex-col gap-2 xl:flex-row xl:gap-4">
+          {sidebar(handle)}
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          {/* The calendar takes what is left; on a very low screen the page scrolls instead. */}
-          <div
-            ref={calendarRef}
-            role="region"
-            aria-label="Kalender"
-            tabIndex={-1}
-            className="relative min-h-[28rem] flex-1"
-          >
-            {loadingNote && (
-              // Over the calendar, so nothing moves when it goes.
-              <div className="pointer-events-none absolute inset-x-0 top-24 z-10 flex justify-center">
-                <div className="rounded-md border border-border bg-background px-3 py-1 shadow-sm">
-                  <WidgetNote>{loadingNote}</WidgetNote>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+            {/* The calendar takes what is left; on a very low screen the page scrolls instead. */}
+            <div
+              ref={calendarRef}
+              role="region"
+              aria-label="Kalender"
+              tabIndex={-1}
+              className={cn(
+                'relative flex-1',
+                // The phone's month scrolls in the list below it.
+                isPhoneMonth ? 'flex min-h-0 flex-col' : 'min-h-[28rem]',
+                // Room for what lies over the foot; lists have it inside.
+                isCompact &&
+                  !isPhoneMonth &&
+                  viewName !== 'liste' &&
+                  (layout.kind === 'phone' ? 'pb-22' : layout.isPortrait && 'pb-20')
+              )}
+            >
+              {viewName === 'dreitage' && (
+                <>
+                  <button type="button" className={skipButton} onClick={() => controller.prev()}>
+                    Vorherige 3 Tage
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(skipButton, 'focus:start-44')}
+                    onClick={() => controller.next()}
+                  >
+                    Nächste 3 Tage
+                  </button>
+                </>
+              )}
+              {loadingNote && (
+                // Over the calendar, so nothing moves when it goes.
+                <div className="pointer-events-none absolute inset-x-0 top-24 z-10 flex justify-center">
+                  <div className="rounded-md border border-border bg-background px-3 py-1 shadow-sm">
+                    <WidgetNote>{loadingNote}</WidgetNote>
+                  </div>
                 </div>
+              )}
+              <div
+                {...swipe.handlers}
+                className={cn(
+                  // On the desktop the box is not there at all.
+                  !isCompact ? 'contents' : isPhoneMonth ? 'shrink-0' : 'h-full',
+                  isSwipeable && 'touch-pan-y'
+                )}
+              >
+                <EventCalendar
+                  controller={controller}
+                  isBare={isCompact}
+                  availableViews={isCompact ? COMPACT_VIEW_NAMES : VIEWS}
+                  initialView={initialView}
+                  {...(initialDate ? { initialDate } : {})}
+                  height={isPhoneMonth ? 'auto' : '100%'}
+                  // The recordings of a party are mostly later in the day than the default of 6:00.
+                  scrollTime="08:00"
+                  views={isCompact ? viewsFor(layout) : VIEW_OPTIONS}
+                  weekNumbers
+                  weekNumberFormat={WEEK_NUMBER}
+                  navLinks
+                  navLinkHint={NAV_LINK_HINTS[locale]}
+                  timeZone="Europe/Berlin"
+                  locales={LOCALES}
+                  locale={locale === 'de-AT' ? 'de-at' : 'de'}
+                  listText="Liste"
+                  // The spoken name has to contain the visible one (WCAG 2.5.3); the German
+                  // defaults say „Wochenansicht“ for „Woche“ and „Diese Woche“ for „Heute“.
+                  todayHint="Heute"
+                  viewHint="$0"
+                  nowIndicator
+                  dayMaxEvents
+                  columnEventTitleSticky
+                  eventInteractive
+                  eventSources={eventSources}
+                  // One slow calendar does not hold back the others.
+                  progressiveEventRendering
+                  eventContent={(info: EventDisplayInfo) =>
+                    isCompact
+                      ? compactContent(info, layout, projectOf)
+                      : eventContent(info, projectOf)
+                  }
+                  eventClick={eventClick}
+                  selectable
+                  // A click in the dialog must not take away what it is about.
+                  unselectAuto={false}
+                  select={select}
+                  dateClick={dateClick}
+                  // Dragged between all day and a time, an appointment takes the default length.
+                  forceEventDuration
+                  eventDrop={move}
+                  eventResize={move}
+                  datesSet={datesSet}
+                  viewDidMount={scrollToMonth}
+                  dayHeaderDidMount={nameDayWithWeekday}
+                  noEventsContent={() => <>{emptyText}</>}
+                  {...compactOptions}
+                />
               </div>
-            )}
-            <EventCalendar
-              controller={controller}
-              availableViews={VIEWS}
-              initialView={initialView}
-              {...(initialDate ? { initialDate } : {})}
-              height="100%"
-              // The recordings of a party are mostly later in the day than the default of 6:00.
-              scrollTime="08:00"
-              views={VIEW_OPTIONS}
-              weekNumbers
-              weekNumberFormat={WEEK_NUMBER}
-              navLinks
-              navLinkHint={navLinkHint}
-              timeZone="Europe/Berlin"
-              locales={LOCALES}
-              locale="de"
-              listText="Liste"
-              // The spoken name has to contain the visible one (WCAG 2.5.3); the German
-              // defaults say „Wochenansicht“ for „Woche“ and „Diese Woche“ for „Heute“.
-              todayHint="Heute"
-              viewHint="$0"
-              nowIndicator
-              dayMaxEvents
-              eventInteractive
-              eventSources={eventSources}
-              // One slow calendar does not hold back the others.
-              progressiveEventRendering
-              eventContent={(info: EventDisplayInfo) => eventContent(info, projectOf)}
-              eventClick={eventClick}
-              selectable
-              // A click in the dialog must not take away what it is about.
-              unselectAuto={false}
-              select={select}
-              dateClick={dateClick}
-              // Dragged between all day and a time, an appointment takes the default length.
-              forceEventDuration
-              eventDrop={move}
-              eventResize={move}
-              datesSet={datesSet}
-              viewDidMount={scrollToMonth}
-              dayHeaderDidMount={nameDayWithWeekday}
-              noEventsContent={() => <>{emptyText}</>}
-            />
+              {isPhoneMonth && (
+                <MonthAgenda
+                  events={events}
+                  selected={day}
+                  gridEnd={gridEnd}
+                  today={today}
+                  locale={locale}
+                  emptyText={emptyText && (isPending ? emptyText : 'Nichts geplant')}
+                  {...(projectOf && { projectOf })}
+                  onOpen={(event, el, jsEvent) => eventClick({ event, el, jsEvent })}
+                />
+              )}
+            </div>
           </div>
         </div>
-      </div>
 
-      {external && (
-        <ExternalEntryDialog
-          entry={external.entry}
-          onClose={() => setExternal(null)}
-          onCloseAutoFocus={restoreFocus}
-        />
-      )}
-    </div>
+        {external && (
+          <ExternalEntryDialog
+            entry={external.entry}
+            onClose={() => setExternal(null)}
+            onCloseAutoFocus={restoreFocus}
+          />
+        )}
+      </div>
+    </>
   );
 }

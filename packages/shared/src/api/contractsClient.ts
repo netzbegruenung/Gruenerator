@@ -290,6 +290,7 @@ const NAMESPACES = {
   adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
   adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },
   adminWrapped: { contract: 'adminWrappedContract', opts: 'plain' },
+  earlyAccess: { contract: 'earlyAccessContract', opts: 'plain' },
   adminOffboarding: { contract: 'adminOffboardingContract', opts: 'plain' },
   translation: { contract: 'translationContract', opts: 'plain' },
   modelPreferences: { contract: 'modelPreferencesContract', opts: 'plain' },

@@ -28,7 +28,7 @@ import { berlinDay, berlinHour, shiftDay, weekdayOf } from '../../../services/br
 import { hasRun } from '../../../services/friends/friendLedger.js';
 import { getFriendPrefs } from '../../../services/friends/friendPrefs.js';
 import { saveFriendSettings } from '../../../services/friends/friendSettings.js';
-import { hasConnectedCalendar } from '../../../services/friends/friendSources.js';
+import { hasReadableCalendar } from '../../../services/friends/friendSources.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
@@ -271,7 +271,7 @@ export function makeFriendSettingsTool(deps: {
       }
       const patch = parsed.data as FriendSettingsBody;
 
-      if (patch.readCalendar === true && !(await hasConnectedCalendar(userId))) {
+      if (patch.readCalendar === true && !(await hasReadableCalendar(userId, friendId))) {
         delete patch.readCalendar;
         hints.add(`Es ist noch kein Kalender verbunden: erst unter ${CONNECTORS_LINK} verbinden.`);
       }

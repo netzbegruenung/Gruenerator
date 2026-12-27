@@ -86,6 +86,11 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   meeting_failed: 1,
   schedule_poll_answer: 2,
   schedule_poll_decided: 1,
+  // Asked for per appointment.
+  calendar_event_reminder: 1,
+  calendar_event_created: 2,
+  // Tier 1: who misses it stands before a closed door.
+  calendar_event_changed: 1,
   // Support: a person waits for an answer, an admin for the question —
   // both deliver (incl. email) at every level. Bundled per unread burst.
   support_message: 1,
@@ -94,6 +99,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   chatbot_attention: 2,
   // Money and a domain at stake: without it the domain is cancelled. Always, with email.
   site_domain_renewal: 1,
+  // Die Person hat angefragt und wartet; die Seite „Next“ verspricht die Mail.
+  early_access_granted: 1,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';
@@ -106,11 +113,12 @@ const LEVEL_THRESHOLD: Record<NotificationLevel, 1 | 2 | 3> = {
 
 /**
  * Types that are on in-app at their tier but never mail by default: a team chat
- * turn is frequent, one email each would be spam. The user can still switch the
+ * turn is frequent, one email each would be spam, and a reminder is read too late. The user can still switch the
  * email channel on per type (the level presets stay consistent with this).
  */
 const EMAIL_OFF_BY_DEFAULT: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'group_chat_message',
+  'calendar_event_reminder',
 ]);
 
 const ALL_ON: ChannelPreferences = { email: true, push: true, in_app: true };

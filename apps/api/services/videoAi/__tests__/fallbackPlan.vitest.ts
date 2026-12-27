@@ -69,6 +69,24 @@ describe('materialWarnings', () => {
     ).toEqual([]);
   });
 
+  it('does not call a short greeting silent', () => {
+    const said = (count: number, duration: number) =>
+      materialWarnings(
+        [
+          {
+            ...base,
+            duration,
+            words: Array.from({ length: count }, (_, i) => ({ word: 'ja', start: i, end: i })),
+            detectors: { sceneCuts: [], quality: [] },
+          },
+        ],
+        []
+      );
+    expect(said(7, 5)).toEqual([]);
+    expect(said(2, 5)).toHaveLength(1);
+    expect(said(7, 60)).toHaveLength(1);
+  });
+
   it('says when a file gave less than it promised', () => {
     const clip = { ...base, role: 'broll' as const, detectors: { sceneCuts: [], quality: [] } };
     const input = { id: 'c1', title: 'Take 1' };

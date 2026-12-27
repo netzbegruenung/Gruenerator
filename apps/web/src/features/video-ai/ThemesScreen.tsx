@@ -10,6 +10,7 @@ import { toast } from 'sonner';
 import { ClipStill } from './ClipStill';
 import { primaryButton, secondaryButton } from './cut/styles';
 import { formatTime } from './format';
+import { SkippedClips } from './SkippedClips';
 import { useProjectStore } from './useProjectStore';
 import { chooseThemes } from './videoAiApi';
 
@@ -109,7 +110,7 @@ export function ThemesScreen({
     onError: (e) => toast.error(e.message),
   });
   return (
-    <main
+    <div
       className={cn(
         'flex min-h-full flex-col',
         compact ? 'gap-5 px-5 pt-3 pb-6' : 'items-center justify-center gap-10 px-10 pt-6 pb-18'
@@ -139,6 +140,7 @@ export function ThemesScreen({
           />
         ))}
       </div>
+      <SkippedClips project={project} className="w-full max-w-[980px]" />
       <div className={cn('flex gap-3', compact ? 'mt-auto flex-col' : 'items-center')}>
         <Button
           className={primaryButton}
@@ -163,6 +165,6 @@ export function ThemesScreen({
           Alles in ein Reel
         </button>
       </div>
-    </main>
+    </div>
   );
 }

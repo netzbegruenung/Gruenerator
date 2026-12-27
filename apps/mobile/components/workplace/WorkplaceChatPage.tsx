@@ -2,8 +2,8 @@ import { type CreateAttachment } from '@assistant-ui/react-native';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import { useDrawerStore } from '../../hooks/useDrawerStore';
@@ -13,8 +13,9 @@ import { usePendingAttachmentStore } from '../../stores/pendingAttachmentStore';
 import { routeWithParams } from '../../types/routes';
 import { mobileGreeting } from '../../utils/greeting';
 import { BottomComposerBar } from '../common/BottomComposerBar';
-import { CenteredGreeting } from '../common/CenteredGreeting';
 import { WaveformIcon } from '../voice/WaveformIcon';
+
+import { YieldingGreeting } from './YieldingGreeting';
 
 /**
  * The Start tab's chat: the greeting in the middle and the composer docked at
@@ -22,7 +23,8 @@ import { WaveformIcon } from '../voice/WaveformIcon';
  * the thread happen in the same place.
  *
  * The composer starts a conversation rather than posting into one, so a picked
- * file is queued and the new thread's composer picks it up on mount.
+ * file is queued and the new thread's composer picks it up on mount, along with
+ * the text typed so far, which waits there unsent.
  *
  * A right drag opens the thread drawer; the swipe claims rightward drags only.
  */
@@ -33,9 +35,14 @@ export function WorkplaceChatPage() {
   const greeting = mobileGreeting(locale, firstName);
 
   const handleAttach = useCallback(
-    (attachment: CreateAttachment) => {
-      usePendingAttachmentStore.getState().add(attachment);
-      router.push(routeWithParams('/(focused)/chat-conversation', { threadId: 'new' }));
+    (attachments: CreateAttachment[], draft: string) => {
+      attachments.forEach(usePendingAttachmentStore.getState().add);
+      router.push(
+        routeWithParams('/(focused)/chat-conversation', {
+          threadId: 'new',
+          ...(draft.trim() && { initialComposerText: draft }),
+        })
+      );
     },
     [router]
   );
@@ -62,17 +69,24 @@ export function WorkplaceChatPage() {
     [router]
   );
 
+  const [menuTop, setMenuTop] = useState<number | null>(null);
+
   const openDrawer = useDrawerStore((s) => s.openDrawer);
   const swipe = useTabSwipe({ onSwipeRight: openDrawer });
 
   return (
     <GestureDetector gesture={swipe}>
       <View style={styles.flex}>
-        <CenteredGreeting title={greeting} />
+        {/* Tapping beside the composer closes the keyboard, which folds it up. */}
+        <Pressable style={styles.flex} onPress={() => Keyboard.dismiss()} accessible={false}>
+          <YieldingGreeting title={greeting} cardTop={menuTop} />
+        </Pressable>
         <BottomComposerBar
+          variant="adaptive"
           placeholder="Frage oder Aufgabe…"
           onSend={handleSend}
           showActionSheet
+          onPlusMenuTop={setMenuTop}
           onAttach={handleAttach}
           {...(canCall && {
             accessoryBesideAction: true,

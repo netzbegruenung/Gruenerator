@@ -15,6 +15,8 @@ import {
   projectApi,
   projectView,
   projectsAre,
+  signInAsAdmin,
+  signInWithCalendarOnly,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -59,12 +61,30 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   // Saturday, 10:00 in Berlin.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T09:00:00.000Z') });
   server.use(projectsAre());
 });
 afterEach(() => {
   vi.useRealTimers();
+});
+
+describe('with the calendar unlocked, but not meetings', () => {
+  it('shows neither recordings nor Grudels, in the tabs and under „Neu“', async () => {
+    server.use(signInWithCalendarOnly());
+    respond(view());
+    const { user } = await mount();
+    expect(await screen.findByRole('link', { name: /^Kalender/ })).toBeTruthy();
+    expect(row()).toBeTruthy();
+    for (const name of ['Zuletzt', 'Aufnahmen', 'Grudels']) {
+      expect(screen.queryByRole('link', { name })).toBeNull();
+    }
+    await user.click(screen.getByRole('button', { name: /Neu/ }));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Reisekosten',
+    ]);
+  });
 });
 
 describe('the tab „Kalender“', () => {

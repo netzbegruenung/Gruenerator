@@ -14,7 +14,7 @@ const services = vi.hoisted(() => ({
   findGroups: vi.fn(),
   markPrivateTurn: vi.fn(async () => {}),
   othersMayReadThread: vi.fn(async () => false),
-  getProfileById: vi.fn(),
+  hasEarlyAccess: vi.fn(),
   logged: vi.fn(),
   query: vi.fn(),
   editRights: vi.fn(),
@@ -57,8 +57,8 @@ vi.mock('../services/privateTurn.js', () => ({ markPrivateTurn: services.markPri
 vi.mock('../services/threadAudience.js', () => ({
   othersMayReadThread: services.othersMayReadThread,
 }));
-vi.mock('../../../services/user/ProfileService.js', () => ({
-  getProfileService: () => ({ getProfileById: services.getProfileById }),
+vi.mock('../../../services/earlyAccess/earlyAccess.js', () => ({
+  hasEarlyAccess: services.hasEarlyAccess,
 }));
 
 const { makeAppointmentTools } = await import('./appointmentTools.js');
@@ -79,6 +79,7 @@ const EVENT: CalendarEvent = {
   description: null,
   place: { kind: 'own', calendarId: null },
   canEdit: true,
+  reminder: null,
   allDay: false,
   startsAt: '2027-01-12T17:00:00.000Z',
   endsAt: '2027-01-12T19:00:00.000Z',
@@ -122,7 +123,7 @@ const row = (over: object = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  services.getProfileById.mockResolvedValue({ is_admin: true });
+  services.hasEarlyAccess.mockResolvedValue(true);
   services.othersMayReadThread.mockResolvedValue(false);
   services.query.mockResolvedValue([row()]);
   services.editRights.mockResolvedValue(() => true);

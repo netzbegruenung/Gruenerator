@@ -15,6 +15,7 @@ import { ColorDialog } from './ColorDialog';
 import { type CalendarColor } from './colors';
 import { type EventDraft } from './EventDialog';
 import { FeedDialog, FileDialog } from './ExportDialogs';
+import { ReminderDialog } from './Reminders';
 import { useColorCalendar, useRenameCalendar } from './useOwnCalendars';
 import { useRenameSubscription } from './useSubscriptions';
 
@@ -25,6 +26,7 @@ export type PageDialog =
   | { kind: 'event'; draft: EventDraft }
   | { kind: 'add'; way: AddWay }
   | { kind: 'rename'; subscription: CalendarSubscription }
+  | { kind: 'reminders' }
   | { kind: 'file' }
   | { kind: 'link' };
 
@@ -125,6 +127,7 @@ export function CalendarPageDialogs({
       {dialog?.kind === 'add' && (
         <AddCalendarDialog way={dialog.way} onAdded={onAdded} onClose={onClose} />
       )}
+      {dialog?.kind === 'reminders' && <ReminderDialog onClose={onClose} />}
       {dialog?.kind === 'file' && <FileDialog calendar={slug ?? 'mine'} onClose={onClose} />}
       {dialog?.kind === 'link' && <FeedDialog calendar={slug ?? 'mine'} onClose={onClose} />}
       {dialog?.kind === 'rename' && (

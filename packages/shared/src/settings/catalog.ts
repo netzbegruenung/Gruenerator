@@ -525,7 +525,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     friend: 'assistenz',
     platforms: BOTH,
     title: 'Kalender',
-    description: 'Deine Termine von heute und morgen',
+    description: 'Deine Termine von heute und morgen aus Grünerator, Google und Outlook',
   },
   {
     id: 'friends.assistenz.ordner',

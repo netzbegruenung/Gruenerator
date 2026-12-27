@@ -24,6 +24,7 @@ export const contentSyncSourceSchema = z.enum([
   'gruene-de',
   'oesterreich',
   'landtag-nrw',
+  // Abgeschaltet (12/2026), bleibt für gespeicherte Laufprotokolle lesbar.
   'landtag-berlin',
   'landtag-bayern',
   'parteitage',

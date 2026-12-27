@@ -13,6 +13,7 @@ import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { loadCollabDocRoute } from '../features/docs/officeEditors';
 import { CanvasEditorRouteSkeleton } from '../features/image-studio/CanvasEditorRouteSkeleton';
 import { loadCanvasStudioPage } from '../features/image-studio/routeChunks';
+import { CalendarPageSkeleton } from '../features/meetings/kalender/CalendarPageSkeleton';
 import { type BriefingCardId } from '../features/monitor/briefing/BriefingCard';
 import { BriefingSkeleton } from '../features/monitor/briefing/BriefingSkeleton';
 import { loadNotebookOverview, loadNotebookPage } from '../features/notebook/routeChunks';
@@ -354,58 +355,60 @@ const NotebookEditPage = lazy(() =>
 const DocumentViewPage = lazy(() => import('../features/documents/DocumentViewPage'));
 const Reel = lazy(() => import('../features/subtitler/components/SubtitlerPage'));
 const VideoEditorPage = lazy(() => import('../features/videoeditor/VideoEditorPage'));
-// KI-Schnitt, Parteitage and Meetings are admin only for now — see adminToolsGate.
+// KI-Schnitt, Parteitage and Meetings are not open to everybody yet — see adminToolsGate.
 const VideoStartPage = lazy(() => import('../features/video/VideoStartPage'));
 const KiSchnittNewPage = lazy(async () => {
   const { default: Page } = await import('../features/video-ai/KiSchnittNewPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'studio-ki-schnitt') };
 });
 const KiSchnittProjectPage = lazy(async () => {
   const { default: Page } = await import('../features/video-ai/KiSchnittProjectPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'studio-ki-schnitt') };
 });
 const ParteitageListPage = lazy(async () => {
   const { default: Page } = await import('../features/parteitage/ParteitageListPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'parteitage') };
 });
 const ParteitagPage = lazy(async () => {
   const { default: Page } = await import('../features/parteitage/ParteitagPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'parteitage') };
 });
+// One page for all tabs of „Termine“; it hides the tabs of a tool the person lacks.
 const MeetingsPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingsPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'meetings', 'kalender', 'terminumfragen') };
 });
 // FullCalendar comes only with this page.
 const CalendarPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/kalender/CalendarPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'kalender') };
 });
 const RecordingPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/RecordingPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'meetings') };
 });
 const EvaluationPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/EvaluationPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'meetings') };
 });
 const MeetingReviewPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingReviewPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'meetings') };
 });
 const MeetingPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'meetings') };
 });
 // Terminumfragen: listing and editing sits behind the gate, answering does not.
 const NewPollPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/termine/NewPollPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'terminumfragen') };
 });
 const EditPollPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/termine/EditPollPage');
-  return { default: withAdminToolGate(Page) };
+  return { default: withAdminToolGate(Page, 'terminumfragen') };
 });
+const NextPage = lazy(() => import('../features/next/NextPage'));
 const PollPage = lazy(() => import('../features/meetings/termine/PollPage'));
 const SharedVideoPage = lazy(() => import('../features/subtitler/components/SharedVideoPage'));
 const SharedMediaPage = lazy(() => import('../features/shared-media/SharedMediaPage'));
@@ -601,6 +604,7 @@ const standardRoutes: RouteConfig[] = [
   // optionalem Tab-Segment, damit der Wechsel nichts neu mountet und trotzdem
   // in der History steht. sidebarOnly hält die Leiste an ihrem Platz.
   { path: '/start/:tab?', title: 'Start', component: StartPage, layoutMode: 'sidebarOnly' },
+  { path: '/next', title: 'Next', component: NextPage, layoutMode: 'sidebarOnly' },
   // URLs sind F0: die alten Arbeiten-Pfade leiten dauerhaft auf den Tab.
   { path: '/workplace', title: 'Workplace', component: WorkplacePage, layoutMode: 'sidebarOnly' },
   { path: '/workplace/arbeiten', title: 'Arbeiten', component: ArbeitenRedirect },
@@ -1118,12 +1122,14 @@ const standardRoutes: RouteConfig[] = [
     path: '/meetings/kalender/mein',
     title: 'Mein Kalender',
     component: CalendarPage,
+    fallback: createElement(CalendarPageSkeleton),
     layoutMode: 'rail',
   },
   {
     path: '/meetings/kalender/:projekt',
     title: 'Kalender',
     component: CalendarPage,
+    fallback: createElement(CalendarPageSkeleton),
     layoutMode: 'rail',
   },
   {

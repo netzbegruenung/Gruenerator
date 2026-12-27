@@ -14,7 +14,7 @@ import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme'
  * which is the point of these screens: show state, don't make the user go
  * hunting for it.
  *
- * Invented by `ComposerActionSheet`, then wanted by the settings sheet, the
+ * Invented by the composer's former "+" sheet, then wanted by the settings sheet, the
  * Agentura and Projekte. It lives under `common/` rather than `settings/`
  * because four surfaces share it and two copies would have drifted within a
  * release.

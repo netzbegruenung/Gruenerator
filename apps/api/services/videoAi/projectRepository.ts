@@ -29,12 +29,13 @@ import {
   type OwnedTrashTable,
 } from '../trash/ownedRowTrash.js';
 
-import { captionText } from './captionMatch.js';
+import { captionText, doubtfulWords } from './captionMatch.js';
 import { withoutUnitIds } from './footageBrief.js';
 import { highlightFocusX } from './highlights/highlightStill.js';
 import { conversationOf } from './history.js';
 import {
   clipUnits,
+  speakersOf,
   type StoredVideoAiAnalysis,
   type StoredVideoAiInput,
   type StoredVideoAiVersion,
@@ -424,7 +425,7 @@ function sentencesOf(
   }
   const inCut = new Set(edl.segments.map((s) => s.unitId));
   const takes = new Map<string, string[]>();
-  for (const group of findTakeGroups([...units.values()])) {
+  for (const group of findTakeGroups([...units.values()], speakersOf(analysis.clips))) {
     for (const id of group.unitIds)
       takes.set(
         id,
@@ -440,6 +441,7 @@ function sentencesOf(
     outEnd: shown.get(unit.id)?.end ?? null,
     reason: inCut.has(unit.id) ? null : withoutUnitIds(omitted[unit.id] ?? ''),
     takes: takes.get(unit.id) ?? [],
+    doubtful: doubtfulWords(unit, edl.captionFixes ?? []),
   }));
 }
 
@@ -454,6 +456,12 @@ function skippedClips(row: ProjectRow): { clipId: string; reason: string }[] {
       .filter((i) => (i.role === 'footage' || i.role === 'broll') && !known.has(i.id))
       .map((i) => ({ clipId: i.id, reason: 'Das Ansehen hat nicht geklappt.' })),
   ];
+}
+
+/** Every clip was listened to and nobody speaks: another run hears the same. */
+function nothingSaid({ analysis, inputs }: ProjectRow): boolean {
+  const clips = inputs.filter((i) => i.role === 'footage' || i.role === 'broll');
+  return clips.every((i) => analysis?.clips.some((c) => c.clipId === i.id && c.words.length === 0));
 }
 
 const reportedBadHighlights = new Set<string>();
@@ -525,6 +533,7 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     chosenThemeIds: row.themes?.chosen ?? null,
     analysedClipIds: row.analysis?.clips.map((c) => c.clipId) ?? [],
     skippedClips: skippedClips(row),
+    retryPointless: row.status === 'failed' && nothingSaid(row),
     createdAt: new Date(row.created_at).toISOString(),
   };
 }

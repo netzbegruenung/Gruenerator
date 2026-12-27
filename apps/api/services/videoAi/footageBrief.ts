@@ -14,6 +14,8 @@ export interface BriefClip {
   role: 'footage' | 'broll';
   duration: number;
   quality: readonly QualityRange[];
+  /** Number of the person in the clip; absent or null = unknown. */
+  speaker?: number | null;
 }
 
 /** Pauses shorter than this are not worth a mention. */
@@ -25,8 +27,10 @@ export function renderFootageBrief(
   takes: readonly TakeGroup[]
 ): string {
   const lines: string[] = [];
+  const people = new Set(clips.flatMap((c) => c.speaker ?? []));
   for (const clip of clips.filter((c) => c.role === 'footage')) {
-    lines.push(`## Clip ${clip.id} (${clip.duration.toFixed(0)} s)`);
+    const person = people.size > 1 && clip.speaker ? `, Person ${clip.speaker}` : '';
+    lines.push(`## Clip ${clip.id} (${clip.duration.toFixed(0)} s${person})`);
     for (const unit of units.filter((u) => u.clipId === clip.id)) {
       const marks = qualityMarks(unit, clip.quality);
       const pause =

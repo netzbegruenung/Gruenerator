@@ -103,16 +103,35 @@ describe('geometry', () => {
     expect(boxFor('name', OUT).top).toBe(960);
   });
 
-  it('a face in the top 30 % pushes the title just above the captions', () => {
-    const box = titleBox('hook', OUT, face({ y: 0.1 }), false);
-    expect(box.top + box.height).toBe(Math.round(1920 * (0.62 - 0.02)));
-    expect(titleBox('hook', OUT, face({ y: 0.4 }), false).top).toBe(230);
-    expect(titleBox('hook', OUT, null, false).top).toBe(230);
-  });
+  describe('title and faces', () => {
+    const top = (...args: Parameters<typeof titleBox>) => titleBox(...args).top;
+    const above = (share: number, height: number) => Math.round(1920 * (share - 0.02) - height);
 
-  it('a running lower third pushes it above that instead', () => {
-    const box = titleBox('statement', OUT, face(), true);
-    expect(box.top + box.height).toBe(Math.round(1920 * (0.5 - 0.02)));
+    it('stays in its place while it covers no face', () => {
+      expect(top('hook', OUT, [], false)).toBe(230);
+      expect(top('hook', OUT, [face({ y: 0.4, h: 0.2 })], false)).toBe(230);
+      expect(top('statement', OUT, [face({ y: 0.1, h: 0.2 })], false)).toBe(691);
+    });
+
+    it('goes just above the captions when its place covers the face', () => {
+      expect(top('hook', OUT, [face({ y: 0.1, h: 0.2 })], false)).toBe(above(0.62, 288));
+      // Someone further away, as measured on a real clip (#7064).
+      expect(top('statement', OUT, [face({ y: 0.35, h: 0.106 })], false)).toBe(above(0.62, 230));
+    });
+
+    it('goes up when the place above the captions is taken as well', () => {
+      expect(top('statement', OUT, [face({ y: 0.35, h: 0.2 })], false)).toBe(230);
+      expect(top('statement', OUT, [face({ y: 0.35, h: 0.106 })], true)).toBe(230);
+    });
+
+    it('sits above a running lower third', () => {
+      expect(top('hook', OUT, [face({ y: 0.1, h: 0.2 })], true)).toBe(above(0.5, 288));
+    });
+
+    it('minds every face it runs over', () => {
+      const faces = [face({ y: 0.35, h: 0.106 }), face({ y: 0.5, h: 0.1 })];
+      expect(top('statement', OUT, faces, false)).toBe(230);
+    });
   });
 
   it('images go to the side without the face', () => {
@@ -177,7 +196,7 @@ describe('buildOverlayImages', () => {
     expect(coverage.length).toBeGreaterThan(50);
   });
 
-  it('statement: timed to its sentence; a face on top moves it above the captions', async () => {
+  it('statement: timed to its sentence; a face under it moves it above the captions', async () => {
     const r = await buildOverlayImages(
       timeline([
         {
@@ -205,7 +224,7 @@ describe('buildOverlayImages', () => {
           },
         ],
         {},
-        face({ y: 0.1 })
+        face({ y: 0.35, h: 0.106 })
       ),
       OUT,
       opts()

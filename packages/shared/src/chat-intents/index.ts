@@ -497,7 +497,7 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
     },
   },
   // `@abgeordnetenhaus` heftet das Landtags-Werkzeug an (`landtag`, Parlament
-  // Berlin: PARDOK live plus die Passagen des Abgeordnetenhaus-Notebooks).
+  // Berlin: PARDOK live). `agh` war die Erwähnung des abgeschalteten Notebooks.
   // Kein eigenes Werkzeug: `landtag` und `parlament_lesen` gibt es seit 10/2026.
   abgeordnetenhaus: {
     id: 'abgeordnetenhaus',
@@ -509,8 +509,9 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
     uiTool: 'landtag',
     mention: {
       slug: 'abgeordnetenhaus',
+      aliases: ['agh'],
       title: 'Abgeordnetenhaus Berlin',
-      description: 'Anfragen, Anträge und Debatten im Berliner Landesparlament, live aus PARDOK',
+      description: 'Anfragen, Antworten und Anträge im Berliner Landesparlament, live aus PARDOK',
       avatar: '🏛️',
       backgroundColor: '#4B5563',
       pinsTool: 'landtag',

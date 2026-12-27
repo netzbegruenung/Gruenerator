@@ -95,6 +95,14 @@ const VIDEOS: Video[] = [
     to: '/docs/guides/meetings-termine/meeting-aufnehmen',
     Drawing: Drawings.VideoMeetings,
   },
+  {
+    title: 'Kalender nutzen',
+    duration: '1:52',
+    src: '/videos/kalender.mp4',
+    poster: '/img/guides/videos/kalender.webp',
+    to: '/docs/guides/meetings-termine/kalender-nutzen',
+    Drawing: Drawings.VideoKalender,
+  },
 ];
 
 /** The children stand between the tiles and the videos. */

@@ -23,6 +23,7 @@ import {
   FiRefreshCw,
   FiServer,
   FiSmartphone,
+  FiStar,
   FiUserCheck,
   FiUserX,
   FiUsers,
@@ -126,6 +127,16 @@ export const ADMIN_SECTIONS = [
     description:
       'Wer auf dieser Instanz ein Konto hat. Hier vergibst du Admin-Rechte und schaltest Panda und Sites frei.',
     ...lazySection(() => import('./tabs/UsersTab')),
+  },
+  {
+    id: 'next',
+    group: 'menschen',
+    label: 'Next',
+    icon: FiStar,
+    title: 'Next',
+    description:
+      'Wer welche Funktion vorab testen will. Beim Freischalten bekommt die Person eine Benachrichtigung und eine E-Mail.',
+    ...lazySection(() => import('./tabs/EarlyAccessTab')),
   },
   {
     id: 'rollen',

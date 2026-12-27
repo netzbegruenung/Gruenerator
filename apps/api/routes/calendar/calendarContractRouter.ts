@@ -1,5 +1,5 @@
 /**
- * ts-rest router for the calendar. requireAuth and requireInstanceAdmin sit at
+ * ts-rest router for the calendar. requireAuth and requireEarlyAccess sit at
  * the `/api/calendar` prefix in routes.ts.
  */
 import { CALENDAR_MAX_DAYS, calendarContract } from '@gruenerator/contracts';
@@ -24,7 +24,11 @@ import { resolveGroupId } from '../../services/groups/resolveGroupId.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
-import { calendarEventHandlers, ownCalendarHandlers } from './calendarEventHandlers.js';
+import {
+  calendarEventHandlers,
+  calendarSettingsHandlers,
+  ownCalendarHandlers,
+} from './calendarEventHandlers.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';
@@ -48,6 +52,7 @@ const eventLimit = ({ from, to }: { from: string; to: string }) =>
 export const calendarContractRouter = s.router(calendarContract, {
   events: calendarEventHandlers,
   calendars: ownCalendarHandlers,
+  settings: calendarSettingsHandlers,
   get: async ({ req, res, query }) => {
     res.setHeader('Cache-Control', 'no-store');
     return {

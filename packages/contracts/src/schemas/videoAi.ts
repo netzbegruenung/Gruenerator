@@ -498,6 +498,8 @@ export const videoAiSentenceSchema = z.object({
   reason: z.string().nullable(),
   /** Other takes of the same statement. */
   takes: z.array(videoAiUnitIdSchema),
+  /** Which words of `caption` (split at spaces, from 0) may be misheard. */
+  doubtful: z.array(z.number().int().min(0)).nullish(),
 });
 export type VideoAiSentence = z.infer<typeof videoAiSentenceSchema>;
 
@@ -691,6 +693,8 @@ export const videoAiProjectDtoSchema = z.object({
   chosenThemeIds: z.array(z.string()).nullish(),
   /** Failed or cancelled: starting again costs nothing, the price was not given back. */
   retryPaid: z.boolean().nullish(),
+  /** Failed for good: nobody speaks in the videos, so another try ends the same. */
+  retryPointless: z.boolean().nullish(),
   /** Clips already looked at, while the job runs. */
   analysedClipIds: z.array(videoAiClipIdSchema).nullish(),
   /** Clips that could not be used, with a sentence for the person. */
@@ -735,8 +739,15 @@ const overlayIndex = z.number().int().min(0);
 
 export const videoAiOpSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('remove_segment'), unitId: videoAiUnitIdSchema }),
-  /** Back in, at its place in spoken order (after the hook). */
-  z.object({ kind: z.literal('restore_unit'), unitId: videoAiUnitIdSchema }),
+  /**
+   * Back in, at its place in spoken order (after the hook). `ownScene`: its clip
+   * comes in as a whole and gets a scene of its own.
+   */
+  z.object({
+    kind: z.literal('restore_unit'),
+    unitId: videoAiUnitIdSchema,
+    ownScene: z.boolean().nullish(),
+  }),
   /**
    * The only move validation allows: one sentence pulled to the front, the
    * rest in spoken order. `null` = no hook. Applied after the other sentence

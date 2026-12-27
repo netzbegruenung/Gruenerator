@@ -85,11 +85,6 @@
   "collections": {
     "nationwide": [
       {
-        "id": "landtag-berlin-system",
-        "name": "Abgeordnetenhaus Berlin",
-        "description": "Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. und 20. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag"
-      },
-      {
         "id": "abgeordnetenwatch-system",
         "name": "Abgeordnetenwatch",
         "description": "Namentliche Abstimmungen (mit Grünen-Votum) und Nebentätigkeiten von Abgeordneten"

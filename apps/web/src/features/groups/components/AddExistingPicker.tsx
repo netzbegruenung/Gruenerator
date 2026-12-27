@@ -19,14 +19,14 @@ import { useMemo, useRef, useState } from 'react';
 import { type IconType } from 'react-icons';
 import { FiGrid, FiMonitor } from 'react-icons/fi';
 import { HiDocumentText } from 'react-icons/hi';
-import { PiCalendarCheck, PiNotebook, PiPaperclip, PiRobot, PiSquaresFour } from 'react-icons/pi';
+import { PiCalendarDots, PiNotebook, PiPaperclip, PiRobot, PiSquaresFour } from 'react-icons/pi';
 
 import { ICONS } from '../../../config/icons';
 import { subtypeToKind } from '../../docs/docTypeMeta';
 import { SYSTEM_NOTEBOOKS } from '../../notebook/config/notebooksConfig';
 import { profileApiService } from '../../profile/services/profileApiService';
 
-import { useCanSeeAdminTools } from '@/config/adminToolsGate';
+import { useMayUseTool } from '@/config/adminToolsGate';
 import { CURRENT_INSTANCE } from '@/config/instance';
 import { cn } from '@/utils/cn';
 
@@ -42,7 +42,7 @@ const KIND: Record<Kind, { label: string; icon: IconType }> = {
   recipe: { label: 'Rezept', icon: PiNotebook as IconType },
   notebook: { label: 'Notebook', icon: ICONS.actions.notebook as IconType },
   file: { label: 'Datei', icon: PiPaperclip as IconType },
-  'schedule-poll': { label: 'Grudel', icon: PiCalendarCheck as IconType },
+  'schedule-poll': { label: 'Grudel', icon: PiCalendarDots as IconType },
 };
 
 interface PickerItem extends AddableItem {
@@ -145,7 +145,7 @@ export function AddExistingPicker({
 
   const own = (owner: unknown) => !currentUserId || owner === currentUserId;
   const locale = useUserProfileStore((s) => s.locale);
-  const canSeePolls = useCanSeeAdminTools();
+  const canSeePolls = useMayUseTool('terminumfragen');
   const { lvIds } = useUserLandesverbaende();
 
   const queries = useQueries({

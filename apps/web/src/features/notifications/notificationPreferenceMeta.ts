@@ -29,6 +29,7 @@ import {
   MessageSquare,
   Newspaper,
   Share2,
+  Rocket,
   Sparkles,
   Sun,
   UserPlus,
@@ -332,6 +333,24 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: CalendarCheck,
     group: 'system',
   },
+  calendar_event_reminder: {
+    label: 'Erinnerung an Termine',
+    description: 'Wenn ein Termin ansteht, an den du erinnert werden möchtest',
+    icon: CalendarCheck,
+    group: 'system',
+  },
+  calendar_event_created: {
+    label: 'Neue Projekttermine',
+    description: 'Wenn jemand in einem deiner Projekte einen Termin anlegt',
+    icon: CalendarCheck,
+    group: 'groups',
+  },
+  calendar_event_changed: {
+    label: 'Projekttermin geändert',
+    description: 'Wenn ein Termin in einem deiner Projekte verschoben wird oder entfällt',
+    icon: CalendarCheck,
+    group: 'groups',
+  },
   support_message: {
     label: 'Support (Admin)',
     description: 'Wenn jemand dem Support schreibt',
@@ -349,6 +368,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     description: 'Wenn eine gekaufte Domain deiner Website verlängert werden muss',
     icon: Globe,
     group: 'attention',
+  },
+  early_access_granted: {
+    label: 'Vorabzugang',
+    description: 'Wenn eine Funktion, die du bei Next angefragt hast, für dich freigeschaltet ist',
+    icon: Rocket,
+    group: 'system',
   },
   new_avatars: {
     label: 'Neue Avatare',

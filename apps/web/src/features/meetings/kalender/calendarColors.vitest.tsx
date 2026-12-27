@@ -17,6 +17,7 @@ import {
   projectsAre,
   projectView,
   ownCalendarsAre,
+  signInAsAdmin,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -90,10 +91,11 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [], colors: {}, holding: [], chosen: {} });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   calls = 0;
   server.use(
     projectsAre(...NAMES.map((name) => project(name))),

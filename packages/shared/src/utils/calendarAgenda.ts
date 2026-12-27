@@ -74,11 +74,11 @@ export function upcomingEntries(entries: CalendarEntry[], now: Date): CalendarEn
 }
 
 /** By day from `from` on; an entry of several days once, on the first day that is visible. */
-export function agendaDays(
-  entries: CalendarEntry[],
+export function agendaDays<T extends CalendarEntry>(
+  entries: T[],
   from: string
-): { day: string; entries: CalendarEntry[] }[] {
-  const days = new Map<string, CalendarEntry[]>();
+): { day: string; entries: T[] }[] {
+  const days = new Map<string, T[]>();
   for (const entry of entries) {
     const start = entry.allDay ? entry.start : berlin(entry.start).day;
     const day = start > from ? start : from;

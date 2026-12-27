@@ -10,10 +10,7 @@ import { type NotebookSourceTier } from '@gruenerator/contracts';
 
 export const DEFAULT_NOTEBOOK_SOURCE_TIER: NotebookSourceTier = 'equal';
 
-const SOURCE_TIER_NOTEBOOKS: ReadonlySet<string> = new Set([
-  'landtag-nrw-system',
-  'landtag-berlin-system',
-]);
+const SOURCE_TIER_NOTEBOOKS: ReadonlySet<string> = new Set(['landtag-nrw-system']);
 
 export function supportsSourceTier(collectionIds: readonly string[]): boolean {
   return collectionIds.some((id) => SOURCE_TIER_NOTEBOOKS.has(id));

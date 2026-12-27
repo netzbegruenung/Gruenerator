@@ -75,6 +75,15 @@ describe('Termine in the sidebar', () => {
     renderWithProviders(<Sidebar />);
     expect(screen.queryAllByRole('link', { name: 'Termine' })).toHaveLength(is_admin ? 1 : 0);
   });
+
+  it('stands below Projekte', () => {
+    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte'] });
+    useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
+    renderWithProviders(<Sidebar />);
+    const projekte = screen.getByRole('link', { name: 'Projekte' });
+    const termine = screen.getByRole('link', { name: 'Termine' });
+    expect(projekte.compareDocumentPosition(termine)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
 });
 
 describe('Sidebar of the desktop app', () => {

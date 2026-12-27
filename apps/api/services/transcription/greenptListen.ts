@@ -35,6 +35,8 @@ export interface GreenptWord {
   end: number;
   /** Diarization label as an index; absent when diarization was not requested. */
   speaker: number | null;
+  /** 0–1, as delivered. */
+  confidence: number | null;
 }
 
 export interface GreenptListenResult {
@@ -48,6 +50,7 @@ interface RawWord {
   start?: unknown;
   end?: unknown;
   speaker?: unknown;
+  confidence?: unknown;
 }
 
 interface RawResponse {
@@ -210,6 +213,7 @@ export async function listenWithGreenpt(
       start,
       end,
       speaker: typeof raw.speaker === 'number' ? raw.speaker : null,
+      confidence: typeof raw.confidence === 'number' ? raw.confidence : null,
     });
   }
 

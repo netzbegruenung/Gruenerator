@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { DayPicker, getDefaultClassNames, type DayButton } from 'react-day-picker';
-import { de } from 'react-day-picker/locale';
+import { de, deAT as austrianLocale } from 'react-day-picker/locale';
 
 import { cn } from '../lib/cn';
 import { Button, buttonVariants } from './button';
@@ -185,4 +185,4 @@ function CalendarDayButton({
   );
 }
 
-export { Calendar, CalendarDayButton };
+export { austrianLocale, Calendar, CalendarDayButton };

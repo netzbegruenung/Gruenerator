@@ -9,6 +9,7 @@ import { Announcer, ConfirmDialogProvider } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { act, fireEvent } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { toast } from 'sonner';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
@@ -360,11 +361,48 @@ describe('CutScreen', () => {
     await user.click(screen.getByRole('tab', { name: 'Clips' }));
     await user.click(screen.getByRole('button', { name: 'Dazu: Lang.mov' }));
     await waitFor(() =>
-      expect(calls).toEqual([unitIds.map((unitId) => ({ kind: 'restore_unit', unitId }))])
+      expect(calls).toEqual([
+        unitIds.map((unitId) => ({ kind: 'restore_unit', unitId, ownScene: true })),
+      ])
     );
     expect(applyVideoAiOpsBodySchema.safeParse({ baseVersion: 2, ops: calls[0] }).success).toBe(
       true
     );
+  });
+
+  it('refuses an eleventh video before it is uploaded', async () => {
+    const base = project(2);
+    const clips = Array.from({ length: 10 }, (_, i) => ({
+      id: `c${i + 1}`,
+      mediaId: MEDIA,
+      role: 'footage',
+      title: `${i}.mov`,
+    }));
+    const { user } = render(project(2, { inputs: [...clips, base.inputs[1]] }));
+    await user.click(screen.getByRole('tab', { name: 'Clips' }));
+    const error = vi.spyOn(toast, 'error').mockReturnValue('');
+    await user.upload(
+      screen.getByTestId('material-input'),
+      new File(['x'], 'elf.mp4', { type: 'video/mp4' })
+    );
+    expect(error).toHaveBeenCalledWith('Höchstens 10 Videos pro KI-Schnitt, 10 sind schon drin.');
+    expect(screen.queryByText(/elf\.mp4/)).toBeNull();
+    error.mockRestore();
+  });
+
+  it('points out words that may be misheard', async () => {
+    const base = project(1);
+    const { user } = render(
+      project(1, {
+        sentences: (base.sentences ?? []).map((s, i) =>
+          i === 0 ? { ...s, caption: 'Kreis für Kreis', doubtful: [2] } : s
+        ),
+      })
+    );
+    await user.click(await screen.findByRole('button', { name: /^Einstieg/ }));
+    expect(await screen.findByText('Gepunktet')).toBeInTheDocument();
+    // The word comes twice, only the second one was unclear.
+    expect(screen.getAllByText('(vielleicht falsch gehört)')).toHaveLength(1);
   });
 
   it('asks for no picture of a clip nobody looked at yet', async () => {

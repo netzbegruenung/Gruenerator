@@ -2,11 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const isUserSitesEntitled = vi.hoisted(() => vi.fn<(userId: string) => Promise<boolean>>());
 vi.mock('../../services/user/sitesEntitlement.js', () => ({ isUserSitesEntitled }));
+const hasEarlyAccess = vi.hoisted(() =>
+  vi.fn<(userId: string, feature: string) => Promise<boolean>>()
+);
+vi.mock('../../services/earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess }));
 
 import { workplaceContractRouter } from './workplaceContractRouter.js';
 
 beforeEach(() => {
   isUserSitesEntitled.mockReset().mockResolvedValue(false);
+  hasEarlyAccess.mockReset().mockResolvedValue(false);
 });
 
 async function manifestFor(user: { id: string; is_admin?: boolean }) {
@@ -16,11 +21,17 @@ async function manifestFor(user: { id: string; is_admin?: boolean }) {
 }
 
 describe('GET /api/workplace', () => {
-  it('shows the admin-only KI-Schnitt to instance admins alone', async () => {
+  it('shows KI-Schnitt to instance admins and unlocked accounts alone', async () => {
     const ids = async (is_admin: boolean) =>
       (await manifestFor({ id: 'u1', is_admin })).tiles.map((t) => t.id);
     expect(await ids(false)).not.toContain('ki-schnitt');
     expect(await ids(true)).toContain('ki-schnitt');
+    hasEarlyAccess.mockImplementation((_, feature) =>
+      Promise.resolve(feature === 'studio-ki-schnitt')
+    );
+    expect(await ids(false)).toContain('ki-schnitt');
+    hasEarlyAccess.mockRejectedValue(new Error('db down'));
+    expect(await ids(false)).not.toContain('ki-schnitt');
   });
 
   it('shows the Website tile only with the Sites unlock, and the rest without an answer', async () => {
