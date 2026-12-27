@@ -267,6 +267,41 @@ beforeEach(() => {
   setupMocks();
 });
 
+describe('handleNotebookStream — retired collection', () => {
+  const ask = async (scope: { collectionId?: string; collectionIds?: string[] }) => {
+    const { req, res, sse, sent } = makeReqRes();
+    await handleNotebookStream({
+      req,
+      res,
+      sse,
+      messages: [{ role: 'user', content: 'Und was sagt der Senat?' }],
+      ...scope,
+      closeStream: false,
+    });
+    return sent;
+  };
+
+  it('points an old thread to the chat tool instead of offering a retry', async () => {
+    for (const scope of [
+      { collectionId: 'landtag-berlin-system' },
+      { collectionIds: ['landtag-berlin-system'] },
+    ]) {
+      expect(await ask(scope)).toEqual([
+        {
+          event: 'error',
+          data: { error: expect.stringContaining('@abgeordnetenhaus'), code: 'invalid_request' },
+        },
+      ]);
+    }
+    expect(getSearchContext).not.toHaveBeenCalled();
+  });
+
+  it('still searches the other collections of a mixed request', async () => {
+    await ask({ collectionIds: ['landtag-berlin-system', 'grundsatz-system'] });
+    expect(getSearchContext).toHaveBeenCalled();
+  });
+});
+
 describe('handleNotebookStream — subject terms (#5341)', () => {
   it('fetches the subject terms in deep and hands them to the search', async () => {
     await run('deep');

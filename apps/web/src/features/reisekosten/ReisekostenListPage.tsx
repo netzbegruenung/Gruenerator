@@ -13,7 +13,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
-import { useCanSeeAdminTools } from '../../config/adminToolsGate';
+import { useTerminePath } from '../../config/adminToolsGate';
 import { EXPENSES_PATH } from '../meetings/paths';
 
 import { useAbrechnungen, useDeleteAbrechnung } from './api';
@@ -106,11 +106,7 @@ function ReisekostenListPageInner() {
 
 /** Whoever sees „Termine“ has the list there; for everybody else this page stays. */
 function ReisekostenListRoute() {
-  return useCanSeeAdminTools() ? (
-    <Navigate to={EXPENSES_PATH} replace />
-  ) : (
-    <ReisekostenListPageInner />
-  );
+  return useTerminePath() ? <Navigate to={EXPENSES_PATH} replace /> : <ReisekostenListPageInner />;
 }
 
 export default withAuthRequired(ReisekostenListRoute, { title: 'Reisekosten' });

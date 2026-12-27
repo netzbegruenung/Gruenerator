@@ -10,6 +10,7 @@ import {
   type CalendarEventPlace,
   type CalendarEventUpdate,
   type CalendarEventWhenInput,
+  type CalendarReminder,
 } from '@gruenerator/contracts';
 import { appointmentPath, buildGroupSlug } from '@gruenerator/shared/utils';
 
@@ -28,6 +29,8 @@ import {
   isActiveMember,
   readableEventsSql,
 } from './eventAccess.js';
+import { type KnownEvent, noteProjectChange } from './eventNotices.js';
+import { defaultReminder, readReminder, writeReminder } from './reminderRepository.js';
 
 /** The most one request returns. */
 export const CALENDAR_MAX_EVENTS = 500;
@@ -90,14 +93,18 @@ const placeOf = (row: Row): CalendarEventPlace =>
 
 export async function getEvent(userId: string, eventId: string): Promise<CalendarEvent> {
   const row = await readRow(userId, eventId);
-  const canEdit = (await editRights(userId, [row]))(row);
+  const [mayEdit, reminder] = await Promise.all([
+    editRights(userId, [row]),
+    readReminder(userId, row.id),
+  ]);
   const base = {
     id: row.id,
     title: row.title,
     location: row.location,
     description: row.description,
     place: placeOf(row),
-    canEdit,
+    canEdit: mayEdit(row),
+    reminder,
   };
   return row.first_day !== null
     ? { ...base, allDay: true, firstDay: row.first_day, lastDay: row.last_day! }
@@ -157,6 +164,12 @@ export async function createEvent(
 ): Promise<CalendarEvent> {
   const time = await checkEventCreate(userId, input);
   const { place } = input;
+  const reminder =
+    input.reminder !== undefined
+      ? input.reminder
+      : place.kind === 'own'
+        ? await defaultReminder(userId)
+        : null;
 
   const columns = {
     user_id: userId,
@@ -169,12 +182,20 @@ export async function createEvent(
   const names = Object.keys(columns);
   const [row] = await unlessCalendarGone(
     getPostgresInstance().query<{ id: string }>(
-      `INSERT INTO calendar_events (${names.join(', ')})
-       VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')})
-       RETURNING id`,
-      Object.values(columns)
+      `WITH event AS (
+         INSERT INTO calendar_events (${names.join(', ')})
+         VALUES (${names.map((_, i) => `$${i + 1}`).join(', ')})
+         RETURNING id, user_id
+       ), reminder AS (
+         INSERT INTO calendar_event_reminders (event_id, user_id, lead)
+         SELECT id, user_id, $${names.length + 1}::text FROM event
+          WHERE $${names.length + 1}::text IS NOT NULL
+       )
+       SELECT id FROM event`,
+      [...Object.values(columns), reminder]
     )
   );
+  await noteProjectChange(userId, row.id, null, columns.group_id);
   return getEvent(userId, row.id);
 }
 
@@ -255,13 +276,59 @@ export async function updateEvent(
     ...time,
   }).filter(([, value]) => value !== undefined);
 
-  if (columns.length > 0) await writeRow(userId, row, columns);
+  if (columns.length > 0) {
+    await writeRow(userId, row, columns);
+    const project = patch.place ? placeColumns(patch.place).group_id : row.project_id;
+    await noteProjectChange(userId, eventId, knownInProject(row), project);
+  }
+  if (patch.reminder !== undefined) await writeReminder(userId, eventId, patch.reminder);
   return getEvent(userId, eventId);
 }
 
 export async function removeEvent(userId: string, eventId: string): Promise<void> {
   const row = await editableRow(userId, eventId);
   await writeRow(userId, row, [['deleted_at', new Date()]]);
+  await noteProjectChange(userId, eventId, knownInProject(row), null);
+}
+
+/** After it came back from the Papierkorb. */
+export async function noteRestored(userId: string, eventId: string): Promise<void> {
+  const { project_id } = await readRow(userId, eventId);
+  await noteProjectChange(userId, eventId, null, project_id);
+}
+
+/** Being reminded needs the right to read, not to change. */
+export async function setEventReminder(
+  userId: string,
+  eventId: string,
+  reminder: CalendarReminder | null
+): Promise<CalendarEvent> {
+  const event = await getEvent(userId, eventId);
+  await writeReminder(userId, event.id, reminder);
+  return { ...event, reminder };
+}
+
+const knownInProject = (row: Row) =>
+  row.project_id ? { groupId: row.project_id, event: knownOf(row) } : null;
+
+function knownOf(row: Row): KnownEvent {
+  const { title, allDay, start, end } = entryOf(row, false);
+  return { title, allDay, start, end, location: row.location };
+}
+
+/** For what the server sends by itself: no rights are checked, who gets it was decided before. */
+export async function readForNotice(
+  eventIds: readonly string[]
+): Promise<Map<string, { event: KnownEvent; groupId: string | null; path: string | null }>> {
+  const rows = await getPostgresInstance().query<Row>(`${SELECT} AND e.id = ANY($1::uuid[])`, [
+    eventIds,
+  ]);
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      { event: knownOf(row), groupId: row.project_id, path: entryOf(row, false).path },
+    ])
+  );
 }
 
 function entryOf(row: Row, editable: boolean): CalendarEntry {

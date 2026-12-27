@@ -472,7 +472,7 @@ const envSchema = z.object({
   // Ohne beide Werte meldet die Quelle „nicht erreichbar", der Start bricht nicht ab.
   BUNDESTAG_NOTEBOOK_API_URL: z.string().trim().optional(),
   BUNDESTAG_NOTEBOOK_API_KEY: z.string().trim().optional(),
-  // PARDOK-API des Abgeordnetenhauses Berlin — Abgeordnetenhaus-Notebook.
+  // PARDOK-API des Abgeordnetenhauses Berlin — Werkzeug `landtag`.
   PARDOK_API_KEY: z.string().optional(),
 
   // ── Gruene API ─────────────────────────────────────────────────────────

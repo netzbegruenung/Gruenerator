@@ -616,6 +616,24 @@
         "group": "system"
       },
       {
+        "key": "calendar_event_reminder",
+        "label": "Erinnerung an Termine",
+        "description": "Wenn ein Termin ansteht, an den du erinnert werden möchtest",
+        "group": "system"
+      },
+      {
+        "key": "calendar_event_created",
+        "label": "Neue Projekttermine",
+        "description": "Wenn jemand in einem deiner Projekte einen Termin anlegt",
+        "group": "groups"
+      },
+      {
+        "key": "calendar_event_changed",
+        "label": "Projekttermin geändert",
+        "description": "Wenn ein Termin in einem deiner Projekte verschoben wird oder entfällt",
+        "group": "groups"
+      },
+      {
         "key": "support_message",
         "label": "Support (Admin)",
         "description": "Wenn jemand dem Support schreibt",
@@ -632,6 +650,12 @@
         "label": "Domain verlängern",
         "description": "Wenn eine gekaufte Domain deiner Website verlängert werden muss",
         "group": "attention"
+      },
+      {
+        "key": "early_access_granted",
+        "label": "Vorabzugang",
+        "description": "Wenn eine Funktion, die du bei Next angefragt hast, für dich freigeschaltet ist",
+        "group": "system"
       },
       {
         "key": "new_avatars",

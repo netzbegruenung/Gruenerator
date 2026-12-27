@@ -1920,6 +1920,17 @@ ALTER TABLE collaborative_documents ADD COLUMN IF NOT EXISTS created_via TEXT DE
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS created_via TEXT DEFAULT 'ui'
     CHECK (created_via IN ('ui', 'chat', 'job', 'copy'));
 
+-- Vorabzugang („Next“, services/earlyAccess/): eine Zeile je Person und
+-- Funktion. Ohne granted_at ist es eine Anfrage, mit granted_at die Freischaltung.
+CREATE TABLE IF NOT EXISTS early_access_requests (
+    user_id      UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    feature      TEXT NOT NULL,
+    requested_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    granted_at   TIMESTAMPTZ,
+    granted_by   UUID REFERENCES profiles(id) ON DELETE SET NULL,
+    PRIMARY KEY (user_id, feature)
+);
+
 -- zz_20261230_calendar_subscriptions.sql
 CREATE TABLE IF NOT EXISTS calendar_subscriptions (
     id                UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -1990,3 +2001,28 @@ CREATE INDEX IF NOT EXISTS idx_calendar_events_calendar
     ON calendar_events (calendar_id) WHERE calendar_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_calendar_events_trashed
     ON calendar_events (deleted_at) WHERE deleted_at IS NOT NULL;
+
+-- zz_20270101_calendar_event_reminders.sql
+CREATE TABLE IF NOT EXISTS calendar_event_reminders (
+    event_id  UUID NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+    user_id   UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    lead      TEXT NOT NULL CHECK (lead IN ('10m', '30m', '1h', '1d')),
+    -- Was beim Einstellen schon verstrichen war, wird nicht nachgeholt.
+    set_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    -- Der Beginn, an den schon erinnert wurde. Ein verschobener Termin hat einen anderen.
+    sent_for  TIMESTAMPTZ,
+    PRIMARY KEY (event_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_calendar_event_reminders_user
+    ON calendar_event_reminders (user_id);
+
+-- Je Termin und Projekt höchstens eine. `known` ist der Stand, den die Mitglieder zuletzt
+-- kannten, NULL für keinen; verglichen wird erst beim Verschicken.
+CREATE TABLE IF NOT EXISTS calendar_event_notices (
+    event_id  UUID NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
+    group_id  UUID NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+    actor_id  UUID NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    known     JSONB,
+    due_at    TIMESTAMPTZ NOT NULL,
+    PRIMARY KEY (event_id, group_id)
+);

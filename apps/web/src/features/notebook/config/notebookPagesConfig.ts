@@ -1070,4 +1070,17 @@ export const getNotebookPath = (config: { slug: string | null }): string => {
   return config.slug === null ? '/notebooks' : `/notebooks/${config.slug}`;
 };
 
+/**
+ * Abgeschaltete Notebooks (Slug und Registry-Id) und wohin ihr Link führt: ein
+ * neuer Chat mit dem Werkzeug, das sie ersetzt. Die Seite selbst bleibt für
+ * alte Gespräche (`?thread=`).
+ */
+const RETIRED_NOTEBOOK_LINKS: ReadonlyMap<string, string> = new Map([
+  ['landtag-berlin', '/chat?werkzeug=abgeordnetenhaus'],
+  ['landtag-berlin-notebook', '/chat?werkzeug=abgeordnetenhaus'],
+]);
+
+export const getRetiredNotebookLink = (idOrSlug: string): string | null =>
+  RETIRED_NOTEBOOK_LINKS.get(idOrSlug) ?? null;
+
 export type { NotebookConfig };

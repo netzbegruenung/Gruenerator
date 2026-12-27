@@ -8,7 +8,7 @@ import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
 import { calendarKeys, loadCalendar, loadProjectCalendar } from './loadCalendar';
 import { type useCalendarProjects } from './projects';
-import { OWN_SOURCES, SOURCE_IDS } from './sources';
+import { OWN_SOURCES, SOURCE_IDS, useMayReadSource } from './sources';
 import { type useOwnCalendars } from './useOwnCalendars';
 
 const MY_FEED: Feed = { key: calendarKeys.mine, load: loadCalendar, project: null };
@@ -33,6 +33,7 @@ export function usePageCalendars({
   const holding = useCalendarStore((state) => state.holding);
   const chosen = useCalendarStore((state) => state.chosen);
   const keepColors = useCalendarStore((state) => state.keepColors);
+  const mayRead = useMayReadSource();
   const ownCalendars = own.data ?? [];
   const inAddress = slug && (extractSlugSuffix(slug) ?? slug);
   const project = projects.all.find((g) => g.id === slug || g.slug_suffix === inAddress);
@@ -97,11 +98,13 @@ export function usePageCalendars({
     isShown: !hidden.includes(`subscription:${id}`),
   });
   // The order of the sidebar: an entry of several calendars shows in the first of them.
+  const ownSources = OWN_SOURCES.filter(mayRead);
   const unpainted = slug
-    ? OWN_SOURCES.map(ofKind)
+    ? ownSources.map(ofKind)
     : [
-        ...OWN_SOURCES.map(ofKind),
+        ofKind('event'),
         ...ownCalendars.map(ofOwn),
+        ...ownSources.filter((kind) => kind !== 'event').map(ofKind),
         ...projects.listed.map(ofProject),
         ...(subscriptions ?? []).map(ofSubscription),
         ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),

@@ -21,6 +21,7 @@ import { withTimeout } from '../../utils/withTimeout.js';
 import { listMyOpenCards, type MyOpenCard } from '../boards/myOpenCards.js';
 import { berlinInstant, shiftDay } from '../briefing/time.js';
 import { readConnectedCalendars } from '../connections/connectedCalendars.js';
+import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
 import { ASSUMED_DURATION_SECONDS, listMeetingsBetween } from '../meetings/meetingRepository.js';
 import { listDecidedPolls } from '../schedulePolls/pollRepository.js';
 import { pollPath } from '../schedulePolls/pollService.js';
@@ -211,6 +212,8 @@ export async function loadCalendarView({
   const [recordings, polls, cards, calendars, events, subscribed] = await Promise.all([
     wants('recording')
       ? attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
+          // Whoever may not open meetings does not learn of them here either.
+          if (!(await hasEarlyAccess(userId, 'meetings'))) return [];
           const meetings = await listMeetingsBetween(
             userId,
             berlinInstant(from, '00:00'),

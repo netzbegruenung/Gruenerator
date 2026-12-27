@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { UUID_RE } from './useLinkedThreadId';
 
 /**
- * The project id a link names. A calendar link carries the web's Notion-style slug
+ * The project id a link names. A link can carry the web's Notion-style slug
  * (`ortsverband-abcd23`), which the project queries cannot take; a UUID passes through
  * without a request. `id` is null while resolving, and when there is nothing to show.
  */

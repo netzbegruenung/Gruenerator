@@ -203,6 +203,11 @@
     "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten",
     "path": "/chat"
   },
+  "catalog.tool-kalender": {
+    "title": "Kalender",
+    "subtitle": "Termine, Fristen und Aufgaben auf einen Blick",
+    "path": "/meetings/kalender"
+  },
   "catalog.tool-ki-schnitt": {
     "title": "KI-Schnitt",
     "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen",
@@ -394,9 +399,7 @@
     "path": "/grueneratoren"
   },
   "menu.meetings": {
-    "title": "Termine",
-    "subtitle": "Aufnahmen, Grudels und Reisekosten",
-    "path": "/meetings"
+    "title": "Termine"
   },
   "menu.notebooks": {
     "title": "Notebooks",

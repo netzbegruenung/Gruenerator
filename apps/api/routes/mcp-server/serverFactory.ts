@@ -171,8 +171,10 @@ export function renderNotebookAnswer(result: QAResponse, notebookName: string): 
 }
 
 /** Named only for accounts that have the tools. */
+const CALENDAR_INSTRUCTION =
+  '- Termine und Kalender: kalender_lesen, termin_anlegen/_bearbeiten/_loeschen (zweistufig). Google-, Outlook- und abonnierte Kalender sind hier nie enthalten: schließe aus einer Lücke nicht, dass jemand frei ist. Nur, wo die Werkzeuge in der Liste stehen.';
 const MEETING_INSTRUCTION =
-  '- Termine, Kalender und Meetings: kalender_lesen, termin_anlegen/_bearbeiten/_loeschen (zweistufig), meetings_lesen. Google-, Outlook- und abonnierte Kalender sind hier nie enthalten: schließe aus einer Lücke nicht, dass jemand frei ist. Nur, wo die Werkzeuge in der Liste stehen.';
+  '- Aufgenommene Meetings: meetings_lesen. Nur, wo das Werkzeug in der Liste steht.';
 const POLL_INSTRUCTION = '- Terminumfragen heißen Grudels (terminumfragen_lesen, terminumfrage_*).';
 
 const instructions = (
@@ -430,7 +432,8 @@ export interface McpServerBuildOptions {
   sitesEntitled?: boolean;
   /** May create Terminumfragen (`profileMayUseSchedulePolls`). */
   schedulePollsEntitled?: boolean;
-  /** May use meetings and the calendar (`profileMayUseMeetings`). */
+  /** May use the calendar and meetings (`hasEarlyAccess`), each on its own. */
+  calendarEntitled?: boolean;
   meetingsEntitled?: boolean;
   /** Aus dem Profil (`profileMayUseChatbots`): sonst fehlen die `chatbot_*`-Werkzeuge. */
   chatbotsEntitled?: boolean;
@@ -464,7 +467,7 @@ function mirrorTitleIntoAnnotations(server: McpServer): void {
 
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
   const { userId, scopes, apiKey, userLocale, sitesEntitled, chatbotsEntitled, req } = opts;
-  const { schedulePollsEntitled, meetingsEntitled } = opts;
+  const { schedulePollsEntitled, calendarEntitled, meetingsEntitled } = opts;
   const has = (s: string) => scopes.has(s);
   const contentRead = has('content:read');
   const contentWrite = has('content:write');
@@ -476,6 +479,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
     {
       capabilities: { tools: {}, prompts: {}, resources: {} },
       instructions: instructions([
+        ...(calendarEntitled === true ? [CALENDAR_INSTRUCTION] : []),
         ...(meetingsEntitled === true ? [MEETING_INSTRUCTION] : []),
         ...(schedulePollsEntitled === true ? [POLL_INSTRUCTION] : []),
       ]),
@@ -1298,10 +1302,12 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
         share: has('groups:write'),
       });
     }
-    if (meetingsEntitled === true) {
+    if (calendarEntitled === true || meetingsEntitled === true) {
       registerMeetingTools(server, {
         userId,
         userLocale,
+        calendar: calendarEntitled === true,
+        meetings: meetingsEntitled === true,
         read: contentRead,
         write: contentWrite,
         share: has('groups:write'),

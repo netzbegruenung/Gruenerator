@@ -788,52 +788,6 @@ const PARTY_COLLECTIONS: Record<string, SystemCollectionConfig> = {
       { field: 'published_at', label: 'Datum', type: 'date_range' },
     ],
   },
-  'landtag-berlin-system': {
-    id: 'landtag-berlin-system',
-    key: 'landtag-berlin',
-    country: 'DE',
-    includeInDefaultSearch: false,
-    // Freigeschaltet mit dem Notebook (kein `channel` mehr). mcpExposed folgt dem
-    // Channel nicht (serverFactory.ts): geht das Notebook zurück auf `internal`,
-    // muss hier wieder `false` stehen. Gilt auch für `gruenerator_search` im Chat.
-    mcpExposed: true,
-    qdrantCollection: 'landtag_berlin_documents',
-    name: 'Abgeordnetenhaus Berlin',
-    demotedContentTypes: ['plenarprotokoll', 'ausschussprotokoll'],
-    description:
-      'Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. und 20. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag',
-    minQuality: 0.3,
-    recallLimit: 60,
-    filterableFields: [
-      { field: 'primary_category', label: 'Politikfeld', type: 'keyword' },
-      {
-        field: 'content_type',
-        label: 'Dokumentart',
-        type: 'keyword',
-        valueLabels: {
-          drucksache: 'Drucksache',
-          plenarprotokoll: 'Plenarprotokoll',
-          ausschussprotokoll: 'Ausschussprotokoll',
-        },
-      },
-      { field: 'party', label: 'Urheber', type: 'keyword' },
-      { field: 'speaker_party', label: 'Fraktion (Redebeitrag)', type: 'keyword' },
-      // Dutzende Werte oder nur ein Teil der Dokumente belegt.
-      { field: 'doc_type', label: 'Dokumenttyp', type: 'keyword', collapsed: true },
-      { field: 'gremium', label: 'Ausschuss', type: 'keyword', collapsed: true },
-      { field: 'subcategories', label: 'Sachgebiet', type: 'keyword', collapsed: true },
-      { field: 'region', label: 'Bezirk', type: 'keyword', collapsed: true },
-      { field: 'speakers', label: 'Redner*in / Anfrage', type: 'keyword', collapsed: true },
-      {
-        field: 'ergebnis',
-        label: 'Ergebnis',
-        type: 'keyword',
-        valueLabels: { angenommen: 'Angenommen', abgelehnt: 'Abgelehnt', überwiesen: 'Überwiesen' },
-        collapsed: true,
-      },
-      { field: 'published_at', label: 'Datum', type: 'date_range' },
-    ],
-  },
   'landtag-bayern-system': {
     id: 'landtag-bayern-system',
     key: 'landtag-bayern',
@@ -1212,7 +1166,6 @@ const NLP_INJECTION_EXCLUDED = new Set([
   // Nicht in ENRICHMENT_COLLECTIONS: die Facetten blieben leer. Das Politikfeld
   // aus der Systematik der Landtagsdokumentation ersetzt „Thema".
   'landtag-nrw-system',
-  'landtag-berlin-system',
 ]);
 for (const [id, config] of Object.entries(SYSTEM_COLLECTIONS)) {
   // Remote: die Anreicherung schreibt in unser Qdrant, nicht in fremde Indizes.
@@ -1250,6 +1203,15 @@ export function getQdrantSystemCollections(): QdrantSystemCollectionConfig[] {
     (c): c is QdrantSystemCollectionConfig => !isRemoteCollection(c)
   );
 }
+
+/**
+ * Abgeschaltete Systemsammlungen, nach denen alte Threads und ausgelieferte
+ * Apps weiter fragen: der Satz sagt, wo es weitergeht.
+ */
+export const RETIRED_COLLECTION_NOTICES: Readonly<Record<string, string>> = {
+  'landtag-berlin-system':
+    'Das Notebook „Abgeordnetenhaus Berlin“ gibt es nicht mehr. Frag im Chat mit @abgeordnetenhaus, dann sucht der Grünerator direkt in der Parlamentsdokumentation.',
+};
 
 /**
  * Get full configuration for a system collection by ID

@@ -507,10 +507,21 @@ const TOOLS = [
     },
   },
   {
+    id: 'kalender',
+    title: 'Kalender',
+    path: '/meetings/kalender',
+    icon: { navigation: 'meetings' },
+    search: {
+      id: 'tool-kalender',
+      subtitle: 'Termine, Fristen und Aufgaben auf einen Blick',
+      keywords: ['kalender', 'termin', 'termine', 'frist', 'ics', 'abonnieren'],
+    },
+  },
+  {
     id: 'terminumfragen',
     title: 'Grudels',
     path: '/meetings/termine',
-    icon: { navigation: 'meetings' },
+    icon: { navigation: 'terminumfragen' },
     search: {
       id: 'tool-terminumfragen',
       subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
@@ -752,6 +763,7 @@ const SEARCH_ORDER = [
   'tool-scanner',
   'tool-transkription',
   'tool-meetings',
+  'tool-kalender',
   'tool-terminumfragen',
   'tool-voice',
   'tool-zeichenzaehler',

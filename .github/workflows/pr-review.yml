@@ -64,16 +64,16 @@ jobs:
 
       # Jeder Lauf zieht vom Max-Abo-Kontingent — ein voller Sonnet-Review lag
       # bei ~2 $ API-Gegenwert, und eine Nacht davon hat das Kontingent geleert
-      # (#4819). Darum: was nur Lockfile, Generiertes, Snapshots, Doku oder
-      # Bilder ändert, wird gar nicht reviewt (ein Bild hat keinen Patch, das
-      # Lese-Gate zählte es sonst als ungelesene Datei, #6869); kleine Diffs bekommen Haiku; jeder Lauf
+      # (#4819). Darum: was nur Lockfile, Generiertes, Snapshots, Doku, Bilder
+      # oder Videos ändert, wird gar nicht reviewt (sie haben keinen Patch, das
+      # Lese-Gate zählte sie sonst als ungelesene Datei, #6869); kleine Diffs bekommen Haiku; jeder Lauf
       # hat einen Turn-Deckel, der mit der Dateizahl wächst. Ein Lauf am Deckel
       # endet rot, nicht grün.
       - name: Measure reviewable diff
         id: scope
         env:
           GH_TOKEN: ${{ github.token }}
-          SKIP_RE: '(^|/)pnpm-lock\.yaml$|(^|/)skills-lock\.json$|\.generated\.[^/]+$|^documentation/src/generated/|\.snap$|\.mdx?$|^\.agents/|\.(png|jpe?g|gif|webp|avif|ico)$'
+          SKIP_RE: '(^|/)pnpm-lock\.yaml$|(^|/)skills-lock\.json$|\.generated\.[^/]+$|^documentation/src/generated/|\.snap$|\.mdx?$|^\.agents/|\.(png|jpe?g|gif|webp|avif|ico|mp4|webm|mov)$'
           SMALL_LINES: '150'
           LARGE_MODEL: ${{ vars.PR_REVIEW_MODEL || 'claude-sonnet-5' }}
         run: |
@@ -117,7 +117,7 @@ jobs:
       - name: Skip review
         if: steps.scope.outputs.skip == 'true'
         run: |
-          echo "Kein reviewbarer Code im Diff (nur Lockfile, Generiertes, Snapshots, Doku oder Bilder) — Review übersprungen."
+          echo "Kein reviewbarer Code im Diff (nur Lockfile, Generiertes, Snapshots, Doku, Bilder oder Videos) — Review übersprungen."
           echo "## Claude Review übersprungen — kein reviewbarer Code im Diff." >> "$GITHUB_STEP_SUMMARY"
 
       # fetch-depth: 0, damit der Agent gegen den Basis-Branch diffen und

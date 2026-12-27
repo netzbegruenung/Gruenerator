@@ -12,7 +12,7 @@ export interface RecipeLink {
 }
 
 /**
- * Das Rezept als Mention, die der Composer als Chip zeigt. Ein Systemrezept
+ * Das Rezept (oder Werkzeug) als Mention, die der Composer als Chip zeigt. Ein Systemrezept
  * kennt die Registry sofort; ein Nutzerrezept erst, wenn die Rezeptliste
  * geantwortet hat (`null` = noch warten). Steht es danach nicht in der Liste
  * (ein öffentliches, nicht gespeichertes Rezept), trägt der Chip die Erwähnung
@@ -25,7 +25,7 @@ export function resolveRecipeLink(
 ): Mentionable | null {
   if (!link.recipeId) {
     const found = resolveMentionable(link.mention);
-    return found?.category === 'skill' ? found : null;
+    return found?.category === 'skill' || found?.type === 'tool' ? found : null;
   }
   if (!textforms) return null;
   return (

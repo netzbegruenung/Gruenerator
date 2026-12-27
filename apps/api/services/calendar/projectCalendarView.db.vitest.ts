@@ -93,6 +93,12 @@ async function poll(
   if (group) await shareContent('schedule_polls', row.id, group);
 }
 
+const unlockMeetings = (person: string) =>
+  query(
+    `INSERT INTO early_access_requests (user_id, feature, granted_at) VALUES ($1, 'meetings', NOW())`,
+    [person]
+  );
+
 type Card = { id: string; title: string; due?: string; status?: string; archived?: boolean };
 
 /** A board shared into `group`, holding `cards`. */
@@ -183,6 +189,8 @@ describe.skipIf(!url)('project calendar', () => {
     await query('DELETE FROM yjs_document_updates');
     await query('DELETE FROM collaborative_documents');
     await query('DELETE FROM group_memberships');
+    await query('DELETE FROM early_access_requests');
+    for (const person of [OWNER, FRIEND]) await unlockMeetings(person);
     await join(OWNER);
     await join(FRIEND);
     await join(OWNER, OTHER);
@@ -232,6 +240,10 @@ describe.skipIf(!url)('project calendar', () => {
     });
     expect(await view(FRIEND)).toEqual(own);
     expect(readConnectedCalendars).not.toHaveBeenCalled();
+
+    // With the calendar alone the recordings stay out.
+    await query('DELETE FROM early_access_requests WHERE user_id = $1', [FRIEND]);
+    expect((await view(FRIEND))?.entries.map(({ source }) => source)).toEqual(['poll']);
   });
 
   it('shows nothing of another project', async () => {

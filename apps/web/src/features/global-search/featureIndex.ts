@@ -14,7 +14,7 @@ import {
 import { foldUmlauts } from '@gruenerator/shared/utils';
 
 import { getDirectMenuItems, getFooterLinks } from '../../components/layout/Header/menuData';
-import { isAdminOnlyPath } from '../../config/adminToolsGate';
+import { type GatedToolId, gatedToolOf } from '../../config/adminToolsGate';
 import { CURRENT_INSTANCE } from '../../config/instance';
 import FAVOURITE_ITEMS from '../../config/sidebarFavouritesConfig';
 import { isSitesPath } from '../../config/sitesGate';
@@ -54,8 +54,8 @@ export interface BuildFeatureIndexArgs {
   userAgents: Agent[];
   /** Vom Admin ausgeblendete System-Agenten. Weglassen = nichts ausgeblendet. */
   hiddenAgentIdentifiers?: readonly string[];
-  /** Tools in `adminToolsGate` are instance-admin only for now; omitted = hidden. */
-  canSeeAdminTools?: boolean;
+  /** The tools of `adminToolsGate` this person may use; omitted = none. */
+  allowedTools?: ReadonlySet<GatedToolId>;
   canSeeSites?: boolean;
 }
 
@@ -73,14 +73,15 @@ export function buildFeatureIndex({
   locale,
   userAgents,
   hiddenAgentIdentifiers = [],
-  canSeeAdminTools = false,
+  allowedTools,
   canSeeSites = false,
 }: BuildFeatureIndexArgs): FeatureHit[] {
   const hits: FeatureHit[] = [];
   const seen = new Set<string>();
 
   const push = (source: FeatureSource) => {
-    if (!canSeeAdminTools && isAdminOnlyPath(source.path)) return;
+    const gatedTool = gatedToolOf(source.path);
+    if (gatedTool && !allowedTools?.has(gatedTool)) return;
     if (!canSeeSites && isSitesPath(source.path)) return;
     if (!servesPath(source.path)) return;
     const key = `${source.id}:${source.path}`;

@@ -144,6 +144,7 @@ const EVENT = {
   description: null,
   place: { kind: 'own', calendarId: null },
   canEdit: true,
+  reminder: null,
   allDay: true,
   firstDay: '2027-01-12',
   lastDay: '2027-01-12',
@@ -157,7 +158,7 @@ function register(read: boolean, share = true) {
       registerTool: (name: string, config: Config, run: Handler) =>
         tools.set(name, { config, run }),
     } as unknown as McpServer,
-    { userId: 'u1', userLocale: 'de-DE', read, write: true, share }
+    { userId: 'u1', userLocale: 'de-DE', calendar: true, meetings: true, read, write: true, share }
   );
 }
 

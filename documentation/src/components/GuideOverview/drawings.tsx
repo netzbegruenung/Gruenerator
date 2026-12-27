@@ -211,6 +211,33 @@ export function VideoGrudel(): ReactNode {
   );
 }
 
+export function VideoKalender(): ReactNode {
+  return (
+    <Drawing viewBox="0 0 320 180">
+      <rect x="66" y="30" width="188" height="122" rx="10" fill="var(--bild-flaeche, #ffffff)" />
+      <rect x="78" y="40" width="28" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+      <rect x="112" y="40" width="28" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+      <rect x="146" y="40" width="28" height="6" rx="3.0" fill="var(--bild-mittel, #a9c3b7)" />
+      <rect x="180" y="40" width="28" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+      <rect x="214" y="40" width="28" height="6" rx="3.0" fill="var(--bild-linie, #dde4e1)" />
+      <rect x="76" y="54" width="32" height="90" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="110" y="54" width="32" height="90" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="144" y="54" width="32" height="90" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="178" y="54" width="32" height="90" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="212" y="54" width="32" height="90" rx="5" fill="var(--bild-spalte, #eef3f0)" />
+      <rect x="79" y="66" width="26" height="22" rx="4" fill="var(--bild-hell, #d5e1dc)" />
+      <rect x="113" y="100" width="26" height="30" rx="4" fill="var(--bild-hell, #d5e1dc)" />
+      <rect x="147" y="62" width="26" height="18" rx="4" fill="var(--bild-hell, #d5e1dc)" />
+      <rect x="215" y="112" width="26" height="22" rx="4" fill="var(--bild-hell, #d5e1dc)" />
+      <g transform="rotate(-5 188 98)">
+        <rect x="166" y="82" width="44" height="32" rx="6" fill="var(--bild-mittel, #a9c3b7)" />
+        <rect x="173" y="91" width="28" height="5" rx="2.5" fill="var(--bild-flaeche, #ffffff)" />
+        <rect x="173" y="101" width="18" height="5" rx="2.5" fill="var(--bild-flaeche, #ffffff)" />
+      </g>
+    </Drawing>
+  );
+}
+
 export function VideoMeetings(): ReactNode {
   return (
     <Drawing viewBox="0 0 320 180">

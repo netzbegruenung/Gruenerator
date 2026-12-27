@@ -17,6 +17,7 @@ import {
   videoAiOverlaySchema,
   type VideoAiEdl,
   type VideoAiOp,
+  type VideoAiScene,
   type VideoAiSegment,
 } from '@gruenerator/contracts';
 
@@ -41,6 +42,7 @@ export interface OpsContext {
 const MAX_CAPTION_FIXES = 200;
 /** `applyVideoAiOpsBodySchema.summary`. */
 const MAX_SUMMARY_CHARS = 80;
+const NEW_SCENE_NAME = 'Neue Szene';
 
 /** What an op did, as a version label says it. */
 function opLabel(op: VideoAiOp): string {
@@ -126,6 +128,50 @@ export function overlayAt(
   return index < edl.overlays.length ? index : -1;
 }
 
+/**
+ * A whole clip put in by the person is a part of its own, not more sentences of
+ * the scene it would be spoken in. Unless one of the scenes is that clip already.
+ */
+function withOwnScene(
+  scenes: readonly VideoAiScene[],
+  unitId: string,
+  live: ReadonlyMap<string, VideoAiSegment>,
+  hook: string | null,
+  ctx: OpsContext
+): VideoAiScene[] {
+  const clipOf = (id: string) => ctx.units.get(id)?.clipId;
+  const clipId = clipOf(unitId);
+  const inClip = (id: string) => clipOf(id) === clipId;
+  // In the cut, or left out of it with a reason: it has its place already.
+  const placed = [...live.keys(), ...Object.keys(ctx.omitted)].some(inClip);
+  if (clipId === undefined || placed || scenes.some((s) => s.unitIds.every(inClip))) {
+    return [...scenes];
+  }
+  const others = scenes
+    .map((s) => ({ ...s, unitIds: s.unitIds.filter((id) => !inClip(id)) }))
+    .filter((s) => s.unitIds.length > 0);
+  const listed = placeSpoken(others, unitId, hook);
+  const near = listed.findIndex((s) => s.unitIds.includes(unitId));
+  const at = listed[near].unitIds[0] === unitId ? near : near + 1;
+  const free = (taken: readonly string[], make: (n: number) => string): string => {
+    let n = 1;
+    while (taken.includes(make(n))) n++;
+    return make(n);
+  };
+  const own: VideoAiScene = {
+    id: free(
+      scenes.map((s) => s.id),
+      (n) => `s${n}`
+    ),
+    name: free(
+      scenes.map((s) => s.name),
+      (n) => (n === 1 ? NEW_SCENE_NAME : `${NEW_SCENE_NAME} ${n}`)
+    ),
+    unitIds: [...ctx.units.keys()].filter(inClip),
+  };
+  return [...others.slice(0, at), own, ...others.slice(at)];
+}
+
 export function applyOps(
   stored: VideoAiEdl,
   ops: readonly VideoAiOp[],
@@ -140,6 +186,10 @@ export function applyOps(
   const missing = (unitId: string) =>
     ({ ok: false, error: `${unitId} ist nicht im Schnitt.` }) as const;
 
+  for (const op of ops) {
+    if (op.kind === 'restore_unit' && op.ownScene)
+      scenes = withOwnScene(scenes, op.unitId, live, hook, ctx);
+  }
   for (const op of ops) {
     if (op.kind === 'remove_segment') {
       if (!live.delete(op.unitId)) return missing(op.unitId);
@@ -274,8 +324,10 @@ export function applyOps(
     return segments[segments.length - 1].unitId;
   };
   // The opening title belongs to the opening, not to its sentence: when
-  // set_hook or a move puts another unit first, it moves to the new first one.
-  const openingChanged = reordered && segments[0].unitId !== originalOrder[0];
+  // set_hook, a move or a sentence added in front puts another unit first, it
+  // moves to the new first one. When its sentence goes, `surviving` decides.
+  const opening = swapped.get(originalOrder[0]) ?? originalOrder[0];
+  const openingChanged = segments[0].unitId !== opening && (reordered || find(opening) >= 0);
   const follow = (o: VideoAiEdl['overlays'][number], unitId: string): string =>
     openingChanged && o.kind === 'titel' && o.preset === 'hook' && unitId === originalOrder[0]
       ? segments[0].unitId

@@ -20,16 +20,14 @@ import {
 
 import { SkeletonRows } from '../../../../components/common';
 import { CalendarList } from '../../../../components/meetings/CalendarList';
-import {
-  PROJECT_NOT_FOUND,
-  useHasProjectCalendar,
-} from '../../../../components/meetings/useCalendar';
+import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { MembersArea } from '../../../../components/projekte/areas/MembersArea';
 import { AustauschFeed } from '../../../../components/projekte/AustauschFeed';
 import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
 import { notebookItems } from '../../../../components/projekte/knowledgeMenu';
+import { LinkedProject, ProjectUnavailable } from '../../../../components/projekte/LinkedProject';
 import {
   isProjectArea,
   PROJECT_AREA_TITLES,
@@ -52,7 +50,6 @@ import { RecipeSettings } from '../../../../components/projekte/settings/RecipeS
 import { canShareInviteLink } from '../../../../components/projekte/settingsRules';
 import { shareProjectInvite } from '../../../../components/projekte/shareInvite';
 import { useBearerToken } from '../../../../hooks/useGroupContent';
-import { useLinkedProjectId } from '../../../../hooks/useLinkedProjectId';
 import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
 import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
@@ -68,41 +65,14 @@ export default function ProjektBereichScreen() {
   if (!isProjectArea(bereich)) {
     return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
   }
-  return <LinkedArea link={id} area={bereich} />;
-}
-
-/** A link can name the project by its slug; everything below takes the id. */
-function LinkedArea({ link, area }: { link: string; area: ProjectArea }) {
-  const project = useLinkedProjectId(link);
-  if (project.id) return <AreaScreen id={project.id} area={area} />;
   return (
-    <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
-      {project.isMissing || project.isError ? (
-        <ProjectUnavailable onRetry={project.isError ? project.retry : null} />
-      ) : (
-        <SkeletonRows count={4} leading={44} />
-      )}
-    </ProjectScreen>
-  );
-}
-
-/** No project to show: with `onRetry` it failed to load, without there is none to be had. */
-function ProjectUnavailable({ onRetry }: { onRetry: (() => void) | null }) {
-  const surface = useProjectSurface();
-  return (
-    <KeyboardAwareScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
+    <LinkedProject
+      link={id}
+      title={PROJECT_AREA_TITLES[bereich]}
+      skeleton={<SkeletonRows count={4} leading={44} />}
     >
-      <Text style={[styles.text, { color: surface.text }]}>
-        {onRetry ? 'Das Projekt konnte nicht geladen werden.' : PROJECT_NOT_FOUND}
-      </Text>
-      {onRetry ? (
-        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.summarize}>
-          <Text style={[styles.text, styles.bold, { color: surface.icon }]}>Erneut versuchen</Text>
-        </Pressable>
-      ) : null}
-    </KeyboardAwareScrollView>
+      {(projectId) => <AreaScreen id={projectId} area={bereich} />}
+    </LinkedProject>
   );
 }
 

@@ -14,14 +14,14 @@ export const WORKPLACE_MANIFEST_QUERY_KEY = ['workplace', 'manifest'] as const;
  * waits on it and never stays empty.
  */
 export function useWorkplaceManifest(audience: WorkplaceAudience): WorkplaceManifest {
-  const { instance, isAdmin, hasSites } = audience;
+  const { instance, isAdmin, hasSites, hasKiSchnitt = isAdmin } = audience;
   const fallback = useMemo(
-    () => buildWorkplaceManifest({ instance, isAdmin, hasSites }),
-    [instance, isAdmin, hasSites]
+    () => buildWorkplaceManifest({ instance, isAdmin, hasSites, hasKiSchnitt }),
+    [instance, isAdmin, hasSites, hasKiSchnitt]
   );
   const query = useQuery({
     // The server answers per person; a change of rights is a new answer.
-    queryKey: [...WORKPLACE_MANIFEST_QUERY_KEY, isAdmin, hasSites],
+    queryKey: [...WORKPLACE_MANIFEST_QUERY_KEY, isAdmin, hasSites, hasKiSchnitt],
     queryFn: async () => {
       const res = await getContractsClient().workplace.getManifest();
       if (res.status !== 200) throw new Error(`workplace manifest: HTTP ${res.status}`);

@@ -150,6 +150,9 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
         if (data.type === 'support_reply' || data.type === 'support_message') {
           void queryClient.invalidateQueries({ queryKey: ['support'] });
         }
+        if (data.type === 'early_access_granted') {
+          void queryClient.invalidateQueries({ queryKey: ['early-access'] });
+        }
         onNotificationRef.current?.(data);
       } catch {
         // ignore parse errors

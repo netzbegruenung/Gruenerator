@@ -5,7 +5,7 @@ import {
 } from '@gruenerator/contracts';
 import { WidgetNote } from '@gruenerator/ui';
 import { type Ref } from 'react';
-import { PiPlus, PiUsersThree } from 'react-icons/pi';
+import { PiFolder, PiPlus } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { type MenuAction } from '../../../components/common/ActionMenu';
@@ -101,7 +101,7 @@ export function calendarGroups({
           {
             id,
             name: feed.project ?? '',
-            Icon: PiUsersThree,
+            Icon: PiFolder,
             color,
             isUnreadable: false,
             isOptIn: true,
@@ -112,7 +112,11 @@ export function calendarGroups({
   return [
     {
       label: 'Meine Kalender',
-      calendars: [...ofKinds(own), ...ownCalendars],
+      calendars: [
+        ...ofKinds(['event']),
+        ...ownCalendars,
+        ...ofKinds(own.filter((kind) => kind !== 'event')),
+      ],
       note: (
         <button
           ref={createButton}

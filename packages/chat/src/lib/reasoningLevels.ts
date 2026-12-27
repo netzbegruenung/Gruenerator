@@ -12,7 +12,7 @@ import {
  * Die Drahtwerte sind F0 (`reasoningPreferenceSchema`), die Beschriftung nicht:
  * „Kurz“ statt „Schnell“, damit es nicht mit dem Modell „Speed“ verwechselt wird.
  */
-const REASONING_LEVELS = [
+export const REASONING_LEVELS = [
   { value: 'off', label: 'Kurz', description: 'Antwortet möglichst direkt', recommended: false },
   {
     value: 'auto',

@@ -17,8 +17,8 @@ import { env } from '../../../config/env.js';
 import { createLogger } from '../../../utils/logger.js';
 import { decryptCredential, encryptCredential } from '../../../utils/validation/encryption.js';
 import { berlinDay, shiftDay } from '../../briefing/time.js';
+import { hasEarlyAccess } from '../../earlyAccess/earlyAccess.js';
 import { resolveGroupId } from '../../groups/resolveGroupId.js';
-import { profileMayUseMeetings } from '../../meetings/adminOnlyGate.js';
 import { loadCalendarView } from '../calendarView.js';
 import { isActiveMember } from '../events/eventAccess.js';
 import { readEventDetails } from '../events/eventRepository.js';
@@ -154,6 +154,6 @@ export async function readFeed(
   now = new Date()
 ): Promise<{ ics: string } | typeof NOT_FOUND | typeof INCOMPLETE> {
   const feed = await findFeedByHash(hashToken(token));
-  if (!feed || !profileMayUseMeetings({ is_admin: feed.is_admin ?? false })) return NOT_FOUND;
+  if (!feed || !(await hasEarlyAccess(feed.user_id, 'kalender'))) return NOT_FOUND;
   return render(feed.user_id, feed.group_id, feed.sources, now);
 }

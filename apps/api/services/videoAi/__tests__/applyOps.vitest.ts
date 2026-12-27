@@ -501,3 +501,43 @@ describe('summarizeOps', () => {
     expect(many.startsWith('Satz entfernt, Satz zurückgeholt')).toBe(true);
   });
 });
+
+describe('the opening title when a sentence comes in front', () => {
+  const titled = (atUnit: string): VideoAiEdl => ({
+    ...plain(['c1.s5', 'c1.s6']),
+    overlays: [{ kind: 'titel', preset: 'hook', text: 'Radweg', atUnit, durationSeconds: 3 }],
+  });
+  const titleOf = (edl: VideoAiEdl, ops: Parameters<typeof applyOps>[1]) => {
+    const r = applyOps(edl, ops, ctx);
+    if (!r.ok) throw new Error(r.error);
+    const [o] = r.edl.overlays;
+    return 'atUnit' in o ? o.atUnit : null;
+  };
+
+  it('moves to the new first sentence, also with its text changed in the same round', () => {
+    const add = { kind: 'restore_unit', unitId: 'c1.s1' } as const;
+    expect(titleOf(titled('c1.s5'), [add])).toBe('c1.s1');
+    expect(
+      titleOf(titled('c1.s5'), [
+        add,
+        { kind: 'update_overlay', index: 0, overlay: { text: 'Neu' } },
+      ])
+    ).toBe('c1.s1');
+  });
+
+  it('stays where the person put it', () => {
+    const add = { kind: 'restore_unit', unitId: 'c1.s1' } as const;
+    expect(titleOf(titled('c1.s6'), [add])).toBe('c1.s6');
+    expect(
+      titleOf(titled('c1.s5'), [
+        add,
+        { kind: 'update_overlay', index: 0, overlay: { atUnit: 'c1.s6' } },
+      ])
+    ).toBe('c1.s6');
+  });
+
+  it('stays with a sentence added behind it, and goes on when its own is removed', () => {
+    expect(titleOf(titled('c1.s5'), [{ kind: 'restore_unit', unitId: 'c1.s7' }])).toBe('c1.s5');
+    expect(titleOf(titled('c1.s5'), [{ kind: 'remove_segment', unitId: 'c1.s5' }])).toBe('c1.s6');
+  });
+});

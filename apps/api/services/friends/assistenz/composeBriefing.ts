@@ -322,8 +322,9 @@ export function composeBriefing(
   }
   if (unreadable.includes('kalender')) {
     eventBlock.push(
-      ...(events.length > 0
-        ? ['', 'Nicht alle deine Kalender konnte ich heute lesen.']
+      // `events !== null`: etwas war lesbar, auch wenn darin nichts ansteht.
+      ...(inputs.events !== null
+        ? [...(events.length > 0 ? [''] : []), 'Nicht alle deine Kalender konnte ich heute lesen.']
         : ['Deinen Kalender konnte ich heute nicht lesen.'])
     );
   }

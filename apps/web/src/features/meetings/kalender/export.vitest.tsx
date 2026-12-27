@@ -17,7 +17,15 @@ import { downloadBlob } from '../../../utils/downloadFile';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { calendarGet, projectApi, projectsAre, projectView, ownCalendarsAre } from './testProjects';
+import {
+  calendarGet,
+  projectApi,
+  projectsAre,
+  projectView,
+  ownCalendarsAre,
+  signInAsAdmin,
+  signInWithCalendarOnly,
+} from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -27,7 +35,7 @@ vi.mock('../../../utils/downloadFile', () => ({ downloadBlob: vi.fn(async () => 
 const API = 'http://localhost/api/calendar';
 const QUERY = '?ansicht=liste&datum=2027-01-12';
 const LINK = 'https://gruenerator.example/api/calendar/feed/token.ics';
-const MENU = 'Kalender teilen und exportieren';
+const MENU = 'Weitere Kalenderfunktionen';
 const NOTES = 'Notizen und Orte der Termine gehen mit.';
 
 const view: CalendarView = { entries: [], unavailable: [], connected: [], subscriptions: [] };
@@ -86,10 +94,11 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   vi.mocked(downloadBlob).mockClear();
   server.use(
     projectsAre(),
@@ -116,6 +125,16 @@ describe('a calendar as a file', () => {
   };
   const ics = () =>
     new HttpResponse('BEGIN:VCALENDAR', { headers: { 'Content-Type': 'text/calendar' } });
+
+  it('offers no recordings with the calendar alone', async () => {
+    server.use(signInWithCalendarOnly());
+    const { user } = await mount();
+    const dialog = await openFile(user);
+    expect(box(dialog, 'Termine')).toBeChecked();
+    expect(within(dialog).queryByRole('checkbox', { name: 'Aufnahmen' })).toBeNull();
+    // Nor does the sidebar behind the dialog list them.
+    expect(screen.queryByText('Aufnahmen')).toBeNull();
+  });
 
   it('holds the chosen kinds, recordings only when asked for', async () => {
     const asked = file(ics);

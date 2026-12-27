@@ -39,6 +39,9 @@ vi.mock('../../../services/calendar/events/eventRepository.js', () => ({
 vi.mock('../../../services/calendar/ics/subscriptions.js', () => ({
   loadSubscriptions: own.loadSubscriptions,
 }));
+vi.mock('../../../services/schedulePolls/pollRepository.js', () => ({
+  listDecidedPolls: async () => [],
+}));
 vi.mock('./meetingTools.js', () => ({ meetingToolsEntitled: own.meetingToolsEntitled }));
 
 const logged = vi.hoisted(() => [] as unknown[][]);
@@ -387,7 +390,7 @@ describe('matching the calendar', () => {
   });
 
   describe('with the own appointments', () => {
-    const state = { agentConfig: { userId: 'u1' }, meetingsEntitled: true, messages: [] };
+    const state = { agentConfig: { userId: 'u1' }, calendarEntitled: true, messages: [] };
     // 18:00–19:00 in Berlin on the day of the first two dates.
     const appointment = (over: object = {}) => ({
       id: 'event:e1',

@@ -9,6 +9,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { axe, renderWithProviders, screen } from '../../test-utils';
 import LoginPage from '../auth/pages/LoginPage';
 import RegistrationPage from '../auth/pages/RegistrationPage';
+import { useEarlyAccess } from '../next/useEarlyAccess';
 
 import GreendeskNotebooksPage from './GreendeskNotebooksPage';
 import GreendeskStartPage from './GreendeskStartPage';
@@ -67,6 +68,14 @@ it('offers no way into Sites, not even to an instance admin', () => {
   useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
   renderWithProviders(<Probe />);
   expect(screen.getByText('no Sites')).toBeInTheDocument();
+  useAuthStore.setState({ user: null });
+});
+
+it('never asks for early access, which only the Grünerator has', () => {
+  const Probe = () => <p>{useEarlyAccess().fetchStatus}</p>;
+  useAuthStore.setState({ user: { id: 'u' } as never });
+  renderWithProviders(<Probe />);
+  expect(screen.getByText('idle')).toBeInTheDocument();
   useAuthStore.setState({ user: null });
 });
 

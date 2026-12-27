@@ -53,6 +53,7 @@ import {
   type StoredVideoAiVersion,
 } from './projectTypes.js';
 import { ensureScenes } from './scenes.js';
+import { findSpeakers } from './speakers.js';
 import { findThemes, MIN_THEME_WORDS, type ThemesInput } from './themes/findThemes.js';
 import { reelScope } from './themes/reelScope.js';
 import { ACTIVE_LIST, failReel } from './uploadPrice.js';
@@ -107,6 +108,7 @@ export interface VideoAiWorkerDeps {
     job: AnalyzeJob,
     inputs: readonly StoredVideoAiInput[]
   ) => Promise<StoredAssetAnalysis[]>;
+  findSpeakers: typeof findSpeakers;
   decideCut: (input: CutInput) => Promise<CutDecision>;
   decideDesign: (input: DesignInput) => Promise<DesignDecision>;
   findHighlights: (input: Parameters<typeof findHighlights>[0]) => Promise<HighlightCandidate[]>;
@@ -293,6 +295,31 @@ export async function completeAnalysis(
   return analysis;
 }
 
+/**
+ * Numbers the people as soon as two clips speak, and again when one was added:
+ * the numbers only mean something next to each other. Without an answer the
+ * cut goes on, and similar sentences count as attempts as before.
+ */
+async function withSpeakers(
+  analysis: StoredVideoAiAnalysis,
+  deps: VideoAiWorkerDeps
+): Promise<StoredVideoAiAnalysis> {
+  const speaking = analysis.clips.filter((c) => c.role === 'footage' && c.words.length > 0);
+  if (speaking.length < 2 || speaking.every((c) => c.speaker !== undefined)) return analysis;
+  try {
+    const speakers = await deps.findSpeakers(speaking);
+    return {
+      ...analysis,
+      clips: analysis.clips.map((c) =>
+        speakers.has(c.clipId) ? { ...c, speaker: speakers.get(c.clipId) ?? null } : c
+      ),
+    };
+  } catch (error) {
+    log.warn(`Speakers not told apart: ${(error as Error).message}`);
+    return analysis;
+  }
+}
+
 /** The model's proposals, checked; the speech-density fallback when the model fails. */
 export async function decideHighlights(
   row: ClaimedProject,
@@ -433,7 +460,7 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
   // An answered question goes straight on to the cut.
   if (!row.themes?.chosen) await guarded(deps, SET_STATUS_SQL, [row.id, 'analyzing']);
   const raw = await completeAnalysis(row, deps);
-  const analysis = withAutoRoles(raw);
+  const analysis = await withSpeakers(withAutoRoles(raw), deps);
   if (analysis !== raw) await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   const footageWords = analysis.clips
     .filter((c) => c.role === 'footage')
@@ -595,6 +622,7 @@ export function defaultDeps(): VideoAiWorkerDeps {
     db: { query: <T>(sql: string, params?: unknown[]) => db.query<T>(sql, params) },
     analyzeClip: analyzeOneClip,
     analyzeAssets,
+    findSpeakers,
     decideCut: (input) => decideCut(input),
     decideDesign: (input) => decideDesign(input),
     findHighlights: (input) => findHighlights(input),

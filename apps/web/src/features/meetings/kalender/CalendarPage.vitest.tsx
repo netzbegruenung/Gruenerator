@@ -6,12 +6,13 @@ import { HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { calendarGet, projectsAre, ownCalendarsAre } from './testProjects';
+import { calendarGet, projectsAre, ownCalendarsAre, signInAsAdmin } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -102,10 +103,12 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  useAuthStore.setState({ locale: 'de-DE' });
+  window.innerWidth = 1280;
   server.use(projectsAre());
 });
 
@@ -161,6 +164,15 @@ describe('CalendarPage', () => {
     expect(location()).toBe('/meetings/kalender');
   });
 
+  it('leads to a new Grudel', async () => {
+    respond(view());
+    const { user } = await mount();
+
+    await user.click(screen.getByRole('button', { name: 'Neu' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Grudel' }));
+    expect(location()).toBe('/meetings/termine/neu');
+  });
+
   it('opens a dialog for an external entry', async () => {
     respond(view());
     const { user } = await mount();
@@ -171,6 +183,31 @@ describe('CalendarPage', () => {
     expect(within(dialog).getByText('Google Kalender')).toBeVisible();
     expect(within(dialog).getByText(/14\. Januar 2027.*09:00.*10:30/)).toBeVisible();
     expect(location()).toContain('/meetings/kalender/mein');
+  });
+
+  it('says Jänner in Austria, in the calendar, the mini month and a dialog', async () => {
+    useAuthStore.setState({ locale: 'de-AT' });
+    respond(view());
+    const { user } = await mount();
+
+    expect(await screen.findByText(/11\.–17\. Jänner 2027/)).toBeVisible();
+    expect(screen.getByRole('grid', { name: /Jänner 2027/ })).toBeVisible();
+    await user.click(screen.getByText('Fraktion'));
+    const dialog = await screen.findByRole('dialog', { name: 'Fraktion' });
+    expect(within(dialog).getByText(/14\. Jänner 2027.*09:00/)).toBeVisible();
+    expect(screen.queryByText(/Januar/)).not.toBeInTheDocument();
+  });
+
+  it('lists the appointments first, then the own calendars, then the other kinds', async () => {
+    server.use(ownCalendarsAre({ id: 'c1', name: 'Vorstand', color: 'purple' }));
+    respond(view());
+    await mount();
+
+    await screen.findByRole('checkbox', { name: 'Vorstand' });
+    const sidebar = within(screen.getByRole('complementary', { name: 'Kalenderauswahl' }));
+    expect(
+      sidebar.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)
+    ).toEqual(['Termine', 'Vorstand', 'Aufnahmen', 'Grudels', 'Aufgaben', 'Google']);
   });
 
   it('does not claim an empty list while a calendar is missing', async () => {
@@ -428,12 +465,17 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('button', { name: 'Kalenderauswahl' })).not.toBeInTheDocument();
   });
 
-  it('puts the selection above the calendar on a phone, without the mini month', async () => {
-    window.innerWidth = 375;
+  it.each([
+    ['a phone', 375],
+    ['an upright tablet', 820],
+  ])('keeps the selection behind a button on %s, without the mini month', async (_, width) => {
+    window.innerWidth = width;
     respond(view({ connected: [], entries: [] }));
-    await mount();
+    const { user } = await mount();
 
-    const selection = screen.getByRole('group', { name: 'Kalenderauswahl' });
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kalender auswählen' }));
+    const selection = await screen.findByRole('dialog', { name: 'Kalenderauswahl' });
     expect(within(selection).getByRole('checkbox', { name: 'Aufgaben' })).toBeChecked();
     expect(
       await within(selection).findByRole('link', { name: /Verbinde deinen Kalender/ })
@@ -531,21 +573,16 @@ describe('CalendarPage', () => {
   });
 
   it.each([
-    [1024, 'woche'],
-    [375, 'liste'],
-  ])('starts at %i px with the view „%s“', async (width, ansicht) => {
+    [1280, 'woche', ['Tag', 'Woche', 'Monat', 'Jahr', 'Liste']],
+    [1024, 'woche', ['Tag', 'Woche', 'Monat', 'Liste']],
+    [375, 'monat', ['Monat', '3 Tage', 'Liste']],
+  ])('starts at %i px with the view „%s“', async (width, ansicht, tabs) => {
     window.innerWidth = width;
     respond(view({ entries: [] }));
     await mount('/meetings/kalender/mein');
 
     await waitFor(() => expect(location()).toContain(`ansicht=${ansicht}&datum=`));
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Tag',
-      'Woche',
-      'Monat',
-      'Jahr',
-      'Liste',
-    ]);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(tabs);
   });
 
   it('has no accessibility violations', async () => {

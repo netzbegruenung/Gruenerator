@@ -64,6 +64,7 @@ function buildFor(
   {
     sitesEntitled = false,
     schedulePollsEntitled = false,
+    calendarEntitled = false,
     meetingsEntitled = false,
     siteCreate = false,
   } = {}
@@ -79,6 +80,7 @@ function buildFor(
     // Die `chatbot_*`-Werkzeuge der Gruppe kommen mit der Chatbot-Freischaltung dazu.
     chatbotsEntitled: sitesEntitled,
     schedulePollsEntitled,
+    calendarEntitled,
     meetingsEntitled,
     // `site_skizze` gibt es nur im Website-Creator.
     siteCreate,
@@ -114,6 +116,7 @@ describe('Werkzeugkatalog — Budget je Aufruf', () => {
     const tools = buildFor(RECHERCHE_TURN, {
       sitesEntitled: true,
       schedulePollsEntitled: true,
+      calendarEntitled: true,
       meetingsEntitled: true,
       siteCreate: true,
     });
@@ -167,6 +170,7 @@ describe('Werkzeugkatalog — Budget je Aufruf', () => {
     const tools = buildFor(RECHERCHE_TURN, {
       sitesEntitled: true,
       schedulePollsEntitled: true,
+      calendarEntitled: true,
       meetingsEntitled: true,
     });
     const loaders = createToolScope({

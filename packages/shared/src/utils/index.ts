@@ -235,6 +235,7 @@ export {
   formatMeetingDuration,
   MEETING_CONSENT,
   meetingPath,
+  projectCalendarPath,
 } from './meetings.js';
 
 // The calendar as a list: what is still to come, by day (web widget, mobile)
