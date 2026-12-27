@@ -1,7 +1,7 @@
 import { type CalendarEntry, CALENDAR_MAX_DAYS } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { coversDay, mergeEntries, monthWeeks, shiftMonth, spanEnd } from './calendarMonth';
+import { coversDay, mergeEntries, monthWeeks, shiftMonth, spanEnd } from './monthDays';
 
 const entry = (over: Partial<CalendarEntry>): CalendarEntry => ({
   id: 'event:1',
