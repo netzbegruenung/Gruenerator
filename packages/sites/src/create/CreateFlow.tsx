@@ -193,10 +193,13 @@ export function CreateFlow({
   const contactEmail = user?.email ?? '';
   // Only projects the person administers can own a site (the server checks it again). With the
   // personal quota used up, the site goes to the first of them.
-  const adminProjects = (useSiteProjects().data ?? []).filter((g) => g.isAdmin);
+  const projects = useSiteProjects().data;
+  const adminProjects = (projects ?? []).filter((g) => g.isAdmin);
   const { sites, limit } = useSiteList();
   const personalFull =
     (sites ?? []).filter((site) => site.group === null && site.is_creator).length >= limit;
+  // Said before the input is sent: the server would refuse only after the whole generation.
+  const limitReached = personalFull && projects !== undefined && adminProjects.length === 0;
   const groupId = personalFull ? (adminProjects[0]?.id ?? '') : '';
 
   const openEditor = () => {
@@ -331,7 +334,7 @@ export function CreateFlow({
 
   const busy = running !== null && failure === null && created === null;
   const description = text.trim();
-  const canSubmit = !busy && !isUploading && (description !== '' || file !== null);
+  const canSubmit = !limitReached && !busy && !isUploading && (description !== '' || file !== null);
   const submit = () => {
     if (canSubmit) void run({ description, file, photo });
   };
@@ -483,6 +486,12 @@ export function CreateFlow({
               </Collapse>
               <Collapse open={phase === 'empty'}>
                 <div ref={prompt} className="flex flex-col gap-3">
+                  {limitReached && (
+                    <p role="status" className="m-0 text-sm text-foreground">
+                      Du hast die Höchstzahl an Websites erreicht. Lösche eine, um eine neue
+                      anzulegen.
+                    </p>
+                  )}
                   <AIPromptInput
                     rows={6}
                     className="max-w-none"
@@ -492,7 +501,7 @@ export function CreateFlow({
                     onSubmit={submit}
                     canSubmit={canSubmit}
                     isLoading={busy}
-                    disabled={phase !== 'empty'}
+                    disabled={phase !== 'empty' || limitReached}
                     placeholder="Ich bin … und kandidiere in … Mir geht es vor allem um …"
                     useDictation={useVoxtralDictation}
                     toolbar={

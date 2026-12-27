@@ -10,6 +10,7 @@ import { ffmpegPool } from '../../subtitler/ffmpegPool.js';
 import { spawnFfmpeg } from '../../subtitler/ffmpegWrapper.js';
 import { type FaceTrack } from '../faces/observeFaces.js';
 import { FFMPEG_LIMITS_MS, settleWithin } from '../ffmpegAnalysis.js';
+import { clipUnits } from '../projectTypes.js';
 
 import type { ProjectRow } from '../projectRepository.js';
 
@@ -146,4 +147,25 @@ export function highlightFocusX(
  */
 export function resolvePreviewToken(row: HighlightSourceRow, highlightId: string): string | null {
   return locateHighlight(row, highlightId)?.clip.proxyShareToken ?? null;
+}
+
+/**
+ * The still of a sentence (`c1.s3`) or of a whole clip (`c1`), for the scene
+ * cards and the clip list. Null = nothing to show.
+ */
+export function resolveMaterialStill(
+  analysis: ProjectRow['analysis'],
+  ref: string,
+  mediaFilePath: (relative: string) => string | null = (rel) =>
+    getSharedMediaService().getMediaFilePath(rel)
+): { path: string; seconds: number; centerX: number | null } | null {
+  const clip = analysis?.clips.find((c) => c.clipId === ref.split('.')[0]);
+  if (!clip) return null;
+  const range = ref.includes('.')
+    ? clipUnits(clip).find((u) => u.id === ref)
+    : { start: 0, end: clip.duration };
+  const path = range ? mediaFilePath(`${clip.proxyShareToken}/media.mp4`) : null;
+  if (!range || !path) return null;
+  const seconds = range.start + Math.min(1, (range.end - range.start) / 2);
+  return { path, seconds, centerX: faceCenterAt(clip.faces, seconds) };
 }

@@ -134,6 +134,15 @@ describe('EditPage', () => {
     expect(screen.getByTestId('pfad')).toHaveTextContent('/sites');
   });
 
+  it('leaves through onExit from an unknown address (app WebView)', async () => {
+    setSite({});
+    const onExit = vi.fn();
+    renderAt('bert', onExit);
+    await userEvent.click(screen.getByRole('button', { name: 'Zu deinen Websites' }));
+    expect(onExit).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('pfad')).toHaveTextContent('/sites/bert');
+  });
+
   it('moves to the current address when the site answers under another one', () => {
     setSite({ site: siteRow });
     hoisted.session.current = { state: 'preparing' };

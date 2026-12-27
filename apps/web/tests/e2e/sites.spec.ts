@@ -88,11 +88,8 @@ test.describe('Sites: Zugang und Anlegen', () => {
     const { state } = installSitesApi(page, { unlocked: true });
     await installPublicSite(context, state);
 
-    // A cold dev server compiles the route on first visit: don't wait for `load`,
-    // and give the redirect longer than the default 5 s (flaked in run 45641172573).
-    await page.goto('/sites', { waitUntil: 'domcontentloaded' });
-    // Without a site the overview hands straight over to creating one.
-    await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
+    // A cold dev server compiles the route on first visit: don't wait for `load`.
+    await page.goto('/sites/erstellen', { waitUntil: 'domcontentloaded' });
 
     // The creator shows a sample page once the input is touched, then builds the site block by
     // block from the stubbed generation. Reduced motion shortens each block's dwell.
@@ -196,8 +193,9 @@ test.describe('Sites: Editor-Raum', () => {
           publishFromDraft(state, 'de-DE', siteDraftToSnapshotSource(room.seeded, site.legal)).ok
         ).toBe(true);
 
-        // The overview lists the site and opens its editor.
+        // `/sites` leads to the Workplace, which lists the site and opens its editor.
         await page.goto('/sites');
+        await expect(page).toHaveURL(/\/workplace\?typ=site$/, { timeout: 15_000 });
         await page.getByRole('link', { name: new RegExp(site.site_title) }).click();
         await expect(page).toHaveURL(new RegExp(`/sites/${site.subdomain}$`));
         // The bar carries no status badge; the publish button names the state.

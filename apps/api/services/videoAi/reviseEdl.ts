@@ -5,7 +5,12 @@
  * the same validation as the first cut; a violation goes back as the repair
  * turn. Length is not enforced here — in a correction the person decides.
  */
-import { videoAiOpSchema, type VideoAiEdl, type VideoAiOp } from '@gruenerator/contracts';
+import {
+  VIDEO_AI_PERSON_ONLY_OPS,
+  videoAiOpSchema,
+  type VideoAiEdl,
+  type VideoAiOp,
+} from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import { aiObject } from '../ai/generate.js';
@@ -13,13 +18,14 @@ import { aiObject } from '../ai/generate.js';
 import { applyOps, summarizeOps, type OpsResult } from './applyOps.js';
 import { captionText } from './captionMatch.js';
 import { checkDesign } from './decideDesign.js';
+import { pinOverlayIds, REVISED_REASON } from './history.js';
 import { type PlanContext } from './projectContext.js';
 import { type StoredVideoAiVersion } from './projectTypes.js';
 import { videoAiPrompt } from './prompts.js';
+import { sceneOf } from './scenes.js';
+import { outsideScope } from './sceneScope.js';
 import { outputToSource, type Timeline } from './timeline.js';
 import { validateEdl, type ValidationContext } from './validateEdl.js';
-
-export const REVISED_REASON = 'In der Korrektur entfernt';
 
 export interface ReviseInput {
   current: StoredVideoAiVersion;
@@ -29,6 +35,8 @@ export interface ReviseInput {
   validation: ValidationContext;
   feedback: string;
   times: readonly number[];
+  /** Only this scene may change; null = the whole reel. */
+  sceneId: string | null;
   locale: 'de-DE' | 'de-AT';
 }
 
@@ -37,6 +45,8 @@ export interface Revision {
   omitted: Record<string, string>;
   summary: string;
   reply: string;
+  /** What was applied, overlays by id; empty when nothing changed. */
+  ops: VideoAiOp[];
   /** False when the round found nothing to change; then no version is stored. */
   changed: boolean;
 }
@@ -47,6 +57,15 @@ const answerSchema = z.object({
   antwort: z.string().min(1),
 });
 type Answer = z.infer<typeof answerSchema>;
+
+/**
+ * Word times it does not have, and moves it may not make: a sentence in another
+ * place can change what was meant, so only the person moves.
+ */
+const NOT_FOR_THE_MODEL: ReadonlySet<VideoAiOp['kind']> = new Set([
+  'set_caption_text',
+  ...VIDEO_AI_PERSON_ONLY_OPS,
+]);
 
 /** Loose on purpose: the strict op shapes live in `validate`. */
 const TOOL_SCHEMA = {
@@ -59,10 +78,9 @@ const TOOL_SCHEMA = {
         properties: {
           kind: {
             type: 'string',
-            // The model corrects captions by wording; it has no word times.
             enum: videoAiOpSchema.options
               .map((o) => o.shape.kind.value)
-              .filter((kind) => kind !== 'set_caption_text'),
+              .filter((kind) => !NOT_FOR_THE_MODEL.has(kind)),
           },
           unitId: { type: 'string', description: 'Satz-ID wie c1.s12' },
           withUnitId: { type: 'string', description: 'swap_take: der andere Anlauf' },
@@ -93,6 +111,8 @@ const TOOL_SCHEMA = {
               placement: { type: 'string', enum: ['ecke', 'abspann'] },
             },
           },
+          sceneId: { type: 'string', description: 'set_scene_enabled: Szenen-ID wie s2' },
+          mode: { type: 'string', enum: ['immer', 'ende', 'aus'], description: 'set_logo' },
           enabled: { type: 'boolean' },
           template: { type: 'string' },
           music: {
@@ -118,7 +138,14 @@ export function buildRevisePrompt(input: ReviseInput): string {
     return unit ? captionText(unit, edl.captionFixes ?? []) : '';
   };
   const lines = [`# Aktueller Schnitt (${timeline.duration.toFixed(1)} s)`];
+  const scenes = edl.scenes ?? [];
+  let sceneId: string | null = null;
   edl.segments.forEach((s, i) => {
+    const scene = sceneOf(scenes, s.unitId);
+    if (scene && scene.id !== sceneId) {
+      sceneId = scene.id;
+      lines.push(`## Szene ${scene.id} „${scene.name}“`);
+    }
     const pieces = timeline.pieces.filter((p) => p.segmentIndex === i);
     const from = pieces[0]?.outStart ?? 0;
     const to = pieces.at(-1)?.outEnd ?? from;
@@ -130,7 +157,7 @@ export function buildRevisePrompt(input: ReviseInput): string {
 
   lines.push('', '# Einblendungen');
   if (edl.overlays.length === 0) lines.push('Keine.');
-  edl.overlays.forEach((o, i) => lines.push(`[${i}] ${JSON.stringify(o)}`));
+  edl.overlays.forEach(({ id: _id, ...o }, i) => lines.push(`[${i}] ${JSON.stringify(o)}`));
   lines.push(
     `Untertitel: ${edl.captions.enabled ? (edl.captions.template ?? 'tanne') : 'aus'}`,
     `Musik: ${edl.music ? `${edl.music.assetId} (${edl.music.volume})` : 'keine'}`
@@ -140,7 +167,8 @@ export function buildRevisePrompt(input: ReviseInput): string {
   const omitted = Object.entries(current.omitted);
   if (omitted.length === 0) lines.push('Nichts.');
   for (const [id, reason] of omitted) {
-    lines.push(`${id} „${shown(id)}“ – ${reason}`);
+    const scene = sceneOf(scenes, id);
+    lines.push(`${id}${scene ? ` (Szene ${scene.id})` : ''} „${shown(id)}“ – ${reason}`);
   }
   if (ctx.cutInput.takes.length > 0) {
     lines.push('', '# Anläufe derselben Aussage');
@@ -173,6 +201,16 @@ export function buildRevisePrompt(input: ReviseInput): string {
       );
     }
   }
+  const scope = scenes.find((s) => s.id === input.sceneId);
+  if (scope) {
+    lines.push(
+      '',
+      '# Bereich',
+      `Der Wunsch gilt nur für die Szene ${scope.id} „${scope.name}“. Ändere nichts außerhalb: ` +
+        'nur Sätze dieser Szene und Einblendungen, die an ihnen hängen; kein Hook, keine ' +
+        'Vorlage, kein Logo, keine Musik.'
+    );
+  }
   lines.push('', '# Wunsch', input.feedback);
   return lines.join('\n');
 }
@@ -204,6 +242,8 @@ type Applied = Extract<OpsResult, { ok: true }>;
 
 /** The ops on the current plan, held to the same rules as the first cut. */
 function applyChecked(ops: readonly VideoAiOp[], input: ReviseInput): OpsResult {
+  const forbidden = ops.find((op) => NOT_FOR_THE_MODEL.has(op.kind));
+  if (forbidden) return { ok: false, error: `${forbidden.kind} geht in der Korrektur nicht.` };
   const applied = applyOps(input.current.edl, ops, {
     units: input.ctx.units,
     omitted: input.current.omitted,
@@ -211,7 +251,14 @@ function applyChecked(ops: readonly VideoAiOp[], input: ReviseInput): OpsResult 
   });
   if (!applied.ok) return applied;
   const v = validateEdl(applied.edl, input.validation, { baseline: input.current.edl });
-  const problems = [...checkDesign(applied.edl, input.ctx.designBase), ...(v.ok ? [] : v.errors)];
+  const outside = input.sceneId
+    ? outsideScope(input.current.edl, applied.edl, input.sceneId, input.ctx.units.keys())
+    : null;
+  const problems = [
+    ...(outside ? [outside] : []),
+    ...checkDesign(applied.edl, input.ctx.designBase),
+    ...(v.ok ? [] : v.errors),
+  ];
   return problems.length > 0 ? { ok: false, error: problems.join('\n') } : applied;
 }
 
@@ -255,7 +302,7 @@ function validSubset(
 /** What a dropped op wanted, for the reply. */
 function wish(op: VideoAiOp): string {
   if (op.kind === 'correct_caption') return `Untertitel „${op.from}“ → „${op.to}“`;
-  if (op.kind === 'set_hook_title') return `Hook-Titel „${op.text}“`;
+  if (op.kind === 'set_hook_title') return `Titel „${op.text}“`;
   return summarizeOps([op]);
 }
 
@@ -275,11 +322,11 @@ function forPerson(error: string, input: ReviseInput): string {
  * out, and the reply is written here, so it claims nothing that was dropped.
  */
 function checkRevision(answer: Answer, input: ReviseInput, partial: boolean): Checked {
-  const ops: VideoAiOp[] = [];
+  const parsedOps: VideoAiOp[] = [];
   const errors: string[] = [];
   answer.ops.forEach((raw, i) => {
     const parsed = videoAiOpSchema.safeParse(withNullDefaults(raw));
-    if (parsed.success) ops.push(parsed.data);
+    if (parsed.success) parsedOps.push(parsed.data);
     else
       errors.push(
         `Änderung ${i + 1} (${JSON.stringify(raw)}): ` +
@@ -290,6 +337,7 @@ function checkRevision(answer: Answer, input: ReviseInput, partial: boolean): Ch
       );
   });
 
+  const ops = pinOverlayIds(input.current.edl, parsedOps);
   const all = errors.length === 0 ? applyChecked(ops, input) : null;
   if (all?.ok) {
     return {
@@ -299,6 +347,7 @@ function checkRevision(answer: Answer, input: ReviseInput, partial: boolean): Ch
         omitted: all.omitted,
         summary: answer.zusammenfassung.trim().slice(0, 80),
         reply: answer.antwort.trim(),
+        ops,
         changed: ops.length > 0,
       },
     };
@@ -318,6 +367,7 @@ function checkRevision(answer: Answer, input: ReviseInput, partial: boolean): Ch
       omitted: applied.omitted,
       summary,
       reply: `Ich konnte nur einen Teil umsetzen. Erledigt: ${summary}. Nicht gegangen – ${missed.join(' ')}`,
+      ops: accepted,
       changed: true,
     },
   };

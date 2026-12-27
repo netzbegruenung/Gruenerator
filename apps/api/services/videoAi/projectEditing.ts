@@ -1,14 +1,16 @@
 /**
  * Everything that changes a ready project: direct ops from the preview (free,
- * no model), correction rounds with Gemma, going back to a version, handing
- * off to the editor. Each round is a new version on top of the one the page
+ * no model), correction rounds with Gemma, taking a single change back. Each round is a new version on top of the one the page
  * showed (`baseVersion`); a second tab that got there first wins and this one
  * gets a 409.
  */
+import { isDeepStrictEqual } from 'node:util';
+
 import {
-  VIDEO_AI_MAX_VERSIONS,
   type ApplyVideoAiOpsBody,
   type ReviseVideoAiBody,
+  type SetVideoAiChangeBody,
+  type VideoAiEdl,
 } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
@@ -17,7 +19,15 @@ import { getTreeBudget, TREE_COST_VIDEO_AI_REVISION } from '../trees/index.js';
 import { applyOps, summarizeOps } from './applyOps.js';
 import { checkDesign } from './decideDesign.js';
 import { reserveVideoAiTrees } from './defaults.js';
-import { planContext, validationContext, type PlanContext } from './projectContext.js';
+import {
+  chainTo,
+  DIRECT_REMOVED_REASON,
+  findChange,
+  pinOverlayIds,
+  replay,
+  toChanges,
+} from './history.js';
+import { cutSeconds, planContext, validationContext, type PlanContext } from './projectContext.js';
 import {
   appendVersion,
   HIGHLIGHTS_NO_CUT_MESSAGE,
@@ -27,14 +37,14 @@ import {
 } from './projectRepository.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from './projectTypes.js';
 import { reviseEdl, type ReviseInput, type Revision } from './reviseEdl.js';
+import { ensureScenes } from './scenes.js';
+import { reelScope } from './themes/reelScope.js';
 import { buildTimeline } from './timeline.js';
 import { validateEdl } from './validateEdl.js';
 
 const log = createLogger('videoAiEditing');
 
 export type EditFailure = { ok: false; status: 400 | 404 | 409 | 429 | 503; error: string };
-
-export const DIRECT_REMOVED_REASON = 'Von dir entfernt';
 
 const fail = (status: EditFailure['status'], error: string): EditFailure => ({
   ok: false,
@@ -48,7 +58,10 @@ export interface Editable {
   row: ProjectRow;
   analysis: StoredVideoAiAnalysis;
   current: StoredVideoAiVersion;
+  /** Everything the person may use, other topics included. */
   ctx: PlanContext;
+  /** The sentences of this reel's topics. */
+  reelUnitIds: string[];
 }
 
 /** The project if it can take another round on top of `baseVersion`. */
@@ -63,24 +76,19 @@ export async function loadEditable(
   if (row.status === 'ready' && isHighlightsParent(row)) {
     return fail(409, HIGHLIGHTS_NO_CUT_MESSAGE);
   }
-  if (row.status !== 'ready' || !row.analysis || !current) {
+  // A cut stays editable while the worker looks at files added to it.
+  if (!row.analysis || !current) {
     return fail(409, 'Der KI-Schnitt ist noch nicht fertig.');
-  }
-  if (row.handed_off_at !== null) {
-    return fail(409, 'Der KI-Schnitt liegt schon im Editor. Änderungen machst du jetzt dort.');
   }
   if (baseVersion !== null && baseVersion !== current.version) {
     return fail(409, 'Inzwischen gibt es eine neuere Version. Lade die Seite neu.');
   }
-  if (row.versions.length >= VIDEO_AI_MAX_VERSIONS) {
-    return fail(
-      409,
-      `Mehr als ${VIDEO_AI_MAX_VERSIONS} Versionen gehen nicht. Mach im Editor weiter.`
-    );
-  }
+  const ctx = planContext(row, row.analysis, null);
+  const reelUnitIds = planContext(row, row.analysis).ordered.map((u) => u.id);
+  const edl = ensureScenes(current.edl, reelUnitIds);
   return {
     ok: true,
-    value: { row, analysis: row.analysis, current, ctx: planContext(row, row.analysis) },
+    value: { row, analysis: row.analysis, current: { ...current, edl }, ctx, reelUnitIds },
   };
 }
 
@@ -91,16 +99,27 @@ function nextVersion(row: ProjectRow): number {
 async function store(
   editable: Editable,
   userId: string,
-  version: Omit<StoredVideoAiVersion, 'version' | 'createdAt'>
+  version: Omit<StoredVideoAiVersion, 'version' | 'createdAt' | 'base'>
 ): Promise<{ ok: true; row: ProjectRow } | EditFailure> {
   const row = await appendVersion(editable.row.id, userId, editable.current.version, {
+    undone: editable.current.undone ?? [],
     ...version,
+    base: editable.current.version,
     version: nextVersion(editable.row),
     createdAt: new Date().toISOString(),
+    seconds: cutSeconds(version.edl, editable.ctx.units, editable.analysis),
   });
   return row
     ? { ok: true, row }
     : fail(409, 'Inzwischen gibt es eine neuere Version. Lade die Seite neu.');
+}
+
+/** The same rules as the first cut, except length: after it, the person decides. */
+function planProblems(editable: Editable, edl: VideoAiEdl): string[] {
+  const valid = validateEdl(edl, validationContext(editable.row, editable.ctx, null), {
+    baseline: editable.current.edl,
+  });
+  return [...checkDesign(edl, editable.ctx.designBase), ...(valid.ok ? [] : valid.errors)];
 }
 
 export async function applyDirectOps(
@@ -111,27 +130,60 @@ export async function applyDirectOps(
   const loaded = await loadEditable(id, userId, body.baseVersion);
   if (!loaded.ok) return loaded;
   const { value } = loaded;
-  const applied = applyOps(value.current.edl, body.ops, {
+  const ops = pinOverlayIds(value.current.edl, body.ops);
+  const applied = applyOps(value.current.edl, ops, {
     units: value.ctx.units,
+    reelUnitIds: value.reelUnitIds,
     omitted: value.current.omitted,
     removedReason: DIRECT_REMOVED_REASON,
   });
   if (!applied.ok) return fail(400, applied.error);
-  // The same rules as the first cut and a correction round, except length:
-  // here the person decides.
-  const valid = validateEdl(applied.edl, validationContext(value.row, value.ctx, null), {
-    baseline: value.current.edl,
-  });
-  const problems = [
-    ...checkDesign(applied.edl, value.ctx.designBase),
-    ...(valid.ok ? [] : valid.errors),
-  ];
+  const problems = planProblems(value, applied.edl);
   if (problems.length > 0) return fail(400, problems.join(' '));
   return store(value, userId, {
     edl: applied.edl,
     omitted: applied.omitted,
-    summary: body.summary ?? summarizeOps(body.ops),
+    summary: body.summary ?? summarizeOps(ops),
     rationale: value.current.rationale,
+    changes: toChanges(ops),
+  });
+}
+
+const SAME_SPOT =
+  'Eine spätere Änderung betrifft dieselbe Stelle. Nimm zuerst die zurück oder geh über die Versionen.';
+
+/** Takes one change on the way to the current version back, or puts it on again. */
+export async function setChange(
+  id: string,
+  userId: string,
+  changeId: string,
+  body: SetVideoAiChangeBody
+): Promise<{ ok: true; row: ProjectRow } | EditFailure> {
+  const loaded = await loadEditable(id, userId, body.baseVersion);
+  if (!loaded.ok) return loaded;
+  const { value } = loaded;
+  const chain = chainTo(value.row.versions, value.current);
+  const change = findChange(chain, changeId);
+  if (!change) return fail(404, 'Diese Änderung gibt es in dieser Version nicht.');
+  const undone = new Set(value.current.undone ?? []);
+  if (undone.has(changeId) !== body.active) return { ok: true, row: value.row };
+  if (body.active) undone.delete(changeId);
+  else undone.add(changeId);
+
+  const result = replay(chain, undone, value.ctx.units, value.reelUnitIds);
+  if (
+    !result.ok ||
+    isDeepStrictEqual(result.edl, value.current.edl) ||
+    planProblems(value, result.edl).length > 0
+  ) {
+    return fail(409, SAME_SPOT);
+  }
+  return store(value, userId, {
+    edl: result.edl,
+    omitted: result.omitted,
+    summary: `${body.active ? 'Wieder an' : 'Zurück'}: ${change.label}`.slice(0, 80),
+    rationale: value.current.rationale,
+    undone: [...undone],
   });
 }
 
@@ -144,12 +196,21 @@ export async function reviseProject(
   const loaded = await loadEditable(id, userId, body.baseVersion);
   if (!loaded.ok) return loaded;
   const { value } = loaded;
+  if (body.sceneId && !value.current.edl.scenes?.some((s) => s.id === body.sceneId)) {
+    return fail(409, 'Diese Szene gibt es nicht mehr. Lade die Seite neu.');
+  }
 
   const reservation = await reserveVideoAiTrees(userId, TREE_COST_VIDEO_AI_REVISION);
   if (!reservation.ok) return fail(reservation.status, reservation.error);
   const refund = () =>
     getTreeBudget().release(userId, TREE_COST_VIDEO_AI_REVISION, reservation.day);
 
+  // The model sees this reel's topics only, plus what the person put in.
+  const ctx = planContext(
+    value.row,
+    value.analysis,
+    reelScope(value.row.themes, value.current.edl)
+  );
   let revision: Revision;
   try {
     revision = await revise({
@@ -159,10 +220,11 @@ export async function reviseProject(
         units: value.ctx.units,
         clipDurations: new Map(value.analysis.clips.map((c) => [c.clipId, c.duration])),
       }),
-      ctx: value.ctx,
-      validation: validationContext(value.row, value.ctx, null),
+      ctx,
+      validation: validationContext(value.row, ctx, null),
       feedback: body.feedback,
       times: body.times ?? [],
+      sceneId: body.sceneId ?? null,
       locale: value.row.locale,
     });
   } catch (error) {
@@ -184,6 +246,8 @@ export async function reviseProject(
       omitted: revision.omitted,
       summary: revision.summary,
       rationale: value.current.rationale,
+      changes: toChanges(revision.ops),
+      round: { feedback: body.feedback, reply: revision.reply, sceneId: body.sceneId ?? null },
     });
   } catch (error) {
     // A DB error, not a lost race: nothing was stored, so nothing is charged.

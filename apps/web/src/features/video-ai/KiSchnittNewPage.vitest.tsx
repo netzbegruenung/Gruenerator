@@ -1,27 +1,36 @@
 import { type VideoAiProjectListItem, videoAiProjectListItemSchema } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
 import { axe, renderWithProviders, screen, waitFor, within } from '../../test-utils';
 
 import KiSchnittNewPage from './KiSchnittNewPage';
 
+const seconds = vi.hoisted(() => ({ value: 30 }));
 vi.mock('@/utils/resumableMediaUpload', () => ({
   uploadToMediathekResumable: (file: File) =>
-    Promise.resolve({
-      mediaId: '00000000-0000-4000-8000-0000000000aa',
-      mediaType: 'video',
-      title: file.name,
-      durationSeconds: 30,
-    }),
+    file.name.startsWith('kaputt')
+      ? Promise.reject(new Error('Die Verbindung ist abgerissen.'))
+      : Promise.resolve({
+          mediaId: `00000000-0000-4000-8000-0000000000${file.name.replace(/\..*|\D/g, '').padStart(2, '0')}`,
+          mediaType: file.type.startsWith('audio/') ? 'audio' : 'video',
+          title: file.name,
+          durationSeconds: seconds.value,
+        }),
 }));
 
 const ID = '00000000-0000-4000-8000-000000000001';
+const video = (name: string) => new File(['x'], name, { type: 'video/mp4' });
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+  URL.createObjectURL = () => 'blob:x';
+  URL.revokeObjectURL = () => {};
+});
+beforeEach(() => {
+  seconds.value = 30;
 });
 
 function serveList(projects: VideoAiProjectListItem[]) {
@@ -33,121 +42,175 @@ function serveList(projects: VideoAiProjectListItem[]) {
   );
 }
 
+function serveCreate() {
+  const bodies: Record<string, unknown>[] = [];
+  server.use(
+    http.post('http://localhost/api/video-ai/projects', async ({ request }) => {
+      bodies.push((await request.json()) as Record<string, unknown>);
+      return HttpResponse.json({ id: ID, slugSuffix: 'a1' }, { status: 202 });
+    })
+  );
+  return bodies;
+}
+
+const start = (state?: unknown) =>
+  renderWithProviders(<KiSchnittNewPage />, {
+    route: state ? { pathname: '/studio/ki-schnitt', state } : '/studio/ki-schnitt',
+  });
+const picker = () => screen.getByTestId<HTMLInputElement>('material-input');
+
 describe('KiSchnittNewPage', () => {
-  it('lists earlier projects with the running step as a bar and a relative time', async () => {
+  it('lists earlier cuts: running as a bar, finished with length, waiting for an answer', async () => {
     const createdAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
-    serveList([{ id: ID, slugSuffix: 'a1', title: 'Radweg', status: 'cutting', createdAt }]);
-    const { container } = renderWithProviders(<KiSchnittNewPage />, {
-      route: '/studio/ki-schnitt',
+    const row = (n: number, over: Partial<VideoAiProjectListItem>) => ({
+      id: ID.replace(/1$/, String(n)),
+      slugSuffix: `a${n}`,
+      title: `Schnitt ${n}`,
+      status: 'ready' as const,
+      createdAt,
+      ...over,
     });
-    const row = (await screen.findByRole('link', { name: 'Radweg' })).closest('li')!;
-    const bar = within(row).getByRole('progressbar', { name: 'Fortschritt von „Radweg“' });
-    expect(bar).toHaveAttribute('aria-valuetext', 'Wird geschnitten');
-    expect(within(row).getByText('vor 2 Std.')).toBeInTheDocument();
-    expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('shows no status for a finished project and nests a cut clip under its video', async () => {
-    const createdAt = '2026-11-18T09:00:00.000Z';
-    const CHILD = '00000000-0000-4000-8000-000000000002';
-    const ORPHAN = '00000000-0000-4000-8000-000000000003';
     serveList([
-      {
-        id: CHILD,
-        slugSuffix: 'c1',
-        title: 'Clip',
-        status: 'ready',
-        createdAt,
-        parentProjectId: ID,
-      },
-      { id: ID, slugSuffix: 'a1', title: 'Langes Video', status: 'ready', createdAt },
-      {
-        id: ORPHAN,
-        slugSuffix: 'o1',
-        title: 'Clip ohne Video',
-        status: 'failed',
-        createdAt,
-        parentProjectId: '00000000-0000-4000-8000-000000000009',
-      },
+      row(1, { status: 'cutting' }),
+      row(2, { seconds: 65, stillRef: 'c1.s1' }),
+      row(3, { needsAnswer: true }),
+      row(4, { status: 'failed' }),
     ]);
-    renderWithProviders(<KiSchnittNewPage />, { route: '/studio/ki-schnitt' });
-    const parentRow = (await screen.findByRole('link', { name: 'Langes Video' })).closest('li')!;
-    expect(within(parentRow).queryByText('Fertig')).toBeNull();
+    const { container } = start();
+    const card = async (n: number) =>
+      (await screen.findByRole('link', { name: new RegExp(`Schnitt ${n}`) })).closest('li')!;
     expect(
-      within(parentRow.parentElement!).getByRole('link', { name: /Clip$/ })
-    ).toBeInTheDocument();
-    const orphan = screen.getByRole('link', { name: 'Clip ohne Video' }).closest('li')!;
-    expect(within(orphan).getByText('Fehlgeschlagen')).toBeInTheDocument();
-    const links = screen.getAllByRole('link').map((l) => l.textContent);
-    expect(links.indexOf('Langes Video')).toBeLessThan(links.indexOf('↳ Clip'));
-  });
-
-  it('switches to the clips-from-a-long-video way with its own drop zone and hint', async () => {
-    serveList([]);
-    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
-      route: '/studio/ki-schnitt',
-    });
-    expect(screen.getByText(/Videos auswählen oder hierher ziehen/)).toBeInTheDocument();
-    await user.click(screen.getByRole('tab', { name: 'Aus langem Video Clips finden' }));
-    expect(await screen.findByText('Bis 3 Stunden, ein Video')).toBeInTheDocument();
-    expect(screen.getByText(/Langes Video auswählen/)).toBeInTheDocument();
-    expect(screen.queryByText(/Videos auswählen oder hierher ziehen/)).toBeNull();
+      within(await card(1)).getByRole('progressbar', { name: 'Fortschritt von „Schnitt 1“' })
+    ).toHaveAttribute('aria-valuetext', 'Wird geschnitten');
+    expect(await card(2)).toHaveTextContent('1:05 · vor 2 Std.');
+    expect(within(await card(3)).getByText('Wartet auf deine Antwort')).toBeInTheDocument();
+    expect(within(await card(4)).getByText('Hat nicht geklappt')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('says how many videos are possible', () => {
+  it('uploads at once and sends topic, names and length', async () => {
     serveList([]);
-    renderWithProviders(<KiSchnittNewPage />, { route: '/studio/ki-schnitt' });
-    expect(screen.getByText(/Bis zu 10 Videos, zusammen höchstens 15 Minuten/)).toBeInTheDocument();
+    const bodies = serveCreate();
+    const { container, user } = start();
+    await user.upload(picker(), [video('IMG_1.mp4'), video('IMG_2.mp4')]);
+    expect(await screen.findByRole('heading', { name: '2 Videos' })).toBeInTheDocument();
+    const go = screen.getByRole('button', { name: 'Schnitt starten' });
+    await waitFor(() => expect(go).toBeEnabled());
+    expect(screen.getByText('1 Baum')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: 'Worum geht’s?' }), 'Radweg');
+    await user.type(screen.getByRole('textbox', { name: 'Namen und Orte' }), 'Alfter, Bornheim');
+    await user.click(screen.getByRole('button', { name: '60 s' }));
+    expect(screen.getByRole('button', { name: '60 s' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(go);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toEqual({
+      inputs: [
+        { mediaId: '00000000-0000-4000-8000-000000000001', role: 'footage' },
+        { mediaId: '00000000-0000-4000-8000-000000000002', role: 'footage' },
+      ],
+      topic: 'Radweg',
+      keyterms: ['Alfter', 'Bornheim'],
+      targetSeconds: 60,
+    });
   });
 
-  it('says that several videos become one reel', async () => {
+  it('recognises one long recording and searches it for clips', async () => {
     serveList([]);
-    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
-      route: '/studio/ki-schnitt',
-    });
-    const input = () => container.querySelector<HTMLInputElement>('input[type="file"]')!;
-    await user.upload(input(), new File(['x'], 'IMG_1.mp4', { type: 'video/mp4' }));
-    await screen.findByRole('button', { name: 'Schnitt starten' });
-    expect(screen.queryByText(/Aus allen Videos entsteht ein Reel/)).not.toBeInTheDocument();
-    await user.upload(input(), new File(['x'], 'IMG_2.mp4', { type: 'video/mp4' }));
-    expect(await screen.findByText(/Aus allen Videos entsteht ein Reel/)).toBeInTheDocument();
+    seconds.value = 40 * 60;
+    const bodies = serveCreate();
+    const { user } = start();
+    await user.upload(picker(), video('rede1.mp4'));
+    const go = await screen.findByRole('button', { name: 'Clips finden' });
+    expect(screen.queryByRole('group', { name: 'Länge' })).toBeNull();
+    await waitFor(() => expect(go).toBeEnabled());
+    await user.click(go);
+    await waitFor(() => expect(bodies[0]).toMatchObject({ mode: 'highlights' }));
   });
 
-  it.each([
-    ['Rohaufnahmen schneiden', 'Schnitt starten', null],
-    ['Aus langem Video Clips finden', 'Clips finden', 'highlights'],
-  ])('sends names and places from „%s“ within the limits', async (tab, button, mode) => {
+  it('names a limit only once it is exceeded', async () => {
     serveList([]);
-    const bodies: Record<string, unknown>[] = [];
-    server.use(
-      http.post('http://localhost/api/video-ai/projects', async ({ request }) => {
-        bodies.push((await request.json()) as Record<string, unknown>);
-        return HttpResponse.json({ id: ID, slugSuffix: 'a1' }, { status: 202 });
-      })
+    seconds.value = 8 * 60;
+    const { user } = start();
+    expect(screen.queryByText(/möglich sind/)).toBeNull();
+    await user.upload(picker(), [video('a1.mp4'), video('a2.mp4')]);
+    expect(await screen.findByText(/Zusammen sind das 16 Minuten/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Schnitt starten' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'a2.mp4 entfernen' }));
+    expect(screen.getByRole('heading', { level: 2 })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Schnitt starten' })).toBeEnabled()
     );
-    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
-      route: '/studio/ki-schnitt',
-    });
-    await user.click(screen.getByRole('tab', { name: tab }));
-    await user.upload(
-      container.querySelector<HTMLInputElement>('input[type="file"]')!,
-      new File(['x'], 'IMG_1.mp4', { type: 'video/mp4' })
+  });
+
+  it('goes on uploading when one file fails', async () => {
+    serveList([]);
+    const { user } = start();
+    await user.upload(picker(), [video('kaputt1.mp4'), video('gut2.mp4')]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Die Verbindung ist abgerissen.');
+    expect(screen.getByRole('button', { name: 'Schnitt starten' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'kaputt1.mp4 entfernen' }));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Schnitt starten' })).toBeEnabled()
     );
-    const start = await screen.findByRole('button', { name: button });
-    const field = screen.getByRole('textbox', { name: /Namen und Orte/ });
-    expect(field).toHaveAccessibleDescription(/z. B. Alfter, Bornheim/);
+  });
+
+  it('keeps the files when the person goes back to the start', async () => {
+    serveList([]);
+    const { user } = start();
+    await user.upload(picker(), video('IMG_1.mp4'));
+    await user.click(await screen.findByRole('button', { name: 'Zurück' }));
+    await user.click(screen.getByRole('button', { name: 'Weiter mit deiner Datei' }));
+    expect(screen.getByRole('heading', { name: '1 Video' })).toBeInTheDocument();
+  });
+
+  it('says which name is too long before anything is sent', async () => {
+    serveList([]);
+    const bodies = serveCreate();
+    const { user } = start();
+    await user.upload(picker(), video('IMG_1.mp4'));
+    const field = await screen.findByRole('textbox', { name: 'Namen und Orte' });
     await user.type(field, `Alfter, ${'x'.repeat(41)}`);
-    await user.click(start);
+    const go = screen.getByRole('button', { name: 'Schnitt starten' });
+    await waitFor(() => expect(go).toBeEnabled());
+    await user.click(go);
     expect(field).toHaveFocus();
     expect(field).toHaveAccessibleDescription(/ist zu lang/);
     expect(bodies).toEqual([]);
-    expect(await axe(container)).toHaveNoViolations();
-    await user.clear(field);
-    await user.type(field, 'Alfter, Bornheim');
-    await user.click(start);
-    await waitFor(() => expect(bodies).toHaveLength(1));
-    expect(bodies[0]).toMatchObject({ keyterms: ['Alfter', 'Bornheim'] });
-    expect(bodies[0]!.mode ?? null).toBe(mode);
+  });
+
+  it('starts again from the files of a failed cut and trashes the old one', async () => {
+    serveList([]);
+    const bodies = serveCreate();
+    const removed: string[] = [];
+    server.use(
+      http.delete('http://localhost/api/video-ai/projects/:id', ({ params }) => {
+        removed.push(String(params.id));
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const { user } = start({
+      changeMaterialOf: {
+        id: ID,
+        slugSuffix: 'old1',
+        title: 'Alt',
+        status: 'failed',
+        error: null,
+        brief: { title: 'Alt', format: '9:16', style: 'talking-head-dynamisch', topic: 'Radweg' },
+        inputs: [{ id: 'c1', mediaId: ID, role: 'footage', title: 'alt.mov', durationSeconds: 30 }],
+        warnings: [],
+        version: null,
+        edl: null,
+        versions: [],
+        omitted: [],
+        rationale: null,
+        handedOff: false,
+        createdAt: '2026-11-18T09:00:00.000Z',
+      },
+    });
+    expect(screen.getByRole('textbox', { name: 'Worum geht’s?' })).toHaveValue('Radweg');
+    await user.click(screen.getByRole('button', { name: 'Schnitt starten' }));
+    await waitFor(() => expect(removed).toEqual([ID]));
+    expect(bodies[0]).toMatchObject({ inputs: [{ mediaId: ID, role: 'footage' }] });
   });
 });

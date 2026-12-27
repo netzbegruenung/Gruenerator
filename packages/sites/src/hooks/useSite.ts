@@ -9,6 +9,7 @@ import {
   type UpdateSiteBody,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { MEDIATHEK_QUERY_KEY } from '@gruenerator/shared/media-library';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 
@@ -136,6 +137,12 @@ export function useSiteMutations() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
+  /** The site lists: the Sites queries under `key`, and the Workplace's library. */
+  const refreshLists = (key: readonly string[] = SITE_LIST_KEY) => {
+    void queryClient.invalidateQueries({ queryKey: key });
+    void queryClient.invalidateQueries({ queryKey: MEDIATHEK_QUERY_KEY });
+  };
+
   /** Write a returned site into every open by-handle entry for it, and under its address. */
   const storeSite = (site: Site) => {
     queryClient.setQueriesData<SiteByHandleData | null>({ queryKey: ['sites', 'handle'] }, (old) =>
@@ -159,7 +166,7 @@ export function useSiteMutations() {
         locale: known?.locale ?? user?.locale ?? 'de-DE',
       });
     }
-    void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });
+    refreshLists();
   };
 
   const createMutation = useMutation({
@@ -222,9 +229,7 @@ export function useSiteMutations() {
       return res.body.site;
     },
     // Only the list: the copy's role and project come with it, not with the returned row.
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });
-    },
+    onSuccess: () => refreshLists(),
   });
 
   const deleteMutation = useMutation({
@@ -235,9 +240,7 @@ export function useSiteMutations() {
       if (res.status !== 200) throw toApiError(res);
       removeDocCache(`site-${id}`);
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: SITES_QUERY_KEY });
-    },
+    onSuccess: () => refreshLists(SITES_QUERY_KEY),
   });
 
   return {

@@ -4,6 +4,8 @@ import Datenschutz from '../../components/pages/greendesk/Datenschutz';
 import Impressum from '../../components/pages/greendesk/Impressum';
 import KITransparenz from '../../components/pages/greendesk/KITransparenz';
 import Nutzungsbedingungen from '../../components/pages/greendesk/Nutzungsbedingungen';
+import { useCanSeeSites } from '../../config/sitesGate';
+import { useAuthStore } from '../../stores/authStore';
 import { axe, renderWithProviders, screen } from '../../test-utils';
 import LoginPage from '../auth/pages/LoginPage';
 import RegistrationPage from '../auth/pages/RegistrationPage';
@@ -58,6 +60,14 @@ describe('Greendesk pages', () => {
     expect(container.innerHTML).not.toMatch(PARTY);
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+it('offers no way into Sites, not even to an instance admin', () => {
+  const Probe = () => <p>{useCanSeeSites() ? 'Sites' : 'no Sites'}</p>;
+  useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
+  renderWithProviders(<Probe />);
+  expect(screen.getByText('no Sites')).toBeInTheDocument();
+  useAuthStore.setState({ user: null });
 });
 
 describe('Greendesk login and registration', () => {

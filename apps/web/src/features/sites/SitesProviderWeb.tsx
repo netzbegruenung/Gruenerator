@@ -66,6 +66,7 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
     <ErrorBoundary>
       <SitesProvider
         basePath="/sites"
+        overviewPath="/workplace?typ=site"
         auth={auth}
         login={login}
         logout={logout}

@@ -16,7 +16,6 @@ import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
-import { useCanSeeSites } from '../../../config/sitesGate';
 import { useUserAgents } from '../../../features/agents/api';
 import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
 import { useGroups } from '../../../features/groups/hooks/useGroups';
@@ -90,7 +89,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
   const locale = useAuthStore((state) => state.locale);
   const isAustrian = locale === 'de-AT';
-  const canSeeSites = useCanSeeSites();
   const isAdmin = user?.is_admin === true;
   const combined = useStartLayout() === 'combined';
   const startPage = useAuthStore((s) => s.user?.default_startpage ?? 'chat');
@@ -123,8 +121,8 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   );
 
   const directMenuItems = useMemo(
-    () => getDirectMenuItems({ isAustrian, canSeeSites, canSeeMeetings: isAdmin, home, combined }),
-    [isAustrian, canSeeSites, isAdmin, home, combined]
+    () => getDirectMenuItems({ isAustrian, canSeeMeetings: isAdmin, home, combined }),
+    [isAustrian, isAdmin, home, combined]
   );
   const mobileOnlyItems = useMemo(() => getMobileOnlyMenuItems(), []);
   // The "start" icon goes straight to /start (the page picks the user's preferred
@@ -134,8 +132,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
     () =>
       [...Object.values(directMenuItems), ...Object.values(mobileOnlyItems)]
         // Search is placed separately (header row or right below Start).
-        // Sites is reached from the Workplace, not the sidebar.
-        .filter((item) => item.id !== GLOBAL_SEARCH_ITEM_ID && item.id !== 'sites')
+        .filter((item) => item.id !== GLOBAL_SEARCH_ITEM_ID)
         .map((item) => (item.id === 'startseite' ? { ...item, path: startTabLink('chat') } : item)),
     [directMenuItems, mobileOnlyItems]
   );
@@ -255,13 +252,13 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   const areaItems = useMemo<MenuItemType[]>(
     () =>
       isDesktop
-        ? getMoreMenuItems({ canSeeSites, isAdmin }).map((item) => ({
+        ? getMoreMenuItems({ isAdmin }).map((item) => ({
             ...item,
             description: item.title,
             activePaths: [item.path],
           }))
         : [],
-    [isDesktop, canSeeSites, isAdmin]
+    [isDesktop, isAdmin]
   );
   // The Chat logo is a filled mark with air around it: a touch larger (and
   // square, its own size is 1.1em × 1.1em) so it weighs like the outline icons.

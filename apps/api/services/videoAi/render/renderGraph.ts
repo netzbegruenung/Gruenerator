@@ -116,6 +116,16 @@ export function fixedFramingKey(
   };
 }
 
+/**
+ * The picture is BT.709 like every phone clip. ffmpeg turns RGB into YUV with the BT.601
+ * numbers unless told otherwise: the brand green came out as #004936. The caption file
+ * brings colours that already allow for it (captionsAss.ts).
+ */
+const TO_BT709 = 'scale=out_color_matrix=bt709:out_range=tv';
+/** JPEG is always BT.601, full range; by way of RGB, as YUV to YUV keeps the matrix. */
+const TO_JPEG =
+  'scale=in_color_matrix=bt709,format=gbrp,scale=out_color_matrix=bt601:out_range=pc,format=yuvj420p';
+
 const num = (v: number): string => String(Number(v.toFixed(5)));
 /** Commas separate filters in a graph; inside an expression they must be escaped. */
 const esc = (expr: string): string => expr.replace(/,/g, '\\,');
@@ -383,7 +393,7 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
   overlays.forEach((o, k) => {
     const index = pieces.length + k;
     args.push('-loop', '1', '-framerate', String(output.fps), '-i', o.path);
-    chains.push(`[${index}:v]format=rgba[o${k}]`);
+    chains.push(`[${index}:v]format=rgba,${TO_BT709},format=yuva420p[o${k}]`);
     const enable =
       o.to >= end - 1 / output.fps
         ? `gte(t,${num(o.from)})`
@@ -397,9 +407,10 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
 
   if (assPath !== null) {
     const fonts = input.fontsDir ? `:fontsdir=${filterPath(input.fontsDir)}` : '';
-    chains.push(`[${current}]ass=${filterPath(assPath)}${fonts}[vout]`);
+    const jpeg = input.still ? `,${TO_JPEG}` : '';
+    chains.push(`[${current}]ass=${filterPath(assPath)}${fonts}${jpeg}[vout]`);
   } else {
-    chains.push(`[${current}]null[vout]`);
+    chains.push(`[${current}]${input.still ? TO_JPEG : 'null'}[vout]`);
   }
 
   let audioOut = 'aout';

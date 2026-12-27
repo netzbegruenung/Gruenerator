@@ -11,7 +11,11 @@ import {
   applyVideoAiOpsBodySchema,
   reviseVideoAiBodySchema,
   reviseVideoAiResponseSchema,
+  setVideoAiChangeBodySchema,
   videoAiTimelineSchema,
+  addVideoAiMaterialBodySchema,
+  chooseVideoAiThemesBodySchema,
+  chooseVideoAiThemesResponseSchema,
   createVideoAiProjectBodySchema,
   createVideoAiProjectResponseSchema,
   cutVideoAiHighlightResponseSchema,
@@ -19,6 +23,7 @@ import {
   videoAiErrorSchema,
   createVideoAiRenderBodySchema,
   renameVideoAiProjectBodySchema,
+  updateVideoAiRenderBodySchema,
   videoAiRenderDtoSchema,
   videoAiProjectDtoSchema,
   videoAiProjectListItemSchema,
@@ -102,6 +107,36 @@ export const videoAiContract = c.router(
       },
       summary: 'Run a failed KI-Schnitt again',
     },
+    /** More files for a finished cut; the job looks at them and leaves the cut as it is. */
+    addMaterial: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/material',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: addVideoAiMaterialBodySchema,
+      responses: {
+        202: videoAiProjectDtoSchema,
+        400: videoAiErrorSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+        429: videoAiErrorSchema,
+        503: videoAiErrorSchema,
+      },
+      summary: 'Add files to a finished cut',
+    },
+    /** Answers "which topic?": the project becomes the first reel, every further one is new. */
+    chooseThemes: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/themes',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: chooseVideoAiThemesBodySchema,
+      responses: {
+        202: chooseVideoAiThemesResponseSchema,
+        400: videoAiErrorSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Cut one reel per chosen topic',
+    },
     rename: {
       method: 'PATCH',
       path: '/api/video-ai/projects/:id',
@@ -169,6 +204,19 @@ export const videoAiContract = c.router(
       },
       summary: 'Revise a KI-Schnitt from feedback',
     },
+    /** One change of a round back or on again; free, no model. */
+    setChange: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/changes/:changeId',
+      pathParams: z.object({ id: z.string().guid(), changeId: z.string().min(1).max(40) }),
+      body: setVideoAiChangeBodySchema,
+      responses: {
+        200: videoAiProjectDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Take back or restore a single change of a KI-Schnitt',
+    },
     selectVersion: {
       method: 'POST',
       path: '/api/video-ai/projects/:id/versions/:version/select',
@@ -219,6 +267,18 @@ export const videoAiContract = c.router(
         409: videoAiErrorSchema,
       },
       summary: 'Render a KI-Schnitt version to a finished video',
+    },
+    updateRender: {
+      method: 'PATCH',
+      path: '/api/video-ai/projects/:id/renders/:renderId',
+      pathParams: z.object({ id: z.string().guid(), renderId: z.string().guid() }),
+      body: updateVideoAiRenderBodySchema,
+      responses: {
+        200: videoAiRenderDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Change the post texts or the cover of a finished video',
     },
     remove: {
       method: 'DELETE',

@@ -8,11 +8,10 @@ import type { BadgeType } from '../../common/StatusBadge';
 import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 
-import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
+import { RiSpyLine } from '@/config/shellIcons.generated';
 
 export interface MenuFlags {
   isAustrian?: boolean;
-  canSeeSites?: boolean;
   canSeeMeetings?: boolean;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
@@ -50,7 +49,6 @@ export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 
 // Direkte Menüpunkte ohne Dropdown
 export const getDirectMenuItems = ({
-  canSeeSites = false,
   canSeeMeetings = false,
   home = 'chat',
   combined = false,
@@ -98,17 +96,6 @@ export const getDirectMenuItems = ({
     icon: RiSpyLine,
     activePaths: ['/grueneratoren', '/agentura', '/agents'],
   };
-
-  if (canSeeSites) {
-    items.sites = {
-      id: 'sites',
-      path: '/sites',
-      title: 'Sites',
-      description: 'Kandidat*innen-Site-Builder',
-      icon: PiGlobe,
-      activePaths: ['/sites'],
-    };
-  }
 
   if (canSeeMeetings) {
     items.meetings = {
