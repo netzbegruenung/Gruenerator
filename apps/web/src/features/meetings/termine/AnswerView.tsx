@@ -1,6 +1,8 @@
 import {
   SCHEDULE_POLL_NAME_MAX,
   type SchedulePoll,
+  type SchedulePollFit,
+  type SchedulePollMatch,
   type SchedulePollOption,
   type SchedulePollVote,
   type SchedulePollVotes,
@@ -10,6 +12,7 @@ import { announce, cn, Input } from '@gruenerator/ui';
 import { memo, useId, useRef, useState } from 'react';
 import { PiCheckBold, PiPlusBold, PiTildeBold } from 'react-icons/pi';
 
+import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { plainButton, primaryButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
@@ -18,9 +21,13 @@ import { messageOf } from '../useMeetings';
 import { dayTitle, groupByDay, type PollDay, timeLabel } from './pollDays';
 import { completeVotes, countVotes, isSameVotes, VOTES } from './pollVotes';
 import { field } from './styles';
-import { type useAnswerPoll } from './usePolls';
+import { type useAnswerPoll, useCalendarMatch } from './usePolls';
 
 type Locale = 'de-DE' | 'de-AT';
+type Hint = SchedulePollMatch['options'][number];
+type Hints = ReadonlyMap<string, Hint>;
+
+const FIT: Record<SchedulePollFit, string> = { free: 'frei', tight: 'knapp', busy: 'belegt' };
 
 const TILE = {
   no: {
@@ -42,18 +49,23 @@ const Tile = memo(function Tile({
   option,
   vote,
   locale,
+  hint,
   onVote,
 }: {
   option: SchedulePollOption;
   vote: SchedulePollVote;
   locale: Locale;
+  /** What the own calendars say about this date. */
+  hint: Hint | null;
   onVote: (optionId: string, vote: SchedulePollVote) => void;
 }) {
   const { Icon, look } = TILE[vote];
-  return (
+  const hintId = useId();
+  const button = (
     <button
       type="button"
       aria-label={`${formatPollSlot(option, locale)}: ${VOTES[vote].label.toLowerCase()}`}
+      {...(hint && { 'aria-describedby': hintId })}
       onClick={() => {
         const next = VOTES[vote].next;
         onVote(option.id, next);
@@ -69,6 +81,19 @@ const Tile = memo(function Tile({
       {timeLabel(option)}
     </button>
   );
+  return (
+    <div className="min-w-0">
+      {button}
+      {hint && (
+        <div id={hintId} className="mt-1 px-1 text-sm break-words text-muted-foreground">
+          <strong className="text-foreground">{FIT[hint.fit]}</strong>
+          {hint.events.map((event) => (
+            <div key={event}>{event}</div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 });
 
 function Tiles({
@@ -78,9 +103,10 @@ function Tiles({
   options: SchedulePollOption[];
   votes: SchedulePollVotes;
   locale: Locale;
+  hints: Hints;
   onVote: (optionId: string, vote: SchedulePollVote) => void;
 }) {
-  const { votes, locale, onVote } = rest;
+  const { votes, locale, hints, onVote } = rest;
   return (
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(160px,100%),1fr))] gap-3">
       {options.map((option) => (
@@ -89,6 +115,7 @@ function Tiles({
           option={option}
           vote={votes[option.id] ?? 'no'}
           locale={locale}
+          hint={hints.get(option.id) ?? null}
           onVote={onVote}
         />
       ))}
@@ -101,12 +128,14 @@ function LongDay({
   day,
   votes,
   locale,
+  hints,
   onVote,
   onVoteAll,
 }: {
   day: PollDay;
   votes: SchedulePollVotes;
   locale: Locale;
+  hints: Hints;
   onVote: (optionId: string, vote: SchedulePollVote) => void;
   onVoteAll: (options: SchedulePollOption[], vote: SchedulePollVote) => void;
 }) {
@@ -136,7 +165,13 @@ function LongDay({
                 {part.label}
               </h4>
             )}
-            <Tiles options={part.options} votes={votes} locale={locale} onVote={onVote} />
+            <Tiles
+              options={part.options}
+              votes={votes}
+              locale={locale}
+              hints={hints}
+              onVote={onVote}
+            />
           </div>
         ))}
       </div>
@@ -176,12 +211,14 @@ function Legend({ hasLine }: { hasLine: boolean }) {
 /** When can I: one tap per date. What is not chosen is a no. */
 export function AnswerView({
   poll,
+  token,
   hasDetails,
   answer,
   onSaved,
   onCancel,
 }: {
   poll: SchedulePoll;
+  token: string;
   /** Whether something stands above that the legend needs a line against. */
   hasDetails: boolean;
   answer: ReturnType<typeof useAnswerPoll>;
@@ -214,6 +251,10 @@ export function AnswerView({
   const onVote = (optionId: string, vote: SchedulePollVote) => change({ [optionId]: vote });
   const onVoteAll = (options: SchedulePollOption[], vote: SchedulePollVote) =>
     change(Object.fromEntries(options.map((option) => [option.id, vote] as const)));
+
+  const canSeeCalendar = useCanSeeAdminTools();
+  const calendar = useCalendarMatch(token, !isGuest && canSeeCalendar).data;
+  const hints: Hints = new Map(calendar?.options.map((option) => [option.optionId, option]));
 
   const days = groupByDay(poll.options);
   const isLong = days.some((day) => day.options.length > 2);
@@ -260,6 +301,14 @@ export function AnswerView({
 
       <Legend hasLine={hasDetails || isGuest} />
 
+      {calendar && (calendar.options.length > 0 || calendar.unreadable.length > 0) && (
+        <p className="m-0 text-sm text-muted-foreground">
+          Nur du siehst deine Termine.
+          {calendar.unreadable.length > 0 &&
+            ` Nicht lesbar und deshalb nicht berücksichtigt: ${calendar.unreadable.join(', ')}.`}
+        </p>
+      )}
+
       <div className={cn('flex flex-col', isLong ? 'gap-8' : 'gap-4')}>
         {days.map((day) => {
           const parts = pollDayParts(day.day, locale);
@@ -271,6 +320,7 @@ export function AnswerView({
                   day={day}
                   votes={votes}
                   locale={locale}
+                  hints={hints}
                   onVote={onVote}
                   onVoteAll={onVoteAll}
                 />
@@ -283,7 +333,13 @@ export function AnswerView({
                     </strong>
                   </h3>
                   <div className="min-w-0 flex-[1_1_340px]">
-                    <Tiles options={day.options} votes={votes} locale={locale} onVote={onVote} />
+                    <Tiles
+                      options={day.options}
+                      votes={votes}
+                      locale={locale}
+                      hints={hints}
+                      onVote={onVote}
+                    />
                   </div>
                 </div>
               )}
