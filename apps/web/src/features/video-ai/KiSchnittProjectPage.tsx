@@ -6,10 +6,18 @@
 import { type VideoAiProjectDto } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
   cn,
   ConfirmDialogProvider,
   useAnnouncement,
-  useConfirm,
   useIsNarrowerThan,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -61,7 +69,6 @@ function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: 
   const { store, refetch } = useProjectStore(project);
   const onError = (error: Error) => toast.error(error.message);
   const active = isActive(project.status);
-  const confirm = useConfirm();
 
   const cancel = useMutation({
     mutationFn: () => cancelProject(project.id),
@@ -97,26 +104,32 @@ function BeforeCut({ project, compact }: { project: VideoAiProjectDto; compact: 
 
   useAnnouncement(active ? STATUS_LABEL[project.status] : '', 'polite');
 
-  const askToCancel = async () => {
-    const ok = await confirm({
-      title: 'KI-Schnitt abbrechen?',
-      description: cancelNotice(project),
-      confirmLabel: 'Ja, abbrechen',
-      cancelLabel: 'Weiterlaufen lassen',
-    });
-    if (ok) cancel.mutate();
-  };
-
   const asking = project.status === 'ready' && project.themes && !project.chosenThemeIds;
   const cancelButton = active && (
-    <button
-      type="button"
-      className={cn(textButton, compact ? 'min-h-12 w-full justify-center' : 'min-h-11')}
-      onClick={() => void askToCancel()}
-      disabled={cancel.isPending}
-    >
-      Abbrechen
-    </button>
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <button
+          type="button"
+          className={cn(textButton, compact ? 'min-h-12 w-full justify-center' : 'min-h-11')}
+          disabled={cancel.isPending}
+        >
+          Abbrechen
+        </button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>KI-Schnitt abbrechen?</AlertDialogTitle>
+          {/* Not `useConfirm`: the cut can start while this is open, and then the answer changes. */}
+          <AlertDialogDescription>{cancelNotice(project)}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Weiterlaufen lassen</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={() => cancel.mutate()}>
+            Ja, abbrechen
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
   return (
     <>
@@ -201,9 +214,7 @@ export default function KiSchnittProjectPage() {
           </div>
         </>
       ) : (
-        <ConfirmDialogProvider>
-          <BeforeCut key={data.id} project={data} compact={compact} />
-        </ConfirmDialogProvider>
+        <BeforeCut key={data.id} project={data} compact={compact} />
       )}
     </div>
   );

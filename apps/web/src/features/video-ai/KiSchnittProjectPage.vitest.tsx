@@ -205,6 +205,20 @@ describe('KiSchnittProjectPage', () => {
     expect(cancels).toBe(1);
   });
 
+  it('corrects the answer when the cut starts while the question is open', async () => {
+    serve(base);
+    const { user } = render('/studio/ki-schnitt/abc123');
+    await user.click(await screen.findByRole('button', { name: 'Abbrechen' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveTextContent('bekommst du zurück, solange');
+    serve({ ...base, status: 'cutting' });
+    await waitFor(() => expect(dialog).toHaveTextContent('bekommst du nicht zurück'), {
+      timeout: 8000,
+    });
+    await user.click(screen.getByRole('button', { name: 'Weiterlaufen lassen' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abbrechen' })).toHaveFocus());
+  }, 15000);
+
   it.each([
     ['promises the trees back while a cut waits', null, 'bekommst du zurück, solange'],
     ['promises nothing for a waiting reel of a shared upload', [], 'Deine Videos bleiben da.'],
