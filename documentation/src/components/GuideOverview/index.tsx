@@ -97,7 +97,7 @@ const VIDEOS: Video[] = [
   },
   {
     title: 'Kalender nutzen',
-    duration: '1:10',
+    duration: '1:52',
     src: '/videos/kalender.mp4',
     poster: '/img/guides/videos/kalender.webp',
     to: '/docs/guides/meetings-termine/kalender-nutzen',
