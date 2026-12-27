@@ -1,0 +1,55 @@
+// ==== Fell und Haut weichen der Cap aus (Rechnung im Raum der Cap, je Haarpunkt)
+const HN=16,KU={kW:{value:new T.Matrix4()},kI:{value:new T.Matrix4()},auf:{value:1},hist:{value:Array.from({length:HN+1},()=>new T.Matrix4())},rest:{value:capInv},satz:{value:1},dt:{value:.04}};
+const DRUCK=`
+uniform mat4 kW,kI;uniform float auf;vec4 kapW;
+float ell(vec3 q){float u=clamp(q.y/${CH},0.,.97);return length(q.xz/vec2(${RX},${RZ}))/pow(1.-u*u,.24);}
+vec3 druck(vec3 q,vec3 w){
+ float el=ell(q),ew=ell(w);
+ if(q.y>-.03&&q.y<${CH}){
+  if(w.y>0.&&ew<1.){float g=max(.94,ew+.01);if(el>g)q.xz*=g/el;}                                    // unter der Kuppel: bleibt drin
+  else if(w.y<=0.){
+#ifdef KOPF
+   if(el>.9){float e=q.y+.03,m=1.-smoothstep(1.06,1.22,el);q.y-=e*m;q.xz*=1.+.55*e*m;}
+#endif
+  }         // unter dem Rand: weicht nach unten und aussen aus
+  else if(el<1.03)q.xz*=1.03/max(el,.2);                                       // von aussen: wird weggedrueckt
+ }
+ #ifdef KOPF
+ // Schirm: alles darueber wird darunter gedrueckt
+ float k=q.x/${RX};if(auf>0.&&abs(k)<1.08){float kk=min(abs(k),1.),a=asin(kk),e=pow(max(0.,cos(a/1.12*1.5708)),.62),z0=${RZ}*cos(a),d=q.z-z0,l=.46*e;
+  float s=clamp(d/max(l,.02),0.,1.),yb=.012-.17*kk*kk*min(1.,s*1.6)*smoothstep(0.,.62,e)-.05*s*e-.04,m=smoothstep(-.12,-.02,d)*(1.-smoothstep(l+.03,l+.12,d))*(1.-smoothstep(1.,1.08,abs(k)))*auf;
+  if(q.y>yb&&q.y<yb+.4)q.y=mix(q.y,yb,m);}
+ #endif
+ return q;}
+`;
+const SCHOPF=`
+uniform mat4 hist[${HN+1}];uniform mat4 rest;uniform float satz,dt;
+float drin(vec3 q){return smoothstep(-.33,-.26,q.y)*(1.-smoothstep(${CH},${CH}+.1,q.y))*(1.-smoothstep(1.05,1.2,ell(q)));}
+float rueck(float t,float f,float d){return exp(-d*t)*(cos(f*t)+d/f*sin(f*t));} // Rest-Druck t Sekunden nach dem Loslassen
+// p = Mittellinie, b = Weg zur Kante: getrennt, sonst fallen beide Kanten eines flach gedrueckten Haars zusammen
+vec3 schopf(vec3 r,vec3 p,vec3 n,float zf,vec3 b,float x0){
+ float f=13.+5.*fract(zf*7.3),dd=4.5+2.*fract(zf*3.1),P=0.,x=1.,jetzt=0.;
+ for(int j=0;j<=${HN};j++){float c=drin((hist[j]*vec4(r,1.)).xyz),y=j==${HN}?0.:rueck(float(j+1)*dt,f,dd);if(j==0)jetzt=c;P+=c*(x-y);x=y;}
+ float ry=(rest*vec4(r,1.)).y;
+ P=max(max(P,jetzt),satz*(.45+.55*exp(-ry*ry/.003))*(.75+.4*fract(zf*5.7)));     // Abdruck, am Rand am staerksten
+ vec3 v=p-r;float L=length(v);if(L<1e-5)return p+b;v/=L;
+ vec3 c=vec3(r.x,-.3,r.z);c-=n*dot(c,n);c=normalize(c)+n*.12;
+ v=normalize(P>0.?mix(v,c,min(P,1.)):mix(v,n,min(-P*1.4,.7)));
+ // verwuschelt: Straehnen fallen in verschiedene Richtungen, am Wirbel stehen ein paar hoch
+ float frei=1.-smoothstep(.45,1.,P);vec3 w=r*9.+zf*.5;vec3 wu=vec3(sin(w.x+1.7*sin(w.z)),sin(w.y*1.3+w.x),sin(w.z+1.9*sin(w.x*.8)));
+ float ob=smoothstep(-.12,.12,ry),wi=smoothstep(.45,.95,sin(r.x*17.+1.)*sin(r.z*15.+.6))*smoothstep(.08,.2,ry);
+ v=normalize(v+frei*ob*(.55*wu*(1.-wi)+.95*n*wi));L*=1.+frei*ob*(.12+.75*wi);
+ vec3 qu=cross(n,v);qu=normalize(qu+1e-5)*length(b)*sign(x0)*(dot(qu,b*sign(x0))<0.?-1.:1.);b=mix(b,qu,clamp(P,0.,1.));
+ return b+r+v*L*(P>0.?mix(1.,mix(.7*smoothstep(0.,.12,ry),.75,smoothstep(.015,.09,abs((hist[0]*vec4(r,1.)).y-ry))),smoothstep(.55,1.,P)):1.);}
+`;
+const druckMat=(m,haare,sch,kopf)=>{const alt=m.onBeforeCompile;m.onBeforeCompile=(h,r)=>{alt&&alt.call(m,h,r);Object.assign(h.uniforms,KU);
+ h.vertexShader=((kopf?'#define KOPF\n':'')+DRUCK+(sch?SCHOPF:''))+h.vertexShader.replace('#include <project_vertex>',`
+ vec3 kp=transformed,kr=transformed;
+ ${haare?'kp=(instanceMatrix*vec4(transformed,1.)).xyz;kr=instanceMatrix[3].xyz;':''}
+ ${sch?'vec3 kb=mat3(instanceMatrix)*vec3(position.x,0.,0.);kp=schopf(kr,kp-kb,normalize(aSn.xyz),fract(aSn.w*1.7),kb,position.x);':''}
+ vec4 mvPosition=modelMatrix*vec4(kp,1.);
+ ${haare?'':'if(auf>0.)'}{vec3 q=(kW*mvPosition).xyz;if(q.y>-.6&&q.y<.9&&length(q.xz)<1.6)mvPosition=kI*vec4(druck(q,(kW*modelMatrix*vec4(kr,1.)).xyz),1.);}
+ kapW=mvPosition;mvPosition=viewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`).replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n#ifdef USE_SHADOWMAP\nworldPosition=kapW;\n#endif')};
+ m.customProgramCacheKey=()=>'druck'+haare+sch+kopf};
+const furM=(sch,kopf)=>{const m=fur.clone();m.onBeforeCompile=fur.onBeforeCompile;druckMat(m,true,sch,kopf);return m};
+const furK=furM(false,true),furS=furM(true,true),furA=furM(false,false); // Kopf, Schopf unter der Cap, alles andere
