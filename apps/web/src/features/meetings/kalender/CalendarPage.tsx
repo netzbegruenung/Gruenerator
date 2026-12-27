@@ -231,7 +231,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       <aside
         aria-label="Kalenderauswahl"
         // The padding keeps focus rings from being cut off where it scrolls.
-        className="-mx-1 flex w-62 shrink-0 flex-col gap-4 overflow-y-auto px-1"
+        className="-mx-1 -mt-1 flex w-62 shrink-0 flex-col gap-4 overflow-y-auto px-1 pt-1"
       >
         <Calendar
           mode="single"
