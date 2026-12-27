@@ -209,7 +209,6 @@ const TOOLS = [
     title: 'Sites',
     path: '/sites',
     icon: { component: PiGlobe },
-    tile: { group: 'organisieren', description: 'Website für deine Kandidatur', badge: 'Neu' },
     search: {
       id: 'tool-sites',
       subtitle: 'Eigene Website für Kandidat*innen erstellen',

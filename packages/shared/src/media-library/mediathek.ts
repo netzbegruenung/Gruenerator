@@ -20,16 +20,21 @@ import { type SortOrder } from './types.js';
  */
 export const MEDIATHEK_QUERY_KEY = ['content', 'mediathek'] as const;
 
+/** Everything but websites: those are renamed, copied and deleted through the Sites API. */
+export type EditableMediathekItem = Exclude<MediathekItem, { kind: 'site' }>;
+
 export interface MediathekQuery {
   typ: MediathekFilter;
   search: string;
   sort: SortOrder;
   /** Narrows to the designs of one format. */
   format: CanvasFormatId | null;
+  /** Websites too, for a caller that has a card for them. */
+  sites?: boolean;
 }
 
 export const mediathekQueryKey = (q: MediathekQuery) =>
-  [...MEDIATHEK_QUERY_KEY, q.typ, q.search, q.sort, q.format] as const;
+  [...MEDIATHEK_QUERY_KEY, q.typ, q.search, q.sort, q.format, q.sites ?? false] as const;
 
 /**
  * Longest search term sent. The term travels in the query string: a pasted
@@ -54,6 +59,7 @@ export async function fetchMediathekPage(q: MediathekQuery, offset: number, limi
       ...(search ? { search } : {}),
       ...(q.format ? { format: q.format } : {}),
       office: '1',
+      ...(q.sites ? { sites: '1' as const } : {}),
     },
   });
   if (res.status !== 200)
@@ -63,7 +69,7 @@ export async function fetchMediathekPage(q: MediathekQuery, offset: number, limi
 
 /** An item as the cards hold it: web maps a media item to its own shape and keeps only its id. */
 export type MediathekItemRef =
-  { kind: 'media'; id: string } | Exclude<MediathekItem, { kind: 'media' }>;
+  { kind: 'media'; id: string } | Exclude<EditableMediathekItem, { kind: 'media' }>;
 
 /** Moves the item to the Papierkorb; true when that worked. */
 export async function deleteMediathekItem(item: MediathekItemRef): Promise<boolean> {
@@ -88,7 +94,7 @@ export async function deleteMediathekItem(item: MediathekItemRef): Promise<boole
 
 /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
 export async function duplicateMediathekItem(
-  item: Exclude<MediathekItem, { kind: 'media' | 'office' }>
+  item: Exclude<EditableMediathekItem, { kind: 'media' | 'office' }>
 ): Promise<boolean> {
   const client = getContractsClient();
   const res =
@@ -102,7 +108,7 @@ export async function duplicateMediathekItem(
 
 /** A new title for anything but a media file (that goes through `mediaApi.updateMedia`); true when that worked. */
 export async function renameMediathekItem(
-  item: Exclude<MediathekItem, { kind: 'media' }>,
+  item: Exclude<EditableMediathekItem, { kind: 'media' }>,
   title: string
 ): Promise<boolean> {
   if (item.kind === 'office') return (await renameOfficeEntry(item, title)) === 200;

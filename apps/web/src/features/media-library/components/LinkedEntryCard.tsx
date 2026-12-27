@@ -40,11 +40,10 @@ import {
 import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
 import { formatMediaDate } from '../mediaFormat';
 
-import type { MediathekEntry } from '../hooks/useMediathek';
+import type { LinkedEntry } from '../hooks/useMediathek';
 
 import { cn } from '@/utils/cn';
 
-type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' | 'office' }>;
 type DesignEntry = Extract<LinkedEntry, { kind: 'canvas' }>;
 type ReelEntry = Extract<LinkedEntry, { kind: 'video' }>;
 

@@ -1,8 +1,8 @@
 /**
- * Two numbers of a TrueType/OpenType font file that the caption layout needs:
- * libass sizes a font by its line height (ascent + descent, `hhea`), CSS by its
- * em, so the ASS `Fontsize` for a CSS size is `size * lineRatio`; and the width
- * of the space, to set the word gap the editor draws.
+ * What the caption layout needs of a TrueType/OpenType font file: libass sizes
+ * a font by its line height (ascent + descent, `hhea`), CSS by its em, so the
+ * ASS `Fontsize` for a CSS size is `size * lineRatio`; and how wide characters
+ * are, for the word gap the editor draws and for where its lines break.
  */
 import fs from 'node:fs';
 
@@ -16,15 +16,22 @@ export interface FontMetrics {
   cellRatio: number;
   /** Advance of U+0020 in em. */
   spaceEm: number;
+  /** Advance of the text in em, without kerning. */
+  widthEm: (text: string) => number;
 }
 
 /** Used when a file cannot be read: typical Latin text face. */
-export const DEFAULT_FONT_METRICS: FontMetrics = { lineRatio: 1.2, cellRatio: 1.22, spaceEm: 0.25 };
+export const DEFAULT_FONT_METRICS: FontMetrics = {
+  lineRatio: 1.2,
+  cellRatio: 1.22,
+  spaceEm: 0.25,
+  widthEm: (text) => [...text].length * 0.5,
+};
 
 const cache = new Map<string, FontMetrics>();
 
-/** Advance width of the glyph for `code`, from a format 4 cmap; null when the font has none. */
-function spaceGlyph(buf: Buffer, cmap: number, code: number): number | null {
+/** Index of the glyph for `code`, from a format 4 cmap; null when the font has none. */
+function glyphIndex(buf: Buffer, cmap: number, code: number): number | null {
   const count = buf.readUInt16BE(cmap + 2);
   for (let i = 0; i < count; i++) {
     const platform = buf.readUInt16BE(cmap + 4 + i * 8);
@@ -73,15 +80,26 @@ export function readFontMetrics(file: string): FontMetrics {
       os2 === undefined
         ? lineRatio
         : (buf.readUInt16BE(os2 + 74) + buf.readUInt16BE(os2 + 76)) / upem;
-    let spaceEm = DEFAULT_FONT_METRICS.spaceEm;
-    if (hmtx !== undefined && cmap !== undefined) {
-      const glyph = spaceGlyph(buf, cmap, 0x20);
-      const long = buf.readUInt16BE(hhea + 34);
-      if (glyph !== null) {
-        spaceEm = buf.readUInt16BE(hmtx + Math.min(glyph, long - 1) * 4) / upem;
-      }
-    }
-    if (lineRatio > 0.5 && lineRatio < 3) metrics = { lineRatio, cellRatio, spaceEm };
+    const long = buf.readUInt16BE(hhea + 34);
+    const advances = new Map<string, number | null>();
+    const advance = (char: string): number | null => {
+      const known = advances.get(char);
+      if (known !== undefined) return known;
+      const glyph =
+        hmtx === undefined || cmap === undefined
+          ? null
+          : glyphIndex(buf, cmap, char.codePointAt(0) ?? 0);
+      const em =
+        glyph === null || hmtx === undefined
+          ? null
+          : buf.readUInt16BE(hmtx + Math.min(glyph, long - 1) * 4) / upem;
+      advances.set(char, em);
+      return em;
+    };
+    const spaceEm = advance(' ') ?? DEFAULT_FONT_METRICS.spaceEm;
+    const widthEm = (text: string) =>
+      [...text].reduce((sum, c) => sum + (advance(c) ?? DEFAULT_FONT_METRICS.widthEm(c)), 0);
+    if (lineRatio > 0.5 && lineRatio < 3) metrics = { lineRatio, cellRatio, spaceEm, widthEm };
   } catch {
     // keep the defaults
   }

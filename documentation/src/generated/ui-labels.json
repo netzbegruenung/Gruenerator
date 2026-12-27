@@ -403,11 +403,6 @@
     "subtitle": "Quellen sammeln und befragen",
     "path": "/notebooks"
   },
-  "menu.sites": {
-    "title": "Sites",
-    "subtitle": "Kandidat*innen-Site-Builder",
-    "path": "/sites"
-  },
   "menu.startseite": {
     "title": "Chat",
     "subtitle": "Mit dem Grünerator chatten"
@@ -487,11 +482,6 @@
   "workplace.sheets": {
     "title": "Leere Tabelle",
     "subtitle": "Leere Kalkulationstabelle"
-  },
-  "workplace.sites": {
-    "title": "Sites",
-    "subtitle": "Website für deine Kandidatur",
-    "path": "/sites"
   },
   "workplace.studio-videoeditor": {
     "title": "Video-Editor",

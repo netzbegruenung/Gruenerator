@@ -67,6 +67,61 @@ const labels = (menu: HTMLElement) =>
     .getAllByRole('menuitem')
     .map((item) => item.textContent);
 
+describe('SiteTile card', () => {
+  const coverOf = (container: HTMLElement) =>
+    container.querySelector('[aria-hidden="true"].aspect-\\[16\\/9\\]');
+
+  it.each([
+    [{ is_published: false }, 'Entwurf'],
+    [{ is_published: true }, 'Veröffentlicht'],
+    [{ is_published: true, moderation: 'hidden' as const }, 'Ausgeblendet'],
+  ])('names the address and the status: %o', (over, status) => {
+    renderTile(site(over));
+    expect(screen.getByText('grsites.de/anna')).toBeInTheDocument();
+    expect(screen.getByText(status)).toBeInTheDocument();
+  });
+
+  it('pins the actions menu onto its thumbnail', () => {
+    renderTile(site({ is_published: true }));
+    const wrapper = screen.getByRole('button', { name: 'Aktionen' }).closest('div');
+    expect(wrapper).toHaveClass('absolute', 'z-[2]');
+    expect(wrapper).not.toHaveClass('relative');
+  });
+
+  it('shows the image of the page head, never the live page', () => {
+    const { container } = renderTile(
+      site({
+        profile_image: '/portrait.jpg',
+        preview_url: 'https://grsites.de/_site/vorschau/tok.sig',
+        preview: {
+          tagline: 'Für Kiel',
+          claim: 'Mehr Grün für alle',
+          blocks: [
+            { id: 'h', type: 'hero', layout: 'vollbild' },
+            { id: 'c', type: 'contact', backgroundImageUrl: '/kontakt.jpg' },
+          ],
+        },
+      })
+    );
+    const cover = coverOf(container);
+    expect(
+      Array.from(cover!.querySelectorAll('img')).map((img) => img.getAttribute('src'))
+    ).toEqual(['/portrait.jpg']);
+    expect(cover).not.toHaveTextContent('Mehr Grün für alle');
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('lays a quiet ground without a head image', () => {
+    const { container } = renderTile(
+      site({ preview: { tagline: '', claim: '', blocks: [{ id: 'h', type: 'hero' }] } })
+    );
+    const cover = coverOf(container);
+    expect(cover).not.toBeNull();
+    expect(cover!.querySelector('img')).toBeNull();
+    expect(cover).toHaveStyle({ backgroundColor: '#f5f1e9' });
+  });
+});
+
 describe('SiteTile menu', () => {
   beforeEach(() => {
     vi.clearAllMocks();

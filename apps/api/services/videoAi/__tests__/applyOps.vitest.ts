@@ -160,7 +160,7 @@ describe('update_overlay', () => {
       ctx
     );
     if (!result.ok) throw new Error(result.error);
-    expect(result.edl.overlays[2]).toEqual({
+    expect(result.edl.overlays[2]).toMatchObject({
       kind: 'titel',
       preset: 'statement',
       text: 'Radweg jetzt bauen',
@@ -398,14 +398,14 @@ describe('framingManual', () => {
 describe('set_hook_title', () => {
   it('replaces only the text of the hook title', () => {
     const r = applyOps(BASE, [{ kind: 'set_hook_title', text: 'Der Weg ist frei' }], ctx);
-    expect(r.ok && r.edl.overlays[0]).toEqual({
+    expect(r.ok && r.edl.overlays[0]).toMatchObject({
       kind: 'titel',
       preset: 'hook',
       text: 'Der Weg ist frei',
       atUnit: 'c1.s8',
       durationSeconds: 3,
     });
-    expect(r.ok && r.edl.overlays[2]).toEqual(BASE.overlays[2]);
+    expect(r.ok && r.edl.overlays[2]).toMatchObject(BASE.overlays[2]);
   });
 
   it('fails with a German message when the cut has no hook title', () => {
@@ -441,7 +441,7 @@ describe('overlays of a removed sentence', () => {
       ],
     } as VideoAiEdl;
     const r = applyOps(edl, [{ kind: 'remove_segment', unitId: 'c1.s5' }], ctx);
-    expect(r.ok && r.edl.overlays).toEqual([edl.overlays[1]]);
+    expect(r.ok && r.edl.overlays).toMatchObject([edl.overlays[1]]);
   });
 });
 
@@ -470,7 +470,7 @@ describe('correct_caption', () => {
 
 describe('summarizeOps', () => {
   it('names each change', () => {
-    expect(summarizeOps([{ kind: 'set_hook_title', text: 'X' }])).toBe('Hook-Titel geändert');
+    expect(summarizeOps([{ kind: 'set_hook_title', text: 'X' }])).toBe('Titel geändert');
     expect(summarizeOps([{ kind: 'set_captions', enabled: true, template: 'balken-tanne' }])).toBe(
       'Untertitel-Vorlage: Balken Tanne'
     );

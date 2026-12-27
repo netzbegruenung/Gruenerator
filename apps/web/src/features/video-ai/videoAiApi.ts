@@ -6,8 +6,12 @@
 import {
   VIDEO_AI_ACTIVE_STATUSES,
   type ApplyVideoAiOpsBody,
+  type ChooseVideoAiThemesBody,
   type CreateVideoAiProjectBody,
   type ReviseVideoAiBody,
+  type SetVideoAiChangeBody,
+  type UpdateVideoAiRenderBody,
+  type VideoAiInput,
   type VideoAiInputRole,
   type VideoAiProjectDto,
   type VideoAiRenderDto,
@@ -15,9 +19,11 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { uploadMedia } from '@gruenerator/shared/media-library';
-import { queryOptions } from '@tanstack/react-query';
 
+import { resolveApiAssetUrl } from '@/utils/platform';
 import { uploadToMediathekResumable } from '@/utils/resumableMediaUpload';
+
+export const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
 export const projectsQueryKey = ['video-ai-projects'] as const;
 export const projectQueryKey = (ref: string) => ['video-ai-projects', ref] as const;
@@ -38,17 +44,6 @@ export const STATUS_LABEL: Record<VideoAiStatus, string> = {
   analyzing: 'Material wird gesichtet und transkribiert',
   cutting: 'Die KI wählt die Sätze',
   designing: 'Die KI gestaltet Untertitel und Einblendungen',
-  ready: 'Fertig',
-  failed: 'Fehlgeschlagen',
-  cancelled: 'Abgebrochen',
-};
-
-/** For the project list, where the long label would push the title out. */
-export const STATUS_SHORT: Record<VideoAiStatus, string> = {
-  queued: 'Wartet',
-  analyzing: 'Läuft',
-  cutting: 'Läuft',
-  designing: 'Läuft',
   ready: 'Fertig',
   failed: 'Fehlgeschlagen',
   cancelled: 'Abgebrochen',
@@ -83,6 +78,18 @@ export async function createProject(body: CreateVideoAiProjectBody) {
   fail(res.body, 'Der KI-Schnitt konnte nicht gestartet werden.');
 }
 
+export async function chooseThemes(id: string, body: ChooseVideoAiThemesBody) {
+  const res = await client().chooseThemes({ params: { id }, body });
+  if (res.status === 202) return res.body;
+  fail(res.body, 'Der Schnitt konnte nicht gestartet werden.');
+}
+
+export async function addMaterial(id: string, inputs: VideoAiInput[]) {
+  const res = await client().addMaterial({ params: { id }, body: { inputs } });
+  if (res.status === 202) return res.body;
+  fail(res.body, 'Die Dateien ließen sich nicht dazugeben.');
+}
+
 export async function cutHighlight(id: string, highlightId: string) {
   const res = await client().cutHighlight({ params: { id, highlightId } });
   if (res.status === 200) return res.body;
@@ -114,6 +121,12 @@ export async function revise(id: string, body: ReviseVideoAiBody) {
   fail(res.body, 'Die Korrektur hat nicht geklappt.');
 }
 
+export async function setChange(id: string, changeId: string, body: SetVideoAiChangeBody) {
+  const res = await client().setChange({ params: { id, changeId }, body });
+  if (res.status === 200) return res.body;
+  fail(res.body, 'Die Änderung ließ sich nicht zurücknehmen.');
+}
+
 export async function selectVersion(id: string, version: number) {
   const res = await client().selectVersion({ params: { id, version } });
   if (res.status === 200) return res.body;
@@ -132,20 +145,11 @@ export async function createRender(id: string, version: number) {
   fail(res.body, 'Das fertige Video konnte nicht gestartet werden.');
 }
 
-export async function getTimeline(id: string, version: number) {
-  const res = await client().timeline({ params: { id }, query: { version } });
+export async function updateRender(id: string, renderId: string, body: UpdateVideoAiRenderBody) {
+  const res = await client().updateRender({ params: { id, renderId }, body });
   if (res.status === 200) return res.body;
-  fail(res.body, 'Der Zeitplan konnte nicht geladen werden.');
+  fail(res.body, 'Das ließ sich nicht speichern.');
 }
-
-/** A version's timeline never changes, so it is fetched once. */
-export const timelineQuery = (projectId: string, version: number) =>
-  queryOptions({
-    queryKey: ['video-ai-timeline', projectId, version],
-    queryFn: () => getTimeline(projectId, version),
-    retry: false,
-    staleTime: Infinity,
-  });
 
 export async function retryProject(id: string) {
   const res = await client().retry({ params: { id } });
@@ -170,6 +174,10 @@ export async function removeProject(id: string) {
   if (res.status === 200) return;
   fail(res.body, 'Der KI-Schnitt ließ sich nicht löschen.');
 }
+
+/** The picture of a sentence (`c1.s3`) or a clip (`c1`). */
+export const stillUrl = (projectId: string, ref: string) =>
+  resolveApiAssetUrl(`${apiBase}/video-ai/projects/${projectId}/stills/${ref}`);
 
 // --- new material ----------------------------------------------------------
 

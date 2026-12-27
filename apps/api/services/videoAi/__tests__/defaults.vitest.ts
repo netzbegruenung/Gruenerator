@@ -53,7 +53,16 @@ describe('completeBrief', () => {
 
   it('keeps the names the transcription should spell right', () => {
     const inputs = [{ id: 'c1', mediaId: 'm', role: 'footage' as const, title: 'a.mov' }];
-    expect(completeBrief(inputs, 'statement', ['Wolfsteiner']).keyterms).toEqual(['Wolfsteiner']);
-    expect(completeBrief(inputs, 'statement', []).keyterms).toBeUndefined();
+    expect(completeBrief(inputs, 'statement', { keyterms: ['Wolfsteiner'] }).keyterms).toEqual([
+      'Wolfsteiner',
+    ]);
+    expect(completeBrief(inputs, 'statement', { keyterms: [] }).keyterms).toBeUndefined();
+  });
+
+  it('takes the topic and turns the wanted length into a range', () => {
+    const inputs = [{ id: 'c1', mediaId: 'm', role: 'footage' as const, title: 'a.mov' }];
+    expect(
+      completeBrief(inputs, 'statement', { topic: 'Radweg', targetSeconds: 60 })
+    ).toMatchObject({ topic: 'Radweg', target: { minSeconds: 42, maxSeconds: 60 } });
   });
 });

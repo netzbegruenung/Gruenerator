@@ -64,6 +64,8 @@ export interface SitesAssistant {
 
 export interface SitesContextValue {
   basePath: string;
+  /** The host's list of the person's sites: where back, deleting and „not found“ lead. */
+  overviewPath: string;
   auth: SitesAuth;
   login: (redirectTo?: string) => void;
   logout: () => void | Promise<void>;
@@ -106,6 +108,7 @@ export interface SitesProviderProps extends SitesContextValue {
 
 export function SitesProvider({
   basePath,
+  overviewPath,
   auth,
   login,
   logout,
@@ -119,6 +122,7 @@ export function SitesProvider({
   const value = useMemo<SitesContextValue>(
     () => ({
       basePath,
+      overviewPath,
       auth,
       login,
       logout,
@@ -130,6 +134,7 @@ export function SitesProvider({
     }),
     [
       basePath,
+      overviewPath,
       auth,
       login,
       logout,
@@ -164,16 +169,12 @@ export function useSitesSupport(): (() => void) | null {
   return useSitesContext().openSupport ?? null;
 }
 
-export function useSitesBasePath(): string {
-  return useSitesContext().basePath;
-}
-
-/** The overview path (`/sites`), the create path, or one site's editor (`/sites/<handle>`). */
+/** The host's overview, the create path, or one site's editor (`/sites/<handle>`). */
 export function useSitesPaths() {
-  const basePath = useSitesBasePath();
+  const { basePath, overviewPath } = useSitesContext();
   return useMemo(
     () => ({
-      overview: basePath,
+      overview: overviewPath,
       create: `${basePath}/erstellen`,
       chatbot: (slug: string) => `${basePath}/chatbots/${encodeURIComponent(slug)}`,
       site: (handle: string) => `${basePath}/${encodeURIComponent(handle)}`,
@@ -181,7 +182,7 @@ export function useSitesPaths() {
       article: (handle: string, postId: string) =>
         `${basePath}/${encodeURIComponent(handle)}/blog/${encodeURIComponent(postId)}`,
     }),
-    [basePath]
+    [basePath, overviewPath]
   );
 }
 

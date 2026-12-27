@@ -36,6 +36,8 @@ export function GlobalBridges() {
   // On phones a meeting has its chat at the bottom edge, recording, review and
   // Terminumfragen their buttons.
   const onMeetingPage = /^\/(?:meetings|termine)\/./.test(pathname);
+  // The KI-Schnitt fills the page down to its field for changes; Support is in the account menu.
+  const onKiSchnitt = /^\/studio\/ki-schnitt(?:\/|$)/.test(pathname);
 
   useDesktopMenu();
 
@@ -70,7 +72,8 @@ export function GlobalBridges() {
           !onWrapped &&
           !inSiteEditor &&
           !onProjectPage &&
-          !onMeetingPage
+          !onMeetingPage &&
+          !onKiSchnitt
         }
       />
     </Suspense>

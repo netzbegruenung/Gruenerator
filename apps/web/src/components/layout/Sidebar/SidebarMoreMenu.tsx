@@ -10,7 +10,6 @@ import {
 import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
 import { getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
-import { useCanSeeSites } from '../../../config/sitesGate';
 import { useAuthStore } from '../../../stores/authStore';
 import useSidebarFavouritesStore from '../../../stores/sidebarFavouritesStore';
 
@@ -36,10 +35,9 @@ export const SidebarMoreMenu = memo(function SidebarMoreMenu({
   onNavigate,
 }: SidebarMoreMenuProps) {
   const isMobile = useIsMobile();
-  const canSeeSites = useCanSeeSites();
   // Hides the entry only; /admin itself is gated by RequireAdmin and the API.
   const isAdmin = useAuthStore((s) => s.user?.is_admin === true);
-  const items = useMemo(() => getMoreMenuItems({ canSeeSites, isAdmin }), [canSeeSites, isAdmin]);
+  const items = useMemo(() => getMoreMenuItems({ isAdmin }), [isAdmin]);
   const favouriteIds = useSidebarFavouritesStore((s) => s.favouriteIds);
   const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
   const isFull = useSidebarFavouritesStore((s) => s.isFull);

@@ -4,6 +4,8 @@ import Datenschutz from '../../components/pages/greendesk/Datenschutz';
 import Impressum from '../../components/pages/greendesk/Impressum';
 import KITransparenz from '../../components/pages/greendesk/KITransparenz';
 import Nutzungsbedingungen from '../../components/pages/greendesk/Nutzungsbedingungen';
+import { useCanSeeSites } from '../../config/sitesGate';
+import { useAuthStore } from '../../stores/authStore';
 import { axe, renderWithProviders, screen } from '../../test-utils';
 import LoginPage from '../auth/pages/LoginPage';
 import RegistrationPage from '../auth/pages/RegistrationPage';
@@ -69,6 +71,14 @@ it('shows the polls as an area of their own, without the recordings', () => {
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grudels');
   expect(screen.queryByText('Aufnahmen')).not.toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
+});
+
+it('offers no way into Sites, not even to an instance admin', () => {
+  const Probe = () => <p>{useCanSeeSites() ? 'Sites' : 'no Sites'}</p>;
+  useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
+  renderWithProviders(<Probe />);
+  expect(screen.getByText('no Sites')).toBeInTheDocument();
+  useAuthStore.setState({ user: null });
 });
 
 describe('Greendesk login and registration', () => {
