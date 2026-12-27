@@ -18,7 +18,11 @@ import {
   calendarViewSchema,
 } from '../schemas/calendar.js';
 
-import { calendarEventsContract, ownCalendarsContract } from './calendarEventContract.js';
+import {
+  calendarEventsContract,
+  calendarSettingsContract,
+  ownCalendarsContract,
+} from './calendarEventContract.js';
 
 const c = initContract();
 
@@ -107,6 +111,7 @@ export const calendarContract = c.router(
     },
     events: calendarEventsContract,
     calendars: ownCalendarsContract,
+    settings: calendarSettingsContract,
   },
   { pathPrefix: '' }
 );

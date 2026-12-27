@@ -79,6 +79,7 @@ const EVENT: CalendarEvent = {
   description: null,
   place: { kind: 'own', calendarId: null },
   canEdit: true,
+  reminder: null,
   allDay: false,
   startsAt: '2027-01-12T17:00:00.000Z',
   endsAt: '2027-01-12T19:00:00.000Z',

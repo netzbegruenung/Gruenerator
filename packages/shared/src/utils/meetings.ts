@@ -39,6 +39,8 @@ const CALENDAR_PAGE = '/meetings/kalender/';
 /** The person's own calendar in the address; anything else there is a project. */
 const MINE = 'mein';
 
+export const projectCalendarPath = (projectRef: string): string => `${CALENDAR_PAGE}${projectRef}`;
+
 /** Where the app opens an appointment: in the calendar of its project (slug or uuid), else in one's own. */
 export const appointmentPath = (projectRef: string | null, id: string): string =>
   `${CALENDAR_PAGE}${projectRef ?? MINE}?termin=${id}`;

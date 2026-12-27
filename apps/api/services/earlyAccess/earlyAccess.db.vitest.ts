@@ -37,12 +37,10 @@ vi.mock('../notifications/NotificationService.js', () => ({ createNotification }
 
 const person = randomUUID();
 const admin = randomUUID();
-vi.mock('../../utils/adminAuthz.js', () => ({
-  isInstanceAdmin: async (id: string) => id === admin,
-}));
 
 const {
   hasEarlyAccess,
+  whoHasEarlyAccess,
   listAllEarlyAccess,
   listOwnEarlyAccess,
   replaceEarlyAccessRequests,
@@ -63,7 +61,8 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
     pool = new pg.Pool({ connectionString: dbUrl.toString() });
     await runMigrations(pool);
     await pool.query(
-      `INSERT INTO profiles (id, email, display_name) VALUES ($1, 'eva@example.org', 'Eva'), ($2, 'ada@example.org', 'Ada')`,
+      `INSERT INTO profiles (id, email, display_name, is_admin)
+       VALUES ($1, 'eva@example.org', 'Eva', FALSE), ($2, 'ada@example.org', 'Ada', TRUE)`,
       [person, admin]
     );
   }, 180_000);
@@ -111,6 +110,8 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
     expect(await hasEarlyAccess(person, 'kalender')).toBe(true);
     expect(await hasEarlyAccess(person, 'meetings')).toBe(false);
     expect(await hasEarlyAccess(admin, 'meetings')).toBe(true);
+    expect(await whoHasEarlyAccess([person, admin], 'kalender')).toEqual(new Set([person, admin]));
+    expect(await whoHasEarlyAccess([person, admin], 'meetings')).toEqual(new Set([admin]));
     await setEarlyAccessGranted(person, 'kalender', false, admin);
     expect(await hasEarlyAccess(person, 'kalender')).toBe(false);
   });

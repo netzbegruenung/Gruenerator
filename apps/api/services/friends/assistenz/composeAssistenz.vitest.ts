@@ -47,7 +47,14 @@ const run = () =>
     friendId: 'assistenz',
     day: '2027-01-07',
     now: new Date('2027-01-07T06:30:00Z'),
-    profile: { firstName: 'Kim', locale: 'de-DE', enabled: true, hasConsent: true, roles: [] },
+    profile: {
+      firstName: 'Kim',
+      locale: 'de-DE',
+      enabled: true,
+      hasConsent: true,
+      roles: [],
+      mayUseCalendar: false,
+    },
     thread: { threadId: 't', slugSuffix: 's', threadTitle: 'Groala' },
   });
 
