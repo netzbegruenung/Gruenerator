@@ -39,6 +39,9 @@ vi.mock('../../../services/calendar/events/eventRepository.js', () => ({
 vi.mock('../../../services/calendar/ics/subscriptions.js', () => ({
   loadSubscriptions: own.loadSubscriptions,
 }));
+vi.mock('../../../services/schedulePolls/pollRepository.js', () => ({
+  listDecidedPolls: async () => [],
+}));
 vi.mock('./meetingTools.js', () => ({ meetingToolsEntitled: own.meetingToolsEntitled }));
 
 const logged = vi.hoisted(() => [] as unknown[][]);

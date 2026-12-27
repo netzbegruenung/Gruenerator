@@ -35,7 +35,7 @@ vi.mock('../../../utils/downloadFile', () => ({ downloadBlob: vi.fn(async () => 
 const API = 'http://localhost/api/calendar';
 const QUERY = '?ansicht=liste&datum=2027-01-12';
 const LINK = 'https://gruenerator.example/api/calendar/feed/token.ics';
-const MENU = 'Kalender teilen und exportieren';
+const MENU = 'Weitere Kalenderfunktionen';
 const NOTES = 'Notizen und Orte der Termine gehen mit.';
 
 const view: CalendarView = { entries: [], unavailable: [], connected: [], subscriptions: [] };

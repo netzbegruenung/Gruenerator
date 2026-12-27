@@ -23,6 +23,8 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
+    (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
   transaction: async <T>(callback: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
     const client = await pool.connect();
     try {
@@ -226,6 +228,24 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
       day: DAY,
       messageId: (await briefings())[0]!.id,
     });
+  });
+
+  it('nennt Termine aus dem Grünerator-Kalender im Chat, nicht in der Glocke', async () => {
+    loadUpcomingEvents.mockResolvedValue({ calendars: 0, failed: 0, events: [] });
+    await pool.query(
+      `INSERT INTO calendar_events (user_id, title, starts_at, ends_at)
+       VALUES ($1, 'Fraktionsklausur', $2, $3)`,
+      [USER, `${DAY}T17:00:00.000Z`, `${DAY}T18:00:00.000Z`]
+    );
+    await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
+    try {
+      expect(await run()).toMatchObject({ outcome: 'posted' });
+    } finally {
+      await pool.query(`UPDATE profiles SET is_admin = false WHERE id = $1`, [USER]);
+      await pool.query(`DELETE FROM calendar_events`);
+    }
+    expect((await briefings())[0]!.content).toContain('Fraktionsklausur');
+    expect(JSON.stringify(await notes())).not.toContain('Fraktionsklausur');
   });
 
   it('führt einen nicht anlegbaren Chat als gescheiterten Lauf', async () => {

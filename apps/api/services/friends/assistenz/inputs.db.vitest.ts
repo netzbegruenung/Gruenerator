@@ -24,6 +24,8 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
+    (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
 };
 
 vi.mock(
@@ -49,9 +51,12 @@ const getLagebild = vi.fn();
 vi.mock('../../briefing/lagebild.js', () => ({ getLagebild }));
 vi.mock('../../briefing/partyNews.js', () => ({ getRecentPartyNews: vi.fn(async () => []) }));
 vi.mock('../friendInputs.js', () => ({ loadMemoryLines: vi.fn(async () => '') }));
+const loadSubscriptions = vi.fn();
+vi.mock('../../calendar/ics/subscriptions.js', () => ({ loadSubscriptions }));
 
 const { collectBriefingInputs } = await import('./inputs.js');
 const { FRIEND_PREF_DEFAULTS } = await import('../friendPrefs.js');
+const { createEvent } = await import('../../calendar/events/eventRepository.js');
 
 const NOW = new Date('2027-01-07T06:30:00Z');
 const DAY = '2027-01-07';
@@ -67,12 +72,16 @@ const PROFILE: FriendProfile = {
   enabled: true,
   hasConsent: true,
   roles: [],
+  mayUseCalendar: false,
 };
 
-const collect = (over: Partial<(typeof FRIEND_PREF_DEFAULTS)['assistenz']> = {}) =>
+const collect = (
+  over: Partial<(typeof FRIEND_PREF_DEFAULTS)['assistenz']> = {},
+  profile: FriendProfile = PROFILE
+) =>
   collectBriefingInputs({
     userId: ME,
-    profile: PROFILE,
+    profile,
     prefs: { ...FRIEND_PREF_DEFAULTS.assistenz, ...over },
     day: DAY,
     now: NOW,
@@ -150,7 +159,10 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     await pool.query(`DELETE FROM group_content_shares`);
     await pool.query(`DELETE FROM friend_runs`);
     await pool.query(`DELETE FROM chat_threads`);
+    await pool.query(`DELETE FROM calendar_events`);
+    await pool.query(`DELETE FROM schedule_polls`);
     vi.clearAllMocks();
+    loadSubscriptions.mockResolvedValue({ entries: [], subscriptions: [] });
     listMyOpenCards.mockResolvedValue([]);
     listConnections.mockResolvedValue([{ provider: 'google-calendar', connected: true }]);
     getConnection.mockResolvedValue({ accessToken: 't' });
@@ -298,6 +310,111 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
       '2027-01-08T23:00:00.000Z',
       { eventsOnly: false }
     );
+  });
+
+  const withCalendar = () => collect({ readCalendar: true }, { ...PROFILE, mayUseCalendar: true });
+
+  const appointment = (
+    title: string,
+    start: string,
+    end: string,
+    { by = ME, project }: { by?: string; project?: string } = {}
+  ) =>
+    createEvent(by, {
+      title,
+      location: null,
+      description: null,
+      place: project ? { kind: 'project', groupId: project } : { kind: 'own', calendarId: null },
+      when: { allDay: false, startsAt: start, endsAt: end },
+    });
+
+  const google = (title: string, start: string, end: string) =>
+    readCalendar.mockResolvedValue({
+      events: [{ id: title, title, start, end, allDay: false }],
+      free: [],
+    });
+
+  it('names own and project appointments', async () => {
+    await appointment('Zahnarzt', '2027-01-07T15:00', '2027-01-07T16:00');
+    // Vorbei: es ist 7:30 in Berlin.
+    await appointment('Frühsport', '2027-01-07T06:00', '2027-01-07T07:00');
+    await pool.query(
+      `INSERT INTO group_memberships (group_id, user_id, role, is_active)
+       VALUES ($1, $2, 'member', true) ON CONFLICT (group_id, user_id) DO NOTHING`,
+      [PROJECT, ALEX]
+    );
+    await appointment('Klausur', '2027-01-08T10:00', '2027-01-08T12:00', {
+      by: ALEX,
+      project: PROJECT,
+    });
+    const poll = randomUUID();
+    await pool.query(
+      `INSERT INTO schedule_polls (id, user_id, share_token, title)
+       VALUES ($1, $2, 'tok-vorstand', 'Vorstand')`,
+      [poll, ME]
+    );
+    await pool.query(
+      `INSERT INTO schedule_poll_options (poll_id, day, start_time, chosen_at)
+       VALUES ($1, '2027-01-07', '19:00', now())`,
+      [poll]
+    );
+    loadSubscriptions.mockResolvedValue({
+      entries: [
+        {
+          title: 'Kreistag',
+          allDay: false,
+          start: '2027-01-07T12:00:00Z',
+          end: '2027-01-07T13:00:00Z',
+        },
+        {
+          title: 'Schon vorbei',
+          allDay: false,
+          start: '2027-01-07T05:00:00Z',
+          end: '2027-01-07T06:00:00Z',
+        },
+      ],
+      subscriptions: [{ id: 's', name: 'Rat', kind: 'link', status: 'ok' }],
+    });
+    const inputs = await withCalendar();
+    expect(inputs.events).toEqual([
+      { title: 'Kreistag', day: '2027-01-07', clock: '13:00' },
+      { title: 'Zahnarzt', day: '2027-01-07', clock: '15:00' },
+      { title: 'Vorstand', day: '2027-01-07', clock: '19:00' },
+      { title: 'Klausur', day: '2027-01-08', clock: '10:00' },
+    ]);
+    expect(inputs.unreadable).toEqual([]);
+  });
+
+  it('keeps own appointments when Google fails and says so', async () => {
+    await appointment('Zahnarzt', '2027-01-07T15:00', '2027-01-07T16:00');
+    readCalendar.mockRejectedValue(new Error('boom'));
+    const inputs = await withCalendar();
+    expect(inputs.events?.map((e) => e.title)).toEqual(['Zahnarzt']);
+    expect(inputs.unreadable).toEqual(['kalender']);
+  });
+
+  it('says a subscribed calendar is unreadable, and an empty day stays a read one', async () => {
+    listConnections.mockResolvedValue([]);
+    loadSubscriptions.mockResolvedValue({
+      entries: [],
+      subscriptions: [{ id: 's', name: 'Rat', kind: 'link', status: 'unavailable' }],
+    });
+    expect(await withCalendar()).toMatchObject({ events: [], unreadable: ['kalender'] });
+  });
+
+  it('an appointment known twice is told once', async () => {
+    await appointment('Zahnarzt', '2027-01-07T15:00', '2027-01-07T16:00');
+    google('Zahnarzt', '2027-01-07T15:00:00+01:00', '2027-01-07T16:00:00+01:00');
+    const inputs = await withCalendar();
+    expect(inputs.events).toEqual([{ title: 'Zahnarzt', day: '2027-01-07', clock: '15:00' }]);
+  });
+
+  it('reads nothing of the calendar without access to it', async () => {
+    await appointment('Zahnarzt', '2027-01-07T15:00', '2027-01-07T16:00');
+    listConnections.mockResolvedValue([]);
+    const inputs = await collect({ readCalendar: true });
+    expect(inputs).toMatchObject({ events: null, unreadable: [] });
+    expect(loadSubscriptions).not.toHaveBeenCalled();
   });
 
   it('lässt Friend-Chats aus der letzten eigenen Arbeit', async () => {

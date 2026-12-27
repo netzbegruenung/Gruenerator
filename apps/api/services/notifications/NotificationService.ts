@@ -57,6 +57,8 @@ const GROUP_PERSONAL_TYPES: ReadonlySet<NotificationType> = new Set<Notification
   'group_role_changed',
   'group_content_reported',
   'group_deleted',
+  // Off or moved: everybody who meant to come has to know.
+  'calendar_event_changed',
 ]);
 
 type NotificationRow = InferSelectModel<typeof notifications>;

@@ -105,6 +105,7 @@ export function OverviewRow({
   hint,
   icon,
   accessibilityLabel,
+  marker,
   children,
 }: {
   title: string;
@@ -115,10 +116,13 @@ export function OverviewRow({
   icon?: 'alert-circle-outline';
   /** Read out in place of the lines, as one. */
   accessibilityLabel?: string;
+  /** A colour beside the entry, which says nothing by itself. */
+  marker?: string;
   children: ReactNode;
 }) {
   const theme = useTheme();
   const errorColor = useErrorColor();
+  const bar = marker ? <View style={[overviewStyles.marker, { backgroundColor: marker }]} /> : null;
   const text = (
     <View style={overviewStyles.text}>
       <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
@@ -134,6 +138,7 @@ export function OverviewRow({
         accessible={accessibilityLabel !== undefined}
         accessibilityLabel={accessibilityLabel}
       >
+        {bar}
         {text}
       </View>
     );
@@ -146,6 +151,7 @@ export function OverviewRow({
       accessibilityHint={hint}
       style={({ pressed }) => [overviewStyles.row, pressed && overviewStyles.pressed]}
     >
+      {bar}
       {text}
       <Ionicons
         name={icon ?? 'chevron-forward'}
@@ -183,6 +189,7 @@ export const overviewStyles = StyleSheet.create({
   },
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: 2 },
+  marker: { width: 4, alignSelf: 'stretch', borderRadius: 2 },
   separator: { height: StyleSheet.hairlineWidth },
   loading: { paddingTop: spacing.large },
   message: { ...typography.body, textAlign: 'center', paddingTop: spacing.large },
