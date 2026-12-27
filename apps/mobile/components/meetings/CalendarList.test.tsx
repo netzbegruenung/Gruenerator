@@ -9,6 +9,7 @@ import { AppState, type AppStateStatus, Text } from 'react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
+import { useCalendarChoiceStore } from '../../stores/calendarChoiceStore';
 import { actionUrlToRoute } from '../../utils/actionUrl';
 
 import { CalendarList } from './CalendarList';
@@ -22,6 +23,16 @@ jest.mock('expo-router', () => ({
   },
 }));
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
+let mockProjects: { id: string; name: string }[] = [];
+jest.mock('@gruenerator/shared/groups', () => ({
+  useUserGroups: () => ({ data: mockProjects, isPending: false, isError: false }),
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
 // The gesture asks for the UI runtime, which jest does not have.
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
 let mockLocale = 'de-DE';
@@ -41,6 +52,7 @@ const ENTRY: CalendarEntry = {
 
 const get = jest.fn<(request: unknown) => Promise<unknown>>();
 const project = jest.fn<(request: unknown) => Promise<unknown>>();
+const listCalendars = jest.fn<() => Promise<unknown>>();
 
 async function mount(groupId: string | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -56,7 +68,7 @@ async function mount(groupId: string | null = null) {
 function answer(over: Partial<CalendarView>) {
   get.mockResolvedValue({
     status: 200,
-    body: { entries: [], unavailable: [], connected: [], ...over },
+    body: { entries: [], unavailable: [], connected: [], subscriptions: [], ...over },
   });
 }
 
@@ -70,6 +82,7 @@ function serve(entries: CalendarEntry[]) {
         entries: entries.filter((e) => e.start.slice(0, 10) >= from && e.start.slice(0, 10) < to),
         unavailable: [],
         connected: [],
+        subscriptions: [],
       },
     });
   });
@@ -98,7 +111,15 @@ beforeEach(() => {
   // Timers too: the list renders its cells later, which has to happen inside `act`.
   jest.useFakeTimers();
   jest.setSystemTime(new Date('2027-01-12T08:00:00.000Z'));
-  (getContractsClient as jest.Mock).mockReturnValue({ calendar: { get, project } });
+  mockProjects = [];
+  useCalendarChoiceStore.setState({ hidden: [], projects: [] });
+  listCalendars.mockResolvedValue({
+    status: 200,
+    body: { calendars: [{ id: 'o1', name: 'Vorstand', color: 'red' }] },
+  });
+  (getContractsClient as jest.Mock).mockReturnValue({
+    calendar: { get, project, calendars: { list: listCalendars } },
+  });
 });
 afterEach(async () => {
   await act(() => jest.runOnlyPendingTimers());
@@ -341,6 +362,61 @@ describe('CalendarList', () => {
     expect(await screen.findByText('Projekt nicht gefunden.')).toBeTruthy();
     expect(screen.queryByText(FAILED)).toBeNull();
     expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  it('takes a calendar off dots and list at once, and keeps the sheet open', async () => {
+    answer({
+      entries: [
+        { ...ENTRY, id: 'card:1', source: 'card', title: 'Antrag' },
+        { ...ENTRY, id: 'event:1', source: 'event', title: 'Sitzung', calendarId: 'o1' },
+      ],
+    });
+    await mount();
+    expect(await screen.findByText('18:00–20:00 · Termin · Vorstand')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Kalender auswählen' }));
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Aufgaben' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Aufgaben' }).props.accessibilityState).toEqual({
+      checked: false,
+    });
+    expect(screen.queryByText('Antrag', { includeHiddenElements: true })).toBeNull();
+    expect(screen.getByText('Sitzung', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Vorstand' })).toBeTruthy();
+  });
+
+  it('asks for a project only once it is ticked, and names it', async () => {
+    mockProjects = [{ id: 'g1', name: 'Ortsverband' }];
+    answer({});
+    project.mockResolvedValue({
+      status: 200,
+      body: { entries: [ENTRY], unavailable: ['card'], connected: null, subscriptions: [] },
+    });
+    await mount();
+    await screen.findByText(EMPTY);
+    expect(project).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Kalender auswählen' }));
+
+    await fireEvent.press(screen.getByRole('checkbox', { name: 'Ortsverband' }));
+
+    expect(
+      await screen.findByText('18:00–20:00 · Grudel · Ortsverband', {
+        includeHiddenElements: true,
+      })
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/^Ortsverband: Aufgaben sind/, { includeHiddenElements: true })
+    ).toBeTruthy();
+  });
+
+  it('has no choice on a project calendar', async () => {
+    project.mockResolvedValue({
+      status: 200,
+      body: { entries: [], unavailable: [], connected: null, subscriptions: [] },
+    });
+    await mount('g1');
+    await screen.findByText(EMPTY);
+    expect(screen.queryByRole('button', { name: 'Kalender auswählen' })).toBeNull();
   });
 
   it('says that nothing is planned in an empty calendar', async () => {

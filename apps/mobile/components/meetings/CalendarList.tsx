@@ -1,5 +1,5 @@
 import { agendaDays, formatPollDay } from '@gruenerator/shared/utils';
-import { type ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
@@ -7,6 +7,7 @@ import { spacing, typography } from '../../theme';
 
 import { CalendarEntryRow } from './CalendarEntryRow';
 import { CalendarMonth } from './CalendarMonth';
+import { CalendarPickerSheet } from './CalendarPickerSheet';
 import { lastsUntil } from './monthDays';
 import { overviewStyles, Separator } from './OverviewList';
 import { useCalendar } from './useCalendar';
@@ -24,7 +25,8 @@ export function CalendarList({
 }) {
   const theme = useTheme();
   const calendar = useCalendar(groupId);
-  const { entries, selected, notices, isPending, dateLocale } = calendar;
+  const { entries, selected, notices, isPending, dateLocale, groups } = calendar;
+  const [isChoosing, setChoosing] = useState(false);
   const agenda = agendaDays(
     entries.filter((entry) => lastsUntil(entry, selected)),
     selected
@@ -34,7 +36,7 @@ export function CalendarList({
   // While loading, or with a source missing, nobody can say that there is nothing.
   const isComplete = !isPending && notices.length === 0;
 
-  return (
+  const list = (
     <SectionList
       sections={sections}
       keyExtractor={(entry) => entry.id}
@@ -73,6 +75,7 @@ export function CalendarList({
             isComplete={isComplete}
             dateLocale={dateLocale}
             onSelect={calendar.select}
+            onChoose={groups.length > 0 ? () => setChoosing(true) : undefined}
           />
         </View>
       }
@@ -85,6 +88,18 @@ export function CalendarList({
         ) : undefined
       }
     />
+  );
+
+  return (
+    <>
+      {list}
+      <CalendarPickerSheet
+        visible={isChoosing}
+        onClose={() => setChoosing(false)}
+        groups={groups}
+        onToggle={calendar.setShown}
+      />
+    </>
   );
 }
 

@@ -33,6 +33,13 @@ jest.mock('@gruenerator/shared/api', () => ({
 }));
 // The month grid's gesture asks for the UI runtime, which jest does not have.
 jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('@gruenerator/shared/groups', () => ({
+  ...jest.requireActual<object>('@gruenerator/shared/groups'),
+  useUserGroups: () => ({ data: [], isPending: false, isError: false }),
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
 jest.mock('@gruenerator/shared/hooks', () => ({ useAuth: () => ({ locale: 'de-DE' }) }));
 jest.mock('@gruenerator/shared/stores', () => ({
   useAuthStore: (select: (state: unknown) => unknown) =>

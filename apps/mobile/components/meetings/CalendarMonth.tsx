@@ -1,12 +1,12 @@
-import { type CalendarEntry } from '@gruenerator/contracts';
 import { formatPollDay } from '@gruenerator/shared/utils';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 
-import { sourceColor } from './CalendarEntryRow';
+import { type ShownEntry } from './calendarChoice';
 import { coversDay, monthOf, shiftMonth } from './monthDays';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
@@ -30,16 +30,19 @@ export function CalendarMonth({
   isComplete,
   dateLocale,
   onSelect,
+  onChoose,
 }: {
   weeks: string[][];
   month: string;
   today: string;
   selected: string;
-  entries: CalendarEntry[];
+  entries: ShownEntry[];
   /** Everything is loaded, so a day without entries is empty. */
   isComplete: boolean;
   dateLocale: 'de-DE' | 'de-AT';
   onSelect: (day: string) => void;
+  /** Opens the choice of calendars; without it there is only one. */
+  onChoose?: () => void;
 }) {
   const theme = useTheme();
   const isDark = useColorScheme() === 'dark';
@@ -77,21 +80,33 @@ export function CalendarMonth({
         >
           <Text style={[styles.titleText, { color: theme.text }]}>{title}</Text>
         </View>
-        <Pressable
-          onPress={() => onSelect(today)}
-          accessibilityRole="button"
-          accessibilityLabel={`Heute, ${formatPollDay(today, dateLocale)}`}
-          style={styles.today}
-        >
-          <View style={[styles.todayIcon, { borderColor: theme.text }]}>
-            <Text
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              style={[styles.todayNumber, { color: theme.text }]}
+        <View style={styles.actions}>
+          <Pressable
+            onPress={() => onSelect(today)}
+            accessibilityRole="button"
+            accessibilityLabel={`Heute, ${formatPollDay(today, dateLocale)}`}
+            style={styles.today}
+          >
+            <View style={[styles.todayIcon, { borderColor: theme.text }]}>
+              <Text
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+                style={[styles.todayNumber, { color: theme.text }]}
+              >
+                {Number(today.slice(8))}
+              </Text>
+            </View>
+          </Pressable>
+          {onChoose && (
+            <Pressable
+              onPress={onChoose}
+              accessibilityRole="button"
+              accessibilityLabel="Kalender auswählen"
+              style={styles.today}
             >
-              {Number(today.slice(8))}
-            </Text>
-          </View>
-        </Pressable>
+              <Ionicons name="options-outline" size={24} color={theme.text} />
+            </Pressable>
+          )}
+        </View>
       </View>
       <GestureDetector gesture={swipe}>
         <View collapsable={false}>
@@ -159,7 +174,7 @@ export function CalendarMonth({
                         <View
                           key={entry.id}
                           testID="calendar-dot"
-                          style={[styles.dot, { backgroundColor: sourceColor(entry.source) }]}
+                          style={[styles.dot, { backgroundColor: entry.color }]}
                         />
                       ))}
                     </View>
@@ -184,6 +199,7 @@ const styles = StyleSheet.create({
   },
   title: { flexShrink: 1, minHeight: 44, minWidth: 44, justifyContent: 'center' },
   titleText: { ...typography.bodyBold, fontSize: 18, lineHeight: 24 },
+  actions: { flexDirection: 'row' },
   today: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   todayIcon: {
     width: 26,
