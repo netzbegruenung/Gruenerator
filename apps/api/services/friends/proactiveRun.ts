@@ -120,6 +120,12 @@ export async function appendMessage({
       );
       const lastId = (last.rows[0] as { id: string } | undefined)?.id ?? null;
       if (lastId !== post.expectedLast) return null;
+      // Vor der Nachricht: ab ihr trägt der Chat private Inhalte (privateTurn.ts).
+      if (post.privateContent) {
+        await client.query(`UPDATE chat_threads SET holds_private_content = TRUE WHERE id = $1`, [
+          threadId,
+        ]);
+      }
       const inserted = await client.query(
         `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id)
          VALUES ($1, 'assistant', $2, $3, NULL) RETURNING id`,

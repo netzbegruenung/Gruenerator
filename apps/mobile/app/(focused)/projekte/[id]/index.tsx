@@ -15,7 +15,9 @@ import { useCallback, useEffect, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
+import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
+import { CalendarRows } from '../../../../components/projekte/CalendarRows';
 import {
   PROJECT_AREA_TITLES,
   type ProjectArea,
@@ -48,7 +50,7 @@ interface AreaRow {
 /**
  * Ein Projekt in der App: die Widgets der Person in
  * derselben Reihenfolge wie im Web (angepasst wird nur dort), unten die Eingabe.
- * Workplace, Aktivität und Aufgaben zeigen Inhalt, alles andere ist eine Zeile und öffnet
+ * Workplace, Aktivität, Aufgaben und Kalender zeigen Inhalt, alles andere ist eine Zeile und öffnet
  * seine Seite (`[bereich].tsx`); Hinzufügen und Anpassen liegen dort.
  */
 export default function ProjektScreen() {
@@ -69,6 +71,7 @@ export default function ProjektScreen() {
   const chats = useProjectChats(id, project.showChats);
   const { data: instructions = '' } = useGroupInstructions(project.isSystem ? null : id);
   const hasRecurring = useScheduledTasksEnabled();
+  const hasCalendar = useHasProjectCalendar(project.isSystem);
   const archive = useSetGroupArchived(project.id);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const notice = useNoticeStore((s) => s.show);
@@ -136,6 +139,7 @@ export default function ProjektScreen() {
       project.feed.refetch(),
       project.membersQuery.refetch(),
       project.showChats ? chats.refetch() : null,
+      queryClient.invalidateQueries({ queryKey: ['calendar'] }),
     ])
   );
 
@@ -236,6 +240,7 @@ export default function ProjektScreen() {
       hasLinks: (group.links?.length ?? 0) > 0,
       hasAustausch: project.hasAustausch,
       hasRecurring,
+      hasCalendar,
     },
     {
       order: membership.widget_order ?? null,
@@ -293,6 +298,9 @@ export default function ProjektScreen() {
       return project.taskBoard ? (
         <TaskRows key={first} board={project.taskBoard} onOpen={openBoard} />
       ) : null;
+    }
+    if (first === 'kalender') {
+      return <CalendarRows key={first} groupId={project.id} onOpen={() => openArea('kalender')} />;
     }
     const rows = cards.flatMap(rowsOf);
     return (

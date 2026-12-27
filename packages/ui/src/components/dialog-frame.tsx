@@ -1,4 +1,4 @@
-import { type ReactNode, type RefObject, useRef } from 'react';
+import { type ComponentProps, type ReactNode, type RefObject, useRef } from 'react';
 import { PiX } from 'react-icons/pi';
 
 import { cn } from '../lib/cn';
@@ -16,6 +16,8 @@ export function DialogFrame({
   actions,
   className,
   initialFocus,
+  returnFocus,
+  onInteractOutside,
   children,
 }: {
   title: string;
@@ -30,12 +32,20 @@ export function DialogFrame({
    * fokussiert, ist zu früh: Dieses Feld gälte dann als das, von dem aus geöffnet wurde.
    */
   initialFocus?: RefObject<HTMLElement | null>;
+  /**
+   * Steht beim Schließen hier etwas, bekommt es den Fokus statt des Öffners. Für Dialoge,
+   * deren Öffner dabei ersetzt wird oder verschwindet.
+   */
+  returnFocus?: RefObject<HTMLElement | null>;
+  /** Ein Klick daneben; `preventDefault()` hält den Dialog offen. */
+  onInteractOutside?: ComponentProps<typeof DialogContent>['onInteractOutside'];
   children: ReactNode;
 }) {
   const opener = useRef<Element | null>(null);
   return (
     <DialogContent
       showCloseButton={false}
+      {...(onInteractOutside && { onInteractOutside })}
       {...(!description && { 'aria-describedby': undefined })}
       onOpenAutoFocus={(event) => {
         opener.current = document.activeElement;
@@ -45,9 +55,10 @@ export function DialogFrame({
       }}
       // Radix gibt den Fokus nur an einen `DialogTrigger` zurück, sonst geht er verloren.
       onCloseAutoFocus={(event) => {
-        if (!(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+        const target = returnFocus?.current ?? opener.current;
+        if (!(target instanceof HTMLElement) || !target.isConnected) return;
         event.preventDefault();
-        opener.current.focus();
+        target.focus();
       }}
       className={cn(
         'flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:rounded-widget',

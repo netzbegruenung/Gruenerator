@@ -3,6 +3,7 @@ import { type IconType } from 'react-icons';
 import {
   PiBookOpen,
   PiBrain,
+  PiCalendarBlank,
   PiChatsCircle,
   PiChatText,
   PiClockCounterClockwise,
@@ -25,6 +26,7 @@ export const WIDGET_ICONS: Record<ProjectSidebarCard, IconType> = {
   projektwissen: PiSlidersHorizontal,
   gedaechtnis: PiBrain,
   aufgaben: PiKanban,
+  kalender: PiCalendarBlank,
   chats: PiChatsCircle,
   wiederkehrend: PiClockCounterClockwise,
   links: PiLink,

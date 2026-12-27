@@ -26,6 +26,7 @@ export async function streamResumedLoop(params: ResumeParams) {
       name: 'chat-turn',
       userId,
       sessionId: loop.threadId,
+      hideContent: loop.finalState.privateContent === true,
       metadata: {
         requestId: loop.requestId,
         intent: loop.finalState.intent ?? 'agentic',

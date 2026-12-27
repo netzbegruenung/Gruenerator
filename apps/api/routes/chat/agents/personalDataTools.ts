@@ -132,6 +132,7 @@ import {
   listRecentThreads,
   resolveSpaceThreadIds,
 } from '../services/pastChatRecallService.js';
+import { markIfFromPrivateThreads } from '../services/privateTurn.js';
 
 import { confirmGate } from './confirmGate.js';
 import { leeresErgebnis, werkzeugFehler } from './toolFailure.js';
@@ -526,6 +527,7 @@ NUTZE WENN nach früheren Gesprächen gefragt wird ("worüber haben wir letztens
         if (!readThreadId) return { error: 'Zum Lesen wird eine threadId benötigt.' };
         const ctxData = await getThreadRecallContext(readThreadId, userId);
         if (!ctxData) return { error: 'Thread nicht gefunden oder kein Zugriff.' };
+        await markIfFromPrivateThreads(ctx, [readThreadId]);
         // Real retrieved material (a past conversation), not an outcome line —
         // this one IS a source and stays citable.
         ground(sourceRegistry, [
@@ -564,6 +566,10 @@ NUTZE WENN nach früheren Gesprächen gefragt wird ("worüber haben wir letztens
       const hits = q
         ? await recallPastChats(userId, q, scopeOpts)
         : await listRecentThreads(userId, scopeOpts);
+      await markIfFromPrivateThreads(
+        ctx,
+        hits.map((h) => h.threadId)
+      );
       const results = hits.map((h) =>
         makeRow(
           h.threadTitle || 'Früherer Chat',

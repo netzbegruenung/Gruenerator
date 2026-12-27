@@ -8,6 +8,7 @@ import { personName, speakerName } from '../people';
 
 import { plainButton, primaryButton } from './buttons';
 import { ClipButton } from './ClipButton';
+import { textField } from './fields';
 import { Person } from './Person';
 
 const CLIP_SECONDS = 20;
@@ -81,8 +82,7 @@ function Editor({
     setDraft(next);
     onChange(complete(next));
   };
-  const field =
-    'h-12 w-full min-w-0 rounded-control border border-solid border-grey-400 bg-background px-3 font-[inherit] text-base text-foreground dark:border-grey-600';
+  const field = `${textField} min-w-0`;
   return (
     // Escape anywhere in it closes it; the fields themselves stay the controls.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions

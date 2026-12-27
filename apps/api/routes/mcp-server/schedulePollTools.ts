@@ -4,15 +4,13 @@
  * Freigabe-Gate, deshalb verlangen die Werkzeuge, die im Chat fragen, hier
  * `confirm=true`.
  */
-import { z } from 'zod';
-
 import { CARD_NOTE, makeSchedulePollTools } from '../chat/agents/schedulePollTools.js';
 import { INTERNAL_APPROVAL_REQUIRED_TOOLS } from '../chat/services/agenticLoop/approvalPolicy.js';
 
 import { makeMcpPersonalCtx, registerAiTool } from './chatToolBridge.js';
+import { CONFIRM_SHAPE, confirmDescription, confirmed } from './confirmStep.js';
 
 import type { McpServer } from '@modelcontextprotocol/server';
-import type { Tool } from 'ai';
 
 type PollToolName = keyof ReturnType<typeof makeSchedulePollTools>;
 
@@ -37,31 +35,6 @@ const QUESTIONS: Partial<Record<PollToolName, string>> = {
   terminumfrage_loeschen:
     'Der ganze Grudel kommt in den Papierkorb; mit termine sind die Antworten auf diese Termine endgültig weg.',
 };
-
-const CONFIRM_SHAPE = {
-  confirm: z
-    .boolean()
-    .optional()
-    .describe(
-      'Erst nach ausdrücklichem Ja der Person auf true setzen; ohne confirm=true passiert nichts.'
-    ),
-};
-
-function confirmed(base: Tool, question: string): Tool {
-  return {
-    ...base,
-    execute: async (args: Record<string, unknown>, options) => {
-      const { confirm, ...rest } = args;
-      if (confirm !== true) {
-        return {
-          needsConfirmation: true,
-          note: `${JSON.stringify(rest)} – ${question} Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`,
-        };
-      }
-      return (await base.execute!(rest as never, options)) as Record<string, unknown>;
-    },
-  } as Tool;
-}
 
 export function registerSchedulePollTools(
   server: McpServer,
@@ -89,13 +62,9 @@ export function registerSchedulePollTools(
       });
       continue;
     }
-    const description = String(base.description).replace(
-      'Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.',
-      'Zweischrittig: ohne confirm=true passiert nichts und es kommt nur eine Rückfrage zurück.'
-    );
     registerAiTool(server, name, confirmed(base, QUESTIONS[name] ?? ''), {
       title: TITLES[name],
-      description,
+      description: confirmDescription(base),
       extraShape: CONFIRM_SHAPE,
     });
   }
