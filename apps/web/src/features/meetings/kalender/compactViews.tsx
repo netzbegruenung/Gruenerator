@@ -137,7 +137,10 @@ export function listDayOptions(
   days: string[],
   shownMonth: string,
   locale: string
-): CalendarOptions {
+): Pick<
+  CalendarOptions,
+  'listDayClass' | 'listDayHeaderClass' | 'listDayHeaderInnerClass' | 'listDayHeaderContent'
+> {
   const format = dayFormats(locale);
   const headsMonth = (day: string) => {
     const before = days[days.indexOf(day) - 1];

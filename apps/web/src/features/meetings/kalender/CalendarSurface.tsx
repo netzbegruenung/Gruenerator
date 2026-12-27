@@ -1,6 +1,5 @@
 import {
   type CalendarApi,
-  type CalendarOptions,
   type DateSelectInfo,
   type DatesSetInfo,
   type EventApi,
@@ -26,7 +25,7 @@ import { entriesByDay } from './agenda';
 import { colorValue } from './colors';
 import { compactContent, listDayOptions, OWN_VIEWS, viewsFor } from './compactViews';
 import { entryOrigin, type ProjectOf } from './EntryRow';
-import { EventCalendar } from './event-calendar';
+import { EventCalendar, type EventCalendarProps } from './event-calendar';
 import { type EventChange, newTimes, type EventTimes } from './eventTimes';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
 import {
@@ -432,7 +431,11 @@ export function CalendarSurface({
     void askAgain(feeds.map(({ key }) => key));
   };
 
-  const eventClick = ({ event, el, jsEvent }: Pick<EventClickInfo, 'event' | 'el' | 'jsEvent'>) => {
+  const eventClick = ({
+    event,
+    el,
+    jsEvent,
+  }: Pick<EventClickInfo, 'el' | 'jsEvent'> & { event: EventApi }) => {
     const entry = event.extendedProps.entry as CalendarEntry;
     if (!entry.path) return setExternal({ entry, el });
     // With a modifier key the browser opens the link itself.
@@ -537,7 +540,7 @@ export function CalendarSurface({
 
   const openThreeDays = (date: Date) =>
     controller.view?.calendar.changeView('timeGridThreeDay', date);
-  const compactOptions: CalendarOptions | null = byDay && {
+  const compactOptions: Partial<EventCalendarProps> | null = byDay && {
     eventsSet: (next) => queueMicrotask(() => setEvents(next)),
     scrollTime: '08:30',
     selectable: !isPhoneMonth,
@@ -554,8 +557,10 @@ export function CalendarSurface({
       navLinkHint: (text: string, date: Date) => {
         const chosen = berlinDay(date);
         const count = byDay.get(chosen)?.length ?? 0;
+        // While loading, or with a calendar missing, nobody can say that there is nothing.
+        const isKnown = count > 0 || (!isPending && problems.length === 0);
         const entries = count === 1 ? '1 Eintrag' : `${count} Einträge`;
-        return `${text}, ${entries}${chosen === day ? ', ausgewählt' : ''}`;
+        return `${text}${isKnown ? `, ${entries}` : ''}${chosen === day ? ', ausgewählt' : ''}`;
       },
       dayCellTopContent: (info) => {
         const date = berlinDay(info.date);

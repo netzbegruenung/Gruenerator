@@ -212,6 +212,14 @@ describe('the month of a phone', () => {
     expect(within(dialog).getAllByDisplayValue('2027-01-14')).not.toHaveLength(0);
   });
 
+  it('does not call a day empty when the calendar could not be loaded', async () => {
+    server.use(calendarGet(API, () => new HttpResponse(null, { status: 500 })));
+    await mount(MONTH);
+    await screen.findByRole('alert');
+
+    expect(day('14\\. Januar 2027')).not.toHaveAccessibleName(/Eintr/);
+  });
+
   it('lists the entries from the chosen day below the grid', async () => {
     respond(view());
     const { user } = await mount(MONTH);
