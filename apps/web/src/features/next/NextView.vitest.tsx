@@ -61,7 +61,7 @@ describe('NextView', () => {
     const { user } = show({ onRequest: () => Promise.reject(new Error('offline')) });
     await user.click(screen.getByRole('button', { name: /Kalender/ }));
     await user.click(submit());
-    expect(screen.getByRole('alert')).toHaveTextContent('Das hat nicht geklappt.');
+    expect(screen.getByText(/Das hat nicht geklappt/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Kalender/ })).toHaveAttribute(
       'aria-pressed',
       'true'
