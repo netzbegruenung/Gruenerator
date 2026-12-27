@@ -706,7 +706,10 @@ async function saveThreadAttachmentsFromMeta(
         });
       }
     } catch (attachError) {
-      log.error(`[ChatGraph] Failed to save attachment (name: ${meta.name.length} chars):`, attachError);
+      log.error(
+        `[ChatGraph] Failed to save attachment (name: ${meta.name.length} chars):`,
+        attachError
+      );
     }
   }
   // Count successes, not inputs: the old log claimed "Saved N" even when every

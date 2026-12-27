@@ -552,7 +552,9 @@ export async function processAttachments(
           // OCR succeeded but found nothing (e.g. a scan without a text layer).
           // Without this branch the file vanished from both the context and
           // processedMeta — so it was never even persisted.
-          log.warn(`[${requestId}] No text extracted from attachment (name: ${attachment.name.length} chars)`);
+          log.warn(
+            `[${requestId}] No text extracted from attachment (name: ${attachment.name.length} chars)`
+          );
           turnMaterial.push(fileItem(attachment, attachment.name, '[Kein Text erkannt]'));
           processedMeta.push({
             name: attachment.name,
