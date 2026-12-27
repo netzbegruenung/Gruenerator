@@ -10,6 +10,9 @@
  * the longer one. Overlap against the shorter side, not Jaccard: an aborted
  * attempt ("Wir haben deshalb im Stadtrat beantragt, dass") is a prefix of the
  * full sentence and must match it.
+ *
+ * Never across two people: five greetings share nearly all their words and are
+ * still five statements. A clip whose person is unknown can join any group.
  */
 import { normalizeToken, type TranscriptUnit } from './transcriptUnits.js';
 
@@ -24,16 +27,27 @@ const MIN_OVERLAP = 0.6;
 /** Below this many distinct words, overlap is noise ("Okay, passt."). */
 const MIN_WORDS = 3;
 
-export function findTakeGroups(units: readonly TranscriptUnit[]): TakeGroup[] {
+/** `speakers`: clip id → number of the person in it (speakers.ts), null = unknown. */
+export function findTakeGroups(
+  units: readonly TranscriptUnit[],
+  speakers: ReadonlyMap<string, number | null> = new Map()
+): TakeGroup[] {
   const bags = units.map(
     (u) => new Set(u.words.map((w) => normalizeToken(w.word)).filter(Boolean))
   );
   const parent = units.map((_, i) => i);
   const root = (i: number): number => (parent[i] === i ? i : (parent[i] = root(parent[i])));
 
+  // By root: the person of the whole group, so an unknown clip cannot link two people.
+  const person = units.map((u) => speakers.get(u.clipId) ?? null);
+
   for (let a = 0; a < units.length; a++) {
     for (let b = a + 1; b < units.length; b++) {
-      if (overlap(bags[a], bags[b]) >= MIN_OVERLAP) parent[root(b)] = root(a);
+      if (overlap(bags[a], bags[b]) < MIN_OVERLAP) continue;
+      const [into, from] = [root(a), root(b)];
+      if (person[into] !== null && person[from] !== null && person[into] !== person[from]) continue;
+      person[into] ??= person[from];
+      parent[from] = into;
     }
   }
 

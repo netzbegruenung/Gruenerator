@@ -13,6 +13,8 @@ export interface TranscriptWord {
   word: string;
   start: number;
   end: number;
+  /** How sure the transcription is, 0–1; missing on clips analysed before 12/2026. */
+  confidence?: number;
 }
 
 export interface TranscriptUnit {

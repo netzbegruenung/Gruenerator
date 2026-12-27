@@ -1,7 +1,7 @@
 import { type VideoAiCaptionFix } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { captionText, correctCaption } from '../captionMatch.js';
+import { captionText, correctCaption, doubtfulWords } from '../captionMatch.js';
 import { type TranscriptUnit } from '../transcriptUnits.js';
 
 function unitOf(sentence: string): TranscriptUnit {
@@ -121,5 +121,40 @@ describe('correctCaption', () => {
       ok: false,
       error: expect.stringContaining('mehrmals'),
     });
+  });
+});
+
+describe('doubtfulWords', () => {
+  const words = [
+    ['Der', 0.4],
+    ['Reisekreis', 0.83],
+    ['Frau', 0.59],
+    ['bekommen', 0.79],
+    ['Weihnachten.', 0.99],
+  ].map(([word, confidence], i) => ({
+    word: String(word),
+    confidence: Number(confidence),
+    start: i,
+    end: i + 0.5,
+  }));
+  const unit = {
+    id: 'c1.s1',
+    clipId: 'c1',
+    text: '',
+    start: 0,
+    end: 5,
+    words,
+    pauseAfter: null,
+  };
+
+  it('names the words the transcription guessed, not verbs or short ones', () => {
+    expect(doubtfulWords(unit, [])).toEqual(['Reisekreis', 'Frau']);
+  });
+
+  it('is content once a word was corrected, and with clips that carry no confidence', () => {
+    const fixes = [{ unitId: 'c1.s1', start: 1, text: 'Rhein-Sieg-Kreis' }];
+    expect(doubtfulWords(unit, fixes)).toEqual(['Frau']);
+    const old = { ...unit, words: words.map(({ confidence: _c, ...w }) => w) };
+    expect(doubtfulWords(old, [])).toEqual([]);
   });
 });

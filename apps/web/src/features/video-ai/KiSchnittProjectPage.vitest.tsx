@@ -169,6 +169,13 @@ describe('KiSchnittProjectPage', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent('zurück');
   });
 
+  it('offers no second try when nobody speaks in the videos', async () => {
+    serve({ ...failed, retryPointless: true });
+    render('/studio/ki-schnitt/failed1');
+    expect(await screen.findByRole('link', { name: 'Material ändern' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nochmal versuchen' })).toBeNull();
+  });
+
   it('shows a cancelled project as a status, not as an error', async () => {
     serve({ ...failed, id: ID(5), slugSuffix: 'cancel1', status: 'cancelled', error: null });
     const { container } = render('/studio/ki-schnitt/cancel1');
@@ -321,6 +328,17 @@ describe('KiSchnittProjectPage', () => {
       expect(await axe(container)).toHaveNoViolations();
       await user.click(screen.getByRole('button', { name: 'Reel schneiden' }));
       await waitFor(() => expect(bodies).toEqual([{ themeIds: ['t1'], together: false }]));
+    });
+
+    it('names a clip that could not be read', async () => {
+      serve({
+        ...asking(true),
+        skippedClips: [{ clipId: 'c1', reason: 'Die Datei lässt sich nicht lesen.' }],
+      });
+      render('/studio/ki-schnitt/themes');
+      expect(await screen.findByText(/ist nicht dabei\. Die Datei lässt/)).toHaveTextContent(
+        'IMG_4411.mov'
+      );
     });
 
     it('offers one reel per topic, or all in one', async () => {

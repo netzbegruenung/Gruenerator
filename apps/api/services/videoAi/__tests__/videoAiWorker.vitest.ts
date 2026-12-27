@@ -99,6 +99,7 @@ function harness(overrides: Partial<VideoAiWorkerDeps> = {}, cancelled = false):
     analyzeAssets: vi.fn(async () => [
       { id: 'a1', kind: 'image' as const, description: 'Enge Straße', durationSeconds: null },
     ]),
+    findSpeakers: vi.fn(async () => new Map()),
     decideCut: vi.fn(async () => {
       throw new Error('not set');
     }),
@@ -652,5 +653,46 @@ describe('highlights mode', () => {
 describe('give up', () => {
   it('returns the brief, so the failure notification can tell highlights from statement projects', () => {
     expect(GIVE_UP_SQL.replace(/\s+/g, ' ')).toMatch(/^SELECT [^;]*\bbrief\b/);
+  });
+});
+
+describe('who speaks', () => {
+  const row = {
+    ...ROW,
+    inputs: [
+      { id: 'c1', mediaId: 'm-1', role: 'footage' as const, title: 'Eins' },
+      { id: 'c2', mediaId: 'm-2', role: 'footage' as const, title: 'Zwei' },
+    ],
+  };
+
+  it('keeps what two different people say, although the words are the same', async () => {
+    const h = harness({
+      findSpeakers: vi.fn(
+        async () =>
+          new Map([
+            ['c1', 1],
+            ['c2', 2],
+          ])
+      ),
+    });
+    await processClaimed(row, h.deps);
+    const ids = h.finished()?.[0].edl.segments.map((s) => s.unitId) ?? [];
+    expect(ids).toEqual(expect.arrayContaining(['c1.s5', 'c2.s5']));
+  });
+
+  it('cuts without the answer, and does not ask about a single clip', async () => {
+    const h = harness({
+      findSpeakers: vi.fn(async () => {
+        throw new Error('down');
+      }),
+    });
+    await processClaimed(row, h.deps);
+    const ids = h.finished()?.[0].edl.segments.map((s) => s.unitId) ?? [];
+    expect(ids).toContain('c2.s5');
+    expect(ids).not.toContain('c1.s5');
+
+    const single = harness();
+    await processClaimed(ROW, single.deps);
+    expect(single.deps.findSpeakers).not.toHaveBeenCalled();
   });
 });
