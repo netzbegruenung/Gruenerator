@@ -7,6 +7,8 @@ import {
   DialogTitle,
 } from '@gruenerator/ui';
 
+import { useAuthStore } from '../../../stores/authStore';
+
 import { SOURCES } from './sources';
 
 const DAY: Intl.DateTimeFormatOptions = {
@@ -15,20 +17,21 @@ const DAY: Intl.DateTimeFormatOptions = {
   month: 'long',
   year: 'numeric',
 };
-const days = new Intl.DateTimeFormat('de-DE', { ...DAY, timeZone: 'UTC' });
-const times = new Intl.DateTimeFormat('de-DE', {
-  ...DAY,
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'Europe/Berlin',
-});
 
-export function when({
-  allDay,
-  start,
-  end,
-}: Pick<CalendarEntry, 'allDay' | 'start' | 'end'>): string {
-  if (!allDay) return times.formatRange(new Date(start), new Date(end));
+export function when(
+  { allDay, start, end }: Pick<CalendarEntry, 'allDay' | 'start' | 'end'>,
+  locale: string
+): string {
+  if (!allDay) {
+    const times = new Intl.DateTimeFormat(locale, {
+      ...DAY,
+      hour: '2-digit',
+      minute: '2-digit',
+      timeZone: 'Europe/Berlin',
+    });
+    return times.formatRange(new Date(start), new Date(end));
+  }
+  const days = new Intl.DateTimeFormat(locale, { ...DAY, timeZone: 'UTC' });
   // The end of an all-day entry is the first day after it.
   const last = new Date(Date.parse(end) - 86_400_000);
   return days.formatRange(new Date(start), last < new Date(start) ? new Date(start) : last);
@@ -44,12 +47,13 @@ export function ExternalEntryDialog({
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }) {
+  const locale = useAuthStore((state) => state.locale);
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle className="break-words">{entry.title}</DialogTitle>
-          <DialogDescription>{when(entry)}</DialogDescription>
+          <DialogDescription>{when(entry, locale)}</DialogDescription>
         </DialogHeader>
         <p className="m-0 text-sm text-muted-foreground">{SOURCES[entry.source].name}</p>
       </DialogContent>
