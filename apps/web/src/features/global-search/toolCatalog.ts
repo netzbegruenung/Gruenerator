@@ -212,7 +212,7 @@ export const CATALOG: ToolCatalogEntry[] = [
     title: 'Grudels',
     subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
     path: '/meetings/termine',
-    icon: nav('meetings'),
+    icon: nav('terminumfragen'),
     keywords: [
       'grudel',
       'terminumfrage',
