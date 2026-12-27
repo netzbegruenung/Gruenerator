@@ -14,13 +14,17 @@ export function formatPollDay(
   locale: Locale = 'de-DE',
   weekday: 'long' | 'short' = 'long'
 ): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: 'UTC',
-    weekday,
+  const at = new Date(`${day}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(at);
+  // Joined by hand: iOS writes „So. 27. Dezember“, but with a year „Fr., 8. Januar 2027“.
+  const name = part({ weekday });
+  const date = part({
     day: 'numeric',
     month: 'long',
     ...(day.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }),
-  }).format(new Date(`${day}T00:00:00Z`));
+  });
+  return `${weekday === 'short' ? `${name.replace('.', '')}.` : name}, ${date}`;
 }
 
 /** „Dienstag, 12. Januar, 18:00–20:00 Uhr“; without a start time „…, ganztägig“. */

@@ -340,7 +340,8 @@ export const MentionPickerSheet = memo(function MentionPickerSheet({
   source: MentionPickerSource | null;
   theme: Theme;
   onClose: () => void;
-  onAttach: (attachment: CreateAttachment) => void;
+  /** Everything picked, in one call. */
+  onAttach: (attachments: CreateAttachment[]) => void;
 }) {
   const [wolke, setWolke] = useState<Map<string, WolkeFileToken>>(new Map());
   const [connect, setConnect] = useState<Map<string, ConnectFileToken>>(new Map());
@@ -383,9 +384,11 @@ export const MentionPickerSheet = memo(function MentionPickerSheet({
   }, []);
 
   const confirm = useCallback(() => {
-    for (const file of wolke.values()) onAttach(buildWolkeAttachment(file));
-    for (const file of connect.values()) onAttach(buildConnectAttachment(file));
-    if (normalizedUrl) onAttach(buildWebpageAttachment(normalizedUrl));
+    onAttach([
+      ...[...wolke.values()].map(buildWolkeAttachment),
+      ...[...connect.values()].map(buildConnectAttachment),
+      ...(normalizedUrl ? [buildWebpageAttachment(normalizedUrl)] : []),
+    ]);
     close();
   }, [wolke, connect, normalizedUrl, onAttach, close]);
 

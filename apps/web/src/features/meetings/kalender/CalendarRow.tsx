@@ -4,6 +4,8 @@ import { Badge, CalendarThumb, EntryContent, entryRowLink } from '@gruenerator/u
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
+import { useAuthStore } from '../../../stores/authStore';
+
 import { dayLabel } from './dates';
 import { SOURCES } from './sources';
 
@@ -23,11 +25,11 @@ function nextOf(entries: CalendarEntry[], today: string): CalendarEntry | undefi
     .sort((a, b) => order(a).localeCompare(order(b)))[0];
 }
 
-function describe({ entries, unavailable }: CalendarView, today: string): string {
+function describe({ entries, unavailable }: CalendarView, today: string, locale: string): string {
   const next = nextOf(entries, today);
   const day = next && startDay(next);
   return [
-    next && day && `Nächster Termin: ${dayLabel(day < today ? today : day, today)}`,
+    next && day && `Nächster Termin: ${dayLabel(day < today ? today : day, today, locale)}`,
     next?.title,
     // Something is missing, so „no appointments“ is not known.
     !next && unavailable.length === 0 && `Keine Termine in den nächsten ${AHEAD_DAYS} Tagen`,
@@ -49,6 +51,7 @@ export interface CalendarRowProps {
 /** One calendar in the list, with what comes next in it. */
 export function CalendarRow({ name, href, badge, queryKey, load }: CalendarRowProps) {
   const today = berlinDay(new Date());
+  const locale = useAuthStore((state) => state.locale);
   const to = addDays(today, AHEAD_DAYS + 1);
   const { data, isError } = useQuery({
     queryKey: [...queryKey, today, to],
@@ -74,7 +77,7 @@ export function CalendarRow({ name, href, badge, queryKey, load }: CalendarRowPr
           {isError
             ? 'Der Kalender konnte nicht geladen werden.'
             : data
-              ? describe(data, today)
+              ? describe(data, today, locale)
               : 'Wird geladen …'}
         </EntryContent>
       </Link>

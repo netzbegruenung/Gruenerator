@@ -102,8 +102,9 @@ export function usePageCalendars({
   const unpainted = slug
     ? ownSources.map(ofKind)
     : [
-        ...ownSources.map(ofKind),
+        ofKind('event'),
         ...ownCalendars.map(ofOwn),
+        ...ownSources.filter((kind) => kind !== 'event').map(ofKind),
         ...projects.listed.map(ofProject),
         ...(subscriptions ?? []).map(ofSubscription),
         ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),
