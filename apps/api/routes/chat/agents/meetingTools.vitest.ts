@@ -13,7 +13,22 @@ const services = vi.hoisted(() => ({
   othersMayReadThread: vi.fn(async () => false),
   getProfileById: vi.fn(),
   logged: vi.fn(),
+  loadProjectCalendarView: vi.fn(),
+  readEventDetails: vi.fn(),
+  listCalendars: vi.fn(),
+  findGroups: vi.fn(),
+  listProjectMeetingsBetween: vi.fn(),
 }));
+vi.mock('../../../services/calendar/projectCalendarView.js', () => ({
+  loadProjectCalendarView: services.loadProjectCalendarView,
+}));
+vi.mock('../../../services/calendar/events/eventRepository.js', () => ({
+  readEventDetails: services.readEventDetails,
+}));
+vi.mock('../../../services/calendar/events/calendarRepository.js', () => ({
+  listCalendars: services.listCalendars,
+}));
+vi.mock('../../../services/groups/groupQueries.js', () => ({ findGroups: services.findGroups }));
 vi.mock('../../../utils/logger.js', () => {
   const log = {
     info: services.logged,
@@ -29,6 +44,7 @@ vi.mock('../../../services/calendar/calendarView.js', () => ({
 vi.mock('../../../services/meetings/meetingRepository.js', () => ({
   listMeetings: services.listMeetings,
   getMeeting: services.getMeeting,
+  listProjectMeetingsBetween: services.listProjectMeetingsBetween,
 }));
 vi.mock('../../../services/meetings/meetingExport.js', () => ({
   exportTasks: services.exportTasks,
@@ -98,8 +114,25 @@ beforeEach(() => {
   vi.clearAllMocks();
   services.othersMayReadThread.mockResolvedValue(false);
   services.getProfileById.mockResolvedValue({ is_admin: true });
-  services.loadCalendarView.mockResolvedValue({ entries: [], unavailable: [], connected: [] });
+  services.loadCalendarView.mockResolvedValue({
+    entries: [],
+    unavailable: [],
+    connected: [],
+    subscriptions: [],
+  });
   services.listMeetings.mockResolvedValue([VORSTAND, FRAKTION]);
+  services.listCalendars.mockResolvedValue([{ id: 'cal1', name: 'Sport', color: 'sky' }]);
+  services.readEventDetails.mockResolvedValue(new Map());
+  services.findGroups.mockResolvedValue([
+    { id: 'g1', name: 'OV Nord', slug_suffix: 'abc234', role: 'member' },
+  ]);
+  services.loadProjectCalendarView.mockResolvedValue({
+    entries: [],
+    unavailable: [],
+    connected: null,
+    subscriptions: [],
+  });
+  services.listProjectMeetingsBetween.mockResolvedValue([FRAKTION]);
   services.getMeeting.mockResolvedValue(MEETING);
   services.listWritableBoards.mockResolvedValue([{ id: 'b1', title: 'Vorstandsboard' }]);
   services.exportTasks.mockResolvedValue({
@@ -158,6 +191,7 @@ describe('kalender_lesen', () => {
       ],
       unavailable: [],
       connected: [],
+      subscriptions: [],
     });
 
     const result = await call('kalender_lesen', { von: '2027-01-11', bis: '2027-01-17' });
@@ -184,6 +218,7 @@ describe('kalender_lesen', () => {
       entries: [],
       unavailable: ['microsoft-calendar'],
       connected: ['microsoft-calendar'],
+      subscriptions: [],
     });
 
     const result = await call('kalender_lesen', { von: '2027-01-11', bis: '2027-01-11' });
@@ -215,6 +250,208 @@ describe('kalender_lesen', () => {
       'db'
     );
     expect(services.loadCalendarView).not.toHaveBeenCalled();
+  });
+});
+
+describe('kalender_lesen with filters', () => {
+  const WEEK = { von: '2027-01-11', bis: '2027-01-17' };
+  const at = (id: string, source: string, title: string, over: object = {}) => ({
+    id,
+    source,
+    title,
+    allDay: false,
+    start: '2027-01-12T17:00:00.000Z',
+    end: '2027-01-12T19:00:00.000Z',
+    path: null,
+    calendarId: null,
+    editable: false,
+    ...over,
+  });
+  const appointment = (id: string, title: string, over: object = {}) =>
+    at(`event:${id}`, 'event', title, {
+      path: `/meetings/kalender/mein?termin=${id}`,
+      editable: true,
+      ...over,
+    });
+  const ENTRIES = [
+    appointment('a', 'Zahnarzt'),
+    appointment('b', 'Training', { calendarId: 'cal1' }),
+    appointment('c', 'Ortsverband', {
+      path: '/meetings/kalender/ov-nord-abc234?termin=c',
+    }),
+    at('subscription:s1:x', 'subscription', 'Kreistag', { calendarId: 's1' }),
+    at('poll:t', 'poll', 'Klausur', { path: '/termine/t' }),
+  ];
+  const view = (over: object = {}) => ({
+    entries: ENTRIES,
+    unavailable: [],
+    connected: [],
+    subscriptions: [{ id: 's1', name: 'Fraktion', kind: 'link', status: 'ok' }],
+    ...over,
+  });
+  const lines = (result: Result) =>
+    (result.tage as { eintraege: string[] }[] | undefined)?.flatMap((d) => d.eintraege) ?? [];
+  const titles = (result: Result) => lines(result).map((l) => /„([^“]+)“/.exec(l)![1]);
+
+  beforeEach(() => {
+    services.loadCalendarView.mockResolvedValue(view());
+    services.readEventDetails.mockResolvedValue(
+      new Map([
+        ['event:a', { location: 'Praxis', description: 'x'.repeat(400), modified: '' }],
+        ['event:c', { location: null, description: 'Tagesordnung Haushalt', modified: '' }],
+      ])
+    );
+  });
+
+  it('names calendar or project, link and place, and keeps notes out of a plain read', async () => {
+    const result = await call('kalender_lesen', WEEK);
+
+    expect(lines(result)).toContain(
+      '18:00–20:00 „Zahnarzt“ (Termin, Kalender „Termine“) · Ort: Praxis · https://gruenerator.eu/meetings/kalender/mein?termin=a'
+    );
+    expect(lines(result).join('\n')).toContain('„Training“ (Termin, Kalender „Sport“)');
+    expect(lines(result).join('\n')).toContain('„Ortsverband“ (Termin, Projekt „OV Nord“)');
+    expect(lines(result).join('\n')).toContain('(abonnierter Kalender, Kalender „Fraktion“)');
+    expect(lines(result).join('\n')).not.toContain('Notiz:');
+  });
+
+  it('takes „Termine“ without project and other calendars, with cut notes', async () => {
+    const result = await call('kalender_lesen', { ...WEEK, kalender: 'termine' });
+
+    expect(titles(result)).toEqual(['Zahnarzt']);
+    expect(lines(result)[0]).toContain(`Notiz: ${'x'.repeat(200)}…`);
+    expect(result.note).toContain('nicht, dass die Person frei ist');
+  });
+
+  it('takes an own or a subscribed calendar by name', async () => {
+    expect(titles(await call('kalender_lesen', { ...WEEK, kalender: 'Sport' }))).toEqual([
+      'Training',
+    ]);
+    expect(titles(await call('kalender_lesen', { ...WEEK, kalender: 'Fraktion' }))).toEqual([
+      'Kreistag',
+    ]);
+    const unknown = await call('kalender_lesen', { ...WEEK, kalender: 'Urlaub' });
+    expect(unknown.error).toContain('„Termine“, „Sport“, „Fraktion“');
+  });
+
+  it('filters by kind and by text in title, place and note', async () => {
+    expect(titles(await call('kalender_lesen', { ...WEEK, quellen: ['grudels', 'abos'] }))).toEqual(
+      ['Kreistag', 'Klausur']
+    );
+    expect(titles(await call('kalender_lesen', { ...WEEK, suche: 'haushalt' }))).toEqual([
+      'Ortsverband',
+    ]);
+    expect(titles(await call('kalender_lesen', { ...WEEK, suche: 'praxis' }))).toEqual([
+      'Zahnarzt',
+    ]);
+    expect(titles(await call('kalender_lesen', { ...WEEK, suche: 'klaus' }))).toEqual(['Klausur']);
+  });
+
+  it('reads the calendar of one project and nothing personal', async () => {
+    services.loadProjectCalendarView.mockResolvedValue({
+      entries: [ENTRIES[2]],
+      unavailable: [],
+      connected: null,
+      subscriptions: [],
+    });
+
+    const result = await call('kalender_lesen', { ...WEEK, projekt: 'ov nord' });
+
+    expect(services.loadProjectCalendarView).toHaveBeenCalledWith({
+      userId: 'u1',
+      groupId: 'g1',
+      from: '2027-01-11',
+      to: '2027-01-18',
+    });
+    expect(services.loadCalendarView).not.toHaveBeenCalled();
+    expect(titles(result)).toEqual(['Ortsverband']);
+    expect(result.note).toContain('Projektkalender');
+  });
+
+  it('refuses a project the person is not in', async () => {
+    services.findGroups.mockResolvedValue([{ id: 'g9', name: 'Fremd', role: '' }]);
+
+    const result = await call('kalender_lesen', { ...WEEK, projekt: 'Fremd' });
+
+    expect(result.error).toContain('Kein Projekt');
+    expect(services.loadProjectCalendarView).not.toHaveBeenCalled();
+    expect(services.loadCalendarView).not.toHaveBeenCalled();
+  });
+
+  it('takes a project or a calendar, not both', async () => {
+    const result = await call('kalender_lesen', { ...WEEK, projekt: 'OV Nord', kalender: 'Sport' });
+
+    expect(result.error).toBeDefined();
+    expect(services.loadProjectCalendarView).not.toHaveBeenCalled();
+  });
+
+  it('names broken and incomplete subscriptions and a cut appointment list', async () => {
+    services.loadCalendarView.mockResolvedValue(
+      view({
+        unavailable: ['event', 'subscription'],
+        subscriptions: [
+          { id: 's1', name: 'Fraktion', kind: 'link', status: 'unavailable' },
+          { id: 's2', name: 'Kreis', kind: 'file', status: 'incomplete' },
+        ],
+      })
+    );
+
+    const result = await call('kalender_lesen', WEEK);
+
+    expect(result.nicht_lesbar).toEqual([
+      'eigene Termine',
+      'abonnierter Kalender „Fraktion“ (nicht lesbar)',
+      'abonnierter Kalender „Kreis“ (unvollständig)',
+    ]);
+    expect(result.note).toContain('Nicht lesbar oder unvollständig');
+
+    const one = await call('kalender_lesen', { ...WEEK, kalender: 'Kreis' });
+    expect(one.nicht_lesbar).toEqual(['abonnierter Kalender „Kreis“ (unvollständig)']);
+  });
+});
+
+describe('meetings_lesen with filters', () => {
+  const listOf = (result: Result) => (result.meetings as { titel: string }[]).map((m) => m.titel);
+  const OLD = listItem('m3', 'Vorstand alt', { startedAt: '2026-11-02T17:00:00.000Z' });
+
+  beforeEach(() => {
+    services.listMeetings.mockResolvedValue([VORSTAND, FRAKTION, OLD]);
+  });
+
+  it('filters by days, both included, together with the search', async () => {
+    const result = await call('meetings_lesen', { suche: 'Vorstand', bis: '2026-11-02' });
+    expect(services.listMeetings).toHaveBeenCalledWith('u1', 'Vorstand');
+    expect(listOf(result)).toEqual(['Vorstand alt']);
+
+    expect(listOf(await call('meetings_lesen', { von: '2027-01-11' }))).toEqual([
+      'Vorstand Januar',
+      'Vorstand Fraktion',
+    ]);
+  });
+
+  it('filters by project', async () => {
+    const result = await call('meetings_lesen', { projekt: 'OV Nord' });
+
+    expect(services.listProjectMeetingsBetween).toHaveBeenCalledWith(
+      'g1',
+      expect.any(Date),
+      expect.any(Date)
+    );
+    expect(listOf(result)).toEqual(['Vorstand Fraktion']);
+  });
+
+  it('pages past the first thirty', async () => {
+    services.listMeetings.mockResolvedValue(
+      Array.from({ length: 70 }, (_, i) => listItem(`m${i}`, `Meeting ${i}`))
+    );
+
+    const first = await call('meetings_lesen', {});
+    const last = await call('meetings_lesen', { ab: 60 });
+
+    expect(first).toMatchObject({ weitere: 40, weiter_ab: 30 });
+    expect(listOf(last)).toHaveLength(10);
+    expect(listOf(last)[0]).toBe('Meeting 60');
+    expect(last).not.toHaveProperty('weiter_ab');
   });
 });
 
