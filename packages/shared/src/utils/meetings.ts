@@ -3,7 +3,8 @@ import { slugifyName } from './slug.js';
 import type { MeetingListItem } from '@gruenerator/contracts';
 
 /** Without this tick nothing is recorded or uploaded, on web and in the app. */
-export const MEETING_CONSENT = 'Alle Anwesenden wissen von der Aufnahme und sind einverstanden.';
+export const MEETING_CONSENT =
+  'Alle Anwesenden wissen von der Aufnahme und der Auswertung durch KI, auch im Chat und in verbundenen Programmen, und sind einverstanden.';
 
 /** „Di., 22. Dez.“, with the year once it is another one. */
 export function formatMeetingDay(iso: string): string {

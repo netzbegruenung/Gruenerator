@@ -1447,7 +1447,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein Meeting aufnehmen",
     "anchor": "#ein-meeting-aufnehmen",
     "category": "Guides",
-    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Aufnehmen. Setze das Häkchen bei „Alle Anwesenden wissen von der Aufnahme und sind einverstanden.“ und klicke auf Starten. Während der Aufnahme kannst du pausieren und weiter aufnehmen. Du kannst auch andere Seiten im Grünerator öffnen, die Aufnahme läuft weiter. Ein Hinweis führt dich zurück. Klicke am Ende auf Beenden. Die Auswertung startet von selbst. Im Browser nimmt der Grünerator nur dein Mikrofon auf. Lass das Gerät entsperrt, solange die Aufnahme läuft. Mit Verwerfen löschst du die laufende Aufnahme, das lässt sich nicht rückgängig machen."
+    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Aufnehmen. Setze das Häkchen bei „Alle Anwesenden wissen von der Aufnahme und der Auswertung durch KI, auch im Chat und in verbundenen Programmen, und sind einverstanden.“ und klicke auf Starten. Während der Aufnahme kannst du pausieren und weiter aufnehmen. Du kannst auch andere Seiten im Grünerator öffnen, die Aufnahme läuft weiter. Ein Hinweis führt dich zurück. Klicke am Ende auf Beenden. Die Auswertung startet von selbst. Im Browser nimmt der Grünerator nur dein Mikrofon auf. Lass das Gerät entsperrt, solange die Aufnahme läuft. Mit Verwerfen löschst du die laufende Aufnahme, das lässt sich nicht rückgängig machen."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
