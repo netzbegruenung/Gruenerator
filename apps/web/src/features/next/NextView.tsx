@@ -1,5 +1,5 @@
 import { type EarlyAccessFeature } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { announce, Button } from '@gruenerator/ui';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -118,6 +118,8 @@ function TileContent({ feature, isGranted }: { feature: NextFeature; isGranted: 
   );
 }
 
+const SAVE_FAILED = 'Das hat nicht geklappt. Bitte versuch es noch einmal.';
+
 type Phase = 'choosing' | 'saving' | 'listed' | 'withdrawn';
 
 export default function NextView({ features, requested, granted, onRequest }: NextViewProps) {
@@ -156,6 +158,7 @@ export default function NextView({ features, requested, granted, onRequest }: Ne
     } catch {
       setPhase('choosing');
       setHasFailed(true);
+      announce(SAVE_FAILED, 'assertive');
       return;
     }
     show(isWithdrawal ? 'withdrawn' : 'listed');
@@ -216,11 +219,7 @@ export default function NextView({ features, requested, granted, onRequest }: Ne
             </Button>
           )
         )}
-        {hasFailed && (
-          <p role="alert" className="next-error">
-            Das hat nicht geklappt. Bitte versuch es noch einmal.
-          </p>
-        )}
+        {hasFailed && <p className="next-error">{SAVE_FAILED}</p>}
       </div>
     </NextScene>
   );
