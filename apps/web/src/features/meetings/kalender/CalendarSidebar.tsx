@@ -43,7 +43,7 @@ function CalendarToggle({
   );
   const setShown = useCalendarStore((state) => (isOptIn ? state.setProjectShown : state.setShown));
   const toggle = (
-    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-md:min-h-11">
+    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-lg:min-h-11">
       <Checkbox
         checked={isShown}
         onCheckedChange={(checked) => setShown(id, checked === true)}

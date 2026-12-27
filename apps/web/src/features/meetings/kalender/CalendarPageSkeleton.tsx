@@ -12,7 +12,7 @@ export function CalendarPageSkeleton() {
         <Skeleton className="h-11 w-28 rounded-full" />
       </div>
       <div className="flex min-h-0 flex-1 gap-4">
-        <div className="flex w-60 shrink-0 flex-col gap-4 max-md:hidden">
+        <div className="flex w-60 shrink-0 flex-col gap-4 max-lg:hidden">
           <Skeleton className="h-60 w-full" />
           <Skeleton className="h-6 w-40" />
           <Skeleton className="h-6 w-32" />

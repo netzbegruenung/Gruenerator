@@ -467,7 +467,7 @@ export function CalendarSurface({
           <WidgetNote>{hiddenNote}</WidgetNote>
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 lg:flex-row lg:gap-4">
         {sidebar({ view, connected, gotoDate: (day) => controller.gotoDate(day) })}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">

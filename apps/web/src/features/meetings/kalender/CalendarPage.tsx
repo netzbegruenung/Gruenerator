@@ -203,7 +203,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       : { kind: 'own', calendarId: null };
     setDialog({ kind: 'event', draft: { times, place } });
   };
-  const isDesktop = useIsBreakpoint('min', 768);
+  const hasSidebar = useIsBreakpoint('min', 1024);
   const locale = useAuthStore((state) => state.locale);
   /** The project an appointment lies in, as its address says. */
   const projectOf = ({ source, path }: CalendarEntry) => {
@@ -241,8 +241,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
       onCreate: create,
       createButton,
     });
-    // On a phone there is no room beside the calendar, so only the selection stands above it.
-    return isDesktop ? (
+    // On a phone or an upright tablet there is no room beside the calendar, so only the selection
+    // stands above it.
+    return hasSidebar ? (
       <aside
         aria-label="Kalenderauswahl"
         // The padding keeps focus rings from being cut off where it scrolls.

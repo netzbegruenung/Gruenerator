@@ -464,8 +464,11 @@ describe('CalendarPage', () => {
     expect(screen.queryByRole('button', { name: 'Kalenderauswahl' })).not.toBeInTheDocument();
   });
 
-  it('puts the selection above the calendar on a phone, without the mini month', async () => {
-    window.innerWidth = 375;
+  it.each([
+    ['a phone', 375],
+    ['an upright tablet', 820],
+  ])('puts the selection above the calendar on %s, without the mini month', async (_, width) => {
+    window.innerWidth = width;
     respond(view({ connected: [], entries: [] }));
     await mount();
 
