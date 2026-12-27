@@ -7,6 +7,7 @@ import {
   useCalendarController,
 } from '@fullcalendar/react';
 import deLocale from '@fullcalendar/react/locales/de';
+import deAtLocale from '@fullcalendar/react/locales/de-at';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
 import { berlinDay } from '@gruenerator/shared/utils';
@@ -15,6 +16,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { useAuthStore } from '../../../stores/authStore';
 import { quietButton } from '../components/buttons';
 import { messageOf } from '../useMeetings';
 
@@ -36,17 +38,28 @@ import { useMoveAppointment } from './useAppointments';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
 const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'multiMonthYear', 'listWeek'];
-const LOCALES = [deLocale];
+const LOCALES = [deLocale, deAtLocale];
 // „KW 52“; the default of the month view is „KW52“.
 const WEEK_NUMBER = { week: 'short' } as const;
+// „09:00“; the default „09 Uhr“ is cut off in a cell.
+const CLOCK = { hour: '2-digit', minute: '2-digit' } as const;
 // On a phone the whole time stands above the title, which may take two lines.
 const VIEW_OPTIONS_LIST = {
   listItemEventInnerClass: 'gap-2 text-sm max-md:flex-wrap max-md:gap-y-0.5',
 };
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = {
-  dayGridMonth: { dayMaxEvents: 3 },
-  multiMonth: { moreLinkText: (count: number) => `+${count} weitere` },
+  dayGridMonth: {
+    dayMaxEvents: 3,
+    eventTimeFormat: CLOCK,
+    // To the right, away from „KW 52“ on the left, like in the year and on a phone.
+    dayHeaderAlign: 'end',
+    dayCellTopClass: 'justify-end!',
+  } as const,
+  multiMonth: {
+    eventTimeFormat: CLOCK,
+    moreLinkText: (count: number) => `+${count} weitere`,
+  },
   list: VIEW_OPTIONS_LIST,
 };
 
@@ -90,15 +103,17 @@ function nameDayWithWeekday({ el, weekdayText }: { el: HTMLElement; weekdayText:
   link.setAttribute('aria-label', `${weekdayText} ${name}`);
 }
 
-const monthName = new Intl.DateTimeFormat('de-DE', {
-  month: 'long',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** FullCalendar hands over a day as „21. Dezember 2026“, but a month of the year as „2026-12“. */
-const navLinkHint = (text: string) =>
-  `Gehe zu ${/^\d{4}-\d{2}$/.test(text) ? monthName.format(new Date(text)) : text}`;
+const navLinkHintIn = (locale: string) => {
+  const monthName = new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+  return (text: string) =>
+    `Gehe zu ${/^\d{4}-\d{2}$/.test(text) ? monthName.format(new Date(text)) : text}`;
+};
+const NAV_LINK_HINTS = { 'de-DE': navLinkHintIn('de-DE'), 'de-AT': navLinkHintIn('de-AT') };
 
 function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
   const { event, timeText, timeClass, titleClass, view, isShort } = info;
@@ -112,19 +127,28 @@ function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
   const origin = project ?? calendar;
   // A line of its own, so a long title does not cut it off. A short block of the time grid has
   // no room for one, and the list has room beside the title.
-  const isShortBlock = view.type.startsWith('timeGrid') && !event.allDay && isShort;
-  const isBelow = !!origin && !isList && !isShortBlock;
+  const isInTimeGrid = view.type.startsWith('timeGrid') && !event.allDay;
+  const isTallBlock = isInTimeGrid && !isShort;
+  const isBelow = !!origin && !isList && (!isInTimeGrid || isTallBlock);
+  // A narrow column has room for the icon or for the title.
+  const isNarrow = info.isNarrow && !isList;
+  // There a block of the time grid goes down instead: the words wrap.
+  const isWrapped = isNarrow && isTallBlock;
+  const line = isWrapped
+    ? 'hyphens-auto break-words whitespace-normal'
+    : 'overflow-hidden text-ellipsis whitespace-nowrap';
   // Cut with an ellipsis; the whole title stays in the tooltip and for screen readers.
   const title = (
     <div
       className={cn(
-        titleClass,
-        'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
+        !isBelow && !isTallBlock && titleClass,
+        'min-w-0',
+        line,
         isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
       )}
       title={origin ? `${event.title} · ${origin}` : event.title}
     >
-      <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
+      {!isNarrow && <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />}
       <span className="sr-only">
         {name}
         {project && `, Projekt ${project}`}
@@ -140,21 +164,34 @@ function eventContent(info: EventDisplayInfo, projectOf?: ProjectOf) {
       )}
     </div>
   );
+  const time = timeText && (
+    <div
+      className={
+        isWrapped
+          ? // The grid says it already, and the title needs the room.
+            'sr-only'
+          : isTallBlock
+            ? cn('pt-0.5', line)
+            : cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')
+      }
+    >
+      {timeText}
+    </div>
+  );
   return (
     <>
-      {timeText && (
-        <div className={cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')}>{timeText}</div>
-      )}
-      {isBelow ? (
-        // `clip`, not `hidden`: the title of a tall block stays in sight while scrolling.
-        <div className="min-w-0 overflow-clip">
+      {!isTallBlock && time}
+      {isBelow || isTallBlock ? (
+        // FullCalendar keeps what has the title's class in sight while a tall block scrolls: all
+        // the lines in one, or they slide over each other.
+        <div className={cn(titleClass, 'min-w-0')}>
           {title}
-          <div
-            aria-hidden
-            className={cn(titleClass, 'overflow-hidden text-ellipsis whitespace-nowrap')}
-          >
-            {origin}
-          </div>
+          {isBelow && (
+            <div aria-hidden className={line}>
+              {origin}
+            </div>
+          )}
+          {isTallBlock && time}
         </div>
       ) : (
         title
@@ -240,6 +277,7 @@ export function CalendarSurface({
   const [connected, setConnected] = useState<CalendarView['connected']>(null);
   const [external, setExternal] = useState<{ entry: CalendarEntry; el: HTMLElement } | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
+  const locale = useAuthStore((state) => state.locale);
   const readView = useCallback(
     (view: CalendarView) => {
       if (view.connected) setConnected(view.connected);
@@ -461,10 +499,10 @@ export function CalendarSurface({
               weekNumbers
               weekNumberFormat={WEEK_NUMBER}
               navLinks
-              navLinkHint={navLinkHint}
+              navLinkHint={NAV_LINK_HINTS[locale]}
               timeZone="Europe/Berlin"
               locales={LOCALES}
-              locale="de"
+              locale={locale === 'de-AT' ? 'de-at' : 'de'}
               listText="Liste"
               // The spoken name has to contain the visible one (WCAG 2.5.3); the German
               // defaults say „Wochenansicht“ for „Woche“ and „Diese Woche“ for „Heute“.
@@ -472,6 +510,7 @@ export function CalendarSurface({
               viewHint="$0"
               nowIndicator
               dayMaxEvents
+              columnEventTitleSticky
               eventInteractive
               eventSources={eventSources}
               // One slow calendar does not hold back the others.

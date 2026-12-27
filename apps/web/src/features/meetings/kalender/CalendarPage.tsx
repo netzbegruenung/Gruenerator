@@ -13,7 +13,14 @@ import {
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsBreakpoint } from '@gruenerator/shared/hooks';
 import { appointmentProjectRef, extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Calendar, ConfirmDialogProvider, NewButton, toast, useConfirm } from '@gruenerator/ui';
+import {
+  austrianLocale,
+  Calendar,
+  ConfirmDialogProvider,
+  NewButton,
+  toast,
+  useConfirm,
+} from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiMoreHorizontal } from 'react-icons/fi';
@@ -21,6 +28,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
+import { useAuthStore } from '../../../stores/authStore';
 import { isEmbedded } from '../../../utils/platform';
 import { CALENDAR_PATH, RECENT_PATH } from '../paths';
 import { messageOf } from '../useMeetings';
@@ -38,8 +46,12 @@ import { useDeleteCalendar, OWN_CALENDARS_KEY, useOwnCalendars } from './useOwnC
 import { usePageCalendars } from './usePageCalendars';
 import { useRemoveSubscription } from './useSubscriptions';
 
-/** On the list it floats over the foot of a phone, where here the calendar is. */
-const NEW_BUTTON = 'max-md:static max-md:translate-x-0 max-md:shadow-none';
+/**
+ * On the list it floats over the foot of a phone, where here the calendar is. Without its caret
+ * there is room for the title.
+ */
+const NEW_BUTTON =
+  'max-md:static max-md:translate-x-0 max-md:px-4 max-md:shadow-none max-md:[&>svg:last-child]:hidden';
 
 const toDay = new Intl.DateTimeFormat('en-CA');
 
@@ -190,6 +202,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     setDialog({ kind: 'event', draft: { times, place } });
   };
   const isDesktop = useIsBreakpoint('min', 768);
+  const locale = useAuthStore((state) => state.locale);
   /** The project an appointment lies in, as its address says. */
   const projectOf = ({ source, path }: CalendarEntry) => {
     const ref = source === 'event' && path ? appointmentProjectRef(path) : null;
@@ -237,6 +250,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
           mode="single"
           required
           showWeekNumber
+          {...(locale === 'de-AT' && { locale: austrianLocale })}
           className="p-0 [--cell-size:--spacing(7)]"
           selected={shown ? toLocalDate(shown.datum) : undefined}
           month={month}
