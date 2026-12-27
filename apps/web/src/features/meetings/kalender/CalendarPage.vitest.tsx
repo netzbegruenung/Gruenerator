@@ -108,7 +108,7 @@ beforeEach(() => {
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
   useAuthStore.setState({ locale: 'de-DE' });
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   server.use(projectsAre());
 });
 
@@ -468,12 +468,14 @@ describe('CalendarPage', () => {
   it.each([
     ['a phone', 375],
     ['an upright tablet', 820],
-  ])('puts the selection above the calendar on %s, without the mini month', async (_, width) => {
+  ])('keeps the selection behind a button on %s, without the mini month', async (_, width) => {
     window.innerWidth = width;
     respond(view({ connected: [], entries: [] }));
-    await mount();
+    const { user } = await mount();
 
-    const selection = screen.getByRole('group', { name: 'Kalenderauswahl' });
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Kalender auswählen' }));
+    const selection = await screen.findByRole('dialog', { name: 'Kalenderauswahl' });
     expect(within(selection).getByRole('checkbox', { name: 'Aufgaben' })).toBeChecked();
     expect(
       await within(selection).findByRole('link', { name: /Verbinde deinen Kalender/ })
@@ -571,21 +573,16 @@ describe('CalendarPage', () => {
   });
 
   it.each([
-    [1024, 'woche'],
-    [375, 'liste'],
-  ])('starts at %i px with the view „%s“', async (width, ansicht) => {
+    [1280, 'woche', ['Tag', 'Woche', 'Monat', 'Jahr', 'Liste']],
+    [1024, 'woche', ['Tag', 'Woche', 'Monat', 'Liste']],
+    [375, 'monat', ['Monat', '3 Tage', 'Liste']],
+  ])('starts at %i px with the view „%s“', async (width, ansicht, tabs) => {
     window.innerWidth = width;
     respond(view({ entries: [] }));
     await mount('/meetings/kalender/mein');
 
     await waitFor(() => expect(location()).toContain(`ansicht=${ansicht}&datum=`));
-    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-      'Tag',
-      'Woche',
-      'Monat',
-      'Jahr',
-      'Liste',
-    ]);
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(tabs);
   });
 
   it('has no accessibility violations', async () => {
