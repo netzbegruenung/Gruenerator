@@ -1,6 +1,6 @@
 /**
  * ts-rest contract for meetings. Mounted behind requireAuth and, for now,
- * requireInstanceAdmin. A meeting the person may not see answers 404. The chat
+ * requireEarlyAccess. A meeting the person may not see answers 404. The chat
  * answer streams outside this contract (`POST /api/meetings/:id/chat/stream`).
  */
 import { initContract } from '@ts-rest/core';
