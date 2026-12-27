@@ -1,6 +1,6 @@
 import { Button, toast, useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useMayUseTool } from '../../../config/adminToolsGate';
@@ -8,7 +8,7 @@ import { RecordingPill } from '../../meetings/components/RecordingPill';
 import { evaluationPath, RECORD_PATH } from '../../meetings/paths';
 import { submitRecording } from '../../meetings/recorder/submissions';
 import { useIsOnRecordingPage } from '../../meetings/recorder/useIsOnRecordingPage';
-import { meetingBridge, meetingError } from '../meetingBridge';
+import { meetingBridge, meetingError, type MeetingPhase } from '../meetingBridge';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
 
@@ -38,27 +38,36 @@ function useMeetingShortcut({ isSupported, canRecord }: MeetingAccess) {
   }, [isSupported, isOn]);
 }
 
-/** Watches for calls in other programs. True while the question to record one is open. */
-function useCallQuestion({ isSupported, canRecord }: MeetingAccess): [boolean, () => void] {
+/** `record` once a call began, `stop` once it ended while a recording is still open. */
+type CallQuestion = 'record' | 'stop';
+
+const questionFor = (phase: MeetingPhase): CallQuestion => (phase === 'idle' ? 'record' : 'stop');
+
+/** Watches for calls in other programs and says which question is open. */
+function useCallQuestion({
+  isSupported,
+  canRecord,
+}: MeetingAccess): [CallQuestion | null, () => void] {
   const isOn = useMeetingSettingsStore((settings) => settings.asksInCalls) && canRecord;
-  const [isAsking, setIsAsking] = useState(false);
+  const [question, setQuestion] = useState<CallQuestion | null>(null);
   useEffect(() => {
     if (isSupported) void meetingBridge.watchCalls(isOn).catch(console.error);
   }, [isSupported, isOn]);
   useEffect(() => {
     // A call that is already being recorded needs no question, also not after the stop.
-    const listening = meetingBridge.onCall((isActive) =>
-      setIsAsking(isActive && useMeetingStore.getState().phase === 'idle')
-    );
-    const unsubscribe = useMeetingStore.subscribe(({ phase }) => {
-      if (phase !== 'idle') setIsAsking(false);
+    const listening = meetingBridge.onCall((isActive) => {
+      const asked = isActive ? 'record' : 'stop';
+      setQuestion(asked === questionFor(useMeetingStore.getState().phase) ? asked : null);
     });
+    const unsubscribe = useMeetingStore.subscribe(({ phase }) =>
+      setQuestion((asked) => (asked === questionFor(phase) ? asked : null))
+    );
     return () => {
       unsubscribe();
       void listening.then((stopListening) => stopListening());
     };
   }, []);
-  return [isAsking && isOn, () => setIsAsking(false)];
+  return [question === 'record' && !isOn ? null : question, () => setQuestion(null)];
 }
 
 /** Opens the dialog when the shortcut asks for it, and says so when a recording ended on its own. */
@@ -98,6 +107,24 @@ function useSubmitFinished({ canRecord }: MeetingAccess) {
   }, [finishedId, canRecord, navigate, queryClient]);
 }
 
+const QUESTIONS: Record<CallQuestion, { label: string; text: string }> = {
+  record: { label: 'Gespräch erkannt', text: 'Du bist in einem Gespräch. Aufnehmen?' },
+  stop: { label: 'Gespräch vorbei', text: 'Gespräch vorbei. Aufnahme beenden?' },
+};
+
+function QuestionCard({ question, children }: { question: CallQuestion; children: ReactNode }) {
+  const { label, text } = QUESTIONS[question];
+  return (
+    <section
+      aria-label={label}
+      className="fixed top-20 right-4 z-[9998] flex max-w-sm flex-col gap-sm rounded-lg border border-grey-300 bg-background p-md text-sm text-foreground shadow-lg dark:border-grey-600"
+    >
+      <p className="m-0">{text}</p>
+      <div className="flex flex-wrap gap-xs">{children}</div>
+    </section>
+  );
+}
+
 /** The Mac app's side of recording: shortcut, call question, running recording. Mounted once. */
 export default function MeetingIndicator() {
   const navigate = useNavigate();
@@ -107,7 +134,7 @@ export default function MeetingIndicator() {
   const isVisible = phase !== 'idle' && !isOnRecordingPage;
   const access = useMeetingAccess();
   useMeetingShortcut(access);
-  const [isAsking, closeQuestion] = useCallQuestion(access);
+  const [question, closeQuestion] = useCallQuestion(access);
   useNativeEvents();
   useSubmitFinished(access);
 
@@ -125,41 +152,49 @@ export default function MeetingIndicator() {
     return () => clearInterval(timer);
   }, [isVisible, sync]);
 
-  useAnnouncement(isAsking && phase === 'idle' ? 'Du bist in einem Gespräch. Aufnehmen?' : '');
+  useAnnouncement(question ? QUESTIONS[question].text : '');
+  const end = () => void stop().catch((error: unknown) => toast.error(meetingError(error)));
 
-  if (isAsking && phase === 'idle') {
+  if (question === 'stop') {
     return (
-      <section
-        aria-label="Gespräch erkannt"
-        className="fixed top-20 right-4 z-[9998] flex max-w-sm flex-col gap-sm rounded-lg border border-grey-300 bg-background p-md text-sm text-foreground shadow-lg dark:border-grey-600"
-      >
-        <p className="m-0">Du bist in einem Gespräch. Aufnehmen?</p>
-        <div className="flex flex-wrap gap-xs">
-          <Button
-            size="sm"
-            onClick={() => {
-              closeQuestion();
-              // Starts nothing: first everybody has to agree.
-              void navigate(RECORD_PATH);
-            }}
-          >
-            Aufnehmen
-          </Button>
-          <Button size="sm" variant="outline" onClick={closeQuestion}>
-            Nicht jetzt
-          </Button>
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => {
-              closeQuestion();
-              setAsksInCalls(false);
-            }}
-          >
-            Nicht mehr fragen
-          </Button>
-        </div>
-      </section>
+      <QuestionCard question={question}>
+        <Button size="sm" onClick={end}>
+          Aufnahme beenden
+        </Button>
+        <Button size="sm" variant="outline" onClick={closeQuestion}>
+          Weiter aufnehmen
+        </Button>
+      </QuestionCard>
+    );
+  }
+
+  if (question === 'record') {
+    return (
+      <QuestionCard question={question}>
+        <Button
+          size="sm"
+          onClick={() => {
+            closeQuestion();
+            // Starts nothing: first everybody has to agree.
+            void navigate(RECORD_PATH);
+          }}
+        >
+          Aufnehmen
+        </Button>
+        <Button size="sm" variant="outline" onClick={closeQuestion}>
+          Nicht jetzt
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            closeQuestion();
+            setAsksInCalls(false);
+          }}
+        >
+          Nicht mehr fragen
+        </Button>
+      </QuestionCard>
     );
   }
 
@@ -174,7 +209,7 @@ export default function MeetingIndicator() {
             : 'Aufnahme läuft'
       }
       seconds={seconds}
-      onStop={() => void stop().catch((error: unknown) => toast.error(meetingError(error)))}
+      onStop={end}
     />
   );
 }
