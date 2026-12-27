@@ -660,10 +660,14 @@ jobs:
 
   # Stable check name for the matrix above (check names are F0). `skipped`
   # counts only when the plan itself succeeded and found no shard with work.
+  #
+  # `!cancelled()`, not `always()`: in a superseded run both needs are
+  # `cancelled`, and `always()` still ran the check and reported a test failure
+  # (#7073). This way the job ends as `cancelled`, not as `skipped`.
   test:
     name: Tests
     needs: [plan, test-shard]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
