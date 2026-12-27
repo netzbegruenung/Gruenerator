@@ -87,6 +87,9 @@ vi.mock('./pastChatRecallService.js', () => ({
   getSpaceRecallScope: vi.fn(async () => null),
 }));
 
+// Reads the database; its own test is privateTurn.db.vitest.ts.
+vi.mock('./privateTurn.js', () => ({ markIfFromPrivateThreads: vi.fn(async () => {}) }));
+
 const buildState = (
   over: Partial<Omit<ChatGraphState, 'agentConfig'>> & { agentConfig?: Partial<AgentConfig> }
 ): ChatGraphState =>

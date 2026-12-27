@@ -5,8 +5,13 @@ import 'dotenv/config';
 
 import { env } from './config/env.js';
 import { initLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
+import { redactLinkTokens } from './utils/redactLinkTokens.js';
 
 const dsn = env.SENTRY_DSN;
+
+/** Request addresses reach GlitchTip with events and spans alike. */
+const withoutLinkTokens = <T>(event: T): T =>
+  JSON.parse(redactLinkTokens(JSON.stringify(event))) as T;
 
 if (dsn) {
   Sentry.init({
@@ -17,6 +22,8 @@ if (dsn) {
     // GlitchTip ingests transactions but drops the streamed `span` envelope
     // items that are the v11 default, so tracing would silently go dark.
     traceLifecycle: 'static',
+    beforeSend: withoutLinkTokens,
+    beforeSendTransaction: withoutLinkTokens,
     // v11 collects user info, cookies, bodies, DB queries and GenAI/MCP
     // inputs/outputs unless told otherwise. Pin the v10 default (the old
     // `sendDefaultPii: false`): GlitchTip is a third party.

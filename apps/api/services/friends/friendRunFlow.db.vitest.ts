@@ -180,6 +180,9 @@ describe.skipIf(!url)('Solis Tageslauf gegen Postgres', () => {
       await pool.query(`DELETE FROM ${table} WHERE user_id = $1`, [USER]);
     }
     await pool.query(`DELETE FROM chat_messages WHERE thread_id = $1`, [threadId]);
+    await pool.query(`UPDATE chat_threads SET holds_private_content = FALSE WHERE id = $1`, [
+      threadId,
+    ]);
     vi.clearAllMocks();
     getInternalFriendPrompt.mockReturnValue('Auftrag');
     // Der Jahrestags-Abruf ist der einzige mit `until`.
@@ -366,5 +369,23 @@ describe.skipIf(!url)('Solis Tageslauf gegen Postgres', () => {
     expect(await rows(`SELECT 1 FROM friend_sharepics WHERE user_id = $1`)).toEqual([]);
     expect(sendNotificationEmail).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(sendNotificationEmail.mock.calls[0])).not.toContain('Infostand');
+  });
+
+  it.each([
+    // Auch wenn der Termin nur im Material lag und der Vorschlag von etwas anderem handelt.
+    ['termin', true],
+    ['beitrag', false],
+  ])('markiert den Chat bei einem Anlass der Art %s: %s', async (kind, marked) => {
+    loadPersonalOccasions.mockResolvedValue([
+      { kind, key: `${kind}:1`, text: 'Sommerfest', label: 'Sommerfest', url: null },
+    ]);
+
+    await runFriendProactive(USER, 'social', { now: NOW });
+
+    const [thread] = await rows<{ holds_private_content: boolean }>(
+      `SELECT holds_private_content FROM chat_threads WHERE user_id = $1`
+    );
+    expect(thread!.holds_private_content).toBe(marked);
+    expect((await run())!.outcome).toBe('posted');
   });
 });

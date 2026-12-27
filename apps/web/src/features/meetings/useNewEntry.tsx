@@ -1,0 +1,48 @@
+import { type ReactNode, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+
+import { type MenuAction } from '../../components/common/ActionMenu';
+
+import { RecordDialog } from './components/RecordDialog';
+import { UploadDialog } from './components/UploadDialog';
+import { NEW_POLL_PATH } from './termine/paths';
+
+/** What „Neu“ offers on the pages of „Termine“, with the dialogs it opens. */
+export function useNewEntry(): {
+  actions: MenuAction[];
+  dialogs: ReactNode;
+  upload: (recordingId: string | null) => void;
+} {
+  const navigate = useNavigate();
+  // In the address, so the shortcut and the recording pill can open the dialog.
+  const [params, setParams] = useSearchParams();
+  const isRecordOpen = params.has('aufnehmen');
+  const setRecordOpen = (isOpen: boolean) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (isOpen) next.set('aufnehmen', '1');
+        else next.delete('aufnehmen');
+        return next;
+      },
+      { replace: true }
+    );
+  const [uploading, setUploading] = useState<{ recordingId: string | null } | null>(null);
+  const upload = (recordingId: string | null) => setUploading({ recordingId });
+
+  return {
+    actions: [
+      { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
+      { label: 'Hochladen', run: () => upload(null), opensDialog: true },
+      { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) },
+      { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
+    ],
+    dialogs: (
+      <>
+        {isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}
+        {uploading && <UploadDialog {...uploading} onClose={() => setUploading(null)} />}
+      </>
+    ),
+    upload,
+  };
+}

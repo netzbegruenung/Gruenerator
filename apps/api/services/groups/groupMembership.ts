@@ -34,6 +34,53 @@ export interface MembershipCheckResult {
   sharePolicyAdmins: boolean;
 }
 
+/** Admin in this group: role/creator, or — in the system group — instance admin only. */
+async function isProjectAdmin(
+  row: { role: string; created_by: string | null; is_system: boolean | null },
+  userId: string
+): Promise<boolean> {
+  return row.is_system
+    ? isInstanceAdmin(userId)
+    : row.role === 'admin' || row.created_by === userId;
+}
+
+/**
+ * The person's rights in many projects with one query. A project they are not a
+ * member of is missing from the answer instead of failing the whole of it.
+ */
+export async function projectRights(
+  groupIds: readonly string[],
+  userId: string
+): Promise<Map<string, { isAdmin: boolean; isArchived: boolean }>> {
+  if (groupIds.length === 0) return new Map();
+  const postgres = getPostgresInstance();
+  await postgres.ensureInitialized();
+  const rows = await postgres.query<{
+    group_id: string;
+    role: string;
+    created_by: string | null;
+    is_system: boolean | null;
+    archived_at: string | Date | null;
+  }>(
+    `SELECT gm.group_id, gm.role, g.created_by, g.is_system, g.archived_at
+     FROM group_memberships gm JOIN groups g ON g.id = gm.group_id
+     WHERE gm.group_id = ANY($1) AND gm.user_id = $2 AND g.deleted_at IS NULL`,
+    [groupIds, userId],
+    { table: 'group_memberships' }
+  );
+  return new Map(
+    await Promise.all(
+      rows.map(
+        async (row) =>
+          [
+            row.group_id,
+            { isAdmin: await isProjectAdmin(row, userId), isArchived: row.archived_at != null },
+          ] as const
+      )
+    )
+  );
+}
+
 /**
  * Get the PostgreSQL instance and verify the user's membership in a group.
  * Throws when the user is not a member, or (when `requireAdmin`) not an
@@ -68,9 +115,7 @@ export async function getPostgresAndCheckMembership(
   }
 
   const isSystem = Boolean(row.is_system);
-  const isAdmin = isSystem
-    ? await isInstanceAdmin(userId)
-    : row.role === 'admin' || row.created_by === userId;
+  const isAdmin = await isProjectAdmin(row, userId);
 
   if (requireAdmin && !isAdmin) {
     throw new Error('Keine Berechtigung für diese Aktion.');

@@ -55,6 +55,9 @@ import { mountPublicBoardsContractRouter } from './routes/boards/publicBoardsCon
 import { mountBriefingContractRouter } from './routes/briefing/briefingContractRouter.js';
 import browserAgentLlmRouter from './routes/browserAgent/llmProxyRouter.js';
 import { mountBundestagQaContractRouter } from './routes/bundestag/bundestagQaContractRouter.js';
+import { mountCalendarContractRouter } from './routes/calendar/calendarContractRouter.js';
+import { calendarFeedRouter } from './routes/calendar/calendarFeedRouter.js';
+import { subscriptionAddLimiter } from './routes/calendar/subscriptionAddLimiter.js';
 import { mountCanvasContractRouter } from './routes/canvas/canvasContractRouter.js';
 import { mountChatGraphContractRouter } from './routes/chat/chatGraphContractRouter.js';
 import { mountChatThreadSharingContractRouter } from './routes/chat/chatThreadSharingContractRouter.js';
@@ -201,6 +204,7 @@ import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContra
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
+import { MEETINGS_ADMIN_ONLY } from './services/meetings/adminOnlyGate.js';
 import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
@@ -692,7 +696,12 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountPodcastsContractRouter(app);
   // Meetings: evaluated by services/meetings/meetingWorker.ts. Instance admins
   // only for now; the web hides it via adminToolsGate.
-  app.use('/api/meetings', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
+  app.use(
+    '/api/meetings',
+    requireAuth,
+    ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    authenticatedReadLimiter
+  );
   app.post(
     [
       '/api/meetings',
@@ -707,6 +716,20 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMeetingsContractRouter(app);
   app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
+  // The subscription link of a calendar is fetched without a login; the token in
+  // it is checked, with the access behind it, on every request. Before the auth.
+  app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
+  // Calendar of the „Termine“ area: same audience as the meetings.
+  app.use(
+    '/api/calendar',
+    requireAuth,
+    ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    authenticatedReadLimiter
+  );
+  // Adding a calendar fetches an address of the person's choosing.
+  app.post('/api/calendar/subscriptions', subscriptionAddLimiter);
+  app.post('/api/calendar/feed', standardMutationLimiter);
+  mountCalendarContractRouter(app);
   // Terminumfragen. The shared routes come first: opening and answering works for
   // everybody with the link (guests too, if the poll allows it). Managing sits
   // behind requireAuth and the feature switch.

@@ -511,3 +511,36 @@ describe('createToolScope — eigene Terminumfragen neben nuudel', () => {
     expect(open('Neue Umfragen zur Landtagswahl')).toEqual({ own: false, nuudel: false });
   });
 });
+
+describe('createToolScope — Kalender und Meetings', () => {
+  const MEETINGS = DEFERRABLE_GROUPS.find((g) => g.id === 'meetings')!;
+  const open = (userText: string) => {
+    const active = createToolScope({
+      toolNames: ['web_search', ...MEETINGS.tools],
+      userText,
+      enforce: true,
+    }).activeTools();
+    return !active || MEETINGS.tools.every((t) => active.includes(t));
+  };
+
+  it('öffnet bei Kalender und Meetings', () => {
+    for (const t of [
+      'Was steht morgen in meinem Kalender?',
+      'Was haben wir im letzten Meeting beschlossen?',
+      'Fass https://gruenerator.eu/meetings/vorstand-abc234 zusammen',
+    ]) {
+      expect(open(t), t).toBe(true);
+    }
+  });
+
+  it('nennt die Termin-Werkzeuge in der Gruppe und im Lader', () => {
+    expect(MEETINGS.tools).toEqual(
+      expect.arrayContaining(['termin_anlegen', 'termin_bearbeiten', 'termin_loeschen'])
+    );
+    expect(MEETINGS.loaderDescription).toContain('anlegen, ändern und löschen');
+  });
+
+  it('bleibt bei Redaktionsplänen zu', () => {
+    expect(open('Schreib mir einen Redaktionskalenderbeitrag')).toBe(false);
+  });
+});

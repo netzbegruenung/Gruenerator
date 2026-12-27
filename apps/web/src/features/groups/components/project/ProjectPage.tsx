@@ -22,7 +22,9 @@ import { cn, StatusBanner, useIsMobile } from '@gruenerator/ui';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { useCanSeeAdminTools } from '../../../../config/adminToolsGate';
 import { isEmbedded } from '../../../../utils/platform';
+import { projectCalendarPath } from '../../../meetings/paths';
 import { useScheduledTasksEnabled } from '../../../recurring-tasks/useScheduledTasksEnabled';
 import { useProjekteTour } from '../../../tours/useProjekteTour';
 import { type GroupAudience } from '../../hooks/useGroupRequests';
@@ -59,6 +61,7 @@ export interface GroupInfo {
   id?: string;
   name?: string;
   description?: string;
+  slug_suffix?: string | null | undefined;
   created_by?: string;
   avatar_url?: string | null;
   links?: GroupLink[];
@@ -191,6 +194,8 @@ const ProjectPage = memo(
     const taskBoard = useGroupTaskBoard(isSystem ? null : groupId);
     const boardId = taskBoard.data?.board?.id ?? null;
     const hasRecurring = useScheduledTasksEnabled();
+    // Der Kalender gehört zu „Termine“, das vorerst nur Admins sehen.
+    const hasCalendar = useCanSeeAdminTools();
     const groupLinks = info?.links ?? [];
 
     const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);
@@ -285,6 +290,7 @@ const ProjectPage = memo(
         hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
         hasAustausch,
         hasRecurring,
+        hasCalendar,
       }),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,
@@ -437,6 +443,14 @@ const ProjectPage = memo(
       onOpenContents: () => setContextOpen(true),
       onOpenWorkplace: () => openView('workplace'),
       onOpenTasks: () => openView('aufgaben'),
+      onOpenCalendar: () =>
+        void navigate(
+          projectCalendarPath({
+            id: groupId,
+            name: info?.name ?? '',
+            slug_suffix: info?.slug_suffix ?? null,
+          })
+        ),
       austausch: {
         onOpen: (shareId) => openView('austausch', shareId),
         onWrite: canPost ? openAustausch('write') : null,

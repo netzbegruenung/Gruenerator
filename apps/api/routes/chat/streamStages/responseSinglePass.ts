@@ -275,7 +275,11 @@ export async function runSinglePassAnswer({
     // sibling-fallback retry) nest under this `chat-turn` root span, and
     // `traceId` is captured for the client feedback score.
     fullText = await withLangfuseTrace(
-      buildTurnTrace(finalState.intent ?? 'unknown'),
+      {
+        ...buildTurnTrace(finalState.intent ?? 'unknown'),
+        // Der Rückgriff im Pipeline-Schritt kann eine Kopie des Zustands markiert haben.
+        hideContent: finalState.privateContent === true,
+      },
       async (trace) => {
         langfuseTraceId = trace.traceId;
         const text = await streamWithFallback({
