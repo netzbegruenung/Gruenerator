@@ -43,7 +43,7 @@ function CalendarToggle({
   );
   const setShown = useCalendarStore((state) => (isOptIn ? state.setProjectShown : state.setShown));
   const toggle = (
-    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-lg:min-h-11">
+    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-xl:min-h-11">
       <Checkbox
         checked={isShown}
         onCheckedChange={(checked) => setShown(id, checked === true)}
@@ -79,32 +79,8 @@ function CalendarToggle({
   );
 }
 
-/** The calendars of the page, in groups that fold; `isCompact` puts all of them in one row. */
-export function CalendarGroups({
-  groups,
-  isCompact = false,
-}: {
-  groups: CalendarGroup[];
-  isCompact?: boolean;
-}) {
-  if (isCompact) {
-    const all = groups.flatMap(({ calendars }) => calendars);
-    return (
-      <div
-        role="group"
-        aria-label="Kalenderauswahl"
-        // One row that scrolls to the side, so the calendar keeps its room.
-        // The padding keeps focus rings from being cut off where it scrolls.
-        className="-m-1 flex shrink-0 items-center gap-x-2 overflow-x-auto p-1 whitespace-nowrap *:shrink-0"
-      >
-        {/* There can be many projects; the other calendars would stand far behind them. */}
-        {[...all.filter((c) => !c.isOptIn), ...all.filter((c) => c.isOptIn)].map((calendar) => (
-          <CalendarToggle key={calendar.id} {...calendar} />
-        ))}
-        {groups.map(({ label, note }) => note && <div key={label}>{note}</div>)}
-      </div>
-    );
-  }
+/** The calendars of the page, in groups that fold. */
+export function CalendarGroups({ groups }: { groups: CalendarGroup[] }) {
   return groups.map(({ label, calendars, note }) => (
     <Collapsible key={label} defaultOpen>
       <h2 className="m-0 text-widget font-bold text-foreground">

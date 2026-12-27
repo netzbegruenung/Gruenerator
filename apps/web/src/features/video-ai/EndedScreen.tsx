@@ -26,7 +26,11 @@ export function EndedScreen({
   removing: boolean;
 }) {
   const failed = project.status === 'failed';
-  const seen = project.analysedClipIds ?? [];
+  // A reel of one topic shows its own clips, not those of the whole upload.
+  const chosen = project.themes?.filter((t) => project.chosenThemeIds?.includes(t.id)) ?? [];
+  const own = chosen.length > 0 ? new Set(chosen.flatMap((t) => t.clipIds)) : null;
+  const seen = (project.analysedClipIds ?? []).filter((id) => own?.has(id) ?? true);
+  const retryable = project.retryPointless !== true;
   const price = projectPrice(project);
   const paid = project.retryPaid === true;
   const change: ChangeMaterialState = { changeMaterialOf: project };
@@ -58,10 +62,14 @@ export function EndedScreen({
         {failed && !paid ? `, ${price ?? 'die Bäume'} hast du zurück.` : '.'}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
-        <Button className={primaryButton} onClick={onRetry} disabled={retrying}>
-          {retrying && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />}
-          Nochmal versuchen
-        </Button>
+        {retryable && (
+          <Button className={primaryButton} onClick={onRetry} disabled={retrying}>
+            {retrying && (
+              <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden />
+            )}
+            Nochmal versuchen
+          </Button>
+        )}
         {!project.parentProjectId && (
           <Link to="/studio/ki-schnitt" state={change} className={secondaryButton}>
             Material ändern
@@ -71,7 +79,7 @@ export function EndedScreen({
           In den Papierkorb
         </button>
       </div>
-      {paid ? (
+      {!retryable ? null : paid ? (
         <p className="text-[15px] text-muted-foreground">Kostet nichts.</p>
       ) : (
         !failed &&
