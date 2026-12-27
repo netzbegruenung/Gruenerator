@@ -308,7 +308,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
             view={calendar.viewName}
             onView={calendar.changeView}
             className="h-12"
-            triggerClassName="px-2.5 lg:px-4"
+            triggerClassName="min-w-11 px-2.5 lg:px-4"
           />
         )
       }
