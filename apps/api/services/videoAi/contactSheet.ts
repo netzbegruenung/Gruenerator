@@ -64,7 +64,7 @@ export function sampleTimes(duration: number, sceneCuts: readonly number[]): num
     .map((t) => Math.round(t * 100) / 100);
 }
 
-function grabFrame(path: string, t: number): Promise<Buffer> {
+export function grabFrame(path: string, t: number): Promise<Buffer> {
   return ffmpegPool.run(() => {
     const proc = spawnFfmpeg([
       '-hide_banner',
@@ -106,6 +106,36 @@ function grabFrame(path: string, t: number): Promise<Buffer> {
   }, 'video-ai-frame');
 }
 
+/** Frames in rows of three, every cell in the shape of the first one. */
+export async function composeGrid(frames: readonly Buffer[]): Promise<Buffer> {
+  const meta = await sharp(frames[0]).metadata();
+  const cellHeight = Math.round(
+    ((meta.height ?? CELL_WIDTH) / (meta.width ?? CELL_WIDTH)) * CELL_WIDTH
+  );
+  const background = { r: 0, g: 0, b: 0 };
+  return sharp({
+    create: {
+      width: CELL_WIDTH * GRID,
+      height: cellHeight * Math.ceil(frames.length / GRID),
+      channels: 3,
+      background,
+    },
+  })
+    .composite(
+      await Promise.all(
+        frames.map(async (frame, k) => ({
+          input: await sharp(frame)
+            .resize(CELL_WIDTH, cellHeight, { fit: 'contain', background })
+            .toBuffer(),
+          left: (k % GRID) * CELL_WIDTH,
+          top: Math.floor(k / GRID) * cellHeight,
+        }))
+      )
+    )
+    .jpeg({ quality: 80 })
+    .toBuffer();
+}
+
 /**
  * A sample without a frame is left out: `times` and the grid are built from the
  * same surviving frames, so every cell keeps its time. Only a clip without any
@@ -132,31 +162,7 @@ export async function buildContactSheets(
       }
     });
     if (frames.length === 0) continue;
-    const meta = await sharp(frames[0]).metadata();
-    const cellHeight = Math.round(
-      ((meta.height ?? CELL_WIDTH) / (meta.width ?? CELL_WIDTH)) * CELL_WIDTH
-    );
-    const rows = Math.ceil(chunk.length / GRID);
-    const jpeg = await sharp({
-      create: {
-        width: CELL_WIDTH * GRID,
-        height: cellHeight * rows,
-        channels: 3,
-        background: { r: 0, g: 0, b: 0 },
-      },
-    })
-      .composite(
-        await Promise.all(
-          frames.map(async (frame, k) => ({
-            input: await sharp(frame).resize(CELL_WIDTH, cellHeight, { fit: 'cover' }).toBuffer(),
-            left: (k % GRID) * CELL_WIDTH,
-            top: Math.floor(k / GRID) * cellHeight,
-          }))
-        )
-      )
-      .jpeg({ quality: 80 })
-      .toBuffer();
-    sheets.push({ times: chunk, jpeg });
+    sheets.push({ times: chunk, jpeg: await composeGrid(frames) });
   }
   if (sheets.length === 0 && failure) throw failure;
   return sheets;

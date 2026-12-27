@@ -52,7 +52,17 @@ export interface StoredClipAnalysis {
   /** Face track of footage clips; missing = analysed before 12/2026, null = no model or failed. */
   faces?: FaceTrack | null;
   cells: FrameCell[];
+  /**
+   * Same number = same person, across the clips of the project (speakers.ts);
+   * null = nobody or several people. Missing = not looked at.
+   */
+  speaker?: number | null;
 }
+
+/** For `findTakeGroups`: clip id → number of the person. */
+export const speakersOf = (
+  clips: readonly Pick<StoredClipAnalysis, 'clipId' | 'speaker'>[]
+): Map<string, number | null> => new Map(clips.map((c) => [c.clipId, c.speaker ?? null]));
 
 /** The clip's units: at the stored breaks, else under the current split rules. */
 export function clipUnits(

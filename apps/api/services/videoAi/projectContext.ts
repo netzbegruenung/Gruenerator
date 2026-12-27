@@ -11,6 +11,7 @@ import { type DesignInput } from './decideDesign.js';
 import { clipSummary, framingFor, hasBurnedInCaptions } from './framing.js';
 import {
   clipUnits,
+  speakersOf,
   type StoredVideoAiAnalysis,
   type StoredVideoAiInput,
   type StoredVideoAiThemes,
@@ -70,9 +71,10 @@ export function planContext(
         role: c.role,
         duration: c.duration,
         quality: c.detectors.quality,
+        speaker: c.speaker ?? null,
       })),
       units,
-      takes: findTakeGroups(ordered),
+      takes: findTakeGroups(ordered, speakersOf(clips)),
       assets,
     },
     designBase: {
