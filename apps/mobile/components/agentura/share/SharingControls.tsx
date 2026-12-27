@@ -198,7 +198,7 @@ export function SharingControls(props: SharingControlsProps) {
       <DetailSection title="Marktplatz">
         <ListGroup>
           {/* Kein onPress auf der Zeile: der Schalter sitzt im selben Pressable,
-              ein Tipp hätte sonst zwei Wege (siehe ComposerActionSheet). */}
+              ein Tipp hätte sonst zwei Wege (siehe ComposerPlusMenu). */}
           <ListRow
             icon="globe-outline"
             title="Im Marktplatz listen"
