@@ -41,7 +41,7 @@ describe('EarlyAccessTab', () => {
     expect(await screen.findByText('Kim')).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
-    await user.click(screen.getByRole('radio', { name: 'Kalender (1 offen)' }));
+    await user.click(screen.getByRole('radio', { name: 'Kalender' }));
     expect(screen.queryByText('Kim')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('switch', { name: 'Kalender für Eva freischalten' }));
@@ -49,5 +49,27 @@ describe('EarlyAccessTab', () => {
       expect(screen.getByRole('switch', { name: 'Kalender für Eva sperren' })).toBeChecked()
     );
     expect(body).toEqual({ granted: true });
+  });
+
+  it('shows the numbers and one row per person', async () => {
+    const granted = { status: 'granted', grantedAt: '2026-12-26T11:00:00.000Z' } as const;
+    server.use(
+      http.get(LIST, () =>
+        HttpResponse.json({
+          entries: [
+            entry({}),
+            entry({ userId: 'u-2', name: 'Kim' }),
+            entry({ feature: 'sites', ...granted }),
+          ],
+        })
+      )
+    );
+    renderWithProviders(<EarlyAccessTab />);
+    expect(await screen.findAllByText('Eva')).toHaveLength(1);
+    expect(screen.getAllByRole('switch')).toHaveLength(3);
+    expect(screen.getByText('Personen').parentElement).toHaveTextContent('Personen2');
+    expect(screen.getByText('Offene Anfragen').parentElement).toHaveTextContent('2');
+    expect(screen.getByText('2 offen, 0 freigeschaltet')).toBeInTheDocument();
+    expect(screen.getByText('0 offen, 1 freigeschaltet')).toBeInTheDocument();
   });
 });
