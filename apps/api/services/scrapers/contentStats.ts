@@ -19,7 +19,6 @@ const CONTENT_COLLECTIONS = [
   { name: 'kommunalwiki_documents', label: 'KommunalWiki' },
   { name: 'boell_stiftung_documents', label: 'Böll-Stiftung' },
   { name: 'landtag_nrw_documents', label: 'Landtag NRW' },
-  { name: 'landtag_berlin_documents', label: 'Abgeordnetenhaus Berlin' },
   { name: 'landtag_bayern_documents', label: 'Bayerischer Landtag' },
   { name: 'satzungen_documents', label: 'Satzungen' },
   { name: 'abgeordnetenwatch_documents', label: 'Abgeordnetenwatch' },

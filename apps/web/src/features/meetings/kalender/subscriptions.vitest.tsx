@@ -24,6 +24,7 @@ import {
   projectApi,
   projectsAre,
   ownCalendarsAre,
+  signInAsAdmin,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -80,10 +81,11 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   server.use(projectsAre());
 });
 
@@ -175,12 +177,13 @@ describe('subscribed calendars', () => {
     expect(await screen.findByText('Alle Kalender sind ausgeblendet.')).toBeVisible();
   });
 
-  it('are listed above the calendar on a phone', async () => {
+  it('are listed in the selection on a phone', async () => {
     window.innerWidth = 375;
     respond(view());
-    await mount();
+    const { user } = await mount();
 
-    const selection = screen.getByRole('group', { name: 'Kalenderauswahl' });
+    await user.click(screen.getByRole('button', { name: 'Kalender auswählen' }));
+    const selection = await screen.findByRole('dialog', { name: 'Kalenderauswahl' });
     expect(await within(selection).findByRole('checkbox', { name: 'Kreis' })).toBeChecked();
   });
 
@@ -238,7 +241,7 @@ const clickBeside = async () => {
 };
 
 describe('adding a calendar', () => {
-  it('offers an appointment and two ways to add a calendar under „Neu“', async () => {
+  it('offers an appointment, a Grudel and two ways to add a calendar under „Neu“', async () => {
     respond(view());
     const { user } = await mount();
 
@@ -246,6 +249,7 @@ describe('adding a calendar', () => {
 
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Termin',
+      'Grudel',
       'Kalender anlegen',
       'Kalender abonnieren',
       'Kalender importieren',

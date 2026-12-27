@@ -8,7 +8,7 @@
  * Zustände (Karten, Termine) kommen jeden Tag, Neuigkeiten einmal: was in
  * `friend_runs.seen` steht, fehlt hier.
  */
-import { type FriendPrefsOf } from '@gruenerator/contracts';
+import { type CalendarEntry, type FriendPrefsOf } from '@gruenerator/contracts';
 import { LANDESVERBAENDE, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { type UserRole } from '@gruenerator/shared/roles';
 
@@ -20,6 +20,8 @@ import { listMyOpenCards } from '../../boards/myOpenCards.js';
 import { getLagebild } from '../../briefing/lagebild.js';
 import { getRecentPartyNews } from '../../briefing/partyNews.js';
 import { berlinClock, berlinDay, berlinHour, daysBetween, shiftDay } from '../../briefing/time.js';
+import { loadCalendarView } from '../../calendar/calendarView.js';
+import { loadSubscriptions } from '../../calendar/ics/subscriptions.js';
 import { NOT_VORLAGE_SNAPSHOT } from '../../canvas/canvasRepository.js';
 import { getRecentLvArticlesFor } from '../../monitor/ContentSyncEventsService.js';
 import { loadMemoryLines } from '../friendInputs.js';
@@ -204,16 +206,69 @@ function berlinMidnight(day: string): Date {
   return new Date(utc.getTime() - berlinHour(utc) * 3_600_000);
 }
 
-/** Termine von jetzt bis Ende morgen. `events: null` = kein Kalender oder nichts lesbar. */
-async function loadEvents(userId: string, day: string, now: Date) {
+type Appointment = Pick<CalendarEntry, 'title' | 'allDay' | 'start' | 'end'>;
+
+/** Was eine Kalenderquelle ergab: `read`, wenn etwas davon gelesen wurde. */
+interface EventSource {
+  events: Appointment[];
+  read: boolean;
+  failed: boolean;
+}
+
+const UNREADABLE: EventSource = { events: [], read: false, failed: true };
+
+/** Google und Outlook. */
+function connectedEvents(userId: string, now: Date, end: Date): Promise<EventSource> {
+  return safe('calendars', UNREADABLE, async () => {
+    const { events, calendars, failed } = await loadUpcomingEvents(userId, now, end);
+    return { events, read: calendars > failed, failed: failed > 0 };
+  });
+}
+
+/** Eigene Termine, Projekttermine, festgelegte Grudels und abonnierte Kalender. */
+function grueneratorEvents(userId: string, day: string, end: Date): Promise<EventSource>[] {
+  return [
+    safe('appointments', UNREADABLE, async () => {
+      const sources = ['event', 'poll'] as const;
+      const { entries, unavailable } = await loadCalendarView({
+        userId,
+        from: day,
+        to: shiftDay(day, 2),
+        external: false,
+        sources,
+      });
+      return {
+        events: entries,
+        read: unavailable.length < sources.length,
+        failed: unavailable.length > 0,
+      };
+    }),
+    safe('subscriptions', UNREADABLE, async () => {
+      const { entries, subscriptions } = await loadSubscriptions(userId, berlinMidnight(day), end);
+      return {
+        events: entries,
+        read: subscriptions.some((s) => s.status !== 'unavailable'),
+        failed: subscriptions.some((s) => s.status !== 'ok'),
+      };
+    }),
+  ];
+}
+
+/**
+ * Termine von jetzt bis Ende morgen. `events: null` = ausgeschaltet, kein
+ * Kalender oder gar nichts lesbar.
+ */
+async function loadEvents(userId: string, day: string, now: Date, ownCalendar: boolean) {
   const tomorrow = shiftDay(day, 1);
-  const result = await safe('calendars', null, () =>
-    loadUpcomingEvents(userId, now, berlinMidnight(shiftDay(day, 2)))
-  );
-  if (!result) return { events: null, unreadable: true };
-  const events = result.events
+  const end = berlinMidnight(shiftDay(day, 2));
+  const sources = await Promise.all([
+    connectedEvents(userId, now, end),
+    ...(ownCalendar ? grueneratorEvents(userId, day, end) : []),
+  ]);
+  const told = sources
+    .flatMap((source) => source.events)
     // Das Ende eines ganztägigen Termins ist der Folgetag.
-    .filter((e) => e.title.trim() && !(e.allDay && e.end.slice(0, 10) <= day))
+    .filter((e) => e.title.trim() && (e.allDay ? e.end.slice(0, 10) > day : new Date(e.end) > now))
     .map((e): BriefingEvent => {
       const start = e.allDay ? e.start.slice(0, 10) : berlinDay(new Date(e.start));
       // Was gestern begann, läuft heute noch: ohne die Uhrzeit von gestern.
@@ -227,8 +282,12 @@ async function loadEvents(userId: string, day: string, now: Date) {
     })
     .filter((e) => e.day <= tomorrow)
     .sort((a, b) => a.day.localeCompare(b.day) || (a.clock ?? '').localeCompare(b.clock ?? ''));
-  const nothingRead = result.calendars === 0 || (result.failed > 0 && events.length === 0);
-  return { events: nothingRead ? null : events, unreadable: result.failed > 0 };
+  // Wer den Kalender in Google abonniert, hat jeden Termin doppelt.
+  const events = [...new Map(told.map((e) => [`${e.day} ${e.clock} ${e.title}`, e])).values()];
+  return {
+    events: sources.some((source) => source.read) ? events : null,
+    unreadable: sources.some((source) => source.failed),
+  };
 }
 
 async function loadPosts(userId: string, since: Date): Promise<BriefingNews[]> {
@@ -264,7 +323,9 @@ export async function collectBriefingInputs({
   const [boards, calendar, posts, files, lagebild, lvNews, partyNews, recent, memoryLines] =
     await Promise.all([
       prefs.readBoards ? loadCards(userId) : none({ cards: null, unreadable: false }),
-      prefs.readCalendar ? loadEvents(userId, day, now) : none({ events: null, unreadable: false }),
+      prefs.readCalendar
+        ? loadEvents(userId, day, now, profile.mayUseCalendar)
+        : none({ events: null, unreadable: false }),
       prefs.readBoards
         ? safe<BriefingNews[]>('project posts', [], () => loadPosts(userId, since))
         : none([]),

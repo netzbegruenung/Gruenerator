@@ -37,7 +37,7 @@ export interface MaterialItem {
   error: string | null;
 }
 
-const kindOf = (file: File): MaterialItem['kind'] =>
+export const kindOf = (file: File): MaterialItem['kind'] =>
   file.type.startsWith('image/') ? 'image' : file.type.startsWith('audio/') ? 'audio' : 'video';
 
 export function useMaterial(initial: MaterialItem[] = []) {

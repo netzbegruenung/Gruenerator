@@ -4,7 +4,6 @@ import { expect, it, vi } from 'vitest';
 import { getDirectMenuItems } from '../components/layout/Header/menuData';
 import { getToolCatalog } from '../features/global-search/toolCatalog';
 
-import { isAdminOnlyPath } from './adminToolsGate';
 import { servesPath } from './product';
 import { routes } from './routes';
 
@@ -29,8 +28,7 @@ it('matches route patterns and query strings', () => {
   expect(servesPath('/sites')).toBe(false);
 });
 
-it('opens the polls to everybody, but not the recordings beside them', () => {
-  expect(isAdminOnlyPath('/meetings/termine')).toBe(false);
+it('serves the polls, but not the recordings beside them', () => {
   expect(getDirectMenuItems().terminumfragen?.path).toBe('/meetings/termine');
   expect(getToolCatalog().map((tool) => tool.path)).toContain('/meetings/termine');
   expect(servesPath('/meetings')).toBe(false);

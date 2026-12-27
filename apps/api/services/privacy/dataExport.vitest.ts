@@ -61,7 +61,11 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       chats: [{ meetingId: 'm1', role: 'user', text: 'Was wurde beschlossen?', createdAt: null }],
     },
     terminumfragen: { eigene: [{ titel: 'Vorstand' }], antworten: [] },
-    termine: { kalender: [{ name: 'Partei' }], termine: [{ titel: 'Zahnarzt' }] },
+    termine: {
+      kalender: [{ name: 'Partei' }],
+      termine: [{ titel: 'Zahnarzt' }],
+      erinnerungen: [{ terminId: 't1', vorlauf: '30m' }],
+    },
     reisekosten: {
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
@@ -148,6 +152,7 @@ it('packs own appointments with their calendars', () => {
   expect(JSON.parse(zip.readAsText('termine.json'))).toEqual({
     kalender: [{ name: 'Partei' }],
     termine: [{ titel: 'Zahnarzt' }],
+    erinnerungen: [{ terminId: 't1', vorlauf: '30m' }],
   });
   expect(zip.readAsText('README.txt')).toContain('termine.json');
 });

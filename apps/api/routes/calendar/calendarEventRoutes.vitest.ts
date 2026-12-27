@@ -15,7 +15,9 @@ const events = {
   createEvent: vi.fn(),
   updateEvent: vi.fn(),
   removeEvent: vi.fn(),
+  setEventReminder: vi.fn(),
 };
+const reminders = { defaultReminder: vi.fn(), setDefaultReminder: vi.fn() };
 const calendars = {
   listCalendars: vi.fn(),
   createCalendar: vi.fn(),
@@ -23,6 +25,7 @@ const calendars = {
   deleteCalendar: vi.fn(),
 };
 vi.mock('../../services/calendar/events/eventRepository.js', () => events);
+vi.mock('../../services/calendar/events/reminderRepository.js', () => reminders);
 vi.mock('../../services/calendar/events/calendarRepository.js', () => calendars);
 vi.mock('../../services/calendar/projectCalendarView.js', () => ({
   loadProjectCalendarView: vi.fn(),
@@ -62,6 +65,7 @@ const event = {
   description: null,
   place: { kind: 'own' as const, calendarId: null },
   canEdit: true,
+  reminder: null,
   allDay: true as const,
   firstDay: '2027-01-12',
   lastDay: '2027-01-12',
@@ -117,6 +121,19 @@ describe('/api/calendar/events', () => {
       body: { trashed: true },
     });
     expect(events.removeEvent).toHaveBeenCalledWith('user-1', ID);
+  });
+
+  it('sets the own reminder, and the default for new ones', async () => {
+    events.setEventReminder.mockResolvedValue({ ...event, reminder: '1h' });
+    const set = await call('PUT', `/events/${ID}/reminder`, { reminder: '1h' });
+    expect(set).toMatchObject({ status: 200, cache: 'no-store', body: { reminder: '1h' } });
+    expect(events.setEventReminder).toHaveBeenCalledWith('user-1', ID, '1h');
+    expect((await call('PUT', `/events/${ID}/reminder`, { reminder: '2h' })).status).toBe(400);
+
+    reminders.defaultReminder.mockResolvedValue('30m');
+    expect(await call('GET', '/settings')).toMatchObject({ body: { defaultReminder: '30m' } });
+    expect((await call('PUT', '/settings', { defaultReminder: null })).status).toBe(200);
+    expect(reminders.setDefaultReminder).toHaveBeenCalledWith('user-1', null);
   });
 
   it('refuses a request that is not an appointment', async () => {

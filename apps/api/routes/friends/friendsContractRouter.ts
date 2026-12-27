@@ -204,7 +204,7 @@ export const friendsContractRouter = s.router(friendsContract, {
       const body = await settingsBody(userId, args.params.friendId);
       // Nur beim Laden: die Auswahl fragt die verbundenen Ablagen live ab und
       // hielte sonst jedes Speichern bis zu fünf Sekunden auf.
-      const sources = await listFriendSources(userId, body.cloudFolders);
+      const sources = await listFriendSources(userId, args.params.friendId, body.cloudFolders);
       return { status: 200 as const, body: { ...body, sources } };
     } catch (error) {
       log.error('[friends.getSettings] Error:', error);

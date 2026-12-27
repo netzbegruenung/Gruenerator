@@ -1,9 +1,9 @@
-import { type CalendarEntry } from '@gruenerator/contracts';
 import { CALENDAR_SOURCE_TEXT, entryTimeLabel } from '@gruenerator/shared/utils';
 import { useRouter } from 'expo-router';
 
 import { actionUrlToRoute } from '../../utils/actionUrl';
 
+import { type ShownEntry } from './calendarChoice';
 import { OverviewLine, OverviewRow } from './OverviewList';
 
 /** An installed app meets newer servers, with sources it has never heard of. */
@@ -16,14 +16,23 @@ export const sourceText = (source: string): { name: string; unavailable: string 
   };
 
 /** One entry of the calendar; an external one has nothing to open. */
-export function CalendarEntryRow({ entry }: { entry: CalendarEntry }) {
+export function CalendarEntryRow({ entry }: { entry: ShownEntry }) {
   const router = useRouter();
   const { title, path } = entry;
   const time = entryTimeLabel(entry);
-  const { name } = sourceText(entry.source);
+  const { calendarName, color } = entry;
+  const kind = sourceText(entry.source).name;
+  // „Termin · Vorstand“: a subscribed calendar's kind says no more than its name.
+  const name =
+    calendarName === null
+      ? kind
+      : entry.source === 'subscription'
+        ? calendarName
+        : `${kind} · ${calendarName}`;
   return (
     <OverviewRow
       title={title}
+      marker={color}
       accessibilityLabel={`${title}, ${time}, ${name}`}
       onPress={path === null ? undefined : () => router.push(actionUrlToRoute(path))}
     >

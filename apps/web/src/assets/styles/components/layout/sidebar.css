@@ -69,3 +69,20 @@
 
 /* Width is uniform across breakpoints; the aside's Tailwind width
    (md:w-14 / md:w-[288px]) must match these vars to keep .app-content aligned. */
+
+/* A page that is dark in both modes (/next) sets this next to `data-theme="dark"`,
+   so the sidebar turns dark with it. `@theme` resolves its aliases once, on :root,
+   so a nested theme has to resolve the ones the sidebar uses again. */
+.app-night {
+  --color-background: var(--background-color);
+  --color-foreground: var(--font-color);
+  --color-foreground-heading: var(--font-color-h);
+  --color-foreground-muted: var(--color-foreground-muted-val);
+  --color-muted-foreground: var(--color-muted-foreground-val);
+  --color-grey-400: var(--grey-text-weak-val);
+  --color-grey-500: var(--grey-text-val);
+  --color-hover-alt: var(--hover-color-alt);
+  --color-border: var(--color-border-val);
+  color: var(--font-color);
+  background: #07080a;
+}

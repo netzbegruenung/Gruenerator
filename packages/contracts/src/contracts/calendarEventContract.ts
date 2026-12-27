@@ -8,8 +8,10 @@ import { z } from 'zod';
 import {
   calendarErrorSchema,
   calendarEventCreateSchema,
+  calendarEventReminderSchema,
   calendarEventSchema,
   calendarEventUpdateSchema,
+  calendarSettingsSchema,
   ownCalendarCreateSchema,
   ownCalendarSchema,
   ownCalendarUpdateSchema,
@@ -56,6 +58,30 @@ export const calendarEventsContract = c.router({
     body: c.noBody(),
     responses: { 200: z.object({ trashed: z.literal(true) }), ...refused },
     summary: 'Move an appointment to the Papierkorb',
+  },
+  setReminder: {
+    method: 'PUT',
+    path: '/api/calendar/events/:eventId/reminder',
+    pathParams: eventParams,
+    body: calendarEventReminderSchema,
+    responses: { 200: calendarEventSchema, ...refused },
+    summary: 'Be reminded of an appointment one can read; only for oneself',
+  },
+});
+
+export const calendarSettingsContract = c.router({
+  get: {
+    method: 'GET',
+    path: '/api/calendar/settings',
+    responses: { 200: calendarSettingsSchema, ...refused },
+    summary: 'The own calendar settings',
+  },
+  save: {
+    method: 'PUT',
+    path: '/api/calendar/settings',
+    body: calendarSettingsSchema,
+    responses: { 200: calendarSettingsSchema, ...refused },
+    summary: 'Change the own calendar settings',
   },
 });
 

@@ -12,6 +12,9 @@ vi.mock('@gruenerator/chat', () => ({
   useHiddenAgentIdentifiers: (enabled?: boolean) => useHiddenAgentIdentifiers(enabled),
 }));
 vi.mock('../agents/api', () => ({ useUserAgents: () => ({ data: [] }) }));
+vi.mock('../next/useEarlyAccess', () => ({
+  useEarlyAccess: () => ({ data: [], isLoading: false }),
+}));
 vi.mock('../../hooks/useAuthBootstrapped', () => ({ useAuthBootstrap: () => authState }));
 
 // Die Suche ist auch auf öffentlichen Seiten offen. Ein Gast darf den

@@ -26,7 +26,7 @@ function opsToAdd(project: VideoAiProjectDto, input: Input, atUnit: string): Vid
         own.slice(i + 1).some((later) => later.takes.includes(s.unitId));
       return own
         .filter((s, i) => !repeated(s, i))
-        .map((s) => ({ kind: 'restore_unit', unitId: s.unitId }));
+        .map((s) => ({ kind: 'restore_unit', unitId: s.unitId, ownScene: true }));
     }
     case 'broll':
       return [

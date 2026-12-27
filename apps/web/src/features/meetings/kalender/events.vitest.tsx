@@ -28,6 +28,7 @@ import {
   projectsAre,
   projectView,
   ownCalendarsAre,
+  signInAsAdmin,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -76,6 +77,7 @@ const appointment = (over: Record<string, unknown> = {}): CalendarEvent =>
     description: null,
     place: { kind: 'own', calendarId: null },
     canEdit: true,
+    reminder: null,
     allDay: false,
     startsAt: '2027-01-12T17:00:00.000Z',
     endsAt: '2027-01-12T18:00:00.000Z',
@@ -93,10 +95,24 @@ let entries: CalendarEntry[] = [];
 const posted: CalendarEventCreate[] = [];
 const patched: CalendarEventUpdate[] = [];
 let removed = 0;
+let defaultReminder: string | null = '30m';
+/** What was set for oneself on an appointment one may not change. */
+const reminders: unknown[] = [];
 
 const refusal = (error: string, status: number) => HttpResponse.json({ error }, { status });
 
 const eventApi = (event: CalendarEvent = appointment()) => [
+  http.get(`${API}/settings`, () => HttpResponse.json({ defaultReminder })),
+  http.put(`${API}/settings`, async ({ request }) => {
+    const body = (await request.json()) as { defaultReminder: string | null };
+    defaultReminder = body.defaultReminder;
+    return HttpResponse.json(body);
+  }),
+  http.put(`${API}/events/:id/reminder`, async ({ request }) => {
+    const { reminder } = (await request.json()) as { reminder: CalendarEvent['reminder'] };
+    reminders.push(reminder);
+    return HttpResponse.json({ ...event, reminder });
+  }),
   http.get(`${API}/events/:id`, ({ params }) =>
     params.id === event.id ? HttpResponse.json(event) : refusal('Termin nicht gefunden.', 404)
   ),
@@ -180,10 +196,11 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [], chosen: {}, colors: {}, holding: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   entries = [];
   removed = 0;
   posted.length = 0;
@@ -516,6 +533,84 @@ describe('an appointment', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
     expect(await screen.findByTitle(/Plakate kleben morgen/)).toBeVisible();
+  });
+});
+
+describe('the reminder', () => {
+  beforeEach(() => {
+    defaultReminder = '30m';
+    reminders.length = 0;
+    entries = [entry('Plakate kleben')];
+  });
+  const options = (dialog: HTMLElement) =>
+    within(field(dialog, 'Erinnerung'))
+      .getAllByRole('option')
+      .map(({ textContent }) => textContent);
+
+  it('starts with my default, which the server enters', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await waitFor(() => expect(field(dialog, 'Erinnerung')).toHaveValue('30m'));
+    type(dialog, 'Titel', 'Vorstand');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(posted).toHaveLength(1));
+    expect(posted[0]).not.toHaveProperty('reminder');
+  });
+
+  it('is sent as it was chosen, and is off in a project until then', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    type(dialog, 'Titel', 'Vorstand');
+    await user.selectOptions(field(dialog, 'Kalender'), 'Klimaschutz');
+    expect(field(dialog, 'Erinnerung')).toHaveDisplayValue('Keine');
+    await user.selectOptions(field(dialog, 'Erinnerung'), '1 Stunde vorher');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(posted[0]).toMatchObject({ reminder: '1h' }));
+  });
+
+  it('of a whole day is the evening before, or none', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await waitFor(() => expect(field(dialog, 'Erinnerung')).toHaveValue('30m'));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Ganztägig' }));
+    expect(options(dialog)).toEqual(['Keine', 'Am Vortag um 18 Uhr']);
+    expect(field(dialog, 'Erinnerung')).toHaveDisplayValue('Am Vortag um 18 Uhr');
+  });
+
+  it('of an entered one is changed with it', async () => {
+    const { user } = await mount();
+    const dialog = await openEntry(user, 'Plakate kleben');
+    await user.selectOptions(field(dialog, 'Erinnerung'), '10 Minuten vorher');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(patched).toEqual([{ reminder: '10m' }]));
+  });
+
+  it('can be set at once by who may only read', async () => {
+    server.use(...eventApi(appointment({ canEdit: false })));
+    const { user } = await mount();
+    await user.click(await screen.findByTitle('Plakate kleben'));
+    const dialog = await screen.findByRole('dialog', { name: 'Plakate kleben' });
+    await user.selectOptions(field(dialog, 'Erinnerung'), '1 Tag vorher');
+    await waitFor(() => expect(reminders).toEqual(['1d']));
+    await waitFor(() => expect(field(dialog, 'Erinnerung')).toHaveValue('1d'));
+    expect(await axe(dialog)).toHaveNoViolations();
+  });
+
+  it('has its default behind the three dots', async () => {
+    const { user } = await mount();
+    await user.click(screen.getByRole('button', { name: 'Weitere Kalenderfunktionen' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Erinnerungen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Erinnerungen' });
+    const select = await within(dialog).findByLabelText('Neue eigene Termine');
+    expect(select).toHaveValue('30m');
+    expect(await axe(dialog)).toHaveNoViolations();
+    await user.selectOptions(select, 'Keine');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await waitFor(() => expect(defaultReminder).toBeNull());
+
+    const next = await newAppointment(user);
+    // The tests keep nothing in the cache, so it is loaded again.
+    await waitFor(() => expect(field(next, 'Erinnerung')).toHaveDisplayValue('Keine'));
   });
 });
 

@@ -6,13 +6,14 @@ import {
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';
 import { act, waitFor, within } from '@testing-library/react';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
+import { signInWithCalendarOnly } from '../kalender/testProjects';
 import MeetingsPage from '../MeetingsPage';
 
 import EditPollPage from './EditPollPage';
@@ -29,6 +30,8 @@ vi.mock('../../groups/hooks/useGroups', () => ({ useGroups: () => ({ userGroups:
 
 const API = 'http://localhost/api/schedule-polls';
 const SHARED = `${API}/shared/${TOKEN}`;
+const MATCH = `${API}/match/${TOKEN}`;
+const NO_CALENDAR = { options: [], read: [], unreadable: [] };
 const ALL_NO = { [EVENING]: 'no', [WHOLE_DAY]: 'no' } as const;
 
 let poll: SchedulePoll;
@@ -95,6 +98,7 @@ beforeEach(() => {
   };
   server.use(
     http.get(SHARED, () => HttpResponse.json(poll)),
+    http.get(MATCH, () => HttpResponse.json(NO_CALENDAR)),
     http.put(`${SHARED}/answer`, async ({ request }) => {
       await record(request);
       return HttpResponse.json(poll);
@@ -369,6 +373,39 @@ describe('the poll page', () => {
     expect(await blob.text()).toContain('SUMMARY:Vorstand im Januar');
   });
 
+  it('leads to the calendar when it was unlocked on „Next“', async () => {
+    server.use(signInWithCalendarOnly());
+    poll = { ...answered({ [EVENING]: 'yes' }), status: 'decided' };
+    poll.options = poll.options.map((o) => ({ ...o, isChosen: o.id === EVENING }));
+    await mount();
+    expect(await screen.findByRole('link', { name: 'Im Kalender ansehen' })).toBeVisible();
+  });
+
+  it.each([
+    ['who answered', answered({ [EVENING]: 'yes' }), true, true],
+    ['who owns it', POLL, true, true],
+    ['who did not answer', ACCOUNT_VIEW, true, false],
+    ['without the calendar', answered({ [EVENING]: 'yes' }), false, false],
+  ])('says that a fixed date is in the calendar: %s', async (_, seen, is_admin, isSaid) => {
+    server.use(
+      http.get('http://localhost/api/early-access', () => HttpResponse.json({ entries: [] }))
+    );
+    useAuthStore.setState({ user: { id: 'u1', is_admin } as never });
+    poll = { ...seen, status: 'decided' };
+    poll.options = poll.options.map((o) => ({ ...o, isChosen: o.id === EVENING }));
+    await mount();
+    await screen.findByRole('region', { name: 'Der Termin steht fest' });
+    const link = screen.queryByRole('link', { name: 'Im Kalender ansehen' });
+    if (isSaid) {
+      const day = POLL.options.find((o) => o.id === EVENING)!.day;
+      expect(link).toHaveAttribute('href', `/meetings/kalender/mein?ansicht=liste&datum=${day}`);
+      expect(await button('Als Datei laden (.ics)')).toBeInTheDocument();
+    } else {
+      expect(link).not.toBeInTheDocument();
+      expect(await button('In Kalender speichern')).toBeInTheDocument();
+    }
+  });
+
   it('opens the share dialog for a new poll', async () => {
     const { user } = await mount(`/termine/${TOKEN}?teilen=1`);
     const dialog = await screen.findByRole('dialog', { name: 'Grudel teilen' });
@@ -387,6 +424,69 @@ describe('the poll page', () => {
     answer(404, 'NOT_FOUND');
     await mount();
     expect(await screen.findByRole('heading', { name: 'Nicht verfügbar' })).toBeInTheDocument();
+  });
+});
+
+describe('the calendar hint', () => {
+  const calendar = (body: object) =>
+    server.use(http.get(MATCH, () => HttpResponse.json({ ...NO_CALENDAR, ...body })));
+
+  it('shows what is on at each date', async () => {
+    poll = ACCOUNT_VIEW;
+    calendar({
+      options: [
+        { optionId: EVENING, fit: 'busy', events: ['17:00–19:00 „Vorstand“'] },
+        { optionId: WHOLE_DAY, fit: 'free', events: [] },
+      ],
+      read: ['eigene Termine'],
+    });
+    const { container, user } = await mount();
+    expect(await screen.findByText('Nur du siehst deine Termine.')).toBeInTheDocument();
+    const tile = await tileOf('nein');
+    expect(tile).toHaveAccessibleDescription(/belegt.*17:00–19:00 „Vorstand“/);
+    expect(screen.getByRole('button', { name: /12\. Januar/ })).toHaveAccessibleDescription('frei');
+    // A hint, never an answer.
+    expect(screen.getByText('0 passen, 0 zur Not')).toBeInTheDocument();
+    await user.click(tile);
+    expect(tile).toHaveAccessibleName(/: ja$/);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('answers while the calendar still loads', async () => {
+    poll = ACCOUNT_VIEW;
+    server.use(http.get(MATCH, () => delay('infinite')));
+    const { user } = await mount();
+    await user.click(await button('Antwort speichern'));
+    await waitFor(() => expect(sent[0]?.body).toEqual({ votes: ALL_NO }));
+  });
+
+  it.each([
+    ['guests', GUEST_VIEW, true],
+    ['who may not use the calendar', ACCOUNT_VIEW, false],
+  ])('%s see no calendar hint', async (_, seen, is_admin) => {
+    useAuthStore.setState({ user: { id: 'u1', is_admin } as never });
+    poll = seen;
+    const asked = vi.fn();
+    server.use(
+      http.get(MATCH, () => {
+        asked();
+        return HttpResponse.json(NO_CALENDAR);
+      })
+    );
+    await mount();
+    expect(await tileOf('nein')).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText(/Nur du siehst/)).not.toBeInTheDocument();
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it('names a calendar that could not be read', async () => {
+    poll = ACCOUNT_VIEW;
+    calendar({ unreadable: ['Google Kalender'] });
+    const { container } = await mount();
+    expect(await screen.findByText(/nicht berücksichtigt: Google Kalender\./)).toBeInTheDocument();
+    expect(await tileOf('nein')).not.toHaveAttribute('aria-describedby');
+    expect(screen.queryByText('frei')).not.toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
 

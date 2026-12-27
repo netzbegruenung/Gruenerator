@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Newspaper,
   Share2,
+  Rocket,
   Sparkles,
   Sun,
   UserCheck,
@@ -290,6 +291,13 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     icon: TriangleAlert,
     group: 'attention',
     actions: (ctx) => [openLinkAction('Chatbot öffnen')(ctx)],
+  },
+  early_access_granted: {
+    label: 'Vorabzugang',
+    description: 'Wenn eine Funktion, die du bei Next angefragt hast, für dich freigeschaltet ist',
+    icon: Rocket,
+    group: 'system',
+    actions: (ctx) => [openLinkAction('Jetzt ausprobieren')(ctx)],
   },
   new_avatars: {
     label: 'Neue Avatare',

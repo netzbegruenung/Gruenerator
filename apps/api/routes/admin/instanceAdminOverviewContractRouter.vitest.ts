@@ -128,7 +128,7 @@ describe('instanceAdminOverviewContract.setUserSites', () => {
 
     expect(query).toHaveBeenCalledWith(
       expect.stringContaining('UPDATE profiles SET sites_unlocked = $1 WHERE id = $2::uuid'),
-      [true, USER_ID]
+      [true, USER_ID, 'admin-1']
     );
     expect(res).toMatchObject({
       status: 200,

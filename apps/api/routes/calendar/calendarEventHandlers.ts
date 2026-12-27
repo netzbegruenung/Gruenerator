@@ -13,8 +13,13 @@ import {
   createEvent,
   getEvent,
   removeEvent,
+  setEventReminder,
   updateEvent,
 } from '../../services/calendar/events/eventRepository.js';
+import {
+  defaultReminder,
+  setDefaultReminder,
+} from '../../services/calendar/events/reminderRepository.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { Request, Response } from 'express';
@@ -52,6 +57,18 @@ export const calendarEventHandlers = s.router(calendarContract.events, {
     answer(req, res, 200, async (u) => {
       await removeEvent(u, params.eventId);
       return { trashed: true as const };
+    }),
+  setReminder: async ({ req, res, params, body }) =>
+    answer(req, res, 200, (u) => setEventReminder(u, params.eventId, body.reminder)),
+});
+
+export const calendarSettingsHandlers = s.router(calendarContract.settings, {
+  get: async ({ req, res }) =>
+    answer(req, res, 200, async (u) => ({ defaultReminder: await defaultReminder(u) })),
+  save: async ({ req, res, body }) =>
+    answer(req, res, 200, async (u) => {
+      await setDefaultReminder(u, body.defaultReminder);
+      return body;
     }),
 });
 

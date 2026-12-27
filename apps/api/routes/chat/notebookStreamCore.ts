@@ -15,6 +15,7 @@ import { env } from '../../config/env.js';
 import { isUserNotebookId } from '../../config/notebookCollectionMap.js';
 import { getNotebookDepthProfile } from '../../config/notebookDepthProfiles.js';
 import {
+  RETIRED_COLLECTION_NOTICES,
   SYSTEM_COLLECTIONS,
   getSystemCollectionConfig,
 } from '../../config/systemCollectionsConfig.js';
@@ -273,6 +274,16 @@ export async function handleNotebookStream(
 
     if (!collectionId && (!collectionIds || collectionIds.length === 0)) {
       sse.send('error', { error: 'Es wurde kein Notebook angegeben.', code: 'invalid_request' });
+      if (options.closeStream !== false) sse.end();
+      return null;
+    }
+
+    const requestedIds = collectionIds?.length ? collectionIds : [collectionId ?? ''];
+    if (requestedIds.every((id) => id in RETIRED_COLLECTION_NOTICES)) {
+      sse.send('error', {
+        error: RETIRED_COLLECTION_NOTICES[requestedIds[0]],
+        code: 'invalid_request',
+      });
       if (options.closeStream !== false) sse.end();
       return null;
     }

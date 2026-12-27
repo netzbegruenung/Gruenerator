@@ -6,16 +6,20 @@ import { useSearchParams } from 'react-router-dom';
  * Liest das Rezept aus der URL. `?skill=<mention>` ist der alte Link (F0:
  * ausgelieferte Links bleiben gültig) und aktiviert ebenfalls das Rezept. Alle
  * Erzeuger schreiben `?rezept=`; `?rezept=` gewinnt, wenn beide stehen.
+ *
+ * `?werkzeug=<mention>` setzt statt eines Rezepts eine Werkzeug-Erwähnung
+ * (`/chat?werkzeug=abgeordnetenhaus`).
  */
 export function readRecipeDeepLink(searchParams: URLSearchParams): {
   mention: string | null;
   recipeId: string | null;
 } {
-  const mention = searchParams.get('rezept') ?? searchParams.get('skill');
+  const mention =
+    searchParams.get('rezept') ?? searchParams.get('skill') ?? searchParams.get('werkzeug');
   return { mention, recipeId: mention ? searchParams.get('rezeptId') : null };
 }
 
-const RECIPE_PARAMS = ['rezept', 'rezeptId', 'skill'] as const;
+const RECIPE_PARAMS = ['rezept', 'rezeptId', 'skill', 'werkzeug'] as const;
 
 /**
  * `/chat?rezept=<mention>&rezeptId=<id>` öffnet den normalen neuen Chat mit dem

@@ -12,7 +12,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getAppBundleUsage } from '../../services/appBundles/appBundleUsage.js';
-import { closeSiteRooms } from '../../services/sites/userSiteTrash.js';
+import { closeSiteRoomsOf } from '../../services/sites/userSiteTrash.js';
 import { isPandaEntitled } from '../../services/user/pandaEntitlement.js';
 import { getSherpaIdCoverage } from '../../services/user/sherpaIdCoverage.js';
 import { isSitesEntitled } from '../../services/user/sitesEntitlement.js';
@@ -154,8 +154,19 @@ export const instanceAdminOverviewContractRouter = s.router(instanceAdminOvervie
       const { enabled } = args.body;
       const postgres = getPostgresInstance();
       const rows = await postgres.query<ProfileRow>(
-        `UPDATE profiles SET sites_unlocked = $1 WHERE id = $2::uuid RETURNING ${PROFILE_COLUMNS}`,
-        [enabled, userId]
+        // Its entry on „Next“ says the same (services/earlyAccess/earlyAccess.ts).
+        `WITH granted AS (
+           INSERT INTO early_access_requests (user_id, feature, granted_at, granted_by)
+           SELECT id, 'sites', NOW(), $3::uuid FROM profiles WHERE id = $2::uuid AND $1::boolean
+           ON CONFLICT (user_id, feature) DO UPDATE
+              SET granted_at = EXCLUDED.granted_at, granted_by = EXCLUDED.granted_by
+            WHERE early_access_requests.granted_at IS NULL
+         ), revoked AS (
+           UPDATE early_access_requests SET granted_at = NULL, granted_by = NULL
+            WHERE user_id = $2::uuid AND feature = 'sites' AND NOT $1::boolean
+         )
+         UPDATE profiles SET sites_unlocked = $1 WHERE id = $2::uuid RETURNING ${PROFILE_COLUMNS}`,
+        [enabled, userId, authedUser.id]
       );
       const row = rows[0];
       if (!row) {
@@ -165,13 +176,7 @@ export const instanceAdminOverviewContractRouter = s.router(instanceAdminOvervie
         };
       }
 
-      if (!enabled) {
-        const live = await postgres.query<{ id: string }>(
-          'SELECT id FROM user_sites WHERE user_id = $1 AND deleted_at IS NULL',
-          [userId]
-        );
-        void closeSiteRooms(live.map((r) => r.id));
-      }
+      if (!enabled) await closeSiteRoomsOf(userId);
 
       log.info(
         `[instanceAdminOverviewContract.setUserSites] ${authedUser.id} set sites_unlocked=${enabled} for ${userId}`

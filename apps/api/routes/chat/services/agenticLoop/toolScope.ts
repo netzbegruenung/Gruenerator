@@ -334,7 +334,7 @@ export const DEFERRABLE_GROUPS = [
     ),
   },
   {
-    // Kalender und Meetings, nur mit `meetingsEntitled` montiert.
+    // Kalender und Meetings, nur mit `calendarEntitled` bzw. `meetingsEntitled` montiert.
     id: 'meetings',
     loaderTool: 'meetings_werkzeuge_laden',
     tools: [

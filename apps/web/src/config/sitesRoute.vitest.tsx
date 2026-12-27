@@ -1,11 +1,15 @@
-import { render, screen } from '@testing-library/react';
 import { Suspense, type ComponentType } from 'react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../stores/authStore';
+import { renderWithProviders, screen } from '../test-utils';
 
 import { routes } from './routes';
+
+vi.mock('../features/next/useEarlyAccess', () => ({
+  useEarlyAccess: () => ({ data: [], isLoading: false }),
+}));
 
 const setUser = (user: Record<string, unknown> | null) =>
   useAuthStore.setState({ user: user as never });
@@ -17,15 +21,14 @@ function Where() {
 
 const renderSitesRoute = () => {
   const Component = routes.find((r) => r.path === '/sites')?.component as ComponentType;
-  render(
-    <MemoryRouter initialEntries={['/sites']}>
-      <Suspense fallback={null}>
-        <Routes>
-          <Route path="/sites" element={<Component />} />
-          <Route path="/workplace" element={<Where />} />
-        </Routes>
-      </Suspense>
-    </MemoryRouter>
+  renderWithProviders(
+    <Suspense fallback={null}>
+      <Routes>
+        <Route path="/sites" element={<Component />} />
+        <Route path="/workplace" element={<Where />} />
+      </Routes>
+    </Suspense>,
+    { route: '/sites' }
   );
 };
 

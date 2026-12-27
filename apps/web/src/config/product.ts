@@ -21,6 +21,9 @@ export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice/real
 /** Whether OneDrive and Google Drive accounts can be connected. */
 export const HAS_DRIVES = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/connections');
 
+/** Whether the product has calendars, and with them a match of polls against them. */
+export const HAS_CALENDAR = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/calendar');
+
 /**
  * Whether this product serves the page a link points at. Tiles, search entries,
  * menu items and favourites all ask this instead of keeping their own id lists.

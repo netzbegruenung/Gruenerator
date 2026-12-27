@@ -18,6 +18,7 @@ import {
   projectView,
   projectsAre,
   ownCalendarsAre,
+  signInAsAdmin,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -95,10 +96,11 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   server.use(projectsAre(...PROJECTS));
 });
 
@@ -113,10 +115,10 @@ describe('the projects on „Mein Kalender“', () => {
       .getAllByRole('checkbox')
       .map((input) => input.closest('label')!.textContent);
     expect(names).toEqual([
+      'Termine',
       'Aufnahmen',
       'Grudels',
       'Aufgaben',
-      'Termine',
       'Klimaschutz',
       'Ortsverband',
     ]);
@@ -303,7 +305,7 @@ describe('the calendar of a project', () => {
     expect(await screen.findByText('Projekt nicht gefunden.')).toBeVisible();
     expect(screen.getByRole('link', { name: 'Zu den Terminen' })).toHaveAttribute(
       'href',
-      '/meetings'
+      '/meetings/kalender'
     );
     expect(screen.queryByRole('region', { name: 'Kalender' })).not.toBeInTheDocument();
   });

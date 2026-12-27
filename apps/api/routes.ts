@@ -72,6 +72,7 @@ import { mountContentReportContractRouter } from './routes/contentReports/conten
 import { mountDocsContractRouter } from './routes/docs/docsContractRouter.js';
 import { mountDocSnapshotsContractRouter } from './routes/docs/docSnapshotsContractRouter.js';
 import { mountDocumentsContractRouter } from './routes/documents/documentsContractRouter.js';
+import { mountEarlyAccessContractRouter } from './routes/earlyAccess/earlyAccessContractRouter.js';
 import { mountEmailContractRouter } from './routes/email/emailContractRouter.js';
 import {
   explainableOwnerFilesRouter,
@@ -206,7 +207,7 @@ import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContra
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
-import { MEETINGS_ADMIN_ONLY } from './services/meetings/adminOnlyGate.js';
+import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
 import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
@@ -706,14 +707,9 @@ export async function setupRoutes(app: Application): Promise<void> {
     next()
   );
   mountPodcastsContractRouter(app);
-  // Meetings: evaluated by services/meetings/meetingWorker.ts. Instance admins
-  // only for now; the web hides it via adminToolsGate.
-  app.use(
-    '/api/meetings',
-    requireAuth,
-    ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    authenticatedReadLimiter
-  );
+  // Meetings: evaluated by services/meetings/meetingWorker.ts. Test phase:
+  // instance admins and whoever was unlocked; the web hides it via adminToolsGate.
+  app.use('/api/meetings', requireAuth, requireEarlyAccess('meetings'), authenticatedReadLimiter);
   app.post(
     [
       '/api/meetings',
@@ -731,13 +727,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // The subscription link of a calendar is fetched without a login; the token in
   // it is checked, with the access behind it, on every request. Before the auth.
   app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
-  // Calendar of the „Termine“ area: same audience as the meetings.
-  app.use(
-    '/api/calendar',
-    requireAuth,
-    ...(MEETINGS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    authenticatedReadLimiter
-  );
+  // Calendar of the „Termine“ area. Test phase: instance admins and whoever was unlocked.
+  app.use('/api/calendar', requireAuth, requireEarlyAccess('kalender'), authenticatedReadLimiter);
   // Adding a calendar fetches an address of the person's choosing.
   app.post('/api/calendar/subscriptions', subscriptionAddLimiter);
   app.post('/api/calendar/feed', standardMutationLimiter);
@@ -756,8 +747,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   );
   mountSchedulePollsContractRouter(app);
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
-  // Instance admins only for now (test phase); the web hides it via adminToolsGate.
-  app.use('/api/video-ai', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
+  // Test phase: instance admins and whoever was unlocked; the web hides it via adminToolsGate.
+  app.use('/api/video-ai', requireAuth, requireEarlyAccess('studio-ki-schnitt'));
+  app.use('/api/video-ai', authenticatedReadLimiter);
   app.post('/api/video-ai/projects', aiGenerationLimiter, requireAiConsent, (_req, _res, next) =>
     next()
   );
@@ -1135,6 +1127,10 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Wrapped admin page: story status plus the dry/compute/publish run.
   app.use('/api/auth/admin/wrapped', requireAuth);
   mountAdminWrappedContractRouter(app);
+  // „Next“: own early-access requests, and the admin list (requireInstanceAdmin per handler).
+  app.use('/api/early-access', requireAuth, authenticatedReadLimiter);
+  app.use('/api/admin/early-access', requireAuth);
+  mountEarlyAccessContractRouter(app);
   app.use('/api/auth/admin/offboarding', requireAuth);
   mountAdminOffboardingContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the

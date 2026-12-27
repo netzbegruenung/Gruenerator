@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { type ReactNode } from 'react';
 import { type Text as TextType } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import ProjektBereichScreen from '../app/(focused)/projekte/[id]/[bereich]';
 
@@ -30,6 +31,15 @@ jest.mock('@gruenerator/shared/api', () => ({
   ...jest.requireActual<object>('@gruenerator/shared/api'),
   getContractsClient: jest.fn(),
 }));
+// The month grid's gesture asks for the UI runtime, which jest does not have.
+jest.mock('react-native-worklets', () => jest.requireActual('react-native-worklets/src/mock'));
+jest.mock('@gruenerator/shared/groups', () => ({
+  ...jest.requireActual<object>('@gruenerator/shared/groups'),
+  useUserGroups: () => ({ data: [], isPending: false, isError: false }),
+}));
+jest.mock('@react-native-async-storage/async-storage', () =>
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock')
+);
 jest.mock('@gruenerator/shared/hooks', () => ({ useAuth: () => ({ locale: 'de-DE' }) }));
 jest.mock('@gruenerator/shared/stores', () => ({
   useAuthStore: (select: (state: unknown) => unknown) =>
@@ -85,14 +95,16 @@ const failed = (status: number) => ({
 
 const NOT_FOUND = 'Projekt nicht gefunden.';
 const FAILED = 'Das Projekt konnte nicht geladen werden.';
-const EMPTY = 'Keine Termine in den nächsten sechs Wochen.';
+const EMPTY = 'Nichts geplant';
 
 async function mount() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await render(
-    <QueryClientProvider client={client}>
-      <ProjektBereichScreen />
-    </QueryClientProvider>
+    <GestureHandlerRootView>
+      <QueryClientProvider client={client}>
+        <ProjektBereichScreen />
+      </QueryClientProvider>
+    </GestureHandlerRootView>
   );
 }
 

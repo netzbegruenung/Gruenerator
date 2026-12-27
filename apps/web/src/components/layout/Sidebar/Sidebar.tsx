@@ -15,6 +15,7 @@ import { useEffect, useMemo, useCallback, useRef, useState, memo, lazy, Suspense
 import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
+import { useTerminePath } from '../../../config/adminToolsGate';
 import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
 import { useUserAgents } from '../../../features/agents/api';
 import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
@@ -89,6 +90,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
   const locale = useAuthStore((state) => state.locale);
   const isAustrian = locale === 'de-AT';
+  const terminePath = useTerminePath();
   const isAdmin = user?.is_admin === true;
   const combined = useStartLayout() === 'combined';
   const startPage = useAuthStore((s) => s.user?.default_startpage ?? 'chat');
@@ -121,8 +123,8 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   );
 
   const directMenuItems = useMemo(
-    () => getDirectMenuItems({ isAustrian, canSeeMeetings: isAdmin, home, combined }),
-    [isAustrian, isAdmin, home, combined]
+    () => getDirectMenuItems({ isAustrian, terminePath, home, combined }),
+    [isAustrian, terminePath, home, combined]
   );
   const mobileOnlyItems = useMemo(() => getMobileOnlyMenuItems(), []);
   // The "start" icon goes straight to /start (the page picks the user's preferred
@@ -437,10 +439,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           <div className="flex flex-col gap-0 p-0">{startItems.map(renderNavItem)}</div>
         )}
 
-        {restItems.length > 0 && (
-          <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
-        )}
-
         {areaItems.length > 0 && (
           <div className="flex flex-col gap-0 p-0">{areaItems.map(renderNavItem)}</div>
         )}
@@ -454,6 +452,11 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           isActive={isActive}
           forceExpanded={forceExpanded}
         />
+
+        {/* „Termine“, below Projekte, which is a favourite or an area */}
+        {restItems.length > 0 && (
+          <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
+        )}
 
         {/* Role quick-select (Landesverband, Grüne Jugend) — also in the collapsed rail */}
         {roleShortcuts.length > 0 && (

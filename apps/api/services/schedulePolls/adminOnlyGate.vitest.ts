@@ -1,24 +1,31 @@
 import { afterEach, expect, it, vi } from 'vitest';
 
+vi.mock('../../utils/adminEmails.js', () => ({
+  isAdminByEmail: (email?: string) => email === 'env@example.org',
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();
 });
 
-async function mayUse(product: string, isAdmin: boolean) {
+async function gateOf(product: string) {
   vi.stubEnv('PRODUCT', product);
   vi.stubEnv('INSTANCE_ID', product === 'greendesk' ? 'greendesk' : '');
   vi.stubEnv('PRIMARY_DOMAIN', 'desk.example');
   vi.resetModules();
-  const { profileMayUseSchedulePolls } = await import('./adminOnlyGate.js');
-  return profileMayUseSchedulePolls({ is_admin: isAdmin });
+  return (await import('./adminOnlyGate.js')).profileMayUseSchedulePolls;
 }
 
-it('keeps managing polls to instance admins on the Grünerator', async () => {
-  expect(await mayUse('gruenerator', false)).toBe(false);
-  expect(await mayUse('gruenerator', true)).toBe(true);
+it.each([
+  ['the flag of the profile', { is_admin: true }, true],
+  ['ADMIN_EMAILS, without the flag', { is_admin: false, email: 'env@example.org' }, true],
+  ['neither', { is_admin: false, email: 'other@example.org' }, false],
+  ['no profile', null, false],
+])('lets instance admins in on the Grünerator: %s', async (_, profile, expected) => {
+  expect((await gateOf('gruenerator'))(profile)).toBe(expected);
 });
 
 it('opens it to everybody where the product lists the path', async () => {
-  expect(await mayUse('greendesk', false)).toBe(true);
+  expect((await gateOf('greendesk'))({ is_admin: false })).toBe(true);
 });

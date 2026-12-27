@@ -17,12 +17,12 @@ import {
   TooltipTrigger,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
+import { Bell, LifeBuoy, LogOut, Rocket, Search, Trash2 } from 'lucide-react';
 import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
-import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
+import { CURRENT_PRODUCT, IS_GRUENERATOR, servesPath } from '../../../config/product';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
 import { useProfile } from '../../../features/profile/hooks/useProfileData';
 import {
@@ -187,6 +187,14 @@ const SidebarAccount = memo(function SidebarAccount({
         >
           <FiServer className="size-4" />
           <span>Konnektoren</span>
+        </DropdownMenuItem>
+      )}
+      {servesPath('/next') && (
+        <DropdownMenuItem asChild>
+          <Link to="/next">
+            <Rocket aria-hidden="true" className="size-4" />
+            <span>Next</span>
+          </Link>
         </DropdownMenuItem>
       )}
       <DropdownMenuItem asChild>

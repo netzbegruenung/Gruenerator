@@ -1,6 +1,6 @@
 /**
  * Kalender und Meetings über MCP: dieselben Werkzeuge wie im Chat,
- * registriert nur für Konten, die Meetings nutzen dürfen. Termine aus Google und
+ * registriert nur, was dem Konto freigeschaltet ist (`calendar`, `meetings`). Termine aus Google und
  * Outlook gehen nie über MCP hinaus (`external: false`). Die schreibenden
  * verlangen `confirm=true`; bei Terminen gehört dazu der `stand` der Rückfrage.
  */
@@ -24,6 +24,8 @@ export function registerMeetingTools(
   opts: {
     userId: string;
     userLocale: Parameters<typeof makeMcpPersonalCtx>[1];
+    calendar: boolean;
+    meetings: boolean;
     read: boolean;
     write: boolean;
     /** Teilen und ein Termin in einem Projekt brauchen zusätzlich `groups:write`. */
@@ -34,11 +36,13 @@ export function registerMeetingTools(
   // Ohne Leserecht nennt keine Antwort einen Meeting-Titel.
   const titles = opts.read;
   const tools = makeMeetingTools(ctx, { external: false, titles });
-  if (opts.read) {
+  if (opts.read && opts.calendar) {
     registerAiTool(server, 'kalender_lesen', tools.kalender_lesen, {
       title: 'Kalender lesen',
       readOnly: true,
     });
+  }
+  if (opts.read && opts.meetings) {
     registerAiTool(server, 'meetings_lesen', tools.meetings_lesen, {
       title: 'Meetings lesen',
       readOnly: true,
@@ -61,8 +65,11 @@ export function registerMeetingTools(
         destructive,
       }
     );
-  asking('meeting_aufgaben_uebernehmen', 'Aufgaben aus einem Meeting übernehmen', false);
-  if (opts.share) asking('meeting_teilen', 'Meeting teilen', true);
+  if (opts.meetings) {
+    asking('meeting_aufgaben_uebernehmen', 'Aufgaben aus einem Meeting übernehmen', false);
+    if (opts.share) asking('meeting_teilen', 'Meeting teilen', true);
+  }
+  if (!opts.calendar) return;
 
   // Wo ein Termin liegt, prüft das Werkzeug selbst: erst er sagt, ob ein Projekt betroffen ist.
   const access = { groups: opts.share, names: opts.read };

@@ -22,7 +22,7 @@ import { cn, StatusBanner, useIsMobile } from '@gruenerator/ui';
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { useCanSeeAdminTools } from '../../../../config/adminToolsGate';
+import { useMayUseTool } from '../../../../config/adminToolsGate';
 import { IS_GRUENERATOR } from '../../../../config/product';
 import { isEmbedded } from '../../../../utils/platform';
 import { projectCalendarPath } from '../../../meetings/paths';
@@ -198,7 +198,7 @@ const ProjectPage = memo(
     const boardId = taskBoard.data?.board?.id ?? null;
     const hasRecurring = useScheduledTasksEnabled();
     // Der Kalender gehört zu „Termine“, das vorerst nur Admins sehen.
-    const hasCalendar = useCanSeeAdminTools();
+    const hasCalendar = useMayUseTool('kalender');
     const groupLinks = info?.links ?? [];
 
     const recipeItems = useMemo(() => feedItems.filter((i) => i.kind === 'recipe'), [feedItems]);

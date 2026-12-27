@@ -15,7 +15,7 @@ import { axe, renderWithProviders, screen, type userEvent } from '../../../test-
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { OWN_CALENDARS_API, calendarGet, projectsAre } from './testProjects';
+import { OWN_CALENDARS_API, calendarGet, projectsAre, signInAsAdmin } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -76,10 +76,12 @@ const view = (): CalendarView => ({
 
 type UserEvent = ReturnType<typeof userEvent.setup>;
 
-async function mount() {
+/** With the own calendars in the sidebar; they load apart from the entries. */
+async function mount(listed = calendars) {
   const rendered = renderWithProviders(<CalendarPage />, { route: ROUTE });
   await act(async () => {});
   await screen.findByRole('checkbox', { name: 'Termine' });
+  for (const { name } of listed) await screen.findByRole('checkbox', { name });
   return rendered;
 }
 
@@ -97,9 +99,10 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  signInAsAdmin();
   useCalendarStore.setState({ hidden: [], projects: [], chosen: {}, colors: {}, holding: [] });
   localStorage.clear();
-  window.innerWidth = 1024;
+  window.innerWidth = 1280;
   calendars = [{ id: PARTY, name: 'Partei', color: 'pink' }];
   entries = [entry('Stammtisch', PARTY), entry('Zahnarzt', null)];
   sent.length = 0;
@@ -115,8 +118,11 @@ describe('own calendars', () => {
     const { user, container } = await mount();
     await screen.findByTitle(/Stammtisch/);
 
+    // The surface draws a moment after the sidebar.
+    await waitFor(() =>
+      expect(screen.getByTitle(/Stammtisch/)).toHaveTextContent('Kalender Partei')
+    );
     expect(colorOf('Partei')).toBe('pink');
-    expect(screen.getByTitle(/Stammtisch/)).toHaveTextContent('Kalender Partei');
     expect(await axe(container)).toHaveNoViolations();
 
     await user.click(box('Partei'));
@@ -138,7 +144,7 @@ describe('own calendars', () => {
         return HttpResponse.json({ calendars: asked > 1 ? calendars : [] });
       })
     );
-    await mount();
+    await mount([]);
 
     expect(await screen.findByRole('checkbox', { name: 'Partei' })).toBeChecked();
     expect(await screen.findByTitle(/Stammtisch · Partei/)).toBeVisible();
@@ -147,7 +153,7 @@ describe('own calendars', () => {
 
   it('keeps it under „Termine“ while the list still does not have it', async () => {
     server.use(http.get(OWN_CALENDARS_API, () => HttpResponse.json({ calendars: [] })));
-    await mount();
+    await mount([]);
 
     expect(await screen.findByTitle('Stammtisch')).toBeVisible();
   });
@@ -155,7 +161,7 @@ describe('own calendars', () => {
   it('does not call the range empty while their list cannot be read', async () => {
     entries = [];
     server.use(http.get(OWN_CALENDARS_API, () => refusal('kaputt', 500)));
-    await mount();
+    await mount([]);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Deine eigenen Kalender konnten nicht geladen werden. Ihre Termine fehlen hier.'

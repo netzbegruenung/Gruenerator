@@ -7,7 +7,7 @@
 import { type VideoAiCaptionFix } from '@gruenerator/contracts';
 
 import { findStutterWords } from './stutter.js';
-import { normalizeToken, type TranscriptUnit } from './transcriptUnits.js';
+import { normalizeToken, type TranscriptUnit, type TranscriptWord } from './transcriptUnits.js';
 
 /** `videoAiCaptionFixSchema.text`. */
 const MAX_FIX_CHARS = 40;
@@ -36,6 +36,38 @@ export function captionText(unit: TranscriptUnit, fixes: readonly VideoAiCaption
     .map((w) => w.text)
     .filter(Boolean)
     .join(' ');
+}
+
+/**
+ * Below this the transcription guessed. Measured on real clips: names and
+ * compounds are what it mishears ("Reisekreis" 0.83, "Queernessin" 0.80), while
+ * verbs and short words score as low when they are right ("bekommen" 0.79).
+ */
+const DOUBT = { noun: 0.85, other: 0.6 };
+const LONG_CAPITAL = /^\p{Lu}.{4,}/u;
+const MIN_WORD = 4;
+
+function isDoubtful({ word, confidence }: TranscriptWord, opensSentence: boolean): boolean {
+  if (confidence === undefined || normalizeToken(word).length < MIN_WORD) return false;
+  // Any word is capitalised at the start of a sentence, so the capital says nothing there.
+  const noun = !opensSentence && LONG_CAPITAL.test(word);
+  return confidence < (noun ? DOUBT.noun : DOUBT.other);
+}
+
+/**
+ * Positions in `captionText(…).split(' ')` that show a word as heard although the
+ * transcription was not sure of it. Positions, because a word can come twice.
+ */
+export function doubtfulWords(unit: TranscriptUnit, fixes: readonly VideoAiCaptionFix[]): number[] {
+  const doubtful: number[] = [];
+  let position = 0;
+  for (const w of shownWords(unit, fixes)) {
+    if (w.text === '') continue;
+    if (w.text === w.word && isDoubtful(w, position === 0)) doubtful.push(position);
+    // A fix may show several words for one.
+    position += w.text.split(' ').length;
+  }
+  return doubtful;
 }
 
 interface Token {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { type PardokLister, type PardokParams } from './pardokLive.js';
 import { parseBerlinRef, resolveBerlinRefs } from './refs.js';
 
-import type { PardokRecord } from '../../scrapers/implementations/LandtagBerlinScraper/pardokClient.js';
+import type { PardokRecord } from './pardokLive.js';
 
 const rec = (nr: string, typ: string, path: string, id: string): PardokRecord => ({
   dokumentnummer: [{ main: nr }],

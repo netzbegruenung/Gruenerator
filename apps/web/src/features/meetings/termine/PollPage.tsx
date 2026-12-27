@@ -87,6 +87,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
               <h2 className="sr-only">Deine Antwort</h2>
               <AnswerView
                 poll={poll}
+                token={token}
                 hasDetails={hasDetails}
                 answer={answer}
                 onSaved={() => {

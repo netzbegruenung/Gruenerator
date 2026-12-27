@@ -4,6 +4,7 @@ import Datenschutz from '../../components/pages/greendesk/Datenschutz';
 import Impressum from '../../components/pages/greendesk/Impressum';
 import KITransparenz from '../../components/pages/greendesk/KITransparenz';
 import Nutzungsbedingungen from '../../components/pages/greendesk/Nutzungsbedingungen';
+import { useAllowedTools } from '../../config/adminToolsGate';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuthStore } from '../../stores/authStore';
 import { axe, renderWithProviders, screen } from '../../test-utils';
@@ -11,6 +12,8 @@ import LoginPage from '../auth/pages/LoginPage';
 import RegistrationPage from '../auth/pages/RegistrationPage';
 import MeetingsPage from '../meetings/MeetingsPage';
 import PollPage from '../meetings/termine/PollPage';
+import { useEarlyAccess } from '../next/useEarlyAccess';
+import { getRawTypesByGroup } from '../notifications/notificationPreferenceMeta';
 
 import GreendeskNotebooksPage from './GreendeskNotebooksPage';
 import GreendeskStartPage from './GreendeskStartPage';
@@ -60,17 +63,34 @@ beforeEach(() => signIn.mockClear());
 
 describe('Greendesk pages', () => {
   it.each(PAGES)('%s shows no party word and has no axe violations', async (_name, Page) => {
-    const { container } = renderWithProviders(<Page />);
+    const route = Page === MeetingsPage ? '/meetings/termine' : '/';
+    const { container } = renderWithProviders(<Page />, { route });
     expect(container.innerHTML).not.toMatch(PARTY);
     expect(await axe(container)).toHaveNoViolations();
   });
 });
 
 it('shows the polls as an area of their own, without the recordings', () => {
-  renderWithProviders(<MeetingsPage />);
+  useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
+  renderWithProviders(<MeetingsPage />, { route: '/meetings/termine' });
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Grudels');
   expect(screen.queryByText('Aufnahmen')).not.toBeInTheDocument();
   expect(screen.queryByRole('navigation', { name: 'Bereiche' })).not.toBeInTheDocument();
+  useAuthStore.setState({ user: null });
+});
+
+it.each([true, false])('opens the polls and no other gated tool, admin: %s', (is_admin) => {
+  const Probe = () => <p>{[...useAllowedTools().tools].join(' ')}</p>;
+  useAuthStore.setState({ user: { id: 'u', is_admin } as never });
+  renderWithProviders(<Probe />);
+  expect(screen.getByText('terminumfragen')).toBeInTheDocument();
+  useAuthStore.setState({ user: null });
+});
+
+it('offers no notifications about appointments, which it does not have', () => {
+  const types = getRawTypesByGroup().flatMap((group) => group.types);
+  expect(types).toContain('schedule_poll_answer');
+  expect(types.filter((type) => type.startsWith('calendar_event_'))).toEqual([]);
 });
 
 it('offers no way into Sites, not even to an instance admin', () => {
@@ -78,6 +98,14 @@ it('offers no way into Sites, not even to an instance admin', () => {
   useAuthStore.setState({ user: { id: 'u', is_admin: true } as never });
   renderWithProviders(<Probe />);
   expect(screen.getByText('no Sites')).toBeInTheDocument();
+  useAuthStore.setState({ user: null });
+});
+
+it('never asks for early access, which only the Grünerator has', () => {
+  const Probe = () => <p>{useEarlyAccess().fetchStatus}</p>;
+  useAuthStore.setState({ user: { id: 'u' } as never });
+  renderWithProviders(<Probe />);
+  expect(screen.getByText('idle')).toBeInTheDocument();
   useAuthStore.setState({ user: null });
 });
 

@@ -5,9 +5,7 @@ import { getPostgresInstance } from '../../../database/services/PostgresService.
 /** `groupId` null is „Mein Kalender“. */
 type Owner = { userId: string; groupId: string | null };
 
-export type FeedWithAccount = Pick<CalendarFeedRow, 'user_id' | 'group_id' | 'sources'> & {
-  is_admin: boolean | null;
-};
+type FeedOfToken = Pick<CalendarFeedRow, 'user_id' | 'group_id' | 'sources'>;
 
 export async function upsertFeed(
   { userId, groupId }: Owner,
@@ -42,15 +40,12 @@ export async function deleteFeed({ userId, groupId }: Owner): Promise<void> {
   );
 }
 
-export async function findFeedByHash(tokenHash: string): Promise<FeedWithAccount | null> {
+export async function findFeedByHash(tokenHash: string): Promise<FeedOfToken | null> {
   const rows = await getPostgresInstance().query(
-    `SELECT f.user_id, f.group_id, f.sources, p.is_admin
-       FROM calendar_feeds f
-       JOIN profiles p ON p.id = f.user_id
-      WHERE f.token_hash = $1`,
+    'SELECT user_id, group_id, sources FROM calendar_feeds WHERE token_hash = $1',
     [tokenHash]
   );
-  return (rows[0] as FeedWithAccount | undefined) ?? null;
+  return (rows[0] as FeedOfToken | undefined) ?? null;
 }
 
 /** For the name of a subscribed project calendar. */

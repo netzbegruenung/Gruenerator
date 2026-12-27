@@ -1,0 +1,471 @@
+/*
+ * „Next“: a night sky with two vehicles. The page is dark in both modes and
+ * brings its own colours; green only marks a selection and the button.
+ * Everything is prefixed `next-`, nothing here reaches the rest of the app.
+ *
+ * - `.next-content` lets clicks through to the vehicles behind it. Whatever is
+ *   to be clicked inside needs `pointer-events: auto`.
+ * - `.next-flight` belongs to `scene/flight.ts`, `.next-cruise` and `.next-ride`
+ *   to the hovering at rest. Both move, so they must not become one element.
+ * - Reduced motion (system and profile) is handled for all pages in
+ *   `accessibility.css`; flights are refused in `flight.ts`.
+ *
+ * Contrast on #131418: #F5F1E9 16:1, #cfd1d6 12:1; border #8d9098 5.7:1.
+ */
+
+.next-page {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  box-sizing: border-box;
+  padding: 28px clamp(20px, 4vw, 56px) 52px;
+  color: #f5f1e9;
+  background: linear-gradient(180deg, #07080a 0%, #0c0d10 55%, #14161a 100%);
+  font-family: 'PT Sans', Arial, sans-serif;
+}
+
+/* ── Sky ────────────────────────────────────────────────── */
+
+.next-stars,
+.next-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.next-milky-way {
+  position: absolute;
+  left: -10%;
+  top: 6%;
+  width: 120%;
+  height: 46%;
+  transform: rotate(-24deg);
+  background: radial-gradient(closest-side, rgb(214 220 235 / 0.085), transparent);
+}
+.next-depth {
+  position: absolute;
+  inset: -30px;
+  transform: translate(
+    calc(var(--next-mx, 0) * var(--next-reach) * -1px),
+    calc(var(--next-my, 0) * var(--next-reach) * -0.65px)
+  );
+  transition: transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.next-depth-far {
+  --next-reach: 6;
+}
+.next-depth-mid {
+  --next-reach: 14;
+}
+.next-depth-near {
+  --next-reach: 28;
+}
+.next-drift {
+  display: flex;
+  width: 200%;
+  height: 100%;
+  animation: next-drift 260s linear infinite;
+}
+.next-drift-mid {
+  animation-duration: 150s;
+}
+.next-drift-near {
+  animation-duration: 80s;
+}
+.next-drift svg {
+  flex: none;
+  width: 50%;
+  height: 100%;
+}
+.next-tw {
+  animation: next-twinkle 5s ease-in-out infinite;
+}
+.next-shoot {
+  position: absolute;
+  left: 34%;
+  top: 9%;
+  width: 190px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #fff, rgb(255 255 255 / 0));
+  opacity: 0;
+  transform: rotate(-28deg);
+  animation: next-shoot 13s ease-out 2.5s infinite;
+}
+.next-shoot-second {
+  left: 74%;
+  top: 46%;
+  animation-duration: 19s;
+  animation-delay: 9s;
+}
+
+/* ── Flight effects, invisible until played ─────────────── */
+
+.next-fx > * {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+}
+.next-puff {
+  width: 44px;
+  height: 44px;
+  margin: -22px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 60% 40%, #fff6dc, #c9cbd2 45%, rgb(120 124 135 / 0) 72%);
+}
+.next-streak {
+  width: 200px;
+  height: 3px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #ffe14d 70%, #fffbe0);
+}
+.next-ring {
+  width: 60px;
+  height: 90px;
+  margin: -45px -30px;
+  border: 3px solid #ffe9b8;
+  border-radius: 50%;
+}
+.next-petal {
+  width: 9px;
+  height: 13px;
+  border-radius: 80% 0;
+  background: #ffe14d;
+}
+.next-petal:nth-of-type(3n) {
+  background: #8ac9b0;
+}
+
+/* ── Vehicles ───────────────────────────────────────────── */
+
+.next-ship {
+  position: absolute;
+  right: 7%;
+  top: 128px;
+  width: 330px;
+}
+.next-bike {
+  position: absolute;
+  left: 53%;
+  /* Shrinks with the title, so the wheels stay above the tiles. */
+  top: clamp(225px, 23vw, 270px);
+  width: clamp(92px, 12vw, 172px);
+}
+.next-flight {
+  will-change: transform;
+}
+.next-bike .next-flight {
+  transform-origin: 50% 62%;
+}
+.next-cruise {
+  transform: rotate(-9deg);
+  animation: next-cruise 12s ease-in-out infinite;
+}
+.next-ride {
+  transform: rotate(-6deg);
+  animation: next-ride 8s ease-in-out infinite;
+}
+.next-fly {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.next-thrust {
+  transition: transform 0.3s ease;
+}
+.next-fly:hover .next-thrust {
+  transform: scaleX(1.4);
+}
+.next-flame {
+  animation: next-flame 0.5s ease-in-out infinite alternate;
+}
+.next-wheel {
+  animation: next-spin 2.6s linear infinite;
+}
+
+/* ── Words, tiles, button ───────────────────────────────── */
+
+.next-content {
+  position: relative;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding-top: clamp(62px, 8.8vw, 128px);
+  pointer-events: none;
+}
+.next-content .next-title {
+  margin: 0;
+  color: inherit;
+  font-family: 'Raleway', 'PT Sans', sans-serif;
+  font-size: clamp(88px, 12vw, 172px);
+  font-weight: 700;
+  line-height: 0.9;
+  letter-spacing: -0.05em;
+}
+.next-lead {
+  max-width: 30ch;
+  margin: 24px 0 52px;
+  font-size: clamp(20px, 1.8vw, 25px);
+  line-height: 1.4;
+}
+.next-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  pointer-events: auto;
+}
+.next-tile {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 246px;
+  padding: 28px 24px 26px;
+  border: 2px solid #33363d;
+  border-radius: 20px;
+  background: #131418;
+  color: #f5f1e9;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform 0.3s ease,
+    background 0.3s ease,
+    border-color 0.3s ease;
+  animation: next-rise 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.next-tile:nth-child(2) {
+  animation-delay: 0.07s;
+}
+.next-tile:nth-child(3) {
+  animation-delay: 0.14s;
+}
+.next-tile:hover {
+  transform: translateY(-6px);
+  color: #f5f1e9;
+}
+.next-tile[data-on='true'] {
+  border-color: #8ac9b0;
+  background: #202227;
+}
+.next-art {
+  width: 72px;
+  height: 72px;
+  transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.next-tile:hover .next-art,
+.next-tile[data-on='true'] .next-art {
+  transform: scale(1.09);
+}
+.next-acc {
+  fill: #5b5f68;
+  stroke: none;
+  transition: fill 0.3s ease;
+}
+.next-tile[data-on='true'] .next-acc {
+  fill: #8ac9b0;
+}
+.next-tile-text > * {
+  display: block;
+}
+.next-tile-text strong {
+  font-family: 'Raleway', sans-serif;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.next-tile-text span {
+  margin-top: 8px;
+  color: #cfd1d6;
+  font-size: 17px;
+  line-height: 1.4;
+}
+.next-check {
+  position: absolute;
+  right: 18px;
+  top: 18px;
+  width: 28px;
+  height: 28px;
+}
+.next-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  min-height: 60px;
+  margin-top: 40px;
+  outline: none;
+  pointer-events: auto;
+}
+.next-status p,
+.next-error {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.4;
+}
+.next-status:empty {
+  display: none;
+}
+.next-status strong {
+  color: #8ac9b0;
+}
+.next-error {
+  color: #ffb4a8;
+  font-size: 17px;
+}
+.next-again {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #cfd1d6;
+  font-size: 17px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* White on the brand green is 4.1:1: enough only because it is large and bold. */
+.next-content .next-submit {
+  height: 56px;
+  padding: 0 34px;
+  font-size: 19px;
+  font-weight: 700;
+}
+/* The light grey of a disabled button would be the brightest thing in the sky. */
+.next-content .next-submit:disabled {
+  background: #2a2d33;
+  color: #a3a6ae;
+}
+
+.next-page :is(.next-tile, .next-again, .next-submit):focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 4px;
+}
+.next-fly:focus-visible {
+  outline: 3px solid #8ac9b0;
+  outline-offset: 6px;
+}
+
+@keyframes next-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes next-drift {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes next-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes next-twinkle {
+  50% {
+    opacity: 0.2;
+  }
+}
+@keyframes next-flame {
+  to {
+    transform: scaleX(1.16);
+  }
+}
+@keyframes next-shoot {
+  0% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(0);
+  }
+  1% {
+    opacity: 0.95;
+  }
+  7%,
+  100% {
+    opacity: 0;
+    transform: rotate(-28deg) translateX(-560px);
+  }
+}
+@keyframes next-cruise {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-9deg);
+  }
+  30% {
+    transform: translate(12px, -14px) rotate(-11deg);
+  }
+  65% {
+    transform: translate(-8px, 8px) rotate(-7deg);
+  }
+}
+@keyframes next-ride {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(-6deg);
+  }
+  35% {
+    transform: translate(14px, -9px) rotate(-9deg);
+  }
+  70% {
+    transform: translate(-6px, 7px) rotate(-3deg);
+  }
+}
+
+/* Four tiles: one row, two by two or one below the other, never a single one left over. */
+@media (width < 80rem) {
+  .next-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width < 32rem) {
+  .next-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (width < 48rem) {
+  .next-page {
+    padding: 20px 20px 72px;
+  }
+  .next-content {
+    padding-top: 106px;
+  }
+  .next-ship {
+    right: 16px;
+    top: 62px;
+    width: 204px;
+  }
+  .next-bike {
+    display: none;
+  }
+  .next-stars circle:nth-of-type(3n + 1),
+  .next-stars circle:nth-of-type(3n + 2) {
+    display: none;
+  }
+  .next-shoot {
+    width: 120px;
+  }
+  .next-tiles {
+    gap: 12px;
+  }
+  .next-tile {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 20px;
+    min-height: 0;
+    padding: 16px 52px 16px 22px;
+  }
+  .next-art {
+    flex: none;
+    width: 52px;
+    height: 52px;
+  }
+}

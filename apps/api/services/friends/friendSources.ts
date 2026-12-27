@@ -11,13 +11,19 @@
  * Eine Quelle, die nicht antwortet, fehlt in der Auswahl; was schon gewählt
  * ist, bleibt darin stehen, sonst nähme das nächste Speichern es still weg.
  */
-import { type FriendCloudFolder, type FriendSettingsResponse } from '@gruenerator/contracts';
+import {
+  type FriendCloudFolder,
+  type FriendId,
+  type FriendSettingsResponse,
+} from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';
 import { ConnectionService } from '../connections/ConnectionService.js';
 import { getCloudProvider, listAllCloudRoots, type CloudRoot } from '../files/index.js';
 import { McpServerRegistry } from '../mcp/McpServerRegistry.js';
+
+import { loadFriendProfile } from './friendProfile.js';
 
 const log = createLogger('friends:sources');
 
@@ -67,7 +73,12 @@ async function folderOptions(root: CloudRoot): Promise<FolderOption[]> {
 
 const folderKey = (f: FriendCloudFolder) => `${f.connectionId}|${f.path}`;
 
-export async function hasConnectedCalendar(userId: string): Promise<boolean> {
+/**
+ * Ob dieser Friend Termine lesen kann: verbundener Google- oder Outlook-Kalender,
+ * bei Groala auch der Grünerator-Kalender.
+ */
+export async function hasReadableCalendar(userId: string, friendId: FriendId): Promise<boolean> {
+  if (friendId === 'assistenz' && (await loadFriendProfile(userId))?.mayUseCalendar) return true;
   return (await ConnectionService.listConnections(userId)).some(
     (c) => c.connected && FRIEND_CALENDAR_PROVIDERS.some((p) => p === c.provider)
   );
@@ -75,6 +86,7 @@ export async function hasConnectedCalendar(userId: string): Promise<boolean> {
 
 export async function listFriendSources(
   userId: string,
+  friendId: FriendId,
   chosen: readonly FriendCloudFolder[]
 ): Promise<FriendSources> {
   const [cloudFolders, calendarConnected, connectors] = await Promise.all([
@@ -87,7 +99,7 @@ export async function listFriendSources(
       );
       return lists.flat();
     }),
-    safe('calendars', false, () => hasConnectedCalendar(userId)),
+    safe('calendars', false, () => hasReadableCalendar(userId, friendId)),
     safe<FriendSources['connectors']>('connectors', [], async () =>
       (await McpServerRegistry.list(userId))
         .filter((server) => server.enabled)

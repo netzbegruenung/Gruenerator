@@ -7,7 +7,7 @@
  * Flags:
  *   --source <id>            Run only one source group (landesverbaende, gruenblog,
  *                             gruene-at, kommunalwiki, boell-stiftung, bundestag,
- *                             landtag-nrw, landtag-berlin, landtag-bayern,
+ *                             landtag-nrw, landtag-bayern,
  *                             parteitage)
  *   --landesverband <code>   Run only one Landesverband by shortName prefix
  *                             (e.g. BE = Berlin, BB = Brandenburg, HH = Hamburg,
@@ -66,7 +66,6 @@ import { grueneDeScraperService } from './services/scrapers/implementations/Grue
 import { kommunalwikiScraper } from './services/scrapers/implementations/KommunalwikiScraper.js';
 import { landesverbandScraperService } from './services/scrapers/implementations/LandesverbandScraper/index.js';
 import { getLandtagBayernScraper } from './services/scrapers/implementations/LandtagBayernScraper/index.js';
-import { getLandtagBerlinScraper } from './services/scrapers/implementations/LandtagBerlinScraper/index.js';
 import { getLandtagNrwScraper } from './services/scrapers/implementations/LandtagNrwScraper/index.js';
 import { scrapeLvInstagram } from './services/scrapers/implementations/LvInstagramScraper.js';
 import { getParteitageScraper } from './services/scrapers/implementations/ParteitageScraper/index.js';
@@ -368,30 +367,6 @@ const SOURCE_GROUPS: SourceGroup[] = [
     timeoutMs: 30 * 60 * 1000,
     async run(args) {
       const service = getLandtagNrwScraper();
-      await service.init();
-      const result = await service.run({
-        mode: 'incremental',
-        force: args.force,
-        dryRun: args.dryRun,
-      });
-      return {
-        stored: result.stored,
-        updated: 0,
-        skipped: result.skipped + result.excluded,
-        fetchErrors: 0,
-        errors: result.failed,
-        errorSamples: result.errors.slice(0, 20),
-      };
-    },
-  },
-  {
-    id: 'landtag-berlin',
-    name: 'Abgeordnetenhaus Berlin (Drucksachen, Plenar- und Ausschussprotokolle)',
-    // Immer inkrementell, auch im nächtlichen Volllauf: die Erstbefüllung
-    // dauert Stunden und läuft lokal über scripts/backfill-landtag-berlin.ts.
-    timeoutMs: 30 * 60 * 1000,
-    async run(args) {
-      const service = getLandtagBerlinScraper();
       await service.init();
       const result = await service.run({
         mode: 'incremental',

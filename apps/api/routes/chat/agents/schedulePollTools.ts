@@ -31,20 +31,10 @@ import { z } from 'zod';
 
 import { APP_BASE_URL } from '../../../config/mcpServer.js';
 import { CURRENT_PRODUCT } from '../../../config/product.js';
-import { berlinDay, shiftDay } from '../../../services/briefing/time.js';
-import { EXTERNAL_TIMEOUT_MS, SOURCE_TIMEOUT_MS } from '../../../services/calendar/calendarView.js';
-import { listEventEntries } from '../../../services/calendar/events/eventRepository.js';
-import { loadSubscriptions } from '../../../services/calendar/ics/subscriptions.js';
-import { freeIntervals } from '../../../services/connections/calendar.js';
-import { readConnectedCalendars } from '../../../services/connections/connectedCalendars.js';
+import { berlinDay } from '../../../services/briefing/time.js';
 import { shareContentToGroup } from '../../../services/groups/groupContent.js';
-import {
-  calendarWindows,
-  matchSlot,
-  TIGHT_MINUTES,
-  type CalendarData,
-  type SlotFit,
-} from '../../../services/schedulePolls/calendarMatch.js';
+import { TIGHT_MINUTES, type SlotFit } from '../../../services/schedulePolls/calendarMatch.js';
+import { matchPollCalendar } from '../../../services/schedulePolls/pollCalendar.js';
 import { PollError } from '../../../services/schedulePolls/pollError.js';
 import {
   answerPoll,
@@ -60,9 +50,7 @@ import {
   withdrawAnswer,
 } from '../../../services/schedulePolls/pollService.js';
 import { getProfileService } from '../../../services/user/ProfileService.js';
-import { createLogger } from '../../../utils/logger.js';
 import { productText } from '../../../utils/productText.js';
-import { withTimeout } from '../../../utils/withTimeout.js';
 import { markPrivateTurn } from '../services/privateTurn.js';
 import { othersMayReadThread } from '../services/threadAudience.js';
 
@@ -436,100 +424,11 @@ const SUGGESTION = {
   belegt: 'nein',
 } as const satisfies Record<SlotFit, keyof typeof VOTE>;
 
-const log = createLogger('pollCalendar');
-
 const CONNECTORS_LINK = `${APP_BASE_URL}/settings/konnektoren`;
-
-const CALENDAR_NAME = {
-  'google-calendar': 'Google Kalender',
-  'microsoft-calendar': 'Outlook-Kalender',
-} as const;
-
-/**
- * Die eigenen Termine im Grünerator und die abonnierten Kalender, wie ein
- * verbundener Kalender gelesen. Was nicht oder nicht ganz lesbar ist, steht in
- * `unreadable`; „frei“ zählt dann nur für das Gelesene.
- */
-async function readOwnCalendars(userId: string, windows: { start: Date; end: Date }[]) {
-  const loaded = await Promise.all(
-    windows.map(async (window) => {
-      // Die Fristen der Kalenderansicht.
-      const [events, subscribed] = await Promise.allSettled([
-        withTimeout(
-          listEventEntries(
-            userId,
-            berlinDay(window.start),
-            shiftDay(berlinDay(window.end), 1),
-            null
-          ),
-          SOURCE_TIMEOUT_MS,
-          'event'
-        ),
-        withTimeout(
-          loadSubscriptions(userId, window.start, window.end),
-          EXTERNAL_TIMEOUT_MS,
-          'subscription'
-        ),
-      ]);
-      return { window, events, subscribed };
-    })
-  );
-  const read = new Set<string>();
-  const unreadable = new Set<string>();
-  const entries = new Map<string, CalendarData['events'][number]>();
-  const add = (list: readonly CalendarData['events'][number][]) => {
-    for (const { id, title, start, end, allDay } of list) {
-      entries.set(`${id}|${start}`, { id, title, start, end, allDay });
-    }
-  };
-  // Fehlt einer Quelle auch nur ein Zeitraum, hieße der sonst „frei“: dann
-  // zählt sie ganz nicht, wie ein verbundener Kalender.
-  const ownFailed = loaded.some((l) => l.events.status === 'rejected');
-  const subscriptionsFailed = loaded.some((l) => l.subscribed.status === 'rejected');
-  if (ownFailed || subscriptionsFailed) {
-    // Nur Zahlen: eine Fehlermeldung kann aus dem Kalender zitieren.
-    log.warn('[PollCalendar] own calendar read failed', {
-      userId,
-      windows: loaded.length,
-      eventsFailed: loaded.filter((l) => l.events.status === 'rejected').length,
-      subscriptionsFailed: loaded.filter((l) => l.subscribed.status === 'rejected').length,
-    });
-  }
-  for (const { events, subscribed } of loaded) {
-    if (!ownFailed && events.status === 'fulfilled') {
-      add(events.value.entries);
-      read.add('eigene Termine');
-      if (!events.value.complete) unreadable.add('eigene Termine');
-    } else unreadable.add('eigene Termine');
-    if (!subscriptionsFailed && subscribed.status === 'fulfilled') {
-      add(subscribed.value.entries);
-      for (const { name, status } of subscribed.value.subscriptions) {
-        (status === 'ok' ? read : unreadable).add(`abonnierter Kalender „${name}“`);
-      }
-    } else unreadable.add('abonnierte Kalender');
-  }
-  const events = [...entries.values()];
-  // Ohne jedes Gelesene gibt es nichts, worin die Person „frei“ sein könnte.
-  const data: CalendarData | null =
-    read.size > 0
-      ? {
-          events,
-          // Ganztägiges blockiert nichts.
-          free: loaded.flatMap(({ window }) =>
-            freeIntervals(
-              window.start.toISOString(),
-              window.end.toISOString(),
-              events.filter((e) => !e.allDay)
-            )
-          ),
-        }
-      : null;
-  return { data, read: [...read], unreadable: [...unreadable] };
-}
 
 /** Nur im Chat: die Termine einer Person gehen nicht an fremde MCP-Clients. */
 export function makePollCalendarTool(ctx: PersonalToolCtx): Tool {
-  const calendars = ctx.state.meetingsEntitled
+  const calendars = ctx.state.calendarEntitled
     ? 'den Kalendern der Person ab (eigene Termine im Grünerator, abonnierte Kalender, Google, Outlook)'
     : 'den verbundenen Kalendern der Person ab (Google, Outlook)';
   return tool({
@@ -553,50 +452,28 @@ DANACH:
         }
         const { token, poll } = await findPoll(userId, umfrage);
         await markPrivateTurn(ctx);
-        const ranges = calendarWindows(poll.options);
         // Eigene Termine nur, wo auch `kalender_lesen` sie lesen darf.
         const withOwn =
-          !!ctx.state.meetingsEntitled &&
-          (await meetingToolsEntitled(userId, ctx.threadId ?? null));
-        const [windows, mine] = await Promise.all([
-          Promise.all(ranges.map(({ start, end }) => readConnectedCalendars(userId, start, end))),
-          withOwn ? readOwnCalendars(userId, ranges) : null,
-        ]);
-        const calendars = windows.flat();
-        if (calendars.length === 0 && !mine) {
+          !!ctx.state.calendarEntitled &&
+          (await meetingToolsEntitled('kalender', userId, ctx.threadId ?? null));
+        const {
+          options: matches,
+          read,
+          unreadable,
+          hasConnected,
+        } = await matchPollCalendar(userId, { token, options: poll.options }, { withOwn });
+        if (read.length === 0 && unreadable.length === 0) {
           throw new ToolRefusal(
             `Es ist kein Kalender verbunden. Google Kalender oder Outlook verbindet die Person unter ${CONNECTORS_LINK}.`
           );
         }
-        const readable: CalendarData[] = [];
-        const read: string[] = [];
-        const unreadable: string[] = [];
-        for (const provider of new Set(calendars.map((c) => c.provider))) {
-          const parts = calendars.filter((c) => c.provider === provider).map((c) => c.data);
-          const loaded = parts.filter((data) => data !== null);
-          // Fehlt nur ein Zeitraum, hieße der sonst „belegt".
-          if (loaded.length < parts.length) {
-            unreadable.push(CALENDAR_NAME[provider]);
-            continue;
-          }
-          read.push(CALENDAR_NAME[provider]);
-          readable.push({
-            events: loaded.flatMap((data) => data.events),
-            free: loaded.flatMap((data) => data.free),
-          });
-        }
-        if (mine) {
-          if (mine.data) readable.push(mine.data);
-          read.push(...mine.read);
-          unreadable.push(...mine.unreadable);
-        }
-        if (readable.length === 0) {
+        if (matches.length === 0) {
           throw new ToolRefusal(
             `Gerade nicht lesbar: ${unreadable.join(', ')}. Es lässt sich also nicht sagen, wann die Person kann. Sie kann es später noch einmal versuchen oder unter ${CONNECTORS_LINK} neu verbinden.`
           );
         }
         const termine = poll.options.map((option) => {
-          const { fit, events } = matchSlot(option, readable);
+          const { fit, events } = matches.find((m) => m.optionId === option.id)!;
           const mine = poll.myAnswer?.votes[option.id];
           const current = (Object.keys(VOTE) as (keyof typeof VOTE)[]).find(
             (k) => VOTE[k] === mine
@@ -628,8 +505,8 @@ DANACH:
           ...(unreadable.length > 0 && { nicht_lesbar: unreadable }),
           abgleich: termine,
           note: [
-            `${read.join(' und ')} mit „${poll.title}" abgeglichen${calendars.length > 0 ? ' (bei Google und Outlook nur der Hauptkalender)' : ''}.`,
-            ...(calendars.length === 0 ? ['Kein Google- oder Outlook-Kalender verbunden.'] : []),
+            `${read.join(' und ')} mit „${poll.title}" abgeglichen${hasConnected ? ' (bei Google und Outlook nur der Hauptkalender)' : ''}.`,
+            ...(!hasConnected ? ['Kein Google- oder Outlook-Kalender verbunden.'] : []),
           ].join(' '),
         };
       }),

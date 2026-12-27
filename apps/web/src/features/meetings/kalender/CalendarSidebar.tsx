@@ -43,7 +43,7 @@ function CalendarToggle({
   );
   const setShown = useCalendarStore((state) => (isOptIn ? state.setProjectShown : state.setShown));
   const toggle = (
-    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-md:min-h-11">
+    <label className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-widget text-foreground max-xl:min-h-11">
       <Checkbox
         checked={isShown}
         onCheckedChange={(checked) => setShown(id, checked === true)}
@@ -53,7 +53,7 @@ function CalendarToggle({
         }
       />
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 break-words">
+      <span className="min-w-0 hyphens-auto break-words">
         {name}
         {(isUnreadable || isIncomplete) && (
           <span className="block text-sm text-muted-foreground">
@@ -79,30 +79,8 @@ function CalendarToggle({
   );
 }
 
-/** The calendars of the page, in groups that fold; `isCompact` puts all of them in one row. */
-export function CalendarGroups({
-  groups,
-  isCompact = false,
-}: {
-  groups: CalendarGroup[];
-  isCompact?: boolean;
-}) {
-  if (isCompact) {
-    return (
-      <div
-        role="group"
-        aria-label="Kalenderauswahl"
-        // Many projects scroll, so the calendar keeps its room.
-        // The padding keeps focus rings from being cut off where it scrolls.
-        className="-m-1 flex max-h-36 shrink-0 flex-wrap items-center gap-x-4 overflow-y-auto p-1"
-      >
-        {groups.flatMap(({ calendars }) =>
-          calendars.map((calendar) => <CalendarToggle key={calendar.id} {...calendar} />)
-        )}
-        {groups.map(({ label, note }) => note && <div key={label}>{note}</div>)}
-      </div>
-    );
-  }
+/** The calendars of the page, in groups that fold. */
+export function CalendarGroups({ groups }: { groups: CalendarGroup[] }) {
   return groups.map(({ label, calendars, note }) => (
     <Collapsible key={label} defaultOpen>
       <h2 className="m-0 text-widget font-bold text-foreground">

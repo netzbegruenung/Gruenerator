@@ -58,6 +58,9 @@ const PageLayout = ({
   const hideAppHeader = useSidebarStore((state) => state.hideAppHeader);
   const { pathname } = useLocation();
   const isHomePage = pathname === '/';
+  // „Next“ is a night sky in both modes, with the sidebar in the dark as well. The
+  // person's own setting on <html> stays as it is.
+  const nightProps = pathname === '/next' ? { 'data-theme': 'dark' } : undefined;
   const hasTabs = useDesktopTabsStore((state) => state.tabs.length > 0);
 
   useEffect(() => {
@@ -85,7 +88,9 @@ const PageLayout = ({
     const railHidden = inContentTab && !sidebarExpanded;
     return (
       <div
+        {...nightProps}
         className={cn(
+          nightProps && 'app-night',
           'desktop-layout',
           isMacDesktop() && 'desktop-vibrancy',
           sidebarExpanded && 'sidebar-open',
@@ -164,7 +169,7 @@ const PageLayout = ({
   // GlobalChatProvider + GlobalBridges are mounted once at the app root
   // (App.tsx) wrapping all routes — not per-page here.
   return (
-    <div className={layoutClasses}>
+    <div {...nightProps} className={cn(layoutClasses, nightProps && 'app-night')}>
       {!hideHeader ? (
         <header className="fixed top-0 left-0 right-0 z-[1002] flex items-center px-2.5 h-12 pointer-events-none">
           <div className={cn(floatingToggleClass, 'flex items-center gap-0')}>

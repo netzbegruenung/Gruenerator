@@ -143,6 +143,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Im Marktplatz kannst du einen Grünerator-Agent oder ein Rezept zuerst ausprobieren und dann für spätere Aufgaben speichern. Dort findest du auch öffentliche Vorlagen, Sticker, Hintergründe und Notebo…"
   },
   {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "title": "Wie nutze ich den Kalender im Grünerator?",
+    "category": "Guides",
+    "lead": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekt…"
+  },
+  {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
     "title": "Wie nehme ich ein Meeting auf und werte es aus?",
     "category": "Guides",
@@ -1410,6 +1416,86 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Öffne im Browser Mehr → Marktplatz oder gehe direkt zum Marktplatz. In der App erreichst du ihn unter anderem über Grüneratoren oder Vorlagen. Wähle die Art des Eintrags und suche nach dem Namen oder Thema. Unter Herkunft kannst du auf Offiziell, Öffentlich oder deinen freigeschalteten Landesverband eingrenzen. Angezeigt werden Einträge für dein Land und für beide Länder. Öffne einen Agent oder ein Rezept und klicke auf Im Chat ausprobieren. Ein Agent bringt sein eigenes Wissen und eigene Werkzeuge mit. Ein Rezept gibt den Stil und Aufbau für eine einzelne Aufgabe vor. Beide kannst du auch per @ im Chat auswählen. Klicke auf Zu meinen Grüneratoren, um einen Agent oder ein Rezept für später hinzuzufügen. Deine Rezepte findest du unter Projekte → Rezepte."
   },
   {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Wie nutze ich den Kalender im Grünerator?",
+    "anchor": "",
+    "category": "Guides",
+    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "An Termine erinnert werden",
+    "anchor": "#an-termine-erinnert-werden",
+    "category": "Guides",
+    "text": "Neue eigene Termine erinnern dich 30 Minuten vorher. Am Termin selbst wählst du etwas anderes: 10 oder 30 Minuten, 1 Stunde, 1 Tag oder keine Erinnerung. An ganztägige Termine erinnert dich der Grünerator am Vortag um 18 Uhr. Voreinstellung ändern: Öffne im Kalender die drei Punkte oben und dann Erinnerungen. Termine in Projekten: Hier bekommst du zuerst keine Erinnerung. Öffne den Termin und schalte sie für dich ein. Die anderen merken davon nichts. Die Erinnerung erscheint an der Glocke. Hast du Push-Mitteilungen in der App eingeschaltet, kommt sie auch aufs Handy. Für Termine aus Google, Outlook und abonnierten Kalendern erinnert dich das jeweilige Programm. Kommt ein Termin in ein Projekt, wird er verschoben oder fällt er aus, benachrichtigt der Grünerator die anderen Mitglieder. Welche Meldungen du bekommst, stellst du unter Einstellungen → Benachrichtigungen ein."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Andere Kalender dazuholen",
+    "anchor": "#andere-kalender-dazuholen",
+    "category": "Guides",
+    "text": "Google und Outlook: Verbinde das Konto unter Konnektoren. Der Grünerator liest nur und ändert dort nichts. Kalender mit Link: Klicke auf Neu → Kalender abonnieren und füge die Adresse ein, die meist auf .ics endet. Kalenderdatei: Mit Neu → Kalender importieren lädst du eine .ics-Datei hoch. Diese Kalender siehst nur du."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Den Kalender öffnen",
+    "anchor": "#den-kalender-öffnen",
+    "category": "Guides",
+    "text": "Du findest den Kalender in der Seitenleiste unter Termine im Reiter Kalender."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Den Kalender woanders nutzen",
+    "anchor": "#den-kalender-woanders-nutzen",
+    "category": "Guides",
+    "text": "Öffne die drei Punkte oben im Kalender: Als Datei laden (.ics) speichert den Stand von heute. Link zum Abonnieren erstellt eine Adresse für dein Kalenderprogramm, die aktuell bleibt. Wer den Link hat, kann die Termine ohne Anmeldung lesen. Gib ihn deshalb nur gezielt weiter. Du kannst ihn jederzeit abschalten oder neu erstellen."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Einen Termin eintragen",
+    "anchor": "#einen-termin-eintragen",
+    "category": "Guides",
+    "text": "Klicke auf Neu → Termin oder direkt auf eine freie Zeit im Kalender. Gib Titel, Beginn und Ende ein, oder setze das Häkchen bei Ganztägig. Wähle unter Kalender, wohin der Termin gehört: in einen deiner Kalender oder in ein Projekt. Einen Termin in einem Projekt sehen alle Mitglieder. Speichere den Termin. Zum Verschieben ziehst du den Termin an eine andere Stelle. Ein Klick öffnet ihn zum Bearbeiten oder Löschen. Gelöschte Termine liegen im Papierkorb."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "Das Video zeigt die wichtigsten Schritte: die Ansicht wechseln, eigene Kalender anlegen, Termine eintragen und verschieben, Termine im Projekt teilen, andere Kalender abonnieren, Google oder Outlook verbinden, Termine im Chat eintragen und den Kalender auf dem Handy ansehen. Es enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Die gezeigten Termine sind erfunden."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Kalender ein- und ausblenden",
+    "anchor": "#kalender-ein--und-ausblenden",
+    "category": "Guides",
+    "text": "In der Kalenderauswahl schaltest du jeden Kalender mit einem Häkchen ein oder aus. Projekte sind zuerst ausgeschaltet. Über die drei Punkte neben einem Kalender änderst du seine Farbe. Mit Neu → Kalender anlegen trennst du zum Beispiel Ehrenamt und Privates."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Kalender im Chat und im Tagesbriefing",
+    "anchor": "#kalender-im-chat-und-im-tagesbriefing",
+    "category": "Guides",
+    "text": "Im Chat fragst du nach Terminen oder lässt sie eintragen: „Was steht nächste Woche an?“ „Trag am 12. März um 19 Uhr die Vorstandssitzung ein.“ Groala nennt im Tagesbriefing auch die Termine aus dem Grünerator-Kalender. Den Kalender schaltest du in Groalas Einstellungen ein oder aus."
+  },
+  {
+    "url": "/docs/guides/meetings-termine/kalender-nutzen",
+    "pageTitle": "Wie nutze ich den Kalender im Grünerator?",
+    "heading": "Wenn etwas nicht klappt",
+    "anchor": "#wenn-etwas-nicht-klappt",
+    "category": "Guides",
+    "text": "Ein Teil fehlt: Steht im Kalender, dass eine Quelle nicht lesbar ist, fehlen ihre Termine nur gerade. Versuche es später noch einmal. Keine Erinnerung bekommen: Prüfe am Termin, ob eine Erinnerung gewählt ist, und unter Einstellungen → Benachrichtigungen, ob sie eingeschaltet ist."
+  },
+  {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
     "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
     "heading": "Wie nehme ich ein Meeting auf und werte es aus?",
@@ -1519,7 +1605,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Auf einen Grudel antworten",
     "anchor": "#auf-einen-grudel-antworten",
     "category": "Guides",
-    "text": "Öffne den Link. Tippe auf die Termine: einmal für Ja, zweimal für zur Not. Termine, an denen du nicht kannst, lässt du frei. Klicke auf Antwort speichern. Über Meine Antwort ändern passt du deine Antwort an oder ziehst sie zurück. Wer ohne Konto antwortet, kann das nur im selben Browser."
+    "text": "Öffne den Link. Tippe auf die Termine: einmal für Ja, zweimal für zur Not. Termine, an denen du nicht kannst, lässt du frei. Klicke auf Antwort speichern. Nutzt du den Kalender im Grünerator, steht unter jeder Uhrzeit, ob du frei oder belegt bist oder ob es knapp wird, mit dem Termin, der im Weg liegt. Das siehst nur du. Kann ein Kalender gerade nicht gelesen werden, steht das darüber. Mehr dazu unter Kalender nutzen. Über Meine Antwort ändern passt du deine Antwort an oder ziehst sie zurück. Wer ohne Konto antwortet, kann das nur im selben Browser."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1559,7 +1645,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grudels im Chat",
     "anchor": "#grudels-im-chat",
     "category": "Guides",
-    "text": "Du kannst auch einfach schreiben, was du brauchst: „Erstell einen Grudel für unser Aktiventreffen: 8., 9. oder 11. März, jeweils um 18 Uhr.“ „Wer hat beim Grudel zum Aktiventreffen schon geantwortet?“ Bevor der Grünerator für dich antwortet, einen Grudel teilt, den Termin festlegt oder ihn löscht, bestätigst du das im Chat. Hast du deinen Google- oder Outlook-Kalender verbunden, gleicht der Chat die Termine mit deinem Hauptkalender ab: „Schau in meinen Kalender und schlag mir vor, was ich beim Grudel zum Aktiventreffen antworte.“ In deinem Kalender ändert er dabei nichts."
+    "text": "Du kannst auch einfach schreiben, was du brauchst: „Erstell einen Grudel für unser Aktiventreffen: 8., 9. oder 11. März, jeweils um 18 Uhr.“ „Wer hat beim Grudel zum Aktiventreffen schon geantwortet?“ Bevor der Grünerator für dich antwortet, einen Grudel teilt, den Termin festlegt oder ihn löscht, bestätigst du das im Chat. Hast du deinen Google- oder Outlook-Kalender verbunden, gleicht der Chat die Termine auch mit deinem Hauptkalender dort ab: „Schau in meinen Kalender und schlag mir vor, was ich beim Grudel zum Aktiventreffen antworte.“ In deinem Kalender ändert er dabei nichts."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -3647,7 +3733,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Wenn Groala dir dein Briefing für den Tag schreibt Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst Chatbot braucht dich: Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Meeting ausgewertet: Wenn die Auswertung deines Meetings fertig ist Meeting-Auswertung fehlgeschlagen: Wenn ein Meeting nicht ausgewertet werden konnte Antwort auf Grudel: Wenn jemand auf deinen Grudel antwortet Termin festgelegt: Wenn bei einem Grudel, auf den du geantwortet hast, der Termin steht Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support: Wenn der Support auf dein Anliegen antwortet Domain verlängern: Wenn eine gekaufte Domain deiner Website verlängert werden muss Neue Avatare: Wenn neue Profil-Avatare verfügbar sind Datenschutz."
+    "text": "eingereichte Vorlage abgelehnt wird Neue Wolke-Dateien: Neue Dateien in den Wolke-Ordnern deiner Notebooks Tagesbriefing: Wenn Groala dir dein Briefing für den Tag schreibt Friends: Wenn dir ein Friend von sich aus schreibt Friends: braucht dich: Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst Chatbot braucht dich: Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben KI-Schnitt fertig: Wenn dein KI-Schnitt zur Vorschau bereitsteht KI-Schnitt fehlgeschlagen: Wenn ein KI-Schnitt nicht erstellt werden konnte Meeting ausgewertet: Wenn die Auswertung deines Meetings fertig ist Meeting-Auswertung fehlgeschlagen: Wenn ein Meeting nicht ausgewertet werden konnte Antwort auf Grudel: Wenn jemand auf deinen Grudel antwortet Termin festgelegt: Wenn bei einem Grudel, auf den du geantwortet hast, der Termin steht Erinnerung an Termine: Wenn ein Termin ansteht, an den du erinnert werden möchtest Neue Projekttermine: Wenn jemand in einem deiner Projekte einen Termin anlegt Projekttermin geändert: Wenn ein Termin in einem deiner Projekte verschoben wird oder entfällt Support (Admin): Wenn jemand dem Support schreibt Antworten vom Support:"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3655,7 +3741,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Die Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten\" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst. Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt. Reichweitenmessung: Anonyme Statistik mit Umami (eigene Server, EU). Nur nach Einwilligung — jederzeit widerrufbar Einwilligung in die KI-Verarbeitung: Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können Sharepics zur Qualitätskontrolle: Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien Daten exportieren: Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter Geteilte Inhalte: Alles, was du per Link oder öffentlich teilst."
+    "text": "Wenn der Support auf dein Anliegen antwortet Domain verlängern: Wenn eine gekaufte Domain deiner Website verlängert werden muss Vorabzugang: Wenn eine Funktion, die du bei Next angefragt hast, für dich freigeschaltet ist Neue Avatare: Wenn neue Profil-Avatare verfügbar sind Datenschutz. Die Einwilligungen, die der Grünerator von dir einholt, und unter „Deine Daten\" alles, was du über deine gespeicherten Inhalte wissen und mitnehmen willst. Die Einwilligungen gelten mit Wirkung für die Zukunft und lassen sich jederzeit zurücknehmen — was bereits verarbeitet wurde, bleibt davon unberührt. Reichweitenmessung: Anonyme Statistik mit Umami (eigene Server, EU). Nur nach Einwilligung — jederzeit widerrufbar Einwilligung in die KI-Verarbeitung: Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können Sharepics zur Qualitätskontrolle: Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien Daten exportieren: Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3663,7 +3749,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Hier kannst du jede Freigabe beenden Hochgeladene Dateien: Dateien, die du in Chats angehängt hast Gedächtnis: Was sich der Grünerator über dich merkt Konto: Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen Reichweitenmessung steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben. Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst. Einwilligung in die KI-Verarbeitung ist die ausdrückliche Einwilligung nach Art. 9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut. Sharepics zur Qualitätskontrolle erlaubt uns, Kopien deiner Chat-Sharepics aufzubewahren, damit die Admins die Qualität prüfen können — ohne deinen Namen, höchstens 90 Tage lang. Gespeichert wird nur der Aufbau des Sharepics, kein Bild; Sharepics mit eigenen Fotos oder Gesichtern bleiben außen vor. Gefragt wirst du nach deinem ersten Sharepic im Chat; schaltest du es aus, löschen wir sofort alle Kopien."
+    "text": "Medien lädst du in der Mediathek herunter Geteilte Inhalte: Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden Hochgeladene Dateien: Dateien, die du in Chats angehängt hast Gedächtnis: Was sich der Grünerator über dich merkt Konto: Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen Reichweitenmessung steuert die anonyme Statistik mit Umami, die wir auf eigenen Servern in der EU betreiben. Ohne deine Zustimmung wird das Skript gar nicht erst geladen; der Schalter gilt für den Browser, in dem du ihn umlegst. Einwilligung in die KI-Verarbeitung ist die ausdrückliche Einwilligung nach Art. 9 DSGVO: Weil über den Grünerator politische Inhalte entstehen, können sich aus deinen Eingaben politische Meinungen ergeben. Nimmst du sie zurück, fragen wir beim nächsten Aufruf der KI-Funktionen erneut. Sharepics zur Qualitätskontrolle erlaubt uns, Kopien deiner Chat-Sharepics aufzubewahren, damit die Admins die Qualität prüfen können — ohne deinen Namen, höchstens 90 Tage lang. Gespeichert wird nur der Aufbau des Sharepics, kein Bild; Sharepics mit eigenen Fotos oder Gesichtern bleiben außen vor."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3671,7 +3757,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Daten exportieren lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter. Geteilte Inhalte zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt. Hochgeladene Dateien listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen. Anweisungen. Dauerhafte Hinweise, die der Grünerator bei jeder Antwort mitdenkt — ohne dass du sie jedes Mal neu schreiben musst. Ein freies Textfeld für Vorlieben wie „Duze die Leserinnen und schreibe knapp.\" Rollen. Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion. Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor."
+    "text": "Gefragt wirst du nach deinem ersten Sharepic im Chat; schaltest du es aus, löschen wir sofort alle Kopien. Daten exportieren lädt deine Chats, Erinnerungen, Dokumente, Agents, Rezepte, Vorlagen, Freigaben und deine Nutzung als ZIP herunter (Art. 15 und 20 DSGVO). Bilder, Videos und Audios stehen darin als Liste; die Dateien selbst lädst du in der Mediathek herunter. Geteilte Inhalte zeigt alles, was du per Link oder öffentlich teilst — Chats, Dokumente, Explainables, Notebooks, Datei-Transfers, Websites, Agents, Rezepte und Vorlagen — und beendet jede Freigabe mit einem Klick. Was du in Projekten teilst, siehst du im jeweiligen Projekt. Hochgeladene Dateien listet die Dateien, die du in Chats angehängt hast. Löschst du eine, verschwinden die Datei und ihr ausgelesener Text; Antworten, die der Grünerator schon daraus geschrieben hat, bleiben im Chat stehen. Anweisungen. Dauerhafte Hinweise, die der Grünerator bei jeder Antwort mitdenkt — ohne dass du sie jedes Mal neu schreiben musst. Ein freies Textfeld für Vorlieben wie „Duze die Leserinnen und schreibe knapp.\" Rollen. Deine Ämter und Ebenen: Ebene (Bund, Land, Kommune), Bundesland und Funktion."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3679,7 +3765,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Rollen: Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner. Landesverband. Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen. Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter In der Seitenleiste blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus. Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen. Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat."
+    "text": "Daraus weiß der Grünerator, aus welcher Perspektive du schreibst, und schlägt passende Quellen und Formulierungen vor. Rollen: Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner. Landesverband. Der Bereich für deinen Landesverband. Er erscheint nur, wenn dir einer zugeteilt ist — über eine Rolle in der Landesgeschäftsstelle oder als Admin eines Landesverbands — und trägt dann dessen Namen. Oben führen drei Kacheln zu Notebook, Projekt und Rezepten deines Landesverbands. Der Schalter In der Seitenleiste blendet den Eintrag mit diesen drei Zielen in der linken Leiste ein oder aus. Darunter folgt, nur für Admins des Landesverbands, die Verwaltung: wer im Landesvorsitz in Pressemitteilungen zitiert werden darf, die Lage im Land (Regierungschefin, Koalition, ob die Grünen im Landtag vertreten sind), die Rezepte des Landesverbands mit Vorgaben für alle, was für den ganzen Landesverband geteilt ist, und die Liste der Nutzerinnen. Erinnerungen. Was sich der Grünerator aus euren Gesprächen dauerhaft gemerkt hat. Du siehst jeden Eintrag, kannst suchen, einzelne löschen oder eigene hinzufügen."
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -3687,7 +3773,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Hat er etwas behalten, steht unter der Antwort „Gedächtnis aktualisiert“. Die Einträge findest du unten mit dem Filter „Automatisch“; dort kannst du sie ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. KI-Modelle. Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden. Standardmodell: Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst. Stufen: Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen."
+    "text": "Gedächtnis: Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …\") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet. Von selbst merken: Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Hat er etwas behalten, steht unter der Antwort „Gedächtnis aktualisiert“. Die Einträge findest du unten mit dem Filter „Automatisch“; dort kannst du sie ändern oder löschen. Erinnerungen entstehen im Gespräch von selbst — dieser Bereich ist die Kontrolle darüber, nicht die einzige Quelle. Alles auf einmal löschen ist möglich und wird vorher abgefragt. KI-Modelle. Welche KI-Modelle du im Chat nutzt. Du legst fest, mit welchem Tier ein neuer Chat startet, welches Modell hinter jedem Tier steht, welche Tiere im Modellwähler stehen und womit Bilder gemalt werden. Standardmodell: Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst. Stufen: Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen."
   },
   {
     "url": "/docs/sonstiges/einstellungen",

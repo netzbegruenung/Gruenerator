@@ -17,6 +17,12 @@ const service = vi.hoisted(() => ({
   withdrawAnswer: vi.fn(),
 }));
 vi.mock('../../services/schedulePolls/pollService.js', () => service);
+const matchPollCalendar = vi.hoisted(() => vi.fn());
+const hasEarlyAccess = vi.hoisted(() => vi.fn());
+vi.mock('../../services/earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess }));
+vi.mock('../../services/schedulePolls/pollCalendar.js', () => ({ matchPollCalendar }));
+const product = vi.hoisted(() => ({ apiPrefixes: null as string[] | null }));
+vi.mock('../../config/product.js', () => ({ CURRENT_PRODUCT: product }));
 
 const { PollError } = await import('../../services/schedulePolls/pollError.js');
 const { pollAccess } = await import('../../services/schedulePolls/pollAccess.js');
@@ -41,6 +47,7 @@ interface Answer {
   status: number;
   cookie: string | null;
   body: { code?: string };
+  cacheControl: string | null;
 }
 
 /** One request as this person; null is a guest. */
@@ -57,6 +64,11 @@ async function send(
     next();
   });
   mountPublicSchedulePollsContractRouter(app);
+  // As in routes.ts, where the whole prefix sits behind requireAuth.
+  app.use('/api/schedule-polls', (req, res, next) => {
+    if ((req as { user?: unknown }).user) next();
+    else res.status(401).json({});
+  });
   mountSchedulePollsContractRouter(app);
   server?.close();
   const listening = app.listen(0, '127.0.0.1');
@@ -75,6 +87,7 @@ async function send(
     status: res.status,
     cookie: res.headers.getSetCookie()[0] ?? null,
     body: (await res.json()) as Answer['body'],
+    cacheControl: res.headers.get('cache-control'),
   };
 }
 
@@ -218,5 +231,75 @@ describe('managing', () => {
     ]);
     expect(service.removeAnswerOf).toHaveBeenCalledWith('anna', ID, ID);
     expect(service.trashPoll).toHaveBeenCalledWith('anna', ID);
+  });
+});
+
+describe('matching my calendar', () => {
+  const MATCH = `/api/schedule-polls/match/${TOKEN}`;
+  const options = [{ id: ID }];
+  const nothing = { options: [], read: [], unreadable: [], hasConnected: false };
+
+  beforeEach(() => {
+    service.openPoll.mockResolvedValue({ ...poll, options });
+    matchPollCalendar.mockResolvedValue(nothing);
+    hasEarlyAccess.mockResolvedValue(false);
+  });
+
+  it('refuses without a login', async () => {
+    expect((await send(null, 'GET', MATCH)).status).toBe(401);
+    expect(matchPollCalendar).not.toHaveBeenCalled();
+  });
+
+  it('says how each date fits, and keeps that out of caches', async () => {
+    matchPollCalendar.mockResolvedValue({
+      options: [{ optionId: ID, fit: 'belegt', events: ['17:00–18:00 „Vorstand“'] }],
+      read: ['eigene Termine'],
+      unreadable: ['Google Kalender'],
+      hasConnected: true,
+    });
+    hasEarlyAccess.mockResolvedValue(true);
+    const res = await send('anna', 'GET', MATCH);
+    expect(res).toMatchObject({ status: 200, cacheControl: 'no-store' });
+    expect(res.body).toEqual({
+      options: [{ optionId: ID, fit: 'busy', events: ['17:00–18:00 „Vorstand“'] }],
+      read: ['eigene Termine'],
+      unreadable: ['Google Kalender'],
+    });
+    expect(service.openPoll).toHaveBeenCalledWith(TOKEN, { userId: 'anna', guestSecret: null });
+    expect(matchPollCalendar).toHaveBeenCalledWith(
+      'anna',
+      { token: TOKEN, options },
+      { withOwn: true }
+    );
+  });
+
+  it('leaves own appointments out for who may not use the calendar', async () => {
+    expect((await send('anna', 'GET', MATCH)).status).toBe(200);
+    expect(matchPollCalendar).toHaveBeenCalledWith(
+      'anna',
+      { token: TOKEN, options },
+      { withOwn: false }
+    );
+  });
+
+  it('answers empty when no calendar exists', async () => {
+    const res = await send('anna', 'GET', MATCH);
+    expect(res.body).toEqual({ options: [], read: [], unreadable: [] });
+  });
+
+  it('reads no calendar in a product without calendars', async () => {
+    product.apiPrefixes = ['/api/schedule-polls'];
+    try {
+      expect((await send('anna', 'GET', MATCH)).status).toBe(404);
+      expect(matchPollCalendar).not.toHaveBeenCalled();
+    } finally {
+      product.apiPrefixes = null;
+    }
+  });
+
+  it('knows no calendar for a poll that does not exist', async () => {
+    service.openPoll.mockRejectedValue(new PollError('NOT_FOUND'));
+    expect((await send('anna', 'GET', MATCH)).status).toBe(404);
+    expect(matchPollCalendar).not.toHaveBeenCalled();
   });
 });

@@ -12,7 +12,8 @@ import { RiSpyLine } from '@/config/shellIcons.generated';
 
 export interface MenuFlags {
   isAustrian?: boolean;
-  canSeeMeetings?: boolean;
+  /** Where „Termine“ starts for this person (`useTerminePath`); null hides the entry. */
+  terminePath?: '/meetings' | '/meetings/kalender' | null;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
   /** The one-page start layout: Start takes the Grünerator mark, Chat has no entry. */
@@ -49,7 +50,7 @@ export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 
 // Direkte Menüpunkte ohne Dropdown
 export const getDirectMenuItems = ({
-  canSeeMeetings = false,
+  terminePath = null,
   home = 'chat',
   combined = false,
 }: MenuFlags = {}): DirectMenuItemsResult => {
@@ -97,12 +98,15 @@ export const getDirectMenuItems = ({
     activePaths: ['/grueneratoren', '/agentura', '/agents'],
   };
 
-  if (canSeeMeetings) {
+  if (terminePath) {
     items.meetings = {
       id: 'meetings',
-      path: '/meetings',
+      path: terminePath,
       title: 'Termine',
-      description: 'Aufnahmen, Grudels und Reisekosten',
+      description:
+        terminePath === '/meetings'
+          ? 'Aufnahmen, Grudels und Reisekosten'
+          : 'Kalender und Reisekosten',
       icon: getIcon('navigation', 'meetings'),
       activePaths: ['/meetings'],
     };
