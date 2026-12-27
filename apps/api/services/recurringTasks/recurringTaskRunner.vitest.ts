@@ -21,6 +21,7 @@ const {
   loadConversation,
   appendToThread,
   rememberThread,
+  markPrivate,
 } = vi.hoisted(() => ({
   finishRun: vi.fn(async () => {}),
   setEmptyCount: vi.fn(async () => {}),
@@ -36,6 +37,7 @@ const {
   loadConversation: vi.fn(async (): Promise<unknown> => null),
   appendToThread: vi.fn(async () => true),
   rememberThread: vi.fn(async () => {}),
+  markPrivate: vi.fn(async (_threadId: string) => {}),
 }));
 
 vi.mock('./recurringTasksRepository.js', () => ({
@@ -57,6 +59,7 @@ vi.mock('./recurringTaskThread.js', async (importOriginal) => ({
   loadTaskConversation: loadConversation,
   appendToTaskThread: appendToThread,
   rememberTaskThread: rememberThread,
+  markTaskThreadPrivate: markPrivate,
 }));
 vi.mock('../groups/projectRunContext.js', () => ({ loadProjectRunContext: loadProject }));
 vi.mock('../../middleware/requireAiConsent.js', () => ({ hasAiConsent: consent }));
@@ -103,6 +106,7 @@ function turn(overrides: Partial<HeadlessTurnResult> = {}): HeadlessTurnResult {
     citations: [],
     sources: [],
     modelName: 'mistral-medium-2604',
+    privateContent: false,
     ...overrides,
   };
 }
@@ -310,6 +314,20 @@ describe('runRecurringTask — Delivery unverändert', () => {
     expect(createMessageMock).toHaveBeenCalledTimes(2);
     expect(finishRun).toHaveBeenCalledWith(
       expect.objectContaining({ status: 'completed', resultUrl: '/chat/thread-1' })
+    );
+  });
+
+  it('markiert den neuen Chat vor dem Speichern, auch wenn nur der erste Entwurf las', async () => {
+    const deps = makeDeps({
+      turns: [turn({ privateContent: true }), turn({ text: 'Besser' })],
+      verdicts: [{ ok: false, hint: 'zu knapp' }, { ok: true }],
+    });
+    await runRecurringTask(task({ delivery: 'thread' }), RUN_ID, deps);
+
+    expect(deps.runTurnMock.mock.calls[1]![0]).toMatchObject({ privateContent: true });
+    expect(markPrivate).toHaveBeenCalledWith('thread-1');
+    expect(markPrivate.mock.invocationCallOrder[0]).toBeLessThan(
+      createMessageMock.mock.invocationCallOrder[0]!
     );
   });
 

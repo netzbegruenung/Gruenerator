@@ -1,5 +1,6 @@
 export * from './auth.js';
 export * from './oauthProvider.js';
+export * from './calendarEvents.js';
 export * from './chat.js';
 export * from './core.js';
 export * from './documents.js';
@@ -68,3 +69,4 @@ export * from './support.js';
 export * from './parteitage.js';
 export * from './videoProjects.js';
 export * from './pdfDocuments.js';
+export * from './calendar.js';

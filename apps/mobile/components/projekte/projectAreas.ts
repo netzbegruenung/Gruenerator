@@ -10,6 +10,7 @@ export const PROJECT_AREA_TITLES = {
   links: 'Links',
   cloud: 'Cloud',
   mitglieder: 'Mitglieder',
+  kalender: 'Kalender',
 } as const;
 
 export type ProjectArea = keyof typeof PROJECT_AREA_TITLES;

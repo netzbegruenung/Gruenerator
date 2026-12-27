@@ -26,6 +26,7 @@ import {
   consumeApiKeyRateLimit,
 } from '../../middleware/apiKeyRateLimitMiddleware.js';
 import { hasAiConsent } from '../../middleware/requireAiConsent.js';
+import { profileMayUseMeetings } from '../../services/meetings/adminOnlyGate.js';
 import { profileMayUseSchedulePolls } from '../../services/schedulePolls/adminOnlyGate.js';
 import { profileMayUseChatbots } from '../../services/sites/chatbot/botAccess.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
@@ -180,6 +181,7 @@ router.post('/', async (req, res) => {
           userLocale,
           sitesEntitled: profileHasSites(profile),
           schedulePollsEntitled: profileMayUseSchedulePolls(profile),
+          meetingsEntitled: profileMayUseMeetings(profile),
           chatbotsEntitled: profileMayUseChatbots(profile),
           req,
         }),

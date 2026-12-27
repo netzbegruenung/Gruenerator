@@ -15,8 +15,8 @@ import { type ToolId } from './toolRegistry';
  *   `PARTEITAGE_ADMIN_ONLY` in `services/parteitage/adminOnlyGate.ts`.
  * - `studio-ki-schnitt`: test phase; API gate `requireInstanceAdminMiddleware`
  *   on `/api/video-ai` in `routes.ts`.
- * - `meetings`: test phase; API gate on `/api/meetings` in `routes.ts`. Also
- *   drop `isAdmin` around the entry in `menuData.tsx` and in `App.tsx`.
+ * - `meetings`: test phase; API gate `MEETINGS_ADMIN_ONLY` on `/api/meetings`
+ *   and `/api/calendar` in `routes.ts`. Also drop `isAdmin` around the entry in `menuData.tsx` and in `App.tsx`.
  * - `terminumfragen`: test phase; API gate `SCHEDULE_POLLS_ADMIN_ONLY` in
  *   `services/schedulePolls/adminOnlyGate.ts`. Its path lies under `/meetings`, so
  *   opening it before Meetings also needs an exception there. `/termine/:token`,

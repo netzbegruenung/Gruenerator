@@ -600,6 +600,7 @@ async function runChatGraphResumeUnlocked({
         name: 'chat-turn',
         ...(requestContext.userId && { userId: requestContext.userId }),
         ...(requestContext.actualThreadId && { sessionId: requestContext.actualThreadId }),
+        hideContent: finalState.privateContent === true,
         metadata: { requestId: resumeRequestId, intent: finalState.intent },
       },
       async (trace) => {

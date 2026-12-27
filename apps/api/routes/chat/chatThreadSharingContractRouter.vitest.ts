@@ -105,6 +105,34 @@ describe('resolveShared', () => {
     expect(slugCall?.[1]).toEqual(['abc234']);
   });
 
+  it('tells the owner whether the chat holds calendar or meeting content', async () => {
+    accessLevelMock.mockResolvedValue('owner');
+    for (const holds of [true, false]) {
+      queryMock.mockResolvedValueOnce([{ ...threadRow, holds_private_content: holds }]);
+
+      const res = await chatThreadSharingContractRouter.resolveShared({
+        req: reqAs(OWNER),
+        params: { slugOrId: THREAD_ID },
+      } as never);
+
+      expect(res.body).toMatchObject({ holdsPrivateContent: holds });
+    }
+    expect(String(queryMock.mock.calls[0]?.[0])).toContain('t.holds_private_content');
+  });
+
+  it.each(['read', 'write'])('leaves the field out for %s access', async (level) => {
+    accessLevelMock.mockResolvedValue(level);
+    queryMock.mockResolvedValueOnce([{ ...threadRow, holds_private_content: true }]);
+
+    const res = await chatThreadSharingContractRouter.resolveShared({
+      req: reqAs(VIEWER),
+      params: { slugOrId: THREAD_ID },
+    } as never);
+
+    expect(res.status).toBe(200);
+    expect(res.body).not.toHaveProperty('holdsPrivateContent');
+  });
+
   it("404s (never 403) when access is 'none' — existence stays unconfirmed", async () => {
     accessLevelMock.mockResolvedValue('none');
     queryMock.mockResolvedValueOnce([{ id: THREAD_ID }]);

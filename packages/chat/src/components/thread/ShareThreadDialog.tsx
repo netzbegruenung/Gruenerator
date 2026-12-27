@@ -4,12 +4,13 @@ import { getInstance } from '@gruenerator/shared/instances';
 import { getProduct } from '@gruenerator/shared/products';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 import { IconSwap, isToastEvent } from '@gruenerator/ui';
-import { Users, Check, Copy, Link2, X } from 'lucide-react';
+import { Users, Check, Copy, Link2, TriangleAlert, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { memo, useEffect, useState } from 'react';
 
 import { useThreadSharing } from '../../hooks/useThreadSharing';
 import { getMentionInstance } from '../../lib/instanceState';
+import { PRIVATE_CONTENT_SHARE_NOTICE } from '../../lib/shareThreadNotice';
 
 interface ShareThreadDialogProps {
   threadId: string | null;
@@ -34,6 +35,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
     threadTitle,
     shareModeLoading,
     setShareMode,
+    holdsPrivateContent,
   } = useThreadSharing(open ? threadId : null);
   const [copied, setCopied] = useState(false);
 
@@ -71,10 +73,29 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
                 Chat teilen
               </DialogPrimitive.Title>
             </div>
-            <DialogPrimitive.Close className="rounded-md p-1 text-grey-400 hover:text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 bg-transparent border-none cursor-pointer">
+            <DialogPrimitive.Close
+              aria-label="Schließen"
+              className="rounded-md p-1 text-grey-400 hover:text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 bg-transparent border-none cursor-pointer"
+            >
               <X className="h-4 w-4" />
             </DialogPrimitive.Close>
           </div>
+
+          {/* Always mounted: the note arrives after the dialog opened, and a
+              live region announces only what is added to it. */}
+          <DialogPrimitive.Description asChild>
+            <div aria-live="polite">
+              {holdsPrivateContent && (
+                <p className="mb-4 flex gap-2 rounded-lg border border-amber-500/50 bg-amber-500/[0.08] p-3 text-xs text-foreground">
+                  <TriangleAlert
+                    className="h-4 w-4 shrink-0 text-amber-700 dark:text-amber-300"
+                    aria-hidden="true"
+                  />
+                  {PRIVATE_CONTENT_SHARE_NOTICE}
+                </p>
+              )}
+            </div>
+          </DialogPrimitive.Description>
 
           {/* Per Link teilen — read-only archive view, login required */}
           <div className="mb-4 rounded-lg border border-grey-200 dark:border-grey-700 p-3">

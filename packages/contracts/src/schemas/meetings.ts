@@ -118,7 +118,10 @@ export const createMeetingBodySchema = z.object({
   source: meetingSourceSchema,
   startedAt: z.iso.datetime({ offset: true }),
   durationSeconds: z.number().min(0).nullable(),
-  /** „Alle Anwesenden wissen von der Aufnahme und sind einverstanden.“ */
+  /**
+   * „Alle Anwesenden wissen von der Aufnahme und der Auswertung durch KI, auch im Chat und in
+   * verbundenen Programmen, und sind einverstanden.“
+   */
   consent: z.literal(true),
 });
 export type CreateMeetingBody = z.infer<typeof createMeetingBodySchema>;

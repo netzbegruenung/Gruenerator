@@ -193,6 +193,26 @@
  * Maps existing CSS variables to Tailwind's theme system.
  * Usage: bg-primary-500, text-grey-800, p-md, shadow-lg, etc.
  */
+/* The calendars of „Termine“, named after `CALENDAR_COLORS`. One value for both themes: each
+   carries white text (4.5:1 or more) and stands out on the light and the dark page (3:1 or
+   more). In the list of calendars the name stands beside the colour; an entry
+   carries the icon of its kind, and the name of its project or subscribed calendar. */
+:root {
+  --calendar-red: #c13b32;
+  --calendar-orange: #b85a14;
+  --calendar-yellow: #94671c; /* ochre: tasks */
+  --calendar-green: #3d7a62; /* recordings */
+  --calendar-teal: #0f7c86;
+  --calendar-blue: #3b70b0; /* Google */
+  --calendar-indigo: #5a5ec9;
+  --calendar-purple: #7a64ae; /* polls */
+  --calendar-pink: #b83c86;
+  --calendar-rose: #ac5269; /* Outlook */
+  --calendar-brown: #8a6355; /* appointments */
+  --calendar-olive: #60762a;
+  --calendar-grey: #636d7c;
+}
+
 @theme {
   /* Primary Color System */
   --color-primary-50: var(--primary-50);
@@ -404,6 +424,10 @@
   /* Popover */
   --color-popover: var(--color-popover-val);
   --color-popover-foreground: var(--color-popover-foreground-val);
+
+  /* Today and highlights in the calendar (shadcn's chart steps) */
+  --color-chart-1: var(--primary-300);
+  --color-chart-3: var(--primary-400);
 
   /* Accent & Actions */
   --color-accent-hover: var(--color-accent-hover-val);
