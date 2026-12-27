@@ -6,7 +6,7 @@
  *
  * A port of the VALUES (not code) of the editor's `edlToOverlays.ts` and
  * `textBausteine.ts` in the private editor repo: text-block boxes and colours,
- * the face-avoiding placement of Plan 3 (title below a face in the top 30 %,
+ * the face-avoiding placement of Plan 3 (title clear of every face,
  * image on the face-free side, title above a running lower third), the logo
  * corner geometry and the music volumes.
  *
@@ -50,8 +50,8 @@ const MUSIC_VOLUME = { leise: 0.12, mittel: 0.25 } as const;
 /** Gap between the canvas edge and stickers or pictures beside a face, as a share of the short side. */
 const ASIDE_MARGIN = 0.05;
 const ABSPANN_SECONDS = 2.5;
-/** A face starting at or above this share of the height pushes titles down. */
-const TITLE_FACE_LIMIT = 0.3;
+/** The detector's box ends at the brows: this share of its height on top is forehead and hair. */
+const FOREHEAD = 0.25;
 /** A title moved down keeps this gap above the captions. */
 const TITLE_GAP = 0.02;
 const PIP_MAX_SHARE = 0.48;
@@ -223,19 +223,35 @@ async function renderImageBox(file: string, box: Box, fit: 'cover' | 'contain'):
     .toBuffer();
 }
 
-/** Where the title box goes: below a face in the top 30 %, above a running lower third. */
+/**
+ * Where the title box goes. It stays in its own place while that covers no
+ * face; otherwise it goes just above the captions (or a running lower third), or
+ * up to the opening title's place, whichever covers the least.
+ *
+ * The video editor has the same rule for the preview (`src/ki/edlToOverlays.ts`): change both.
+ */
 export function titleBox(
   block: 'hook' | 'statement',
   canvas: { width: number; height: number },
-  face: FaceBox | null,
+  faces: readonly FaceBox[],
   lowerThirdRunning: boolean
 ): Box {
   const box = boxFor(block, canvas);
-  if (face && face.y <= TITLE_FACE_LIMIT) {
-    const limit = lowerThirdRunning ? VIDEO_AI_LAYOUT.name.top : VIDEO_AI_LAYOUT.captions.top;
-    box.top = Math.round(canvas.height * (limit - TITLE_GAP) - box.height);
-  }
-  return box;
+  const covered = (top: number) =>
+    faces.reduce((sum, face) => {
+      const from = Math.max(top, (face.y - face.h * FOREHEAD) * canvas.height);
+      const to = Math.min(top + box.height, (face.y + face.h) * canvas.height);
+      return sum + Math.max(0, to - from);
+    }, 0);
+  if (covered(box.top) === 0) return box;
+  const floor = lowerThirdRunning ? VIDEO_AI_LAYOUT.name.top : VIDEO_AI_LAYOUT.captions.top;
+  const places = [
+    Math.round(canvas.height * (floor - TITLE_GAP) - box.height),
+    boxFor('hook', canvas).top,
+    box.top,
+  ];
+  const top = places.reduce((best, place) => (covered(place) < covered(best) ? place : best));
+  return { ...box, top };
 }
 
 /** Box of a Mediathek image by layout, stepping aside from a face (picture-in-picture, sticker). */
@@ -297,7 +313,7 @@ export async function renderCoverTitle(
   face: FaceBox | null,
   fontsAvailable: boolean
 ): Promise<{ png: Buffer; left: number; top: number }> {
-  const box = titleBox('hook', canvas, face, false);
+  const box = titleBox('hook', canvas, face ? [face] : [], false);
   const png = await renderTextBlock('hook', text, box, fontFor(fontsAvailable));
   return { png, left: box.left, top: box.top };
 }
@@ -321,6 +337,14 @@ export async function buildOverlayImages(
     timeline.pieces.find((p) => p.unitId === unitId)?.outStart ?? 0;
   const faceAt = (t: number): FaceBox | null =>
     timeline.pieces.find((p) => p.outStart <= t && t < p.outEnd)?.faceBox ?? null;
+  /** Whole frames, as the editor counts them, so both look at the same pieces. */
+  const facesDuring = ({ from, to }: { from: number; to: number }): FaceBox[] => {
+    const frame = (t: number) => Math.round(t / FRAME);
+    const end = frame(from) + frame(to - from);
+    return timeline.pieces.flatMap((p) =>
+      p.faceBox && frame(p.outStart) < end && frame(p.outEnd) > frame(from) ? [p.faceBox] : []
+    );
+  };
   const span = (atUnit: string, seconds: number) => {
     const from = Math.min(unitStart(atUnit), Math.max(0, total - FRAME));
     return { from, to: from + Math.max(FRAME, Math.min(seconds, total - from)) };
@@ -349,7 +373,7 @@ export async function buildOverlayImages(
       await text(
         o.preset,
         o.text,
-        titleBox(o.preset, output, faceAt(t.from), lowerThird),
+        titleBox(o.preset, output, facesDuring(t), lowerThird),
         t.from,
         t.to
       );

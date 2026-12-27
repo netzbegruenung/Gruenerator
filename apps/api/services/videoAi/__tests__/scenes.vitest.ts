@@ -70,6 +70,84 @@ describe('ensureScenes', () => {
   });
 });
 
+describe('a whole clip put in', () => {
+  const clip = (clipId: string, from: string) => {
+    const unit = units.get(from);
+    if (!unit) throw new Error(from);
+    return { ...unit, id: `${clipId}.s1`, clipId };
+  };
+  const more = new Map(units);
+  for (const id of ['c2', 'c3']) more.set(`${id}.s1`, clip(id, 'c1.s5'));
+  more.set('c2.s2', { ...clip('c2', 'c1.s6'), id: 'c2.s2' });
+  const put = (edl: VideoAiEdl, ...unitIds: string[]) => {
+    const r = applyOps(
+      edl,
+      unitIds.map((unitId) => ({ kind: 'restore_unit', unitId, ownScene: true })),
+      { ...ctx, units: more }
+    );
+    if (!r.ok) throw new Error(r.error);
+    return r.edl;
+  };
+
+  it('gets a scene of its own, with the sentences that stay out in it', () => {
+    const edl = put(PLAN, 'c2.s1');
+    expect(edl.scenes.map((s) => s.name)).toEqual(['Schulweg', 'Forderung', 'Neue Szene']);
+    expect(edl.scenes[2]).toMatchObject({ id: 's3', unitIds: ['c2.s1', 'c2.s2'] });
+    expect(cut(edl).at(-1)).toBe('c2.s1');
+    const listed = edl.scenes.flatMap((s) => s.unitIds);
+    expect(new Set(listed).size).toBe(listed.length);
+
+    const both = put(edl, 'c3.s1');
+    expect(both.scenes.map((s) => s.name).at(-1)).toBe('Neue Szene 2');
+  });
+
+  it('goes in front when it was said first, but never before the hook', () => {
+    const said = new Map(
+      ['c1.s1', 'c2.s1', 'c2.s2'].map((id) => [
+        id,
+        { ...clip(id.slice(0, 2), 'c1.s5'), id, clipId: id.slice(0, 2) },
+      ])
+    );
+    const names = (hook: string | null) => {
+      const r = applyOps(
+        {
+          ...PLAN,
+          hook,
+          segments: ['c2.s1', 'c2.s2'].map(segment),
+          scenes: [{ id: 's1', name: 'Gruß', unitIds: ['c2.s1', 'c2.s2'] }],
+          overlays: [],
+        },
+        [{ kind: 'restore_unit', unitId: 'c1.s1', ownScene: true }],
+        { ...ctx, units: said }
+      );
+      if (!r.ok) throw new Error(r.error);
+      return r.edl.scenes.map((s) => s.name);
+    };
+    expect(names(null)).toEqual(['Neue Szene', 'Gruß']);
+    expect(names('c2.s1')).toEqual(['Gruß', 'Neue Szene']);
+  });
+
+  it('goes back to its scene when the cut had left it out with a reason', () => {
+    const r = applyOps(PLAN, [{ kind: 'restore_unit', unitId: 'c2.s1', ownScene: true }], {
+      ...ctx,
+      units: more,
+      omitted: { 'c2.s1': 'kürzerer Anlauf' },
+    });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.edl.scenes?.map((s) => s.name)).toEqual(['Schulweg', 'Forderung']);
+  });
+
+  it('comes back into the scene it already had', () => {
+    const edl = put(PLAN, 'c2.s1', 'c2.s2');
+    const out = applyOps(edl, [{ kind: 'set_scene_enabled', sceneId: 's3', enabled: false }], {
+      ...ctx,
+      units: more,
+    });
+    if (!out.ok) throw new Error(out.error);
+    expect(put(out.edl, 'c2.s1', 'c2.s2').scenes).toHaveLength(edl.scenes.length);
+  });
+});
+
 describe('moves by hand', () => {
   it('moves a sentence past the next one that is in, only inside its scene', () => {
     expect(cut(run([{ kind: 'move_unit', unitId: 'c1.s7', direction: 'earlier' }]).edl)).toEqual([

@@ -94,7 +94,12 @@ async function transcribe(
   }
   const result = await listenWithGreenpt(audio, 'clip.mp3', { keyterms });
   recordOperation({ unit: 'transcriptions', provider: 'greenpt', model: GREENPT_STT_MODEL });
-  return result.words.map(({ word, start, end }) => ({ word, start, end }));
+  return result.words.map(({ word, start, end, confidence }) => ({
+    word,
+    start,
+    end,
+    ...(confidence !== null && { confidence }),
+  }));
 }
 
 export async function analyzeOneClip(
@@ -111,7 +116,15 @@ export async function analyzeOneClip(
   }
   const tmp = path.join(os.tmpdir(), `video-ai-${randomUUID()}.mp4`);
   try {
-    await transcodeProxy(source, tmp);
+    try {
+      await transcodeProxy(source, tmp);
+    } catch (error) {
+      // The header was fine and the pictures are not; trying again changes nothing.
+      const { message } = error as Error;
+      if (!message.includes('Invalid data found')) throw error;
+      log.warn(`Clip ${input.id} is unreadable: ${message}`);
+      throw new UnreadableClipError(input.title);
+    }
     const meta = await probeVideoMetadata(tmp);
     const probed = Number(meta.duration);
     const duration = Number.isFinite(probed) && probed > 0 ? probed : 0;
