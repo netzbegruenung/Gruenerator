@@ -8,14 +8,19 @@ vi.mock('../preview/SitePreviewFrame', () => ({
     title,
     pageId,
     onPageLink,
+    onFrameDocument,
   }: {
     snapshot: { site_title: string };
     title: string;
     pageId?: string | null;
     onPageLink?: (pageId: string) => void;
+    onFrameDocument?: (doc: Document | null) => void;
   }) => (
     <div data-testid="frame" data-title={title} data-page={pageId ?? ''}>
       {snapshot.site_title}
+      <span data-field="contact_phone" ref={(el) => onFrameDocument?.(el?.ownerDocument ?? null)}>
+        030
+      </span>
       <button type="button" onClick={() => onPageLink?.('pg2')}>
         Link zur Unterseite
       </button>
@@ -88,6 +93,18 @@ describe('PreviewPane', () => {
     expect(useEditorStore.getState().pageId).toBe('pg2');
     expect(screen.getByTestId('frame')).toHaveAttribute('data-page', 'pg2');
     useEditorStore.setState({ pageId: null });
+  });
+
+  it('opens the settings for a field of a form, which the page cannot edit itself', async () => {
+    useEditorStore.setState({ focusedField: null, sidebarTab: null });
+    const { user } = renderWithDraft(<PreviewPane site={published()} device="desktop" />, {
+      format: { kind: 'card', design: 'karte' },
+    });
+    await user.click(screen.getByText('030'));
+    expect(useEditorStore.getState()).toMatchObject({
+      sidebarTab: 'einstellungen',
+      focusedField: { panel: 'settings', path: 'contact_phone' },
+    });
   });
 
   it('narrows the canvas to the chosen device', () => {

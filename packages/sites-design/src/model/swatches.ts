@@ -1,6 +1,7 @@
 import {
   type SiteGroundBlock,
   type SiteBlockBackground,
+  type SiteFormat,
   type SiteVariant,
   type SupportedLocale,
 } from '@gruenerator/contracts';
@@ -121,4 +122,53 @@ export function variantPreview(
 /** The colour a chosen block background paints in this country, for the editor's swatch. */
 export function backgroundSwatch(background: SiteBlockBackground, locale: SupportedLocale): string {
   return PALETTES[locale][backgroundGround(background, locale)];
+}
+
+const WEBSITE_VARIANT_LABELS: Record<SiteVariant, string> = {
+  dunkel: 'Dunkel',
+  hell: 'Hell',
+  leuchtend: 'Leuchtend',
+};
+
+/** The grounds of the link pages that offer colours; mirrors `[data-format-tone]` in tokens.css. */
+const SAND = { colour: '#f5f1e9', heading: '#1a332a', action: '#316049' };
+const TANNE = { colour: '#1a332a', heading: '#ffffff', action: '#b1e0c9' };
+const EUKALYPTUS = { colour: '#445f54', heading: '#ffffff', action: '#1a332a' };
+const GRUEN = { colour: '#316049', heading: '#ffffff', action: '#f5f1e9' };
+
+type Swatch = typeof SAND;
+
+const LINK_COLOURS: Record<'klar' | 'plakat', Record<SiteVariant, Swatch & { label: string }>> = {
+  klar: {
+    hell: { label: 'Sand', ...SAND },
+    leuchtend: { label: 'Eukalyptus', ...EUKALYPTUS },
+    dunkel: { label: 'Tanne', ...TANNE },
+  },
+  plakat: {
+    hell: { label: 'Sand', ...SAND },
+    leuchtend: { label: 'Grün', ...GRUEN },
+    dunkel: { label: 'Nacht', ...TANNE },
+  },
+};
+
+const linkColours = (format: SiteFormat) =>
+  format.kind === 'links' && format.design !== 'kacheln' ? LINK_COLOURS[format.design] : null;
+
+/** What the colour choice calls each variant; null where a form has no colour choice. */
+export function formatVariantLabels(format: SiteFormat | null): Record<SiteVariant, string> | null {
+  if (!format) return WEBSITE_VARIANT_LABELS;
+  const colours = linkColours(format);
+  return colours
+    ? {
+        hell: colours.hell.label,
+        leuchtend: colours.leuchtend.label,
+        dunkel: colours.dunkel.label,
+      }
+    : null;
+}
+
+/** Ground, heading and button colour of a variant of a form; null where it has no colours. */
+export function formatVariantSwatch(format: SiteFormat, variant: SiteVariant): Swatch | null {
+  const look = linkColours(format)?.[variant];
+  return look ? { colour: look.colour, heading: look.heading, action: look.action } : null;
 }

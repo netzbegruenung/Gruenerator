@@ -3,6 +3,7 @@ import { Popover, PopoverAnchor, PopoverContent, cn } from '@gruenerator/ui';
 import { useRef, useState, type ReactNode } from 'react';
 import { FiList } from 'react-icons/fi';
 
+import { useDraftFormat } from '../../draft/useDraftFormat';
 import { useEditorPrefs } from '../../stores/editorPrefsStore';
 import { useEditorStore } from '../../stores/editorStore';
 
@@ -66,13 +67,14 @@ export function PageDock({ doc }: { doc: Document | null }) {
   const scrolledAway = useScrollCollapse(doc, () => setMenu(null));
   const collapsed = scrolledAway && !hold && !open;
   const layers = useEditorPrefs((s) => s.layers);
+  const isForm = useDraftFormat() !== null;
   const isMobile = useIsCanvasMobile();
   const barRef = useRef<HTMLDivElement>(null);
   // The bar's own button closes the menu itself.
   const stayOpen = (target: EventTarget | null) =>
     keepOpenFor(target) || (target instanceof Node && barRef.current?.contains(target) === true);
 
-  if (!layers || isMobile) return null;
+  if (!layers || isMobile || isForm) return null;
 
   return (
     <Popover open={open} onOpenChange={(next) => !next && setMenu(null)}>

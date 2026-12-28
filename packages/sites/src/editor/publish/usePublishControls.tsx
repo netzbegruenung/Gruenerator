@@ -172,8 +172,11 @@ export function usePublishControls({
 
   const pickIssue = (path: string) => {
     pickedIssue.current = true;
-    const panel = parseFieldPath(path)?.kind === 'page' ? 'page' : blockIdForPath(path, draft);
-    focusPath(panel ?? 'legal', path);
+    const kind = parseFieldPath(path)?.kind;
+    const panel = kind === 'page' ? 'page' : blockIdForPath(path, draft);
+    // A form has its own fields and those of the site in the settings, not on the page.
+    const inSettings = draft.format && (kind === 'site' || path.startsWith('sections.format'));
+    focusPath(inSettings ? 'settings' : (panel ?? 'legal'), path);
     setIssuesOpen(false);
   };
 

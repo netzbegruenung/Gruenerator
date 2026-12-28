@@ -1,8 +1,9 @@
-import { SITE_BLOCKS_MAX, SITE_BLOCK_TYPES } from '@gruenerator/contracts';
+import { formatBlockTypes, SITE_BLOCKS_MAX, SITE_BLOCK_TYPES } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { type ComponentProps, type ReactNode, useEffect, useId } from 'react';
 
 import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../draft/useDraftFormat';
 import { useChatbots } from '../../hooks/useChatbots';
 import { useSiteLocale } from '../../hooks/useSite';
 import { useEditorStore } from '../../stores/editorStore';
@@ -84,6 +85,8 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
   const targetId = useEditorStore((s) => s.insertTarget?.afterBlockId ?? null);
   const full = blocks.length >= SITE_BLOCKS_MAX;
   const chatbotsOpen = useChatbots().available;
+  // A form draws only some types; null is a website, which draws all.
+  const drawn = formatBlockTypes(useDraftFormat());
   // A place picked with „+“ wins; else after the selected block; else at the end.
   const targetIndex = blocks.findIndex((b) => b.id === targetId);
   const selectedIndex = blocks.findIndex((b) => b.id === selectedBlockId);
@@ -115,6 +118,7 @@ export function BlocksPanel({ selectedBlockId, onAdded }: BlocksPanelProps) {
         {SITE_BLOCK_TYPES.filter((spec) => !spec.pinned)
           // „Chat“ only where Chatbots are open to the person; elsewhere it would never show.
           .filter((spec) => spec.type !== 'chat' || chatbotsOpen)
+          .filter((spec) => drawn === null || drawn.includes(spec.type))
           .map((spec) => {
             const ui = SITE_BLOCK_UI[spec.type];
             const existing = blocks.filter((b) => b.type === spec.type);
