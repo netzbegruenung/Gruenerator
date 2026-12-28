@@ -413,6 +413,24 @@ export async function checkSitePublish(
       })),
     };
   }
+  const { format } = built.snapshot.sections;
+  // Asked whatever design and `live` say: a stored snapshot never names a source the person
+  // may not use. No role and no such site read the same.
+  if (
+    format?.kind === 'links' &&
+    format.postsFrom &&
+    typeof (await requireSiteRole(format.postsFrom, owner.userId, 'editor')) === 'string'
+  ) {
+    return {
+      ok: false as const,
+      issues: [
+        {
+          path: 'sections.format.postsFrom',
+          message: 'Du kannst die Artikel dieser Website nicht verwenden.',
+        },
+      ] satisfies SitePublishIssue[],
+    };
+  }
   return { ok: true as const, snapshot: built.snapshot, columns: parsedColumns.data };
 }
 
