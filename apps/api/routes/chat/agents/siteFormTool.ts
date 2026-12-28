@@ -236,6 +236,7 @@ REGELN:
           ...(args.kurztext ? { intro: args.kurztext } : {}),
           ...(args.anschrift ? { address: args.anschrift } : {}),
           ...(args.live !== undefined ? { live: args.live } : {}),
+          ...(checked.source ? { postsFrom: checked.source.id } : {}),
           ...content,
         };
         const suggested = await suggestFormFields({
@@ -260,7 +261,10 @@ REGELN:
 
         const proposal = siteFormProposalSchema.parse({
           kind: args.form,
-          designs: fittingDesigns(args.form, page, args.design),
+          // „Kacheln“ draws no articles, so it is no answer to a page that is about them.
+          designs: fittingDesigns(args.form, page, args.design).filter(
+            (design) => design !== 'kacheln' || !args.artikel_aus
+          ),
           page,
           suggestions,
         });

@@ -78,6 +78,7 @@ beforeEach(() => {
   renders = true;
   suggest.mockResolvedValue([]);
   site.precheck.mockResolvedValue(null);
+  site.list.mockResolvedValue([]);
   site.create.mockResolvedValue({ ok: true, site: { subdomain: 'anna', site_title: 'Anna' } });
 });
 
@@ -149,6 +150,20 @@ describe('site_form_anlegen without a chosen design', () => {
     await run({ form: 'links', artikel_aus: undefined, links: [] });
     expect(card()['siteForm'].designs).toEqual(['klar', 'plakat', 'kacheln']);
     expect(action()['payload']).not.toHaveProperty('postsFrom');
+  });
+
+  it('previews the articles and leaves out the design that shows none', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    site.list.mockResolvedValue([
+      { id, subdomain: 'blog', site_title: 'Blog', role: 'admin', group: null, has_posts: true },
+    ] as never);
+
+    await run({ form: 'links', artikel_aus: 'blog' });
+
+    expect(card()['siteForm']).toMatchObject({
+      designs: ['klar', 'plakat'],
+      page: { postsFrom: id },
+    });
   });
 });
 

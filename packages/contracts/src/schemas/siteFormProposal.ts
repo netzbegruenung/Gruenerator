@@ -74,6 +74,8 @@ export const siteFormProposalPageSchema = z.object({
     .max(6)
     .optional(),
   live: z.boolean().optional(),
+  /** The site whose articles the page shows; for the preview, creating resolves it again. */
+  postsFrom: z.guid().optional(),
 });
 export type SiteFormProposalPage = z.infer<typeof siteFormProposalPageSchema>;
 
