@@ -16,7 +16,6 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { type EntityReactionRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import {
   BoardCommentError,
   createBoardComment,
@@ -24,6 +23,7 @@ import {
   extractPlainText,
 } from '../../services/boards/boardComments.js';
 import { bumpCardComments } from '../../services/boards/boardLiveSignalService.js';
+import { checkCommentAccess } from '../../services/boards/commentAccess.js';
 import {
   addReaction as addEntityReaction,
   getReactionRows,
@@ -73,7 +73,7 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       const userId = getAuthedUser(args.req).id;
       const { boardId, cardId } = args.params;
 
-      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      const { hasAccess } = await checkCommentAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
       const comments = await db.query<TopLevelCommentRow>(
@@ -159,7 +159,7 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
         return { status: 400 as const, body: { error: 'Kommentar darf nicht leer sein' } };
       }
 
-      const { hasAccess, boardTitle } = await checkBoardAccess(boardId, userId);
+      const { hasAccess, boardTitle, kind, createdBy } = await checkCommentAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
       let created;
@@ -170,7 +170,8 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
           userId,
           blocks,
           parentId: parentId ?? null,
-          boardTitle: boardTitle ?? 'Board',
+          boardTitle: boardTitle ?? (kind === 'canvas' ? 'Design' : 'Board'),
+          ...(kind === 'canvas' && createdBy && { canvas: { ownerId: createdBy } }),
           requestLocale: extractLocaleFromRequest(args.req),
         });
       } catch (err) {
@@ -291,7 +292,7 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       const { boardId, commentId } = args.params;
       const { emoji } = args.body;
 
-      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      const { hasAccess } = await checkCommentAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
       // The comment must exist on THIS board, or the user could react to a
@@ -318,7 +319,7 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       const userId = getAuthedUser(args.req).id;
       const { boardId, commentId, emoji } = args.params;
 
-      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      const { hasAccess } = await checkCommentAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
       await removeEntityReaction(userId, 'board_comment', commentId, decodeURIComponent(emoji));
@@ -338,7 +339,7 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       const userId = getAuthedUser(args.req).id;
       const { boardId, cardId } = args.params;
 
-      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      const { hasAccess } = await checkCommentAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
       const rows = await db.query<{ count: number }>(
@@ -361,7 +362,7 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       const userId = getAuthedUser(args.req).id;
       const { boardId } = args.params;
 
-      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      const { hasAccess } = await checkCommentAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
       const rows = await db.query<{ card_id: string; count: number }>(

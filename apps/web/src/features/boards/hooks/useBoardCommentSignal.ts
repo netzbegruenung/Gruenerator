@@ -21,11 +21,11 @@ import type * as Y from 'yjs';
  * live too. If a bump is ever missed, the data is already in Postgres and a
  * panel reopen / window refocus refetches it anyway.
  */
-export function useBoardCommentSignal(ydoc: Y.Doc, boardId: string | undefined): void {
+export function useBoardCommentSignal(ydoc: Y.Doc | null, boardId: string | undefined): void {
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    if (!boardId) return;
+    if (!ydoc || !boardId) return;
     const signals = ydoc.getMap<number>('commentSignals');
     const handler = (event: Y.YMapEvent<number>) => {
       void queryClient.invalidateQueries({ queryKey: ['board-comment-counts', boardId] });
