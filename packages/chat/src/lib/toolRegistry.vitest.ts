@@ -1275,3 +1275,37 @@ describe('bundestag / parlament_lesen cards', () => {
     });
   });
 });
+
+describe('sites_lesen note', () => {
+  const note = (result: Record<string, unknown>) =>
+    resolveToolEntry('sites_lesen').parse({}, result);
+
+  it('names the form of the page that was read', () => {
+    const format = { kind: 'links', design: 'klar' };
+    expect(note({ subdomain: 'anna-links', page: { format } })).toEqual({
+      kind: 'text-note',
+      text: 'Linkseite „anna-links" gelesen',
+    });
+    expect(note({ subdomain: 'anna', page: {} })).toEqual({
+      kind: 'text-note',
+      text: 'Website „anna" gelesen',
+    });
+  });
+});
+
+describe('site_form_anlegen note', () => {
+  const note = (result: Record<string, unknown>) =>
+    resolveToolEntry('site_form_anlegen').parse({}, result);
+
+  it('names the form, the title and the editor link, or the refusal', () => {
+    const result = { form: 'card', design: 'karte', titel: 'Anna', editor_link: '/sites/anna' };
+    expect(note(result)).toEqual({
+      kind: 'text-note',
+      text: 'Visitenkarte „Anna" angelegt: /sites/anna',
+    });
+    expect(note({ error: 'Adresse vergeben' })).toEqual({
+      kind: 'text-note',
+      text: 'Adresse vergeben',
+    });
+  });
+});

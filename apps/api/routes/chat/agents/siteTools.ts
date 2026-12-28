@@ -1,6 +1,7 @@
 /**
  * Sites im Chat: `sites_lesen` (eigene Websites, eine Website als Gliederung),
- * `site_anlegen` (neue Website aus einer Beschreibung), `site_bearbeiten`
+ * `site_anlegen` (neue Website aus einer Beschreibung), `site_form_anlegen`
+ * (Linktree oder Visitenkarte aus den genannten Angaben), `site_bearbeiten`
  * (Operationen auf den Entwurf) und `site_veroeffentlichen`.
  *
  * Ein Weg für jede Änderung: die Operationen gehen über Hocuspocus in das
@@ -22,15 +23,22 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  formatBlockTypes,
+  LINK_PAGE_NAME,
+  siteFormLabel,
   siteHeroLayoutSchema,
   siteOpInputSchema,
   SITE_OPS_MAX,
+  type SiteFormat,
+  type SiteListItem,
+  type SiteOpIssue,
   type SitePublishIssue,
 } from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { type ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
+import { createFormatSite } from '../../../services/sites/createFormatSite.js';
 import {
   createGeneratedSite,
   rebuildSiteFromDescription,
@@ -39,6 +47,7 @@ import {
   applySiteDraftOps,
   findSite,
   readSiteOutline,
+  siteName,
   type ApplyOpsResult,
   type SiteOutline,
 } from '../../../services/sites/siteDraftOps.js';
@@ -58,6 +67,9 @@ import {
 } from './personalDataTools.js';
 
 const log = createLogger('siteTools');
+
+const NO_WEBSITE =
+  'Die Person hat noch keine Website. site_anlegen baut eine, site_form_anlegen einen Linktree oder eine digitale Visitenkarte.';
 
 export const editorPath = (subdomain: string) => `/sites/${encodeURIComponent(subdomain)}`;
 
@@ -84,12 +96,10 @@ export async function targetSite(
   const sites = await listSitesFor(userId);
   if (sites.length === 1) return { site: sites[0]! };
   if (sites.length === 0) {
-    return { error: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
+    return { error: NO_WEBSITE };
   }
   return {
-    error: `Welche Website? Die Person hat mehrere: ${sites
-      .map((site) => `${site.site_title} (${site.subdomain})`)
-      .join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
+    error: `Welche Seite? Die Person hat mehrere: ${sites.map(siteName).join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
   };
 }
 
@@ -142,7 +152,7 @@ function editError(result: Exclude<ApplyOpsResult, { ok: true }>) {
       return {
         error: 'changed',
         stale: result.stale,
-        note: 'Diese Blöcke wurden seit dem Lesen geändert. Nichts ist gespeichert. Lies die Website neu und wiederhole die Änderung mit den neuen revs.',
+        note: 'Diese Blöcke wurden seit dem Lesen geändert. Nichts ist gespeichert. Lies die Seite neu und wiederhole die Änderung mit den neuen revs.',
       };
     case 'invalid':
       return {
@@ -151,7 +161,7 @@ function editError(result: Exclude<ApplyOpsResult, { ok: true }>) {
         note: 'Nichts ist gespeichert. Korrigiere die genannten Operationen und versuche es erneut.',
       };
     case 'forbidden':
-      return { error: 'Die Person darf diese Website nur ansehen, nicht ändern.' };
+      return { error: 'Die Person darf diese Seite nur ansehen, nicht ändern.' };
     case 'not_found':
       return { error: 'Diese Website gibt es nicht oder die Person hat keinen Zugriff.' };
     case 'unavailable':
@@ -178,7 +188,7 @@ function describeOutline(outline: SiteOutline) {
 export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, Rolle, Status). Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
+    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, form: website|links|card, design, Rolle, Status, öffentliche Adresse). Zu den Sites gehören auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card); "page.format" sagt, was eine Seite ist, "artikel_quelle", woher ein Linktree seine Artikel zeigt. Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
 NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest; layout, claim = Spruch auf dem Foto, claim_highlight = das Wort darin in Akzentfarbe), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
@@ -188,14 +198,17 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
       if (!args.site && !state.siteScope) {
         const sites = await listSitesFor(userId);
         if (sites.length === 0) {
-          return { sites: [], note: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
+          return { sites: [], note: NO_WEBSITE };
         }
         return {
           sites: sites.map((site) => ({
             titel: site.site_title,
             adresse: site.subdomain,
+            form: site.preview?.format?.kind ?? 'website',
+            ...(site.preview?.format ? { design: site.preview.format.design } : {}),
             rolle: site.role,
             status: site.is_published ? 'veröffentlicht' : 'Entwurf',
+            ...(site.is_published ? { oeffentlich: publicSiteUrl(site.subdomain) } : {}),
             ...(site.group ? { projekt: site.group.name } : {}),
             editor_link: editorPath(site.subdomain),
           })),
@@ -214,8 +227,8 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
       }
       groundNote(
         sourceRegistry,
-        `Website „${read.outline.page.site_title}“`,
-        `Entwurf der Website ${read.outline.subdomain} mit ${read.outline.pages.length} Seite(n) gelesen.`
+        `${siteFormLabel(read.outline.page.format)} „${read.outline.page.site_title}“`,
+        `Entwurf der ${siteFormLabel(read.outline.page.format)} ${read.outline.subdomain} mit ${read.outline.pages.length} Seite(n) gelesen.`
       );
       return describeOutline(read.outline);
     },
@@ -225,7 +238,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
 export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung: die Standardseite (eine einzelne Seite, ohne Unterseiten; die ergänzt site_bearbeiten) mit Profil, Über mich, Banner, Themen, Mitmachen und Kontakt, Texte und Stockbilder passend zur Beschreibung. Die Website ist danach ein privater Entwurf; die Person öffnet ihn über den Link im Editor. Veröffentlicht ist noch nichts.
+    description: `Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung: die Standardseite (eine einzelne Seite, ohne Unterseiten; die ergänzt site_bearbeiten) mit Profil, Über mich, Banner, Themen, Mitmachen und Kontakt, Texte und Stockbilder passend zur Beschreibung. Die Website ist danach ein privater Entwurf; die Person öffnet ihn über den Link im Editor. Veröffentlicht ist noch nichts. Einen Linktree oder eine digitale Visitenkarte legt dieses Werkzeug nicht an, das macht site_form_anlegen.
 
 REGELN:
 - "beschreibung" mit allem, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton). Fehlt Wer und Wofür ganz, frag in EINER kurzen Frage danach.
@@ -275,6 +288,170 @@ REGELN:
       } catch (err) {
         log.warn(`[site-create] failed: ${err instanceof Error ? err.message : String(err)}`);
         return { error: 'Die Website konnte gerade nicht angelegt werden. Nichts ist angelegt.' };
+      }
+    },
+  });
+}
+
+const shortText = z.string().trim().max(200);
+
+/** Sentence about the articles a new link page shows; only asked for when it shows any. */
+function articleSentence(source: SiteListItem | null, sources: readonly SiteListItem[]) {
+  if (source) return `Neue Artikel kommen aus ${siteName(source)}.`;
+  if (sources.length > 1) {
+    return `Mehrere Seiten haben Artikel: ${sources.map(siteName).join(', ')}. Keine ist als Quelle gesetzt; frag, welche, und setz sie mit site_bearbeiten (set_format posts_from).`;
+  }
+  return 'Keine Website mit Artikeln gefunden, deshalb erscheinen noch keine.';
+}
+
+export function makeSiteFormCreateTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Legt einen Linktree (sichtbarer Name „${LINK_PAGE_NAME}“, form links) oder eine digitale Visitenkarte (form card) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten ist der Druckbereich da, nicht dieses Werkzeug. Es läuft kein Modell und nichts wird erfunden: Die Seite enthält genau das, was du übergibst.
+
+REGELN:
+- Nur Angaben, die die Person selbst gemacht hat. Keine Beispiel-Links, keine geratenen Kontaktdaten, keine erfundenen Texte.
+- Fehlen Links oder Kontaktdaten, frag in EINER Frage danach. Sagt die Person, sie trage sie später ein, leg ohne sie an.
+- "name" ist der Name auf der Seite, "adresse" schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen).
+- "anschrift" nur, wenn die Person sie öffentlich auf der Seite haben will.
+- Danach: Editor-Link nennen, was noch leer ist, und dass vor dem Veröffentlichen das Impressum fehlt.`,
+    inputSchema: z.object({
+      form: z.enum(['links', 'card']),
+      design: z
+        .enum(['klar', 'plakat', 'kacheln', 'karte', 'bild'])
+        .optional()
+        .describe('links: klar (Standard), plakat, kacheln; card: karte (Standard), bild, plakat'),
+      adresse: z.string().trim().min(3).max(30),
+      name: z.string().trim().min(1).max(200),
+      funktion: shortText.optional().describe('Amt oder Rolle, steht unter dem Namen'),
+      foto: shortText.optional().describe('„mediathek:<id>“; nur ein eigenes Foto der Person'),
+      telefon: shortText.optional(),
+      email: shortText.optional(),
+      kanaele: z
+        .object({
+          instagram: shortText.optional(),
+          facebook: shortText.optional(),
+          twitter: shortText.optional(),
+          linkedin: shortText.optional(),
+          mastodon: shortText.optional(),
+          youtube: shortText.optional(),
+        })
+        .optional()
+        .describe('Adressen der Kanäle, https://…'),
+      farbe: z.enum(['dunkel', 'hell', 'leuchtend']).optional(),
+      links: z
+        .array(z.object({ text: z.string().trim().min(1), link: z.string().trim().min(1) }))
+        .max(6)
+        .optional()
+        .describe('Die Knöpfe eines Linktrees (klar, plakat), der erste ist der Hauptlink'),
+      themen: z
+        .array(z.object({ titel: z.string().trim().min(1), text: z.string().trim() }))
+        .max(6)
+        .optional()
+        .describe('Themen eines Linktrees (klar, plakat)'),
+      artikel_aus: shortText
+        .optional()
+        .describe('Nur links: Adresse, Id oder Titel der Website, deren Artikel erscheinen'),
+      live: z.boolean().optional().describe('Nur links: false zeigt keine neuen Artikel'),
+      kurztext: shortText.optional().describe('Nur card: ein, zwei Sätze (Plakat höchstens 80)'),
+      anschrift: shortText.optional().describe('Nur card, nur wenn sie öffentlich sein soll'),
+      im_projekt: z
+        .boolean()
+        .optional()
+        .describe('Nur im Projekt-Chat: false legt sie privat statt im Projekt an'),
+    }),
+    execute: async (args) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const forbidden = refuseForbiddenAction(state);
+      if (forbidden) return forbidden;
+      const invalid = (issues: SiteOpIssue[]) => ({
+        error: 'invalid',
+        issues,
+        note: 'Nichts ist angelegt. Korrigiere die genannten Angaben und versuche es erneut.',
+      });
+
+      // A field of the other form would be dropped without a word.
+      const foreign =
+        args.form === 'links'
+          ? (['kurztext', 'anschrift'] as const)
+          : (['artikel_aus', 'live'] as const);
+      const misplaced = foreign.filter((key) => args[key] !== undefined);
+      if (misplaced.length > 0) {
+        const only = args.form === 'links' ? 'die Visitenkarte' : 'den Linktree';
+        return invalid(misplaced.map((path) => ({ path, message: `Gibt es nur für ${only}` })));
+      }
+
+      const format = {
+        kind: args.form,
+        design: args.design ?? (args.form === 'links' ? 'klar' : 'karte'),
+        ...(args.kurztext ? { intro: args.kurztext } : {}),
+        ...(args.anschrift ? { address: args.anschrift } : {}),
+        ...(args.live !== undefined ? { live: args.live } : {}),
+        ...(args.artikel_aus ? { postsFrom: args.artikel_aus } : {}),
+      } as SiteFormat;
+      const socialLinks = Object.fromEntries(
+        Object.entries(args.kanaele ?? {}).filter((entry): entry is [string, string] => !!entry[1])
+      );
+
+      try {
+        const created = await createFormatSite(userId, {
+          subdomain: args.adresse.toLowerCase(),
+          groupId: state.project && args.im_projekt !== false ? state.project.id : null,
+          format,
+          name: args.name,
+          ...(args.funktion ? { tagline: args.funktion } : {}),
+          ...(args.email ? { email: args.email } : {}),
+          ...(args.telefon ? { phone: args.telefon } : {}),
+          ...(Object.keys(socialLinks).length > 0 ? { socialLinks } : {}),
+          ...(args.foto ? { profileImage: args.foto } : {}),
+          ...(args.farbe ? { variant: args.farbe } : {}),
+          content: {
+            links: args.links?.map(({ text, link }) => ({ title: text, link })),
+            themes: args.themen?.map(({ titel, text }) => ({ title: titel, text })),
+          },
+        });
+        if (!created.ok) {
+          return created.code === 'invalid' ? invalid(created.issues) : { error: created.message };
+        }
+
+        const drawn = formatBlockTypes(format) ?? [];
+        const missing = Object.entries({
+          funktion: !args.funktion,
+          foto: !args.foto,
+          telefon: !args.telefon,
+          email: !args.email,
+          kanaele: Object.keys(socialLinks).length === 0,
+          links: drawn.includes('actions') && !args.links?.length,
+          themen: drawn.includes('themes') && !args.themen?.length,
+          kurztext: args.form === 'card' && !args.kurztext,
+          anschrift: args.form === 'card' && !args.anschrift,
+        }).flatMap(([field, empty]) => (empty ? [field] : []));
+
+        const label = siteFormLabel(format);
+        const link = editorPath(created.site.subdomain);
+        const note = [
+          `${label} „${created.site.site_title}“ als privater Entwurf angelegt: ${link}.`,
+          ...(args.form === 'links' && args.live !== false
+            ? [articleSentence(created.source, created.sources)]
+            : []),
+          ...(missing.length > 0 ? [`Noch leer: ${missing.join(', ')}.`] : []),
+          'Vor dem Veröffentlichen fehlt noch das Impressum, das die Person im Editor einträgt.',
+        ].join(' ');
+        groundNote(sourceRegistry, `${label} angelegt`, note);
+        return {
+          ok: true,
+          titel: created.site.site_title,
+          adresse: created.site.subdomain,
+          form: args.form,
+          design: format.design,
+          editor_link: link,
+          leer: missing,
+          note,
+        };
+      } catch (err) {
+        log.warn(`[site-form-create] failed: ${err instanceof Error ? err.message : String(err)}`);
+        return { error: 'Die Seite konnte gerade nicht angelegt werden. Nichts ist angelegt.' };
       }
     },
   });
@@ -332,6 +509,13 @@ Operationen ("op"):
 - add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes, highlights, milestones, faq und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
 - remove_block {block, rev} — lieber hide_block, wenn die Person nur „weg“ sagt
 - reset_page {page, rev} — leert eine Seite bis auf das Profil; danach in derselben Liste neu befüllen (eine ganz neue Startseite aus einer Beschreibung baut einfacher site_neu_aufbauen)
+- move_item {block, item, to} zählt ab 0 (0 = ganz oben)
+
+Linktrees und digitale Visitenkarten (page.format gesetzt) haben nur eine Seite:
+- set_format {rev (von page), design, intro, address, live, posts_from} — design: klar|plakat|kacheln beim Linktree, karte|bild|plakat bei der Visitenkarte; intro (Kurztext, höchstens 160, beim Plakat 80 Zeichen) und address (Anschrift) nur bei Visitenkarten, "" entfernt; live (neue Artikel zeigen) und posts_from (Id, Adresse oder Titel der Website, deren Artikel erscheinen, "" = die eigenen) nur beim Linktree
+- Linktree „klar“ und „plakat“ zeigen nur actions (die Links, höchstens 6; der erste ist der grüne Hauptlink) und themes (höchstens 6). „kacheln“ und Visitenkarten zeigen keine Bausteine: dort zählen set_page (Name, Funktion, Foto, Telefon, Mail, social_links) und set_format
+- Links nur https:// oder mailto:
+- variant beim Linktree: „klar“ hell = Sand, leuchtend = Eukalyptus, dunkel = Tanne; „plakat“ hell = Sand, leuchtend = Grün, dunkel = Nacht
 
 Texte als einfaches Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, <u>unterstrichen</u>, Links als [Text](https://…). Übernimm beim Umschreiben die Links und Hervorhebungen aus sites_lesen, sonst gehen sie verloren. Bilder als "stock:<Stichwort>" (passendes Stockbild), "mediathek:<id>" (Bild aus der Mediathek der Person, Id aus media) oder ein Bildpfad aus sites_lesen; "" entfernt das Bild. Keine fremden Bild-URLs.
 
@@ -349,8 +533,11 @@ Bei "changed" hat jemand die Website inzwischen geändert: neu lesen, dann mit d
       if ('error' in found) return { error: found.error };
       const undoKey = undoKeyOf(state, ctx.threadId);
       const result = await applySiteDraftOps(userId, found.site.id, args.aenderungen, { undoKey });
-      const note = `${args.aenderungen.length} Änderung(en) am Entwurf von ${found.site.subdomain} gespeichert; online erst nach site_veroeffentlichen.`;
-      if (result.ok) groundNote(sourceRegistry, 'Website geändert', note);
+      // All three forms are feminine nouns in German, so one sentence fits each.
+      const form =
+        result.ok && result.outline ? siteFormLabel(result.outline.page.format) : 'Website';
+      const note = `${args.aenderungen.length} Änderung(en) am Entwurf der ${form} ${found.site.subdomain} gespeichert; online erst nach site_veroeffentlichen.`;
+      if (result.ok) groundNote(sourceRegistry, `${form} geändert`, note);
       return editAnswer(result, args.aenderungen, found.site, undoKey, note);
     },
   });
@@ -419,21 +606,26 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       const result = await publishSiteFor(userId, found.site.id, args.veroeffentlichen);
       if (result.ok) {
         const url = publicSiteUrl(result.site.subdomain);
+        const form = siteFormLabel(result.site.sections?.format);
         const note = args.veroeffentlichen
-          ? `Website ${result.site.subdomain} ist veröffentlicht${url ? `: ${url}` : ''}.`
-          : `Website ${result.site.subdomain} ist offline; der Entwurf bleibt.`;
-        groundNote(sourceRegistry, 'Website veröffentlicht', note);
+          ? `${form} ${result.site.subdomain} ist veröffentlicht${url ? `: ${url}` : ''}.`
+          : `${form} ${result.site.subdomain} ist offline; der Entwurf bleibt.`;
+        groundNote(
+          sourceRegistry,
+          `${form} ${args.veroeffentlichen ? 'veröffentlicht' : 'offline genommen'}`,
+          note
+        );
         return { ok: true, ...(url && args.veroeffentlichen ? { oeffentlich: url } : {}), note };
       }
       switch (result.code) {
         case 'not_ready':
           return {
-            error: 'Die Website kann noch nicht veröffentlicht werden. Nichts ist online.',
+            error: 'Die Seite kann noch nicht veröffentlicht werden. Nichts ist online.',
             issues: result.issues,
             note: publishHint(result.issues),
           };
         case 'forbidden':
-          return { error: 'Veröffentlichen dürfen nur Admins dieser Website.' };
+          return { error: 'Veröffentlichen dürfen nur Admins dieser Seite.' };
         case 'not_found':
           return { error: 'Diese Website gibt es nicht oder die Person hat keinen Zugriff.' };
         case 'draft_unreadable':

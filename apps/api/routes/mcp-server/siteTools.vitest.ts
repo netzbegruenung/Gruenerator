@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   blogDelete: vi.fn(),
   chatbotSet: vi.fn(),
   chatbotRemove: vi.fn(),
+  form: vi.fn(),
 }));
 
 const loose = () => z.object({}).passthrough();
@@ -19,6 +20,7 @@ const loose = () => z.object({}).passthrough();
 vi.mock('../chat/agents/siteTools.js', () => ({
   makeSitesReadTool: () => ({ inputSchema: loose(), execute: mocks.read }),
   makeSiteCreateTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+  makeSiteFormCreateTool: () => ({ inputSchema: loose(), execute: mocks.form }),
   makeSiteEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
   makeSiteRebuildTool: () => ({ inputSchema: loose(), execute: mocks.rebuild }),
   makeSitePublishTool: () => ({ inputSchema: loose(), execute: mocks.publish }),
@@ -42,7 +44,10 @@ type Handler = (args: Record<string, unknown>) => Promise<{
   content: Array<{ text: string }>;
   isError?: boolean;
 }>;
-type Registered = { config: { annotations?: Record<string, unknown> }; h: Handler };
+type Registered = {
+  config: { title?: string; annotations?: Record<string, unknown> };
+  h: Handler;
+};
 
 function setup(write: boolean, chatbots = false): Map<string, Registered> {
   const tools = new Map<string, Registered>();
@@ -69,6 +74,7 @@ describe('sites MCP tools', () => {
       'blog_artikel_veroeffentlichen',
       'blog_artikel_loeschen',
       'site_anlegen',
+      'site_form_anlegen',
       'site_bearbeiten',
       'site_veroeffentlichen',
       'site_neu_aufbauen',
@@ -158,6 +164,18 @@ describe('sites MCP tools', () => {
     mocks.read.mockResolvedValue({ sites: [{ editor_link: '/sites/anna' }] });
     const out = await setup(false).get('sites_lesen')!.h({});
     expect(out.content.map((c) => c.text).join('\n')).toMatch(/https?:\/\/[^"\s]+\/sites\/anna/);
+  });
+
+  it('creates a link page with an absolute editor link in the answer', async () => {
+    mocks.form.mockResolvedValue({
+      ok: true,
+      editor_link: '/sites/anna',
+      note: 'Linkseite angelegt: /sites/anna.',
+    });
+    const tool = setup(true).get('site_form_anlegen')!;
+    expect(tool.config.title).toBe('Linkseite oder Visitenkarte anlegen');
+    const out = await tool.h({ form: 'links', adresse: 'anna', name: 'Anna' });
+    expect(out.content[0]!.text).toMatch(/angelegt: https?:\/\/[^\s]+\/sites\/anna\./);
   });
 
   it('keeps the hint and the failing paths in the error text', async () => {

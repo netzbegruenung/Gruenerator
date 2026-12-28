@@ -167,6 +167,7 @@ import {
 import {
   makeSiteCreateTool,
   makeSiteEditTool,
+  makeSiteFormCreateTool,
   makeSitePublishTool,
   makeSiteRebuildTool,
   makeSiteSketchTool,
@@ -1346,6 +1347,10 @@ NUTZE WENN nach Funktionen, Begriffen, Fähigkeiten oder Anbindungen des Grüner
     if (state.sitesEntitled) {
       tools.sites_lesen = makeSitesReadTool(personalCtx);
       if (!state.siteScope) tools.site_anlegen = makeSiteCreateTool(personalCtx);
+      // Der Website-Creator der App baut nur Websites.
+      if (!state.siteScope && !state.siteCreate) {
+        tools.site_form_anlegen = makeSiteFormCreateTool(personalCtx);
+      }
       if (state.siteCreate) tools.site_skizze = makeSiteSketchTool();
       tools.site_bearbeiten = makeSiteEditTool(personalCtx);
       tools.site_neu_aufbauen = makeSiteRebuildTool(personalCtx);
