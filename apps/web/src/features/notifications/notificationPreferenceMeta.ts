@@ -80,9 +80,7 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   board_comment_added: {
     label: 'Neue Kommentare',
-    description: servesPath('/studio')
-      ? 'Neue Kommentare auf Karten und zu deinen Designs'
-      : 'Neue Kommentare auf Karten',
+    description: 'Neue Kommentare auf Karten und zu deinen Designs',
     icon: MessageSquare,
     group: 'board',
   },
@@ -396,6 +394,11 @@ const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationTyp
   'friend_message',
   'friend_attention',
 ]);
+
+// Set here, not in the table: the settings docs generator reads its strings as literals.
+if (!servesPath('/studio')) {
+  RAW_TYPE_META.board_comment_added.description = 'Neue Kommentare auf Karten';
+}
 
 const OTHER_PRODUCT_GROUPS: ReadonlySet<NotificationGroup> = new Set<NotificationGroup>([
   'documents',

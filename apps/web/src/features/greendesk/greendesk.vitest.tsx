@@ -10,6 +10,7 @@ import { axe, renderWithProviders, screen } from '../../test-utils';
 import LoginPage from '../auth/pages/LoginPage';
 import RegistrationPage from '../auth/pages/RegistrationPage';
 import { useEarlyAccess } from '../next/useEarlyAccess';
+import { RAW_TYPE_META } from '../notifications/notificationPreferenceMeta';
 
 import GreendeskNotebooksPage from './GreendeskNotebooksPage';
 import GreendeskStartPage from './GreendeskStartPage';
@@ -77,6 +78,10 @@ it('never asks for early access, which only the Grünerator has', () => {
   renderWithProviders(<Probe />);
   expect(screen.getByText('idle')).toBeInTheDocument();
   useAuthStore.setState({ user: null });
+});
+
+it('names no designs in the notification settings', () => {
+  expect(RAW_TYPE_META.board_comment_added.description).toBe('Neue Kommentare auf Karten');
 });
 
 describe('Greendesk login and registration', () => {
