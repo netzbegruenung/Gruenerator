@@ -171,7 +171,8 @@ beforeEach(() => {
 });
 
 describe('reading', () => {
-  it('lists the form, the design and the public address of each page', async () => {
+  // The stored row only follows on publish: the design of a changed draft would be the old one.
+  it('lists the form and the public address of each page, but no design', async () => {
     addSite('anna', 'Anna', null);
     addSite('anna-links', 'Anna', { kind: 'links', design: 'klar' });
     addSite('anna-karte', 'Anna', { kind: 'card', design: 'bild' });
@@ -181,8 +182,8 @@ describe('reading', () => {
 
     expect(sites.map((s: Json) => [s['form'], s['design'], s['oeffentlich']])).toEqual([
       ['website', undefined, undefined],
-      ['links', 'klar', 'https://grsites.test/anna-links'],
-      ['card', 'bild', undefined],
+      ['links', undefined, 'https://grsites.test/anna-links'],
+      ['card', undefined, undefined],
     ]);
   });
 

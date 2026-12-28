@@ -188,7 +188,7 @@ function describeOutline(outline: SiteOutline) {
 export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, form: website|links|card, design, Rolle, Status, öffentliche Adresse). Zu den Sites gehören auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card); "page.format" sagt, was eine Seite ist, "artikel_quelle", woher ein Linktree seine Artikel zeigt. Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
+    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, form: website|links|card, Rolle, Status, öffentliche Adresse). Zu den Sites gehören auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card); "page.format" sagt, was eine Seite ist, "artikel_quelle", woher ein Linktree seine Artikel zeigt. Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
 NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest; layout, claim = Spruch auf dem Foto, claim_highlight = das Wort darin in Akzentfarbe), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
@@ -205,7 +205,6 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
             titel: site.site_title,
             adresse: site.subdomain,
             form: site.preview?.format?.kind ?? 'website',
-            ...(site.preview?.format ? { design: site.preview.format.design } : {}),
             rolle: site.role,
             status: site.is_published ? 'veröffentlicht' : 'Entwurf',
             ...(site.is_published ? { oeffentlich: publicSiteUrl(site.subdomain) } : {}),
@@ -497,7 +496,7 @@ export function makeSiteEditTool(ctx: PersonalToolCtx): Tool {
     description: `Ändert den Entwurf einer Website mit bis zu ${SITE_OPS_MAX} Operationen, alle oder keine. Vorher sites_lesen: Block- und Karten-Ids und "rev" kommen nur von dort. Ein offener Editor zeigt die Änderung sofort; online geht sie erst mit site_veroeffentlichen.
 
 Operationen ("op"):
-- set_page {rev (von page), site_title, tagline, profile_image, profile_image_focus, variant, header, contact_email, contact_phone, social_links} — tagline ist auch die Beschreibung für Suchmaschinen; variant (dunkel|hell|leuchtend) ist das Farbschema der ganzen Seite, header (weiss|farbig) der Kopf; social_links {instagram|facebook|twitter|linkedin|mastodon|youtube: "https://…"}, "" entfernt eine Plattform
+- set_page {rev (von page), site_title, tagline, profile_image, profile_image_focus, variant, header, contact_email, contact_phone, social_links} — tagline ist auch die Beschreibung für Suchmaschinen und bei Linktree und Visitenkarte die Funktion unter dem Namen; variant (dunkel|hell|leuchtend) ist das Farbschema der ganzen Seite, header (weiss|farbig) der Kopf; social_links {instagram|facebook|twitter|linkedin|mastodon|youtube: "https://…"}, "" entfernt eine Plattform
 - set_block {block, rev, title, subtitle, text, image, image_focus, layout, imagePosition, columns, background, heading_bar, instagramUsername, button, link, claim, claim_highlight} — nur Felder, die der Blocktyp hat; background (weiss|hell|dunkel|leuchtend, null = wie das Farbschema) und heading_bar (Strich unter der Überschrift) gehen bei jedem Block; hero: layout (portrait|vollbild|karte|balken; karte = Text auf heller Karte unter dem Foto, balken = jede Spruchzeile auf eigenem Balken), claim (Spruch, höchstens 90 Zeichen, "" entfernt ihn) und claim_highlight (Wort daraus in Akzentfarbe); image_focus {x, y} in 0|25|50|75|100 legt den Bildausschnitt fest (heroImage, contact, Karten), null = Mitte
 - Layout: ein text-Block kann ein Bild neben dem Text tragen ("image", "imagePosition": links|rechts, ohne Angabe rechts; "" entfernt das Bild); themes und actions tragen eine eigene Überschrift ("title", "" = Standard „Meine Themen“ bzw. „Mach mit“), posts den Text des Links zu allen Artikeln ("button", "" = „Alle Artikel“); themes, highlights und actions zeigen ihre Karten auf breiten Bildschirmen in 2 oder 3 Spalten ("columns": 2|3). Auf dem Handy stehen alle untereinander.
 - duplicate_block {block} — Kopie direkt dahinter, mit Karten und Texten
@@ -509,7 +508,7 @@ Operationen ("op"):
 - add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes, highlights, milestones, faq und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
 - remove_block {block, rev} — lieber hide_block, wenn die Person nur „weg“ sagt
 - reset_page {page, rev} — leert eine Seite bis auf das Profil; danach in derselben Liste neu befüllen (eine ganz neue Startseite aus einer Beschreibung baut einfacher site_neu_aufbauen)
-- move_item {block, item, to} zählt ab 0 (0 = ganz oben)
+- move_item {block, item, to} zählt ab 0 (0 = ganz oben); eine neue Karte hat ihre Id erst nach dem Speichern und wird danach verschoben
 
 Linktrees und digitale Visitenkarten (page.format gesetzt) haben nur eine Seite:
 - set_format {rev (von page), design, intro, address, live, posts_from} — design: klar|plakat|kacheln beim Linktree, karte|bild|plakat bei der Visitenkarte; intro (Kurztext, höchstens 160, beim Plakat 80 Zeichen) und address (Anschrift) nur bei Visitenkarten, "" entfernt; live (neue Artikel zeigen) und posts_from (Id, Adresse oder Titel der Website, deren Artikel erscheinen, "" = die eigenen) nur beim Linktree

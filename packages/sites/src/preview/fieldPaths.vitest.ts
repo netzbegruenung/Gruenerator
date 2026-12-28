@@ -68,6 +68,13 @@ describe('fieldLabel', () => {
     expect(fieldLabel('blocks.hl.items.h2.text', draft)).toBe('Kernpunkte, Kernpunkt 2: Text');
   });
 
+  it('speaks of links on a link page, as its editor does', () => {
+    const linkPage = { ...draft, format: { kind: 'links' as const, design: 'klar' as const } };
+    expect(fieldLabel('blocks.ac2.items.z.link', linkPage)).toBe('Link 2: Adresse');
+    expect(fieldLabel('blocks.ac1.items.x.text', linkPage)).toBe('Link 1: Text');
+    expect(fieldLabel('tagline', linkPage)).toBe('Funktion');
+  });
+
   it('names the page a page issue points at', () => {
     expect(parseFieldPath('pages.pg-about.slug')).toEqual({
       kind: 'page',
