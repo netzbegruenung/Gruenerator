@@ -55,7 +55,11 @@ function useFlash(): [string | null, (msg: string) => void] {
  * geöffnetem Menü — sonst rendert jede Karte der Liste bei jedem Ladeschritt
  * mit. Das Löschen läuft nach dem Schließen weiter (`mutateAsync`).
  */
-export function OwnNotebookActions({ collection }: { collection: NotebookCollection }) {
+export function OwnNotebookActions({
+  collection,
+}: {
+  collection: Pick<NotebookCollection, 'id' | 'name' | 'slug_suffix'>;
+}) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const showTrashUndo = useTrashUndoToast();

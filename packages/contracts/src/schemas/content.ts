@@ -305,3 +305,49 @@ export const mediathekResponseSchema = z.object({
 });
 
 export type MediathekResponse = z.infer<typeof mediathekResponseSchema>;
+
+// ── Zuletzt (sidebar) ──────────────────────────────────────────────────────
+
+/** The formats of the sidebar's „Zuletzt" list. */
+export const recentKindSchema = z.enum(['chat', 'doc', 'sharepic', 'board', 'video', 'notebook']);
+export type RecentKind = z.infer<typeof recentKindSchema>;
+
+export const recentItemSchema = z.object({
+  kind: recentKindSchema,
+  id: z.string(),
+  title: z.string(),
+  /** When it was last used: changed, or opened where that is recorded. */
+  date: z.string(),
+  href: z.string(),
+  /** False for a row shared with the caller: it can be opened, not renamed or deleted. */
+  isOwner: z.boolean(),
+  /**
+   * The stored subtype, which decides how the row opens, renames and deletes:
+   * the document subtype, `video` for a Video-Editor project, `reel` for a Reel.
+   */
+  subtype: z.string().nullable(),
+});
+export type RecentItem = z.infer<typeof recentItemSchema>;
+
+export const recentsQuerySchema = z.object({
+  /**
+   * One format; without it everything but chats, which the client already holds
+   * in its thread list. `sharepic` also lists the chats a sharepic was made in.
+   */
+  typ: recentKindSchema.exclude(['chat']).optional(),
+  /** `nextCursor` of the previous page. */
+  cursor: z.string().max(200).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .optional(),
+});
+export type RecentsQuery = z.infer<typeof recentsQuerySchema>;
+
+export const recentsResponseSchema = z.object({
+  items: z.array(recentItemSchema),
+  nextCursor: z.string().nullable(),
+  /** Notebooks live in another store; true when it did not answer and they are missing. */
+  notebooksMissing: z.boolean(),
+});
+export type RecentsResponse = z.infer<typeof recentsResponseSchema>;

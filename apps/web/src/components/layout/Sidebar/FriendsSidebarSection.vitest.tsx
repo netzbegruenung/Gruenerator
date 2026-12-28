@@ -63,7 +63,9 @@ describe('FriendsSidebarSection: Aktivität von Groala', () => {
         })
       )
     );
-    const { user } = renderWithProviders(<FriendsSidebarSection onNavigate={() => {}} />);
+    const { user } = renderWithProviders(
+      <FriendsSidebarSection titleClass="" collapsed={false} onNavigate={() => {}} />
+    );
 
     await user.click(await screen.findByRole('button', { name: 'Aktivität von Groala' }));
     expect(screen.getByText(/Morgens stellt der Friend zusammen/)).toBeInTheDocument();

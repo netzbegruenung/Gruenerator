@@ -248,3 +248,6 @@ export {
   entryTimeLabel,
   upcomingEntries,
 } from './calendarAgenda.js';
+
+// „Zuletzt": chats and all other formats in one list
+export { mergeRecents, type MergedRecent, type MergedRecents } from './mergeRecents.js';

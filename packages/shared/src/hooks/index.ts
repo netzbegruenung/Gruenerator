@@ -20,3 +20,10 @@ export {
   toggleFriendWeekday,
 } from '../settings/friendSettingsText.js';
 export { useFriends } from './useFriends.js';
+export {
+  RECENT_KIND_LABELS,
+  RECENTS_FILTERS,
+  RECENTS_QUERY_KEY,
+  useRecents,
+  type RecentsFilter,
+} from './useRecents.js';
