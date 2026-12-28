@@ -30,6 +30,8 @@ vi.mock('../../../services/sites/siteImages.js', () => ({
 }));
 const suggest = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
 vi.mock('../../../services/sites/siteFormSuggestions.js', () => ({ suggestFormFields: suggest }));
+const profileName = vi.hoisted(() => vi.fn(async () => 'Änne Probe-Müller'));
+vi.mock('../services/artifactGeneration.js', () => ({ resolveSharepicAuthorName: profileName }));
 const store = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock('../services/pendingActionStore.js', () => ({ pendingActionStore: { store } }));
 
@@ -222,5 +224,32 @@ describe('site_form_anlegen with invalid input', () => {
     const result = await run({});
 
     expect(result['status']).toBe('wartet_auf_auswahl');
+  });
+});
+
+describe('site_form_anlegen without a name', () => {
+  it('takes the name of the account and builds the address from it', async () => {
+    await run({ name: undefined, adresse: undefined });
+
+    expect(action().payload.proposal.page.name).toBe('Änne Probe-Müller');
+    expect(action().payload.subdomain).toBe('aenne-probe-mueller');
+    expect(site.create).not.toHaveBeenCalled();
+  });
+
+  it('asks for the name when the account has none', async () => {
+    profileName.mockResolvedValueOnce('');
+
+    const answer = await run({ name: undefined, adresse: undefined });
+
+    expect(answer).toMatchObject({ error: 'invalid', issues: [{ path: 'name' }] });
+    expect(store).not.toHaveBeenCalled();
+  });
+
+  it('never replaces a name the person gave', async () => {
+    await run({ name: 'Kim Beispiel', adresse: undefined });
+
+    expect(action().payload.proposal.page.name).toBe('Kim Beispiel');
+    expect(action().payload.subdomain).toBe('kim-beispiel');
+    expect(profileName).not.toHaveBeenCalled();
   });
 });

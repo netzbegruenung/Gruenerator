@@ -26,6 +26,7 @@ const SITES_READ = 3;
 const VALUES_PER_FIELD = 2;
 /** The proposal's bounds (`siteFormProposalSchema`). */
 const SUGGESTIONS_MAX = 12;
+const ROLE_MAX = 80;
 const VALUE_MAX = 200;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -271,7 +272,8 @@ function valuesOf(site: SiteValues): [SiteFormField, string][] {
   // As the published page serves it, so a draft and its snapshot name one photo.
   const image = (site.profile_image ?? '').replace(/\/download$/, '/preview');
   const values: Partial<Record<SiteFormField, string | null | undefined>> = {
-    funktion: site.tagline,
+    // A website often greets here; only a short line reads as a role.
+    funktion: (site.tagline?.length ?? 0) <= ROLE_MAX ? site.tagline : undefined,
     telefon: site.contact_phone,
     email: site.contact_email,
     anschrift: format?.kind === 'card' ? format.address : undefined,

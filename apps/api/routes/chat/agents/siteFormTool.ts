@@ -9,6 +9,7 @@ import {
   siteFormFieldSchema,
   siteFormLabel,
   siteFormProposalSchema,
+  slugifyName,
   type SiteFormat,
   type SiteFormDesign,
   type SiteFormKind,
@@ -27,6 +28,7 @@ import {
 import { siteName } from '../../../services/sites/siteDraftOps.js';
 import { suggestFormFields } from '../../../services/sites/siteFormSuggestions.js';
 import { createLogger } from '../../../utils/logger.js';
+import { resolveSharepicAuthorName } from '../services/artifactGeneration.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
@@ -71,18 +73,18 @@ function articleSentence(source: SiteListItem | null, sources: readonly SiteList
 export function makeSiteFormCreateTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Legt einen Linktree (sichtbarer Name „${LINK_PAGE_NAME}“, form links) oder eine digitale Visitenkarte (form card) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten ist der Druckbereich da, nicht dieses Werkzeug. Es läuft kein Modell und nichts wird erfunden: Die Seite enthält genau das, was du übergibst.
+    description: `Legt einen Linktree (sichtbarer Name „${LINK_PAGE_NAME}“, form links) oder eine digitale Visitenkarte (form card) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten nennst du stattdessen die Druckvorlagen: [Visitenkarten drucken](/vorlagen?cat=print&druck=visitenkarte). Es läuft kein Modell und nichts wird erfunden: Die Seite enthält genau das, was du übergibst.
 
 ABLAUF:
 1. Nimm, was in der Nachricht steht und was du aus sites_lesen weißt.
-2. Fehlt etwas Wichtiges (Karte: Name und ein Kontaktweg aus Telefon, E-Mail oder Kanal; Linktree: ein Link oder eine Website mit Artikeln), stell höchstens EINE Frage mit ask_human und den beiden Optionen „In alten Chats suchen“ und „Ohne weitermachen“. Fehlt etwas Unwichtiges, frag nicht.
-3. In alten Chats suchst du nur nach „In alten Chats suchen“ oder auf ausdrücklichen Wunsch (search_threads).
+2. Fehlt etwas Wichtiges (Karte: ein Kontaktweg aus Telefon, E-Mail oder Kanal; Linktree: ein Link oder eine Website mit Artikeln), stell höchstens EINE Frage mit ask_human und den beiden Optionen „In alten Chats suchen“ und „Ohne weitermachen“. Ist nur offen, aus welcher Website die Artikel kommen, sind die Namen der Websites die Optionen. Fehlt etwas Unwichtiges, frag nicht. Auch der Name ist kein Grund zu fragen: Ohne "name" steht der aus dem Profil da.
+3. In alten Chats suchst du nur nach „In alten Chats suchen“ oder auf ausdrücklichen Wunsch (search_threads). Danach fragst du nicht noch einmal, sondern übergibst die Funde in "funde"; die Person hakt auf der Karte an, was stimmt.
 4. Dann ruf dieses Werkzeug auf. Ohne "design" sieht die Person drei Designs zur Auswahl; angelegt ist dann noch nichts. "design" nur setzen, wenn die Person eines genannt hat.
 
 REGELN:
 - Werte aus search_threads nie als Angabe der Person übergeben, immer als Fund in "funde".
-- Nur Angaben, die die Person selbst gemacht hat. Keine Beispiel-Links, keine geratenen Kontaktdaten, keine erfundenen Texte.
-- Sagt die Person, sie trage etwas später ein, mach ohne weiter.
+- Nur Angaben, die die Person in diesem Chat gemacht hat. Eine Nummer oder Adresse aus dem Gedächtnis gehört nicht ungefragt auf eine öffentliche Seite: weglassen. Keine Beispiel-Links, keine geratenen Kontaktdaten, keine erfundenen Texte.
+- Nach „Ohne weitermachen“ oder „trage ich später ein“ rufst du dieses Werkzeug sofort mit dem auf, was da ist, auch wenn Name oder Kontaktweg fehlen. Das ist kein Abbruch.
 - "name" ist der Name auf der Seite, "adresse" schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen).
 - "anschrift" nur, wenn die Person sie öffentlich auf der Seite haben will.
 - Danach: Editor-Link nennen, was noch leer ist, und dass vor dem Veröffentlichen das Impressum fehlt.`,
@@ -92,8 +94,20 @@ REGELN:
         .enum(['klar', 'plakat', 'kacheln', 'karte', 'bild'])
         .optional()
         .describe('links: klar (Standard), plakat, kacheln; card: karte (Standard), bild, plakat'),
-      adresse: z.string().trim().min(3).max(30),
-      name: z.string().trim().min(1).max(200),
+      adresse: z
+        .string()
+        .trim()
+        .min(3)
+        .max(30)
+        .optional()
+        .describe('Ohne Angabe entsteht sie aus dem Namen'),
+      name: z
+        .string()
+        .trim()
+        .min(1)
+        .max(200)
+        .optional()
+        .describe('Weglassen, wenn du ihn nicht kennst: Dann steht der Name aus dem Profil da'),
       funktion: shortText.optional().describe('Amt oder Rolle, steht unter dem Namen'),
       foto: shortText.optional().describe('„mediathek:<id>“; nur ein eigenes Foto der Person'),
       telefon: shortText.optional(),
@@ -164,6 +178,11 @@ REGELN:
         return invalid(misplaced.map((path) => ({ path, message: `Gibt es nur für ${only}` })));
       }
 
+      const name = args.name ?? (await resolveSharepicAuthorName(userId));
+      if (!name) {
+        return invalid([{ path: 'name', message: 'Im Profil steht keiner; frag die Person' }]);
+      }
+
       const format = {
         kind: args.form,
         design: args.design ?? (args.form === 'links' ? 'klar' : 'karte'),
@@ -186,10 +205,11 @@ REGELN:
           : {}),
       };
       const input: CreateFormatSiteInput = {
-        subdomain: args.adresse.toLowerCase(),
+        subdomain:
+          args.adresse?.toLowerCase() ?? slugifyName(name, 'seite').slice(0, 30).replace(/-$/, ''),
         groupId,
         format,
-        name: args.name,
+        name,
         ...(args.funktion ? { tagline: args.funktion } : {}),
         ...(args.email ? { email: args.email } : {}),
         ...(args.telefon ? { phone: args.telefon } : {}),

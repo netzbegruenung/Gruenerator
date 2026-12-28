@@ -30,10 +30,10 @@ function formRecipe(label: string, form: 'links' | 'card', essential: string): s
 
 Hier führt die Designkarte: Rufe \`site_form_anlegen\` mit form "${form}" ohne design auf, dann wählt die Person ihr Design selbst.
 
-1. Nimm, was in diesem Chat steht. Mit \`sites_lesen\` siehst du, was es schon gibt.
+1. Nimm, was in diesem Chat steht. Mit \`sites_lesen\` siehst du, was es schon gibt. Beide Werkzeuge sind schon da, du lädst nichts nach.
 2. Frag nur, wenn Wichtiges fehlt: ${essential}.
-3. Dann höchstens eine Rückfrage mit \`ask_human\`, Optionen „In alten Chats suchen“ und „Ohne weitermachen“.
-4. Nur nach „In alten Chats suchen“ oder auf ausdrücklichen Wunsch nutzt du \`search_threads\`.
+3. Dann höchstens eine Rückfrage mit \`ask_human\`, Optionen „In alten Chats suchen“ und „Ohne weitermachen“. Bei „Ohne weitermachen“ rufst du das Werkzeug sofort mit dem auf, was da ist.
+4. Nur nach „In alten Chats suchen“ oder auf ausdrücklichen Wunsch nutzt du \`search_threads\`. Danach fragst du nicht noch einmal, sondern übergibst die Funde in "funde".
 5. Melde nichts als angelegt, solange die Karte auf die Wahl wartet.`;
 }
 
@@ -43,7 +43,7 @@ export const SITE_RECIPE_BODIES: Readonly<Record<string, string>> = {
   'visitenkarte-digital': formRecipe(
     'Visitenkarte',
     'card',
-    'der Name und ein Kontaktweg (Telefon, Mail oder Kanal)'
+    'ein Kontaktweg (Telefon, Mail oder Kanal); ohne Namen nimmt das Werkzeug den aus dem Profil'
   ),
 };
 

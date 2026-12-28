@@ -191,6 +191,13 @@ describe('suggestions from the person’s own sites', () => {
     expect(new Set(result.map((s) => s.id)).size).toBe(result.length);
   });
 
+  it('offers no greeting of a website as the role', async () => {
+    const greeting = 'Hallo, ich bin Kim Beispiel und setze mich für eine lebenswerte Region ein. ';
+    sites = [{ id: 'a', draft: { tagline: greeting + greeting, contact_phone: '0170 1' } }];
+
+    expect((await run()).map(({ field }) => field)).toEqual(['telefon']);
+  });
+
   it('ticks nothing from a page of somebody else', async () => {
     sites = [
       { id: 'a', published: { site_title: 'Robin Beispiel', tagline: 'Rat' } },
