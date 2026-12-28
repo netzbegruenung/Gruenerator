@@ -70,7 +70,7 @@ export function nameUnits(lines: readonly string[]): number {
     if (/[-iljtfrıI.,'’]/u.test(char)) return 0.65;
     return /\p{Lu}/u.test(char) ? 1.2 : 1;
   };
-  const words = lines.flatMap((line) => line.split(/\s+|(?<=-)/));
+  const words = lines.flatMap((line) => line.match(/[^\s-]*-|[^\s-]+/g) ?? []);
   const widest = Math.max(
     1,
     ...words.map((word) => [...word].reduce((sum, char) => sum + width(char), 0))
