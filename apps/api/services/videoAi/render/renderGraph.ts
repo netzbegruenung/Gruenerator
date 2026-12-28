@@ -127,8 +127,8 @@ const TO_JPEG =
   'scale=in_color_matrix=bt709,format=gbrp,scale=out_color_matrix=bt601:out_range=pc,format=yuvj420p';
 
 const num = (v: number): string => String(Number(v.toFixed(5)));
-/** Commas separate filters in a graph; inside an expression they must be escaped. */
-const esc = (expr: string): string => expr.replace(/,/g, '\\,');
+/** Commas separate filters in a graph; inside an expression they (and the escape character) must be escaped. */
+const esc = (expr: string): string => expr.replace(/[\\,]/g, '\\$&');
 
 /** Piecewise linear value over time `t` (piece-local); equal times are a hard jump, the ends hold. */
 function interpolate(points: readonly { t: number; v: number }[]): string {
