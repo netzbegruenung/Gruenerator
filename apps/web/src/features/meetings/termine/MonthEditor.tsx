@@ -1,8 +1,9 @@
 import { formatPollDay, pollDayParts } from '@gruenerator/shared/utils';
-import { Button, Calendar } from '@gruenerator/ui';
+import { Button, Calendar, cn } from '@gruenerator/ui';
 import { type Dispatch, memo, type SetStateAction } from 'react';
 import { PiPlus, PiX } from 'react-icons/pi';
 
+import { TimeField } from '../../../components/common/TimeField';
 import { useAuthStore } from '../../../stores/authStore';
 import { ErrorText } from '../components/ErrorText';
 
@@ -20,8 +21,9 @@ import {
   toggleDay,
   withStart,
 } from './slots';
-import { textButton } from './styles';
-import { TimeField } from './TimeField';
+import { field, textButton } from './styles';
+
+const timeField = cn(field, 'w-28 min-w-0 shrink dark:bg-background');
 
 const PollCalendar = memo(function PollCalendar({
   days,
@@ -129,17 +131,19 @@ export function MonthEditor({
                             {row.startTime ? (
                               <>
                                 <TimeField
-                                  label={`Beginn am ${name}`}
+                                  aria-label={`Beginn am ${name}`}
                                   value={row.startTime}
                                   onChange={(time) => time && replace(withStart(row, time))}
+                                  className={timeField}
                                 />
                                 <span aria-hidden>–</span>
                                 <TimeField
-                                  label={`Ende am ${name}`}
+                                  aria-label={`Ende am ${name}`}
                                   value={row.endTime}
                                   after={row.startTime}
-                                  isInvalid={problem !== null}
+                                  aria-invalid={problem !== null}
                                   onChange={(endTime) => replace({ ...row, endTime })}
+                                  className={timeField}
                                 />
                               </>
                             ) : (

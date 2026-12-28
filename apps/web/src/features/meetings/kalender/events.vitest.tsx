@@ -181,8 +181,11 @@ const seesEntry = (title: string | RegExp) =>
   waitFor(() => expect(screen.getByTitle(title)).toBeVisible());
 const field = (dialog: HTMLElement, label: string) =>
   within(dialog).getByLabelText(label, { exact: true });
-const type = (dialog: HTMLElement, label: string, value: string) =>
+/** A typed time counts once the field is left. */
+const type = (dialog: HTMLElement, label: string, value: string) => {
   fireEvent.change(field(dialog, label), { target: { value } });
+  fireEvent.blur(field(dialog, label));
+};
 const clickBeside = async () => {
   await settle();
   const beside = document.querySelector('[data-slot="dialog-overlay"]')!;
@@ -312,6 +315,21 @@ describe('a new appointment', () => {
     type(dialog, 'Ende', '2027-01-01');
     expect(field(dialog, 'Ende')).toHaveAccessibleDescription('Das Ende liegt vor dem Beginn.');
     expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeDisabled();
+  });
+
+  it('closes the list of times on Escape, not the dialog', async () => {
+    const { user } = await mount();
+    const dialog = await newAppointment(user);
+    await user.click(field(dialog, 'Beginn, Uhrzeit'));
+    const list = await screen.findByRole('listbox');
+    // Not swallowed by the dialog's scroll lock.
+    expect(fireEvent.wheel(list, { deltaY: 100 })).toBe(true);
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('listbox')).not.toBeInTheDocument());
+    expect(dialog).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('can last whole days, in a project everyone in it sees', async () => {

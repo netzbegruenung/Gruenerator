@@ -604,7 +604,7 @@ describe('the form', () => {
 
     // No time: the old one stays. An end may be left open, a start may not.
     await user.clear(start);
-    await user.type(start, '99');
+    await user.type(start, '99{Enter}');
     await user.tab();
     expect(start).toHaveValue('09:00');
     await user.clear(start);
