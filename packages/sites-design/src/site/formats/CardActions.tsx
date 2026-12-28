@@ -30,7 +30,7 @@ export function FlipLink({
 }
 
 const PILL =
-  'site:min-h-15 site:items-center site:justify-center site:rounded-pill site:text-center site:leading-tight site:font-bold';
+  'site:min-h-15 site:items-center site:justify-center site:rounded-pill site:text-center site:leading-[1.25] site:font-[700]';
 
 /**
  * „Kontakt speichern“ and, where `back` is set, the button to the QR side and back. The design

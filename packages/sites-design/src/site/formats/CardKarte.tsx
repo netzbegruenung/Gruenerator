@@ -2,11 +2,12 @@
 import { stripGreeting } from '@gruenerator/contracts';
 
 import { CardActions } from './CardActions.js';
-import { cardContacts, CardName, CardQr, ShareButton, shownUrl } from './CardParts.js';
+import { cardContacts, CardQr, ShareButton, shownUrl } from './CardParts.js';
 import { CardMotif, MailIcon, PhoneIcon, PinIcon } from './drawings.js';
 import { type FormatDesignProps, FormatFooter, FormatPage } from './FormatPage.js';
+import { SiteName } from './SiteName.js';
 
-const ROW = 'site:flex site:min-h-11.5 site:items-center site:gap-3.5 site:font-bold';
+const ROW = 'site:flex site:min-h-11.5 site:items-center site:gap-3.5 site:font-[700]';
 
 /** A card that fills the phone and turns over to its QR code. */
 export function CardKarte({ snapshot, format, links, data }: FormatDesignProps<'card'>) {
@@ -35,9 +36,10 @@ export function CardKarte({ snapshot, format, links, data }: FormatDesignProps<'
         >
           <CardMotif shape="quer" />
           <header className="site-card-head site:relative site:px-6 site:pt-13">
-            <CardName
+            <SiteName
               title={snapshot.site_title}
-              className="site:font-heading site:font-bold site:leading-[0.95] site:tracking-[-0.04em]"
+              face="heading"
+              className="site:leading-[0.95] site:tracking-[-0.04em]"
             />
             {tagline !== '' && (
               <p
@@ -85,7 +87,7 @@ export function CardKarte({ snapshot, format, links, data }: FormatDesignProps<'
         >
           <CardQr url={data.canonicalUrl} className="site-card-qr site:w-full site:max-w-75" />
           <div className="site:flex site:w-full site:max-w-75 site:min-w-0 site:flex-col site:gap-2">
-            <p className="site:font-heading site:text-[2.5rem] site:leading-none site:font-bold site:tracking-[-0.03em] site:text-accent site:hyphens-auto site:[overflow-wrap:anywhere]">
+            <p className="site:font-heading site:text-[2.5rem] site:leading-none site:font-[700] site:tracking-[-0.03em] site:text-accent site:hyphens-auto site:[overflow-wrap:anywhere]">
               {name}
             </p>
             <p className="site:text-[1.1875rem] site:leading-[1.4] site:[overflow-wrap:anywhere]">

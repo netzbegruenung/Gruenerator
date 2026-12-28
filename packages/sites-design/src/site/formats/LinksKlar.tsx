@@ -3,12 +3,7 @@ import { type PublicSitePost, type PublishedSiteSnapshot } from '@gruenerator/co
 
 import { formatPostDay } from '../../model/blog.js';
 import { siteCopy } from '../../model/copy.js';
-import {
-  type FormatLink,
-  formatLinks,
-  nameLines,
-  type SiteFormatArticles,
-} from '../../model/format.js';
+import { type FormatLink, formatLinks, type SiteFormatArticles } from '../../model/format.js';
 import { SiteImage } from '../SiteImage.js';
 
 import { BikeDrawing, HousesDrawing, TreesDrawing } from './articleDrawings.js';
@@ -22,6 +17,7 @@ import {
   ThemeList,
   ThemesTitle,
 } from './LinksParts.js';
+import { SiteName } from './SiteName.js';
 
 /** The page, the cards on it and the second of the two links below the articles. */
 const TONES = {
@@ -189,7 +185,6 @@ function Articles({
 
 export function LinksKlar({ snapshot, links, data }: FormatDesignProps<'links'>) {
   const tones = TONES[snapshot.variant];
-  const name = nameLines(snapshot.site_title).join(' ');
   const tagline = snapshot.tagline.trim();
   const rows = linkRows(snapshot);
   const columns =
@@ -213,12 +208,12 @@ export function LinksKlar({ snapshot, links, data }: FormatDesignProps<'links'>)
               />
             )}
             <div className="site:min-w-40 site:flex-1">
-              <h1
-                data-field="site_title"
-                className="site:font-heading site:text-[1.5625rem] site:leading-[1.15] site:font-[700] site:tracking-[-0.02em] site:break-words site:hyphens-auto"
-              >
-                {name}
-              </h1>
+              <SiteName
+                title={snapshot.site_title}
+                face="heading"
+                joined
+                className="site:[--site-name:1.5625rem] site:leading-[1.15] site:tracking-[-0.02em]"
+              />
               {tagline !== '' && (
                 <p
                   data-field="tagline"
@@ -266,12 +261,12 @@ export function LinksKlar({ snapshot, links, data }: FormatDesignProps<'links'>)
                 className={`site:mb-5 site:size-29 site:rounded-pill ${start ? 'site:min-[53.75rem]:size-52' : ''}`}
               />
             )}
-            <h1
-              data-field="site_title"
-              className={`site:max-w-full site:font-heading site:text-[2rem] site:leading-[1.08] site:font-[700] site:tracking-[-0.025em] site:break-words site:hyphens-auto ${start ? 'site:min-[53.75rem]:text-[3.25rem]' : ''}`}
-            >
-              {name}
-            </h1>
+            <SiteName
+              title={snapshot.site_title}
+              face="heading"
+              joined
+              className={`site:[--site-name:2rem] site:leading-[1.08] site:tracking-[-0.025em] ${start ? 'site:min-[53.75rem]:[--site-name:3.25rem]' : ''}`}
+            />
             {tagline !== '' && (
               <p
                 data-field="tagline"

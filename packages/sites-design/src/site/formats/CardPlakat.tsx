@@ -1,9 +1,10 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { stripGreeting } from '@gruenerator/contracts';
 
-import { cardContacts, CardName, CardQr, ShareButton } from './CardParts.js';
+import { cardContacts, CardQr, ShareButton } from './CardParts.js';
 import { DownloadIcon } from './drawings.js';
 import { type FormatDesignProps, FormatFooter, FormatPage } from './FormatPage.js';
+import { SiteName } from './SiteName.js';
 
 const ROW = 'site-plakat-row site:flex site:flex-1';
 const COLUMN = `${ROW} site:flex-col site:justify-center site:gap-1.5`;
@@ -27,9 +28,10 @@ export function CardPlakat({ snapshot, format, links, data }: FormatDesignProps<
         className="site-plakat site:flex site:grow site:flex-col"
       >
         <header className="site-plakat-head site:flex site:flex-col site:justify-between site:gap-6 site:px-5 site:pt-8 site:pb-6 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-14">
-          <CardName
+          <SiteName
             title={snapshot.site_title}
-            className="site:font-display site:leading-[0.86] site:tracking-[-0.01em] site:text-accent"
+            face="display"
+            className="site:leading-[0.86] site:tracking-[-0.01em]"
           />
           {intro !== '' && (
             <p

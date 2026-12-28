@@ -2,12 +2,12 @@
 import { type PublishedSiteSnapshot, sitesSocialPlatformSchema } from '@gruenerator/contracts';
 
 import { siteCopy } from '../../model/copy.js';
-import { nameLines } from '../../model/format.js';
 import { contactEntries } from '../ContactLinks.js';
 import { PortraitPlaceholder } from '../PortraitPlaceholder.js';
 import { SiteImage } from '../SiteImage.js';
 
 import { type FormatDesignProps, FormatPage, type FormatTone } from './FormatPage.js';
+import { SiteName } from './SiteName.js';
 
 const HALF_TONES: readonly FormatTone[] = ['mint', 'tanne', 'mint-hell', 'sand'];
 
@@ -72,12 +72,12 @@ export function LinksKacheln({ snapshot, links }: FormatDesignProps<'links'>) {
           data-format-tone="sand"
           className={`site:col-span-2 site:flex site:min-w-0 site:flex-col site:justify-between site:gap-3 site:rounded-[1.75rem] site:p-5 ${entries.length === 0 ? 'site:min-[53.75rem]:row-span-2' : ''}`}
         >
-          <h1
-            data-field="site_title"
-            className="site:font-heading site:text-[2.375rem] site:leading-[1.02] site:font-[700] site:tracking-[-0.03em] site:break-words site:hyphens-auto site:min-[53.75rem]:text-[3.25rem]"
-          >
-            {nameLines(snapshot.site_title).join(' ')}
-          </h1>
+          <SiteName
+            title={snapshot.site_title}
+            face="heading"
+            joined
+            className="site:[--site-name:2.375rem] site:min-[53.75rem]:[--site-name:3.25rem] site:leading-[1.02] site:tracking-[-0.03em]"
+          />
           {tagline !== '' && (
             <p
               data-field="tagline"
@@ -108,7 +108,7 @@ export function LinksKacheln({ snapshot, links }: FormatDesignProps<'links'>) {
                     className={`site:grow ${TILE}`}
                   >
                     <Icon aria-hidden className="site:size-11" />
-                    <span className="site:flex site:flex-wrap site:items-baseline site:justify-between site:gap-x-3 site:text-[1.1875rem] site:leading-tight">
+                    <span className="site:flex site:flex-wrap site:items-baseline site:justify-between site:gap-x-3 site:text-[1.1875rem] site:leading-[1.25]">
                       {key === 'mail' ? copy.email : key === 'phone' ? copy.phone : label}
                       {handle && <span className="site:text-body site:font-[400]">{handle}</span>}
                     </span>

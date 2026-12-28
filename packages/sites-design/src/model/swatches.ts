@@ -130,34 +130,64 @@ const WEBSITE_VARIANT_LABELS: Record<SiteVariant, string> = {
   leuchtend: 'Leuchtend',
 };
 
+interface Swatch {
+  colour: string;
+  heading: string;
+  action: string;
+}
+
+type LinkColours = Record<'klar' | 'plakat', Record<SiteVariant, Swatch & { label: string }>>;
+
 /** The grounds of the link pages that offer colours; mirrors `[data-format-tone]` in tokens.css. */
 const SAND = { colour: '#f5f1e9', heading: '#1a332a', action: '#316049' };
 const TANNE = { colour: '#1a332a', heading: '#ffffff', action: '#b1e0c9' };
 const EUKALYPTUS = { colour: '#445f54', heading: '#ffffff', action: '#1a332a' };
 const GRUEN = { colour: '#316049', heading: '#ffffff', action: '#f5f1e9' };
 
-type Swatch = typeof SAND;
+const AT_SAND = { colour: '#e6f3e0', heading: '#1b6630', action: '#257639' };
+const AT_TANNE = { colour: '#1b6630', heading: '#ffffff', action: '#fcec00' };
+const AT_EUKALYPTUS = { colour: '#56af31', heading: '#000000', action: '#1b6630' };
+const AT_GRUEN = { colour: '#257639', heading: '#ffffff', action: '#fcec00' };
 
-const LINK_COLOURS: Record<'klar' | 'plakat', Record<SiteVariant, Swatch & { label: string }>> = {
-  klar: {
-    hell: { label: 'Sand', ...SAND },
-    leuchtend: { label: 'Eukalyptus', ...EUKALYPTUS },
-    dunkel: { label: 'Tanne', ...TANNE },
+const LINK_COLOURS: Record<SupportedLocale, LinkColours> = {
+  'de-DE': {
+    klar: {
+      hell: { label: 'Sand', ...SAND },
+      leuchtend: { label: 'Eukalyptus', ...EUKALYPTUS },
+      dunkel: { label: 'Tanne', ...TANNE },
+    },
+    plakat: {
+      hell: { label: 'Sand', ...SAND },
+      leuchtend: { label: 'Grün', ...GRUEN },
+      dunkel: { label: 'Nacht', ...TANNE },
+    },
   },
-  plakat: {
-    hell: { label: 'Sand', ...SAND },
-    leuchtend: { label: 'Grün', ...GRUEN },
-    dunkel: { label: 'Nacht', ...TANNE },
+  'de-AT': {
+    klar: {
+      hell: { label: 'Hell', ...AT_SAND },
+      leuchtend: { label: 'Hellgrün', ...AT_EUKALYPTUS },
+      dunkel: { label: 'Dunkelgrün', ...AT_TANNE },
+    },
+    plakat: {
+      hell: { label: 'Hell', ...AT_SAND },
+      leuchtend: { label: 'Grün', ...AT_GRUEN },
+      dunkel: { label: 'Dunkelgrün', ...AT_TANNE },
+    },
   },
 };
 
-const linkColours = (format: SiteFormat) =>
-  format.kind === 'links' && format.design !== 'kacheln' ? LINK_COLOURS[format.design] : null;
+const linkColours = (format: SiteFormat, locale: SupportedLocale) =>
+  format.kind === 'links' && format.design !== 'kacheln'
+    ? LINK_COLOURS[locale][format.design]
+    : null;
 
 /** What the colour choice calls each variant; null where a form has no colour choice. */
-export function formatVariantLabels(format: SiteFormat | null): Record<SiteVariant, string> | null {
+export function formatVariantLabels(
+  format: SiteFormat | null,
+  locale: SupportedLocale
+): Record<SiteVariant, string> | null {
   if (!format) return WEBSITE_VARIANT_LABELS;
-  const colours = linkColours(format);
+  const colours = linkColours(format, locale);
   return colours
     ? {
         hell: colours.hell.label,
@@ -168,7 +198,11 @@ export function formatVariantLabels(format: SiteFormat | null): Record<SiteVaria
 }
 
 /** Ground, heading and button colour of a variant of a form; null where it has no colours. */
-export function formatVariantSwatch(format: SiteFormat, variant: SiteVariant): Swatch | null {
-  const look = linkColours(format)?.[variant];
+export function formatVariantSwatch(
+  format: SiteFormat,
+  variant: SiteVariant,
+  locale: SupportedLocale
+): Swatch | null {
+  const look = linkColours(format, locale)?.[variant];
   return look ? { colour: look.colour, heading: look.heading, action: look.action } : null;
 }

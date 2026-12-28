@@ -48,6 +48,27 @@ export function nameLines(siteTitle: string): readonly string[] {
     .filter((line) => line !== '');
 }
 
+/** The longest word `format-name.css` has a size for; a longer one breaks. */
+export const NAME_UNITS_MAX = 30;
+
+/**
+ * How wide the longest word of a name runs, in letters of average width. A stylesheet cannot
+ * measure text; `format-name.css` sets the name as large as this many letters fit its column.
+ */
+export function nameUnits(lines: readonly string[]): number {
+  const width = (char: string) => {
+    if (/[mw]/i.test(char)) return 1.5;
+    if (/[-iljtfrıI.,'’]/u.test(char)) return 0.65;
+    return /\p{Lu}/u.test(char) ? 1.2 : 1;
+  };
+  const words = lines.flatMap((line) => line.split(/\s+|(?<=-)/));
+  const widest = Math.max(
+    1,
+    ...words.map((word) => [...word].reduce((sum, char) => sum + width(char), 0))
+  );
+  return Math.min(Math.ceil(widest), NAME_UNITS_MAX);
+}
+
 export interface FormatLink {
   id: string;
   label: string;

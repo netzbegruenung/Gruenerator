@@ -13,7 +13,7 @@ import {
 } from '../../../editor/publish/DeleteSiteDialog';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { type HandleCheck } from '../../../hooks/useHandleCheck';
-import { useSite, type SiteData } from '../../../hooks/useSite';
+import { useSite, useSiteLocale, type SiteData } from '../../../hooks/useSite';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useSiteLanguages } from '../../../hooks/useSiteLanguages';
 import { useSiteLifecycle } from '../../../hooks/useSiteLifecycle';
@@ -306,6 +306,7 @@ export function SettingsPanel() {
   const focusedField = useEditorStore((s) => s.focusedField);
   const isAdmin = role === 'admin';
   const format = useDraftFormat();
+  const locale = useSiteLocale();
   // The menu is open to everyone who edits; address and Impressum are admin-only.
   const allowed = (view: SettingsView | null) =>
     view === 'menue' || view === 'list' || (isAdmin && view !== null) ? view : null;
@@ -376,7 +377,7 @@ export function SettingsPanel() {
           </p>
         )}
         {format && <FormatSettings format={format} siteId={site.id} />}
-        {formatVariantLabels(format) && (
+        {formatVariantLabels(format, locale) && (
           <section className="mb-6 px-1">
             <h3
               id="settings-colours"

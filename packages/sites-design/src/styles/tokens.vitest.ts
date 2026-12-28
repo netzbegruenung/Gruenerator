@@ -106,13 +106,19 @@ const FORMAT_COLOURS = {
 // Klee carries neither white nor Tanne at 4.5:1: it only fills drawings.
 const TONES = Object.keys(FORMAT_COLOURS).filter((name) => name !== 'klee');
 
-function resolveTone(tone: string): Record<string, string> {
-  const base = ruleMap.get(':root') ?? {};
-  const roles = ruleMap.get(`[data-format-tone="${tone}"]`) ?? {};
+const AT = ':root[data-site-locale="de-AT"]';
+
+function resolveTone(locale: Locale, tone: string): Record<string, string> {
+  const at = locale === 'de-AT';
+  const base = { ...ruleMap.get(':root'), ...(at ? ruleMap.get(AT) : {}) };
+  const roles = {
+    ...ruleMap.get(`[data-format-tone="${tone}"]`),
+    ...(at ? ruleMap.get(`${AT} [data-format-tone="${tone}"]`) : {}),
+  };
   return Object.fromEntries(
     Object.entries(roles).map(([key, value]) => [
       key.replace('--site-color-', ''),
-      base[/var\((--[\w-]+)\)/.exec(value)?.[1] ?? ''] ?? '',
+      mixTint(base[/var\((--[\w-]+)\)/.exec(value)?.[1] ?? ''] ?? ''),
     ])
   );
 }
@@ -123,22 +129,34 @@ describe('format tones', () => {
     for (const [name, hex] of Object.entries(FORMAT_COLOURS))
       expect(base[`--site-format-${name}`], name).toBe(hex);
   });
+  it('replaces every colour of the design in Austria, with its own palette only', () => {
+    const at = ruleMap.get(AT) ?? {};
+    const brand = JSON.stringify(GRUENE_AT).toLowerCase();
+    for (const name of Object.keys(FORMAT_COLOURS)) {
+      const hexes = at[`--site-format-${name}`]?.toLowerCase().match(/#[0-9a-f]{6}/g) ?? [];
+      expect(hexes.length, name).toBeGreaterThan(0);
+      for (const hex of hexes) expect(brand, name).toContain(hex);
+    }
+  });
   it.each(TONES)('%s sets every role of a ground', (tone) =>
     expect(Object.keys(ruleMap.get(`[data-format-tone="${tone}"]`) ?? {}).sort()).toEqual(
       Object.keys(ruleMap.get('[data-ground="paper"]') ?? {}).sort()
     )
   );
-  it.each(TONES)('%s meets the contrast floors', (tone) => {
-    const t = resolveTone(tone);
-    const on = (role: string, ground = 'ground') => contrast(t[role] ?? '', t[ground] ?? '');
-    expect(on('ink')).toBeGreaterThanOrEqual(4.5);
-    expect(on('link')).toBeGreaterThanOrEqual(4.5);
-    expect(on('heading')).toBeGreaterThanOrEqual(4.5);
-    expect(on('action-ink', 'action')).toBeGreaterThanOrEqual(4.5);
-    expect(on('signal-ink', 'signal')).toBeGreaterThanOrEqual(3);
-    expect(on('accent')).toBeGreaterThanOrEqual(3);
-    expect(on('focus')).toBeGreaterThanOrEqual(3);
-  });
+  it.each(LOCALES.flatMap((l) => TONES.map((t) => [l, t] as const)))(
+    '%s %s meets the contrast floors',
+    (locale, tone) => {
+      const t = resolveTone(locale, tone);
+      const on = (role: string, ground = 'ground') => contrast(t[role] ?? '', t[ground] ?? '');
+      expect(on('ink')).toBeGreaterThanOrEqual(4.5);
+      expect(on('link')).toBeGreaterThanOrEqual(4.5);
+      expect(on('heading')).toBeGreaterThanOrEqual(4.5);
+      expect(on('action-ink', 'action')).toBeGreaterThanOrEqual(4.5);
+      expect(on('signal-ink', 'signal')).toBeGreaterThanOrEqual(3);
+      expect(on('accent')).toBeGreaterThanOrEqual(3);
+      expect(on('focus')).toBeGreaterThanOrEqual(3);
+    }
+  );
 });
 
 describe('site tokens', () => {

@@ -93,39 +93,77 @@ describe('variantPreview', () => {
 
 describe('formatVariantLabels', () => {
   it('names the colours per form and offers none for Kacheln and cards', () => {
-    expect(formatVariantLabels(null)).toEqual({
+    expect(formatVariantLabels(null, 'de-DE')).toEqual({
       dunkel: 'Dunkel',
       hell: 'Hell',
       leuchtend: 'Leuchtend',
     });
-    expect(formatVariantLabels({ kind: 'links', design: 'klar' })).toEqual({
+    expect(formatVariantLabels({ kind: 'links', design: 'klar' }, 'de-DE')).toEqual({
       hell: 'Sand',
       leuchtend: 'Eukalyptus',
       dunkel: 'Tanne',
     });
-    expect(formatVariantLabels({ kind: 'links', design: 'plakat' })).toEqual({
+    expect(formatVariantLabels({ kind: 'links', design: 'plakat' }, 'de-DE')).toEqual({
       hell: 'Sand',
       leuchtend: 'Grün',
       dunkel: 'Nacht',
     });
-    expect(formatVariantLabels({ kind: 'links', design: 'kacheln' })).toBeNull();
+    expect(formatVariantLabels({ kind: 'links', design: 'kacheln' }, 'de-DE')).toBeNull();
     for (const design of ['karte', 'bild', 'plakat'] as const) {
-      expect(formatVariantLabels({ kind: 'card', design })).toBeNull();
+      expect(formatVariantLabels({ kind: 'card', design }, 'de-DE')).toBeNull();
     }
   });
 });
 
+it('names the Austrian colours for what they are there', () => {
+  expect(formatVariantLabels({ kind: 'links', design: 'klar' }, 'de-AT')).toEqual({
+    hell: 'Hell',
+    leuchtend: 'Hellgrün',
+    dunkel: 'Dunkelgrün',
+  });
+  expect(formatVariantLabels({ kind: 'links', design: 'plakat' }, 'de-AT')).toEqual({
+    hell: 'Hell',
+    leuchtend: 'Grün',
+    dunkel: 'Dunkelgrün',
+  });
+  expect(formatVariantLabels({ kind: 'links', design: 'kacheln' }, 'de-AT')).toBeNull();
+});
+
 describe('formatVariantSwatch', () => {
+  const AT = ":root[data-site-locale='de-AT']";
+  const declarations = (selector: string) => {
+    const out: Record<string, string> = {};
+    for (const part of css.split(`${selector} {`).slice(1))
+      for (const m of part.slice(0, part.indexOf('}')).matchAll(/(--site-[\w-]+)\s*:\s*([^;]+);/g))
+        out[m[1] ?? ''] = (m[2] ?? '').trim();
+    return out;
+  };
+
+  /** `color-mix(in srgb, #rrggbb N%, #ffffff)` as the hex the browser paints. */
+  function mixed(value: string): string {
+    const m = /^color-mix\(in srgb, #([0-9a-f]{6}) (\d+)%, #ffffff\)$/.exec(value);
+    if (!m) return value;
+    const channels = [0, 2, 4].map((at) => {
+      const share = Number(m[2]) / 100;
+      return Math.round(parseInt(m[1]!.slice(at, at + 2), 16) * share + 255 * (1 - share));
+    });
+    return `#${channels.map((c) => c.toString(16).padStart(2, '0')).join('')}`;
+  }
+
   /** The roles of one `[data-format-tone]`, resolved to the colours tokens.css gives them. */
-  function tone(name: string) {
-    const hex = (token: string) =>
-      new RegExp(`--site-format-${token}:\\s*(#[0-9a-f]{6})`).exec(css)?.[1];
-    const start = css.indexOf(`[data-format-tone='${name}']`);
-    const body = css.slice(start, css.indexOf('}', start));
-    const role = (key: string) =>
-      hex(
-        new RegExp(`--site-color-${key}: var\\(--site-format-([\\w-]+)\\)`).exec(body)?.[1] ?? ''
-      );
+  function tone(name: string, locale: 'de-DE' | 'de-AT') {
+    const own = `[data-format-tone='${name}']`;
+    const vars = {
+      ...declarations(':root'),
+      ...(locale === 'de-AT' ? declarations(AT) : {}),
+      ...declarations(`\n  ${own}`),
+      ...(locale === 'de-AT' ? declarations(`${AT} ${own}`) : {}),
+    };
+    const role = (key: string): string => {
+      let value = vars[`--site-color-${key}`] ?? '';
+      for (let m; (m = /^var\((--[\w-]+)\)$/.exec(value));) value = vars[m[1]!] ?? '';
+      return mixed(value);
+    };
     return { colour: role('ground'), heading: role('heading'), action: role('action') };
   }
 
@@ -137,6 +175,10 @@ describe('formatVariantSwatch', () => {
     ['plakat', 'leuchtend', 'gruen'],
     ['plakat', 'dunkel', 'tanne'],
   ] as const)('%s %s paints the tone %s of tokens.css', (design, variant, name) => {
-    expect(formatVariantSwatch({ kind: 'links', design }, variant)).toEqual(tone(name));
+    for (const locale of ['de-DE', 'de-AT'] as const) {
+      const colours = tone(name, locale);
+      expect(colours.colour).toMatch(/^#[0-9a-f]{6}$/);
+      expect(formatVariantSwatch({ kind: 'links', design }, variant, locale)).toEqual(colours);
+    }
   });
 });

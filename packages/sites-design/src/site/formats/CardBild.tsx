@@ -4,12 +4,13 @@ import { stripGreeting } from '@gruenerator/contracts';
 import { SiteImage } from '../SiteImage.js';
 
 import { CardActions, FlipLink } from './CardActions.js';
-import { cardContacts, CardName, CardQr, ShareButton, shownUrl } from './CardParts.js';
+import { cardContacts, CardQr, ShareButton, shownUrl } from './CardParts.js';
 import { Landscape, MailIcon, PhoneIcon, PinIcon, QrIcon } from './drawings.js';
 import { type FormatDesignProps, FormatFooter, FormatPage } from './FormatPage.js';
+import { SiteName } from './SiteName.js';
 
 const TILE =
-  'site:flex site:min-h-21 site:flex-1 site:flex-col site:items-center site:justify-center site:gap-2 site:rounded-[1.5rem] site:text-[1rem] site:font-bold site:motion-safe:transition-transform site:motion-safe:hover:-translate-y-0.5';
+  'site:flex site:min-h-21 site:flex-1 site:flex-col site:items-center site:justify-center site:gap-2 site:rounded-[1.5rem] site:text-[1rem] site:font-[700] site:motion-safe:transition-transform site:motion-safe:hover:-translate-y-0.5';
 
 /** The person's photo over the whole screen, a drawn landscape without one. */
 export function CardBild({ snapshot, format, links, data }: FormatDesignProps<'card'>) {
@@ -48,7 +49,7 @@ export function CardBild({ snapshot, format, links, data }: FormatDesignProps<'c
           <div className="site:flex site:justify-end site:p-4">
             <FlipLink
               to="qr"
-              className="site-bild-glass site:pointer-events-auto site:min-h-12 site:items-center site:gap-2.5 site:rounded-pill site:ps-3.5 site:pe-4.5 site:text-[1rem] site:font-bold"
+              className="site-bild-glass site:pointer-events-auto site:min-h-12 site:items-center site:gap-2.5 site:rounded-pill site:ps-3.5 site:pe-4.5 site:text-[1rem] site:font-[700]"
             >
               <QrIcon />
               QR-Code
@@ -56,9 +57,10 @@ export function CardBild({ snapshot, format, links, data }: FormatDesignProps<'c
           </div>
           <div className="site-bild-text site:pointer-events-auto site:flex site:flex-col site:gap-4.5">
             <header>
-              <CardName
+              <SiteName
                 title={snapshot.site_title}
-                className="site:font-heading site:font-bold site:leading-[0.96] site:tracking-[-0.04em]"
+                face="heading"
+                className="site:leading-[0.96] site:tracking-[-0.04em]"
               />
               {tagline !== '' && (
                 <p
@@ -113,13 +115,13 @@ export function CardBild({ snapshot, format, links, data }: FormatDesignProps<'c
             className="site-bild-sheet site:flex site:w-full site:flex-col site:items-center site:gap-5 site:rounded-[2.25rem] site:px-6 site:pt-8 site:pb-6 site:text-center"
           >
             <CardQr url={data.canonicalUrl} className="site:w-full site:max-w-70" />
-            <p className="site:text-[1.1875rem] site:leading-[1.3] site:font-bold site:[overflow-wrap:anywhere]">
+            <p className="site:text-[1.1875rem] site:leading-[1.3] site:font-[700] site:[overflow-wrap:anywhere]">
               {shownUrl(data.canonicalUrl)}
             </p>
             <ShareButton url={data.canonicalUrl} title={name} className="site:justify-center" />
             <FlipLink
               to="vorn"
-              className="site:min-h-15 site:w-full site:items-center site:justify-center site:rounded-pill site:bg-ink site:font-bold site:text-ground"
+              className="site:min-h-15 site:w-full site:items-center site:justify-center site:rounded-pill site:bg-ink site:font-[700] site:text-ground"
             >
               Schließen
             </FlipLink>

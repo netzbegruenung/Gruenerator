@@ -1,36 +1,9 @@
 /** @jsxRuntime automatic @jsxImportSource react */
 import { type PublishedSiteSnapshot, type SiteCardFormat } from '@gruenerator/contracts';
 
-import { nameLines } from '../../model/format.js';
 import { safeHref, telHref } from '../../model/links.js';
 
 import { QrCode } from './QrCode.js';
-
-/**
- * A name is set as large as a phone allows; a long word steps the size down
- * (`data-name-size` in format-cards.css), as a stylesheet cannot measure text.
- */
-export function CardName({ title, className = '' }: { title: string; className?: string }) {
-  const lines = nameLines(title);
-  const longest = Math.max(
-    0,
-    ...lines.flatMap((line) => line.split(/[\s-]+/)).map((w) => w.length)
-  );
-  return (
-    <h1
-      data-field="site_title"
-      data-name-size={longest > 11 ? 's' : longest > 7 ? 'm' : 'l'}
-      className={`site-card-name site:hyphens-auto site:[overflow-wrap:anywhere] ${className}`}
-    >
-      {lines.map((line, i) => (
-        <span key={line} className="site:block">
-          {i > 0 && ' '}
-          {line}
-        </span>
-      ))}
-    </h1>
-  );
-}
 
 /** The ways to a person, each only when it leads somewhere. */
 export function cardContacts(snapshot: PublishedSiteSnapshot, format: SiteCardFormat) {
@@ -79,7 +52,7 @@ export function ShareButton({
         data-site-share
         data-share-url={url}
         data-share-title={title}
-        className="site:flex site:min-h-11 site:cursor-pointer site:items-center site:rounded-pill site:border-2 site:border-current site:px-5 site:font-bold"
+        className="site:flex site:min-h-11 site:cursor-pointer site:items-center site:rounded-pill site:border-2 site:border-current site:px-5 site:font-[700]"
       >
         Teilen
       </button>

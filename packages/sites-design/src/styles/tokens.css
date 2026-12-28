@@ -85,6 +85,8 @@
     /* The darkening where text starts on a photo of „Bild“, as alpha of `tanne`
        (photoContrast.vitest.ts measures it on a white photo). */
     --site-format-scrim-text: 0.72;
+    /* The same green behind the QR button of „Bild“, which lies on the bare photo. */
+    --site-format-glass: 0.8;
   }
 
   :root[data-site-locale='de-AT'] {
@@ -104,6 +106,21 @@
     --site-palette-signal-ink: #ffffff;
     --site-palette-scrim: color-mix(in srgb, #1b6630 85%, transparent);
     --site-palette-rule: #56af31;
+
+    /* The forms: the light grounds are Hellgrün thinned with white, Dunkelgrün leads. */
+    --site-format-sand: color-mix(in srgb, #56af31 15%, #ffffff);
+    --site-format-tanne: #1b6630;
+    --site-format-dunkelgruen: #257639;
+    --site-format-gruen: #257639;
+    --site-format-eukalyptus: #56af31;
+    --site-format-nebel: #ffffff;
+    --site-format-mint: color-mix(in srgb, #56af31 35%, #ffffff);
+    --site-format-mint-hell: color-mix(in srgb, #56af31 25%, #ffffff);
+    --site-format-klee-hell: color-mix(in srgb, #56af31 45%, #ffffff);
+    --site-format-klee: #56af31;
+    --site-format-weiss: #ffffff;
+    --site-format-scrim-text: 0.85;
+    --site-format-glass: 0.85;
   }
 
   [data-ground='paper'] {
@@ -318,6 +335,36 @@
     --site-color-action-ink: var(--site-format-weiss);
     --site-color-signal: var(--site-format-gruen);
     --site-color-signal-ink: var(--site-format-weiss);
+  }
+
+  /* Austria sets its yellow on Dunkelgrün and black on Hellgrün, as its websites do. */
+  :root[data-site-locale='de-AT'] [data-format-tone='tanne'] {
+    --site-color-accent: var(--site-palette-highlight);
+    --site-color-action: var(--site-palette-highlight);
+    --site-color-action-ink: var(--site-format-tanne);
+    --site-color-signal: var(--site-palette-highlight);
+    --site-color-signal-ink: var(--site-format-tanne);
+  }
+  :root[data-site-locale='de-AT'] [data-format-tone='dunkelgruen'] {
+    --site-color-accent: var(--site-palette-highlight);
+    --site-color-action: var(--site-palette-highlight);
+    --site-color-action-ink: var(--site-format-tanne);
+    --site-color-signal: var(--site-palette-highlight);
+    --site-color-signal-ink: var(--site-format-tanne);
+  }
+  :root[data-site-locale='de-AT'] [data-format-tone='gruen'] {
+    --site-color-accent: var(--site-palette-highlight);
+    --site-color-action: var(--site-palette-highlight);
+    --site-color-action-ink: var(--site-format-tanne);
+    --site-color-signal: var(--site-palette-highlight);
+    --site-color-signal-ink: var(--site-format-tanne);
+  }
+  :root[data-site-locale='de-AT'] [data-format-tone='eukalyptus'] {
+    --site-color-ink: var(--site-palette-vivid-ink);
+    --site-color-heading: var(--site-palette-vivid-ink);
+    --site-color-accent: var(--site-palette-vivid-ink);
+    --site-color-link: var(--site-palette-vivid-ink);
+    --site-color-focus: var(--site-palette-vivid-ink);
   }
 
   :root[data-site-locale='de-AT'] [data-ground='surface'] {

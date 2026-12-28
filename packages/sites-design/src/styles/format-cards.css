@@ -1,18 +1,5 @@
 /* Business cards (site/formats/Card*.tsx): only what utility classes cannot say. */
 
-/* The name: each design sets `--site-name`, a long word steps it down. */
-.site-card-name {
-  font-size: calc(var(--site-name) * var(--site-name-step, 1));
-}
-
-.site-card-name[data-name-size='m'] {
-  --site-name-step: 0.74;
-}
-
-.site-card-name[data-name-size='s'] {
-  --site-name-step: 0.52;
-}
-
 /* The legal links keep one line on a narrow phone. */
 .site-card-legal ul,
 .site-bild-legal ul {
@@ -52,6 +39,10 @@ main:has(#qr:target) .site-flip-close {
 /* The drawings. */
 .site-motif-sun {
   fill: var(--site-format-sand);
+}
+
+:root[data-site-locale='de-AT'] .site-motif-sun {
+  fill: var(--site-palette-highlight);
 }
 
 .site-motif-far {
@@ -124,11 +115,12 @@ main:has(#qr:target) .site-flip-close {
 
   .site-karte .site-card-front {
     justify-content: space-between;
-    --site-name: min(6.25rem, 9cqw);
+    --site-name: min(6.25rem, 10cqi);
+    --site-name-room: 56cqi;
   }
 
   .site-karte[data-mit] .site-card-front {
-    --site-name: min(5.25rem, 6.8cqw);
+    --site-name: min(5.25rem, 7.6cqi);
   }
 
   .site-karte .site-card-head {
@@ -224,7 +216,11 @@ main:has(#qr:target) .site-flip-close {
 }
 
 .site-bild-glass {
-  background-color: color-mix(in srgb, var(--site-format-tanne) 80%, transparent);
+  background-color: color-mix(
+    in srgb,
+    var(--site-format-tanne) calc(var(--site-format-glass) * 100%),
+    transparent
+  );
 }
 
 /* The gradient belongs to the text block and grows with it; no blur, which would cut its edge. */

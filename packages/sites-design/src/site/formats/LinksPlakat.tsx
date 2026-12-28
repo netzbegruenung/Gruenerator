@@ -3,12 +3,7 @@ import { type PublicSitePost, type PublishedSiteSnapshot } from '@gruenerator/co
 
 import { formatPostDay } from '../../model/blog.js';
 import { siteCopy } from '../../model/copy.js';
-import {
-  type FormatLink,
-  formatLinks,
-  nameLines,
-  type SiteFormatArticles,
-} from '../../model/format.js';
+import { type FormatLink, formatLinks, type SiteFormatArticles } from '../../model/format.js';
 import { type SiteLinks } from '../../model/paths.js';
 
 import { type FormatDesignProps, FormatFooter, FormatPage, type FormatTone } from './FormatPage.js';
@@ -21,6 +16,7 @@ import {
   ThemeList,
   ThemesTitle,
 } from './LinksParts.js';
+import { SiteName } from './SiteName.js';
 
 /** The page, the colours its rows run through and, live, that of the fixed link. */
 const TONES = {
@@ -40,22 +36,9 @@ type Tones = (typeof TONES)[PublishedSiteSnapshot['variant']];
 // Inside the row: its neighbours would cover an outline around it.
 const INSET = 'site:focus-visible:outline-offset-[-6px]';
 const ROW = `site:flex site:min-h-21 site:flex-auto site:items-center site:justify-between site:gap-4 site:px-5 site:py-3 site:font-display site:text-[2.375rem] site:leading-none site:min-[53.75rem]:min-h-30 site:min-[53.75rem]:px-12 site:min-[53.75rem]:text-[min(3.75rem,4.5vw)] ${INSET}`;
-const BLOCK = `site:flex site:min-h-19 site:items-center site:px-5 site:font-display site:text-[1.75rem] site:leading-none site:break-words site:hyphens-auto ${INSET}`;
+const BLOCK = `site:flex site:min-h-19 site:items-center site:px-5 site:py-3 site:font-display site:text-[1.75rem] site:leading-none site:break-words site:hyphens-auto ${INSET}`;
 const LABEL = 'site:min-w-0 site:break-words site:hyphens-auto';
 const ICON = 'site:size-8 site:shrink-0';
-
-/** The name fills the poster: the longer its longest word, the smaller it is set. */
-function nameSize(lines: readonly string[]): string {
-  const longest = Math.max(
-    0,
-    ...lines.flatMap((line) => line.split(/[\s-]+/)).map((w) => w.length)
-  );
-  if (longest <= 8)
-    return 'site:text-[clamp(4rem,27vw,6.5rem)] site:min-[53.75rem]:text-[min(13rem,16vw)]';
-  if (longest <= 12)
-    return 'site:text-[clamp(3rem,18vw,5rem)] site:min-[53.75rem]:text-[min(9rem,10vw)]';
-  return 'site:text-[clamp(2.25rem,11vw,3.5rem)] site:min-[53.75rem]:text-[min(5.5rem,5.4vw)]';
-}
 
 function Row({
   snapshot,
@@ -201,7 +184,6 @@ function Foot({
 
 export function LinksPlakat({ snapshot, links, data }: FormatDesignProps<'links'>) {
   const tones = TONES[snapshot.variant];
-  const lines = nameLines(snapshot.site_title);
   const tagline = snapshot.tagline.trim();
   const rows = linkRows(snapshot);
   const split = rows.length > 0;
@@ -218,12 +200,12 @@ export function LinksPlakat({ snapshot, links, data }: FormatDesignProps<'links'
       <FormatPage {...frame}>
         <div className="site:flex site:grow site:flex-col site:min-[53.75rem]:grid site:min-[53.75rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] site:min-[53.75rem]:grid-rows-[auto_1fr_auto]">
           <header className="site:px-5 site:pt-7 site:pb-5.5 site:min-[53.75rem]:col-span-2 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-8 site:min-[53.75rem]:pb-7">
-            <h1
-              data-field="site_title"
-              className="site:text-[clamp(2.25rem,16vw,3.875rem)] site:leading-[0.9] site:tracking-[-0.01em] site:break-words site:text-accent site:hyphens-auto site:min-[53.75rem]:text-[5.25rem]"
-            >
-              {lines.join(' ')}
-            </h1>
+            <SiteName
+              title={snapshot.site_title}
+              face="display"
+              joined
+              className="site:[--site-name:clamp(2.25rem,16vw,3.875rem)] site:min-[53.75rem]:[--site-name:5.25rem] site:leading-[0.9] site:tracking-[-0.01em]"
+            />
           </header>
           <Articles
             snapshot={snapshot}
@@ -250,17 +232,11 @@ export function LinksPlakat({ snapshot, links, data }: FormatDesignProps<'links'
         <header
           className={`site:px-5 site:pt-10 site:pb-7 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-16 site:min-[53.75rem]:pb-8 ${split ? '' : 'site:grow'}`}
         >
-          <h1
-            data-field="site_title"
-            className={`site:leading-[0.86] site:tracking-[-0.01em] site:break-words site:text-accent ${nameSize(lines)}`}
-          >
-            {lines.map((line, i) => (
-              <span key={line + i} className="site:block">
-                {i > 0 ? ' ' : ''}
-                {line}
-              </span>
-            ))}
-          </h1>
+          <SiteName
+            title={snapshot.site_title}
+            face="display"
+            className="site:[--site-name:min(6.5rem,27vw)] site:min-[53.75rem]:[--site-name:min(13rem,16vw)] site:leading-[0.86] site:tracking-[-0.01em]"
+          />
           {tagline !== '' && (
             <p
               data-field="tagline"

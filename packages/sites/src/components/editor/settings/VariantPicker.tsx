@@ -23,7 +23,7 @@ export function VariantPicker({ labelledBy }: { labelledBy: string }) {
   const { setField } = useDraftActions();
   const locale = useSiteLocale();
   const format = useDraftFormat();
-  const labels = formatVariantLabels(format);
+  const labels = formatVariantLabels(format, locale);
   if (!labels) return null;
 
   return (
@@ -31,7 +31,7 @@ export function VariantPicker({ labelledBy }: { labelledBy: string }) {
       {siteVariantSchema.options.map((option) => {
         // The first band is the white header; the hero follows and carries the variant.
         const look =
-          (format && formatVariantSwatch(format, option)) ??
+          (format && formatVariantSwatch(format, option, locale)) ??
           variantPreview(PLAIN_HEAD, option, locale)[1]!;
         const checked = variant === option;
         return (
