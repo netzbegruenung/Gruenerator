@@ -1,9 +1,17 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import { type PublicSitePost, type PublishedSiteSnapshot } from '@gruenerator/contracts';
 
-import { nameLines } from '../../model/format.js';
+import { formatPostDay } from '../../model/blog.js';
+import { siteCopy } from '../../model/copy.js';
+import {
+  type FormatLink,
+  formatLinks,
+  nameLines,
+  type SiteFormatArticles,
+} from '../../model/format.js';
 import { SiteImage } from '../SiteImage.js';
 
+import { BikeDrawing, HousesDrawing, TreesDrawing } from './articleDrawings.js';
 import { type FormatDesignProps, FormatPage, type FormatTone } from './FormatPage.js';
 import {
   ChannelIcons,
@@ -70,6 +78,115 @@ function Row({
   );
 }
 
+const SMALL_DRAWINGS = [TreesDrawing, HousesDrawing];
+
+/** The newest article large, the two before it small, then the overview and two fixed links. */
+function Articles({
+  snapshot,
+  articles,
+  links,
+  card,
+  second,
+}: {
+  snapshot: PublishedSiteSnapshot;
+  articles: SiteFormatArticles;
+  links: FormatLink[];
+  card: FormatTone;
+  second: FormatTone;
+}) {
+  const [newest, ...older] = articles.posts.slice(0, 3) as [PublicSitePost, ...PublicSitePost[]];
+  const day = (post: PublicSitePost) =>
+    formatPostDay(post.publishedAt, snapshot.locale, new Date());
+  const today = day(newest);
+  return (
+    <div data-live="" className="site:contents">
+      <a
+        href={articles.postHref(newest.slug)}
+        data-format-tone={card}
+        className={`site:flex site:flex-col site:self-start site:overflow-hidden site:rounded-[1.75rem] ${LIFT} ${INSET}`}
+      >
+        {newest.coverImage ? (
+          <SiteImage
+            url={newest.coverImage}
+            slot="card"
+            focus={newest.coverImageFocus}
+            creditLinks={false}
+            className="site:h-49 site:shrink-0 site:min-[53.75rem]:h-85"
+          />
+        ) : (
+          <BikeDrawing className="site:h-49 site:w-full site:shrink-0 site:min-[53.75rem]:h-85" />
+        )}
+        <span className="site:flex site:flex-col site:gap-2 site:px-5.5 site:pt-4.5 site:pb-5.5">
+          <span className="site:text-small site:font-[700] site:text-accent">
+            {`Neu im Blog, ${today === 'Heute' ? 'heute' : today}`}
+          </span>
+          <span className="site:font-heading site:text-[1.6875rem] site:leading-[1.12] site:font-[700] site:tracking-[-0.02em] site:break-words site:hyphens-auto site:min-[53.75rem]:text-[2.5rem]">
+            {newest.title}
+          </span>
+        </span>
+      </a>
+      <div className="site:flex site:flex-col site:gap-3">
+        {older.length > 0 && (
+          <ul className="site:flex site:flex-col site:gap-3">
+            {older.map((post, i) => {
+              const Drawing = SMALL_DRAWINGS[i]!;
+              return (
+                <li key={post.slug}>
+                  <a
+                    href={articles.postHref(post.slug)}
+                    data-format-tone={card}
+                    className={`site:flex site:items-center site:gap-4 site:rounded-3xl site:p-2.5 ${INSET}`}
+                  >
+                    {post.coverImage ? (
+                      <SiteImage
+                        url={post.coverImage}
+                        slot="card"
+                        focus={post.coverImageFocus}
+                        creditLinks={false}
+                        className="site:size-20 site:shrink-0 site:rounded-2xl"
+                      />
+                    ) : (
+                      <Drawing className="site:size-20 site:shrink-0 site:rounded-2xl" />
+                    )}
+                    <span className="site:flex site:min-w-0 site:flex-col site:gap-1">
+                      <span className="site:text-body site:leading-[1.25] site:font-[700] site:text-balance site:break-words site:hyphens-auto">
+                        {post.title}
+                      </span>
+                      <span className="site:text-small">{day(post)}</span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <a
+          href={articles.indexHref}
+          className="site:flex site:min-h-12 site:items-center site:justify-center site:text-[1.0625rem] site:font-[700]"
+        >
+          {siteCopy(snapshot.locale).allPosts}
+        </a>
+        {links.length > 0 && (
+          <ul className="site:grid site:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] site:gap-3">
+            {links.slice(0, 2).map(({ id, href, label, field }, i) => (
+              <li key={id} className="site:flex">
+                <a
+                  href={href}
+                  data-field={field}
+                  {...(i === 0 ? {} : { 'data-format-tone': second })}
+                  className={`site:flex site:min-h-14 site:min-w-0 site:grow site:items-center site:justify-center site:rounded-[1.75rem] site:px-4 site:py-2 site:text-center site:text-[1.0625rem] site:font-[700] site:break-words site:hyphens-auto ${i === 0 ? 'site:bg-action site:text-action-ink' : INSET}`}
+                >
+                  {label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function LinksKlar({ snapshot, links, data }: FormatDesignProps<'links'>) {
   const tones = TONES[snapshot.variant];
   const name = nameLines(snapshot.site_title).join(' ');
@@ -80,6 +197,53 @@ export function LinksKlar({ snapshot, links, data }: FormatDesignProps<'links'>)
       ? 'site:min-[53.75rem]:grid site:min-[53.75rem]:max-w-[65rem] site:min-[53.75rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] site:min-[53.75rem]:content-center site:min-[53.75rem]:items-center site:min-[53.75rem]:gap-[5.5rem] site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-18'
       : '';
   const start = rows.length > 0;
+
+  if (data.articles && data.articles.posts.length > 0) {
+    return (
+      <FormatPage snapshot={snapshot} links={links} design="links-klar" tone={tones.page}>
+        <div className="site:mx-auto site:flex site:w-full site:max-w-[30rem] site:grow site:flex-col site:content-start site:gap-5 site:px-4 site:pt-7 site:min-[53.75rem]:grid site:min-[53.75rem]:max-w-[70rem] site:min-[53.75rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] site:min-[53.75rem]:gap-x-8 site:min-[53.75rem]:gap-y-7 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-12">
+          <header className="site:flex site:flex-wrap site:items-center site:gap-x-3.5 site:gap-y-1 site:px-1 site:min-[53.75rem]:col-span-2">
+            {snapshot.profile_image !== '' && (
+              <SiteImage
+                url={snapshot.profile_image}
+                slot="portrait"
+                field="profile_image"
+                focus={snapshot.sections.profileImageFocus}
+                className="site:size-16 site:shrink-0 site:rounded-pill"
+              />
+            )}
+            <div className="site:min-w-40 site:flex-1">
+              <h1
+                data-field="site_title"
+                className="site:font-heading site:text-[1.5625rem] site:leading-[1.15] site:font-[700] site:tracking-[-0.02em] site:break-words site:hyphens-auto"
+              >
+                {name}
+              </h1>
+              {tagline !== '' && (
+                <p
+                  data-field="tagline"
+                  className="site:mt-0.5 site:text-body site:leading-[1.35] site:break-words"
+                >
+                  {tagline}
+                </p>
+              )}
+            </div>
+            <div className="site:flex site:max-w-full site:items-center">
+              <ShareButton snapshot={snapshot} url={data.canonicalUrl} />
+              <ChannelIcons snapshot={snapshot} />
+            </div>
+          </header>
+          <Articles
+            snapshot={snapshot}
+            articles={data.articles}
+            links={formatLinks(snapshot)}
+            card={tones.card}
+            second={tones.second}
+          />
+        </div>
+      </FormatPage>
+    );
+  }
 
   return (
     <FormatPage snapshot={snapshot} links={links} design="links-klar" tone={tones.page}>

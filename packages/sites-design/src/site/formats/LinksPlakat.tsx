@@ -1,7 +1,15 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import { type PublicSitePost, type PublishedSiteSnapshot } from '@gruenerator/contracts';
 
-import { nameLines } from '../../model/format.js';
+import { formatPostDay } from '../../model/blog.js';
+import { siteCopy } from '../../model/copy.js';
+import {
+  type FormatLink,
+  formatLinks,
+  nameLines,
+  type SiteFormatArticles,
+} from '../../model/format.js';
+import { type SiteLinks } from '../../model/paths.js';
 
 import { type FormatDesignProps, FormatFooter, FormatPage, type FormatTone } from './FormatPage.js';
 import {
@@ -14,19 +22,25 @@ import {
   ThemesTitle,
 } from './LinksParts.js';
 
-/** The page and the colours its rows run through. */
+/** The page, the colours its rows run through and, live, that of the fixed link. */
 const TONES = {
-  hell: { page: 'sand', rows: ['tanne', 'gruen', 'klee-hell', 'mint-hell'] },
-  leuchtend: { page: 'gruen', rows: ['sand', 'klee-hell', 'mint', 'tanne'] },
-  dunkel: { page: 'tanne', rows: ['klee-hell', 'eukalyptus', 'gruen', 'sand'] },
+  hell: { page: 'sand', rows: ['tanne', 'gruen', 'klee-hell', 'mint-hell'], link: 'mint' },
+  leuchtend: { page: 'gruen', rows: ['sand', 'klee-hell', 'mint', 'tanne'], link: 'dunkelgruen' },
+  dunkel: { page: 'tanne', rows: ['klee-hell', 'eukalyptus', 'gruen', 'sand'], link: 'mint' },
 } as const satisfies Record<
   PublishedSiteSnapshot['variant'],
-  { page: FormatTone; rows: readonly FormatTone[] }
+  {
+    page: FormatTone;
+    rows: readonly [FormatTone, FormatTone, FormatTone, FormatTone];
+    link: FormatTone;
+  }
 >;
+type Tones = (typeof TONES)[PublishedSiteSnapshot['variant']];
 
 // Inside the row: its neighbours would cover an outline around it.
 const INSET = 'site:focus-visible:outline-offset-[-6px]';
 const ROW = `site:flex site:min-h-21 site:flex-auto site:items-center site:justify-between site:gap-4 site:px-5 site:py-3 site:font-display site:text-[2.375rem] site:leading-none site:min-[53.75rem]:min-h-30 site:min-[53.75rem]:px-12 site:min-[53.75rem]:text-[min(3.75rem,4.5vw)] ${INSET}`;
+const BLOCK = `site:flex site:min-h-19 site:items-center site:px-5 site:font-display site:text-[1.75rem] site:leading-none site:break-words site:hyphens-auto ${INSET}`;
 const LABEL = 'site:min-w-0 site:break-words site:hyphens-auto';
 const ICON = 'site:size-8 site:shrink-0';
 
@@ -89,21 +103,147 @@ function Row({
   );
 }
 
+/** The newest article as the poster's main block, the two before it as rows. */
+function Articles({
+  snapshot,
+  articles,
+  link,
+  tones,
+}: {
+  snapshot: PublishedSiteSnapshot;
+  articles: SiteFormatArticles;
+  link: FormatLink | undefined;
+  tones: Tones;
+}) {
+  const [newest, ...older] = articles.posts.slice(0, 3) as [PublicSitePost, ...PublicSitePost[]];
+  const day = (post: PublicSitePost) =>
+    formatPostDay(post.publishedAt, snapshot.locale, new Date());
+  const today = day(newest);
+  return (
+    <div data-live="" className="site:contents">
+      <a
+        href={articles.postHref(newest.slug)}
+        data-format-tone={tones.rows[0]}
+        className={`site:flex site:flex-auto site:flex-col site:justify-between site:gap-5 site:px-5 site:pt-5.5 site:pb-6 site:min-[53.75rem]:p-12 ${INSET}`}
+      >
+        <span className="site:text-[1.0625rem] site:font-[700] site:text-accent">
+          {`Neu im Blog, ${today === 'Heute' ? 'heute' : today}`}
+        </span>
+        <span className="site:font-display site:text-[clamp(2.5rem,15vw,3.75rem)] site:leading-[0.92] site:break-words site:hyphens-auto site:min-[53.75rem]:text-[min(7.75rem,9vw)]">
+          {newest.title}
+        </span>
+      </a>
+      <div className="site:flex site:flex-col">
+        {older.length > 0 && (
+          <ul className="site:flex site:grow site:flex-col">
+            {older.map((post, i) => (
+              <li key={post.slug} className="site:flex site:flex-auto site:flex-col">
+                <a
+                  href={articles.postHref(post.slug)}
+                  data-format-tone={tones.rows[i + 1]}
+                  className={`site:flex site:flex-auto site:flex-col site:justify-center site:gap-2 site:px-5 site:py-4.5 site:min-[53.75rem]:px-10 site:min-[53.75rem]:py-7 ${INSET}`}
+                >
+                  <span className="site:text-body site:leading-[1.2] site:font-[700]">
+                    {day(post)}
+                  </span>
+                  <span className="site:font-display site:text-[2rem] site:leading-none site:text-balance site:break-words site:hyphens-auto site:min-[53.75rem]:text-[min(2.875rem,3.5vw)]">
+                    {post.title}
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="site:grid site:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))]">
+          <a href={articles.indexHref} data-format-tone={tones.rows[3]} className={BLOCK}>
+            {siteCopy(snapshot.locale).allPosts}
+          </a>
+          {link && (
+            <a
+              href={link.href}
+              data-field={link.field}
+              data-format-tone={tones.link}
+              className={BLOCK}
+            >
+              <span className="site:min-w-0">{link.label}</span>
+            </a>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Legal links, sharing and the channels in one line; the columns decide where it sits. */
+function Foot({
+  snapshot,
+  links,
+  url,
+  className = '',
+}: {
+  snapshot: PublishedSiteSnapshot;
+  links: SiteLinks;
+  url: string;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`site:flex site:flex-wrap site:items-center site:justify-between site:pe-2 site:pb-1 site:min-[53.75rem]:px-6 site:min-[53.75rem]:pb-4 ${className}`}
+    >
+      <FormatFooter snapshot={snapshot} links={links} />
+      <div className="site:ms-auto site:flex site:flex-wrap site:items-center site:justify-end site:ps-3">
+        <ShareButton snapshot={snapshot} url={url} />
+        <ChannelIcons snapshot={snapshot} className="site:justify-end" />
+      </div>
+    </div>
+  );
+}
+
 export function LinksPlakat({ snapshot, links, data }: FormatDesignProps<'links'>) {
   const tones = TONES[snapshot.variant];
   const lines = nameLines(snapshot.site_title);
   const tagline = snapshot.tagline.trim();
   const rows = linkRows(snapshot);
   const split = rows.length > 0;
+  const frame = {
+    snapshot,
+    links,
+    design: 'links-plakat',
+    tone: tones.page,
+    footer: null,
+  } as const;
+
+  if (data.articles && data.articles.posts.length > 0) {
+    return (
+      <FormatPage {...frame}>
+        <div className="site:flex site:grow site:flex-col site:min-[53.75rem]:grid site:min-[53.75rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] site:min-[53.75rem]:grid-rows-[auto_1fr_auto]">
+          <header className="site:px-5 site:pt-7 site:pb-5.5 site:min-[53.75rem]:col-span-2 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-8 site:min-[53.75rem]:pb-7">
+            <h1
+              data-field="site_title"
+              className="site:text-[clamp(2.25rem,16vw,3.875rem)] site:leading-[0.9] site:tracking-[-0.01em] site:break-words site:text-accent site:hyphens-auto site:min-[53.75rem]:text-[5.25rem]"
+            >
+              {lines.join(' ')}
+            </h1>
+          </header>
+          <Articles
+            snapshot={snapshot}
+            articles={data.articles}
+            link={formatLinks(snapshot)[0]}
+            tones={tones}
+          />
+          <Foot
+            snapshot={snapshot}
+            links={links}
+            url={data.canonicalUrl}
+            className="site:min-[53.75rem]:col-span-2"
+          />
+        </div>
+      </FormatPage>
+    );
+  }
 
   return (
-    <FormatPage
-      snapshot={snapshot}
-      links={links}
-      design="links-plakat"
-      tone={tones.page}
-      footer={null}
-    >
+    <FormatPage {...frame}>
       <div
         className={`site:flex site:grow site:flex-col ${split ? 'site:min-[53.75rem]:grid site:min-[53.75rem]:grid-cols-2 site:min-[53.75rem]:grid-rows-[1fr_auto]' : ''}`}
       >
@@ -142,13 +282,7 @@ export function LinksPlakat({ snapshot, links, data }: FormatDesignProps<'links'
             ))}
           </ul>
         )}
-        <div className="site:flex site:flex-wrap site:items-center site:justify-between site:pe-2 site:pb-1 site:min-[53.75rem]:px-6 site:min-[53.75rem]:pb-4">
-          <FormatFooter snapshot={snapshot} links={links} />
-          <div className="site:ms-auto site:flex site:flex-wrap site:items-center site:justify-end site:ps-3">
-            <ShareButton snapshot={snapshot} url={data.canonicalUrl} />
-            <ChannelIcons snapshot={snapshot} className="site:justify-end" />
-          </div>
-        </div>
+        <Foot snapshot={snapshot} links={links} url={data.canonicalUrl} />
       </div>
     </FormatPage>
   );

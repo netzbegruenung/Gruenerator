@@ -42,6 +42,13 @@ export function formatPostDate(iso: string, locale: SupportedLocale): string {
   }).format(new Date(iso));
 }
 
+/** „Heute“ for an article published today in the Website's time zone, else its date. */
+export function formatPostDay(iso: string, locale: SupportedLocale, now: Date): string {
+  return formatPostDate(iso, locale) === formatPostDate(now.toISOString(), locale)
+    ? 'Heute'
+    : formatPostDate(iso, locale);
+}
+
 /** Reading time at 200 words a minute, at least one minute. */
 export function readingMinutes(post: Pick<PublicSitePost, 'body'>): number {
   // About six characters per German word, spaces included.
