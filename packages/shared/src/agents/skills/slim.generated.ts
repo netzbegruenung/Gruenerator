@@ -815,4 +815,28 @@ export const SKILL_SLIMS: readonly SkillSlim[] = [
     skillCategory: 'sonstiges',
     audience: 'all',
   },
+  {
+    identifier: 'gruenerator-universal',
+    mention: 'website',
+    title: 'Website',
+    iconKey: 'PiFileText',
+    skillCategory: 'sonstiges',
+    audience: 'all',
+  },
+  {
+    identifier: 'gruenerator-universal',
+    mention: 'linktree',
+    title: 'Linkseite',
+    iconKey: 'PiListChecks',
+    skillCategory: 'sonstiges',
+    audience: 'all',
+  },
+  {
+    identifier: 'gruenerator-universal',
+    mention: 'visitenkarte-digital',
+    title: 'Digitale Visitenkarte',
+    iconKey: 'PiEnvelopeSimple',
+    skillCategory: 'sonstiges',
+    audience: 'all',
+  },
 ];

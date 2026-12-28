@@ -23,6 +23,7 @@ import { pipelineRecipeBodies } from '../../routes/chat/agents/pipelines/index.j
 
 import { buildSharepicDesignGuide } from './sharepicDesignGuide.js';
 import { buildSheetRecipe } from './sheetRecipe.js';
+import { SITE_RECIPE_BODIES } from './siteRecipes.js';
 
 export interface CodeRecipeContext {
   kinds: readonly VisualBlockKind[];
@@ -32,6 +33,9 @@ export const CODE_RECIPE_BODIES: Readonly<Record<string, (ctx: CodeRecipeContext
   'visuelle-bausteine': ({ kinds }) => buildVisualBlocksGuidance(kinds).trim(),
   'sharepic-gestalten': () => buildSharepicDesignGuide(),
   tabellen: () => buildSheetRecipe(),
+  ...Object.fromEntries(
+    Object.entries(SITE_RECIPE_BODIES).map(([mention, body]) => [mention, () => body])
+  ),
   ...Object.fromEntries(
     [...pipelineRecipeBodies()].map(([mention, body]) => [mention, () => body])
   ),

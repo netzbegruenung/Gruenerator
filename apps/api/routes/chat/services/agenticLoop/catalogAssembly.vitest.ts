@@ -15,6 +15,8 @@
 import { jsonSchema, tool } from 'ai';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { buildRecipeCatalog, resolveRecipe } from '../../agents/recipeCatalog.js';
+
 import {
   assembleToolCatalog,
   buildToolReplay,
@@ -1506,5 +1508,53 @@ describe('assembleToolCatalog — Projekt-Rezept des vorigen Turns', () => {
     expect(resolveRecipe).not.toHaveBeenCalledWith(
       expect.objectContaining({ recipeId: PROJECT_RECIPE })
     );
+  });
+});
+
+// The site recipes are only an offer where the tool that does the job is mounted,
+// which is what the Sites entitlement decides (`toolCatalog`).
+describe('assembleToolCatalog — Website-Rezepte nur mit Sites', () => {
+  const SITE_RECIPES = ['website', 'linktree', 'visitenkarte-digital'];
+  const WITH_SITES = ['search_threads', 'sites_lesen', 'site_anlegen', 'site_form_anlegen'];
+
+  const assembleWith = (names: string[], state: Record<string, unknown> = {}) =>
+    assemble(
+      fakeState({
+        agentConfig: { identifier: 'gruenerator-universal', userId: null },
+        ...state,
+      }),
+      deps({
+        buildChatToolCatalog: (() => ({
+          tools: Object.fromEntries(names.map((n) => [n, { execute: async () => ({}) }])),
+          toolNames: names,
+        })) as unknown as CatalogDeps['buildChatToolCatalog'],
+        buildRecipeCatalog,
+        resolveRecipe,
+      })
+    );
+
+  it('bietet sie ohne Sites-Freischaltung nicht an', async () => {
+    const { recipeCatalog } = await assembleWith(['search_threads']);
+    expect(recipeCatalog.map((e) => e.key).filter((k) => SITE_RECIPES.includes(k))).toEqual([]);
+  });
+
+  it('bietet sie mit Freischaltung an', async () => {
+    const { recipeCatalog } = await assembleWith(WITH_SITES);
+    expect(recipeCatalog.map((e) => e.key)).toEqual(expect.arrayContaining(SITE_RECIPES));
+  });
+
+  it.each(SITE_RECIPES)('lädt auch das gewählte Rezept %s nur mit Freischaltung', async (m) => {
+    const without = await assembleWith(['search_threads'], { activeSkillMention: m });
+    expect(without.recipeRegistry.size).toBe(0);
+    const entitled = await assembleWith(WITH_SITES, { activeSkillMention: m });
+    expect(entitled.recipeRegistry.size).toBe(1);
+  });
+
+  // A method recipe the person chose rides in `methodSkillMentions` (`partitionTurnRecipes`).
+  it.each(SITE_RECIPES)('lädt %s als gewählte Methode nur mit Freischaltung', async (m) => {
+    const without = await assembleWith(['search_threads'], { methodSkillMentions: [m] });
+    expect(without.recipeRegistry.size).toBe(0);
+    const entitled = await assembleWith(WITH_SITES, { methodSkillMentions: [m] });
+    expect(entitled.recipeRegistry.size).toBe(1);
   });
 });
