@@ -1,0 +1,54 @@
+// ---- Eukalyptuszweig, fein: Blaetter mit Dicke, Woelbung und Adern, Trieb mit Knoten und Rinde, Knospen, Bluete
+const eProf=u=>Math.pow(Math.max(0,Math.sin(Math.PI*Math.pow(u,.86))),.56)*(1-.06*u);
+// Blattbild (Farbe und Relief): Mittelrippe, Seitenadern, Randader, feines Netz, Wachsschimmer
+const eTex=(base,hi,edge)=>{const N=1024,mk=()=>{const c=document.createElement('canvas');c.width=c.height=N;return c},A=mk(),B=mk(),a=A.getContext('2d'),b=B.getContext('2d');
+ const q=a.createLinearGradient(0,0,N,0);q.addColorStop(0,hi);q.addColorStop(.3,base);q.addColorStop(1,base);a.fillStyle=q;a.fillRect(0,0,N,N);b.fillStyle='#808080';b.fillRect(0,0,N,N);
+ for(let i=0;i<90;i++){const x=rnd()*N,y=rnd()*N,r=40+rnd()*130,l=rnd()<.6,g=a.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,l?'rgba(226,240,232,.13)':'rgba(40,80,58,.12)');g.addColorStop(1,'rgba(128,160,140,0)');a.fillStyle=g;a.fillRect(x-r,y-r,2*r,2*r)}
+ const line=(f,n,w0,w1,ca,cb)=>{for(const [g,c,k] of [[a,ca,1],[b,cb,1.5]]){if(!c)continue;g.strokeStyle=c;g.lineCap='round';let p=f(0);for(let i=1;i<=n;i++){const e=f(i/n);g.lineWidth=mix(w0,w1,i/n)*k;g.beginPath();g.moveTo(...p);g.lineTo(...e);g.stroke();p=e}}};
+ // Netz
+ for(let i=0;i<1500;i++){const x=rnd()*N,y=rnd()*N,t=rnd()*6.28,l=10+rnd()*26;a.strokeStyle=rnd()<.6?'rgba(214,232,214,.10)':'rgba(40,78,58,.10)';a.lineWidth=1.4;a.beginPath();a.moveTo(x,y);a.lineTo(x+l*Math.cos(t),y+l*Math.sin(t));a.stroke();b.strokeStyle='rgba(150,150,150,.35)';b.lineWidth=2;b.beginPath();b.moveTo(x,y);b.lineTo(x+l*Math.cos(t),y+l*Math.sin(t));b.stroke()}
+ for(const s of [-1,1]){for(let k=0;k<11;k++){const u0=.05+k*.078,u1=Math.min(.97,u0+.15+.03*rnd()),y1=.43*eProf(u1);line(t=>[N*(u0+(u1-u0)*Math.pow(t,.8)),N*(.5+s*y1*Math.pow(t,1.12))],26,5,1.6,'rgba(212,228,200,.42)','rgba(205,205,205,.6)')}
+  line(t=>{const u=.05+.9*t;return [N*u,N*(.5+s*.435*eProf(u))]},70,2.4,1.8,'rgba(212,228,200,.32)','rgba(190,190,190,.5)');
+  line(t=>[N*t,N*(.5+s*.497*eProf(t))],120,15,15,edge,null)}
+ line(t=>[N*t*.985,N*.5],60,17,3,'rgba(224,228,192,.9)','#f4f4f4');
+ const map=new T.CanvasTexture(A),bump=new T.CanvasTexture(B);map.colorSpace=T.SRGBColorSpace;map.anisotropy=bump.anisotropy=8;return [map,bump]};
+// hoch: Zweig in der erhobenen Pfote, weiter nach aussen geneigt
+function makeEuka(root,w,plain,hoch){
+ root.updateMatrixWorld(true);const h=root.worldToLocal(w.localToWorld(V(0,-.36,0))),R=.026,st=grp(root,[h.x-.01,h.y,h.z+.18]);st.rotation.z=hoch?.2:.13;
+ const TX=[eTex('#6d9581','#8fb09a','rgba(150,110,92,.55)'),eTex('#82a98c','#a3c2a0','rgba(168,112,92,.6)'),eTex('#a3bd8c','#c0cd9c','rgba(190,104,84,.75)')];
+ const mats=TX.map(([map,bumpMap])=>new T.MeshPhysicalMaterial({map,bumpMap,bumpScale:2.2,roughness:.5,sheen:.45,sheenRoughness:.45,sheenColor:C('#dcefe6'),emissiveMap:map,emissive:C('#ffffff'),emissiveIntensity:.05}));
+ const under=TX.map(([map,bumpMap])=>new T.MeshPhysicalMaterial({map,bumpMap,bumpScale:3,color:C('#e4ece4'),roughness:.75,emissiveMap:map,emissive:C('#ffffff'),emissiveIntensity:.05}));
+ // Blatt: zwei Schalen, am Rand verbunden, gefaltet, gebogen, leicht gewellt
+ const leaf=(p,d,n,r,age,o={})=>{const U=44,W=26,L=2*r,wd=r*(age===2?.8:.98),fold=o.fold??.2+.15*rnd(),bend=o.bend??.25+.45*rnd(),ph=rnd()*6,rip=.018+.02*rnd(),tw=(rnd()-.5)*.5;
+  const X=d.clone().normalize(),Z=n.clone().addScaledVector(X,-n.dot(X)).normalize(),Y=Z.clone().cross(X),g0=grp(st,p.toArray());g0.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z));
+  const pet=r*.34;add(g0,new T.TubeGeometry(new T.QuadraticBezierCurve3(V(0,0,0),V(pet*.5,0,pet*.16),V(pet+.004,0,0)),10,.0055,8),plain('#a8785a',{roughness:.65}));
+  for(const side of [1,-1]){const v=[],uv=[],id=[];for(let i=0;i<=U;i++)for(let j=0;j<=W;j++){const u=i/U,s=j/W*2-1,pr=eProf(u),y=s*wd*pr,e=Math.abs(s);let z=fold*Math.abs(y)*(1-.35*e)-bend*L*u*u*.5+rip*r*2*Math.sin(u*9+ph+(s>0?1.4:0))*e*e*pr;z+=tw*y*u;z+=side*.011*r/.12*Math.sqrt(Math.max(0,1-e**4))*Math.min(1,pr*2);z-=side>0?.012*Math.exp(-((y/(.05*r))**2))*(1-u)*.6:0;
+    v.push(pet+L*u*(1-.12*bend*u),y*(1-.08*fold),z);uv.push(u,.5+s*pr*.497);if(i&&j){const k=(i-1)*(W+1)+j-1;side>0?id.push(k,k+W+1,k+1,k+1,k+W+1,k+W+2):id.push(k,k+1,k+W+1,k+1,k+W+2,k+W+1)}}
+   const m=new T.BufferGeometry();m.setAttribute('position',new T.Float32BufferAttribute(v,3));m.setAttribute('uv',new T.Float32BufferAttribute(uv,2));m.setIndex(id);m.computeVertexNormals();add(g0,m,(side>0?mats:under)[age])}};
+ // Trieb: duenn, an den Blattknoten verdickt und leicht geknickt, Rinde mit Laengsrissen
+ const stem=(at,A,Z,r0,r1,nodes,c0,c1)=>{const cv=new T.CatmullRomCurve3(Array.from({length:60},(_,i)=>at(mix(A,Z,i/59)))),NS=320,NR=24,g=new T.TubeGeometry(cv,NS,1,NR),q=g.attributes.position,cs=[];
+  for(let i=0;i<=NS;i++){const t=i/NS,c=cv.getPointAt(t),y=mix(A,Z,t);let rr=mix(r0,r1,Math.pow(t,.9));for(const k of nodes)rr*=1+.3*Math.exp(-(((y-k)/.013)**2));for(let j=0;j<=NR;j++){const n=i*(NR+1)+j,a=j/NR*6.28319,cr=Math.pow(Math.max(0,Math.sin(a*5+2*Math.sin(y*9)+y*4)),6)*(1-t),v=V().fromBufferAttribute(q,n).sub(c).multiplyScalar(rr*(1-.09*cr)).add(c);q.setXYZ(n,v.x,v.y,v.z);const k=C(c0).lerp(C(c1),sm(.25,.95,t)).multiplyScalar(1-.38*cr+.12*Math.sin(a*3+y*31)*(1-t));cs.push(k.r,k.g,k.b)}}
+  g.setAttribute('color',new T.Float32BufferAttribute(cs,3));g.computeVertexNormals();add(st,g,new T.MeshPhysicalMaterial({vertexColors:true,roughness:.72}))};
+ const zig=(y,N)=>{let k=0;for(let i=0;i<N.length;i++)if(y>N[i])k+=(i%2?-1:1)*Math.min(.03,y-N[i])*.32;return k};
+ const L=[[.235,.112,0],[.372,.118,0],[.475,.124,0],[.59,.118,0],[.7,.112,1],[.8,.102,1],[.89,.092,1],[.97,.08,1],[1.04,.066,2],[1.1,.052,2],[1.15,.04,2]],N0=L.map(l=>l[0]);
+ const at=y=>{const t=Math.max(0,y);return V(-.12*t*t+zig(y,N0),y,.03*t)};
+ stem(at,-.27,1.18,R,.0075,N0,'#7d5140','#9aa06c');
+ {const a=at(-.27),o=add(st,new T.SphereGeometry(R*.97,24,16),plain('#dcc79c',{roughness:.85}));o.position.copy(a);o.scale.y=.22}
+ const pair=(p,az,r,age,el,only=0)=>{for(const s of [0,Math.PI]){const a=az+s+(rnd()-.5)*.25,c=Math.cos(a),z=Math.sin(a),rr=r*(.9+.2*rnd())*(c>.3?.88:1)*(z>.5?.86:1);if(z<-.55||only*c<0)continue;
+  leaf(p.clone().add(V(c*.01,(rnd()-.5)*.012,z>.5?.034:z*.012)),V(c,Math.tan(el)+(rnd()-.5)*.3,Math.max(-.12,z*.75)),V(-c*.35+(rnd()-.5)*.35,z>.5?.12:.45+.3*rnd(),1),rr,age,z>.5?{fold:.16,bend:.3}:{})}};
+ L.forEach(([y,r,age],i)=>pair(at(y),[.2,1.95,.1,2.0,-.15,1.15,.2,1.95,0,1.15,.1][i],r,age,.3+.75*sm(.5,1.15,y),i===2?1:0));
+ // Spitze: zwei junge, noch halb geschlossene Blaettchen
+ leaf(at(1.18),V(-.3,1,.05),V(.5,0,1),.032,2,{fold:.7,bend:.1});leaf(at(1.18),V(.35,1,.12),V(-.5,0,1),.027,2,{fold:.7,bend:.1});
+ // Seitentrieb nach aussen
+ {const b0=at(.362),b=y=>b0.clone().add(V(-.72*y+.1*y*y,.5*y+.12*y*y,.2*y)),M=[.2,.33,.44,.53];stem(b,0,.58,.012,.005,M,'#8a5f48','#a3a874');[[.2,.078,1],[.33,.07,1],[.44,.056,2],[.53,.042,2]].forEach(([y,r,a],i)=>{const p=b(y),z=i%2;for(const s of z?[1]:[-1,1])leaf(p,z?V(-.2,.45,.65):s<0?V(.02,1,.02):V(-1,-.35,.1),V(.1,.4,1),r*(.92+.16*rnd()),a)});leaf(b(.575),V(-1,.5,.1),V(.2,.4,1),.03,2,{fold:.6,bend:.1})}
+ // Knospen und eine offene Bluete
+ {const c0=at(.535).add(V(.01,0,.02)),cup=(p,d,k,open)=>{const f=grp(st,p.toArray());f.quaternion.setFromUnitVectors(V(0,1,0),d.clone().normalize());f.scale.setScalar(k);const lat=(P,c,ro=.5)=>add(f,new T.LatheGeometry(new T.SplineCurve(P.map(q=>new T.Vector2(...q))).getPoints(40),36),plain(c,{roughness:ro,side:T.DoubleSide}));
+   lat([[.004,-.03],[.012,-.018],[.03,.004],[.034,.03],[.031,.046]],'#8fa676');
+   if(!open)lat([[.033,.045],[.03,.058],[.017,.076],[.004,.092],[0,.094]],'#c98a6c');
+   else{const F=v=>V(v.x*.03,.044+v.y*.012,v.z*.03);hair(f,F,p=>C('#fff3cf').lerp(C('#f4d98c'),.35*rnd()),3400,{lift:p=>.55+.75*(1-Math.hypot(p.x,p.z)/.03),w:.0021,vary:.08,curl:.6,mess:.25,flow:p=>V(p.x,.001,p.z),len:()=>.085+.03*rnd(),skip:p=>p.y<.043});
+    for(let i=0;i<230;i++){const a=rnd()*6.283,t=Math.sqrt(rnd()),r=.105*t,o=add(f,new T.SphereGeometry(.0027,8,6),pol);o.position.set(r*Math.cos(a),.05+.1*Math.sqrt(1-t*t*.85)*(.85+.2*rnd()),r*Math.sin(a))}}};
+  const pol=plain('#e2bd5e',{roughness:.7}),hub=c0.clone().add(V(.075,.03,.085));
+  const tb=(a,b,r)=>add(st,new T.TubeGeometry(new T.QuadraticBezierCurve3(a,a.clone().lerp(b,.5).add(V(0,-.012,.012)),b),16,r,8),plain('#a3795a',{roughness:.65}));tb(c0,hub,.0065);
+  for(const [dx,dy,dz,k,op] of [[.35,-.35,.9,.98,1],[.95,.35,.35,.85,0],[.2,.95,.45,.8,0],[-.55,.2,.95,.78,0]]){const d=V(dx,dy,dz).normalize(),p=hub.clone().addScaledVector(d,.05);tb(hub,p,.005);cup(p.clone().addScaledVector(d,.026*k),d,k,op)}}
+ finger(st,0,R,plain);
+}

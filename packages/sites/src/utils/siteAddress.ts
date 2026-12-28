@@ -5,7 +5,7 @@ export function addressHost(publicOrigin: string | null): string {
   try {
     return new URL(publicOrigin).host || FALLBACK_HOST;
   } catch {
-    return publicOrigin.replace(/^https?:\/\//, '').replace(/\/.*$/, '') || FALLBACK_HOST;
+    return publicOrigin.replace(/^https?:\/\//, '').split('/')[0] || FALLBACK_HOST;
   }
 }
 

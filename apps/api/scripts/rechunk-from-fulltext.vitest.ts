@@ -102,9 +102,15 @@ describe('pointIdRecipeFor', () => {
     expect(recipe?.id(GRUENBLOG_URL, 1)).toBe(1916456807);
   });
 
+  it('rechnet die lebende kommunalwiki-ID exakt nach (#6797)', () => {
+    const recipe = pointIdRecipeFor('kommunalwiki_documents');
+    expect(recipe?.idKey).toBe('article_id');
+    // Kopf-Punkt des Artikels „Hamburg", am 28.12.2026 aus der Produktions-Qdrant gelesen.
+    expect(recipe?.id('kommunalwiki_100', 0)).toBe(38018715);
+  });
+
   it('kennt kein Rezept für documents — die Sammlung ist tabu', () => {
     expect(pointIdRecipeFor('documents')).toBeNull();
-    expect(pointIdRecipeFor('kommunalwiki_documents')).toBeNull();
   });
 });
 
@@ -198,10 +204,15 @@ describe('parseArgs', () => {
         collection: 'grundsatz_documents',
         dryRun: true,
         onlyStructured: false,
+        onlyWideGaps: false,
         resume: false,
         limit: 5,
       }
     );
+  });
+
+  it('kennt --only-wide-gaps', () => {
+    expect(parseArgs(['--collection', 'x', '--only-wide-gaps']).onlyWideGaps).toBe(true);
   });
 
   it('kennt --only-structured und --resume', () => {
@@ -669,13 +680,19 @@ function fakeDeps(chunks: Chunk[]): { deps: RechunkDeps; log: Recorded } {
   return { deps, log };
 }
 
-const RUN: RunOptions = { dryRun: false, onlyStructured: false, resume: false };
+const RUN: RunOptions = {
+  dryRun: false,
+  onlyStructured: false,
+  onlyWideGaps: false,
+  resume: false,
+};
 
 function lvDoc(over: Partial<DocumentGroup> = {}): DocumentGroup {
   return {
     key: 'https://www.gruene-bw.de/beschluss.pdf',
     headPayload: { ...HEAD_PAYLOAD, full_text: 'NEUER VOLLTEXT' },
     pointIds: [],
+    idByIndex: new Map(),
     ...over,
   };
 }
@@ -860,6 +877,48 @@ describe('processDocument', () => {
 
     expect(outcome.skipped).toBe('fast_path');
     expect(log.calls).toEqual([]);
+  });
+
+  it('überschreibt über die lebende ID, wenn ein anderes Rezept sie vergeben hat (#6797)', async () => {
+    const { deps, log } = fakeDeps(structuredChunks(2));
+    const doc = lvDoc({
+      pointIds: [901, 902, 903],
+      idByIndex: new Map([
+        [0, 901],
+        [1, 902],
+        [2, 903],
+      ]),
+    });
+
+    const outcome = await processDocument(deps, 'landesverbaende_documents', recipe, doc, RUN);
+
+    expect(outcome.written).toBe(2);
+    expect(log.deleted).toEqual([903]);
+    expect(log.payloadSet).toEqual([{ id: 901, payload: { rechunked_at: NOW } }]);
+  });
+
+  it('nimmt mit --only-wide-gaps nur Dokumente mit breiten Wortlücken (#6797)', async () => {
+    const options = { ...RUN, onlyWideGaps: true };
+    const run = async (full_text: string) => {
+      const { deps, log } = fakeDeps(structuredChunks(1));
+      const doc = lvDoc({ headPayload: { ...HEAD_PAYLOAD, full_text } });
+      const outcome = await processDocument(
+        deps,
+        'landesverbaende_documents',
+        recipe,
+        doc,
+        options
+      );
+      return { outcome, log };
+    };
+
+    const glued = await run('Wir   müssen   Hitze auch   ohne Klimaanlagen vermeiden');
+    expect(glued.outcome.skipped).toBeNull();
+    expect(glued.outcome.written).toBe(1);
+
+    const clean = await run('Wir müssen\n\nauch ohne Klimaanlagen');
+    expect(clean.outcome.skipped).toBe('no_wide_gaps');
+    expect(clean.log.calls).toEqual([]);
   });
 
   it('überspringt mit --resume ein Dokument, dessen Kopf rechunked_at trägt', async () => {

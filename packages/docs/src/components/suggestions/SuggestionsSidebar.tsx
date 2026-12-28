@@ -11,7 +11,7 @@ import {
 } from '@gruenerator/ui';
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import { useCallback, useState } from 'react';
-import { FiCheck, FiEdit3, FiPlusCircle, FiTrash2, FiX } from 'react-icons/fi';
+import { FiCheck, FiEdit3, FiPlusCircle, FiRepeat, FiTrash2, FiX } from 'react-icons/fi';
 import type { BlockNoteEditor } from '@blocknote/core';
 import type { EditorView } from 'prosemirror-view';
 import type * as Y from 'yjs';
@@ -23,8 +23,8 @@ import {
   jumpToSuggestion,
   rejectAllSuggestions,
   rejectSuggestionById,
+  suggestionDisplayKind,
   type DocSuggestion,
-  type SuggestionKind,
 } from '../../lib/suggestionMode';
 
 interface SuggestionsSidebarProps {
@@ -35,7 +35,7 @@ interface SuggestionsSidebarProps {
 }
 
 const KIND_META: Record<
-  SuggestionKind,
+  ReturnType<typeof suggestionDisplayKind>,
   { label: string; icon: typeof FiEdit3; className: string }
 > = {
   insertion: {
@@ -44,14 +44,9 @@ const KIND_META: Record<
     className: 'text-primary-600 dark:text-primary-400',
   },
   deletion: { label: 'Löschung', icon: FiTrash2, className: 'text-red-500' },
+  replacement: { label: 'Ersetzung', icon: FiRepeat, className: 'text-amber-500' },
   modification: { label: 'Formatierung', icon: FiEdit3, className: 'text-amber-500' },
 };
-
-function primaryKind(kinds: SuggestionKind[]): SuggestionKind {
-  if (kinds.includes('deletion')) return 'deletion';
-  if (kinds.includes('insertion')) return 'insertion';
-  return kinds[0] ?? 'modification';
-}
 
 export function SuggestionsSidebar({ editor, ydoc, canEdit }: SuggestionsSidebarProps) {
   const { suggestions } = useDocSuggestions(editor, ydoc);
@@ -117,7 +112,9 @@ export function SuggestionsSidebar({ editor, ydoc, canEdit }: SuggestionsSidebar
         ) : (
           <div className="divide-y divide-grey-100 dark:divide-grey-700">
             {suggestions.map((s) => {
-              const kind = KIND_META[primaryKind(s.kinds)];
+              const displayKind = suggestionDisplayKind(s);
+              const kind = KIND_META[displayKind];
+              const excerpt = displayKind === 'replacement' ? null : s.excerpts[displayKind];
               const KindIcon = kind.icon;
               return (
                 <div key={s.id} className="px-md py-sm">
@@ -138,9 +135,17 @@ export function SuggestionsSidebar({ editor, ydoc, canEdit }: SuggestionsSidebar
                           />
                         )}
                       </div>
-                      {s.excerpt && (
+                      {displayKind === 'replacement' && (
+                        <div className="text-xs text-grey-600 dark:text-grey-300">
+                          <del className="block truncate">„{s.excerpts.deletion}"</del>
+                          <ins className="block truncate no-underline">
+                            „{s.excerpts.insertion}"
+                          </ins>
+                        </div>
+                      )}
+                      {excerpt && (
                         <div className="truncate text-xs text-grey-600 dark:text-grey-300">
-                          „{s.excerpt}"
+                          „{excerpt}"
                         </div>
                       )}
                       <div className="text-xs text-grey-500 dark:text-grey-400">
