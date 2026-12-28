@@ -573,6 +573,52 @@ describe('the form', () => {
     });
   });
 
+  it('picks a time from the list a click opens, or takes a typed one', async () => {
+    const { container, user } = await mount(`/termine/${TOKEN}/bearbeiten`);
+    const start = await screen.findByRole('combobox', { name: /^Beginn am/ });
+    const end = screen.getByRole('combobox', { name: /^Ende am/ });
+    expect([start, end].map((input) => (input as HTMLInputElement).value)).toEqual([
+      '18:00',
+      '20:00',
+    ]);
+    await user.click(start);
+    expect(await screen.findByRole('option', { name: '18:00' })).toHaveAttribute(
+      'aria-selected',
+      'true'
+    );
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(screen.getByRole('option', { name: '18:45' }));
+    expect(start).toHaveValue('18:45');
+    // The date stays as long as it was.
+    expect(end).toHaveValue('20:45');
+
+    await user.clear(start);
+    await user.type(start, '1910');
+    await user.tab();
+    expect(start).toHaveValue('19:10');
+    expect(end).toHaveValue('21:10');
+
+    await user.clear(start);
+    await user.type(start, '9{Enter}');
+    expect(start).toHaveValue('09:00');
+
+    // No time: the old one stays. An end may be left open, a start may not.
+    await user.clear(start);
+    await user.type(start, '99');
+    await user.tab();
+    expect(start).toHaveValue('09:00');
+    await user.clear(start);
+    await user.tab();
+    expect(start).toHaveValue('09:00');
+    await user.clear(end);
+    await user.tab();
+    expect(end).toHaveValue('');
+
+    await user.click(end);
+    expect(await screen.findByRole('option', { name: '09:15' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: '09:00' })).not.toBeInTheDocument();
+  });
+
   it('shows the same dates in the week, and edits them there with the keyboard', async () => {
     const { container, user } = await mount(`/termine/${TOKEN}/bearbeiten`);
     await user.click(await screen.findByRole('radio', { name: 'Woche' }));

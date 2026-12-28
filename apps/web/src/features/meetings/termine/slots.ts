@@ -52,6 +52,39 @@ export const timeOf = (minutes: number): string => {
   return `${two(Math.floor(capped / 60))}:${two(capped % 60)}`;
 };
 
+/** What a person types as a time: „9“, „930“, „9.30“, „09:30 Uhr“. Null when it is none. */
+export function parseTime(text: string): string | null {
+  const match = /^(\d{1,2})(?:[:.]?(\d{2}))?(?:\s*uhr)?$/i.exec(text.trim());
+  if (!match) return null;
+  const [hours, minutes] = [Number(match[1]), Number(match[2] ?? 0)];
+  return hours < 24 && minutes < 60 ? `${two(hours)}:${two(minutes)}` : null;
+}
+
+const QUARTERS = Array.from({ length: 24 * 4 }, (_, i) => timeOf(i * 15));
+
+/** The times on offer, always with the current or the typed one, even if it is no quarter hour. */
+export function timeChoices({
+  value,
+  after,
+  typed,
+}: {
+  value: string;
+  after: string;
+  typed: string;
+}): string[] {
+  const time = parseTime(typed);
+  if (time) {
+    // „9“ also offers 9:15, 9:30 and 9:45.
+    const isHour = time.endsWith(':00');
+    return [
+      time,
+      ...QUARTERS.filter((q) => isHour && q !== time && q.startsWith(time.slice(0, 2))),
+    ];
+  }
+  const offered = QUARTERS.filter((quarter) => quarter > after);
+  return value && !offered.includes(value) ? [...offered, value].sort() : offered;
+}
+
 export const newRow = (slot: Omit<SlotRow, 'key'>): SlotRow => ({
   key: crypto.randomUUID(),
   ...slot,

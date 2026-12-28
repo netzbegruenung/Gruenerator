@@ -1,5 +1,5 @@
 import { formatPollDay, pollDayParts } from '@gruenerator/shared/utils';
-import { Button, Calendar, cn, Input } from '@gruenerator/ui';
+import { Button, Calendar } from '@gruenerator/ui';
 import { type Dispatch, memo, type SetStateAction } from 'react';
 import { PiPlus, PiX } from 'react-icons/pi';
 
@@ -20,12 +20,8 @@ import {
   toggleDay,
   withStart,
 } from './slots';
-import { field, textButton } from './styles';
-
-const timeField = cn(
-  field,
-  'w-28 min-w-0 shrink px-3 max-[699px]:px-2 max-[699px]:[&::-webkit-calendar-picker-indicator]:hidden'
-);
+import { textButton } from './styles';
+import { TimeField } from './TimeField';
 
 const PollCalendar = memo(function PollCalendar({
   days,
@@ -132,25 +128,18 @@ export function MonthEditor({
                           <div className="flex min-h-11 items-center gap-2 max-[699px]:gap-1.5">
                             {row.startTime ? (
                               <>
-                                <Input
-                                  type="time"
-                                  aria-label={`Beginn am ${name}`}
+                                <TimeField
+                                  label={`Beginn am ${name}`}
                                   value={row.startTime}
-                                  onChange={({ target }) =>
-                                    target.value && replace(withStart(row, target.value))
-                                  }
-                                  className={timeField}
+                                  onChange={(time) => time && replace(withStart(row, time))}
                                 />
                                 <span aria-hidden>–</span>
-                                <Input
-                                  type="time"
-                                  aria-label={`Ende am ${name}`}
-                                  aria-invalid={problem !== null}
+                                <TimeField
+                                  label={`Ende am ${name}`}
                                   value={row.endTime}
-                                  onChange={({ target }) =>
-                                    replace({ ...row, endTime: target.value })
-                                  }
-                                  className={timeField}
+                                  after={row.startTime}
+                                  isInvalid={problem !== null}
+                                  onChange={(endTime) => replace({ ...row, endTime })}
                                 />
                               </>
                             ) : (
