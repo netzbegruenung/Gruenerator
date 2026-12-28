@@ -104,3 +104,21 @@ describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
     });
   });
 });
+
+describe('Visitenkarte „Bild“, ungünstigster Fall (weißes Foto)', () => {
+  const tokens = read('../styles/tokens.css');
+  const css = read('../styles/format-cards.css');
+
+  it('the scrim where the text starts keeps white text at 4.5:1', () => {
+    const alpha = Number(/--site-format-scrim-text:\s*([\d.]+);/.exec(tokens)?.[1]);
+    expect(alpha).toBeGreaterThanOrEqual(0.72);
+    const tanne = hexRgb(/--site-format-tanne:\s*#([0-9a-f]{6});/i.exec(tokens)![1]!);
+    expect(contrast(WHITE, overWhite(tanne, alpha))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the text of the block starts no higher than that stop of the gradient', () => {
+    const stop = /var\(--site-format-scrim-text\)[^;]*?\)\s+([\d.]+)rem/.exec(css);
+    const start = /\.site-bild-text\s*\{[^}]*?padding:\s*([\d.]+)rem/.exec(css);
+    expect(Number(start?.[1])).toBeGreaterThanOrEqual(Number(stop?.[1]));
+  });
+});

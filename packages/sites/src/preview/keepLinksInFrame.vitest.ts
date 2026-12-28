@@ -78,4 +78,17 @@ describe('keepLinksInFrame', () => {
     keepLinksInFrame(document, click());
     expect(target.scrollIntoView).toHaveBeenCalledOnce();
   });
+
+  it('turns a card by setting the hash, so `:target` matches inside the frame', () => {
+    document.body.innerHTML =
+      '<a id="flip" href="#qr" data-site-flip>QR-Code</a><section id="qr"></section>';
+    const target = document.getElementById('qr') as HTMLElement;
+    target.scrollIntoView = vi.fn();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'target', { value: document.getElementById('flip') });
+    keepLinksInFrame(document, event, undefined, true);
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.location.hash).toBe('#qr');
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+  });
 });

@@ -26,5 +26,10 @@ export function keepLinksInFrame(
   if (editing && anchor.closest('header nav')) return;
   const href = anchor.getAttribute('href') ?? '';
   if (!href.startsWith('#') || href.length < 2) return;
+  // Turning a business card is `:target`, which scrolling does not set.
+  if (anchor.hasAttribute('data-site-flip')) {
+    doc.location.hash = href;
+    return;
+  }
   doc.getElementById(decodeURIComponent(href.slice(1)))?.scrollIntoView({ block: 'start' });
 }
