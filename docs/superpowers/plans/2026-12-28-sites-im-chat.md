@@ -235,8 +235,8 @@ Frontmatter nach dem Vorbild `antragsgruen-seite.md`: `rolle: methode`, `audienc
 ### Task E1: Zusammenführen und Einstiege
 
 - [ ] A bis D mergen, Typecheck je Paket, Suiten contracts, sites, chat, api (`sites`, `chat/agents`, `agenticLoop`), nacheinander.
-- [ ] `packages/shared/src/studio/formats.ts`: im Web öffnen die Kacheln `/chat?rezept=website|linktree|visitenkarte-digital`. In der App bleiben die Pfade, bis ihr Chat die Werkzeuge hat. Tests `formats.vitest.ts`, `formatGroups.vitest.ts`.
-- [ ] Übersicht `/sites/erstellen/formate` bleibt und bekommt „Im Chat erstellen“.
+- [x] Kacheln: Nur `apps/web/src/features/studio/formatGroups.ts` zeigt auf `/chat?rezept=…`. Die gemeinsame Liste behält ihre Pfade, weil `GET /api/workplace` sie auch an ausgelieferte Apps schickt.
+- Die Übersicht bekommt keinen Knopf „Im Chat erstellen“: Im Web führt keine Kachel mehr dorthin, und in der App hätte der Chat die Werkzeuge nicht.
 - [ ] Commit `feat(sites): start sites from the chat`
 
 ### Task E2: Vergleich, dann Abbau
