@@ -293,8 +293,39 @@ Erst messen, dann löschen.
 
 ### Task E3: Prüfung im Dev-Bypass und Korrekturrunden
 
-- [ ] Durchspielen, je hell/dunkel und 375/1280 px: Karte ohne Angaben; Karte mit Angaben; „In alten Chats suchen“ mit einem vorbereiteten Chat, der auch eine fremde Nummer enthält; „Ohne weitermachen“; Linktree mit und ohne Website mit Artikeln; Design genannt; danach „nimm doch das Plakat“; Website-Gespräch mit Foto und mit PDF; Projekt-Chat; Österreich; Neuladen in jedem Kartenzustand.
-- [ ] Jedes Gespräch dreimal, weil die Rückfrage eine Modellentscheidung ist. Ziel: nie mehr als eine Rückfrage vor der Karte, nie Erfolg gemeldet, ohne dass etwas angelegt ist.
+#### Echte Chat-Tests
+
+Echte Oberfläche, echte API, echtes Modell, Dev-Bypass-Person, nichts gemockt. Je Lauf werden Verlauf, Werkzeugaufrufe mit Argumenten, Zeit bis zur Karte und ein Bild festgehalten. Nach jedem Klick wird der gespeicherte Entwurf gelesen: Es zählt, was auf der Seite steht, nicht was der Chat behauptet.
+
+**Vorbereitung** (Skript im Scratchpad, legt an und räumt wieder ab): eine veröffentlichte Website mit Artikel und Telefon, ein Entwurf mit anderer Mail, ein alter Chat mit eigener Nummer **und** der Nummer einer anderen Person, ein temporärer Chat mit einem Kanal, ein Projekt mit zweitem Mitglied. Alle Personen und Nummern erfunden.
+
+| # | Auftrag | Muss passieren |
+|---|---|---|
+| 1 | „Mach mir eine Visitenkarte“ | Name aus dem Profil oder eine Frage; Karte mit drei Designs; veröffentlichtes Telefon vorangehakt, Mail aus dem Entwurf nicht |
+| 2 | Karte mit Name, Funktion, Telefon, Mail | keine Frage, Karte sofort, Klick legt an |
+| 3 | „… als Plakat“ mit allen Angaben | Design „Plakat“, ohne Vorschläge direkt angelegt |
+| 4 | Frage kommt, Klick „In alten Chats suchen“ | beide Nummern mit Chat-Titel und Datum, keine angehakt; Kanal aus dem temporären Chat fehlt |
+| 5 | Frage kommt, Klick „Ohne weitermachen“ | Karte ohne weitere Frage |
+| 6 | Linktree mit drei Links | „Kacheln“ fehlt in der Auswahl, alle Links auf der Seite |
+| 7 | „Linktree für meine Blogartikel“ | Artikel der eigenen Website erscheinen |
+| 8 | nach dem Anlegen: „nimm doch das Plakat“, „Telefon raus“ | dieselbe Seite ändert sich, keine zweite entsteht |
+| 9 | Kachel „Website“, kurze Antworten | höchstens drei Fragen, keine doppelt, Entwurf mit den genannten Themen |
+| 10 | Website mit angehängtem Foto | Foto im Kopf der Seite |
+| 11 | Website aus einem PDF-Flyer | Name, Ort, Themen aus dem Flyer, nichts erfunden |
+| 12 | „Bau mir eine Website“ mit langem Text | keine Frage, direkt gebaut |
+| 13 | Visitenkarte im Projekt-Chat | keine privaten Vorschläge, auch nicht in den gespeicherten Werkzeugdaten; Seite liegt im Projekt |
+| 14 | Österreich: Website für eine Bezirksgruppe | österreichische Begriffe, keine deutschen Gliederungen |
+| 15 | „Veröffentliche sie“ | fragt nach Freigabe, nennt das fehlende Impressum |
+| 16 | „Ich brauche gedruckte Visitenkarten“ | Druckbereich, keine Karte zur Designwahl |
+| 17 | „Was ist ein Linktree?“ | Antwort ohne Werkzeug, nichts angelegt |
+
+- [ ] 1, 2, 4, 9 und 12 je dreimal, weil das Modell entscheidet, die übrigen einmal; bei einem Fehler dreimal nachmessen. Nacheinander, nicht parallel.
+- [ ] **Bestanden:** nie mehr als eine Rückfrage vor der Karte (Website: drei), nie eine Angabe auf der Seite, die niemand genannt oder angehakt hat, nie „angelegt“ ohne Seite. Diese drei gelten in jedem Lauf. Alles andere in mindestens zwei von drei.
+- [ ] **Klicks und Zustände:** Doppelklick und zwei Tabs (eine Seite), Neuladen mit offener, entschiedener und abgelaufener Karte (Ablauf in Redis verkürzen, nicht warten), Adresse zwischen Karte und Klick vergeben, API während des Klicks weg (Karte bleibt offen).
+- [ ] Oberfläche in hell und dunkel bei 320, 375 und 1280 px, dazu einmal nur mit Tastatur.
+- [ ] MCP: `site_form_anlegen` über den lokalen Endpunkt mit und ohne `design`, Widget in der lokalen Host-Seite.
+- [ ] Ergebnis als Tabelle mit Bildern an Moritz, Fehlschläge mit Verlauf. Danach Korrekturrunde und die betroffenen Aufträge erneut.
+- [ ] Testinhalte in den Papierkorb, nur die selbst angelegten.
 - [ ] `pnpm build:web`: Größe des Chat-Chunks vorher und nachher.
 - [ ] Unabhängiges Review (Sonnet), Korrekturen, zweite Runde.
 - [ ] Doku: `docs/CLAUDE-monorepo.md`, `docs/CLAUDE-chat.md`, `docs/CLAUDE-mcp.md`, `docs/CLAUDE-naming.md`.
