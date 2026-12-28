@@ -1,9 +1,14 @@
 import {
   type PublicSitePost,
+  type PublishedSiteSnapshot,
+  SITE_ACTIONS_MAX,
   type SiteFormat,
   stripGreeting,
   type SupportedLocale,
 } from '@gruenerator/contracts';
+
+import { safeHref } from './links.js';
+import { visibleBlocks } from './visibility.js';
 
 /** The articles a link page shows; absent as a whole while it shows fixed links only. */
 export interface SiteFormatArticles {
@@ -41,4 +46,29 @@ export function nameLines(siteTitle: string): readonly string[] {
   return [words.slice(0, Math.max(last, 0)), words.slice(Math.max(last, 0))]
     .map((part) => part.join(' '))
     .filter((line) => line !== '');
+}
+
+export interface FormatLink {
+  id: string;
+  label: string;
+  href: string;
+  /** The `data-field` path of the action, so a click in the editor opens it. */
+  field: string;
+}
+
+/** The fixed links of a link page: a form has no anchors or further pages to lead to. */
+export function formatLinks(snapshot: PublishedSiteSnapshot): FormatLink[] {
+  return visibleBlocks(snapshot, 'public')
+    .flatMap((block) =>
+      block.type === 'actions'
+        ? block.items.flatMap((item) => {
+            const label = item.text.trim();
+            const href = safeHref(item.link);
+            return label === '' || href === null || href.startsWith('#')
+              ? []
+              : [{ id: item.id, label, href, field: `blocks.${block.id}.items.${item.id}.text` }];
+          })
+        : []
+    )
+    .slice(0, SITE_ACTIONS_MAX);
 }
