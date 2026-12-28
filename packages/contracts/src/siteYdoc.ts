@@ -5,6 +5,7 @@
  * (`@gruenerator/contracts/site-ydoc`).
  */
 import { type SiteDraft } from './schemas/siteDraft.js';
+import { type SiteFormat } from './schemas/siteFormat.js';
 import { type SiteImageFocus, type SiteNav } from './schemas/sites.js';
 
 export const SITE_YDOC_KEYS = {
@@ -57,6 +58,7 @@ export const SITE_FIELD_KEYS = [
   'variant',
   'header',
   'nav',
+  'format',
   'contact_email',
   'contact_phone',
   'social_links',
@@ -72,6 +74,7 @@ export type SiteFieldValues = {
   variant: SiteDraft['variant'];
   header: SiteDraft['header'];
   nav: SiteNav | null;
+  format: SiteFormat | null;
   contact_email: SiteDraft['contact_email'];
   contact_phone: SiteDraft['contact_phone'];
   social_links: SiteDraft['social_links'];

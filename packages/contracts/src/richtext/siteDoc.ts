@@ -13,6 +13,7 @@ import * as Y from 'yjs';
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
 import { clampClaim, claimFromText, claimText, type SiteClaim } from '../schemas/siteClaim.js';
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
+import { readSiteFormat } from '../schemas/siteFormat.js';
 import { SITE_PAGE_REV_KEY, type SiteOp, type SiteOpIssue } from '../schemas/siteOps.js';
 import {
   defaultSiteBlock,
@@ -93,6 +94,7 @@ const defaultFieldValues: SiteFieldValues = {
   variant: defaults.variant,
   header: defaults.header,
   nav: null,
+  format: null,
   contact_email: defaults.contact_email,
   contact_phone: defaults.contact_phone,
   social_links: defaults.social_links,
@@ -193,6 +195,8 @@ function readField(fields: Y.Map<unknown>, key: SiteFieldKey): SiteFieldValues[S
       const parsed = siteNavSchema.safeParse(value);
       return parsed.success ? compactSiteNav(parsed.data) : null;
     }
+    case 'format':
+      return readSiteFormat(value);
     case 'variant':
       return readSiteVariant(typeof value === 'string' ? value : null);
     case 'header': {
@@ -441,6 +445,7 @@ function writeSeedFields(ydoc: Y.Doc, draft: SiteDraft): void {
     variant: draft.variant,
     header: draft.header,
     nav: compactSiteNav(draft.nav),
+    format: draft.format ?? null,
     contact_email: draft.contact_email,
     contact_phone: draft.contact_phone,
     social_links: draft.social_links,
@@ -562,6 +567,7 @@ export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
   const fields = fieldsMap(ydoc);
   const profileImageFocus = readField(fields, 'profileImageFocus');
   const nav = readField(fields, 'nav');
+  const format = readField(fields, 'format');
   return {
     site_title: readField(fields, 'site_title'),
     tagline: readField(fields, 'tagline'),
@@ -570,6 +576,7 @@ export function decodeSiteDraft(ydoc: Y.Doc): SiteDraft {
     variant: readField(fields, 'variant'),
     header: readField(fields, 'header'),
     ...(nav ? { nav } : {}),
+    ...(format ? { format } : {}),
     contact_email: readField(fields, 'contact_email'),
     contact_phone: readField(fields, 'contact_phone'),
     social_links: readField(fields, 'social_links'),
