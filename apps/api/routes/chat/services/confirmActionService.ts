@@ -489,7 +489,8 @@ export async function emitToolConfirmAction(
   sse: SSEWriter,
   action: PendingAction,
   metadata: Array<{ key: string; value: string }>,
-  cancelLabel = 'Abbrechen'
+  cancelLabel = 'Abbrechen',
+  options: { extra?: Pick<ConfirmActionEvent, 'siteForm'>; ttlSeconds?: number } = {}
 ): Promise<void> {
   // Ein Client, dessen Enum den Typ nicht kennt, verwirft die Karte still —
   // dann hielte das Modell sie für angezeigt und bäte um eine Bestätigung, die
@@ -514,7 +515,8 @@ export async function emitToolConfirmAction(
     confirmLabel: cfg.confirmLabel,
     cancelLabel,
     threadId: action.threadId,
+    ...options.extra,
   });
-  await pendingActionStore.store(action);
+  await pendingActionStore.store(action, options.ttlSeconds);
   log.info(`[ChatGraph] Tool confirm action stored: ${action.actionId} (${action.type})`);
 }

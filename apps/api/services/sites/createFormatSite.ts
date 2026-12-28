@@ -113,10 +113,30 @@ function contentIssues(format: SiteFormat, content: SiteFormatContent): SiteOpIs
   return issues;
 }
 
-export async function createFormatSite(
+type CreateFailure = Extract<CreateSiteResult, { ok: false }>;
+
+export type CheckedFormatSite =
+  | {
+      ok: true;
+      /** Set when the address is in use; everything else passed. */
+      taken: CreateFailure | null;
+      theme: SiteVariant;
+      sections: ReturnType<typeof newFormatSite>['sections'];
+      profileImage: string | undefined;
+      sources: SiteListItem[];
+      source: SiteListItem | null;
+    }
+  | CreateFailure
+  | { ok: false; code: 'invalid'; issues: SiteOpIssue[] };
+
+/**
+ * Everything `createFormatSite` refuses, without writing. The design card asks before it is
+ * shown, so bad input comes back to the model and not to the click.
+ */
+export async function checkFormatSite(
   userId: string,
   input: CreateFormatSiteInput
-): Promise<CreateFormatSiteResult> {
+): Promise<CheckedFormatSite> {
   if (!(await isUserSitesEntitled(userId))) {
     return {
       ok: false,
@@ -128,7 +148,7 @@ export async function createFormatSite(
     subdomain: input.subdomain,
     group_id: input.groupId,
   });
-  if (blocked) return blocked;
+  if (blocked && blocked.code !== 'taken') return blocked;
 
   const { format } = input;
   const issues = [...fieldIssues(input), ...contentIssues(format, input.content)];
@@ -193,6 +213,18 @@ export async function createFormatSite(
       }),
     };
   }
+
+  return { ok: true, taken: blocked, theme, sections, profileImage, sources, source };
+}
+
+export async function createFormatSite(
+  userId: string,
+  input: CreateFormatSiteInput
+): Promise<CreateFormatSiteResult> {
+  const checked = await checkFormatSite(userId, input);
+  if (!checked.ok) return checked;
+  if (checked.taken) return checked.taken;
+  const { theme, sections, profileImage, sources, source } = checked;
 
   const created = await createSiteFor(userId, {
     subdomain: input.subdomain,

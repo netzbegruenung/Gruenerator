@@ -18,11 +18,11 @@ import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspe
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
 import { loopClientToolStateStore } from '../loopClientToolStateStore.js';
+import { restoreCardSupport, type SSEWriter } from '../sseHelpers.js';
 
 import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { streamResumedLoop } from './streamResumedLoop.js';
 
-import type { SSEWriter } from '../sseHelpers.js';
 import type { PersistedStep } from './types.js';
 import type { Request } from 'express';
 
@@ -77,6 +77,7 @@ export async function runClientToolLoopResume(params: {
   }
 
   const { classifiedState, requestContext } = stored;
+  restoreCardSupport(sse, requestContext);
   const requestId = `client_tool_resume_${Date.now()}`;
 
   try {
