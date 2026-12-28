@@ -179,7 +179,6 @@ function ProfileFields({ format }: { format: SiteFormat }) {
   const image = useDraft((d) => d.profile_image);
   const focus = useDraft((d) => d.profileImageFocus ?? null);
   const labelId = useId();
-  const contact = format.kind === 'card' || format.design === 'kacheln';
   return (
     <section className="mb-6 px-1">
       <Heading>Angaben</Heading>
@@ -197,12 +196,8 @@ function ProfileFields({ format }: { format: SiteFormat }) {
           }}
         />
       </Field>
-      {contact && (
-        <>
-          <TextField path="contact_phone" label="Telefon" type="tel" maxLength={SITE_PHONE_MAX} />
-          <TextField path="contact_email" label="E-Mail" type="email" />
-        </>
-      )}
+      <TextField path="contact_phone" label="Telefon" type="tel" maxLength={SITE_PHONE_MAX} />
+      <TextField path="contact_email" label="E-Mail" type="email" />
       {format.kind === 'links' && <SocialLinksFields blockId={PANEL} />}
     </section>
   );

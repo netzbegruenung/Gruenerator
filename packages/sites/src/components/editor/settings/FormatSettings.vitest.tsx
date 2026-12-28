@@ -323,6 +323,9 @@ describe('FormatSettings', () => {
     const { user, ydoc } = setup(links(design));
     await user.type(screen.getByRole('textbox', { name: 'Instagram' }), '@anna');
     expect(decodeSiteDraft(ydoc).social_links).toHaveProperty('instagram');
+    await user.type(screen.getByRole('textbox', { name: 'Telefon' }), '030 1');
+    await user.clear(screen.getByRole('textbox', { name: 'E-Mail' }));
+    expect(decodeSiteDraft(ydoc)).toMatchObject({ contact_phone: '030 1', contact_email: '' });
   });
 
   it('offers no articles for Kacheln and cards', () => {
