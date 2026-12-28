@@ -9,6 +9,7 @@ import {
   DEFAULT_SITE_DESIGN,
   generatedSiteOps,
   heroOf,
+  siteHandleCandidates,
   transformAiResponse,
   withSiteDesign,
   type SiteDesign,
@@ -29,6 +30,8 @@ export interface CreateGeneratedSiteInput {
   groupId: string | null;
   /** The top and the blog the person chose; the standard look without. */
   design?: SiteDesign;
+  /** The portrait's URL; asked for only when the site is about to be stored. */
+  profileImage?: () => Promise<string>;
   signal: AbortSignal;
 }
 
@@ -60,19 +63,28 @@ export async function createGeneratedSite(
   userId: string,
   input: CreateGeneratedSiteInput
 ): Promise<CreateGeneratedSiteResult> {
-  // Generation takes 10–20 s and real tokens; a refusal it cannot change comes first.
-  const refused = await precheckSiteCreate(userId, {
-    subdomain: input.subdomain,
-    group_id: input.groupId,
-  });
+  // Generation takes 10–20 s and real tokens; a refusal it cannot change comes first. A taken
+  // address gives way to the next free one.
+  const handles = siteHandleCandidates(input.subdomain);
+  const precheck = (subdomain: string) =>
+    precheckSiteCreate(userId, { subdomain, group_id: input.groupId });
+  let refused = await precheck(handles[0]!);
+  while (refused?.code === 'taken' && handles.length > 1) {
+    handles.shift();
+    refused = await precheck(handles[0]!);
+  }
   if (refused) return refused;
 
   const generated = await generate(input.description, input.email, input.locale, input.signal);
+  // Stopped by the person: the content may be complete, the site is still not wanted.
+  if (input.signal.aborted) {
+    return { ok: false, code: 'generation_failed', message: 'Die Erstellung wurde abgebrochen' };
+  }
   if (!generated.ok) return { ok: false, code: 'generation_failed', message: generated.message };
 
   const page = transformAiResponse(generated.content);
-  return createSiteFor(userId, {
-    subdomain: input.subdomain,
+  const profileImage = await input.profileImage?.();
+  const body = {
     site_title: page.site_title,
     tagline: page.tagline,
     ...(page.contact_email || input.email
@@ -82,8 +94,15 @@ export async function createGeneratedSite(
       ...page.sections,
       pages: withSiteDesign(page.sections.pages, input.design ?? DEFAULT_SITE_DESIGN),
     },
+    ...(profileImage ? { profile_image: profileImage } : {}),
     ...(input.groupId ? { group_id: input.groupId } : {}),
-  });
+  };
+  // Taken while the text was written: again the next one.
+  let created = await createSiteFor(userId, { ...body, subdomain: handles.shift()! });
+  while (!created.ok && created.code === 'taken' && handles.length > 0) {
+    created = await createSiteFor(userId, { ...body, subdomain: handles.shift()! });
+  }
+  return created;
 }
 
 export type RebuildSiteResult =

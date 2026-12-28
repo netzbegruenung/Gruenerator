@@ -179,14 +179,14 @@ describe('site_anlegen', () => {
     expect(result).toMatchObject({ ok: true, adresse: 'anna' });
   });
 
-  it('defaults to the portrait top without a blog', async () => {
+  it('defaults to the full-width top without a blog', async () => {
     createMock.mockResolvedValue({ ok: true, site: { subdomain: 'anna', site_title: 'Anna' } });
     await run(makeSiteCreateTool(ctx), {
       beschreibung: 'Anna, Kandidatin in Musterstadt',
       adresse: 'anna',
     });
     expect(createMock.mock.calls[0]?.[1]).toMatchObject({
-      design: { heroLayout: 'portrait', blog: 'none' },
+      design: { heroLayout: 'vollbild', blog: 'none' },
     });
   });
 });
