@@ -191,6 +191,18 @@ describe('suggestions from the person’s own sites', () => {
     expect(new Set(result.map((s) => s.id)).size).toBe(result.length);
   });
 
+  it('finds the page of the same name behind newer pages of others', async () => {
+    const other = (id: string) => ({ id, draft: { site_title: 'Lena Probe', contact_phone: id } });
+    const own = { site_title: 'Kim Beispiel', contact_phone: '0171 5' };
+    sites = [other('1'), other('2'), other('3'), { id: 'kim', draft: own, published: own }];
+
+    expect((await run())[0]).toMatchObject({
+      field: 'telefon',
+      value: '0171 5',
+      preselected: true,
+    });
+  });
+
   it('offers no greeting of a website as the role', async () => {
     const greeting = 'Hallo, ich bin Kim Beispiel und setze mich für eine lebenswerte Region ein. ';
     sites = [{ id: 'a', draft: { tagline: greeting + greeting, contact_phone: '0170 1' } }];

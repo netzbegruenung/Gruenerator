@@ -95,11 +95,18 @@ async function othersCanRead(threadId: string, userId: string): Promise<boolean>
   return rows[0]?.shared !== false;
 }
 
-/** The latest sites the person created for themselves; published values of the same name come first. */
+const carriesName = (title: string, name: string) =>
+  title.toLowerCase().includes(name.trim().toLowerCase());
+
+/** Sites the person created for themselves, those of the same name first, then the latest. */
 async function fromOwnSites(userId: string, name: string): Promise<Candidate[]> {
-  const own = (await listSitesFor(userId))
-    .filter((site) => site.is_creator && site.group === null)
-    .slice(0, SITES_READ);
+  const mine = (await listSitesFor(userId)).filter(
+    (site) => site.is_creator && site.group === null
+  );
+  const own = [
+    ...mine.filter((site) => carriesName(site.site_title, name)),
+    ...mine.filter((site) => !carriesName(site.site_title, name)),
+  ].slice(0, SITES_READ);
   if (own.length === 0) return [];
   const rows = await getPostgresInstance().query<UserSiteRow>(
     `SELECT * FROM user_sites
@@ -125,8 +132,7 @@ async function fromSite(
       ? previewSiteSnapshotSchema.safeParse(row.published_snapshot)
       : null;
   // People also build pages for others; those details are offered, never ticked.
-  const sameName =
-    !!live?.success && live.data.site_title.toLowerCase().includes(name.trim().toLowerCase());
+  const sameName = !!live?.success && carriesName(live.data.site_title, name);
   const candidates = (values: SiteValues, samePublished: boolean, date: string | null) =>
     valuesOf(values).map(([field, value]) => ({
       field,
