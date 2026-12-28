@@ -1,10 +1,16 @@
 /** `site_anlegen`: a new website from a description, for the chat and MCP. */
-import { siteHeroLayoutSchema } from '@gruenerator/contracts';
+import { siteHeroLayoutSchema, WEBSITE_DESCRIPTION_MAX } from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { getSharedMediaService } from '../../../services/sharedMediaService.js';
 import { createGeneratedSite } from '../../../services/sites/generation/createGeneratedSite.js';
+import { resolveSiteImage } from '../../../services/sites/siteImages.js';
 import { createLogger } from '../../../utils/logger.js';
+import {
+  getThreadAttachments,
+  getThreadImageData,
+} from '../services/attachmentPersistenceService.js';
 
 import {
   NO_SESSION,
@@ -17,6 +23,51 @@ import { editorPath } from './siteTools.js';
 
 const log = createLogger('siteCreateTool');
 
+const LIBRARY_REF = /^(mediathek|sharepic):/;
+
+/** The photo of this message, else the latest one attached earlier in the thread. */
+async function attachedPhoto({ state, threadId }: PersonalToolCtx, userId: string) {
+  const current = state.imageAttachments?.[0];
+  if (current) return { name: current.name, mimeType: current.type, data: current.data };
+  if (!threadId) return null;
+  const earlier = (await getThreadAttachments(threadId))
+    .filter((a) => a.isImage && a.hasFileData)
+    .at(-1);
+  return earlier ? getThreadImageData(threadId, userId, earlier.id) : null;
+}
+
+type Portrait = { ok: true; url: () => Promise<string> } | { ok: false; message: string };
+
+/** The portrait `foto` names. An attachment goes into the library only once `url` is called. */
+async function portrait(ctx: PersonalToolCtx, userId: string, ref: string): Promise<Portrait> {
+  if (ref === 'anhang') {
+    const photo = await attachedPhoto(ctx, userId);
+    if (!photo) return { ok: false, message: 'Kein Foto in diesem Chat. Nichts ist angelegt.' };
+    return {
+      ok: true,
+      url: async () => {
+        const share = await getSharedMediaService().uploadMediaFile(userId, {
+          fileBuffer: Buffer.from(photo.data, 'base64'),
+          originalFilename: photo.name,
+          mimeType: photo.mimeType,
+          title: photo.name,
+          altText: photo.name,
+          uploadSource: 'upload',
+        });
+        return `/api/share/${share.shareToken}/preview`;
+      },
+    };
+  }
+  if (!LIBRARY_REF.test(ref)) {
+    return {
+      ok: false,
+      message: 'Ein Porträt nur als „anhang“ oder „mediathek:<id>“, kein Stockbild',
+    };
+  }
+  const image = await resolveSiteImage(userId, ref);
+  return image.ok ? { ok: true, url: async () => image.url } : image;
+}
+
 export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
@@ -24,13 +75,21 @@ export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
 
 REGELN:
 - "beschreibung" mit allem, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton). Fehlt Wer und Wofür ganz, frag in EINER kurzen Frage danach.
-- "adresse" schlägst du selbst vor: Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen, meist der Name ("anna-beispiel"). Ist sie vergeben, kommt ein Fehler; nimm dann eine Variante.
-- "kopf" (portrait|vollbild|karte) und "blog" nur, wenn die Person es gewählt hat; ohne Angabe Porträt und kein Blog.
+- Liegt ein PDF bei (Flyer, Programm, Lebenslauf), gehört sein Inhalt in "beschreibung"; danach fragst du nicht noch einmal.
+- "adresse" schlägst du selbst vor: Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen, meist der Name ("anna-beispiel"). Ist sie vergeben, wird die nächste freie genommen; nenn die Adresse aus dem Ergebnis.
+- "foto" nur, wenn die Person ein eigenes Foto für die Website geschickt oder genannt hat: "anhang" für das im Chat angehängte, sonst "mediathek:<id>".
+- "kopf" (portrait|vollbild|karte) und "blog" nur, wenn die Person es gewählt hat; ohne Angabe Vollbild und kein Blog.
 - In einem Projekt-Chat entsteht die Website im Projekt, wenn die Person dort Admin ist.
 - Danach: Link nennen, und dass sie vor dem Veröffentlichen das Impressum im Editor eintragen muss.`,
     inputSchema: z.object({
-      beschreibung: z.string().trim().min(10).max(4000),
+      beschreibung: z.string().trim().min(10).max(WEBSITE_DESCRIPTION_MAX),
       adresse: z.string().trim().min(3).max(30),
+      foto: z
+        .string()
+        .trim()
+        .max(200)
+        .optional()
+        .describe('„anhang“ oder „mediathek:<id>“; nur ein eigenes Foto der Person'),
       kopf: siteHeroLayoutSchema
         .optional()
         .describe('Der Kopf der Seite: Porträt (Foto neben dem Namen), Vollbild oder Karte'),
@@ -47,13 +106,16 @@ REGELN:
       if (forbidden) return forbidden;
       const groupId = state.project && args.im_projekt !== false ? state.project.id : null;
       try {
+        const photo = args.foto ? await portrait(ctx, userId, args.foto) : null;
+        if (photo && !photo.ok) return { error: photo.message };
         const created = await createGeneratedSite(userId, {
           description: args.beschreibung,
           subdomain: args.adresse.toLowerCase(),
           email: '',
           locale: state.userLocale,
           groupId,
-          design: { heroLayout: args.kopf ?? 'portrait', blog: args.blog ? 'cards' : 'none' },
+          design: { heroLayout: args.kopf ?? 'vollbild', blog: args.blog ? 'cards' : 'none' },
+          ...(photo ? { profileImage: photo.url } : {}),
           signal: abortSignal ?? new AbortController().signal,
         });
         if (!created.ok) return { error: created.message };
