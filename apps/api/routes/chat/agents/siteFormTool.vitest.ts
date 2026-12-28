@@ -210,6 +210,15 @@ describe('site_form_anlegen where no card can be drawn', () => {
     expect(suggest).not.toHaveBeenCalled();
   });
 
+  it('says which finds it left out when there is no card to tick them on', async () => {
+    renders = false;
+
+    const result = await run({ funde: [{ feld: 'telefon', wert: '0170 1', chat: 'c1' }] });
+
+    expect(site.create.mock.calls[0]![1]).not.toHaveProperty('phone');
+    expect(result['note']).toContain('Nicht übernommen: Funde aus früheren Chats (telefon)');
+  });
+
   it('creates the standard design over MCP', async () => {
     const result = await run({}, ctx({ threadId: null }, { confirmMode: 'mcp' }));
 

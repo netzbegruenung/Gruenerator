@@ -296,12 +296,12 @@ REGELN:
 
       try {
         // Without a card to show (MCP, older apps) the page is created at once.
-        if (
-          ctx.threadId &&
-          state.confirmMode !== 'mcp' &&
-          ctx.sse.rendersConfirmAction('create_site_form')
-        ) {
-          const answer = await propose(ctx.threadId);
+        const cardThread =
+          state.confirmMode !== 'mcp' && ctx.sse.rendersConfirmAction('create_site_form')
+            ? ctx.threadId
+            : null;
+        if (cardThread) {
+          const answer = await propose(cardThread);
           if (answer) return answer;
         }
 
@@ -329,6 +329,11 @@ REGELN:
           `${label} „${created.site.site_title}“ als privater Entwurf angelegt: ${link}.`,
           ...(showsArticles(format) ? [articleSentence(created.source, created.sources)] : []),
           ...(missing.length > 0 ? [`Noch leer: ${missing.join(', ')}.`] : []),
+          ...(!cardThread && args.funde?.length
+            ? [
+                `Nicht übernommen: Funde aus früheren Chats (${args.funde.map(({ feld }) => feld).join(', ')}). Nenn sie der Person und trag sie erst nach ihrem Ja mit site_bearbeiten ein.`,
+              ]
+            : []),
           'Vor dem Veröffentlichen fehlt noch das Impressum, das die Person im Editor einträgt.',
         ].join(' ');
         groundNote(sourceRegistry, `${label} angelegt`, note);

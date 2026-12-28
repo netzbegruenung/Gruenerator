@@ -169,10 +169,23 @@ describe('SiteFormChoiceCard', () => {
     const { user } = renderCards([cardAction()]);
     await user.click(screen.getAllByRole('checkbox')[1]!);
     await user.click(screen.getByRole('button', { name: 'Karte verwenden' }));
-    expect(screen.getByText('Du hast schon fünf Seiten.')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Du hast schon fünf Seiten.');
+    expect(screen.getByRole('button', { name: 'Karte verwenden' })).toHaveFocus();
     expect(screen.getAllByRole('checkbox')[1]).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Karte verwenden' }));
     expect(screen.getByRole('link', { name: /Im Editor öffnen/ })).toBeInTheDocument();
+  });
+
+  it('keeps the focus on the button and ignores clicks while creating', async () => {
+    confirmChatAction.mockReturnValueOnce(new Promise(() => {}));
+    const { user } = renderCards([cardAction()]);
+    const button = screen.getByRole('button', { name: 'Karte verwenden' });
+    await user.click(button);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    await user.click(button);
+    await user.click(screen.getByRole('button', { name: 'Verwerfen' }));
+    expect(confirmChatAction).toHaveBeenCalledOnce();
   });
 
   it.each([

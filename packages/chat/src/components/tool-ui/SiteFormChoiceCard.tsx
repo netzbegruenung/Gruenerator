@@ -85,6 +85,7 @@ export const SiteFormChoiceCard = memo(function SiteFormChoiceCard({
     setTicked((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]));
 
   const use = async (design: SiteFormDesign) => {
+    if (busy) return;
     setChosen(design);
     // A failed try stays on this card, so the next click starts over.
     if (status === 'error') reset(action.actionId);
@@ -121,8 +122,9 @@ export const SiteFormChoiceCard = memo(function SiteFormChoiceCard({
                 type="button"
                 aria-label={`${SITE_FORM_DESIGN_NAMES[design]} verwenden`}
                 onClick={() => void use(design)}
-                disabled={busy}
-                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary-600 px-3 text-sm text-white transition-colors hover:bg-primary-600/90 disabled:cursor-not-allowed disabled:opacity-60"
+                // Not `disabled`: that would drop the keyboard focus on every try.
+                aria-disabled={busy}
+                className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary-600 px-3 text-sm text-white transition-colors hover:bg-primary-600/90 aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
               >
                 {busy && chosen === design && (
                   <Loader2 className="size-3.5 animate-spin" aria-hidden />
@@ -158,7 +160,11 @@ export const SiteFormChoiceCard = memo(function SiteFormChoiceCard({
         </fieldset>
       )}
 
-      {status === 'error' && <p className="mt-2 text-sm text-destructive">{error}</p>}
+      {status === 'error' && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
 
       {readonly ? (
         <p className="mt-2 text-xs text-foreground-muted">Wartet auf Bestätigung</p>

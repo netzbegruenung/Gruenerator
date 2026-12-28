@@ -1,5 +1,6 @@
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
 import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
+import { useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
@@ -181,6 +182,9 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
   const readonly = useReadonlyMode();
 
   const Icon = ICON_MAP[action.type] || FileText;
+
+  // The design card is gone by then, so its own announcement cannot say it.
+  useAnnouncement(action.type === 'create_site_form' && status === 'confirmed' ? 'Angelegt' : '');
 
   // Open or failed, the design card asks for a design; once decided it is a line like the others.
   if (

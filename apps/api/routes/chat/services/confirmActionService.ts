@@ -426,7 +426,10 @@ export function newActionId(): string {
  * liegen (#6838): Wire-Form plus Entscheidungsstand. Meist `open`; wurde eine
  * Werkzeug-Karte schon während des Streams entschieden, steht das in Redis. Das
  * volle `PendingAction`-Payload bleibt bewusst nur in Redis: Dokumentinhalte und
- * Board-Zeilen gehören nicht in die Nachrichten-Metadaten.
+ * Board-Zeilen gehören nicht in die Nachrichten-Metadaten. Dasselbe gilt für die
+ * Vorschläge der Designkarte: Sie stammen aus privaten Seiten und Chats, und die
+ * Nachricht lesen auch Personen, mit denen der Chat später geteilt wird
+ * (`loadConfirmCard` gibt sie nur ihrer Person zurück).
  *
  * Teil-Writer ohne Karten-Log (headless Pfade) haben keine Karten beigesteuert.
  */
@@ -437,6 +440,7 @@ export async function persistedConfirmCards(
   return Promise.all(
     (cards ?? []).map(async (card) => ({
       ...card,
+      ...(card.siteForm ? { siteForm: { ...card.siteForm, suggestions: [] } } : {}),
       status: 'open' as const,
       ...(await pendingActionStore.getDecision(threadId, card.actionId)),
     }))
@@ -458,6 +462,24 @@ export async function currentCardStatus(
     return (await pendingActionStore.getStrict(threadId, card.actionId)) ? 'open' : 'expired';
   } catch {
     return 'open';
+  }
+}
+
+/** Eine gespeicherte Karte, wie `readerId` sie jetzt sieht: ihr Stand und nur eigene Vorschläge. */
+export async function loadConfirmCard(
+  threadId: string,
+  card: PersistedConfirmAction,
+  readerId: string
+): Promise<PersistedConfirmAction> {
+  if (card.status !== 'open') return card;
+  try {
+    const action = await pendingActionStore.getStrict(threadId, card.actionId);
+    if (!action) return { ...card, status: 'expired' };
+    return action.type === 'create_site_form' && action.userId === readerId
+      ? { ...card, siteForm: action.payload.proposal }
+      : card;
+  } catch {
+    return card;
   }
 }
 
