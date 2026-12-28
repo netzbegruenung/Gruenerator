@@ -617,6 +617,14 @@ describe('the form', () => {
     await user.click(end);
     expect(await screen.findByRole('option', { name: '09:15' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: '09:00' })).not.toBeInTheDocument();
+
+    // Typing suggests nothing before the start either, only what was typed.
+    await user.type(end, '8');
+    await waitFor(() =>
+      expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['08:00'])
+    );
+    await user.tab();
+    expect(screen.getAllByText('Das Ende muss nach dem Beginn liegen.')).not.toHaveLength(0);
   });
 
   it('shows the same dates in the week, and edits them there with the keyboard', async () => {

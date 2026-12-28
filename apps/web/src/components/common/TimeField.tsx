@@ -32,11 +32,12 @@ function timeChoices(value: string, after: string, typed: string): string[] {
   if (typed) {
     const time = parseTime(typed);
     if (!time) return [];
-    // „9“ also offers 9:15, 9:30 and 9:45.
+    // „9“ also offers 9:15, 9:30 and 9:45. What was typed itself stays even if it is not after
+    // `after`: the form around it says what is wrong.
     const isHour = time.endsWith(':00');
     return [
       time,
-      ...QUARTERS.filter((q) => isHour && q !== time && q.startsWith(time.slice(0, 2))),
+      ...QUARTERS.filter((q) => isHour && q > time && q > after && q.startsWith(time.slice(0, 2))),
     ];
   }
   const offered = QUARTERS.filter((quarter) => quarter > after);
