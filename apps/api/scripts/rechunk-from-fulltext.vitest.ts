@@ -102,9 +102,15 @@ describe('pointIdRecipeFor', () => {
     expect(recipe?.id(GRUENBLOG_URL, 1)).toBe(1916456807);
   });
 
+  it('rechnet die lebende kommunalwiki-ID exakt nach (#6797)', () => {
+    const recipe = pointIdRecipeFor('kommunalwiki_documents');
+    expect(recipe?.idKey).toBe('article_id');
+    // Kopf-Punkt des Artikels „Hamburg", am 28.12.2026 aus der Produktions-Qdrant gelesen.
+    expect(recipe?.id('kommunalwiki_100', 0)).toBe(38018715);
+  });
+
   it('kennt kein Rezept für documents — die Sammlung ist tabu', () => {
     expect(pointIdRecipeFor('documents')).toBeNull();
-    expect(pointIdRecipeFor('kommunalwiki_documents')).toBeNull();
   });
 });
 
