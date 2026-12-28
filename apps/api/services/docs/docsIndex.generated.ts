@@ -882,6 +882,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
     "pageTitle": "Sharepics erstellen und bearbeiten",
+    "heading": "Kommentieren",
+    "anchor": "#kommentieren",
+    "category": "Guides",
+    "text": "Wer dein Design ansehen darf, kann es auch kommentieren. Klicke im Editor oben rechts auf Kommentare (Sprechblasen). Auf dem Handy und in der App schwebt der Knopf unten rechts. Wähle das Element aus, um das es geht, zum Beispiel einen Text oder das Foto. Schreibe deinen Kommentar. Mit @ erwähnst du andere. Am Element erscheint eine Markierung mit der Zahl der Kommentare. Sie steht nie im heruntergeladenen Bild. Wird das Element gelöscht, findest du die Kommentare weiter unter Kommentare zu gelöschten Elementen. Dir gehört das Design? Dann bekommst du bei neuen Kommentaren eine Benachrichtigung."
+  },
+  {
+    "url": "/docs/guides/bilder-videos/sharepic-erstellen",
+    "pageTitle": "Sharepics erstellen und bearbeiten",
     "heading": "Mit dem Chat bearbeiten",
     "anchor": "#mit-dem-chat-bearbeiten",
     "category": "Guides",
