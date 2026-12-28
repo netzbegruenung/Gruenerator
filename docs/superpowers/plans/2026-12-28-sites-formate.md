@@ -455,6 +455,15 @@ export async function createFormatSite(userId: string, input: {
 
 ### Task 16: Abnahme
 
+Macht dieser Chat selbst, nach dem Zusammenführen, im Dev-Bypass mit eigener API, eigenem Hocuspocus und Web aus diesem Branch.
+
+- [ ] **Durchlauf Oberfläche:** Übersicht öffnen, jedes der sechs Designs anlegen, im Editor jedes Feld ändern, Design und Farbe wechseln, veröffentlichen, öffentliche Seite ansehen, offline nehmen. Hell und dunkel, Handy- und Desktop-Breite.
+- [ ] **Durchlauf Chat**, mit echtem Modell und in normalen Sätzen: „Bau mir einen Linktree mit …“, „Mach mir eine digitale Visitenkarte“, „Zeig mir meine Linktrees“, Link ergänzen, umbenennen, nach oben schieben, löschen, Telefonnummer und Kurztext ändern, Design wechseln, Zurücknehmen, veröffentlichen mit Freigabe. Dasselbe in der KI-Seitenleiste bei offenem Editor.
+- [ ] **Durchlauf MCP:** dieselben Schritte über den lokalen MCP-Endpunkt, samt `confirm=true` und Fehlermeldungen.
+- [ ] **Gegenprobe:** Eine normale Website anlegen, ändern und veröffentlichen verhält sich wie vorher.
+- [ ] **Korrekturrunden:** Jeden Befund mit Bild oder Log notieren, beheben, mit einem Test festhalten und den betroffenen Durchlauf wiederholen. Fertig ist es erst, wenn ein ganzer Durchlauf ohne neuen Befund bleibt.
+- [ ] **Unabhängiges Review** des ganzen Branches durch einen frischen Subagenten, danach die Punkte unten.
+
 - [ ] Typecheck, Lint, Tests, `format:check`, `check:internal`, `overrides:check` nacheinander und nur für berührte Pakete.
 - [ ] Jedes Design ausgeliefert bei 320, 390, 768, 1280 px und 200 % Zoom, ohne JavaScript, mit `prefers-contrast` und `prefers-reduced-motion`.
 - [ ] Lighthouse der Übersicht: Vorschauen außerhalb des Bildes laden nicht.
