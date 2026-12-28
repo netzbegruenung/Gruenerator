@@ -13,6 +13,7 @@ import {
 import { type UserSiteRow } from '../../database/schema/sites.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { hideTraceContent } from '../telemetry/langfuseTelemetry.js';
 
 import { readSiteDraft } from './siteDraftDoc.js';
 import { toSite } from './siteMapper.js';
@@ -26,6 +27,7 @@ const VALUES_PER_FIELD = 2;
 /** The proposal's bounds (`siteFormProposalSchema`). */
 const SUGGESTIONS_MAX = 12;
 const VALUE_MAX = 200;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** A value the model read in an earlier chat; it only counts once found there word for word. */
 export interface ChatFinding {
@@ -50,7 +52,16 @@ export async function suggestFormFields(input: {
   if (input.inProject) return [];
   try {
     if (input.threadId && (await othersCanRead(input.threadId, input.userId))) return [];
-    return toSuggestions(await fromOwnSites(input.userId), input.known);
+    const own = await fromOwnSites(input.userId);
+    // Without a chat of its own there is no telling who reads along.
+    const found = input.threadId
+      ? await fromChats(
+          input.userId,
+          input.threadId,
+          input.findings.filter((finding) => !filledIn(finding.field, input.known))
+        )
+      : [];
+    return toSuggestions([...own, ...found], input.known);
   } catch (error) {
     // Only the name: a message could repeat a value.
     log.warn(`no suggestions: ${error instanceof Error ? error.name : 'unknown error'}`);
@@ -123,6 +134,114 @@ async function fromSite(item: SiteListItem, rows: readonly UserSiteRow[]): Promi
       : []),
     ...candidates(draft ?? siteDraftFromSite(site), false, site.updated_at),
   ];
+}
+
+/**
+ * The findings whose value a message of the named chat holds. Only chats that are the person's
+ * own and nobody else's business: not trashed, not temporary, not shared into a project.
+ */
+async function fromChats(
+  userId: string,
+  currentThreadId: string,
+  findings: readonly ChatFinding[]
+): Promise<Candidate[]> {
+  // A photo is left out: a path read in a chat says nothing about whose picture it is.
+  const usable = findings
+    .map((finding) => ({ ...finding, value: finding.value.trim() }))
+    .filter(
+      ({ field, value, threadId }) =>
+        field !== 'foto' && value && value.length <= VALUE_MAX && UUID_RE.test(threadId)
+    );
+  if (usable.length === 0) return [];
+  const threadIds = [...new Set(usable.map((finding) => finding.threadId.toLowerCase()))];
+  await keepPrivate(currentThreadId, threadIds);
+  const messages = await getPostgresInstance().query<{
+    id: string;
+    title: string | null;
+    updated_at: Date | string;
+    content: string;
+  }>(
+    `SELECT t.id, t.title, t.updated_at, m.content
+       FROM chat_threads t
+       JOIN chat_messages m ON m.thread_id = t.id
+      WHERE t.id = ANY($1::uuid[]) AND t.user_id::text = $2 AND t.deleted_at IS NULL
+        AND COALESCE(t.status, 'regular') = 'regular'
+        AND t.is_temporary = false
+        AND NOT EXISTS (
+          SELECT 1 FROM group_content_shares s
+           WHERE s.content_type = 'chat_threads' AND s.content_id = t.id::text
+        )
+        AND m.role IN ('user', 'assistant')
+        AND (m.role = 'assistant' OR m.user_id::text = $2)
+        AND m.content IS NOT NULL
+      ORDER BY m.created_at DESC`,
+    [threadIds, userId]
+  );
+  return usable.flatMap(({ field, value, threadId }) => {
+    for (const message of messages) {
+      if (message.id !== threadId.toLowerCase()) continue;
+      const written =
+        field === 'telefon'
+          ? numberIn(message.content, value)
+          : holds(message.content, value)
+            ? value
+            : null;
+      if (!written) continue;
+      const origin = {
+        kind: 'chat' as const,
+        label: message.title || 'Früherer Chat',
+        date: new Date(message.updated_at).toISOString(),
+      };
+      return [{ field, value: written, published: false, origin }];
+    }
+    return [];
+  });
+}
+
+/**
+ * As `markIfFromPrivateThreads` of the chat: before text of a chat that read calendar or meetings
+ * is read, this one keeps its content out of the traces too.
+ */
+async function keepPrivate(currentThreadId: string, sourceIds: string[]): Promise<void> {
+  const db = getPostgresInstance();
+  const rows = await db.query<{ held: boolean }>(
+    `SELECT EXISTS (
+       SELECT 1 FROM chat_threads
+        WHERE id = ANY($1::uuid[]) AND holds_private_content AND deleted_at IS NULL
+     ) AS held`,
+    [sourceIds]
+  );
+  if (!rows[0]?.held) return;
+  hideTraceContent();
+  await db.query(`UPDATE chat_threads SET holds_private_content = TRUE WHERE id = $1`, [
+    currentThreadId,
+  ]);
+}
+
+/** Word for word: not a piece of a longer word, address or handle. */
+function holds(text: string, value: string): boolean {
+  for (let at = text.indexOf(value); at !== -1; at = text.indexOf(value, at + 1)) {
+    const before = text.slice(Math.max(0, at - 2), at);
+    const after = text.slice(at + value.length, at + value.length + 2);
+    if (
+      !/(?:[\p{L}\p{N}_+-]|[\p{L}\p{N}]\.)$/u.test(before) &&
+      !/^(?:[\p{L}\p{N}_+-]|\.[\p{L}\p{N}])/u.test(after)
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Spaces, `/` and `-` do not count, and `+49`/`+43` is the leading `0`. */
+const plainNumber = (number: string) => number.replace(/[\s/-]/g, '').replace(/^\+4[39]/, '0');
+
+/** The number as the text writes it, if it holds the whole of it. */
+function numberIn(text: string, value: string): string | null {
+  const wanted = plainNumber(value);
+  if (!/^\+?\d{6,}$/.test(wanted)) return null;
+  const runs = text.match(/\+?\d(?:[\p{Zs}\t/-]*\d)*/gu) ?? [];
+  return runs.find((run) => plainNumber(run) === wanted) ?? null;
 }
 
 /** What a draft holds flat; the row and its snapshot keep the form in `sections`. */

@@ -1,4 +1,8 @@
-import { proposalSnapshot, type SiteFormProposalPage } from '@gruenerator/contracts';
+import {
+  proposalSnapshot,
+  type SiteFormField,
+  type SiteFormProposalPage,
+} from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listSitesFor = vi.fn();
@@ -288,5 +292,212 @@ describe('suggestions from the person’s own sites', () => {
     readSiteDraft.mockRejectedValue(new Error('down'));
 
     expect(await run()).toHaveLength(1);
+  });
+});
+
+const OLD = '33333333-3333-4333-8333-333333333333';
+const OTHER = '44444444-4444-4444-8444-444444444444';
+
+describe('details found in earlier chats', () => {
+  const message = (content: string, threadId = OLD) => ({
+    id: threadId,
+    title: 'Pressemitteilung Radweg',
+    updated_at: new Date('2026-10-12T10:00:00.000Z'),
+    content,
+  });
+
+  let messages: ReturnType<typeof message>[] = [];
+  let held = false;
+
+  beforeEach(() => {
+    messages = [];
+    held = false;
+    const ownSites = query.getMockImplementation()!;
+    query.mockImplementation(async (sql: string, params: unknown[]) => {
+      if (sql.includes('AS held')) return [{ held }];
+      if (sql.startsWith('UPDATE chat_threads')) return [];
+      if (sql.includes('JOIN chat_messages')) {
+        const ids = params[0] as string[];
+        return messages.filter((m) => ids.includes(m.id));
+      }
+      return ownSites(sql, params);
+    });
+  });
+
+  const found = (field: SiteFormField, value: string, threadId = OLD) =>
+    run({ findings: [{ field, value, threadId }] });
+
+  it('suggests a value the chat holds word for word, with title and date, never ticked', async () => {
+    messages = [message('Erreichbar unter kim@example.org. Danke!')];
+
+    expect(await found('email', 'kim@example.org')).toEqual([
+      {
+        id: 'vorschlag-1',
+        field: 'email',
+        value: 'kim@example.org',
+        origin: {
+          kind: 'chat',
+          label: 'Pressemitteilung Radweg',
+          date: '2026-10-12T10:00:00.000Z',
+        },
+        preselected: false,
+      },
+    ]);
+  });
+
+  it.each([
+    ['email', 'kim@example.org', 'Schreib an akim@example.org'],
+    ['email', 'kim@example.org', 'Schreib an von.kim@example.org'],
+    ['email', 'kim@example.org', 'Schreib an kim@example.organisation'],
+    ['funktion', 'Kreisvorsitzende', 'Sie war Ex-Kreisvorsitzende'],
+    ['email', 'kim@example.org', 'Keine Adresse hier'],
+  ] as const)(
+    'drops a %s the chat does not hold as such: %s in „%s“',
+    async (field, value, text) => {
+      messages = [message(text)];
+
+      expect(await found(field, value)).toEqual([]);
+    }
+  );
+
+  it.each([
+    ['0170 1234567', 'Ruf an: 0170/123-45 67.'],
+    ['+49 170 1234567', 'Mobil 0170 1234567'],
+    ['0664 1234567', 'Mobil +43 664 1234567, gern abends'],
+  ])('reads the number %s as the one in „%s“', async (value, text) => {
+    messages = [message(text)];
+
+    expect(await found('telefon', value)).toHaveLength(1);
+  });
+
+  it.each([
+    ['0170 1234576', 'Mobil 0170 1234567'],
+    ['0170 123456', 'Mobil 0170 1234567'],
+    ['170 1234567', 'Mobil 0170 1234567'],
+  ])('drops the number %s against „%s“', async (value, text) => {
+    messages = [message(text)];
+
+    expect(await found('telefon', value)).toEqual([]);
+  });
+
+  it('takes a number as the chat wrote it', async () => {
+    messages = [message('Mobil: 0170/1234567')];
+
+    expect((await found('telefon', '+49 170 1234567'))[0]?.value).toBe('0170/1234567');
+  });
+
+  it('does not join two messages into one value', async () => {
+    messages = [message('Mobil 0170'), message('1234567')];
+
+    expect(await found('telefon', '0170 1234567')).toEqual([]);
+  });
+
+  it('asks only for the person’s own chats that are neither deleted, temporary nor a project’s', async () => {
+    await found('email', 'kim@example.org');
+
+    const [sql, params] = query.mock.calls.find(([s]) => String(s).includes('JOIN chat_messages'))!;
+    expect(params).toEqual([[OLD], ME]);
+    expect(sql).toContain('t.user_id::text = $2');
+    expect(sql).toContain('t.deleted_at IS NULL');
+    expect(sql).toContain('t.is_temporary = false');
+    expect(sql).toContain("COALESCE(t.status, 'regular') = 'regular'");
+    expect(sql).toContain('group_content_shares');
+    expect(sql).toContain("m.role = 'assistant' OR m.user_id::text = $2");
+  });
+
+  it('drops a finding whose chat the query leaves out', async () => {
+    messages = [message('kim@example.org', OTHER)];
+
+    expect(await found('email', 'kim@example.org')).toEqual([]);
+  });
+
+  it('ignores a chat id that is none, a photo and a filled field', async () => {
+    messages = [message('kim@example.org /api/share/abc/preview')];
+
+    const result = await run({
+      known: { name: 'Kim', email: 'schon@example.org' },
+      findings: [
+        { field: 'foto', value: '/api/share/abc/preview', threadId: OLD },
+        { field: 'email', value: 'kim@example.org', threadId: OLD },
+        { field: 'telefon', value: '0170 1234567', threadId: 'letzte Woche' },
+      ],
+    });
+
+    expect(result).toEqual([]);
+    expect(query.mock.calls.every(([s]) => !String(s).includes('JOIN chat_messages'))).toBe(true);
+  });
+
+  it('puts a value of an own site before the same one from a chat', async () => {
+    sites = [{ id: 'a', draft: { contact_email: 'kim@example.org' } }];
+    messages = [message('kim@example.org oder buero@example.org')];
+
+    const result = await run({
+      findings: ['kim@example.org', 'buero@example.org'].map((value) => ({
+        field: 'email' as const,
+        value,
+        threadId: OLD,
+      })),
+    });
+
+    expect(result.map((s) => [s.value, s.origin.kind])).toEqual([
+      ['kim@example.org', 'site'],
+      ['buero@example.org', 'chat'],
+    ]);
+  });
+
+  it('marks this chat as private before it reads a private one', async () => {
+    held = true;
+    messages = [message('kim@example.org')];
+
+    await found('email', 'kim@example.org');
+
+    const order = query.mock.calls.map(([s]) => String(s));
+    const mark = order.findIndex((s) => s.startsWith('UPDATE chat_threads'));
+    expect(mark).toBeGreaterThan(-1);
+    expect(mark).toBeLessThan(order.findIndex((s) => s.includes('JOIN chat_messages')));
+    expect(query.mock.calls[mark]?.[1]).toEqual([THREAD]);
+    expect(hideTraceContent).toHaveBeenCalled();
+  });
+
+  it('reads nothing when this chat cannot be marked', async () => {
+    held = true;
+    messages = [message('kim@example.org')];
+    const answer = query.getMockImplementation()!;
+    query.mockImplementation(async (sql: string, params: unknown[]) => {
+      if (sql.startsWith('UPDATE chat_threads')) throw new Error('down');
+      return answer(sql, params);
+    });
+
+    expect(await found('email', 'kim@example.org')).toEqual([]);
+    expect(query.mock.calls.every(([s]) => !String(s).includes('JOIN chat_messages'))).toBe(true);
+  });
+
+  it('leaves an open chat open', async () => {
+    messages = [message('kim@example.org')];
+
+    await found('email', 'kim@example.org');
+
+    expect(hideTraceContent).not.toHaveBeenCalled();
+  });
+
+  it('reads no earlier chat without a chat of its own, in a project or in a shared one', async () => {
+    messages = [message('kim@example.org')];
+    const findings = [{ field: 'email' as const, value: 'kim@example.org', threadId: OLD }];
+
+    expect(await run({ threadId: null, findings })).toEqual([]);
+    expect(await run({ inProject: true, findings })).toEqual([]);
+    shared = true;
+    expect(await run({ findings })).toEqual([]);
+    expect(query.mock.calls.every(([s]) => !String(s).includes('JOIN chat_messages'))).toBe(true);
+  });
+
+  it('logs no value', async () => {
+    messages = [message('kim@example.org 0170 1234567')];
+    await found('email', 'kim@example.org');
+    query.mockRejectedValue(new Error('invalid input: kim@example.org'));
+    await found('email', 'kim@example.org');
+
+    expect(logged).toHaveBeenCalled();
+    expect(JSON.stringify(logged.mock.calls)).not.toContain('kim@example.org');
   });
 });
