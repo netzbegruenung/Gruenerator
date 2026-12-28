@@ -103,7 +103,7 @@ function Articles({
       <a
         href={articles.postHref(newest.slug)}
         data-format-tone={card}
-        className={`site:flex site:flex-col site:self-start site:overflow-hidden site:rounded-[1.75rem] ${LIFT} ${INSET}`}
+        className={`site:flex site:flex-col site:overflow-hidden site:min-[53.75rem]:self-start site:rounded-[1.75rem] ${LIFT} ${INSET}`}
       >
         {newest.coverImage ? (
           <SiteImage
@@ -135,7 +135,7 @@ function Articles({
                   <a
                     href={articles.postHref(post.slug)}
                     data-format-tone={card}
-                    className={`site:flex site:items-center site:gap-4 site:rounded-3xl site:p-2.5 ${INSET}`}
+                    className={`site:flex site:items-center site:gap-4 site:rounded-[1.5rem] site:p-2.5 ${INSET}`}
                   >
                     {post.coverImage ? (
                       <SiteImage
@@ -143,10 +143,10 @@ function Articles({
                         slot="card"
                         focus={post.coverImageFocus}
                         creditLinks={false}
-                        className="site:size-20 site:shrink-0 site:rounded-2xl"
+                        className="site:size-20 site:shrink-0 site:rounded-[1rem]"
                       />
                     ) : (
-                      <Drawing className="site:size-20 site:shrink-0 site:rounded-2xl" />
+                      <Drawing className="site:size-20 site:shrink-0 site:rounded-[1rem]" />
                     )}
                     <span className="site:flex site:min-w-0 site:flex-col site:gap-1">
                       <span className="site:text-body site:leading-[1.25] site:font-[700] site:text-balance site:break-words site:hyphens-auto">

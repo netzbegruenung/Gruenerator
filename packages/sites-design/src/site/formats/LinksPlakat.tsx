@@ -54,7 +54,7 @@ function nameSize(lines: readonly string[]): string {
     return 'site:text-[clamp(4rem,27vw,6.5rem)] site:min-[53.75rem]:text-[min(13rem,16vw)]';
   if (longest <= 12)
     return 'site:text-[clamp(3rem,18vw,5rem)] site:min-[53.75rem]:text-[min(9rem,10vw)]';
-  return 'site:text-[clamp(2.25rem,11vw,3.5rem)] site:min-[53.75rem]:text-[min(6rem,6.5vw)]';
+  return 'site:text-[clamp(2.25rem,11vw,3.5rem)] site:min-[53.75rem]:text-[min(5.5rem,5.4vw)]';
 }
 
 function Row({
