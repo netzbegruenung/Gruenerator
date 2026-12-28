@@ -81,6 +81,17 @@ const siteItem = (over: Partial<SiteListItem>) =>
   ({ role: 'editor', has_posts: true, ...over }) as SiteListItem;
 
 describe('FormatSettings', () => {
+  it('calls the page by its form, and its links links', async () => {
+    setup(links('klar'));
+    expect(screen.getByRole('button', { name: 'Linkseite löschen' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Linkseite' })).toBeInTheDocument();
+    act(() => screen.getByRole('button', { name: 'Link hinzufügen' }).click());
+    expect(await screen.findByRole('button', { name: 'Link 1' })).toBeInTheDocument();
+    // No design draws a picture on a link.
+    expect(screen.queryByText('Hintergrundbild')).toBeNull();
+    expect(screen.queryByText(/Aktion|Website löschen/)).toBeNull();
+  });
+
   beforeEach(() => {
     hoisted.sites.current = [];
     useEditorStore.setState({ focusedField: null, highlightedElement: null, sidebarTab: null });
@@ -228,7 +239,7 @@ describe('FormatSettings', () => {
         },
       ],
     });
-    expect(screen.getByRole('textbox', { name: 'Button-Text' })).toHaveValue('Spenden');
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Spenden');
     expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveValue('Rad');
     expect(screen.queryByRole('button', { name: 'Kontakt' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Baustein hinzufügen' })).toBeNull();

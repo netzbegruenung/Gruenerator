@@ -1,3 +1,4 @@
+import { type SiteFormLabel } from '@gruenerator/contracts';
 import { create } from 'zustand';
 
 import { SitesApiError } from '../utils/errorHandler';
@@ -18,7 +19,7 @@ const useBusySites = create<Record<string, boolean>>()(() => ({}));
  * `guarded` runs any action under the site's one busy state, so the editor's publish and an
  * unpublish from the settings cannot overlap.
  */
-export function useSiteLifecycle(siteId: string) {
+export function useSiteLifecycle(siteId: string, label: SiteFormLabel) {
   const toast = useToast();
   const { togglePublish, deleteSite, renameSite, duplicateSite } = useSiteMutations();
   const busy = useBusySites((s) => s[siteId] === true);
@@ -37,7 +38,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await togglePublish({ id: siteId, publish: false });
-        toast.success('Website ist offline');
+        toast.success(`${label} ist offline`);
       } catch {
         toast.error('Offline nehmen fehlgeschlagen');
       }
@@ -47,7 +48,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await deleteSite(siteId);
-        toast.success('Website gelöscht', 'Sie liegt 30 Tage im Papierkorb.');
+        toast.success(`${label} gelöscht`, 'Sie liegt 30 Tage im Papierkorb.');
       } catch {
         toast.error('Löschen fehlgeschlagen');
       }
@@ -57,7 +58,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await renameSite({ id: siteId, title });
-        toast.success('Website umbenannt');
+        toast.success(`${label} umbenannt`);
       } catch (error) {
         toast.error('Umbenennen fehlgeschlagen', reason(error));
       }
@@ -67,7 +68,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         const copy = await duplicateSite(siteId);
-        toast.success('Website dupliziert', `Die Kopie heißt „${copy.site_title}“.`);
+        toast.success(`${label} dupliziert`, `Die Kopie heißt „${copy.site_title}“.`);
       } catch (error) {
         toast.error('Duplizieren fehlgeschlagen', reason(error));
       }

@@ -196,7 +196,10 @@ export function LinksKlar({ snapshot, links, data }: FormatDesignProps<'links'>)
   if (data.articles && data.articles.posts.length > 0) {
     return (
       <FormatPage snapshot={snapshot} links={links} design="links-klar" tone={tones.page}>
-        <div className="site:mx-auto site:flex site:w-full site:max-w-[30rem] site:grow site:flex-col site:content-start site:gap-5 site:px-4 site:pt-7 site:min-[53.75rem]:grid site:min-[53.75rem]:max-w-[70rem] site:min-[53.75rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] site:min-[53.75rem]:gap-x-8 site:min-[53.75rem]:gap-y-7 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-12">
+        <div
+          // One article alone has nothing to stand beside it.
+          className={`site:mx-auto site:flex site:w-full site:max-w-[30rem] site:grow site:flex-col site:content-start site:gap-5 site:px-4 site:pt-7 site:min-[53.75rem]:gap-y-7 site:min-[53.75rem]:pt-12 ${data.articles.posts.length > 1 ? 'site:min-[53.75rem]:grid site:min-[53.75rem]:max-w-[70rem] site:min-[53.75rem]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] site:min-[53.75rem]:gap-x-8 site:min-[53.75rem]:px-12' : 'site:min-[53.75rem]:max-w-[40rem]'}`}
+        >
           <header className="site:flex site:flex-wrap site:items-center site:gap-x-3.5 site:gap-y-1 site:px-1 site:min-[53.75rem]:col-span-2">
             {snapshot.profile_image !== '' && (
               <SiteImage

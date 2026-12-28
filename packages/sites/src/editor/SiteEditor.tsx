@@ -3,6 +3,7 @@ import { useCollaborators, PresenceAvatars } from '@gruenerator/collab';
 import {
   buildSitePreviewSnapshot,
   siteDraftToSnapshotSource,
+  siteFormLabel,
   type SiteRole,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
@@ -430,9 +431,12 @@ export function SiteEditor({
   // The app links here for what it does not edit itself (`?bereich=einstellungen`).
   const [params] = useSearchParams();
   const openSettings = role === 'admin' && params.get('bereich') === 'einstellungen';
+  // A link page or card is filled in there: on a desktop, where the panel leaves the page in view,
+  // it opens with it.
+  const startsInSettings = Boolean(site.sections?.format) && !isMobile;
   useEffect(() => {
-    if (openSettings) openTab('einstellungen');
-  }, [openSettings, openTab]);
+    if (openSettings || (startsInSettings && role !== 'viewer')) openTab('einstellungen');
+  }, [openSettings, startsInSettings, role, openTab]);
 
   // The editor store is module state: leave no selection or open panel behind for the next visit.
   useEffect(
@@ -663,6 +667,7 @@ export function SiteEditor({
               {role !== 'viewer' && <SiteSidebarPanel />}
               {role === 'admin' && (
                 <SiteShareDialog
+                  label={siteFormLabel(site.sections?.format)}
                   site={site}
                   isProjectSite={group !== null}
                   open={shareOpen}

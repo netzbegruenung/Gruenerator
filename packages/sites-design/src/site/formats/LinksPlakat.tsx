@@ -198,7 +198,10 @@ export function LinksPlakat({ snapshot, links, data }: FormatDesignProps<'links'
   if (data.articles && data.articles.posts.length > 0) {
     return (
       <FormatPage {...frame}>
-        <div className="site:flex site:grow site:flex-col site:min-[53.75rem]:grid site:min-[53.75rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] site:min-[53.75rem]:grid-rows-[auto_1fr_auto]">
+        <div
+          // One article alone has nothing to stand beside it.
+          className={`site:flex site:grow site:flex-col ${data.articles.posts.length > 1 ? 'site:min-[53.75rem]:grid site:min-[53.75rem]:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] site:min-[53.75rem]:grid-rows-[auto_1fr_auto]' : ''}`}
+        >
           <header className="site:px-5 site:pt-7 site:pb-5.5 site:min-[53.75rem]:col-span-2 site:min-[53.75rem]:px-12 site:min-[53.75rem]:pt-8 site:min-[53.75rem]:pb-7">
             <SiteName
               title={snapshot.site_title}

@@ -1,4 +1,4 @@
-import { type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
+import { siteFormLabel, type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import {
   Button,
@@ -15,6 +15,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { FiChevronDown } from 'react-icons/fi';
 
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../draft/useDraftFormat';
 import {
   enqueueLegalSave,
   forgetLegal,
@@ -79,7 +80,8 @@ export function usePublishControls({
   const toast = useToast();
   const { togglePublish, updateSite, publicOrigin } = useSite();
   const { user } = useAuth();
-  const { busy, guarded } = useSiteLifecycle(site.id);
+  const label = siteFormLabel(useDraftFormat());
+  const { busy, guarded } = useSiteLifecycle(site.id, label);
   const focusPath = useEditorStore((s) => s.focusPath);
   const draft = useDraft((d) => d);
   const { status, issues } = publishState({ draft, site, locale });
@@ -119,7 +121,7 @@ export function usePublishControls({
     await togglePublish({ id: site.id, publish: true });
     if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
     publishErrorId.current = null;
-    toast.success('Website veröffentlicht');
+    toast.success(`${label} veröffentlicht`);
   };
 
   const publish = () =>

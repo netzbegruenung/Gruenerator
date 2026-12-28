@@ -1,4 +1,4 @@
-import { SITE_TITLE_MAX } from '@gruenerator/contracts';
+import { SITE_TITLE_MAX, type SiteFormLabel } from '@gruenerator/contracts';
 import {
   Button,
   Dialog,
@@ -17,11 +17,13 @@ import { useId, useState, type FormEvent, type RefObject } from 'react';
  * The public site keeps its title until the next publish; the description says so.
  */
 export function RenameSiteDialog({
+  label,
   currentTitle,
   onOpenChange,
   onRename,
   returnFocusRef,
 }: {
+  label: SiteFormLabel;
   currentTitle: string;
   onOpenChange: (open: boolean) => void;
   onRename: (title: string) => void;
@@ -53,14 +55,14 @@ export function RenameSiteDialog({
       >
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>Website umbenennen</DialogTitle>
+            <DialogTitle>{label} umbenennen</DialogTitle>
             <DialogDescription>
               Der neue Name gilt sofort im Editor. Öffentlich erscheint er mit dem nächsten
               Veröffentlichen.
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor={inputId}>Name der Website</Label>
+            <Label htmlFor={inputId}>Name der {label}</Label>
             <Input
               id={inputId}
               value={title}

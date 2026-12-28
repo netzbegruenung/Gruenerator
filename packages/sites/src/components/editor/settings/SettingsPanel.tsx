@@ -1,4 +1,4 @@
-import { siteLegalSchema } from '@gruenerator/contracts';
+import { siteFormLabel, siteLegalSchema } from '@gruenerator/contracts';
 import { formatVariantLabels } from '@gruenerator/sites-design';
 import { Button, cn, Switch } from '@gruenerator/ui';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -243,7 +243,8 @@ function LanguagesRow() {
 
 /** Taking the site offline and deleting it: rare, and asked about first. */
 function SiteActions({ site }: { site: SiteData }) {
-  const { busy, unpublish, remove } = useSiteLifecycle(site.id);
+  const label = siteFormLabel(useDraftFormat());
+  const { busy, unpublish, remove } = useSiteLifecycle(site.id, label);
   const [asking, setAsking] = useState<'unpublish' | 'delete' | null>(null);
   const unpublishRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
@@ -252,7 +253,7 @@ function SiteActions({ site }: { site: SiteData }) {
   return (
     <>
       <ul
-        aria-label="Website offline nehmen oder löschen"
+        aria-label={`${label} offline nehmen oder löschen`}
         className={`${CARD} mb-5 divide-y divide-grey-200 dark:divide-grey-700`}
       >
         {site.is_published && (
@@ -276,7 +277,7 @@ function SiteActions({ site }: { site: SiteData }) {
             onClick={() => setAsking('delete')}
             className={cn(rowClass, 'text-red-700 dark:text-red-400')}
           >
-            Website löschen
+            {label} löschen
           </button>
         </li>
       </ul>
@@ -285,12 +286,14 @@ function SiteActions({ site }: { site: SiteData }) {
         onOpenChange={(open) => !open && setAsking(null)}
         onConfirm={() => void unpublish()}
         returnFocusRef={unpublishRef}
+        label={label}
       />
       <DeleteSiteDialog
         open={asking === 'delete'}
         onOpenChange={(open) => !open && setAsking(null)}
         onConfirm={() => void remove()}
         returnFocusRef={deleteRef}
+        label={label}
       />
     </>
   );
@@ -422,7 +425,7 @@ export function SettingsPanel() {
           </Group>
         )}
         {isAdmin && (
-          <Group id="settings-group-site" title="Website">
+          <Group id="settings-group-site" title={siteFormLabel(format)}>
             <Row
               title="Adresse"
               detail={`${host}/${site.subdomain}`}

@@ -62,9 +62,10 @@ export const publishedSiteFormatSchema = siteFormatSchema.superRefine((format, c
 /** The visible name of a link page; every surface reads it from here. */
 export const LINK_PAGE_NAME = 'Linkseite';
 
-export function siteFormLabel(
-  format: SiteFormat | null | undefined
-): 'Website' | typeof LINK_PAGE_NAME | 'Visitenkarte' {
+/** All three are feminine, so a sentence takes any of them („Die … ist offline“). */
+export type SiteFormLabel = 'Website' | typeof LINK_PAGE_NAME | 'Visitenkarte';
+
+export function siteFormLabel(format: SiteFormat | null | undefined): SiteFormLabel {
   if (!format) return 'Website';
   return format.kind === 'links' ? LINK_PAGE_NAME : 'Visitenkarte';
 }

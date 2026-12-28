@@ -150,3 +150,10 @@
 [data-name-units='30'] {
   --site-name-units: 30;
 }
+
+/* Headings are large: a short word is never divided („heu-te“). Safari knows only the older names. */
+[data-format] {
+  hyphenate-limit-chars: 10 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}
