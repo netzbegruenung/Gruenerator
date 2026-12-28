@@ -16,6 +16,7 @@ import {
   SITE_HANDLE_MAX,
   SITE_HANDLE_MESSAGES,
   SITE_TITLE_MAX,
+  showsArticles,
   SITES_PER_ACCOUNT_MAX,
   snapshotDiffers,
   updateUserSiteBodySchema,
@@ -414,10 +415,11 @@ export async function checkSitePublish(
     };
   }
   const { format } = built.snapshot.sections;
-  // Asked whatever design and `live` say: a stored snapshot never names a source the person
-  // may not use. No role and no such site read the same.
+  // Asked only while the page shows articles: the editor offers the source only then, and both
+  // the design and `live` reach the public page through another publish. No role and no such
+  // site read the same.
   if (
-    format?.kind === 'links' &&
+    showsArticles(format) &&
     format.postsFrom &&
     typeof (await requireSiteRole(format.postsFrom, owner.userId, 'editor')) === 'string'
   ) {

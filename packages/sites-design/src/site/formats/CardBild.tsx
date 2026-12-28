@@ -32,7 +32,7 @@ export function CardBild({ snapshot, format, links, data }: FormatDesignProps<'c
             <SiteImage
               url={photo}
               slot="heroBackdrop"
-              focus={snapshot.profileImageFocus}
+              focus={snapshot.sections.profileImageFocus}
               className="site:size-full"
             />
           ) : (

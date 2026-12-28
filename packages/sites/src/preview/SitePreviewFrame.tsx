@@ -2,6 +2,7 @@ import {
   brandFontFileSchema,
   brandFontUrl,
   collectUnsplashUrls,
+  showsArticles,
   type PublicSitePost,
   type PublishedSiteSnapshot,
   type SiteFormat,
@@ -140,8 +141,7 @@ function formatArticles(
   posts: readonly PublicSitePost[],
   blogPaths: ReturnType<typeof sitePaths>['blogPaths']
 ): SiteFormatArticles | null {
-  if (format?.kind !== 'links' || format.design === 'kacheln' || format.live === false) return null;
-  if (posts.length === 0) return null;
+  if (!showsArticles(format) || posts.length === 0) return null;
   return {
     posts: [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3),
     indexHref: blogPaths.index,

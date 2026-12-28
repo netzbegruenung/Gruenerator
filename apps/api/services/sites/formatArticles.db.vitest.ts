@@ -252,4 +252,17 @@ describe.skipIf(!url)('Artikel einer Linkseite (DB)', () => {
     expect(await check(foreign.id)).toMatchObject({ ok: true });
     expect(await check(page.id)).toMatchObject({ ok: true });
   });
+
+  it('publishes while the page shows no articles, whatever source it still names', async () => {
+    const page = await createSite();
+    const foreign = await createSite(stranger);
+    const check = (patch: Parameters<typeof links>[0]) =>
+      service.checkSitePublish(
+        page,
+        { ...siteDraftFromSite(page), format: links({ postsFrom: foreign.id, ...patch }) },
+        { groupId: null, creatorId: person, userId: person }
+      );
+    expect(await check({ live: false })).toMatchObject({ ok: true });
+    expect(await check({ design: 'kacheln' })).toMatchObject({ ok: true });
+  });
 });

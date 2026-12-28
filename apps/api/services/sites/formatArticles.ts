@@ -2,7 +2,7 @@
  * The newest articles a link page shows: its own, or those of the site named in
  * `format.postsFrom`. Whatever keeps them from showing gives null, and the page its fixed links.
  */
-import { type SiteFormat } from '@gruenerator/contracts';
+import { showsArticles, type SiteFormat } from '@gruenerator/contracts';
 import { sitePaths, type SiteFormatArticles } from '@gruenerator/sites-design/server';
 import { and, eq, isNotNull } from 'drizzle-orm';
 
@@ -47,9 +47,7 @@ export async function loadFormatArticles(
   site: { handle: string; atRoot: boolean; origin: string },
   format: SiteFormat | undefined
 ): Promise<SiteFormatArticles | null> {
-  if (format?.kind !== 'links' || format.design === 'kacheln' || format.live === false) {
-    return null;
-  }
+  if (!showsArticles(format)) return null;
   try {
     let handle = site.handle;
     let base = '';

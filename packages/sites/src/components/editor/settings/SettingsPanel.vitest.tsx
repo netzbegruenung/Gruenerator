@@ -20,6 +20,7 @@ vi.mock('@gruenerator/shared/api', () => ({
   getContractsClient: () => ({ sites: { checkSubdomain: hoisted.check } }),
 }));
 vi.mock('../../../hooks/useSite', () => ({
+  SITES_QUERY_KEY: ['sites'],
   useSite: () => ({
     site: hoisted.site.current,
     role: hoisted.role.current,

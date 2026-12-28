@@ -132,6 +132,13 @@ describe('„Bild“', () => {
     expect(photo.querySelectorAll('img')).toHaveLength(1);
   });
 
+  it('cuts the photo at the chosen focus', () => {
+    const snapshot = card('bild');
+    snapshot.sections.profileImageFocus = { x: 25, y: 75 };
+    const photo = dom(render(snapshot)).querySelector('[data-field="profile_image"] img')!;
+    expect(photo.classList.contains('site-focus-25-75')).toBe(true);
+  });
+
   it('credits an Unsplash photo at the photo', () => {
     const url = 'https://images.unsplash.com/photo-1500000000000-abcdef123456?ixid=M3w1MDB8MHwx';
     const credit = { photographer: 'Erika Muster', profileUrl: 'https://unsplash.com/@erika' };

@@ -69,6 +69,11 @@ export function siteFormLabel(
   return format.kind === 'links' ? LINK_PAGE_NAME : 'Visitenkarte';
 }
 
+/** Whether a form shows new articles; else it shows its fixed links alone. */
+export function showsArticles(format: SiteFormat | null | undefined): format is SiteLinksFormat {
+  return format?.kind === 'links' && format.design !== 'kacheln' && format.live !== false;
+}
+
 /** The block types a form draws besides the hero; null means all of them (a website). */
 export function formatBlockTypes(
   format: SiteFormat | null | undefined
