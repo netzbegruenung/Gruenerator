@@ -61,6 +61,7 @@
  * F1 (CLAUDE.md): Gruppen-IDs und der Name des Laders sind interne IDs und
  * werden nicht umbenannt.
  */
+import { LINK_PAGE_NAME } from '@gruenerator/contracts';
 import { tool } from 'ai';
 import { z } from 'zod';
 
@@ -353,10 +354,21 @@ export const DEFERRABLE_GROUPS = [
       'chatbot_entfernen',
     ],
     // Nur das Produktwort und die eigene Website; ein „Webseite" in einer Recherche meint fast
-    // immer eine fremde Seite (scrape_url, website_erkunden).
-    hint: /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)|website\s+(?:bauen|erstellen|anlegen|veröffentlichen)|\bblog/i,
-    loaderDescription:
-      'Schaltet die Sites-Werkzeuge frei: sites_lesen (Websites auflisten oder als Gliederung lesen), site_anlegen, site_bearbeiten (Texte, Bilder, Blöcke, Unterseiten), site_neu_aufbauen, site_veroeffentlichen, die blog_*-Werkzeuge für den Blog und, falls freigeschaltet, die chatbot_*-Werkzeuge für den Chatbot einer Website.\n\nNUTZE WENN die Person ihre eigene Website (als Kandidat*in oder für ein Projekt), deren Blog oder deren Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
+    // immer eine fremde Seite (scrape_url, website_erkunden). „Visitenkarte" allein meint die
+    // gedruckte, deshalb nur mit „digital" oder „grün"; „Linktree" ist das Suchwort für die
+    // Linkseite.
+    hint: new RegExp(
+      [
+        /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)/,
+        /website\s+(?:bauen|erstellen|anlegen|veröffentlichen)|\bblog/,
+        /link-?tree|(?:digital|grün)\w*\s+visitenkarte/,
+      ]
+        .map((part) => part.source)
+        .concat(LINK_PAGE_NAME)
+        .join('|'),
+      'i'
+    ),
+    loaderDescription: `Schaltet die Sites-Werkzeuge frei: sites_lesen (Websites, Linktrees und Visitenkarten auflisten oder als Gliederung lesen), site_anlegen, site_bearbeiten (Texte, Bilder, Blöcke, Unterseiten, Links, Design), site_neu_aufbauen, site_veroeffentlichen, die blog_*-Werkzeuge für den Blog und, falls freigeschaltet, die chatbot_*-Werkzeuge für den Chatbot einer Website.\n\nNUTZE WENN die Person ihre eigene Website (als Kandidat*in oder für ein Projekt), ihren Linktree (${LINK_PAGE_NAME}), ihre digitale Visitenkarte, deren Blog oder deren Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url) und nicht für Visitenkarten zum Drucken.`,
   },
 ] as const satisfies readonly DeferrableGroup[];
 

@@ -6,6 +6,7 @@
 // mappings can produce has an entry. Platforms only map ToolViewKind →
 // component. Metro-safe: zod + toolResults/toolViewModels only.
 
+import { readSiteFormat, siteFormLabel } from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import {
@@ -1315,6 +1316,12 @@ function parseComputerUseVM(_args: unknown, result: unknown) {
   };
 }
 
+/** „Website“, the link page's name or „Visitenkarte“, from the outline `sites_lesen` returns. */
+function pageForm(result: unknown): string {
+  const page = (result as { page?: { format?: unknown } } | null)?.page;
+  return siteFormLabel(readSiteFormat(page?.format));
+}
+
 function entry(name: UiToolName, kind: ToolViewKind, parse: ToolRegistryEntry['parse']) {
   return { meta: getToolMeta(name), kind, parse };
 }
@@ -1648,7 +1655,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     text:
       getString(r, 'error') ??
       (getString(r, 'subdomain')
-        ? `Website „${getString(r, 'subdomain')}" gelesen`
+        ? `${pageForm(r)} „${getString(r, 'subdomain')}" gelesen`
         : 'Websites gelesen'),
   })),
   site_anlegen: entry('site_anlegen', 'text-note', (_a, r) => ({

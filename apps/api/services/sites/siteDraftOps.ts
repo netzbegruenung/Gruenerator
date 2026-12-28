@@ -11,6 +11,7 @@ import {
   claimRuns,
   heroLook,
   siteDraftFromSite,
+  siteFormLabel,
   siteOpsSchema,
   type SiteImageFocus,
   type SiteBlock,
@@ -43,6 +44,11 @@ import { checkSitePublish, listSitesFor } from './siteService.js';
 const db = getPostgresInstance();
 const log = createLogger('siteDraftOps');
 
+/** „Title (form, address)“: what tells two pages of the same name apart. */
+export function siteName(site: SiteListItem): string {
+  return `${site.site_title} (${siteFormLabel(site.preview?.format)}, ${site.subdomain})`;
+}
+
 /** A site the person can see, found by id, address or (unique) title. */
 export function pickSite(
   sites: readonly SiteListItem[],
@@ -55,9 +61,7 @@ export function pickSite(
   if (byTitle.length === 1) return { site: byTitle[0]! };
   if (byTitle.length > 1) {
     return {
-      error: `Mehrere Websites passen zu „${ref}“: ${byTitle
-        .map((site) => `${site.site_title} (${site.subdomain})`)
-        .join(', ')}. Nenne die Adresse.`,
+      error: `Mehrere Seiten passen zu „${ref}“: ${byTitle.map(siteName).join(', ')}. Nenne die Adresse.`,
     };
   }
   return { error: `Keine Website „${ref}“ gefunden. sites_lesen ohne site listet deine Websites.` };
@@ -130,6 +134,8 @@ export interface SiteOutline {
   is_published: boolean;
   page: Omit<SiteDraft, 'pages'> & { rev: string };
   pages: OutlinePage[];
+  /** Where a link page's articles come from; absent when the person has no role there. */
+  artikel_quelle?: { titel: string; adresse: string };
   publish: { ready: true } | { ready: false; issues: SitePublishIssue[] };
 }
 
@@ -275,6 +281,10 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
     creatorId: access.creatorId,
     userId,
   });
+  const sourceId = draft.format?.kind === 'links' ? draft.format.postsFrom : undefined;
+  const source = sourceId
+    ? (await listSitesFor(userId)).find((candidate) => candidate.id === sourceId)
+    : undefined;
   return {
     ok: true,
     outline: {
@@ -292,6 +302,9 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
         path: p.slug ? `/${site.subdomain}/${p.slug}` : `/${site.subdomain}`,
         blocks: p.blocks.map((block) => outlineBlock(block, revs[block.id] ?? '')),
       })),
+      ...(source
+        ? { artikel_quelle: { titel: source.site_title, adresse: source.subdomain } }
+        : {}),
       publish: checked.ok ? { ready: true } : { ready: false, issues: checked.issues },
     },
   };

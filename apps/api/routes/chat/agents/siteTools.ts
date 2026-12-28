@@ -22,6 +22,8 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  LINK_PAGE_NAME,
+  siteFormLabel,
   siteHeroLayoutSchema,
   siteOpInputSchema,
   SITE_OPS_MAX,
@@ -39,6 +41,7 @@ import {
   applySiteDraftOps,
   findSite,
   readSiteOutline,
+  siteName,
   type ApplyOpsResult,
   type SiteOutline,
 } from '../../../services/sites/siteDraftOps.js';
@@ -87,9 +90,7 @@ export async function targetSite(
     return { error: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
   }
   return {
-    error: `Welche Website? Die Person hat mehrere: ${sites
-      .map((site) => `${site.site_title} (${site.subdomain})`)
-      .join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
+    error: `Welche Seite? Die Person hat mehrere: ${sites.map(siteName).join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
   };
 }
 
@@ -142,7 +143,7 @@ function editError(result: Exclude<ApplyOpsResult, { ok: true }>) {
       return {
         error: 'changed',
         stale: result.stale,
-        note: 'Diese Blöcke wurden seit dem Lesen geändert. Nichts ist gespeichert. Lies die Website neu und wiederhole die Änderung mit den neuen revs.',
+        note: 'Diese Blöcke wurden seit dem Lesen geändert. Nichts ist gespeichert. Lies die Seite neu und wiederhole die Änderung mit den neuen revs.',
       };
     case 'invalid':
       return {
@@ -151,7 +152,7 @@ function editError(result: Exclude<ApplyOpsResult, { ok: true }>) {
         note: 'Nichts ist gespeichert. Korrigiere die genannten Operationen und versuche es erneut.',
       };
     case 'forbidden':
-      return { error: 'Die Person darf diese Website nur ansehen, nicht ändern.' };
+      return { error: 'Die Person darf diese Seite nur ansehen, nicht ändern.' };
     case 'not_found':
       return { error: 'Diese Website gibt es nicht oder die Person hat keinen Zugriff.' };
     case 'unavailable':
@@ -178,7 +179,7 @@ function describeOutline(outline: SiteOutline) {
 export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, Rolle, Status). Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
+    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, form: website|links|card, design, Rolle, Status, öffentliche Adresse). Zu den Sites gehören auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card); "page.format" sagt, was eine Seite ist, "artikel_quelle", woher ein Linktree seine Artikel zeigt. Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
 NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest; layout, claim = Spruch auf dem Foto, claim_highlight = das Wort darin in Akzentfarbe), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
@@ -194,8 +195,11 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
           sites: sites.map((site) => ({
             titel: site.site_title,
             adresse: site.subdomain,
+            form: site.preview?.format?.kind ?? 'website',
+            ...(site.preview?.format ? { design: site.preview.format.design } : {}),
             rolle: site.role,
             status: site.is_published ? 'veröffentlicht' : 'Entwurf',
+            ...(site.is_published ? { oeffentlich: publicSiteUrl(site.subdomain) } : {}),
             ...(site.group ? { projekt: site.group.name } : {}),
             editor_link: editorPath(site.subdomain),
           })),
@@ -214,8 +218,8 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
       }
       groundNote(
         sourceRegistry,
-        `Website „${read.outline.page.site_title}“`,
-        `Entwurf der Website ${read.outline.subdomain} mit ${read.outline.pages.length} Seite(n) gelesen.`
+        `${siteFormLabel(read.outline.page.format)} „${read.outline.page.site_title}“`,
+        `Entwurf der ${siteFormLabel(read.outline.page.format)} ${read.outline.subdomain} mit ${read.outline.pages.length} Seite(n) gelesen.`
       );
       return describeOutline(read.outline);
     },
@@ -332,6 +336,13 @@ Operationen ("op"):
 - add_item / set_item {block, item, rev (des Blocks)} / move_item / remove_item — Karten in themes, highlights, milestones, faq und actions; bei actions ist "title" der Knopftext und "link" das Ziel (https://, mailto: oder #anker)
 - remove_block {block, rev} — lieber hide_block, wenn die Person nur „weg“ sagt
 - reset_page {page, rev} — leert eine Seite bis auf das Profil; danach in derselben Liste neu befüllen (eine ganz neue Startseite aus einer Beschreibung baut einfacher site_neu_aufbauen)
+- move_item {block, item, to} zählt ab 0 (0 = ganz oben)
+
+Linktrees und digitale Visitenkarten (page.format gesetzt) haben nur eine Seite:
+- set_format {rev (von page), design, intro, address, live, posts_from} — design: klar|plakat|kacheln beim Linktree, karte|bild|plakat bei der Visitenkarte; intro (Kurztext, höchstens 160, beim Plakat 80 Zeichen) und address (Anschrift) nur bei Visitenkarten, "" entfernt; live (neue Artikel zeigen) und posts_from (Id, Adresse oder Titel der Website, deren Artikel erscheinen, "" = die eigenen) nur beim Linktree
+- Linktree „klar“ und „plakat“ zeigen nur actions (die Links, höchstens 6; der erste ist der grüne Hauptlink) und themes (höchstens 6). „kacheln“ und Visitenkarten zeigen keine Bausteine: dort zählen set_page (Name, Funktion, Foto, Telefon, Mail, social_links) und set_format
+- Links nur https:// oder mailto:
+- variant beim Linktree: „klar“ hell = Sand, leuchtend = Eukalyptus, dunkel = Tanne; „plakat“ hell = Sand, leuchtend = Grün, dunkel = Nacht
 
 Texte als einfaches Markdown: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, <u>unterstrichen</u>, Links als [Text](https://…). Übernimm beim Umschreiben die Links und Hervorhebungen aus sites_lesen, sonst gehen sie verloren. Bilder als "stock:<Stichwort>" (passendes Stockbild), "mediathek:<id>" (Bild aus der Mediathek der Person, Id aus media) oder ein Bildpfad aus sites_lesen; "" entfernt das Bild. Keine fremden Bild-URLs.
 
@@ -349,8 +360,11 @@ Bei "changed" hat jemand die Website inzwischen geändert: neu lesen, dann mit d
       if ('error' in found) return { error: found.error };
       const undoKey = undoKeyOf(state, ctx.threadId);
       const result = await applySiteDraftOps(userId, found.site.id, args.aenderungen, { undoKey });
-      const note = `${args.aenderungen.length} Änderung(en) am Entwurf von ${found.site.subdomain} gespeichert; online erst nach site_veroeffentlichen.`;
-      if (result.ok) groundNote(sourceRegistry, 'Website geändert', note);
+      // All three forms are feminine nouns in German, so one sentence fits each.
+      const form =
+        result.ok && result.outline ? siteFormLabel(result.outline.page.format) : 'Website';
+      const note = `${args.aenderungen.length} Änderung(en) am Entwurf der ${form} ${found.site.subdomain} gespeichert; online erst nach site_veroeffentlichen.`;
+      if (result.ok) groundNote(sourceRegistry, `${form} geändert`, note);
       return editAnswer(result, args.aenderungen, found.site, undoKey, note);
     },
   });
@@ -419,21 +433,26 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       const result = await publishSiteFor(userId, found.site.id, args.veroeffentlichen);
       if (result.ok) {
         const url = publicSiteUrl(result.site.subdomain);
+        const form = siteFormLabel(result.site.sections?.format);
         const note = args.veroeffentlichen
-          ? `Website ${result.site.subdomain} ist veröffentlicht${url ? `: ${url}` : ''}.`
-          : `Website ${result.site.subdomain} ist offline; der Entwurf bleibt.`;
-        groundNote(sourceRegistry, 'Website veröffentlicht', note);
+          ? `${form} ${result.site.subdomain} ist veröffentlicht${url ? `: ${url}` : ''}.`
+          : `${form} ${result.site.subdomain} ist offline; der Entwurf bleibt.`;
+        groundNote(
+          sourceRegistry,
+          `${form} ${args.veroeffentlichen ? 'veröffentlicht' : 'offline genommen'}`,
+          note
+        );
         return { ok: true, ...(url && args.veroeffentlichen ? { oeffentlich: url } : {}), note };
       }
       switch (result.code) {
         case 'not_ready':
           return {
-            error: 'Die Website kann noch nicht veröffentlicht werden. Nichts ist online.',
+            error: 'Die Seite kann noch nicht veröffentlicht werden. Nichts ist online.',
             issues: result.issues,
             note: publishHint(result.issues),
           };
         case 'forbidden':
-          return { error: 'Veröffentlichen dürfen nur Admins dieser Website.' };
+          return { error: 'Veröffentlichen dürfen nur Admins dieser Seite.' };
         case 'not_found':
           return { error: 'Diese Website gibt es nicht oder die Person hat keinen Zugriff.' };
         case 'draft_unreadable':

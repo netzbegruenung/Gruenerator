@@ -1275,3 +1275,20 @@ describe('bundestag / parlament_lesen cards', () => {
     });
   });
 });
+
+describe('sites_lesen note', () => {
+  const note = (result: Record<string, unknown>) =>
+    resolveToolEntry('sites_lesen').parse({}, result);
+
+  it('names the form of the page that was read', () => {
+    const format = { kind: 'links', design: 'klar' };
+    expect(note({ subdomain: 'anna-links', page: { format } })).toEqual({
+      kind: 'text-note',
+      text: 'Linkseite „anna-links" gelesen',
+    });
+    expect(note({ subdomain: 'anna', page: {} })).toEqual({
+      kind: 'text-note',
+      text: 'Website „anna" gelesen',
+    });
+  });
+});

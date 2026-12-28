@@ -9,6 +9,7 @@
  * fragt dafür das Freigabe-Gate, hier die Zwei-Schritt-Bestätigung `confirm=true`. Links kommen
  * absolut zurück. „Zurücknehmen“ gibt es nur in der Chat-Oberfläche: `undo` fällt hier weg.
  */
+import { LINK_PAGE_NAME } from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import {
@@ -170,8 +171,8 @@ const chatbotRemoveNote = (args: ToolArgs) =>
 
 const publishNote = (args: ToolArgs) =>
   args.veroeffentlichen === false
-    ? `Website „${String(args.site ?? '')}“ offline nehmen? Der Entwurf bleibt erhalten. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`
-    : `Website „${String(args.site ?? '')}“ mit dem aktuellen Entwurf öffentlich unter grsites.de veröffentlichen? Alle mit dem Link sehen dann diesen Stand. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
+    ? `Die Seite „${String(args.site ?? '')}“ offline nehmen? Der Entwurf bleibt erhalten. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`
+    : `Die Seite „${String(args.site ?? '')}“ mit dem aktuellen Entwurf öffentlich unter grsites.de veröffentlichen? Alle mit dem Link sehen dann diesen Stand. Frage die Person und rufe das Werkzeug erst mit confirm=true erneut auf.`;
 
 export function registerSiteTools(
   server: McpServer,
@@ -189,8 +190,7 @@ export function registerSiteTools(
   if (opts.read !== false) {
     registerAiTool(server, SITES_MCP_READ_TOOL, wrapped(makeSitesReadTool(ctx)), {
       title: 'Websites lesen',
-      description:
-        'Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de; nur mit Freischaltung). Ohne site: die Liste mit Titel, Adresse, Rolle, Status und Editor-Link. Mit site (Adresse, Id oder Titel): die Website als Gliederung, mit Seitenfeldern und den Seiten in Reihenfolge (Startseite zuerst; Id, slug, title, path, rev) samt ihren Blöcken (Id, Typ, Text als Markdown, rev) und unter publish, was dem Veröffentlichen noch fehlt. Vor jedem site_bearbeiten aufrufen: Ids und revs kommen nur von hier.',
+      description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de; nur mit Freischaltung), auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card). Ohne site: die Liste mit Titel, Adresse, form, design, Rolle, Status, öffentlicher Adresse und Editor-Link. Mit site (Adresse, Id oder Titel): die Website als Gliederung, mit Seitenfeldern und den Seiten in Reihenfolge (Startseite zuerst; Id, slug, title, path, rev) samt ihren Blöcken (Id, Typ, Text als Markdown, rev) und unter publish, was dem Veröffentlichen noch fehlt; page.format nennt die Form, artikel_quelle die Website, deren Artikel ein Linktree zeigt. Vor jedem site_bearbeiten aufrufen: Ids und revs kommen nur von hier.`,
       readOnly: true,
     });
     registerAiTool(server, BLOG_MCP_READ_TOOL, wrapped(makeBlogReadTool(ctx)), {
@@ -261,7 +261,7 @@ export function registerSiteTools(
   registerAiTool(server, SITES_MCP_EDIT_TOOL, wrapped(makeSiteEditTool(ctx)), {
     title: 'Website bearbeiten',
     description:
-      'Ändert den privaten Entwurf einer Website mit bis zu 20 Operationen, alle oder keine (set_page, set_block, add_block, duplicate_block, move_block, hide_block, remove_block, add_item, set_item, move_item, remove_item, add_page, set_subpage, move_page, remove_page, reset_page; Knopf-Links auf Unterseiten als page:<Seiten-Id>). Zitat: der Satz ohne Anführungszeichen in text, der Name in title, die Funktion in subtitle. Ids und rev vorher aus sites_lesen. Texte als einfaches Markdown (Absätze, ## und ###, Listen, fett, kursiv); Bilder als stock:<Stichwort>, mediathek:<id> oder Bildpfad aus sites_lesen, keine fremden URLs. Bei error="changed" neu lesen und mit den neuen revs wiederholen. Online geht die Änderung erst mit site_veroeffentlichen.',
+      'Ändert den privaten Entwurf einer Website, eines Linktrees oder einer Visitenkarte mit bis zu 20 Operationen, alle oder keine (set_page, set_block, add_block, duplicate_block, move_block, hide_block, remove_block, add_item, set_item, move_item, remove_item, add_page, set_subpage, move_page, remove_page, reset_page; Knopf-Links auf Unterseiten als page:<Seiten-Id>). Zitat: der Satz ohne Anführungszeichen in text, der Name in title, die Funktion in subtitle. Ids und rev vorher aus sites_lesen. Texte als einfaches Markdown (Absätze, ## und ###, Listen, fett, kursiv); Bilder als stock:<Stichwort>, mediathek:<id> oder Bildpfad aus sites_lesen, keine fremden URLs. Bei error="changed" neu lesen und mit den neuen revs wiederholen. Online geht die Änderung erst mit site_veroeffentlichen. move_item: to zählt ab 0. Linktrees und Visitenkarten haben eine Seite; set_format {rev von page, design (klar|plakat|kacheln bzw. karte|bild|plakat), intro (Kurztext, ≤160, Plakat ≤80) und address nur bei Visitenkarten, live und posts_from (Website, deren Artikel erscheinen; "" = eigene) nur beim Linktree}. Linktree klar/plakat zeigt nur actions (≤6 Links, der erste ist der Hauptlink) und themes (≤6); kacheln und Visitenkarten zeigen keine Bausteine, dort zählen set_page und set_format. Links dort nur https:// oder mailto:. variant beim Linktree: klar Sand|Eukalyptus|Tanne, plakat Sand|Grün|Nacht (hell|leuchtend|dunkel).',
   });
   registerAiTool(server, SITES_MCP_PUBLISH_TOOL, wrapped(makeSitePublishTool(ctx), publishNote), {
     title: 'Website veröffentlichen',

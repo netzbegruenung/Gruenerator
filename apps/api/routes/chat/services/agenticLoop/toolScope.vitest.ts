@@ -546,3 +546,37 @@ describe('createToolScope — Termine', () => {
     expect(active === undefined || active.includes('terminumfrage_festlegen')).toBe(true);
   });
 });
+
+describe('createToolScope — Sites: Linktrees und digitale Visitenkarten', () => {
+  const SITES = DEFERRABLE_GROUPS.find((g) => g.id === 'sites')!;
+  const deferred = (userText: string, mounted: readonly string[] = SITES.tools) =>
+    createToolScope({
+      toolNames: [...MOUNTED, ...mounted],
+      userText,
+      enforce: true,
+    }).deferredToolNames();
+
+  it.each([
+    'Setz einen neuen Link in meinen Linktree',
+    'Bau mir einen Link-Tree',
+    'Zeig mir meine Linktrees',
+    'Leg eine Linkseite an',
+    'Ändere die Telefonnummer auf meiner digitalen Visitenkarte',
+    'Mach mir eine grüne Visitenkarte',
+  ])('öffnet: %j', (text) => {
+    expect(deferred(text)).not.toContain('site_bearbeiten');
+  });
+
+  it('lässt Druck-Visitenkarten zu', () => {
+    expect(deferred('Druck mir Visitenkarten')).toContain('site_bearbeiten');
+  });
+
+  it('öffnet ohne Sites-Freischaltung nichts', () => {
+    const scope = createToolScope({
+      toolNames: MOUNTED,
+      userText: 'Setz einen neuen Link in meinen Linktree',
+      enforce: true,
+    });
+    expect(Object.keys(scope.loaderTools())).not.toContain(SITES.loaderTool);
+  });
+});
