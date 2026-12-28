@@ -97,14 +97,12 @@ const readOverridesBlock = (text) => {
 const rootPkg = readJson(join(root, 'package.json'));
 const overrides = readOverridesBlock(readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8'));
 
-// Overrides, die BEWUSST unter dem liegen, was Abhängige deklarieren. Nur diese
-// zwei — jeder weitere Eintrag hier braucht denselben Nachweis, dass der
+// Overrides, die BEWUSST unter dem liegen, was Abhängige deklarieren. Nur dieser
+// eine — jeder weitere Eintrag hier braucht denselben Nachweis, dass der
 // Rückstand gewollt und folgenlos ist, sonst gehört das Override gehoben.
 const DELIBERATE = {
   '@expo/dom-webview':
     'Haengt an der Expo-SDK-Version, wird nur mit `npx expo install` bewegt (CLAUDE-expo.md).',
-  'http-proxy-middleware':
-    'Security-Pin auf der 2er-Linie; nur webpack-dev-server 6 (dev-only) fordert 4.',
 };
 
 // Overrides kennen Selektor-Formen, die kein reiner Paketname sind:

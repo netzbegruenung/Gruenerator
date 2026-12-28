@@ -103,6 +103,31 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
     expect(executeProvider).not.toHaveBeenCalled();
   });
 
+  it('meint nach einem Website-Turn das Design oder Foto der Seite, kein Bild', async () => {
+    // Live 28.12.2026: „Bild“ ist ein Design der Visitenkarte. Der Turn ging an den
+    // Bild-Knoten, nichts wurde geändert, und die Antwort meldete Erfolg.
+    for (const text of [
+      'Ändere die Telefonnummer auf 0171 5550000 und nimm das Design Bild.',
+      'Ändere das Foto auf der Visitenkarte',
+    ]) {
+      const result = await classifierNode(
+        buildState({ userMessage: text, lastTurnEditables: ['site'] })
+      );
+      expect(result.intent, text).toBe('agentic');
+    }
+  });
+
+  it('bearbeitet auch nach einem Website-Turn ein angehängtes Bild', async () => {
+    const result = await classifierNode(
+      buildState({
+        userMessage: 'Bearbeite das Bild und mach den Himmel blauer',
+        lastTurnEditables: ['site'],
+        imageAttachments: [{ name: 'a.png', type: 'image/png', data: 'x' }] as never,
+      })
+    );
+    expect(result.intent).toBe('image_edit');
+  });
+
   it('lässt einen NEUEN Bildauftrag durch, statt ihn als Bearbeitung zu nehmen', async () => {
     // Verb und Nomen sind dieselben wie oben — unterschieden wird am
     // unbestimmten Artikel. Ohne diesen Wächter würde FLUX das alte Bild

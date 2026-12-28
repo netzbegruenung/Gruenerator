@@ -402,7 +402,7 @@
     "@gruenerator/core": "workspace:*",
     "@gruenerator/query": "workspace:*",
     "@ts-rest/core": "^3.52.1",
-    "axios": "^1.22.0",
+    "axios": "^1.23.0",
     "cheerio": "^1.2.0",
     "clsx": "^2.1.1",
     "d3-geo": "^3.1.2",
@@ -412,7 +412,7 @@
     "tailwind-merge": "^3.7.3",
     "yjs": "^13.6.33",
     "zod": "^4.6.6",
-    "zustand": "5.1.0"
+    "zustand": "5.1.1"
   },
   "devDependencies": {
     "@gruenerator/eslint-config": "workspace:*",

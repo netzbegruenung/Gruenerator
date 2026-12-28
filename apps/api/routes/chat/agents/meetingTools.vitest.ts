@@ -251,11 +251,25 @@ describe('kalender_lesen', () => {
     expect(result.note).toMatch(/Google und Outlook.*nie enthalten/);
   });
 
-  it('refuses 43 days without reading', async () => {
+  it('reads at most 42 days and says where it stopped', async () => {
     const result = await call('kalender_lesen', { von: '2027-01-01', bis: '2027-02-12' });
 
-    expect(result.error).toBeDefined();
-    expect(services.loadCalendarView).not.toHaveBeenCalled();
+    expect(services.loadCalendarView).toHaveBeenCalledWith(
+      expect.objectContaining({ from: '2027-01-01', to: '2027-02-12' })
+    );
+    expect(result.note).toMatch(/Gelesen nur bis 2027-02-11/);
+
+    const whole = await call('kalender_lesen', { von: '2027-01-01', bis: '2027-02-11' });
+    expect(whole.note ?? '').not.toMatch(/Gelesen nur bis/);
+  });
+
+  it('says that an empty search does not mean there is no such appointment', async () => {
+    const result = await call('kalender_lesen', {
+      von: '2027-01-11',
+      bis: '2027-01-17',
+      suche: 'Pressetelefonat',
+    });
+    expect(result.note).toMatch(/kann anders heißen/);
   });
 
   it('reads nothing when the chat cannot be marked private', async () => {
@@ -385,6 +399,14 @@ describe('kalender_lesen with filters', () => {
       'Zahnarzt',
     ]);
     expect(titles(await call('kalender_lesen', { ...WEEK, suche: 'klaus' }))).toEqual(['Klausur']);
+  });
+
+  it('finds the appointments of a project or a calendar by its name', async () => {
+    const find = async (suche: string) => titles(await call('kalender_lesen', { ...WEEK, suche }));
+    expect(await find('ov nord')).toEqual(['Ortsverband']);
+    expect(await find('fraktion')).toEqual(['Kreistag']);
+    // The calendar every appointment is in by default says nothing.
+    expect(await find('Termine')).toEqual([]);
   });
 
   it('reads the calendar of one project and nothing personal', async () => {

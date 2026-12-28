@@ -1,5 +1,6 @@
 import {
   SITE_STATUS_LABEL,
+  siteFormLabel,
   siteStatus,
   type SiteListItem,
   type SiteStatus,
@@ -108,7 +109,8 @@ export function SiteTile({
     status === 'published' && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
   const isAdmin = site.role === 'admin';
   const canEdit = site.role !== 'viewer';
-  const { unpublish, remove, rename, duplicate } = useSiteLifecycle(site.id);
+  const label = siteFormLabel(site.preview?.format);
+  const { unpublish, remove, rename, duplicate } = useSiteLifecycle(site.id, label);
   const [dialog, setDialog] = useState<TileDialog | null>(null);
   // The "…" button, for a dialog to hand focus back to: the menu item that opened it is gone.
   const menuWrapRef = useRef<HTMLSpanElement>(null);
@@ -196,12 +198,12 @@ export function SiteTile({
                 {site.is_published && (
                   <DropdownMenuItem onSelect={() => openDialog('unpublish')}>
                     <FiEyeOff aria-hidden />
-                    Veröffentlichung zurückziehen
+                    Offline nehmen
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem variant="destructive" onSelect={() => openDialog('delete')}>
                   <FiTrash2 aria-hidden />
-                  Website löschen
+                  {label} löschen
                 </DropdownMenuItem>
               </>
             )}
@@ -231,6 +233,7 @@ export function SiteTile({
       {/* Outside the card: a click in a dialog would bubble through the portal to the card's link. */}
       {dialog === 'rename' && (
         <RenameSiteDialog
+          label={label}
           currentTitle={site.site_title}
           onOpenChange={closeDialog}
           onRename={(title) => void rename(title)}
@@ -240,6 +243,7 @@ export function SiteTile({
       {isAdmin && (
         <>
           <SiteShareDialog
+            label={label}
             site={site}
             isProjectSite={site.group !== null}
             open={dialog === 'share'}
@@ -250,12 +254,14 @@ export function SiteTile({
             open={dialog === 'unpublish'}
             onOpenChange={closeDialog}
             onConfirm={() => void unpublish()}
+            label={label}
             returnFocusRef={menuTriggerRef}
           />
           <DeleteSiteDialog
             open={dialog === 'delete'}
             onOpenChange={closeDialog}
             onConfirm={() => void remove()}
+            label={label}
             returnFocusRef={menuTriggerRef}
           />
         </>

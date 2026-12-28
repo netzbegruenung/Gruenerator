@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 
-import { useMeetingStore } from '../../desktop/stores/meetingStore';
+import { isMicSilent, isSystemSilent, useMeetingStore } from '../../desktop/stores/meetingStore';
 import { evaluationPath } from '../paths';
 
 import { readMicrophoneLevel, useBrowserRecorder } from './browserRecorder';
@@ -14,6 +14,8 @@ export interface RunningRecording {
   isInterrupted: boolean;
   /** The Mac app also records the other programs, and has not heard them for a while. */
   isSystemSilent: boolean;
+  /** The Mac app has not heard the microphone for a while, although it is there. */
+  isMicSilent: boolean;
   seconds: number;
   /** Peak of what is being recorded right now, between 0 and 1. */
   readLevel: () => number;
@@ -23,8 +25,6 @@ export interface RunningRecording {
   /** Ends it and deletes everything. */
   discard: () => Promise<void>;
 }
-
-const SILENCE_HINT_SECONDS = 20;
 
 export function useFinishBrowserRecording(): () => Promise<void> {
   const navigate = useNavigate();
@@ -51,7 +51,8 @@ export function useRunningRecording(): RunningRecording | null {
       id: mac.id,
       isPaused,
       isInterrupted: mac.interrupted,
-      isSystemSilent: !isPaused && mac.seconds - mac.systemHeardAt >= SILENCE_HINT_SECONDS,
+      isSystemSilent: isSystemSilent(mac),
+      isMicSilent: isMicSilent(mac),
       seconds: mac.seconds,
       readLevel: () => {
         const { micLevel, systemLevel } = useMeetingStore.getState();
@@ -69,6 +70,7 @@ export function useRunningRecording(): RunningRecording | null {
       isPaused: browser.phase === 'paused',
       isInterrupted: false,
       isSystemSilent: false,
+      isMicSilent: false,
       seconds: browser.seconds,
       readLevel: readMicrophoneLevel,
       pause: async (paused) => browser.pause(paused),

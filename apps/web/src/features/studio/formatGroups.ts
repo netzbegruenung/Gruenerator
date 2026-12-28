@@ -113,9 +113,16 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
   {
     id: 'website',
     title: 'Website',
-    columns: 1,
+    columns: 3,
     align: 'end',
-    formats: [{ tiles: ['website'], keywords: ['website', 'webseite', 'homepage', 'sites'] }],
+    formats: [
+      { tiles: ['website'], keywords: ['website', 'webseite', 'homepage', 'sites'] },
+      { tiles: ['linkseite'], keywords: ['linkseite', 'linktree', 'links', 'bio', 'sites'] },
+      {
+        tiles: ['visitenkarte-digital'],
+        keywords: ['grüne visitenkarte', 'digital', 'qr code', 'kontakt', 'sites'],
+      },
+    ],
   },
   {
     id: MORE_GROUP,

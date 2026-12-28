@@ -1091,6 +1091,46 @@ describe('streamAgenticResponse — Browser-Aufruf neben einer Freigabe (#5044)'
     expect(outcome.pendingClientTool).toEqual(HELD);
     expect(outcome.pendingApproval).toBeUndefined();
   });
+
+  it.each([
+    ['mit Begründung: neue Karte für den korrigierten Aufruf', 'lieber um 20 Uhr'],
+    ['ohne Begründung: das Werkzeug bleibt für den Zug gesperrt', undefined],
+  ])('Ablehnung %s', async (_name, reason) => {
+    const { sse } = fakeSse();
+    let last: ModelMessage | undefined;
+    let retried: unknown;
+    const deps = fakeDeps({ assemble: (async () => catalog) as never });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      last = p.messages.at(-1);
+      retried = await (p.tools['mcp__x'] as { execute: Exec }).execute({}, { toolCallId: 'mcp_2' });
+      if (p.suspended?.()) throw new TurnSuspendedError();
+      return { text: 'Es ist nichts passiert.' };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+
+    const call = { toolCallId: 'mcp_1', toolName: 'mcp__x', args: {}, scopeKey: 'mcp:s1/x' };
+    const outcome = await streamAgenticResponse(
+      {
+        ...baseParams(stateWithUser(), 'x'.repeat(4000), 'Summe?'),
+        sse,
+        threadId: 't1',
+        resumeApproval: {
+          priorSteps: [],
+          approved: [],
+          denied: [{ call, ...(reason && { reason }) }],
+        },
+      },
+      deps
+    );
+
+    if (reason) {
+      expect(last).toEqual({ role: 'user', content: reason });
+      expect(outcome.pendingApproval?.map((c) => c.toolCallId)).toEqual(['mcp_2']);
+    } else {
+      expect(last?.role).not.toBe('user');
+      expect(JSON.stringify(retried)).toContain('gerade abgelehnt');
+      expect(outcome.pendingApproval).toBeUndefined();
+    }
+  });
 });
 
 describe('streamAgenticResponse — turnContext', () => {
@@ -1105,6 +1145,18 @@ describe('streamAgenticResponse — turnContext', () => {
     const params = seen as LoopEngineParams | null;
     expect(params?.turnContext).toBe('## RÜCKBLICK');
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
+  });
+
+  it('reicht das Kalenderblatt nur mit, wo es Termine oder Grudels gibt', async () => {
+    const sheetFor = async (state: Parameters<typeof fakeState>[0]) => {
+      const { sse } = fakeSse();
+      let seen: LoopEngineParams | null = null;
+      const deps = fakeDeps({ onLoop: (p) => (seen = p) });
+      await streamAgenticResponse({ ...baseParams(fakeState(state), 'SYS', 'Frage?'), sse }, deps);
+      return (seen as LoopEngineParams | null)?.calendarSheet;
+    };
+    expect(await sheetFor({ calendarEntitled: true })).toContain('KALENDERBLATT');
+    expect(await sheetFor({})).toBeUndefined();
   });
 
   it('legt den Rezeptkatalog hinter den Rückblick statt in toolSystem (Präfix-Cache, Nähe)', async () => {

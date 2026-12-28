@@ -113,13 +113,18 @@ function tokensOf(tools: ToolSet, names: readonly string[]): number {
 
 describe('Werkzeugkatalog — Budget je Aufruf', () => {
   it('montiert jedes Werkzeug, das die zurückgestellte Gruppe nennt', () => {
-    const tools = buildFor(RECHERCHE_TURN, {
+    const all = {
       sitesEntitled: true,
       schedulePollsEntitled: true,
       calendarEntitled: true,
       meetingsEntitled: true,
-      siteCreate: true,
-    });
+    };
+    // Der Website-Creator hat `site_skizze`, aber kein `site_form_anlegen`: erst beide
+    // Kataloge zusammen kennen jeden Namen.
+    const tools = {
+      ...buildFor(RECHERCHE_TURN, all),
+      ...buildFor(RECHERCHE_TURN, { ...all, siteCreate: true }),
+    };
     for (const group of DEFERRABLE_GROUPS) {
       for (const name of group.tools) {
         // Schlägt fehl, sobald ein Werkzeug umbenannt oder ausgebaut wurde —

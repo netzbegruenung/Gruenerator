@@ -1,8 +1,8 @@
 /**
- * Kommentare an Board-Karten schreiben und lesen — eine Tür für das Web
- * (`boardCommentsContractRouter`), den Chat und MCP (`boards_tasks`). Kommentare
- * liegen in `board_comments`, nicht im Y.Doc. Den Zugriff prüft der Aufrufer
- * (`checkBoardAccess`).
+ * Kommentare an Board-Karten und an Elementen eines Designs schreiben und lesen —
+ * eine Tür für das Web (`boardCommentsContractRouter`), den Chat und MCP
+ * (`boards_tasks`). Kommentare liegen in `board_comments`, nicht im Y.Doc. Den
+ * Zugriff prüft der Aufrufer (`checkCommentAccess`, nur Boards: `checkBoardAccess`).
  */
 import { type BoardCommentRow, type CommentBlock } from '@gruenerator/contracts';
 
@@ -16,6 +16,7 @@ import { enqueueAgentTask } from './agentTaskService.js';
 import { bumpCardComments } from './boardLiveSignalService.js';
 import { buildCardEmailMetadata } from './BoardService.js';
 import { recordCardActivity } from './cardActivityService.js';
+import { listAssignableMembers } from './cardAssignees.js';
 import { autoSubscribe } from './cardSubscriptionService.js';
 import { GRUENERATOR_BOT_USER_ID } from './grueneratorBot.js';
 
@@ -47,6 +48,25 @@ export function extractMentionedUserIds(blocks: CommentBlock[]): string[] {
   return blocks.filter((b) => b.type === 'mention' && b.userId).map((b) => b.userId!);
 }
 
+/**
+ * Erwähnt werden können nur Personen, die das Dokument sehen — die Ids kommen vom
+ * Client, und jede bekommt eine Meldung mit dem Text. Der Bot arbeitet nur auf Boards.
+ */
+async function allowedMentions(
+  documentId: string,
+  blocks: CommentBlock[],
+  onCanvas: boolean
+): Promise<string[]> {
+  const ids = [...new Set(extractMentionedUserIds(blocks))];
+  const people = ids.filter((id) => id !== GRUENERATOR_BOT_USER_ID);
+  const members = people.length
+    ? new Set((await listAssignableMembers(documentId)).map((m) => m.user_id))
+    : null;
+  return ids.filter((id) =>
+    id === GRUENERATOR_BOT_USER_ID ? !onCanvas : members !== null && members.has(id)
+  );
+}
+
 export interface CreatedBoardComment {
   comment: BoardCommentRow;
   /** The bot's 👍 when the comment mentions it. */
@@ -68,8 +88,10 @@ export async function createBoardComment(input: {
   boardTitle: string;
   /** Fallback, wenn das Profil kein Land trägt (X-User-Locale bzw. Chat-Locale). */
   requestLocale: string;
+  /** Gesetzt, wenn `boardId` ein Design ist: ohne Bot, Karten-Abo und Aktivität. */
+  canvas?: { ownerId: string };
 }): Promise<CreatedBoardComment> {
-  const { boardId, cardId, userId, blocks, parentId } = input;
+  const { boardId, cardId, userId, blocks, parentId, canvas } = input;
 
   if (parentId) {
     const parentCheck = await db.query<{ id: string; parent_id: string | null }>(
@@ -85,7 +107,7 @@ export async function createBoardComment(input: {
   }
 
   const content = extractPlainText(blocks);
-  const mentionedUserIds = extractMentionedUserIds(blocks);
+  const mentionedUserIds = await allowedMentions(boardId, blocks, !!canvas);
 
   const rows = await db.query<BoardCommentRow>(
     `INSERT INTO board_comments (board_id, card_id, parent_id, user_id, content, blocks, mentioned_user_ids)
@@ -118,14 +140,16 @@ export async function createBoardComment(input: {
   }
 
   // Commenter becomes a watcher; record the activity for the unified feed.
-  void autoSubscribe(boardId, cardId, userId, 'comment');
-  void recordCardActivity({
-    boardId,
-    cardId,
-    userId,
-    type: 'comment_added',
-    payload: { commentId: comment.id },
-  });
+  if (!canvas) {
+    void autoSubscribe(boardId, cardId, userId, 'comment');
+    void recordCardActivity({
+      boardId,
+      cardId,
+      userId,
+      type: 'comment_added',
+      payload: { commentId: comment.id },
+    });
+  }
 
   const profile = await db.query<{
     display_name: string | null;
@@ -148,6 +172,7 @@ export async function createBoardComment(input: {
     parentId,
     mentionedUserIds,
     requestLocale: input.requestLocale,
+    ...(canvas && { canvas }),
   }).catch((err: unknown) => {
     log.warn('Failed to send comment notifications', { error: errMsg(err) });
   });
@@ -215,6 +240,7 @@ interface CommentNotificationParams {
   mentionedUserIds: string[];
   /** Fallback, wenn das Profil kein Land trägt (X-User-Locale der Anfrage). */
   requestLocale: string;
+  canvas?: { ownerId: string };
 }
 
 async function fireCommentNotifications(params: CommentNotificationParams): Promise<void> {
@@ -229,15 +255,22 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
     parentId,
     mentionedUserIds,
     requestLocale,
+    canvas,
   } = params;
 
   const snippet = content.length > 80 ? content.slice(0, 80) + '…' : content;
-  const actionUrl = `/boards/${boardId}?card=${cardId}&comment=${commentId}`;
+  const actionUrl = canvas
+    ? `/studio/canvas/${boardId}?element=${encodeURIComponent(cardId)}&comment=${commentId}`
+    : `/boards/${boardId}?card=${cardId}&comment=${commentId}`;
   const notifiedUserIds = new Set<string>();
 
   // Card snapshot (once per comment) + the full comment text for the rich email.
-  const cardMeta = await buildCardEmailMetadata(boardId, cardId, boardTitle);
+  const cardMeta = canvas
+    ? { canvasId: boardId, canvasTitle: boardTitle }
+    : await buildCardEmailMetadata(boardId, cardId, boardTitle);
   const eventText = content.length > 400 ? `${content.slice(0, 400).trimEnd()}…` : content;
+  // `eventText` makes the mail a card preview („Aufgabe öffnen“); a design gets the plain mail.
+  const cardEventText = canvas ? {} : { eventText };
 
   // Recipient resolution stays sequential (dedup + bot handling), but the
   // notification dispatches run concurrently — matching the attachment fan-out.
@@ -276,7 +309,7 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
         title: `${authorName} hat dich erwähnt`,
         body: snippet,
         actionUrl,
-        metadata: { ...cardMeta, commentId, eventText },
+        metadata: { ...cardMeta, commentId, ...cardEventText },
         groupKey: `board-comment-${boardId}-${cardId}`,
       }).catch(() => null)
     );
@@ -304,7 +337,7 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
           title: `${authorName} hat auf deinen Kommentar geantwortet`,
           body: snippet,
           actionUrl,
-          metadata: { ...cardMeta, commentId, parentId, eventText },
+          metadata: { ...cardMeta, commentId, parentId, ...cardEventText },
           groupKey: `board-comment-${boardId}-${cardId}`,
         }).catch(() => null)
       );
@@ -319,19 +352,24 @@ async function fireCommentNotifications(params: CommentNotificationParams): Prom
     [boardId, cardId, authorId]
   );
 
-  for (const row of cardCreatorRows) {
-    if (row.user_id === GRUENERATOR_BOT_USER_ID) continue;
-    if (notifiedUserIds.has(row.user_id)) continue;
-    notifiedUserIds.add(row.user_id);
+  // A card's people follow it by assignment; a design's owner would otherwise never
+  // learn that somebody commented on it.
+  const followers = cardCreatorRows.map((row) => row.user_id);
+  if (canvas && canvas.ownerId !== authorId) followers.unshift(canvas.ownerId);
+
+  for (const followerId of followers) {
+    if (followerId === GRUENERATOR_BOT_USER_ID) continue;
+    if (notifiedUserIds.has(followerId)) continue;
+    notifiedUserIds.add(followerId);
 
     tasks.push(
       createNotification({
-        userId: row.user_id,
+        userId: followerId,
         type: 'board_comment_added',
         title: `${authorName} hat in "${boardTitle}" kommentiert`,
         body: snippet,
         actionUrl,
-        metadata: { ...cardMeta, commentId, eventText },
+        metadata: { ...cardMeta, commentId, ...cardEventText },
         groupKey: `board-comment-${boardId}-${cardId}`,
       }).catch(() => null)
     );

@@ -15,6 +15,7 @@
 import { z } from 'zod';
 
 import { SITE_CLAIM_MAX } from './siteClaim.js';
+import { SITE_FORMAT_TEXT_MAX, siteCardDesignSchema, siteLinksDesignSchema } from './siteFormat.js';
 import {
   isActionLink,
   isSiteImage,
@@ -98,12 +99,19 @@ const socialLinks = z
 /** The most cards any block holds (FAQ); each type's own limit applies when written. */
 const ITEMS_MAX = SITE_FAQ_MAX;
 
+const formatText = z
+  .string()
+  .max(SITE_FORMAT_TEXT_MAX, `Höchstens ${SITE_FORMAT_TEXT_MAX} Zeichen`);
+
 /**
- * The operation union over an image field. The wire and Hocuspocus take only URLs a site
- * accepts (`siteOpSchema`); a tool's input takes references the API resolves first
- * (`siteOpInputSchema`, see apps/api `services/sites/siteImages.ts`).
+ * The operation union over an image field and an article source. The wire and Hocuspocus take
+ * only URLs a site accepts and a site's id (`siteOpSchema`); a tool's input takes references the
+ * API resolves first (`siteOpInputSchema`, see apps/api `services/sites/siteDraftOps.ts`).
  */
-function siteOpUnion<I extends z.ZodType<string>>(image: I) {
+function siteOpUnion<I extends z.ZodType<string>, S extends z.ZodType<string>>(
+  image: I,
+  postsFrom: S
+) {
   /** Fields of a card. For an action card, `title` is its button text. */
   const itemFields = {
     title: z.string().max(SITE_SECTION_TITLE_MAX).optional(),
@@ -160,6 +168,20 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
         .optional(),
       /** Only the platforms named change; '' removes one. */
       social_links: socialLinks.optional(),
+    }),
+    /** The form's own fields; `rev` is the page fields' one, as for `set_page`. */
+    z.object({
+      op: z.literal('set_format'),
+      rev,
+      design: z
+        .enum([...siteLinksDesignSchema.options, ...siteCardDesignSchema.options])
+        .optional(),
+      /** Business card: the short text and the address; '' removes one. */
+      intro: formatText.optional(),
+      address: formatText.optional(),
+      /** Link page: whether new articles are shown, and of which site; '' means its own. */
+      live: z.boolean().optional(),
+      posts_from: postsFrom.optional(),
     }),
     z.object({ op: z.literal('set_block'), block: siteIdSchema, rev, ...blockFields }),
     z.object({
@@ -241,10 +263,16 @@ function siteOpUnion<I extends z.ZodType<string>>(image: I) {
   ]);
 }
 
-export const siteOpSchema = siteOpUnion(image);
+export const siteOpSchema = siteOpUnion(image, z.union([z.literal(''), z.string().guid()]));
 
-/** A tool's input: images as `mediathek:<id>`, `stock:<Stichwort>` or a URL from the read. */
-export const siteOpInputSchema = siteOpUnion(z.string().max(SITE_URL_MAX));
+/**
+ * A tool's input: images as `mediathek:<id>`, `stock:<Stichwort>` or a URL from the read, an
+ * article source as the id, address or title of a site.
+ */
+export const siteOpInputSchema = siteOpUnion(
+  z.string().max(SITE_URL_MAX),
+  z.string().max(SITE_TITLE_MAX)
+);
 export type SiteOpInput = z.infer<typeof siteOpInputSchema>;
 
 export type SiteOp = z.infer<typeof siteOpSchema>;

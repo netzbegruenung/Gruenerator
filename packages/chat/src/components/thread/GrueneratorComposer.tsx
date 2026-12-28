@@ -24,11 +24,13 @@ import {
   useState,
   useCallback,
   type ClipboardEvent,
+  type SyntheticEvent,
 } from 'react';
 import { RiVoiceAiFill } from 'react-icons/ri';
 
 import { useChatCollaborationContext } from '../../context/ChatCollaborationContext';
 import { useMentionablesQuery } from '../../hooks/useMentionablesQuery';
+import { answerOpenCard } from '../../lib/answerOpenCard';
 import { handleAttachmentAddError } from '../../lib/attachmentErrorHandler';
 import { getCaretCoords } from '../../lib/caretPosition';
 import { COMPOSER_TOOLS, showsSearchDepth } from '../../lib/composerControls';
@@ -183,13 +185,13 @@ function SearchDepthToggleSlot() {
 function SendButton({
   requireProfileHydration,
   hasPillMentions,
-  onFlushPillMentions,
+  onBeforeSend,
   onSendWithPillMentions,
   title,
 }: {
   requireProfileHydration?: boolean;
   hasPillMentions?: boolean;
-  onFlushPillMentions?: () => void;
+  onBeforeSend?: (e: SyntheticEvent) => void;
   onSendWithPillMentions?: () => void;
   /** Hover hint. Set while a run streams to explain that the turn is queued. */
   title?: string;
@@ -239,7 +241,7 @@ function SendButton({
       // the pills — and a pinned connector — are already in the text when
       // send() reads the state. Always, not only with pills: this click never
       // reaches the form's onSubmit, the other place the draft is flushed.
-      onClick={onFlushPillMentions}
+      onClick={onBeforeSend}
       className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
       aria-label="Nachricht senden"
       title={title}
@@ -363,7 +365,7 @@ function ComposerButtons({
   isRunning,
   requireProfileHydration,
   hasPillMentions,
-  onFlushPillMentions,
+  onBeforeSend,
   onSendWithPillMentions,
   textSubmit,
   submitHintId,
@@ -371,7 +373,7 @@ function ComposerButtons({
   isRunning?: boolean;
   requireProfileHydration?: boolean;
   hasPillMentions?: boolean;
-  onFlushPillMentions?: () => void;
+  onBeforeSend?: (e: SyntheticEvent) => void;
   onSendWithPillMentions?: () => void;
   textSubmit?: 'search' | 'send' | null;
   submitHintId?: string | undefined;
@@ -410,7 +412,7 @@ function ComposerButtons({
           <SendButton
             requireProfileHydration={requireProfileHydration}
             hasPillMentions={hasPillMentions}
-            onFlushPillMentions={onFlushPillMentions}
+            onBeforeSend={onBeforeSend}
             onSendWithPillMentions={onSendWithPillMentions}
             title="Wird gesendet, sobald die aktuelle Antwort fertig ist"
           />
@@ -426,7 +428,7 @@ function ComposerButtons({
     <SendButton
       requireProfileHydration={requireProfileHydration}
       hasPillMentions={hasPillMentions}
-      onFlushPillMentions={onFlushPillMentions}
+      onBeforeSend={onBeforeSend}
       onSendWithPillMentions={onSendWithPillMentions}
     />
   );
@@ -498,7 +500,8 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const onTextSubmit = onSearchSubmit ?? onChatSubmit;
   const textSubmit = onSearchSubmit ? 'search' : onChatSubmit ? 'send' : null;
   const composerAreaRef = useRef<HTMLDivElement>(null);
-  const composerRuntime = useAui().composer;
+  const aui = useAui();
+  const composerRuntime = aui.composer;
   const isCompact = useChatDensity() === 'compact';
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const isMobile = useIsMobile();
@@ -612,8 +615,20 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
    *  then send the now non-empty draft ourselves. */
   const sendWithPillMentions = useCallback(() => {
     flushPillMentions();
-    composerRuntime.send();
-  }, [composerRuntime, flushPillMentions]);
+    if (!answerOpenCard(aui)) composerRuntime.send();
+  }, [aui, composerRuntime, flushPillMentions]);
+
+  /** Before the primitive's own send, on Enter and on the button alike:
+   *  preventDefault skips it. A turn waiting on a card takes the draft as the
+   *  answer; sent as a message of its own, it would be refused and lost. */
+  const beforeSend = useCallback(
+    (e: SyntheticEvent) => {
+      if (!composerRuntime.getState().canSend) return;
+      flushPillMentions();
+      if (answerOpenCard(aui)) e.preventDefault();
+    },
+    [aui, composerRuntime, flushPillMentions]
+  );
 
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -1226,7 +1241,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
             if (text) onTextSubmit(text);
             return;
           }
-          if (composerRuntime.getState().canSend) flushPillMentions();
+          beforeSend(e);
         }}
         className={cn(
           'composer-root relative mx-auto flex w-full max-w-3xl flex-col border bg-white transition-shadow dark:bg-surface',
@@ -1407,7 +1422,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
               isRunning={isRunning}
               requireProfileHydration={requireProfileHydration}
               hasPillMentions={pillMentions.length > 0}
-              onFlushPillMentions={flushPillMentions}
+              onBeforeSend={beforeSend}
               onSendWithPillMentions={sendWithPillMentions}
               textSubmit={textSubmit}
               submitHintId={submitHintId}
@@ -1441,7 +1456,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                   isRunning={isRunning}
                   requireProfileHydration={requireProfileHydration}
                   hasPillMentions={pillMentions.length > 0}
-                  onFlushPillMentions={flushPillMentions}
+                  onBeforeSend={beforeSend}
                   onSendWithPillMentions={sendWithPillMentions}
                   textSubmit={textSubmit}
                   submitHintId={submitHintId}

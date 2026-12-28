@@ -12,7 +12,8 @@ vi.mock('../../../services/sites/siteService.js', () => ({
   publishSiteFor: publishMock,
   publicSiteUrl: (subdomain: string) => `https://grsites.test/${subdomain}`,
 }));
-vi.mock('../../../services/sites/siteDraftOps.js', () => ({
+vi.mock('../../../services/sites/siteDraftOps.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/sites/siteDraftOps.js')>()),
   findSite: findMock,
   applySiteDraftOps: applyMock,
   readSiteOutline: vi.fn(),
@@ -66,6 +67,7 @@ describe('sites_lesen', () => {
       {
         titel: 'Anna',
         adresse: 'anna',
+        form: 'website',
         rolle: 'admin',
         status: 'Entwurf',
         editor_link: '/sites/anna',
@@ -106,7 +108,7 @@ describe('site_bearbeiten', () => {
       { ...site, id: 's2', subdomain: 'bernd', site_title: 'Bernd' },
     ]);
     const result = await run(makeSiteEditTool(ctx), { aenderungen });
-    expect(result['error']).toContain('Anna (anna), Bernd (bernd)');
+    expect(result['error']).toContain('Anna (Website, anna), Bernd (Website, bernd)');
     expect(applyMock).toHaveBeenCalledTimes(1);
   });
 

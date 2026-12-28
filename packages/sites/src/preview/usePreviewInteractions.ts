@@ -44,6 +44,9 @@ export function usePreviewSelection(
     let pressedAt = -Infinity;
     const press = (event: Event) => {
       pressedAt = event.timeStamp;
+      // A press in the frame reaches no outside-click check of this window.
+      const { dockMenu, openDockMenu } = useEditorStore.getState();
+      if (dockMenu === 'pages') openDockMenu(null);
     };
     // A press on a block's own ground selects the block. Chrome would put the caret into the
     // nearest editable text instead, starting an edit nobody asked for.
@@ -220,7 +223,10 @@ export function usePreviewInsertMark(doc: Document | null): void {
     if (!block) return;
     block.setAttribute('data-editor-insert-after', label);
     const reduce = doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    block.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+    // The place itself, not the block over it: nothing moves while its „+“ is in view (the picker
+    // hangs on it), and on a phone it comes out from under the sheet.
+    const place = doc.querySelector(`[data-editor-plus="${CSS.escape(afterBlockId)}"]`) ?? block;
+    place.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
     return () => block.removeAttribute('data-editor-insert-after');
   }, [doc, afterBlockId, label]);
 }

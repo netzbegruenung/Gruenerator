@@ -169,6 +169,18 @@ export function useOpenStudioFormat(): (entry: AppTile) => void {
         case 'website':
           router.push('/(focused)/sites');
           return;
+        case 'linkseite':
+          router.push({
+            pathname: '/(fullscreen)/web-viewer',
+            params: { path: '/sites/erstellen/formate?art=links', title: format.title },
+          });
+          return;
+        case 'visitenkarte-digital':
+          router.push({
+            pathname: '/(fullscreen)/web-viewer',
+            params: { path: '/sites/erstellen/formate?art=karten', title: format.title },
+          });
+          return;
         case 'visitenkarte':
         case 'plakat':
         case 'flyer':

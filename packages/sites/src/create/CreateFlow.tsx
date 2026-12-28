@@ -1,5 +1,4 @@
 import {
-  checkSiteHandle,
   type SiteContentDraft,
   type SiteDesign,
   type SiteGenerationStep,
@@ -29,12 +28,9 @@ import { BuildPlan, buildPlan } from './BuildPlan';
 import { CreatedSite, PauseButton, prefersReducedMotion } from './CreatePhone';
 import { DEVICE_LABELS, DeviceFrame, type PreviewDevice } from './DeviceFrame';
 import { LiveSitePreview, SCROLL_MS } from './LiveSitePreview';
+import { pickHandle } from './pickHandle';
 import { PixelGame } from './PixelGame';
 import { DRAFT_SECTIONS, insertedDraft, sampleDraft, useRevealPace } from './revealDraft';
-
-const HANDLE_MAX = 30;
-/** Tries before the address is left to the server to refuse. */
-const HANDLE_TRIES = 20;
 
 /** Every new Website starts like this; header, blog and the rest change in the editor. */
 const DESIGN: SiteDesign = { heroLayout: 'vollbild', blog: 'none' };
@@ -44,35 +40,6 @@ interface CreateInput {
   description: string;
   file: File | null;
   photo: string;
-}
-
-function withSuffix(base: string, n: number): string {
-  if (n < 2) return base;
-  const suffix = `-${n}`;
-  return `${base.slice(0, HANDLE_MAX - suffix.length)}${suffix}`;
-}
-
-async function isFree(handle: string): Promise<boolean> {
-  if (!checkSiteHandle(handle).ok) return false;
-  try {
-    const res = await getContractsClient().sites.checkSubdomain({ query: { subdomain: handle } });
-    return res.status !== 200 || res.body.available;
-  } catch {
-    // Unreachable check: creating the site checks again and says so.
-    return true;
-  }
-}
-
-/**
- * The first free address from the name (`anna`, `anna-2`, …), past the account's own ones.
- * The address can be changed in the editor; nobody is asked for it here.
- */
-async function pickHandle(base: string, own: readonly string[]): Promise<string> {
-  for (let n = 1; n <= HANDLE_TRIES; n++) {
-    const candidate = withSuffix(base, n);
-    if (!own.includes(candidate) && (await isFree(candidate))) return candidate;
-  }
-  return base;
 }
 
 async function isOwnSite(handle: string): Promise<boolean> {
@@ -564,6 +531,16 @@ export function CreateFlow({
                       </button>
                     ))}
                   </div>
+                  {/* On narrow screens the round arrow in the field is easy to miss. */}
+                  <Button
+                    variant="brand"
+                    size="brand-md"
+                    className="mt-1 w-full justify-center lg:hidden"
+                    disabled={!canSubmit}
+                    onClick={submit}
+                  >
+                    Website erstellen
+                  </Button>
                 </div>
               </Collapse>
             </div>

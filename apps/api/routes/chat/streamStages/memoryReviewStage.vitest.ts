@@ -222,14 +222,15 @@ describe('isSharedThread', () => {
     return query;
   }
 
-  it('counts a project share and a link, public or named-person share of a live thread', async () => {
+  it('counts a project share, a document chat and a link, public or named-person share', async () => {
     const query = pg(true);
     await expect(isSharedThread('t1')).resolves.toBe(true);
     const sql = String(query.mock.calls[0]![0]);
     expect(sql).toContain('group_content_shares');
-    expect(sql).toMatch(/COALESCE\(share_mode, 'private'\) <> 'private'/);
-    expect(sql).toContain('is_public = true');
-    expect(sql).toContain("COALESCE(permissions, '{}'::jsonb) <> '{}'::jsonb");
+    expect(sql).toContain('doc_id IS NULL');
+    expect(sql).toContain("COALESCE(share_mode, 'private') = 'private'");
+    expect(sql).toContain('is_public IS NOT TRUE');
+    expect(sql).toContain("COALESCE(permissions, '{}'::jsonb) = '{}'::jsonb");
     expect(sql).toContain('deleted_at IS NULL');
     expect(query.mock.calls[0]![1]).toEqual(['t1', 't1']);
   });

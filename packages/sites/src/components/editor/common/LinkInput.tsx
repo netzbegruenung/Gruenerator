@@ -2,6 +2,7 @@ import { pageLinkTarget, SITE_URL_MAX } from '@gruenerator/contracts';
 import { Button, Input } from '@gruenerator/ui';
 
 import { useDraft } from '../../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 
 import { linkDisplayValue, linkSuggestionsFor } from './linkSuggestions';
 
@@ -18,6 +19,11 @@ interface LinkInputProps {
 export function LinkInput({ id, value, onChange, inputRef, onFocus, onBlur }: LinkInputProps) {
   const pages = useDraft((d) => d.pages);
   const isPageLink = pageLinkTarget(value) !== null;
+  // A form has no anchors and no subpages: only the full addresses lead anywhere.
+  const isForm = useDraftFormat() !== null;
+  const suggestions = linkSuggestionsFor(pages).filter(
+    (suggestion) => !isForm || suggestion.link.startsWith('https://')
+  );
   return (
     <>
       <Input
@@ -29,11 +35,11 @@ export function LinkInput({ id, value, onChange, inputRef, onFocus, onBlur }: Li
         onChange={(e) => onChange(e.target.value)}
         onFocus={onFocus}
         onBlur={onBlur}
-        placeholder="https://... oder #section"
+        placeholder={isForm ? 'https://... oder mailto:...' : 'https://... oder #section'}
         maxLength={SITE_URL_MAX}
       />
       <div className="flex gap-1.5 mt-2 flex-wrap">
-        {linkSuggestionsFor(pages).map((suggestion) => (
+        {suggestions.map((suggestion) => (
           <Button
             key={suggestion.link}
             type="button"

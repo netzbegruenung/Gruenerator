@@ -56,7 +56,8 @@ export interface SuggestionMeta {
 export interface DocSuggestion {
   id: number;
   kinds: SuggestionKind[];
-  excerpt: string;
+  /** Marked text per kind, so a replacement keeps old and new text apart. */
+  excerpts: Partial<Record<SuggestionKind, string>>;
   from: number;
   meta: SuggestionMeta | null;
 }
@@ -169,7 +170,7 @@ export function collectSuggestions(doc: PMNode, ydoc: Y.Doc): DocSuggestion[] {
         entry = {
           id,
           kinds: [],
-          excerpt: '',
+          excerpts: {},
           from: pos,
           meta: suggestionsMap.get(String(id)) ?? null,
         };
@@ -178,13 +179,30 @@ export function collectSuggestions(doc: PMNode, ydoc: Y.Doc): DocSuggestion[] {
       if (!entry.kinds.includes(kind)) entry.kinds.push(kind);
       entry.from = Math.min(entry.from, pos);
       if (node.isText && node.text) {
-        entry.excerpt = (entry.excerpt + node.text).slice(0, 120);
+        entry.excerpts[kind] = ((entry.excerpts[kind] ?? '') + node.text).slice(0, 120);
       }
     }
     return true;
   });
 
   return [...byId.values()].sort((a, b) => a.from - b.from);
+}
+
+/**
+ * How a suggestion is presented: deleted and inserted text under one id is a
+ * replacement. The library marks paragraph splits and joins with zero-width
+ * spaces, so only visible text counts; without any, the mark kinds decide.
+ */
+export function suggestionDisplayKind({
+  kinds,
+  excerpts,
+}: Pick<DocSuggestion, 'kinds' | 'excerpts'>): SuggestionKind | 'replacement' {
+  const visible = kinds.filter((kind) => excerpts[kind]?.replaceAll('\u200B', '').trim());
+  if (visible.includes('deletion') && visible.includes('insertion')) return 'replacement';
+  const candidates = visible.length > 0 ? visible : kinds;
+  if (candidates.includes('deletion')) return 'deletion';
+  if (candidates.includes('insertion')) return 'insertion';
+  return 'modification';
 }
 
 export function hasPendingSuggestions(doc: PMNode): boolean {

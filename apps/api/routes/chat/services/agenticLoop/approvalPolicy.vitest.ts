@@ -265,6 +265,64 @@ describe('createToolApprovalGate', () => {
     expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
     expect(gate.hasPending()).toBe(false);
   });
+
+  // #7057: Zwei Karten desselben Werkzeugs, eine freigegeben, eine abgelehnt.
+  it('lässt den freigegebenen Aufruf durch, wenn eine Schwester-Karte desselben Werkzeugs abgelehnt wurde', () => {
+    const scopeKey = approvalScopeKey('x', mcpOrigin);
+    const gate = gateFor({
+      grantedOnce: new Map([[scopeKey, 1]]),
+      deniedOnce: new Set([scopeKey]),
+      approvedCallIds: new Set(['c1']),
+      deniedCallIds: new Set(['c2']),
+    });
+    // Der abgelehnte Aufruf wird abgewiesen …
+    expect(gate.refusal('x', 'c2')).toMatch(/gerade abgelehnt/);
+    // … der freigegebene läuft durch, ohne das Gate zu passiert.
+    expect(gate.refusal('x', 'c1')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+  });
+
+  it('weist den abgelehnten Aufruf ab, auch wenn eine Scope-Freigabe noch übrig ist', () => {
+    const scopeKey = approvalScopeKey('x', mcpOrigin);
+    const gate = gateFor({
+      grantedOnce: new Map([[scopeKey, 1]]),
+      deniedOnce: new Set([scopeKey]),
+      approvedCallIds: new Set(['c1']),
+      deniedCallIds: new Set(['c2']),
+    });
+    // Die Scope-Freigabe darf nicht den abgelehnten Aufruf durchlassen:
+    // `refusal` fängt ihn ab, bevor `hold` überhaupt daran kommt.
+    expect(gate.refusal('x', 'c2')).toMatch(/gerade abgelehnt/);
+    // Der freigegebene Schwester-Aufruf läuft trotzdem durch.
+    expect(gate.refusal('x', 'c1')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+  });
+
+  it('fällt ohne toolCallId auf die Scope-Ebene zurück (Abwärtskompatibilität)', () => {
+    const scopeKey = approvalScopeKey('x', mcpOrigin);
+    const gate = gateFor({ deniedOnce: new Set([scopeKey]) });
+    expect(gate.refusal('x')).toMatch(/gerade abgelehnt/);
+    expect(gate.refusal('x', 'unbekannt')).toMatch(/gerade abgelehnt/);
+  });
+
+  it('lässt einen aufruf-genau freigegebenen Aufruf durch, auch ohne Scope-Freigabe', () => {
+    const gate = gateFor({ approvedCallIds: new Set(['c1']) });
+    expect(gate.refusal('x', 'c1')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+    // Ein anderer Aufruf desselben Werkzeugs wird weiterhin zurückgehalten.
+    expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(true);
+  });
+
+  it('verbraucht je freigegebenem Aufruf eine Scope-Freigabe, ein dritter Aufruf fragt neu', () => {
+    const gate = gateFor({
+      grantedOnce: new Map([[approvalScopeKey('x', mcpOrigin), 2]]),
+      approvedCallIds: new Set(['c1', 'c2']),
+    });
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+    expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(false);
+    expect(gate.refusal('x', 'c3')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c3', args: {} })).toBe(true);
+  });
 });
 
 describe('a gate that waits for a preview', () => {

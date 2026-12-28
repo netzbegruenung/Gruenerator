@@ -8,6 +8,8 @@ import { type SiteBlogView } from '../model/meta.js';
 import { renderSitePage, type RenderSitePageInput } from '../server.js';
 import {
   blogPosts,
+  formatArticles,
+  formatCases,
   fullSnapshot,
   homeBlocks,
   maxSnapshot,
@@ -109,6 +111,21 @@ describe('accessibility', () => {
   it.each(blogCases)('%s has no axe violations', async (_name, variant, blogView) => {
     await expectNoViolations(
       render({ snapshot: fullSnapshot({ variant }), document: 'blog', blogView, hasBlog: true })
+    );
+  });
+
+  // Austria differs in colours and font only: one state per design is enough there.
+  it.each([
+    ...formatCases('de-DE'),
+    ...formatCases('de-AT').filter(({ name }) => name.endsWith('-lang')),
+  ])('form $name $snapshot.locale has no axe violations', async ({ snapshot, articles }) => {
+    await expectNoViolations(
+      render({
+        snapshot,
+        document: 'home',
+        shareScriptSrc: '/_site/share.js',
+        ...(articles ? { articles: formatArticles() } : {}),
+      })
     );
   });
 

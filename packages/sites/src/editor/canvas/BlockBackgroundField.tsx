@@ -5,7 +5,6 @@ import {
   type SupportedLocale,
 } from '@gruenerator/contracts';
 import { backgroundSwatch, blockOnPhoto } from '@gruenerator/sites-design';
-import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 
 import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
 import { useSiteLocale } from '../../hooks/useSite';
@@ -19,7 +18,8 @@ const BACKGROUND_LABELS: Record<SupportedLocale, Record<SiteBlockBackground, str
 };
 
 /**
- * The colour choices of a block's background: Automatisch, then one swatch per named colour.
+ * The colour choices of a block's background as dots: Automatisch, then the named colours. The
+ * chosen one is also written out, so it never hangs on the colour alone.
  * Labelled by the "Hintergrund" heading of the surrounding field.
  */
 export function BackgroundColorGroup({ blockId }: { blockId: string }) {
@@ -31,36 +31,46 @@ export function BackgroundColorGroup({ blockId }: { blockId: string }) {
   if (!block) return null;
   const labelId = `${blockId}-background`;
 
+  const value = block.background ?? AUTO;
+  const nameOf = (option: SiteBlockBackground | typeof AUTO) =>
+    option === AUTO ? 'Automatisch' : BACKGROUND_LABELS[locale][option];
+
   return (
-    <ToggleGroup
-      type="single"
-      value={block.background ?? AUTO}
-      onValueChange={(next) => {
-        if (next === AUTO) {
-          setBlockField(blockId, block.type, { background: null });
-          return;
-        }
-        const parsed = siteBlockBackgroundSchema.safeParse(next);
-        if (parsed.success) setBlockField(blockId, block.type, { background: parsed.data });
-      }}
-      variant="outline"
-      aria-labelledby={labelId}
-      className="flex-wrap justify-start"
-    >
-      <ToggleGroupItem value={AUTO} className="h-auto px-3 py-2">
-        Automatisch
-      </ToggleGroupItem>
-      {siteBlockBackgroundSchema.options.map((option) => (
-        <ToggleGroupItem key={option} value={option} className="h-auto gap-2 px-3 py-2">
-          <span
-            aria-hidden="true"
-            className="size-4 rounded-full border border-grey-300"
-            style={{ backgroundColor: backgroundSwatch(option, locale) }}
-          />
-          {BACKGROUND_LABELS[locale][option]}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+    <div>
+      <div role="radiogroup" aria-labelledby={labelId} className="-ms-1 flex flex-wrap gap-1">
+        {([AUTO, ...siteBlockBackgroundSchema.options] as const).map((option) => (
+          <label
+            key={option}
+            title={nameOf(option)}
+            className="group flex size-11 cursor-pointer items-center justify-center rounded-full has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary-600"
+          >
+            <input
+              type="radio"
+              name={`${blockId}-background`}
+              value={option}
+              checked={value === option}
+              aria-label={nameOf(option)}
+              onChange={() =>
+                setBlockField(blockId, block.type, { background: option === AUTO ? null : option })
+              }
+              className="sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className="flex size-8 items-center justify-center rounded-full border border-grey-500 text-sm font-semibold text-foreground ring-offset-2 ring-offset-background-pure group-has-[:checked]:ring-2 group-has-[:checked]:ring-primary-600 dark:group-has-[:checked]:ring-primary-400"
+              style={
+                option === AUTO ? undefined : { backgroundColor: backgroundSwatch(option, locale) }
+              }
+            >
+              {option === AUTO && 'A'}
+            </span>
+          </label>
+        ))}
+      </div>
+      <p aria-hidden="true" className="m-0 mt-1 text-sm text-grey-600 dark:text-grey-400">
+        {nameOf(value)}
+      </p>
+    </div>
   );
 }
 

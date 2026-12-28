@@ -754,7 +754,7 @@ describe.skipIf(!url)('meetings', () => {
       const d = deps();
       await drainMeetings({
         ...d,
-        transcribe: async (m) => (await look(), d.transcribe(m)),
+        transcribe: async (m, userId) => (await look(), d.transcribe(m, userId)),
         nameVoices: async (t) => (await look(), d.nameVoices(t)),
         analyse: async (t) => (await look(), d.analyse(t)),
       });

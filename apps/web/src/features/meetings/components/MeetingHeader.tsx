@@ -1,7 +1,7 @@
 import { type Meeting } from '@gruenerator/contracts';
 import { FloatingPill, PillButton } from '@gruenerator/shared/components/EditorChrome';
 import { cn, useIsMobile } from '@gruenerator/ui';
-import { PiArrowLeft, PiDotsThree, PiMagnifyingGlass, PiX } from 'react-icons/pi';
+import { PiArrowLeft, PiDotsThree, PiDownloadSimple, PiMagnifyingGlass, PiX } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { ActionMenu, type MenuAction, toBarActions } from '../../../components/common/ActionMenu';
@@ -11,6 +11,7 @@ import { formatDay, formatDuration } from '../formatMeeting';
 import { speakerName } from '../people';
 
 const PEOPLE_SHOWN = 4;
+const PDF_LABEL = 'Als PDF herunterladen';
 const iconButton =
   'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-foreground hover:bg-hover-alt';
 
@@ -22,6 +23,8 @@ interface MeetingHeaderProps {
   onShare: () => void;
   onDelete: () => void;
   onReview: () => void;
+  onPdf: () => void;
+  isPdfPending: boolean;
 }
 
 const initials = (name: string) =>
@@ -100,7 +103,8 @@ function People({ names }: { names: string[] }) {
 }
 
 export function MeetingHeader(props: MeetingHeaderProps) {
-  const { meeting, term, onTerm, onRename, onShare, onDelete, onReview } = props;
+  const { meeting, term, onTerm, onRename, onShare, onDelete, onReview, onPdf, isPdfPending } =
+    props;
   const isMobile = useIsMobile();
   // Once each: the parts of a long recording may have a voice of the same person each.
   const names = [
@@ -116,9 +120,10 @@ export function MeetingHeader(props: MeetingHeaderProps) {
   ]
     .filter(Boolean)
     .join(' · ');
+  const pdf: MenuAction = { label: PDF_LABEL, run: onPdf };
   const actions: MenuAction[] = [
     ...(isMobile || hasNativeEditorBar()
-      ? [{ label: 'Teilen', run: onShare, opensDialog: true } as const]
+      ? [{ label: 'Teilen', run: onShare, opensDialog: true } as const, pdf]
       : []),
     { label: 'Auswertung bearbeiten', run: onReview },
     { label: 'Umbenennen', run: onRename, opensDialog: true },
@@ -132,7 +137,7 @@ export function MeetingHeader(props: MeetingHeaderProps) {
     canEdit: false,
     onRename: () => {},
     onSearch: onTerm,
-    actions: meeting.isOwner ? toBarActions(actions) : [],
+    actions: toBarActions(meeting.isOwner ? actions : [pdf]),
   });
 
   if (isInAppBar) {
@@ -153,12 +158,22 @@ export function MeetingHeader(props: MeetingHeaderProps) {
             <h1 className="m-0 truncate text-lg leading-tight font-semibold">{meeting.title}</h1>
             <p className="m-0 truncate text-sm text-muted-foreground">{when}</p>
           </div>
-          {meeting.isOwner && (
+          {meeting.isOwner ? (
             <ActionMenu actions={actions}>
               <button type="button" aria-label="Mehr" className={iconButton}>
                 <PiDotsThree aria-hidden className="size-7" />
               </button>
             </ActionMenu>
+          ) : (
+            <button
+              type="button"
+              aria-label={PDF_LABEL}
+              aria-busy={isPdfPending}
+              onClick={onPdf}
+              className={cn(iconButton, 'aria-busy:opacity-50')}
+            >
+              <PiDownloadSimple aria-hidden className="size-6" />
+            </button>
           )}
         </div>
         <div className="h-12 rounded-full border border-solid border-grey-300 pr-1 pl-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 dark:border-grey-600">
@@ -169,7 +184,7 @@ export function MeetingHeader(props: MeetingHeaderProps) {
   }
 
   return (
-    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(180px,240px)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(0,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
+    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(180px,240px)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(200px,320px)_minmax(max-content,1fr)] xl:grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(max-content,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
       <FloatingPill
         className={cn(
           'h-[52px]! max-w-full justify-self-start rounded-full! pr-5!',
@@ -187,23 +202,31 @@ export function MeetingHeader(props: MeetingHeaderProps) {
       <FloatingPill className="h-[52px]! rounded-full! focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600">
         <SearchField term={term} onTerm={onTerm} />
       </FloatingPill>
-      {(names.length > 0 || meeting.isOwner) && (
-        <FloatingPill className="h-[52px]! gap-1.5! justify-self-end rounded-full!">
-          <People names={names} />
-          {meeting.isOwner && (
-            <>
-              <PillButton variant="label" className="px-3.5!" onClick={onShare}>
-                Teilen
+      <FloatingPill className="h-[52px]! gap-1.5! justify-self-end rounded-full!">
+        <People names={names} />
+        <PillButton
+          variant="label"
+          className="px-3.5! aria-busy:opacity-50"
+          aria-label={PDF_LABEL}
+          title={PDF_LABEL}
+          aria-busy={isPdfPending}
+          onClick={onPdf}
+        >
+          PDF
+        </PillButton>
+        {meeting.isOwner && (
+          <>
+            <PillButton variant="label" className="px-3.5!" onClick={onShare}>
+              Teilen
+            </PillButton>
+            <ActionMenu actions={actions}>
+              <PillButton aria-label="Mehr">
+                <PiDotsThree aria-hidden />
               </PillButton>
-              <ActionMenu actions={actions}>
-                <PillButton aria-label="Mehr">
-                  <PiDotsThree aria-hidden />
-                </PillButton>
-              </ActionMenu>
-            </>
-          )}
-        </FloatingPill>
-      )}
+            </ActionMenu>
+          </>
+        )}
+      </FloatingPill>
     </header>
   );
 }

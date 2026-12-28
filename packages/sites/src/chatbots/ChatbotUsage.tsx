@@ -81,7 +81,7 @@ export function ChatbotUsage({
 
   return (
     <section aria-labelledby="chatbot-usage-heading" className="grid gap-xs">
-      <h3 id="chatbot-usage-heading" className="m-0 text-base font-semibold text-foreground">
+      <h3 id="chatbot-usage-heading" className="sr-only">
         Nutzung
       </h3>
       <ul className="m-0 flex h-24 list-none items-end gap-xs p-0" aria-label="Fragen je Tag">

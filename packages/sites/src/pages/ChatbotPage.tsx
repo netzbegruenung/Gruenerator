@@ -9,14 +9,23 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
   Skeleton,
 } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
-import { FiArrowLeft, FiExternalLink, FiTrash2 } from 'react-icons/fi';
+import { FiArrowLeft, FiExternalLink, FiMoreHorizontal, FiTrash2 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { LoadErrorState } from '../components/common/LoadErrorState';
-import { ChatbotForm, chatbotFormKey } from '../components/editor/settings/ChatbotSettings';
+import {
+  CHATBOT_VIEW_TITLE,
+  ChatbotForm,
+  chatbotFormKey,
+  type ChatbotView,
+} from '../components/editor/settings/ChatbotSettings';
 import { useChatbot, useChatbots } from '../hooks/useChatbots';
 import { useToast } from '../hooks/useToast';
 import { useSitesPaths } from '../SitesContext';
@@ -53,6 +62,11 @@ export function ChatbotPage({ slug, onExit }: { slug: string; onExit?: () => voi
   const id = entry?.id ?? null;
   const { data, isLoading, error, refetch, save, remove, isBusy } = useChatbot(id);
   const [confirming, setConfirming] = useState(false);
+  const [view, setView] = useState<ChatbotView>('main');
+  useEffect(() => {
+    // Braces matter: newer browsers return a promise here, which is no cleanup.
+    window.scrollTo(0, 0);
+  }, [view]);
   const backToOverview = useBackToOverview();
   const leave = onExit ?? backToOverview;
 
@@ -77,43 +91,67 @@ export function ChatbotPage({ slug, onExit }: { slug: string; onExit?: () => voi
     const chatbot = data.chatbot;
     body = (
       <>
-        <header className="mb-lg grid gap-xs">
-          <button
-            type="button"
-            onClick={leave}
-            className="inline-flex min-h-11 cursor-pointer items-center gap-xs justify-self-start border-none bg-transparent p-0 text-sm text-grey-600 dark:text-grey-400"
-          >
-            <FiArrowLeft aria-hidden="true" className="size-4" />
-            Zurück zu deinen Websites
-          </button>
-          <div className="flex flex-wrap items-center justify-between gap-sm">
-            <h1 className="m-0 text-2xl font-extrabold text-foreground-heading [overflow-wrap:anywhere]">
-              {chatbot.name}
+        <header className="mb-lg">
+          <div className="-mx-2 flex min-h-14 items-center gap-xs border-b border-grey-200 dark:border-grey-700">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-11 shrink-0"
+              aria-label={view === 'main' ? 'Zurück zu deinen Websites' : 'Zurück zum Chatbot'}
+              onClick={view === 'main' ? leave : () => setView('main')}
+            >
+              <FiArrowLeft aria-hidden="true" className="size-5" />
+            </Button>
+            <h1 className="m-0 min-w-0 flex-1 truncate text-xl font-extrabold text-foreground-heading">
+              {view === 'main' ? chatbot.name : CHATBOT_VIEW_TITLE[view]}
             </h1>
-            <div className="flex items-center gap-xs">
-              {chatbot.url && (
-                <Button variant="outline" asChild>
-                  <a href={chatbot.url} target="_blank" rel="noopener noreferrer">
-                    <FiExternalLink aria-hidden="true" className="size-4" />
-                    Öffnen
-                    <span className="sr-only"> (öffnet in neuem Tab)</span>
-                  </a>
-                </Button>
-              )}
-              <Button variant="ghost" onClick={() => setConfirming(true)}>
-                <FiTrash2 aria-hidden="true" className="size-4" />
-                Löschen
+            {chatbot.url && (
+              <Button variant="ghost" size="icon" className="size-11 shrink-0" asChild>
+                <a
+                  href={chatbot.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Öffnen (öffnet in neuem Tab)"
+                >
+                  <FiExternalLink aria-hidden="true" className="size-5" />
+                </a>
               </Button>
-            </div>
+            )}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-11 shrink-0"
+                  aria-label="Mehr Aktionen"
+                >
+                  <FiMoreHorizontal aria-hidden="true" className="size-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  variant="destructive"
+                  className="min-h-11"
+                  onSelect={() => setConfirming(true)}
+                >
+                  <FiTrash2 aria-hidden="true" />
+                  Chatbot löschen
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
-          {chatbot.site && (
-            <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
+          {view === 'main' && chatbot.site && (
+            <p className="m-0 mt-sm text-sm text-grey-600 dark:text-grey-400">
               Chatbot der Website „{chatbot.site.title}“
             </p>
           )}
         </header>
         <ChatbotForm
           key={chatbotFormKey(chatbot)}
+          view={view}
+          onView={setView}
           data={data}
           siteTitle={chatbot.name}
           busy={isBusy}
@@ -160,7 +198,7 @@ export function ChatbotPage({ slug, onExit }: { slug: string; onExit?: () => voi
 
   return (
     <div className="min-h-dvh bg-background">
-      <div className="mx-auto w-full max-w-[720px] px-lg pb-xl pt-8 max-md:px-md max-md:pt-sm">
+      <div className="mx-auto w-full max-w-[720px] px-lg pb-xl pt-md max-md:px-md max-md:pt-1">
         {body}
       </div>
     </div>

@@ -6,6 +6,7 @@ import {
 import { setSiteField } from '@gruenerator/contracts/site-ydoc';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
 const hoisted = vi.hoisted(() => ({
   togglePublish: vi.fn(),
@@ -84,17 +85,11 @@ function site(over: Partial<SiteData> = {}): SiteData {
   } as SiteData;
 }
 
-const onShowLive = vi.fn();
+const onPreview = vi.fn();
+const ENTRIES = [{ key: 'preview', label: 'Vorschau', onSelect: onPreview }];
 
 function Harness({ site: s, provider }: { site: SiteData; provider: never }) {
-  const { menu, dialogs, button } = usePublishControls({ site: s, provider, onShowLive });
-  return (
-    <>
-      {menu}
-      {dialogs}
-      {button}
-    </>
-  );
+  return usePublishControls({ site: s, provider, entries: ENTRIES }).button;
 }
 
 function setup(
@@ -108,9 +103,6 @@ function setup(
 /** A missing name and a missing site title: more than the Impressum, so the issue list. */
 const mixedIssues = () =>
   setup(site({ legal: { ...LEGAL, name: '' } }), fakeProvider().provider, { site_title: '' });
-
-// The menu trigger is the site name: BASE_DRAFT's title.
-const MENU = { name: /Mustermensch|Neuer Titel/ };
 
 describe('usePublishControls', () => {
   beforeEach(() => {
@@ -127,6 +119,24 @@ describe('usePublishControls', () => {
     await enqueueLegalSave('s1', () => Promise.resolve(true));
   });
 
+  it.each([
+    ['sections.format.intro', 'Kurz über dich'],
+    ['contact_phone', 'Telefon'],
+  ])('opens the settings for the issue at %s of a card', async (path, label) => {
+    hoisted.togglePublish.mockRejectedValue(
+      new SitePublishError('nein', [{ path, message: 'zu lang' }])
+    );
+    const { user } = setup(site(), fakeProvider().provider, {
+      format: { kind: 'card', design: 'plakat' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
+    await user.click(await screen.findByRole('button', { name: `${label}: zu lang` }));
+    expect(useEditorStore.getState()).toMatchObject({
+      sidebarTab: 'einstellungen',
+      focusedField: { panel: 'settings', path },
+    });
+  });
+
   it('labels the publish button for each state', () => {
     const a = setup(site());
     expect(screen.getByRole('button', { name: 'Veröffentlichen' })).toBeEnabled();
@@ -138,22 +148,21 @@ describe('usePublishControls', () => {
 
     const c = setup(site({ is_published: true, published_snapshot: snapshot() }));
     act(() => setSiteField(c.ydoc, 'site_title', 'Neuer Titel'));
-    expect(screen.getByRole('button', { name: 'Änderungen veröffentlichen' })).toBeEnabled();
+    const button = screen.getByRole('button', { name: 'Veröffentlichen' });
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('title', 'Änderungen veröffentlichen');
   });
 
-  it('names the state and address at the top of the site menu', async () => {
-    const { user } = setup(site({ is_published: true, published_snapshot: snapshot() }));
-    await user.click(screen.getByRole('button', MENU));
-    expect(await screen.findByText('Live · aktuell')).toBeInTheDocument();
-    expect(screen.getByText('grsites.de/anna')).toBeInTheDocument();
-  });
-
-  it('offers the live state in the canvas once there is one', async () => {
-    onShowLive.mockReset();
-    const { user } = setup(site({ is_published: true, published_snapshot: snapshot() }));
-    await user.click(screen.getByRole('button', MENU));
-    await user.click(await screen.findByRole('menuitem', { name: 'Live-Stand ansehen' }));
-    expect(onShowLive).toHaveBeenCalledTimes(1);
+  it('keeps the arrow usable while there is nothing to publish', async () => {
+    onPreview.mockReset();
+    const { user, container } = setup(site({ is_published: true, published_snapshot: snapshot() }));
+    expect(await axe(container)).toHaveNoViolations();
+    const arrow = screen.getByRole('button', { name: 'Weitere Aktionen' });
+    await user.click(arrow);
+    await user.click(await screen.findByRole('menuitem', { name: 'Vorschau' }));
+    // A dialog it opens hands the focus back to the arrow.
+    expect(onPreview).toHaveBeenCalledExactlyOnceWith(arrow);
+    expect(hoisted.togglePublish).not.toHaveBeenCalled();
   });
 
   it('issues block publishing and list "Impressum: Name"', async () => {
@@ -241,6 +250,7 @@ describe('usePublishControls', () => {
       const { button, primary } = usePublishControls({
         site: current,
         provider: fakeProvider().provider,
+        entries: ENTRIES,
         native: true,
       });
       return (
@@ -392,78 +402,20 @@ describe('usePublishControls', () => {
     );
   });
 
-  it('unpublishes after a confirmation', async () => {
-    const { user } = setup(site({ is_published: true, published_snapshot: snapshot() }));
-    await user.click(screen.getByRole('button', MENU));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Veröffentlichung zurückziehen' })
-    );
-    expect(hoisted.togglePublish).not.toHaveBeenCalled();
-    const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Zurückziehen' }));
-    expect(hoisted.togglePublish).toHaveBeenCalledWith({ id: 's1', publish: false });
-  });
-
-  it('opens the live page at origin/subdomain in a new tab', async () => {
-    const open = vi.spyOn(window, 'open').mockReturnValue(null);
-    const { user } = setup(site({ is_published: true, published_snapshot: snapshot() }));
-    await user.click(screen.getByRole('button', MENU));
-    await user.click(await screen.findByRole('menuitem', { name: 'Live-Seite öffnen' }));
-    expect(open).toHaveBeenCalledWith('https://grsites.de/anna', '_blank', 'noopener');
-    open.mockRestore();
-  });
-
-  it('offers no live page or unpublish while unpublished', async () => {
-    const { user } = setup(site());
-    await user.click(screen.getByRole('button', MENU));
-    expect(await screen.findByRole('menuitem', { name: 'Website löschen' })).toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: 'Live-Seite öffnen' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Veröffentlichung zurückziehen' })).toBeNull();
-    expect(screen.queryByRole('menuitem', { name: 'Live-Stand ansehen' })).toBeNull();
-    expect(screen.getByText('Nicht veröffentlicht')).toBeInTheDocument();
-  });
-
-  it('deletes only after the in-page confirmation', async () => {
-    const { user } = setup(site());
-    await user.click(screen.getByRole('button', MENU));
-    await user.click(await screen.findByRole('menuitem', { name: 'Website löschen' }));
-    const dialog = await screen.findByRole('alertdialog', { name: 'Website löschen?' });
-    expect(dialog).toHaveTextContent(
-      'Die Website ist sofort offline und liegt 30 Tage im Papierkorb.'
-    );
-    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
-    expect(hoisted.deleteSite).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('button', MENU));
-    await user.click(await screen.findByRole('menuitem', { name: 'Website löschen' }));
-    await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Löschen' })
-    );
-    expect(hoisted.deleteSite).toHaveBeenCalledWith('s1');
-  });
-
-  it('double click publishes once and blocks unpublish while publishing', async () => {
+  it('double click publishes once', async () => {
     let finish: () => void = () => {};
     hoisted.togglePublish.mockReturnValue(new Promise<void>((r) => (finish = r)));
-    const { user, ydoc } = setup(site({ is_published: true, published_snapshot: snapshot() }));
+    const { ydoc } = setup(site({ is_published: true, published_snapshot: snapshot() }));
     act(() => setSiteField(ydoc, 'site_title', 'Neuer Titel'));
     // Same tick, before React re-renders: only the ref guard can stop the second click.
-    const button = screen.getByRole('button', { name: 'Änderungen veröffentlichen' });
+    const button = screen.getByRole('button', { name: 'Veröffentlichen' });
     act(() => {
       button.click();
       button.click();
     });
     await waitFor(() => expect(hoisted.togglePublish).toHaveBeenCalledTimes(1));
-
-    await user.click(screen.getByRole('button', MENU));
-    await user.click(
-      await screen.findByRole('menuitem', { name: 'Veröffentlichung zurückziehen' })
-    );
-    await user.click(
-      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Zurückziehen' })
-    );
+    await act(async () => finish());
     expect(hoisted.togglePublish).toHaveBeenCalledTimes(1);
-    finish();
   });
 
   it('asks for the Impressum in the dialog when there is none at all', async () => {

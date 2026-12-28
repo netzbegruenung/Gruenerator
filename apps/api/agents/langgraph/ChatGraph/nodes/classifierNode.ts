@@ -1152,6 +1152,26 @@ async function classifierNodeImpl(
       (hasImageAttachments || mentionsImageNoun(userContent)) &&
       !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.image)
     ) {
+      // Nach einem Website-Turn ohne Bild ist das Foto oder das Design „Bild“ der Seite gemeint.
+      // Der Bild-Knoten hätte nichts zu bearbeiten, und die Antwort meldete trotzdem Erfolg
+      // (live 28.12.2026). Die Website-Werkzeuge hängen im Loop.
+      if (
+        !hasImageAttachments &&
+        state.lastTurnEditables?.includes('site') === true &&
+        !state.lastTurnEditables.includes('image')
+      ) {
+        log.info('[Classifier] Image wording after a site turn → loop');
+        return {
+          intent: 'agentic',
+          searchSources: [],
+          searchQuery: null,
+          detectedFilters: null,
+          reasoning: 'Bildwort nach einem Website-Turn → Loop (site_bearbeiten)',
+          hasTemporal: temporal.hasTemporal,
+          complexity,
+          classificationTimeMs: Date.now() - startTime,
+        };
+      }
       if (!hasImageAttachments && threadHasStoredPhoto) return editInLoop('verb');
       log.info(
         `[Classifier] Image edit detected (attached=${hasImageAttachments}, noun=${mentionsImageNoun(userContent)}), forcing image_edit intent`

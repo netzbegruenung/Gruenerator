@@ -17,7 +17,6 @@ import {
   FormattingToolbarController,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
-  ThreadsSidebar,
   BlockTypeSelect,
   TableCellMergeButton,
   FileCaptionButton,
@@ -31,8 +30,8 @@ import {
   NestBlockButton,
   UnnestBlockButton,
   CreateLinkButton,
-  AddCommentButton,
 } from '@blocknote/react';
+import { AddCommentButton, ThreadsSidebar } from '@blocknote/react/comments';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { ForkYDocExtension, withCollaboration, YjsVersioningExtension } from '@blocknote/core/yjs';
 import { VersioningSidebar } from '@blocknote/react/versioning';

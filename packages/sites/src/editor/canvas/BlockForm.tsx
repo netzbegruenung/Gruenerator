@@ -15,6 +15,7 @@ import { PostsSectionEditor } from '../../components/editor/sections/PostsSectio
 import { SocialFeedSectionEditor } from '../../components/editor/sections/SocialFeedSectionEditor';
 import { ThemesSectionEditor } from '../../components/editor/sections/ThemesSectionEditor';
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../draft/useDraftFormat';
 
 import { BlockBackgroundField } from './BlockBackgroundField';
 import { BlockHeadingBarField } from './BlockHeadingBarField';
@@ -52,8 +53,11 @@ export function BlockForm({ blockId }: { blockId: string }) {
   const type = useDraft(
     (d) => siteBlocksOf(d.pages).find((block) => block.id === blockId)?.type ?? null
   );
+  const isForm = useDraftFormat() !== null;
   if (!type) return null;
   const Form = FORMS[type];
+  // A link page or business card has its own look: no layout, bar or background to choose.
+  if (isForm) return <Form blockId={blockId} />;
   return (
     <>
       <Form blockId={blockId} />

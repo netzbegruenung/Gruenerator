@@ -369,3 +369,9 @@ describe('server.ts', () => {
     expect(gate).toBeLessThan(src.indexOf('helmet({'));
   });
 });
+
+describe('the contact file of a business card', () => {
+  it('passes the gate on the sites host and on an own domain', () => {
+    expect(customHostPath('/kontakt.vcf', 'anna')).toBe('/anna/kontakt.vcf');
+  });
+});

@@ -1,77 +1,67 @@
-import { siteVariantSchema, type SiteVariant } from '@gruenerator/contracts';
-import { variantPreview } from '@gruenerator/sites-design';
+import { siteVariantSchema } from '@gruenerator/contracts';
+import {
+  formatVariantLabels,
+  formatVariantSwatch,
+  variantPreview,
+} from '@gruenerator/sites-design';
+import { FiCheck } from 'react-icons/fi';
 
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 import { useSiteLocale } from '../../../hooks/useSite';
 
-export const VARIANT_LABELS: Record<SiteVariant, string> = {
-  dunkel: 'Dunkel',
-  hell: 'Hell',
-  leuchtend: 'Leuchtend',
-};
+/** The variant's own look, not this page's: a head without a photo, which would hide the colour. */
+const PLAIN_HEAD = [{ id: 'hero', type: 'hero' as const }];
 
 /**
- * One card per colour variant: the hero as the variant paints it, the rest of the page as
- * stripes below (header to footer), and the radio with the variant's name.
+ * The colour variants side by side, each a field in its ground with a heading letter and the
+ * button colour. A choice shows on the page at once; the page itself is the preview. A link page
+ * names and paints its own colours; a form without a choice does not show this.
  */
-export function VariantPicker() {
+export function VariantPicker({ labelledBy }: { labelledBy: string }) {
   const variant = useDraft((d) => d.variant);
-  const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
-  const portrait = useDraft((d) => d.profile_image);
-  const name = useDraft((d) => d.site_title);
   const { setField } = useDraftActions();
   const locale = useSiteLocale();
+  const format = useDraftFormat();
+  const labels = formatVariantLabels(format, locale);
+  if (!labels) return null;
 
   return (
-    <div role="radiogroup" aria-label="Farbvariante" className="flex flex-col gap-3">
+    <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-3 gap-3">
       {siteVariantSchema.options.map((option) => {
-        const bands = variantPreview(blocks, option, locale);
         // The first band is the white header; the hero follows and carries the variant.
-        const hero = bands[1] ?? bands[0];
+        const look =
+          (format && formatVariantSwatch(format, option, locale)) ??
+          variantPreview(PLAIN_HEAD, option, locale)[1]!;
+        const checked = variant === option;
         return (
-          <label
-            key={option}
-            className="block cursor-pointer overflow-hidden rounded-[14px] bg-white shadow-[inset_0_0_0_1px_var(--color-grey-200)] has-[:checked]:shadow-[0_0_0_3px_var(--color-primary-600)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-600 dark:bg-grey-900 dark:shadow-[inset_0_0_0_1px_var(--color-grey-700)]"
-          >
-            <span aria-hidden="true" className="block">
-              {hero && (
-                <span
-                  className="relative flex h-[108px] items-center overflow-hidden px-4"
-                  style={{ backgroundColor: hero.colour }}
-                >
-                  <span
-                    className="max-w-[60%] text-[22px] leading-tight font-bold"
-                    style={{ color: hero.heading }}
-                  >
-                    Hallo, ich bin
-                    <br />
-                    {name.trim() || 'Name'}!
-                  </span>
-                  {portrait !== '' && (
-                    <img
-                      src={portrait}
-                      alt=""
-                      className="absolute right-4 bottom-0 h-[88px] w-[70px] rounded-t-md object-cover"
-                    />
-                  )}
+          <label key={option} className="group flex cursor-pointer flex-col items-center gap-2">
+            <input
+              type="radio"
+              name="site-variant"
+              value={option}
+              checked={checked}
+              onChange={() => setField('variant', option)}
+              className="sr-only"
+            />
+            <span
+              aria-hidden="true"
+              data-swatch=""
+              className="relative flex h-[72px] w-full flex-col items-center justify-center gap-1.5 rounded-[14px] shadow-[inset_0_0_0_1px_rgb(0_0_0/0.12)] ring-offset-2 ring-offset-grey-50 group-has-[:checked]:ring-2 group-has-[:checked]:ring-primary-600 group-has-[:focus-visible]:outline-2 group-has-[:focus-visible]:outline-offset-[6px] group-has-[:focus-visible]:outline-primary-600 dark:ring-offset-grey-950 dark:group-has-[:checked]:ring-primary-400 dark:group-has-[:focus-visible]:outline-primary-400"
+              style={{ backgroundColor: look.colour }}
+            >
+              <span className="text-2xl leading-none font-bold" style={{ color: look.heading }}>
+                Aa
+              </span>
+              <span className="h-1.5 w-7 rounded-full" style={{ backgroundColor: look.action }} />
+              {checked && (
+                <span className="absolute -top-2 -end-2 flex size-6 items-center justify-center rounded-full bg-primary-600 text-white ring-2 ring-grey-50 dark:ring-grey-950">
+                  <FiCheck className="size-3.5" />
                 </span>
               )}
-              <span className="flex flex-col">
-                {bands.map((band) => (
-                  <span key={band.key} className="h-1.5" style={{ backgroundColor: band.colour }} />
-                ))}
-              </span>
             </span>
-            <span className="flex min-h-11 items-center gap-2 px-4 py-2">
-              <input
-                type="radio"
-                name="site-variant"
-                value={option}
-                checked={variant === option}
-                onChange={() => setField('variant', option)}
-                className="size-4 accent-primary-600"
-              />
-              <span className="font-semibold text-foreground">{VARIANT_LABELS[option]}</span>
+            <span className="text-sm text-foreground group-has-[:checked]:font-bold">
+              {labels[option]}
             </span>
           </label>
         );

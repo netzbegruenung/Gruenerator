@@ -49,6 +49,24 @@ export function useSiteFromList(id: string): {
   };
 }
 
+/**
+ * Open changes and page count of the draft. Asked anew on every visit, because the draft changes
+ * in the web editor. `null` while loading and on a server without the endpoint.
+ */
+export function useSiteDraftStatus(id: string) {
+  const query = useQuery({
+    queryKey: siteKey(id, 'draft-status'),
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const res = await getContractsClient().sites.getSiteDraftStatus({ params: { id } });
+      if (res.status !== 200) throw new Error('Der Entwurf konnte nicht gelesen werden');
+      return res.body;
+    },
+  });
+  return { status: query.data ?? null, refetch: query.refetch };
+}
+
 export function usePublishSite(id: string) {
   const queryClient = useQueryClient();
   return useMutation({

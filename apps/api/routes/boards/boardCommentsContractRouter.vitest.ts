@@ -7,21 +7,30 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Request } from 'express';
 
-const { query, checkBoardAccess, addReaction, removeReaction, getReactionRows } = vi.hoisted(
-  () => ({
-    query: vi.fn(),
-    checkBoardAccess: vi.fn(),
-    addReaction: vi.fn(),
-    removeReaction: vi.fn(),
-    getReactionRows: vi.fn(),
-  })
-);
+const {
+  query,
+  checkCommentAccess,
+  listAssignableMembers,
+  createNotification,
+  addReaction,
+  removeReaction,
+  getReactionRows,
+} = vi.hoisted(() => ({
+  query: vi.fn(),
+  checkCommentAccess: vi.fn(),
+  listAssignableMembers: vi.fn(),
+  createNotification: vi.fn(async (_n: Record<string, unknown>) => null),
+  addReaction: vi.fn(),
+  removeReaction: vi.fn(),
+  getReactionRows: vi.fn(),
+}));
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
 vi.mock('../../database/services/DrizzleService.js', () => ({ getDrizzleInstance: vi.fn() }));
-vi.mock('../../services/boards/boardAccess.js', () => ({ checkBoardAccess }));
+vi.mock('../../services/boards/commentAccess.js', () => ({ checkCommentAccess }));
+vi.mock('../../services/boards/cardAssignees.js', () => ({ listAssignableMembers }));
 vi.mock('../../services/entityReactions/EntityReactionsService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   addReaction,
@@ -36,7 +45,7 @@ vi.mock('../../services/boards/BoardService.js', () => ({
 vi.mock('../../services/boards/cardActivityService.js', () => ({ recordCardActivity: vi.fn() }));
 vi.mock('../../services/boards/cardSubscriptionService.js', () => ({ autoSubscribe: vi.fn() }));
 vi.mock('../../services/notifications/NotificationService.js', () => ({
-  createNotification: vi.fn(async () => null),
+  createNotification,
 }));
 
 const { boardCommentsContractRouter } = await import('./boardCommentsContractRouter.js');
@@ -80,7 +89,13 @@ const commentRow = (id: string, parentId: string | null = null) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'B', createdBy: 'owner' });
+  checkCommentAccess.mockResolvedValue({
+    kind: 'board',
+    hasAccess: true,
+    boardTitle: 'B',
+    createdBy: 'owner',
+  });
+  listAssignableMembers.mockResolvedValue([]);
   query.mockResolvedValue([]);
 });
 
@@ -224,6 +239,61 @@ describe('createComment (agent from an older client)', () => {
   });
 });
 
+describe('createComment (design)', () => {
+  const anchor = 'page-1:text-2';
+  const mention = (userId: string) => ({ type: 'mention', userId, displayName: userId });
+  const comment = (blocks: unknown[], userId = 'viewer') =>
+    handler('createComment')({
+      req: { user: { id: userId }, headers: {} } as unknown as Request,
+      params: { boardId: 'canvas-1', cardId: anchor },
+      body: { blocks },
+    });
+
+  beforeEach(() => {
+    checkCommentAccess.mockResolvedValue({
+      kind: 'canvas',
+      hasAccess: true,
+      boardTitle: 'Plakat',
+      createdBy: 'owner',
+    });
+    listAssignableMembers.mockResolvedValue([{ user_id: 'owner' }, { user_id: 'anna' }]);
+    query.mockImplementation(async (sql: string) =>
+      sql.includes('INSERT INTO board_comments') ? [commentRow('c9')] : []
+    );
+  });
+
+  it('tells the owner and links to the element', async () => {
+    await comment([{ type: 'text', text: 'Zu klein' }]);
+    await vi.waitFor(() => expect(createNotification).toHaveBeenCalledTimes(1));
+    const sent = createNotification.mock.calls[0]?.[0] ?? {};
+    expect(sent).toMatchObject({
+      userId: 'owner',
+      type: 'board_comment_added',
+      actionUrl: '/studio/canvas/canvas-1?element=page-1%3Atext-2&comment=c9',
+    });
+    // `eventText` would turn the mail into the card preview with „Aufgabe öffnen“.
+    expect(sent.metadata).not.toHaveProperty('eventText');
+  });
+
+  it('does not tell the owner about their own comment', async () => {
+    await comment([mention('anna')], 'owner');
+    await vi.waitFor(() => expect(createNotification).toHaveBeenCalledTimes(1));
+    expect(createNotification.mock.calls[0]?.[0]).toMatchObject({
+      userId: 'anna',
+      type: 'board_user_mentioned',
+    });
+  });
+
+  it('drops mentions of people without access and of the bot', async () => {
+    await comment([mention('stranger'), mention(GRUENERATOR_BOT_USER_ID)], 'owner');
+    const insert = query.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO'));
+    expect((insert?.[1] as unknown[]).at(-1)).toBe('{}');
+    expect(addReaction).not.toHaveBeenCalled();
+    expect(enqueueAgentTask).not.toHaveBeenCalled();
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+});
+
 describe('addReaction (legacy endpoint)', () => {
   const add = (emoji = '💡') =>
     handler('addReaction')({
@@ -263,7 +333,7 @@ describe('addReaction (legacy endpoint)', () => {
   });
 
   it('403 without board access', async () => {
-    checkBoardAccess.mockResolvedValue({ hasAccess: false });
+    checkCommentAccess.mockResolvedValue({ hasAccess: false });
     expect((await add()).status).toBe(403);
     expect(addReaction).not.toHaveBeenCalled();
   });
@@ -300,7 +370,7 @@ describe('getCommentCounts route validation', () => {
       expect(bad.status).toBe(400);
       expect(query).not.toHaveBeenCalled();
 
-      checkBoardAccess.mockResolvedValue({ hasAccess: true });
+      checkCommentAccess.mockResolvedValue({ hasAccess: true });
       query.mockResolvedValue([{ card_id: 'el-1', count: 2 }]);
       const ok = await fetch(`${base}/0b0e7c1e-6f4e-4a52-9a53-0d3a2f1b7c11/comment-counts`);
       expect(ok.status).toBe(200);

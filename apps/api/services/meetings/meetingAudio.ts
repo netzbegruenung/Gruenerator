@@ -14,6 +14,7 @@ import path from 'node:path';
 import { uploadsPath } from '../../config/uploadsRoot.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { getUserLocale, LOCALE_UNSET } from '../localization/localeCache.js';
 import { checkFileExists, getFilePathFromUploadId } from '../subtitler/tusService.js';
 import { extractAudio, getDuration } from '../subtitler/videoUploadService.js';
 import { isRowId } from '../trash/ownedRowTrash.js';
@@ -41,13 +42,19 @@ export async function keepAudio(meetingId: string, uploadId: string): Promise<bo
 }
 
 /** null: the audio is gone. */
-export async function transcribeAudio(meetingId: string): Promise<TranscriptionResult | null> {
+export async function transcribeAudio(
+  meetingId: string,
+  userId: string
+): Promise<TranscriptionResult | null> {
   const file = fileOf(meetingId);
   if (!(await checkFileExists(file))) return null;
+  const stored = await getUserLocale(userId);
+  // It picks the vocabulary of parties and institutions. Nobody is here to ask for the country.
+  const locale = stored === null || stored === LOCALE_UNSET ? 'de-DE' : stored;
   return transcribeBuffer(
     await fs.readFile(file),
     'audio.mp3',
-    { language: 'de', diarize: true, timestamp_granularities: ['segment'] },
+    { language: 'de', locale, diarize: true, timestamp_granularities: ['segment'] },
     await getDuration(file)
   );
 }

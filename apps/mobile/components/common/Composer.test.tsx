@@ -46,10 +46,12 @@ jest.mock('@assistant-ui/react-native', () => ({
     ),
   ComposerPrimitive: { Root: MockView, Attachments: () => null },
 }));
+const mockAnswerOpenCard = jest.fn<() => boolean>(() => false);
 jest.mock('@gruenerator/chat', () => ({
   detectMention: jest.requireActual<{ detectMention: unknown }>(
     '../../../../packages/chat/src/lib/mentionDetection'
   ).detectMention,
+  answerOpenCard: () => mockAnswerOpenCard(),
 }));
 jest.mock('../../hooks/useAccessibilityPreferences', () => ({}));
 jest.mock('../../hooks/useLayout', () => ({ useContentColumn: () => ({}) }));
@@ -143,6 +145,21 @@ describe('Composer draft hand-off', () => {
 
     await fireEvent.press(screen.getByLabelText('Senden'));
     expect(mockRuntime.sent).toEqual(['Vorbelegt']);
+    expect(screen.queryByLabelText('Senden')).toBeNull();
+  });
+
+  it('gives the text to an open card instead of sending it', async () => {
+    mockRuntime.text = '';
+    mockRuntime.sent = [];
+    await render(<Composer binding="runtime" variant="bar" />);
+    await act(async () => mockRuntime.composer.setText('lieber um 20 Uhr'));
+    mockAnswerOpenCard.mockImplementationOnce(() => {
+      mockRuntime.composer.setText('');
+      return true;
+    });
+
+    await fireEvent.press(screen.getByLabelText('Senden'));
+    expect(mockRuntime.sent).toEqual([]);
     expect(screen.queryByLabelText('Senden')).toBeNull();
   });
 });

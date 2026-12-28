@@ -54,6 +54,13 @@ beforeEach(() => {
 });
 
 describe('CanvasToolbar', () => {
+  it('stays below the top bar that lies over the canvas', () => {
+    renderToolbar(select('co'));
+    expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' }).style.top).toContain(
+      'var(--editor-topbar-height'
+    );
+  });
+
   it('leaves inserting to the canvas „+“, closing to a click beside the block, the name to the label', () => {
     renderToolbar(select('co'));
     const toolbar = screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' });
@@ -62,20 +69,21 @@ describe('CanvasToolbar', () => {
     expect(toolbar).not.toHaveTextContent('Kontakt');
   });
 
-  it('offers image, details and the block tools for a plain block', () => {
-    renderToolbar(select('co'));
+  it('offers image, details and the block tools for a plain block', async () => {
+    const { user } = renderToolbar(select('co'));
     expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bild ändern' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kontakt bearbeiten' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Kontakt ausblenden' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Kontakt löschen' })).toBeInTheDocument();
     // One contact block per page.
     expect(screen.getByRole('button', { name: 'Kontakt duplizieren' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Kontakt' }));
+    expect(screen.getByRole('menuitem', { name: 'Ausblenden' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Löschen' })).toBeInTheDocument();
   });
 
   it('offers no block tools on the profile', () => {
     renderToolbar({ blockId: 'hero', itemId: null, path: 'site_title' });
-    for (const name of [/ausblenden/, /löschen/, /duplizieren/, /nach oben/, /nach unten/]) {
+    for (const name of [/^Mehr zu/, /duplizieren/, /nach oben/, /nach unten/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
@@ -98,16 +106,19 @@ describe('CanvasToolbar', () => {
 
   it('hides and shows a block and keeps it selected', async () => {
     const { user, ydoc } = renderToolbar(select('about'));
-    await user.click(screen.getByRole('button', { name: 'Über mich ausblenden' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Über mich' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Ausblenden' }));
     expect(blocksOf(decodeSiteDraft(ydoc))[1]).toMatchObject({ hidden: true });
-    await user.click(screen.getByRole('button', { name: 'Über mich einblenden' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Über mich' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Einblenden' }));
     expect(blocksOf(decodeSiteDraft(ydoc))[1]).not.toHaveProperty('hidden');
     expect(useEditorStore.getState().selection?.blockId).toBe('about');
   });
 
   it('deletes a block and clears the selection', async () => {
     const { user, ydoc } = renderToolbar(select('about'));
-    await user.click(screen.getByRole('button', { name: 'Über mich löschen' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Über mich' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
     expect(order(decodeSiteDraft(ydoc))).toEqual(['hero', 'th', 'co']);
     expect(useEditorStore.getState().selection).toBeNull();
   });

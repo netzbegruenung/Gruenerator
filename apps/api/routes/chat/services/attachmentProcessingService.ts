@@ -464,7 +464,7 @@ export async function processAttachments(
           fileData: attachment.data,
         }),
       });
-      log.info(`[${requestId}] Added image attachment: ${attachment.name}`);
+      log.info(`[${requestId}] Added image attachment (name: ${attachment.name.length} chars)`);
     } else {
       // Keep the raw bytes of tabular files so the pandas interpreter survives a
       // reload (rehydrated server-side). Non-tabular docs only need their text.
@@ -542,7 +542,9 @@ export async function processAttachments(
             ...(persistedData != null && { fileData: persistedData }),
             ...(pdfFillableStored && { pdfFillable: true }),
           });
-          log.info(`[${requestId}] Extracted ${result.text.length} chars from: ${attachment.name}`);
+          log.info(
+            `[${requestId}] Extracted ${result.text.length} chars from attachment (name: ${attachment.name.length} chars)`
+          );
           if (attachment.type === 'application/pdf') {
             processedMeta.push(...pdfTableAttachments(attachment.name, result.text, requestId));
           }
@@ -550,7 +552,9 @@ export async function processAttachments(
           // OCR succeeded but found nothing (e.g. a scan without a text layer).
           // Without this branch the file vanished from both the context and
           // processedMeta — so it was never even persisted.
-          log.warn(`[${requestId}] No text extracted from: ${attachment.name}`);
+          log.warn(
+            `[${requestId}] No text extracted from attachment (name: ${attachment.name.length} chars)`
+          );
           turnMaterial.push(fileItem(attachment, attachment.name, '[Kein Text erkannt]'));
           processedMeta.push({
             name: attachment.name,
@@ -564,7 +568,10 @@ export async function processAttachments(
           });
         }
       } catch (error) {
-        log.error(`[${requestId}] Failed to extract text from ${attachment.name}:`, error);
+        log.error(
+          `[${requestId}] Failed to extract text from attachment (name: ${attachment.name.length} chars):`,
+          error
+        );
         turnMaterial.push(
           fileItem(attachment, attachment.name, '[Fehler beim Extrahieren des Textes]')
         );

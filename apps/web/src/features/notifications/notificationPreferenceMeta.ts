@@ -43,7 +43,7 @@ import { NOTIFICATION_GROUPS, type NotificationGroup } from './types';
 import type { NotificationType } from '@gruenerator/contracts';
 import type { ComponentType } from 'react';
 
-import { HAS_CALENDAR, IS_GRUENERATOR } from '@/config/product';
+import { HAS_CALENDAR, IS_GRUENERATOR, servesPath } from '@/config/product';
 
 export interface RawTypeMeta {
   label: string;
@@ -82,7 +82,9 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   board_comment_added: {
     label: 'Neue Kommentare',
-    description: 'Neue Kommentare auf Karten',
+    description: servesPath('/studio')
+      ? 'Neue Kommentare auf Karten und zu deinen Designs'
+      : 'Neue Kommentare auf Karten',
     icon: MessageSquare,
     group: 'board',
   },

@@ -6,6 +6,7 @@ import { heroOnPhoto, type PublishedSiteSnapshot, type SiteBlock } from '@gruene
 import { siteCopy } from '../model/copy.js';
 import { isHomePage, resolveLink, sitePageOf } from '../model/pages.js';
 import { type SiteBlogData } from '../model/blog.js';
+import { type SiteFormatData } from '../model/format.js';
 import { pageLanguage, type SiteLinks, sitePaths } from '../model/paths.js';
 import { SAMPLE_POSTS } from '../model/samples.js';
 import { blockGrounds, joinedToAbove } from '../model/grounds.js';
@@ -17,7 +18,9 @@ import {
   type Placement,
   type SectionContext,
   type SiteEditSlots,
+  SKIP_LINK,
 } from './layout.js';
+import { SiteFormatBody } from './formats/SiteFormatBody.js';
 import { AboutSection } from './sections/AboutSection.js';
 import { ActionsSection } from './sections/ActionsSection.js';
 import { CalloutSection } from './sections/CalloutSection.js';
@@ -35,9 +38,6 @@ import { TextSection } from './sections/TextSection.js';
 import { ThemesSection } from './sections/ThemesSection.js';
 import { SiteFooter } from './SiteFooter.js';
 import { SiteHeader } from './SiteHeader.js';
-
-export const SKIP_LINK =
-  'site:sr-only site:focus:not-sr-only site:focus:fixed site:focus:top-3 site:focus:start-3 site:focus:z-50 site:focus:inline-flex site:focus:min-h-11 site:focus:items-center site:focus:rounded-pill site:focus:bg-ground site:focus:px-5 site:focus:font-[700] site:focus:text-link site:focus-visible:outline-offset-[-6px]';
 
 /** Above the footer of a translated page; the site's admins can switch it off. */
 function TranslationNotice({
@@ -129,6 +129,7 @@ export function SiteBody({
   pageId,
   blog,
   chatPath,
+  formatData,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
@@ -141,7 +142,21 @@ export function SiteBody({
   edit?: SiteEditSlots;
   /** Newest published articles, for the block „Neueste Artikel“. */
   blog?: SiteBlogData;
+  /** What a link page or business card shows besides the snapshot; unused on a website. */
+  formatData?: SiteFormatData;
 }) {
+  const { format } = snapshot.sections;
+  if (format) {
+    return (
+      <SiteFormatBody
+        format={format}
+        snapshot={snapshot}
+        links={links}
+        data={formatData ?? { canonicalUrl: links.home, vcardHref: links.home, articles: null }}
+        mode={mode}
+      />
+    );
+  }
   const page = sitePageOf(snapshot, pageId);
   const home = isHomePage(snapshot, page);
   const blocks = visibleBlocks(snapshot, mode, Boolean(edit), page.id);

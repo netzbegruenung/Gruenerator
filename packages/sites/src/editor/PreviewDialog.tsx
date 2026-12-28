@@ -21,6 +21,8 @@ interface PreviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: ReactNode;
+  /** The published state, to compare; `null` while there is none. */
+  live?: ReactNode;
   returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
@@ -28,9 +30,12 @@ export function PreviewDialog({
   open,
   onOpenChange,
   children,
+  live = null,
   returnFocusRef,
 }: PreviewDialogProps) {
   const [device, setDevice] = useState<PreviewDevice>('desktop');
+  const [state, setState] = useState<'draft' | 'live'>('draft');
+  const showLive = live !== null && state === 'live';
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -64,6 +69,24 @@ export function PreviewDialog({
               </ToggleGroupItem>
             ))}
           </ToggleGroup>
+          {live !== null && (
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              value={state}
+              onValueChange={(value) => {
+                if (value) setState(value as 'draft' | 'live');
+              }}
+              aria-label="Stand"
+            >
+              <ToggleGroupItem value="draft" className="max-canvas-mobile:h-11">
+                Entwurf
+              </ToggleGroupItem>
+              <ToggleGroupItem value="live" className="max-canvas-mobile:h-11">
+                Live
+              </ToggleGroupItem>
+            </ToggleGroup>
+          )}
           <Button variant="secondary" onClick={() => onOpenChange(false)}>
             Schließen
           </Button>
@@ -78,7 +101,7 @@ export function PreviewDialog({
               device === 'phone' && 'w-[375px] max-w-full shadow-lg'
             )}
           >
-            {children}
+            {showLive ? live : children}
           </div>
         </div>
       </DialogContent>

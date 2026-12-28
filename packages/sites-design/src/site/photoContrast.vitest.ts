@@ -104,3 +104,34 @@ describe('Hero mit Spruch, ungünstigster Fall (weißes Foto)', () => {
     });
   });
 });
+
+describe('Visitenkarte „Bild“, ungünstigster Fall (weißes Foto)', () => {
+  const tokens = read('../styles/tokens.css');
+  const css = read('../styles/format-cards.css');
+
+  const all = (pattern: RegExp, source: string) => [...source.matchAll(pattern)].map((m) => m[1]!);
+  const tanne = all(/--site-format-tanne:\s*#([0-9a-f]{6});/gi, tokens).map(hexRgb);
+  const alphas = (name: string) =>
+    all(new RegExp(`--site-format-${name}:\\s*([\\d.]+);`, 'g'), tokens).map(Number);
+
+  it.each(['scrim-text', 'glass'])('%s keeps white text at 4.5:1 in both countries', (name) => {
+    const values = alphas(name);
+    expect(tanne).toHaveLength(2);
+    expect(values).toHaveLength(2);
+    values.forEach((alpha, i) =>
+      expect(contrast(WHITE, overWhite(tanne[i]!, alpha))).toBeGreaterThanOrEqual(4.5)
+    );
+  });
+
+  it('the block beside the photo on a wide screen keeps white text at 4.5:1', () => {
+    const alpha = Number(/background: color-mix\([^)]*\) (\d+)%/.exec(css)?.[1]) / 100;
+    for (const ground of tanne)
+      expect(contrast(WHITE, overWhite(ground, alpha))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('the text of the block starts no higher than that stop of the gradient', () => {
+    const stop = /var\(--site-format-scrim-text\)[^;]*?\)\s+([\d.]+)rem/.exec(css);
+    const start = /\.site-bild-text\s*\{[^}]*?padding:\s*([\d.]+)rem/.exec(css);
+    expect(Number(start?.[1])).toBeGreaterThanOrEqual(Number(stop?.[1]));
+  });
+});

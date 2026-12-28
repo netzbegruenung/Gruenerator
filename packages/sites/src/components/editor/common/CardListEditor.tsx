@@ -31,18 +31,17 @@ export function CardListEditor({
 
   return (
     <div>
-      <ul className="m-0 mb-md flex list-none flex-col gap-md p-0">
+      <ul className="m-0 mb-md flex list-none flex-col gap-xs p-0">
         {ids.map((id, index) => (
           <li
             key={id}
-            className="bg-background-pure border border-grey-200 dark:border-grey-700 rounded-lg p-md"
+            className="rounded-xl border border-grey-200 bg-background-pure ps-md pe-1 dark:border-grey-700"
           >
-            <div className="flex items-center justify-between mb-sm">
-              <span className="text-sm font-semibold text-primary-600 dark:text-primary-400">
+            <div className="flex min-h-[52px] items-center justify-between">
+              <span className="font-semibold text-foreground">
                 {kind} {index + 1}
               </span>
               <ItemControls
-                kind={kind}
                 name={`${kind} ${index + 1}`}
                 canMoveUp={index > 0}
                 canMoveDown={index < ids.length - 1}

@@ -219,6 +219,11 @@ export default defineConfig(({ command }) => ({
       '@gruenerator/chat': path.resolve(__dirname, '../../packages/chat/src'),
       '@gruenerator/voice': path.resolve(__dirname, '../../packages/voice/src'),
       '@gruenerator/sites': path.resolve(__dirname, '../../packages/sites/src'),
+      // Before the package itself, whose alias would look for the fonts under src.
+      '@gruenerator/sites-design/fonts': path.resolve(
+        __dirname,
+        '../../packages/sites-design/assets/fonts'
+      ),
       '@gruenerator/sites-design': path.resolve(__dirname, '../../packages/sites-design/src'),
       // @gruenerator/contracts is imported transitively from within the
       // @gruenerator/shared alias path (e.g. shared/api/contractsClient.ts

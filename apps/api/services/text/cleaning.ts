@@ -41,7 +41,6 @@ export function collapseBlankLines(text: string): string {
  * - Removes null bytes and leading whitespace after newlines
  * - Removes soft hyphens
  * - Dehyphenates words split across line breaks
- * - Joins OCR-split words
  * - Normalizes whitespace
  * - Removes markdown images
  * - Collapses blank lines
@@ -68,26 +67,11 @@ export function cleanTextForEmbedding(text: string, preserveStructure = false): 
   );
   out = out.replace(dehyphenatePattern, '$1$2');
 
-  // Join split words caused by OCR spacing inside a word: "No  vember" -> "November".
-  // Restricted to intra-line whitespace (`[^\S\n]` = whitespace minus `\n`) —
-  // `\s{2,}` also matched a paragraph break like `\n\n` (e.g. between two
-  // block elements, #3573), which re-glued words across block boundaries that
-  // the extractor had deliberately separated ("wir fordern" + "die stadt" ->
-  // "forderndie"). The OCR letter-spacing case this rule targets never spans
-  // a line break, so excluding `\n` from the run doesn't affect it.
-  // Only on lines with a single wide gap: justified text-layer PDFs space
-  // every word of a line ("denn   Klimaschutz   muss   endlich", #3570), and
-  // joining there glued real words. An OCR split is an isolated gap.
-  // A justified line gets single spaces instead — the structured collapse
-  // below only catches runs of 3+.
-  out = out
-    .split('\n')
-    .map((line) =>
-      (line.trim().match(/[^\S\n]{2,}/g) ?? []).length > 1
-        ? line.replace(/(\S)[^\S\n]{2,}(?=\S)/g, '$1 ')
-        : line.replace(/([a-zäöüß])[^\S\n]{2,}([a-zäöüß])/g, '$1$2')
-    )
-    .join('\n');
+  // A wide gap inside a line is a word boundary: collapse it to one space.
+  // It used to be joined as an OCR split ("No  vember"), but in the indexed
+  // corpus that only glued real words ("konsequent  auszubauen", #3570, #6797).
+  // Intra-line only (`[^\S\n]`), so paragraph breaks survive (#3573).
+  out = out.replace(/(\S)[^\S\n]{2,}(?=\S)/g, '$1 ');
 
   if (!preserveStructure) {
     // Collapse multiple spaces to single

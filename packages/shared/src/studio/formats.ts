@@ -1,4 +1,5 @@
 import {
+  LINK_PAGE_NAME,
   sharepicFormatSchema,
   WIDE_FORMATS,
   wideFormatIdSchema,
@@ -211,6 +212,23 @@ export const STUDIO_FORMATS = [
     ratio: [4, 3],
     sitesOnly: true,
     target: { kind: 'path', path: '/sites/erstellen', toolId: 'sites' },
+  },
+  {
+    id: 'linkseite',
+    title: LINK_PAGE_NAME,
+    detail: 'Sites',
+    ratio: [9, 16],
+    sitesOnly: true,
+    target: { kind: 'path', path: '/sites/erstellen/formate?art=links', toolId: 'sites' },
+  },
+  {
+    // `visitenkarte` is the printed one.
+    id: 'visitenkarte-digital',
+    title: 'Grüne Visitenkarte',
+    detail: 'Digital',
+    ratio: [9, 16],
+    sitesOnly: true,
+    target: { kind: 'path', path: '/sites/erstellen/formate?art=karten', toolId: 'sites' },
   },
 ] as const satisfies readonly StudioFormatDef[];
 

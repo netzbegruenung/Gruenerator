@@ -1,6 +1,7 @@
 import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { axe } from 'vitest-axe';
 
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
@@ -11,9 +12,21 @@ vi.mock('../../../SitesContext', () => ({
 
 import { VariantPicker } from './VariantPicker';
 
+const picker = (
+  <>
+    <h3 id="farben">Farben</h3>
+    <VariantPicker labelledBy="farben" />
+  </>
+);
+
 describe('VariantPicker', () => {
+  afterEach(() => {
+    auth.locale = 'de-DE';
+  });
+
   it('choosing Hell writes variant', async () => {
-    const { user, ydoc } = renderWithDraft(<VariantPicker />, { variant: 'dunkel' });
+    const { user, ydoc } = renderWithDraft(picker, { variant: 'dunkel' });
+    expect(screen.getByRole('radiogroup', { name: 'Farben' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Dunkel' })).toBeChecked();
     await user.click(screen.getByRole('radio', { name: 'Hell' }));
     expect(decodeSiteDraft(ydoc).variant).toBe('hell');
@@ -21,28 +34,31 @@ describe('VariantPicker', () => {
   });
 
   it('keeps the choice when the selected item is pressed again', async () => {
-    const { user, ydoc } = renderWithDraft(<VariantPicker />, { variant: 'leuchtend' });
+    const { user, ydoc } = renderWithDraft(picker, { variant: 'leuchtend' });
     await user.click(screen.getByRole('radio', { name: 'Leuchtend' }));
     expect(decodeSiteDraft(ydoc).variant).toBe('leuchtend');
   });
 
-  it('paints the page in miniature from the sites-design palette of the locale', () => {
-    const de = renderWithDraft(<VariantPicker />);
-    // Bands top to bottom: white header, then the hero, which carries the variant.
-    const bands = (name: string) =>
-      [
-        ...screen
-          .getByRole('radio', { name })
-          .closest('label')!
-          .querySelectorAll<HTMLElement>('[aria-hidden="true"] .h-1\\.5'),
-      ].map((band) => band.style.backgroundColor);
-    expect(bands('Dunkel').slice(0, 2)).toEqual(['rgb(255, 255, 255)', 'rgb(0, 85, 56)']);
-    expect(bands('Leuchtend')[1]).toBe('rgb(0, 204, 79)');
-    expect(bands('Hell')[1]).toBe('rgb(245, 241, 233)');
+  it('paints each field from the palette of the country', () => {
+    const ground = (name: string) =>
+      screen
+        .getByRole('radio', { name })
+        .closest('label')!
+        .querySelector<HTMLElement>('[data-swatch]')!.style.backgroundColor;
+    const de = renderWithDraft(picker);
+    expect(['Dunkel', 'Hell', 'Leuchtend'].map(ground)).toEqual([
+      'rgb(0, 85, 56)',
+      'rgb(245, 241, 233)',
+      'rgb(0, 204, 79)',
+    ]);
     de.unmount();
     auth.locale = 'de-AT';
-    renderWithDraft(<VariantPicker />);
-    expect(bands('Dunkel')[1]).toBe('rgb(37, 118, 57)');
-    auth.locale = 'de-DE';
+    renderWithDraft(picker);
+    expect(ground('Dunkel')).toBe('rgb(37, 118, 57)');
+  });
+
+  it('has no axe violations', async () => {
+    const { container } = renderWithDraft(picker);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

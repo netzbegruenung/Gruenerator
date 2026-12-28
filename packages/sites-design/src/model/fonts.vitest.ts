@@ -60,4 +60,22 @@ describe('site fonts', () => {
     for (const file of SITE_BUNDLED_FONT_FILES)
       expect(existsSync(new URL(`../../assets/fonts/${file}`, import.meta.url))).toBe(true);
   });
+  it('adds Raleway only when asked: one bold face for the headings of a form', () => {
+    const url = (f: string) => `/f/${f}`;
+    const plain = siteFontFaceCss('de-DE', url);
+    expect(plain).not.toContain('Raleway');
+    const css = siteFontFaceCss('de-DE', url, null, true);
+    expect(css.startsWith(plain)).toBe(true);
+    expect(css.slice(plain.length).match(/@font-face/g)).toHaveLength(1);
+    expect(css.slice(plain.length)).toMatch(
+      /font-family:"GrSite Heading".*Raleway-Bold\.woff2.*font-weight:700/
+    );
+    expect(siteFontFiles('de-DE')).not.toContain('Raleway-Bold.woff2');
+    expect(siteFontFiles('de-DE', null, true)).toContain('Raleway-Bold.woff2');
+  });
+  it('a form with Raleway headings preloads it instead of the display face', () =>
+    expect(siteFontPreloads('de-DE', null, true)).toEqual([
+      'Raleway-Bold.woff2',
+      'PTSans-Regular.woff2',
+    ]));
 });

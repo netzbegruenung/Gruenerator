@@ -15,6 +15,11 @@ const root = vi.hoisted(() => {
   return dir;
 });
 
+const transcribeBuffer = vi.hoisted(() => vi.fn());
+vi.mock('../voice/transcriptionRouterService.js', () => ({ transcribeBuffer }));
+const getUserLocale = vi.hoisted(() => vi.fn<(userId: string) => Promise<string | null>>());
+vi.mock('../localization/localeCache.js', () => ({ getUserLocale, LOCALE_UNSET: 'unset' }));
+
 const audio = await import('./meetingAudio.js');
 
 const hasFfmpeg = (() => {
@@ -84,6 +89,24 @@ describe.skipIf(!hasFfmpeg)('meeting audio', () => {
     fs.writeFileSync(file, clip ?? '');
     expect(lengthOf(file)).toBeCloseTo(5, 0);
     fs.rmSync(file);
+  });
+
+  it.each([
+    ['de-AT', 'de-AT'],
+    ['de-DE', 'de-DE'],
+    ['unset', 'de-DE'],
+    [null, 'de-DE'],
+  ])('transcribes with the vocabulary of the owner: %s', async (stored, locale) => {
+    getUserLocale.mockResolvedValue(stored);
+    const id = randomUUID();
+    upload(id, 1, ['-f', 'mp3']);
+    await audio.keepAudio(id, id);
+    await audio.transcribeAudio(id, 'u1');
+    expect(getUserLocale).toHaveBeenLastCalledWith('u1');
+    const options = transcribeBuffer.mock.lastCall?.[2] as Record<string, unknown>;
+    expect(options).toMatchObject({ locale, diarize: true });
+    // As `contextBias` it would leave Voxtral without a fallback.
+    expect(options).not.toHaveProperty('contextBias');
   });
 
   it('says so when the upload is gone, and has no clip without a file', async () => {

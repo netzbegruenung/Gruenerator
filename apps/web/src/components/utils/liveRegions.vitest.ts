@@ -28,6 +28,8 @@ const LIVE_REGION = /role="(alert|status)"|aria-live=|role=\{[^}]*'(alert|status
 
 const STATE = 'loading, load error, empty or limit state that stays while true';
 const PRIMITIVE = 'ui primitive for persistent states';
+const PUBLIC_PAGE =
+  'server-rendered page without React, so without the announcer; there from the start, filled by siteShare.ts';
 
 /** file → [hits, why the region is persistent]. */
 const PERSISTENT: Record<string, [number, string]> = {
@@ -118,6 +120,8 @@ const PERSISTENT: Record<string, [number, string]> = {
   'packages/sites/src/blog/ArticleEditorPage.tsx': [2, STATE],
   'packages/sites/src/components/common/LoadErrorState.tsx': [1, STATE],
   'packages/sites/src/components/editor/common/AddItemButton.tsx': [1, STATE],
+  'packages/sites-design/src/site/formats/CardParts.tsx': [1, PUBLIC_PAGE],
+  'packages/sites-design/src/site/formats/LinksParts.tsx': [1, PUBLIC_PAGE],
   'packages/sites/src/components/editor/settings/ChatbotSettings.tsx': [2, STATE],
   'packages/sites/src/create/CreateFlow.tsx': [1, STATE],
   'packages/sites/src/editor/EditorSkeleton.tsx': [1, STATE],

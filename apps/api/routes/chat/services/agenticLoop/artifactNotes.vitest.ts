@@ -683,6 +683,24 @@ describe('siteScopeNote (KI-Seitenleiste)', () => {
     expect(note).toContain('<\\/website>');
   });
 
+  it('nennt Form und Design einer Linkseite bzw. Visitenkarte', () => {
+    const outline = (format: object) => JSON.stringify({ page: { format } });
+    const links = siteScopeNote(
+      makeState({
+        siteScope: { ...scope, outline: outline({ kind: 'links', design: 'plakat' }) },
+      })
+    );
+    expect(links).toContain('an der Linkseite „Anna für Musterstadt“');
+    expect(links).toContain('Design „plakat“');
+    const card = siteScopeNote(
+      makeState({
+        siteScope: { ...scope, outline: outline({ kind: 'card', design: 'bild' }) },
+      })
+    );
+    expect(card).toContain('an der Visitenkarte');
+    expect(card).toContain('Design „bild“');
+  });
+
   it('verweist auf sites_lesen, wenn die Gliederung fehlt', () => {
     const note = siteScopeNote(
       makeState({ siteScope: { ...scope, role: 'admin', selection: null, outline: null } })

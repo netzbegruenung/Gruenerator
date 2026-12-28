@@ -8,14 +8,19 @@ vi.mock('../preview/SitePreviewFrame', () => ({
     title,
     pageId,
     onPageLink,
+    onFrameDocument,
   }: {
     snapshot: { site_title: string };
     title: string;
     pageId?: string | null;
     onPageLink?: (pageId: string) => void;
+    onFrameDocument?: (doc: Document | null) => void;
   }) => (
     <div data-testid="frame" data-title={title} data-page={pageId ?? ''}>
       {snapshot.site_title}
+      <span data-field="contact_phone" ref={(el) => onFrameDocument?.(el?.ownerDocument ?? null)}>
+        030
+      </span>
       <button type="button" onClick={() => onPageLink?.('pg2')}>
         Link zur Unterseite
       </button>
@@ -40,7 +45,7 @@ import { type SiteData } from '../hooks/useSite';
 import { useEditorStore } from '../stores/editorStore';
 import { renderWithDraft } from '../test/renderWithDraft';
 
-import { PreviewPane } from './SiteEditor';
+import { LivePreview, PreviewPane } from './SiteEditor';
 
 const LEGAL = {
   name: 'Anna',
@@ -69,34 +74,8 @@ function published(): SiteData {
 }
 
 describe('PreviewPane', () => {
-  it('edits the draft by default', () => {
-    renderWithDraft(
-      <PreviewPane site={published()} view="draft" onViewChange={() => {}} device="desktop" />
-    );
-    expect(screen.getByTestId('frame')).toHaveTextContent('Mustermensch');
-    expect(screen.queryByText('Du siehst den Live-Stand.')).toBeNull();
-  });
-
-  it('shows the published snapshot unedited, with a way back to the draft', async () => {
-    const onViewChange = vi.fn();
-    const { user } = renderWithDraft(
-      <PreviewPane site={published()} view="live" onViewChange={onViewChange} device="desktop" />
-    );
-    expect(screen.getByTestId('frame')).toHaveTextContent('Alter Stand');
-    expect(screen.getByTestId('frame')).toHaveAttribute('data-title', 'Live-Stand der Website');
-    await user.click(screen.getByRole('button', { name: 'Zurück zum Entwurf' }));
-    expect(onViewChange).toHaveBeenCalledWith('draft');
-  });
-
-  it('falls back to the draft when there is no published snapshot', () => {
-    renderWithDraft(
-      <PreviewPane
-        site={{ ...published(), published_snapshot: null }}
-        view="live"
-        onViewChange={() => {}}
-        device="desktop"
-      />
-    );
+  it('edits the draft', () => {
+    renderWithDraft(<PreviewPane site={published()} device="desktop" />);
     expect(screen.getByTestId('frame')).toHaveTextContent('Mustermensch');
   });
 
@@ -108,10 +87,7 @@ describe('PreviewPane', () => {
         { id: 'pg2', slug: 'ueber-mich', title: 'Über mich', blocks: [] },
       ],
     };
-    const { user } = renderWithDraft(
-      <PreviewPane site={published()} view="draft" onViewChange={() => {}} device="desktop" />,
-      draft
-    );
+    const { user } = renderWithDraft(<PreviewPane site={published()} device="desktop" />, draft);
     expect(screen.getByTestId('frame')).toHaveAttribute('data-page', BASE_DRAFT.pages[0]!.id);
     await user.click(screen.getByRole('button', { name: 'Link zur Unterseite' }));
     expect(useEditorStore.getState().pageId).toBe('pg2');
@@ -119,10 +95,33 @@ describe('PreviewPane', () => {
     useEditorStore.setState({ pageId: null });
   });
 
+  it('opens the settings for a field of a form, which the page cannot edit itself', async () => {
+    useEditorStore.setState({ focusedField: null, sidebarTab: null });
+    const { user } = renderWithDraft(<PreviewPane site={published()} device="desktop" />, {
+      format: { kind: 'card', design: 'karte' },
+    });
+    await user.click(screen.getByText('030'));
+    expect(useEditorStore.getState()).toMatchObject({
+      sidebarTab: 'einstellungen',
+      focusedField: { panel: 'settings', path: 'contact_phone' },
+    });
+  });
+
   it('narrows the canvas to the chosen device', () => {
-    const { container } = renderWithDraft(
-      <PreviewPane site={published()} view="draft" onViewChange={() => {}} device="phone" />
-    );
+    const { container } = renderWithDraft(<PreviewPane site={published()} device="phone" />);
     expect(container.querySelector('[data-device="phone"]')).toHaveStyle({ width: '375px' });
+  });
+});
+
+describe('LivePreview', () => {
+  it('shows the published snapshot, and home while the draft page is not live yet', () => {
+    useEditorStore.setState({ pageId: 'pg2' });
+    renderWithDraft(<LivePreview site={published()} published={liveSnapshot()} />, {
+      pages: [...BASE_DRAFT.pages, { id: 'pg2', slug: 'neu', title: 'Neu', blocks: [] }],
+    });
+    expect(screen.getByTestId('frame')).toHaveTextContent('Alter Stand');
+    expect(screen.getByTestId('frame')).toHaveAttribute('data-title', 'Live-Stand der Website');
+    expect(screen.getByTestId('frame')).toHaveAttribute('data-page', '');
+    useEditorStore.setState({ pageId: null });
   });
 });

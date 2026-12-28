@@ -16,6 +16,7 @@ import {
   SYNTH_DEGENERATE_RETRY_SUFFIX,
   TurnSuspendedError,
   silentToolArgumentAllowanceMs,
+  withTurnContext,
   type LoopDeps,
   type LoopEngineParams,
 } from './loopEngine.js';
@@ -1380,7 +1381,7 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     prepareStep?: (a: { stepNumber: number }) => { system?: unknown };
   };
 
-  function run(turnContext: string | null) {
+  function run(turnContext: string | null, calendarSheet: string | null = null) {
     const seen: SysOpts[] = [];
     const deps: LoopDeps = {
       streamText: ((o: SysOpts) => {
@@ -1393,6 +1394,7 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
       baseParams({
         maxSteps: 3,
         ...(turnContext ? { turnContext } : {}),
+        calendarSheet,
       }),
       deps
     ).then(() => seen);
@@ -1433,6 +1435,20 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
       { role: 'system', content: `TOOLSYS${LOOP_SUFFIX}` },
       { role: 'system', content: `${RECALL}\n\nVERFÜGBARE REZEPTE` },
     ]);
+  });
+
+  it('gibt dem Kalenderblatt eine eigene Nachricht, auch auf dem Schlussschritt', async () => {
+    const [call] = await run(RECALL, 'BLATT');
+    const front = [
+      { role: 'system', content: `TOOLSYS${LOOP_SUFFIX}` },
+      { role: 'system', content: RECALL },
+      { role: 'system', content: 'BLATT' },
+    ];
+    expect(call.system).toEqual(front);
+    const last = call.prepareStep!({ stepNumber: 2 }).system as unknown[];
+    expect(last.slice(0, 3)).toEqual(front);
+    expect(last).toHaveLength(4);
+    expect(withTurnContext('SYS', null, 'BLATT')).toHaveLength(2);
   });
 
   it('ohne turnContext bleibt der Aufruf-Prompt ein String, der Schlussschritt trägt Prompt + Zusatz', async () => {
