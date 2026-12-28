@@ -37,7 +37,7 @@
 
 ## Was der Code dazu sagt
 
-1. **Der eigene Chat-Creator ist schon Geschichte.** #6646 (16.12.) baute ihn, `f0e49a2d21` (17.12.) ersetzte ihn im Web durch das Eingabefeld, `23bd8be36b` in der App. Übrig sind `siteCreate`, `site_skizze`, `siteCreateNote` und `/sites/erstellen/vorschau`. Dieser Plan belebt ihn nicht wieder, sondern nutzt den normalen Chat und räumt die Reste ab (Paket E). *Meine frühere Aussage, in der App führe heute ein Chat durch die Erstellung, war falsch.*
+1. **Der eigene Chat-Creator ist schon Geschichte.** #6646 (16.12.) baute ihn, `f0e49a2d21` (17.12.) ersetzte ihn im Web durch das Eingabefeld, `23bd8be36b` in der App. Übrig sind `siteCreate`, `site_skizze`, `siteCreateNote` und `/sites/erstellen/vorschau` (Liste in E2). Dieser Plan belebt ihn nicht wieder, sondern nutzt den normalen Chat und räumt die Reste ab (Paket E). *Meine frühere Aussage, in der App führe heute ein Chat durch die Erstellung, war falsch.*
 2. **Falle beim Fortsetzen:** Nach einer Rückfrage läuft der Zug über `/resume`. Dort wird nicht gesetzt, welche Karten der Client kennt, also gelten alle als bekannt (`sseHelpers.ts`, `rendersConfirmAction` bei `null`). Genau unser Ablauf „Frage, dann Karte“ liefe in einer alten App ins Leere, während das Modell eine Karte ankündigt.
 3. **Karten leben fünf Minuten** (`TTL_SECONDS` in `pendingActionStore.ts`). Für eine Designwahl ist das zu kurz.
 4. **„Alle bestätigen“** würde ein Design wählen, das niemand gewählt hat.
@@ -267,9 +267,28 @@ Erst messen, dann löschen.
 
 - [ ] **Vergleich:** zehn erfundene Aufträge (6 DE, 2 AT, 2 Projekte) einmal über das Eingabefeld, einmal über den Chat. Bewertet werden: richtige Angaben, nichts erfunden, Themen getroffen, Zeit bis zum Entwurf, Zahl der Rückfragen. Ergebnis mit Links an Moritz.
 - [ ] **Tor:** Abbau nur, wenn der Chat mindestens gleich gut ist und Moritz zustimmt.
-- [ ] Danach `/sites/erstellen` im Web auf `/chat?rezept=website` umleiten (alte Links gelten weiter, `state` geht mit).
-- [ ] **App-WebView prüfen:** Ausgelieferte Apps öffnen `/sites/erstellen` für immer. Läuft der Chat dort samt Karte und Editor, fällt `CreateFlow` mit `BuildPlan`, `PixelGame`, `revealDraft` und Tests ganz weg. Läuft er dort nicht, bleibt `CreateFlow` nur für `isEmbedded()`, mit Issue für den Rest.
-- [ ] Reste des alten Creators entfernen: `siteCreateNote`, `makeSiteSketchTool`, `SiteSketchToolUI`, Sketch-Events, `CreatePreviewPage`. **Vorher** klären, ob eine ausgelieferte App den nativen Creator enthält; sein Code (`891b84b68c`) war am 16.12. in `master`. Wenn ja, bleiben `siteCreate` und `/vorschau` samt Werkzeug stehen, mit Ablaufdatum im Kommentar. Das Contract-Feld `siteCreate` bleibt in jedem Fall lesbar (F0).
+**Aufräumliste** (am Code geprüft am 28.12.2026, Zeilen inklusive Kommentare)
+
+*Stufe 1: ohne Bedingung, tot oder Rest des alten Creators*
+- [ ] `SITE_CHOICE_EVENT`, `SiteChoiceEventDetail`, `SITE_CREATE_OPENING` (contracts `siteDesign.ts`): kein Nutzer mehr im Repo.
+- [ ] `siteCreate`: `siteCreateNote`, die Zweige in `catalogAssembly.ts`, `toolCatalog.ts` (zweimal), `routingStage.ts`, `streamContext.ts`, `types.ts` und in `packages/chat` (`chatConfigStore`, `buildRequestBody`, `index.ts`). `sitesToolsAllowed` prüft dann nur noch die Plattform. Das Contract-Feld bleibt lesbar (F0).
+- [ ] `site_skizze`: Werkzeug, `toolScope`, `SiteSketchToolUI`, `SITE_SKETCH_EVENT`. In `toolRegistry.ts` bleibt der Eintrag, der es ausblendet, weil alte Chats den Aufruf gespeichert haben; ebenso die Zeile in `ToolCallPart.tsx` der App.
+- [ ] `CreatePreviewPage`, Route `/sites/erstellen/vorschau`, `SITE_PREVIEW_READY`/`_SKETCH`/`_CREATED` samt Parser in `webviewBridge*`. Die Route leitet auf `/sites/erstellen` um.
+- **Betroffen ist nur App 1.7.6** (17.12.2026, 1.7.7 vom 18.12. hat den nativen Creator nicht mehr), und dort sah Sites nur, wer Instanz-Admin ist. Wer sie noch nutzt, aktualisiert.
+
+*Stufe 2: erst nach dem Tor oben, der Weg über das Eingabefeld*
+- [ ] `/sites/erstellen` leitet im Web auf `/chat?rezept=website` um (`state` geht mit).
+- [ ] **App-WebView prüfen:** Ausgelieferte Apps öffnen `/sites/erstellen` für immer. Erst wenn der Chat dort samt Karte und Editor läuft, fällt der Weg ganz weg. **Bleibt er nur für die App stehen, ist die Wartbarkeit nicht gewonnen**, dann gibt es weiter zwei Wege.
+- [ ] Oberfläche: `CreateFlow`, `BuildPlan`, `LiveSitePreview`, `PixelGame`, `pixelGames`, `revealDraft`, `CreatePhone`, `DraftPage`, `DeviceFrame`, `CreateSitePage`, `create-chat.css`.
+- [ ] Client-Generierung: `useSiteGeneration`, `siteGenerationStream`, `liveDraft`, der Teil `GeneratedSiteData` in `useSite.ts`. `transform.vitest.ts` und der Golden-Test prüfen Code aus contracts, den der Server weiter nutzt: Sie ziehen um, sie fallen nicht weg.
+- [ ] `POST /api/sites/generate` mit `flyer/`: Installierte Mac-Apps tragen ihr eigenes Web-Bundle und rufen die Route weiter auf. Sie bleibt als veraltet markiert stehen, bis alle Desktop-Versionen das neue Bundle haben, und fällt in einem eigenen PR. Der Vergleich muss auch PDF-Flyer enthalten, denn dort liest heute ein eigener Weg.
+- Umfang: rund 2.950 Zeilen Code und CSS und 750 Zeilen Tests, dazu später die Route mit Flyer-Auswertung.
+
+*Bleibt*
+- `pickHandle` und `/sites/erstellen/formate`: Die App öffnet die Übersicht, solange ihr Chat keine Sites-Werkzeuge hat.
+- `runSiteGeneration`, `createGeneratedSite`, `newFormatSite`: der eine Weg, den Chat und MCP nutzen.
+
+**Regel, damit nichts doppelt entsteht:** Übersicht, Chat-Karte und MCP-Widget zeichnen Designs mit einer Komponente. Beim Zusammenführen prüfen, dass `Preview` in `FormatOverviewPage` und `FormProposalPreview` nicht nebeneinander dasselbe tun, und Designnamen nur aus einer Quelle kommen.
 - [ ] Commits je Schritt, `refactor(sites): …`
 
 ### Task E3: Prüfung im Dev-Bypass und Korrekturrunden
