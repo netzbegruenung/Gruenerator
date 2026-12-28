@@ -33,6 +33,7 @@ describe('site assets', () => {
     writeFileSync(join(dir, 'site.css'), 'a{}');
     writeFileSync(join(dir, 'consent.js'), 'x');
     writeFileSync(join(dir, 'chat.js'), 'c');
+    writeFileSync(join(dir, 'share.js'), 's');
     mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
     writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
     writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
@@ -49,6 +50,7 @@ describe('site assets', () => {
       css: join(dir, 'site.css'),
       consent: join(dir, 'consent.js'),
       chat: join(dir, 'chat.js'),
+      share: join(dir, 'share.js'),
       botAppDir: join(dir, 'bot'),
       bundledFontsDir: join(dir, 'fonts'),
     };
@@ -71,6 +73,11 @@ describe('site assets', () => {
     expect(assets.stylesheet.version).toBe(sha256hex('a{}').slice(0, 12));
     expect(assets.stylesheet.href).toBe(`/_site/site.${assets.stylesheet.version}.css`);
     expect(assets.consent.href).toMatch(/^\/_site\/consent\.[0-9a-f]{12}\.js$/);
+  });
+
+  it('versions the share script like the others', () => {
+    expect(assets.share.href).toBe(`/_site/share.${sha256hex('s').slice(0, 12)}.js`);
+    expect(assets.share.contentType).toBe('text/javascript; charset=utf-8');
   });
 
   it('missing dist files fail at creation', () =>
