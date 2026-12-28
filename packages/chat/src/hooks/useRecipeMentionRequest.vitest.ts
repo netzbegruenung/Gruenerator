@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { textformToMentionable } from '../lib/mentionables';
+import { filterMentionables, textformToMentionable } from '../lib/mentionables';
 
 import { resolveRecipeLink } from './useRecipeMentionRequest';
 
@@ -21,6 +21,18 @@ describe('resolveRecipeLink', () => {
     expect(m?.category).toBe('skill');
     expect(m?.mention).toBe('presse');
   });
+
+  it.each(['website', 'linktree', 'visitenkarte-digital', 'beschlusslage'])(
+    'resolves %s, which belongs to the default agent and is in no list',
+    (mention) => {
+      expect(resolveRecipeLink({ mention, recipeId: null }, null)).toMatchObject({
+        type: 'agent',
+        category: 'skill',
+        mention,
+      });
+      expect(filterMentionables(mention).agents.map((a) => a.mention)).not.toContain(mention);
+    }
+  );
 
   it('resolves a tool mention', () => {
     const m = resolveRecipeLink({ mention: 'abgeordnetenhaus', recipeId: null }, null);

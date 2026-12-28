@@ -46,6 +46,14 @@ export const listedAgentsList: ResolvedSkill[] = agentsList.filter(
   (skill) => !isSkillAbsorbedByMention(skill.mention)
 );
 
+/**
+ * The default agent is in no inventory, so its recipes are in no list. A link (`/chat?rezept=…`)
+ * and a typed mention still name them: for resolution only.
+ */
+export const defaultAgentRecipes: ResolvedSkill[] = SKILLS.filter(
+  (skill) => isUserFacingSkill(skill) && skill.identifier === DEFAULT_SYSTEM_AGENT_ID
+).map((skill) => ({ ...skill, icon: resolveSkillIcon(skill.iconKey) }));
+
 export function getDefaultAgent(): string {
   return DEFAULT_SYSTEM_AGENT_ID;
 }
