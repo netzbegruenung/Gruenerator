@@ -1,1 +1,189 @@
 /* Business cards (site/formats/Card*.tsx): only what utility classes cannot say. */
+
+/* The name: each design sets `--site-name`, a long word steps it down. */
+.site-card-name {
+  font-size: calc(var(--site-name) * var(--site-name-step, 1));
+}
+
+.site-card-name[data-name-size='m'] {
+  --site-name-step: 0.74;
+}
+
+.site-card-name[data-name-size='s'] {
+  --site-name-step: 0.52;
+}
+
+/* Turning over: the two sides and the two links between them swap. */
+.site-card-back,
+.site-flip-close,
+main:has(#qr:target) .site-card-front,
+main:has(#qr:target) .site-flip-open {
+  display: none;
+}
+
+.site-flip-open {
+  display: flex;
+}
+
+main:has(#qr:target) .site-card-back,
+main:has(#qr:target) .site-flip-close {
+  display: flex;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-card-side:target {
+    animation: site-card-turn 0.4s ease-out;
+  }
+}
+
+@keyframes site-card-turn {
+  from {
+    transform: perspective(87.5rem) rotateY(75deg);
+  }
+}
+
+/* The drawings. */
+.site-motif-sun {
+  fill: var(--site-format-sand);
+}
+
+.site-motif-far {
+  fill: var(--site-format-klee);
+}
+
+.site-motif-near {
+  fill: var(--site-format-klee-hell);
+}
+
+.site-motif-turbines {
+  stroke: var(--site-format-sand);
+  stroke-linecap: round;
+}
+
+.site-motif-hoch {
+  display: block;
+  flex: 1 1 11.875rem;
+  width: 100%;
+  min-height: 11.875rem;
+  height: 11.875rem;
+  margin-block-end: -1px;
+  overflow: visible;
+}
+
+.site-motif-quer {
+  display: none;
+}
+
+/* „Karte“: the card is the whole phone, its name on the green. */
+[data-format='card-karte'] {
+  overflow-x: clip;
+}
+
+.site-karte .site-card-front {
+  overflow: clip;
+  --site-name: 4.75rem;
+}
+
+.site-karte:has(#qr:target) {
+  background-color: var(--site-format-weiss);
+}
+
+/* A landscape card of 85 × 55 on a table, with everything on it. */
+@media (min-width: 62.5rem) {
+  [data-format='card-karte'] main {
+    align-items: center;
+    justify-content: center;
+    padding: 2.25rem 2.5rem;
+  }
+
+  /* The card grows past its ratio rather than cut text off (large zoom, low window). */
+  .site-karte,
+  .site-karte:has(#qr:target) {
+    position: relative;
+    flex: none;
+    container-type: inline-size;
+    width: min(75rem, 100%, calc((100dvh - 4.5rem) * 85 / 55));
+    aspect-ratio: 85 / 55;
+    background-color: transparent;
+  }
+
+  .site-karte .site-card-side {
+    border-radius: 1.75rem;
+    box-shadow:
+      0 2px 4px color-mix(in srgb, var(--site-format-tanne) 12%, transparent),
+      0 1.5rem 3rem color-mix(in srgb, var(--site-format-tanne) 20%, transparent);
+  }
+
+  .site-karte .site-card-front {
+    justify-content: space-between;
+    --site-name: min(6.25rem, 9cqw);
+  }
+
+  .site-karte[data-mit] .site-card-front {
+    --site-name: min(5.25rem, 6.8cqw);
+  }
+
+  .site-karte .site-card-head {
+    padding: 2.75rem 3rem 0;
+  }
+
+  .site-karte .site-motif-hoch {
+    display: none;
+  }
+
+  .site-karte .site-motif-quer {
+    display: block;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .site-karte[data-mit] .site-motif-quer {
+    transform: translateY(8%);
+  }
+
+  .site-karte[data-mit] .site-motif-small {
+    display: none;
+  }
+
+  /* Keeps clear of the buttons on the other corner. */
+  .site-karte .site-card-contacts {
+    max-width: max(14rem, calc(100% - 25rem));
+    padding: 0 0 1.875rem 3rem;
+    background-color: transparent;
+  }
+
+  .site-karte .site-card-back {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 3.5rem;
+    padding: 3.5rem;
+  }
+
+  .site-karte .site-card-qr {
+    width: 44%;
+    max-width: none;
+  }
+
+  .site-karte .site-card-bottom {
+    position: absolute;
+    right: 3rem;
+    bottom: 1.125rem;
+    padding: 0;
+  }
+
+  .site-karte .site-card-actions {
+    grid-template-columns: auto auto;
+    justify-content: end;
+  }
+
+  .site-karte .site-card-actions a:first-child {
+    padding-inline: 1.75rem;
+  }
+
+  .site-karte .site-card-legal ul {
+    justify-content: flex-end;
+    padding-inline: 0;
+  }
+}
