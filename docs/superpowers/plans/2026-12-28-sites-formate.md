@@ -47,6 +47,29 @@ MCP umhüllt die Chat-Werkzeuge (`routes/mcp-server/siteTools.ts` → `routes/ch
 
 **Warum ein eigenes Werkzeug zum Anlegen:** `site_anlegen` verlangt eine Beschreibung und erfindet daraus Texte. Eine Visitenkarte braucht das Gegenteil: genau die Angaben der Person und nichts Erfundenes. Der Name nennt bewusst keinen Linktree, weil MCP-Namen F0 sind und der Produktname noch offen ist.
 
+## Parallel arbeiten: Fundament, dann fünf Nebenchats
+
+| Paket | Wo | Aufgaben | Eigene Dateien |
+|---|---|---|---|
+| **0 Fundament** | dieser Chat | 1, 2, 3 | `packages/contracts`, Hocuspocus, Gerüst in `sites-design` |
+| **A Visitenkarten** | Nebenchat | 4, 7 | `site/formats/Card*`, `QrCode`, `drawings`, `styles/format-cards.css`, `keepLinksInFrame` |
+| **B Linktrees** | Nebenchat | 8, 10, aus 9 das Rendern | `site/formats/Links*`, `model/format.ts`, `model/blog.ts`, `styles/format-links.css` |
+| **C Server** | Nebenchat | 5, aus 9 Laden und Veröffentlichen | `routes/sites/public`, `vcard.ts`, `formatArticles.ts`, `siteService.ts`, `client/siteShare.ts`, `model/paths.ts` |
+| **D Editor** | Nebenchat | 6, aus 9 die Auswahl der Quelle | `packages/sites/src/{editor,components,stores}` |
+| **E Chat und MCP** | Nebenchat | 14, 15 | `routes/chat`, `routes/mcp-server`, `packages/chat`, `siteDraftOps.ts`, `createFormatSite.ts` |
+| **F Zusammenführen** | dieser Chat | 11, 12, 13, 16 | Österreich, Übersicht, Einstiege, Doku, Abnahme |
+
+**Damit sich die Chats nicht in die Quere kommen, legt das Fundament schon an:** die sechs Design-Dateien mit einem schlichten Platzhalter (Name und Fußzeile), alle Flächen in `tokens.css`, die zwei leeren Stylesheets, die Fälle aller Designs in `a11y.vitest.ts` und `renderFixtures.tsx`, `qrcode.react` samt Lockfile, den Export `./share.js` mit leerem `siteShare.ts`, die Typen `SiteFormatData`/`SiteFormatArticles`, `sitePaths(...).vcard`, `LINK_PAGE_NAME` in `@gruenerator/contracts` und den neuen Parameter `userId` von `checkSitePublish`.
+
+**Regeln für jeden Nebenchat**
+- Eigener Worktree und Branch, abgezweigt vom fertigen Fundament, Commits auf Englisch. Kein eigener PR: Der Chat meldet seinen Branch, sobald seine Tests grün sind.
+- Nur die eigenen Dateien. Fehlt etwas in fremden, meldet der Chat es hierher, statt es zu ändern.
+- Nur Tests des eigenen Pakets, kein Voll-Typecheck, kein `pnpm run ci`: Fünf Chats teilen sich 16 GB.
+- Kein eigener Dev-Server auf Port 3000/3001. Den gemeinsamen Durchlauf macht Paket F.
+- Doku schreibt nur Paket F.
+
+**Zusammen:** Dieser Chat merged die Branches in `feat/sites-formats` (kein Rebase, kein Squash) und öffnet daraus **einen** PR gegen `master`. A und B teilen nur das Fundament, C liefert A das Skript hinter `[data-site-share]` und B die Artikel. Nach A bis D zieht Paket F alles zusammen und macht die Browser-Prüfungen aus den Tasks 5, 6, 9 und 15 nach. Der PR geht erst nach deiner Freigabe von Österreich in `master`, vorher sieht niemand etwas.
+
 ## Global Constraints
 
 - Fehlt `sections.format`, rendert die Seite Zeichen für Zeichen wie vorher.
@@ -85,7 +108,7 @@ MCP umhüllt die Chat-Werkzeuge (`routes/mcp-server/siteTools.ts` → `routes/ch
 
 ---
 
-## PR 1 · Das Feld (nichts sichtbar)
+## Paket 0 · Fundament (nichts sichtbar)
 
 ### Task 1: `sections.format` durch alle Stationen
 
@@ -160,13 +183,11 @@ expect(built.ok && built.snapshot.sections.format).toEqual(format);
 
 ---
 
-## PR 2 · Visitenkarte „Karte“, von Anfang bis Ende
-
-### Task 3: Gerüst, Farben, Schrift
+### Task 3: Gerüst, Farben, Schrift (Paket 0)
 
 **Files:**
 - Create: `packages/sites-design/src/site/formats/{SiteFormatBody,FormatPage}.tsx`, `src/model/format.ts`, `assets/fonts/Raleway-Bold.woff2` (Kopie aus `apps/web/src/assets/fonts/`) samt `Raleway-OFL.txt`
-- Modify: `src/site/SiteBody.tsx`, `src/model/fonts.ts`, `src/model/root.ts`, `src/styles/tokens.css`, `src/document/SiteDocument.tsx`, `src/server.ts`, `scripts/renderFixtures.tsx`, `src/testing/fixtures.ts`, `apps/api/routes/sites/public/siteAssets.ts`, `packages/sites/src/preview/SitePreviewFrame.tsx`
+- Modify: `src/site/SiteBody.tsx`, `src/model/fonts.ts`, `src/model/root.ts`, `src/styles/tokens.css`, `src/document/{SiteDocument.tsx,a11y.vitest.ts}`, `src/server.ts`, `scripts/renderFixtures.tsx`, `src/testing/fixtures.ts`, `package.json` und alles Weitere aus „Parallel arbeiten“, `apps/api/routes/sites/public/siteAssets.ts`, `packages/sites/src/preview/SitePreviewFrame.tsx`
 - Test: `fonts.vitest.ts`, `tokens.vitest.ts`, `siteAssets.vitest.ts`, `site/formats/formatPage.vitest.tsx`
 
 **Interfaces — Produces:**
@@ -199,11 +220,13 @@ export function formatSnapshot(format: SiteFormat, patch?: Partial<PublishedSite
 - [ ] **Step 5:** Tests → PASS. Fixtures neu rendern, `diff -r <scratchpad>/fixtures-before <neu>` ist für alle alten Dateien leer. **Diesen Vergleich nach jeder weiteren Task in `sites-design` wiederholen.**
 - [ ] **Step 6:** `git commit -m "feat(sites): add the page frame, colours and font of the new formats"`
 
-### Task 4: „Karte“ mit QR-Code, Umdrehen und Teilen
+## Pakete A, C, D · Visitenkarte „Karte“
+
+### Task 4 (A): „Karte“ mit QR-Code, Umdrehen und Teilen
 
 **Files:**
-- Create: `site/formats/{CardKarte,QrCode,drawings}.tsx`, `client/siteShare.ts` + `.vitest.ts`, `site/formats/cards.vitest.tsx`
-- Modify: `packages/sites-design/package.json` (`qrcode.react` ^4.2.0, Export `./share.js`), `SiteDocument.tsx`, `src/styles/base.css`, `document/a11y.vitest.ts`, `scripts/renderFixtures.tsx`, `packages/sites/src/preview/keepLinksInFrame.ts`
+- Create: `site/formats/{CardKarte,QrCode,drawings}.tsx`, `site/formats/cards.vitest.tsx`; Paket C: `client/siteShare.ts` + `.vitest.ts`
+- Modify: `src/styles/format-cards.css`, `packages/sites/src/preview/keepLinksInFrame.ts`
 
 **Interfaces:**
 - Consumes: Task 3.
@@ -217,11 +240,11 @@ export function formatSnapshot(format: SiteFormat, patch?: Partial<PublishedSite
   - `keepLinksInFrame`: Ein Klick auf einen Link mit `data-site-flip` setzt `doc.location.hash`, jeder andere Ankerlink scrollt wie bisher.
   - axe je Fall in `a11y.vitest.ts`: Karte leer, mit Kurztext.
 - [ ] **Step 2:** Tests → FAIL.
-- [ ] **Step 3: Implementieren** nach `VKarteVoll.dc.html`. Zwei Seiten `#vorn` und `#qr` mit `tabIndex={-1}`; CSS in `base.css`: `#qr` ist `display:none`, bei `main:has(#qr:target)` tauschen beide, und statt „QR-Code“ steht „Umdrehen“. Die Drehung ist eine Einblende-Animation der gezeigten Seite, nur unter `prefers-reduced-motion: no-preference`. Umbruch bei 1000 px mit `min-[62.5rem]`, Karte `aspect-ratio: 85/55`, Knöpfe und Fußzeile auf der Karte.
+- [ ] **Step 3: Implementieren** nach `VKarteVoll.dc.html`. Zwei Seiten `#vorn` und `#qr` mit `tabIndex={-1}`; CSS in `format-cards.css`: `#qr` ist `display:none`, bei `main:has(#qr:target)` tauschen beide, und statt „QR-Code“ steht „Umdrehen“. Die Drehung ist eine Einblende-Animation der gezeigten Seite, nur unter `prefers-reduced-motion: no-preference`. Umbruch bei 1000 px mit `min-[62.5rem]`, Karte `aspect-ratio: 85/55`, Knöpfe und Fußzeile auf der Karte.
 - [ ] **Step 4:** Tests und Fixture-Vergleich → PASS. Fixture bei 320, 390, 768, 1280 px gegen den Entwurf ansehen, dazu Doppelname plus 160 Zeichen: nichts läuft über, kein waagerechtes Scrollen.
 - [ ] **Step 5:** `git commit -m "feat(sites): draw the Karte business card with QR code and sharing"`
 
-### Task 5: Ausliefern und Kontakt speichern
+### Task 5 (C): Ausliefern und Kontakt speichern
 
 **Files:**
 - Create: `apps/api/services/sites/vcard.ts`, `vcard.vitest.ts`
@@ -247,7 +270,7 @@ for (const line of out.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessTh
 - [ ] **Step 5:** Tests → PASS. Dann `pnpm --filter @gruenerator/sites-design build`, Karte im Dev-Bypass über `POST /api/sites/create` mit `sections.format` anlegen, veröffentlichen und die **ausgelieferte** Seite ansehen: Konsole ohne CSP-Meldung, Umdrehen mit Tastatur und ohne JavaScript, Fokus auf der gezeigten Seite.
 - [ ] **Step 6:** `git commit -m "feat(sites): serve business cards with a contact download"`
 
-### Task 6: Editor
+### Task 6 (D): Editor
 
 **Files:**
 - Create: `packages/sites/src/components/editor/settings/FormatSettings.tsx` + `.vitest.tsx`
@@ -264,11 +287,11 @@ for (const line of out.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessTh
 
 ---
 
-## PR 3 · „Bild“ und „Plakat“
+## Paket A · „Bild“ und „Plakat“
 
 ### Task 7
 
-**Files:** Create `site/formats/{CardBild,CardPlakat}.tsx`. Modify `drawings.tsx`, `tokens.css`, `base.css`, `photoContrast.vitest.ts`, `cards.vitest.tsx`, `a11y.vitest.ts`, `renderFixtures.tsx`.
+**Files:** Create `site/formats/{CardBild,CardPlakat}.tsx`. Modify `drawings.tsx`, `styles/format-cards.css`, `photoContrast.vitest.ts`, `cards.vitest.tsx`.
 
 **Interfaces — Consumes:** `CardActions`, `QrCode`, `FormatPage`. **Produces:** `Landscape()` (IDs `vfHimmel`, `vfRad` …, einmal je Seite).
 
@@ -280,11 +303,11 @@ for (const line of out.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessTh
 
 ---
 
-## PR 4 · Linktree „Klar“ und „Plakat“
+## Pakete B, C, D · Linktree „Klar“ und „Plakat“
 
-### Task 8: Feste Links
+### Task 8 (B): Feste Links
 
-**Files:** Create `site/formats/{LinksKlar,LinksPlakat}.tsx`, `links.vitest.tsx`. Modify `model/format.ts`, `tokens.css`, `a11y.vitest.ts`, `renderFixtures.tsx`.
+**Files:** Create `site/formats/{LinksKlar,LinksPlakat}.tsx`, `links.vitest.tsx`. Modify `model/format.ts`, `styles/format-links.css`.
 
 **Interfaces — Produces:**
 ```ts
@@ -296,7 +319,7 @@ export function formatLinks(snapshot: PublishedSiteSnapshot): FormatLink[]; // h
 - [ ] **Step 2:** Tests → FAIL. **Step 3:** Implementieren nach `AKlar`, `EPlakat`; „Triff mich vor Ort“ ohne Plus und ohne Termine. **Step 4:** Tests, Fixture-Vergleich, Ansehen → PASS.
 - [ ] **Step 5:** `git commit -m "feat(sites): draw the Klar and Plakat link pages"`
 
-### Task 9: Live mit Artikeln
+### Task 9 (B rendert, C lädt und prüft, D wählt aus): Live mit Artikeln
 
 **Files:**
 - Create: `apps/api/services/sites/formatArticles.ts` + `.db.vitest.ts`, `packages/sites/src/components/editor/settings/ArticleSourceField.tsx`
@@ -321,11 +344,11 @@ checkSitePublish(userId: string, site: Site, draft: SiteDraft, owner: …)
 
 ---
 
-## PR 5 · „Kacheln“
+## Paket B · „Kacheln“
 
 ### Task 10
 
-**Files:** Create `site/formats/LinksKacheln.tsx`. Modify `links.vitest.tsx`, `a11y.vitest.ts`, `renderFixtures.tsx`.
+**Files:** Create `site/formats/LinksKacheln.tsx`. Modify `links.vitest.tsx`, `styles/format-links.css`.
 
 - [ ] **Step 1: Tests.** Der erste vorhandene Kanal ist die breite Kachel, bei Instagram mit `@name`; 0, 1, 2 und 8 Kanäle ohne Loch im Raster; ohne Foto die vorhandene `PortraitPlaceholder`-Fläche; `variant` und Artikel ändern nichts am HTML; axe.
 - [ ] **Step 2:** Tests → FAIL. **Step 3:** Implementieren nach `CProfil`, Kanäle über `contactEntries`. **Step 4:** Tests, Fixture-Vergleich, Ansehen → PASS.
@@ -333,7 +356,7 @@ checkSitePublish(userId: string, site: Site, draft: SiteDraft, owner: …)
 
 ---
 
-## PR 6 · Österreich, mit deiner Freigabe
+## Paket F · Österreich, mit deiner Freigabe
 
 ### Task 11
 
@@ -342,11 +365,11 @@ checkSitePublish(userId: string, site: Site, draft: SiteDraft, owner: …)
 - [ ] **Step 1: Tests.** Für jede Fläche und beide Länder: Text ≥ 4,5:1, große Schrift und Fokusring ≥ 3:1, gerechnet aus den Tokens. Keine AT-Seite enthält Raleway, GrueneType oder ein deutsches Format-Hex.
 - [ ] **Step 2:** Tests → FAIL. **Step 3:** Flächen aus der AT-Palette (`#257639`, `#1b6630`, `#56af31`, `#fcec00`) ableiten. **Step 4:** Tests → PASS.
 - [ ] **Step 5:** `git commit -m "feat(sites): derive the Austrian look of the new formats"`
-- [ ] **Step 6: Halt.** Bilder aller sechs Designs in AT bei 390 und 1280 px an Moritz schicken. PR 7 erst nach dem OK.
+- [ ] **Step 6: Halt.** Bilder aller sechs Designs in AT bei 390 und 1280 px an Moritz schicken. Bis zum OK bleibt der PR offen; Task 12 und 13 laufen weiter.
 
 ---
 
-## PR 7 · Übersicht und Einstiege (ab hier für andere sichtbar)
+## Paket F · Übersicht und Einstiege (ab hier für andere sichtbar)
 
 ### Task 12: Übersicht und Anlegen
 
@@ -374,15 +397,15 @@ export async function pickHandle(base: string, own: readonly string[], suffix?: 
 
 - [ ] **Step 1: Tests.** `STUDIO_FORMATS` hat `linkseite` (Detail „Sites“) und `visitenkarte-digital` („Grüne Visitenkarte“, Detail „Digital“), beide `sitesOnly`, `toolId: 'sites'`, Ziel `/sites/erstellen/formate?art=links` bzw. `?art=karten`; `visitenkarte` (Druck) ist unverändert; ohne Sites-Freischaltung fehlen beide; Web- und App-Symbole sind vollständig; `?art=` wählt den Tab.
 - [ ] **Step 2:** Tests → FAIL.
-- [ ] **Step 3: Implementieren.** Der sichtbare Name des Linktrees steht nur in `LINK_PAGE_NAME` (`formats.ts`), alle anderen Stellen lesen ihn. In der App öffnen beide Kacheln den Web-Viewer.
+- [ ] **Step 3: Implementieren.** Der sichtbare Name des Linktrees steht nur in `LINK_PAGE_NAME` (`@gruenerator/contracts`), alle anderen Stellen lesen ihn. In der App öffnen beide Kacheln den Web-Viewer.
 - [ ] **Step 4:** Tests → PASS. Doku: Produktnamen; Regeln zu Feld, `live`, `postsFrom`, „neues Design = eine Datei plus Eintrag in Fixtures und axe“.
 - [ ] **Step 5:** `git commit -m "feat(sites): offer link pages and business cards in the Workplace"`
 
 ---
 
-## PR 8 · Chat und MCP
+## Paket E · Chat und MCP
 
-Kommt nach PR 6, weil sonst Menschen in Österreich über den Chat schon vor der Freigabe eine Form anlegen könnten.
+Braucht nur Task 1 und 2 und läuft deshalb neben A bis D.
 
 ### Task 14: Lesen und ändern
 
@@ -445,8 +468,8 @@ API und Hocuspocus in einem Zug, dann Web. Mit altem Hocuspocus lehnt `site_bear
 
 Ohne Antwort gilt der Vorschlag.
 
-1. **PRs:** acht, aufeinander gestapelt: die sieben der Übergabe und einer für Chat und MCP. Alternative ist deine übliche Regel „ein PR pro Plan“. Vorschlag: acht, weil PR 1 Kennungen für immer festlegt und alles ab PR 7 auf dein OK zu Österreich wartet.
+1. **Ein PR** für alles, mit Merge-Commits je Paket. Die Übergabe wollte einen je Schritt; mit Nebenchats wäre das ein Stapel, der auf sich selbst wartet.
 2. **Kennungen** (siehe Global Constraints), samt Werkzeugname `site_form_anlegen`. Vorschlag: so übernehmen.
-3. **Name des Linktrees.** Nötig erst vor PR 7. Vorschlag: „Linkseite“.
+3. **Name des Linktrees.** Nötig erst vor Task 13. Vorschlag: „Linkseite“.
 4. **`live` als einziger Schalter** ohne Baustein `posts`. Vorschlag: ja.
 5. Fragen 1, 3 und 4 der Übergabe: wie dort vorgeschlagen.
