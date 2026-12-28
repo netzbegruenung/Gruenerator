@@ -1,8 +1,9 @@
 import { formatPollDay, pollDayParts } from '@gruenerator/shared/utils';
-import { Button, Calendar, cn, Input } from '@gruenerator/ui';
+import { Button, Calendar, cn } from '@gruenerator/ui';
 import { type Dispatch, memo, type SetStateAction } from 'react';
 import { PiPlus, PiX } from 'react-icons/pi';
 
+import { TimeField } from '../../../components/common/TimeField';
 import { useAuthStore } from '../../../stores/authStore';
 import { ErrorText } from '../components/ErrorText';
 
@@ -22,10 +23,7 @@ import {
 } from './slots';
 import { field, textButton } from './styles';
 
-const timeField = cn(
-  field,
-  'w-28 min-w-0 shrink px-3 max-[699px]:px-2 max-[699px]:[&::-webkit-calendar-picker-indicator]:hidden'
-);
+const timeField = cn(field, 'w-28 min-w-0 shrink dark:bg-background');
 
 const PollCalendar = memo(function PollCalendar({
   days,
@@ -132,24 +130,19 @@ export function MonthEditor({
                           <div className="flex min-h-11 items-center gap-2 max-[699px]:gap-1.5">
                             {row.startTime ? (
                               <>
-                                <Input
-                                  type="time"
+                                <TimeField
                                   aria-label={`Beginn am ${name}`}
                                   value={row.startTime}
-                                  onChange={({ target }) =>
-                                    target.value && replace(withStart(row, target.value))
-                                  }
+                                  onChange={(time) => time && replace(withStart(row, time))}
                                   className={timeField}
                                 />
                                 <span aria-hidden>–</span>
-                                <Input
-                                  type="time"
+                                <TimeField
                                   aria-label={`Ende am ${name}`}
-                                  aria-invalid={problem !== null}
                                   value={row.endTime}
-                                  onChange={({ target }) =>
-                                    replace({ ...row, endTime: target.value })
-                                  }
+                                  after={row.startTime}
+                                  aria-invalid={problem !== null}
+                                  onChange={(endTime) => replace({ ...row, endTime })}
                                   className={timeField}
                                 />
                               </>

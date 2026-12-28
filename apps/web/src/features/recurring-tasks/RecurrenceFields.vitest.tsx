@@ -33,3 +33,19 @@ describe('RecurrenceFields: continue the same chat', () => {
     expect(option()).toBeChecked();
   });
 });
+
+describe('RecurrenceFields: the time', () => {
+  it('is picked from a list, and stays when the field is emptied', async () => {
+    const { user } = renderWithProviders(<Form initial={{ hour: 9, minute: 0 }} />);
+    const time = screen.getByLabelText('Uhrzeit');
+    expect(time).toHaveValue('09:00');
+
+    await user.click(time);
+    await user.click(await screen.findByRole('option', { name: '09:30' }));
+    expect(time).toHaveValue('09:30');
+
+    await user.clear(time);
+    await user.tab();
+    expect(time).toHaveValue('09:30');
+  });
+});

@@ -11,9 +11,14 @@ import {
   WEEKDAYS,
   type ScheduleState,
 } from '@gruenerator/shared/grueneratoren';
+import { cn } from '@gruenerator/ui';
+import { useId } from 'react';
 
-const selectCls =
-  'h-11 w-full rounded-sm border-0 bg-input-bg px-sm text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
+import { TimeField } from '../../components/common/TimeField';
+
+const boxCls =
+  'h-11 w-full rounded-sm border-0 bg-input-bg text-sm text-input-text outline-none transition-all focus-visible:ring-[3px] focus-visible:ring-ring';
+const selectCls = `${boxCls} px-sm`;
 const labelCls = 'flex flex-col gap-xs text-sm font-medium';
 
 interface RecurrenceFieldsProps {
@@ -22,12 +27,13 @@ interface RecurrenceFieldsProps {
 }
 
 export function RecurrenceFields({ value, onChange }: RecurrenceFieldsProps) {
+  const timeId = useId();
   const patch = (p: Partial<ScheduleState>) => onChange({ ...value, ...p });
 
   const time = `${String(value.hour).padStart(2, '0')}:${String(value.minute).padStart(2, '0')}`;
   const onTime = (t: string) => {
-    const [h, m] = t.split(':').map((n) => parseInt(n, 10));
-    patch({ hour: Number.isFinite(h) ? h : 0, minute: Number.isFinite(m) ? m : 0 });
+    const [hour, minute] = t.split(':').map(Number);
+    patch({ hour, minute });
   };
 
   const toggleWeekday = (day: number) =>
@@ -52,15 +58,15 @@ export function RecurrenceFields({ value, onChange }: RecurrenceFieldsProps) {
             <option value="monthly">Monatlich</option>
           </select>
         </label>
-        <label className={labelCls}>
-          Uhrzeit
-          <input
-            type="time"
-            className={selectCls}
+        <div className={labelCls}>
+          <label htmlFor={timeId}>Uhrzeit</label>
+          <TimeField
+            id={timeId}
             value={time}
-            onChange={(e) => onTime(e.target.value)}
+            onChange={(next) => next && onTime(next)}
+            className={cn(boxCls, 'dark:bg-input-bg')}
           />
-        </label>
+        </div>
       </div>
 
       {value.frequency === 'weekly' && (

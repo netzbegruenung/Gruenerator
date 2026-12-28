@@ -24,6 +24,7 @@ import {
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
+import { TimeField } from '../../../components/common/TimeField';
 import { useScheduledAgentRuns } from '../hooks/useScheduledAgentRuns';
 
 interface ScheduleDialogProps {
@@ -102,12 +103,11 @@ export function ScheduleDialog({
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="time">Uhrzeit</Label>
-              <input
+              <TimeField
                 id="time"
-                type="time"
                 value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="w-full rounded-md border border-grey-200 dark:border-grey-700 bg-background px-2 py-1.5 text-sm"
+                onChange={(next) => next && setTime(next)}
+                className="h-8.5 border-grey-200 bg-background text-sm dark:border-grey-700 dark:bg-background [&_input]:pl-2"
               />
             </div>
           </div>
