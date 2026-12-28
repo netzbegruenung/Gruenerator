@@ -120,7 +120,7 @@ describe.skipIf(!url)('listRecents gegen Postgres', () => {
        VALUES ($1, 'Reel', 'exported', 'a', 'a.mp4', 1, 'b', $2)`,
       [owner, day(5)]
     );
-  });
+  }, 120_000);
 
   beforeEach(() => {
     qdrant.list.mockResolvedValue([
