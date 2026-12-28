@@ -4,16 +4,18 @@ const m = vi.hoisted(() => ({
   precheck: vi.fn(),
   create: vi.fn(),
   generate: vi.fn(),
+  outline: vi.fn(),
 }));
 
 vi.mock('../siteService.js', () => ({
   precheckSiteCreate: m.precheck,
   createSiteFor: m.create,
 }));
-vi.mock('../siteDraftOps.js', () => ({ applySiteDraftOps: vi.fn(), readSiteOutline: vi.fn() }));
+vi.mock('../siteDraftOps.js', () => ({ applySiteDraftOps: vi.fn(), readSiteOutline: m.outline }));
 vi.mock('./runSiteGeneration.js', () => ({ runSiteGeneration: m.generate }));
 
-const { createGeneratedSite } = await import('./createGeneratedSite.js');
+const { createGeneratedSite, rebuildSiteFromDescription } =
+  await import('./createGeneratedSite.js');
 
 const input = {
   subdomain: 'anna',
@@ -44,5 +46,28 @@ describe('createGeneratedSite', () => {
     const result = await createGeneratedSite('u1', input);
     expect(m.generate).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ ok: false, code: 'generation_failed' });
+  });
+});
+
+describe('rebuildSiteFromDescription', () => {
+  it('refuses a form before asking the model', async () => {
+    m.generate.mockReset();
+    m.outline.mockResolvedValue({
+      ok: true,
+      outline: { role: 'editor', page: { format: { kind: 'links', design: 'klar' } }, pages: [] },
+    });
+    expect(
+      await rebuildSiteFromDescription('u1', 's1', {
+        description: 'x',
+        locale: 'de-DE',
+        signal: new AbortController().signal,
+      })
+    ).toEqual({
+      ok: false,
+      code: 'generation_failed',
+      message:
+        'Das ist eine Linkseite oder eine Visitenkarte, keine Website. Ändere einzelne Inhalte mit site_bearbeiten.',
+    });
+    expect(m.generate).not.toHaveBeenCalled();
   });
 });

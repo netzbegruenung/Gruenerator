@@ -1,33 +1,38 @@
-import { siteVariantSchema, type SiteVariant } from '@gruenerator/contracts';
-import { variantPreview } from '@gruenerator/sites-design';
+import { siteVariantSchema } from '@gruenerator/contracts';
+import {
+  formatVariantLabels,
+  formatVariantSwatch,
+  variantPreview,
+} from '@gruenerator/sites-design';
 import { FiCheck } from 'react-icons/fi';
 
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 import { useSiteLocale } from '../../../hooks/useSite';
-
-const VARIANT_LABELS: Record<SiteVariant, string> = {
-  dunkel: 'Dunkel',
-  hell: 'Hell',
-  leuchtend: 'Leuchtend',
-};
 
 /** The variant's own look, not this page's: a head without a photo, which would hide the colour. */
 const PLAIN_HEAD = [{ id: 'hero', type: 'hero' as const }];
 
 /**
  * The colour variants side by side, each a field in its ground with a heading letter and the
- * button colour. A choice shows on the page at once; the page itself is the preview.
+ * button colour. A choice shows on the page at once; the page itself is the preview. A link page
+ * names and paints its own colours; a form without a choice does not show this.
  */
 export function VariantPicker({ labelledBy }: { labelledBy: string }) {
   const variant = useDraft((d) => d.variant);
   const { setField } = useDraftActions();
   const locale = useSiteLocale();
+  const format = useDraftFormat();
+  const labels = formatVariantLabels(format, locale);
+  if (!labels) return null;
 
   return (
     <div role="radiogroup" aria-labelledby={labelledBy} className="grid grid-cols-3 gap-3">
       {siteVariantSchema.options.map((option) => {
         // The first band is the white header; the hero follows and carries the variant.
-        const look = variantPreview(PLAIN_HEAD, option, locale)[1]!;
+        const look =
+          (format && formatVariantSwatch(format, option, locale)) ??
+          variantPreview(PLAIN_HEAD, option, locale)[1]!;
         const checked = variant === option;
         return (
           <label key={option} className="group flex cursor-pointer flex-col items-center gap-2">
@@ -56,7 +61,7 @@ export function VariantPicker({ labelledBy }: { labelledBy: string }) {
               )}
             </span>
             <span className="text-sm text-foreground group-has-[:checked]:font-bold">
-              {VARIANT_LABELS[option]}
+              {labels[option]}
             </span>
           </label>
         );

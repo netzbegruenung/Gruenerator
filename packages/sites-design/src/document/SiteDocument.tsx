@@ -11,6 +11,7 @@ import { type SiteBlogData } from '../model/blog.js';
 import { SITE_FAVICON_PATH } from '../model/favicon.js';
 import { siteCopy } from '../model/copy.js';
 import { siteFontFaceCss, siteFontPreloads, type SiteFontFile } from '../model/fonts.js';
+import { formatUsesRaleway, type SiteFormatData } from '../model/format.js';
 import { siteImageAttrs, sizedSrc } from '../model/images.js';
 import { type SiteBlogView, type SiteDocumentKind, siteMeta } from '../model/meta.js';
 import { pageLanguage, type SiteLinks } from '../model/paths.js';
@@ -51,6 +52,10 @@ export interface SiteDocumentProps {
   chatPath?: string;
   /** The text shown when `document` is `easy`. */
   easyText?: SiteEasyText;
+  /** Set on the home page of a link page or business card. */
+  formatData?: SiteFormatData;
+  /** The script behind the share button; null without one. */
+  shareScriptSrc?: string | null;
 }
 
 /** JSON for a `<script type="application/ld+json">`: no `<` can close the element. */
@@ -74,10 +79,15 @@ export function SiteDocument({
   chat,
   chatPath,
   easyText,
+  formatData,
+  shareScriptSrc = null,
 }: SiteDocumentProps) {
   const language = pageLanguage(links);
   const chatLinks = chat && chatPath ? { chat: chatPath, datenschutz: links.datenschutz } : null;
   const meta = siteMeta(snapshot, document, pageId, blogView);
+  // The legal pages and the blog of a form look like those of a website.
+  const format = document === 'home' ? snapshot.sections.format : undefined;
+  const raleway = formatUsesRaleway(format, snapshot.locale);
   const article = blogView?.kind === 'article' ? blogView.article.post : null;
   // Preload the cut the home hero renders: a photo hero shows the portrait full-bleed.
   const top = visibleBlocks(snapshot, 'public')[0];
@@ -130,7 +140,7 @@ export function SiteDocument({
         {!language && <meta property="og:locale" content={meta.ogLocale} />}
         {image && <meta property="og:image" content={image} />}
         <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
-        {siteFontPreloads(snapshot.locale, language).map((file) => (
+        {siteFontPreloads(snapshot.locale, language, raleway).map((file) => (
           <link
             key={file}
             rel="preload"
@@ -140,7 +150,7 @@ export function SiteDocument({
             crossOrigin="anonymous"
           />
         ))}
-        {document === 'home' && portrait && (
+        {document === 'home' && !format && portrait && (
           <link
             rel="preload"
             as="image"
@@ -153,7 +163,9 @@ export function SiteDocument({
         )}
         <link rel="stylesheet" href={stylesheetHref} />
         <style
-          dangerouslySetInnerHTML={{ __html: siteFontFaceCss(snapshot.locale, fontUrl, language) }}
+          dangerouslySetInnerHTML={{
+            __html: siteFontFaceCss(snapshot.locale, fontUrl, language, raleway),
+          }}
         />
         {article && (
           <script
@@ -213,6 +225,7 @@ export function SiteDocument({
               {...(document === 'page' && pageId !== undefined ? { pageId } : {})}
               {...(blog ? { blog } : {})}
               {...(chat && chatPath ? { chatPath } : {})}
+              {...(formatData ? { formatData } : {})}
             />
           )}
         </ImageCreditsProvider>
@@ -222,6 +235,7 @@ export function SiteDocument({
             <SiteChatLauncher chat={chat} links={chatLinks} />
           </div>
         )}
+        {shareScriptSrc && <script type="module" src={shareScriptSrc} />}
         {consentScriptSrc && <script type="module" src={consentScriptSrc} />}
         {chat?.launcher && document !== 'chat' && <script type="module" src={chat.scriptSrc} />}
       </body>

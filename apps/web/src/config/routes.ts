@@ -1212,6 +1212,8 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // Only the creator's phone, for the app's native creator (it embeds this page).
   { path: '/sites/erstellen/vorschau', component: SitesEditPage, layoutMode: 'noChrome' },
+  // Link pages and business cards, with a design to choose.
+  { path: '/sites/erstellen/formate', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // `chatbots` is a reserved site handle: the Chatbot editor, before `/sites/:handle/*`.
   // It has its own back button where the floating sidebar toggle would lie.
   { path: '/sites/chatbots/:slug', component: SitesEditPage, layoutMode: 'rail' },

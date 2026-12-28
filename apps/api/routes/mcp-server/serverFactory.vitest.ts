@@ -141,6 +141,7 @@ describe('sites tools', () => {
       expect.arrayContaining([
         'sites_lesen',
         'site_anlegen',
+        'site_form_anlegen',
         'site_bearbeiten',
         'site_veroeffentlichen',
         'site_neu_aufbauen',

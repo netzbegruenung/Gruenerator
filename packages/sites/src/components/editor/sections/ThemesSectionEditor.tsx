@@ -10,6 +10,7 @@ import { Input } from '@gruenerator/ui';
 import { useMemo } from 'react';
 
 import { useDraft, useDraftActions, useSiteYdoc } from '../../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useEditorStore } from '../../../stores/editorStore';
 import { AddItemButton } from '../common/AddItemButton';
@@ -37,6 +38,8 @@ function ThemeCardEditor({ blockId, id, index, count, open, onToggle }: ThemeCar
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const ydoc = useSiteYdoc();
   const { updateItem, removeItem, moveItem } = useDraftActions();
+  // A link page draws a theme's words alone.
+  const isLinkPage = useDraftFormat() !== null;
   const title = useDraft((d) => themeCard(d, blockId, id)?.title ?? '');
   const imageUrl = useDraft((d) => themeCard(d, blockId, id)?.imageUrl ?? '');
   const imageFocus = useDraft((d) => themeCard(d, blockId, id)?.imageFocus ?? null);
@@ -96,24 +99,26 @@ function ThemeCardEditor({ blockId, id, index, count, open, onToggle }: ThemeCar
         />
       </Field>
 
-      <Field
-        panel={blockId}
-        path={`${base}.imageUrl`}
-        labelId={`theme-${id}-image-label`}
-        label="Bild"
-      >
-        <ImageUpload
-          labelledBy={`theme-${id}-image-label`}
-          value={imageUrl}
-          onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
-          aspectRatio="4/3"
-          placeholder="Themenbild"
-          focus={{
-            value: imageFocus,
-            onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
-          }}
-        />
-      </Field>
+      {!isLinkPage && (
+        <Field
+          panel={blockId}
+          path={`${base}.imageUrl`}
+          labelId={`theme-${id}-image-label`}
+          label="Bild"
+        >
+          <ImageUpload
+            labelledBy={`theme-${id}-image-label`}
+            value={imageUrl}
+            onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
+            aspectRatio="4/3"
+            placeholder="Themenbild"
+            focus={{
+              value: imageFocus,
+              onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
+            }}
+          />
+        </Field>
+      )}
     </FoldingCard>
   );
 }

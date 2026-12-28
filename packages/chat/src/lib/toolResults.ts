@@ -340,6 +340,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  site_form_anlegen: {
+    label: 'Seite anlegen',
+    activeLabel: 'Lege die Seite an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   site_skizze: {
     label: 'Website skizzieren',
     activeLabel: 'Skizziere die Website …',

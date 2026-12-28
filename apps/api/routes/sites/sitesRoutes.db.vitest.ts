@@ -243,6 +243,34 @@ describe.skipIf(!url)('Sites routes by role (DB)', () => {
     });
   });
 
+  it('listSites says which sites have a published article', async () => {
+    const user = projMember;
+    const post = (site: string, status: string, deleted: boolean) =>
+      pool.query(
+        'INSERT INTO site_posts (site_id, slug, status, deleted_at) VALUES ($1, $2, $3, $4)',
+        [site, randomUUID(), status, deleted ? new Date() : null]
+      );
+    const sites: string[] = [];
+    for (const [status, deleted] of [
+      ['published', false],
+      ['published', true],
+      ['draft', false],
+      [null, false],
+    ] as const) {
+      const id = await mkSite({ user });
+      await member(id, user, 'admin');
+      if (status) await post(id, status, deleted);
+      sites.push(id);
+    }
+    const listed = (await as(user)('listSites')).body.sites;
+    expect(sites.map((id) => listed.find((s: any) => s.id === id).has_posts)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
   it('a co-admin trashes and restores; the creator quota counts, whoever restores', async () => {
     const site = await mkSite({ trashed: true });
     await member(site, creator, 'admin');

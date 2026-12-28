@@ -7,6 +7,7 @@ import {
 import { Input } from '@gruenerator/ui';
 
 import { useDraft, useDraftActions } from '../../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useEditorStore } from '../../../stores/editorStore';
 import { AddItemButton } from '../common/AddItemButton';
@@ -37,12 +38,13 @@ function ActionTileEditor({ blockId, id, index, count, open, onToggle }: ActionT
   const link = useDraft((d) => actionTile(d, blockId, id)?.link ?? '');
   const imageUrl = useDraft((d) => actionTile(d, blockId, id)?.imageUrl ?? '');
   const imageFocus = useDraft((d) => actionTile(d, blockId, id)?.imageFocus ?? null);
+  const isLinkPage = useDraftFormat() !== null;
   const base = `blocks.${blockId}.items.${id}`;
   const highlighted = useEditorStore(
     (s) =>
       s.highlightedElement?.panel === blockId && s.highlightedElement.path.startsWith(`${base}.`)
   );
-  const name = text || `Aktion ${index + 1}`;
+  const name = text || `${isLinkPage ? 'Link' : 'Aktion'} ${index + 1}`;
 
   return (
     <FoldingCard
@@ -66,7 +68,7 @@ function ActionTileEditor({ blockId, id, index, count, open, onToggle }: ActionT
         panel={blockId}
         path={`${base}.text`}
         htmlFor={`action-${id}-text`}
-        label="Button-Text"
+        label={isLinkPage ? 'Text' : 'Button-Text'}
       >
         <Input
           ref={(el) => registerField(`${base}.text`, el)}
@@ -80,7 +82,12 @@ function ActionTileEditor({ blockId, id, index, count, open, onToggle }: ActionT
         />
       </Field>
 
-      <Field panel={blockId} path={`${base}.link`} htmlFor={`action-${id}-link`} label="Link">
+      <Field
+        panel={blockId}
+        path={`${base}.link`}
+        htmlFor={`action-${id}-link`}
+        label={isLinkPage ? 'Adresse' : 'Link'}
+      >
         <LinkInput
           id={`action-${id}-link`}
           value={link}
@@ -91,30 +98,33 @@ function ActionTileEditor({ blockId, id, index, count, open, onToggle }: ActionT
         />
       </Field>
 
-      <Field
-        panel={blockId}
-        path={`${base}.imageUrl`}
-        labelId={`action-${id}-image-label`}
-        label="Hintergrundbild"
-      >
-        <ImageUpload
-          labelledBy={`action-${id}-image-label`}
-          value={imageUrl}
-          onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
-          aspectRatio="16/9"
-          placeholder="Aktionsbild"
-          focus={{
-            value: imageFocus,
-            onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
-          }}
-        />
-      </Field>
+      {!isLinkPage && (
+        <Field
+          panel={blockId}
+          path={`${base}.imageUrl`}
+          labelId={`action-${id}-image-label`}
+          label="Hintergrundbild"
+        >
+          <ImageUpload
+            labelledBy={`action-${id}-image-label`}
+            value={imageUrl}
+            onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
+            aspectRatio="16/9"
+            placeholder="Aktionsbild"
+            focus={{
+              value: imageFocus,
+              onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
+            }}
+          />
+        </Field>
+      )}
     </FoldingCard>
   );
 }
 
 export function ActionsSectionEditor({ blockId }: { blockId: string }) {
   const { addItem } = useDraftActions();
+  const isLinkPage = useDraftFormat() !== null;
   const ids = useDraft((d) => {
     const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
     return block?.type === 'actions' ? block.items.map((item) => item.id) : [];
@@ -123,11 +133,15 @@ export function ActionsSectionEditor({ blockId }: { blockId: string }) {
 
   return (
     <div>
-      <SectionHeading>Aktionen</SectionHeading>
+      {!isLinkPage && (
+        <>
+          <SectionHeading>Aktionen</SectionHeading>
 
-      <p className="text-xs text-grey-500 dark:text-grey-400 mt-1 mb-md">
-        Call-to-Action Kacheln, die Besucher zum Handeln auffordern.
-      </p>
+          <p className="text-xs text-grey-500 dark:text-grey-400 mt-1 mb-md">
+            Call-to-Action Kacheln, die Besucher zum Handeln auffordern.
+          </p>
+        </>
+      )}
 
       <div className="flex flex-col gap-xs mb-md">
         {ids.map((id, index) => (
@@ -145,7 +159,7 @@ export function ActionsSectionEditor({ blockId }: { blockId: string }) {
 
       <AddItemButton
         max={SITE_ACTIONS_MAX}
-        label="Aktion"
+        label={isLinkPage ? 'Link' : 'Aktion'}
         disabled={ids.length >= SITE_ACTIONS_MAX}
         onAdd={() => {
           const id = addItem(blockId);

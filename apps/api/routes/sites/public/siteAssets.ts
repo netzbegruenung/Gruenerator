@@ -29,7 +29,7 @@ export function siteFontUrl(file: SiteFontFile): string {
 }
 
 export interface SiteAsset {
-  name: 'site' | 'consent' | 'chat';
+  name: 'site' | 'consent' | 'chat' | 'share';
   version: string;
   href: string;
   body: Buffer;
@@ -40,6 +40,7 @@ export interface SiteAssetPaths {
   css: string;
   consent: string;
   chat: string;
+  share: string;
   bundledFontsDir: string;
   /** `vite build` output of the Chatbot app (`apps/gruen-o-mat`, `pnpm build:bot`). */
   botAppDir: string;
@@ -79,11 +80,15 @@ export interface SiteAssets {
   stylesheet: SiteAsset;
   consent: SiteAsset;
   chat: SiteAsset;
+  share: SiteAsset;
   /** Null without a build (`pnpm --filter @gruenerator/gruen-o-mat build:bot`): chat pages 503. */
   botApp: BotAppAssets | null;
   fontPath(file: string): string | null;
-  /** The inline font rules of a page: one set per country and page language. */
-  styleHash(locale: SupportedLocale, language?: SiteLanguage | null): string;
+  /**
+   * The inline font rules of a page: one set per country and page language, each also with Raleway
+   * for the home page of a form (`formatUsesRaleway`).
+   */
+  styleHash(locale: SupportedLocale, language?: SiteLanguage | null, raleway?: boolean): string;
 }
 
 function loadAsset(name: SiteAsset['name'], path: string): SiteAsset {
@@ -103,6 +108,7 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
   const stylesheet = loadAsset('site', paths.css);
   const consent = loadAsset('consent', paths.consent);
   const chat = loadAsset('chat', paths.chat);
+  const share = loadAsset('share', paths.share);
   let botApp: BotAppAssets | null = null;
   try {
     botApp = loadBotApp(paths.botAppDir);
@@ -119,11 +125,13 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
   const hashes = new Map<string, string>();
   for (const locale of locales) {
     for (const language of languages) {
-      for (const file of siteFontFiles(locale, language)) allowed.add(file);
-      hashes.set(
-        `${locale} ${language ?? 'de'}`,
-        cspHash(siteFontFaceCss(locale, siteFontUrl, language))
-      );
+      for (const raleway of [false, true]) {
+        for (const file of siteFontFiles(locale, language, raleway)) allowed.add(file);
+        hashes.set(
+          `${locale} ${language ?? 'de'} ${raleway}`,
+          cspHash(siteFontFaceCss(locale, siteFontUrl, language, raleway))
+        );
+      }
     }
   }
 
@@ -131,6 +139,7 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
     stylesheet,
     consent,
     chat,
+    share,
     botApp,
     fontPath(file) {
       if (!allowed.has(file)) return null;
@@ -140,7 +149,8 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
         : join(paths.bundledFontsDir, file);
       return existsSync(resolved) ? resolved : null;
     },
-    styleHash: (locale, language = null) => hashes.get(`${locale} ${language ?? 'de'}`)!,
+    styleHash: (locale, language = null, raleway = false) =>
+      hashes.get(`${locale} ${language ?? 'de'} ${raleway}`)!,
   };
 }
 
@@ -150,6 +160,7 @@ export function defaultSiteAssetPaths(): SiteAssetPaths {
     css: resolve('@gruenerator/sites-design/site.css'),
     consent: resolve('@gruenerator/sites-design/consent.js'),
     chat: resolve('@gruenerator/sites-design/chat.js'),
+    share: resolve('@gruenerator/sites-design/share.js'),
     bundledFontsDir: dirname(resolve('@gruenerator/sites-design/fonts/PTSans-Regular.woff2')),
     // The API runs in apps/api (dev and image); the image copies the build to the same place.
     botAppDir: resolvePath(process.cwd(), '../gruen-o-mat/dist/bot'),

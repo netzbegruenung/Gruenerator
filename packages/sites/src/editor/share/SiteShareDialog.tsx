@@ -1,6 +1,7 @@
 import {
   SITE_ROLE_LABEL,
   siteMemberErrorMessage,
+  type SiteFormLabel,
   type SiteMember,
   type SiteRole,
 } from '@gruenerator/contracts';
@@ -85,9 +86,11 @@ function MemberRow({
 }
 
 function ShareBody({
+  label,
   site,
   isProjectSite,
 }: {
+  label: SiteFormLabel;
   site: Pick<SiteData, 'id'>;
   isProjectSite: boolean;
 }) {
@@ -115,9 +118,9 @@ function ShareBody({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Website teilen</DialogTitle>
+        <DialogTitle>{label} teilen</DialogTitle>
         <DialogDescription id="site-share-desc">
-          Lege fest, wer diese Website bearbeitet oder ansieht.
+          Lege fest, wer diese {label} bearbeitet oder ansieht.
         </DialogDescription>
       </DialogHeader>
 
@@ -222,7 +225,7 @@ function ShareBody({
                 setPick('');
                 void run(
                   sharing.shareToGroup.mutateAsync({ groupId, write: true }),
-                  'Die Website konnte nicht geteilt werden.'
+                  `Die ${label} konnte nicht geteilt werden.`
                 );
               }}
             >
@@ -236,12 +239,14 @@ function ShareBody({
 }
 
 export function SiteShareDialog({
+  label,
   site,
   isProjectSite,
   open,
   onOpenChange,
   returnFocusRef,
 }: {
+  label: SiteFormLabel;
   site: Pick<SiteData, 'id'>;
   /** The by-handle `group` is set: the site belongs to a project and has no project shares. */
   isProjectSite: boolean;
@@ -261,7 +266,7 @@ export function SiteShareDialog({
           }
         }}
       >
-        <ShareBody site={site} isProjectSite={isProjectSite} />
+        <ShareBody label={label} site={site} isProjectSite={isProjectSite} />
       </DialogContent>
     </Dialog>
   );

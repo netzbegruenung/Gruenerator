@@ -7,9 +7,12 @@ import {
 } from '@gruenerator/contracts';
 
 import { SITE_BUNDLED_FONT_FILES, type SiteFontFile } from '../src/model/fonts.js';
+import { type SiteFormatArticles } from '../src/model/format.js';
 import { type SiteDocumentKind } from '../src/model/meta.js';
 import { renderSitePage } from '../src/server.js';
 import {
+  formatArticles,
+  formatCases,
   fullSnapshot,
   maxSnapshot,
   minimalSnapshot,
@@ -47,7 +50,12 @@ function withImage(s: PublishedSiteSnapshot): PublishedSiteSnapshot {
   return { ...s, profile_image: img(s.profile_image), sections: { ...s.sections, pages } };
 }
 
-function page(s: PublishedSiteSnapshot, document: SiteDocumentKind, pageId?: string): string {
+function page(
+  s: PublishedSiteSnapshot,
+  document: SiteDocumentKind,
+  pageId?: string,
+  articles?: SiteFormatArticles
+): string {
   return renderSitePage({
     snapshot: withImage(s),
     handle: 'anna',
@@ -59,6 +67,8 @@ function page(s: PublishedSiteSnapshot, document: SiteDocumentKind, pageId?: str
     consentScriptSrc: '/dist/client/siteConsent.js',
     reportEmail: 'melden@example.org',
     robots: 'noindex',
+    shareScriptSrc: '/dist/client/siteShare.js',
+    ...(articles ? { articles } : {}),
   }).html;
 }
 
@@ -94,6 +104,12 @@ for (const locale of ['de-DE', 'de-AT'] as const) {
 }
 files.push(['impressum-de-DE.html', page(fullSnapshot(), 'impressum')]);
 files.push(['datenschutz-de-AT.html', page(fullSnapshot({ locale: 'de-AT' }), 'datenschutz')]);
+for (const locale of ['de-DE', 'de-AT'] as const)
+  for (const { name, snapshot, articles } of formatCases(locale))
+    files.push([
+      `form-${name}-${locale}.html`,
+      page(snapshot, 'home', undefined, articles ? formatArticles() : undefined),
+    ]);
 
 const index = `<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Fixtures</title></head><body><ul>${files
   .map(([name]) => `<li><a href="${name}">${name}</a></li>`)

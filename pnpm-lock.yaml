@@ -2564,6 +2564,9 @@ importers:
       '@gruenerator/contracts':
         specifier: workspace:*
         version: link:../contracts
+      qrcode.react:
+        specifier: ^4.2.0
+        version: 4.2.0(react@19.3.0)
       react:
         specifier: ^19.0.0
         version: 19.3.0

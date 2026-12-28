@@ -11,7 +11,7 @@ type Locale = (typeof LOCALES)[number];
 
 function rules(css: string): Map<string, Record<string, string>> {
   const out = new Map<string, Record<string, string>>();
-  for (const m of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+  for (const m of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const selector = (m[1] ?? '').trim().replace(/'/g, '"');
     const decls: Record<string, string> = {};
     for (const d of (m[2] ?? '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g))
@@ -88,6 +88,77 @@ function over(color: string, alpha: number, base: string): string {
   return `#${mixed.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
 }
 
+// The colours of the approved designs of link pages and business cards
+// (docs/superpowers/specs/2026-12-28-sites-formate-design.md).
+const FORMAT_COLOURS = {
+  sand: '#f5f1e9',
+  tanne: '#1a332a',
+  dunkelgruen: '#285040',
+  gruen: '#316049',
+  eukalyptus: '#445f54',
+  nebel: '#f0f4f3',
+  mint: '#b1e0c9',
+  'mint-hell': '#d8f0e6',
+  'klee-hell': '#8ac9b0',
+  klee: '#52907a',
+  weiss: '#ffffff',
+} as const;
+// Klee carries neither white nor Tanne at 4.5:1: it only fills drawings.
+const TONES = Object.keys(FORMAT_COLOURS).filter((name) => name !== 'klee');
+
+const AT = ':root[data-site-locale="de-AT"]';
+
+function resolveTone(locale: Locale, tone: string): Record<string, string> {
+  const at = locale === 'de-AT';
+  const base = { ...ruleMap.get(':root'), ...(at ? ruleMap.get(AT) : {}) };
+  const roles = {
+    ...ruleMap.get(`[data-format-tone="${tone}"]`),
+    ...(at ? ruleMap.get(`${AT} [data-format-tone="${tone}"]`) : {}),
+  };
+  return Object.fromEntries(
+    Object.entries(roles).map(([key, value]) => [
+      key.replace('--site-color-', ''),
+      mixTint(base[/var\((--[\w-]+)\)/.exec(value)?.[1] ?? ''] ?? ''),
+    ])
+  );
+}
+
+describe('format tones', () => {
+  it('names the colours of the design', () => {
+    const base = ruleMap.get(':root') ?? {};
+    for (const [name, hex] of Object.entries(FORMAT_COLOURS))
+      expect(base[`--site-format-${name}`], name).toBe(hex);
+  });
+  it('replaces every colour of the design in Austria, with its own palette only', () => {
+    const at = ruleMap.get(AT) ?? {};
+    const brand = JSON.stringify(GRUENE_AT).toLowerCase();
+    for (const name of Object.keys(FORMAT_COLOURS)) {
+      const hexes = at[`--site-format-${name}`]?.toLowerCase().match(/#[0-9a-f]{6}/g) ?? [];
+      expect(hexes.length, name).toBeGreaterThan(0);
+      for (const hex of hexes) expect(brand, name).toContain(hex);
+    }
+  });
+  it.each(TONES)('%s sets every role of a ground', (tone) =>
+    expect(Object.keys(ruleMap.get(`[data-format-tone="${tone}"]`) ?? {}).sort()).toEqual(
+      Object.keys(ruleMap.get('[data-ground="paper"]') ?? {}).sort()
+    )
+  );
+  it.each(LOCALES.flatMap((l) => TONES.map((t) => [l, t] as const)))(
+    '%s %s meets the contrast floors',
+    (locale, tone) => {
+      const t = resolveTone(locale, tone);
+      const on = (role: string, ground = 'ground') => contrast(t[role] ?? '', t[ground] ?? '');
+      expect(on('ink')).toBeGreaterThanOrEqual(4.5);
+      expect(on('link')).toBeGreaterThanOrEqual(4.5);
+      expect(on('heading')).toBeGreaterThanOrEqual(4.5);
+      expect(on('action-ink', 'action')).toBeGreaterThanOrEqual(4.5);
+      expect(on('signal-ink', 'signal')).toBeGreaterThanOrEqual(3);
+      expect(on('accent')).toBeGreaterThanOrEqual(3);
+      expect(on('focus')).toBeGreaterThanOrEqual(3);
+    }
+  );
+});
+
 describe('site tokens', () => {
   it('derives the austrian tint from brand Hellgrün and white, and keeps de-DE tint white', () => {
     expect(palette('de-AT')['tint']).toBe('#e6f3e0');
@@ -95,9 +166,11 @@ describe('site tokens', () => {
   });
   it('uses only colours from the brand packs', () => {
     const allowed = new Set(
-      (JSON.stringify([GRUENE_DE, GRUENE_AT, HELLGRUEN_GLOW]).match(/#[0-9a-f]{6}/gi) ?? []).map(
-        (h) => h.toLowerCase()
-      )
+      (
+        JSON.stringify([GRUENE_DE, GRUENE_AT, HELLGRUEN_GLOW, FORMAT_COLOURS]).match(
+          /#[0-9a-f]{6}/gi
+        ) ?? []
+      ).map((h) => h.toLowerCase())
     );
     const used = (tokensCss.match(/#[0-9a-f]{6}\b/gi) ?? []).map((h) => h.toLowerCase());
     expect(used.length).toBeGreaterThan(15);

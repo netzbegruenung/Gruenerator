@@ -94,6 +94,8 @@ interface EditorState {
   setPreviewScrolled: (scrolled: boolean) => void;
   /** Opens the form that holds `path` and focuses the field there. */
   focusPath: (panel: EditorPanel, path: string) => void;
+  /** As `focusPath`, for a form: its settings hold the fields of its blocks as well. */
+  focusInSettings: (path: string) => void;
   setHighlightedElement: (element: FocusedField | null) => void;
   clearFocus: () => void;
   setInsertPreview: (preview: InsertPreview | null) => void;
@@ -103,6 +105,7 @@ interface EditorState {
 }
 
 const ITEM_ID = /^blocks\.[^.]+\.items\.([^.]+)\./;
+const BLOCK_ID = /^blocks\.([^.]+)(?:\.|$)/;
 const PAGE_PATH = /^pages\.([^.]+)(?:\.|$)/;
 export const pageIdOf = (path: string): string | null => PAGE_PATH.exec(path)?.[1] ?? null;
 const itemIdOf = (path: string): string | null => ITEM_ID.exec(path)?.[1] ?? null;
@@ -210,6 +213,18 @@ export const useEditorStore = create<EditorState>((set) => ({
               highlightedElement: { panel, path },
             }
     ),
+
+  focusInSettings: (path) => {
+    const field = { panel: BLOCK_ID.exec(path)?.[1] ?? 'settings', path };
+    set({
+      sidebarTab: 'einstellungen',
+      elementPanel: null,
+      selection: null,
+      insertTarget: null,
+      focusedField: field,
+      highlightedElement: field,
+    });
+  },
 
   setHighlightedElement: (element) => set({ highlightedElement: element }),
 

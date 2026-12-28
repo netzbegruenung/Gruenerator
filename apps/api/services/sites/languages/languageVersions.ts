@@ -55,9 +55,9 @@ export async function publishedSnapshot(siteId: string): Promise<PublishedSiteSn
   return parsePublishedSnapshot(row ?? null);
 }
 
-/** Only a one-pager has language versions so far. */
+/** Only a one-page website has language versions so far; a link page or business card has none. */
 export const hasLanguageVersions = (snapshot: PublishedSiteSnapshot): boolean =>
-  snapshot.sections.pages.length === 1;
+  snapshot.sections.pages.length === 1 && !snapshot.sections.format;
 
 const missingTexts = (texts: readonly SiteText[], translations: SiteTranslations): SiteText[] =>
   texts.filter((text) => !translations[text.key]);

@@ -195,3 +195,6 @@ export function Section({
     </section>
   );
 }
+
+export const SKIP_LINK =
+  'site:sr-only site:focus:not-sr-only site:focus:fixed site:focus:top-3 site:focus:start-3 site:focus:z-50 site:focus:inline-flex site:focus:min-h-11 site:focus:items-center site:focus:rounded-pill site:focus:bg-ground site:focus:px-5 site:focus:font-[700] site:focus:text-link site:focus-visible:outline-offset-[-6px]';

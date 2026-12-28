@@ -3,6 +3,7 @@ import { useCollaborators, PresenceAvatars } from '@gruenerator/collab';
 import {
   buildSitePreviewSnapshot,
   siteDraftToSnapshotSource,
+  siteFormLabel,
   type SiteRole,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
@@ -17,6 +18,7 @@ import { BlogPage } from '../blog/BlogPage';
 import { useBlogEnabled } from '../blog/useBlogEnabled';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SiteDraftProvider, useDraft, useDraftReader } from '../draft/SiteDraftContext';
+import { useDraftFormat } from '../draft/useDraftFormat';
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
 import { useLeaveWarning } from '../hooks/useLeaveWarning';
 import { type SiteData, useSite, useSiteLocale } from '../hooks/useSite';
@@ -63,9 +65,11 @@ function DraftPreview({
   editable: boolean;
   underBar?: boolean;
 }) {
-  const latestPosts = useLatestPostsPreview(site.id);
   const locale = useSiteLocale();
   const draft = useDraft((d) => d);
+  // A link page may show the articles of another of the person's websites.
+  const postsFrom = draft.format?.kind === 'links' ? draft.format.postsFrom : undefined;
+  const latestPosts = useLatestPostsPreview(postsFrom ?? site.id);
   const page = useCurrentPage();
   const setPage = useEditorStore((s) => s.setPage);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
@@ -207,6 +211,35 @@ export function LivePreview({
   );
 }
 
+/**
+ * A link page or business card draws no fields to edit in place: a click on one opens it in
+ * Einstellungen.
+ */
+function useFormFieldClicks(doc: Document | null): void {
+  const isForm = useDraftFormat() !== null;
+  useEffect(() => {
+    if (!doc || !isForm) return;
+    const open = (event: Event) => {
+      const target = event.target as Element | null;
+      const path = target?.closest?.('[data-field]')?.getAttribute('data-field');
+      if (path) useEditorStore.getState().focusInSettings(path);
+    };
+    doc.addEventListener('click', open);
+    return () => doc.removeEventListener('click', open);
+  }, [doc, isForm]);
+}
+
+/** A form is one page: it offers no way to a blog or to other languages. */
+function useShownNav(nav: SiteNavigation): SiteNavigation {
+  const isForm = useDraftFormat() !== null;
+  return isForm ? { ...nav, hasBlog: false, hasLanguages: false } : nav;
+}
+
+/** The rail, told what the open site is (it is also used without a draft). */
+function EditorRail(props: Omit<Parameters<typeof SiteSidebarTabs>[0], 'format'>) {
+  return <SiteSidebarTabs {...props} format={useDraftFormat()} />;
+}
+
 function PreviewInteractions({ doc }: { doc: Document | null }) {
   useSyncCurrentPage();
   useUndoShortcuts(doc);
@@ -216,6 +249,7 @@ function PreviewInteractions({ doc }: { doc: Document | null }) {
     [readDraft]
   );
   usePreviewSelection(doc, hasImage);
+  useFormFieldClicks(doc);
   usePreviewHighlight(doc);
   usePreviewInsertMark(doc);
   return null;
@@ -263,7 +297,7 @@ function useNativeActions(nav: SiteNavigation, entries: SiteAction[]): SiteActio
 function EditorTopBar({
   site,
   provider,
-  nav,
+  nav: siteNav,
   entries,
   ...header
 }: HeaderProps &
@@ -271,6 +305,7 @@ function EditorTopBar({
     provider: HocuspocusProvider;
     nav: SiteNavigation;
   }) {
+  const nav = useShownNav(siteNav);
   const nativeBar = useSitesNativeEditorBar();
   const native = nativeBar?.enabled === true;
   const { button, primary } = usePublishControls({ site, provider, entries, native });
@@ -308,7 +343,7 @@ function EditorTopBar({
 function MemberTopBar({
   provider,
   role,
-  nav,
+  nav: siteNav,
   entries,
   ...header
 }: HeaderProps & {
@@ -318,6 +353,7 @@ function MemberTopBar({
   entries: SiteAction[];
 }) {
   const editable = role !== 'viewer';
+  const nav = useShownNav(siteNav);
   const nativeBar = useSitesNativeEditorBar();
   const nativeActions = useNativeActions(nav, entries);
   useNativeSiteBar(nativeBar, {
@@ -392,9 +428,12 @@ export function SiteEditor({
   // The app links here for what it does not edit itself (`?bereich=einstellungen`).
   const [params] = useSearchParams();
   const openSettings = role === 'admin' && params.get('bereich') === 'einstellungen';
+  // A link page or card is filled in there: on a desktop, where the panel leaves the page in view,
+  // it opens with it.
+  const startsInSettings = Boolean(site.sections?.format) && !isMobile;
   useEffect(() => {
-    if (openSettings) openTab('einstellungen');
-  }, [openSettings, openTab]);
+    if (openSettings || (startsInSettings && role !== 'viewer')) openTab('einstellungen');
+  }, [openSettings, startsInSettings, role, openTab]);
 
   // The editor store is module state: leave no selection or open panel behind for the next visit.
   useEffect(
@@ -517,7 +556,7 @@ export function SiteEditor({
         { key: 'share', label: 'Teilen & Zugriff', onSelect: openShare },
       ];
       const rail = role !== 'viewer' && (
-        <SiteSidebarTabs handle={site.subdomain} blogOpen={blog !== null} hasBlog={hasBlog} />
+        <EditorRail handle={site.subdomain} blogOpen={blog !== null} hasBlog={hasBlog} />
       );
       const blogOpen = blog !== null;
       return (
@@ -625,6 +664,7 @@ export function SiteEditor({
               {role !== 'viewer' && <SiteSidebarPanel />}
               {role === 'admin' && (
                 <SiteShareDialog
+                  label={siteFormLabel(site.sections?.format)}
                   site={site}
                   isProjectSite={group !== null}
                   open={shareOpen}
