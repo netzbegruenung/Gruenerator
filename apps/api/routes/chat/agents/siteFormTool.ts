@@ -218,7 +218,7 @@ REGELN:
           ...(args.live !== undefined ? { live: args.live } : {}),
           ...content,
         };
-        const suggestions = await suggestFormFields({
+        const suggested = await suggestFormFields({
           userId,
           threadId,
           inProject: !!state.project,
@@ -229,6 +229,9 @@ REGELN:
             threadId: chat,
           })),
         });
+        // A link page has no address, so a tick there would change nothing.
+        const suggestions =
+          args.form === 'card' ? suggested : suggested.filter(({ field }) => field !== 'anschrift');
         if (args.design && suggestions.length === 0) return null;
 
         const proposal = siteFormProposalSchema.parse({

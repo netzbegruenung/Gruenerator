@@ -145,6 +145,8 @@ function ConfirmActionCard({
   const decide = useConfirmActionStore((s) => s.decide);
   const reset = useConfirmActionStore((s) => s.reset);
   const resultUrl = status === 'confirmed' ? (url ?? null) : null;
+  // The designs are drawn by the web; a card from there can only be discarded here.
+  const needsWeb = action.type === 'create_site_form';
 
   const handleConfirm = useCallback(
     (confirmed: boolean) => decide(action, confirmed, onOutcome),
@@ -227,21 +229,29 @@ function ConfirmActionCard({
         </View>
       )}
 
+      {needsWeb && (
+        <Text style={[styles.description, { color: theme.textSecondary }]}>
+          Öffne diesen Chat im Web, um ein Design zu wählen.
+        </Text>
+      )}
+
       <View style={styles.buttons}>
-        <Pressable
-          onPress={() => void handleConfirm(true)}
-          disabled={status === 'loading'}
-          style={[styles.confirmButton, { backgroundColor: colors.primary[600] }]}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: status === 'loading' }}
-        >
-          {status === 'loading' ? (
-            <ActivityIndicator size="small" color={colors.white} />
-          ) : (
-            <Ionicons name="checkmark" size={15} color={colors.white} />
-          )}
-          <Text style={styles.confirmLabel}>{action.confirmLabel}</Text>
-        </Pressable>
+        {!needsWeb && (
+          <Pressable
+            onPress={() => void handleConfirm(true)}
+            disabled={status === 'loading'}
+            style={[styles.confirmButton, { backgroundColor: colors.primary[600] }]}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: status === 'loading' }}
+          >
+            {status === 'loading' ? (
+              <ActivityIndicator size="small" color={colors.white} />
+            ) : (
+              <Ionicons name="checkmark" size={15} color={colors.white} />
+            )}
+            <Text style={styles.confirmLabel}>{action.confirmLabel}</Text>
+          </Pressable>
+        )}
         <Pressable
           onPress={() => void handleConfirm(false)}
           disabled={status === 'loading'}

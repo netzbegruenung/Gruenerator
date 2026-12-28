@@ -131,6 +131,18 @@ describe('site_form_anlegen without a chosen design', () => {
     expect(action()['payload'].groupId).toBe('g1');
   });
 
+  it('offers an address only for a card, a link page does not show one', async () => {
+    const address = { ...suggestion, id: 's2', field: 'anschrift', value: 'Musterweg 1' };
+    suggest.mockResolvedValue([suggestion, address]);
+
+    await run({ form: 'links' });
+    expect(card()['siteForm'].suggestions).toEqual([suggestion]);
+
+    send.mockClear();
+    await run({ form: 'card' });
+    expect(card()['siteForm'].suggestions).toEqual([suggestion, address]);
+  });
+
   it('keeps the article source of a link page', async () => {
     await run({ form: 'links', artikel_aus: undefined, links: [] });
     expect(card()['siteForm'].designs).toEqual(['klar', 'plakat', 'kacheln']);

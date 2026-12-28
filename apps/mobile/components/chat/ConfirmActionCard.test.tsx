@@ -356,3 +356,22 @@ describe('eine bestätigte Änderung an einem Friend', () => {
     expect(mockRequestFriendVisitNow).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('eine Designkarte aus dem Web', () => {
+  it('verweist aufs Web und lässt sich nur verwerfen', async () => {
+    useConfirmActionStore.setState({ cards: {} });
+    mockConfirm.mockReset().mockResolvedValueOnce({ status: 'rejected' } as ConfirmActionOutcome);
+    await renderCard({
+      ...ACTION,
+      actionId: 'a-site',
+      type: 'create_site_form',
+      confirmLabel: 'Verwenden',
+      cancelLabel: 'Verwerfen',
+    });
+    expect(screen.getByText('Öffne diesen Chat im Web, um ein Design zu wählen.')).toBeTruthy();
+    expect(screen.queryByText('Verwenden')).toBeNull();
+    await fireEvent.press(screen.getByText('Verwerfen'));
+    await settle();
+    expect(mockConfirm.mock.calls[0]?.[1]).toBe(false);
+  });
+});
