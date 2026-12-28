@@ -28,7 +28,7 @@ import { TranscriptCard } from './components/TranscriptCard';
 import { UnreviewedHint } from './components/UnreviewedHint';
 import { searchMeeting } from './meetingSearch';
 import { reviewPath } from './paths';
-import { messageOf, useRemoveMeeting } from './useMeetings';
+import { messageOf, useDownloadPdf, useRemoveMeeting } from './useMeetings';
 
 const MeetingChat = lazy(() => import('./components/MeetingChat'));
 
@@ -52,6 +52,8 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
   const resultTitle = hits.length === 0 ? 'Nichts gefunden' : `${hits.length} Treffer`;
   useAnnouncement(isSearching ? resultTitle : '');
 
+  const pdf = useDownloadPdf(meeting);
+  useAnnouncement(pdf.isPending ? 'PDF wird erstellt …' : '');
   const handleDelete = async () => {
     const confirmed = await confirm({
       title: 'Meeting löschen?',
@@ -77,6 +79,10 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
           onShare={() => setDialog('share')}
           onDelete={() => void handleDelete()}
           onReview={() => void navigate(reviewPath(meeting))}
+          onPdf={() => {
+            if (!pdf.isPending) pdf.mutate();
+          }}
+          isPdfPending={pdf.isPending}
         />
         <UnreviewedHint meeting={meeting} className="mb-3 md:mb-4" />
         {isSearching ? (

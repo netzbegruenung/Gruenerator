@@ -102,6 +102,7 @@ import mcpServerRouter from './routes/mcp-server/index.js';
 import { mountMediaImportContractRouter } from './routes/media/mediaImportContractRouter.js';
 import meetingAudioRouter from './routes/meetings/meetingAudioController.js';
 import meetingChatRouter from './routes/meetings/meetingChatController.js';
+import meetingPdfRouter from './routes/meetings/meetingPdfController.js';
 import { mountMeetingsContractRouter } from './routes/meetings/meetingsContractRouter.js';
 import { mountMemoryContractRouter } from './routes/memory/memoryContractRouter.js';
 import { mountMonitorContractRouter } from './routes/monitor/monitorContractRouter.js';
@@ -711,6 +712,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMeetingsContractRouter(app);
   app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
+  app.use('/api/meetings', meetingPdfRouter);
   // The subscription link of a calendar is fetched without a login; the token in
   // it is checked, with the access behind it, on every request. Before the auth.
   app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);

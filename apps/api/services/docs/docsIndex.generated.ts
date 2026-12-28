@@ -1541,7 +1541,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein Meeting teilen",
     "anchor": "#ein-meeting-teilen",
     "category": "Guides",
-    "text": "Klicke auf Teilen und wähle Projekte oder einzelne Personen aus. Sie können das Meeting lesen, dazu Fragen stellen und Aufgaben exportieren, aber nichts ändern. Prüfe die Auswertung am besten vorher. Löschst du das Meeting, liegt es im Papierkorb. Auch alle, mit denen du es geteilt hast, sehen es dann nicht mehr."
+    "text": "Klicke auf Teilen und wähle Projekte oder einzelne Personen aus. Sie können das Meeting lesen, als PDF herunterladen, dazu Fragen stellen und Aufgaben exportieren, aber nichts ändern. Prüfe die Auswertung am besten vorher. Löschst du das Meeting, liegt es im Papierkorb. Auch alle, mit denen du es geteilt hast, sehen es dann nicht mehr."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1565,7 +1565,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit dem Meeting weiterarbeiten",
     "anchor": "#mit-dem-meeting-weiterarbeiten",
     "category": "Guides",
-    "text": "Protokoll erstellen: Wähle in der Karte Zusammenfassung ein Sitzungsprotokoll, Ergebnisprotokoll oder Verlaufsprotokoll. Es öffnet sich als Dokument, das du weiter bearbeiten und teilen kannst. Aufgaben in ein Board übernehmen: Klicke bei Aufgaben auf ⋯ → Aufgaben in Board exportieren und wähle ein neues oder vorhandenes Board. Aus jeder Aufgabe wird eine Karte. Mit Als Liste kopieren nimmst du die Aufgaben als Text mit. Nachfragen: Klicke unten links auf Chat und stell deine Frage, zum Beispiel „Was sind meine Aufgaben?“ oder „Was wurde beschlossen?“. Suchen: Oben durchsuchst du das ganze Meeting. Auf der Übersicht findest du Meetings nach Thema, Person oder Zitat."
+    "text": "Protokoll erstellen: Wähle in der Karte Zusammenfassung ein Sitzungsprotokoll, Ergebnisprotokoll oder Verlaufsprotokoll. Es öffnet sich als Dokument, das du weiter bearbeiten und teilen kannst. Als PDF herunterladen: Klicke oben neben Teilen auf PDF, auf dem Handy auf ⋯ → Als PDF herunterladen. Das PDF enthält Zusammenfassung, Themen, Beschlüsse und Aufgaben, aber kein Transkript. Du kannst es zum Beispiel an alle schicken, die dabei waren. Aufgaben in ein Board übernehmen: Klicke bei Aufgaben auf ⋯ → Aufgaben in Board exportieren und wähle ein neues oder vorhandenes Board. Aus jeder Aufgabe wird eine Karte. Mit Als Liste kopieren nimmst du die Aufgaben als Text mit. Nachfragen: Klicke unten links auf Chat und stell deine Frage, zum Beispiel „Was sind meine Aufgaben?“ oder „Was wurde beschlossen?“. Suchen: Oben durchsuchst du das ganze Meeting. Auf der Übersicht findest du Meetings nach Thema, Person oder Zitat."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",

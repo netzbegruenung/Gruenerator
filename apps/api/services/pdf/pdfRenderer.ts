@@ -103,6 +103,8 @@ export interface RenderPdfOptions {
   stationery?: { bytes: Buffer; type: 'pdf' | 'png' | 'jpg' } | null;
   /** Bytes for `image` blocks, keyed by their `ref`. A block whose ref is missing is skipped. */
   images?: Map<string, { bytes: Buffer | Uint8Array; type: 'png' | 'jpg' }>;
+  /** False where the subtitle names a date of its own and today's would be mistaken for it. */
+  exportDate?: boolean;
 }
 
 export interface RenderPdfResult {
@@ -1946,6 +1948,10 @@ class PdfRenderer {
       this.tagger.tag('P', () =>
         this.writePlain(subtitle, { fontSize: 11, color: MUTED_COLOR, spacingAfter: 2 })
       );
+    }
+    if (this.opts.exportDate === false) {
+      this.y -= 12;
+      return;
     }
     this.tagger.tag('P', () =>
       this.writePlain(formatDate(this.opts.locale), {
