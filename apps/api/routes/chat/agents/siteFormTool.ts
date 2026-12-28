@@ -77,7 +77,7 @@ export function makeSiteFormCreateTool(ctx: PersonalToolCtx): Tool {
 
 ABLAUF:
 1. Nimm, was in der Nachricht steht und was du aus sites_lesen weißt.
-2. Fehlt etwas Wichtiges (Karte: ein Kontaktweg aus Telefon, E-Mail oder Kanal; Linktree: ein Link oder eine Website mit Artikeln), stell höchstens EINE Frage mit ask_human und den beiden Optionen „In alten Chats suchen“ und „Ohne weitermachen“. Ist nur offen, aus welcher Website die Artikel kommen, sind die Namen der Websites die Optionen. Fehlt etwas Unwichtiges, frag nicht. Auch der Name ist kein Grund zu fragen: Ohne "name" steht der aus dem Profil da.
+2. Fehlt etwas Wichtiges (Karte: ein Kontaktweg aus Telefon, E-Mail oder Kanal; Linktree: ein Link oder eine Website mit Artikeln), stell höchstens EINE Frage mit ask_human und den beiden Optionen „In alten Chats suchen“ und „Ohne weitermachen“. Fehlt etwas Unwichtiges, frag nicht. Auch der Name ist kein Grund zu fragen: Ohne "name" steht der aus dem Profil da.
 3. In alten Chats suchst du nur nach „In alten Chats suchen“ oder auf ausdrücklichen Wunsch (search_threads). Danach fragst du nicht noch einmal, sondern übergibst die Funde in "funde"; die Person hakt auf der Karte an, was stimmt.
 4. Dann ruf dieses Werkzeug auf. Ohne "design" sieht die Person drei Designs zur Auswahl; angelegt ist dann noch nichts. "design" nur setzen, wenn die Person eines genannt hat.
 
@@ -252,7 +252,11 @@ REGELN:
         // A link page has no address, so a tick there would change nothing.
         const suggestions =
           args.form === 'card' ? suggested : suggested.filter(({ field }) => field !== 'anschrift');
-        if (args.design && suggestions.length === 0) return null;
+        // Named design: an unticked detail of some other page is no reason to ask again.
+        const worthAsking = suggestions.some(
+          ({ preselected, origin }) => preselected || origin.kind === 'chat'
+        );
+        if (args.design && !worthAsking) return null;
 
         const proposal = siteFormProposalSchema.parse({
           kind: args.form,

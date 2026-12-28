@@ -161,6 +161,17 @@ describe('site_form_anlegen with a chosen design', () => {
     expect(result).toMatchObject({ ok: true, adresse: 'anna', design: 'plakat' });
   });
 
+  it('creates at once when only an unticked detail of another page is there', async () => {
+    suggest.mockResolvedValue([
+      { ...suggestion, preselected: false, origin: { kind: 'site', label: 'Jo Muster' } },
+    ]);
+
+    await run({ design: 'plakat' });
+
+    expect(site.create).toHaveBeenCalledOnce();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('shows the card with that design first when there is something to tick', async () => {
     suggest.mockResolvedValue([suggestion]);
 

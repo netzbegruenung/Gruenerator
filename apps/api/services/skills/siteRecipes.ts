@@ -43,7 +43,7 @@ export const SITE_RECIPE_BODIES: Readonly<Record<string, string>> = {
     LINK_PAGE_NAME,
     'links',
     'ein Link oder eine Website mit Artikeln',
-    ' Ist nur offen, welche Website die Artikel liefert, sind stattdessen die Namen der Websites die Optionen.'
+    ' Geht es um Artikel, zählen nur Websites mit „artikel“ in der Liste: Gibt es eine, nimm sie ohne Rückfrage; bei mehreren sind ihre Namen die Optionen; bei keiner sag das.'
   ),
   'visitenkarte-digital': formRecipe(
     'Visitenkarte',

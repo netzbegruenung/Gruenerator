@@ -180,7 +180,7 @@ function describeOutline(outline: SiteOutline) {
 export function makeSitesReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, form: website|links|card, Rolle, Status, öffentliche Adresse). Zu den Sites gehören auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card); "page.format" sagt, was eine Seite ist, "artikel_quelle", woher ein Linktree seine Artikel zeigt. Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
+    description: `Liest die eigenen Websites der Person (Sites, öffentlich unter grsites.de). Ohne "site": die Liste (Titel, Adresse, form: website|links|card, Rolle, Status, öffentliche Adresse; "artikel" nur bei Websites mit veröffentlichten Blogartikeln). Zu den Sites gehören auch Linktrees (form links, sichtbarer Name „${LINK_PAGE_NAME}“) und digitale Visitenkarten (form card); "page.format" sagt, was eine Seite ist, "artikel_quelle", woher ein Linktree seine Artikel zeigt. Mit "site": die Website als Gliederung — Seitenfelder ("page"), die Unterseiten in Reihenfolge ("pages": Id, slug, title, hidden, rev, path; die erste ist die Startseite) mit ihren Blöcken in Reihenfolge (Id, Typ, Text als Markdown, "rev"), dazu unter "publish", was dem Veröffentlichen noch fehlt.
 
 NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöcke: hero (Profil oben, fest; layout, claim = Spruch auf dem Foto, claim_highlight = das Wort darin in Akzentfarbe), about (Über mich, Markdown), text (Textabschnitt: title, subtitle als Vorspann, text als Markdown), quote (Zitat: text, title als Name, subtitle als Funktion), heroImage (Banner mit Bild, Titel, Untertitel), themes (Themenkarten mit Titel, Text, Bild), highlights (Kernpunkte: Karten mit title und kurzem text), milestones (Erfolge: Karten mit title und kurzem text), faq (Fragen: Karten mit title als Frage und text als Antwort in Markdown), actions (Mitmach-Knöpfe: Text und Link), callout (Aufruf-Band: title, text, button, link), socialFeed (Instagram), contact (Kontakt, einmal).`,
     inputSchema: z.object({ site: SITE_REF.optional() }),
@@ -200,6 +200,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
             rolle: site.role,
             status: site.is_published ? 'veröffentlicht' : 'Entwurf',
             ...(site.is_published ? { oeffentlich: publicSiteUrl(site.subdomain) } : {}),
+            ...(site.has_posts ? { artikel: 'veröffentlicht' } : {}),
             ...(site.group ? { projekt: site.group.name } : {}),
             editor_link: editorPath(site.subdomain),
           })),

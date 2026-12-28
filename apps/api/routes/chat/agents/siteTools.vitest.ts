@@ -74,6 +74,12 @@ describe('sites_lesen', () => {
       },
     ]);
   });
+
+  it('marks the sites that have published articles', async () => {
+    listMock.mockResolvedValue([{ ...site, has_posts: true }]);
+    const result = await run(makeSitesReadTool(ctx), {});
+    expect(result['sites']).toMatchObject([{ adresse: 'anna', artikel: 'veröffentlicht' }]);
+  });
 });
 
 describe('site_bearbeiten', () => {
