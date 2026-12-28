@@ -107,7 +107,11 @@ export function patchSiteFormat(
   patch: SiteFormatPatch
 ): { ok: true; format: SiteFormat } | { ok: false; message: string } {
   const refuse = (message: string) => ({ ok: false as const, message });
-  if (!format) return refuse('Das ist eine Website, sie hat keine Form zum Ändern.');
+  if (!format) {
+    return refuse(
+      'Das ist eine Website. Aus ihr wird kein Linktree und keine Visitenkarte; leg dafür eine neue Seite an.'
+    );
+  }
   const label = siteFormLabel(format);
   const foreign = (['intro', 'address', 'live', 'postsFrom'] as const).find(
     (key) =>

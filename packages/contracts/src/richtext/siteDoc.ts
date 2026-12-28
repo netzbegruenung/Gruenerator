@@ -13,7 +13,7 @@ import * as Y from 'yjs';
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
 import { clampClaim, claimFromText, claimText, type SiteClaim } from '../schemas/siteClaim.js';
 import { siteDraftFromSite, type SiteDraft } from '../schemas/siteDraft.js';
-import { readSiteFormat } from '../schemas/siteFormat.js';
+import { formatBlockTypes, patchSiteFormat, readSiteFormat } from '../schemas/siteFormat.js';
 import { SITE_PAGE_REV_KEY, type SiteOp, type SiteOpIssue } from '../schemas/siteOps.js';
 import {
   defaultSiteBlock,
@@ -1131,6 +1131,13 @@ function insertItem(
   );
 }
 
+/** A form has one page and no anchors: a link that only works inside a website is refused. */
+function checkFormLink(link: string | undefined, issues: Issues, path: string): void {
+  if (link && !/^(?:https?:\/\/|mailto:)/i.test(link)) {
+    issues.push({ path, message: 'Hier führt ein Link auf https:// oder mailto:' });
+  }
+}
+
 function runOps(
   ydoc: Y.Doc,
   ops: readonly SiteOp[],
@@ -1142,6 +1149,9 @@ function runOps(
   const issues: Issues = [];
   const added: { op: number; id: string }[] = [];
   const missing = (path: string) => issues.push({ path, message: 'Baustein nicht gefunden' });
+  // No operation adds or removes a form, so one read holds for the whole list.
+  const isForm = readField(fieldsMap(ydoc), 'format') !== null;
+  const drawn = formatBlockTypes(readField(fieldsMap(ydoc), 'format'));
 
   ops.forEach((op, index) => {
     const path = `ops.${index}`;
@@ -1156,6 +1166,19 @@ function runOps(
           fields.set('profileImageFocus', op.profile_image_focus);
         }
         if (op.social_links) writeSocialLinks(ydoc, op.social_links, issues, path);
+        return;
+      }
+      case 'set_format': {
+        const fields = fieldsMap(ydoc);
+        const patched = patchSiteFormat(readField(fields, 'format'), {
+          design: op.design,
+          intro: op.intro,
+          address: op.address,
+          live: op.live,
+          postsFrom: op.posts_from,
+        });
+        if (patched.ok) fields.set('format', patched.format);
+        else issues.push({ path, message: patched.message });
         return;
       }
       case 'set_block': {
@@ -1186,6 +1209,15 @@ function runOps(
           issues.push({
             path,
             message: op.page ? 'Seite nicht gefunden' : 'Baustein nicht gefunden',
+          });
+          return;
+        }
+        if (drawn && !drawn.includes(op.type)) {
+          issues.push({
+            path,
+            message: drawn.length
+              ? `Einen Baustein „${op.type}“ zeigt diese Seite nicht, nur ${drawn.join(' und ')}`
+              : `Diese Seite zeigt keine Bausteine, auch keinen „${op.type}“`,
           });
           return;
         }
@@ -1226,6 +1258,7 @@ function runOps(
             const max = siteBlockSpec(list.type).itemMax;
             if (op.items.length > max) issues.push({ path, message: `Höchstens ${max} Karten` });
             op.items.slice(0, max).forEach((item, i) => {
+              if (isForm) checkFormLink(item.link, issues, `${path}.items.${i}`);
               insertItem(ydoc, list, nextId(), i, item, issues, `${path}.items.${i}`);
             });
           }
@@ -1268,6 +1301,7 @@ function runOps(
         return;
       }
       case 'add_item': {
+        if (isForm) checkFormLink(op.link, issues, path);
         const list = liveList(ydoc, op.block);
         if (!list) {
           issues.push({ path, message: 'Kein Baustein mit Karten unter dieser Kennung' });
@@ -1293,6 +1327,7 @@ function runOps(
         return;
       }
       case 'set_item': {
+        if (isForm) checkFormLink(op.link, issues, path);
         const list = liveList(ydoc, op.block);
         const item = list?.items.get(op.item);
         if (!list || !(item instanceof Y.Map)) {
@@ -1325,6 +1360,10 @@ function runOps(
         }
         return;
       case 'add_page': {
+        if (isForm) {
+          issues.push({ path, message: 'Ein Linktree oder eine Visitenkarte hat nur eine Seite' });
+          return;
+        }
         const pages = decodeSiteDraft(ydoc).pages;
         const after = op.after ? pages.findIndex((page) => page.id === op.after) : pages.length - 1;
         if (after < 0) {
@@ -1397,7 +1436,7 @@ export function applySiteOps(
   for (const op of ops) {
     if (!('rev' in op)) continue;
     const key =
-      op.op === 'set_page'
+      op.op === 'set_page' || op.op === 'set_format'
         ? SITE_PAGE_REV_KEY
         : op.op === 'set_subpage' || op.op === 'remove_page' || op.op === 'reset_page'
           ? op.page

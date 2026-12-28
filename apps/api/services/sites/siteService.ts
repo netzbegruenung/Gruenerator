@@ -65,8 +65,11 @@ export const HANDLE_MESSAGES = SITE_HANDLE_MESSAGES;
 export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
   // Candidates are every site the person could touch; the role itself comes from the one
   // resolver, so a stale creator or a removed member drops out.
-  const rows = await db.query<UserSiteRow & { group_name: string | null }>(
-    `SELECT us.*, g.name AS group_name
+  const rows = await db.query<UserSiteRow & { group_name: string | null; has_posts: boolean }>(
+    `SELECT us.*, g.name AS group_name,
+            EXISTS (SELECT 1 FROM site_posts sp
+                     WHERE sp.site_id = us.id AND sp.status = 'published'
+                       AND sp.deleted_at IS NULL) AS has_posts
        FROM user_sites us
        LEFT JOIN groups g ON g.id = us.group_id AND g.deleted_at IS NULL
       WHERE us.deleted_at IS NULL AND (
@@ -109,6 +112,7 @@ export async function listSitesFor(userId: string): Promise<SiteListItem[]> {
       role,
       group: row.group_id && row.group_name ? { id: row.group_id, name: row.group_name } : null,
       is_creator: row.user_id === userId,
+      has_posts: row.has_posts,
       ...(previewUrl ? { preview_url: previewUrl } : {}),
     });
   });
@@ -389,11 +393,12 @@ const PUBLISH_ROW_COLUMNS = updateUserSiteBodySchema
 export async function checkSitePublish(
   site: Site,
   draft: SiteDraft,
-  owner: { groupId: string | null; creatorId: string | null }
+  /** `userId` is the person publishing or reading, who must be allowed to use an article source. */
+  owner: { groupId: string | null; creatorId: string | null; userId: string }
 ) {
   const built = buildSiteSnapshot(
     siteDraftToSnapshotSource(draft, site.legal),
-    await resolvePublishLocale(owner)
+    await resolvePublishLocale({ groupId: owner.groupId, creatorId: owner.creatorId })
   );
   if (!built.ok) return { ok: false as const, issues: built.issues };
   // The row gets only the fixed shape and bounds a PUT would accept: no extra keys a
@@ -459,6 +464,7 @@ export async function publishSiteFor(
     const checked = await checkSitePublish(site, draft, {
       groupId: access.groupId,
       creatorId: access.creatorId,
+      userId,
     });
     if (!checked.ok) return { ok: false, code: 'not_ready', issues: checked.issues };
     const { columns, snapshot } = checked;

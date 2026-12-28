@@ -14,6 +14,7 @@ import {
   siteDraftToSnapshotSource,
   snapshotDiffers,
 } from '../schemas/siteDraft.js';
+import { siteOpInputSchema, siteOpsSchema } from '../schemas/siteOps.js';
 import {
   buildSitePreviewSnapshot,
   buildSiteSnapshot,
@@ -22,7 +23,14 @@ import {
   type SiteSnapshotSource,
 } from '../schemas/sites.js';
 
-import { decodeSiteDraft, encodeSiteSeed, setSiteField } from './siteDoc.js';
+import {
+  applySiteOps,
+  decodeSiteDraft,
+  encodeSiteSeed,
+  setSiteField,
+  siteDraftRevs,
+  siteUndoUpdate,
+} from './siteDoc.js';
 
 const SOURCE = '11111111-1111-4111-8111-111111111111';
 const legal = {
@@ -220,5 +228,121 @@ describe('a new format site', () => {
     expect(defaultPostsFrom([site('a'), site('b')])).toBeUndefined();
     expect(defaultPostsFrom([site('a', { role: 'viewer' })])).toBeUndefined();
     expect(defaultPostsFrom([])).toBeUndefined();
+  });
+});
+
+describe('set_format and the rules of a form', () => {
+  const doc = (source: SiteSnapshotSource) => {
+    const ydoc = new Y.Doc();
+    Y.applyUpdate(ydoc, encodeSiteSeed(siteDraftFromSite(source), '2026-12-28T00:00:00Z'));
+    return ydoc;
+  };
+  const rev = (ydoc: Y.Doc) => siteDraftRevs(decodeSiteDraft(ydoc))['page']!;
+  const run = (ydoc: Y.Doc, ...list: unknown[]) => applySiteOps(ydoc, siteOpsSchema.parse(list));
+  const refusal = (result: ReturnType<typeof run>) =>
+    result.ok || result.code !== 'invalid' ? result : result.issues.map((issue) => issue.message);
+
+  it('changes only the named fields, and an empty text removes one', () => {
+    const ydoc = doc(row(FORMATS[3]));
+    expect(run(ydoc, { op: 'set_format', rev: rev(ydoc), design: 'bild', address: '' })).toEqual({
+      ok: true,
+      added: [],
+    });
+    expect(decodeSiteDraft(ydoc).format).toEqual({ kind: 'card', design: 'bild', intro: 'Hallo' });
+  });
+
+  it('takes set_page and set_format with one rev in the same list', () => {
+    const ydoc = doc(row(FORMATS[0]));
+    const read = rev(ydoc);
+    expect(
+      run(
+        ydoc,
+        { op: 'set_page', rev: read, tagline: 'Neu' },
+        { op: 'set_format', rev: read, live: true, posts_from: '' }
+      ).ok
+    ).toBe(true);
+    expect(decodeSiteDraft(ydoc)).toMatchObject({
+      tagline: 'Neu',
+      format: { kind: 'links', design: 'klar' },
+    });
+    expect(decodeSiteDraft(ydoc).format).not.toHaveProperty('postsFrom');
+  });
+
+  it('refuses a stale rev and writes nothing', () => {
+    const ydoc = doc(row(FORMATS[3]));
+    const old = rev(ydoc);
+    setSiteField(ydoc, 'format', { kind: 'card', design: 'plakat' });
+    expect(run(ydoc, { op: 'set_format', rev: old, intro: 'Neu' })).toEqual({
+      ok: false,
+      code: 'changed',
+      stale: ['page'],
+    });
+    expect(decodeSiteDraft(ydoc).format).toEqual({ kind: 'card', design: 'plakat' });
+  });
+
+  it('does not turn a website into a form', () => {
+    const ydoc = doc(row());
+    expect(refusal(run(ydoc, { op: 'set_format', rev: rev(ydoc), design: 'klar' }))).toEqual([
+      'Das ist eine Website. Aus ihr wird kein Linktree und keine Visitenkarte; leg dafür eine neue Seite an.',
+    ]);
+  });
+
+  it('keeps a form to one page and to the blocks it draws', () => {
+    const ydoc = doc(row(FORMATS[0]));
+    const before = JSON.stringify(decodeSiteDraft(ydoc));
+    expect(refusal(run(ydoc, { op: 'add_page', title: 'Mehr' }))).toEqual([
+      'Ein Linktree oder eine Visitenkarte hat nur eine Seite',
+    ]);
+    expect(refusal(run(ydoc, { op: 'add_block', type: 'quote' }))).toEqual([
+      expect.stringContaining('quote'),
+    ]);
+    expect(JSON.stringify(decodeSiteDraft(ydoc))).toBe(before);
+    expect(run(ydoc, { op: 'add_block', type: 'actions' }).ok).toBe(true);
+  });
+
+  it.each(['#kontakt', 'page:start'])('refuses the link %s on a form only', (link) => {
+    const message = 'Hier führt ein Link auf https:// oder mailto:';
+    const block = (source: SiteSnapshotSource) => source.sections!.pages[0]!.blocks[1]!.id;
+    const form = row(FORMATS[0]);
+    const add = { op: 'add_item', title: 'Kontakt', link };
+    const inBlock = { op: 'add_block', type: 'actions', items: [{ title: 'Kontakt', link }] };
+    expect(refusal(run(doc(form), { ...add, block: block(form) }))).toEqual([message]);
+    expect(refusal(run(doc(form), inBlock))).toEqual([message]);
+    const website = row();
+    expect(run(doc(website), { ...add, block: block(website) }).ok).toBe(true);
+  });
+
+  it('refuses such a link when an existing one is changed', () => {
+    const ydoc = doc(row(FORMATS[0]));
+    const block = decodeSiteDraft(ydoc).pages[0]!.blocks[1]!.id;
+    const added = run(ydoc, { op: 'add_item', block, title: 'A', link: 'https://example.org' });
+    const item = added.ok ? added.added[0]!.id : '';
+    const change = (link: string) =>
+      run(ydoc, {
+        op: 'set_item',
+        block,
+        item,
+        rev: siteDraftRevs(decodeSiteDraft(ydoc))[block],
+        link,
+      });
+    expect(refusal(change('#kontakt'))).toHaveLength(1);
+    expect(change('mailto:anna@example.org').ok).toBe(true);
+  });
+
+  it('is taken back like every other step', () => {
+    const ydoc = doc(row(FORMATS[3]));
+    const before = Y.encodeStateAsUpdate(ydoc);
+    const mark = Y.encodeStateVector(ydoc);
+    run(ydoc, { op: 'set_format', rev: rev(ydoc), design: 'plakat', intro: 'Kurz' });
+    expect(decodeSiteDraft(ydoc).format).toMatchObject({ design: 'plakat', intro: 'Kurz' });
+    Y.applyUpdate(ydoc, siteUndoUpdate(before, Y.encodeStateAsUpdate(ydoc, mark)));
+    expect(decodeSiteDraft(ydoc).format).toEqual(FORMATS[3]);
+  });
+
+  it('takes an article source by id on the wire, by name only as tool input', () => {
+    const op = { op: 'set_format', rev: 'abcdef12', posts_from: 'anna-beispiel' };
+    expect(siteOpsSchema.safeParse([op]).success).toBe(false);
+    expect(siteOpInputSchema.safeParse(op).success).toBe(true);
+    expect(siteOpsSchema.safeParse([{ ...op, posts_from: SOURCE }]).success).toBe(true);
   });
 });

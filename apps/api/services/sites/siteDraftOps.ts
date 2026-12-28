@@ -273,6 +273,7 @@ export async function readSiteOutline(userId: string, siteId: string): Promise<O
   const checked = await checkSitePublish(site, draft, {
     groupId: access.groupId,
     creatorId: access.creatorId,
+    userId,
   });
   return {
     ok: true,
@@ -348,6 +349,36 @@ async function resolveImages(
   return issues.length ? { issues } : { ops: out };
 }
 
+/** The article source of `set_format`: a site by id, address or title → its id. */
+async function resolveSources(
+  userId: string,
+  siteId: string,
+  ops: readonly unknown[]
+): Promise<{ ops: unknown[] } | { issues: SiteOpIssue[] }> {
+  const issues: SiteOpIssue[] = [];
+  const out: unknown[] = [];
+  for (const [index, raw] of ops.entries()) {
+    const op = raw as { op?: unknown; posts_from?: unknown } | null;
+    const ref = op?.op === 'set_format' ? op.posts_from : undefined;
+    if (typeof ref !== 'string' || ref.trim() === '') {
+      out.push(raw);
+      continue;
+    }
+    const found = await findSite(userId, ref);
+    const problem =
+      'error' in found
+        ? found.error
+        : found.site.id === siteId
+          ? 'Die Seite kann nicht ihre eigene Quelle sein. Lass posts_from leer für eigene Artikel.'
+          : found.site.role === 'viewer'
+            ? `Für Artikel aus „${found.site.site_title}“ brauchst du dort Schreibrechte.`
+            : null;
+    if (problem !== null) issues.push({ path: `ops.${index}.posts_from`, message: problem });
+    else if ('site' in found) out.push({ ...op, posts_from: found.site.id });
+  }
+  return issues.length ? { issues } : { ops: out };
+}
+
 /**
  * Applies an operation list to the draft, all or nothing. Editor role. A changed block since the
  * read (`rev`) refuses the list with the stale ids; the caller reads again and retries.
@@ -363,7 +394,9 @@ export async function applySiteDraftOps(
 
   const resolved = await resolveImages(userId, rawOps);
   if ('issues' in resolved) return { ok: false, code: 'invalid', issues: resolved.issues };
-  const parsed = siteOpsSchema.safeParse(resolved.ops);
+  const sourced = await resolveSources(userId, siteId, resolved.ops);
+  if ('issues' in sourced) return { ok: false, code: 'invalid', issues: sourced.issues };
+  const parsed = siteOpsSchema.safeParse(sourced.ops);
   if (!parsed.success) {
     return {
       ok: false,

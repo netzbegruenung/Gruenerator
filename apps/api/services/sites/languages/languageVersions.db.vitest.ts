@@ -277,6 +277,18 @@ describe.skipIf(!url)('Sprachfassungen (languageVersions)', () => {
     expect((await online()).notice).toBe(true);
   });
 
+  it('a link page and a business card have none', () => {
+    const website = snapshot('x');
+    expect(versions.hasLanguageVersions(website)).toBe(true);
+    for (const format of [
+      { kind: 'links', design: 'klar' },
+      { kind: 'card', design: 'karte' },
+    ] as const) {
+      const form = { ...website, sections: { ...website.sections, format } };
+      expect(versions.hasLanguageVersions(form)).toBe(false);
+    }
+  });
+
   it('rests while the Website has further pages', async () => {
     await translate();
     await publish('Mehr Bäume', true);

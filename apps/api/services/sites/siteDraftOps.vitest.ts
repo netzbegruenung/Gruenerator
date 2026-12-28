@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { queryMock, internalMock, roleMock, ensureMock, readMock } = vi.hoisted(() => ({
+const { queryMock, internalMock, roleMock, rolesMock, ensureMock, readMock } = vi.hoisted(() => ({
   queryMock: vi.fn(),
   internalMock: vi.fn(),
   roleMock: vi.fn(),
+  rolesMock: vi.fn(),
   ensureMock: vi.fn(),
   readMock: vi.fn(),
 }));
@@ -18,13 +19,16 @@ vi.mock('../collab/hocuspocusInternal.js', async () => {
   );
   return { ...actual, hocuspocusInternal: internalMock };
 });
-vi.mock('./siteAccess.js', () => ({ requireSiteRole: roleMock, getSiteRoles: vi.fn() }));
+vi.mock('./siteAccess.js', () => ({ requireSiteRole: roleMock, getSiteRoles: rolesMock }));
 vi.mock('./siteDraftDoc.js', () => ({
   ensureSiteDraft: ensureMock,
   readSiteDraft: readMock,
   siteRoom: (id: string) => `site-${id}`,
 }));
-vi.mock('./siteMapper.js', () => ({ toSite: (r: unknown) => r }));
+vi.mock('./siteMapper.js', () => ({
+  toSite: (r: unknown) => r,
+  toSiteListPreview: () => null,
+}));
 vi.mock('./publishLocale.js', () => ({ resolvePublishLocale: async () => 'de-DE' }));
 vi.mock('./generation/runSiteGeneration.js', () => ({
   pickImage: async (text: string) =>
@@ -33,7 +37,7 @@ vi.mock('./generation/runSiteGeneration.js', () => ({
 
 import { HocuspocusInternalError } from '../collab/hocuspocusInternal.js';
 
-import { applySiteDraftOps, pickSite } from './siteDraftOps.js';
+import { applySiteDraftOps, pickSite, readSiteOutline } from './siteDraftOps.js';
 
 const SITE_ID = '11111111-1111-4111-8111-111111111111';
 const row = { id: SITE_ID, subdomain: 'anna', site_title: 'Anna', sections: null };
@@ -127,6 +131,73 @@ describe('applySiteDraftOps', () => {
       { op: 'hide_block', block: 'b1', hidden: true },
     ]);
     expect(result).toEqual({ ok: false, code: 'invalid', issues });
+  });
+});
+
+describe('the article source of a link page', () => {
+  const OTHER = '22222222-2222-4222-8222-222222222222';
+  const THIRD = '33333333-3333-4333-8333-333333333333';
+  const source = async (posts_from: string, role = 'editor') => {
+    queryMock.mockResolvedValue([
+      row,
+      { ...row, id: OTHER, subdomain: 'anna-beispiel', site_title: 'Blog Musterstadt' },
+      { ...row, id: THIRD, subdomain: 'ov', site_title: 'Grüne Musterstadt' },
+    ]);
+    rolesMock.mockResolvedValue(
+      new Map([
+        [SITE_ID, 'admin'],
+        [OTHER, role],
+        [THIRD, role],
+      ])
+    );
+    internalMock.mockResolvedValue({ added: [] });
+    return applySiteDraftOps('u1', SITE_ID, [{ op: 'set_format', rev: 'abcdef12', posts_from }]);
+  };
+  const sent = () => (internalMock.mock.calls[0]?.[2] as { ops: unknown[] }).ops[0];
+
+  it.each(['anna-beispiel', 'Blog Muster', OTHER])('finds it by %s', async (ref) => {
+    expect((await source(ref)).ok).toBe(true);
+    expect(sent()).toMatchObject({ posts_from: OTHER });
+  });
+
+  it('passes on an empty source', async () => {
+    expect((await source('')).ok).toBe(true);
+    expect(sent()).toMatchObject({ posts_from: '' });
+  });
+
+  it.each([
+    ['unknown', 'gibtsnicht', 'editor'],
+    ['ambiguous', 'musterstadt', 'editor'],
+    ['not editable', 'anna-beispiel', 'viewer'],
+    ['the page itself', SITE_ID, 'editor'],
+  ])('refuses one that is %s', async (_case, ref, role) => {
+    expect(await source(ref, role)).toMatchObject({
+      ok: false,
+      code: 'invalid',
+      issues: [{ path: 'ops.0.posts_from' }],
+    });
+    expect(internalMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('readSiteOutline', () => {
+  it('names the form of the page', async () => {
+    queryMock.mockResolvedValue([row]);
+    const format = { kind: 'card', design: 'karte', intro: 'Hallo' };
+    readMock.mockResolvedValue({
+      site_title: 'Anna',
+      tagline: '',
+      profile_image: '',
+      variant: 'hell',
+      header: 'hell',
+      contact_email: '',
+      contact_phone: '',
+      social_links: {},
+      format,
+      pages: [{ id: 'start', slug: '', title: '', blocks: [{ id: 'hero', type: 'hero' }] }],
+    });
+    const read = await readSiteOutline('u1', SITE_ID);
+    expect(read.ok && read.outline.page.format).toEqual(format);
   });
 });
 
