@@ -16,8 +16,8 @@
  *    aktualisiert"; the entries themselves are listed only in Einstellungen →
  *    Erinnerungen.
  *
- * On by default (`profiles.memory_auto_enabled`, read from the database by
- * memoryReviewStage.ts); `shouldReview` is the gate for everything else.
+ * On by default for new accounts (`profiles.memory_auto_enabled`, read from the
+ * database by memoryReviewStage.ts); `shouldReview` is the gate for everything else.
  */
 import {
   MEMORY_TEXT_MAX_CHARS,
