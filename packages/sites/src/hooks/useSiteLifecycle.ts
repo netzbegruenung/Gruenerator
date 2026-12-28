@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { create } from 'zustand';
 
 import { SitesApiError } from '../utils/errorHandler';
 
@@ -10,25 +10,26 @@ function reason(error: unknown): string | undefined {
   return error instanceof SitesApiError && error.status < 500 ? error.message : undefined;
 }
 
+/** The sites an action is running for: shared, as publishing and the settings are two components. */
+const useBusySites = create<Record<string, boolean>>()(() => ({}));
+
 /**
- * Unpublish, delete, rename and duplicate, for the editor's site menu and the overview tile. `guarded` runs any
- * action under the same busy state, so the editor's publish and an unpublish cannot overlap.
+ * Unpublish, delete, rename and duplicate, for the editor's settings and the overview tile.
+ * `guarded` runs any action under the site's one busy state, so the editor's publish and an
+ * unpublish from the settings cannot overlap.
  */
 export function useSiteLifecycle(siteId: string) {
   const toast = useToast();
   const { togglePublish, deleteSite, renameSite, duplicateSite } = useSiteMutations();
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
+  const busy = useBusySites((s) => s[siteId] === true);
 
   const guarded = async (action: () => Promise<void>) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
+    if (useBusySites.getState()[siteId]) return;
+    useBusySites.setState({ [siteId]: true });
     try {
       await action();
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      useBusySites.setState({ [siteId]: false });
     }
   };
 
@@ -36,9 +37,9 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await togglePublish({ id: siteId, publish: false });
-        toast.success('Veröffentlichung zurückgezogen');
+        toast.success('Website ist offline');
       } catch {
-        toast.error('Zurückziehen fehlgeschlagen');
+        toast.error('Offline nehmen fehlgeschlagen');
       }
     });
 

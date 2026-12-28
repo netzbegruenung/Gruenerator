@@ -21,9 +21,9 @@ import { GLASS } from '../floating/glass';
 import { LayersMenu, keepOpenFor } from '../floating/LayersMenu';
 
 import { BlocksPanel } from './BlocksPanel';
-import { revealBlock } from './revealBlock';
 import { SiteTabBar } from './SiteTabBar';
 import { DESKTOP_RAIL, SIDEBAR_TABS, type SidebarTabId } from './tabs';
+import { useAddedBlock } from './useAddedBlock';
 
 /**
  * The rail's tab bar: a vertical rail on desktop, a floating bar over the preview on a phone
@@ -34,11 +34,14 @@ import { DESKTOP_RAIL, SIDEBAR_TABS, type SidebarTabId } from './tabs';
 export function SiteSidebarTabs({
   handle,
   blogOpen = false,
+  hasBlog = false,
 }: {
   /** The site's address; without it there is no blog tab (tests, previews). */
   handle?: string;
   /** The blog workspace is shown: its tab is the active one. */
   blogOpen?: boolean;
+  /** The site uses its blog (`useBlogEnabled`). */
+  hasBlog?: boolean;
 }) {
   const tab = useEditorStore((s) => s.sidebarTab);
   const openTab = useEditorStore((s) => s.openSidebarTab);
@@ -52,6 +55,10 @@ export function SiteSidebarTabs({
   const setMenu = useEditorStore((s) => s.openDockMenu);
   // A sheet open: the floating bar docks under it instead of covering its bottom.
   const sheetOpen = useEditorStore((s) => s.sidebarTab !== null || s.elementPanel !== null);
+  const toolsOpen = useEditorStore(
+    (s) =>
+      s.selection !== null && s.blockToolbar && s.sidebarTab === null && s.elementPanel === null
+  );
   // Outside the blog, where the page preview scrolls.
   const previewScrolled = useEditorStore((s) => s.previewScrolled) && !blogOpen;
   const navRef = useRef<HTMLElement>(null);
@@ -63,7 +70,7 @@ export function SiteSidebarTabs({
     (t) =>
       (hasChat || t.id !== 'chat') &&
       (hasLanguages || t.id !== 'sprachen') &&
-      (t.id !== 'blog' || (handle !== undefined && isMobile))
+      (t.id !== 'blog' || (handle !== undefined && isMobile && (hasBlog || blogOpen)))
   );
   const onTabClick = (id: SidebarTabId) => {
     // One menu at a time: a tab replaces the layers.
@@ -82,6 +89,8 @@ export function SiteSidebarTabs({
       openTab(tab === id ? null : id);
     }
   };
+  // A block is selected: its tools take the bar's place (`PhoneToolbar`).
+  if (isMobile && toolsOpen && !blogOpen) return null;
   if (!isMobile && !DESKTOP_RAIL) {
     if (!hasChat || tab === 'chat') return null;
     return <ChatLauncher onClick={() => onTabClick('chat')} />;
@@ -155,10 +164,7 @@ export function SiteSidebarPanel() {
     if (new URLSearchParams(window.location.search).has('domain')) openTab('einstellungen');
   }, [openTab]);
 
-  const selectBlock = (blockId: string) => {
-    select({ blockId, itemId: null, path: null });
-    revealBlock(blockId);
-  };
+  const onAdded = useAddedBlock();
   const selectedBlockId = selection?.blockId ?? null;
 
   const isMobile = useIsCanvasMobile();
@@ -172,22 +178,18 @@ export function SiteSidebarPanel() {
     : '[&_.section-heading]:hidden';
   let title: string | undefined;
   let content: ReactNode = null;
-  if (tab !== null) {
+  // Without the rail the picker is a popover at the „+“ (`BlockPicker`), not a panel.
+  const isPopover = tab === 'bausteine' && !isMobile && !DESKTOP_RAIL;
+  if (isPopover) {
+    content = null;
+  } else if (tab !== null) {
     title =
       (tab === 'einstellungen' ? settingsTitle : null) ??
       SIDEBAR_TABS.find((t) => t.id === tab)?.label;
     content = {
       chat: <SiteAssistantTab />,
       blog: null,
-      bausteine: (
-        <BlocksPanel
-          selectedBlockId={selectedBlockId}
-          onAdded={(blockId) => {
-            selectBlock(blockId);
-            openElementPanel('details');
-          }}
-        />
-      ),
+      bausteine: <BlocksPanel selectedBlockId={selectedBlockId} onAdded={onAdded} />,
       sprachen: <LanguageSettings />,
       einstellungen: <SettingsPanel />,
     }[tab];

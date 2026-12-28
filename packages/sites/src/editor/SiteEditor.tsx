@@ -8,11 +8,13 @@ import {
 import { cn } from '@gruenerator/shared/utils';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { FiEye } from 'react-icons/fi';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { ArticleEditorPage } from '../blog/ArticleEditorPage';
 import { useLatestPostsPreview } from '../blog/blogApi';
 import { BlogPage } from '../blog/BlogPage';
+import { useBlogEnabled } from '../blog/useBlogEnabled';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SiteDraftProvider, useDraft, useDraftReader } from '../draft/SiteDraftContext';
 import { useSiteDraftSession } from '../draft/useSiteDraftSession';
@@ -30,20 +32,24 @@ import { useSitesAssistant, useSitesNativeEditorBar, useSitesPaths } from '../Si
 import { useEditorStore, type EditorSelection } from '../stores/editorStore';
 
 import { SiteAssistantProvider } from './assistant/SiteAssistant';
+import { BlockPicker } from './canvas/BlockPicker';
 import { CanvasMenuAt, HeaderMenuAt } from './canvas/CanvasMenu';
 import { CanvasToolbar } from './canvas/CanvasToolbar';
+import { PhoneToolbar } from './canvas/PhoneToolbar';
 import { imageTarget } from './canvas/targets';
 import { useAnchorRect } from './canvas/useAnchorRect';
 import { CANVAS_DEVICE_WIDTH, EditorHeader, type CanvasDevice } from './EditorHeader';
 import { EditorSkeleton } from './EditorSkeleton';
+import { TopBarIconButton } from './EditorTopBar';
 import { PageDock } from './floating/PageDock';
 import { useScrollCollapse } from './floating/scrollCollapse';
 import { PreviewDialog } from './PreviewDialog';
-import { usePublishControls } from './publish/usePublishControls';
+import { PUBLISH_ADMINS_ONLY } from './publish/DeleteSiteDialog';
+import { type SiteAction, usePublishControls } from './publish/usePublishControls';
 import { SiteShareDialog } from './share/SiteShareDialog';
 import { SiteSidebarPanel, SiteSidebarTabs } from './sidebar/SiteSidebar';
 import { DESKTOP_RAIL } from './sidebar/tabs';
-import { SiteMenu, type SiteMenuEntry } from './SiteMenu';
+import { SiteNameMenu, type SiteNavigation, useHasNavigation } from './SiteNameMenu';
 import { useCurrentPage, useSyncCurrentPage } from './useCurrentPage';
 import { useNativeSiteBar } from './useNativeSiteBar';
 import { useUndoShortcuts } from './useUndoShortcuts';
@@ -112,9 +118,7 @@ function DraftPreview({
         onPageLink={setPage}
       />
       {editable && <CanvasOverlay doc={frameDoc} />}
-      {editable && (
-        <PageDock doc={frameDoc} handle={site.subdomain} postsLive={latestPosts.length} />
-      )}
+      {editable && <PageDock doc={frameDoc} />}
     </div>
   );
 }
@@ -125,6 +129,7 @@ function CanvasOverlay({ doc }: { doc: Document | null }) {
   const selection = useEditorStore((s) => (s.blockToolbar ? s.selection : null));
   const anchor = useAnchorRect(doc, selection);
   const menu = useEditorStore((s) => s.canvasMenu);
+  const isMobile = useIsCanvasMobile();
   const menuSelection = useEditorStore((s) => (s.canvasMenu ? s.selection : null));
   return (
     <>
@@ -132,7 +137,9 @@ function CanvasOverlay({ doc }: { doc: Document | null }) {
       {doc && menu && menuSelection && (
         <CanvasMenuAt doc={doc} menu={menu} selection={menuSelection} />
       )}
-      {selection && anchor && (
+      {doc && <BlockPicker doc={doc} />}
+      {selection && isMobile && <PhoneToolbar selection={selection} />}
+      {selection && anchor && !isMobile && (
         <CanvasToolbar
           selection={selection}
           anchor={anchor}
@@ -144,49 +151,22 @@ function CanvasOverlay({ doc }: { doc: Document | null }) {
   );
 }
 
-export type PreviewView = 'draft' | 'live';
-
-interface PreviewPaneProps {
+/** The page being edited, at the width of the chosen device. */
+export function PreviewPane({
+  site,
+  device,
+  editable = true,
+  underBar = false,
+}: {
   site: SiteData;
-  view: PreviewView;
-  onViewChange: (view: PreviewView) => void;
   device: CanvasDevice;
   editable?: boolean;
   /** The top bar lies over the preview: the page starts below it. */
   underBar?: boolean;
-}
-
-export function PreviewPane({
-  site,
-  view,
-  onViewChange,
-  device,
-  editable = true,
-  underBar = false,
-}: PreviewPaneProps) {
-  const published = site.published_snapshot;
-  const showLive = view === 'live' && published !== null;
+}) {
   const width = CANVAS_DEVICE_WIDTH[device];
-  const currentPageId = useCurrentPage().id;
-  const setPage = useEditorStore((s) => s.setPage);
-  // The live version may not have the page the draft shows yet: then home.
-  const livePageId = published?.sections.pages.some((entry) => entry.id === currentPageId)
-    ? currentPageId
-    : null;
   return (
     <div className="flex h-full flex-col items-center">
-      {showLive && (
-        <p className="m-0 flex shrink-0 items-center gap-xs py-xs text-sm text-grey-600 dark:text-grey-400">
-          Du siehst den Live-Stand.
-          <button
-            type="button"
-            onClick={() => onViewChange('draft')}
-            className="rounded-sm font-semibold text-primary-600 hover:underline dark:text-primary-300"
-          >
-            Zurück zum Entwurf
-          </button>
-        </p>
-      )}
       <div
         data-device={device}
         style={width ? { width } : undefined}
@@ -195,20 +175,35 @@ export function PreviewPane({
           width && 'bg-background-pure shadow-lg'
         )}
       >
-        {showLive ? (
-          <SitePreviewFrame
-            snapshot={published}
-            handle={site.subdomain}
-            title="Live-Stand der Website"
-            className="block h-full w-full border-0"
-            pageId={livePageId}
-            onPageLink={setPage}
-          />
-        ) : (
-          <DraftPreview site={site} editable={editable} underBar={underBar} />
-        )}
+        <DraftPreview site={site} editable={editable} underBar={underBar} />
       </div>
     </div>
+  );
+}
+
+/** What visitors see now, for the preview's „Live“. */
+export function LivePreview({
+  site,
+  published,
+}: {
+  site: SiteData;
+  published: NonNullable<SiteData['published_snapshot']>;
+}) {
+  const currentPageId = useCurrentPage().id;
+  const setPage = useEditorStore((s) => s.setPage);
+  // The live version may not have the page the draft shows yet: then home.
+  const pageId = published.sections.pages.some((entry) => entry.id === currentPageId)
+    ? currentPageId
+    : null;
+  return (
+    <SitePreviewFrame
+      snapshot={published}
+      handle={site.subdomain}
+      title="Live-Stand der Website"
+      className="block h-full w-full border-0"
+      pageId={pageId}
+      onPageLink={setPage}
+    />
   );
 }
 
@@ -233,8 +228,6 @@ const EDITOR_CHROME_VARS = {
   '--image-studio-tab-bar-width': DESKTOP_RAIL ? '76px' : '0px',
 } as CSSProperties;
 
-export const PUBLISH_ADMINS_ONLY = 'Veröffentlichen können nur Admins.';
-
 function HeaderPresence({
   provider,
   compact = false,
@@ -257,37 +250,42 @@ function PresenceNote({ provider }: { provider: HocuspocusProvider }) {
 
 type HeaderProps = Omit<Parameters<typeof EditorHeader>[0], 'menu' | 'publish'>;
 
+/** Pages (and with them the way to add one) from the app's own menu: its bar has no name menu. */
+function useNativeActions(nav: SiteNavigation, entries: SiteAction[]): SiteAction[] {
+  const openMenu = useEditorStore((s) => s.openDockMenu);
+  const hasNavigation = useHasNavigation(nav);
+  return hasNavigation
+    ? [{ key: 'pages', label: 'Seiten', onSelect: () => openMenu('pages') }, ...entries]
+    : entries;
+}
+
 /** The header inside the draft provider: publishing reads the draft. */
 function EditorTopBar({
   site,
   provider,
-  onShowLive,
-  extraEntries,
+  nav,
+  entries,
   ...header
-}: HeaderProps & Parameters<typeof usePublishControls>[0] & { provider: HocuspocusProvider }) {
+}: HeaderProps &
+  Pick<Parameters<typeof usePublishControls>[0], 'site' | 'entries'> & {
+    provider: HocuspocusProvider;
+    nav: SiteNavigation;
+  }) {
   const nativeBar = useSitesNativeEditorBar();
   const native = nativeBar?.enabled === true;
-  const { menu, dialogs, button, entries, primary } = usePublishControls({
-    site,
-    provider,
-    onShowLive,
-    extraEntries,
-    badge: <HeaderPresence provider={provider} compact />,
-    note: <PresenceNote provider={provider} />,
-    native,
-  });
+  const { button, primary } = usePublishControls({ site, provider, entries, native });
   useNativeSiteBar(nativeBar, {
     canEdit: true,
-    onPage: header.workspace !== 'blog',
-    entries,
+    onPage: !nav.blogOpen,
+    entries: useNativeActions(nav, entries),
     primary,
   });
-  // The app draws the bar: only the anchor for the issue list and the dialogs stay here.
+  // The app draws the bar: only the anchor for the issue list and the page menu stay here.
   if (native) {
     return (
       <div className="relative flex h-0 justify-end pr-3">
         {button}
-        {dialogs}
+        <SiteNameMenu nav={nav} sheetOnly />
       </div>
     );
   }
@@ -295,52 +293,60 @@ function EditorTopBar({
     <EditorHeader
       {...header}
       menu={
-        <>
-          {menu}
-          {dialogs}
-        </>
+        <SiteNameMenu
+          nav={nav}
+          badge={<HeaderPresence provider={provider} compact />}
+          note={<PresenceNote provider={provider} />}
+        />
       }
       publish={button}
     />
   );
 }
 
-/** Editors and viewers: the site name; publish, unpublish and delete are for admins. */
+/** Editors and viewers: publishing is for admins, so the preview has the place of its button. */
 function MemberTopBar({
   provider,
   role,
-  extraEntries,
+  nav,
+  entries,
   ...header
-}: HeaderProps & { provider: HocuspocusProvider; role: SiteRole; extraEntries: SiteMenuEntry[] }) {
-  const title = useDraft((d) => d.site_title.trim()) || 'Website';
+}: HeaderProps & {
+  provider: HocuspocusProvider;
+  role: SiteRole;
+  nav: SiteNavigation;
+  entries: SiteAction[];
+}) {
+  const editable = role !== 'viewer';
   const nativeBar = useSitesNativeEditorBar();
+  const nativeActions = useNativeActions(nav, entries);
   useNativeSiteBar(nativeBar, {
-    canEdit: role !== 'viewer',
-    onPage: header.workspace !== 'blog',
-    entries: role === 'viewer' ? [] : extraEntries,
+    canEdit: editable,
+    onPage: !nav.blogOpen,
+    entries: editable ? nativeActions : entries,
   });
-  if (nativeBar?.enabled) return null;
+  if (nativeBar?.enabled) return <SiteNameMenu nav={nav} editable={editable} sheetOnly />;
   return (
     <EditorHeader
       {...header}
-      editable={role !== 'viewer'}
+      editable={editable}
       menu={
-        <SiteMenu
-          title={title}
-          entries={role === 'viewer' ? [] : extraEntries}
+        <SiteNameMenu
+          nav={nav}
+          editable={editable}
           badge={<HeaderPresence provider={provider} compact />}
-          // A viewer has nothing to open: the name stays plain, the avatars beside it.
-          note={
-            role === 'viewer' ? null : (
-              <>
-                <span>{PUBLISH_ADMINS_ONLY}</span>
-                <PresenceNote provider={provider} />
-              </>
-            )
-          }
+          note={<PresenceNote provider={provider} />}
         />
       }
-      publish={null}
+      publish={entries.map((entry) => (
+        <TopBarIconButton
+          key={entry.key}
+          label={entry.label}
+          onClick={(event) => entry.onSelect(event.currentTarget)}
+        >
+          <FiEye />
+        </TopBarIconButton>
+      ))}
     />
   );
 }
@@ -367,21 +373,28 @@ export function SiteEditor({
   const locale = useSiteLocale();
   const hasChat = useSitesAssistant() !== null;
   const hasLanguages = useLanguagesEnabled();
+  const hasBlog = useBlogEnabled(site.id).enabled;
+  const settingsOpen = useEditorStore((s) => s.sidebarTab === 'einstellungen');
   const openTab = useEditorStore((s) => s.openSidebarTab);
   const navigate = useNavigate();
   const paths = useSitesPaths();
   const [shareOpen, setShareOpen] = useState(false);
-  // Dialogs hand focus back to whatever opened them: the bar button, or on a phone the site menu.
+  // Dialogs hand focus back to whatever opened them.
   const shareReturnRef = useRef<HTMLElement | null>(null);
   const previewReturnRef = useRef<HTMLElement | null>(null);
   const [previewOpen, setPreviewOpen] = useState(false);
-  const [view, setView] = useState<PreviewView>('draft');
   const [device, setDevice] = useState<CanvasDevice>('desktop');
-  const previewButtonRef = useRef<HTMLButtonElement>(null);
   const isMobile = useIsCanvasMobile();
   const previewScrolled = useEditorStore((s) => s.previewScrolled);
   const nativeBar = useSitesNativeEditorBar()?.enabled === true;
   useLeaveWarning(session.state === 'ready' && session.save !== 'saved');
+
+  // The app links here for what it does not edit itself (`?bereich=einstellungen`).
+  const [params] = useSearchParams();
+  const openSettings = role === 'admin' && params.get('bereich') === 'einstellungen';
+  useEffect(() => {
+    if (openSettings) openTab('einstellungen');
+  }, [openSettings, openTab]);
 
   // The editor store is module state: leave no selection or open panel behind for the next visit.
   useEffect(
@@ -466,69 +479,45 @@ export function SiteEditor({
         compact: compactBar,
         device,
         onDeviceChange: setDevice,
-        onPreview: () => openPreview(previewButtonRef.current),
         onBack,
-        previewButtonRef,
+        settingsOpen,
+        // On a phone Einstellungen is a tab of the bar below.
+        ...(role !== 'viewer' &&
+          !isMobile && {
+            onSettings: () => {
+              openTab(settingsOpen ? null : 'einstellungen');
+              if (blog !== null) void navigate(paths.site(site.subdomain));
+            },
+          }),
       };
-      // What the web bar shows as a button: in the app's native bar it goes into the menu.
-      const previewEntry: SiteMenuEntry = {
+      const nav: SiteNavigation = {
+        handle: site.subdomain,
+        hasBlog,
+        hasLanguages,
+        blogOpen: blog !== null,
+      };
+      const previewAction: SiteAction = {
         key: 'preview',
         label: 'Vorschau',
         onSelect: openPreview,
-        nativeOnly: true,
       };
-      // On a desktop blog and settings sit in the site menu (on a phone they are tabs of the
-      // bar below).
-      const deskEntries: SiteMenuEntry[] = isMobile
-        ? []
-        : [
-            blog === null
-              ? {
-                  key: 'blog',
-                  label: 'Blog',
-                  onSelect: () => {
-                    openTab(null);
-                    void navigate(paths.blog(site.subdomain));
-                  },
-                }
-              : {
-                  key: 'site',
-                  label: 'Zur Website',
-                  onSelect: () => void navigate(paths.site(site.subdomain)),
-                },
-            ...(hasLanguages && !DESKTOP_RAIL
-              ? [
-                  {
-                    key: 'languages',
-                    label: 'Sprachen',
-                    onSelect: () => {
-                      openTab('sprachen');
-                      if (blog !== null) void navigate(paths.site(site.subdomain));
-                    },
-                  },
-                ]
-              : []),
-            ...(role === 'viewer' || DESKTOP_RAIL
-              ? []
-              : [
-                  {
-                    key: 'settings',
-                    label: 'Einstellungen',
-                    onSelect: () => {
-                      openTab('einstellungen');
-                      if (blog !== null) void navigate(paths.site(site.subdomain));
-                    },
-                  },
-                ]),
-          ];
-      const shareEntry: SiteMenuEntry = {
-        key: 'share',
-        // Sharing and access live in the site menu on every screen, not as a bar button.
-        label: 'Teilen & Zugriff',
-        onSelect: openShare,
-      };
+      const liveUrl =
+        site.is_published && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
+      const adminActions: SiteAction[] = [
+        previewAction,
+        ...(liveUrl
+          ? [
+              {
+                key: 'live-open',
+                label: 'Website öffnen',
+                onSelect: () => window.open(liveUrl, '_blank', 'noopener'),
+              },
+            ]
+          : []),
+        { key: 'share', label: 'Teilen & Zugriff', onSelect: openShare },
+      ];
       const rail = role !== 'viewer' && (
-        <SiteSidebarTabs handle={site.subdomain} blogOpen={blog !== null} />
+        <SiteSidebarTabs handle={site.subdomain} blogOpen={blog !== null} hasBlog={hasBlog} />
       );
       const blogOpen = blog !== null;
       return (
@@ -559,8 +548,8 @@ export function SiteEditor({
                   <EditorTopBar
                     site={site}
                     provider={session.provider}
-                    onShowLive={() => setView('live')}
-                    extraEntries={[...deskEntries, previewEntry, shareEntry]}
+                    nav={nav}
+                    entries={adminActions}
                     workspace={blogOpen ? 'blog' : 'site'}
                     {...header}
                   >
@@ -570,7 +559,8 @@ export function SiteEditor({
                   <MemberTopBar
                     provider={session.provider}
                     role={role}
-                    extraEntries={[...deskEntries, previewEntry]}
+                    nav={nav}
+                    entries={[previewAction]}
                     workspace={blogOpen ? 'blog' : 'site'}
                     {...header}
                   >
@@ -581,7 +571,7 @@ export function SiteEditor({
               {role !== 'admin' && (
                 // Same left inset as the preview below: the sidebar rail overlays this column.
                 <div
-                  // An editor finds the note in the site menu on a phone; a viewer keeps it, it is
+                  // An editor finds the note in Einstellungen on a phone; a viewer keeps it, it is
                   // the only sign the page cannot be changed.
                   className={
                     role === 'viewer'
@@ -624,8 +614,6 @@ export function SiteEditor({
                 ) : (
                   <PreviewPane
                     site={site}
-                    view={view}
-                    onViewChange={setView}
                     device={device}
                     editable={role !== 'viewer'}
                     underBar={underBar}
@@ -646,6 +634,11 @@ export function SiteEditor({
                 open={previewOpen}
                 onOpenChange={setPreviewOpen}
                 returnFocusRef={previewReturnRef}
+                live={
+                  site.published_snapshot && (
+                    <LivePreview site={site} published={site.published_snapshot} />
+                  )
+                }
               >
                 <DraftPreview site={site} editable={false} />
               </PreviewDialog>

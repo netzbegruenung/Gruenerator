@@ -1,7 +1,7 @@
 import { cn } from '@gruenerator/shared/utils';
 import { useAnnouncement } from '@gruenerator/ui';
-import { type ReactNode, type Ref } from 'react';
-import { FiArrowLeft, FiEye } from 'react-icons/fi';
+import { type ReactNode } from 'react';
+import { FiArrowLeft, FiSettings } from 'react-icons/fi';
 
 import { useDraftHistory } from '../draft/SiteDraftContext';
 import { type SaveStatus } from '../draft/useSiteDraftSession';
@@ -30,13 +30,14 @@ interface EditorHeaderProps {
   save: SaveStatus;
   /** The site name with its menu. */
   menu: ReactNode;
-  /** The publish action. */
+  /** The publish action; the preview for people who cannot publish. */
   publish: ReactNode;
   device: CanvasDevice;
   onDeviceChange: (device: CanvasDevice) => void;
-  onPreview: () => void;
+  /** Opens or closes Einstellungen; without it (phone tab bar, viewer) there is no button. */
+  onSettings?: () => void;
+  settingsOpen?: boolean;
   onBack?: () => void;
-  previewButtonRef?: Ref<HTMLButtonElement>;
   /** Who else is here and how to invite them; sits before undo. On a phone the site menu has it. */
   children?: ReactNode;
   /** Undo and redo; a viewer has nothing to undo. */
@@ -59,9 +60,9 @@ export function EditorHeader({
   publish,
   device,
   onDeviceChange,
-  onPreview,
+  onSettings,
+  settingsOpen = false,
   onBack,
-  previewButtonRef,
   children,
   editable = true,
   workspace = 'site',
@@ -90,7 +91,8 @@ export function EditorHeader({
             </>
           )}
           <div className="flex min-w-0 items-center">{menu}</div>
-          <SaveLabel quiet={save === 'saved'}>{SAVE_LABELS[save]}</SaveLabel>
+          {/* Saving is the normal case and says nothing; only a problem does. */}
+          {save === 'offline' && <SaveLabel quiet={false}>{SAVE_LABELS.offline}</SaveLabel>}
         </>
       }
       center={onPage ? <DeviceSwitch value={device} onChange={onDeviceChange} /> : null}
@@ -108,9 +110,11 @@ export function EditorHeader({
               <TopBarDivider className="max-md:hidden" />
             </>
           )}
-          <TopBarIconButton ref={previewButtonRef} label="Vorschau" onClick={onPreview}>
-            <FiEye />
-          </TopBarIconButton>
+          {onSettings && (
+            <TopBarIconButton label="Einstellungen" pressed={settingsOpen} onClick={onSettings}>
+              <FiSettings />
+            </TopBarIconButton>
+          )}
           {publish}
         </>
       }

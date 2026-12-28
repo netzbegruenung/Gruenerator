@@ -1,15 +1,22 @@
 import { siteLegalSchema } from '@gruenerator/contracts';
 import { variantPreview } from '@gruenerator/sites-design';
-import { Button, Switch } from '@gruenerator/ui';
-import { useEffect, useId, useState, type ReactNode } from 'react';
+import { Button, cn, Switch } from '@gruenerator/ui';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 
+import { useBlogEnabled } from '../../../blog/useBlogEnabled';
 import { useDraft } from '../../../draft/SiteDraftContext';
+import {
+  DeleteSiteDialog,
+  PUBLISH_ADMINS_ONLY,
+  UnpublishSiteDialog,
+} from '../../../editor/publish/DeleteSiteDialog';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { type HandleCheck } from '../../../hooks/useHandleCheck';
-import { useSite, useSiteLocale } from '../../../hooks/useSite';
+import { useSite, useSiteLocale, type SiteData } from '../../../hooks/useSite';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useSiteLanguages } from '../../../hooks/useSiteLanguages';
+import { useSiteLifecycle } from '../../../hooks/useSiteLifecycle';
 import { useToast } from '../../../hooks/useToast';
 import { useSitesSupport } from '../../../SitesContext';
 import { useEditorPrefs, useMultiPage } from '../../../stores/editorPrefsStore';
@@ -94,56 +101,86 @@ function Group({ id, title, children }: { id: string; title: string; children: R
   );
 }
 
-/** „Mehrere Seiten“: off for a one-pager, and locked on while the site has subpages. */
-function MultiPageRow() {
+/** A part of the editor the site can do without: a switch, and what it is for. */
+function SwitchRow({
+  title,
+  detail,
+  checked,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  detail: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
   const titleId = useId();
   const detailId = useId();
-  const { enabled, locked } = useMultiPage();
-  const setMultiPage = useEditorPrefs((s) => s.setMultiPage);
   return (
     <li className="flex min-h-[60px] items-center gap-3 px-4 py-2">
       <span className="min-w-0 flex-1">
         <span id={titleId} className="block font-semibold text-foreground">
-          Mehrere Seiten
+          {title}
         </span>
         <span id={detailId} className="block text-sm text-grey-600 dark:text-grey-400">
-          {locked ? 'Bleibt an, solange es Unterseiten gibt' : 'Unterseiten neben der Startseite'}
+          {detail}
         </span>
       </span>
       <Switch
         aria-labelledby={titleId}
         aria-describedby={detailId}
-        checked={enabled}
-        disabled={locked}
-        onCheckedChange={setMultiPage}
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onChange}
       />
     </li>
   );
 }
 
+/** „Unterseiten“: off for a one-pager, and locked on while the site has some. */
+function MultiPageRow() {
+  const { enabled, locked } = useMultiPage();
+  const setMultiPage = useEditorPrefs((s) => s.setMultiPage);
+  return (
+    <SwitchRow
+      title="Unterseiten"
+      detail={
+        locked ? 'Bleibt an, solange es Unterseiten gibt' : 'Weitere Seiten neben der Startseite'
+      }
+      checked={enabled}
+      disabled={locked}
+      onChange={setMultiPage}
+    />
+  );
+}
+
+/** „Blog“: off until someone wants it, and locked on while there are articles. */
+function BlogRow({ siteId }: { siteId: string }) {
+  const { enabled, locked } = useBlogEnabled(siteId);
+  const setBlog = useEditorPrefs((s) => s.setBlog);
+  return (
+    <SwitchRow
+      title="Blog"
+      detail={locked ? 'Bleibt an, solange es Artikel gibt' : 'Eigene Artikel auf deiner Website'}
+      checked={enabled}
+      disabled={locked}
+      onChange={setBlog}
+    />
+  );
+}
+
 /** „Ebenen“: the block order over the preview, off until someone wants it. */
 function LayersRow() {
-  const titleId = useId();
-  const detailId = useId();
   const layers = useEditorPrefs((s) => s.layers);
   const setLayers = useEditorPrefs((s) => s.setLayers);
   return (
-    <li className="flex min-h-[60px] items-center gap-3 px-4 py-2">
-      <span className="min-w-0 flex-1">
-        <span id={titleId} className="block font-semibold text-foreground">
-          Ebenen
-        </span>
-        <span id={detailId} className="block text-sm text-grey-600 dark:text-grey-400">
-          Reihenfolge der Bausteine über der Vorschau
-        </span>
-      </span>
-      <Switch
-        aria-labelledby={titleId}
-        aria-describedby={detailId}
-        checked={layers}
-        onCheckedChange={setLayers}
-      />
-    </li>
+    <SwitchRow
+      title="Ebenen"
+      detail="Reihenfolge der Bausteine über der Vorschau"
+      checked={layers}
+      onChange={setLayers}
+    />
   );
 }
 
@@ -238,12 +275,9 @@ function ChatbotRow({ siteId, onOpen }: { siteId: string; onOpen: () => void }) 
   );
 }
 
-/** „Sprachen“: on, the editor has a tab of its own for them; off, the versions rest. */
-function LanguagesRows() {
-  const titleId = useId();
-  const detailId = useId();
+/** „Sprachen“: on, the editor has a place of its own for them; off, the versions rest. */
+function LanguagesRow() {
   const toast = useToast();
-  const openTab = useEditorStore((s) => s.openSidebarTab);
   const { data, update, isBusy } = useSiteLanguages();
   const enabled = data?.enabled ?? false;
   const toggle = async (next: boolean) => {
@@ -254,27 +288,71 @@ function LanguagesRows() {
     }
   };
   return (
+    <SwitchRow
+      title="Sprachen"
+      detail={
+        !enabled && data && data.versions.length > 0
+          ? 'Aus: Deine Fassungen sind offline, bleiben aber gespeichert'
+          : 'Übersetzungen und Leichte Sprache'
+      }
+      checked={enabled}
+      disabled={!data || isBusy}
+      onChange={(next) => void toggle(next)}
+    />
+  );
+}
+
+/** Taking the site offline and deleting it: rare, and asked about first. */
+function SiteActions({ site }: { site: SiteData }) {
+  const { busy, unpublish, remove } = useSiteLifecycle(site.id);
+  const [asking, setAsking] = useState<'unpublish' | 'delete' | null>(null);
+  const unpublishRef = useRef<HTMLButtonElement>(null);
+  const deleteRef = useRef<HTMLButtonElement>(null);
+  const rowClass =
+    'flex min-h-[52px] w-full items-center px-4 py-2 text-left font-semibold hover:bg-grey-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-not-allowed dark:hover:bg-grey-800';
+  return (
     <>
-      <li className="flex min-h-[60px] items-center gap-3 px-4 py-2">
-        <span className="min-w-0 flex-1">
-          <span id={titleId} className="block font-semibold text-foreground">
-            Sprachen
-          </span>
-          <span id={detailId} className="block text-sm text-grey-600 dark:text-grey-400">
-            {!enabled && data && data.versions.length > 0
-              ? 'Aus: Deine Fassungen sind offline, bleiben aber gespeichert'
-              : 'Übersetzungen und Leichte Sprache'}
-          </span>
-        </span>
-        <Switch
-          aria-labelledby={titleId}
-          aria-describedby={detailId}
-          checked={enabled}
-          disabled={!data || isBusy}
-          onCheckedChange={(next) => void toggle(next)}
-        />
-      </li>
-      {enabled && <Row title="Sprachen bearbeiten" onClick={() => openTab('sprachen')} />}
+      <ul
+        aria-label="Website offline nehmen oder löschen"
+        className={`${CARD} mb-5 divide-y divide-grey-200 dark:divide-grey-700`}
+      >
+        {site.is_published && (
+          <li>
+            <button
+              ref={unpublishRef}
+              type="button"
+              disabled={busy}
+              onClick={() => setAsking('unpublish')}
+              className={cn(rowClass, 'text-foreground')}
+            >
+              Offline nehmen
+            </button>
+          </li>
+        )}
+        <li>
+          <button
+            ref={deleteRef}
+            type="button"
+            disabled={busy}
+            onClick={() => setAsking('delete')}
+            className={cn(rowClass, 'text-red-700 dark:text-red-400')}
+          >
+            Website löschen
+          </button>
+        </li>
+      </ul>
+      <UnpublishSiteDialog
+        open={asking === 'unpublish'}
+        onOpenChange={(open) => !open && setAsking(null)}
+        onConfirm={() => void unpublish()}
+        returnFocusRef={unpublishRef}
+      />
+      <DeleteSiteDialog
+        open={asking === 'delete'}
+        onOpenChange={(open) => !open && setAsking(null)}
+        onConfirm={() => void remove()}
+        returnFocusRef={deleteRef}
+      />
     </>
   );
 }
@@ -304,7 +382,7 @@ function VariantStatus() {
 }
 
 /**
- * The settings as a grouped list (Aussehen, Website, Hilfe); each row opens its subview in the
+ * The settings as a grouped list (Aussehen, Bei Bedarf, Website, Hilfe); each row opens its subview in the
  * same panel. Address and Impressum are admin-only (the server refuses them otherwise).
  */
 export function SettingsPanel() {
@@ -367,6 +445,11 @@ export function SettingsPanel() {
     const host = (publicOrigin ?? '').replace(/^https?:\/\//, '');
     content = (
       <>
+        {!isAdmin && (
+          <p className="mt-0 mb-4 px-1 text-sm text-grey-600 dark:text-grey-400">
+            {PUBLISH_ADMINS_ONLY}
+          </p>
+        )}
         <Group id="settings-group-look" title="Aussehen">
           <Row title="Farben" status={<VariantStatus />} onClick={() => setView('farben')} />
           <Row
@@ -375,8 +458,15 @@ export function SettingsPanel() {
             onClick={() => setView('menue')}
           />
         </Group>
-        <Group id="settings-group-pages" title="Seiten">
+        <Group id="settings-group-optional" title="Bei Bedarf">
           <MultiPageRow />
+          <BlogRow siteId={site.id} />
+          {isAdmin && (
+            <>
+              <LanguagesRow />
+              <ChatbotRow siteId={site.id} onOpen={() => setView('chatbot')} />
+            </>
+          )}
           <LayersRow />
         </Group>
         {isAdmin && (
@@ -405,8 +495,6 @@ export function SettingsPanel() {
               }
               onClick={() => setView('impressum')}
             />
-            <ChatbotRow siteId={site.id} onOpen={() => setView('chatbot')} />
-            <LanguagesRows />
           </Group>
         )}
         {openSupport && (
@@ -414,6 +502,7 @@ export function SettingsPanel() {
             <Row title="Support" detail="Frage stellen oder Problem melden" onClick={openSupport} />
           </Group>
         )}
+        {isAdmin && <SiteActions site={site} />}
       </>
     );
   }

@@ -33,7 +33,7 @@ export interface CanvasMenu {
   header?: true;
 }
 
-/** The menus of the page bar over the preview. */
+/** The site name's menu (pages, blog, languages) and the layers over the preview. */
 export type DockMenu = 'pages' | 'order';
 
 /** The sidebar panel for the selection: the block's form or its image. */
@@ -58,7 +58,7 @@ interface EditorState {
   elementPanel: ElementPanel | null;
   /** The rail tab open in the sidebar. Never open together with `elementPanel`: one panel. */
   sidebarTab: SidebarTabId | null;
-  /** The page bar's open menu over the preview (pages, block order); null when none is. */
+  /** Which of the two is open; null when none is. */
   dockMenu: DockMenu | null;
   /** The preview is scrolled down (`useScrollCollapse`): bars over it make themselves small. */
   previewScrolled: boolean;

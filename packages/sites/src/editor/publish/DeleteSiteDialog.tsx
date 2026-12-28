@@ -10,6 +10,9 @@ import {
 } from '@gruenerator/ui';
 import { type RefObject } from 'react';
 
+/** Why an editor or viewer has no publish button. */
+export const PUBLISH_ADMINS_ONLY = 'Veröffentlichen können nur Admins.';
+
 interface ConfirmAlertProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -68,9 +71,9 @@ export function UnpublishSiteDialog({
     <ConfirmAlert
       open={open}
       onOpenChange={onOpenChange}
-      title="Veröffentlichung zurückziehen?"
+      title="Website offline nehmen?"
       description="Die Website ist dann nicht mehr öffentlich erreichbar. Dein Entwurf bleibt erhalten."
-      confirmLabel="Zurückziehen"
+      confirmLabel="Offline nehmen"
       variant="default"
       onConfirm={onConfirm}
       returnFocusRef={returnFocusRef}

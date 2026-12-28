@@ -40,14 +40,16 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   FiArrowDown,
   FiArrowUp,
-  FiChevronRight,
   FiCopy,
   FiEye,
   FiEyeOff,
+  FiFile,
   FiFileText,
+  FiGlobe,
   FiHome,
   FiMoreHorizontal,
   FiPlus,
+  FiSliders,
   FiTrash2,
 } from 'react-icons/fi';
 import { MdDragIndicator } from 'react-icons/md';
@@ -378,8 +380,56 @@ const TEMPLATE_UI: Record<SitePageTemplateId, { label: string; description: stri
 
 const pageName = (page: SitePage): string => page.title.trim() || 'Ohne Titel';
 
-/** "Startseite" and the further pages: switch between them, add a further page from a template. */
-function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
+const NAV_ROW =
+  'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border-none px-3 text-left text-[15px] text-[var(--editor-text)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600';
+const navRowClass = (current: boolean) =>
+  cn(
+    NAV_ROW,
+    current
+      ? 'bg-[var(--editor-active-bg)] font-semibold'
+      : 'bg-transparent hover:bg-[var(--editor-surface-hover)]'
+  );
+
+/** "Startseite" and the further pages: switch between them. */
+function PageList({ currentId, onOpen }: { currentId: string | null; onOpen: () => void }) {
+  const pages = useDraft((d) => d.pages);
+  const setPage = useEditorStore((s) => s.setPage);
+  return (
+    <ol aria-label="Seiten der Website" className="m-0 flex list-none flex-col gap-0.5 p-0">
+      {pages.map((entry, index) => {
+        const current = entry.id === currentId;
+        const Icon = index === 0 ? FiHome : FiFile;
+        return (
+          <li key={entry.id}>
+            <button
+              type="button"
+              data-page-row={entry.id}
+              aria-current={current ? 'page' : undefined}
+              onClick={() => {
+                setPage(index === 0 ? null : entry.id);
+                onOpen();
+              }}
+              className={navRowClass(current)}
+            >
+              <Icon aria-hidden="true" className="size-4 shrink-0" />
+              <span className="min-w-0 flex-1 truncate">
+                {index === 0 ? 'Startseite' : pageName(entry)}
+              </span>
+              {entry.hidden === true && (
+                <span className="shrink-0 text-xs font-normal text-[var(--editor-text-secondary)]">
+                  Ausgeblendet
+                </span>
+              )}
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Adds a further page from a template, behind the current one, and shows it. */
+function AddPage({ page, onAdded }: { page: SitePage; onAdded: () => void }) {
   const pages = useDraft((d) => d.pages);
   const { addPage } = useDraftActions();
   const setPage = useEditorStore((s) => s.setPage);
@@ -390,38 +440,6 @@ function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <ol aria-label="Seiten der Website" className="m-0 flex list-none flex-col gap-1 p-0">
-        {pages.map((entry, index) => {
-          const current = entry.id === page.id;
-          return (
-            <li key={entry.id}>
-              <button
-                type="button"
-                data-page-row={entry.id}
-                aria-current={current ? 'page' : undefined}
-                onClick={() => setPage(index === 0 ? null : entry.id)}
-                className={cn(
-                  'flex w-full cursor-pointer items-center gap-2 rounded-lg border px-2 py-2 text-left text-sm font-semibold text-[var(--editor-text)]',
-                  current
-                    ? 'border-[var(--editor-accent)] bg-[var(--editor-active-bg)]'
-                    : 'border-[var(--editor-border)] bg-transparent hover:bg-[var(--editor-surface-hover)]',
-                  entry.hidden === true && 'text-[var(--editor-text-muted)]'
-                )}
-              >
-                {index === 0 && <FiHome aria-hidden="true" className="size-4 shrink-0" />}
-                <span className="truncate">{index === 0 ? 'Startseite' : pageName(entry)}</span>
-                {entry.hidden === true && (
-                  <span className="shrink-0 text-xs font-normal text-[var(--editor-text-muted)]">
-                    Ausgeblendet
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {between}
-      <hr className="m-0 border-0 border-t border-[var(--editor-border)]" />
       <Button
         type="button"
         variant="ghost"
@@ -430,7 +448,7 @@ function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
         aria-describedby={full ? hintId : undefined}
         disabled={full}
         onClick={() => setChoosing((open) => !open)}
-        className="justify-start font-semibold text-primary-600 dark:text-primary-300"
+        className="h-11 justify-start gap-3 rounded-lg px-3 text-[15px] font-semibold text-primary-600 has-[>svg]:px-3 dark:text-primary-300"
       >
         <FiPlus aria-hidden="true" />
         Unterseite hinzufügen
@@ -452,7 +470,9 @@ function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
                 onClick={() => {
                   const pageId = addPage(id, { index: currentIndex + 1 });
                   setChoosing(false);
-                  if (pageId) setPage(pageId);
+                  if (!pageId) return;
+                  setPage(pageId);
+                  onAdded();
                 }}
                 className="flex w-full cursor-pointer flex-col rounded-lg border border-[var(--editor-border)] bg-[var(--editor-surface)] p-2 text-left hover:bg-[var(--editor-surface-hover)]"
               >
@@ -626,45 +646,88 @@ function PageSettings({ page, handle }: { page: SitePage; handle: string }) {
 }
 
 /**
- * The page bar's page menu: the site's pages (switch, add), the blog, and the settings of the
- * further page that is shown.
+ * The site name's menu: where to go on this website. The pages (switch, add, and the settings of
+ * the further page that is shown), the blog and the languages, each only while it is in use.
  */
 export function PagesMenu({
   handle,
-  postsLive,
+  multiPage,
+  onPage = true,
+  onOpenPage,
   onOpenBlog,
+  onOpenLanguages,
 }: {
   /** The site's address, shown in front of a page's path. */
   handle: string;
-  postsLive: number;
+  /** More pages are switched on; else the list is only the way back to „Startseite“. */
+  multiPage: boolean;
+  /** A page is shown; false in the blog workspace. */
+  onPage?: boolean;
+  /** A page was picked: the menu can close. */
+  onOpenPage: () => void;
+  /** `null` while the site does without them. */
   onOpenBlog: (() => void) | null;
+  onOpenLanguages: (() => void) | null;
 }) {
   const page = useCurrentPage();
   const isHome = useDraft((d) => d.pages[0]?.id === page.id);
+  // A publish issue may ask for a field of the page: its settings open for it.
+  const asked = useEditorStore((s) => s.focusedField?.panel === 'page');
+  const [editing, setEditing] = useState(false);
+  if (asked && !editing) setEditing(true);
   return (
-    <div className="flex flex-col gap-2">
-      <PageList
-        page={page}
-        between={
-          onOpenBlog && (
-            <button
+    <div className="flex flex-col gap-1">
+      <PageList currentId={onPage ? page.id : null} onOpen={onOpenPage} />
+      {multiPage && onPage && (
+        <>
+          <AddPage page={page} onAdded={() => setEditing(true)} />
+          {!isHome && (
+            <Button
               type="button"
-              onClick={onOpenBlog}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--editor-border)] bg-transparent px-2 py-2 text-left hover:bg-[var(--editor-surface-hover)]"
+              variant="ghost"
+              size="sm"
+              aria-expanded={editing}
+              onClick={() => {
+                if (asked) useEditorStore.getState().clearFocus();
+                setEditing(!editing);
+              }}
+              className="h-11 justify-start gap-3 rounded-lg px-3 text-[15px] font-normal has-[>svg]:px-3"
             >
-              <FiFileText aria-hidden="true" className="size-4 shrink-0" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-semibold text-[var(--editor-text)]">Blog</span>
-                <span className="text-xs text-[var(--editor-text-secondary)]">
-                  {postsLive === 1 ? '1 Artikel live' : `${postsLive} Artikel live`}
-                </span>
-              </span>
-              <FiChevronRight aria-hidden="true" className="size-4 shrink-0" />
-            </button>
-          )
-        }
-      />
-      {!isHome && <PageSettings page={page} handle={handle} />}
+              <FiSliders aria-hidden="true" />
+              <span className="truncate">„{pageName(page)}“ bearbeiten</span>
+            </Button>
+          )}
+          {!isHome && editing && <PageSettings page={page} handle={handle} />}
+        </>
+      )}
+      {(onOpenBlog || onOpenLanguages) && (
+        <ul
+          aria-label="Weitere Bereiche"
+          className="m-0 mt-1 flex list-none flex-col gap-0.5 border-t border-[var(--editor-border)] p-0 pt-2"
+        >
+          {onOpenBlog && (
+            <li>
+              <button
+                type="button"
+                aria-current={onPage ? undefined : 'page'}
+                onClick={onOpenBlog}
+                className={navRowClass(!onPage)}
+              >
+                <FiFileText aria-hidden="true" className="size-4 shrink-0" />
+                Blog
+              </button>
+            </li>
+          )}
+          {onOpenLanguages && (
+            <li>
+              <button type="button" onClick={onOpenLanguages} className={navRowClass(false)}>
+                <FiGlobe aria-hidden="true" className="size-4 shrink-0" />
+                Sprachen
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }
