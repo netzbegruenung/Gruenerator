@@ -13,6 +13,7 @@ import instagramBeitrag from '@gruenerator/shared/assets/format-icons/instagram-
 import instagramStory from '@gruenerator/shared/assets/format-icons/instagram-story.svg';
 import kiSchnitt from '@gruenerator/shared/assets/format-icons/ki-schnitt.svg';
 import linkedinBeitrag from '@gruenerator/shared/assets/format-icons/linkedin-beitrag.svg';
+import linkseite from '@gruenerator/shared/assets/format-icons/linkseite.svg';
 import newsletterHeader from '@gruenerator/shared/assets/format-icons/newsletter-header.svg';
 import pdfOeffnen from '@gruenerator/shared/assets/format-icons/pdf-oeffnen.svg';
 import plakat from '@gruenerator/shared/assets/format-icons/plakat.svg';
@@ -22,6 +23,7 @@ import sticker from '@gruenerator/shared/assets/format-icons/sticker.svg';
 import tabelle from '@gruenerator/shared/assets/format-icons/tabelle.svg';
 import titelbild from '@gruenerator/shared/assets/format-icons/titelbild.svg';
 import video from '@gruenerator/shared/assets/format-icons/video.svg';
+import visitenkarteDigital from '@gruenerator/shared/assets/format-icons/visitenkarte-digital.svg';
 import visitenkarte from '@gruenerator/shared/assets/format-icons/visitenkarte.svg';
 import websiteBanner from '@gruenerator/shared/assets/format-icons/website-banner.svg';
 import website from '@gruenerator/shared/assets/format-icons/website.svg';
@@ -59,6 +61,8 @@ const FORMAT_ICONS: Record<Exclude<StudioFormatId, 'vorlagen'>, string> = {
   plakat,
   flyer: faltflyer,
   website,
+  linkseite,
+  'visitenkarte-digital': visitenkarteDigital,
 };
 
 const GROUP_ICONS = {

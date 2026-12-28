@@ -23,7 +23,7 @@ describe('FORMAT_GROUPS', () => {
 });
 
 describe('buildFormatPicker', () => {
-  it('groups the 21 formats and keeps where they lead', () => {
+  it('groups the 23 formats and keeps where they lead', () => {
     const { groups, forYou, importTile } = picker();
     expect(groups.map((g) => [g.title, g.formats.map((f) => f.title)])).toEqual([
       [
@@ -40,7 +40,7 @@ describe('buildFormatPicker', () => {
       ['Video', ['Video', 'KI-Schnitt']],
       ['Office', ['Dokument', 'Tabelle', 'Präsentation', 'PDF öffnen', 'Board', 'Whiteboard']],
       ['Print', ['Visitenkarte', 'Plakat', 'Flyer']],
-      ['Website', ['Website']],
+      ['Website', ['Website', 'Linkseite', 'Grüne Visitenkarte']],
       ['Weitere', ['Newsletter-Header', 'Website-Banner']],
     ]);
     expect(forYou.map((f) => f.title)).toEqual(['Dokument', 'Instagram-Beitrag', 'Video']);
@@ -69,6 +69,8 @@ describe('buildFormatPicker', () => {
       Plakat: '/vorlagen?cat=print&druck=plakat',
       Flyer: '/vorlagen?cat=print&druck=flyer',
       Website: '/sites/erstellen',
+      Linkseite: '/sites/erstellen/formate?art=links',
+      'Grüne Visitenkarte': '/sites/erstellen/formate?art=karten',
       'Newsletter-Header': '/studio/sharepic/neu?format=newsletter-header',
       'Website-Banner': '/studio/sharepic/neu?format=web-banner',
     });
