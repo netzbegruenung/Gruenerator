@@ -29,7 +29,7 @@ export function siteFontUrl(file: SiteFontFile): string {
 }
 
 export interface SiteAsset {
-  name: 'site' | 'consent' | 'chat';
+  name: 'site' | 'consent' | 'chat' | 'share';
   version: string;
   href: string;
   body: Buffer;
@@ -40,6 +40,7 @@ export interface SiteAssetPaths {
   css: string;
   consent: string;
   chat: string;
+  share: string;
   bundledFontsDir: string;
   /** `vite build` output of the Chatbot app (`apps/gruen-o-mat`, `pnpm build:bot`). */
   botAppDir: string;
@@ -79,6 +80,7 @@ export interface SiteAssets {
   stylesheet: SiteAsset;
   consent: SiteAsset;
   chat: SiteAsset;
+  share: SiteAsset;
   /** Null without a build (`pnpm --filter @gruenerator/gruen-o-mat build:bot`): chat pages 503. */
   botApp: BotAppAssets | null;
   fontPath(file: string): string | null;
@@ -106,6 +108,7 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
   const stylesheet = loadAsset('site', paths.css);
   const consent = loadAsset('consent', paths.consent);
   const chat = loadAsset('chat', paths.chat);
+  const share = loadAsset('share', paths.share);
   let botApp: BotAppAssets | null = null;
   try {
     botApp = loadBotApp(paths.botAppDir);
@@ -136,6 +139,7 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
     stylesheet,
     consent,
     chat,
+    share,
     botApp,
     fontPath(file) {
       if (!allowed.has(file)) return null;
@@ -156,6 +160,7 @@ export function defaultSiteAssetPaths(): SiteAssetPaths {
     css: resolve('@gruenerator/sites-design/site.css'),
     consent: resolve('@gruenerator/sites-design/consent.js'),
     chat: resolve('@gruenerator/sites-design/chat.js'),
+    share: resolve('@gruenerator/sites-design/share.js'),
     bundledFontsDir: dirname(resolve('@gruenerator/sites-design/fonts/PTSans-Regular.woff2')),
     // The API runs in apps/api (dev and image); the image copies the build to the same place.
     botAppDir: resolvePath(process.cwd(), '../gruen-o-mat/dist/bot'),

@@ -20,11 +20,13 @@ import {
 } from '@gruenerator/contracts';
 import {
   botEmbedScript,
+  formatUsesRaleway,
   renderBotPage,
   renderSitePage,
   SITE_FAVICON_PATH,
   SITE_FAVICON_SVG,
   type SiteChatView,
+  type SiteFormatArticles,
   sitePaths,
   type RenderSitePageInput,
 } from '@gruenerator/sites-design/server';
@@ -38,10 +40,12 @@ import {
 } from 'express';
 
 import { type PublicBlog } from '../../../services/sites/blog/publicBlog.js';
+import { type loadFormatArticles } from '../../../services/sites/formatArticles.js';
 import { easyTextOf } from '../../../services/sites/languages/easyText.js';
 import { type PublicSiteLanguages } from '../../../services/sites/languages/languageVersions.js';
 import { translateSnapshot } from '../../../services/sites/languages/siteTexts.js';
 import { SITE_PREVIEW_PATH, type SitePreview } from '../../../services/sites/sitePreview.js';
+import { buildVcard } from '../../../services/sites/vcard.js';
 import { createLogger } from '../../../utils/logger.js';
 import { stockImageHandler } from '../../image/stockImage.js';
 
@@ -51,7 +55,7 @@ import { createSitesReadLimiter, SITE_BARE_CSP, siteCsp } from './siteSecurity.j
 
 const log = createLogger('sitePages');
 
-const ASSET_PATTERN = /^(?:(site)\.([0-9a-f]{12})\.css|(consent|chat)\.([0-9a-f]{12})\.js)$/;
+const ASSET_PATTERN = /^(?:(site)\.([0-9a-f]{12})\.css|(consent|chat|share)\.([0-9a-f]{12})\.js)$/;
 /** The Chatbot's page and question address under a Website (`sitePaths(...).chat`). */
 const CHAT_SLUG = 'chat';
 const NOT_FOUND_HTML =
@@ -79,6 +83,8 @@ export interface SitePagesOptions {
   loadSnapshot: (handle: string) => Promise<PublishedSiteSnapshot | null>;
   /** The published articles of a Website (`services/sites/blog/publicBlog.ts`). */
   blog: PublicBlog;
+  /** The articles of a link page (`services/sites/formatArticles.ts`); absent: none. */
+  formatArticles?: typeof loadFormatArticles;
   /** The language versions of a one-pager (`services/sites/languages`); absent: none. */
   languages?: (
     handle: string,
@@ -145,6 +151,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     robots,
     loadSnapshot,
     blog,
+    formatArticles,
     languages,
     unsplashCredits,
     customHostnameFor,
@@ -157,6 +164,16 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   const fileLimiter = createSitesReadLimiter(10_000);
   // Sitemap and feed read every article of a site; the host gate's limit sits upstream, this one at the route.
   const xmlLimiter = createSitesReadLimiter(2000);
+
+  /** A link page's articles; relative to the Website, or absolute to the source on `origin`. */
+  async function articlesOf(
+    snapshot: PublishedSiteSnapshot,
+    handle: string,
+    atRoot: boolean
+  ): Promise<SiteFormatArticles | null> {
+    const { format } = snapshot.sections;
+    return format ? ((await formatArticles?.({ handle, atRoot, origin }, format)) ?? null) : null;
+  }
 
   router.use((_req, res, next) => {
     res.set('Content-Security-Policy', SITE_BARE_CSP);
@@ -190,7 +207,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       }
       const home = preview.snapshot.sections.pages[0];
       const postsBlock = home?.blocks.find((block) => block.type === 'posts');
-      const [hasBlog, latest] = await Promise.all([
+      const [hasBlog, latest, articles] = await Promise.all([
         blog.hasPublicPosts(preview.handle),
         postsBlock
           ? blog.publicPosts(preview.handle, {
@@ -200,6 +217,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
                 : {}),
             })
           : null,
+        articlesOf(preview.snapshot, preview.handle, false),
       ]);
       const { html } = renderSitePage({
         document: 'home',
@@ -209,6 +227,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         stylesheetHref: assets.stylesheet.href,
         fontUrl: siteFontUrl,
         consentScriptSrc: assets.consent.href,
+        shareScriptSrc: assets.share.href,
+        ...(articles ? { articles } : {}),
         reportEmail,
         robots: 'noindex',
         hasBlog,
@@ -221,7 +241,11 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
         .set({
           'Cache-Control': 'private, no-store',
           'Content-Security-Policy': siteCsp(
-            assets.styleHash(preview.snapshot.locale),
+            assets.styleHash(
+              preview.snapshot.locale,
+              null,
+              formatUsesRaleway(preview.snapshot.sections.format, preview.snapshot.locale)
+            ),
             previewFrameAncestors
           ),
           'Content-Type': 'text/html; charset=utf-8',
@@ -262,7 +286,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       sendSiteNotFound(res);
       return;
     }
-    const asset = match[1] ? assets.stylesheet : match[3] === 'chat' ? assets.chat : assets.consent;
+    const asset = match[1] ? assets.stylesheet : assets[match[3] as 'consent' | 'chat' | 'share'];
     const version = match[2] ?? match[4];
     res
       .set({
@@ -359,9 +383,14 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   /** Credits for every Unsplash photo on the page; the privacy policy names Unsplash when used. */
   async function imagesOf(
     site: OpenSite,
-    input: Pick<RenderSitePageInput, 'document' | 'blogView' | 'latestPosts'>
+    input: Pick<RenderSitePageInput, 'document' | 'blogView' | 'latestPosts' | 'articles'>
   ): Promise<Pick<RenderSitePageInput, 'imageCredits' | 'usesUnsplash'>> {
-    const urls = collectUnsplashUrls([site.snapshot, input.latestPosts, input.blogView]);
+    const urls = collectUnsplashUrls([
+      site.snapshot,
+      input.latestPosts,
+      input.articles?.posts,
+      input.blogView,
+    ]);
     if (input.document === 'datenschutz') {
       return {
         usesUnsplash: urls.size > 0 || (await blog.publicPostsUseUnsplash(site.handle)),
@@ -387,11 +416,19 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       | 'easyText'
     >
   ): Promise<void> {
-    // Every page of a Website with an answering Chatbot carries its button.
-    const chat = (await chatbot?.view(site.handle)) ?? null;
+    const { format } = site.snapshot.sections;
+    // Every page of a Website with an answering Chatbot carries its button; a business card none.
+    const chat = format?.kind === 'card' ? null : ((await chatbot?.view(site.handle)) ?? null);
+    // The privacy policy needs them too: a source's photos may be from Unsplash.
+    const articles =
+      input.document === 'home' || input.document === 'datenschutz'
+        ? await articlesOf(site.snapshot, site.handle, site.atRoot)
+        : null;
     const { html } = renderSitePage({
       ...input,
-      ...(await imagesOf(site, input)),
+      ...(await imagesOf(site, { ...input, ...(articles ? { articles } : {}) })),
+      ...(articles ? { articles } : {}),
+      shareScriptSrc: assets.share.href,
       ...(chat ? { chat: { ...chat, scriptSrc: assets.chat.href } } : {}),
       snapshot: site.snapshot,
       handle: site.handle,
@@ -408,7 +445,12 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     const frames = chat !== null && (chat.launcher || input.document === 'chat');
     sendCached(req, res, html, {
       'Content-Security-Policy': siteCsp(
-        assets.styleHash(site.snapshot.locale, translated.success ? translated.data : null),
+        assets.styleHash(
+          site.snapshot.locale,
+          translated.success ? translated.data : null,
+          // Raleway is on the home page of a form only, as `renderSitePage` draws it.
+          input.document === 'home' && formatUsesRaleway(format, site.snapshot.locale)
+        ),
         [],
         frames ? { chat: 'frame' } : {}
       ),
@@ -487,7 +529,8 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       await page('page')(req, res, next);
       return;
     }
-    const view = await chatbot?.view(site.handle);
+    const isCard = site.snapshot.sections.format?.kind === 'card';
+    const view = isCard ? null : await chatbot?.view(site.handle);
     if (!view) {
       sendSiteNotFound(res);
       return;
@@ -881,6 +924,18 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     sendCached(req, res, xml, { 'Content-Type': 'application/xml; charset=utf-8' });
   };
 
+  const contactFile: RequestHandler = async (req, res) => {
+    const site = await openSite(req, res, (paths) => paths.vcard);
+    if (!site) return;
+    if (site.snapshot.sections.format?.kind !== 'card') {
+      sendSiteNotFound(res);
+      return;
+    }
+    sendCached(req, res, buildVcard(site.snapshot, `${site.renderOrigin}${site.paths.home}`), {
+      'Content-Type': 'text/vcard; charset=utf-8',
+    });
+  };
+
   // `bot` is a reserved handle, so these never shadow a Website.
   router.get('/bot/:slug', botPage('chat'));
   router.get('/bot/:slug/datenschutz', botPage('datenschutz'));
@@ -891,6 +946,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
   router.get('/:handle', page('home'));
   router.get('/:handle/impressum', page('impressum'));
   router.get('/:handle/datenschutz', page('datenschutz'));
+  router.get('/:handle/kontakt.vcf', contactFile);
   router.get('/:handle/sitemap.xml', xmlLimiter, sitemap);
   router.get('/:handle/blog', blogIndex(null));
   router.get('/:handle/blog/feed.xml', xmlLimiter, feed);
