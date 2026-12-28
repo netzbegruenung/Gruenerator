@@ -16,6 +16,7 @@ import {
   generateSuggestionId,
   getSuggestionIdAtSelection,
   hasPendingSuggestions,
+  suggestionDisplayKind,
   type SuggestionMeta,
 } from './suggestionMode';
 
@@ -53,7 +54,7 @@ describe('collectSuggestions', () => {
     expect(found).toHaveLength(1);
     expect(found[0].id).toBe(42);
     expect(found[0].kinds).toEqual(['insertion']);
-    expect(found[0].excerpt).toBe('neu');
+    expect(found[0].excerpts).toEqual({ insertion: 'neu' });
     expect(found[0].meta?.name).toBe('Alice');
   });
 
@@ -68,6 +69,45 @@ describe('collectSuggestions', () => {
     const strMark = schema.marks.insertion.create({ id: 'abc' });
     const doc = para(schema.text('x', [strMark]));
     expect(collectSuggestions(doc, new Y.Doc())).toHaveLength(0);
+  });
+});
+
+describe('suggestionDisplayKind', () => {
+  it('keeps old and new text of a tracked replacement apart', () => {
+    const state = EditorState.create({
+      doc: para(schema.text('Wir treffen uns im Bürgerhaus Musterstadt.')),
+      plugins: [suggestChanges()],
+    });
+    const from = 'Wir treffen uns im '.length + 1;
+    const tracked = transformToSuggestionTransaction(
+      state.tr.insertText('Gemeindehaus', from, from + 'Bürgerhaus'.length),
+      state,
+      () => 5
+    );
+
+    const found = collectSuggestions(state.apply(tracked).doc, new Y.Doc());
+    expect(found).toHaveLength(1);
+    expect(found[0].excerpts).toEqual({ deletion: 'Bürgerhaus', insertion: 'Gemeindehaus' });
+    expect(suggestionDisplayKind(found[0])).toBe('replacement');
+  });
+
+  it('labels one-sided suggestions by their own kind', () => {
+    expect(suggestionDisplayKind({ kinds: ['deletion'], excerpts: { deletion: 'alt' } })).toBe(
+      'deletion'
+    );
+    expect(suggestionDisplayKind({ kinds: ['insertion'], excerpts: { insertion: 'neu' } })).toBe(
+      'insertion'
+    );
+    expect(suggestionDisplayKind({ kinds: ['modification'], excerpts: {} })).toBe('modification');
+  });
+
+  it('ignores zero-width structure markers', () => {
+    expect(
+      suggestionDisplayKind({
+        kinds: ['deletion', 'insertion'],
+        excerpts: { deletion: 'alt', insertion: '\u200B' },
+      })
+    ).toBe('deletion');
   });
 });
 
