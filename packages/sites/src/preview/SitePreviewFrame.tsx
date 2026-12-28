@@ -4,6 +4,7 @@ import {
   collectUnsplashUrls,
   type PublicSitePost,
   type PublishedSiteSnapshot,
+  type SiteFormat,
 } from '@gruenerator/contracts';
 import {
   formatUsesRaleway,
@@ -15,6 +16,7 @@ import {
   sitePaths,
   type SiteEditSlots,
   type SiteFontFile,
+  type SiteFormatArticles,
   type SiteRenderMode,
 } from '@gruenerator/sites-design';
 import ralewayUrl from '@gruenerator/sites-design/fonts/Raleway-Bold.woff2?url';
@@ -132,6 +134,21 @@ span[data-inline-edit]:empty::before { content: attr(data-placeholder); opacity:
 
 const NO_POSTS: readonly PublicSitePost[] = [];
 
+/** The newest articles of a link page that shows them; null leaves its fixed links. */
+function formatArticles(
+  format: SiteFormat | undefined,
+  posts: readonly PublicSitePost[],
+  blogPaths: ReturnType<typeof sitePaths>['blogPaths']
+): SiteFormatArticles | null {
+  if (format?.kind !== 'links' || format.design === 'kacheln' || format.live === false) return null;
+  if (posts.length === 0) return null;
+  return {
+    posts: [...posts].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt)).slice(0, 3),
+    indexHref: blogPaths.index,
+    postHref: blogPaths.post,
+  };
+}
+
 interface SitePreviewFrameProps {
   snapshot: PublishedSiteSnapshot;
   handle: string;
@@ -214,13 +231,14 @@ export function SitePreviewFrame({
     const { blogPaths, ...paths } = sitePaths(handle || 'vorschau');
     return { ...paths, blog: hasBlog ? blogPaths : null, report: null };
   }, [handle, hasBlog]);
+  const { format } = snapshot.sections;
   const formatData = useMemo(
     () => ({
       canonicalUrl: `https://${formatAddress(null, handle || 'vorschau')}`,
       vcardHref: links.vcard,
-      articles: null,
+      articles: formatArticles(format, latestPosts, sitePaths(handle || 'vorschau').blogPaths),
     }),
-    [handle, links]
+    [handle, links, format, latestPosts]
   );
   const blog = useMemo(() => ({ latest: latestPosts }), [latestPosts]);
   const unsplashUrls = useMemo(
