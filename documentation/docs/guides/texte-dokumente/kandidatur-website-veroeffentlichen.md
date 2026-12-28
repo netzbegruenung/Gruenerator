@@ -29,7 +29,7 @@ Deine Websites stehen im **Workplace** unter **Deine Inhalte**, auch die mit dir
 
 ## Bearbeiten
 
-Der Editor zeigt links deine Einstellungen und rechts eine **Live-Vorschau**. Ein Klick auf einen Teil der Vorschau öffnet direkt das passende Feld.
+Der Editor zeigt deine Website so, wie sie später aussieht. Ein Klick auf einen Teil der Seite öffnet direkt das passende Feld. Oben steht der Name deiner Website: Hast du **Unterseiten**, **Blog** oder **Sprachen** eingeschaltet, wechselst du dort zwischen ihnen. Das **Zahnrad** öffnet die **Einstellungen**; unter **Bei Bedarf** schaltest du diese Bereiche ein.
 
 Du kannst unter anderem:
 
@@ -42,22 +42,22 @@ Du kannst unter anderem:
 
 Eine Seite besteht aus **Bausteinen**, die untereinander stehen: Text, Themen, Aktionen, Zitat, Kontakt und andere.
 
-- **Einfügen an jeder Stelle:** Fährst du in der Vorschau über einen Abschnitt, erscheint an seiner Unterkante ein grünes **„+“**. Ein Klick öffnet die Bausteine, und der neue Baustein kommt genau dorthin. Dasselbe geht per Tastatur über **„Baustein darunter einfügen“** in der Werkzeugleiste des ausgewählten Abschnitts.
-- **Reihenfolge ändern:** Im Reiter **Seite** ziehst du einen Baustein am Griff links an seine neue Stelle. Mit der Tastatur geht das ebenfalls: Griff fokussieren, Leertaste, Pfeiltasten, Leertaste. Die Pfeile in der Werkzeugleiste funktionieren weiterhin. Das Profil bleibt immer oben.
+- **Einfügen an jeder Stelle:** Fährst du in der Vorschau über einen Abschnitt, erscheint an seiner Unterkante ein grünes **„+“**. Ein Klick zeigt alle Bausteine mit einer kleinen Vorschau, und der neue Baustein kommt genau dorthin. Dasselbe geht per Tastatur über **„Baustein darunter einfügen“** in der Werkzeugleiste des ausgewählten Abschnitts.
+- **Reihenfolge ändern:** Die Pfeile in der Werkzeugleiste des ausgewählten Bausteins schieben ihn hoch oder runter. Zum Ziehen schaltest du in den Einstellungen unter **Bei Bedarf** die **Ebenen** ein und ziehst einen Baustein dort am Griff an seine neue Stelle. Mit der Tastatur geht das ebenfalls: Griff fokussieren, Leertaste, Pfeiltasten, Leertaste. Am Handy heißen die Pfeile **Hoch** und **Runter** und stehen unten. Das Profil bleibt immer oben.
 - **Text mit Bild:** Über **Bild** in der Werkzeugleiste bekommt ein Textabschnitt ein Bild. Unter **Bearbeiten** wählst du, ob es links oder rechts neben dem Text steht. Auf dem Handy steht das Bild immer unter dem Text.
 - **Spalten:** Themen, Kernpunkte und Aktionen stehen auf großen Bildschirmen in drei Spalten. Unter **Bearbeiten** lässt sich das auf zwei Spalten umstellen.
 
 ### Unterseiten
 
-Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. Wer mehr Platz braucht, legt unter **Seite → Unterseite hinzufügen** bis zu sieben **Unterseiten** an, etwa „Über mich“ unter `grsites.de/<name>/ueber-mich`. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“.
+Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. Wer mehr Platz braucht, schaltet in den Einstellungen unter **Bei Bedarf** die **Unterseiten** ein und legt über den Namen der Website mit **Unterseite hinzufügen** bis zu sieben **Unterseiten** an, etwa „Über mich“ unter `grsites.de/<name>/ueber-mich`. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“.
 
-- Titel und Pfad änderst du in der Seitenliste. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren.
+- Titel und Pfad änderst du im selben Menü. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren.
 - Sobald es Unterseiten gibt, steht oben auf der Website eine Navigation (am Handy als Menü) und unten eine Liste aller Seiten.
 - Ein Knopf in **Aktionen** oder im **Aufruf-Band** kann auf eine Unterseite zeigen: unter dem Link-Feld steht dafür „Unterseite: …“.
 - Eine **ausgeblendete** Unterseite ist öffentlich nicht erreichbar. Zeigt noch ein Knopf auf sie, lässt sich die Website erst nach einer Änderung des Links veröffentlichen.
 - Die Startseite lässt sich nicht ausblenden oder löschen; das Profil steht nur dort.
 
-Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Website ändert sich erst, wenn du **Änderungen veröffentlichen** wählst. Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist.
+Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Website ändert sich erst, wenn du **Veröffentlichen** wählst. Gibt es nichts Neues, steht dort „Veröffentlicht“. Der Pfeil daneben öffnet **Vorschau**, **Website öffnen** und **Teilen & Zugriff**. In der Vorschau wechselst du zwischen deinem **Entwurf** und dem Stand, der gerade **live** ist.
 
 ## Im Chat
 
@@ -87,11 +87,11 @@ Für Impressum und Datenschutzerklärung legt Sites Vorlagen an. Die Pflichtanga
 
 Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt.
 
-## Veröffentlichen, zurückziehen, löschen
+## Veröffentlichen, offline nehmen, löschen
 
-- **Veröffentlichen:** Beim ersten Mal geht die Website damit online; später übernimmst du mit **Änderungen veröffentlichen** neue Änderungen.
-- **Veröffentlichung zurückziehen:** Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten.
-- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../einrichten/inhalte-wiederherstellen.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
+- **Veröffentlichen:** Beim ersten Mal geht die Website damit online; später übernimmst du mit demselben Knopf neue Änderungen. In der App geht das auch auf der Detailseite der Website, sobald dort „Live, Änderungen offen“ steht.
+- **Offline nehmen** (ganz unten in den Einstellungen): Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten.
+- **Website löschen** (ebenfalls dort): Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../einrichten/inhalte-wiederherstellen.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
 
 ## Melden
 
