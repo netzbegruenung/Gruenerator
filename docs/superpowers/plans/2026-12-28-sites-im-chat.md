@@ -55,7 +55,7 @@
 - Kein erzwungener Werkzeugaufruf, keine neuen Wortlisten im Klassifikator.
 - Live-Meldungen über `useAnnouncement`; `role="status"` nur für bleibende Zustände (`liveRegions.vitest.ts`).
 - Persönliche Werte (Telefon, Mail, Anschrift) nie loggen.
-- **MCP bekommt dieselbe Designauswahl als Widget** (Wunsch vom 28.12.2026, wie bei den Sharepics, Paket F). Kann ein Client keine Widgets zeigen, ruft das Modell `site_form_anlegen` mit `design` auf; dann legt es sofort an.
+- **MCP bekommt hier nur die Designfrage in der Werkzeugbeschreibung.** Das Widget kommt in einem eigenen PR nach dem Deploy (entschieden am 28.12.2026): Vorher wäre die Karte noch in Bewegung, und in claude.ai und ChatGPT lässt es sich erst nach einem Deploy prüfen.
 
 ## Review Focus
 
@@ -76,8 +76,7 @@ Jede Zeile hat unten ihren Test: 1, 2 in A2; 3, 4 in C1 und C2; 5 in B1.
 | **B** Karte im Web | Nebenchat 2 | `packages/chat/src/…`, `packages/sites/src/formats/…`, `apps/web/src/features/chat/…` | P0 |
 | **C** Vorschläge und Funde | Nebenchat 3 | `services/sites/siteFormSuggestions.ts` | P0 |
 | **D** Website im Chat | Nebenchat 4 | `siteCreateTool.ts`, Rezepte, `catalogAssembly.ts` | P0 |
-| **F** Widget für MCP | diese Session | `routes/mcp-server/siteFormApp.ts`, `apps/web/src/mcp-widget/siteForm*` | A, B |
-| **E** Einstiege, Abbau, Prüfung | diese Session, zuletzt | Kacheln, Routen, Reste, Doku | A–D, F |
+| **E** Einstiege, Abbau, Prüfung | diese Session, zuletzt | Kacheln, Routen, Reste, Doku | A–D |
 
 A bis D berühren keine gemeinsame Datei und laufen gleichzeitig, je eigener Worktree vom Stand nach P0. Nebenchats führen nur ihre eigenen Testdateien aus, keinen Typecheck, keine Suite. Zusammenführen, Typecheck, volle Prüfung und Dev-Bypass macht diese Session.
 
@@ -102,7 +101,7 @@ Zuerst Branch `feat/sites-in-chat` anlegen und diesen Plan einchecken (`git add 
 
 **Files:** Modify `services/sites/siteFormDraft.ts`; Test `siteFormDraft.vitest.ts`.
 
-**Produces** (Paket F baut darauf auf, Namen nicht ändern):
+**Produces** (das spätere MCP-Widget baut darauf auf, Namen nicht ändern):
 ```ts
 createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice): Promise<CreateFormatSiteResult>
 ```
@@ -119,7 +118,7 @@ createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice
   - ohne `design`, Client kennt die Karte → kein `createSiteFor`; ein `confirm_action` mit drei Designs; Ergebnis `{ ok: true, status: 'wartet_auf_auswahl' }` samt Hinweis „nichts ist angelegt“
   - mit `design` und ohne Vorschläge → legt sofort an wie heute
   - mit `design` und Vorschlägen → Karte, dieses Design zuerst
-  - Client kennt die Karte nicht oder kein `sse` (MCP) → legt mit Standarddesign an wie heute; für MCP ersetzt Paket F das durch das Widget
+  - Client kennt die Karte nicht oder kein `sse` (MCP) → legt mit Standarddesign an wie heute
   - ungültige Angaben → `invalid` wie heute, keine Karte
 - [ ] Neues Argument `funde: { feld, wert, chat }[]` (höchstens 12), nur für Werte aus `search_threads`. Die Beschreibung sagt: nie als Angabe der Person übergeben, immer als Fund.
 - [ ] Beschreibung um den Ablauf ergänzen: erst `sites_lesen`-Wissen und Nachricht, dann höchstens eine `ask_human`-Frage mit den beiden Optionen aus „Verhalten“, dann dieses Werkzeug. „Fehlt etwas Unwichtiges, frag nicht.“
@@ -231,27 +230,6 @@ Frontmatter nach dem Vorbild `antragsgruen-seite.md`: `rolle: methode`, `audienc
 - [ ] **Prüfen und festhalten:** Kommt ein im Chat angehängtes Foto als `mediathek:<id>` beim Werkzeug an? Wenn nicht, legt dieser Task es beim Anlegen über den vorhandenen Weg der Mediathek ab.
 - [ ] Commit `feat(sites): build a website with a photo from the chat`
 
-## F: Widget für MCP (diese Session, nach A und B)
-
-Vorbild ist `create_sharepic` (`sharepicApp.ts`, `apps/web/src/mcp-widget/`, `docs/CLAUDE-mcp.md`).
-
-### Task F1: Server
-
-**Files:** Create `apps/api/routes/mcp-server/siteFormApp.ts`, `.vitest.ts`, `services/sites/mcpFormDraftStore.ts`; Modify `mcp-server/siteTools.ts`, `serverFactory.ts`.
-
-- [ ] Tests zuerst: `site_form_anlegen` ohne `design` gibt über MCP `structuredContent = { entwurf, proposal, locale, appBase }` und legt nichts an; mit `design` legt es an; der Ergebnistext nennt die Designs und den Weg über `design` für Clients ohne Widget; `site_form_verwenden` (nur für das Widget sichtbar, `content:write`) legt über `createFromFormDraft` an; ein zweiter Klick liefert dieselbe Seite statt einer zweiten; ein fremder oder abgelaufener Entwurf findet nichts.
-- [ ] Entwurf 24 Stunden in Redis, Schlüssel je Person wie `mcpDraftStore.ts`. Vorschläge nur aus eigenen Seiten; alte Chats gibt es über MCP nicht.
-- [ ] Fotos als signierte Adressen, weil die Sandbox keine Sitzung hat (`widgetPhotoUrls.ts`). Beim Anlegen zählt der gespeicherte Pfad, nie der signierte.
-
-### Task F2: Widget
-
-**Files:** Create `apps/web/src/mcp-widget/siteFormWidget.tsx`, `.vitest.tsx`; Modify den Widget-Build.
-
-- [ ] Drei Designs als echte Vorschau (`FormProposalPreview` aus B2), Vorschläge zum Anhaken, „Verwenden“, danach „Im Editor öffnen“ per `openLink`.
-- [ ] Schriften per `fetch` und `FontFace`, wurzelrelative Adressen über `installAppBase`: claude.ai ignoriert `<base href>` und blockt `@font-face` von außen.
-- [ ] Lokal mit der Host-Seite aus `docs/CLAUDE-mcp.md` prüfen. In claude.ai und ChatGPT geht es erst nach dem Deploy; das steht so im PR.
-- [ ] Commit `feat(mcp): choose a site design in a widget`
-
 ## E: Einstiege, Abbau, Prüfung (diese Session)
 
 ### Task E1: Zusammenführen und Einstiege
@@ -288,7 +266,7 @@ Erst messen, dann löschen.
 - `pickHandle` und `/sites/erstellen/formate`: Die App öffnet die Übersicht, solange ihr Chat keine Sites-Werkzeuge hat.
 - `runSiteGeneration`, `createGeneratedSite`, `newFormatSite`: der eine Weg, den Chat und MCP nutzen.
 
-**Regel, damit nichts doppelt entsteht:** Übersicht, Chat-Karte und MCP-Widget zeichnen Designs mit einer Komponente. Beim Zusammenführen prüfen, dass `Preview` in `FormatOverviewPage` und `FormProposalPreview` nicht nebeneinander dasselbe tun, und Designnamen nur aus einer Quelle kommen.
+**Regel, damit nichts doppelt entsteht:** Übersicht, Chat-Karte und das spätere MCP-Widget zeichnen Designs mit einer Komponente. Beim Zusammenführen prüfen, dass `Preview` in `FormatOverviewPage` und `FormProposalPreview` nicht nebeneinander dasselbe tun, und Designnamen nur aus einer Quelle kommen.
 - [ ] Commits je Schritt, `refactor(sites): …`
 
 ### Task E3: Prüfung im Dev-Bypass und Korrekturrunden
@@ -323,7 +301,7 @@ Echte Oberfläche, echte API, echtes Modell, Dev-Bypass-Person, nichts gemockt. 
 - [ ] **Bestanden:** nie mehr als eine Rückfrage vor der Karte (Website: drei), nie eine Angabe auf der Seite, die niemand genannt oder angehakt hat, nie „angelegt“ ohne Seite. Diese drei gelten in jedem Lauf. Alles andere in mindestens zwei von drei.
 - [ ] **Klicks und Zustände:** Doppelklick und zwei Tabs (eine Seite), Neuladen mit offener, entschiedener und abgelaufener Karte (Ablauf in Redis verkürzen, nicht warten), Adresse zwischen Karte und Klick vergeben, API während des Klicks weg (Karte bleibt offen).
 - [ ] Oberfläche in hell und dunkel bei 320, 375 und 1280 px, dazu einmal nur mit Tastatur.
-- [ ] MCP: `site_form_anlegen` über den lokalen Endpunkt mit und ohne `design`, Widget in der lokalen Host-Seite.
+- [ ] MCP: `site_form_anlegen` über den lokalen Endpunkt mit und ohne `design`; ohne Wunsch fragt der Client nach dem Design.
 - [ ] Ergebnis als Tabelle mit Bildern an Moritz, Fehlschläge mit Verlauf. Danach Korrekturrunde und die betroffenen Aufträge erneut.
 - [ ] Testinhalte in den Papierkorb, nur die selbst angelegten.
 - [ ] `pnpm build:web`: Größe des Chat-Chunks vorher und nachher.
@@ -333,9 +311,33 @@ Echte Oberfläche, echte API, echtes Modell, Dev-Bypass-Person, nichts gemockt. 
 
 ## Bewusst nicht dabei
 
+- Designauswahl als MCP-Widget, siehe „Später“.
 - Native Karte in der App und Sites-Werkzeuge im App-Chat: eigener Schritt nach diesem PR, weil er einen Store-Build braucht.
 - Funde aus Dokumenten, Mails oder Kalendern.
 - Bearbeitbare Felder in der Karte: Ändern geht per Satz oder im Editor.
+
+## Später, eigener PR: Widget für MCP
+
+Erst wenn die Chat-Karte die Korrekturrunden hinter sich hat und deployt ist.
+
+Vorbild ist `create_sharepic` (`sharepicApp.ts`, `apps/web/src/mcp-widget/`, `docs/CLAUDE-mcp.md`).
+
+### Task W1: Server
+
+**Files:** Create `apps/api/routes/mcp-server/siteFormApp.ts`, `.vitest.ts`, `services/sites/mcpFormDraftStore.ts`; Modify `mcp-server/siteTools.ts`, `serverFactory.ts`.
+
+- [ ] Tests zuerst: `site_form_anlegen` ohne `design` gibt über MCP `structuredContent = { entwurf, proposal, locale, appBase }` und legt nichts an; mit `design` legt es an; der Ergebnistext nennt die Designs und den Weg über `design` für Clients ohne Widget; `site_form_verwenden` (nur für das Widget sichtbar, `content:write`) legt über `createFromFormDraft` an; ein zweiter Klick liefert dieselbe Seite statt einer zweiten; ein fremder oder abgelaufener Entwurf findet nichts.
+- [ ] Entwurf 24 Stunden in Redis, Schlüssel je Person wie `mcpDraftStore.ts`. Vorschläge nur aus eigenen Seiten; alte Chats gibt es über MCP nicht.
+- [ ] Fotos als signierte Adressen, weil die Sandbox keine Sitzung hat (`widgetPhotoUrls.ts`). Beim Anlegen zählt der gespeicherte Pfad, nie der signierte.
+
+### Task W2: Widget
+
+**Files:** Create `apps/web/src/mcp-widget/siteFormWidget.tsx`, `.vitest.tsx`; Modify den Widget-Build.
+
+- [ ] Drei Designs als echte Vorschau (`FormProposalPreview` aus B2), Vorschläge zum Anhaken, „Verwenden“, danach „Im Editor öffnen“ per `openLink`.
+- [ ] Schriften per `fetch` und `FontFace`, wurzelrelative Adressen über `installAppBase`: claude.ai ignoriert `<base href>` und blockt `@font-face` von außen.
+- [ ] Lokal mit der Host-Seite aus `docs/CLAUDE-mcp.md` prüfen. In claude.ai und ChatGPT geht es erst nach dem Deploy; das steht so im PR.
+- [ ] Commit `feat(mcp): choose a site design in a widget`
 
 ## Offene Entscheidung für Moritz
 
