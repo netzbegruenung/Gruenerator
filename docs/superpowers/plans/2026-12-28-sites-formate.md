@@ -64,7 +64,7 @@ MCP umhüllt die Chat-Werkzeuge (`routes/mcp-server/siteTools.ts` → `routes/ch
 **Regeln für jeden Nebenchat**
 - Eigener Worktree und Branch, abgezweigt vom fertigen Fundament, Commits auf Englisch. Kein eigener PR: Der Chat meldet seinen Branch, sobald seine Tests grün sind.
 - Nur die eigenen Dateien. Fehlt etwas in fremden, meldet der Chat es hierher, statt es zu ändern.
-- Nur Tests des eigenen Pakets, kein Voll-Typecheck, kein `pnpm run ci`: Fünf Chats teilen sich 16 GB.
+- **Kein Typecheck, kein Lint, keine Testsuite, kein Build.** Erlaubt ist nur `vitest run <datei>` für selbst geschriebene oder geänderte Testdateien, eine nach der anderen. Verlangt eine Task mehr, macht das Paket F beim Zusammenführen. Fünf Chats teilen sich 16 GB.
 - Kein eigener Dev-Server auf Port 3000/3001. Den gemeinsamen Durchlauf macht Paket F.
 - Doku schreibt nur Paket F.
 
