@@ -210,7 +210,7 @@ test.describe('Sites: Editor-Raum', () => {
         await expect(name).toHaveText(GENERATED.hero.heading);
         await name.fill(`${GENERATED.hero.heading} Neu`);
 
-        await page.getByRole('button', { name: 'Änderungen veröffentlichen' }).click();
+        await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
         await expect(
           page.getByRole('button', { name: 'Veröffentlicht', exact: true })
         ).toBeDisabled();
@@ -285,10 +285,8 @@ test.describe('Sites: Editor-Raum', () => {
     test('admin: share dialog lists people and projects, axe clean', async ({ page }) => {
       const room = await openEditor(page, 'admin');
       try {
-        // Sharing sits in the site menu (the site's name in the bar), not on a button of its own.
-        await page
-          .getByRole('button', { name: GENERATED.hero.heading, exact: true })
-          .click({ timeout: 15_000 });
+        // Sharing sits behind the arrow of the publish button, not on a button of its own.
+        await page.getByRole('button', { name: 'Weitere Aktionen' }).click({ timeout: 15_000 });
         await page.getByRole('menuitem', { name: 'Teilen & Zugriff' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByRole('heading', { name: 'Personen' })).toBeVisible();
