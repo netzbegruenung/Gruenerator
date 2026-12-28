@@ -44,7 +44,7 @@ cymem==2.0.16
     #   preshed
     #   spacy
     #   thinc
-fastapi==0.168.3
+fastapi==0.168.4
     # via gruenerator-nlp (pyproject.toml)
 h11==0.16.0
     # via
@@ -53,13 +53,13 @@ h11==0.16.0
     #   uvicorn
 httpcore==1.0.9
     # via httpx
-httpcore2==2.18.1
+httpcore2==2.18.2
     # via httpx2
 httptools==0.9.0
     # via uvicorn
 httpx==0.29.0
     # via gruenerator-nlp (pyproject.toml)
-httpx2==2.18.1
+httpx2==2.18.2
     # via weasel
 idna==3.22
     # via
@@ -106,7 +106,7 @@ pydantic==2.14.4
     #   weasel
 pydantic-core==2.50.5
     # via pydantic
-pygments==2.21.0
+pygments==2.21.1
     # via rich
 python-dotenv==1.2.4
     # via uvicorn
