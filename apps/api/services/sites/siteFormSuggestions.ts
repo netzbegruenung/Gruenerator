@@ -36,7 +36,10 @@ export interface ChatFinding {
   threadId: string;
 }
 
-type Candidate = Omit<SiteFormSuggestion, 'id' | 'preselected'> & { published: boolean };
+type Candidate = Omit<SiteFormSuggestion, 'id' | 'preselected'> & {
+  /** Online on a page that carries the name of the new one. */
+  samePublished: boolean;
+};
 
 /**
  * What the person could take over: details from their own sites and checked findings from earlier
@@ -52,7 +55,7 @@ export async function suggestFormFields(input: {
   if (input.inProject) return [];
   try {
     if (input.threadId && (await othersCanRead(input.threadId, input.userId))) return [];
-    const own = await fromOwnSites(input.userId);
+    const own = await fromOwnSites(input.userId, input.known.name);
     // Without a chat of its own there is no telling who reads along.
     const found = input.threadId
       ? await fromChats(
@@ -91,8 +94,8 @@ async function othersCanRead(threadId: string, userId: string): Promise<boolean>
   return rows[0]?.shared !== false;
 }
 
-/** The latest sites the person created for themselves; published values come first. */
-async function fromOwnSites(userId: string): Promise<Candidate[]> {
+/** The latest sites the person created for themselves; published values of the same name come first. */
+async function fromOwnSites(userId: string, name: string): Promise<Candidate[]> {
   const own = (await listSitesFor(userId))
     .filter((site) => site.is_creator && site.group === null)
     .slice(0, SITES_READ);
@@ -102,12 +105,16 @@ async function fromOwnSites(userId: string): Promise<Candidate[]> {
       WHERE id = ANY($1::uuid[]) AND user_id = $2 AND group_id IS NULL AND deleted_at IS NULL`,
     [own.map((site) => site.id), userId]
   );
-  const perSite = await Promise.all(own.map((site) => fromSite(site, rows)));
+  const perSite = await Promise.all(own.map((site) => fromSite(site, rows, name)));
   const all = perSite.flat();
-  return [...all.filter((c) => c.published), ...all.filter((c) => !c.published)];
+  return [...all.filter((c) => c.samePublished), ...all.filter((c) => !c.samePublished)];
 }
 
-async function fromSite(item: SiteListItem, rows: readonly UserSiteRow[]): Promise<Candidate[]> {
+async function fromSite(
+  item: SiteListItem,
+  rows: readonly UserSiteRow[],
+  name: string
+): Promise<Candidate[]> {
   const row = rows.find((candidate) => candidate.id === item.id);
   if (!row) return [];
   // The editor's unpublished changes live in its draft; without it the row still counts.
@@ -116,11 +123,14 @@ async function fromSite(item: SiteListItem, rows: readonly UserSiteRow[]): Promi
     row.is_published && row.moderation === 'ok'
       ? previewSiteSnapshotSchema.safeParse(row.published_snapshot)
       : null;
-  const candidates = (values: SiteValues, published: boolean, date: string | null) =>
+  // People also build pages for others; those details are offered, never ticked.
+  const sameName =
+    !!live?.success && live.data.site_title.toLowerCase().includes(name.trim().toLowerCase());
+  const candidates = (values: SiteValues, samePublished: boolean, date: string | null) =>
     valuesOf(values).map(([field, value]) => ({
       field,
       value,
-      published,
+      samePublished,
       origin: {
         kind: 'site' as const,
         label: item.site_title || item.subdomain,
@@ -130,7 +140,11 @@ async function fromSite(item: SiteListItem, rows: readonly UserSiteRow[]): Promi
   const site = toSite(row);
   return [
     ...(live?.success
-      ? candidates({ ...live.data, format: live.data.sections.format }, true, site.last_published)
+      ? candidates(
+          { ...live.data, format: live.data.sections.format },
+          sameName,
+          site.last_published
+        )
       : []),
     ...candidates(draft ?? siteDraftFromSite(site), false, site.updated_at),
   ];
@@ -192,7 +206,7 @@ async function fromChats(
         label: message.title || 'Früherer Chat',
         date: new Date(message.updated_at).toISOString(),
       };
-      return [{ field, value: written, published: false, origin }];
+      return [{ field, value: written, samePublished: false, origin }];
     }
     return [];
   });
@@ -310,9 +324,9 @@ function toSuggestions(
   return byField
     .flatMap((values) => values.map((candidate, rank) => ({ candidate, first: rank === 0 })))
     .filter(({ candidate }) => kept.has(candidate))
-    .map(({ candidate: { published, ...rest }, first }, index) => ({
+    .map(({ candidate: { samePublished, ...rest }, first }, index) => ({
       id: `vorschlag-${index + 1}`,
       ...rest,
-      preselected: published && first,
+      preselected: samePublished && first,
     }));
 }

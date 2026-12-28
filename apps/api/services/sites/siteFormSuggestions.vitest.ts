@@ -38,7 +38,7 @@ interface Values {
 
 function snapshotOf(values: Values) {
   const page: SiteFormProposalPage = {
-    name: values.site_title ?? 'Seite',
+    name: values.site_title ?? 'Kim Beispiel',
     tagline: values.tagline,
     email: values.contact_email,
     phone: values.contact_phone,
@@ -189,6 +189,18 @@ describe('suggestions from the person’s own sites', () => {
     });
     expect(result[1]?.origin.date).toBe('2026-11-02T10:00:00.000Z');
     expect(new Set(result.map((s) => s.id)).size).toBe(result.length);
+  });
+
+  it('ticks nothing from a page of somebody else', async () => {
+    sites = [
+      { id: 'a', published: { site_title: 'Robin Beispiel', tagline: 'Rat' } },
+      { id: 'b', published: { site_title: 'KIM BEISPIEL, Stadträtin', contact_phone: '0170 1' } },
+    ];
+
+    expect(picked(await run())).toEqual([
+      { field: 'funktion', value: 'Rat', preselected: false },
+      { field: 'telefon', value: '0170 1', preselected: true },
+    ]);
   });
 
   it('reads the draft of the editor, not only the row', async () => {

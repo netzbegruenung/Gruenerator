@@ -1,4 +1,4 @@
-import { buildSitePreviewSnapshot } from '@gruenerator/contracts';
+import { buildSitePreviewSnapshot, type SiteSnapshotSource } from '@gruenerator/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -21,12 +21,10 @@ vi.mock('./ScaledSitePreview', () => ({
   ),
 }));
 
-import { BASE_DRAFT } from '../draft/testDoc';
-
 import { CreatedSitePreview } from './CreatedSitePreview';
 
 /** The row a freshly created site answers with. */
-const row = (format?: { kind: 'card'; design: 'karte' }) => ({
+const row = (format?: { kind: 'card'; design: 'karte' }): SiteSnapshotSource => ({
   site_title: 'Kim Beispiel',
   tagline: '',
   profile_image: '',
@@ -34,7 +32,7 @@ const row = (format?: { kind: 'card'; design: 'karte' }) => ({
   contact_email: '',
   contact_phone: '',
   social_links: {},
-  sections: { ...(BASE_DRAFT.sections as object), ...(format ? { format } : {}) },
+  sections: format ? { pages: [], format } : null,
   legal: null,
 });
 

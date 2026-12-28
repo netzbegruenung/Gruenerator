@@ -1,5 +1,5 @@
 import { LINK_PAGE_NAME, siteFormLabel } from '@gruenerator/contracts';
-import { SKILLS } from '@gruenerator/shared/agents';
+import { SKILLS, type Skill } from '@gruenerator/shared/agents';
 import { describe, expect, it } from 'vitest';
 
 import { DEFERRABLE_GROUPS } from '../../routes/chat/services/agenticLoop/toolScope.js';
@@ -11,7 +11,8 @@ const MENTIONS = ['website', 'linktree', 'visitenkarte-digital'] as const;
 const TOOLS = new Set<string>([...DEFERRABLE_GROUPS.flatMap((g) => [...g.tools]), 'ask_human']);
 
 const bodyOf = (mention: string): string => CODE_RECIPE_BODIES[mention]?.({ kinds: [] }) ?? '';
-const skillOf = (mention: string) => SKILLS.find((s) => s.mention === mention);
+const ALL: readonly Skill[] = SKILLS;
+const skillOf = (mention: string) => ALL.find((s) => s.mention === mention);
 
 describe('site recipes', () => {
   it.each(MENTIONS)('%s is a method recipe for both countries, with its body in code', (m) => {
