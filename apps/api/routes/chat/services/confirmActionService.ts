@@ -63,6 +63,12 @@ export const CONFIRM_ACTION_CONFIG: Record<
     icon: 'settings',
     confirmLabel: 'Speichern',
   },
+  create_site_form: {
+    title: 'Design wählen',
+    description: 'Angelegt wird erst, wenn du ein Design verwendest.',
+    icon: 'layout-template',
+    confirmLabel: 'Verwenden',
+  },
   modify_board: {
     title: 'Board bearbeiten',
     description: 'Die Aufgaben werden zum Board hinzugefügt.',

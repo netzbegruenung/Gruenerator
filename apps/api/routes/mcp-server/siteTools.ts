@@ -23,10 +23,10 @@ import {
   makeChatbotRemoveTool,
   makeChatbotSetTool,
 } from '../chat/agents/siteChatbotTools.js';
+import { makeSiteCreateTool } from '../chat/agents/siteCreateTool.js';
+import { makeSiteFormCreateTool } from '../chat/agents/siteFormTool.js';
 import {
-  makeSiteCreateTool,
   makeSiteEditTool,
-  makeSiteFormCreateTool,
   makeSitePublishTool,
   makeSiteRebuildTool,
   makeSitesReadTool,

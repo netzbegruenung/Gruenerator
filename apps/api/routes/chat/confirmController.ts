@@ -602,6 +602,9 @@ export async function executeAction(
       return { message: result.message, url: result.url };
     }
 
+    case 'create_site_form':
+      throw new ConfirmActionRefusal('Bitte wähle zuerst ein Design.');
+
     default: {
       const _exhaustive: never = action;
       throw new Error(`Unknown action type: ${(action as PendingAction).type}`);

@@ -23,8 +23,8 @@ vi.mock('../../../services/sites/generation/createGeneratedSite.js', () => ({
   createGeneratedSite: createMock,
 }));
 
+import { makeSiteCreateTool } from './siteCreateTool.js';
 import {
-  makeSiteCreateTool,
   makeSiteEditTool,
   makeSiteSketchTool,
   makeSitePublishTool,

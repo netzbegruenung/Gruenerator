@@ -5,6 +5,7 @@ import {
   FileText,
   Pencil,
   LayoutGrid,
+  LayoutTemplate,
   Share2,
   Users,
   UserPlus,
@@ -58,6 +59,7 @@ const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   edit_doc_text: Pencil,
   wolke_reorganize: FolderInput,
   change_friend_settings: Settings,
+  create_site_form: LayoutTemplate,
 };
 
 const GROUP_ACTION_TYPES: ReadonlySet<ConfirmActionType> = new Set([

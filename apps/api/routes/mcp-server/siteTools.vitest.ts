@@ -19,11 +19,15 @@ const loose = () => z.object({}).passthrough();
 
 vi.mock('../chat/agents/siteTools.js', () => ({
   makeSitesReadTool: () => ({ inputSchema: loose(), execute: mocks.read }),
-  makeSiteCreateTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
-  makeSiteFormCreateTool: () => ({ inputSchema: loose(), execute: mocks.form }),
   makeSiteEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
   makeSiteRebuildTool: () => ({ inputSchema: loose(), execute: mocks.rebuild }),
   makeSitePublishTool: () => ({ inputSchema: loose(), execute: mocks.publish }),
+}));
+vi.mock('../chat/agents/siteCreateTool.js', () => ({
+  makeSiteCreateTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+}));
+vi.mock('../chat/agents/siteFormTool.js', () => ({
+  makeSiteFormCreateTool: () => ({ inputSchema: loose(), execute: mocks.form }),
 }));
 vi.mock('../chat/agents/siteBlogTools.js', () => ({
   makeBlogReadTool: () => ({ inputSchema: loose(), execute: vi.fn() }),

@@ -23,6 +23,7 @@ import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDoc
 import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
 import type { SystemCollection } from '../../../services/notebook/systemNotebookSources.js';
+import type { SiteFormDraft } from '../../../services/sites/siteFormDraft.js';
 import type { UserAgentInput } from '../../../services/userAgents/userAgentsRepository.js';
 import type { ForbiddableArtifact } from './nodes/fastPathGuards.js';
 import type {
@@ -1921,6 +1922,7 @@ export type PendingAction = {
   | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
   | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
   | { type: 'edit_doc_text'; payload: EditDocTextPayload }
+  | { type: 'create_site_form'; payload: SiteFormDraft }
 );
 
 /**

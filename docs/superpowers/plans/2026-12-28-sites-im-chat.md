@@ -10,7 +10,7 @@
 
 **Spec:** Das Gespräch vom 28.12.2026, hier unter „Verhalten“ festgehalten. Eine eigene Spec-Datei gibt es nicht.
 
-**Stand:** Am Code geprüft auf `feat/sites-formats` @ `0195803fa0`, ausgeführt ist nichts. Baut auf PR netzbegruenung/Gruenerator#7100 auf.
+**Stand:** Am Code geprüft auf `feat/sites-formats` @ `0195803fa0`, P0 ist umgesetzt. Baut auf PR netzbegruenung/Gruenerator#7100 auf, gemergt am 28.12.2026.
 
 ## Verhalten
 
@@ -48,14 +48,14 @@
 
 ## Global Constraints
 
-- Branch `feat/sites-in-chat`, **ein** PR gegen `master`. Beginn erst, wenn #7100 gemergt ist, sonst als Stapel darauf.
+- Branch `feat/sites-in-chat`, **ein** PR gegen `master`.
 - GitHub und Commits Englisch, Commit-Subject klein, keine Attribution. Oberfläche und Doku Deutsch.
 - Sichtbarer Name des Linktrees nur über `LINK_PAGE_NAME` / `siteFormLabel`.
 - Neue Werte nur additiv ins Enum, nie in `CONFIRM_ACTION_TYPES_APP_1_7_0` (F0).
 - Kein erzwungener Werkzeugaufruf, keine neuen Wortlisten im Klassifikator.
 - Live-Meldungen über `useAnnouncement`; `role="status"` nur für bleibende Zustände (`liveRegions.vitest.ts`).
 - Persönliche Werte (Telefon, Mail, Anschrift) nie loggen.
-- MCP bleibt wie heute: ohne Karte legt `site_form_anlegen` mit dem Standarddesign an. *Weicht vom Vorschlag „Link zur Übersicht“ ab: Der Link würde eine zweite Seite anlegen, das Design lässt sich mit `set_format` ändern.*
+- **MCP bekommt dieselbe Designauswahl als Widget** (Wunsch vom 28.12.2026, wie bei den Sharepics, Paket F). Kann ein Client keine Widgets zeigen, ruft das Modell `site_form_anlegen` mit `design` auf; dann legt es sofort an.
 
 ## Review Focus
 
@@ -72,11 +72,12 @@ Jede Zeile hat unten ihren Test: 1, 2 in A2; 3, 4 in C1 und C2; 5 in B1.
 | Paket | Wer | Dateien (nur diese) | Braucht |
 |---|---|---|---|
 | **P0** Schnittstellen | diese Session, zuerst | Contracts, Datei-Aufteilung | nichts |
-| **A** Karte auf dem Server | Nebenchat 1 | `siteFormTool.ts`, `confirmController.ts`, `confirmActionService.ts`, `pendingActionStore.ts`, Resume-Dateien | P0 |
+| **A** Karte auf dem Server | Nebenchat 1 | `siteFormTool.ts`, `siteFormDraft.ts`, `confirmController.ts`, `confirmActionService.ts`, `pendingActionStore.ts`, Resume-Dateien | P0 |
 | **B** Karte im Web | Nebenchat 2 | `packages/chat/src/…`, `packages/sites/src/formats/…`, `apps/web/src/features/chat/…` | P0 |
 | **C** Vorschläge und Funde | Nebenchat 3 | `services/sites/siteFormSuggestions.ts` | P0 |
 | **D** Website im Chat | Nebenchat 4 | `siteCreateTool.ts`, Rezepte, `catalogAssembly.ts` | P0 |
-| **E** Einstiege, Abbau, Prüfung | diese Session, zuletzt | Kacheln, Routen, Reste, Doku | A–D |
+| **F** Widget für MCP | diese Session | `routes/mcp-server/siteFormApp.ts`, `apps/web/src/mcp-widget/siteForm*` | A, B |
+| **E** Einstiege, Abbau, Prüfung | diese Session, zuletzt | Kacheln, Routen, Reste, Doku | A–D, F |
 
 A bis D berühren keine gemeinsame Datei und laufen gleichzeitig, je eigener Worktree vom Stand nach P0. Nebenchats führen nur ihre eigenen Testdateien aus, keinen Typecheck, keine Suite. Zusammenführen, Typecheck, volle Prüfung und Dev-Bypass macht diese Session.
 
@@ -86,61 +87,27 @@ A bis D berühren keine gemeinsame Datei und laufen gleichzeitig, je eigener Wor
 
 Zuerst Branch `feat/sites-in-chat` anlegen und diesen Plan einchecken (`git add -f`, `docs/` ist ignoriert), sonst sehen die Nebenchats ihn nicht.
 
-### Task 0.1: Contracts
+**Erledigt.** Die Nebenchats bauen auf diesem Stand auf und ändern diese Dateien nicht.
 
-**Files:** Create `packages/contracts/src/schemas/siteFormProposal.ts`, `…/siteFormProposal.vitest.ts`; Modify `chatStreamEvents.ts` (Enum, Event), Barrel.
-
-**Produces:**
-```ts
-// Felder, die ein Vorschlag füllen kann
-siteFormFieldSchema = z.enum(['funktion', 'telefon', 'email', 'anschrift', 'foto',
-  'instagram', 'facebook', 'twitter', 'linkedin', 'mastodon', 'youtube'])
-
-siteFormSuggestionSchema = z.object({
-  id: z.string(),                       // vom Server vergeben
-  field: siteFormFieldSchema,
-  value: z.string().max(200),           // Foto: aufgelöste URL
-  origin: z.object({ kind: z.enum(['site', 'chat']), label: z.string(), date: z.string().optional() }),
-  preselected: z.boolean(),             // nur true, wenn schon öffentlich
-})
-
-siteFormProposalSchema = z.object({
-  kind: z.enum(['links', 'card']),
-  designs: z.array(siteFormatDesignSchema).min(1).max(3), // das empfohlene zuerst
-  page: siteFormProposalPageSchema,     // name, tagline, phone, email, socialLinks, image, variant, intro, address, links, themes
-  suggestions: z.array(siteFormSuggestionSchema).max(12),
-})
-
-siteFormChoiceSchema = z.object({ design: …, suggestionIds: z.array(z.string()).max(12) })
-
-// rein, von Karte und Server benutzt: Vorschau und Ergebnis können nicht auseinanderlaufen
-applyFormSuggestions(page, suggestions, ids): SiteFormProposalPage
-proposalSnapshot(proposal, choice, locale): PublishedSiteSnapshot
-```
-`confirmActionTypeSchema` bekommt `'create_site_form'`; `confirmActionEventSchema` bekommt `siteForm: siteFormProposalSchema.optional()`. `siteFormatDesignSchema` ist die Vereinigung der vorhandenen Design-Enums aus `siteFormat.ts`, nicht neu geschrieben; `plakat` gibt es in beiden, deshalb prüft ein `superRefine` die Designs gegen `kind`.
-
-- [ ] Tests zuerst: `applyFormSuggestions` überschreibt nie einen vorhandenen Wert der Person; unbekannte Ids ändern nichts; `proposalSnapshot` liefert für alle sechs Designs einen Snapshot, der `previewSiteSnapshotSchema` besteht (das strenge Schema verlangt ein Impressum); ein Event ohne `siteForm` parst weiter; `CONFIRM_ACTION_TYPES_APP_1_7_0` enthält den neuen Typ nicht.
-- [ ] Rot sehen, umsetzen (`proposalSnapshot` über `newFormatSite` + `buildSitePreviewSnapshot`), grün sehen.
-- [ ] Commit `feat(contracts): describe a link page or card proposal`
-
-### Task 0.2: Dateien aufteilen und Nähte legen
-
-**Files:** Modify `apps/api/routes/chat/agents/siteTools.ts`; Create `siteCreateTool.ts` (`makeSiteCreateTool`), `siteFormTool.ts` (`makeSiteFormCreateTool`), `siteToolShared.ts` (gemeinsame Helfer); Modify Importe in `toolCatalog.ts`, `mcp-server/siteTools.ts`.
-
-**Produces** (Typen und Stub, damit A und C gleichzeitig arbeiten):
-```ts
-// apps/api/services/sites/siteFormSuggestions.ts
-interface ChatFinding { field: SiteFormField; value: string; threadId: string }
-suggestFormFields(input: {
-  userId: string; threadId: string | null; inProject: boolean;
-  known: SiteFormProposalPage; findings: readonly ChatFinding[];
-}): Promise<SiteFormSuggestion[]>   // Stub: []
-```
-- [ ] Reine Verschiebung; vorhandene `siteTools*.vitest.ts` und MCP-Tests unverändert grün.
-- [ ] `PendingAction` (`ChatGraph/types.ts`) um `create_site_form` mit `payload: { proposal: SiteFormProposal; subdomain: string; groupId: string | null; content: SiteFormatContent; live?: boolean; postsFrom?: string }` ergänzen. `CONFIRM_ACTION_CONFIG` bekommt Titel „Design wählen“, Knopf „Verwenden“. `ICON_MAP` in `ConfirmActionCard.tsx` ist über das Enum vollständig getypt und braucht den Eintrag schon hier.
-- [ ] Commit `refactor(sites): split the chat tools that create sites`
+- `packages/contracts/src/schemas/siteFormProposal.ts`: `SiteFormProposal`, `SiteFormChoice`, `SiteFormSuggestion`, `SiteFormField`, `SiteFormProposalPage` und die gemeinsamen Funktionen `proposalDesigns` (lässt „Kacheln“ weg, wenn es Links oder Themen gibt, denn die zeichnet es nicht), `applyFormSuggestions`, `proposalFormat`, `proposalSnapshot`.
+- `siteHandleCandidates(base, suffix?)` in `sites.ts`: die Adressen in der Reihenfolge, in der sie versucht werden; `pickHandle` nutzt sie schon.
+- `confirm_action` kennt den Typ `create_site_form` und das Feld `siteForm`.
+- `services/sites/siteFormDraft.ts`: der Typ `SiteFormDraft`, zugleich der Payload der `PendingAction`.
+- `services/sites/siteFormSuggestions.ts`: `ChatFinding` und `suggestFormFields` als Stub (`[]`), gefüllt von Paket C.
+- `routes/chat/agents/siteCreateTool.ts` und `siteFormTool.ts`, herausgelöst aus `siteTools.ts`.
 
 ## A: Karte auf dem Server (Nebenchat 1)
+
+### Task A0: Entwurf bauen und anlegen, für Chat und MCP
+
+**Files:** Modify `services/sites/siteFormDraft.ts`; Test `siteFormDraft.vitest.ts`.
+
+**Produces** (Paket F baut darauf auf, Namen nicht ändern):
+```ts
+createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice): Promise<CreateFormatSiteResult>
+```
+- [ ] Prüft, dass `choice.design` in `proposal.designs` steht, wendet `applyFormSuggestions` an, probiert bei `taken` die Adressen aus `siteHandleCandidates` und ruft `createFormatSite`. Die Tests zu Adresse und Auswahl aus A2 stehen hier, A2 prüft nur noch den Weg über HTTP.
+- [ ] Commit `feat(sites): create a site from a stored form draft`
 
 ### Task A1: `site_form_anlegen` schlägt vor
 
@@ -152,7 +119,7 @@ suggestFormFields(input: {
   - ohne `design`, Client kennt die Karte → kein `createSiteFor`; ein `confirm_action` mit drei Designs; Ergebnis `{ ok: true, status: 'wartet_auf_auswahl' }` samt Hinweis „nichts ist angelegt“
   - mit `design` und ohne Vorschläge → legt sofort an wie heute
   - mit `design` und Vorschlägen → Karte, dieses Design zuerst
-  - Client kennt die Karte nicht oder MCP (kein `sse`) → legt mit Standarddesign an wie heute
+  - Client kennt die Karte nicht oder kein `sse` (MCP) → legt mit Standarddesign an wie heute; für MCP ersetzt Paket F das durch das Widget
   - ungültige Angaben → `invalid` wie heute, keine Karte
 - [ ] Neues Argument `funde: { feld, wert, chat }[]` (höchstens 12), nur für Werte aus `search_threads`. Die Beschreibung sagt: nie als Angabe der Person übergeben, immer als Fund.
 - [ ] Beschreibung um den Ablauf ergänzen: erst `sites_lesen`-Wissen und Nachricht, dann höchstens eine `ask_human`-Frage mit den beiden Optionen aus „Verhalten“, dann dieses Werkzeug. „Fehlt etwas Unwichtiges, frag nicht.“
@@ -167,7 +134,7 @@ suggestFormFields(input: {
   - `POST /api/chat/confirm` mit `choice` legt genau das gewählte Design mit den angehakten Werten an; `resultUrl` ist der Editor-Pfad
   - `create_site_form` ohne gültige `choice`, oder mit einem Design außerhalb von `proposal.designs` → 400, Karte bleibt offen
   - zwei gleichzeitige Klicks → ein `createFormatSite`, der andere 409
-  - `taken` → nächste freie Adresse mit den Endungen aus `pickHandle` (`-links`, `-karte`, `-2` …), höchstens 5 Versuche; die Zählregel wandert dafür aus `pickHandle.ts` als reine Funktion nach contracts
+  - `taken` → nächste freie Adresse mit den Endungen aus `pickHandle` (`-links`, `-karte`, `-2` …), höchstens 5 Versuche
   - `limit`, `not_entitled`, `forbidden` → verständlicher Satz, Karte bleibt offen
   - fremde Person → 403
 - [ ] Umsetzen: `choice` mit `siteFormChoiceSchema` prüfen, `applyFormSuggestions`, dann `createFormatSite`. Rechte prüft weiter `createFormatSite` zum Zeitpunkt des Klicks.
@@ -264,6 +231,27 @@ Frontmatter nach dem Vorbild `antragsgruen-seite.md`: `rolle: methode`, `audienc
 - [ ] **Prüfen und festhalten:** Kommt ein im Chat angehängtes Foto als `mediathek:<id>` beim Werkzeug an? Wenn nicht, legt dieser Task es beim Anlegen über den vorhandenen Weg der Mediathek ab.
 - [ ] Commit `feat(sites): build a website with a photo from the chat`
 
+## F: Widget für MCP (diese Session, nach A und B)
+
+Vorbild ist `create_sharepic` (`sharepicApp.ts`, `apps/web/src/mcp-widget/`, `docs/CLAUDE-mcp.md`).
+
+### Task F1: Server
+
+**Files:** Create `apps/api/routes/mcp-server/siteFormApp.ts`, `.vitest.ts`, `services/sites/mcpFormDraftStore.ts`; Modify `mcp-server/siteTools.ts`, `serverFactory.ts`.
+
+- [ ] Tests zuerst: `site_form_anlegen` ohne `design` gibt über MCP `structuredContent = { entwurf, proposal, locale, appBase }` und legt nichts an; mit `design` legt es an; der Ergebnistext nennt die Designs und den Weg über `design` für Clients ohne Widget; `site_form_verwenden` (nur für das Widget sichtbar, `content:write`) legt über `createFromFormDraft` an; ein zweiter Klick liefert dieselbe Seite statt einer zweiten; ein fremder oder abgelaufener Entwurf findet nichts.
+- [ ] Entwurf 24 Stunden in Redis, Schlüssel je Person wie `mcpDraftStore.ts`. Vorschläge nur aus eigenen Seiten; alte Chats gibt es über MCP nicht.
+- [ ] Fotos als signierte Adressen, weil die Sandbox keine Sitzung hat (`widgetPhotoUrls.ts`). Beim Anlegen zählt der gespeicherte Pfad, nie der signierte.
+
+### Task F2: Widget
+
+**Files:** Create `apps/web/src/mcp-widget/siteFormWidget.tsx`, `.vitest.tsx`; Modify den Widget-Build.
+
+- [ ] Drei Designs als echte Vorschau (`FormProposalPreview` aus B2), Vorschläge zum Anhaken, „Verwenden“, danach „Im Editor öffnen“ per `openLink`.
+- [ ] Schriften per `fetch` und `FontFace`, wurzelrelative Adressen über `installAppBase`: claude.ai ignoriert `<base href>` und blockt `@font-face` von außen.
+- [ ] Lokal mit der Host-Seite aus `docs/CLAUDE-mcp.md` prüfen. In claude.ai und ChatGPT geht es erst nach dem Deploy; das steht so im PR.
+- [ ] Commit `feat(mcp): choose a site design in a widget`
+
 ## E: Einstiege, Abbau, Prüfung (diese Session)
 
 ### Task E1: Zusammenführen und Einstiege
@@ -296,7 +284,6 @@ Erst messen, dann löschen.
 ## Bewusst nicht dabei
 
 - Native Karte in der App und Sites-Werkzeuge im App-Chat: eigener Schritt nach diesem PR, weil er einen Store-Build braucht.
-- Auswahlkarte als MCP-Widget.
 - Funde aus Dokumenten, Mails oder Kalendern.
 - Bearbeitbare Felder in der Karte: Ändern geht per Satz oder im Editor.
 

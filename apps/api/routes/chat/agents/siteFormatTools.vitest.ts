@@ -79,7 +79,8 @@ vi.mock('../../../services/canvas/canvasRepository.js', () => ({}));
 
 import { registerSiteTools } from '../../mcp-server/siteTools.js';
 
-import { makeSiteEditTool, makeSiteFormCreateTool, makeSitesReadTool } from './siteTools.js';
+import { makeSiteFormCreateTool } from './siteFormTool.js';
+import { makeSiteEditTool, makeSitesReadTool } from './siteTools.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
 

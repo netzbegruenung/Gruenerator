@@ -46,6 +46,7 @@ const ICON_MAP: Record<ConfirmActionData['type'], IoniconsIconName> = {
   edit_doc_text: 'create-outline',
   wolke_reorganize: 'folder-open-outline',
   change_friend_settings: 'settings-outline',
+  create_site_form: 'albums-outline',
 };
 
 /**
