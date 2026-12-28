@@ -14,22 +14,23 @@ import { type BoardAssignee } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 
-const BOARDS_SUBTYPE = 'boards';
+/** Boards und Designs: beide tragen Kommentare mit Erwähnungen. */
+const COMMENTED_SUBTYPES = ['boards', 'canvas'];
 
-/** Die Personen, die das Board sehen und deshalb zuständig sein können (ohne den Bot). */
+/** Die Personen, die das Board oder Design sehen: Zuständige und Erwähnbare (ohne den Bot). */
 export async function listAssignableMembers(boardId: string): Promise<AssignableMember[]> {
   return getPostgresInstance().query<AssignableMember>(
     `WITH assignable AS (
          SELECT cd.created_by AS user_id, 'owner'::text AS source
          FROM collaborative_documents cd
-         WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
+         WHERE cd.id = $1 AND cd.document_subtype = ANY($2::text[]) AND cd.is_deleted = false
 
          UNION
 
          SELECT perm_key::uuid AS user_id, 'direct'::text AS source
          FROM collaborative_documents cd,
               LATERAL jsonb_object_keys(COALESCE(cd.permissions, '{}'::jsonb)) AS perm_key
-         WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
+         WHERE cd.id = $1 AND cd.document_subtype = ANY($2::text[]) AND cd.is_deleted = false
            AND perm_key ~ '^[0-9a-f-]{36}$'
 
          UNION
@@ -55,7 +56,7 @@ export async function listAssignableMembers(boardId: string): Promise<Assignable
        INNER JOIN profiles p ON p.id = a.user_id
        ORDER BY a.user_id,
                 CASE a.source WHEN 'owner' THEN 0 WHEN 'direct' THEN 1 ELSE 2 END`,
-    [boardId, BOARDS_SUBTYPE]
+    [boardId, COMMENTED_SUBTYPES]
   );
 }
 

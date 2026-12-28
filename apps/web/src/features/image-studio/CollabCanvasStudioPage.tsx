@@ -1,7 +1,7 @@
 import './canvasHost';
 import './canvasChrome.css';
 import { useDocumentFormat } from '@ggraphic/editor/collab';
-import { type ShareAction, type ShareNav } from '@ggraphic/editor/shell';
+import { type ShareAction, type ShareNav, useIsCanvasMobile } from '@ggraphic/editor/shell';
 import {
   commitOpenTextEdit,
   getCanvasFormatOrDefault,
@@ -50,6 +50,12 @@ import { useRecordItemUsage } from '../usage/useItemUsage';
 import { CanvasChatDocContext } from './CanvasChatDocContext';
 import { CanvasPresentMode } from './CanvasPresentMode';
 import { canvasQueryOptions } from './canvasQuery';
+import {
+  CanvasCommentsPanel,
+  CanvasCommentsProvider,
+  CanvasCommentsToggle,
+  renderCanvasComments,
+} from './comments/CanvasComments';
 import { openTabFromState } from './openTabState';
 import { updateCanvasThumbnail } from './services/canvasThumbnailService';
 import { useNativeEditorChrome } from './useNativeEditorChrome';
@@ -193,6 +199,15 @@ function CollabCanvasStudioContent() {
     // isn't re-initialized when `user` gets a new reference with equal fields.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [user?.id, user?.display_name, user?.email, user?.avatar_robot_id]
+  );
+
+  const commentUser = useMemo(
+    () => ({
+      id: collaborationUser?.id ?? '',
+      name: collaborationUser?.display_name ?? 'Du',
+      avatarRobotId: collaborationUser?.avatar_robot_id || 1,
+    }),
+    [collaborationUser]
   );
 
   const collab = useCollaboration({
@@ -416,9 +431,15 @@ function CollabCanvasStudioContent() {
     </div>
   ) : null;
 
+  // Comments hang on what is in the document, so they wait for the synced one.
+  const commentsReady = docIsThisCanvas && user !== null;
+  // The app draws its own bar, and on a phone the button would leave nothing of the title.
+  const isMobile = useIsCanvasMobile();
+  const commentsInBar = !hostChrome && !isMobile;
   const chromeRight = (
     <div className="flex items-center gap-2">
       <PresenceAvatars collaborators={collaborators} compact />
+      {commentsReady && commentsInBar && <CanvasCommentsToggle />}
     </div>
   );
 
@@ -541,77 +562,91 @@ function CollabCanvasStudioContent() {
   return (
     <WebCanvasEditorProvider allowVorlagen={canEdit} canvasId={id ?? null}>
       <CanvasChatDocContext.Provider value={chatDoc}>
-        <div className="relative flex flex-col h-[var(--editor-height)] bg-[var(--editor-bg)]">
-          {/* In flow above the editor, so it never covers canvas controls. A
+        <CanvasCommentsProvider
+          key={canvas.id}
+          canvasId={canvas.id}
+          ydoc={collab.ydoc}
+          user={commentUser}
+        >
+          <div className="relative flex flex-col h-[var(--editor-height)] bg-[var(--editor-bg)]">
+            {/* In flow above the editor, so it never covers canvas controls. A
               document newer than this build is announced by the editor itself
               (its `shell.schemaRefusal` alert), also when that happens in an open tab. */}
-          {collab.isReadOnly && (
-            <p
-              role="status"
-              className="m-0 shrink-0 border-b border-[var(--editor-border-strong)] bg-[var(--editor-surface)] px-3 py-2 text-sm text-[var(--editor-text)]"
-            >
-              Nur Ansicht: Du hast nur Leserechte für dieses Design und kannst es nicht ändern.
-            </p>
-          )}
-          <div className="canvas-studio-page flex-1 min-h-0">
-            <MasterCanvasEditor
-              key={canvas.id}
-              showPageElements={user?.show_page_elements ?? false}
-              type={canvas.template_type}
-              formatId={format}
-              documentTitle={canvas.title}
-              initialState={canvas.initial_state}
-              {...(initialPages ? { initialPages } : {})}
-              onExport={handleExport}
-              onDownload={refreshThumbnail}
-              onCollabSnapshot={refreshThumbnail}
-              onCancel={handleCancel}
-              collaborative={
-                collab.ydoc
-                  ? {
-                      ydoc: collab.ydoc,
-                      isSynced: collab.isSynced,
-                      provider: collab.provider,
-                      previewBeforeSync: fresh,
-                      isLocalLoaded: collab.isLocalLoaded,
-                    }
-                  : undefined
-              }
-              {...(hostChrome
-                ? { hostChrome }
-                : { chromeLeft, chromeCenter, chromeRight, resizeControl })}
-              exportApiRef={exportApi}
-              accessSection={accessSection}
-              shareActions={shareActions}
-              onSaveAsTemplate={() => {
-                setSaveTemplateMounted(true);
-                setSaveTemplateOpen(true);
-              }}
-              initialTab={initialTab}
-              onActiveTabChange={handleActiveTabChange}
-              // The connection's scope, not canEdit: project shares and editor links grant writes `permissions` lacks.
-              readOnly={collab.isReadOnly}
-            />
-          </div>
-          {/* Lazy und erst beim ersten Öffnen gemountet: der Share-Dialog zieht
-              den Docs-Editor (BlockNote) nach, den der Canvas sonst nie braucht. */}
-          {presenting && (
-            <CanvasPresentMode exportApi={exportApi} onClose={() => setPresenting(false)} />
-          )}
-          <Suspense fallback={null}>
-            {saveTemplateMounted && (
-              <SaveAsTemplateDialog
-                canvasId={canvas.id}
-                canvasType={canvas.template_type}
-                initialState={canvas.initial_state}
-                formatId={format}
-                defaultTitle={canvas.title}
-                open={saveTemplateOpen}
-                onOpenChange={setSaveTemplateOpen}
-              />
+            {collab.isReadOnly && (
+              <p
+                role="status"
+                className="m-0 shrink-0 border-b border-[var(--editor-border-strong)] bg-[var(--editor-surface)] px-3 py-2 text-sm text-[var(--editor-text)]"
+              >
+                Nur Ansicht: Du hast nur Leserechte für dieses Design und kannst es nicht ändern.
+              </p>
             )}
-          </Suspense>
-        </div>
+            <div className="canvas-studio-page relative flex-1 min-h-0">
+              <MasterCanvasEditor
+                key={canvas.id}
+                showPageElements={user?.show_page_elements ?? false}
+                type={canvas.template_type}
+                formatId={format}
+                documentTitle={canvas.title}
+                initialState={canvas.initial_state}
+                {...(initialPages ? { initialPages } : {})}
+                onExport={handleExport}
+                onDownload={refreshThumbnail}
+                onCollabSnapshot={refreshThumbnail}
+                onCancel={handleCancel}
+                collaborative={
+                  collab.ydoc
+                    ? {
+                        ydoc: collab.ydoc,
+                        isSynced: collab.isSynced,
+                        provider: collab.provider,
+                        previewBeforeSync: fresh,
+                        isLocalLoaded: collab.isLocalLoaded,
+                      }
+                    : undefined
+                }
+                {...(hostChrome
+                  ? { hostChrome }
+                  : { chromeLeft, chromeCenter, chromeRight, resizeControl })}
+                exportApiRef={exportApi}
+                accessSection={accessSection}
+                shareActions={shareActions}
+                onSaveAsTemplate={() => {
+                  setSaveTemplateMounted(true);
+                  setSaveTemplateOpen(true);
+                }}
+                initialTab={initialTab}
+                onActiveTabChange={handleActiveTabChange}
+                // The connection's scope, not canEdit: project shares and editor links grant writes `permissions` lacks.
+                readOnly={collab.isReadOnly}
+                {...(commentsReady ? { renderPageOverlay: renderCanvasComments } : {})}
+              />
+              {commentsReady && (
+                <>
+                  {!commentsInBar && <CanvasCommentsToggle floating />}
+                  <CanvasCommentsPanel />
+                </>
+              )}
+            </div>
+            {/* Lazy und erst beim ersten Öffnen gemountet: der Share-Dialog zieht
+              den Docs-Editor (BlockNote) nach, den der Canvas sonst nie braucht. */}
+            {presenting && (
+              <CanvasPresentMode exportApi={exportApi} onClose={() => setPresenting(false)} />
+            )}
+            <Suspense fallback={null}>
+              {saveTemplateMounted && (
+                <SaveAsTemplateDialog
+                  canvasId={canvas.id}
+                  canvasType={canvas.template_type}
+                  initialState={canvas.initial_state}
+                  formatId={format}
+                  defaultTitle={canvas.title}
+                  open={saveTemplateOpen}
+                  onOpenChange={setSaveTemplateOpen}
+                />
+              )}
+            </Suspense>
+          </div>
+        </CanvasCommentsProvider>
       </CanvasChatDocContext.Provider>
     </WebCanvasEditorProvider>
   );

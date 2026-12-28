@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../boards/boardAccess.js', () => ({ checkBoardAccess: vi.fn() }));
+vi.mock('../boards/commentAccess.js', () => ({ checkCommentAccess: vi.fn() }));
 vi.mock('../boards/boardLiveSignalService.js', () => ({ bumpCardComments: vi.fn() }));
 
 const {
@@ -39,7 +39,7 @@ function fakeDeps(f: Fake = {}) {
     }
     return f.entity === undefined ? { group_id: 'g1', board_id: 'b1', card_id: 'c1' } : f.entity;
   });
-  const checkBoardAccess = vi.fn(async () => ({
+  const checkCommentAccess = vi.fn(async () => ({
     hasAccess: f.board?.hasAccess ?? true,
     boardTitle: 'Board',
     createdBy: f.board ? f.board.createdBy : 'owner',
@@ -49,10 +49,10 @@ function fakeDeps(f: Fake = {}) {
   const deps = {
     postgres: { queryOne },
     isInstanceAdmin: vi.fn(async () => false),
-    checkBoardAccess,
+    checkCommentAccess,
     bumpCardComments,
   } as unknown as Deps;
-  return { deps, queryOne, checkBoardAccess, bumpCardComments };
+  return { deps, queryOne, checkCommentAccess, bumpCardComments };
 }
 
 describe.each([
@@ -91,10 +91,10 @@ describe.each([
 
 describe('board_comment', () => {
   it('Board-Zugriff → ok, geprüft am Board des Kommentars', async () => {
-    const { deps, checkBoardAccess, bumpCardComments } = fakeDeps();
+    const { deps, checkCommentAccess, bumpCardComments } = fakeDeps();
     const result = await checkBoardCommentReaction('u1', ID, deps);
     expect(result.access).toBe('ok');
-    expect(checkBoardAccess).toHaveBeenCalledWith('b1', 'u1');
+    expect(checkCommentAccess).toHaveBeenCalledWith('b1', 'u1');
     expect(bumpCardComments).not.toHaveBeenCalled();
     result.onChanged?.();
     expect(bumpCardComments).toHaveBeenCalledWith('b1', 'c1');
@@ -111,9 +111,9 @@ describe('board_comment', () => {
   });
 
   it('Kommentar unbekannt → not_found', async () => {
-    const { deps, checkBoardAccess } = fakeDeps({ entity: null });
+    const { deps, checkCommentAccess } = fakeDeps({ entity: null });
     expect(await checkBoardCommentReaction('u1', ID, deps)).toEqual({ access: 'not_found' });
-    expect(checkBoardAccess).not.toHaveBeenCalled();
+    expect(checkCommentAccess).not.toHaveBeenCalled();
   });
 });
 

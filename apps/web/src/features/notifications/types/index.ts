@@ -92,12 +92,12 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     actions: (ctx) => [openLinkAction('Board öffnen')(ctx)],
   },
   board_comment_added: {
-    label: 'Board-Kommentare & Erwähnungen',
+    label: 'Kommentare & Erwähnungen',
     description: 'Neue Kommentare, Antworten und @-Erwähnungen',
     icon: MessageSquare,
     group: 'board',
     subtypes: ['board_comment_added', 'board_comment_reply', 'board_user_mentioned'],
-    actions: (ctx) => [openLinkAction('Karte öffnen')(ctx)],
+    actions: (ctx) => [openLinkAction('Kommentar öffnen')(ctx)],
   },
   board_card_assigned: {
     label: 'Zugewiesene Aufgaben',
