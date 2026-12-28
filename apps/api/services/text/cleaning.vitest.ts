@@ -2,69 +2,32 @@ import { describe, expect, it } from 'vitest';
 
 import { cleanTextForEmbedding, collapseBlankLines, removeMarkdownImages } from './cleaning.js';
 
-/**
- * The OCR letter-spacing join at cleaning.ts (`([a-zäöüß])\s{2,}([a-zäöüß])`
- * -> `$1$2`) used to match ANY run of 2+ whitespace characters, including a
- * paragraph break (`\n\n`) — not just intra-line OCR spacing ("No  vember").
- * A `\n\n` between two lowercase-adjacent words shows up wherever two block
- * elements touch directly (e.g. `<li>wir fordern</li><li>die stadt</li>`,
- * #3573's before+after separator design produces exactly that at the
- * boundary), so the chunk text fed to embeddings re-glued words the
- * extractor had deliberately separated. Restricted to `[^\S\n]{2,}`
- * (intra-line only) so a paragraph break survives while the OCR case (same
- * line, multiple spaces/tabs) still joins.
- */
-describe('cleanTextForEmbedding — OCR letter-spacing join stays intra-line (#3573 fix round 2)', () => {
-  it('keeps two words separated by a paragraph break (\\n\\n) as two words', () => {
-    expect(cleanTextForEmbedding('fordern\n\ndie', true)).toBe('fordern\n\ndie');
-  });
-
-  it('keeps two words separated by a paragraph break as two words with preserveStructure=false too', () => {
-    // preserveStructure=false still hits the join regex before the later
-    // "collapse all whitespace to one space" step — a caller of the
-    // non-structured path must not see the words fused either.
-    expect(cleanTextForEmbedding('fordern\n\ndie', false)).toBe('fordern die');
-  });
-
-  it('still joins OCR letter-spacing within a single line', () => {
-    expect(cleanTextForEmbedding('No  vember', true)).toBe('November');
-    expect(cleanTextForEmbedding('kö    nnen', true)).toBe('können');
-  });
-
-  it('reproduces the block-boundary scenario end to end (li/li/p/p touching, #3573)', () => {
-    // Mirrors what ContentExtractor.blockText's before+after separators
-    // produce at a touching block boundary: "\n\n" between "fordern" and
-    // "die", between "stadt" and "äpfel", and between "äpfel" and "birnen".
-    const text = 'wir fordern\n\ndie stadt\n\näpfel\n\nbirnen';
-    expect(cleanTextForEmbedding(text, true)).toBe('wir fordern\n\ndie stadt\n\näpfel\n\nbirnen');
-  });
-
-  it('a lone single newline between lowercase letters was never affected (only 2+ whitespace chars match)', () => {
-    expect(cleanTextForEmbedding('fordern\ndie', true)).toBe('fordern\ndie');
-  });
-});
-
-describe('cleanTextForEmbedding — justified text-layer lines are not glued (#3570)', () => {
-  it('keeps words apart when a line spaces several words widely', () => {
-    const line = 'ma-Governance,   denn   Klimaschutz   muss   endlich   eine Querschnittsaufgabe';
-    const expected = 'ma-Governance, denn Klimaschutz muss endlich eine Querschnittsaufgabe';
+describe('cleanTextForEmbedding — wide gaps separate words, they never join them (#6797)', () => {
+  // Joining `lowercase  lowercase` was meant for OCR splits ("No  vember"). In the
+  // indexed corpus it only ever hit real word gaps, so it is gone.
+  it.each([
+    ['rsinfrastruktur konsequent  auszubauen', 'rsinfrastruktur konsequent auszubauen'],
+    [
+      'Zur Prävention vor  eintretenden Katastrophen',
+      'Zur Prävention vor eintretenden Katastrophen',
+    ],
+    [
+      'Gebäude   kühler   gehalten. Wir   müssen   Hitze   in   Innenräumen   auch   ohne',
+      'Gebäude kühler gehalten. Wir müssen Hitze in Innenräumen auch ohne',
+    ],
+    ['denn  Klimaschutz\tmuss \t endlich', 'denn Klimaschutz\tmuss endlich'],
+  ])('%s', (line, expected) => {
     expect(cleanTextForEmbedding(line, true)).toBe(expected);
-    expect(cleanTextForEmbedding(line, false)).toBe(expected);
-  });
-
-  it('still joins a single OCR split inside an otherwise single-spaced line', () => {
-    expect(cleanTextForEmbedding('am 3. No  vember wählen', true)).toBe('am 3. November wählen');
-  });
-
-  it('decides per line', () => {
-    const text = 'Auch   die   Bezirke   sollen\nim No  vember';
-    expect(cleanTextForEmbedding(text, true)).toBe('Auch die Bezirke sollen\nim November');
-  });
-
-  it('collapses 2-space justified gaps to single spaces in the structured path', () => {
-    expect(cleanTextForEmbedding('denn  Klimaschutz  muss  endlich', true)).toBe(
-      'denn Klimaschutz muss endlich'
+    expect(cleanTextForEmbedding(line, false).replace(/\t/g, ' ')).toBe(
+      expected.replace(/\t/g, ' ')
     );
+  });
+
+  it('keeps paragraph breaks between lowercase words (#3573)', () => {
+    const text = 'wir fordern\n\ndie stadt\n\näpfel\n\nbirnen';
+    expect(cleanTextForEmbedding(text, true)).toBe(text);
+    expect(cleanTextForEmbedding('fordern\n\ndie', false)).toBe('fordern die');
+    expect(cleanTextForEmbedding('fordern\ndie', true)).toBe('fordern\ndie');
   });
 });
 
@@ -82,8 +45,6 @@ describe('cleanTextForEmbedding — existing behaviour unchanged', () => {
   });
 
   it('collapses a run of spaces to one when preserveStructure is false', () => {
-    // Uppercase on both sides so the OCR letter-spacing join above (which
-    // only matches lowercase German letters) doesn't fire first.
     expect(cleanTextForEmbedding('A   B', false)).toBe('A B');
   });
 

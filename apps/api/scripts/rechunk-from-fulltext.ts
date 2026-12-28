@@ -19,6 +19,7 @@
  * Usage (aus apps/api):
  *   npx tsx scripts/rechunk-from-fulltext.ts --collection grundsatz_documents --dry-run
  *   npx tsx scripts/rechunk-from-fulltext.ts --collection landesverbaende_documents --only-structured
+ *   npx tsx scripts/rechunk-from-fulltext.ts --collection landesverbaende_documents --only-wide-gaps
  *
  * NOTE: dotenv muss vor jedem App-Import laufen, der die Umgebung beim Import
  * parst (`config/env.js`) — deshalb stehen diese Importe dynamisch in `main()`.
@@ -47,12 +48,13 @@ export interface CliArgs {
   collection: string;
   dryRun: boolean;
   onlyStructured: boolean;
+  onlyWideGaps: boolean;
   resume: boolean;
   limit: number;
 }
 
 const USAGE =
-  'Usage: rechunk-from-fulltext.ts --collection <name> [--dry-run] [--only-structured] [--resume] [--limit N]';
+  'Usage: rechunk-from-fulltext.ts --collection <name> [--dry-run] [--only-structured] [--only-wide-gaps] [--resume] [--limit N]';
 
 /**
  * Liest den Wert hinter einem Flag. Ein fehlender Wert oder einer, der selbst
@@ -77,6 +79,7 @@ export function parseArgs(argv: string[]): CliArgs {
   let collection: string | null = null;
   let dryRun = false;
   let onlyStructured = false;
+  let onlyWideGaps = false;
   let resume = false;
   let limit = Infinity;
 
@@ -90,6 +93,9 @@ export function parseArgs(argv: string[]): CliArgs {
         break;
       case '--only-structured':
         onlyStructured = true;
+        break;
+      case '--only-wide-gaps':
+        onlyWideGaps = true;
         break;
       case '--resume':
         resume = true;
@@ -109,7 +115,7 @@ export function parseArgs(argv: string[]): CliArgs {
   }
 
   if (!collection) throw new Error(USAGE);
-  return { collection, dryRun, onlyStructured, resume, limit };
+  return { collection, dryRun, onlyStructured, onlyWideGaps, resume, limit };
 }
 
 // =============================================================================
@@ -226,10 +232,11 @@ export interface IdRecipeCheck {
 }
 
 /**
- * Rechnet für jeden gescrollten Punkt die ID nach. Eine einzige Abweichung
- * heisst, dass Upsert-zuerst Dubletten erzeugen würde statt zu überschreiben —
- * genau die Ausfallart, die `reprocess-pdfs.ts:303-306` mit seinem md5-Rezept
- * für dieselben Dokumente derselben Sammlung erzeugt.
+ * Rechnet für jeden gescrollten Punkt die ID nach. `id_mismatch` ist nur ein
+ * Befund: in `landesverbaende_documents` schreiben mehrere Ingest-Wege mit
+ * eigenen Rezepten (Antragsgrün, Instagram, Umzüge), und `processDocument`
+ * überschreibt über die lebende ID statt über das Rezept (#6797). `missing_key`
+ * bleibt ein Abbruch: so ein Punkt lässt sich keinem Dokument zuordnen.
  */
 export function checkIdRecipe(
   points: ReadonlyArray<{ id: string | number; payload: Record<string, unknown> | null }>,
@@ -266,7 +273,7 @@ export function checkIdRecipe(
 }
 
 export interface RechunkPoint {
-  id: number;
+  id: string | number;
   vector: number[];
   payload: Record<string, unknown>;
 }
@@ -341,7 +348,7 @@ export function rebuildChunkPayload(
  */
 export function leftoverPointIds(
   oldIds: ReadonlyArray<string | number>,
-  newIds: ReadonlyArray<number>
+  newIds: ReadonlyArray<string | number>
 ): Array<string | number> {
   const keep = new Set<string | number>(newIds);
   return oldIds.filter((id) => !keep.has(id));
@@ -379,7 +386,15 @@ export function upsertBatches<T extends { payload: Record<string, unknown> }>(po
   return batches;
 }
 
-export type SkipReason = 'no_full_text' | 'fast_path' | 'no_chunks' | 'already_rechunked' | 'error';
+export type SkipReason =
+  'no_full_text' | 'no_wide_gaps' | 'fast_path' | 'no_chunks' | 'already_rechunked' | 'error';
+
+/**
+ * Zwei Kleinbuchstaben mit breiter Lücke dazwischen: genau diese Stellen hat
+ * `cleanTextForEmbedding` bis #6797 zusammengeklebt („Wirmüssen"). Der
+ * `full_text` trägt die Lücke noch, nur die Chunks sind kaputt.
+ */
+const WIDE_WORD_GAP = /[a-zäöüß][^\S\n]{2,}[a-zäöüß]/;
 
 export interface DocumentOutcome {
   /** Wert des `idKey`-Payloadfelds — der Gruppierungsschlüssel des Dokuments. */
@@ -419,6 +434,7 @@ export interface RunSummary {
   withFullText: number;
   withoutFullText: number;
   alreadyRechunked: number;
+  noWideGaps: number;
   fastPathSkipped: number;
   noChunks: number;
   processed: number;
@@ -438,6 +454,7 @@ export function summarizeOutcomes(outcomes: ReadonlyArray<DocumentOutcome>): Run
     withFullText: 0,
     withoutFullText: 0,
     alreadyRechunked: 0,
+    noWideGaps: 0,
     fastPathSkipped: 0,
     noChunks: 0,
     processed: 0,
@@ -463,6 +480,10 @@ export function summarizeOutcomes(outcomes: ReadonlyArray<DocumentOutcome>): Run
 
     if (outcome.skipped === 'already_rechunked') {
       summary.alreadyRechunked++;
+      continue;
+    }
+    if (outcome.skipped === 'no_wide_gaps') {
+      summary.noWideGaps++;
       continue;
     }
     if (outcome.skipped === 'fast_path') {
@@ -513,11 +534,18 @@ export interface DocumentGroup {
   headPayload: Record<string, unknown>;
   /** IDs ALLER heute lebenden Punkte des Dokuments, Kopf eingeschlossen. */
   pointIds: Array<string | number>;
+  /**
+   * Lebende Punkt-ID je `chunk_index`. Der neue Chunk übernimmt sie, damit der
+   * Upsert auch dann überschreibt, wenn ein anderes Rezept die ID vergeben hat;
+   * das Rezept gilt nur für Indizes, die es noch nicht gibt.
+   */
+  idByIndex: ReadonlyMap<number, string | number>;
 }
 
 export interface RunOptions {
   dryRun: boolean;
   onlyStructured: boolean;
+  onlyWideGaps: boolean;
   resume: boolean;
 }
 
@@ -569,6 +597,10 @@ export async function processDocument(
     return { ...base, skipped: 'already_rechunked' };
   }
 
+  if (options.onlyWideGaps && !WIDE_WORD_GAP.test(fullText)) {
+    return { ...base, skipped: 'no_wide_gaps' };
+  }
+
   const title = typeof doc.headPayload.title === 'string' ? doc.headPayload.title : '';
   const chunks = await deps.chunk(fullText, {
     title,
@@ -596,8 +628,10 @@ export async function processDocument(
   }
   const now = deps.now();
 
+  const pointId = (index: number) => doc.idByIndex.get(index) ?? recipe.id(doc.key, index);
+
   const points: RechunkPoint[] = chunks.map((chunk, index) => ({
-    id: recipe.id(doc.key, index),
+    id: pointId(index),
     vector: embeddings[index],
     payload: rebuildChunkPayload(doc.headPayload, chunk, {
       index,
@@ -611,7 +645,7 @@ export async function processDocument(
   let deleted = 0;
 
   try {
-    // UPSERT ZUERST. Die IDs sind deterministisch, der Upsert überschreibt die
+    // UPSERT ZUERST. Die IDs sind die lebenden, der Upsert überschreibt die
     // alten Punkte 0 … min(n,m)-1 an Ort und Stelle; es entstehen keine Dubletten.
     for (const batch of upsertBatches(points)) {
       await deps.upsert(collection, batch);
@@ -631,7 +665,7 @@ export async function processDocument(
     // ERST NACH DEM LÖSCHEN den Kopf als „fertig" markieren. Wirft deletePoints,
     // läuft dieser Aufruf nie — genau der Punkt: ein halbfertiges Dokument darf
     // --resume nie als erledigt vortäuschen.
-    await deps.setPayload(collection, recipe.id(doc.key, 0), { rechunked_at: now });
+    await deps.setPayload(collection, pointId(0), { rechunked_at: now });
   } catch (error) {
     throw new RechunkWriteError(error, { written, deleted });
   }
@@ -644,6 +678,8 @@ export async function processDocument(
 // =============================================================================
 
 const SCROLL_BATCH = 256;
+/** Köpfe tragen den ganzen `full_text`; mit 256 je Seite lief der Scroll in den Client-Timeout. */
+const HEAD_SCROLL_BATCH = 64;
 
 type ScrollPage = {
   points: Array<{ id: string | number; payload?: Record<string, unknown> | null }>;
@@ -687,8 +723,8 @@ export async function scrollEach(
 
   for (;;) {
     const page = await client.scroll(collection, {
-      ...params,
       limit: SCROLL_BATCH,
+      ...params,
       with_vector: false,
       ...(offset != null && { offset }),
     });
@@ -724,6 +760,11 @@ function printReport(summary: RunSummary, options: RunOptions): void {
 
   if (summary.alreadyRechunked > 0) {
     console.log(`  bereits neu geschnitten (--resume): ${summary.alreadyRechunked}`);
+  }
+  if (summary.noWideGaps > 0) {
+    console.log(
+      `  ohne breite Wortlücken, mit --only-wide-gaps übersprungen: ${summary.noWideGaps}`
+    );
   }
   if (summary.noChunks > 0) {
     console.log(`  ohne Chunks (leerer full_text nach Bereinigung): ${summary.noChunks}`);
@@ -805,32 +846,34 @@ async function main(): Promise<void> {
     with_payload: { include: [recipe.idKey, 'chunk_index'] },
   });
 
-  // Vorbedingung 2: eine einzige Abweichung heisst, dass Upsert-zuerst
-  // Dubletten erzeugen würde statt zu überschreiben.
+  // Vorbedingung 2: jeder Punkt muss einem Dokument und Index zuzuordnen sein.
   const check = checkIdRecipe(skeleton, recipe);
   console.log(`  ID-Rezept: ${check.matched}/${check.checked} bestätigt`);
-  if (check.mismatches.length > 0) {
+  const unassignable = check.mismatches.filter((mismatch) => mismatch.reason === 'missing_key');
+  if (unassignable.length > 0) {
     console.error(
-      `[abort] ${args.collection}: ${check.mismatches.length} Punkte folgen dem ID-Rezept nicht. ` +
-        'Upsert-zuerst würde sie verdoppeln statt zu überschreiben. Erste Abweichungen:'
+      `[abort] ${args.collection}: ${unassignable.length} Punkte ohne ${recipe.idKey} oder ` +
+        'chunk_index. Die ersten:'
     );
-    for (const mismatch of check.mismatches.slice(0, 5)) {
-      console.error(
-        `  id=${mismatch.id} key=${mismatch.key} chunk_index=${mismatch.chunkIndex} ` +
-          `erwartet=${mismatch.expected} grund=${mismatch.reason}`
-      );
+    for (const mismatch of unassignable.slice(0, 5)) {
+      console.error(`  id=${mismatch.id} key=${mismatch.key} chunk_index=${mismatch.chunkIndex}`);
     }
     process.exitCode = 1;
     return;
   }
 
-  const idsByKey = new Map<string, Array<string | number>>();
+  const livePoints = new Map<
+    string,
+    Pick<DocumentGroup, 'pointIds'> & { idByIndex: Map<number, string | number> }
+  >();
   for (const point of skeleton) {
     const key = point.payload?.[recipe.idKey];
-    if (typeof key !== 'string') continue;
-    const list = idsByKey.get(key);
-    if (list) list.push(point.id);
-    else idsByKey.set(key, [point.id]);
+    const index = point.payload?.chunk_index;
+    if (typeof key !== 'string' || typeof index !== 'number') continue;
+    let live = livePoints.get(key);
+    if (!live) livePoints.set(key, (live = { pointIds: [], idByIndex: new Map() }));
+    live.pointIds.push(point.id);
+    live.idByIndex.set(index, point.id);
   }
 
   const deps: RechunkDeps = {
@@ -857,6 +900,7 @@ async function main(): Promise<void> {
   const options: RunOptions = {
     dryRun: args.dryRun,
     onlyStructured: args.onlyStructured,
+    onlyWideGaps: args.onlyWideGaps,
     resume: args.resume,
   };
 
@@ -869,19 +913,27 @@ async function main(): Promise<void> {
   await scrollEach(
     scrolling,
     args.collection,
-    { filter: { must: [{ key: 'chunk_index', match: { value: 0 } }] }, with_payload: true },
+    {
+      filter: { must: [{ key: 'chunk_index', match: { value: 0 } }] },
+      with_payload: true,
+      limit: HEAD_SCROLL_BATCH,
+    },
     async (heads) => {
       for (const head of heads) {
         if (processed >= args.limit) return 'stop';
         const key = head.payload?.[recipe.idKey];
         if (typeof key !== 'string') continue;
+        const live = livePoints.get(key) ?? {
+          pointIds: [head.id],
+          idByIndex: new Map([[0, head.id]]),
+        };
 
         try {
           const outcome = await processDocument(
             deps,
             args.collection,
             recipe,
-            { key, headPayload: head.payload ?? {}, pointIds: idsByKey.get(key) ?? [head.id] },
+            { key, headPayload: head.payload ?? {}, ...live },
             options
           );
           outcomes.push(outcome);
@@ -897,7 +949,7 @@ async function main(): Promise<void> {
             key,
             skipped: 'error',
             structured: false,
-            oldChunks: (idsByKey.get(key) ?? [head.id]).length,
+            oldChunks: live.pointIds.length,
             newChunks: 0,
             chars: 0,
             written: partial?.written ?? 0,
