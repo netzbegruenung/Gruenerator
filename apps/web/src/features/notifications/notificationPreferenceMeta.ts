@@ -78,7 +78,7 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   board_comment_added: {
     label: 'Neue Kommentare',
-    description: 'Neue Kommentare auf Karten',
+    description: 'Neue Kommentare auf Karten und zu deinen Designs',
     icon: MessageSquare,
     group: 'board',
   },
