@@ -14,7 +14,7 @@ import {
   useSiteFromList,
 } from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
-import { openUrl } from '../../services/share';
+import { copyToClipboard, openUrl } from '../../services/share';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../theme';
 import { goBackOr } from '../../utils/navigation';
@@ -54,7 +54,7 @@ const notifyError = (message: string) => useNoticeStore.getState().show('error',
 /** The preview frame keeps the proportions of the design's phone (280 × 600). */
 const FRAME_RATIO = 280 / 600;
 
-type Sheet = 'access' | 'domain' | 'add' | null;
+type Sheet = 'access' | 'address' | 'domain' | 'add' | null;
 type Confirm = 'offline' | 'delete' | null;
 
 /**
@@ -133,6 +133,22 @@ export function SiteDetailScreen() {
   const hasChanges = draft?.has_changes === true;
   const canPublish = manage && status !== 'hidden' && (!site.is_published || hasChanges);
   const share = () => (live ? shareLink(live, site.site_title) : undefined);
+
+  const copyLink = async (link: string) => {
+    const copied = await copyToClipboard(link);
+    setSheet(null);
+    if (copied) confirmDone('Link kopiert');
+    else notifyError('Der Link konnte nicht kopiert werden.');
+  };
+  const domainSection = (
+    <SiteDomainSection
+      siteId={site.id}
+      onOpenEditor={() => {
+        setSheet(null);
+        openEditor();
+      }}
+    />
+  );
 
   const onOutcome = (outcome: PublishOutcome, done: string, description?: string) => {
     if (outcome.kind === 'ok') confirmDone(done, description);
@@ -334,9 +350,11 @@ export function SiteDetailScreen() {
             icon="globe-outline"
             label="Adresse"
             value={address}
-            {...(manage
-              ? { onPress: () => (addressLocked ? setSheet('domain') : setAddressOpen(true)) }
-              : {})}
+            {...(live || (manage && addressLocked)
+              ? { onPress: () => setSheet('address') }
+              : manage
+                ? { onPress: () => setAddressOpen(true) }
+                : {})}
           />
           {manage ? (
             <DetailRow icon="add" label="Hinzufügen" onPress={() => setSheet('add')} />
@@ -412,14 +430,29 @@ export function SiteDetailScreen() {
         />
       </BottomSheet>
 
+      <BottomSheet visible={sheet === 'address'} onClose={() => setSheet(null)} padded floating>
+        <Text style={[styles.sheetTitle, { color: theme.text }]} accessibilityRole="header">
+          Adresse
+        </Text>
+        <Text selectable style={[styles.address, { color: theme.textSecondary }]}>
+          {address}
+        </Text>
+        {live ? (
+          <>
+            <SheetRow
+              icon="copy-outline"
+              title="Link kopieren"
+              onPress={() => void copyLink(live)}
+              trailing={null}
+            />
+            <SheetRow icon={SHARE_ICON} title="Teilen" onPress={share} trailing={null} last />
+          </>
+        ) : null}
+        {manage ? <View style={styles.sheetSection}>{domainSection}</View> : null}
+      </BottomSheet>
+
       <BottomSheet visible={sheet === 'domain'} onClose={() => setSheet(null)} padded floating>
-        <SiteDomainSection
-          siteId={site.id}
-          onOpenEditor={() => {
-            setSheet(null);
-            openEditor();
-          }}
-        />
+        {domainSection}
       </BottomSheet>
 
       <SiteAddressSheet
@@ -533,6 +566,7 @@ const styles = StyleSheet.create({
   sheetIos: { marginHorizontal: 8, marginBottom: 8, borderRadius: 38 },
   sheetAndroid: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   title: { fontFamily: HEADING_FONT_BOLD, fontSize: 28, lineHeight: 34 },
+  sheetSection: { marginTop: 16 },
   address: { fontFamily: BODY_FONT, fontSize: 17, lineHeight: 24 },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 14 },
   rows: { marginTop: 12 },
