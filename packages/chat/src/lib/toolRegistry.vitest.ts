@@ -1292,3 +1292,20 @@ describe('sites_lesen note', () => {
     });
   });
 });
+
+describe('site_form_anlegen note', () => {
+  const note = (result: Record<string, unknown>) =>
+    resolveToolEntry('site_form_anlegen').parse({}, result);
+
+  it('names the form, the title and the editor link, or the refusal', () => {
+    const result = { form: 'card', design: 'karte', titel: 'Anna', editor_link: '/sites/anna' };
+    expect(note(result)).toEqual({
+      kind: 'text-note',
+      text: 'Visitenkarte „Anna" angelegt: /sites/anna',
+    });
+    expect(note({ error: 'Adresse vergeben' })).toEqual({
+      kind: 'text-note',
+      text: 'Adresse vergeben',
+    });
+  });
+});

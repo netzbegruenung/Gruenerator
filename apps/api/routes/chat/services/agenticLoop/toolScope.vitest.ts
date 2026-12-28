@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
+import { heuristicClassify } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
+
 import { createToolScope, DEFERRABLE_GROUPS } from './toolScope.js';
 
 const PERSONAL = DEFERRABLE_GROUPS[0].tools;
@@ -565,6 +567,11 @@ describe('createToolScope — Sites: Linktrees und digitale Visitenkarten', () =
     'Mach mir eine grüne Visitenkarte',
   ])('öffnet: %j', (text) => {
     expect(deferred(text)).not.toContain('site_bearbeiten');
+  });
+
+  it('macht aus „Bau mir einen Linktree“ kein HTML-Artefakt', () => {
+    const { intent } = heuristicClassify('Bau mir einen Linktree', { sitesEntitled: true });
+    expect(intent).not.toBe('artifact');
   });
 
   it('lässt Druck-Visitenkarten zu', () => {

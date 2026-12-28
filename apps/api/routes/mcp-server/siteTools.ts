@@ -26,6 +26,7 @@ import {
 import {
   makeSiteCreateTool,
   makeSiteEditTool,
+  makeSiteFormCreateTool,
   makeSitePublishTool,
   makeSiteRebuildTool,
   makeSitesReadTool,
@@ -38,6 +39,7 @@ import type { Tool } from 'ai';
 
 export const SITES_MCP_READ_TOOL = 'sites_lesen';
 export const SITES_MCP_CREATE_TOOL = 'site_anlegen';
+export const SITES_MCP_FORM_CREATE_TOOL = 'site_form_anlegen';
 export const SITES_MCP_EDIT_TOOL = 'site_bearbeiten';
 export const SITES_MCP_PUBLISH_TOOL = 'site_veroeffentlichen';
 export const SITES_MCP_REBUILD_TOOL = 'site_neu_aufbauen';
@@ -97,12 +99,20 @@ function wrapped(base: Tool, confirmNote: ((args: ToolArgs) => string) | null = 
         return { needsConfirmation: true, note: confirmNote(rest) };
       }
       const result: unknown = await base.execute!(rest as never, options);
-      return absolutizeEditorLinks(foldErrorDetails(withoutUndo(result))) as Record<
+      return absolutizeEditorLinks(foldErrorDetails(absolutizeNote(withoutUndo(result)))) as Record<
         string,
         unknown
       >;
     },
   } as Tool;
+}
+
+/** The bridge answers a success with its `note` alone, so the link written there must work too. */
+function absolutizeNote(result: unknown): unknown {
+  if (!result || typeof result !== 'object') return result;
+  const r = result as Record<string, unknown>;
+  if (typeof r.note !== 'string' || typeof r.editor_link !== 'string') return result;
+  return { ...r, note: r.note.replaceAll(r.editor_link, absolutizeUrl(r.editor_link)) };
 }
 
 /** The undo button lives in the chat UI; an MCP client has no way to press it. */
@@ -257,6 +267,11 @@ export function registerSiteTools(
     title: 'Website anlegen',
     description:
       'Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung der Person bzw. des Projekts: die Standardseite (eine einzelne Seite; Unterseiten ergänzt site_bearbeiten) mit Texten und Stockbildern, als privater Entwurf. adresse schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen); ist sie vergeben, kommt ein Fehler. Veröffentlicht wird nichts. Antwort mit Editor-Link; das Impressum trägt die Person dort ein. Dauert bis zu zwei Minuten.',
+  });
+  registerAiTool(server, SITES_MCP_FORM_CREATE_TOOL, wrapped(makeSiteFormCreateTool(ctx)), {
+    title: `${LINK_PAGE_NAME} oder Visitenkarte anlegen`,
+    description:
+      'Legt einen Linktree (form=links, Designs klar|plakat|kacheln) oder eine digitale Visitenkarte (form=card, Designs karte|bild|plakat) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten ist der Druckbereich da. Es läuft kein Modell, nichts wird erfunden: nur übergeben, was die Person selbst gesagt hat; fehlen Links oder Kontaktdaten, in einer Frage danach fragen. anschrift nur, wenn sie öffentlich sein soll. Antwort mit Editor-Link und dem, was noch leer ist; bei ungültigen Angaben wird nichts angelegt. Das Impressum trägt die Person im Editor ein, veröffentlicht wird nichts.',
   });
   registerAiTool(server, SITES_MCP_EDIT_TOOL, wrapped(makeSiteEditTool(ctx)), {
     title: 'Website bearbeiten',

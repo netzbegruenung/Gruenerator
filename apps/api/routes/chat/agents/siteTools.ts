@@ -1,6 +1,7 @@
 /**
  * Sites im Chat: `sites_lesen` (eigene Websites, eine Website als Gliederung),
- * `site_anlegen` (neue Website aus einer Beschreibung), `site_bearbeiten`
+ * `site_anlegen` (neue Website aus einer Beschreibung), `site_form_anlegen`
+ * (Linktree oder Visitenkarte aus den genannten Angaben), `site_bearbeiten`
  * (Operationen auf den Entwurf) und `site_veroeffentlichen`.
  *
  * Ein Weg für jede Änderung: die Operationen gehen über Hocuspocus in das
@@ -22,17 +23,22 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  formatBlockTypes,
   LINK_PAGE_NAME,
   siteFormLabel,
   siteHeroLayoutSchema,
   siteOpInputSchema,
   SITE_OPS_MAX,
+  type SiteFormat,
+  type SiteListItem,
+  type SiteOpIssue,
   type SitePublishIssue,
 } from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { type ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
+import { createFormatSite } from '../../../services/sites/createFormatSite.js';
 import {
   createGeneratedSite,
   rebuildSiteFromDescription,
@@ -62,6 +68,9 @@ import {
 
 const log = createLogger('siteTools');
 
+const NO_WEBSITE =
+  'Die Person hat noch keine Website. site_anlegen baut eine, site_form_anlegen einen Linktree oder eine digitale Visitenkarte.';
+
 export const editorPath = (subdomain: string) => `/sites/${encodeURIComponent(subdomain)}`;
 
 export const SITE_REF = z
@@ -87,7 +96,7 @@ export async function targetSite(
   const sites = await listSitesFor(userId);
   if (sites.length === 1) return { site: sites[0]! };
   if (sites.length === 0) {
-    return { error: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
+    return { error: NO_WEBSITE };
   }
   return {
     error: `Welche Seite? Die Person hat mehrere: ${sites.map(siteName).join(', ')}. Sagt der Auftrag es nicht, frag sie.`,
@@ -189,7 +198,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
       if (!args.site && !state.siteScope) {
         const sites = await listSitesFor(userId);
         if (sites.length === 0) {
-          return { sites: [], note: 'Die Person hat noch keine Website. site_anlegen baut eine.' };
+          return { sites: [], note: NO_WEBSITE };
         }
         return {
           sites: sites.map((site) => ({
@@ -229,7 +238,7 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
 export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung: die Standardseite (eine einzelne Seite, ohne Unterseiten; die ergänzt site_bearbeiten) mit Profil, Über mich, Banner, Themen, Mitmachen und Kontakt, Texte und Stockbilder passend zur Beschreibung. Die Website ist danach ein privater Entwurf; die Person öffnet ihn über den Link im Editor. Veröffentlicht ist noch nichts.
+    description: `Baut eine neue Website (Sites, grsites.de) aus einer Beschreibung: die Standardseite (eine einzelne Seite, ohne Unterseiten; die ergänzt site_bearbeiten) mit Profil, Über mich, Banner, Themen, Mitmachen und Kontakt, Texte und Stockbilder passend zur Beschreibung. Die Website ist danach ein privater Entwurf; die Person öffnet ihn über den Link im Editor. Veröffentlicht ist noch nichts. Einen Linktree oder eine digitale Visitenkarte legt dieses Werkzeug nicht an, das macht site_form_anlegen.
 
 REGELN:
 - "beschreibung" mit allem, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton). Fehlt Wer und Wofür ganz, frag in EINER kurzen Frage danach.
@@ -279,6 +288,170 @@ REGELN:
       } catch (err) {
         log.warn(`[site-create] failed: ${err instanceof Error ? err.message : String(err)}`);
         return { error: 'Die Website konnte gerade nicht angelegt werden. Nichts ist angelegt.' };
+      }
+    },
+  });
+}
+
+const shortText = z.string().trim().max(200);
+
+/** Sentence about the articles a new link page shows; only asked for when it shows any. */
+function articleSentence(source: SiteListItem | null, sources: readonly SiteListItem[]) {
+  if (source) return `Neue Artikel kommen aus ${siteName(source)}.`;
+  if (sources.length > 1) {
+    return `Mehrere Seiten haben Artikel: ${sources.map(siteName).join(', ')}. Keine ist als Quelle gesetzt; frag, welche, und setz sie mit site_bearbeiten (set_format posts_from).`;
+  }
+  return 'Keine Website mit Artikeln gefunden, deshalb erscheinen noch keine.';
+}
+
+export function makeSiteFormCreateTool(ctx: PersonalToolCtx): Tool {
+  const { state, sourceRegistry } = ctx;
+  return tool({
+    description: `Legt einen Linktree (sichtbarer Name „${LINK_PAGE_NAME}“, form links) oder eine digitale Visitenkarte (form card) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten ist der Druckbereich da, nicht dieses Werkzeug. Es läuft kein Modell und nichts wird erfunden: Die Seite enthält genau das, was du übergibst.
+
+REGELN:
+- Nur Angaben, die die Person selbst gemacht hat. Keine Beispiel-Links, keine geratenen Kontaktdaten, keine erfundenen Texte.
+- Fehlen Links oder Kontaktdaten, frag in EINER Frage danach. Sagt die Person, sie trage sie später ein, leg ohne sie an.
+- "name" ist der Name auf der Seite, "adresse" schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen).
+- "anschrift" nur, wenn die Person sie öffentlich auf der Seite haben will.
+- Danach: Editor-Link nennen, was noch leer ist, und dass vor dem Veröffentlichen das Impressum fehlt.`,
+    inputSchema: z.object({
+      form: z.enum(['links', 'card']),
+      design: z
+        .enum(['klar', 'plakat', 'kacheln', 'karte', 'bild'])
+        .optional()
+        .describe('links: klar (Standard), plakat, kacheln; card: karte (Standard), bild, plakat'),
+      adresse: z.string().trim().min(3).max(30),
+      name: z.string().trim().min(1).max(200),
+      funktion: shortText.optional().describe('Amt oder Rolle, steht unter dem Namen'),
+      foto: shortText.optional().describe('„mediathek:<id>“; nur ein eigenes Foto der Person'),
+      telefon: shortText.optional(),
+      email: shortText.optional(),
+      kanaele: z
+        .object({
+          instagram: shortText.optional(),
+          facebook: shortText.optional(),
+          twitter: shortText.optional(),
+          linkedin: shortText.optional(),
+          mastodon: shortText.optional(),
+          youtube: shortText.optional(),
+        })
+        .optional()
+        .describe('Adressen der Kanäle, https://…'),
+      farbe: z.enum(['dunkel', 'hell', 'leuchtend']).optional(),
+      links: z
+        .array(z.object({ text: z.string().trim().min(1), link: z.string().trim().min(1) }))
+        .max(6)
+        .optional()
+        .describe('Die Knöpfe eines Linktrees (klar, plakat), der erste ist der Hauptlink'),
+      themen: z
+        .array(z.object({ titel: z.string().trim().min(1), text: z.string().trim() }))
+        .max(6)
+        .optional()
+        .describe('Themen eines Linktrees (klar, plakat)'),
+      artikel_aus: shortText
+        .optional()
+        .describe('Nur links: Adresse, Id oder Titel der Website, deren Artikel erscheinen'),
+      live: z.boolean().optional().describe('Nur links: false zeigt keine neuen Artikel'),
+      kurztext: shortText.optional().describe('Nur card: ein, zwei Sätze (Plakat höchstens 80)'),
+      anschrift: shortText.optional().describe('Nur card, nur wenn sie öffentlich sein soll'),
+      im_projekt: z
+        .boolean()
+        .optional()
+        .describe('Nur im Projekt-Chat: false legt sie privat statt im Projekt an'),
+    }),
+    execute: async (args) => {
+      const userId = requireUserId(state);
+      if (!userId) return { error: NO_SESSION };
+      const forbidden = refuseForbiddenAction(state);
+      if (forbidden) return forbidden;
+      const invalid = (issues: SiteOpIssue[]) => ({
+        error: 'invalid',
+        issues,
+        note: 'Nichts ist angelegt. Korrigiere die genannten Angaben und versuche es erneut.',
+      });
+
+      // A field of the other form would be dropped without a word.
+      const foreign =
+        args.form === 'links'
+          ? (['kurztext', 'anschrift'] as const)
+          : (['artikel_aus', 'live'] as const);
+      const misplaced = foreign.filter((key) => args[key] !== undefined);
+      if (misplaced.length > 0) {
+        const only = args.form === 'links' ? 'die Visitenkarte' : 'den Linktree';
+        return invalid(misplaced.map((path) => ({ path, message: `Gibt es nur für ${only}` })));
+      }
+
+      const format = {
+        kind: args.form,
+        design: args.design ?? (args.form === 'links' ? 'klar' : 'karte'),
+        ...(args.kurztext ? { intro: args.kurztext } : {}),
+        ...(args.anschrift ? { address: args.anschrift } : {}),
+        ...(args.live !== undefined ? { live: args.live } : {}),
+        ...(args.artikel_aus ? { postsFrom: args.artikel_aus } : {}),
+      } as SiteFormat;
+      const socialLinks = Object.fromEntries(
+        Object.entries(args.kanaele ?? {}).filter((entry): entry is [string, string] => !!entry[1])
+      );
+
+      try {
+        const created = await createFormatSite(userId, {
+          subdomain: args.adresse.toLowerCase(),
+          groupId: state.project && args.im_projekt !== false ? state.project.id : null,
+          format,
+          name: args.name,
+          ...(args.funktion ? { tagline: args.funktion } : {}),
+          ...(args.email ? { email: args.email } : {}),
+          ...(args.telefon ? { phone: args.telefon } : {}),
+          ...(Object.keys(socialLinks).length > 0 ? { socialLinks } : {}),
+          ...(args.foto ? { profileImage: args.foto } : {}),
+          ...(args.farbe ? { variant: args.farbe } : {}),
+          content: {
+            links: args.links?.map(({ text, link }) => ({ title: text, link })),
+            themes: args.themen?.map(({ titel, text }) => ({ title: titel, text })),
+          },
+        });
+        if (!created.ok) {
+          return created.code === 'invalid' ? invalid(created.issues) : { error: created.message };
+        }
+
+        const drawn = formatBlockTypes(format) ?? [];
+        const missing = Object.entries({
+          funktion: !args.funktion,
+          foto: !args.foto,
+          telefon: !args.telefon,
+          email: !args.email,
+          kanaele: Object.keys(socialLinks).length === 0,
+          links: drawn.includes('actions') && !args.links?.length,
+          themen: drawn.includes('themes') && !args.themen?.length,
+          kurztext: args.form === 'card' && !args.kurztext,
+          anschrift: args.form === 'card' && !args.anschrift,
+        }).flatMap(([field, empty]) => (empty ? [field] : []));
+
+        const label = siteFormLabel(format);
+        const link = editorPath(created.site.subdomain);
+        const note = [
+          `${label} „${created.site.site_title}“ als privater Entwurf angelegt: ${link}.`,
+          ...(args.form === 'links' && args.live !== false
+            ? [articleSentence(created.source, created.sources)]
+            : []),
+          ...(missing.length > 0 ? [`Noch leer: ${missing.join(', ')}.`] : []),
+          'Vor dem Veröffentlichen fehlt noch das Impressum, das die Person im Editor einträgt.',
+        ].join(' ');
+        groundNote(sourceRegistry, `${label} angelegt`, note);
+        return {
+          ok: true,
+          titel: created.site.site_title,
+          adresse: created.site.subdomain,
+          form: args.form,
+          design: format.design,
+          editor_link: link,
+          leer: missing,
+          note,
+        };
+      } catch (err) {
+        log.warn(`[site-form-create] failed: ${err instanceof Error ? err.message : String(err)}`);
+        return { error: 'Die Seite konnte gerade nicht angelegt werden. Nichts ist angelegt.' };
       }
     },
   });

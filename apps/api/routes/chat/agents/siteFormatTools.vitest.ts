@@ -20,6 +20,11 @@ import type { McpServer } from '@modelcontextprotocol/server';
 const state = vi.hoisted(() => ({
   docs: new Map<string, unknown>(),
   sites: [] as Array<Record<string, unknown>>,
+  create: vi.fn(),
+}));
+
+vi.mock('../../../services/sites/createFormatSite.js', () => ({
+  createFormatSite: state.create,
 }));
 
 vi.mock('../../../services/sites/siteService.js', () => ({
@@ -74,7 +79,7 @@ vi.mock('../../../services/canvas/canvasRepository.js', () => ({}));
 
 import { registerSiteTools } from '../../mcp-server/siteTools.js';
 
-import { makeSiteEditTool, makeSitesReadTool } from './siteTools.js';
+import { makeSiteEditTool, makeSiteFormCreateTool, makeSitesReadTool } from './siteTools.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
 
@@ -330,5 +335,115 @@ describe('MCP', () => {
       { op: 'set_format', rev: page.rev, design: 'kacheln' },
     ]);
     expect(answer!['undo']).toMatchObject({ siteId: id });
+  });
+});
+
+describe('site_form_anlegen', () => {
+  const create = (args: Json, project: { id: string } | null = null) =>
+    call(
+      makeSiteFormCreateTool({
+        ...ctx,
+        state: { ...ctx.state, project },
+      } as unknown as PersonalToolCtx),
+      args
+    );
+  const made = (over: Json = {}) => ({
+    ok: true,
+    site: { subdomain: 'anna', site_title: 'Anna', sections: {} },
+    sources: [],
+    source: null,
+    ...over,
+  });
+
+  beforeEach(() => state.create.mockReset().mockResolvedValue(made()));
+
+  it('passes the details on, with the default design of the form', async () => {
+    await create(
+      {
+        form: 'links',
+        adresse: 'Anna',
+        name: 'Anna',
+        funktion: 'Stadträtin',
+        telefon: '+49 1',
+        farbe: 'dunkel',
+        links: [{ text: 'Spenden', link: 'https://a.de' }],
+        themen: [{ titel: 'Klima', text: 'Radwege' }],
+      },
+      { id: 'g1' }
+    );
+    expect(state.create).toHaveBeenCalledWith('u1', {
+      subdomain: 'anna',
+      groupId: 'g1',
+      format: { kind: 'links', design: 'klar' },
+      name: 'Anna',
+      tagline: 'Stadträtin',
+      phone: '+49 1',
+      variant: 'dunkel',
+      content: {
+        links: [{ title: 'Spenden', link: 'https://a.de' }],
+        themes: [{ title: 'Klima', text: 'Radwege' }],
+      },
+    });
+    await create({ form: 'card', adresse: 'anna', name: 'Anna', im_projekt: false }, { id: 'g1' });
+    expect(state.create.mock.calls[1]![1]).toMatchObject({
+      groupId: null,
+      format: { kind: 'card', design: 'karte' },
+    });
+  });
+
+  it('answers with the editor link and what is still empty', async () => {
+    const result = await create({ form: 'card', adresse: 'anna', name: 'Anna', email: 'a@b.de' });
+
+    expect(result).toMatchObject({ ok: true, adresse: 'anna', editor_link: '/sites/anna' });
+    expect(result['leer']).toEqual([
+      'funktion',
+      'foto',
+      'telefon',
+      'kanaele',
+      'kurztext',
+      'anschrift',
+    ]);
+    expect(result['note']).toContain('Visitenkarte „Anna“');
+    expect(result['note']).toContain('telefon');
+    expect(result['note']).toContain('Impressum');
+  });
+
+  it('says why no article source is set when two websites have articles', async () => {
+    state.create.mockResolvedValue(
+      made({
+        sources: [
+          { site_title: 'Blog A', subdomain: 'a', preview: null },
+          { site_title: 'Blog B', subdomain: 'b', preview: null },
+        ],
+      })
+    );
+    const result = await create({ form: 'links', adresse: 'anna', name: 'Anna' });
+    expect(result['note']).toContain('Blog A (Website, a)');
+    expect(result['note']).toContain('posts_from');
+  });
+
+  it.each([
+    ['card', { links: undefined, artikel_aus: 'blog' }, 'artikel_aus'],
+    ['card', { live: false }, 'live'],
+    ['links', { kurztext: 'Hallo' }, 'kurztext'],
+    ['links', { anschrift: 'Markt 1' }, 'anschrift'],
+  ])('refuses on a %s what only the other form has: %o', async (form, extra, field) => {
+    const result = await create({ form, adresse: 'anna', name: 'Anna', ...extra });
+    expect(result['issues']).toEqual([expect.objectContaining({ path: field })]);
+    expect(state.create).not.toHaveBeenCalled();
+  });
+
+  it('passes the refusal of the service on, with the field names', async () => {
+    state.create.mockResolvedValue({
+      ok: false,
+      code: 'invalid',
+      issues: [{ path: 'foto', message: 'Kein Bild' }],
+    });
+    const result = await create({ form: 'card', adresse: 'anna', name: 'Anna' });
+    expect(result).toMatchObject({ error: 'invalid', issues: [{ path: 'foto' }] });
+    state.create.mockResolvedValue({ ok: false, code: 'taken', message: 'Adresse vergeben' });
+    expect(await create({ form: 'card', adresse: 'anna', name: 'Anna' })).toEqual({
+      error: 'Adresse vergeben',
+    });
   });
 });
