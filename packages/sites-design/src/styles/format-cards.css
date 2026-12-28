@@ -10,8 +10,8 @@
 /* Turning over: the two sides and the two links between them swap. */
 .site-card-back,
 .site-flip-close,
-main:has(#qr:target) .site-card-front,
-main:has(#qr:target) .site-flip-open {
+main:has(#qr:is(:target, [data-open])) .site-card-front,
+main:has(#qr:is(:target, [data-open])) .site-flip-open {
   display: none;
 }
 
@@ -19,13 +19,13 @@ main:has(#qr:target) .site-flip-open {
   display: flex;
 }
 
-main:has(#qr:target) .site-card-back,
-main:has(#qr:target) .site-flip-close {
+main:has(#qr:is(:target, [data-open])) .site-card-back,
+main:has(#qr:is(:target, [data-open])) .site-flip-close {
   display: flex;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .site-card-side:target {
+  .site-card-side:is(:target, [data-open]) {
     animation: site-card-turn 0.4s ease-out;
   }
 }
@@ -82,7 +82,7 @@ main:has(#qr:target) .site-flip-close {
   --site-name: 4.75rem;
 }
 
-.site-karte:has(#qr:target) {
+.site-karte:has(#qr:is(:target, [data-open])) {
   background-color: var(--site-format-weiss);
 }
 
@@ -97,7 +97,7 @@ main:has(#qr:target) .site-flip-close {
 
   /* The card grows past its ratio rather than cut text off (large zoom, low window). */
   .site-karte,
-  .site-karte:has(#qr:target) {
+  .site-karte:has(#qr:is(:target, [data-open])) {
     position: relative;
     flex: none;
     container-type: inline-size;
@@ -249,12 +249,12 @@ main:has(#qr:target) .site-flip-close {
   background-color: color-mix(in srgb, var(--site-format-tanne) 72%, transparent);
 }
 
-.site-bild .site-card-side:target {
+.site-bild .site-card-side:is(:target, [data-open]) {
   animation: none;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .site-bild-back:target .site-bild-sheet {
+  .site-bild-back:is(:target, [data-open]) .site-bild-sheet {
     animation: site-card-up 0.3s ease-out;
   }
 }
