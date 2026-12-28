@@ -12,6 +12,7 @@ import { suspendForLoopClarification } from '../../streamStages/clarificationLoo
 import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspend.js';
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
+import { restoreCardSupport, type SSEWriter } from '../sseHelpers.js';
 import { expirePendingApproval } from '../threadPersistenceService.js';
 import { toolApprovalStateStore } from '../toolApprovalStateStore.js';
 
@@ -19,7 +20,6 @@ import { streamResumedLoop } from './streamResumedLoop.js';
 import { grantApproval } from './toolApprovalRepo.js';
 
 import type { ToolApprovalDecision } from '../resumeInput.js';
-import type { SSEWriter } from '../sseHelpers.js';
 import type { PendingToolCall } from './types.js';
 import type { Request } from 'express';
 
@@ -109,6 +109,7 @@ export async function runToolApprovalResume(params: {
   );
 
   const { classifiedState, requestContext } = stored;
+  restoreCardSupport(sse, requestContext);
   const requestId = `approval_resume_${Date.now()}`;
 
   try {
