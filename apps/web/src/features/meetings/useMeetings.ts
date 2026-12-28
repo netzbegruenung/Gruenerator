@@ -5,7 +5,9 @@ import {
   type MeetingShareKind,
   type ProtokollTyp,
 } from '@gruenerator/contracts';
-import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { ApiError, getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
+import { slugifyName } from '@gruenerator/shared/utils';
+import { toast } from '@gruenerator/ui';
 import {
   keepPreviousData,
   useMutation,
@@ -13,6 +15,8 @@ import {
   useQueryClient,
   type QueryClient,
 } from '@tanstack/react-query';
+
+import { downloadBlob } from '../../utils/downloadFile';
 
 import { discardLocalCopy } from './recorder/localRecordings';
 
@@ -170,6 +174,21 @@ export function useCreateProtokoll(id: string) {
       if (res.status !== 200) throw failure(res);
       return res.body.documentId;
     },
+  });
+}
+
+export function useDownloadPdf({ id, title }: Pick<Meeting, 'id' | 'title'>) {
+  return useMutation({
+    meta: SILENT,
+    mutationFn: async () => {
+      const { data } = await getGlobalApiClient().get<Blob>(`/meetings/${id}/pdf`, {
+        responseType: 'blob',
+      });
+      await downloadBlob(data, `${slugifyName(title, 'meeting')}.pdf`);
+    },
+    // The server's sentence arrives as a blob here.
+    onError: () =>
+      toast.error('Das PDF konnte nicht erstellt werden. Bitte versuch es noch einmal.'),
   });
 }
 

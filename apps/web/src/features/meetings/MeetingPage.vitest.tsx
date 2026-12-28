@@ -22,6 +22,9 @@ vi.mock('../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
 }));
 
+const downloadBlob = vi.hoisted(() => vi.fn());
+vi.mock('../../utils/downloadFile', () => ({ downloadBlob }));
+
 const API = 'http://localhost/api/meetings';
 const ID = MEETING.id;
 const BOARD = '22222222-2222-4222-8222-222222222222';
@@ -101,6 +104,7 @@ beforeEach(() => {
   useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
   meeting = structuredClone(MEETING);
   exports = [];
+  downloadBlob.mockReset();
   server.use(
     http.get(POLLS, () => HttpResponse.json({ polls: [] })),
     http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [] })),
@@ -371,14 +375,37 @@ describe('the meeting page', () => {
     expect(await region('Zusammenfassung')).toBeInTheDocument();
   });
 
-  it('gives readers neither menu nor sharing', async () => {
+  it('gives readers the PDF, but no sharing and nothing to change', async () => {
     meeting.isOwner = false;
     await mount();
     await region('Zusammenfassung');
     expect(screen.queryByRole('button', { name: 'Teilen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Mehr' })).not.toBeInTheDocument();
+    expect(await button('Als PDF herunterladen')).toBeInTheDocument();
     expect(await button('Aufgaben: Mehr')).toBeInTheDocument();
     expect(await button('Protokoll erstellen')).toBeInTheDocument();
+  });
+
+  it('downloads the results as a PDF', async () => {
+    server.use(
+      http.get(`${API}/${ID}/pdf`, () =>
+        HttpResponse.arrayBuffer(new TextEncoder().encode('%PDF').buffer, {
+          headers: { 'Content-Type': 'application/pdf' },
+        })
+      )
+    );
+    const { user } = await mount();
+    await user.click(await button('Als PDF herunterladen'));
+    await waitFor(() => expect(downloadBlob).toHaveBeenCalledTimes(1));
+    expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), 'fraktionssitzung.pdf');
+  });
+
+  it('says so when the PDF fails', async () => {
+    server.use(http.get(`${API}/${ID}/pdf`, () => HttpResponse.json({}, { status: 500 })));
+    const { user } = await mount();
+    await user.click(await button('Als PDF herunterladen'));
+    expect(await screen.findByText(/PDF konnte nicht erstellt werden/)).toBeInTheDocument();
+    expect(downloadBlob).not.toHaveBeenCalled();
   });
 
   it('says so when it is gone', async () => {
