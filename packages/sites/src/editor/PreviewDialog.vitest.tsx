@@ -45,6 +45,29 @@ describe('PreviewDialog', () => {
   });
 });
 
+describe('PreviewDialog live state', () => {
+  it('switches between draft and live once there is a live state', async () => {
+    const user = userEvent.setup();
+    const props = { open: true, onOpenChange: () => {} };
+    const { rerender } = render(
+      <PreviewDialog {...props}>
+        <p>Entwurfsstand</p>
+      </PreviewDialog>
+    );
+    expect(screen.queryByRole('radio', { name: 'Live' })).toBeNull();
+    rerender(
+      <PreviewDialog {...props} live={<p>Livestand</p>}>
+        <p>Entwurfsstand</p>
+      </PreviewDialog>
+    );
+    await user.click(screen.getByRole('radio', { name: 'Live' }));
+    expect(screen.getByText('Livestand')).toBeInTheDocument();
+    expect(screen.queryByText('Entwurfsstand')).toBeNull();
+    await user.click(screen.getByRole('radio', { name: 'Entwurf' }));
+    expect(screen.getByText('Entwurfsstand')).toBeInTheDocument();
+  });
+});
+
 describe('PreviewDialog focus return', () => {
   it('returns focus to the opener after Escape', async () => {
     const user = userEvent.setup();

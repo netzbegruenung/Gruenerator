@@ -294,6 +294,10 @@ export function installSitesApi(
       return json(route, { members: options.members ?? [] });
     }
     if (method === 'GET' && action === 'groups') return json(route, { groups: [] });
+    // The editor asks for the articles on opening, to know whether to show the way to the blog.
+    if (method === 'GET' && action === 'posts') {
+      return json(route, { posts: [], siteIsPublished: state.published });
+    }
     if (method === 'GET' && action === 'languages') {
       return json(route, { enabled: false, notice: true, blocked: null, versions: [] });
     }

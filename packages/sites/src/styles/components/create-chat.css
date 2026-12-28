@@ -204,8 +204,11 @@
   border-radius: 22px;
 }
 
-/* Narrow screens, mobile first: phone and input on one screen; the phone takes the free room. */
+/* Narrow screens: the input alone at first, the phone once there is a Website to watch. */
 @media (max-width: 1023px) {
+  .site-create[data-phase='empty'] .site-create__stage {
+    display: none;
+  }
   .site-create {
     height: 100dvh;
     padding-top: 4px;
@@ -220,6 +223,11 @@
   /* In the app's WebView (`?embedded=1`) there is no toggle; the app's own bar sits above. */
   :root.no-shell .site-create {
     padding-top: 8px;
+  }
+}
+@media (pointer: coarse) {
+  .site-create .site-create__pill {
+    min-height: 44px;
   }
 }
 

@@ -357,7 +357,10 @@ export function ConfirmDialog({
   );
 }
 
-/** A row of a sheet: icon, title with an optional second line, chevron. */
+/**
+ * A row of a sheet: icon, title with an optional second line, chevron. An action that leads to no
+ * other view passes `trailing={null}`.
+ */
 export function SheetRow({
   icon,
   title,
@@ -392,10 +395,11 @@ export function SheetRow({
           <Text style={[styles.sheetRowSubtitle, { color: theme.textSecondary }]}>{subtitle}</Text>
         ) : null}
       </View>
-      {trailing ??
-        (onPress ? (
-          <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-        ) : null)}
+      {trailing === undefined && onPress ? (
+        <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
+      ) : (
+        trailing
+      )}
     </Pressable>
   );
 }

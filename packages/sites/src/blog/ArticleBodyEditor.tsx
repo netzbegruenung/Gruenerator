@@ -182,6 +182,9 @@ export default function ArticleBodyEditor({
     editor?.setEditable(!readOnly, false);
   }, [editor, readOnly]);
   useEffect(() => {
+    // React may hold a rendered editor back while the page's fallback shows; Tiptap destroys it
+    // meanwhile and makes a new one on mount, which comes with the next render.
+    if (editor.isDestroyed) return;
     onReady(editor);
     return () => onReady(null);
   }, [editor, onReady]);

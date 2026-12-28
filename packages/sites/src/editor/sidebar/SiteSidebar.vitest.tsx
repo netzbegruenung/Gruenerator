@@ -85,11 +85,15 @@ function Location() {
   return <output aria-label="Adresse">{useLocation().pathname}</output>;
 }
 
-function renderSidebar({ handle, blogOpen }: { handle?: string; blogOpen?: boolean } = {}) {
+function renderSidebar({
+  handle,
+  blogOpen,
+  hasBlog,
+}: { handle?: string; blogOpen?: boolean; hasBlog?: boolean } = {}) {
   return renderWithDraft(
     <MemoryRouter initialEntries={[blogOpen ? '/sites/anna/blog' : '/sites/anna']}>
       <div data-editor-chrome-root="">
-        <SiteSidebarTabs handle={handle} blogOpen={blogOpen} />
+        <SiteSidebarTabs handle={handle} blogOpen={blogOpen} hasBlog={hasBlog} />
         <SiteSidebarPanel />
       </div>
       <Location />
@@ -291,7 +295,7 @@ describe('site sidebar', () => {
 
   it('on a phone leads to the blog workspace and back to the page with the panel open', async () => {
     setViewport(true);
-    const { user, unmount } = renderSidebar({ handle: 'anna' });
+    const { user, unmount } = renderSidebar({ handle: 'anna', hasBlog: true });
     const nav = screen.getByRole('navigation', { name: 'Bereiche der Website' });
     expect(
       within(nav)
@@ -307,6 +311,22 @@ describe('site sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Bausteine hinzufügen' }));
     expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent(/^\/sites\/anna$/);
     expect(useEditorStore.getState().sidebarTab).toBe('bausteine');
+  });
+
+  it('on a phone shows the blog only while the site uses it', () => {
+    setViewport(true);
+    renderSidebar({ handle: 'anna' });
+    expect(screen.queryByRole('button', { name: 'Blog' })).toBeNull();
+  });
+
+  it('on a phone makes room for the tools of a selected block', () => {
+    setViewport(true);
+    renderSidebar({ handle: 'anna' });
+    act(() => useEditorStore.getState().select({ blockId: about!.id, itemId: null, path: null }));
+    expect(screen.queryByRole('navigation', { name: 'Bereiche der Website' })).toBeNull();
+    // With a form open the bar is back, docked below the sheet.
+    act(() => useEditorStore.getState().openElementPanel('details'));
+    expect(screen.getByRole('navigation', { name: 'Bereiche der Website' })).toBeInTheDocument();
   });
 
   it('has the tab „Sprachen“ only while languages are switched on', async () => {

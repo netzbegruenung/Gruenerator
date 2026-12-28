@@ -454,6 +454,14 @@ function ArticleEditor({
                 </TopBarIconButton>
               </>
             )}
+            <span className="ms-xs max-w-[clamp(8rem,18vw,18rem)] truncate text-sm font-semibold max-[1000px]:hidden">
+              {fields.title.trim() || 'Ohne Titel'}
+            </span>
+            {!published && (
+              <span className="ms-xs shrink-0 rounded-full bg-grey-100 px-2 py-0.5 text-xs font-semibold text-grey-700 max-canvas-mobile:hidden dark:bg-grey-800 dark:text-grey-200">
+                Entwurf
+              </span>
+            )}
             {/* Saved is the normal case and says nothing; only work in progress and trouble show. */}
             {(chatWriting || draft.state !== 'saved') && (
               <SaveLabel quiet={false}>
@@ -488,6 +496,15 @@ function ArticleEditor({
                 <FiMessageCircle />
               </TopBarIconButton>
             )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 max-[1000px]:hidden"
+              onClick={() => setDetails({ focus: null })}
+            >
+              Details
+            </Button>
             {/* What is used now and then waits here, so the bar keeps to what writing needs. */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -496,7 +513,10 @@ function ArticleEditor({
                 </TopBarIconButton>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="min-w-52">
-                <DropdownMenuItem onSelect={() => setDetails({ focus: null })}>
+                <DropdownMenuItem
+                  className="min-[1001px]:hidden"
+                  onSelect={() => setDetails({ focus: null })}
+                >
                   <FiFileText aria-hidden />
                   Artikel-Details …
                 </DropdownMenuItem>
@@ -864,7 +884,7 @@ function BlockGrip({
   );
 }
 
-/** The block settings as a popover beside the block with the cursor. */
+/** The block settings as a popover at the grip of the block with the cursor. */
 function BlockPopover({
   editor,
   readOnly,
@@ -881,7 +901,9 @@ function BlockPopover({
     () => ({
       current: {
         getBoundingClientRect: () =>
-          currentBlockDom(editor)?.getBoundingClientRect() ?? new DOMRect(),
+          (
+            document.querySelector('.article-grip') ?? currentBlockDom(editor)
+          )?.getBoundingClientRect() ?? new DOMRect(),
       },
     }),
     [editor]
@@ -890,9 +912,11 @@ function BlockPopover({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverAnchor virtualRef={anchor} />
       <PopoverContent
-        side="right"
+        // Below the grip, not beside the block: next to the text column there is no room for it.
+        side="bottom"
         align="start"
-        sideOffset={16}
+        sideOffset={4}
+        collisionPadding={8}
         className="max-h-[min(36rem,calc(100dvh-6rem))] w-80 overflow-y-auto p-0"
         // A click on a picture leaves the focus in the text; the grip moves it in here.
         onOpenAutoFocus={(event) => {

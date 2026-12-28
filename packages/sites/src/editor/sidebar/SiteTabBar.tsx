@@ -37,7 +37,8 @@ interface SiteTabBarProps<Id extends string> {
 /** Width of one tab in the floating bar: room for „Einstellungen“ at 10px (58px). */
 const TAB_WIDTH = 68;
 
-const PHONE_TAB =
+/** One entry of a floating bar on a phone: icon over its name. */
+export const PHONE_TAB =
   'flex min-h-11 min-w-0 flex-1 basis-0 cursor-pointer select-none flex-col items-center justify-center gap-0.5 rounded-full border-none bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary-600';
 
 function PhoneEntry({

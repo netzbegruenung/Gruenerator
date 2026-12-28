@@ -1,9 +1,10 @@
 import { type SiteDraft } from '@gruenerator/contracts';
 import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
-import { screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { blocksOf } from '../../../draft/testDoc';
+import { useEditorStore } from '../../../stores/editorStore';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
 import { ThemesSectionEditor } from './ThemesSectionEditor';
@@ -30,20 +31,64 @@ const cards = (draft: SiteDraft) => {
 };
 
 describe('ThemesSectionEditor', () => {
+  afterEach(() =>
+    useEditorStore.setState({
+      selection: null,
+      focusedField: null,
+      highlightedElement: null,
+      elementPanel: null,
+    })
+  );
+
+  it('shows one card at a time, the first to begin with', async () => {
+    const { user } = renderWithDraft(
+      <ThemesSectionEditor blockId="th" />,
+      page(card('Klima'), card('Verkehr'))
+    );
+    expect(screen.getByLabelText('Titel')).toHaveValue('Klima');
+    await user.click(screen.getByRole('button', { name: 'Verkehr' }));
+    expect(screen.getByLabelText('Titel')).toHaveValue('Verkehr');
+    expect(screen.getByRole('button', { name: 'Klima' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('opens a new card', async () => {
+    const { user } = renderWithDraft(<ThemesSectionEditor blockId="th" />, page(card('Klima')));
+    await user.click(screen.getByRole('button', { name: 'Thema hinzufügen' }));
+    expect(screen.getByLabelText('Titel')).not.toHaveValue('Klima');
+  });
+
+  it('opens the card a publish issue asks for and focuses its field', () => {
+    renderWithDraft(<ThemesSectionEditor blockId="th" />, page(card('Klima'), card('Verkehr')));
+    act(() => useEditorStore.getState().focusPath('th', 'blocks.th.items.id-Verkehr.title'));
+    expect(screen.getByLabelText('Titel')).toHaveValue('Verkehr');
+    expect(screen.getByLabelText('Titel')).toHaveFocus();
+  });
+
   it('"Nach unten" on the first card swaps the order in the doc', async () => {
     const { user, ydoc } = renderWithDraft(
       <ThemesSectionEditor blockId="th" />,
       page(card('Klima'), card('Verkehr'))
     );
-    await user.click(screen.getByRole('button', { name: 'Nach unten: Klima' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Klima' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Nach unten' }));
     expect(cards(decodeSiteDraft(ydoc)).map((t) => t.title)).toEqual(['Verkehr', 'Klima']);
   });
 
-  it('disables "Nach oben" on the first card and "Nach unten" on the last', () => {
-    renderWithDraft(<ThemesSectionEditor blockId="th" />, page(card('Klima'), card('Verkehr')));
-    expect(screen.getByRole('button', { name: 'Nach oben: Klima' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Nach unten: Verkehr' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Nach unten: Klima' })).toBeEnabled();
+  it('disables "Nach oben" on the first card and "Nach unten" on the last', async () => {
+    const { user } = renderWithDraft(
+      <ThemesSectionEditor blockId="th" />,
+      page(card('Klima'), card('Verkehr'))
+    );
+    const off = (name: string) =>
+      expect(screen.getByRole('menuitem', { name })).toHaveAttribute('aria-disabled', 'true');
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Klima' }));
+    off('Nach oben');
+    expect(screen.getByRole('menuitem', { name: 'Nach unten' })).not.toHaveAttribute(
+      'aria-disabled'
+    );
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Verkehr' }));
+    off('Nach unten');
   });
 
   it('typing a title writes it to the card', async () => {

@@ -9,6 +9,7 @@ import {
   buildSiteSnapshot,
   checkSiteHandle,
   DEFAULT_SITE_VARIANT,
+  publishedSiteSnapshotSchema,
   siteDraftFromSite,
   siteDraftToRowColumns,
   siteDraftToSnapshotSource,
@@ -16,10 +17,12 @@ import {
   SITE_HANDLE_MESSAGES,
   SITE_TITLE_MAX,
   SITES_PER_ACCOUNT_MAX,
+  snapshotDiffers,
   updateUserSiteBodySchema,
   type CreateSiteBody,
   type Site,
   type SiteDraft,
+  type SiteDraftStatus,
   type SiteListItem,
   type SitePublishIssue,
 } from '@gruenerator/contracts';
@@ -406,6 +409,20 @@ export async function checkSitePublish(
     };
   }
   return { ok: true as const, snapshot: built.snapshot, columns: parsedColumns.data };
+}
+
+/** Open changes and page count of the current draft. Throws when Hocuspocus fails. */
+export async function readSiteDraftStatus(row: UserSiteRow): Promise<SiteDraftStatus> {
+  const site = toSite(row);
+  const draft = (await readSiteDraft(row.id)) ?? siteDraftFromSite(site);
+  const published = publishedSiteSnapshotSchema.safeParse(row.published_snapshot);
+  return {
+    has_changes:
+      row.is_published === true &&
+      (!published.success ||
+        snapshotDiffers(siteDraftToSnapshotSource(draft, site.legal), published.data)),
+    page_count: draft.pages.length,
+  };
 }
 
 export type PublishSiteResult =

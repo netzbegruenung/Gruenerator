@@ -44,7 +44,10 @@ vi.mock('../draft/useSiteDraftSession', () => ({
 }));
 vi.mock('../hooks/useSiteLanguages', () => ({ useLanguagesEnabled: () => false }));
 // The canvas asks the blog for its published articles; none here.
-vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: () => [] }));
+vi.mock('../blog/blogApi', () => ({
+  useLatestPostsPreview: () => [],
+  useSitePosts: () => ({ data: { posts: [] }, isError: false }),
+}));
 vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', display_name: 'Anna Beispiel', locale: 'de-DE' } }),
   useSitesPaths: () => ({
@@ -150,20 +153,23 @@ describe('EditPage', () => {
     expect(screen.getByTestId('pfad')).toHaveTextContent('/sites/anna');
   });
 
-  it('shows unsaved states in the editor header and warns on leave only while unsynced', () => {
+  it('shows only a save problem in the editor header, and warns on leave only while unsynced', () => {
     setSite({ site: siteRow });
     const ydoc: Y.Doc = seededDoc({});
     hoisted.session.current = { state: 'ready', ydoc, provider: {}, save: 'saving' };
     renderAt();
-    expect(screen.getByText('Wird gespeichert …')).toBeInTheDocument();
+    // Saving is the normal case: nothing to read in the bar.
+    expect(screen.queryByText('Wird gespeichert …', { ignore: '.sr-only' })).toBeNull();
     expect(unloadCancelled()).toBe(true);
 
     setSession({ state: 'ready', ydoc, provider: {}, save: 'saved' });
-    expect(screen.getByText('Gespeichert')).toBeInTheDocument();
+    expect(screen.queryByText('Gespeichert', { ignore: '.sr-only' })).toBeNull();
     expect(unloadCancelled()).toBe(false);
 
     setSession({ state: 'ready', ydoc, provider: {}, save: 'offline' });
-    expect(screen.getByText('Offline – Änderungen bleiben auf diesem Gerät')).toBeInTheDocument();
+    expect(
+      screen.getByText('Offline – Änderungen bleiben auf diesem Gerät', { ignore: '.sr-only' })
+    ).toBeInTheDocument();
     expect(unloadCancelled()).toBe(true);
   });
 
@@ -214,10 +220,11 @@ describe('EditPage', () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     renderAt();
     expect(screen.getByRole('button', { name: 'Veröffentlichen' })).toBeInTheDocument();
-    // Sharing and access sit in the site menu, not in the bar.
-    expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
-    await userEvent.click(screen.getByRole('button', { name: 'Mustermensch' }));
-    expect(await screen.findByRole('menuitem', { name: 'Teilen & Zugriff' })).toBeInTheDocument();
+    // A one-pager without extras has nowhere to go: its name is no button.
+    expect(screen.queryByRole('button', { name: 'Mustermensch' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Weitere Aktionen' }));
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual(['Vorschau', 'Teilen & Zugriff']);
     expect(screen.queryByText('Veröffentlichen können nur Admins.')).not.toBeInTheDocument();
   });
 
@@ -240,26 +247,33 @@ describe('EditPage', () => {
       history: { canUndo: false },
       primaryAction: { id: 'publish', label: 'Veröffentlichen' },
     });
-    expect(reported.actions?.map((action) => action.id)).toContain('delete');
+    expect(reported.actions?.map((action) => action.id)).toEqual(['preview', 'share']);
   });
 
-  it.each(['editor', 'viewer'])('%s sees the banner and no publish or share button', (role) => {
-    setSite({ site: siteRow, role });
-    hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
-    renderAt();
-    expect(screen.getByText('Veröffentlichen können nur Admins.')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Veröffentlichen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Teilen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).not.toBeInTheDocument();
-  });
+  it.each(['editor', 'viewer'])(
+    '%s sees the banner and the preview, but no publish or share button',
+    (role) => {
+      setSite({ site: siteRow, role });
+      hoisted.session.current = {
+        state: 'ready',
+        ydoc: seededDoc({}),
+        provider: {},
+        save: 'saved',
+      };
+      renderAt();
+      expect(screen.getByText('Veröffentlichen können nur Admins.')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Veröffentlichen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Teilen' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Vorschau' })).toBeInTheDocument();
+    }
+  );
 
-  it('an editor has the Einstellungen too (colours and support only)', async () => {
+  it('an editor has the Einstellungen too (colours and support only)', () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'editor' });
     renderAt();
-    // Without the desktop rail they open from the site menu.
-    await userEvent.click(screen.getByRole('button', { name: 'Mustermensch' }));
-    expect(await screen.findByRole('menuitem', { name: 'Einstellungen' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
   });
 
   it('a viewer has no sidebar at all', () => {

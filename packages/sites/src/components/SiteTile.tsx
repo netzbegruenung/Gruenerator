@@ -196,7 +196,7 @@ export function SiteTile({
                 {site.is_published && (
                   <DropdownMenuItem onSelect={() => openDialog('unpublish')}>
                     <FiEyeOff aria-hidden />
-                    Veröffentlichung zurückziehen
+                    Offline nehmen
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem variant="destructive" onSelect={() => openDialog('delete')}>

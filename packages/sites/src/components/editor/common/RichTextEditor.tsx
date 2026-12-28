@@ -148,10 +148,11 @@ export function RichTextToolbar({
 export function CharCounter({ editor, maxLength }: { editor: Editor; maxLength: number }) {
   const characters = useEditorState({
     editor,
-    // The selector can run against an instance useEditor already destroyed (StrictMode rebuild),
-    // whose extension storage is gone; reading it unguarded took the whole editor down.
-    selector: ({ editor: e }) =>
-      (e.storage.characterCount as { characters(): number } | undefined)?.characters() ?? 0,
+    // Reads the editor it was given, not the snapshot's: after a rebuild (StrictMode, another
+    // fragment) the snapshot still holds the destroyed one until the next transaction, whose
+    // storage is gone, so the counter stood at 0.
+    selector: () =>
+      (editor.storage.characterCount as { characters(): number } | undefined)?.characters() ?? 0,
   });
 
   return (

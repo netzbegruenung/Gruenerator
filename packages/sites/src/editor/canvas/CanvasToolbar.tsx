@@ -5,7 +5,13 @@ import {
   type SiteCardType,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import {
   FiArrowDown,
@@ -17,6 +23,7 @@ import {
   FiEyeOff,
   FiImage,
   FiLayout,
+  FiMoreHorizontal,
   FiPlus,
   FiSliders,
   FiTrash2,
@@ -102,7 +109,6 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: Site
   );
 }
 
-/** Move, copy, hide and delete for any block but the profile, which is pinned on top. */
 /** The head's look (Porträt, Vollbild, Karte) as a menu off the toolbar. */
 function HeroLookTool({ blockId }: { blockId: string }) {
   return (
@@ -127,6 +133,7 @@ function HeroLookTool({ blockId }: { blockId: string }) {
   );
 }
 
+/** Move, copy, hide and delete for any block but the profile, which is pinned on top. */
 function BlockTools({
   blockId,
   type,
@@ -162,16 +169,30 @@ function BlockTools({
       >
         <FiCopy aria-hidden="true" />
       </ToolButton>
-      <ToolButton
-        label={`${label} ${hidden ? 'einblenden' : 'ausblenden'}`}
-        onClick={commands.hide.run}
-        pressed={hidden}
-      >
-        {hidden ? <FiEye aria-hidden="true" /> : <FiEyeOff aria-hidden="true" />}
-      </ToolButton>
-      <ToolButton label={`${label} löschen`} onClick={commands.remove.run}>
-        <FiTrash2 aria-hidden="true" />
-      </ToolButton>
+      <DropdownMenu modal={false}>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Mehr zu: ${label}`}
+            title="Mehr"
+            className="h-8 px-2"
+          >
+            <FiMoreHorizontal aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" sideOffset={6}>
+          <DropdownMenuItem onSelect={commands.hide.run}>
+            {hidden ? <FiEye aria-hidden="true" /> : <FiEyeOff aria-hidden="true" />}
+            {hidden ? 'Einblenden' : 'Ausblenden'}
+          </DropdownMenuItem>
+          <DropdownMenuItem variant="destructive" onSelect={commands.remove.run}>
+            <FiTrash2 aria-hidden="true" />
+            Löschen
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
     </>
   );
 }
@@ -209,7 +230,8 @@ export function CanvasToolbar({
   const label =
     isListType(type) && itemIndex !== -1 ? `${CARDS[type].noun} ${itemIndex + 1}` : blockLabel;
 
-  // Above the anchor where there is room, else just inside its top edge; never off the canvas.
+  // Above the anchor where there is room, else just inside its top edge; never off the canvas,
+  // and never under the editor's top bar, which lies over the canvas (see `style`).
   const top = Math.min(
     Math.max(GAP, anchor.top - TOOLBAR_HEIGHT - GAP),
     Math.max(GAP, canvasHeight - TOOLBAR_HEIGHT - GAP)
@@ -227,7 +249,7 @@ export function CanvasToolbar({
     <div
       role="toolbar"
       aria-label={`Werkzeuge: ${label}`}
-      style={{ top, left }}
+      style={{ top: `max(${top}px, calc(var(--editor-topbar-height, 0px) + ${GAP}px))`, left }}
       className="absolute z-20 flex max-w-[calc(100%-1rem)] items-center gap-0.5 overflow-x-auto rounded-lg border border-grey-200 bg-background-pure p-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)] dark:border-grey-700"
     >
       {image && (
@@ -244,6 +266,7 @@ export function CanvasToolbar({
         pressed={panel === 'details'}
       >
         <FiSliders aria-hidden="true" />
+        <span className="hidden sm:inline">Bearbeiten</span>
       </ToolButton>
       {!siteBlockSpec(type).pinned && (
         <BlockTools blockId={selection.blockId} type={type} label={blockLabel} />

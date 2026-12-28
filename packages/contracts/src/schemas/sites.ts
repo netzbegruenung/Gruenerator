@@ -1503,6 +1503,14 @@ export const siteListItemSchema = siteSummarySchema.extend({
 });
 export type SiteListItem = z.infer<typeof siteListItemSchema>;
 
+/** The live state of a site's draft, read from the editor's document and not from the row. */
+export const siteDraftStatusSchema = z.object({
+  /** The site is published and its draft would publish something else. */
+  has_changes: z.boolean(),
+  page_count: z.number().int().nonnegative(),
+});
+export type SiteDraftStatus = z.infer<typeof siteDraftStatusSchema>;
+
 /** What a site's card says about it: hidden by moderation, else published or draft. */
 export type SiteStatus = 'published' | 'draft' | 'hidden';
 

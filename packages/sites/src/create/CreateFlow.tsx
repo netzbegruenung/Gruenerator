@@ -564,6 +564,16 @@ export function CreateFlow({
                       </button>
                     ))}
                   </div>
+                  {/* On narrow screens the round arrow in the field is easy to miss. */}
+                  <Button
+                    variant="brand"
+                    size="brand-md"
+                    className="mt-1 w-full justify-center lg:hidden"
+                    disabled={!canSubmit}
+                    onClick={submit}
+                  >
+                    Website erstellen
+                  </Button>
                 </div>
               </Collapse>
             </div>

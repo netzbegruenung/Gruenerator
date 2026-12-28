@@ -1,13 +1,13 @@
 import { useDraft, useDraftActions, useDraftHistory } from '../draft/SiteDraftContext';
 import { type SitesNativeEditorBar, type SitesNativeEditorBarOptions } from '../SitesContext';
 
-import { type SiteMenuEntry } from './SiteMenu';
+import { type SiteAction } from './publish/usePublishControls';
 
 const noBar = (_options: SitesNativeEditorBarOptions): null => null;
 
 /**
  * Reports the site editor to the app's native bar: the site name (renaming it renames the site),
- * undo on the page, the site menu as "…" and publish as the labelled button. Reports nothing
+ * undo on the page, the actions as "…" and publish as the labelled button. Reports nothing
  * outside the app; `bar.enabled` says whether the page hides its own bar.
  */
 export function useNativeSiteBar(
@@ -21,7 +21,7 @@ export function useNativeSiteBar(
     canEdit: boolean;
     /** The page is shown (not the blog): undo applies to it. */
     onPage: boolean;
-    entries: readonly SiteMenuEntry[];
+    entries: readonly SiteAction[];
     primary?: { label: string; disabled: boolean; run: () => void };
   }
 ): void {
@@ -44,7 +44,6 @@ export function useNativeSiteBar(
     actions: entries.map((entry) => ({
       id: entry.key,
       label: entry.label,
-      ...(entry.destructive && { destructive: true }),
       run: () => entry.onSelect(null),
     })),
     ...(primary && { primaryAction: { id: 'publish', ...primary } }),

@@ -4,17 +4,20 @@ import { persist } from 'zustand/middleware';
 import { useDraft } from '../draft/SiteDraftContext';
 
 interface EditorPrefs {
-  /** Switched on in Einstellungen: the bar over the preview offers pages and subpages. */
+  /** Switched on in Einstellungen: the site name's menu offers pages and subpages. */
   multiPage: boolean;
   setMultiPage: (multiPage: boolean) => void;
   /** Switched on in Einstellungen: the layers (order of the blocks) over the preview. */
   layers: boolean;
   setLayers: (layers: boolean) => void;
+  /** Switched on in Einstellungen: the way to the blog. See `useBlogEnabled`. */
+  blog: boolean;
+  setBlog: (blog: boolean) => void;
 }
 
 /**
  * How one person likes to work in the editor, kept in this browser. A website is a one-pager
- * unless someone asks for more pages, so the page switch starts off.
+ * unless someone asks for more, so everything here starts off.
  */
 export const useEditorPrefs = create<EditorPrefs>()(
   persist(
@@ -23,12 +26,19 @@ export const useEditorPrefs = create<EditorPrefs>()(
       setMultiPage: (multiPage) => set({ multiPage }),
       layers: false,
       setLayers: (layers) => set({ layers }),
+      blog: false,
+      setBlog: (blog) => set({ blog }),
     }),
     {
       name: 'gr.sites.editorPrefs',
+      // `blog` came later without a new version: a stored state without it keeps the default.
       version: 1,
       migrate: (persisted) => persisted as EditorPrefs,
-      partialize: (state) => ({ multiPage: state.multiPage, layers: state.layers }),
+      partialize: (state) => ({
+        multiPage: state.multiPage,
+        layers: state.layers,
+        blog: state.blog,
+      }),
     }
   )
 );

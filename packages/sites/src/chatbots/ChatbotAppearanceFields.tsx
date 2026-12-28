@@ -8,7 +8,6 @@ import {
 import { Input, Label, Switch } from '@gruenerator/ui';
 
 const HINT = 'text-sm text-grey-600 dark:text-grey-400';
-const LEGEND = 'mb-xs font-semibold text-foreground';
 const RADIO = 'size-4 accent-primary-600';
 
 /**
@@ -39,7 +38,7 @@ export function ChatbotAppearanceFields({
 
   return (
     <fieldset className="grid gap-sm">
-      <legend className={LEGEND}>Aussehen</legend>
+      <legend className="sr-only">Aussehen</legend>
 
       {!onSite && (
         <fieldset className="grid gap-xs">

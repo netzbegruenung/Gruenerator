@@ -18,7 +18,7 @@ export function BlockPlus({ blockId }: { blockId: string }) {
     <div data-editor-gap="">
       <button
         type="button"
-        data-editor-plus=""
+        data-editor-plus={blockId}
         aria-label="Baustein darunter einfügen"
         title="Baustein darunter einfügen"
         onClick={() => insertAfter(blockId)}

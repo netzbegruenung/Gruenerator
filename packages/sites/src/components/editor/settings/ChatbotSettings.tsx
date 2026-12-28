@@ -21,12 +21,27 @@ import { FiCopy, FiX } from 'react-icons/fi';
 
 import { ChatbotAppearanceFields } from '../../../chatbots/ChatbotAppearanceFields';
 import { ChatbotTrial } from '../../../chatbots/ChatbotTrial';
-import { ChatbotUsage } from '../../../chatbots/ChatbotUsage';
+import { ChatbotUsage, lastSevenDays } from '../../../chatbots/ChatbotUsage';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useToast } from '../../../hooks/useToast';
 import { handleApiError } from '../../../utils/errorHandler';
 
+import { ChatbotSources } from './ChatbotSources';
+import { CARD, Row } from './SettingsRow';
+
 const HINT = 'text-sm text-grey-600 dark:text-grey-400';
+
+/** The Chatbot's own page of the form, and the ones behind its rows. */
+export type ChatbotView = 'main' | 'nutzung' | 'gespraech' | 'aussehen' | 'antworten' | 'einbetten';
+
+export const CHATBOT_VIEW_TITLE: Record<ChatbotView, string> = {
+  main: 'Chatbot',
+  nutzung: 'Nutzung',
+  gespraech: 'Gespräch',
+  aussehen: 'Aussehen',
+  antworten: 'Feste Antworten',
+  einbetten: 'Einbetten',
+};
 
 function initial(chatbot: SiteChatbot | null, siteTitle: string): SiteChatbotSettings {
   if (chatbot) {
@@ -270,7 +285,7 @@ function FaqFields({
     onChange(faq.map((e, i) => (i === index ? { ...e, ...entry } : e)));
   return (
     <fieldset className="grid gap-sm">
-      <legend className="mb-xs font-semibold text-foreground">Feste Antworten</legend>
+      <legend className="sr-only">Feste Antworten</legend>
       <p className={HINT}>
         Was der Chatbot auf bestimmte Fragen sicher sagen soll, etwa Sprechstunde, Termine oder
         Mitgliedschaft. Sie gelten als maßgeblich. Höchstens {SITE_CHATBOT_LIMITS.faqMax}.
@@ -323,13 +338,23 @@ function FaqFields({
   );
 }
 
+const count = (n: number) => <span className="text-grey-600 dark:text-grey-400">{n}</span>;
+
+/**
+ * One form over several views: they share its state and its „Speichern“, so nothing typed is lost
+ * on the way between them. The host draws the title and the way back.
+ */
 export function ChatbotForm({
+  view,
+  onView,
   data,
   siteTitle,
   busy,
   onSave,
   onRemove,
 }: {
+  view: ChatbotView;
+  onView: (view: ChatbotView) => void;
   data: SiteChatbotResponse;
   siteTitle: string;
   busy: boolean;
@@ -343,12 +368,6 @@ export function ChatbotForm({
   const [confirming, setConfirming] = useState(false);
   const set = <K extends keyof SiteChatbotSettings>(field: K, value: SiteChatbotSettings[K]) =>
     setForm((prev) => ({ ...prev, [field]: value }));
-  const toggleNotebook = (notebookId: string, on: boolean) =>
-    set(
-      'notebook_ids',
-      on ? [...form.notebook_ids, notebookId] : form.notebook_ids.filter((n) => n !== notebookId)
-    );
-  const full = form.notebook_ids.length >= SITE_CHATBOT_LIMITS.notebooksMax;
   const { chatbot } = data;
   // The settings row of a Website has no Chatbot yet before the first save; only a saved one
   // without `site` stands alone (no launcher, no Website in the wording).
@@ -362,26 +381,43 @@ export function ChatbotForm({
   const contactInvalid =
     form.contact_url.trim() !== '' && normalizeChatbotContact(form.contact_url) === null;
 
+  const week = lastSevenDays(data.usage, new Date()).reduce((sum, day) => sum + day.questions, 0);
+
+  if (view === 'nutzung' && chatbot) {
+    return <ChatbotUsage data={data} enabled={chatbot.enabled} />;
+  }
+
   return (
     <div className="grid gap-md">
-      <p className={HINT}>
-        {onSite ? 'Besucher*innen deiner Website' : 'Besucher*innen'} stellen Fragen und bekommen
-        Antworten mit Quellen, nur aus dem, was du hier freigibst. Fragen werden nicht gespeichert,
-        nur gezählt.
-      </p>
-      {chatbot?.enabled && chatbot.problem && (
-        <p role="status" className="text-sm font-semibold text-red-700 dark:text-red-400">
-          {SITE_CHATBOT_PROBLEM_MESSAGES[chatbot.problem]}
-        </p>
-      )}
-      {chatbot && <ChatbotUsage data={data} enabled={chatbot.enabled} />}
-      {chatbot?.url && chatbot.enabled && !chatbot.problem && (
-        <CopyLinkRow value={chatbot.url} copyLabel="Link kopieren" copiedLabel="Kopiert" />
+      {view === 'main' && (
+        <>
+          <p className={`${HINT} m-0`}>
+            {onSite ? 'Besucher*innen deiner Website' : 'Besucher*innen'} fragen, der Chatbot
+            antwortet nur aus diesen Quellen. Fragen werden nicht gespeichert, nur gezählt.
+          </p>
+          {chatbot?.enabled && chatbot.problem && (
+            <p role="status" className="m-0 text-sm font-semibold text-red-700 dark:text-red-400">
+              {SITE_CHATBOT_PROBLEM_MESSAGES[chatbot.problem]}
+            </p>
+          )}
+          {chatbot?.url && chatbot.enabled && !chatbot.problem && (
+            <CopyLinkRow value={chatbot.url} copyLabel="Link kopieren" copiedLabel="Kopiert" />
+          )}
+        </>
       )}
       <form
         className="grid gap-md"
         onSubmit={(e) => {
           e.preventDefault();
+          // The browser checks only the fields on screen: what is missing elsewhere opens instead.
+          if (!form.name.trim() || contactInvalid) {
+            onView('gespraech');
+            return;
+          }
+          if (form.faq.some((entry) => !entry.question.trim() || !entry.answer.trim())) {
+            onView('antworten');
+            return;
+          }
           const suggestions = suggestionText
             .split('\n')
             .map((line) => line.trim())
@@ -390,243 +426,212 @@ export function ChatbotForm({
           void onSave({ ...form, suggestions });
         }}
       >
-        <div className="flex items-center justify-between gap-sm">
-          <Label htmlFor={`${id}-enabled`}>Chatbot antwortet</Label>
-          <Switch
-            id={`${id}-enabled`}
-            checked={form.enabled}
-            onCheckedChange={(on) => set('enabled', on)}
-          />
-        </div>
-
-        <fieldset className="grid gap-xs">
-          <legend className="mb-xs font-semibold text-foreground">Notebooks</legend>
-          <p className={HINT}>
-            Alles in diesen Notebooks kann Besucher*innen als Quelle gezeigt werden. Höchstens{' '}
-            {SITE_CHATBOT_LIMITS.notebooksMax}. Quellen mit Internetadresse (Seiten deiner Website,
-            Programme, Beschlüsse) erscheinen als Link, eigene Uploads nur mit Titel und Zitat.
-          </p>
-          {data.notebooks.length === 0 ? (
-            <p className={HINT}>
-              Du hast noch kein Notebook. Leg eins an und lade die Unterlagen hoch, aus denen der
-              Chatbot antworten soll.
-            </p>
-          ) : (
-            data.notebooks.map((notebook) => {
-              const checked = form.notebook_ids.includes(notebook.id);
-              return (
-                <div key={notebook.id} className="flex min-h-11 items-center gap-xs">
-                  <Checkbox
-                    id={`${id}-nb-${notebook.id}`}
-                    checked={checked}
-                    disabled={!checked && full}
-                    onCheckedChange={(on) => toggleNotebook(notebook.id, on === true)}
-                  />
-                  <Label htmlFor={`${id}-nb-${notebook.id}`} className="leading-snug font-normal">
-                    {notebook.name}
-                  </Label>
-                </div>
-              );
-            })
-          )}
-        </fieldset>
-
-        {data.system_notebooks.length > 0 && (
-          <fieldset className="grid gap-xs">
-            <legend className="mb-xs font-semibold text-foreground">Grünes Wissen</legend>
-            <p className={HINT}>
-              Programme, Beschlüsse und Positionen der Partei, passend zu deinem Land. Sie zählen
-              mit zu den höchstens {SITE_CHATBOT_LIMITS.notebooksMax} Notebooks. Der Chatbot zitiert
-              daraus mit Quelle.
-            </p>
-            {data.system_notebooks.map((notebook) => {
-              const checked = form.notebook_ids.includes(notebook.id);
-              return (
-                <div key={notebook.id} className="flex min-h-11 items-center gap-xs">
-                  <Checkbox
-                    id={`${id}-nb-${notebook.id}`}
-                    checked={checked}
-                    disabled={!checked && full}
-                    aria-describedby={`${id}-nb-${notebook.id}-hint`}
-                    onCheckedChange={(on) => toggleNotebook(notebook.id, on === true)}
-                  />
-                  <Label htmlFor={`${id}-nb-${notebook.id}`} className="leading-snug font-normal">
-                    {notebook.name}
-                    <span id={`${id}-nb-${notebook.id}-hint`} className={`${HINT} block`}>
-                      {notebook.description}
-                    </span>
-                  </Label>
-                </div>
-              );
-            })}
-          </fieldset>
-        )}
-
-        {onSite && (
-          <div className="grid gap-xs">
+        {view === 'main' && (
+          <>
             <div className="flex items-center justify-between gap-sm">
-              <Label htmlFor={`${id}-site-content`}>Inhalte der Website als Quelle</Label>
+              <Label htmlFor={`${id}-enabled`}>Chatbot antwortet</Label>
               <Switch
-                id={`${id}-site-content`}
-                checked={form.use_site_content}
-                aria-describedby={`${id}-site-content-hint`}
-                onCheckedChange={(on) => set('use_site_content', on)}
+                id={`${id}-enabled`}
+                checked={form.enabled}
+                onCheckedChange={(on) => set('enabled', on)}
               />
             </div>
-            <p id={`${id}-site-content-hint`} className={HINT}>
-              Seiten und Blogartikel deiner veröffentlichten Website. Sie werden beim
-              Veröffentlichen eingelesen und zählen nicht zu den Notebooks.
-            </p>
-          </div>
-        )}
 
-        <FaqFields id={id} faq={form.faq} onChange={(faq) => set('faq', faq)} />
-
-        <div className="grid gap-xs">
-          <Label htmlFor={`${id}-name`}>Name</Label>
-          <Input
-            id={`${id}-name`}
-            value={form.name}
-            maxLength={60}
-            required
-            onChange={(e) => set('name', e.target.value)}
-          />
-        </div>
-
-        <fieldset className="grid gap-xs">
-          <legend className="mb-xs font-semibold text-foreground">Er spricht</legend>
-          {siteChatbotVoiceSchema.options.map((voice) => (
-            <label key={voice} className="flex min-h-11 items-center gap-xs">
-              <input
-                type="radio"
-                name={`${id}-voice`}
-                value={voice}
-                checked={form.voice === voice}
-                onChange={() => set('voice', voice)}
-                className="size-4 accent-primary-600"
-              />
-              {SITE_CHATBOT_VOICE_LABEL[voice]}
-            </label>
-          ))}
-        </fieldset>
-
-        <div className="grid gap-xs">
-          <Label htmlFor={`${id}-model`}>Modell</Label>
-          <select
-            id={`${id}-model`}
-            value={form.model}
-            onChange={(e) => set('model', siteChatbotModelSchema.parse(e.target.value))}
-            aria-describedby={`${id}-model-hint`}
-            className="min-h-11 w-full min-w-0 rounded-md border border-grey-300 bg-background px-sm text-foreground dark:border-grey-600"
-          >
-            {siteChatbotModelSchema.options.map((model) => (
-              <option key={model} value={model}>
-                {SITE_CHATBOT_MODEL_LABEL[model]}
-              </option>
-            ))}
-          </select>
-          <p id={`${id}-model-hint`} className={HINT}>
-            Fällt das Modell aus, antwortet Gemma 4.
-          </p>
-        </div>
-
-        <div className="grid gap-xs">
-          <Label htmlFor={`${id}-greeting`}>Begrüßung</Label>
-          <Textarea
-            id={`${id}-greeting`}
-            value={form.greeting}
-            maxLength={300}
-            rows={2}
-            onChange={(e) => set('greeting', e.target.value)}
-          />
-        </div>
-
-        <div className="grid gap-xs">
-          <Label htmlFor={`${id}-suggestions`}>Vorgeschlagene Fragen</Label>
-          <Textarea
-            id={`${id}-suggestions`}
-            value={suggestionText}
-            rows={3}
-            aria-describedby={`${id}-suggestions-hint`}
-            onChange={(e) => setSuggestionText(e.target.value)}
-          />
-          <p id={`${id}-suggestions-hint`} className={HINT}>
-            Eine Frage pro Zeile, höchstens {SITE_CHATBOT_LIMITS.suggestionsMax}.
-          </p>
-        </div>
-
-        <div className="grid gap-xs">
-          <Label htmlFor={`${id}-instructions`}>Hinweise für den Chatbot</Label>
-          <Textarea
-            id={`${id}-instructions`}
-            value={form.instructions}
-            maxLength={500}
-            rows={3}
-            aria-describedby={`${id}-instructions-hint`}
-            onChange={(e) => set('instructions', e.target.value)}
-          />
-          <p id={`${id}-instructions-hint`} className={HINT}>
-            Etwa Ton oder Schwerpunkte. Die Quellen ersetzen sie nicht: geantwortet wird nur aus den
-            Notebooks.
-          </p>
-        </div>
-
-        <div className="grid gap-xs">
-          <Label htmlFor={`${id}-contact`}>Kontakt</Label>
-          <Input
-            id={`${id}-contact`}
-            value={form.contact_url}
-            maxLength={SITE_CHATBOT_CONTACT_MAX}
-            placeholder="name@beispiel.de oder https://beispiel.de/kontakt"
-            aria-invalid={contactInvalid}
-            aria-describedby={`${id}-contact-hint`}
-            onChange={(e) => set('contact_url', e.target.value)}
-          />
-          <p
-            id={`${id}-contact-hint`}
-            className={contactInvalid ? 'text-sm text-red-700 dark:text-red-400' : HINT}
-          >
-            {contactInvalid
-              ? 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.'
-              : onSite
-                ? 'Wohin „Kontakt aufnehmen“ im Chat führt, etwa wenn der Chatbot etwas nicht weiß. Leer: die E-Mail-Adresse deiner Website.'
-                : 'Wohin „Kontakt aufnehmen“ im Chat führt, etwa wenn der Chatbot etwas nicht weiß. Leer: kein Kontakt-Link.'}
-          </p>
-        </div>
-
-        {onSite && (
-          <div className="flex items-center justify-between gap-sm">
-            <Label htmlFor={`${id}-launcher`}>Knopf auf jeder Seite</Label>
-            <Switch
-              id={`${id}-launcher`}
-              checked={form.show_launcher}
-              onCheckedChange={(on) => set('show_launcher', on)}
+            <ChatbotSources
+              data={data}
+              value={form}
+              onSite={onSite}
+              onChange={(next) => setForm((prev) => ({ ...prev, ...next }))}
             />
-          </div>
+
+            <ul className={`${CARD} divide-y divide-grey-200 dark:divide-grey-700`}>
+              {chatbot && (
+                <Row
+                  title="Nutzung"
+                  detail={week === 1 ? '1 Frage in 7 Tagen' : `${week} Fragen in 7 Tagen`}
+                  onClick={() => onView('nutzung')}
+                />
+              )}
+              <Row
+                title="Gespräch"
+                detail="Name, Begrüßung, Modell, Kontakt"
+                onClick={() => onView('gespraech')}
+              />
+              <Row title="Aussehen" onClick={() => onView('aussehen')} />
+              <Row
+                title="Feste Antworten"
+                status={form.faq.length > 0 ? count(form.faq.length) : null}
+                onClick={() => onView('antworten')}
+              />
+              <Row
+                title="Einbetten"
+                status={form.embed_origins.length > 0 ? count(form.embed_origins.length) : null}
+                onClick={() => onView('einbetten')}
+              />
+            </ul>
+          </>
         )}
 
-        <ChatbotAppearanceFields
-          id={`${id}-look`}
-          value={form.appearance}
-          onChange={(appearance) => set('appearance', appearance)}
-          onSite={onSite}
-          name={form.name}
-          greeting={form.greeting}
-        />
+        {view === 'gespraech' && (
+          <>
+            <div className="grid gap-xs">
+              <Label htmlFor={`${id}-name`}>Name</Label>
+              <Input
+                id={`${id}-name`}
+                value={form.name}
+                maxLength={60}
+                required
+                onChange={(e) => set('name', e.target.value)}
+              />
+            </div>
 
-        <EmbedFields
-          id={id}
-          origins={form.embed_origins}
-          onChange={(origins) => set('embed_origins', origins)}
-          url={chatbot?.url ?? null}
-          name={form.name}
-        />
+            <fieldset className="grid gap-xs">
+              <legend className="mb-xs font-semibold text-foreground">Er spricht</legend>
+              {siteChatbotVoiceSchema.options.map((voice) => (
+                <label key={voice} className="flex min-h-11 items-center gap-xs">
+                  <input
+                    type="radio"
+                    name={`${id}-voice`}
+                    value={voice}
+                    checked={form.voice === voice}
+                    onChange={() => set('voice', voice)}
+                    className="size-4 accent-primary-600"
+                  />
+                  {SITE_CHATBOT_VOICE_LABEL[voice]}
+                </label>
+              ))}
+            </fieldset>
+
+            <div className="grid gap-xs">
+              <Label htmlFor={`${id}-model`}>Modell</Label>
+              <select
+                id={`${id}-model`}
+                value={form.model}
+                onChange={(e) => set('model', siteChatbotModelSchema.parse(e.target.value))}
+                aria-describedby={`${id}-model-hint`}
+                className="min-h-11 w-full min-w-0 rounded-md border border-grey-300 bg-background px-sm text-foreground dark:border-grey-600"
+              >
+                {siteChatbotModelSchema.options.map((model) => (
+                  <option key={model} value={model}>
+                    {SITE_CHATBOT_MODEL_LABEL[model]}
+                  </option>
+                ))}
+              </select>
+              <p id={`${id}-model-hint`} className={HINT}>
+                Fällt das Modell aus, antwortet Gemma 4.
+              </p>
+            </div>
+
+            <div className="grid gap-xs">
+              <Label htmlFor={`${id}-greeting`}>Begrüßung</Label>
+              <Textarea
+                id={`${id}-greeting`}
+                value={form.greeting}
+                maxLength={300}
+                rows={2}
+                onChange={(e) => set('greeting', e.target.value)}
+              />
+            </div>
+
+            <div className="grid gap-xs">
+              <Label htmlFor={`${id}-suggestions`}>Vorgeschlagene Fragen</Label>
+              <Textarea
+                id={`${id}-suggestions`}
+                value={suggestionText}
+                rows={3}
+                aria-describedby={`${id}-suggestions-hint`}
+                onChange={(e) => setSuggestionText(e.target.value)}
+              />
+              <p id={`${id}-suggestions-hint`} className={HINT}>
+                Eine Frage pro Zeile, höchstens {SITE_CHATBOT_LIMITS.suggestionsMax}.
+              </p>
+            </div>
+
+            <div className="grid gap-xs">
+              <Label htmlFor={`${id}-instructions`}>Hinweise für den Chatbot</Label>
+              <Textarea
+                id={`${id}-instructions`}
+                value={form.instructions}
+                maxLength={500}
+                rows={3}
+                aria-describedby={`${id}-instructions-hint`}
+                onChange={(e) => set('instructions', e.target.value)}
+              />
+              <p id={`${id}-instructions-hint`} className={HINT}>
+                Etwa Ton oder Schwerpunkte. Die Quellen ersetzen sie nicht: geantwortet wird nur aus
+                den Notebooks.
+              </p>
+            </div>
+
+            <div className="grid gap-xs">
+              <Label htmlFor={`${id}-contact`}>Kontakt</Label>
+              <Input
+                id={`${id}-contact`}
+                value={form.contact_url}
+                maxLength={SITE_CHATBOT_CONTACT_MAX}
+                placeholder="name@beispiel.de oder https://beispiel.de/kontakt"
+                aria-invalid={contactInvalid}
+                aria-describedby={`${id}-contact-hint`}
+                onChange={(e) => set('contact_url', e.target.value)}
+              />
+              <p
+                id={`${id}-contact-hint`}
+                className={contactInvalid ? 'text-sm text-red-700 dark:text-red-400' : HINT}
+              >
+                {contactInvalid
+                  ? 'Bitte einen https-Link oder eine E-Mail-Adresse eintragen.'
+                  : onSite
+                    ? 'Wohin „Kontakt aufnehmen“ im Chat führt, etwa wenn der Chatbot etwas nicht weiß. Leer: die E-Mail-Adresse deiner Website.'
+                    : 'Wohin „Kontakt aufnehmen“ im Chat führt, etwa wenn der Chatbot etwas nicht weiß. Leer: kein Kontakt-Link.'}
+              </p>
+            </div>
+          </>
+        )}
+
+        {view === 'aussehen' && (
+          <>
+            {onSite && (
+              <div className="flex items-center justify-between gap-sm">
+                <Label htmlFor={`${id}-launcher`}>Knopf auf jeder Seite</Label>
+                <Switch
+                  id={`${id}-launcher`}
+                  checked={form.show_launcher}
+                  onCheckedChange={(on) => set('show_launcher', on)}
+                />
+              </div>
+            )}
+
+            <ChatbotAppearanceFields
+              id={`${id}-look`}
+              value={form.appearance}
+              onChange={(appearance) => set('appearance', appearance)}
+              onSite={onSite}
+              name={form.name}
+              greeting={form.greeting}
+            />
+          </>
+        )}
+
+        {view === 'antworten' && (
+          <FaqFields id={id} faq={form.faq} onChange={(faq) => set('faq', faq)} />
+        )}
+
+        {view === 'einbetten' && (
+          <EmbedFields
+            id={id}
+            origins={form.embed_origins}
+            onChange={(origins) => set('embed_origins', origins)}
+            url={chatbot?.url ?? null}
+            name={form.name}
+          />
+        )}
 
         <div className="flex flex-wrap gap-xs">
-          <Button type="submit" disabled={busy || contactInvalid}>
+          <Button type="submit" disabled={busy || (view === 'gespraech' && contactInvalid)}>
             Speichern
           </Button>
-          {chatbot &&
+          {view === 'main' &&
+            chatbot &&
             onRemove &&
             (confirming ? (
               <>
@@ -649,12 +654,22 @@ export function ChatbotForm({
             ))}
         </div>
       </form>
-      {chatbot && <ChatbotTrial chatbotId={chatbot.id} dirty={dirty} />}
+      {view === 'main' && chatbot && <ChatbotTrial chatbotId={chatbot.id} dirty={dirty} />}
     </div>
   );
 }
 
-export function ChatbotSettings({ siteId, siteTitle }: { siteId: string; siteTitle: string }) {
+export function ChatbotSettings({
+  siteId,
+  siteTitle,
+  view,
+  onView,
+}: {
+  siteId: string;
+  siteTitle: string;
+  view: ChatbotView;
+  onView: (view: ChatbotView) => void;
+}) {
   const { data, isLoading, save, remove, isBusy } = useSiteChatbot(siteId);
   const toast = useToast();
 
@@ -668,6 +683,8 @@ export function ChatbotSettings({ siteId, siteTitle }: { siteId: string; siteTit
   return (
     <ChatbotForm
       key={chatbotFormKey(data.chatbot)}
+      view={view}
+      onView={onView}
       data={data}
       siteTitle={siteTitle}
       busy={isBusy}
@@ -682,6 +699,7 @@ export function ChatbotSettings({ siteId, siteTitle }: { siteId: string; siteTit
       onRemove={async () => {
         try {
           await remove();
+          onView('main');
           toast.success('Chatbot entfernt');
         } catch (err) {
           handleApiError(err, toast);
