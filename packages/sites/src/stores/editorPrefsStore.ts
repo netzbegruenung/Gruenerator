@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
 import { useDraft } from '../draft/SiteDraftContext';
+import { useDraftFormat } from '../draft/useDraftFormat';
 
 interface EditorPrefs {
   /** Switched on in Einstellungen: the site name's menu offers pages and subpages. */
@@ -45,10 +46,13 @@ export const useEditorPrefs = create<EditorPrefs>()(
 
 /**
  * Whether the editor offers pages: switched on, or the site already has subpages (then it
- * stays on, `locked`, or they could no longer be reached).
+ * stays on, `locked`, or they could no longer be reached). A link page or business card is one
+ * page only.
  */
 export function useMultiPage(): { enabled: boolean; locked: boolean } {
   const hasSubpages = useDraft((d) => d.pages.length > 1);
   const switchedOn = useEditorPrefs((s) => s.multiPage);
+  const isForm = useDraftFormat() !== null;
+  if (isForm) return { enabled: false, locked: false };
   return { enabled: switchedOn || hasSubpages, locked: hasSubpages };
 }

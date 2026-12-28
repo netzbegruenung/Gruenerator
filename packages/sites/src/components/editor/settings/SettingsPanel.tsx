@@ -1,9 +1,11 @@
 import { siteLegalSchema } from '@gruenerator/contracts';
+import { formatVariantLabels } from '@gruenerator/sites-design';
 import { Button, cn, Switch } from '@gruenerator/ui';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { FiCheck } from 'react-icons/fi';
 
 import { useBlogEnabled } from '../../../blog/useBlogEnabled';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 import {
   DeleteSiteDialog,
   PUBLISH_ADMINS_ONLY,
@@ -25,6 +27,7 @@ import { LegalPanel } from '../legal/LegalPanel';
 import { AddressField } from './AddressField';
 import { CHATBOT_VIEW_TITLE, ChatbotSettings, type ChatbotView } from './ChatbotSettings';
 import { DomainSettings } from './DomainSettings';
+import { FormatSettings } from './FormatSettings';
 import { MenuSettings } from './MenuSettings';
 import { CARD, Row } from './SettingsRow';
 import { scrollPanelToTop, Subview } from './Subview';
@@ -32,10 +35,15 @@ import { VariantPicker } from './VariantPicker';
 
 type SettingsView = 'list' | 'menue' | 'adresse' | 'impressum' | 'chatbot';
 
+const FORMAT_FIELD =
+  /^(sections\.format|site_title|tagline|profile_image|contact_email|contact_phone|social_links)\b/;
+
 /** A publish issue or a click on the page asks for a field: open the subview that holds it. */
 function viewFor(field: FocusedField | null): SettingsView | null {
   if (field?.panel === 'settings' && field.path === 'nav') return 'menue';
   if (field?.panel === 'legal') return 'impressum';
+  // The fields of a link page or business card are on the list itself.
+  if (field?.panel === 'settings' && FORMAT_FIELD.test(field.path)) return 'list';
   if (field?.panel === 'settings') return 'adresse';
   return null;
 }
@@ -297,9 +305,10 @@ export function SettingsPanel() {
   const openSupport = useSitesSupport();
   const focusedField = useEditorStore((s) => s.focusedField);
   const isAdmin = role === 'admin';
+  const format = useDraftFormat();
   // The menu is open to everyone who edits; address and Impressum are admin-only.
   const allowed = (view: SettingsView | null) =>
-    view === 'menue' || (isAdmin && view !== null) ? view : null;
+    view === 'menue' || view === 'list' || (isAdmin && view !== null) ? view : null;
   const [view, setView] = useState<SettingsView>(() => allowed(viewFor(focusedField)) ?? 'list');
   const [chatbotView, setChatbotView] = useState<ChatbotView>('main');
 
@@ -366,39 +375,51 @@ export function SettingsPanel() {
             {PUBLISH_ADMINS_ONLY}
           </p>
         )}
-        <section className="mb-6 px-1">
-          <h3
-            id="settings-colours"
-            className="mt-0 mb-3 text-[15px] font-semibold text-grey-600 dark:text-grey-400"
-          >
-            Farben
-          </h3>
-          <VariantPicker labelledBy="settings-colours" />
-        </section>
-        <ul className={`${CARD} mb-5`}>
-          <Row
-            title="Menü"
-            detail="Punkte umbenennen oder ausblenden"
-            onClick={() => setView('menue')}
-          />
-        </ul>
-        <Group id="settings-group-optional" title="Bei Bedarf">
-          <MultiPageRow />
-          <BlogRow siteId={site.id} />
-          {isAdmin && (
-            <>
-              <LanguagesRow />
-              <ChatbotRow
-                siteId={site.id}
-                onOpen={() => {
-                  setChatbotView('main');
-                  setView('chatbot');
-                }}
-              />
-            </>
-          )}
-          <LayersRow />
-        </Group>
+        {format && <FormatSettings format={format} siteId={site.id} />}
+        {formatVariantLabels(format) && (
+          <section className="mb-6 px-1">
+            <h3
+              id="settings-colours"
+              className="mt-0 mb-3 text-[15px] font-semibold text-grey-600 dark:text-grey-400"
+            >
+              Farben
+            </h3>
+            <VariantPicker labelledBy="settings-colours" />
+          </section>
+        )}
+        {/* A form is one page: no menu, subpages, blog, languages or block order. */}
+        {!format && (
+          <ul className={`${CARD} mb-5`}>
+            <Row
+              title="Menü"
+              detail="Punkte umbenennen oder ausblenden"
+              onClick={() => setView('menue')}
+            />
+          </ul>
+        )}
+        {(!format || (isAdmin && format.kind === 'links')) && (
+          <Group id="settings-group-optional" title="Bei Bedarf">
+            {!format && (
+              <>
+                <MultiPageRow />
+                <BlogRow siteId={site.id} />
+              </>
+            )}
+            {isAdmin && (
+              <>
+                {!format && <LanguagesRow />}
+                <ChatbotRow
+                  siteId={site.id}
+                  onOpen={() => {
+                    setChatbotView('main');
+                    setView('chatbot');
+                  }}
+                />
+              </>
+            )}
+            {!format && <LayersRow />}
+          </Group>
+        )}
         {isAdmin && (
           <Group id="settings-group-site" title="Website">
             <Row

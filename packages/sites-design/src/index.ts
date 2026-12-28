@@ -29,7 +29,12 @@ export {
   visibleBlocks,
   type SiteRenderMode,
 } from './model/visibility.js';
-export { backgroundSwatch, variantPreview } from './model/swatches.js';
+export {
+  backgroundSwatch,
+  formatVariantLabels,
+  formatVariantSwatch,
+  variantPreview,
+} from './model/swatches.js';
 export { siteTileCover } from './model/tile.js';
 export { blockOnPhoto } from './model/grounds.js';
 export { HEADED_BLOCK_TYPES } from './model/headingBar.js';

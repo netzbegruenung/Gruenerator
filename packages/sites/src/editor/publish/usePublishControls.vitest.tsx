@@ -119,6 +119,24 @@ describe('usePublishControls', () => {
     await enqueueLegalSave('s1', () => Promise.resolve(true));
   });
 
+  it.each([
+    ['sections.format.intro', 'Kurz über dich'],
+    ['contact_phone', 'Telefon'],
+  ])('opens the settings for the issue at %s of a card', async (path, label) => {
+    hoisted.togglePublish.mockRejectedValue(
+      new SitePublishError('nein', [{ path, message: 'zu lang' }])
+    );
+    const { user } = setup(site(), fakeProvider().provider, {
+      format: { kind: 'card', design: 'plakat' },
+    });
+    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
+    await user.click(await screen.findByRole('button', { name: `${label}: zu lang` }));
+    expect(useEditorStore.getState()).toMatchObject({
+      sidebarTab: 'einstellungen',
+      focusedField: { panel: 'settings', path },
+    });
+  });
+
   it('labels the publish button for each state', () => {
     const a = setup(site());
     expect(screen.getByRole('button', { name: 'Veröffentlichen' })).toBeEnabled();

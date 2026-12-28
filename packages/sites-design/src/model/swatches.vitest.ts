@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { type SiteBlock } from '@gruenerator/contracts';
 
-import { SWATCH_PALETTES, variantPreview } from './swatches.js';
+import {
+  formatVariantLabels,
+  formatVariantSwatch,
+  SWATCH_PALETTES,
+  variantPreview,
+} from './swatches.js';
 
 const css = readFileSync(new URL('../styles/tokens.css', import.meta.url), 'utf8');
 
@@ -83,5 +88,55 @@ describe('variantPreview', () => {
     expect(ink('hell', 'de-DE')).toEqual(['#005538', '#005538', '#ffffff']);
     expect(ink('leuchtend', 'de-DE')).toEqual(['#00261a', '#005538', '#ffffff']);
     expect(ink('dunkel', 'de-AT')).toEqual(['#ffffff', '#fcec00', '#257639']);
+  });
+});
+
+describe('formatVariantLabels', () => {
+  it('names the colours per form and offers none for Kacheln and cards', () => {
+    expect(formatVariantLabels(null)).toEqual({
+      dunkel: 'Dunkel',
+      hell: 'Hell',
+      leuchtend: 'Leuchtend',
+    });
+    expect(formatVariantLabels({ kind: 'links', design: 'klar' })).toEqual({
+      hell: 'Sand',
+      leuchtend: 'Eukalyptus',
+      dunkel: 'Tanne',
+    });
+    expect(formatVariantLabels({ kind: 'links', design: 'plakat' })).toEqual({
+      hell: 'Sand',
+      leuchtend: 'Grün',
+      dunkel: 'Nacht',
+    });
+    expect(formatVariantLabels({ kind: 'links', design: 'kacheln' })).toBeNull();
+    for (const design of ['karte', 'bild', 'plakat'] as const) {
+      expect(formatVariantLabels({ kind: 'card', design })).toBeNull();
+    }
+  });
+});
+
+describe('formatVariantSwatch', () => {
+  /** The roles of one `[data-format-tone]`, resolved to the colours tokens.css gives them. */
+  function tone(name: string) {
+    const hex = (token: string) =>
+      new RegExp(`--site-format-${token}:\\s*(#[0-9a-f]{6})`).exec(css)?.[1];
+    const start = css.indexOf(`[data-format-tone='${name}']`);
+    const body = css.slice(start, css.indexOf('}', start));
+    const role = (key: string) =>
+      hex(
+        new RegExp(`--site-color-${key}: var\\(--site-format-([\\w-]+)\\)`).exec(body)?.[1] ?? ''
+      );
+    return { colour: role('ground'), heading: role('heading'), action: role('action') };
+  }
+
+  it.each([
+    ['klar', 'hell', 'sand'],
+    ['klar', 'leuchtend', 'eukalyptus'],
+    ['klar', 'dunkel', 'tanne'],
+    ['plakat', 'hell', 'sand'],
+    ['plakat', 'leuchtend', 'gruen'],
+    ['plakat', 'dunkel', 'tanne'],
+  ] as const)('%s %s paints the tone %s of tokens.css', (design, variant, name) => {
+    expect(formatVariantSwatch({ kind: 'links', design }, variant)).toEqual(tone(name));
   });
 });

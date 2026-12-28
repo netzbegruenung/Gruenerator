@@ -2,6 +2,14 @@ import { type SiteDraft, type SitePublishIssue } from '@gruenerator/contracts';
 
 import { fieldLabel } from '../../preview/fieldPaths';
 
+/** Paths of a form that `fieldLabel` does not know. */
+const FORMAT_LABELS: Record<string, string> = {
+  'sections.format.intro': 'Kurz über dich',
+  'sections.format.address': 'Adresse',
+  'sections.format.postsFrom': 'Artikel aus',
+  'sections.format.design': 'Design',
+};
+
 interface PublishIssuesProps {
   issues: SitePublishIssue[];
   /** For the labels: which block and card a path points at. */
@@ -23,8 +31,10 @@ export function PublishIssues({ issues, draft, onPick }: PublishIssuesProps) {
               onClick={() => onPick(issue.path)}
               className="w-full rounded-md px-sm py-xs text-left text-sm text-foreground hover:bg-grey-100 dark:hover:bg-grey-700"
             >
-              {issue.path === 'legal' ? 'Impressum' : fieldLabel(issue.path, draft)}:{' '}
-              {issue.message}
+              {issue.path === 'legal'
+                ? 'Impressum'
+                : (FORMAT_LABELS[issue.path] ?? fieldLabel(issue.path, draft))}
+              : {issue.message}
             </button>
           </li>
         ))}
