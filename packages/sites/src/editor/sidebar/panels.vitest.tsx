@@ -7,6 +7,7 @@ import {
 } from '@gruenerator/contracts';
 import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen, within } from '@testing-library/react';
+import { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -304,6 +305,11 @@ const further = (id: string, slug: string, title: string, blocks: SiteBlock[] = 
 const withPages = (...extra: SitePage[]) => ({ pages: [...BASE_DRAFT.pages, ...extra] });
 const resetPage = () => useEditorStore.setState({ pageId: null, selection: null });
 
+const pageAction = async (user: UserEvent, page: string, item: string) => {
+  await user.click(screen.getByRole('button', { name: `Seite „${page}“: Aktionen` }));
+  await user.click(screen.getByRole('menuitem', { name: item }));
+};
+
 describe('PagePanel pages', () => {
   beforeEach(resetPage);
   afterEach(resetPage);
@@ -313,12 +319,12 @@ describe('PagePanel pages', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich'), further('p3', 'themen', 'Themen'))
     );
-    const rows = within(screen.getByRole('list', { name: 'Seiten der Website' })).getAllByRole(
-      'button'
-    );
+    const rows = within(screen.getByRole('list', { name: 'Seiten der Website' }))
+      .getAllByRole('button')
+      .filter((row) => !row.hasAttribute('aria-haspopup'));
     expect(rows.map((row) => row.textContent)).toEqual(['Startseite', 'Über mich', 'Themen']);
     expect(rows[0]).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('button', { name: /bearbeiten$/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Seite „Startseite“: Aktionen' })).toBeNull();
 
     await user.click(rows[1]!);
     expect(useEditorStore.getState().pageId).toBe('p2');
@@ -327,8 +333,9 @@ describe('PagePanel pages', () => {
       'page'
     );
     expect(screen.queryByLabelText('Pfad')).toBeNull();
-    await user.click(screen.getByRole('button', { name: '„Über mich“ bearbeiten' }));
+    await pageAction(user, 'Über mich', 'Umbenennen');
     expect(screen.getByLabelText('Titel der Unterseite')).toHaveValue('Über mich');
+    await vi.waitFor(() => expect(screen.getByLabelText('Titel der Unterseite')).toHaveFocus());
     expect(screen.getByLabelText('Pfad')).toHaveValue('ueber-mich');
     // The outline now lists the further page's blocks only.
     expect(screen.queryByRole('button', { name: 'Kopfbereich' })).toBeNull();
@@ -369,7 +376,7 @@ describe('PagePanel pages', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich'), further('p3', 'themen', 'Themen'))
     );
-    await user.click(screen.getByRole('button', { name: '„Über mich“ bearbeiten' }));
+    await pageAction(user, 'Über mich', 'Umbenennen');
     const slug = screen.getByLabelText('Pfad');
     const stored = () => decodeSiteDraft(ydoc).pages[1]?.slug;
 
@@ -398,22 +405,23 @@ describe('PagePanel pages', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich'), further('p3', 'themen', 'Themen'))
     );
-    await user.click(screen.getByRole('button', { name: '„Themen“ bearbeiten' }));
+    await pageAction(user, 'Themen', 'Umbenennen');
     const title = screen.getByLabelText('Titel der Unterseite');
     await user.type(title, ' neu');
     expect(decodeSiteDraft(ydoc).pages[2]).toMatchObject({ title: 'Themen neu', slug: 'themen' });
 
-    await user.click(screen.getByRole('button', { name: 'Ausblenden' }));
+    await pageAction(user, 'Themen neu', 'Ausblenden');
     expect(decodeSiteDraft(ydoc).pages[2]?.hidden).toBe(true);
-    expect(screen.getByRole('button', { name: 'Einblenden' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Themen neu.*Ausgeblendet$/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Unterseite nach oben' }));
+    await pageAction(user, 'Themen neu', 'Nach oben');
     expect(
       decodeSiteDraft(ydoc)
         .pages.map((p) => p.id)
         .slice(1)
     ).toEqual(['p3', 'p2']);
-    expect(screen.getByRole('button', { name: 'Unterseite nach oben' })).toHaveAttribute(
+    await user.click(screen.getByRole('button', { name: 'Seite „Themen neu“: Aktionen' }));
+    expect(screen.getByRole('menuitem', { name: 'Nach oben' })).toHaveAttribute(
       'aria-disabled',
       'true'
     );
@@ -425,8 +433,7 @@ describe('PagePanel pages', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich'))
     );
-    await user.click(screen.getByRole('button', { name: '„Über mich“ bearbeiten' }));
-    await user.click(screen.getByRole('button', { name: 'Löschen' }));
+    await pageAction(user, 'Über mich', 'Löschen');
     const dialog = screen.getByRole('alertdialog', { name: 'Unterseite löschen?' });
     expect(dialog).toHaveTextContent('Ihre Bausteine werden mit gelöscht.');
     expect(decodeSiteDraft(ydoc).pages).toHaveLength(2);
@@ -441,7 +448,7 @@ describe('PagePanel pages', () => {
       <PagePanel selectedBlockId={null} onSelectBlock={() => {}} />,
       withPages(further('p2', 'ueber-mich', 'Über mich', [defaultSiteBlock('text', newId)]))
     );
-    await user.click(screen.getByRole('button', { name: '„Über mich“ bearbeiten' }));
+    await pageAction(user, 'Über mich', 'Umbenennen');
     expect(await axe(container)).toHaveNoViolations();
   });
 });

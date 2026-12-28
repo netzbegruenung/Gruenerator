@@ -51,7 +51,7 @@ Eine Seite besteht aus **Bausteinen**, die untereinander stehen: Text, Themen, A
 
 Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. Wer mehr Platz braucht, schaltet in den Einstellungen unter **Bei Bedarf** die **Unterseiten** ein und legt über den Namen der Website mit **Unterseite hinzufügen** bis zu sieben **Unterseiten** an, etwa „Über mich“ unter `grsites.de/<name>/ueber-mich`. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“.
 
-- Titel und Pfad änderst du im selben Menü. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren.
+- Titel und Pfad änderst du im selben Menü über **„⋯“** neben der Unterseite und **Umbenennen**. Dort kannst du sie auch verschieben, ausblenden und löschen. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren.
 - Sobald es Unterseiten gibt, steht oben auf der Website eine Navigation (am Handy als Menü) und unten eine Liste aller Seiten.
 - Ein Knopf in **Aktionen** oder im **Aufruf-Band** kann auf eine Unterseite zeigen: unter dem Link-Feld steht dafür „Unterseite: …“.
 - Eine **ausgeblendete** Unterseite ist öffentlich nicht erreichbar. Zeigt noch ein Knopf auf sie, lässt sich die Website erst nach einer Änderung des Links veröffentlichen.

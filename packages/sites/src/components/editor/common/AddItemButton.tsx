@@ -1,4 +1,5 @@
 import { Button } from '@gruenerator/ui';
+import { FiPlus } from 'react-icons/fi';
 
 interface AddItemButtonProps {
   label: string;
@@ -18,7 +19,8 @@ export function AddItemButton({ label, max, disabled, onAdd }: AddItemButtonProp
         disabled={disabled}
         onClick={onAdd}
       >
-        + {label} hinzufügen
+        <FiPlus aria-hidden="true" />
+        {label} hinzufügen
       </Button>
       {disabled && (
         <p className="text-xs text-grey-500 dark:text-grey-400 mt-1" role="status">

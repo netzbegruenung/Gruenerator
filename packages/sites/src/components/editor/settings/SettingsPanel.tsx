@@ -1,11 +1,9 @@
 import { siteLegalSchema } from '@gruenerator/contracts';
-import { variantPreview } from '@gruenerator/sites-design';
 import { Button, cn, Switch } from '@gruenerator/ui';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { FiCheck, FiChevronLeft, FiChevronRight } from 'react-icons/fi';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { FiCheck } from 'react-icons/fi';
 
 import { useBlogEnabled } from '../../../blog/useBlogEnabled';
-import { useDraft } from '../../../draft/SiteDraftContext';
 import {
   DeleteSiteDialog,
   PUBLISH_ADMINS_ONLY,
@@ -13,7 +11,7 @@ import {
 } from '../../../editor/publish/DeleteSiteDialog';
 import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { type HandleCheck } from '../../../hooks/useHandleCheck';
-import { useSite, useSiteLocale, type SiteData } from '../../../hooks/useSite';
+import { useSite, type SiteData } from '../../../hooks/useSite';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
 import { useSiteLanguages } from '../../../hooks/useSiteLanguages';
 import { useSiteLifecycle } from '../../../hooks/useSiteLifecycle';
@@ -25,12 +23,14 @@ import { handleApiError } from '../../../utils/errorHandler';
 import { LegalPanel } from '../legal/LegalPanel';
 
 import { AddressField } from './AddressField';
-import { ChatbotSettings } from './ChatbotSettings';
+import { CHATBOT_VIEW_TITLE, ChatbotSettings, type ChatbotView } from './ChatbotSettings';
 import { DomainSettings } from './DomainSettings';
 import { MenuSettings } from './MenuSettings';
-import { VARIANT_LABELS, VariantPicker } from './VariantPicker';
+import { CARD, Row } from './SettingsRow';
+import { scrollPanelToTop, Subview } from './Subview';
+import { VariantPicker } from './VariantPicker';
 
-type SettingsView = 'list' | 'farben' | 'menue' | 'adresse' | 'impressum' | 'chatbot';
+type SettingsView = 'list' | 'menue' | 'adresse' | 'impressum' | 'chatbot';
 
 /** A publish issue or a click on the page asks for a field: open the subview that holds it. */
 function viewFor(field: FocusedField | null): SettingsView | null {
@@ -86,9 +86,6 @@ function AddressSettings() {
     </div>
   );
 }
-
-const CARD =
-  'overflow-hidden rounded-[14px] bg-white shadow-[inset_0_0_0_1px_var(--color-grey-200)] dark:bg-grey-900 dark:shadow-[inset_0_0_0_1px_var(--color-grey-700)]';
 
 function Group({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
@@ -181,72 +178,6 @@ function LayersRow() {
       checked={layers}
       onChange={setLayers}
     />
-  );
-}
-
-function Row({
-  title,
-  detail,
-  status,
-  onClick,
-}: {
-  title: string;
-  detail?: string;
-  status?: ReactNode;
-  onClick: () => void;
-}) {
-  return (
-    <li>
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-grey-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 dark:hover:bg-grey-800"
-      >
-        <span className="min-w-0 flex-1">
-          <span className="block font-semibold text-foreground">{title}</span>
-          {detail && (
-            <span className="block truncate text-sm text-grey-600 dark:text-grey-400">
-              {detail}
-            </span>
-          )}
-        </span>
-        {status && <span className="flex shrink-0 items-center gap-1.5 text-sm">{status}</span>}
-        <FiChevronRight aria-hidden="true" className="size-5 shrink-0 text-grey-500" />
-      </button>
-    </li>
-  );
-}
-
-/**
- * A subview: the panel's title row names it (`settingsTitle`), so it brings only the way back
- * and labels itself for screen readers by that title.
- */
-function Subview({
-  title,
-  onBack,
-  children,
-}: {
-  title: string;
-  onBack: () => void;
-  children: ReactNode;
-}) {
-  const setSettingsTitle = useEditorStore((s) => s.setSettingsTitle);
-  useEffect(() => {
-    setSettingsTitle(title);
-    return () => setSettingsTitle(null);
-  }, [title, setSettingsTitle]);
-  return (
-    <section aria-label={title}>
-      <button
-        type="button"
-        onClick={onBack}
-        className="-ml-1 mb-3 flex min-h-11 items-center gap-1 rounded-md px-1 font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-primary-600 dark:text-primary-400"
-      >
-        <FiChevronLeft aria-hidden="true" className="size-5" />
-        Einstellungen
-      </button>
-      {children}
-    </section>
   );
 }
 
@@ -357,33 +288,9 @@ function SiteActions({ site }: { site: SiteData }) {
   );
 }
 
-function VariantStatus() {
-  const variant = useDraft((d) => d.variant);
-  const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
-  const locale = useSiteLocale();
-  const colours = [...new Set(variantPreview(blocks, variant, locale).map((b) => b.colour))].slice(
-    0,
-    3
-  );
-  return (
-    <>
-      <span aria-hidden="true" className="flex -space-x-1">
-        {colours.map((colour) => (
-          <span
-            key={colour}
-            className="size-4 rounded-full ring-2 ring-white dark:ring-grey-900"
-            style={{ backgroundColor: colour, boxShadow: 'inset 0 0 0 1px rgb(0 0 0 / 0.12)' }}
-          />
-        ))}
-      </span>
-      <span className="text-grey-600 dark:text-grey-400">{VARIANT_LABELS[variant]}</span>
-    </>
-  );
-}
-
 /**
- * The settings as a grouped list (Aussehen, Bei Bedarf, Website, Hilfe); each row opens its subview in the
- * same panel. Address and Impressum are admin-only (the server refuses them otherwise).
+ * The settings as a grouped list (Farben, Menü, Bei Bedarf, Website, Hilfe); the colours are chosen right
+ * here, a row opens its subview in the same panel. Address and Impressum are admin-only (the server refuses them otherwise).
  */
 export function SettingsPanel() {
   const { site, role, publicOrigin } = useSite();
@@ -394,6 +301,7 @@ export function SettingsPanel() {
   const allowed = (view: SettingsView | null) =>
     view === 'menue' || (isAdmin && view !== null) ? view : null;
   const [view, setView] = useState<SettingsView>(() => allowed(viewFor(focusedField)) ?? 'list');
+  const [chatbotView, setChatbotView] = useState<ChatbotView>('main');
 
   // A new focus request while the panel is open switches to its subview (state from props).
   const [seenField, setSeenField] = useState(focusedField);
@@ -403,17 +311,15 @@ export function SettingsPanel() {
     if (next) setView(next);
   }
 
+  // Back in the list: from its top, not where the subview was scrolled to.
+  const rootRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => scrollPanelToTop(rootRef.current), [view]);
+
   if (!site) return null;
   const back = () => setView('list');
 
   let content: ReactNode;
-  if (view === 'farben') {
-    content = (
-      <Subview title="Farben" onBack={back}>
-        <VariantPicker />
-      </Subview>
-    );
-  } else if (view === 'menue') {
+  if (view === 'menue') {
     content = (
       <Subview title="Menü" onBack={back}>
         <MenuSettings />
@@ -428,8 +334,18 @@ export function SettingsPanel() {
     );
   } else if (view === 'chatbot' && isAdmin) {
     content = (
-      <Subview title="Chatbot" onBack={back}>
-        <ChatbotSettings siteId={site.id} siteTitle={site.site_title} />
+      <Subview
+        title={CHATBOT_VIEW_TITLE[chatbotView]}
+        {...(chatbotView === 'main'
+          ? { onBack: back }
+          : { backLabel: 'Chatbot', onBack: () => setChatbotView('main') })}
+      >
+        <ChatbotSettings
+          siteId={site.id}
+          siteTitle={site.site_title}
+          view={chatbotView}
+          onView={setChatbotView}
+        />
       </Subview>
     );
   } else if (view === 'impressum' && isAdmin) {
@@ -450,21 +366,35 @@ export function SettingsPanel() {
             {PUBLISH_ADMINS_ONLY}
           </p>
         )}
-        <Group id="settings-group-look" title="Aussehen">
-          <Row title="Farben" status={<VariantStatus />} onClick={() => setView('farben')} />
+        <section className="mb-6 px-1">
+          <h3
+            id="settings-colours"
+            className="mt-0 mb-3 text-[15px] font-semibold text-grey-600 dark:text-grey-400"
+          >
+            Farben
+          </h3>
+          <VariantPicker labelledBy="settings-colours" />
+        </section>
+        <ul className={`${CARD} mb-5`}>
           <Row
             title="Menü"
             detail="Punkte umbenennen oder ausblenden"
             onClick={() => setView('menue')}
           />
-        </Group>
+        </ul>
         <Group id="settings-group-optional" title="Bei Bedarf">
           <MultiPageRow />
           <BlogRow siteId={site.id} />
           {isAdmin && (
             <>
               <LanguagesRow />
-              <ChatbotRow siteId={site.id} onOpen={() => setView('chatbot')} />
+              <ChatbotRow
+                siteId={site.id}
+                onOpen={() => {
+                  setChatbotView('main');
+                  setView('chatbot');
+                }}
+              />
             </>
           )}
           <LayersRow />
@@ -510,7 +440,10 @@ export function SettingsPanel() {
   // Light grey behind the white cards, edge to edge of the panel (its padding is p-3, on a
   // phone px-5 pt-4 pb-5).
   return (
-    <div className="-m-3 flex-1 bg-grey-50 p-3 max-canvas-mobile:-mx-5 max-canvas-mobile:-mt-4 max-canvas-mobile:-mb-5 max-canvas-mobile:px-5 max-canvas-mobile:pt-4 max-canvas-mobile:pb-5 dark:bg-grey-950">
+    <div
+      ref={rootRef}
+      className="-m-3 flex-1 bg-grey-50 p-3 max-canvas-mobile:-mx-5 max-canvas-mobile:-mt-4 max-canvas-mobile:-mb-5 max-canvas-mobile:px-5 max-canvas-mobile:pt-4 max-canvas-mobile:pb-5 dark:bg-grey-950"
+    >
       {content}
     </div>
   );

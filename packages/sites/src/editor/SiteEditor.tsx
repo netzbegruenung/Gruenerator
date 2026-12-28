@@ -539,7 +539,9 @@ export function SiteEditor({
                 // On a phone the panel is a sheet below the bar and follows it when it shrinks. On a
                 // desktop it reaches the top: the bar moves aside for it (`--canvas-panel-width`).
                 '[&_.sidebar-panel]:transition-[top] [&_.sidebar-panel]:duration-[280ms] motion-reduce:[&_.sidebar-panel]:transition-none',
-                'canvas-mobile:[&_.sidebar-panel]:top-0'
+                'canvas-mobile:[&_.sidebar-panel]:top-0',
+                // The sheet's title takes the row, so a „Zurück“ before it (`Subview`) sits beside it.
+                'max-canvas-mobile:[&_.sidebar-panel>div:first-child_h2]:flex-1'
               )}
             >
               {/* The bar is absolute: this box carries it aside while a panel reaches the top. */}

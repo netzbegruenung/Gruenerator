@@ -39,7 +39,10 @@ vi.mock('../legal/LegalPanel', () => ({
 }));
 vi.mock('./DomainSettings', () => ({ DomainSettings: () => null }));
 // The Chatbot form has its own tests (ChatbotSettings.vitest.tsx).
-vi.mock('./ChatbotSettings', () => ({ ChatbotSettings: () => <p>Chatbot-Formular</p> }));
+vi.mock('./ChatbotSettings', () => ({
+  CHATBOT_VIEW_TITLE: { main: 'Chatbot' },
+  ChatbotSettings: () => <p>Chatbot-Formular</p>,
+}));
 vi.mock('../../../hooks/useSiteChatbot', () => ({
   useSiteChatbot: () => ({
     data: hoisted.chatbotAvailable.current ? { chatbot: null } : null,
@@ -90,9 +93,9 @@ describe('SettingsPanel', () => {
   const openAddress = async (user: ReturnType<typeof renderWithDraft>['user']) =>
     user.click(screen.getByRole('button', { name: /^Adresse/ }));
 
-  it('lists Aussehen and Website, with the address and a missing Impressum', () => {
+  it('lists Farben and Website, with the address and a missing Impressum', () => {
     renderWithDraft(<SettingsPanel />);
-    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Farben' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Website' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Adresse/ })).toHaveTextContent('grsites.de/anna');
     expect(screen.getByRole('button', { name: /^Impressum/ })).toHaveTextContent('Fehlt');
@@ -199,7 +202,7 @@ describe('SettingsPanel', () => {
     expect(useEditorStore.getState().settingsTitle).toBe('Impressum');
     expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
-    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Farben' })).toBeInTheDocument();
   });
 
   it('shows an editor no Website group, and Support when the host hands it in', async () => {

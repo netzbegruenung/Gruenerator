@@ -104,7 +104,7 @@ interface EditorState {
 
 const ITEM_ID = /^blocks\.[^.]+\.items\.([^.]+)\./;
 const PAGE_PATH = /^pages\.([^.]+)(?:\.|$)/;
-const pageIdOf = (path: string): string | null => PAGE_PATH.exec(path)?.[1] ?? null;
+export const pageIdOf = (path: string): string | null => PAGE_PATH.exec(path)?.[1] ?? null;
 const itemIdOf = (path: string): string | null => ITEM_ID.exec(path)?.[1] ?? null;
 
 const sameSelection = (a: EditorSelection | null, b: EditorSelection | null): boolean =>

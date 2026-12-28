@@ -156,7 +156,7 @@ export function SiteNameMenu({
       <PopoverContent
         align="start"
         aria-label={`Bereiche von ${title}`}
-        className="max-h-[min(80vh,640px)] w-[300px] overflow-y-auto rounded-2xl p-2"
+        className="max-h-[min(80vh,640px)] w-[320px] overflow-y-auto rounded-2xl p-2"
         onInteractOutside={(event) => {
           // The confirmation before deleting a page opens over the menu and belongs to it.
           if (event.target instanceof Element && event.target.closest('[role="alertdialog"]'))
