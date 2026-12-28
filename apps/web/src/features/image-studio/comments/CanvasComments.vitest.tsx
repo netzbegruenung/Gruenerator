@@ -20,6 +20,8 @@ import type { PageOverlayApi } from '@ggraphic/editor/shell';
 
 vi.mock('../../boards/components/UserMentionPopover', () => ({ UserMentionPopover: () => null }));
 
+// Registers stickers and logos, which nothing here draws.
+vi.mock('../canvasHost', () => ({}));
 const docPages = vi.hoisted(() => ({ ids: ['p1', 'p2'] }));
 vi.mock('@ggraphic/editor/collab', () => ({ readPages: () => docPages.ids.map((id) => ({ id })) }));
 vi.mock('@ggraphic/editor/shell', () => ({

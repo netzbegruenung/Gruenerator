@@ -1,3 +1,4 @@
+import '../canvasHost';
 import { readPages } from '@ggraphic/editor/collab';
 import { EDITOR_KEY_SHIELD_ATTRIBUTE, type PageOverlayApi } from '@ggraphic/editor/shell';
 import {
