@@ -42,7 +42,7 @@ export function CardKarte({ snapshot, format, links, data }: FormatDesignProps<'
             {tagline !== '' && (
               <p
                 data-field="tagline"
-                className="site:mt-3.5 site:text-[1.25rem] site:leading-[1.35]"
+                className="site:mt-3.5 site:text-[1.25rem] site:leading-[1.35] site:[overflow-wrap:anywhere]"
               >
                 {tagline}
               </p>
@@ -56,7 +56,7 @@ export function CardKarte({ snapshot, format, links, data }: FormatDesignProps<'
               </p>
             )}
           </header>
-          <CardMotif shape="hoch" fit={intro !== '' ? 'meet' : 'slice'} />
+          <CardMotif shape="hoch" />
           {rows.length > 0 && (
             <address
               data-format-tone="klee-hell"

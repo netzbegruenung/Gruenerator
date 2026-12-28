@@ -82,6 +82,9 @@
     --site-format-klee-hell: #8ac9b0;
     --site-format-klee: #52907a;
     --site-format-weiss: #ffffff;
+    /* The darkening where text starts on a photo of „Bild“, as alpha of `tanne`
+       (photoContrast.vitest.ts measures it on a white photo). */
+    --site-format-scrim-text: 0.72;
   }
 
   :root[data-site-locale='de-AT'] {
