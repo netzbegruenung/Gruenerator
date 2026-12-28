@@ -18,6 +18,7 @@ import {
   sharepicSpecSchema,
 } from './sharepicCreator.js';
 import { sharepicVorlagenSuggestionsSchema } from './sharepicVorlagen.js';
+import { siteFormProposalSchema } from './siteFormProposal.js';
 import { socialPostPayloadSchema } from './socialPost.js';
 
 /**
@@ -401,6 +402,9 @@ export const confirmActionTypeSchema = z.enum([
   'wolke_reorganize',
   // Einstellungen eines Friends aus seinem Chat (`friend_einstellungen`).
   'change_friend_settings',
+  // Karte des `site_form_anlegen`-Werkzeugs (12/2026), additiv: Design einer Linkseite oder
+  // Visitenkarte wählen. Bestätigt wird nur mit einer Auswahl (`siteFormChoiceSchema`).
+  'create_site_form',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
 
@@ -441,6 +445,8 @@ export const confirmActionEventSchema = z.object({
   confirmLabel: z.string().optional(),
   cancelLabel: z.string().optional(),
   threadId: z.string().optional(),
+  /** Nur bei `create_site_form`: was die Karte zeichnet. */
+  siteForm: siteFormProposalSchema.optional(),
 });
 export type ConfirmActionEvent = z.infer<typeof confirmActionEventSchema>;
 

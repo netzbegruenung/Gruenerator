@@ -1,14 +1,5 @@
-import { checkSiteHandle, SITE_HANDLE_MAX } from '@gruenerator/contracts';
+import { checkSiteHandle, siteHandleCandidates } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-
-/** Tries before the address is left to the server to refuse. */
-const HANDLE_TRIES = 20;
-
-function withEnding(base: string, ending: string): string {
-  if (ending === '') return base;
-  // A cut right after a hyphen would leave two in a row.
-  return `${base.slice(0, SITE_HANDLE_MAX - ending.length).replace(/-$/, '')}${ending}`;
-}
 
 async function isFree(handle: string): Promise<boolean> {
   if (!checkSiteHandle(handle).ok) return false;
@@ -31,12 +22,7 @@ export async function pickHandle(
   own: readonly string[],
   suffix?: 'links' | 'karte'
 ): Promise<string> {
-  const endings = suffix ? ['', `-${suffix}`] : [''];
-  for (let n = 2; endings.length < HANDLE_TRIES; n++) {
-    endings.push(suffix ? `-${suffix}-${n}` : `-${n}`);
-  }
-  for (const ending of endings) {
-    const candidate = withEnding(base, ending);
+  for (const candidate of siteHandleCandidates(base, suffix)) {
     if (!own.includes(candidate) && (await isFree(candidate))) return candidate;
   }
   return base;
