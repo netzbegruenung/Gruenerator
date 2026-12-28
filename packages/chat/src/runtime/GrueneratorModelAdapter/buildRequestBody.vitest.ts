@@ -304,3 +304,19 @@ describe('buildRequestBody — MCP elicitation', () => {
     client.platform = 'web';
   });
 });
+
+describe('buildRequestBody — design card of link pages and cards', () => {
+  const cards = () => build({ effectiveMode: 'chat' }).confirmActions as string[];
+
+  it('announces create_site_form on the web', () => {
+    client.platform = 'web';
+    expect(cards()).toContain('create_site_form');
+  });
+
+  it('does not announce it in the app, which has no card for it', () => {
+    client.platform = 'mobile';
+    expect(cards()).not.toContain('create_site_form');
+    expect(cards()).toContain('save_as_doc');
+    client.platform = 'web';
+  });
+});

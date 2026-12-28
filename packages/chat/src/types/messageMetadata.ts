@@ -20,6 +20,7 @@ import type {
   SocialPostPayload,
   BahnPayload,
   SharepicVorlagenSuggestions,
+  SiteFormProposal,
   BrowserSessionMeta,
 } from '@gruenerator/contracts';
 
@@ -47,6 +48,8 @@ export interface ConfirmActionData {
   status?: 'open' | 'confirmed' | 'rejected' | 'expired';
   /** Ergebnis-Link einer bestätigten Karte (Reload-Hälfte, #6838). */
   resultUrl?: string | null;
+  /** Only for `create_site_form`: what the design card draws. */
+  siteForm?: SiteFormProposal;
 }
 
 export type DocumentCreatedData = DocumentCreatedEvent;
