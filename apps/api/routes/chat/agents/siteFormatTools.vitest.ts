@@ -423,6 +423,20 @@ describe('site_form_anlegen', () => {
     expect(result['note']).toContain('posts_from');
   });
 
+  it('says that a source which is not published shows nothing yet', async () => {
+    const source = { site_title: 'Blog A', subdomain: 'a', preview: null, is_published: false };
+    state.create.mockResolvedValue(made({ source }));
+    const args = { form: 'links', adresse: 'anna', name: 'Anna', artikel_aus: 'a' };
+    expect((await create(args))['note']).toContain('noch nicht veröffentlicht');
+    state.create.mockResolvedValue(made({ source: { ...source, is_published: true } }));
+    expect((await create(args))['note']).not.toContain('noch nicht veröffentlicht');
+  });
+
+  it('speaks of no articles for Kacheln, which shows none', async () => {
+    const args = { form: 'links', design: 'kacheln', adresse: 'anna', name: 'Anna' };
+    expect((await create(args))['note']).not.toContain('Artikel');
+  });
+
   it.each([
     ['card', { links: undefined, artikel_aus: 'blog' }, 'artikel_aus'],
     ['card', { live: false }, 'live'],

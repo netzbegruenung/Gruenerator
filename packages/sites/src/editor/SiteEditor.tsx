@@ -24,7 +24,6 @@ import { useLeaveWarning } from '../hooks/useLeaveWarning';
 import { type SiteData, useSite, useSiteLocale } from '../hooks/useSite';
 import { useLanguagesEnabled } from '../hooks/useSiteLanguages';
 import { SITE_EDIT_SLOTS } from '../inline/editSlots';
-import { parseFieldPath } from '../preview/fieldPaths';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
 import {
   usePreviewHighlight,
@@ -223,9 +222,7 @@ function useFormFieldClicks(doc: Document | null): void {
     const open = (event: Event) => {
       const target = event.target as Element | null;
       const path = target?.closest?.('[data-field]')?.getAttribute('data-field');
-      if (!path) return;
-      if (parseFieldPath(path)?.kind !== 'site' && !path.startsWith('sections.format')) return;
-      useEditorStore.getState().focusPath('settings', path);
+      if (path) useEditorStore.getState().focusInSettings(path);
     };
     doc.addEventListener('click', open);
     return () => doc.removeEventListener('click', open);

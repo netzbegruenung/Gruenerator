@@ -83,6 +83,7 @@ export function usePublishControls({
   const label = siteFormLabel(useDraftFormat());
   const { busy, guarded } = useSiteLifecycle(site.id, label);
   const focusPath = useEditorStore((s) => s.focusPath);
+  const focusInSettings = useEditorStore((s) => s.focusInSettings);
   const draft = useDraft((d) => d);
   const { status, issues } = publishState({ draft, site, locale });
 
@@ -176,9 +177,10 @@ export function usePublishControls({
     pickedIssue.current = true;
     const kind = parseFieldPath(path)?.kind;
     const panel = kind === 'page' ? 'page' : blockIdForPath(path, draft);
-    // A form has its own fields and those of the site in the settings, not on the page.
-    const inSettings = draft.format && (kind === 'site' || path.startsWith('sections.format'));
-    focusPath(inSettings ? 'settings' : (panel ?? 'legal'), path);
+    // A form has its own fields, its blocks' and those of the site in the settings, not on the page.
+    if (draft.format && (panel !== null || kind === 'site' || path.startsWith('sections.format'))) {
+      focusInSettings(path);
+    } else focusPath(panel ?? 'legal', path);
     setIssuesOpen(false);
   };
 

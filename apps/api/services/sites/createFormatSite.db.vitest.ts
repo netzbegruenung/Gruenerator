@@ -52,7 +52,7 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
   });
   const countSites = async (person: string) =>
     (await pool.query('SELECT 1 FROM user_sites WHERE user_id = $1', [person])).rowCount;
-  /** A website of the person with one published article. */
+  /** A published website of the person with one published article. */
   async function blogSite(person: string) {
     const made = await createSiteFor(person, { subdomain: handle(), site_title: 'Blog' });
     if (!made.ok) throw new Error(made.message);
@@ -61,6 +61,7 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
        VALUES ($1, 'a', 'published', now())`,
       [made.site.id]
     );
+    await pool.query('UPDATE user_sites SET is_published = true WHERE id = $1', [made.site.id]);
     return made.site;
   }
 
@@ -158,6 +159,33 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
       design: 'klar',
       live: false,
     });
+  });
+
+  it('takes no source that is offline, none for Kacheln, and a project page only its own', async () => {
+    const person = await newPerson();
+    const source = await blogSite(person);
+
+    const tiles = await createFormatSite(
+      person,
+      linkPage({ format: { kind: 'links', design: 'kacheln' } })
+    );
+    expect(tiles.ok && tiles.source).toBeNull();
+
+    const group = randomUUID();
+    await pool.query("INSERT INTO groups (id, name, created_by) VALUES ($1, 'OV', $2)", [
+      group,
+      person,
+    ]);
+    await pool.query(
+      "INSERT INTO group_memberships (group_id, user_id, role) VALUES ($1, $2, 'admin')",
+      [group, person]
+    );
+    const shared = await createFormatSite(person, linkPage({ groupId: group }));
+    expect(shared).toMatchObject({ ok: true, source: null, sources: [] });
+
+    await pool.query('UPDATE user_sites SET is_published = false WHERE id = $1', [source.id]);
+    const offline = await createFormatSite(person, linkPage());
+    expect(offline).toMatchObject({ ok: true, source: null, sources: [] });
   });
 
   it.each<[string, Partial<Input>, string]>([

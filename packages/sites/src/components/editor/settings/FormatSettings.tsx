@@ -203,9 +203,7 @@ function ProfileFields({ format }: { format: SiteFormat }) {
           <TextField path="contact_email" label="E-Mail" type="email" />
         </>
       )}
-      {format.kind === 'links' && format.design === 'kacheln' && (
-        <SocialLinksFields blockId={PANEL} />
-      )}
+      {format.kind === 'links' && <SocialLinksFields blockId={PANEL} />}
     </section>
   );
 }

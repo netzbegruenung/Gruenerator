@@ -428,7 +428,8 @@ export async function checkSitePublish(
       issues: [
         {
           path: 'sections.format.postsFrom',
-          message: 'Du kannst die Artikel dieser Website nicht verwenden.',
+          message:
+            'Du kannst die Artikel dieser Website nicht verwenden. Wähle unter „Artikel aus“ eine andere.',
         },
       ] satisfies SitePublishIssue[],
     };

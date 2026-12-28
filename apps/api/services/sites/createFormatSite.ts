@@ -8,10 +8,12 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  articleSources,
   defaultPostsFrom,
   formatBlockTypes,
   isActionLink,
   newFormatSite,
+  showsArticles,
   siteFormatSchema,
   siteFormLabel,
   siteOpInputSchema,
@@ -154,9 +156,9 @@ export async function createFormatSite(
 
   let sources: SiteListItem[] = [];
   let source: SiteListItem | null = null;
-  if (format.kind === 'links' && (ref || format.live !== false)) {
+  if (format.kind === 'links' && (ref || showsArticles(format))) {
     const sites = await listSitesFor(userId);
-    sources = sites.filter((site) => site.has_posts && site.role !== 'viewer');
+    sources = articleSources(sites, input.groupId);
     if (ref) {
       const found = pickSite(sites, ref);
       if ('error' in found) issues.push({ path: 'artikel_aus', message: found.error });
@@ -167,7 +169,7 @@ export async function createFormatSite(
         });
       } else source = found.site;
     } else {
-      const id = defaultPostsFrom(sites);
+      const id = defaultPostsFrom(sites, input.groupId);
       source = sites.find((site) => site.id === id) ?? null;
     }
   }

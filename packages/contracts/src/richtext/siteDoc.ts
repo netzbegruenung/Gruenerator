@@ -1361,7 +1361,10 @@ function runOps(
         return;
       case 'add_page': {
         if (isForm) {
-          issues.push({ path, message: 'Ein Linktree oder eine Visitenkarte hat nur eine Seite' });
+          issues.push({
+            path,
+            message: 'Eine Linkseite oder eine Visitenkarte hat nur eine Seite',
+          });
           return;
         }
         const pages = decodeSiteDraft(ydoc).pages;

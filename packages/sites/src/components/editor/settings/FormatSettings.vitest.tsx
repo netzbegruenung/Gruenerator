@@ -78,7 +78,7 @@ const designs = () =>
     .map((radio) => radio.closest('label')!.textContent);
 
 const siteItem = (over: Partial<SiteListItem>) =>
-  ({ role: 'editor', has_posts: true, ...over }) as SiteListItem;
+  ({ role: 'editor', has_posts: true, is_published: true, ...over }) as SiteListItem;
 
 describe('FormatSettings', () => {
   it('calls the page by its form, and its links links', async () => {
@@ -240,6 +240,14 @@ describe('FormatSettings', () => {
       ],
     });
     expect(screen.getByRole('textbox', { name: 'Text' })).toHaveValue('Spenden');
+    // The page draws a theme's words alone.
+    expect(screen.queryByText('Bild')).toBeNull();
+    act(() => useEditorStore.getState().focusInSettings('blocks.a.items.i1.text'));
+    expect(screen.getByRole('textbox', { name: 'Text' })).toHaveFocus();
+    expect(useEditorStore.getState()).toMatchObject({
+      sidebarTab: 'einstellungen',
+      selection: null,
+    });
     expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveValue('Rad');
     expect(screen.queryByRole('button', { name: 'Kontakt' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Baustein hinzufügen' })).toBeNull();
@@ -267,6 +275,7 @@ describe('FormatSettings', () => {
       siteItem({ id: OTHER_SITE, site_title: 'Ortsverband', role: 'editor' }),
       siteItem({ id: 'v', site_title: 'Nur lesen', role: 'viewer' }),
       siteItem({ id: 'e', site_title: 'Ohne Artikel', has_posts: false }),
+      siteItem({ id: 'o', site_title: 'Offline', is_published: false }),
     ];
     const { user, ydoc } = setup(links('klar'));
     const source = screen.getByRole('combobox', { name: 'Artikel aus' });
@@ -288,6 +297,32 @@ describe('FormatSettings', () => {
     setup(links('klar', { postsFrom: OTHER_SITE }));
     expect(screen.getByRole('combobox', { name: 'Artikel aus' })).toHaveValue(OTHER_SITE);
     expect(screen.getByRole('option', { name: 'Andere Website' })).toBeInTheDocument();
+  });
+
+  it('says that a chosen source is not published', () => {
+    hoisted.sites.current = [
+      siteItem({ id: OTHER_SITE, site_title: 'Ortsverband', is_published: false }),
+    ];
+    setup(links('klar', { postsFrom: OTHER_SITE }));
+    const source = screen.getByRole('combobox', { name: 'Artikel aus' });
+    expect(within(source).getByRole('option', { name: 'Ortsverband' })).toBeInTheDocument();
+    expect(source).toHaveAccessibleDescription(/nicht veröffentlicht/);
+  });
+
+  it.each([
+    ['klar', /nur die ersten zwei Links/],
+    ['plakat', /nur der erste Link/],
+  ] as const)('says how many links %s shows beside articles', (design, hint) => {
+    setup(links(design));
+    expect(screen.getByRole('switch', { name: 'Neue Artikel zeigen' })).toHaveAccessibleDescription(
+      hint
+    );
+  });
+
+  it.each(['klar', 'plakat', 'kacheln'] as const)('edits the channels %s shows', async (design) => {
+    const { user, ydoc } = setup(links(design));
+    await user.type(screen.getByRole('textbox', { name: 'Instagram' }), '@anna');
+    expect(decodeSiteDraft(ydoc).social_links).toHaveProperty('instagram');
   });
 
   it('offers no articles for Kacheln and cards', () => {

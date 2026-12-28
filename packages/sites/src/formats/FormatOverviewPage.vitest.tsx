@@ -159,7 +159,13 @@ describe('FormatOverviewPage', () => {
     ['no site with articles', [], undefined],
     ['two of them', [SOURCE, 'x'], undefined],
   ])('takes the articles of %s', async (_name, ids, expected) => {
-    m.sites = ids.map((id) => ({ id, subdomain: `s-${id}`, has_posts: true, role: 'editor' }));
+    m.sites = ids.map((id) => ({
+      id,
+      subdomain: `s-${id}`,
+      has_posts: true,
+      is_published: true,
+      role: 'editor',
+    }));
     open();
     const { sections } = await use('Klar verwenden');
     expect(sections?.format).toEqual({

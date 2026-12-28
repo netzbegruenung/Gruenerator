@@ -52,8 +52,28 @@ export function newFormatSite(
   };
 }
 
-/** The site whose articles a new link page shows: the only editable one that has any. */
-export function defaultPostsFrom(sites: readonly SiteListItem[]): string | undefined {
-  const sources = sites.filter((site) => site.has_posts && site.role !== 'viewer');
+/**
+ * The sites whose articles a link page can show: published, with an article, and editable. For a
+ * page of a project only the project's own, so everyone there can publish it.
+ */
+export function articleSources(
+  sites: readonly SiteListItem[],
+  groupId: string | null = null
+): SiteListItem[] {
+  return sites.filter(
+    (site) =>
+      site.has_posts === true &&
+      site.is_published &&
+      site.role !== 'viewer' &&
+      (groupId === null || site.group?.id === groupId)
+  );
+}
+
+/** The site whose articles a new link page shows: the only one it could take them from. */
+export function defaultPostsFrom(
+  sites: readonly SiteListItem[],
+  groupId: string | null = null
+): string | undefined {
+  const sources = articleSources(sites, groupId);
   return sources.length === 1 ? sources[0]?.id : undefined;
 }

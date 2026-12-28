@@ -1,7 +1,7 @@
 /** The contact file of a business card (`<Website>/kontakt.vcf`), vCard 3.0. */
 import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
 import { siteCopy } from '@gruenerator/sites-design';
-import { nameLines } from '@gruenerator/sites-design/server';
+import { nameLines, nameParts } from '@gruenerator/sites-design/server';
 
 const LINE_BYTES = 75;
 
@@ -30,9 +30,9 @@ function fold(line: string): string {
 }
 
 export function buildVcard(snapshot: PublishedSiteSnapshot, url: string): string {
-  const names = nameLines(snapshot.site_title);
-  const last = names.at(-1) ?? '';
-  const first = names.length > 1 ? (names[0] ?? '') : '';
+  const { first, last, suffix } = nameParts(snapshot.site_title);
+  // „, MdB“ and „ (sie/ihr)“ without the marks that set them off on the page.
+  const after = suffix.replace(/^[\s,(]+|[\s)]+$/g, '');
   const { format } = snapshot.sections;
   const address = format?.kind === 'card' ? (format.address ?? '') : '';
   const field = (name: string, value: string): string[] =>
@@ -41,8 +41,8 @@ export function buildVcard(snapshot: PublishedSiteSnapshot, url: string): string
   const lines = [
     'BEGIN:VCARD',
     'VERSION:3.0',
-    `FN:${escapeText(names.join(' '))}`,
-    `N:${escapeText(last)};${escapeText(first)};;;`,
+    `FN:${escapeText(nameLines(snapshot.site_title).join(' '))}`,
+    `N:${escapeText(last)};${escapeText(first)};;;${escapeText(after)}`,
     ...field('TITLE', snapshot.tagline),
     ...field('ORG', siteCopy(snapshot.locale).partyName),
     ...field('TEL', snapshot.contact_phone),

@@ -25,6 +25,7 @@ import { randomUUID } from 'node:crypto';
 import {
   formatBlockTypes,
   LINK_PAGE_NAME,
+  showsArticles,
   siteFormLabel,
   siteHeroLayoutSchema,
   siteOpInputSchema,
@@ -296,11 +297,16 @@ const shortText = z.string().trim().max(200);
 
 /** Sentence about the articles a new link page shows; only asked for when it shows any. */
 function articleSentence(source: SiteListItem | null, sources: readonly SiteListItem[]) {
-  if (source) return `Neue Artikel kommen aus ${siteName(source)}.`;
+  if (source) {
+    const from = `Neue Artikel kommen aus ${siteName(source)}.`;
+    return source.is_published
+      ? from
+      : `${from} Diese Website ist noch nicht veröffentlicht; bis dahin stehen nur die festen Links da.`;
+  }
   if (sources.length > 1) {
     return `Mehrere Seiten haben Artikel: ${sources.map(siteName).join(', ')}. Keine ist als Quelle gesetzt; frag, welche, und setz sie mit site_bearbeiten (set_format posts_from).`;
   }
-  return 'Keine Website mit Artikeln gefunden, deshalb erscheinen noch keine.';
+  return 'Keine veröffentlichte Website mit Artikeln gefunden, deshalb erscheinen noch keine.';
 }
 
 export function makeSiteFormCreateTool(ctx: PersonalToolCtx): Tool {
@@ -431,9 +437,7 @@ REGELN:
         const link = editorPath(created.site.subdomain);
         const note = [
           `${label} „${created.site.site_title}“ als privater Entwurf angelegt: ${link}.`,
-          ...(args.form === 'links' && args.live !== false
-            ? [articleSentence(created.source, created.sources)]
-            : []),
+          ...(showsArticles(format) ? [articleSentence(created.source, created.sources)] : []),
           ...(missing.length > 0 ? [`Noch leer: ${missing.join(', ')}.`] : []),
           'Vor dem Veröffentlichen fehlt noch das Impressum, das die Person im Editor einträgt.',
         ].join(' ');

@@ -28,7 +28,12 @@ export { siteFontFaceCss, siteFontFiles, siteFontPreloads } from './model/fonts.
 export { sitePaths, TERM_PATH_SEGMENTS } from './model/paths.js';
 export { type SiteArticle, type SiteBlogIndex } from './model/blog.js';
 export { type SiteBlogView } from './model/meta.js';
-export { formatUsesRaleway, nameLines, type SiteFormatArticles } from './model/format.js';
+export {
+  formatUsesRaleway,
+  nameLines,
+  nameParts,
+  type SiteFormatArticles,
+} from './model/format.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 export { type SiteEasyText } from './site/SiteEasyBody.js';
 export { type SiteChatView } from './site/SiteChat.js';

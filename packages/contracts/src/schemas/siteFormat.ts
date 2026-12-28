@@ -115,7 +115,7 @@ export function patchSiteFormat(
   const refuse = (message: string) => ({ ok: false as const, message });
   if (!format) {
     return refuse(
-      'Das ist eine Website. Aus ihr wird kein Linktree und keine Visitenkarte; leg dafür eine neue Seite an.'
+      'Das ist eine Website. Aus ihr wird keine Linkseite und keine Visitenkarte; leg dafür eine neue Seite an.'
     );
   }
   const label = siteFormLabel(format);

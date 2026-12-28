@@ -35,17 +35,26 @@ export function formatUsesRaleway(
   return format !== undefined && locale === 'de-DE' && format.design !== 'plakat';
 }
 
+/** A name, and what stands after it („, MdB“, „ (sie/ihr)“). */
+const NAME_AND_SUFFIX = /^([^,(]*[^\s,(])(\s?[,(].*)$/;
+
 /**
- * The name in at most two lines: the first names, then the last name with the lowercase words
- * right before it („von der Au“). One word, or an organisation's single name, stays one line.
+ * The first names, the last name with the lowercase words right before it („von der Au“), and
+ * what stands after the name. One word is a last name.
  */
-export function nameLines(siteTitle: string): readonly string[] {
-  const words = stripGreeting(siteTitle.trim()).split(/\s+/).filter(Boolean);
+export function nameParts(siteTitle: string): { first: string; last: string; suffix: string } {
+  const title = stripGreeting(siteTitle.trim()).split(/\s+/).join(' ');
+  const [, name = title, suffix = ''] = NAME_AND_SUFFIX.exec(title) ?? [];
+  const words = name.split(' ');
   let last = words.length - 1;
   while (last > 0 && /^\p{Ll}/u.test(words[last - 1] ?? '')) last -= 1;
-  return [words.slice(0, Math.max(last, 0)), words.slice(Math.max(last, 0))]
-    .map((part) => part.join(' '))
-    .filter((line) => line !== '');
+  return { first: words.slice(0, last).join(' '), last: words.slice(last).join(' '), suffix };
+}
+
+/** The name in at most two lines: the first names, then the last name and what follows it. */
+export function nameLines(siteTitle: string): readonly string[] {
+  const { first, last, suffix } = nameParts(siteTitle);
+  return [first, last + suffix].filter((line) => line !== '');
 }
 
 /** The longest word `format-name.css` has a size for; a longer one breaks. */

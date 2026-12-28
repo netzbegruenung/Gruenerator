@@ -61,7 +61,8 @@ const { setCustomHosts } = await import('./customDomainHosts.js');
 const ORIGIN = 'https://grsites.de';
 const NOT_ALLOWED = {
   path: 'sections.format.postsFrom',
-  message: 'Du kannst die Artikel dieser Website nicht verwenden.',
+  message:
+    'Du kannst die Artikel dieser Website nicht verwenden. Wähle unter „Artikel aus“ eine andere.',
 };
 const LEGAL = {
   name: 'Anna Beispiel',

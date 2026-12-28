@@ -78,6 +78,15 @@ describe('buildVcard', () => {
     expect(out).toContain('FN:Anna von der Au\r\n');
   });
 
+  it('files a name under the last name, whatever stands after it', () => {
+    const out = vcard({ site_title: 'Anna Beispiel, MdB' });
+    expect(out).toContain('N:Beispiel;Anna;;;MdB\r\n');
+    expect(out).toContain('FN:Anna Beispiel\\, MdB\r\n');
+    expect(vcard({ site_title: 'Anna Beispiel (sie/ihr)' })).toContain(
+      'N:Beispiel;Anna;;;sie/ihr\r\n'
+    );
+  });
+
   it('takes one word as the last name', () => {
     expect(vcard({ site_title: 'Grüne' })).toContain('N:Grüne;;;;\r\n');
   });

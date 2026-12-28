@@ -223,11 +223,15 @@ describe('a new format site', () => {
 
   it('takes articles from the one own site that has some', () => {
     const site = (id: string, patch: Partial<SiteListItem> = {}) =>
-      ({ id, role: 'admin', has_posts: true, ...patch }) as SiteListItem;
+      ({ id, role: 'admin', has_posts: true, is_published: true, ...patch }) as SiteListItem;
     expect(defaultPostsFrom([site('a'), site('b', { has_posts: false })])).toBe('a');
     expect(defaultPostsFrom([site('a'), site('b')])).toBeUndefined();
     expect(defaultPostsFrom([site('a', { role: 'viewer' })])).toBeUndefined();
+    expect(defaultPostsFrom([site('a', { is_published: false })])).toBeUndefined();
     expect(defaultPostsFrom([])).toBeUndefined();
+    const inProject = site('p', { group: { id: 'g1', name: 'Ortsverband' } });
+    expect(defaultPostsFrom([site('a')], 'g1')).toBeUndefined();
+    expect(defaultPostsFrom([site('a'), inProject], 'g1')).toBe('p');
   });
 });
 
@@ -283,7 +287,7 @@ describe('set_format and the rules of a form', () => {
   it('does not turn a website into a form', () => {
     const ydoc = doc(row());
     expect(refusal(run(ydoc, { op: 'set_format', rev: rev(ydoc), design: 'klar' }))).toEqual([
-      'Das ist eine Website. Aus ihr wird kein Linktree und keine Visitenkarte; leg dafür eine neue Seite an.',
+      'Das ist eine Website. Aus ihr wird keine Linkseite und keine Visitenkarte; leg dafür eine neue Seite an.',
     ]);
   });
 
@@ -291,7 +295,7 @@ describe('set_format and the rules of a form', () => {
     const ydoc = doc(row(FORMATS[0]));
     const before = JSON.stringify(decodeSiteDraft(ydoc));
     expect(refusal(run(ydoc, { op: 'add_page', title: 'Mehr' }))).toEqual([
-      'Ein Linktree oder eine Visitenkarte hat nur eine Seite',
+      'Eine Linkseite oder eine Visitenkarte hat nur eine Seite',
     ]);
     expect(refusal(run(ydoc, { op: 'add_block', type: 'quote' }))).toEqual([
       expect.stringContaining('quote'),
