@@ -1,0 +1,20 @@
+let pose='steht';
+export async function shot(canvas,stil,haltung='steht'){pose=haltung;
+ seed=11;hairs.length=0;const W=canvas.width,H=canvas.height;
+ const r=new T.WebGLRenderer({canvas,antialias:false,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(W,H,false);r.shadowMap.enabled=true;r.shadowMap.type=T.PCFShadowMap;
+ const s=new T.Scene();s.environment=env(r);s.environmentIntensity=stil==='vinyl'?.5:.3;
+ const G=-1.68,cyc=(()=>{const pts=[[0,9],[0,0]];for(let i=0;i<=16;i++){const a=i/16*Math.PI/2;pts.push([3-3*Math.cos(a)*1,3-3*Math.sin(a)])}const pr=[];pr.push([-5,12],[-5,3]);for(let i=1;i<=20;i++){const a=i/20*Math.PI/2;pr.push([-5+3*(1-Math.cos(a)),3-3*Math.sin(a)])}pr.push([14,0]);const p=[],ix=[];pr.forEach(([z,y],i)=>{p.push(-14,G+y,z,14,G+y,z);if(i)ix.push(i*2-2,i*2,i*2-1,i*2-1,i*2,i*2+1)});const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return g})();
+ const bg=new T.Mesh(cyc,new T.MeshStandardMaterial({color:'#e6ebdb',roughness:1,side:T.DoubleSide,envMapIntensity:0}));bg.receiveShadow=true;s.add(bg);
+ const root=grp(s);
+ figure(root);
+ // Licht wird über viele Durchgänge gemittelt: Flächenlicht, Himmel, Streiflicht
+ const mk=(c)=>{const l=new T.DirectionalLight(c,1);l.castShadow=true;l.shadow.mapSize.set(2048,2048);Object.assign(l.shadow.camera,{left:-2.6,right:2.6,top:2.6,bottom:-2.6,near:1,far:20});l.shadow.normalBias=stil==='filz'||stil==='flaum'?.008:.02;l.shadow.bias=-.0004;s.add(l,l.target);return l};
+ const key=mk('#fff1dc'),sky=mk('#f3f6ff'),rim=mk('#ffe3b8');key.intensity=2.1;sky.intensity=2.5;rim.intensity=stil==='papier'?0:1.5;
+ const cam=new T.PerspectiveCamera(20,W/H,.1,60);cam.position.set(stil==='papier'?.5:1.7,.75,12.6);cam.lookAt(0,.02,0);
+ const opt={type:T.FloatType,depthBuffer:true},A=new T.WebGLRenderTarget(W,H,opt),B=new T.WebGLRenderTarget(W,H,{...opt,depthBuffer:false});r.toneMapping=T.NoToneMapping;
+ const qs=new T.Scene(),qc=new T.OrthographicCamera(-1,1,1,-1,0,1),qm=new T.ShaderMaterial({uniforms:{t:{value:null},k:{value:1}},vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;uniform float k;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(t,u).rgb*k,1.);}',blending:T.AdditiveBlending,depthTest:false,depthWrite:false,premultipliedAlpha:true});qs.add(new T.Mesh(new T.PlaneGeometry(2,2),qm));r.autoClear=false;
+ r.getContext().getExtension('EXT_float_blend');r.setRenderTarget(B);r.setClearColor(0,1);r.clear();
+ const N=96;for(let i=0;i<N;i++){const h=(b)=>{let f=1,x=0,j=i+1;while(j){f/=b;x+=f*(j%b);j=Math.floor(j/b)}return x},a=h(2),b=h(3),c=h(5),d=h(7);
+  key.position.set(-4+(a-.5)*3.6,6+(b-.5)*3,6.4+(c-.5)*2);const y=.12+.88*c,q=Math.sqrt(1-y*y),t=6.2832*d;sky.position.set(8*q*Math.cos(t),8*y,8*q*Math.sin(t)+1.5);rim.position.set(4.6+(b-.5)*3,4.4+(c-.5)*3,-6);
+  hairs.forEach(m=>m.castShadow=i%10<3);cam.setViewOffset(W,H,a-.5,b-.5,W,H);r.setRenderTarget(A);r.clear();r.render(s,cam);qm.uniforms.t.value=A.texture;qm.uniforms.k.value=1/N;r.setRenderTarget(B);r.render(qs,qc);if(i%6===5)await new Promise(f=>setTimeout(f))}
+ qm.uniforms.t.value=B.texture;qm.uniforms.k.value=1;qm.blending=T.NoBlending;qm.fragmentShader='uniform sampler2D t;varying vec2 u;void main(){vec2 e=1./vec2(textureSize(t,0));vec3 m=texture2D(t,u).rgb,w=(texture2D(t,u+vec2(e.x,0.)).rgb+texture2D(t,u-vec2(e.x,0.)).rgb+texture2D(t,u+vec2(0.,e.y)).rgb+texture2D(t,u-vec2(0.,e.y)).rgb)*.25;vec3 c=max(m+clamp((m-w)*.6,-.12,.12),0.)*1.02;float p=max(c.r,max(c.g,c.b));if(p>.78){float n=1.-.0484/(p-.56);c*=n/p;c=mix(c,vec3(n),1.-1./(.15*(p-n)+1.));}c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));float v=length(u-vec2(.5,.52));gl_FragColor=vec4(c*(1.-.22*v*v),1.);}';qm.needsUpdate=true;r.setRenderTarget(null);r.clear();r.render(qs,qc);const url=canvas.toDataURL('image/png');r.dispose();return url}
