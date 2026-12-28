@@ -98,6 +98,7 @@ import {
   listSitesFor,
   publishSiteFor,
   publicSiteOrigin,
+  readSiteDraftStatus,
 } from '../../services/sites/siteService.js';
 import { trashUserSite } from '../../services/sites/userSiteTrash.js';
 import { isRowId, isUniqueViolation } from '../../services/trash/ownedRowTrash.js';
@@ -487,6 +488,35 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error duplicating site:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Duplizieren der Website' } };
+    }
+  },
+
+  getSiteDraftStatus: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const access = await requireSiteRole(params.id, userId, 'viewer');
+      if (typeof access === 'string') return denied(access);
+
+      const result = await db.query<UserSiteRow>(
+        'SELECT * FROM user_sites WHERE id = $1 AND deleted_at IS NULL',
+        [params.id]
+      );
+      const row = result?.[0];
+      if (!row) {
+        return { status: 404 as const, body: { error: 'Website nicht gefunden' } };
+      }
+      try {
+        return { status: 200 as const, body: await readSiteDraftStatus(row) };
+      } catch (error) {
+        log.error(`Reading the draft status of ${siteRoom(row.id)} failed:`, error);
+        return { status: 503 as const, body: { error: 'Der Entwurf ist gerade nicht erreichbar' } };
+      }
+    } catch (error) {
+      log.error('Error reading site draft status:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden der Website' } };
     }
   },
 

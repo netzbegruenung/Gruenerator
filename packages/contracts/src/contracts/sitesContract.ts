@@ -39,6 +39,7 @@ import { siteUndoBodySchema } from '../schemas/siteOps.js';
 import {
   mySiteResponseSchema,
   siteByHandleResponseSchema,
+  siteDraftStatusSchema,
   siteListResponseSchema,
   siteResponseSchema,
   createSiteBodySchema,
@@ -261,6 +262,26 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Prepare the collaborative draft of a site',
+  },
+
+  /**
+   * GET /api/sites/:id/draft-status
+   * What the current draft says that the row cannot: a client outside the editor asks before it
+   * offers „Veröffentlichen“ on a site that is already live.
+   */
+  getSiteDraftStatus: {
+    method: 'GET',
+    path: '/api/sites/:id/draft-status',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteDraftStatusSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Open changes and page count of the current draft',
   },
 
   /**
