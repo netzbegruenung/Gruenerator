@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SitePreviewFrame } from '../../preview/SitePreviewFrame';
 
 /** The page width the block renders at before it is scaled down to the card. */
-const VIEWPORT = 1200;
+const VIEWPORT = 960;
 /** How far beyond the scroll area a card stays mounted, so short scrolls do not flicker. */
 const KEEP_ALIVE_MARGIN = '300px 0px';
 
@@ -66,7 +66,7 @@ export function BlockThumbnail({
       ref={box}
       aria-hidden="true"
       inert
-      className="pointer-events-none relative h-36 w-full overflow-hidden bg-white"
+      className="pointer-events-none relative aspect-[16/9] w-full max-canvas-mobile:aspect-[4/3] overflow-hidden bg-white"
     >
       {visible && width > 0 && (
         <div

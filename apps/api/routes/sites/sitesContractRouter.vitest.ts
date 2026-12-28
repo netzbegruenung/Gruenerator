@@ -574,6 +574,43 @@ describe('sitesContract', () => {
     expect(queryMock).toHaveBeenCalledTimes(1);
   });
 
+  describe('getSiteDraftStatus', () => {
+    const status = () => call('getSiteDraftStatus', { params: { id: SITE_ID } });
+    /** The row as publishing the seeded draft leaves it. */
+    const publishedRow = async (state: ReturnType<typeof yjsState>) => {
+      queryMock.mockResolvedValue([validRow()]);
+      hocuspocusInternalOrNull.mockResolvedValueOnce(state);
+      expect((await publish(true)).status).toBe(200);
+      const [, params] = queryMock.mock.calls.at(-1) as [string, unknown[]];
+      return row({ is_published: true, published_snapshot: JSON.parse(String(params[8])) });
+    };
+
+    it('reads the open changes from the draft, not from the row', async () => {
+      const state = yjsState();
+      queryMock.mockResolvedValue([await publishedRow(state)]);
+
+      hocuspocusInternalOrNull.mockResolvedValueOnce(state);
+      expect(await status()).toEqual({ status: 200, body: { has_changes: false, page_count: 1 } });
+
+      hocuspocusInternalOrNull.mockResolvedValueOnce(yjsState({ site_title: 'Neu' }));
+      expect((await status()).body.has_changes).toBe(true);
+    });
+
+    it('has no open changes while the site is not published', async () => {
+      queryMock.mockResolvedValue([validRow()]);
+      hocuspocusInternalOrNull.mockResolvedValueOnce(yjsState({ site_title: 'Neu' }));
+      expect((await status()).body.has_changes).toBe(false);
+    });
+
+    it('answers 503 when the draft cannot be read, and 404 without a role', async () => {
+      queryMock.mockResolvedValue([validRow()]);
+      hocuspocusInternalOrNull.mockRejectedValueOnce(new Error('down'));
+      expect((await status()).status).toBe(503);
+      access.current = 'not_found';
+      expect((await status()).status).toBe(404);
+    });
+  });
+
   it('prepareSiteDraft seeds the room before it answers', async () => {
     queryMock.mockResolvedValueOnce([row()]);
     hocuspocusInternal.mockResolvedValueOnce({ seeded: true });

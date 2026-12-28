@@ -296,6 +296,8 @@ export * from './schemas/earlyAccess.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';
+export * from './schemas/siteFormat.js';
+export * from './schemas/siteFormatContent.js';
 export * from './schemas/siteBlog.js';
 export * from './schemas/siteDomains.js';
 export * from './schemas/siteChatbot.js';

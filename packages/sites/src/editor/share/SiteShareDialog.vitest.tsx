@@ -29,7 +29,13 @@ function setup(isProjectSite = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SiteShareDialog site={site} isProjectSite={isProjectSite} open onOpenChange={() => {}} />
+      <SiteShareDialog
+        label="Website"
+        site={site}
+        isProjectSite={isProjectSite}
+        open
+        onOpenChange={() => {}}
+      />
     </QueryClientProvider>
   );
 }

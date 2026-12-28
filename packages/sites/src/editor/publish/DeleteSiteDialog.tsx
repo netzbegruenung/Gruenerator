@@ -1,3 +1,4 @@
+import { type SiteFormLabel } from '@gruenerator/contracts';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -9,6 +10,9 @@ import {
   AlertDialogTitle,
 } from '@gruenerator/ui';
 import { type RefObject } from 'react';
+
+/** Why an editor or viewer has no publish button. */
+export const PUBLISH_ADMINS_ONLY = 'Veröffentlichen können nur Admins.';
 
 interface ConfirmAlertProps {
   open: boolean;
@@ -63,14 +67,15 @@ export function UnpublishSiteDialog({
   onOpenChange,
   onConfirm,
   returnFocusRef,
+  label,
 }: DeleteSiteDialogProps) {
   return (
     <ConfirmAlert
       open={open}
       onOpenChange={onOpenChange}
-      title="Veröffentlichung zurückziehen?"
-      description="Die Website ist dann nicht mehr öffentlich erreichbar. Dein Entwurf bleibt erhalten."
-      confirmLabel="Zurückziehen"
+      title={`${label} offline nehmen?`}
+      description={`Die ${label} ist dann nicht mehr öffentlich erreichbar. Dein Entwurf bleibt erhalten.`}
+      confirmLabel="Offline nehmen"
       variant="default"
       onConfirm={onConfirm}
       returnFocusRef={returnFocusRef}
@@ -83,6 +88,8 @@ interface DeleteSiteDialogProps {
   onOpenChange: (open: boolean) => void;
   onConfirm: () => void;
   returnFocusRef?: RefObject<HTMLElement | null>;
+  /** What the page is called: a Website, or by its form. */
+  label: SiteFormLabel;
 }
 
 export function DeleteSiteDialog({
@@ -90,13 +97,14 @@ export function DeleteSiteDialog({
   onOpenChange,
   onConfirm,
   returnFocusRef,
+  label,
 }: DeleteSiteDialogProps) {
   return (
     <ConfirmAlert
       open={open}
       onOpenChange={onOpenChange}
-      title="Website löschen?"
-      description="Die Website ist sofort offline und liegt 30 Tage im Papierkorb."
+      title={`${label} löschen?`}
+      description={`Die ${label} ist sofort offline und liegt 30 Tage im Papierkorb.`}
       confirmLabel="Löschen"
       onConfirm={onConfirm}
       returnFocusRef={returnFocusRef}

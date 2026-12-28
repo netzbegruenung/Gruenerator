@@ -34,6 +34,7 @@ import {
   removeNewBoardDocument,
 } from '../../services/boards/BoardService.js';
 import { listAssignableMembers } from '../../services/boards/cardAssignees.js';
+import { checkCommentAccess } from '../../services/boards/commentAccess.js';
 import {
   GRUENERATOR_BOT_USER_ID,
   GRUENERATOR_BOT_DISPLAY_NAME,
@@ -200,12 +201,21 @@ export const boardsContractRouter = s.router(boardsContract, {
       const { id } = args.params;
       const userId = getAuthedUser(args.req).id;
 
-      const { hasAccess } = await checkBoardAccess(id, userId);
+      const { hasAccess, kind, canEdit, createdBy } = await checkCommentAccess(id, userId);
       if (!hasAccess) {
         return { status: 403 as const, body: { error: 'Access denied' } };
       }
 
       const members = await listAssignableMembers(id);
+
+      if (kind === 'canvas') {
+        // No agent works on a design. Who else has access is for its editors
+        // (`redactDocumentForReader`); a reader can mention the owner.
+        return {
+          status: 200 as const,
+          body: canEdit ? members : members.filter((m) => m.user_id === createdBy),
+        };
+      }
 
       if (!isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent')) {
         return { status: 200 as const, body: members };

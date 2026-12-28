@@ -113,6 +113,11 @@ describe('siteStatusLabel', () => {
     expect(siteStatusLabel(base)).toBe('Live seit 10. Dez.');
   });
 
+  it('names open changes only on a published site', () => {
+    expect(siteStatusLabel(base, true)).toBe('Live, Änderungen offen');
+    expect(siteStatusLabel({ ...base, is_published: false }, true)).toBe('Entwurf');
+  });
+
   it('falls back to the status name for drafts, hidden sites and a missing date', () => {
     expect(siteStatusLabel({ ...base, is_published: false })).toBe('Entwurf');
     expect(siteStatusLabel({ ...base, moderation: 'hidden' })).toBe('Ausgeblendet');

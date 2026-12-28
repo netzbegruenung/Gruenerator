@@ -10,12 +10,13 @@ export const SITE_BUNDLED_FONT_FILES = [
   'PTSans-Italic.woff2',
   'NotoSansArabic-Regular.woff2',
   'NotoSansArabic-Bold.woff2',
+  'Raleway-Bold.woff2',
 ] as const;
 
 export type SiteFontFile = BrandFontFile | (typeof SITE_BUNDLED_FONT_FILES)[number];
 
 interface Face {
-  family: 'GrSite Display' | 'GrSite Text';
+  family: 'GrSite Display' | 'GrSite Text' | 'GrSite Heading';
   weight: 400 | 700;
   style: 'normal' | 'italic';
   woff2: SiteFontFile;
@@ -96,8 +97,22 @@ const ARABIC: readonly Face[] = [
     ({ family, weight, style: 'normal', woff2, woff: null, unicodeRange: ARABIC_RANGE }) as Face
 );
 
+/** The headings of the German link pages and business cards (`formatUsesRaleway`). */
+const RALEWAY: Face = {
+  family: 'GrSite Heading',
+  weight: 700,
+  style: 'normal',
+  woff2: 'Raleway-Bold.woff2',
+  woff: null,
+};
+
 /** The brand faces have no Cyrillic, and Gotham Narrow no Romanian `ț`: PT Sans sets those pages. */
-function facesOf(locale: SupportedLocale, language: SiteLanguage | null): readonly Face[] {
+function facesOf(
+  locale: SupportedLocale,
+  language: SiteLanguage | null,
+  raleway = false
+): readonly Face[] {
+  if (raleway) return [...facesOf(locale, language), RALEWAY];
   if (language === 'ar') return [...FACES[locale], ...ARABIC];
   if (language === 'uk' || language === 'ru') return PT_SANS_ONLY;
   if (language === 'ro' && locale === 'de-AT') return PT_SANS_ONLY;
@@ -106,20 +121,22 @@ function facesOf(locale: SupportedLocale, language: SiteLanguage | null): readon
 
 export function siteFontFiles(
   locale: SupportedLocale,
-  language: SiteLanguage | null = null
+  language: SiteLanguage | null = null,
+  raleway = false
 ): readonly SiteFontFile[] {
-  return facesOf(locale, language).flatMap((face) =>
+  return facesOf(locale, language, raleway).flatMap((face) =>
     face.woff ? [face.woff2, face.woff] : [face.woff2]
   );
 }
 
 export function siteFontPreloads(
   locale: SupportedLocale,
-  language: SiteLanguage | null = null
+  language: SiteLanguage | null = null,
+  raleway = false
 ): readonly SiteFontFile[] {
   // Last first: on an Arabic page the text is in the added face, not in the Latin one.
-  const faces = [...facesOf(locale, language)].reverse();
-  const display = faces.find((f) => f.family === 'GrSite Display');
+  const faces = [...facesOf(locale, language, raleway)].reverse();
+  const display = faces.find((f) => f.family === (raleway ? 'GrSite Heading' : 'GrSite Display'));
   const text = faces.find(
     (f) => f.family === 'GrSite Text' && f.weight === 400 && f.style === 'normal'
   );
@@ -135,9 +152,10 @@ function safeUrl(url: string): string {
 export function siteFontFaceCss(
   locale: SupportedLocale,
   fontUrl: (file: SiteFontFile) => string,
-  language: SiteLanguage | null = null
+  language: SiteLanguage | null = null,
+  raleway = false
 ): string {
-  return facesOf(locale, language)
+  return facesOf(locale, language, raleway)
     .map((face) => {
       const sources = [`url("${safeUrl(fontUrl(face.woff2))}") format("woff2")`];
       if (face.woff) sources.push(`url("${safeUrl(fontUrl(face.woff))}") format("woff")`);

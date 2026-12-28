@@ -25,6 +25,20 @@ describe('STUDIO_FORMATS', () => {
     expect(studioFormatHref(byId('whiteboard'))).toBeNull();
   });
 
+  it('offers the link pages and business cards to accounts with Sites, next to the printed card', () => {
+    const byId = (id: string) => STUDIO_FORMATS.find((f) => f.id === id)!;
+    expect(byId('linkseite')).toMatchObject({ title: 'Linkseite', sitesOnly: true });
+    expect(studioFormatHref(byId('linkseite'))).toBe('/sites/erstellen/formate?art=links');
+    expect(byId('visitenkarte-digital')).toMatchObject({
+      title: 'Grüne Visitenkarte',
+      sitesOnly: true,
+    });
+    expect(studioFormatHref(byId('visitenkarte-digital'))).toBe(
+      '/sites/erstellen/formate?art=karten'
+    );
+    expect(studioFormatHref(byId('visitenkarte'))).toBe('/vorlagen?cat=print&druck=visitenkarte');
+  });
+
   it('refuses print and unknown ids', () => {
     expect(isStudioCanvasFormat('print-a4-hoch')).toBe(false);
     expect(isStudioCanvasFormat(null)).toBe(false);

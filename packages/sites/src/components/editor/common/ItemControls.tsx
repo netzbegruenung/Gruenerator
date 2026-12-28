@@ -1,11 +1,16 @@
-import { Button } from '@gruenerator/ui';
-import { FiArrowDown, FiArrowUp, FiX } from 'react-icons/fi';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@gruenerator/ui';
+import { FiArrowDown, FiArrowUp, FiMoreHorizontal, FiTrash2 } from 'react-icons/fi';
 
 interface ItemControlsProps {
-  /** Names the card in the button labels, e.g. its title or "Thema 2". */
+  /** Names the card in the button's label, e.g. its title or "Thema 2". */
   name: string;
-  /** The kind of card, e.g. "Thema" or "Frage". */
-  kind: string;
   canMoveUp: boolean;
   canMoveDown: boolean;
   canRemove: boolean;
@@ -14,9 +19,9 @@ interface ItemControlsProps {
   onRemove: () => void;
 }
 
+/** What can be done with one card, behind „⋯“. */
 export function ItemControls({
   name,
-  kind,
   canMoveUp,
   canMoveDown,
   canRemove,
@@ -25,38 +30,37 @@ export function ItemControls({
   onRemove,
 }: ItemControlsProps) {
   return (
-    <div className="flex gap-1">
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        disabled={!canMoveUp}
-        onClick={onMoveUp}
-        aria-label={`Nach oben: ${name}`}
-      >
-        <FiArrowUp aria-hidden="true" />
-      </Button>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        disabled={!canMoveDown}
-        onClick={onMoveDown}
-        aria-label={`Nach unten: ${name}`}
-      >
-        <FiArrowDown aria-hidden="true" />
-      </Button>
-      {canRemove && (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
-          onClick={onRemove}
-          aria-label={`${kind} entfernen: ${name}`}
+          className="size-11 shrink-0"
+          aria-label={`Mehr zu: ${name}`}
         >
-          <FiX aria-hidden="true" />
+          <FiMoreHorizontal aria-hidden="true" />
         </Button>
-      )}
-    </div>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="z-[1030]">
+        <DropdownMenuItem disabled={!canMoveUp} onSelect={onMoveUp}>
+          <FiArrowUp aria-hidden="true" />
+          Nach oben
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={!canMoveDown} onSelect={onMoveDown}>
+          <FiArrowDown aria-hidden="true" />
+          Nach unten
+        </DropdownMenuItem>
+        {canRemove && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onSelect={onRemove}>
+              <FiTrash2 aria-hidden="true" />
+              Löschen
+            </DropdownMenuItem>
+          </>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

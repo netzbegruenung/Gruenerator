@@ -103,6 +103,14 @@ export async function rebuildSiteFromDescription(
   const before = await readSiteOutline(userId, siteId);
   if (!before.ok) return before;
   if (before.outline.role === 'viewer') return { ok: false, code: 'forbidden' };
+  if (before.outline.page.format) {
+    return {
+      ok: false,
+      code: 'generation_failed',
+      message:
+        'Das ist eine Linkseite oder eine Visitenkarte, keine Website. Ändere einzelne Inhalte mit site_bearbeiten.',
+    };
+  }
   const generated = await generate(
     input.description,
     before.outline.page.contact_email,

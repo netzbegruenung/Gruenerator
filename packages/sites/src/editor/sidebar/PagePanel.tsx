@@ -40,11 +40,13 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   FiArrowDown,
   FiArrowUp,
-  FiChevronRight,
   FiCopy,
+  FiEdit2,
   FiEye,
   FiEyeOff,
+  FiFile,
   FiFileText,
+  FiGlobe,
   FiHome,
   FiMoreHorizontal,
   FiPlus,
@@ -55,7 +57,7 @@ import { MdDragIndicator } from 'react-icons/md';
 import { Field } from '../../components/editor/common/Field';
 import { useDraft, useDraftActions } from '../../draft/SiteDraftContext';
 import { useFieldRegistry } from '../../hooks/useFieldRegistry';
-import { useEditorStore } from '../../stores/editorStore';
+import { pageIdOf, useEditorStore } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
 import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 import { useCurrentPage } from '../useCurrentPage';
@@ -378,8 +380,185 @@ const TEMPLATE_UI: Record<SitePageTemplateId, { label: string; description: stri
 
 const pageName = (page: SitePage): string => page.title.trim() || 'Ohne Titel';
 
-/** "Startseite" and the further pages: switch between them, add a further page from a template. */
-function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
+const NAV_ROW =
+  'flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border-none px-3 text-left text-[15px] text-[var(--editor-text)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600';
+const navRowClass = (current: boolean) =>
+  cn(
+    NAV_ROW,
+    current
+      ? 'bg-[var(--editor-active-bg)] font-semibold'
+      : 'bg-transparent hover:bg-[var(--editor-surface-hover)]'
+  );
+
+/** What can be done with a further page, behind „⋯“ in its row. */
+function PageActions({
+  page,
+  index,
+  count,
+  onRename,
+  onDelete,
+}: {
+  page: SitePage;
+  index: number;
+  count: number;
+  onRename: () => void;
+  onDelete: () => void;
+}) {
+  const { updatePage, movePage } = useDraftActions();
+  const hidden = page.hidden === true;
+  const renaming = useRef(false);
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="size-11 shrink-0"
+          aria-label={`Seite „${pageName(page)}“: Aktionen`}
+        >
+          <FiMoreHorizontal aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="start"
+        className="z-[1030]"
+        onCloseAutoFocus={(event) => {
+          if (!renaming.current) return;
+          // Straight to typing the new name instead of back to „⋯“.
+          renaming.current = false;
+          const field = document.getElementById(`${page.id}-title`);
+          if (!(field instanceof HTMLInputElement)) return;
+          event.preventDefault();
+          field.focus();
+          field.select();
+        }}
+      >
+        <DropdownMenuItem
+          onSelect={() => {
+            renaming.current = true;
+            onRename();
+          }}
+        >
+          <FiEdit2 aria-hidden="true" />
+          Umbenennen
+        </DropdownMenuItem>
+        <DropdownMenuItem disabled={index <= 1} onSelect={() => movePage(page.id, index - 1)}>
+          <FiArrowUp aria-hidden="true" />
+          Nach oben
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          disabled={index === count - 1}
+          onSelect={() => movePage(page.id, index + 1)}
+        >
+          <FiArrowDown aria-hidden="true" />
+          Nach unten
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={() => updatePage(page.id, { hidden: !hidden })}>
+          {hidden ? <FiEye aria-hidden="true" /> : <FiEyeOff aria-hidden="true" />}
+          {hidden ? 'Einblenden' : 'Ausblenden'}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem variant="destructive" onSelect={onDelete}>
+          <FiTrash2 aria-hidden="true" />
+          Löschen
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** "Startseite" and the further pages: switch between them, and per further page its actions. */
+function PageList({
+  currentId,
+  handle,
+  editable,
+  editingId,
+  onEdit,
+  onOpen,
+}: {
+  currentId: string | null;
+  handle: string;
+  /** The further pages can be renamed, moved, hidden and deleted. */
+  editable: boolean;
+  /** The page whose name and path are open. */
+  editingId: string | null;
+  onEdit: (pageId: string | null) => void;
+  onOpen: () => void;
+}) {
+  const pages = useDraft((d) => d.pages);
+  const { removePage } = useDraftActions();
+  const setPage = useEditorStore((s) => s.setPage);
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const homeRef = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <ol aria-label="Seiten der Website" className="m-0 flex list-none flex-col gap-0.5 p-0">
+        {pages.map((entry, index) => {
+          const current = entry.id === currentId;
+          const Icon = index === 0 ? FiHome : FiFile;
+          return (
+            <li key={entry.id}>
+              <div className="flex items-center">
+                <button
+                  ref={index === 0 ? homeRef : undefined}
+                  type="button"
+                  aria-current={current ? 'page' : undefined}
+                  onClick={() => {
+                    setPage(index === 0 ? null : entry.id);
+                    onOpen();
+                  }}
+                  className={cn(navRowClass(current), 'min-w-0 flex-1')}
+                >
+                  <Icon aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">
+                    {index === 0 ? 'Startseite' : pageName(entry)}
+                  </span>
+                  {entry.hidden === true && (
+                    <span className="shrink-0 text-xs font-normal text-[var(--editor-text-secondary)]">
+                      Ausgeblendet
+                    </span>
+                  )}
+                </button>
+                {editable && index > 0 && (
+                  <PageActions
+                    page={entry}
+                    index={index}
+                    count={pages.length}
+                    onRename={() => onEdit(entry.id)}
+                    onDelete={() => setDeleting(entry.id)}
+                  />
+                )}
+              </div>
+              {editable && index > 0 && editingId === entry.id && (
+                <PageNameFields page={entry} handle={handle} onDone={() => onEdit(null)} />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      <ConfirmAlert
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+        title="Unterseite löschen?"
+        description="Ihre Bausteine werden mit gelöscht."
+        confirmLabel="Löschen"
+        returnFocusRef={homeRef}
+        onConfirm={() => {
+          if (deleting === null) return;
+          removePage(deleting);
+          if (useEditorStore.getState().pageId === deleting) setPage(null);
+          setDeleting(null);
+        }}
+      />
+    </>
+  );
+}
+
+/** Adds a further page from a template, behind the current one, and shows it. */
+function AddPage({ page, onAdded }: { page: SitePage; onAdded: (pageId: string) => void }) {
   const pages = useDraft((d) => d.pages);
   const { addPage } = useDraftActions();
   const setPage = useEditorStore((s) => s.setPage);
@@ -390,38 +569,6 @@ function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
 
   return (
     <div className="flex flex-col gap-2">
-      <ol aria-label="Seiten der Website" className="m-0 flex list-none flex-col gap-1 p-0">
-        {pages.map((entry, index) => {
-          const current = entry.id === page.id;
-          return (
-            <li key={entry.id}>
-              <button
-                type="button"
-                data-page-row={entry.id}
-                aria-current={current ? 'page' : undefined}
-                onClick={() => setPage(index === 0 ? null : entry.id)}
-                className={cn(
-                  'flex w-full cursor-pointer items-center gap-2 rounded-lg border px-2 py-2 text-left text-sm font-semibold text-[var(--editor-text)]',
-                  current
-                    ? 'border-[var(--editor-accent)] bg-[var(--editor-active-bg)]'
-                    : 'border-[var(--editor-border)] bg-transparent hover:bg-[var(--editor-surface-hover)]',
-                  entry.hidden === true && 'text-[var(--editor-text-muted)]'
-                )}
-              >
-                {index === 0 && <FiHome aria-hidden="true" className="size-4 shrink-0" />}
-                <span className="truncate">{index === 0 ? 'Startseite' : pageName(entry)}</span>
-                {entry.hidden === true && (
-                  <span className="shrink-0 text-xs font-normal text-[var(--editor-text-muted)]">
-                    Ausgeblendet
-                  </span>
-                )}
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-      {between}
-      <hr className="m-0 border-0 border-t border-[var(--editor-border)]" />
       <Button
         type="button"
         variant="ghost"
@@ -430,7 +577,7 @@ function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
         aria-describedby={full ? hintId : undefined}
         disabled={full}
         onClick={() => setChoosing((open) => !open)}
-        className="justify-start font-semibold text-primary-600 dark:text-primary-300"
+        className="h-11 justify-start gap-3 rounded-lg px-3 text-[15px] font-semibold text-primary-600 has-[>svg]:px-3 dark:text-primary-300"
       >
         <FiPlus aria-hidden="true" />
         Unterseite hinzufügen
@@ -452,7 +599,9 @@ function PageList({ page, between }: { page: SitePage; between?: ReactNode }) {
                 onClick={() => {
                   const pageId = addPage(id, { index: currentIndex + 1 });
                   setChoosing(false);
-                  if (pageId) setPage(pageId);
+                  if (!pageId) return;
+                  setPage(pageId);
+                  onAdded(pageId);
                 }}
                 className="flex w-full cursor-pointer flex-col rounded-lg border border-[var(--editor-border)] bg-[var(--editor-surface)] p-2 text-left hover:bg-[var(--editor-surface-hover)]"
               >
@@ -531,20 +680,22 @@ function SlugField({ page, handle }: { page: SitePage; handle: string }) {
   );
 }
 
-/** Title, path, visibility, order and deletion of a further page. */
-function PageSettings({ page, handle }: { page: SitePage; handle: string }) {
-  const pages = useDraft((d) => d.pages);
-  const { updatePage, movePage, removePage } = useDraftActions();
-  const setPage = useEditorStore((s) => s.setPage);
+/** Name and path of a further page, under its row. */
+function PageNameFields({
+  page,
+  handle,
+  onDone,
+}: {
+  page: SitePage;
+  handle: string;
+  onDone: () => void;
+}) {
+  const { updatePage } = useDraftActions();
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
-  const [confirming, setConfirming] = useState(false);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  const index = pages.findIndex((entry) => entry.id === page.id);
   const titlePath = `pages.${page.id}.title`;
-  const hidden = page.hidden === true;
 
   return (
-    <div className="flex flex-col gap-1 border-t border-[var(--editor-border)] pt-3">
+    <div className="px-3 pt-2 pb-3">
       <Field
         panel="page"
         path={titlePath}
@@ -559,112 +710,97 @@ function PageSettings({ page, handle }: { page: SitePage; handle: string }) {
           onChange={(e) => updatePage(page.id, { title: e.target.value })}
           onFocus={() => handleFieldFocus('page', titlePath)}
           onBlur={handleFieldBlur}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') onDone();
+          }}
         />
       </Field>
       <SlugField key={page.id} page={page} handle={handle} />
-      <div
-        role="group"
-        aria-label="Unterseite: Aktionen"
-        className="flex flex-wrap items-center gap-1"
-      >
-        <RowButton
-          label="Unterseite nach oben"
-          unavailable={index <= 1}
-          reason="Steht schon oben"
-          onClick={() => movePage(page.id, index - 1)}
-        >
-          <FiArrowUp />
-        </RowButton>
-        <RowButton
-          label="Unterseite nach unten"
-          unavailable={index === pages.length - 1}
-          reason="Steht schon unten"
-          onClick={() => movePage(page.id, index + 1)}
-        >
-          <FiArrowDown />
-        </RowButton>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => updatePage(page.id, { hidden: !hidden })}
-        >
-          {hidden ? <FiEyeOff aria-hidden="true" /> : <FiEye aria-hidden="true" />}
-          {hidden ? 'Einblenden' : 'Ausblenden'}
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={(e) => {
-            returnFocusRef.current =
-              document.querySelector<HTMLElement>(
-                `[data-page-row="${CSS.escape(pages[0]!.id)}"]`
-              ) ?? e.currentTarget;
-            setConfirming(true);
-          }}
-        >
-          <FiTrash2 aria-hidden="true" />
-          Löschen
-        </Button>
-      </div>
-      <ConfirmAlert
-        open={confirming}
-        onOpenChange={setConfirming}
-        title="Unterseite löschen?"
-        description="Ihre Bausteine werden mit gelöscht."
-        confirmLabel="Löschen"
-        returnFocusRef={returnFocusRef}
-        onConfirm={() => {
-          setConfirming(false);
-          removePage(page.id);
-          setPage(null);
-        }}
-      />
+      <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={onDone}>
+        Fertig
+      </Button>
     </div>
   );
 }
 
 /**
- * The page bar's page menu: the site's pages (switch, add), the blog, and the settings of the
- * further page that is shown.
+ * The site name's menu: where to go on this website. The pages (switch, add, and each
+ * further page's actions behind „⋯“), the blog and the languages, each only while it is in use.
  */
 export function PagesMenu({
   handle,
-  postsLive,
+  multiPage,
+  onPage = true,
+  onOpenPage,
   onOpenBlog,
+  onOpenLanguages,
 }: {
   /** The site's address, shown in front of a page's path. */
   handle: string;
-  postsLive: number;
+  /** More pages are switched on; else the list is only the way back to „Startseite“. */
+  multiPage: boolean;
+  /** A page is shown; false in the blog workspace. */
+  onPage?: boolean;
+  /** A page was picked: the menu can close. */
+  onOpenPage: () => void;
+  /** `null` while the site does without them. */
   onOpenBlog: (() => void) | null;
+  onOpenLanguages: (() => void) | null;
 }) {
   const page = useCurrentPage();
-  const isHome = useDraft((d) => d.pages[0]?.id === page.id);
+  // A publish issue may ask for a field of a page: its name and path open for it.
+  const asked = useEditorStore((s) =>
+    s.focusedField?.panel === 'page' ? pageIdOf(s.focusedField.path) : null
+  );
+  const [editingId, setEditingId] = useState(asked);
+  const [seen, setSeen] = useState(asked);
+  if (asked !== seen) {
+    setSeen(asked);
+    if (asked !== null) setEditingId(asked);
+  }
+  const editable = multiPage && onPage;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-1">
       <PageList
-        page={page}
-        between={
-          onOpenBlog && (
-            <button
-              type="button"
-              onClick={onOpenBlog}
-              className="flex w-full cursor-pointer items-center gap-2 rounded-lg border border-[var(--editor-border)] bg-transparent px-2 py-2 text-left hover:bg-[var(--editor-surface-hover)]"
-            >
-              <FiFileText aria-hidden="true" className="size-4 shrink-0" />
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-sm font-semibold text-[var(--editor-text)]">Blog</span>
-                <span className="text-xs text-[var(--editor-text-secondary)]">
-                  {postsLive === 1 ? '1 Artikel live' : `${postsLive} Artikel live`}
-                </span>
-              </span>
-              <FiChevronRight aria-hidden="true" className="size-4 shrink-0" />
-            </button>
-          )
-        }
+        currentId={onPage ? page.id : null}
+        handle={handle}
+        editable={editable}
+        editingId={editingId}
+        onEdit={(pageId) => {
+          if (pageId === null && asked !== null) useEditorStore.getState().clearFocus();
+          setEditingId(pageId);
+        }}
+        onOpen={onOpenPage}
       />
-      {!isHome && <PageSettings page={page} handle={handle} />}
+      {editable && <AddPage page={page} onAdded={setEditingId} />}
+      {(onOpenBlog || onOpenLanguages) && (
+        <ul
+          aria-label="Weitere Bereiche"
+          className="m-0 mt-1 flex list-none flex-col gap-0.5 border-t border-[var(--editor-border)] p-0 pt-2"
+        >
+          {onOpenBlog && (
+            <li>
+              <button
+                type="button"
+                aria-current={onPage ? undefined : 'page'}
+                onClick={onOpenBlog}
+                className={navRowClass(!onPage)}
+              >
+                <FiFileText aria-hidden="true" className="size-4 shrink-0" />
+                Blog
+              </button>
+            </li>
+          )}
+          {onOpenLanguages && (
+            <li>
+              <button type="button" onClick={onOpenLanguages} className={navRowClass(false)}>
+                <FiGlobe aria-hidden="true" className="size-4 shrink-0" />
+                Sprachen
+              </button>
+            </li>
+          )}
+        </ul>
+      )}
     </div>
   );
 }

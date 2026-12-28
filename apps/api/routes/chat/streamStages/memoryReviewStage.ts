@@ -34,7 +34,7 @@ export interface MemoryReviewDeps {
   review: MemoryReview;
   /** The „Von selbst merken" switch. */
   isAutoEnabled(userId: string): Promise<boolean>;
-  /** Shared into a project („Für das Team") or by link — the review then stays out. */
+  /** Other people can read the chat — the review then stays out. */
   isSharedThread(threadId: string): Promise<boolean>;
   /** How many of the person's latest turns the review may read. */
   countReviewableTurns(threadId: string, userId: string): Promise<number>;
@@ -74,8 +74,12 @@ export async function announceMemoryUpdate(messageId: string, userId: string): P
 
 /**
  * Whether other people can read the thread: shared into a project (any
- * share, read-only too), shared by link (`share_mode`), public, or opened to
- * named people (`permissions`) — the same set the thread list calls shared.
+ * share, read-only too), shared by link (`share_mode`), public, opened to
+ * named people (`permissions`), or the chat of a document or board (`doc_id`):
+ * that is one chat for everyone who may open it, and it counts before the
+ * document is shared, because it can be shared later. A website chat
+ * (`site_id`) belongs to one person and stays private. A thread that does not
+ * exist or is in the Papierkorb counts as shared.
  * The review does not learn about a person from a chat other people take
  * part in or can read.
  */
@@ -86,19 +90,18 @@ export async function isSharedThread(threadId: string): Promise<boolean> {
          SELECT 1 FROM group_content_shares
          WHERE content_type = 'chat_threads' AND content_id = $1::text
        )
-       OR EXISTS (
+       OR NOT EXISTS (
          SELECT 1 FROM chat_threads
          WHERE id = $2::uuid AND deleted_at IS NULL
-           AND (
-             COALESCE(share_mode, 'private') <> 'private'
-             OR is_public = true
-             OR COALESCE(permissions, '{}'::jsonb) <> '{}'::jsonb
-           )
+           AND doc_id IS NULL
+           AND COALESCE(share_mode, 'private') = 'private'
+           AND is_public IS NOT TRUE
+           AND COALESCE(permissions, '{}'::jsonb) = '{}'::jsonb
        )
      ) AS shared`,
     [threadId, threadId]
   )) as { shared: boolean }[];
-  return rows[0]?.shared === true;
+  return rows[0]?.shared !== false;
 }
 
 /**

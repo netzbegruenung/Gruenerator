@@ -1,6 +1,6 @@
 import { slugifyName } from './slug.js';
 
-import type { MeetingListItem } from '@gruenerator/contracts';
+import type { CalendarReminder, MeetingListItem } from '@gruenerator/contracts';
 
 /** Without this tick nothing is recorded or uploaded, on web and in the app. */
 export const MEETING_CONSENT =
@@ -26,6 +26,13 @@ export function formatMeetingDuration(seconds: number): string {
     .filter(Boolean)
     .join(' ');
 }
+
+export const CALENDAR_REMINDER_TEXT: Record<CalendarReminder, string> = {
+  '10m': '10 Minuten vorher',
+  '30m': '30 Minuten vorher',
+  '1h': '1 Stunde vorher',
+  '1d': '1 Tag vorher',
+};
 
 /** By the id of the recording: the upload comes before there is a meeting. */
 export const evaluationPath = (recordingId: string): string =>

@@ -90,6 +90,7 @@ describe('processMeeting', () => {
       'finish',
       'notify',
     ]);
+    expect(deps.transcribe).toHaveBeenCalledWith('m1', 'u1');
     expect(deps.saveTranscript).toHaveBeenCalledWith('m1', voices, stored, 90);
     expect(deps.nameVoices).toHaveBeenCalledWith('[speaker_0] Mira hier. Geheimes Wort');
     const named = [{ ...stored[0], speaker: 'Mira' }];

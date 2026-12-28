@@ -1,5 +1,5 @@
 import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const hoisted = vi.hoisted(() => ({
@@ -11,12 +11,16 @@ const hoisted = vi.hoisted(() => ({
   chatbotAvailable: { current: false },
   languages: { current: { enabled: false, versions: [] as unknown[] } },
   updateLanguages: vi.fn(),
+  posts: { current: [] as unknown[] },
+  togglePublish: vi.fn(),
+  deleteSite: vi.fn(),
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({
   getContractsClient: () => ({ sites: { checkSubdomain: hoisted.check } }),
 }));
 vi.mock('../../../hooks/useSite', () => ({
+  SITES_QUERY_KEY: ['sites'],
   useSite: () => ({
     site: hoisted.site.current,
     role: hoisted.role.current,
@@ -25,6 +29,10 @@ vi.mock('../../../hooks/useSite', () => ({
     isUpdating: false,
   }),
   useSiteLocale: () => 'de-DE',
+  useSiteMutations: () => ({
+    togglePublish: hoisted.togglePublish,
+    deleteSite: hoisted.deleteSite,
+  }),
 }));
 // The Impressum form has its own tests (LegalPanel.vitest.tsx).
 vi.mock('../legal/LegalPanel', () => ({
@@ -32,7 +40,10 @@ vi.mock('../legal/LegalPanel', () => ({
 }));
 vi.mock('./DomainSettings', () => ({ DomainSettings: () => null }));
 // The Chatbot form has its own tests (ChatbotSettings.vitest.tsx).
-vi.mock('./ChatbotSettings', () => ({ ChatbotSettings: () => <p>Chatbot-Formular</p> }));
+vi.mock('./ChatbotSettings', () => ({
+  CHATBOT_VIEW_TITLE: { main: 'Chatbot' },
+  ChatbotSettings: () => <p>Chatbot-Formular</p>,
+}));
 vi.mock('../../../hooks/useSiteChatbot', () => ({
   useSiteChatbot: () => ({
     data: hoisted.chatbotAvailable.current ? { chatbot: null } : null,
@@ -47,7 +58,10 @@ vi.mock('../../../hooks/useSiteLanguages', () => ({
   }),
 }));
 // One live article puts „Blog“ into the header menu, and so into the panel.
-vi.mock('../../../blog/blogApi', () => ({ useLatestPostsPreview: () => [{ slug: 'a' }] }));
+vi.mock('../../../blog/blogApi', () => ({
+  useLatestPostsPreview: () => [{ slug: 'a' }],
+  useSitePosts: () => ({ data: { posts: hoisted.posts.current }, isError: false }),
+}));
 vi.mock('../../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
   useSitesSupport: () => hoisted.openSupport.current,
@@ -71,15 +85,18 @@ describe('SettingsPanel', () => {
     hoisted.languages.current = { enabled: false, versions: [] };
     hoisted.updateLanguages.mockReset().mockResolvedValue({});
     useEditorStore.setState({ focusedField: null });
-    useEditorPrefs.setState({ multiPage: false, layers: false });
+    useEditorPrefs.setState({ multiPage: false, layers: false, blog: false });
+    hoisted.posts.current = [];
+    hoisted.togglePublish.mockReset().mockResolvedValue({});
+    hoisted.deleteSite.mockReset().mockResolvedValue(undefined);
   });
 
   const openAddress = async (user: ReturnType<typeof renderWithDraft>['user']) =>
     user.click(screen.getByRole('button', { name: /^Adresse/ }));
 
-  it('lists Aussehen and Website, with the address and a missing Impressum', () => {
+  it('lists Farben and Website, with the address and a missing Impressum', () => {
     renderWithDraft(<SettingsPanel />);
-    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Farben' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Website' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Adresse/ })).toHaveTextContent('grsites.de/anna');
     expect(screen.getByRole('button', { name: /^Impressum/ })).toHaveTextContent('Fehlt');
@@ -98,24 +115,61 @@ describe('SettingsPanel', () => {
     expect(screen.getByText('Chatbot-Formular')).toBeInTheDocument();
   });
 
-  it('switches languages on, and then leads to their tab', async () => {
-    const { user, unmount } = renderWithDraft(<SettingsPanel />);
+  it('switches languages on', async () => {
+    const { user } = renderWithDraft(<SettingsPanel />);
     const languages = screen.getByRole('switch', { name: 'Sprachen' });
     expect(languages).not.toBeChecked();
-    expect(screen.queryByRole('button', { name: 'Sprachen bearbeiten' })).toBeNull();
     await user.click(languages);
     expect(hoisted.updateLanguages).toHaveBeenCalledWith({ enabled: true });
-    unmount();
-
-    hoisted.languages.current = { enabled: true, versions: [] };
-    const again = renderWithDraft(<SettingsPanel />);
-    await again.user.click(screen.getByRole('button', { name: 'Sprachen bearbeiten' }));
-    expect(useEditorStore.getState().sidebarTab).toBe('sprachen');
   });
 
-  it('keeps „Mehrere Seiten“ off for a one-pager until switched on', async () => {
+  it('keeps „Blog“ off until switched on, and locks it on while there are articles', async () => {
+    const { user, unmount } = renderWithDraft(<SettingsPanel />);
+    const blog = screen.getByRole('switch', { name: 'Blog' });
+    expect(blog).not.toBeChecked();
+    await user.click(blog);
+    expect(useEditorPrefs.getState().blog).toBe(true);
+    unmount();
+
+    useEditorPrefs.setState({ blog: false });
+    hoisted.posts.current = [{ id: 'a1' }];
+    renderWithDraft(<SettingsPanel />);
+    expect(screen.getByRole('switch', { name: 'Blog' })).toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Blog' })).toBeDisabled();
+  });
+
+  it('takes the site offline only after the confirmation', async () => {
+    hoisted.site.current = { ...hoisted.site.current, is_published: true };
     const { user } = renderWithDraft(<SettingsPanel />);
-    const multiPage = screen.getByRole('switch', { name: 'Mehrere Seiten' });
+    await user.click(screen.getByRole('button', { name: 'Offline nehmen' }));
+    const dialog = await screen.findByRole('alertdialog', { name: 'Website offline nehmen?' });
+    expect(hoisted.togglePublish).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Offline nehmen' }));
+    expect(hoisted.togglePublish).toHaveBeenCalledWith({ id: 's1', publish: false });
+  });
+
+  it('deletes only after the confirmation, and hands focus back on cancel', async () => {
+    const { user } = renderWithDraft(<SettingsPanel />);
+    expect(screen.queryByRole('button', { name: 'Offline nehmen' })).toBeNull();
+    const remove = screen.getByRole('button', { name: 'Website löschen' });
+    await user.click(remove);
+    const dialog = await screen.findByRole('alertdialog', { name: 'Website löschen?' });
+    expect(dialog).toHaveTextContent(
+      'Die Website ist sofort offline und liegt 30 Tage im Papierkorb.'
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Abbrechen' }));
+    expect(hoisted.deleteSite).not.toHaveBeenCalled();
+    expect(remove).toHaveFocus();
+    await user.click(remove);
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Löschen' })
+    );
+    expect(hoisted.deleteSite).toHaveBeenCalledWith('s1');
+  });
+
+  it('keeps „Unterseiten“ off for a one-pager until switched on', async () => {
+    const { user } = renderWithDraft(<SettingsPanel />);
+    const multiPage = screen.getByRole('switch', { name: 'Unterseiten' });
     expect(multiPage).not.toBeChecked();
     await user.click(multiPage);
     expect(multiPage).toBeChecked();
@@ -132,11 +186,11 @@ describe('SettingsPanel', () => {
     expect(useEditorPrefs.getState().layers).toBe(true);
   });
 
-  it('locks „Mehrere Seiten“ on while the site has subpages', () => {
+  it('locks „Unterseiten“ on while the site has subpages', () => {
     renderWithDraft(<SettingsPanel />, {
       pages: [...BASE_DRAFT.pages, { id: 'p2', slug: 'themen', title: 'Themen', blocks: [] }],
     });
-    const multiPage = screen.getByRole('switch', { name: 'Mehrere Seiten' });
+    const multiPage = screen.getByRole('switch', { name: 'Unterseiten' });
     expect(multiPage).toBeChecked();
     expect(multiPage).toBeDisabled();
     expect(multiPage).toHaveAccessibleDescription('Bleibt an, solange es Unterseiten gibt');
@@ -149,7 +203,7 @@ describe('SettingsPanel', () => {
     expect(useEditorStore.getState().settingsTitle).toBe('Impressum');
     expect(screen.getByText('Impressum-Formular')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Einstellungen' }));
-    expect(screen.getByRole('heading', { name: 'Aussehen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Farben' })).toBeInTheDocument();
   });
 
   it('shows an editor no Website group, and Support when the host hands it in', async () => {
@@ -158,6 +212,8 @@ describe('SettingsPanel', () => {
     hoisted.openSupport.current = openSupport;
     const { user } = renderWithDraft(<SettingsPanel />);
     expect(screen.queryByRole('heading', { name: 'Website' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Website löschen' })).toBeNull();
+    expect(screen.getByText('Veröffentlichen können nur Admins.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /^Support/ }));
     expect(openSupport).toHaveBeenCalledOnce();
   });

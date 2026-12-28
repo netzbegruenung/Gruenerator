@@ -35,7 +35,8 @@ describe('BlockBackgroundField', () => {
     renderWithDraft(<BlockBackgroundField blockId="contact" />, { blocks });
     const dot = screen
       .getByRole('radio', { name: 'Hellgrün' })
-      .querySelector<HTMLElement>('[aria-hidden="true"]');
+      .closest('label')
+      ?.querySelector<HTMLElement>('[aria-hidden="true"]');
     expect(dot?.style.backgroundColor).toBe('rgb(230, 243, 224)');
     auth.locale = 'de-DE';
   });

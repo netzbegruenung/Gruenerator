@@ -1,28 +1,38 @@
 import { type PublicSitePost, type PublishedSiteSnapshot } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import { SitePreviewFrame } from './SitePreviewFrame';
 
-/** The page width a preview renders at before it is scaled down to its card. */
-const VIEWPORT = 1200;
+/** What a preview renders at before it is scaled down to its card: the width decides the layout. */
+const VIEWPORT = { width: 1200, height: 1600 };
 
 /**
- * The top of a page rendered at desktop width and scaled to fit a card of the given aspect.
+ * The top of a page rendered at desktop width (or a `viewport`) and scaled to fit a card of the given aspect.
  * Hidden from assistive tech: the card's label names what it shows.
  */
 export function ScaledSitePreview({
   snapshot,
   latestPosts,
   aspectClassName,
+  viewport = VIEWPORT,
+  turned = false,
 }: {
   snapshot: PublishedSiteSnapshot;
   latestPosts?: readonly PublicSitePost[];
   /** A Tailwind aspect class, e.g. `aspect-[4/3]`. */
   aspectClassName: string;
+  viewport?: { width: number; height: number };
+  /** Shows the other side of a business card, its QR code. */
+  turned?: boolean;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
+
+  // Not by its address: following an anchor in the frame scrolls the page around it, too.
+  const turn = useCallback((doc: Document | null) => {
+    doc?.getElementById('qr')?.setAttribute('data-open', '');
+  }, []);
 
   useLayoutEffect(() => {
     const element = box.current;
@@ -44,15 +54,16 @@ export function ScaledSitePreview({
     >
       {width > 0 && (
         <div
-          style={{ width: VIEWPORT, transform: `scale(${width / VIEWPORT})` }}
+          style={{ ...viewport, transform: `scale(${width / viewport.width})` }}
           className="origin-top-left"
         >
           <SitePreviewFrame
             snapshot={snapshot}
             handle="vorschau"
             title=""
-            className="block h-[1600px] w-full border-0"
+            className="block size-full border-0"
             {...(latestPosts ? { latestPosts } : {})}
+            {...(turned ? { onFrameDocument: turn } : {})}
           />
         </div>
       )}

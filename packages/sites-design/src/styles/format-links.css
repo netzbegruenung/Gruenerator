@@ -1,0 +1,21 @@
+/* Link pages (site/formats/Links*.tsx): only what utility classes cannot say. */
+.site-format-summary::-webkit-details-marker {
+  display: none;
+}
+
+.site-format-summary {
+  list-style: none;
+}
+
+@keyframes site-format-panel {
+  from {
+    opacity: 0;
+    transform: translateY(-0.375rem);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .site-format-panel {
+    animation: site-format-panel 0.25s ease;
+  }
+}

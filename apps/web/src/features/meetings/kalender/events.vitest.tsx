@@ -176,6 +176,9 @@ const openEntry = async (user: UserEvent, title: string | RegExp) => {
   await user.click(await screen.findByTitle(title));
   return screen.findByRole('dialog', { name: 'Termin bearbeiten' });
 };
+/** Looks anew each time: the calendar's answer replaces the element a change has just put there. */
+const seesEntry = (title: string | RegExp) =>
+  waitFor(() => expect(screen.getByTitle(title)).toBeVisible());
 const field = (dialog: HTMLElement, label: string) =>
   within(dialog).getByLabelText(label, { exact: true });
 const type = (dialog: HTMLElement, label: string, value: string) =>
@@ -241,7 +244,7 @@ describe('a new appointment', () => {
         when: { allDay: false, startsAt: '2027-01-12T10:00', endsAt: '2027-01-12T11:30' },
       },
     ]);
-    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    await seesEntry('Infostand');
     expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
   });
 
@@ -271,7 +274,7 @@ describe('a new appointment', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     release();
 
-    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    await seesEntry('Infostand');
     expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
   });
 
@@ -286,7 +289,7 @@ describe('a new appointment', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     release();
 
-    expect(await screen.findByTitle('Infostand')).toBeVisible();
+    await seesEntry('Infostand');
     await settle();
     expect(screen.getByRole('button', { name: 'Neu' })).toHaveFocus();
   });
@@ -438,7 +441,7 @@ describe('an appointment', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(patched).toEqual([{ title: 'Plakate abhängen' }]);
     expect(location()).not.toContain('termin=');
-    expect(await screen.findByTitle('Plakate abhängen')).toBeVisible();
+    await seesEntry('Plakate abhängen');
   });
 
   it('asks nothing of the server when nothing changed', async () => {
@@ -477,7 +480,7 @@ describe('an appointment', () => {
     expect(removed).toBe(1);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await user.click(await screen.findByRole('button', { name: 'Rückgängig' }));
-    expect(await screen.findByTitle('Plakate kleben')).toBeVisible();
+    await seesEntry('Plakate kleben');
   });
 
   it('is only shown to who may not change it', async () => {
@@ -532,7 +535,7 @@ describe('an appointment', () => {
     await user.type(field(dialog, 'Titel'), ' morgen');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
-    expect(await screen.findByTitle(/Plakate kleben morgen/)).toBeVisible();
+    await seesEntry(/Plakate kleben morgen/);
   });
 });
 

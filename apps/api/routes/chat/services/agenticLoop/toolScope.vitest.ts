@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
+import { heuristicClassify } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
+
 import { createToolScope, DEFERRABLE_GROUPS } from './toolScope.js';
 
 const PERSONAL = DEFERRABLE_GROUPS[0].tools;
@@ -512,35 +514,76 @@ describe('createToolScope — eigene Terminumfragen neben nuudel', () => {
   });
 });
 
-describe('createToolScope — Kalender und Meetings', () => {
-  const MEETINGS = DEFERRABLE_GROUPS.find((g) => g.id === 'meetings')!;
-  const open = (userText: string) => {
-    const active = createToolScope({
-      toolNames: ['web_search', ...MEETINGS.tools],
+describe('createToolScope — Termine', () => {
+  const scope = () =>
+    createToolScope({
+      toolNames: [
+        'web_search',
+        'kalender_lesen',
+        'termin_anlegen',
+        'meetings_lesen',
+        'terminumfragen_lesen',
+        'terminumfrage_festlegen',
+      ],
+      userText: 'Trag mir Freitag halb acht den Zahnarzt ein',
+      enforce: true,
+    });
+
+  it('stellt Kalender und Meetings nie zurück, von den Grudels nur das Schreiben', () => {
+    expect(scope().activeTools()).toEqual(
+      expect.arrayContaining([
+        'kalender_lesen',
+        'termin_anlegen',
+        'meetings_lesen',
+        'terminumfragen_lesen',
+      ])
+    );
+    expect(scope().activeTools()).not.toContain('terminumfrage_festlegen');
+  });
+
+  it('öffnet die Grudel-Werkzeuge, sobald einer gelesen wurde', () => {
+    const active = scope().activeTools([
+      { content: [{ type: 'tool-result', toolName: 'terminumfragen_lesen' }] },
+    ]);
+    expect(active === undefined || active.includes('terminumfrage_festlegen')).toBe(true);
+  });
+});
+
+describe('createToolScope — Sites: Linktrees und digitale Visitenkarten', () => {
+  const SITES = DEFERRABLE_GROUPS.find((g) => g.id === 'sites')!;
+  const deferred = (userText: string, mounted: readonly string[] = SITES.tools) =>
+    createToolScope({
+      toolNames: [...MOUNTED, ...mounted],
       userText,
       enforce: true,
-    }).activeTools();
-    return !active || MEETINGS.tools.every((t) => active.includes(t));
-  };
+    }).deferredToolNames();
 
-  it('öffnet bei Kalender und Meetings', () => {
-    for (const t of [
-      'Was steht morgen in meinem Kalender?',
-      'Was haben wir im letzten Meeting beschlossen?',
-      'Fass https://gruenerator.eu/meetings/vorstand-abc234 zusammen',
-    ]) {
-      expect(open(t), t).toBe(true);
-    }
+  it.each([
+    'Setz einen neuen Link in meinen Linktree',
+    'Bau mir einen Link-Tree',
+    'Zeig mir meine Linktrees',
+    'Leg eine Linkseite an',
+    'Ändere die Telefonnummer auf meiner digitalen Visitenkarte',
+    'Mach mir eine grüne Visitenkarte',
+  ])('öffnet: %j', (text) => {
+    expect(deferred(text)).not.toContain('site_bearbeiten');
   });
 
-  it('nennt die Termin-Werkzeuge in der Gruppe und im Lader', () => {
-    expect(MEETINGS.tools).toEqual(
-      expect.arrayContaining(['termin_anlegen', 'termin_bearbeiten', 'termin_loeschen'])
-    );
-    expect(MEETINGS.loaderDescription).toContain('anlegen, ändern und löschen');
+  it('macht aus „Bau mir einen Linktree“ kein HTML-Artefakt', () => {
+    const { intent } = heuristicClassify('Bau mir einen Linktree', { sitesEntitled: true });
+    expect(intent).not.toBe('artifact');
   });
 
-  it('bleibt bei Redaktionsplänen zu', () => {
-    expect(open('Schreib mir einen Redaktionskalenderbeitrag')).toBe(false);
+  it('lässt Druck-Visitenkarten zu', () => {
+    expect(deferred('Druck mir Visitenkarten')).toContain('site_bearbeiten');
+  });
+
+  it('öffnet ohne Sites-Freischaltung nichts', () => {
+    const scope = createToolScope({
+      toolNames: MOUNTED,
+      userText: 'Setz einen neuen Link in meinen Linktree',
+      enforce: true,
+    });
+    expect(Object.keys(scope.loaderTools())).not.toContain(SITES.loaderTool);
   });
 });

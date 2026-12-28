@@ -19,7 +19,12 @@ vi.mock('../hooks/useChatbots', () => ({
 vi.mock('../hooks/useToast', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }));
 // The form has its own test (ChatbotSettings.vitest.tsx).
 vi.mock('../components/editor/settings/ChatbotSettings', () => ({
-  ChatbotForm: () => null,
+  CHATBOT_VIEW_TITLE: { main: 'Chatbot', aussehen: 'Aussehen' },
+  ChatbotForm: ({ onView }: { onView: (view: string) => void }) => (
+    <button type="button" onClick={() => onView('aussehen')}>
+      Aussehen öffnen
+    </button>
+  ),
   chatbotFormKey: () => 'k',
 }));
 vi.mock('../SitesContext', () => ({
@@ -47,7 +52,8 @@ const renderPage = (onExit?: () => void) =>
   );
 
 const deleteIt = async () => {
-  await userEvent.click(screen.getByRole('button', { name: 'Löschen' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Mehr Aktionen' }));
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Chatbot löschen' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Löschen' }));
 };
 
@@ -78,6 +84,17 @@ describe('ChatbotPage', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Zurück zu deinen Websites' }));
     expect(screen.getByTestId('pfad')).toHaveTextContent('/workplace?typ=site&q=anna');
+  });
+
+  it('leads back from a subview to the Chatbot, not out of the page', async () => {
+    // As in current Chrome: a promise, which must not end up as an effect's cleanup.
+    vi.stubGlobal('scrollTo', () => Promise.resolve());
+    renderPage();
+    await userEvent.click(screen.getByRole('button', { name: 'Aussehen öffnen' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Aussehen');
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück zum Chatbot' }));
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Frag Anna');
+    expect(screen.getByTestId('pfad')).toHaveTextContent(`/sites/chatbots/${SLUG}`);
   });
 
   it('returns to the overview after deleting', async () => {

@@ -220,6 +220,75 @@ describe('the question during a call', () => {
   });
 });
 
+describe('the reminder after a call', () => {
+  const reminder = () => screen.queryByRole('region', { name: 'Gespräch vorbei' });
+  const call = (isActive: boolean) => act(async () => native.emit['meeting-call'](isActive));
+
+  it('comes when the call ends and stops nothing by itself', async () => {
+    status = RUNNING;
+    const { container } = await mount();
+    await call(true);
+    expect(reminder()).not.toBeInTheDocument();
+    await call(false);
+    expect(reminder()).toBeInTheDocument();
+    expect(calls('meeting_stop')).toHaveLength(0);
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('ends the recording on request', async () => {
+    status = RUNNING;
+    await mount();
+    await call(false);
+    invoke.mockImplementationOnce(() => {
+      status = IDLE;
+      return Promise.resolve('m1');
+    });
+    await act(async () => screen.getByRole('button', { name: 'Aufnahme beenden' }).click());
+    expect(calls('meeting_stop')).toHaveLength(1);
+    expect(reminder()).not.toBeInTheDocument();
+  });
+
+  it('goes back to the running recording', async () => {
+    status = RUNNING;
+    await mount();
+    await call(false);
+    await act(async () => screen.getByRole('button', { name: 'Weiter aufnehmen' }).click());
+    expect(reminder()).not.toBeInTheDocument();
+    expect(calls('meeting_stop')).toHaveLength(0);
+    expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toBeInTheDocument();
+  });
+
+  it('also comes on the page of the recording', async () => {
+    status = RUNNING;
+    await mount('/meetings/aufnahme');
+    await call(false);
+    expect(reminder()).toBeInTheDocument();
+  });
+
+  it('goes when the next call begins', async () => {
+    status = RUNNING;
+    await mount();
+    await call(false);
+    await call(true);
+    expect(reminder()).not.toBeInTheDocument();
+  });
+
+  it('does not come without a recording, and not in the next one', async () => {
+    await mount();
+    await call(false);
+    expect(reminder()).not.toBeInTheDocument();
+    status = RUNNING;
+    await act(async () => native.emit['meeting-changed']());
+    expect(reminder()).not.toBeInTheDocument();
+    await call(false);
+    status = IDLE;
+    await act(async () => native.emit['meeting-changed']());
+    status = { ...RUNNING, id: 'm2' };
+    await act(async () => native.emit['meeting-changed']());
+    expect(reminder()).not.toBeInTheDocument();
+  });
+});
+
 describe('MeetingIndicator', () => {
   it('lets a signed-out person stop, by button and by shortcut', async () => {
     status = RUNNING;
@@ -256,6 +325,17 @@ describe('MeetingIndicator', () => {
     status = { ...RUNNING, interrupted: true };
     await mount();
     expect(screen.getByRole('link', { name: /Aufnahme unterbrochen/ })).toBeInTheDocument();
+  });
+
+  it('shows a silent microphone', async () => {
+    status = RUNNING;
+    await mount();
+    status = { ...RUNNING, seconds: 85, systemLevel: 0.3 };
+    await act(async () => native.emit['meeting-changed']());
+    expect(screen.getByRole('link', { name: /Mikrofon ohne Ton/ })).toBeInTheDocument();
+    status = { ...RUNNING, seconds: 86, micLevel: 0.01 };
+    await act(async () => native.emit['meeting-changed']());
+    expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toBeInTheDocument();
   });
 
   it('shows a recording that already runs and leads to it', async () => {

@@ -153,7 +153,7 @@ describe('SiteTile menu', () => {
       'Live ansehen',
       'Link kopieren',
       'Teilen',
-      'Veröffentlichung zurückziehen',
+      'Offline nehmen',
       'Website löschen',
     ]);
   });
@@ -187,9 +187,9 @@ describe('SiteTile menu', () => {
   it('unpublishes after the confirmation', async () => {
     renderTile(site({ is_published: true }));
     const { user, menu } = await openMenu();
-    await user.click(within(menu).getByRole('menuitem', { name: 'Veröffentlichung zurückziehen' }));
+    await user.click(within(menu).getByRole('menuitem', { name: 'Offline nehmen' }));
     const dialog = await screen.findByRole('alertdialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Zurückziehen' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Offline nehmen' }));
     await waitFor(() =>
       expect(hoisted.togglePublish).toHaveBeenCalledWith({ id: 's1', publish: false })
     );

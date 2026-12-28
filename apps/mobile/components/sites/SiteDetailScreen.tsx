@@ -1,15 +1,20 @@
 import { siteStatus } from '@gruenerator/contracts';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useSitePosts } from '../../hooks/useSiteBlog';
-import { useDeleteSite, usePublishSite, useSiteFromList } from '../../hooks/useSites';
+import {
+  useDeleteSite,
+  usePublishSite,
+  useSiteDraftStatus,
+  useSiteFromList,
+} from '../../hooks/useSites';
 import { useTheme } from '../../hooks/useTheme';
-import { openUrl } from '../../services/share';
+import { copyToClipboard, openUrl } from '../../services/share';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../theme';
 import { goBackOr } from '../../utils/navigation';
@@ -27,6 +32,7 @@ import {
   StateScreen,
   IS_IOS,
   MORE_ICON,
+  SheetRow,
   TopBar,
   type MenuItem,
 } from './chrome/SitesChrome';
@@ -48,12 +54,13 @@ const notifyError = (message: string) => useNoticeStore.getState().show('error',
 /** The preview frame keeps the proportions of the design's phone (280 × 600). */
 const FRAME_RATIO = 280 / 600;
 
-type Sheet = 'access' | 'domain' | null;
+type Sheet = 'access' | 'address' | 'domain' | 'add' | null;
 type Confirm = 'offline' | 'delete' | null;
 
 /**
  * One site outside the editor: the site itself in a phone frame, below it a sheet with its name,
- * address, „Bearbeiten“, „Teilen“ and the blog. Everything an admin manages besides content
+ * status, „Bearbeiten“, „Veröffentlichen“ (or „Teilen“ when nothing is open) and one row for each
+ * thing the site uses; „Hinzufügen“ holds the rest. Everything an admin manages besides content
  * (access, address, domain, offline, delete) sits in „⋯“. Texts, images and design stay in the
  * web editor (web viewer).
  */
@@ -64,6 +71,9 @@ export function SiteDetailScreen() {
   const publish = usePublishSite(id);
   const remove = useDeleteSite(id);
   const posts = useSitePosts(id);
+  const { status: draft, refetch: refetchDraft } = useSiteDraftStatus(id);
+  // The draft changes in the web editor, so every return from there asks again.
+  useFocusEffect(useCallback(() => void refetchDraft(), [refetchDraft]));
   const [menuOpen, setMenuOpen] = useState(false);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
@@ -97,11 +107,20 @@ export function SiteDetailScreen() {
     );
   }
 
-  const openEditor = () =>
+  const openEditor = (query = '') =>
     router.push({
       pathname: '/(fullscreen)/web-viewer',
-      params: { path: `/sites/${encodeURIComponent(site.subdomain)}`, title: site.site_title },
+      params: {
+        path: `/sites/${encodeURIComponent(site.subdomain)}${query}`,
+        title: site.site_title,
+      },
     });
+  const openBlog = () =>
+    router.push({ pathname: '/(focused)/sites/blog/[id]', params: { id: site.id } });
+  const openSettings = () => {
+    setSheet(null);
+    openEditor('?bereich=einstellungen');
+  };
 
   const sections = siteDetailSections(site);
   const manage = sections.includes('publish');
@@ -111,7 +130,25 @@ export function SiteDetailScreen() {
   const previewUri = site.preview_url ?? live;
   const address = addressLabel(publicOrigin, site.subdomain);
   const addressLocked = site.last_published !== null;
-  const canPublish = manage && !site.is_published && status !== 'hidden';
+  const hasChanges = draft?.has_changes === true;
+  const canPublish = manage && status !== 'hidden' && (!site.is_published || hasChanges);
+  const share = () => (live ? shareLink(live, site.site_title) : undefined);
+
+  const copyLink = async (link: string) => {
+    const copied = await copyToClipboard(link);
+    setSheet(null);
+    if (copied) confirmDone('Link kopiert');
+    else notifyError('Der Link konnte nicht kopiert werden.');
+  };
+  const domainSection = (
+    <SiteDomainSection
+      siteId={site.id}
+      onOpenEditor={() => {
+        setSheet(null);
+        openEditor();
+      }}
+    />
+  );
 
   const onOutcome = (outcome: PublishOutcome, done: string, description?: string) => {
     if (outcome.kind === 'ok') confirmDone(done, description);
@@ -121,7 +158,10 @@ export function SiteDetailScreen() {
   };
 
   const publishNow = () =>
-    publish.mutate(true, { onSuccess: (o) => onOutcome(o, 'Website ist live', address) });
+    publish.mutate(true, {
+      onSuccess: (o) =>
+        onOutcome(o, site.is_published ? 'Änderungen sind live' : 'Website ist live', address),
+    });
 
   const takeOffline = () => {
     setConfirm(null);
@@ -140,6 +180,15 @@ export function SiteDetailScreen() {
   };
 
   const manageItems: MenuItem[] = [];
+  // With open changes „Veröffentlichen“ takes the place of the „Teilen“ button.
+  if (live && canPublish) {
+    manageItems.push({
+      key: 'share',
+      label: 'Teilen',
+      icon: SHARE_ICON,
+      onPress: share,
+    });
+  }
   if (sections.includes('share')) {
     manageItems.push({
       key: 'access',
@@ -171,13 +220,6 @@ export function SiteDetailScreen() {
       icon: 'cloud-offline-outline',
       onPress: () => setConfirm('offline'),
     });
-  } else if (canPublish) {
-    manageItems.push({
-      key: 'publish',
-      label: addressLocked ? 'Wieder veröffentlichen' : 'Veröffentlichen',
-      icon: 'cloud-upload-outline',
-      onPress: publishNow,
-    });
   }
   const dangerItems: MenuItem[] = sections.includes('delete')
     ? [
@@ -192,7 +234,8 @@ export function SiteDetailScreen() {
     : [];
   const hasMenu = manageItems.length + dangerItems.length > 0;
 
-  const articleCount = posts.data?.posts.length ?? null;
+  const articleCount = posts.data?.posts.length ?? 0;
+  const pageCount = draft?.page_count ?? 0;
   const frame =
     area === null
       ? null
@@ -257,17 +300,16 @@ export function SiteDetailScreen() {
           {site.site_title}
         </Text>
         <Text style={[styles.address, { color: theme.textSecondary }]} numberOfLines={1}>
-          {status === 'published' ? null : <Text style={styles.bold}>{statusLabel(site)} · </Text>}
-          {address}
+          {statusLabel(site, hasChanges)}
         </Text>
         <View style={styles.buttons}>
           <ActionButton
             icon="create-outline"
             label="Bearbeiten"
-            onPress={openEditor}
+            onPress={() => openEditor()}
             style={styles.flex}
           />
-          {!live && canPublish ? (
+          {canPublish ? (
             <ActionButton
               icon="cloud-upload-outline"
               label="Veröffentlichen"
@@ -278,37 +320,46 @@ export function SiteDetailScreen() {
             />
           ) : (
             <ActionButton
-              icon={Platform.OS === 'ios' ? 'share-outline' : 'share-social-outline'}
+              icon={SHARE_ICON}
               label="Teilen"
               variant="outline"
               disabled={!live}
-              onPress={() => (live ? shareLink(live, site.site_title) : undefined)}
+              onPress={share}
               style={styles.flex}
             />
           )}
         </View>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() =>
-            router.push({ pathname: '/(focused)/sites/blog/[id]', params: { id: site.id } })
-          }
-          style={({ pressed }) => [
-            styles.blogRow,
-            { borderTopColor: theme.border },
-            pressed && styles.pressed,
-          ]}
-        >
-          <Ionicons name="newspaper-outline" size={22} color={theme.textGreen} />
-          <Text style={[styles.blogLabel, { color: theme.text }]}>Blog</Text>
-          <Text style={[styles.blogCount, { color: theme.textSecondary }]}>
-            {articleCount === null
-              ? ''
-              : articleCount === 1
-                ? '1 Artikel'
-                : `${articleCount} Artikel`}
-          </Text>
-          <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-        </Pressable>
+        <View style={styles.rows}>
+          {pageCount > 1 ? (
+            <DetailRow
+              icon="documents-outline"
+              label="Seiten"
+              value={String(pageCount)}
+              onPress={() => openEditor()}
+            />
+          ) : null}
+          {articleCount > 0 ? (
+            <DetailRow
+              icon="newspaper-outline"
+              label="Blog"
+              value={articleCount === 1 ? '1 Artikel' : `${articleCount} Artikel`}
+              onPress={openBlog}
+            />
+          ) : null}
+          <DetailRow
+            icon="globe-outline"
+            label="Adresse"
+            value={address}
+            {...(live || (manage && addressLocked)
+              ? { onPress: () => setSheet('address') }
+              : manage
+                ? { onPress: () => setAddressOpen(true) }
+                : {})}
+          />
+          {manage ? (
+            <DetailRow icon="add" label="Hinzufügen" onPress={() => setSheet('add')} />
+          ) : null}
+        </View>
       </View>
 
       <ActionMenu
@@ -341,14 +392,67 @@ export function SiteDetailScreen() {
         <SiteShareSection site={site} />
       </BottomSheet>
 
-      <BottomSheet visible={sheet === 'domain'} onClose={() => setSheet(null)} padded floating>
-        <SiteDomainSection
-          siteId={site.id}
-          onOpenEditor={() => {
-            setSheet(null);
-            openEditor();
-          }}
+      <BottomSheet visible={sheet === 'add'} onClose={() => setSheet(null)} padded floating>
+        <Text style={[styles.sheetTitle, { color: theme.text }]} accessibilityRole="header">
+          Hinzufügen
+        </Text>
+        {articleCount === 0 ? (
+          <SheetRow
+            icon="newspaper-outline"
+            title="Blog"
+            subtitle="Eigene Artikel auf deiner Website"
+            onPress={() => {
+              setSheet(null);
+              openBlog();
+            }}
+          />
+        ) : null}
+        {pageCount > 1 ? null : (
+          <SheetRow
+            icon="documents-outline"
+            title="Unterseiten"
+            subtitle="Weitere Seiten neben der Startseite"
+            onPress={openSettings}
+          />
+        )}
+        <SheetRow
+          icon="language-outline"
+          title="Sprachen"
+          subtitle="Übersetzungen und Leichte Sprache"
+          onPress={openSettings}
         />
+        <SheetRow
+          icon="chatbubbles-outline"
+          title="Chatbot"
+          subtitle="Beantwortet Fragen zu deiner Website"
+          onPress={openSettings}
+          last
+        />
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === 'address'} onClose={() => setSheet(null)} padded floating>
+        <Text style={[styles.sheetTitle, { color: theme.text }]} accessibilityRole="header">
+          Adresse
+        </Text>
+        <Text selectable style={[styles.address, { color: theme.textSecondary }]}>
+          {address}
+        </Text>
+        {live ? (
+          <>
+            <SheetRow
+              icon="copy-outline"
+              title="Link kopieren"
+              onPress={() => void copyLink(live)}
+              trailing={null}
+            />
+            <SheetRow icon={SHARE_ICON} title="Teilen" onPress={share} trailing={null} last />
+          </>
+        ) : null}
+        {manage ? <View style={styles.sheetSection}>{domainSection}</View> : null}
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === 'domain'} onClose={() => setSheet(null)} padded floating>
+        {domainSection}
       </BottomSheet>
 
       <SiteAddressSheet
@@ -369,6 +473,45 @@ export function SiteDetailScreen() {
         />
       </BottomSheet>
     </View>
+  );
+}
+
+const SHARE_ICON: IoniconsIconName =
+  Platform.OS === 'ios' ? 'share-outline' : 'share-social-outline';
+
+/** One thing the site uses: icon, name, its value. Without `onPress` it only informs. */
+function DetailRow({
+  icon,
+  label,
+  value,
+  onPress,
+}: {
+  icon: IoniconsIconName;
+  label: string;
+  value?: string;
+  onPress?: () => void;
+}) {
+  const theme = useTheme();
+  return (
+    <Pressable
+      accessibilityRole={onPress ? 'button' : 'text'}
+      disabled={!onPress}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.row,
+        { borderTopColor: theme.border },
+        pressed && styles.pressed,
+      ]}
+    >
+      <Ionicons name={icon} size={22} color={theme.textGreen} />
+      <Text style={[styles.rowLabel, { color: theme.text }]}>{label}</Text>
+      {value ? (
+        <Text style={[styles.rowValue, { color: theme.textSecondary }]} numberOfLines={1}>
+          {value}
+        </Text>
+      ) : null}
+      {onPress ? <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} /> : null}
+    </Pressable>
   );
 }
 
@@ -407,7 +550,6 @@ function SitePageFrame({ uri, frameWidth }: { uri: string; frameWidth: number })
 const styles = StyleSheet.create({
   root: { flex: 1 },
   flex: { flex: 1 },
-  bold: { fontWeight: '700' },
   pressed: { opacity: 0.6 },
   stage: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   phone: {
@@ -424,17 +566,18 @@ const styles = StyleSheet.create({
   sheetIos: { marginHorizontal: 8, marginBottom: 8, borderRadius: 38 },
   sheetAndroid: { borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   title: { fontFamily: HEADING_FONT_BOLD, fontSize: 28, lineHeight: 34 },
+  sheetSection: { marginTop: 16 },
   address: { fontFamily: BODY_FONT, fontSize: 17, lineHeight: 24 },
   buttons: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  blogRow: {
-    minHeight: 56,
-    marginTop: 12,
+  rows: { marginTop: 12 },
+  row: {
+    minHeight: 52,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     borderTopWidth: StyleSheet.hairlineWidth,
   },
-  blogLabel: { flex: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
-  blogCount: { fontFamily: BODY_FONT, fontSize: 17 },
+  rowLabel: { flexGrow: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
+  rowValue: { flexShrink: 1, textAlign: 'right', fontFamily: BODY_FONT, fontSize: 17 },
   sheetTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 22, lineHeight: 28, marginBottom: 4 },
 });

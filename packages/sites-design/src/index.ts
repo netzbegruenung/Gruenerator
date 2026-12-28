@@ -14,6 +14,12 @@ export {
   siteFontPreloads,
   type SiteFontFile,
 } from './model/fonts.js';
+export {
+  formatUsesRaleway,
+  nameLines,
+  type SiteFormatArticles,
+  type SiteFormatData,
+} from './model/format.js';
 export { sitePaths, type SiteBlogLinks, type SiteLinks } from './model/paths.js';
 export { resolveLink, sitePageOf, type ResolvedLink } from './model/pages.js';
 export { reportHref, safeHref } from './model/links.js';
@@ -23,7 +29,12 @@ export {
   visibleBlocks,
   type SiteRenderMode,
 } from './model/visibility.js';
-export { backgroundSwatch, variantPreview } from './model/swatches.js';
+export {
+  backgroundSwatch,
+  formatVariantLabels,
+  formatVariantSwatch,
+  variantPreview,
+} from './model/swatches.js';
 export { siteTileCover } from './model/tile.js';
 export { blockOnPhoto } from './model/grounds.js';
 export { HEADED_BLOCK_TYPES } from './model/headingBar.js';

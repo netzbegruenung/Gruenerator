@@ -54,6 +54,16 @@ function publishedRow(): UserSiteRow {
   return { ...draft, published_snapshot: built.snapshot };
 }
 
+describe('the form of a site', () => {
+  it('reaches the overview tile, and a website has none', () => {
+    const sections = row().sections as object;
+    const format = { kind: 'links', design: 'klar' };
+    const form = toSite(row({ sections: { ...sections, format } as UserSiteRow['sections'] }));
+    expect(toSiteListPreview(form)?.format).toEqual(format);
+    expect(toSiteListPreview(toSite(row()))).not.toHaveProperty('format');
+  });
+});
+
 describe('toSite', () => {
   it('maps timestamps as drizzle raw execute returns them (strings)', () => {
     const raw: UserSiteRawRow = {

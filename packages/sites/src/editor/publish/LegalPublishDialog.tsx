@@ -4,12 +4,14 @@ import {
   LEGAL_NAME_MAX,
   LEGAL_POSTAL_CODE_MAX,
   LEGAL_STREET_MAX,
+  siteFormLabel,
   siteLegalSchema,
   type SiteLegalDraft,
 } from '@gruenerator/contracts';
 import { Button, FieldError, Input, Label } from '@gruenerator/ui';
 import { useId, useState } from 'react';
 
+import { useDraftFormat } from '../../draft/useDraftFormat';
 import { type SitesUser } from '../../SitesContext';
 
 type RequiredKey = 'name' | 'street' | 'postal_code' | 'city' | 'email';
@@ -77,6 +79,7 @@ export function LegalPublishDialog({
 }) {
   const [legal, setLegal] = useState<SiteLegalDraft>(initial);
   const [messages, setMessages] = useState<Partial<Record<RequiredKey, string>>>({});
+  const label = siteFormLabel(useDraftFormat());
   const titleId = useId();
 
   const submit = () => {
@@ -107,7 +110,7 @@ export function LegalPublishDialog({
         Nur noch das Impressum
       </h2>
       <p className="mb-4 text-sm text-grey-600 dark:text-grey-400">
-        Jede Website braucht ein Impressum mit Name, Anschrift und E-Mail.
+        Jede {label} braucht ein Impressum mit Name, Anschrift und E-Mail.
         {fromProfile && ' Name und E-Mail haben wir aus deinem Grünerator-Profil übernommen.'}
       </p>
 
@@ -138,7 +141,7 @@ export function LegalPublishDialog({
 
       {addressNote && (
         <p className="mt-4 text-sm text-grey-600 dark:text-grey-400">
-          Die Website steht dann unter{' '}
+          Die {label} steht dann unter{' '}
           <span className="font-semibold text-foreground">{addressNote}</span>. Diese Adresse lässt
           sich danach nicht mehr ändern.
         </p>

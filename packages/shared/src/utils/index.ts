@@ -228,6 +228,7 @@ export {
 
 // Consent, date and length of a meeting as text, and where it opens (web, mobile, API)
 export {
+  CALENDAR_REMINDER_TEXT,
   appointmentPath,
   appointmentProjectRef,
   evaluationPath,

@@ -18,6 +18,8 @@ import { knownArtifactRefs } from '../../../../agents/langgraph/ChatGraph/nodes/
 import { forbidsNewResearch } from '../../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { promptCacheKeyForThread } from '../../../../services/ai/promptCacheKey.js';
 import { withInstructionHierarchy } from '../../../../services/ai/untrustedContent.js';
+import { berlinDay } from '../../../../services/briefing/time.js';
+import { dayTable } from '../../../../services/calendar/dayTable.js';
 import { buildGlossaryVocabularyNote } from '../../../../services/chat/productGlossary.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { type McpCatalog, withoutHiddenMcpTools } from '../../agents/mcpCatalog.js';
@@ -92,11 +94,13 @@ import { type ToolScope } from './toolScope.js';
 import { buildToolUsageBlock, NOTEBOOK_BARE_TOPIC_NOTE } from './toolUsageBlock.js';
 import { logTurnSummary } from './turnSummary.js';
 import {
+  DENIED_PREFIX,
   type PendingAskRequest,
   type PendingClientToolRequest,
   type PendingToolCall,
   type PersistedStep,
 } from './types.js';
+import { unexecutedWrites } from './unexecutedWrites.js';
 import { composeToolHooks } from './wrapTools.js';
 
 import type {
@@ -263,6 +267,8 @@ export async function streamAgenticResponse(
   // las das Modell live (19.11.2026) zuletzt wieder den Auftrag „Mach ein
   // Doodle …" und plante nach „Ablehnen" das Anlegen von vorn.
   let resumeReplayMessages: ModelMessage[] = [];
+  // Außerhalb des try: das Turn-Ende fragt, ob ein Konnektor-Aufruf nur las.
+  let isReadOnlyTool = (_toolName: string): boolean => false;
   let synthName = '';
   // Außerhalb des try, damit die Attribution nach dem Loop noch erreichbar ist
   // — auch wenn der Loop selbst abgebrochen wurde (das Rezept war dann
@@ -345,6 +351,7 @@ export async function streamAgenticResponse(
       ...(params.resumeApproval && { resumedSteps: params.resumeApproval.priorSteps }),
     });
     const { tools, recipeCatalog, recipeRegistry, toolLabels } = assembled;
+    isReadOnlyTool = (name) => toolLabels.get(name)?.origin?.readOnlyHint === true;
     loadedRecipeRegistry = recipeRegistry;
     mcpCatalog = assembled.mcpCatalog;
     const { staleConnectorName } = assembled;
@@ -425,7 +432,22 @@ export async function streamAgenticResponse(
       serverNameFor: (name) => toolLabels.get(name)?.serverName,
       ...(grantedOnce ? { grantedOnce } : {}),
       ...(resumeApproval?.denied.length
-        ? { deniedOnce: new Set(resumeApproval.denied.map((d) => d.call.scopeKey)) }
+        ? {
+            // Mit Begründung ist ein neuer Aufruf die Korrektur, nicht geraten;
+            // er zeigt wieder eine Karte.
+            deniedOnce: new Set(
+              resumeApproval.denied.filter((d) => !d.reason?.trim()).map((d) => d.call.scopeKey)
+            ),
+          }
+        : {}),
+      // Aufruf-genaue Entscheidungen (#7057): bei zwei Karten desselben
+      // Werkzeugs darf die Freigabe der einen nicht die Ablehnung der anderen
+      // mit ausführen — und umgekehrt.
+      ...(resumeApproval?.approved.length
+        ? { approvedCallIds: new Set(resumeApproval.approved.map((c) => c.toolCallId)) }
+        : {}),
+      ...(resumeApproval?.denied.length
+        ? { deniedCallIds: new Set(resumeApproval.denied.map((d) => d.call.toolCallId)) }
         : {}),
     });
     askGate = createAskHumanGate();
@@ -486,11 +508,14 @@ export async function streamAgenticResponse(
         // Der Zusatz ist nötig: mit bloßem „Vom Nutzer abgelehnt." schrieb das
         // Modell live (19.11.2026, nuudel) „Ich lege jetzt … an" weiter, samt
         // neu erfundener Termine. Das Präfix bleibt, `respondNode` zitiert es.
-        const afterDenial =
-          ' Der Aufruf wurde NICHT ausgeführt, es ist nichts passiert. Behaupte nichts anderes und frag kurz, was anders sein soll.';
+        // Eine Begründung ist oft der geänderte Auftrag („lieber um 20 Uhr").
+        const nothingRan = ' Der Aufruf wurde NICHT ausgeführt, es ist nichts passiert. ';
+        const afterDenial = reason?.trim()
+          ? `${nothingRan}Behaupte nichts anderes. Nennt die Begründung andere Angaben, ruf das Werkzeug damit neu auf; sonst antworte darauf.`
+          : `${nothingRan}Behaupte nichts anderes und frag kurz, was anders sein soll.`;
         const error = reason?.trim()
-          ? `Vom Nutzer abgelehnt (Begründung: ${reason.trim()}).${afterDenial}`
-          : `Vom Nutzer abgelehnt.${afterDenial}`;
+          ? `${DENIED_PREFIX} (Begründung: ${reason.trim()}).${afterDenial}`
+          : `${DENIED_PREFIX}.${afterDenial}`;
         steps.push({
           toolCallId: call.toolCallId,
           toolName: call.toolName,
@@ -526,6 +551,12 @@ export async function streamAgenticResponse(
         sameTurn: true,
         resultBudgetFor: (name) => toolResultBudget(name, toolLabels),
       });
+      // Nur im Fehlertext des Schritts überlas das Modell die Begründung und
+      // meldete den abgelehnten Termin als eingetragen (27.12.2026).
+      const reasons = new Set(resumeApproval.denied.flatMap((d) => d.reason?.trim() || []));
+      if (reasons.size > 0) {
+        resumeReplayMessages.push({ role: 'user', content: [...reasons].join('\n') });
+      }
     }
 
     // WS-5: "was kann @sally" must be grounded in the server's REAL tools, not
@@ -669,6 +700,13 @@ export async function streamAgenticResponse(
       toolImages,
       toolSystem,
       ...(turnContext ? { turnContext, turnRecipeCatalog: recipeCatalogBlock } : {}),
+      // Wer Termine anlegen oder abstimmen kann; allen anderen kostete es nur Platz.
+      ...((finalState.calendarEntitled || finalState.schedulePollsEntitled) && {
+        calendarSheet: dayTable(
+          berlinDay(new Date()),
+          finalState.userLocale === 'de-AT' ? 'de-AT' : 'de-DE'
+        ),
+      }),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon
       // mitschickt, entscheidet der Umfang (toolScope.ts). Getter, weil ein
       // Lader die Menge mitten im Lauf erweitern kann. Zuletzt fallen die
@@ -899,6 +937,8 @@ export async function streamAgenticResponse(
     emitter.appendAndStream(pdfNote);
   }
 
+  const isFirstTurn = !params.messages.some((message) => message.role === 'assistant');
+  const earlierSteps = toolHistory?.toolSteps(200) ?? (isFirstTurn ? [] : null);
   const finalized = finalizeAnswerText({
     text: emitter.text,
     sourceCount: sourceRegistry.size,
@@ -906,6 +946,11 @@ export async function streamAgenticResponse(
     memoryRan: steps.some((step) => step.toolName === 'memory' && step.ok !== false),
     editedArtifacts: editedArtifactKinds(steps, finalState),
     guardedArtifacts: guardedArtifactKinds(finalState),
+    unexecuted: unexecutedWrites(
+      steps,
+      finalState.calendarEntitled ? earlierSteps : null,
+      isReadOnlyTool
+    ),
     createdArtifact:
       (finalState.sharepicVariants?.length ?? 0) > 0 ||
       finalState.generatedImage != null ||

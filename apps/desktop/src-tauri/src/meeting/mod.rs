@@ -316,21 +316,29 @@ fn watch_calls(app: &AppHandle, is_on: &AtomicBool) {
     while is_on.load(Ordering::Relaxed) {
         if let Some(active) = calls.update(&capture::using_audio(), Instant::now()) {
             let _ = app.emit("meeting-call", active);
-            if active && app.state::<Meeting>().status().phase == Phase::Idle {
-                ask_to_record(app);
+            // The window is often hidden during a call.
+            let (phase, has_shortcut) =
+                (app.state::<Meeting>().status().phase, app.global_shortcut().is_registered(SHORTCUT));
+            if let Some(message) = call_message(active, phase, has_shortcut) {
+                notify(app, &message);
             }
         }
         thread::sleep(Duration::from_secs(3));
     }
 }
 
-fn ask_to_record(app: &AppHandle) {
-    let how = match app.global_shortcut().is_registered(SHORTCUT) {
+/// Asks to record when a call began, and to stop when it ended. Neither happens by itself.
+fn call_message(active: bool, phase: Phase, has_shortcut: bool) -> Option<String> {
+    let question = match (active, phase) {
+        (true, Phase::Idle) => "Du bist in einem Gespräch. Aufnehmen?",
+        (false, Phase::Recording | Phase::Paused) => "Gespräch vorbei. Aufnahme beenden?",
+        _ => return None,
+    };
+    let how = match has_shortcut {
         true => "Drück ⌃⌥⌘M oder öffne den Grünerator.",
         false => "Öffne den Grünerator.",
     };
-    let body = format!("Du bist in einem Gespräch. Aufnehmen? {how}");
-    notify(app, &body);
+    Some(format!("{question} {how}"))
 }
 
 fn notify(app: &AppHandle, body: &str) {
@@ -666,6 +674,29 @@ mod tests {
     fn the_shortcut_stops_a_running_recording() {
         assert_eq!(on_shortcut(Phase::Recording), Action::Stop);
         assert_eq!(on_shortcut(Phase::Paused), Action::Stop);
+    }
+
+    #[test]
+    fn a_call_asks_to_record_only_when_nothing_runs() {
+        assert_eq!(
+            call_message(true, Phase::Idle, true).as_deref(),
+            Some("Du bist in einem Gespräch. Aufnehmen? Drück ⌃⌥⌘M oder öffne den Grünerator.")
+        );
+        assert_eq!(call_message(true, Phase::Recording, true), None);
+        assert_eq!(call_message(true, Phase::Paused, true), None);
+    }
+
+    #[test]
+    fn the_end_of_a_call_reminds_only_of_an_open_recording() {
+        assert_eq!(call_message(false, Phase::Idle, true), None);
+        assert_eq!(
+            call_message(false, Phase::Recording, false).as_deref(),
+            Some("Gespräch vorbei. Aufnahme beenden? Öffne den Grünerator.")
+        );
+        assert_eq!(
+            call_message(false, Phase::Paused, true).as_deref(),
+            Some("Gespräch vorbei. Aufnahme beenden? Drück ⌃⌥⌘M oder öffne den Grünerator.")
+        );
     }
 
     #[test]

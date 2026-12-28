@@ -113,6 +113,9 @@ const ITEM_LEAF_LABELS: Partial<Record<SiteCardType, Record<string, string>>> = 
   actions: { text: 'Button-Text' },
 };
 
+/** The link list of a link page, in the words of its editor. */
+const LINK_LEAF_LABELS: Record<string, string> = { text: 'Text', link: 'Adresse' };
+
 /** A readable name for a publish issue: „Aktionen 2, Kachel 2: Link“. */
 export function fieldLabel(path: string, draft: SiteDraft): string {
   const address = parseFieldPath(path);
@@ -130,6 +133,7 @@ export function fieldLabel(path: string, draft: SiteDraft): string {
     case 'site': {
       const net = path.split('.')[1];
       if (address.key === 'social_links' && net !== undefined) return `Netzwerk: ${net}`;
+      if (draft.format && address.key === 'tagline') return 'Funktion';
       return LEAF_LABELS[address.key] ?? path;
     }
     case 'block':
@@ -137,6 +141,11 @@ export function fieldLabel(path: string, draft: SiteDraft): string {
       const blocks = siteBlocksOf(draft.pages);
       const block = blocks.find((b) => b.id === address.blockId);
       if (!block) return path;
+      if (draft.format && address.kind === 'item' && block.type === 'actions') {
+        const index = block.items.findIndex((item) => item.id === address.itemId);
+        const leaf = address.leaf === null ? null : LINK_LEAF_LABELS[address.leaf];
+        return `Link ${index + 1}${leaf ? `: ${leaf}` : ''}`;
+      }
       const sameType = blocks.filter((b) => b.type === block.type);
       const label = SITE_BLOCK_UI[block.type].label;
       let head = sameType.length > 1 ? `${label} ${sameType.indexOf(block) + 1}` : label;

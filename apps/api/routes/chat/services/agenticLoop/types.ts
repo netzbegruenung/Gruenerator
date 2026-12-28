@@ -146,6 +146,9 @@ export function readMcpResult(result: Record<string, unknown> | undefined): McpR
   return { ok: true, content, error: null };
 }
 
+/** So beginnt das Ergebnis eines Aufrufs, dessen Freigabe die Person verweigert hat. */
+export const DENIED_PREFIX = 'Vom Nutzer abgelehnt';
+
 /** Bounds for a single loop turn. */
 export interface LoopBudget {
   /** Max LLM steps (each tool round trip is one step). */
@@ -305,6 +308,8 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   sites_lesen: 20_000,
   // Die ganze Generierung (Lane `website`) samt Stockbildern, dann das Anlegen.
   site_anlegen: 150_000,
+  // Ohne Modell: Prüfen, Bildpfad, Anlegen.
+  site_form_anlegen: 30_000,
   // Bildauflösung (Stockbild-Auswahl je `stock:`), Operationen, Gliederung danach.
   site_bearbeiten: 60_000,
   // Die ganze Generierung wie site_anlegen, dann eine Operationsliste.

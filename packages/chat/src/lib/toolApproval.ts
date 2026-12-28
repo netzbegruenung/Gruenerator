@@ -55,7 +55,9 @@ export function isApprovalDecided(approval: ToolApprovalState): boolean {
 export function approvalDecidedLabel(approval: ToolApprovalState): string {
   if (approval.resolution === 'expired') return 'Abgelaufen';
   if (approval.resolution === 'cancelled') return 'Abgebrochen';
-  if (approval.approved === false) return 'Abgelehnt';
+  if (approval.approved === false) {
+    return approval.reason ? `Abgelehnt: „${approval.reason}“` : 'Abgelehnt';
+  }
   return approval.optionId === 'allow-always' ? 'Immer erlaubt' : 'Erlaubt';
 }
 

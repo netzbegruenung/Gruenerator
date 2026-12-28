@@ -133,6 +133,8 @@ export interface ControllableCanvasWrapperProps {
   resizeControl?: { open: boolean; onOpenChange: (open: boolean) => void };
   /** See CanvasEditorProps.readOnly. */
   readOnly?: boolean;
+  /** See CanvasEditorProps.renderPageOverlay. */
+  renderPageOverlay?: CanvasEditorProps['renderPageOverlay'];
 }
 
 /**
@@ -188,6 +190,7 @@ function ControllableCanvasEditor({
   hostChrome,
   resizeControl,
   readOnly,
+  renderPageOverlay,
 }: ControllableCanvasWrapperProps) {
   const isCollab = !!collaborative;
   const [internalState, setInternalState] = useState<CanvasState>(initialState);
@@ -338,6 +341,7 @@ function ControllableCanvasEditor({
         hostChrome={hostChrome}
         {...(resizeControl ? { resizeControl } : {})}
         readOnly={readOnly}
+        renderPageOverlay={renderPageOverlay}
       />
     );
   };

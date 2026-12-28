@@ -1,11 +1,21 @@
-import { useIsCanvasMobile } from '@ggraphic/editor-chrome';
-import { type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
+import { siteFormLabel, type SiteLegalDraft, type SitePublishIssue } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from '@gruenerator/ui';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { useRef, useState, type ReactNode } from 'react';
+import { FiChevronDown } from 'react-icons/fi';
 
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../draft/useDraftFormat';
 import {
   enqueueLegalSave,
   forgetLegal,
@@ -21,36 +31,30 @@ import { useAuth } from '../../SitesContext';
 import { useEditorStore } from '../../stores/editorStore';
 import { SitesApiError } from '../../utils/errorHandler';
 import { TOUCH_TEXT } from '../EditorTopBar';
-import { SiteMenu, type SiteMenuEntry } from '../SiteMenu';
 
-import { DeleteSiteDialog, UnpublishSiteDialog } from './DeleteSiteDialog';
 import { LegalPublishDialog, legalPrefill } from './LegalPublishDialog';
 import { PublishIssues } from './PublishIssues';
-import { publishState, type PublishStatus } from './publishState';
+import { publishState } from './publishState';
 import { waitForSynced } from './waitForSynced';
 
 export const PUBLISH_SYNC_TIMEOUT_MS = 5000;
 
-// Heads the site menu: the bar itself carries no status badge.
-const STATUS_LABELS: Record<PublishStatus, string> = {
-  unpublished: 'Nicht veröffentlicht',
-  live: 'Live · aktuell',
-  changed: 'Live · Entwurf hat Änderungen',
-};
-
 const NOT_SAVED_MESSAGE =
   'Noch nicht alles gespeichert. Prüfe deine Verbindung und versuche es noch einmal.';
+
+/** Something to do with the whole site, for the arrow of the publish button. */
+export interface SiteAction {
+  key: string;
+  label: string;
+  /** Gets the button that opened the menu, for a dialog that should hand focus back to it. */
+  onSelect: (trigger: HTMLElement | null) => void;
+}
 
 interface PublishControlsProps {
   site: SiteData;
   provider: Pick<HocuspocusProvider, 'unsyncedChanges' | 'on' | 'off'>;
-  /** Shows the published state in the canvas; offered once there is one. */
-  onShowLive?: () => void;
-  /** Heads the menu: what the phone bar leaves out (preview, sharing). */
-  extraEntries?: SiteMenuEntry[];
-  /** Phone only, see `SiteMenu`. */
-  badge?: ReactNode;
-  note?: ReactNode;
+  /** What to do with the whole site besides publishing it (preview, sharing). */
+  entries: SiteAction[];
   /**
    * The app's bar draws the publish button (`primary`): `button` is then only the invisible
    * anchor its issue list and Impressum dialog open from.
@@ -59,25 +63,16 @@ interface PublishControlsProps {
 }
 
 /**
- * Publishing, split for the top bar: `menu` is the site name with everything about the site
- * (status, live page, unpublish, delete), `button` the one publish action. One state behind
- * both, so an unpublish cannot start while a publish is running.
+ * Publishing for the top bar: `button` publishes on its word and opens, on its arrow, what else
+ * is done with the site (preview, live page, sharing).
  */
 export function usePublishControls({
   site,
   provider,
-  onShowLive,
-  extraEntries = [],
-  badge,
-  note,
+  entries,
   native = false,
 }: PublishControlsProps): {
-  menu: ReactNode;
-  /** Unpublish and delete confirmations, opened from the menu entries. */
-  dialogs: ReactNode;
   button: ReactNode;
-  /** The menu's entries, for a native "…" menu. */
-  entries: SiteMenuEntry[];
   /** The publish button as a native bar shows it. */
   primary: { label: string; disabled: boolean; run: () => void };
 } {
@@ -85,21 +80,21 @@ export function usePublishControls({
   const toast = useToast();
   const { togglePublish, updateSite, publicOrigin } = useSite();
   const { user } = useAuth();
-  const { busy, guarded, unpublish, remove } = useSiteLifecycle(site.id);
+  const label = siteFormLabel(useDraftFormat());
+  const { busy, guarded } = useSiteLifecycle(site.id, label);
   const focusPath = useEditorStore((s) => s.focusPath);
+  const focusInSettings = useEditorStore((s) => s.focusInSettings);
   const draft = useDraft((d) => d);
   const { status, issues } = publishState({ draft, site, locale });
 
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const publishErrorId = useRef<string | number | null>(null);
   const pickedIssue = useRef(false);
   const [serverIssues, setServerIssues] = useState<SitePublishIssue[] | null>(null);
   const [issuesOpen, setIssuesOpen] = useState(false);
   // Only the Impressum is missing: its fields instead of the issue list.
   const [legalOnly, setLegalOnly] = useState(false);
-  const [unpublishOpen, setUnpublishOpen] = useState(false);
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   const shownIssues = serverIssues ?? issues;
   const prefill = legalPrefill(rememberedLegal(site.id) ?? site.legal ?? {}, user);
@@ -127,7 +122,7 @@ export function usePublishControls({
     await togglePublish({ id: site.id, publish: true });
     if (publishErrorId.current !== null) toast.remove(publishErrorId.current);
     publishErrorId.current = null;
-    toast.success('Website veröffentlicht');
+    toast.success(`${label} veröffentlicht`);
   };
 
   const publish = () =>
@@ -180,49 +175,15 @@ export function usePublishControls({
 
   const pickIssue = (path: string) => {
     pickedIssue.current = true;
-    const panel = parseFieldPath(path)?.kind === 'page' ? 'page' : blockIdForPath(path, draft);
-    focusPath(panel ?? 'legal', path);
+    const kind = parseFieldPath(path)?.kind;
+    const panel = kind === 'page' ? 'page' : blockIdForPath(path, draft);
+    // A form has its own fields, its blocks' and those of the site in the settings, not on the page.
+    if (draft.format && (panel !== null || kind === 'site' || path.startsWith('sections.format'))) {
+      focusInSettings(path);
+    } else focusPath(panel ?? 'legal', path);
     setIssuesOpen(false);
   };
 
-  const liveUrl = site.is_published && publicOrigin ? `${publicOrigin}/${site.subdomain}` : null;
-
-  const siteName = draft.site_title.trim() || 'Website';
-
-  const entries: SiteMenuEntry[] = [
-    ...extraEntries,
-    ...(liveUrl
-      ? [
-          {
-            key: 'live-open',
-            label: 'Live-Seite öffnen',
-            onSelect: () => window.open(liveUrl, '_blank', 'noopener'),
-          },
-        ]
-      : []),
-    ...(onShowLive && site.published_snapshot
-      ? [{ key: 'live-show', label: 'Live-Stand ansehen', onSelect: onShowLive }]
-      : []),
-    ...(site.is_published
-      ? [
-          {
-            key: 'unpublish',
-            label: 'Veröffentlichung zurückziehen',
-            onSelect: () => setUnpublishOpen(true),
-            separated: true,
-          },
-        ]
-      : []),
-    {
-      key: 'delete',
-      label: 'Website löschen',
-      onSelect: () => setDeleteOpen(true),
-      destructive: true,
-      separated: !site.is_published,
-    },
-  ];
-
-  const isPhone = useIsCanvasMobile();
   const publishLabel =
     status === 'live'
       ? 'Veröffentlicht'
@@ -230,28 +191,62 @@ export function usePublishControls({
         ? 'Änderungen veröffentlichen'
         : 'Veröffentlichen';
 
+  const upToDate = status === 'live';
+
   const button = (
     <Popover open={issuesOpen} onOpenChange={setIssuesOpen}>
       <PopoverAnchor asChild>
         {native ? (
           <span aria-hidden="true" className="block h-0 w-0" />
         ) : (
-          <Button
-            ref={triggerRef}
-            size="sm"
-            variant={status === 'live' ? 'ghost' : 'default'}
-            onClick={() => void publish()}
-            disabled={status === 'live' || busy}
-            title={publishLabel}
-            className={cn(
-              TOUCH_TEXT,
-              status === 'live' && 'font-normal text-grey-600 dark:text-grey-400'
-            )}
-          >
-            {/* On a phone the long word took the room of the site name; the short one is also
-                the button's name there, so what is seen is what a voice command says. */}
-            {isPhone ? (status === 'live' ? 'Ist live' : 'Live') : publishLabel}
-          </Button>
+          <div className="flex items-center gap-px">
+            <Button
+              ref={triggerRef}
+              size="sm"
+              variant={upToDate ? 'ghost' : 'default'}
+              onClick={() => void publish()}
+              disabled={upToDate || busy}
+              title={publishLabel}
+              className={cn(
+                TOUCH_TEXT,
+                'max-canvas-mobile:px-2.5',
+                upToDate
+                  ? 'font-normal text-grey-600 disabled:opacity-100 dark:text-grey-400'
+                  : 'rounded-r-none'
+              )}
+            >
+              {upToDate ? 'Veröffentlicht' : 'Veröffentlichen'}
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={moreRef}
+                  size="sm"
+                  variant={upToDate ? 'ghost' : 'default'}
+                  aria-label="Weitere Aktionen"
+                  title="Weitere Aktionen"
+                  className={cn(
+                    TOUCH_TEXT,
+                    'w-9 px-0 has-[>svg]:px-0 max-canvas-mobile:w-11',
+                    !upToDate && 'rounded-l-none'
+                  )}
+                >
+                  <FiChevronDown aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-52">
+                {entries.map((entry) => (
+                  <DropdownMenuItem
+                    key={entry.key}
+                    onSelect={() => entry.onSelect(moreRef.current)}
+                    className="max-canvas-mobile:min-h-12"
+                  >
+                    {entry.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         )}
       </PopoverAnchor>
       <PopoverContent
@@ -286,44 +281,8 @@ export function usePublishControls({
     </Popover>
   );
 
-  const menu = (
-    <SiteMenu
-      title={siteName}
-      status={{
-        heading: STATUS_LABELS[status],
-        detail: publicOrigin
-          ? `${publicOrigin.replace(/^https?:\/\//, '')}/${site.subdomain}`
-          : null,
-      }}
-      entries={entries}
-      badge={badge}
-      note={note}
-      triggerRef={menuRef}
-    />
-  );
-
-  const dialogs = (
-    <>
-      <UnpublishSiteDialog
-        open={unpublishOpen}
-        onOpenChange={setUnpublishOpen}
-        onConfirm={() => void unpublish()}
-        returnFocusRef={menuRef}
-      />
-      <DeleteSiteDialog
-        open={deleteOpen}
-        onOpenChange={setDeleteOpen}
-        onConfirm={() => void remove()}
-        returnFocusRef={menuRef}
-      />
-    </>
-  );
-
   return {
-    menu,
-    dialogs,
     button,
-    entries,
     primary: {
       label: publishLabel,
       disabled: status === 'live' || busy,

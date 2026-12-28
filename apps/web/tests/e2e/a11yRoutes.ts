@@ -194,6 +194,12 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   { muster: '/parteitage', url: '/parteitage', admin: true },
+  {
+    muster: '/sites/erstellen/formate',
+    url: '/sites/erstellen/formate',
+    inhalt: 'Dreht sich zum QR-Code, braucht kein Foto',
+    admin: true,
+  },
   { muster: '/meetings', url: '/meetings', inhalt: 'Prüf-Meeting', admin: true },
   { muster: '/meetings/kalender', url: '/meetings/kalender', inhalt: 'Prüf-Termin', admin: true },
   {

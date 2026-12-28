@@ -6,15 +6,16 @@ import {
   type SiteDraft,
 } from '@gruenerator/contracts';
 import { getItemFragment } from '@gruenerator/contracts/site-ydoc';
-import { cn } from '@gruenerator/shared/utils';
 import { Input } from '@gruenerator/ui';
 import { useMemo } from 'react';
 
 import { useDraft, useDraftActions, useSiteYdoc } from '../../../draft/SiteDraftContext';
+import { useDraftFormat } from '../../../draft/useDraftFormat';
 import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useEditorStore } from '../../../stores/editorStore';
 import { AddItemButton } from '../common/AddItemButton';
 import { Field, SectionHeading } from '../common/Field';
+import { FoldingCard, useOpenCard } from '../common/FoldingCard';
 import { ImageUpload } from '../common/ImageUpload';
 import { ItemControls } from '../common/ItemControls';
 import { RichTextEditor } from '../common/RichTextEditorLazy';
@@ -24,6 +25,8 @@ interface ThemeCardEditorProps {
   id: string;
   index: number;
   count: number;
+  open: boolean;
+  onToggle: () => void;
 }
 
 function themeCard(d: SiteDraft, blockId: string, id: string) {
@@ -31,10 +34,12 @@ function themeCard(d: SiteDraft, blockId: string, id: string) {
   return block?.type === 'themes' ? block.items.find((item) => item.id === id) : undefined;
 }
 
-function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
+function ThemeCardEditor({ blockId, id, index, count, open, onToggle }: ThemeCardEditorProps) {
   const { registerField, handleFieldFocus, handleFieldBlur } = useFieldRegistry();
   const ydoc = useSiteYdoc();
   const { updateItem, removeItem, moveItem } = useDraftActions();
+  // A link page draws a theme's words alone.
+  const isLinkPage = useDraftFormat() !== null;
   const title = useDraft((d) => themeCard(d, blockId, id)?.title ?? '');
   const imageUrl = useDraft((d) => themeCard(d, blockId, id)?.imageUrl ?? '');
   const imageFocus = useDraft((d) => themeCard(d, blockId, id)?.imageFocus ?? null);
@@ -47,18 +52,13 @@ function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
   const name = title || `Thema ${index + 1}`;
 
   return (
-    <div
-      className={cn(
-        'bg-background-pure border border-grey-200 dark:border-grey-700 rounded-lg p-md relative',
-        highlighted && 'border-primary-400 shadow-[0_0_0_2px_rgba(76,175,80,0.2)]'
-      )}
-    >
-      <div className="flex items-center justify-between mb-sm">
-        <span className="text-sm font-semibold text-primary-600 dark:text-primary-400">
-          Thema {index + 1}
-        </span>
+    <FoldingCard
+      name={name}
+      open={open}
+      highlighted={highlighted}
+      onToggle={onToggle}
+      controls={
         <ItemControls
-          kind="Thema"
           name={name}
           canMoveUp={index > 0}
           canMoveDown={index < count - 1}
@@ -67,8 +67,8 @@ function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
           onMoveDown={() => moveItem(blockId, id, index + 1)}
           onRemove={() => removeItem(blockId, id)}
         />
-      </div>
-
+      }
+    >
       <Field panel={blockId} path={`${base}.title`} htmlFor={`theme-${id}-title`} label="Titel">
         <Input
           ref={(el) => registerField(`${base}.title`, el)}
@@ -99,25 +99,27 @@ function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
         />
       </Field>
 
-      <Field
-        panel={blockId}
-        path={`${base}.imageUrl`}
-        labelId={`theme-${id}-image-label`}
-        label="Bild"
-      >
-        <ImageUpload
-          labelledBy={`theme-${id}-image-label`}
-          value={imageUrl}
-          onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
-          aspectRatio="4/3"
-          placeholder="Themenbild"
-          focus={{
-            value: imageFocus,
-            onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
-          }}
-        />
-      </Field>
-    </div>
+      {!isLinkPage && (
+        <Field
+          panel={blockId}
+          path={`${base}.imageUrl`}
+          labelId={`theme-${id}-image-label`}
+          label="Bild"
+        >
+          <ImageUpload
+            labelledBy={`theme-${id}-image-label`}
+            value={imageUrl}
+            onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
+            aspectRatio="4/3"
+            placeholder="Themenbild"
+            focus={{
+              value: imageFocus,
+              onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
+            }}
+          />
+        </Field>
+      )}
+    </FoldingCard>
   );
 }
 
@@ -127,6 +129,7 @@ export function ThemesSectionEditor({ blockId }: { blockId: string }) {
     const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
     return block?.type === 'themes' ? block.items.map((item) => item.id) : [];
   });
+  const [openId, setOpenId] = useOpenCard(blockId, ids);
 
   return (
     <div>
@@ -136,9 +139,17 @@ export function ThemesSectionEditor({ blockId }: { blockId: string }) {
         Füge bis zu {SITE_THEMES_MAX} politische Schwerpunktthemen hinzu.
       </p>
 
-      <div className="flex flex-col gap-md mb-md">
+      <div className="flex flex-col gap-xs mb-md">
         {ids.map((id, index) => (
-          <ThemeCardEditor key={id} blockId={blockId} id={id} index={index} count={ids.length} />
+          <ThemeCardEditor
+            key={id}
+            blockId={blockId}
+            id={id}
+            index={index}
+            count={ids.length}
+            open={openId === id}
+            onToggle={() => setOpenId(openId === id ? null : id)}
+          />
         ))}
       </div>
 
@@ -146,7 +157,10 @@ export function ThemesSectionEditor({ blockId }: { blockId: string }) {
         max={SITE_THEMES_MAX}
         label="Thema"
         disabled={ids.length >= SITE_THEMES_MAX}
-        onAdd={() => addItem(blockId)}
+        onAdd={() => {
+          const id = addItem(blockId);
+          if (id) setOpenId(id);
+        }}
       />
     </div>
   );

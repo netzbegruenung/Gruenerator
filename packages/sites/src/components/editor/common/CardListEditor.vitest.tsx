@@ -26,8 +26,8 @@ describe('CardListEditor', () => {
       </CardListEditor>,
       { blocks: page(6) }
     );
-    expect(screen.getByRole('button', { name: '+ Aktion hinzufügen' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Nach unten: Aktion 1' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Aktion hinzufügen' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Mehr zu: Aktion 1' })).toBeEnabled();
     expect(screen.getByText('a6')).toBeInTheDocument();
   });
 
@@ -38,11 +38,13 @@ describe('CardListEditor', () => {
       </CardListEditor>,
       { blocks: page(2) }
     );
-    await user.click(screen.getByRole('button', { name: 'Nach unten: Aktion 1' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Aktion 1' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Nach unten' }));
     expect(cardIds(ydoc)).toEqual(['a2', 'a1']);
-    await user.click(screen.getByRole('button', { name: 'Aktion entfernen: Aktion 2' }));
+    await user.click(screen.getByRole('button', { name: 'Mehr zu: Aktion 2' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Löschen' }));
     expect(cardIds(ydoc)).toEqual(['a2']);
-    await user.click(screen.getByRole('button', { name: '+ Aktion hinzufügen' }));
+    await user.click(screen.getByRole('button', { name: 'Aktion hinzufügen' }));
     expect(cardIds(ydoc)).toHaveLength(2);
   });
 });

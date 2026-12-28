@@ -80,7 +80,7 @@ distro==1.9.0
     #   posthog
 docstring-parser==0.18.0
     # via anthropic
-fastapi==0.168.3
+fastapi==0.168.4
     # via gruenerator-browser-agent (pyproject.toml)
 fetch-use==0.4.0
     # via browser-harness
@@ -133,7 +133,7 @@ httpx==0.28.1
     #   google-genai
     #   groq
     #   ollama
-httpx2==2.18.1
+httpx2==2.18.2
     # via
     #   anthropic
     #   mcp
@@ -178,7 +178,7 @@ oauthlib==4.0.1
     # via requests-oauthlib
 ollama==0.6.1
     # via browser-use
-openai==3.74.1
+openai==3.76.1
     # via browser-use
 opentelemetry-api==1.46.2
     # via
@@ -239,7 +239,7 @@ pydantic-core==2.46.5
     # via pydantic
 pydantic-settings==2.15.0
     # via browser-use
-pygments==2.21.0
+pygments==2.21.1
     # via rich
 pyjwt==2.15.1
     # via mcp
@@ -279,7 +279,7 @@ requests-oauthlib==2.0.0
     # via google-auth-oauthlib
 rich==14.3.3
     # via browser-use
-rpds-py==2026.9.1
+rpds-py==2026.12.2
     # via
     #   jsonschema
     #   referencing

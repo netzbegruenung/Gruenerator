@@ -123,7 +123,7 @@ export const TOOL_TILES: WorkplaceTool[] = [
 /** Sites, the candidate-site builder: the web editor in the web viewer. */
 const SITES_TILE: ToolDef = {
   id: 'sites',
-  title: 'Sites',
+  title: 'Websites',
   description: 'Website für deine Kandidatur',
   icon: toolIconKey('sites'),
   route: '/(focused)/sites',

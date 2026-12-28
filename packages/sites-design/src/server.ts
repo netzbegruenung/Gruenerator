@@ -12,6 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { type SiteFontFile } from './model/fonts.js';
+import { type SiteFormatArticles } from './model/format.js';
 import { reportHref } from './model/links.js';
 import { selectBlockPosts } from './model/blog.js';
 import { type SiteBlogView, type SiteDocumentKind } from './model/meta.js';
@@ -27,6 +28,12 @@ export { siteFontFaceCss, siteFontFiles, siteFontPreloads } from './model/fonts.
 export { sitePaths, TERM_PATH_SEGMENTS } from './model/paths.js';
 export { type SiteArticle, type SiteBlogIndex } from './model/blog.js';
 export { type SiteBlogView } from './model/meta.js';
+export {
+  formatUsesRaleway,
+  nameLines,
+  nameParts,
+  type SiteFormatArticles,
+} from './model/format.js';
 export { SITE_FAVICON_PATH, SITE_FAVICON_SVG } from './model/favicon.js';
 export { type SiteEasyText } from './site/SiteEasyBody.js';
 export { type SiteChatView } from './site/SiteChat.js';
@@ -70,6 +77,10 @@ export interface RenderSitePageInput {
   translationNotice?: boolean;
   /** Required when `document` is `easy`. */
   easyText?: SiteEasyText;
+  /** The articles of a link page; absent: it shows fixed links. */
+  articles?: SiteFormatArticles;
+  /** The script behind the share button of a link page or business card. */
+  shareScriptSrc?: string;
 }
 
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d+)?$/;
@@ -117,6 +128,7 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
     sitemap: _sitemap,
     chat: chatPath,
     version: versionPath,
+    vcard: vcardPath,
     ...paths
   } = sitePaths(handle, input.atRoot ?? false);
   const chat = input.chat ?? null;
@@ -149,6 +161,8 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
     (document === 'home' || document === 'page') &&
     visibleBlocks(snapshot, 'public', false, page?.id).some((block) => block.type === 'socialFeed');
 
+  const isForm = document === 'home' && snapshot.sections.format !== undefined;
+
   const markup = renderToStaticMarkup(
     createElement(SiteDocument, {
       snapshot,
@@ -174,6 +188,16 @@ export function renderSitePage(input: RenderSitePageInput): { html: string } {
       usesUnsplash: input.usesUnsplash ?? false,
       ...(chat ? { chat, chatPath } : {}),
       ...(input.easyText ? { easyText: input.easyText } : {}),
+      ...(isForm
+        ? {
+            formatData: {
+              canonicalUrl: canonical,
+              vcardHref: vcardPath,
+              articles: input.articles ?? null,
+            },
+            shareScriptSrc: input.shareScriptSrc ?? null,
+          }
+        : {}),
     })
   );
   return { html: /^<!doctype html>/i.test(markup) ? markup : `<!DOCTYPE html>${markup}` };

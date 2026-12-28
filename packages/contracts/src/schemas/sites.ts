@@ -19,6 +19,7 @@ import {
   SITE_THEME_CONTENT_MAX_LENGTH,
 } from './richtext.js';
 import { siteClaimSchema } from './siteClaim.js';
+import { publishedSiteFormatSchema, siteFormatSchema } from './siteFormat.js';
 import { isUnsplashPhotoUrl } from './unsplash.js';
 import { localeSchema, type SupportedLocale } from './userProfile.js';
 
@@ -744,6 +745,8 @@ export const siteSectionsSchema = z.object({
   header: siteHeaderStyleSchema.optional(),
   profileImageFocus: siteImageFocusSchema.optional(),
   nav: siteNavSchema.optional(),
+  /** The form of the site; absent means a website. */
+  format: siteFormatSchema.optional(),
   pages: sitePageListSchema,
 });
 export type SiteSections = z.infer<typeof siteSectionsSchema>;
@@ -1152,6 +1155,10 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     header: lenient(siteHeaderStyleSchema.optional(), undefined),
     profileImageFocus: focus,
     nav: lenient(siteNavSchema.optional(), undefined),
+    format:
+      mode === 'preview'
+        ? siteFormatSchema.optional().catch(undefined)
+        : publishedSiteFormatSchema.optional(),
     pages,
   });
 
@@ -1372,6 +1379,7 @@ function snapshotCandidate(
       ...(sections?.header ? { header: sections.header } : {}),
       ...(sections?.profileImageFocus ? { profileImageFocus: sections.profileImageFocus } : {}),
       ...(compactSiteNav(sections?.nav) ? { nav: compactSiteNav(sections?.nav)! } : {}),
+      ...(sections?.format ? { format: sections.format } : {}),
       pages,
     },
     legal: {
@@ -1472,6 +1480,7 @@ export const siteListPreviewSchema = z.object({
   tagline: z.string(),
   claim: z.string(),
   blocks: z.array(siteGroundBlockSchema).max(SITE_BLOCKS_MAX),
+  format: siteFormatSchema.optional(),
 });
 export type SiteListPreview = z.infer<typeof siteListPreviewSchema>;
 
@@ -1500,8 +1509,18 @@ export const siteListItemSchema = siteSummarySchema.extend({
    * Sites host is configured, and by servers older than the field: clients fall back to `preview`.
    */
   preview_url: z.string().optional(),
+  /** Whether the site has a published article. Omitted by servers older than the field. */
+  has_posts: z.boolean().optional(),
 });
 export type SiteListItem = z.infer<typeof siteListItemSchema>;
+
+/** The live state of a site's draft, read from the editor's document and not from the row. */
+export const siteDraftStatusSchema = z.object({
+  /** The site is published and its draft would publish something else. */
+  has_changes: z.boolean(),
+  page_count: z.number().int().nonnegative(),
+});
+export type SiteDraftStatus = z.infer<typeof siteDraftStatusSchema>;
 
 /** What a site's card says about it: hidden by moderation, else published or draft. */
 export type SiteStatus = 'published' | 'draft' | 'hidden';

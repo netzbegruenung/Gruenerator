@@ -3,6 +3,7 @@ import {
   CreatePreviewPage,
   CreateSitePage,
   EditPage,
+  FormatOverviewPage,
   SiteMediaPicker,
 } from '@gruenerator/sites';
 import { useMemo, useState } from 'react';
@@ -19,6 +20,7 @@ import { SitesProviderWeb } from './SitesProviderWeb';
  * (`/workplace?typ=site`), where `/sites` redirects.
  * `/sites/<handle>/blog` lists the site's articles, `/sites/<handle>/blog/<postId>` edits one.
  * `/sites/erstellen/vorschau` is only the creator's phone, for the app's native creator.
+ * `/sites/erstellen/formate` chooses the design of a link page or business card and creates it.
  * `/sites/neu` was the create path until 11/2026; old links land on the create page.
  */
 export function SitesEditPage() {
@@ -31,6 +33,7 @@ export function SitesEditPage() {
   // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
   const creating = useMatch('/sites/erstellen') !== null;
   const previewing = useMatch('/sites/erstellen/vorschau') !== null;
+  const choosing = useMatch('/sites/erstellen/formate') !== null;
   // `chatbots` is a reserved handle; `/sites/chatbots/<slug>` edits a Chatbot.
   const chatbotSlug = useMatch('/sites/chatbots/:slug')?.params.slug ?? null;
   const handle = creating ? 'erstellen' : (params.handle ?? '');
@@ -47,6 +50,8 @@ export function SitesEditPage() {
         <ChatbotPage slug={chatbotSlug} {...(isEmbedded() ? { onExit: back } : {})} />
       ) : previewing ? (
         <CreatePreviewPage />
+      ) : choosing ? (
+        <FormatOverviewPage />
       ) : handle === 'erstellen' ? (
         <CreateSitePage />
       ) : (

@@ -104,6 +104,12 @@ function Recorder({ recording }: { recording: RunningRecording }) {
             Mikrofon da ist, geht es von selbst weiter.
           </p>
         )}
+        {recording.isMicSilent && (
+          <p className="m-0 max-w-[480px]">
+            Von deinem Mikrofon kommt kein Ton an. Ist es stummgeschaltet? Prüf sonst, ob das
+            richtige ausgewählt ist: Systemeinstellungen → Ton → Eingabe.
+          </p>
+        )}
         {recording.isSystemSilent && (
           <p className="m-0 max-w-[480px]">
             Von anderen Programmen kommt kein Ton an. Im Online-Meeting? Dann erlaube dem Grünerator

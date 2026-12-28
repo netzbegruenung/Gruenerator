@@ -33,6 +33,7 @@ describe('site assets', () => {
     writeFileSync(join(dir, 'site.css'), 'a{}');
     writeFileSync(join(dir, 'consent.js'), 'x');
     writeFileSync(join(dir, 'chat.js'), 'c');
+    writeFileSync(join(dir, 'share.js'), 's');
     mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
     writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
     writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
@@ -41,6 +42,7 @@ describe('site assets', () => {
       JSON.stringify({ 'src/bot/main.tsx': { file: 'main-abc.js', css: ['main-abc.css'] } })
     );
     writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
+    writeFileSync(join(dir, 'fonts/Raleway-Bold.woff2'), 'r');
     state.gotham = join(dir, 'gotham.woff2');
     writeFileSync(state.gotham, 'g');
     state.neue = join(dir, 'missing.woff2');
@@ -48,6 +50,7 @@ describe('site assets', () => {
       css: join(dir, 'site.css'),
       consent: join(dir, 'consent.js'),
       chat: join(dir, 'chat.js'),
+      share: join(dir, 'share.js'),
       botAppDir: join(dir, 'bot'),
       bundledFontsDir: join(dir, 'fonts'),
     };
@@ -70,6 +73,11 @@ describe('site assets', () => {
     expect(assets.stylesheet.version).toBe(sha256hex('a{}').slice(0, 12));
     expect(assets.stylesheet.href).toBe(`/_site/site.${assets.stylesheet.version}.css`);
     expect(assets.consent.href).toMatch(/^\/_site\/consent\.[0-9a-f]{12}\.js$/);
+  });
+
+  it('versions the share script like the others', () => {
+    expect(assets.share.href).toBe(`/_site/share.${sha256hex('s').slice(0, 12)}.js`);
+    expect(assets.share.contentType).toBe('text/javascript; charset=utf-8');
   });
 
   it('missing dist files fail at creation', () =>
@@ -97,6 +105,13 @@ describe('site assets', () => {
   it('hashes the exact font-face css per locale', () => {
     expect(assets.styleHash('de-DE')).toBe(cspHash(siteFontFaceCss('de-DE', siteFontUrl)));
     expect(assets.styleHash('de-AT')).not.toBe(assets.styleHash('de-DE'));
+  });
+
+  it('hashes the font-face css of a form with Raleway headings, and serves the face', () => {
+    const css = siteFontFaceCss('de-DE', siteFontUrl, null, true);
+    expect(css).toContain('Raleway-Bold.woff2');
+    expect(assets.styleHash('de-DE', null, true)).toBe(cspHash(css));
+    expect(assets.fontPath('Raleway-Bold.woff2')).toBe(join(dir, 'fonts/Raleway-Bold.woff2'));
   });
 
   it('the site CSP allows no inline script and only the hashed style', () => {

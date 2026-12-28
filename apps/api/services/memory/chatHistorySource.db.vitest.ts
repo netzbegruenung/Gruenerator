@@ -160,6 +160,32 @@ describe.skipIf(!url)('chatHistorySource.fetchRecentTypedMessages', () => {
     expect(await countReviewableTurns(copy, person)).toBe(0);
   });
 
+  it.each([
+    ['private', {}, false],
+    ['document or board', { doc_id: randomUUID() }, true],
+    // One website chat per person, nobody else reads it.
+    ['website', { site_id: randomUUID() }, false],
+    ['link-shared', { share_mode: 'authenticated' }, true],
+    ['public', { is_public: true }, true],
+    ['opened to named people', { permissions: { read: true } }, true],
+    ['trashed', { deleted_at: new Date() }, true],
+  ])('tells whether others may read a chat: %s', async (label, columns, shared) => {
+    const { isSharedThread } = await import('../../routes/chat/streamStages/memoryReviewStage.js');
+    expect(await isSharedThread(await thread(label, { columns }))).toBe(shared);
+  });
+
+  it('counts a chat shared into a project, and one that does not exist, as shared', async () => {
+    const { isSharedThread } = await import('../../routes/chat/streamStages/memoryReviewStage.js');
+    const id = await thread('geteilt');
+    await pool.query(
+      `INSERT INTO group_content_shares (group_id, shared_by_user_id, content_type, content_id)
+       VALUES ($1, $2, 'chat_threads', $3)`,
+      [groupId, person, id]
+    );
+    expect(await isSharedThread(id)).toBe(true);
+    expect(await isSharedThread(randomUUID())).toBe(true);
+  });
+
   it('leaves out a project chat', async () => {
     await thread('privat');
     await thread('projekt', { columns: { group_id: groupId } });

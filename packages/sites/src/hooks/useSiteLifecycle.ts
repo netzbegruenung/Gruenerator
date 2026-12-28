@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { type SiteFormLabel } from '@gruenerator/contracts';
+import { create } from 'zustand';
 
 import { SitesApiError } from '../utils/errorHandler';
 
@@ -10,25 +11,26 @@ function reason(error: unknown): string | undefined {
   return error instanceof SitesApiError && error.status < 500 ? error.message : undefined;
 }
 
+/** The sites an action is running for: shared, as publishing and the settings are two components. */
+const useBusySites = create<Record<string, boolean>>()(() => ({}));
+
 /**
- * Unpublish, delete, rename and duplicate, for the editor's site menu and the overview tile. `guarded` runs any
- * action under the same busy state, so the editor's publish and an unpublish cannot overlap.
+ * Unpublish, delete, rename and duplicate, for the editor's settings and the overview tile.
+ * `guarded` runs any action under the site's one busy state, so the editor's publish and an
+ * unpublish from the settings cannot overlap.
  */
-export function useSiteLifecycle(siteId: string) {
+export function useSiteLifecycle(siteId: string, label: SiteFormLabel) {
   const toast = useToast();
   const { togglePublish, deleteSite, renameSite, duplicateSite } = useSiteMutations();
-  const [busy, setBusy] = useState(false);
-  const busyRef = useRef(false);
+  const busy = useBusySites((s) => s[siteId] === true);
 
   const guarded = async (action: () => Promise<void>) => {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
+    if (useBusySites.getState()[siteId]) return;
+    useBusySites.setState({ [siteId]: true });
     try {
       await action();
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      useBusySites.setState({ [siteId]: false });
     }
   };
 
@@ -36,9 +38,9 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await togglePublish({ id: siteId, publish: false });
-        toast.success('Veröffentlichung zurückgezogen');
+        toast.success(`${label} ist offline`);
       } catch {
-        toast.error('Zurückziehen fehlgeschlagen');
+        toast.error('Offline nehmen fehlgeschlagen');
       }
     });
 
@@ -46,7 +48,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await deleteSite(siteId);
-        toast.success('Website gelöscht', 'Sie liegt 30 Tage im Papierkorb.');
+        toast.success(`${label} gelöscht`, 'Sie liegt 30 Tage im Papierkorb.');
       } catch {
         toast.error('Löschen fehlgeschlagen');
       }
@@ -56,7 +58,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         await renameSite({ id: siteId, title });
-        toast.success('Website umbenannt');
+        toast.success(`${label} umbenannt`);
       } catch (error) {
         toast.error('Umbenennen fehlgeschlagen', reason(error));
       }
@@ -66,7 +68,7 @@ export function useSiteLifecycle(siteId: string) {
     guarded(async () => {
       try {
         const copy = await duplicateSite(siteId);
-        toast.success('Website dupliziert', `Die Kopie heißt „${copy.site_title}“.`);
+        toast.success(`${label} dupliziert`, `Die Kopie heißt „${copy.site_title}“.`);
       } catch (error) {
         toast.error('Duplizieren fehlgeschlagen', reason(error));
       }

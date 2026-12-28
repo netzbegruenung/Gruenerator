@@ -1,0 +1,159 @@
+/* The name of a form (site/formats/SiteName.tsx): `--site-name` is the size its design wants, a
+   long word gets as much as fits its column. */
+:root {
+  /* The widest a letter of average width runs in each face, in em (measured on names). */
+  --site-name-em-heading: 0.61;
+  --site-name-em-display: 0.465;
+}
+
+:root[data-site-locale='de-AT'] {
+  --site-name-em-heading: 0.57;
+  --site-name-em-display: 0.595;
+}
+
+.site-name-box {
+  container-type: inline-size;
+  width: 100%;
+}
+
+.site-name {
+  font-size: min(
+    var(--site-name),
+    var(--site-name-room, 100cqi) / (var(--site-name-units) * var(--site-name-em))
+  );
+}
+
+.site-name[data-name-face='heading'] {
+  --site-name-em: var(--site-name-em-heading);
+}
+
+.site-name[data-name-face='display'] {
+  --site-name-em: var(--site-name-em-display);
+}
+
+[data-name-units='1'] {
+  --site-name-units: 1;
+}
+
+[data-name-units='2'] {
+  --site-name-units: 2;
+}
+
+[data-name-units='3'] {
+  --site-name-units: 3;
+}
+
+[data-name-units='4'] {
+  --site-name-units: 4;
+}
+
+[data-name-units='5'] {
+  --site-name-units: 5;
+}
+
+[data-name-units='6'] {
+  --site-name-units: 6;
+}
+
+[data-name-units='7'] {
+  --site-name-units: 7;
+}
+
+[data-name-units='8'] {
+  --site-name-units: 8;
+}
+
+[data-name-units='9'] {
+  --site-name-units: 9;
+}
+
+[data-name-units='10'] {
+  --site-name-units: 10;
+}
+
+[data-name-units='11'] {
+  --site-name-units: 11;
+}
+
+[data-name-units='12'] {
+  --site-name-units: 12;
+}
+
+[data-name-units='13'] {
+  --site-name-units: 13;
+}
+
+[data-name-units='14'] {
+  --site-name-units: 14;
+}
+
+[data-name-units='15'] {
+  --site-name-units: 15;
+}
+
+[data-name-units='16'] {
+  --site-name-units: 16;
+}
+
+[data-name-units='17'] {
+  --site-name-units: 17;
+}
+
+[data-name-units='18'] {
+  --site-name-units: 18;
+}
+
+[data-name-units='19'] {
+  --site-name-units: 19;
+}
+
+[data-name-units='20'] {
+  --site-name-units: 20;
+}
+
+[data-name-units='21'] {
+  --site-name-units: 21;
+}
+
+[data-name-units='22'] {
+  --site-name-units: 22;
+}
+
+[data-name-units='23'] {
+  --site-name-units: 23;
+}
+
+[data-name-units='24'] {
+  --site-name-units: 24;
+}
+
+[data-name-units='25'] {
+  --site-name-units: 25;
+}
+
+[data-name-units='26'] {
+  --site-name-units: 26;
+}
+
+[data-name-units='27'] {
+  --site-name-units: 27;
+}
+
+[data-name-units='28'] {
+  --site-name-units: 28;
+}
+
+[data-name-units='29'] {
+  --site-name-units: 29;
+}
+
+[data-name-units='30'] {
+  --site-name-units: 30;
+}
+
+/* Headings are large: a short word is never divided („heu-te“). Safari knows only the older names. */
+[data-format] {
+  hyphenate-limit-chars: 10 4 4;
+  -webkit-hyphenate-limit-before: 4;
+  -webkit-hyphenate-limit-after: 4;
+}

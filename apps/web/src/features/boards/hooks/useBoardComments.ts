@@ -10,6 +10,12 @@ export const boardCommentsKey = (boardId: string | undefined, cardId: string) =>
   cardId,
 ];
 
+/**
+ * ts-rest puts a path param into the URL as it is, and a design's id
+ * (`<Seite>:<Element>`) can hold an element id a template or the AI made up.
+ */
+const cardParam = (cardId: string) => encodeURIComponent(cardId);
+
 export const boardCommentCountsKey = (boardId: string | undefined) => [
   'board-comment-counts',
   boardId,
@@ -48,7 +54,9 @@ export function useBoardComments(boardId: string | undefined, cardId: string) {
     queryFn: async () => {
       if (!boardId) return [];
       const client = getContractsClient();
-      const result = await client.boardComments.listComments({ params: { boardId, cardId } });
+      const result = await client.boardComments.listComments({
+        params: { boardId, cardId: cardParam(cardId) },
+      });
       if (result.status !== 200) {
         throw new ApiError(result.status, `Failed to load comments (HTTP ${result.status})`);
       }
@@ -62,7 +70,7 @@ export function useBoardComments(boardId: string | undefined, cardId: string) {
     mutationFn: async ({ blocks, parentId }: { blocks: CommentBlock[]; parentId?: string }) => {
       const client = getContractsClient();
       const result = await client.boardComments.createComment({
-        params: { boardId: boardId!, cardId },
+        params: { boardId: boardId!, cardId: cardParam(cardId) },
         body: {
           blocks,
           ...(parentId !== undefined && { parentId }),

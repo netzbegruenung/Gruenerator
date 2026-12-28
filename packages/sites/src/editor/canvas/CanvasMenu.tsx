@@ -41,6 +41,7 @@ import { SITE_BLOCK_UI } from '../blockUi';
 import { GLASS_MENU } from '../floating/glass';
 import { HeroLookSubmenu } from '../hero/HeroLookItems';
 
+import { frameOffset } from './frameOffset';
 import { SelectionForm } from './SelectionForm';
 import { imageTarget, type ImageTarget } from './targets';
 import { useBlockCommands } from './useBlockCommands';
@@ -50,12 +51,6 @@ import { isListType, useCardCommands } from './useCardCommands';
 const keepOpenFor = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest('[role="dialog"], [role="menu"], [role="alertdialog"]') !== null;
-
-/** The frame's offset in this window: what the canvas reports is in the preview frame. */
-function frameOffset(doc: Document): { left: number; top: number } {
-  const frame = doc.defaultView?.frameElement?.getBoundingClientRect();
-  return { left: frame?.left ?? 0, top: frame?.top ?? 0 };
-}
 
 /** A scroll in the frame closes what is open on the canvas: it cannot follow the frame. */
 function useCloseOnFrameScroll(doc: Document) {
@@ -111,29 +106,55 @@ export function CanvasMenuAt({
     return <ImagePopover image={menu.image} selection={selection} />;
   }
   const target = menu.image ? imageTarget(selection, readDraft()) : null;
-  const card = menu.block && isListType(type) && selection.itemId !== null ? type : null;
   return (
     // A new point (another right-click while the menu is open: the frame's pointerdown never
     // reaches Radix's outside-click check) is a new menu, measured there.
     <PointerMenu key={`${menu.x}:${menu.y}`} doc={doc} menu={menu}>
-      {target && (
+      <SelectionItems selection={selection} type={type} image={target} block={menu.block} />
+    </PointerMenu>
+  );
+}
+
+/**
+ * The entries for a selection, from the narrowest thing to the widest: the image, the card it
+ * sits on, the block. With `more`, what the phone's block tools do not show themselves.
+ */
+export function SelectionItems({
+  selection,
+  type,
+  image,
+  block = true,
+  more = false,
+}: {
+  selection: EditorSelection;
+  type: SiteBlockType;
+  image: ImageTarget | null;
+  /** False on a plain click on an image: only the image's entries. */
+  block?: boolean;
+  more?: boolean;
+}) {
+  const card = block && isListType(type) && selection.itemId !== null ? type : null;
+  const ownForm = hasOwnImageForm(type);
+  return (
+    <>
+      {image && (
         <MenuGroup label={ownForm ? 'Hintergrund' : 'Bild'}>
-          {ownForm ? <OwnFormImageItem /> : <ImageItems target={target} />}
+          {ownForm ? <OwnFormImageItem /> : <ImageItems target={image} />}
         </MenuGroup>
       )}
       {card && (
         <>
-          {target && <DropdownMenuSeparator />}
+          {image && <DropdownMenuSeparator />}
           <CardItems selection={selection} type={card} />
         </>
       )}
-      {menu.block && (
+      {block && (
         <>
-          {(target || card) && <DropdownMenuSeparator />}
-          <BlockItems blockId={selection.blockId} type={type} />
+          {(image || card) && <DropdownMenuSeparator />}
+          <BlockItems blockId={selection.blockId} type={type} more={more} />
         </>
       )}
-    </PointerMenu>
+    </>
   );
 }
 
@@ -235,28 +256,42 @@ function CardItems({ selection, type }: { selection: EditorSelection; type: Site
   );
 }
 
-function BlockItems({ blockId, type }: { blockId: string; type: SiteBlockType }) {
+function BlockItems({
+  blockId,
+  type,
+  more,
+}: {
+  blockId: string;
+  type: SiteBlockType;
+  more: boolean;
+}) {
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
   const commands = useBlockCommands(blockId, type);
   const label = SITE_BLOCK_UI[type].label;
   return (
     <>
       <MenuGroup label={label}>
-        <DropdownMenuItem onSelect={() => openElementPanel('details')}>
-          <FiSliders aria-hidden="true" />
-          {label} bearbeiten…
-        </DropdownMenuItem>
+        {!more && (
+          <DropdownMenuItem onSelect={() => openElementPanel('details')}>
+            <FiSliders aria-hidden="true" />
+            {label} bearbeiten…
+          </DropdownMenuItem>
+        )}
         {type === 'hero' && <HeroLookSubmenu blockId={blockId} subClassName={GLASS_MENU} />}
         {!siteBlockSpec(type).pinned && (
           <>
-            <DropdownMenuItem disabled={commands.up.disabled} onSelect={commands.up.run}>
-              <FiArrowUp aria-hidden="true" />
-              Nach oben
-            </DropdownMenuItem>
-            <DropdownMenuItem disabled={commands.down.disabled} onSelect={commands.down.run}>
-              <FiArrowDown aria-hidden="true" />
-              Nach unten
-            </DropdownMenuItem>
+            {!more && (
+              <>
+                <DropdownMenuItem disabled={commands.up.disabled} onSelect={commands.up.run}>
+                  <FiArrowUp aria-hidden="true" />
+                  Nach oben
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={commands.down.disabled} onSelect={commands.down.run}>
+                  <FiArrowDown aria-hidden="true" />
+                  Nach unten
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuItem disabled={commands.copy.disabled} onSelect={commands.copy.run}>
               <FiCopy aria-hidden="true" />
               Duplizieren

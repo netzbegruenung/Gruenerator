@@ -137,6 +137,7 @@ const blog = {
   publicPostsUseUnsplash: vi.fn(),
 };
 const unsplashCredits = vi.fn();
+const formatArticles = vi.fn<NonNullable<SitePagesOptions['formatArticles']>>();
 const chatbot = {
   view: vi.fn<(handle: string) => Promise<SiteChatView | null>>(),
   answer: vi.fn<(req: Request, res: Response, handle: string, title: string) => Promise<void>>(),
@@ -191,6 +192,7 @@ beforeAll(async () => {
   writeFileSync(join(dir, 'site.css'), 'a{}');
   writeFileSync(join(dir, 'consent.js'), 'x');
   writeFileSync(join(dir, 'chat.js'), 'c');
+  writeFileSync(join(dir, 'share.js'), 's');
   mkdirSync(join(dir, 'bot/.vite'), { recursive: true });
   writeFileSync(join(dir, 'bot/main-abc.js'), 'b');
   writeFileSync(join(dir, 'bot/main-abc.css'), 'b{}');
@@ -203,6 +205,7 @@ beforeAll(async () => {
     css: join(dir, 'site.css'),
     consent: join(dir, 'consent.js'),
     chat: join(dir, 'chat.js'),
+    share: join(dir, 'share.js'),
     botAppDir: join(dir, 'bot'),
     bundledFontsDir: join(dir, 'fonts'),
   });
@@ -225,6 +228,7 @@ beforeAll(async () => {
       blog,
       languages,
       unsplashCredits,
+      formatArticles,
       customHostnameFor,
       loadPreview,
       previewFrameAncestors: FRAME_ANCESTORS,
@@ -258,6 +262,7 @@ beforeEach(() => {
   blog.publicBlogIndex.mockReset().mockResolvedValue({ posts: [], terms: [] });
   blog.publicPostsUseUnsplash.mockReset().mockResolvedValue(false);
   unsplashCredits.mockReset().mockResolvedValue({});
+  formatArticles.mockReset().mockResolvedValue(null);
   languages
     .mockReset()
     .mockResolvedValue({ languages: [], translations: null, easyText: null, notice: true });
@@ -1039,6 +1044,7 @@ describe('Chatbot without the chat app build', () => {
       css: join(dir, 'site.css'),
       consent: join(dir, 'consent.js'),
       chat: join(dir, 'chat.js'),
+      share: join(dir, 'share.js'),
       botAppDir: join(dir, 'missing-bot'),
       bundledFontsDir: join(dir, 'fonts'),
     });
@@ -1090,5 +1096,118 @@ describe('Chatbot without the chat app build', () => {
     for (const path of ['/anna', '/anna/datenschutz']) {
       expect((await fetch(`${noBotBase}${path}`)).status, path).toBe(200);
     }
+  });
+});
+
+describe('business cards and link pages', () => {
+  const form = (format: Record<string, unknown>, patch: Record<string, unknown> = {}) =>
+    snapshot({
+      sections: {
+        format,
+        pages: [{ id: 'start', slug: '', title: '', blocks: [{ id: 'hero', type: 'hero' }] }],
+      },
+      ...patch,
+    });
+  const CARD = form(
+    { kind: 'card', design: 'karte', address: 'Weg 1' },
+    { contact_phone: '+49 170 1' }
+  );
+  const LINKS = form({ kind: 'links', design: 'klar' });
+
+  /** The policy of a page names the hash of the `<style>` the page carries. */
+  async function expectStyleAllowed(res: globalThis.Response): Promise<string> {
+    const html = await res.text();
+    const style = /<style[^>]*>([\s\S]*?)<\/style>/.exec(html)![1]!;
+    expect(res.headers.get('content-security-policy')).toContain(cspHash(style));
+    return html;
+  }
+
+  it('serves the contact file of a card', async () => {
+    loadSnapshot.mockResolvedValue(CARD);
+    const res = await get('/anna/kontakt.vcf');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/vcard; charset=utf-8');
+    const card = await res.text();
+    expect(card).toContain('N:Beispiel;Anna;;;\r\n');
+    expect(card).toContain('TEL:+49 170 1\r\n');
+    expect(card).toContain(`URL:${ORIGIN}/anna\r\n`);
+  });
+
+  it.each([
+    ['a website', GERMAN],
+    ['a link page', LINKS],
+  ])('has no contact file for %s', async (_what, shown) => {
+    loadSnapshot.mockResolvedValue(shown);
+    expect((await get('/anna/kontakt.vcf')).status).toBe(404);
+  });
+
+  it('serves the contact file at the root of an own domain and sends visitors there', async () => {
+    loadSnapshot.mockResolvedValue(CARD);
+    const own = await get('/anna/kontakt.vcf', { 'x-test-own-origin': 'https://www.anna.de' });
+    expect(await own.text()).toContain('URL:https://www.anna.de/\r\n');
+    customHostnameFor.mockReturnValue('www.anna.de');
+    const res = await get('/anna/kontakt.vcf', {}, 'manual');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://www.anna.de/kontakt.vcf');
+  });
+
+  it('gives a card the share script and never a chatbot', async () => {
+    loadSnapshot.mockResolvedValue(CARD);
+    chatbot.view.mockResolvedValue(BOT);
+    const res = await get('/anna');
+    const html = await expectStyleAllowed(res);
+    expect(html).toContain(`src="${assets.share.href}"`);
+    expect(html).not.toContain(assets.chat.href);
+    expect(chatbot.view).not.toHaveBeenCalled();
+    expect((await get('/anna/chat')).status).toBe(404);
+    expect((await get('/anna/chat?embed=1')).status).toBe(404);
+  });
+
+  it('serves the share script for good', async () => {
+    const res = await get(assets.share.href);
+    expect(res.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(await res.text()).toBe('s');
+  });
+
+  it('keeps the chatbot on a link page', async () => {
+    loadSnapshot.mockResolvedValue(LINKS);
+    chatbot.view.mockResolvedValue(BOT);
+    expect(await (await get('/anna')).text()).toContain(assets.chat.href);
+  });
+
+  it('loads the articles of a link page and allows its style', async () => {
+    loadSnapshot.mockResolvedValue(LINKS);
+    await expectStyleAllowed(await get('/anna'));
+    expect(formatArticles).toHaveBeenCalledWith(
+      { handle: 'anna', atRoot: false, origin: ORIGIN },
+      { kind: 'links', design: 'klar' }
+    );
+  });
+
+  it('allows the style of the legal pages of a form, which have no Raleway', async () => {
+    loadSnapshot.mockResolvedValue(LINKS);
+    await expectStyleAllowed(await get('/anna/impressum'));
+    expect(formatArticles).not.toHaveBeenCalled();
+  });
+
+  it('names Unsplash in the privacy policy when an article of the source shows a photo', async () => {
+    loadSnapshot.mockResolvedValue(LINKS);
+    formatArticles.mockResolvedValue({
+      posts: [post('a1', { coverImage: UNSPLASH })],
+      indexHref: `${ORIGIN}/quelle/blog`,
+      postHref: (slug) => `${ORIGIN}/quelle/blog/${slug}`,
+    });
+    expect(await (await get('/anna/datenschutz')).text()).toContain('Unsplash');
+  });
+
+  it('renders the preview of a form like the public page', async () => {
+    loadPreview.mockResolvedValue({ handle: 'anna', snapshot: LINKS });
+    const res = await get('/_site/vorschau/token');
+    const html = await expectStyleAllowed(res);
+    expect(html).toContain(`src="${assets.share.href}"`);
+    expect(formatArticles).toHaveBeenCalledWith(
+      { handle: 'anna', atRoot: false, origin: ORIGIN },
+      { kind: 'links', design: 'klar' }
+    );
   });
 });

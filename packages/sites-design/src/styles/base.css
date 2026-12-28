@@ -32,7 +32,8 @@
     color: var(--site-color-ink);
   }
 
-  [data-ground] {
+  [data-ground],
+  [data-format-tone] {
     background-color: var(--site-color-ground);
     color: var(--site-color-ink);
   }

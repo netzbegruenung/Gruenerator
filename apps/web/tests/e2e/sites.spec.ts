@@ -143,6 +143,48 @@ test.describe('Sites: Zugang und Anlegen', () => {
     await expect(publicPage.getByText(headline).first()).toBeVisible();
     await expect(publicPage.locator('meta[name=robots]')).toHaveAttribute('content', /noindex/);
   });
+
+  test('pick a business card design, publish, public page', async ({ page, context }) => {
+    await installApiFixtures(page);
+    const { state } = installSitesApi(page, { unlocked: true });
+    await installPublicSite(context, state);
+
+    await page.goto('/sites/erstellen/formate?art=karten', {
+      waitUntil: 'domcontentloaded',
+    });
+    const use = page.getByRole('button', { name: 'Karte verwenden', exact: true });
+    await expect(use).toBeVisible({ timeout: 15_000 });
+    await use.click();
+
+    await expect(page).toHaveURL(/\/sites\/[a-z0-9-]+$/);
+    expect(state.createBodies[0]).toMatchObject({
+      sections: { format: { kind: 'card', design: 'karte' } },
+    });
+    const { id = '', subdomain = '' } = state.site ?? {};
+    await page.evaluate(
+      async ({ id, legal }) => {
+        const send = (method: string, path: string, body: unknown) =>
+          fetch(path, {
+            method,
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+        await send('PUT', `/api/sites/${id}`, { legal });
+        await send('POST', `/api/sites/${id}/publish`, { publish: true });
+      },
+      { id, legal: LEGAL }
+    );
+    expect(state.published).toBe(true);
+
+    const publicPage = await context.newPage();
+    await publicPage.goto(`${PUBLIC_ORIGIN}/${subdomain}`);
+    await expect(publicPage.getByRole('link', { name: 'Kontakt speichern' })).toBeVisible();
+    // The back is reached by its address alone, without a script.
+    await publicPage.getByRole('link', { name: 'QR-Code' }).click();
+    await expect(publicPage).toHaveURL(/#qr$/);
+    const { violations } = await wcagAxe(publicPage).analyze();
+    expect(violations, violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toEqual([]);
+  });
 });
 
 test.describe('Sites: öffentliche Seite, axe', () => {
@@ -210,7 +252,7 @@ test.describe('Sites: Editor-Raum', () => {
         await expect(name).toHaveText(GENERATED.hero.heading);
         await name.fill(`${GENERATED.hero.heading} Neu`);
 
-        await page.getByRole('button', { name: 'Änderungen veröffentlichen' }).click();
+        await page.getByRole('button', { name: 'Veröffentlichen', exact: true }).click();
         await expect(
           page.getByRole('button', { name: 'Veröffentlicht', exact: true })
         ).toBeDisabled();
@@ -285,10 +327,8 @@ test.describe('Sites: Editor-Raum', () => {
     test('admin: share dialog lists people and projects, axe clean', async ({ page }) => {
       const room = await openEditor(page, 'admin');
       try {
-        // Sharing sits in the site menu (the site's name in the bar), not on a button of its own.
-        await page
-          .getByRole('button', { name: GENERATED.hero.heading, exact: true })
-          .click({ timeout: 15_000 });
+        // Sharing sits behind the arrow of the publish button, not on a button of its own.
+        await page.getByRole('button', { name: 'Weitere Aktionen' }).click({ timeout: 15_000 });
         await page.getByRole('menuitem', { name: 'Teilen & Zugriff' }).click();
         const dialog = page.getByRole('dialog');
         await expect(dialog.getByRole('heading', { name: 'Personen' })).toBeVisible();

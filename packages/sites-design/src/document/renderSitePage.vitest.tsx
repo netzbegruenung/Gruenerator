@@ -4,6 +4,8 @@ import { describe, expect, it } from 'vitest';
 import {
   blogPost,
   blogPosts,
+  formatArticles,
+  formatCases,
   fullSnapshot,
   homeBlocks,
   withBlock,
@@ -350,4 +352,13 @@ describe('renderSitePage: blog', () => {
     const out = page({ document: 'blog', blogView: articleView(), atRoot: true });
     expect(out).toContain('<link rel="canonical" href="https://grsites.de/blog/artikel-2"/>');
   });
+
+  it.each(formatCases('de-AT'))(
+    'the Austrian form $name loads neither of the German faces',
+    ({ snapshot, articles }) => {
+      const out = page({ snapshot, ...(articles ? { articles: formatArticles() } : {}) });
+      expect(out).toContain('GothamNarrow');
+      expect(out).not.toMatch(/Raleway|GrueneType/);
+    }
+  );
 });
