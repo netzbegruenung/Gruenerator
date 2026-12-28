@@ -20,7 +20,7 @@
     "zustand": "5.1.1"
   },
   "peerDependencies": {
-    "@assistant-ui/react": "^0.15.42",
+    "@assistant-ui/react": "^0.16.0",
     "react": "^19.0.0"
   },
   "devDependencies": {
