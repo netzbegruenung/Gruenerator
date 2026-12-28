@@ -8,6 +8,11 @@ export {
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+export { SITE_FORM_DESIGN_NAMES } from './components/tool-ui/SiteFormChoiceCard';
+export {
+  CreatedSitePreviewContext,
+  SiteFormPreviewContext,
+} from './context/SiteFormPreviewContext';
 
 // Alt text of one carousel slide, and the sharepic placeholder bloom as data;
 // both barrels export them so web and app read the same values.

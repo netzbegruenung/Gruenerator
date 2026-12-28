@@ -12,3 +12,8 @@ export const SiteFormPreviewContext = createContext<ComponentType<{
   proposal: SiteFormProposal;
   choice: SiteFormChoice;
 }> | null>(null);
+
+/** Draws the stored page of a site the chat just created, by its address. Also from the host. */
+export const CreatedSitePreviewContext = createContext<ComponentType<{ handle: string }> | null>(
+  null
+);
