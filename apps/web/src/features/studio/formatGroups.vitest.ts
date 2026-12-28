@@ -68,9 +68,9 @@ describe('buildFormatPicker', () => {
       Visitenkarte: '/vorlagen?cat=print&druck=visitenkarte',
       Plakat: '/vorlagen?cat=print&druck=plakat',
       Flyer: '/vorlagen?cat=print&druck=flyer',
-      Website: '/sites/erstellen',
-      Linkseite: '/sites/erstellen/formate?art=links',
-      'Grüne Visitenkarte': '/sites/erstellen/formate?art=karten',
+      Website: '/chat?rezept=website',
+      Linkseite: '/chat?rezept=linktree',
+      'Grüne Visitenkarte': '/chat?rezept=visitenkarte-digital',
       'Newsletter-Header': '/studio/sharepic/neu?format=newsletter-header',
       'Website-Banner': '/studio/sharepic/neu?format=web-banner',
     });
