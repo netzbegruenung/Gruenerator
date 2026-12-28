@@ -14,6 +14,8 @@
     'GrSite Display', 'GrSite Display Fallback', 'Arial Narrow', 'Helvetica Neue', Arial, system-ui,
     sans-serif;
   --font-text: 'GrSite Text', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  /* Raleway, loaded on the German forms only; elsewhere the bold text face. */
+  --font-heading: 'GrSite Heading', 'GrSite Text', system-ui, Arial, sans-serif;
   --text-display: clamp(2.75rem, 1.75rem + 4.5vw, 5.5rem);
   --text-h2: clamp(2rem, 1.5rem + 2.2vw, 3.25rem);
   --text-h3: clamp(1.375rem, 1.25rem + 0.5vw, 1.625rem);
@@ -66,6 +68,20 @@
     --site-hero-scrim-large: 0.55;
     --site-hero-scrim-text: 0.62;
     --site-hero-header-scrim: 0.62;
+
+    /* The colours of the link pages and business cards. Klee only fills drawings: no text colour
+       reaches 4.5:1 on it. */
+    --site-format-sand: #f5f1e9;
+    --site-format-tanne: #1a332a;
+    --site-format-dunkelgruen: #285040;
+    --site-format-gruen: #316049;
+    --site-format-eukalyptus: #445f54;
+    --site-format-nebel: #f0f4f3;
+    --site-format-mint: #b1e0c9;
+    --site-format-mint-hell: #d8f0e6;
+    --site-format-klee-hell: #8ac9b0;
+    --site-format-klee: #52907a;
+    --site-format-weiss: #ffffff;
   }
 
   :root[data-site-locale='de-AT'] {
@@ -176,6 +192,129 @@
   [data-block-type='contact'][data-ground='photo'],
   [data-block-type='heroImage'][data-ground='photo'] {
     --site-color-ground: rgb(0 0 0 / 60%);
+  }
+
+  /* Link pages and business cards: every coloured area is a tone with the roles of a ground.
+     `signal` repeats `action`; these designs have no signal colour of their own. */
+  [data-format-tone='sand'] {
+    --site-color-ground: var(--site-format-sand);
+    --site-color-ink: var(--site-format-tanne);
+    --site-color-heading: var(--site-format-tanne);
+    --site-color-accent: var(--site-format-gruen);
+    --site-color-link: var(--site-format-tanne);
+    --site-color-focus: var(--site-format-tanne);
+    --site-color-action: var(--site-format-gruen);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-gruen);
+    --site-color-signal-ink: var(--site-format-weiss);
+  }
+  [data-format-tone='tanne'] {
+    --site-color-ground: var(--site-format-tanne);
+    --site-color-ink: var(--site-format-weiss);
+    --site-color-heading: var(--site-format-weiss);
+    --site-color-accent: var(--site-format-klee-hell);
+    --site-color-link: var(--site-format-weiss);
+    --site-color-focus: var(--site-format-weiss);
+    --site-color-action: var(--site-format-mint);
+    --site-color-action-ink: var(--site-format-tanne);
+    --site-color-signal: var(--site-format-mint);
+    --site-color-signal-ink: var(--site-format-tanne);
+  }
+  [data-format-tone='dunkelgruen'] {
+    --site-color-ground: var(--site-format-dunkelgruen);
+    --site-color-ink: var(--site-format-weiss);
+    --site-color-heading: var(--site-format-weiss);
+    --site-color-accent: var(--site-format-klee-hell);
+    --site-color-link: var(--site-format-weiss);
+    --site-color-focus: var(--site-format-weiss);
+    --site-color-action: var(--site-format-mint);
+    --site-color-action-ink: var(--site-format-tanne);
+    --site-color-signal: var(--site-format-mint);
+    --site-color-signal-ink: var(--site-format-tanne);
+  }
+  [data-format-tone='gruen'] {
+    --site-color-ground: var(--site-format-gruen);
+    --site-color-ink: var(--site-format-weiss);
+    --site-color-heading: var(--site-format-weiss);
+    --site-color-accent: var(--site-format-sand);
+    --site-color-link: var(--site-format-weiss);
+    --site-color-focus: var(--site-format-weiss);
+    --site-color-action: var(--site-format-sand);
+    --site-color-action-ink: var(--site-format-tanne);
+    --site-color-signal: var(--site-format-sand);
+    --site-color-signal-ink: var(--site-format-tanne);
+  }
+  [data-format-tone='eukalyptus'] {
+    --site-color-ground: var(--site-format-eukalyptus);
+    --site-color-ink: var(--site-format-weiss);
+    --site-color-heading: var(--site-format-weiss);
+    --site-color-accent: var(--site-format-mint);
+    --site-color-link: var(--site-format-weiss);
+    --site-color-focus: var(--site-format-weiss);
+    --site-color-action: var(--site-format-tanne);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-tanne);
+    --site-color-signal-ink: var(--site-format-weiss);
+  }
+  [data-format-tone='nebel'] {
+    --site-color-ground: var(--site-format-nebel);
+    --site-color-ink: var(--site-format-tanne);
+    --site-color-heading: var(--site-format-tanne);
+    --site-color-accent: var(--site-format-gruen);
+    --site-color-link: var(--site-format-tanne);
+    --site-color-focus: var(--site-format-tanne);
+    --site-color-action: var(--site-format-gruen);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-gruen);
+    --site-color-signal-ink: var(--site-format-weiss);
+  }
+  [data-format-tone='mint'] {
+    --site-color-ground: var(--site-format-mint);
+    --site-color-ink: var(--site-format-tanne);
+    --site-color-heading: var(--site-format-tanne);
+    --site-color-accent: var(--site-format-gruen);
+    --site-color-link: var(--site-format-tanne);
+    --site-color-focus: var(--site-format-tanne);
+    --site-color-action: var(--site-format-tanne);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-tanne);
+    --site-color-signal-ink: var(--site-format-weiss);
+  }
+  [data-format-tone='mint-hell'] {
+    --site-color-ground: var(--site-format-mint-hell);
+    --site-color-ink: var(--site-format-tanne);
+    --site-color-heading: var(--site-format-tanne);
+    --site-color-accent: var(--site-format-gruen);
+    --site-color-link: var(--site-format-tanne);
+    --site-color-focus: var(--site-format-tanne);
+    --site-color-action: var(--site-format-gruen);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-gruen);
+    --site-color-signal-ink: var(--site-format-weiss);
+  }
+  [data-format-tone='klee-hell'] {
+    --site-color-ground: var(--site-format-klee-hell);
+    --site-color-ink: var(--site-format-tanne);
+    --site-color-heading: var(--site-format-tanne);
+    --site-color-accent: var(--site-format-tanne);
+    --site-color-link: var(--site-format-tanne);
+    --site-color-focus: var(--site-format-tanne);
+    --site-color-action: var(--site-format-tanne);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-tanne);
+    --site-color-signal-ink: var(--site-format-weiss);
+  }
+  [data-format-tone='weiss'] {
+    --site-color-ground: var(--site-format-weiss);
+    --site-color-ink: var(--site-format-tanne);
+    --site-color-heading: var(--site-format-tanne);
+    --site-color-accent: var(--site-format-gruen);
+    --site-color-link: var(--site-format-tanne);
+    --site-color-focus: var(--site-format-tanne);
+    --site-color-action: var(--site-format-gruen);
+    --site-color-action-ink: var(--site-format-weiss);
+    --site-color-signal: var(--site-format-gruen);
+    --site-color-signal-ink: var(--site-format-weiss);
   }
 
   :root[data-site-locale='de-AT'] [data-ground='surface'] {

@@ -41,6 +41,7 @@ describe('site assets', () => {
       JSON.stringify({ 'src/bot/main.tsx': { file: 'main-abc.js', css: ['main-abc.css'] } })
     );
     writeFileSync(join(dir, 'fonts/PTSans-Regular.woff2'), 'f');
+    writeFileSync(join(dir, 'fonts/Raleway-Bold.woff2'), 'r');
     state.gotham = join(dir, 'gotham.woff2');
     writeFileSync(state.gotham, 'g');
     state.neue = join(dir, 'missing.woff2');
@@ -97,6 +98,13 @@ describe('site assets', () => {
   it('hashes the exact font-face css per locale', () => {
     expect(assets.styleHash('de-DE')).toBe(cspHash(siteFontFaceCss('de-DE', siteFontUrl)));
     expect(assets.styleHash('de-AT')).not.toBe(assets.styleHash('de-DE'));
+  });
+
+  it('hashes the font-face css of a form with Raleway headings, and serves the face', () => {
+    const css = siteFontFaceCss('de-DE', siteFontUrl, null, true);
+    expect(css).toContain('Raleway-Bold.woff2');
+    expect(assets.styleHash('de-DE', null, true)).toBe(cspHash(css));
+    expect(assets.fontPath('Raleway-Bold.woff2')).toBe(join(dir, 'fonts/Raleway-Bold.woff2'));
   });
 
   it('the site CSP allows no inline script and only the hashed style', () => {

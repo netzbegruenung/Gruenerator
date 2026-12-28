@@ -1,11 +1,12 @@
 import {
+  brandFontFileSchema,
   brandFontUrl,
-  type BrandFontFile,
   collectUnsplashUrls,
   type PublicSitePost,
   type PublishedSiteSnapshot,
 } from '@gruenerator/contracts';
 import {
+  formatUsesRaleway,
   ImageCreditsProvider,
   SiteBlockPreview,
   SiteBody,
@@ -16,11 +17,13 @@ import {
   type SiteFontFile,
   type SiteRenderMode,
 } from '@gruenerator/sites-design';
+import ralewayUrl from '@gruenerator/sites-design/fonts/Raleway-Bold.woff2?url';
 import siteCss from '@gruenerator/sites-design/site.css?inline';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useUnsplashCredits } from '../components/media/unsplashCredits';
+import { formatAddress } from '../utils/siteAddress';
 
 import { EditorInstagram } from './EditorInstagram';
 import { keepLinksInFrame } from './keepLinksInFrame';
@@ -28,10 +31,11 @@ import { keepLinksInFrame } from './keepLinksInFrame';
 const FRAME_DOC = '<!doctype html><html><head></head><body></body></html>';
 const API_BASE = import.meta.env.VITE_API_BASE_URL ?? '/api';
 
-const isBrandFont = (file: SiteFontFile): file is BrandFontFile => !file.startsWith('PTSans-');
-
-const previewFontUrl = (file: SiteFontFile): string =>
-  isBrandFont(file) ? brandFontUrl(API_BASE, file) : `/fonts/${file}`;
+function previewFontUrl(file: SiteFontFile): string {
+  if (file === 'Raleway-Bold.woff2') return ralewayUrl;
+  const brand = brandFontFileSchema.safeParse(file);
+  return brand.success ? brandFontUrl(API_BASE, brand.data) : `/fonts/${file}`;
+}
 
 const EDITOR_FRAME_CSS = `
 [data-field] { cursor: pointer; }
@@ -200,15 +204,24 @@ export function SitePreviewFrame({
     frameDoc?.defaultView?.scrollTo?.(0, 0);
   }, [frameDoc, pageId]);
 
+  const raleway = formatUsesRaleway(snapshot.sections.format, snapshot.locale);
   const fontCss = useMemo(
-    () => siteFontFaceCss(snapshot.locale, previewFontUrl),
-    [snapshot.locale]
+    () => siteFontFaceCss(snapshot.locale, previewFontUrl, null, raleway),
+    [snapshot.locale, raleway]
   );
   const hasBlog = latestPosts.length > 0;
   const links = useMemo(() => {
     const { blogPaths, ...paths } = sitePaths(handle || 'vorschau');
     return { ...paths, blog: hasBlog ? blogPaths : null, report: null };
   }, [handle, hasBlog]);
+  const formatData = useMemo(
+    () => ({
+      canonicalUrl: `https://${formatAddress(null, handle || 'vorschau')}`,
+      vcardHref: links.vcard,
+      articles: null,
+    }),
+    [handle, links]
+  );
   const blog = useMemo(() => ({ latest: latestPosts }), [latestPosts]);
   const unsplashUrls = useMemo(
     () => collectUnsplashUrls([snapshot, latestPosts]),
@@ -242,6 +255,7 @@ export function SitePreviewFrame({
                 edit={edit}
                 pageId={pageId ?? undefined}
                 blog={blog}
+                formatData={formatData}
               />
             )}
           </ImageCreditsProvider>,

@@ -202,6 +202,7 @@ describe('copy, meta, grounds', () => {
       version: expect.any(Function),
       sitemap: '/anna/sitemap.xml',
       chat: '/anna/chat',
+      vcard: '/anna/kontakt.vcf',
       blogPaths: {
         index: '/anna/blog',
         indexPage: expect.any(Function),

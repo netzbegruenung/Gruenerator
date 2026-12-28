@@ -100,6 +100,8 @@ export function sitePaths(
   sitemap: string;
   /** The Chatbot's page, and where its questions are posted. */
   chat: string;
+  /** The contact file of a business card. */
+  vcard: string;
   /** The Website in another language. */
   version: (language: SiteVersionLanguage) => string;
 } {
@@ -112,6 +114,7 @@ export function sitePaths(
     page: (slug) => `${base}/${encodeURIComponent(slug)}`,
     sitemap: `${base}/sitemap.xml`,
     chat: `${base}/chat`,
+    vcard: `${base}/kontakt.vcf`,
     version: (language) => `${base}/${language}`,
     blogPaths: {
       index: blog,

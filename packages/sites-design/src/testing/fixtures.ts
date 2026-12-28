@@ -6,8 +6,12 @@ import {
   type SiteBlock,
   type SiteBlockOf,
   type SiteBlockType,
+  type SiteFormat,
   type SupportedLocale,
 } from '@gruenerator/contracts';
+
+import { type SiteFormatArticles } from '../model/format.js';
+import { sitePaths } from '../model/paths.js';
 
 const IMAGE = '/api/share/abcdef123/preview';
 
@@ -444,4 +448,118 @@ export function blogPosts(count = 11): PublicSitePost[] {
       ...(i % 2 ? { coverImage: '' } : {}),
     })
   );
+}
+
+/** A link page or business card with everything filled that its designs can draw. */
+export function formatSnapshot(
+  format: SiteFormat,
+  patch: Partial<PublishedSiteSnapshot> = {}
+): PublishedSiteSnapshot {
+  const action = (id: string, text: string, link: string) => ({ id, imageUrl: '', text, link });
+  return parse({
+    ...fullSnapshot(),
+    site_title: 'Jonas Berger',
+    tagline: 'Kandidat für den Wahlkreis 42, Musterstadt/Döpfingen',
+    variant: format.kind === 'links' && format.design === 'plakat' ? 'leuchtend' : 'hell',
+    sections: {
+      format,
+      pages: [
+        {
+          id: 'start',
+          slug: '',
+          title: '',
+          blocks: [
+            { id: 'hero', type: 'hero' },
+            ...(format.kind === 'links'
+              ? [
+                  {
+                    id: 'actions',
+                    type: 'actions',
+                    items: [
+                      action('l1', 'Im Wahlkampf mithelfen', 'https://gruene.de/mitmachen'),
+                      action('l2', 'Triff mich vor Ort', 'https://gruene.de/termine'),
+                      action('l3', 'Mitglied werden', 'https://gruene.de/mitglied-werden'),
+                      action('l4', 'Spenden', 'https://gruene.de/spenden'),
+                    ],
+                  },
+                  { id: 'themes', type: 'themes', items: themeItems(3) },
+                ]
+              : []),
+          ],
+        },
+      ],
+    },
+    ...patch,
+  });
+}
+
+export interface FormatCase {
+  name: string;
+  snapshot: PublishedSiteSnapshot;
+  /** Show three articles (`formatArticles`). */
+  articles?: true;
+}
+
+const LONG_NAME = 'Alexandra-Henriette von der Mühlenbeck-Schwarzenberger';
+const LONG_TEXT =
+  'Ich setze mich für sichere Radwege, bezahlbares Wohnen und lebendige Plätze ein. '.repeat(2);
+
+/**
+ * Every design of the forms in the states it has to survive, for the axe run and the rendered
+ * fixtures: a new design gets its cases here and nowhere else.
+ */
+export function formatCases(locale: SupportedLocale): FormatCase[] {
+  const bare = {
+    tagline: '',
+    profile_image: '',
+    contact_email: '',
+    contact_phone: '',
+    social_links: {},
+  };
+  const links = (['klar', 'plakat', 'kacheln'] as const).flatMap((design) => {
+    const base = formatSnapshot({ kind: 'links', design }, { locale });
+    const states: FormatCase[] =
+      design === 'kacheln'
+        ? [{ name: 'voll', snapshot: base }]
+        : (['hell', 'leuchtend', 'dunkel'] as const).flatMap((variant): FormatCase[] => [
+            { name: variant, snapshot: { ...base, variant } },
+            { name: `${variant}-live`, snapshot: { ...base, variant }, articles: true },
+          ]);
+    return [
+      ...states,
+      { name: 'lang', snapshot: { ...base, site_title: LONG_NAME } },
+      {
+        name: 'nur-name',
+        snapshot: { ...withoutBlock(withoutBlock(base, 'actions'), 'themes'), ...bare },
+      },
+    ].map((state) => ({ ...state, name: `links-${design}-${state.name}` }));
+  });
+  const cards = (['karte', 'bild', 'plakat'] as const).flatMap((design) => {
+    const format = { kind: 'card', design, address: 'Musterweg 12, 12345 Musterstadt' } as const;
+    const intro = LONG_TEXT.slice(0, design === 'plakat' ? 80 : 160);
+    const states: FormatCase[] = [
+      { name: 'ohne-kurztext', snapshot: formatSnapshot(format, { locale }) },
+      {
+        name: 'mit-kurztext',
+        snapshot: formatSnapshot(
+          { ...format, intro: 'Für sichere Radwege und bezahlbares Wohnen.' },
+          { locale }
+        ),
+      },
+      {
+        name: 'lang',
+        snapshot: formatSnapshot({ ...format, intro }, { locale, site_title: LONG_NAME }),
+      },
+      { name: 'ohne-foto', snapshot: formatSnapshot(format, { locale, profile_image: '' }) },
+      { name: 'nur-name', snapshot: formatSnapshot({ kind: 'card', design }, { locale, ...bare }) },
+    ];
+    return states.map((state) => ({ ...state, name: `card-${design}-${state.name}` }));
+  });
+  return [...links, ...cards];
+}
+
+/** Three articles as a link page gets them from its own blog. */
+export function formatArticles(): SiteFormatArticles {
+  const { blogPaths } = sitePaths('anna');
+  return { posts: blogPosts(3), indexHref: blogPaths.index, postHref: blogPaths.post };
 }

@@ -82,8 +82,11 @@ export interface SiteAssets {
   /** Null without a build (`pnpm --filter @gruenerator/gruen-o-mat build:bot`): chat pages 503. */
   botApp: BotAppAssets | null;
   fontPath(file: string): string | null;
-  /** The inline font rules of a page: one set per country and page language. */
-  styleHash(locale: SupportedLocale, language?: SiteLanguage | null): string;
+  /**
+   * The inline font rules of a page: one set per country and page language, each also with Raleway
+   * for the home page of a form (`formatUsesRaleway`).
+   */
+  styleHash(locale: SupportedLocale, language?: SiteLanguage | null, raleway?: boolean): string;
 }
 
 function loadAsset(name: SiteAsset['name'], path: string): SiteAsset {
@@ -119,11 +122,13 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
   const hashes = new Map<string, string>();
   for (const locale of locales) {
     for (const language of languages) {
-      for (const file of siteFontFiles(locale, language)) allowed.add(file);
-      hashes.set(
-        `${locale} ${language ?? 'de'}`,
-        cspHash(siteFontFaceCss(locale, siteFontUrl, language))
-      );
+      for (const raleway of [false, true]) {
+        for (const file of siteFontFiles(locale, language, raleway)) allowed.add(file);
+        hashes.set(
+          `${locale} ${language ?? 'de'} ${raleway}`,
+          cspHash(siteFontFaceCss(locale, siteFontUrl, language, raleway))
+        );
+      }
     }
   }
 
@@ -140,7 +145,8 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
         : join(paths.bundledFontsDir, file);
       return existsSync(resolved) ? resolved : null;
     },
-    styleHash: (locale, language = null) => hashes.get(`${locale} ${language ?? 'de'}`)!,
+    styleHash: (locale, language = null, raleway = false) =>
+      hashes.get(`${locale} ${language ?? 'de'} ${raleway}`)!,
   };
 }
 
