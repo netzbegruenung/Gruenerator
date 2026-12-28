@@ -90,6 +90,16 @@ describe('site_anlegen: the top of the page', () => {
   });
 });
 
+describe('site_anlegen: the contact details', () => {
+  it('puts the given mail and phone on the site', async () => {
+    await run({ email: 'kim@example.org', telefon: '030 1234567' });
+    expect(created()).toMatchObject({
+      contact_email: 'kim@example.org',
+      contact_phone: '030 1234567',
+    });
+  });
+});
+
 describe('site_anlegen: the photo', () => {
   it('puts a library photo on the site', async () => {
     await run({ foto: 'mediathek:tok1' });

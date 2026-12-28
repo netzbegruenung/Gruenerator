@@ -45,7 +45,7 @@ LÄNGEN
 - about.content: persönliche Geschichte, Werdegang und politische Vision, 100 bis 150 Wörter, 2 bis 3 kurze Absätze durch Leerzeilen getrennt, kein HTML
 - hero_image.title: Slogan, der das wichtigste Thema der Person greifbar macht, höchstens 60 Zeichen; keine Allerweltsformel wie „Gemeinsam für …“
 - hero_image.subtitle: motivierende Erläuterung und Aufruf zum Mitmachen, höchstens 160 Zeichen
-- themes: drei politische Schwerpunkte, je title höchstens 40 Zeichen und content mit 150 bis 200 Zeichen
+- themes: genau die Schwerpunkte, die die Person nennt, höchstens sechs; ergänze keine weiteren. Nur wenn sie gar keine nennt, drei allgemeine als Vorschlag. Je title höchstens 40 Zeichen und content mit 150 bis 200 Zeichen
 - actions: bis zu drei Handlungsaufrufe, text höchstens 40 Zeichen
 - contact.title: einladende Überschrift, die zur Person oder zu ihrem Ort passt, höchstens 30 Zeichen
 

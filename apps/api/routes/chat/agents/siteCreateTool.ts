@@ -76,6 +76,7 @@ export function makeSiteCreateTool(ctx: PersonalToolCtx): Tool {
 REGELN:
 - "beschreibung" mit allem, was die Person über sich bzw. das Projekt gesagt hat (Name, Ort, Amt, Themen, Ton). Fehlt Wer und Wofür ganz, frag in EINER kurzen Frage danach.
 - Liegt ein PDF bei (Flyer, Programm, Lebenslauf), gehört sein Inhalt in "beschreibung"; danach fragst du nicht noch einmal.
+- "email" und "telefon" nur, wenn die Person sie in diesem Chat oder im Anhang als Kontakt nennt; sie stehen dann öffentlich auf der Seite.
 - "adresse" schlägst du selbst vor: Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen, meist der Name ("anna-beispiel"). Ist sie vergeben, wird die nächste freie genommen; nenn die Adresse aus dem Ergebnis.
 - "foto" nur, wenn die Person ein eigenes Foto für die Website geschickt oder genannt hat: "anhang" für das im Chat angehängte, sonst "mediathek:<id>".
 - "kopf" (portrait|vollbild|karte) und "blog" nur, wenn die Person es gewählt hat; ohne Angabe Vollbild und kein Blog.
@@ -90,6 +91,8 @@ REGELN:
         .max(200)
         .optional()
         .describe('„anhang“ oder „mediathek:<id>“; nur ein eigenes Foto der Person'),
+      email: z.string().trim().max(200).email().optional(),
+      telefon: z.string().trim().max(40).optional(),
       kopf: siteHeroLayoutSchema
         .optional()
         .describe('Der Kopf der Seite: Porträt (Foto neben dem Namen), Vollbild oder Karte'),
@@ -111,7 +114,8 @@ REGELN:
         const created = await createGeneratedSite(userId, {
           description: args.beschreibung,
           subdomain: args.adresse.toLowerCase(),
-          email: '',
+          email: args.email ?? '',
+          ...(args.telefon ? { phone: args.telefon } : {}),
           locale: state.userLocale,
           groupId,
           design: { heroLayout: args.kopf ?? 'vollbild', blog: args.blog ? 'cards' : 'none' },

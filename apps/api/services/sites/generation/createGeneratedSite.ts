@@ -26,6 +26,7 @@ export interface CreateGeneratedSiteInput {
   description: string;
   subdomain: string;
   email: string;
+  phone?: string;
   locale: Locale;
   groupId: string | null;
   /** The top and the blog the person chose; the standard look without. */
@@ -90,6 +91,7 @@ export async function createGeneratedSite(
     ...(page.contact_email || input.email
       ? { contact_email: page.contact_email || input.email }
       : {}),
+    ...(input.phone ? { contact_phone: input.phone } : {}),
     sections: {
       ...page.sections,
       pages: withSiteDesign(page.sections.pages, input.design ?? DEFAULT_SITE_DESIGN),
