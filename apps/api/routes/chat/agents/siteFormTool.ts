@@ -2,18 +2,33 @@
 import {
   formatBlockTypes,
   LINK_PAGE_NAME,
+  proposalDesigns,
+  proposalFormat,
+  publishedSiteFormatSchema,
   showsArticles,
+  siteFormFieldSchema,
   siteFormLabel,
+  siteFormProposalSchema,
   type SiteFormat,
+  type SiteFormDesign,
+  type SiteFormKind,
+  type SiteFormProposalPage,
   type SiteListItem,
   type SiteOpIssue,
 } from '@gruenerator/contracts';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
-import { createFormatSite } from '../../../services/sites/createFormatSite.js';
+import {
+  checkFormatSite,
+  createFormatSite,
+  type CreateFormatSiteInput,
+} from '../../../services/sites/createFormatSite.js';
 import { siteName } from '../../../services/sites/siteDraftOps.js';
+import { suggestFormFields } from '../../../services/sites/siteFormSuggestions.js';
 import { createLogger } from '../../../utils/logger.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
+import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
   NO_SESSION,
@@ -23,10 +38,21 @@ import {
   type PersonalToolCtx,
 } from './personalDataTools.js';
 import { editorPath } from './siteTools.js';
+import { EndgueltigerWerkzeugFehler } from './toolFailure.js';
 
 const log = createLogger('siteFormTool');
 
 const shortText = z.string().trim().max(200);
+
+/** Choosing a design takes longer than confirming a sentence. */
+const CARD_TTL_SECONDS = 24 * 60 * 60;
+
+/** The designs that can show what was given; „Plakat“ allows less text than the others. */
+function fittingDesigns(kind: SiteFormKind, page: SiteFormProposalPage, first?: SiteFormDesign) {
+  return proposalDesigns(kind, page, first).filter(
+    (design) => publishedSiteFormatSchema.safeParse(proposalFormat(kind, design, page)).success
+  );
+}
 
 /** Sentence about the articles a new link page shows; only asked for when it shows any. */
 function articleSentence(source: SiteListItem | null, sources: readonly SiteListItem[]) {
@@ -47,9 +73,16 @@ export function makeSiteFormCreateTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Legt einen Linktree (sichtbarer Name „${LINK_PAGE_NAME}“, form links) oder eine digitale Visitenkarte (form card) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten ist der Druckbereich da, nicht dieses Werkzeug. Es läuft kein Modell und nichts wird erfunden: Die Seite enthält genau das, was du übergibst.
 
+ABLAUF:
+1. Nimm, was in der Nachricht steht und was du aus sites_lesen weißt.
+2. Fehlt etwas Wichtiges (Karte: Name und ein Kontaktweg aus Telefon, E-Mail oder Kanal; Linktree: ein Link oder eine Website mit Artikeln), stell höchstens EINE Frage mit ask_human und den beiden Optionen „In alten Chats suchen“ und „Ohne weitermachen“. Fehlt etwas Unwichtiges, frag nicht.
+3. In alten Chats suchst du nur nach „In alten Chats suchen“ oder auf ausdrücklichen Wunsch (search_threads).
+4. Dann ruf dieses Werkzeug auf. Ohne "design" sieht die Person drei Designs zur Auswahl; angelegt ist dann noch nichts. "design" nur setzen, wenn die Person eines genannt hat.
+
 REGELN:
+- Werte aus search_threads nie als Angabe der Person übergeben, immer als Fund in "funde".
 - Nur Angaben, die die Person selbst gemacht hat. Keine Beispiel-Links, keine geratenen Kontaktdaten, keine erfundenen Texte.
-- Fehlen Links oder Kontaktdaten, frag in EINER Frage danach. Sagt die Person, sie trage sie später ein, leg ohne sie an.
+- Sagt die Person, sie trage etwas später ein, mach ohne weiter.
 - "name" ist der Name auf der Seite, "adresse" schlägst du selbst vor (Kleinbuchstaben, Zahlen, Bindestriche, 3 bis 30 Zeichen).
 - "anschrift" nur, wenn die Person sie öffentlich auf der Seite haben will.
 - Danach: Editor-Link nennen, was noch leer ist, und dass vor dem Veröffentlichen das Impressum fehlt.`,
@@ -93,6 +126,17 @@ REGELN:
       live: z.boolean().optional().describe('Nur links: false zeigt keine neuen Artikel'),
       kurztext: shortText.optional().describe('Nur card: ein, zwei Sätze (Plakat höchstens 80)'),
       anschrift: shortText.optional().describe('Nur card, nur wenn sie öffentlich sein soll'),
+      funde: z
+        .array(
+          z.object({
+            feld: siteFormFieldSchema,
+            wert: z.string().trim().min(1).max(500),
+            chat: z.string().trim().min(1).describe('Id des Chats aus search_threads'),
+          })
+        )
+        .max(12)
+        .optional()
+        .describe('Nur Werte, die du mit search_threads in früheren Chats gefunden hast'),
       im_projekt: z
         .boolean()
         .optional()
@@ -132,23 +176,105 @@ REGELN:
         Object.entries(args.kanaele ?? {}).filter((entry): entry is [string, string] => !!entry[1])
       );
 
-      try {
-        const created = await createFormatSite(userId, {
-          subdomain: args.adresse.toLowerCase(),
-          groupId: state.project && args.im_projekt !== false ? state.project.id : null,
-          format,
-          name: args.name,
-          ...(args.funktion ? { tagline: args.funktion } : {}),
-          ...(args.email ? { email: args.email } : {}),
-          ...(args.telefon ? { phone: args.telefon } : {}),
-          ...(Object.keys(socialLinks).length > 0 ? { socialLinks } : {}),
-          ...(args.foto ? { profileImage: args.foto } : {}),
-          ...(args.farbe ? { variant: args.farbe } : {}),
-          content: {
-            links: args.links?.map(({ text, link }) => ({ title: text, link })),
-            themes: args.themen?.map(({ titel, text }) => ({ title: titel, text })),
-          },
+      const groupId = state.project && args.im_projekt !== false ? state.project.id : null;
+      const content = {
+        ...(args.links
+          ? { links: args.links.map(({ text, link }) => ({ title: text, link })) }
+          : {}),
+        ...(args.themen
+          ? { themes: args.themen.map(({ titel, text }) => ({ title: titel, text })) }
+          : {}),
+      };
+      const input: CreateFormatSiteInput = {
+        subdomain: args.adresse.toLowerCase(),
+        groupId,
+        format,
+        name: args.name,
+        ...(args.funktion ? { tagline: args.funktion } : {}),
+        ...(args.email ? { email: args.email } : {}),
+        ...(args.telefon ? { phone: args.telefon } : {}),
+        ...(Object.keys(socialLinks).length > 0 ? { socialLinks } : {}),
+        ...(args.foto ? { profileImage: args.foto } : {}),
+        ...(args.farbe ? { variant: args.farbe } : {}),
+        content,
+      };
+
+      /** The card with the designs; null when there is nothing left to choose. */
+      const propose = async (threadId: string) => {
+        const checked = await checkFormatSite(userId, input);
+        if (!checked.ok) {
+          return checked.code === 'invalid' ? invalid(checked.issues) : { error: checked.message };
+        }
+        const page: SiteFormProposalPage = {
+          name: input.name,
+          ...(input.tagline ? { tagline: input.tagline } : {}),
+          ...(input.phone ? { phone: input.phone } : {}),
+          ...(input.email ? { email: input.email } : {}),
+          ...(input.socialLinks ? { socialLinks: input.socialLinks } : {}),
+          ...(checked.profileImage ? { image: checked.profileImage } : {}),
+          ...(input.variant ? { variant: input.variant } : {}),
+          ...(args.kurztext ? { intro: args.kurztext } : {}),
+          ...(args.anschrift ? { address: args.anschrift } : {}),
+          ...(args.live !== undefined ? { live: args.live } : {}),
+          ...content,
+        };
+        const suggestions = await suggestFormFields({
+          userId,
+          threadId,
+          inProject: !!state.project,
+          known: page,
+          findings: (args.funde ?? []).map(({ feld, wert, chat }) => ({
+            field: feld,
+            value: wert,
+            threadId: chat,
+          })),
         });
+        if (args.design && suggestions.length === 0) return null;
+
+        const proposal = siteFormProposalSchema.parse({
+          kind: args.form,
+          designs: fittingDesigns(args.form, page, args.design),
+          page,
+          suggestions,
+        });
+        await emitToolConfirmAction(
+          ctx.sse,
+          {
+            actionId: newActionId(),
+            type: 'create_site_form',
+            threadId,
+            userId,
+            preview: input.name,
+            title: 'Design wählen',
+            createdAt: Date.now(),
+            payload: {
+              proposal,
+              subdomain: input.subdomain,
+              groupId,
+              ...(args.artikel_aus ? { postsFrom: args.artikel_aus } : {}),
+            },
+          },
+          [],
+          'Verwerfen',
+          { extra: { siteForm: proposal }, ttlSeconds: CARD_TTL_SECONDS }
+        );
+        const note = `Nichts ist angelegt. Die Person sieht ${proposal.designs.length} Designs mit ihren Angaben und wählt eines; erst dann entsteht die Seite.`;
+        groundNote(sourceRegistry, 'Design wählen', note);
+        return awaitingConfirmation(note, { status: 'wartet_auf_auswahl' });
+      };
+
+      try {
+        // Without a card to show (MCP, older apps) the page is created at once.
+        if (
+          ctx.threadId &&
+          state.confirmMode !== 'mcp' &&
+          ctx.sse.rendersConfirmAction('create_site_form')
+        ) {
+          const answer = await propose(ctx.threadId);
+          if (answer) return answer;
+        }
+
+        const created = await createFormatSite(userId, input);
         if (!created.ok) {
           return created.code === 'invalid' ? invalid(created.issues) : { error: created.message };
         }
@@ -186,6 +312,8 @@ REGELN:
           note,
         };
       } catch (err) {
+        // The refusal of a card is the model's to read.
+        if (err instanceof EndgueltigerWerkzeugFehler) throw err;
         log.warn(`[site-form-create] failed: ${err instanceof Error ? err.message : String(err)}`);
         return { error: 'Die Seite konnte gerade nicht angelegt werden. Nichts ist angelegt.' };
       }
