@@ -1558,3 +1558,54 @@ describe('assembleToolCatalog — Website-Rezepte nur mit Sites', () => {
     expect(entitled.recipeRegistry.size).toBe(1);
   });
 });
+
+// A chosen recipe opens its tools: „Ich bin Kim aus Musterstadt" matches no group's hint.
+describe('assembleToolCatalog — Werkzeuge des gewählten Rezepts bleiben sichtbar', () => {
+  const NAMES = ['search_threads', 'documents', 'site_anlegen', 'sites_lesen', 'site_bearbeiten'];
+  const visibleFor = async (state: Record<string, unknown>) => {
+    const assembled = await assemble(
+      fakeState({
+        agentConfig: { identifier: 'gruenerator-universal', userId: null },
+        lastUserTextNoMentions: 'Ich bin Kim aus Musterstadt',
+        ...state,
+      }),
+      deps({
+        buildChatToolCatalog: (() => ({
+          tools: Object.fromEntries(NAMES.map((n) => [n, { execute: async () => ({}) }])),
+          toolNames: NAMES,
+        })) as unknown as CatalogDeps['buildChatToolCatalog'],
+        resolveRecipe,
+      }),
+      { threadId: 't1' }
+    );
+    return assembled.toolScope.activeTools([]) ?? Object.keys(assembled.tools);
+  };
+
+  it('ohne Rezept bleiben sie hinter dem Lader', async () => {
+    const visible = await visibleFor({});
+    expect(visible).not.toContain('site_anlegen');
+    expect(visible).not.toContain('search_threads');
+  });
+
+  // The client keeps sending the choice on every turn of the thread.
+  it.each([
+    ['als Methode gewählt', { methodSkillMentions: ['website'] }],
+    ['gepinnt', { activeSkillMention: 'website' }],
+    [
+      'im Folgeturn ohne Werkzeugaufruf davor',
+      {
+        methodSkillMentions: ['website'],
+        messages: [
+          { role: 'user', content: 'Ich möchte eine Website' },
+          { role: 'assistant', content: 'Wer bist du?' },
+          { role: 'user', content: 'Ich bin Kim aus Musterstadt' },
+        ],
+      },
+    ],
+  ])('%s: nur die Werkzeuge des Rezepts, nicht die ganze Gruppe', async (_name, state) => {
+    const visible = await visibleFor(state);
+    expect(visible).toEqual(expect.arrayContaining(['site_anlegen', 'search_threads']));
+    expect(visible).not.toContain('documents');
+    expect(visible).not.toContain('site_bearbeiten');
+  });
+});

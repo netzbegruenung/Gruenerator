@@ -384,6 +384,9 @@ export async function assembleToolCatalog(
   // auslässt und die Kappe seinen Platz kennt. Gilt auch im Rollen-Chat: eine
   // Bestellung überstimmt keine Persona (`resolveEffectiveRecipeMention`).
   let pinnedKey: string | null = null;
+  // What the recipes the person chose work with: visible from the start, or a
+  // chosen recipe names tools that wait behind a loader (`keepVisible` below).
+  const chosenRecipeTools: string[] = [];
   if (state.activeSkillMention || state.activeRecipeId) {
     const resolved = await deps.resolveRecipe({
       mention: state.activeSkillMention ?? null,
@@ -394,12 +397,14 @@ export async function assembleToolCatalog(
     if (resolved && !lacksSiteTool(resolved.mention)) {
       const mention = resolved.mention;
       const pinned = { mention, id: resolved.id };
+      const recommendedTools = recommendedToolsFor(mention, isMounted);
+      chosenRecipeTools.push(...recommendedTools);
       recipeRegistry.register({
         ...pinned,
         title: catalogDescription(resolved.title, 120),
         body: resolved.body,
         source: resolved.source,
-        recommendedTools: recommendedToolsFor(mention, isMounted),
+        recommendedTools,
         rolle: skillRole(mention),
         pinned: true,
       });
@@ -484,13 +489,15 @@ export async function assembleToolCatalog(
       log.warn(`[Rezept] Methode nicht verfügbar: ${mention}`);
       continue;
     }
+    const recommendedTools = recommendedToolsFor(mention, isMounted);
+    chosenRecipeTools.push(...recommendedTools);
     const outcome = recipeRegistry.register({
       id: resolved.id,
       mention,
       title: resolved.title,
       body: resolved.body,
       source: resolved.source,
-      recommendedTools: recommendedToolsFor(mention, isMounted),
+      recommendedTools,
       preloaded: true,
       rolle: 'methode',
     });
@@ -637,6 +644,7 @@ export async function assembleToolCatalog(
     // Prompt sagt ihm das (`buildToolUsageBlock`), also darf das Werkzeug nicht
     // hinter „meine Inhalte" warten.
     keepVisible: [
+      ...chosenRecipeTools,
       ...((boundSystemNotebook(state) ?? boundUserNotebook(state)) != null
         ? ['notebook_quellen']
         : []),
