@@ -29,7 +29,7 @@ export default function FocusedLayout() {
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="reel" options={{ title: 'Reel' }} />
       <Stack.Screen name="uebersetzer" options={{ title: 'Übersetzer' }} />
-      <Stack.Screen name="sites/index" options={{ title: 'Sites' }} />
+      <Stack.Screen name="sites/index" options={{ title: 'Websites' }} />
       <Stack.Screen name="sites/[id]" options={{ headerShown: false, title: 'Website' }} />
       <Stack.Screen name="sites/blog/[id]" options={{ headerShown: false, title: 'Blog' }} />
       <Stack.Screen

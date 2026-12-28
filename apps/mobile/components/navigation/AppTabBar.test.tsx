@@ -115,7 +115,7 @@ describe('AppTabBar', () => {
     useTabBarStore.setState({ slots: ['parteitage', 'sites'] });
     useAuthStore.setState({ user: { id: 'a', is_admin: true } as never });
     await renderBar(0).view;
-    expect(labels()).toEqual(['Start', 'Parteitage', 'Sites', 'Tools']);
+    expect(labels()).toEqual(['Start', 'Parteitage', 'Websites', 'Tools']);
   });
 
   it('stays put when a tabPress listener prevents the switch', async () => {

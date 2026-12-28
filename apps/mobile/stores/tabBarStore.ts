@@ -13,7 +13,7 @@ export const PINNABLE_TABS = [
   { id: 'marktplatz', label: 'Marktplatz', route: 'tab-marktplatz', adminOnly: false },
   { id: 'uebersetzer', label: 'Übersetzer', route: 'tab-uebersetzer', adminOnly: false },
   { id: 'parteitage', label: 'Parteitage', route: 'tab-parteitage', adminOnly: true },
-  { id: 'sites', label: 'Sites', route: 'tab-sites', adminOnly: true },
+  { id: 'sites', label: 'Websites', route: 'tab-sites', adminOnly: true },
 ] as const;
 
 export type PinnableTab = (typeof PINNABLE_TABS)[number];

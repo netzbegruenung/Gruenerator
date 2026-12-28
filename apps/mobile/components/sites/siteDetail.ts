@@ -22,11 +22,13 @@ export function siteDetailSections(
   return siteCapabilities(site).manage ? ['publish', 'address', 'share', 'domain', 'delete'] : [];
 }
 
-/** The status pill of the detail header: „Live seit 10. Dez.“, otherwise the status name. */
+/** The status line of the detail screen: „Live seit 10. Dez.“, open changes, or the status name. */
 export function siteStatusLabel(
-  site: Pick<SiteListItem, 'moderation' | 'is_published' | 'last_published'>
+  site: Pick<SiteListItem, 'moderation' | 'is_published' | 'last_published'>,
+  hasChanges = false
 ): string {
   const status = siteStatus(site);
+  if (status === 'published' && hasChanges) return 'Live, Änderungen offen';
   if (status !== 'published' || !site.last_published) return SITE_STATUS_LABEL[status];
   const since = new Date(site.last_published);
   if (Number.isNaN(since.getTime())) return SITE_STATUS_LABEL[status];
