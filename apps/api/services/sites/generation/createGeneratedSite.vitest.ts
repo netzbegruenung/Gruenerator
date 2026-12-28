@@ -66,7 +66,7 @@ describe('rebuildSiteFromDescription', () => {
       ok: false,
       code: 'generation_failed',
       message:
-        'Das ist ein Linktree oder eine Visitenkarte, keine Website. Ändere einzelne Inhalte mit site_bearbeiten.',
+        'Das ist eine Linkseite oder eine Visitenkarte, keine Website. Ändere einzelne Inhalte mit site_bearbeiten.',
     });
     expect(m.generate).not.toHaveBeenCalled();
   });
