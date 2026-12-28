@@ -1,6 +1,6 @@
 import { defaultPostsFrom, newFormatSite } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from '@gruenerator/ui';
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
@@ -96,6 +96,7 @@ export function FormatOverviewPage() {
   const groups = useMemo(() => formatGroups(locale), [locale]);
   const shown = groups.find((group) => group.id === params.get('art'))?.id ?? 'alle';
   const [creating, setCreating] = useState(false);
+  useAnnouncement(creating ? 'Seite wird angelegt' : '');
   // State follows a render later; the second click of a double click comes before.
   const busy = useRef(false);
 
@@ -148,9 +149,6 @@ export function FormatOverviewPage() {
             ))}
           </TabsList>
         </header>
-        <p role="status" className="sr-only">
-          {creating ? 'Seite wird angelegt' : ''}
-        </p>
         <TabsContent value={shown} className="flex flex-col gap-14">
           {groups
             .filter((group) => shown === 'alle' || group.id === shown)

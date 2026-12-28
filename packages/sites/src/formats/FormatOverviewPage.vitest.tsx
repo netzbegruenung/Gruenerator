@@ -1,4 +1,5 @@
 import { type CreateSiteBody } from '@gruenerator/contracts';
+import { Announcer } from '@gruenerator/ui';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
@@ -72,6 +73,7 @@ const open = (search = '') =>
         <Route path="/sites/erstellen/formate" element={<FormatOverviewPage />} />
         <Route path="/sites/:handle" element={<Where />} />
       </Routes>
+      <Announcer />
     </MemoryRouter>
   );
 
@@ -187,7 +189,7 @@ describe('FormatOverviewPage', () => {
     await userEvent.dblClick(screen.getByRole('button', { name: 'Klar verwenden' }));
     await waitFor(() => expect(m.createSite).toHaveBeenCalled());
     expect(m.createSite).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('status')).toHaveTextContent('Seite wird angelegt');
+    expect(await screen.findByText('Seite wird angelegt')).toHaveAttribute('aria-live', 'polite');
   });
 
   it('shows why the server refused, and lets the person try again', async () => {
