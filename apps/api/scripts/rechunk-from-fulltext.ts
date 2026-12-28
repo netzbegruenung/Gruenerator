@@ -176,6 +176,13 @@ export function pointIdRecipeFor(collection: string): PointIdRecipe | null {
         idKey: 'source_url',
         id: (key, index) => generatePointId('gruenblog', key, index),
       };
+    case 'kommunalwiki_documents':
+      // KommunalwikiScraper.ts:353 — `kommunalwiki_<pageid>_<index>`, und
+      // article_id ist bereits `kommunalwiki_<pageid>`.
+      return {
+        idKey: 'article_id',
+        id: (key, index) => stringToNumericHash(`${key}_${index}`),
+      };
     default:
       return null;
   }
