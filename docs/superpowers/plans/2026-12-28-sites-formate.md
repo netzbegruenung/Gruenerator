@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Sites bekommt neben der Website zwei Formen, Linktree und Grüne Visitenkarte, je in drei Designs, und eine Übersicht, auf der man ein Design auswählt.
+**Goal:** Sites bekommt neben der Website zwei Formen, Linktree und Grüne Visitenkarte, je in drei Designs. Man legt sie über eine Übersicht, im Chat oder über MCP an und kann sie an allen drei Stellen lesen, ändern und veröffentlichen.
 
-**Architecture:** Eine Form ist eine Website mit dem optionalen Feld `sections.format`; fehlt es, bleibt alles wie heute. Das Feld läuft durch Entwurf, Y.Doc und Snapshot wie `nav`. `SiteBody` verzweigt einmal zu den Komponenten unter `site/formats/`, darum zeigen Editor, Vorschau und öffentliche Seite dasselbe. Artikel einer anderen Website lädt der Server und reicht sie fertig in den Renderer.
+**Architecture:** Eine Form ist eine Website mit dem optionalen Feld `sections.format`; fehlt es, bleibt alles wie heute. Das Feld läuft durch Entwurf, Y.Doc und Snapshot wie `nav`. `SiteBody` verzweigt einmal zu den Komponenten unter `site/formats/`, darum zeigen Editor, Vorschau und öffentliche Seite dasselbe. Artikel einer anderen Website lädt der Server und reicht sie fertig in den Renderer. Chat und MCP benutzen dieselben Werkzeuge und schreiben wie bisher nur über `applySiteDraftOps`.
 
 **Tech Stack:** Zod 4, Yjs, React 19 (`renderToStaticMarkup`), Tailwind v4 (`site:`), Express 5, `qrcode.react` 4, vitest, axe-core.
 
@@ -20,15 +20,38 @@
 4. **Die Umdreh-Links täten im Editor nichts.** `keepLinksInFrame` scrollt nur und setzt kein `:target`.
 5. **Raleway ginge in der Vorschau ins Leere.** `SitePreviewFrame` hält jede Schrift ohne Präfix `PTSans-` für eine Hausschrift.
 6. **Die Liste kennt keine Artikel.** Damit „genau eine Website mit Artikeln“ vorbelegt werden kann, bekommt `SiteListItem` ein zusätzliches Feld `has_posts`.
-7. **`add_page` aus Chat und MCP** würde auf einer Form unsichtbare Unterseiten anlegen und wird abgelehnt.
+7. **`add_page` aus Chat und MCP** würde auf einer Form unsichtbare Unterseiten anlegen und wird abgelehnt, ebenso Bausteine und Links, die die Form nicht zeichnet.
 8. **Kurztext über 80 Zeichen bei „Plakat“:** Der Text bleibt beim Designwechsel erhalten, das Veröffentlichen meldet ihn.
 9. **Adresse auf der Karte** führt auf die OpenStreetMap-Suche; der Entwurf lässt das Ziel offen.
 10. **Kachel „Website“** aus `CProfil` entfällt: Der Snapshot hat kein Feld dafür. Kacheln zeigt `social_links`, Mail und Telefon.
 
+11. **Chat und MCP können mehr als „lesen und ablehnen“** (Auftrag vom 28.12.2026, ersetzt den Absatz „Chat und MCP“ der Übergabe). Siehe nächste Tabelle.
+
+## Chat und MCP: was die Werkzeuge heute können
+
+MCP umhüllt die Chat-Werkzeuge (`routes/mcp-server/siteTools.ts` → `routes/chat/agents/siteTools.ts`). Jede Änderung gilt deshalb für beide.
+
+| Vorhaben | Heute | Ergänzung |
+|---|---|---|
+| Linktrees und Karten auflisten | `sites_lesen` listet alles als „Website“ | `form`, `design` und öffentliche Adresse je Eintrag |
+| Eine Form lesen | Gliederung ohne Form | `page.format` (kommt durch Task 1), dazu die Quelle der Artikel mit Titel und Adresse |
+| Links anlegen, ändern, sortieren, löschen | geht: `add_item`, `set_item`, `move_item`, `remove_item` am Baustein `actions` | nur Beschreibung; Links ohne Wirkung ablehnen |
+| Themen | geht: dieselben Operationen an `themes` | nur Beschreibung |
+| Name, Funktion, Foto, Telefon, Mail, Kanäle, Farbe | geht: `set_page` | nur Beschreibung |
+| Design, Kurztext, Adresse, Live, Artikel-Quelle | **fehlt** | neue Operation `set_format` |
+| Neu anlegen | `site_anlegen` erzeugt per KI eine ganze Website, bis zu zwei Minuten | neues Werkzeug `site_form_anlegen`, ohne KI-Lauf, mit den Angaben der Person |
+| Veröffentlichen, offline nehmen | geht: `site_veroeffentlichen`, mit Freigabe bzw. `confirm=true` | nur Beschreibung |
+| Neu aufbauen | `site_neu_aufbauen` ersetzt die Startseite durch Website-Bausteine | wird abgelehnt und verweist auf `site_bearbeiten` |
+| Zurücknehmen im Chat | geht je Turn | Test, dass `set_format` dabei ist |
+| In den Papierkorb legen | gibt es auch für Websites nicht | bleibt so |
+
+**Warum ein eigenes Werkzeug zum Anlegen:** `site_anlegen` verlangt eine Beschreibung und erfindet daraus Texte. Eine Visitenkarte braucht das Gegenteil: genau die Angaben der Person und nichts Erfundenes. Der Name nennt bewusst keinen Linktree, weil MCP-Namen F0 sind und der Produktname noch offen ist.
+
 ## Global Constraints
 
 - Fehlt `sections.format`, rendert die Seite Zeichen für Zeichen wie vorher.
-- Kennungen nach dem ersten Merge F0: `kind` `links|card`, `design` `klar|plakat|kacheln` und `karte|bild|plakat`, Felder `live`, `postsFrom`, `intro`, `address`.
+- Kennungen nach dem ersten Merge F0: `kind` `links|card`, `design` `klar|plakat|kacheln` und `karte|bild|plakat`, Felder `live`, `postsFrom`, `intro`, `address`. Dazu die Operation `set_format` und das Werkzeug `site_form_anlegen`.
+- Chat und MCP erfinden keine Telefonnummer, Mail, Adresse oder Links; was die Person nicht nennt, bleibt leer.
 - Kein `style="…"`, kein Inline-Skript. Farben nur als Tokens in `styles/tokens.css`. `site:`-Klassen, logische Richtungen, `min-h-dvh` statt `100vh`.
 - Zwei Spalten ab 860 px, bei „Karte“ ab 1000 px.
 - Kurztext: Karte und Bild ≤ 160, Plakat ≤ 80 Zeichen. Leer heißt weggelassen, ohne Lücke.
@@ -45,17 +68,19 @@
 2. **Verband statt Person oder Name mit Adelspartikel, Komma, Zeilenumbruch in der vCard:** ein sauberer Kontakt, kein eingeschleustes Feld. → Task 5
 3. **Aktion ohne brauchbares Ziel** (leer, `#kontakt`, `page:…`): Eine Form hat keine Anker und Unterseiten, der Link fehlt. → Task 8
 4. **Fast leere Form** (nur ein Name): keine leeren Listen, Überschriften oder Rahmen. → Tasks 4, 7, 8, 10
-5. **Designwechsel hin und zurück:** Kurztext, Adresse, `postsFrom` und Bausteine bleiben. → Task 6
+5. **Designwechsel hin und zurück:** Kurztext, Adresse, `postsFrom` und Bausteine bleiben. → Tasks 1, 6
+6. **Website und Linktree heißen beide „Anna Beispiel“:** Chat und MCP ändern nicht die falsche Seite, sondern nennen beide mit Form und Adresse. → Task 14
 
 ## Dateien
 
 | Datei | Aufgabe |
 |---|---|
-| `packages/contracts/src/schemas/siteFormat.ts` (neu) | Schema, Grenzen, erlaubte Bausteine, Startseite einer neuen Form |
+| `packages/contracts/src/schemas/siteFormat.ts` (neu) | Schema, Grenzen, erlaubte Bausteine, Ändern der Form, Inhalt einer neuen Form |
 | `packages/sites-design/src/site/formats/` (neu) | `SiteFormatBody.tsx` (Verteiler), `FormatPage.tsx` (Sprunglink, `main`, Fußzeile), `CardKarte`, `CardBild`, `CardPlakat`, `LinksKlar`, `LinksPlakat`, `LinksKacheln`, `QrCode.tsx`, `drawings.tsx` |
 | `packages/sites-design/src/model/format.ts` (neu) | Aufbereitung: Links, Kanäle, Name in Zeilen, Schriftbedarf |
 | `packages/sites-design/src/client/siteShare.ts` (neu) | Teilen |
 | `apps/api/services/sites/vcard.ts`, `formatArticles.ts` (neu) | vCard; Artikel der eigenen oder der Quell-Website |
+| `apps/api/services/sites/createFormatSite.ts` (neu) | Anlegen aus Chat und MCP |
 | `packages/sites/src/create/pickHandle.ts`, `formats/FormatOverviewPage.tsx`, `formats/formatSamples.ts` (neu) | Freie Adresse; Übersicht |
 
 ---
@@ -78,8 +103,21 @@ export const SITE_CARD_INTRO_MAX: Record<SiteCardFormat['design'], number>; // k
 /** null = alle Bausteine (Website). */
 export function formatBlockTypes(format: SiteFormat | null | undefined): readonly SiteBlockType[] | null;
 // links klar|plakat: ['actions', 'themes'] · links kacheln: [] · card: []
-export function defaultFormatPages(format: SiteFormat, newId: () => string): SitePage[];
-// hero, bei klar|plakat dazu actions und themes
+export interface SiteFormatPatch {
+  design?: SiteFormat['design']; intro?: string; address?: string; // '' entfernt
+  live?: boolean; postsFrom?: string;                              // '' = eigene Artikel
+}
+/** Einzige Stelle, die eine Form ändert: Editor und `set_format`. Fremde Felder → Meldung. */
+export function patchSiteFormat(format: SiteFormat | undefined, patch: SiteFormatPatch):
+  { ok: true; format: SiteFormat } | { ok: false; message: string };
+export interface SiteFormatContent {
+  links?: readonly { title: string; link: string }[]; themes?: readonly { title: string; text: string }[];
+}
+/** Inhalt einer neuen Form, für Übersicht, Chat und MCP: hero, bei klar|plakat dazu actions und themes. */
+export function newFormatSite(format: SiteFormat, content: SiteFormatContent, newId: () => string):
+  { theme: SiteVariant; sections: SiteSections }; // Klar und Kacheln hell, Linktree-Plakat leuchtend
+/** Genau eine eigene Website mit has_posts und Rolle ab editor → ihre Id, sonst undefined. */
+export function defaultPostsFrom(sites: readonly SiteListItem[]): string | undefined;
 ```
 `SiteDraft.format?: SiteFormat`, `SiteFieldValues.format: SiteFormat | null`, `SiteListPreview.format?: SiteFormat`.
 
@@ -95,25 +133,30 @@ expect(siteSectionsSchema.parse(columns.sections).format).toEqual(format);
 const built = buildSiteSnapshot(siteDraftToSnapshotSource(draft, legal), 'de-DE');
 expect(built.ok && built.snapshot.sections.format).toEqual(format);
 ```
-  Dazu: ohne `format` fehlt der Schlüssel in Entwurf, Zeile und Snapshot (`not.toHaveProperty('format')`); `buildSitePreviewSnapshot` mit `design: 'neu'` liefert kein `format` und wirft nicht; Plakat-Karte mit 81 Zeichen `intro` gibt beim Veröffentlichen das Issue `{ path: 'sections.format.intro', message: 'Beim Plakat höchstens 80 Zeichen' }`, in der Vorschau keins; `snapshotDiffers` ist nach einem Designwechsel `true`.
+  Dazu: ohne `format` fehlt der Schlüssel in Entwurf, Zeile und Snapshot (`not.toHaveProperty('format')`); `buildSitePreviewSnapshot` mit `design: 'neu'` liefert kein `format` und wirft nicht; Plakat-Karte mit 81 Zeichen `intro` gibt beim Veröffentlichen das Issue `{ path: 'sections.format.intro', message: 'Beim Plakat höchstens 80 Zeichen' }`, in der Vorschau keins; `snapshotDiffers` ist nach einem Designwechsel `true`. `patchSiteFormat`: Karte → Plakat → Karte und Klar → Kacheln → Klar ergeben dasselbe Objekt; `design: 'klar'` auf einer Karte, `intro` auf einem Linktree und jeder Aufruf ohne Form geben `ok: false` mit deutscher Meldung. `newFormatSite` ohne Inhalt hat keine leeren Karten.
 - [ ] **Step 2:** `pnpm --filter @gruenerator/contracts exec vitest run src/richtext/siteFormat.vitest.ts` → FAIL (`format` ist `undefined`).
 - [ ] **Step 3: Implementieren** nach dem Vorbild von `nav` an jeder Station; in `snapshotSchemaFor` mit `lenient(siteFormatSchema.optional(), undefined)`, die 80er-Grenze nur im Modus `publish`. `toSiteListPreview` gibt `format` aus.
 - [ ] **Step 4:** Test aus Step 2 → PASS. Danach alle Tests von `contracts` und `services/hocuspocus`, `apps/api/services/sites/siteMapper*` → PASS.
 - [ ] **Step 5:** `git commit -m "feat(sites): carry a format field from the row to the snapshot"`
 
-### Task 2: Wer Formen anders behandeln muss
+### Task 2: `set_format`, und wer Formen anders behandeln muss
 
 **Files:**
-- Modify: `packages/contracts/src/richtext/siteDoc.ts` (`runOps`, Fall `add_page`), `apps/api/services/sites/languages/languageVersions.ts:59`, `apps/api/services/sites/generation/createGeneratedSite.ts:98`, `apps/api/services/sites/siteService.ts` (`listSitesFor`), `packages/contracts/src/schemas/sites.ts` (`siteListItemSchema`)
-- Test: `siteOps.vitest.ts`, `languageVersions.db.vitest.ts`, `siteTools.vitest.ts` (Chat), `sitesRoutes.db.vitest.ts`
+- Modify: `packages/contracts/src/schemas/siteOps.ts`, `packages/contracts/src/richtext/siteDoc.ts` (`runOps`, `applySiteOps` für die Prüfung von `rev`), `apps/api/services/sites/siteDraftOps.ts` (`resolveImages` daneben: `resolveSources`), `apps/api/services/sites/languages/languageVersions.ts:59`, `apps/api/services/sites/generation/createGeneratedSite.ts:98`, `apps/api/services/sites/siteService.ts` (`listSitesFor`), `packages/contracts/src/schemas/sites.ts` (`siteListItemSchema`)
+- Test: `siteOps.vitest.ts`, `siteUndo.vitest.ts`, `siteDraftOps.vitest.ts`, `languageVersions.db.vitest.ts`, `siteTools.vitest.ts` (Chat), `sitesRoutes.db.vitest.ts`
 
-**Interfaces — Produces:** `SiteListItem.has_posts?: boolean` (mindestens ein veröffentlichter Artikel, optional wegen älterer Server).
+**Interfaces — Produces:** `SiteListItem.has_posts?: boolean` (mindestens ein veröffentlichter Artikel, optional wegen älterer Server) und die Operation
+```ts
+{ op: 'set_format', rev /* von page */, design?, intro?, address?, live?, posts_from? }
+// Draht (Hocuspocus): posts_from ist eine Id oder ''. Werkzeug-Eingabe: Id, Adresse oder Titel.
+```
 
-- [ ] **Step 1: Tests.** `add_page` auf einer Form → `{ ok: false, code: 'invalid' }` mit „Ein Linktree oder eine Visitenkarte hat nur eine Seite“, das Y.Doc bleibt unverändert; `hasLanguageVersions` ist für beide Formen `false`; `sites_lesen` gibt `page.format` aus; `site_neu_aufbauen` antwortet „Das ist ein Linktree oder eine Visitenkarte, keine Website. Ändere einzelne Inhalte mit site_bearbeiten.“, und die Modell-Attrappe wurde **nicht** aufgerufen; `listSitesFor` liefert `has_posts: true` nur bei Artikeln mit `status = 'published'` und `deleted_at IS NULL`.
-- [ ] **Step 2:** Tests laufen lassen → FAIL.
-- [ ] **Step 3: Implementieren.** `rebuildSiteFromDescription` prüft `before.outline.page.format` vor `generate` und gibt `generation_failed` mit der Meldung zurück; so gilt es für Chat und MCP. `has_posts` als `EXISTS` in der vorhandenen Listen-Abfrage, ohne `${…}` im SQL.
-- [ ] **Step 4:** Tests → PASS, dazu `trashReaders.vitest.ts` und `sqlPrepare.db.vitest.ts` (nur gegen eine leere Wegwerf-Datenbank).
-- [ ] **Step 5:** `git commit -m "feat(sites): refuse website-only operations on other formats"`
+- [ ] **Step 1: Tests für die Operationen.** `set_format` ändert nur die genannten Felder, `''` entfernt; veraltete `rev` → `changed`, nichts geschrieben; auf einer Website → `invalid` mit „Das ist eine Website. Aus ihr wird kein Linktree und keine Visitenkarte; leg dafür eine neue Seite an.“; `set_page` und `set_format` mit derselben `rev` in einer Liste gelingen beide; „Zurücknehmen“ stellt Design und Kurztext wieder her. `add_block` mit einem Typ außerhalb von `formatBlockTypes` → `invalid`. Ein Link `#kontakt` oder `page:…` an `actions` einer Form → `invalid` mit „Hier führt ein Link auf https:// oder mailto:“; auf einer Website geht er weiter. `posts_from: 'anna-beispiel'` wird zur Id; eine unbekannte oder mehrdeutige Angabe, eine Quelle ohne Rolle `editor` und die Seite selbst → `invalid` am Pfad `ops.0.posts_from`.
+- [ ] **Step 2: Tests für die übrigen Stellen.** `add_page` auf einer Form → `{ ok: false, code: 'invalid' }` mit „Ein Linktree oder eine Visitenkarte hat nur eine Seite“, das Y.Doc bleibt unverändert; `hasLanguageVersions` ist für beide Formen `false`; `sites_lesen` gibt `page.format` aus; `site_neu_aufbauen` antwortet „Das ist ein Linktree oder eine Visitenkarte, keine Website. Ändere einzelne Inhalte mit site_bearbeiten.“, und die Modell-Attrappe wurde **nicht** aufgerufen; `listSitesFor` liefert `has_posts: true` nur bei Artikeln mit `status = 'published'` und `deleted_at IS NULL`.
+- [ ] **Step 3:** Tests laufen lassen → FAIL.
+- [ ] **Step 4: Implementieren.** `siteOpUnion` bekommt neben `image` einen zweiten Parameter für `posts_from`, damit Draht und Werkzeug-Eingabe wie bei Bildern auseinandergehen. `rebuildSiteFromDescription` prüft `before.outline.page.format` vor `generate` und gibt `generation_failed` mit der Meldung zurück; so gilt es für Chat und MCP. `has_posts` als `EXISTS` in der vorhandenen Listen-Abfrage, ohne `${…}` im SQL.
+- [ ] **Step 5:** Tests → PASS, dazu `trashReaders.vitest.ts` und `sqlPrepare.db.vitest.ts` (nur gegen eine leere Wegwerf-Datenbank).
+- [ ] **Step 6:** `git commit -m "feat(sites): change a format through the site operations"`
 
 ---
 
@@ -211,8 +254,8 @@ for (const line of out.split('\r\n')) expect(Buffer.byteLength(line)).toBeLessTh
 - Modify: `SettingsPanel.tsx`, `VariantPicker.tsx`, `editor/sidebar/BlocksPanel.tsx`, `stores/editorPrefsStore.ts` (`useMultiPage`), `editor/SiteNameMenu.tsx`, `editor/canvas/*` (Einfüge-Knöpfe), `editor/publish/usePublishControls.tsx`, `packages/sites-design/src/model/swatches.ts`
 
 **Interfaces:**
-- Consumes: `setSiteField(ydoc, 'format', …)`, `formatBlockTypes`, `SITE_CARD_INTRO_MAX`.
-- Produces: `switchDesign(format: SiteFormat, design: SiteFormat['design']): SiteFormat`; `formatVariantLabels(format: SiteFormat | null): Record<SiteVariant, string> | null` (null = keine Farbwahl).
+- Consumes: `setSiteField(ydoc, 'format', …)`, `patchSiteFormat`, `formatBlockTypes`, `SITE_CARD_INTRO_MAX`.
+- Produces: `formatVariantLabels(format: SiteFormat | null): Record<SiteVariant, string> | null` (null = keine Farbwahl).
 
 - [ ] **Step 1: Tests.** „Design“ zeigt als Radiogruppe nur die drei Designs der eigenen Form; Karte → Plakat → Karte ergibt dasselbe `format`-Objekt, ebenso Klar → Kacheln → Klar mit `live: false` und `postsFrom`, und `pages` ist unverändert; der Zähler zeigt bei Plakat „95 von 80 Zeichen“ und den Fehlertext, ohne zu kürzen; „Adresse“ hat den Hinweis „Steht öffentlich auf der Karte“ und ist leer, auch wenn das Impressum gefüllt ist; „Farben“ heißt bei Klar Sand, Eukalyptus, Tanne, bei Plakat Sand, Grün, Nacht und fehlt bei Kacheln und Karten; Menü, Unterseiten, Blog, Sprachen und bei Karten der Chatbot fehlen; `BlocksPanel` bietet bei Klar nur Aktionen und Themen; ein Problem an `sections.format.intro` öffnet die Einstellungen. Ohne `format` bestehen alle vorhandenen Tests unverändert.
 - [ ] **Step 2:** Tests → FAIL. **Step 3:** Implementieren. **Step 4:** Tests von `packages/sites` → PASS.
@@ -311,14 +354,16 @@ checkSitePublish(userId: string, site: Site, draft: SiteDraft, owner: …)
 - Create: `packages/sites/src/create/pickHandle.ts` + `.vitest.ts`, `packages/sites/src/formats/{FormatOverviewPage.tsx,formatSamples.ts,FormatOverviewPage.vitest.tsx}`
 - Modify: `CreateFlow.tsx`, `ScaledSitePreview.tsx`, `packages/sites/src/index.ts`, `apps/web/src/config/routes.ts`, `SitesEditPage.tsx`, `a11yRoutes.ts`, `tests/e2e/sites.spec.ts`, `apps/mobile/services/webview/hostChrome.ts` (`NOT_EDITORS`)
 
-**Interfaces — Produces:**
+**Interfaces:**
+- Consumes: `newFormatSite`, `defaultPostsFrom` (Task 1).
+- Produces:
 ```ts
 export async function pickHandle(base: string, own: readonly string[], suffix?: 'links' | 'karte'): Promise<string>;
 // anna → anna-links → anna-links-2 …; ohne suffix wie heute
 // ScaledSitePreview: viewport?: { width: number; height: number } (Standard 1200 × 1600), formatData?: SiteFormatData
 ```
 
-- [ ] **Step 1: Tests.** `pickHandle` mit und ohne Suffix, auch bei 30 Zeichen Länge. Überschrift „Linktrees und Visitenkarten“, Tabs filtern, sechs Knöpfe mit den Namen „Klar verwenden“, „Plakat-Linktree verwenden“, „Kacheln verwenden“, „Karte verwenden“, „Bild verwenden“, „Plakat-Visitenkarte verwenden“ (zweimal „Plakat verwenden“ wäre nicht zu unterscheiden). Vorschauen rendern erst, wenn der `IntersectionObserver` sie meldet. „Klar verwenden“ schickt `theme: 'hell'`, Plakat `leuchtend`, `sections.format`, `defaultFormatPages`, Namen und Mail aus dem Profil, **keine** Adresse; genau eine Website mit `has_posts` und Rolle ab `editor` → `postsFrom` gesetzt, bei null oder zwei nicht. Doppelklick legt einmal an. Volles Kontingent (25) zeigt die Meldung des Servers. axe.
+- [ ] **Step 1: Tests.** `pickHandle` mit und ohne Suffix, auch bei 30 Zeichen Länge. Überschrift „Linktrees und Visitenkarten“, Tabs filtern, sechs Knöpfe mit den Namen „Klar verwenden“, „Plakat-Linktree verwenden“, „Kacheln verwenden“, „Karte verwenden“, „Bild verwenden“, „Plakat-Visitenkarte verwenden“ (zweimal „Plakat verwenden“ wäre nicht zu unterscheiden). Vorschauen rendern erst, wenn der `IntersectionObserver` sie meldet. „Klar verwenden“ schickt `theme: 'hell'`, Plakat `leuchtend`, `sections` aus `newFormatSite`, Namen und Mail aus dem Profil, **keine** Adresse; genau eine Website mit `has_posts` und Rolle ab `editor` → `postsFrom` gesetzt, bei null oder zwei nicht. Doppelklick legt einmal an. Volles Kontingent (25) zeigt die Meldung des Servers. axe.
 - [ ] **Step 2:** Tests → FAIL. **Step 3:** Implementieren nach `Uebersicht.dc.html`: 18 Handy-Vorschauen (390 × 844), 6 Desktop-Vorschauen (1280 × 760), Beispieltexte mit „Jonas Berger“ aus dem Entwurf. Route vor `/sites/:handle/*`, `layoutMode: 'sidebarOnly'`.
 - [ ] **Step 4:** Tests → PASS; im Dev-Bypass alle sechs Designs anlegen, das neue Ding öffnet sich im Editor.
 - [ ] **Step 5:** `git commit -m "feat(sites): choose a link page or business card design"`
@@ -333,7 +378,59 @@ export async function pickHandle(base: string, own: readonly string[], suffix?: 
 - [ ] **Step 4:** Tests → PASS. Doku: Produktnamen; Regeln zu Feld, `live`, `postsFrom`, „neues Design = eine Datei plus Eintrag in Fixtures und axe“.
 - [ ] **Step 5:** `git commit -m "feat(sites): offer link pages and business cards in the Workplace"`
 
-### Task 14: Abnahme
+---
+
+## PR 8 · Chat und MCP
+
+Kommt nach PR 6, weil sonst Menschen in Österreich über den Chat schon vor der Freigabe eine Form anlegen könnten.
+
+### Task 14: Lesen und ändern
+
+**Files:**
+- Modify: `apps/api/routes/chat/agents/siteTools.ts`, `apps/api/routes/mcp-server/siteTools.ts` (Beschreibungen), `apps/api/services/sites/siteDraftOps.ts` (`pickSite`, `SiteOutline`), `apps/api/routes/chat/services/agenticLoop/{artifactNotes,toolScope}.ts`, `packages/chat/src/lib/{toolRegistry,toolResults}.ts`
+- Test: beide `siteTools.vitest.ts`, `siteDraftOps.vitest.ts`, `toolScope.vitest.ts`, `artifactNotes.vitest.ts`
+
+**Interfaces:**
+- Consumes: `set_format` (Task 2), `SiteListPreview.format` (Task 1).
+- Produces: `siteFormLabel(format: SiteFormat | null | undefined): 'Website' | typeof LINK_PAGE_NAME | 'Visitenkarte'`; `SiteOutline.artikel_quelle?: { titel: string; adresse: string }`, nur wenn die Person die Quelle selbst sehen darf.
+
+- [ ] **Step 1: Tests fürs Lesen.** Die Liste trägt `form` (`website|links|card`), `design` und bei veröffentlichten Seiten `oeffentlich`; die Gliederung zeigt Format, Links mit Id und `rev`; `artikel_quelle` fehlt, wenn die Person dort keine Rolle hat. Passen mehrere Seiten, nennt die Rückfrage Form und Adresse: „Anna Beispiel (Website, anna-beispiel), Anna Beispiel (Linkseite, anna-links)“.
+- [ ] **Step 2: Tests fürs Ändern**, über beide Türen, jeweils `sites_lesen` → `site_bearbeiten` → `sites_lesen`: einen Link anlegen, umbenennen, nach vorn schieben, entfernen; Telefon und Kurztext einer Karte ändern; das Design wechseln; Live abschalten; die Artikel-Quelle per Adresse setzen. Der siebte Link → „Höchstens 6 Karten“. Über MCP steht die Meldung aus `issues` im Fehlertext, und es gibt kein `undo`.
+- [ ] **Step 3: Tests für die Freischaltung.** „Setz einen neuen Link in meinen Linktree“ und „Ändere die Telefonnummer auf meiner digitalen Visitenkarte“ öffnen die Gruppe `sites`; ohne Sites-Freischaltung nicht. „Druck mir Visitenkarten“ öffnet sie nicht. In der KI-Seitenleiste nennt `siteScopeNote` Form und Design.
+- [ ] **Step 4:** Tests → FAIL.
+- [ ] **Step 5: Implementieren.** Beschreibung von `site_bearbeiten` um einen Absatz ergänzen: `set_format` mit seinen Feldern; ein Linktree zeichnet nur `actions` (die Links; der erste ist der grüne Hauptlink) und `themes`; Kacheln und Visitenkarten zeichnen keine Bausteine, dort zählen `set_page` und `set_format`; die Farbnamen je `variant`. Rückmeldungen nennen die Form statt „Website“. Im `hint` der Gruppe nur die Produktwörter „Linktree“, der Name aus `LINK_PAGE_NAME` und „digitale/grüne Visitenkarte“; alles andere löst die Beschreibung des Laders aus.
+- [ ] **Step 6:** Tests → PASS, dazu `toolDescriptions`, `toolCatalogUiCoverage`, `toolScopeBudget`.
+- [ ] **Step 7:** `git commit -m "feat(sites): read and edit link pages and business cards in chat and MCP"`
+
+### Task 15: Anlegen
+
+**Files:**
+- Create: `apps/api/services/sites/createFormatSite.ts` + `.db.vitest.ts`
+- Modify: beide `siteTools.ts`, `toolCatalog.ts`, `agenticLoop/{toolScope,types}.ts` (Frist 30 s), `packages/chat/src/lib/{toolRegistry,toolResults}.ts`, `serverFactory.vitest.ts`, `docs/CLAUDE-mcp.md`, `docs/CLAUDE-monorepo.md`
+
+**Interfaces — Produces:**
+```ts
+export async function createFormatSite(userId: string, input: {
+  subdomain: string; groupId: string | null; format: SiteFormat;
+  name: string; tagline?: string; email?: string; phone?: string;
+  socialLinks?: SocialLinks; profileImage?: string; variant?: SiteVariant; content: SiteFormatContent;
+}): Promise<CreateSiteResult | { ok: false; code: 'invalid'; issues: SiteOpIssue[] }>;
+// Werkzeug site_form_anlegen:
+// { form: 'links'|'card', design?, adresse, name, funktion?, foto?, telefon?, email?, kanaele?, farbe?,
+//   links?: {text, link}[] ≤ 6, themen?: {titel, text}[] ≤ 6, artikel_aus?, live?,
+//   kurztext?, anschrift?, im_projekt? }
+```
+
+- [ ] **Step 1: Tests.** Linktree mit drei Links und zwei Themen: Reihenfolge stimmt, Entwurf ist privat, Farbe ist der Standard des Designs, ohne `design` gilt `klar` bzw. `karte`. Genau eine eigene Website mit Artikeln wird als Quelle gesetzt, bei zweien keine, und die Antwort sagt das. Visitenkarte mit `links` oder Linktree mit `kurztext` → Fehler mit Feldnamen, **nichts angelegt**. Fremdes Foto, siebter Link, `javascript:`-Link → ebenso. Fehlende Telefonnummer bleibt leer; die Antwort zählt auf, was fehlt. Adresse vergeben → Meldung wie bei `site_anlegen`. Volles Kontingent, Projekt ohne Admin-Rolle, fehlende Freischaltung → abgelehnt. Es läuft **kein** Modell.
+- [ ] **Step 2: Tests für die Türen.** Im Chat fehlt das Werkzeug in der KI-Seitenleiste (`siteScope`) und im Website-Creator (`siteCreate`). Über MCP gibt es es nur mit `content:write` und Freischaltung, der Editor-Link ist absolut, Titel „Linkseite oder Visitenkarte anlegen“. „Bau mir einen Linktree“ wird nicht zum HTML-Artefakt.
+- [ ] **Step 3:** Tests → FAIL.
+- [ ] **Step 4: Implementieren.** Prüfen, Bilder über `resolveSiteImage`, dann `newFormatSite` und `createSiteFor`. Die Beschreibung verlangt: nur Angaben der Person übernehmen, nach fehlenden Links bzw. Kontaktdaten in einer Frage fragen, die Anschrift nur setzen, wenn sie öffentlich stehen soll. Für Druckkarten verweist sie auf den Druckbereich.
+- [ ] **Step 5:** Tests → PASS. Danach echter Lauf im Dev-Bypass, je einmal im Chat und über den MCP-Endpunkt: anlegen, lesen, Link ergänzen, Kurztext ändern, veröffentlichen, öffentliche Seite ansehen. Der offene Editor zeigt die Änderungen sofort.
+- [ ] **Step 6:** `git commit -m "feat(sites): create link pages and business cards in chat and MCP"`
+
+---
+
+### Task 16: Abnahme
 
 - [ ] Typecheck, Lint, Tests, `format:check`, `check:internal`, `overrides:check` nacheinander und nur für berührte Pakete.
 - [ ] Jedes Design ausgeliefert bei 320, 390, 768, 1280 px und 200 % Zoom, ohne JavaScript, mit `prefers-contrast` und `prefers-reduced-motion`.
@@ -342,14 +439,14 @@ export async function pickHandle(base: string, own: readonly string[], suffix?: 
 
 ## Ausrollen
 
-API und Hocuspocus in einem Zug, dann Web. Mit altem Hocuspocus lehnt `site_bearbeiten` jede Seitenänderung an einer Form als „changed“ ab, weil die Prüfsumme das Feld nicht kennt. Mit alter API verliert das Veröffentlichen die Form. Keine Migration, kein Salt, kein neuer Env-Wert.
+API und Hocuspocus in einem Zug, dann Web. Mit altem Hocuspocus lehnt `site_bearbeiten` jede Seitenänderung an einer Form als „changed“ ab, weil die Prüfsumme das Feld nicht kennt, und `set_format` ganz. Mit alter API verliert das Veröffentlichen die Form. Keine Migration, kein Salt, kein neuer Env-Wert.
 
 ## Entscheidungen vor dem Start
 
 Ohne Antwort gilt der Vorschlag.
 
-1. **PRs:** sieben, wie in der Übergabe, aufeinander gestapelt. Alternative ist deine übliche Regel „ein PR pro Plan“. Vorschlag: sieben, weil PR 1 Kennungen für immer festlegt und PR 6 auf dein OK wartet.
-2. **Kennungen** aus PR 1 (siehe Global Constraints). Vorschlag: so übernehmen.
+1. **PRs:** acht, aufeinander gestapelt: die sieben der Übergabe und einer für Chat und MCP. Alternative ist deine übliche Regel „ein PR pro Plan“. Vorschlag: acht, weil PR 1 Kennungen für immer festlegt und alles ab PR 7 auf dein OK zu Österreich wartet.
+2. **Kennungen** (siehe Global Constraints), samt Werkzeugname `site_form_anlegen`. Vorschlag: so übernehmen.
 3. **Name des Linktrees.** Nötig erst vor PR 7. Vorschlag: „Linkseite“.
 4. **`live` als einziger Schalter** ohne Baustein `posts`. Vorschlag: ja.
 5. Fragen 1, 3 und 4 der Übergabe: wie dort vorgeschlagen.
