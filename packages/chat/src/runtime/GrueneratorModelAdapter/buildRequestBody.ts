@@ -332,7 +332,10 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // The card types this bundle's stream parser accepts — exactly the enum it
     // was built with. A type missing here would be dropped at the parser, so
     // the server must not promise a card for it (see `confirmActions`).
-    confirmActions: [...confirmActionTypeSchema.options],
+    // The design card needs the web's page preview and the sites tools, so only the web has it.
+    confirmActions: confirmActionTypeSchema.options.filter(
+      (type) => type !== 'create_site_form' || useChatConfigStore.getState().platform === 'web'
+    ),
     // Web and app draw every card of an answer (`custom.confirmActions`), so
     // the server may propose several actions in one turn.
     confirmActionList: true,

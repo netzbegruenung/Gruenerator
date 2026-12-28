@@ -125,6 +125,9 @@ const DEDICATED_RENDERS: Partial<Record<UiToolName, (props: ToolRenderProps) => 
   site_anlegen: ({ toolName, args, result }) => (
     <SiteCreateToolUI toolName={toolName} args={args ?? {}} result={result} />
   ),
+  site_form_anlegen: ({ toolName, args, result }) => (
+    <SiteCreateToolUI toolName={toolName} args={args ?? {}} result={result} />
+  ),
   site_bearbeiten: ({ toolName, args, result }) => (
     <SiteEditToolUI toolName={toolName} args={args ?? {}} result={result} />
   ),
