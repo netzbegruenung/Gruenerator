@@ -27,6 +27,7 @@ import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
 
 import {
   APICallError,
+  jsonSchema,
   simulateReadableStream,
   tool,
   ToolChoiceViolationError,
@@ -524,6 +525,43 @@ describe('runAgenticLoop — unified lane chain', () => {
       await vi.advanceTimersByTimeAsync(16_000);
       expect(calls).toEqual(['synth', 'fallback']);
       expect((await pending).text).toBe('FALLBACK_ANSWER');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // 28.12.2026: `:balanced` liest 33k Tokens in 13 s ein. Die Hälfte davon sind
+  // Werkzeug-Schemata; ungezählt riss die 8-s-Frist an einer gesunden Lane.
+  it('counts the schemas of the active tools into the first-response window', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, calls } = chainDeps(hang);
+      const big = { description: 'x'.repeat(120_000), inputSchema: jsonSchema({ type: 'object' }) };
+      const start = (active: string[]) =>
+        runAgenticLoop(
+          params({
+            model: {
+              id: 'synth',
+              provider: 'melious.chat',
+              modelId: 'gemma-4-31b:balanced',
+            } as unknown as LoopEngineParams['model'],
+            tools: { big, small: { inputSchema: jsonSchema({ type: 'object' }) } },
+            activeTools: () => active,
+            abortSignal: new AbortController().signal,
+          }),
+          deps
+        );
+      const large = start(['big', 'small']);
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(calls).toEqual(['synth']);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await large).text).toBe('FALLBACK_ANSWER');
+
+      calls.length = 0;
+      const small = start(['small']);
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(calls).toEqual(['synth', 'fallback']);
+      await small;
     } finally {
       vi.useRealTimers();
     }

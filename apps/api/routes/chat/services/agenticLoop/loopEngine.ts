@@ -48,7 +48,7 @@ import {
   trimDegenerate,
 } from './degeneration.js';
 import { reportMidWordEnd } from './midWordEnd.js';
-import { toolsForProvider } from './providerTools.js';
+import { toolSchemaChars, toolsForProvider } from './providerTools.js';
 import { findSourceEchoCut } from './sourceRegistry.js';
 import { ANSWER_CONCRETELY_RULE } from './synthPrompt.js';
 import { type ToolImages } from './toolImages.js';
@@ -155,9 +155,8 @@ const TOOL_PHASE_IDLE_DEADLINE_MS = 45_000;
  * `: keep-alive`-Kommentare (das SDK verwirft sie, die Frist läuft weiter), dann
  * das ganze Argument in einem Chunk. Einzeln nach 20 s, bei 10 parallelen
  * 33–43 s, einmal 58,4 s — der Lauf „silent for 45000ms after 0 chars", der danach
- * die Lane als zäh markierte. `:speed` schreibt denselben Aufruf in 4–10 s und
- * bleibt ohne Zuschlag. Der Schlüssel ist die Modell-Id des Objekts: das Tauschen
- * auf `:speed` passiert erst auf der Leitung (`meliousWireModel`).
+ * die Lane als zäh markierte. `:speed` schrieb denselben Aufruf in 4–10 s und
+ * bleibt ohne Zuschlag.
  */
 const SILENT_TOOL_ARGUMENT_ALLOWANCE_MS: Readonly<Record<string, number>> = {
   mistral: 45_000,
@@ -210,11 +209,11 @@ class StreamAbortedError extends Error {
  * der Zug aus #4785 58 s auf seine erste Antwort. Die letzte Stufe bekommt die
  * kurze Frist nicht: ohne Ausweich gibt es nichts, wohin sie umspringen könnte.
  *
- * 8 s statt 15 s seit 06.11.2026 (#5399): die nächste Stufe hinter Melious
- * `:balanced` ist `:speed` — dieselben Gewichte, erstes Token 1,5–2 s. Reisst
- * `:balanced` die Frist unter Last, ist der Wechsel also kein Qualitätsverlust,
- * sondern genau das Gewollte. Der Prefill-Zuschlag (`prefillAllowanceForModel`)
- * kommt für lange Prompts weiter oben drauf.
+ * 8 s statt 15 s seit 06.11.2026 (#5399). Die nächste Stufe hinter Melious
+ * `:balanced` ist seit 22.12.2026 Mistral 5 Nano (#6876). Der Prefill-Zuschlag
+ * (`prefillAllowanceForModel`) kommt für lange Prompts oben drauf und zählt die
+ * Werkzeug-Schemata mit: 33k Tokens, davon 4k Schemata, liest `:balanced` in
+ * 13 s ein, und die Lane wäre sonst gesund als zäh vermerkt.
  */
 const FIRST_RESPONSE_DEADLINE_MS = 8_000;
 
@@ -912,7 +911,9 @@ async function streamWithTools(
   const prefillMs = prefillAllowanceForModel(
     model,
     `${unifiedSystem}${toolTurnContext ?? ''}${p.calendarSheet ?? ''}`,
-    p.messages
+    p.messages,
+    // Schritt 0; `prepareStep` fragt denselben Stand gleich noch einmal.
+    await toolSchemaChars(p.tools, p.activeTools?.([]))
   );
   const { idle, idleMs } = createToolPhaseIdle(p, model, prefillMs);
   const firstResponseMs = FIRST_RESPONSE_DEADLINE_MS + prefillMs;

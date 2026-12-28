@@ -18,9 +18,12 @@
  * derive them from their own configuration, never from a request body.
  */
 
-import { GEMMA_31B_ON_CORTECS, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
+import {
+  GEMMA_31B_ON_CORTECS,
+  GEMMA_31B_ON_MELIOUS_SPEED,
+  GEMMA_31B_PRIMARY,
+} from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
-import { MELIOUS_WIDE_MODEL } from './meliousThinkingFetch.js';
 import { type ModelRef } from './models.js';
 import { BALANCED_ROUTE, ECO_ROUTE, SPEED_ROUTE } from './tierRoutes.js';
 
@@ -223,7 +226,7 @@ export const AI_LANES = {
   //   trägt einen Screenshot im Prompt. `:speed` (infercom/DE, ~130k Fenster)
   //   gemessen; `:balanced` (damals FI-Knoten, ~45k; seit 12/2026 FR mit
   //   ≥121k, aber langsam) lief im Browser-Spike in Zeitüberschreitungen. Rückfall über `laneFallback` (cortecs, mistral).
-  browser_agent: { provider: 'melious', model: MELIOUS_WIDE_MODEL },
+  browser_agent: GEMMA_31B_ON_MELIOUS_SPEED,
 } as const satisfies Record<string, LaneConfig>;
 
 export type LaneId = keyof typeof AI_LANES;

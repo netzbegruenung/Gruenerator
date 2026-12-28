@@ -20,7 +20,10 @@ import {
   isReasoningStreamModel,
   streamWithReasoning,
 } from '../../../services/ai/openAiReasoningStream.js';
-import { classifyProviderError } from '../../../services/providers/providerErrors.js';
+import {
+  classifyProviderError,
+  isContextLengthError,
+} from '../../../services/providers/providerErrors.js';
 import { createLogger } from '../../../utils/logger.js';
 import {
   mayWriteAnswer,
@@ -545,6 +548,8 @@ class ReasoningBudgetExceededError extends Error {
  * Nur RETRYABLE Fehler werden hierher übersetzt (siehe
  * {@link classifyProviderError}): ein 4xx trägt denselben Payload zum Sibling
  * und bekäme dieselbe Absage, und ein Abbruch ist gar kein Upstream-Fehler.
+ * Ausnahme: `context_length_exceeded`. Melious lehnt über ~131k Tokens ab,
+ * Cortecs vermittelt solche Prompts an berget (~198k, siehe gemmaHosts.ts).
  */
 class UpstreamProviderError extends Error {
   readonly kind: FallbackReason = 'upstream_error';
@@ -597,7 +602,9 @@ function phase1UpstreamError(err: unknown, cause: AbortCause): unknown {
   // Kein HTTP-Fehler, aber derselbe Fall: das Modell lieferte nichts Brauchbares,
   // bevor ein Token beim Nutzer stand — der Sibling kann es noch richten.
   if (err instanceof GemmaChannelLoopError) return new UpstreamProviderError(err);
-  return classifyProviderError(err).retryable ? new UpstreamProviderError(err) : err;
+  return classifyProviderError(err).retryable || isContextLengthError(err)
+    ? new UpstreamProviderError(err)
+    : err;
 }
 
 /**
@@ -1221,8 +1228,10 @@ export async function streamWithFallback<M>(params: {
 
     // Das Verdikt, das die Messung nicht liefern kann: es kamen gar keine
     // Tokens. Der nächste Turn wartet dann nicht noch einmal die volle Frist
-    // auf dasselbe Paar.
-    recordSlowVerdict(primary.provider, primary.modelName, err.kind);
+    // auf dasselbe Paar. Ein zu grosser Prompt sagt nichts über die Lane.
+    if (!isContextLengthError(err.cause)) {
+      recordSlowVerdict(primary.provider, primary.modelName, err.kind);
+    }
 
     const sibling = primary.sibling;
     if (!sibling) {
