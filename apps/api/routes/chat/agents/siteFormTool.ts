@@ -196,7 +196,17 @@ REGELN:
       );
 
       const groupId = state.project && args.im_projekt !== false ? state.project.id : null;
-      const content = {
+      const page: SiteFormProposalPage = {
+        name,
+        ...(args.funktion ? { tagline: args.funktion } : {}),
+        ...(args.telefon ? { phone: args.telefon } : {}),
+        ...(args.email ? { email: args.email } : {}),
+        ...(Object.keys(socialLinks).length > 0 ? { socialLinks } : {}),
+        ...(args.foto ? { image: args.foto } : {}),
+        ...(args.farbe ? { variant: args.farbe } : {}),
+        ...(args.kurztext ? { intro: args.kurztext } : {}),
+        ...(args.anschrift ? { address: args.anschrift } : {}),
+        ...(args.live !== undefined ? { live: args.live } : {}),
         ...(args.links
           ? { links: args.links.map(({ text, link }) => ({ title: text, link })) }
           : {}),
@@ -209,14 +219,7 @@ REGELN:
           args.adresse?.toLowerCase() ?? slugifyName(name, 'seite').slice(0, 30).replace(/-$/, ''),
         groupId,
         format,
-        name,
-        ...(args.funktion ? { tagline: args.funktion } : {}),
-        ...(args.email ? { email: args.email } : {}),
-        ...(args.telefon ? { phone: args.telefon } : {}),
-        ...(Object.keys(socialLinks).length > 0 ? { socialLinks } : {}),
-        ...(args.foto ? { profileImage: args.foto } : {}),
-        ...(args.farbe ? { variant: args.farbe } : {}),
-        content,
+        page,
       };
 
       /** The card with the designs; null when there is nothing left to choose. */
@@ -225,25 +228,17 @@ REGELN:
         if (!checked.ok) {
           return checked.code === 'invalid' ? invalid(checked.issues) : { error: checked.message };
         }
-        const page: SiteFormProposalPage = {
-          name: input.name,
-          ...(input.tagline ? { tagline: input.tagline } : {}),
-          ...(input.phone ? { phone: input.phone } : {}),
-          ...(input.email ? { email: input.email } : {}),
-          ...(input.socialLinks ? { socialLinks: input.socialLinks } : {}),
+        // The preview needs the address of the photo and the id of the source.
+        const shown: SiteFormProposalPage = {
+          ...page,
           ...(checked.profileImage ? { image: checked.profileImage } : {}),
-          ...(input.variant ? { variant: input.variant } : {}),
-          ...(args.kurztext ? { intro: args.kurztext } : {}),
-          ...(args.anschrift ? { address: args.anschrift } : {}),
-          ...(args.live !== undefined ? { live: args.live } : {}),
           ...(checked.source ? { postsFrom: checked.source.id } : {}),
-          ...content,
         };
         const suggested = await suggestFormFields({
           userId,
           threadId,
           inProject: !!state.project,
-          known: page,
+          known: shown,
           findings: (args.funde ?? []).map(({ feld, wert, chat }) => ({
             field: feld,
             value: wert,
@@ -262,10 +257,10 @@ REGELN:
         const proposal = siteFormProposalSchema.parse({
           kind: args.form,
           // „Kacheln“ draws no articles, so it is no answer to a page that is about them.
-          designs: fittingDesigns(args.form, page, args.design).filter(
+          designs: fittingDesigns(args.form, shown, args.design).filter(
             (design) => design !== 'kacheln' || !args.artikel_aus
           ),
-          page,
+          page: shown,
           suggestions,
         });
         await emitToolConfirmAction(
@@ -275,7 +270,7 @@ REGELN:
             type: 'create_site_form',
             threadId,
             userId,
-            preview: input.name,
+            preview: name,
             title: 'Design wählen',
             createdAt: Date.now(),
             payload: {

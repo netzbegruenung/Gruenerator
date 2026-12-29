@@ -54,12 +54,13 @@ describe('createFromFormDraft', () => {
       subdomain: 'anna',
       groupId: null,
       format: { kind: 'card', design: 'bild' },
-      name: 'Anna',
-      // What the person said stays; the suggestion only fills what is empty.
-      phone: '0170 1',
-      email: 'anna@example.org',
-      profileImage: '/api/share/t/preview',
-      content: {},
+      page: {
+        name: 'Anna',
+        // What the person said stays; the suggestion only fills what is empty.
+        phone: '0170 1',
+        email: 'anna@example.org',
+        image: '/api/share/t/preview',
+      },
     });
   });
 
@@ -85,7 +86,7 @@ describe('createFromFormDraft', () => {
 
     expect(create.mock.calls[0]![1]).toMatchObject({
       format: { kind: 'links', design: 'plakat', live: false, postsFrom: 'blog' },
-      content: {
+      page: {
         links: [{ title: 'Spenden', link: 'https://a.de' }],
         themes: [{ title: 'Rad', text: 'Mehr Wege' }],
       },

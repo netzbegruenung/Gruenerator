@@ -56,17 +56,7 @@ export async function createFromFormDraft(
       subdomain: addresses[attempt]!,
       groupId: draft.groupId,
       format,
-      name: page.name,
-      ...(page.tagline ? { tagline: page.tagline } : {}),
-      ...(page.email ? { email: page.email } : {}),
-      ...(page.phone ? { phone: page.phone } : {}),
-      ...(page.socialLinks ? { socialLinks: page.socialLinks } : {}),
-      ...(page.image ? { profileImage: page.image } : {}),
-      ...(page.variant ? { variant: page.variant } : {}),
-      content: {
-        ...(page.links ? { links: page.links } : {}),
-        ...(page.themes ? { themes: page.themes } : {}),
-      },
+      page,
     });
     attempt += 1;
   } while (!result.ok && result.code === 'taken' && attempt < ADDRESS_TRIES);

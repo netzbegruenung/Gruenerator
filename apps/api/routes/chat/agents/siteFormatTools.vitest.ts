@@ -377,11 +377,11 @@ describe('site_form_anlegen', () => {
       subdomain: 'anna',
       groupId: 'g1',
       format: { kind: 'links', design: 'klar' },
-      name: 'Anna',
-      tagline: 'Stadträtin',
-      phone: '+49 1',
-      variant: 'dunkel',
-      content: {
+      page: {
+        name: 'Anna',
+        tagline: 'Stadträtin',
+        phone: '+49 1',
+        variant: 'dunkel',
         links: [{ title: 'Spenden', link: 'https://a.de' }],
         themes: [{ title: 'Klima', text: 'Radwege' }],
       },

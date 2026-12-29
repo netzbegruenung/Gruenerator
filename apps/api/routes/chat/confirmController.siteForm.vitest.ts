@@ -107,7 +107,7 @@ describe('POST /api/chat/confirm for a design card', () => {
       'u1',
       expect.objectContaining({
         format: { kind: 'card', design: 'bild' },
-        email: 'anna@example.org',
+        page: expect.objectContaining({ email: 'anna@example.org' }),
       })
     );
     expect(thread.recordConfirmActionDecision).toHaveBeenCalledWith('t1', 'u1', 'a1', {

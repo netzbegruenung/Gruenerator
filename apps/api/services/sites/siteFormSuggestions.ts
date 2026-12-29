@@ -1,4 +1,5 @@
 import {
+  formFieldValue,
   isSiteImage,
   previewSiteSnapshotSchema,
   siteDraftFromSite,
@@ -62,7 +63,7 @@ export async function suggestFormFields(input: {
       ? await fromChats(
           input.userId,
           input.threadId,
-          input.findings.filter((finding) => !filledIn(finding.field, input.known))
+          input.findings.filter((finding) => !formFieldValue(input.known, finding.field))
         )
       : [];
     return toSuggestions([...own, ...found], input.known);
@@ -291,23 +292,6 @@ function valuesOf(site: SiteValues): [SiteFormField, string][] {
   });
 }
 
-function filledIn(field: SiteFormField, page: SiteFormProposalPage): boolean {
-  switch (field) {
-    case 'funktion':
-      return !!page.tagline;
-    case 'telefon':
-      return !!page.phone;
-    case 'email':
-      return !!page.email;
-    case 'anschrift':
-      return !!page.address;
-    case 'foto':
-      return !!page.image;
-    default:
-      return !!page.socialLinks?.[field];
-  }
-}
-
 /**
  * Each value once, at most two a field, and only a field's first one ticked (the second could not
  * apply). If the proposal is full, every field keeps its first value before any gets a second.
@@ -316,7 +300,7 @@ function toSuggestions(
   candidates: readonly Candidate[],
   known: SiteFormProposalPage
 ): SiteFormSuggestion[] {
-  const byField = FIELDS.filter((field) => !filledIn(field, known)).map((field) => {
+  const byField = FIELDS.filter((field) => !formFieldValue(known, field)).map((field) => {
     const seen = new Set<string>();
     return candidates
       .filter((c) => c.field === field && !seen.has(c.value) && !!seen.add(c.value))

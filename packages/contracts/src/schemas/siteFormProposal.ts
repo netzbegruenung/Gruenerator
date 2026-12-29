@@ -121,6 +121,22 @@ export function proposalDesigns(
   return [...fitting].sort((a, b) => Number(b === first) - Number(a === first));
 }
 
+/** Where the page keeps a field; the ones missing here are channels in `socialLinks`. */
+const PAGE_KEYS: Partial<
+  Record<SiteFormField, 'tagline' | 'phone' | 'email' | 'address' | 'image'>
+> = {
+  funktion: 'tagline',
+  telefon: 'phone',
+  email: 'email',
+  anschrift: 'address',
+  foto: 'image',
+};
+
+export function formFieldValue(page: SiteFormProposalPage, field: SiteFormField) {
+  const key = PAGE_KEYS[field];
+  return key ? page[key] : page.socialLinks?.[field];
+}
+
 /** The page with the ticked suggestions; what the person said themselves always stays. */
 export function applyFormSuggestions(
   page: SiteFormProposalPage,
@@ -129,28 +145,10 @@ export function applyFormSuggestions(
 ): SiteFormProposalPage {
   const next = { ...page };
   for (const { id, field, value } of suggestions) {
-    if (!ids.includes(id)) continue;
-    switch (field) {
-      case 'funktion':
-        next.tagline ||= value;
-        break;
-      case 'telefon':
-        next.phone ||= value;
-        break;
-      case 'email':
-        next.email ||= value;
-        break;
-      case 'anschrift':
-        next.address ||= value;
-        break;
-      case 'foto':
-        next.image ||= value;
-        break;
-      default:
-        if (!next.socialLinks?.[field]) {
-          next.socialLinks = { ...next.socialLinks, [field]: value };
-        }
-    }
+    if (!ids.includes(id) || formFieldValue(next, field)) continue;
+    const key = PAGE_KEYS[field];
+    if (key) next[key] = value;
+    else next.socialLinks = { ...next.socialLinks, [field]: value };
   }
   return next;
 }
