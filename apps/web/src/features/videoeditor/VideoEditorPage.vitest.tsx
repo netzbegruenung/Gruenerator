@@ -2,7 +2,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { StrictMode } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../test/msw-server';
@@ -66,6 +66,25 @@ describe('VideoEditorPage', () => {
     expect(VIDEO_EDITOR_APP_PATH).toBe('/videoeditor/app/');
     // The frame's content is a separate app; jsdom cannot message into it.
     expect(await axe(container, { iframes: false })).toHaveNoViolations();
+  });
+
+  it('opens another project in a new frame, but keeps it for a renamed one', async () => {
+    const { user } = renderWithProviders(
+      <>
+        <Link to="/studio/videoeditor/neu-abc234">umbenannt</Link>
+        <Link to="/studio/videoeditor/b-xyz789">anderes</Link>
+        <Routes>
+          <Route path="/studio/videoeditor/:slug" element={<VideoEditorPage />} />
+        </Routes>
+      </>,
+      { route: '/studio/videoeditor/a-abc234' }
+    );
+    const frame = () => screen.getByTitle('Grünerator Video-Editor');
+    const first = frame();
+    await user.click(screen.getByRole('link', { name: 'umbenannt' }));
+    expect(frame()).toBe(first);
+    await user.click(screen.getByRole('link', { name: 'anderes' }));
+    expect(frame()).toHaveAttribute('src', '/videoeditor/app/?projekt=b-xyz789');
   });
 
   it('hands the export order to the frame once and drops it from the address', async () => {

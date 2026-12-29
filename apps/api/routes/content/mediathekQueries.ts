@@ -57,6 +57,17 @@ const FILTER_WHERE: Record<MediathekFilter, string> = {
   site: `kind = 'site'`,
 };
 
+/**
+ * Every visit to the Video-Editor creates a project (aliased `cd`); only edited
+ * ones, with Yjs state, count. A duplicate nobody has opened yet holds its
+ * state as the seed.
+ */
+export const EDITED_VIDEO_PROJECT = `(
+    EXISTS (SELECT 1 FROM yjs_document_updates u WHERE u.document_id = cd.id)
+    OR EXISTS (SELECT 1 FROM yjs_document_snapshots s WHERE s.document_id = cd.id)
+    OR EXISTS (SELECT 1 FROM collaborative_documents_init i WHERE i.document_id = cd.id)
+  )`;
+
 export interface MediathekQuery {
   typ?: MediathekFilter | undefined;
   format?: string | undefined;
@@ -158,18 +169,12 @@ export async function listMediathek(
        WHERE cd.created_by = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false
          AND ${NOT_VORLAGE_SNAPSHOT}
        UNION ALL
-       -- Every editor visit creates a project; only edited ones (with Yjs state) count.
        SELECT 'videoProject', cd.id::text, cd.updated_at, cd.title, NULL, 'video', NULL, NULL,
               NULL
        FROM collaborative_documents cd
        WHERE cd.created_by = $1 AND cd.document_subtype = $3
          AND cd.is_deleted = false AND cd.deleted_at IS NULL
-         AND (
-           EXISTS (SELECT 1 FROM yjs_document_updates u WHERE u.document_id = cd.id)
-           OR EXISTS (SELECT 1 FROM yjs_document_snapshots s WHERE s.document_id = cd.id)
-           -- A duplicate nobody has opened yet holds its state as the seed.
-           OR EXISTS (SELECT 1 FROM collaborative_documents_init i WHERE i.document_id = cd.id)
-         )
+         AND ${EDITED_VIDEO_PROJECT}
        ${officeArm}
        ${siteArm}
      ),

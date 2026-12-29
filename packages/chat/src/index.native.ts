@@ -12,6 +12,8 @@ export {
 } from './types/messageMetadata';
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
+export { buildRecentEntries, type RecentEntry } from './lib/recentEntries';
+export { useRecentsFilterStore } from './stores/recentsFilterStore';
 export { answerOpenCard } from './lib/answerOpenCard';
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
 export {
@@ -115,6 +117,7 @@ export {
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
+  threadHasSharepic,
   resolveThreadBySlugSuffix,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';

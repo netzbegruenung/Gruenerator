@@ -72,3 +72,42 @@ export function ownsThreadSql(threadAlias: string, userParam: string): string {
               )
          ))`;
 }
+
+/**
+ * Lesezugriff auf einen Thread, wie ihn die Chat-Liste zeigt: eigener Thread,
+ * direkt freigegeben, öffentlich oder mit Leserecht in ein Projekt geteilt, in
+ * dem die Person aktives Mitglied ist. Geteilt von `GET /threads` und „Zuletzt".
+ */
+export function readsThreadSql(threadAlias: string, userParam: string): string {
+  return `(
+           ${ownsThreadSql(threadAlias, userParam)}
+           OR ${threadAlias}.permissions ? ${userParam}::text
+           OR ${threadAlias}.is_public = true
+           OR ${threadAlias}.id IN (
+             SELECT gcs.content_id::uuid FROM group_content_shares gcs
+             INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id::text = ${userParam}::text AND gm.is_active = TRUE
+             INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
+             WHERE gcs.content_type = 'chat_threads'
+               AND COALESCE((gcs.permissions->>'read')::boolean, true) = true
+           )
+         )`;
+}
+
+/** Threads, die in der Chat-Liste stehen: kein temporärer, kein Friend-, kein Website-Chat. Für `AND …`. */
+export function listedThreadSql(threadAlias: string): string {
+  return `${threadAlias}.is_temporary = false AND ${threadAlias}.friend_id IS NULL AND ${threadAlias}.site_id IS NULL`;
+}
+
+/**
+ * Im Thread ist ein Sharepic entstanden. Wortgleich mit dem Prädikat des
+ * Teilindex `idx_chat_messages_sharepic` (zz_20270102_chat_messages_sharepic_index.sql):
+ * weicht der Text ab, liest Postgres jede Nachricht des Threads aus.
+ */
+export function threadHasSharepicSql(threadAlias: string): string {
+  return `EXISTS (
+           SELECT 1 FROM chat_messages sm
+            WHERE sm.thread_id = ${threadAlias}.id
+              AND (sm.tool_results @> '{"toolCalls":[{"toolName":"sharepic","result":{"variants":[{}]}}]}'
+                OR sm.tool_results @> '{"toolCalls":[{"toolName":"edit_sharepic","result":{"variants":[{}]}}]}')
+         )`;
+}

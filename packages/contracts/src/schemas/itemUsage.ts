@@ -8,7 +8,7 @@
  */
 import { z } from 'zod';
 
-export const itemUsageTypeSchema = z.enum(['notebook', 'agent', 'project']);
+export const itemUsageTypeSchema = z.enum(['notebook', 'agent', 'project', 'canvas']);
 
 export const itemUsageStatSchema = z.object({
   item_id: z.string(),
