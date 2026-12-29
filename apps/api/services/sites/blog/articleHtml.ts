@@ -1,12 +1,10 @@
 /**
- * The one conversion between a document's HTML and an article's text (`ArticleDoc`).
+ * The one conversion from a document's HTML to an article's text (`ArticleDoc`).
  *
  * In: what `blockNoteToHtml` (Hocuspocus) writes, though nothing about the HTML is trusted. No
  * word is dropped: an unknown element is unwrapped into paragraphs. Left out on purpose are
  * videos, audio and files, pictures from outside, unsafe link targets and own paths; lengths are not
  * checked, publishing does that (`articleDocSchema`).
- *
- * Out: the same forms, so that `injectHtmlIntoFragment` makes a document of them.
  */
 import {
   type ArticleDoc,
@@ -51,8 +49,6 @@ const MARKS = new Map<string, Mark['type']>([
 
 /** Formatting a Website has no form for: the text stays, a notice says so. */
 const FLATTENED = new Set(['code', 's', 'strike', 'del']);
-
-// ── HTML → ArticleDoc ───────────────────────────────────────────────────────
 
 /** Elements nested deeper lose their structure: the walk below recurses once per level. */
 const MAX_DEPTH = 100;
@@ -429,162 +425,4 @@ export function docHtmlToArticle(
     body: content.length ? { type: 'doc', content } : emptyArticleDoc(),
     notices: articleNoticeSchema.options.filter((notice) => notices.has(notice)),
   };
-}
-
-// ── ArticleDoc → HTML ───────────────────────────────────────────────────────
-
-const escapeText = (value: string): string =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-const escapeAttribute = (value: string): string => escapeText(value).replace(/"/g, '&quot;');
-
-const attribute = (node: ArticleNode, name: string): string => {
-  const value = node.attrs?.[name];
-  return typeof value === 'string' ? value : '';
-};
-
-/** Outermost first, the order the conversion back reads them in. */
-const MARK_TAGS = [
-  ['link', 'a'],
-  ['bold', 'strong'],
-  ['italic', 'em'],
-  ['underline', 'u'],
-] as const;
-
-function inlineHtml(nodes: readonly ArticleNode[] | undefined): string {
-  return (nodes ?? [])
-    .map((node) => {
-      if (node.type === 'hardBreak') return '<br>';
-      let html = escapeText(node.text ?? '');
-      for (const [type, tag] of [...MARK_TAGS].reverse()) {
-        const mark = node.marks?.find((m) => m.type === type);
-        if (!mark) continue;
-        const href = mark.attrs?.['href'];
-        if (type !== 'link') html = `<${tag}>${html}</${tag}>`;
-        else if (isSafeLinkHref(href)) html = `<a href="${escapeAttribute(href)}">${html}</a>`;
-      }
-      return html;
-    })
-    .join('');
-}
-
-/**
- * The one run of text a quote, an info box and a cell of a document hold: paragraphs and list
- * items as lines. What cannot be a line goes to `after`, to be written behind that block.
- */
-function lines(
-  nodes: readonly ArticleNode[] | undefined,
-  after: ArticleNode[],
-  marker = ''
-): string[] {
-  return (nodes ?? []).flatMap((node): string[] => {
-    switch (node.type) {
-      case 'paragraph':
-      case 'heading':
-        return node.content ? [`${marker}${inlineHtml(node.content)}`] : [];
-      case 'text':
-      case 'hardBreak':
-        return [`${marker}${inlineHtml([node])}`];
-      case 'bulletList':
-      case 'orderedList': {
-        const start = typeof node.attrs?.['start'] === 'number' ? node.attrs['start'] : 1;
-        return (node.content ?? []).flatMap((item, i) =>
-          lines(item.content, after, node.type === 'orderedList' ? `${start + i}. ` : '– ')
-        );
-      }
-      case 'image':
-      case 'horizontalRule':
-      case 'table':
-      case 'blockquote':
-      case 'infoBox':
-        after.push(node);
-        return [];
-      default:
-        return lines(node.content, after, marker);
-    }
-  });
-}
-
-function imageHtml(node: ArticleNode): string {
-  const src = attribute(node, 'src');
-  if (!src) return '';
-  const img = `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(attribute(node, 'alt'))}">`;
-  const caption = attribute(node, 'caption');
-  const credit = attribute(node, 'credit');
-  const figure = [
-    credit ? ` data-credit="${escapeAttribute(credit)}"` : '',
-    node.attrs?.['wide'] === true ? ' data-wide="true"' : '',
-  ].join('');
-  if (!caption && !figure) return img;
-  const figcaption = caption ? `<figcaption>${escapeText(caption)}</figcaption>` : '';
-  return `<figure${figure}>${img}${figcaption}</figure>`;
-}
-
-function cellHtml(cell: ArticleNode, after: ArticleNode[]): string {
-  const tag = cell.type === 'tableHeader' ? 'th' : 'td';
-  const spans = ['colspan', 'rowspan']
-    .map((name) => [name, Number(cell.attrs?.[name] ?? 1)] as const)
-    .filter(([, span]) => span > 1)
-    .map(([name, span]) => ` ${name}="${span}"`)
-    .join('');
-  return `<${tag}${spans}>${lines(cell.content, after).join('<br>')}</${tag}>`;
-}
-
-function blockHtml(node: ArticleNode): string {
-  switch (node.type) {
-    case 'paragraph':
-      return `<p>${inlineHtml(node.content)}</p>`;
-    case 'heading': {
-      const tag = node.attrs?.['level'] === 3 ? 'h3' : 'h2';
-      return `<${tag}>${inlineHtml(node.content)}</${tag}>`;
-    }
-    case 'bulletList':
-      return `<ul>${blocksHtml(node.content)}</ul>`;
-    case 'orderedList': {
-      const start = node.attrs?.['start'];
-      const attr = typeof start === 'number' && start > 1 ? ` start="${start}"` : '';
-      return `<ol${attr}>${blocksHtml(node.content)}</ol>`;
-    }
-    case 'listItem': {
-      const [head, ...rest] = node.content ?? [];
-      const own = head?.type === 'paragraph' ? inlineHtml(head.content) : '';
-      return `<li>${own}${blocksHtml(head?.type === 'paragraph' ? rest : node.content)}</li>`;
-    }
-    case 'blockquote':
-    case 'infoBox': {
-      const after: ArticleNode[] = [];
-      const text = lines(node.content, after).join('<br>');
-      const cite = node.type === 'blockquote' ? attribute(node, 'cite') : '';
-      const footer = cite ? `<footer>${escapeText(cite)}</footer>` : '';
-      const box =
-        node.type === 'blockquote'
-          ? `<blockquote><p>${text}</p>${footer}</blockquote>`
-          : `<aside data-block="info-box"><p>${text}</p></aside>`;
-      return `${text || cite ? box : ''}${blocksHtml(after)}`;
-    }
-    case 'horizontalRule':
-      return '<hr>';
-    case 'image':
-      return imageHtml(node);
-    case 'table': {
-      const after: ArticleNode[] = [];
-      const rows = (node.content ?? []).map(
-        (row) => `<tr>${(row.content ?? []).map((cell) => cellHtml(cell, after)).join('')}</tr>`
-      );
-      return `<table>${rows.join('')}</table>${blocksHtml(after)}`;
-    }
-    case 'text':
-    case 'hardBreak':
-      return inlineHtml([node]);
-    default:
-      return blocksHtml(node.content);
-  }
-}
-
-function blocksHtml(nodes: readonly ArticleNode[] | undefined): string {
-  return (nodes ?? []).map(blockHtml).join('');
-}
-
-export function articleToDocHtml(body: ArticleDoc): string {
-  return blocksHtml(body.content);
 }

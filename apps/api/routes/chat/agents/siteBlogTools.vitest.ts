@@ -1,8 +1,10 @@
-import { SITE_POST_CHANGED_CODE, emptyArticleDoc } from '@gruenerator/contracts';
+import { SITE_POST_CHANGED_CODE } from '@gruenerator/contracts';
 import { blockNoteToHtml, docSignals, docTextHash } from '@gruenerator/hocuspocus';
-import { injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
+import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
+
+import { docHtmlToArticle } from '../../../services/sites/blog/articleHtml.js';
 
 const m = vi.hoisted(() => ({
   findSite: vi.fn(),
@@ -92,7 +94,6 @@ const post = {
   ...item,
   siteId: 's1',
   excerpt: '',
-  body: emptyArticleDoc(),
   coverImage: '',
   coverImageFocus: null,
   authorName: '',
@@ -154,8 +155,7 @@ describe('blog_artikel_schreiben', () => {
     });
     // A keyword with a space is still a picture, and resolves as written.
     expect(m.image).toHaveBeenCalledWith('u1', 'stock:Radweg Freiburg');
-    const fields = m.create.mock.calls[0]![2] as { body: { content: unknown[] } };
-    expect(JSON.stringify(fields.body)).toContain('/api/image-picker/stock-image/rad.jpg');
+    expect(m.create.mock.calls[0]![3]).toContain('/api/image-picker/stock-image/rad.jpg');
     expect(result).toMatchObject({ ok: true, dokument: '/office/d0' });
   });
 
@@ -166,8 +166,7 @@ describe('blog_artikel_schreiben', () => {
       titel: 'Radweg',
       text: '## **Radweg**\n\nEndlich.',
     });
-    const fields = m.create.mock.calls[0]![2] as { body: unknown };
-    expect(JSON.stringify(fields.body)).not.toContain('heading');
+    expect(m.create.mock.calls[0]![3]).not.toMatch(/<h\d/);
   });
 
   it('saves nothing when a picture reference does not resolve', async () => {
@@ -542,16 +541,43 @@ describe('the text in the document', () => {
 });
 
 describe('a new article with text', () => {
-  it('keeps a table and a caption and says where the document is', async () => {
+  it('keeps quote with source, info box, table, picture and links in the document', async () => {
     m.create.mockResolvedValue({ ok: true, value: { ...post, documentId: 'd2' } });
     const result = await runner(makeBlogWriteTool)({
       site: 'anna',
       titel: 'Radweg',
-      text: '| Jahr | km |\n| --- | --- |\n| 2026 | 4 |\n\n![Rad](stock:rad "Am Fluss")',
+      text: [
+        'Mehr auf [gruene.at](https://gruene.at/rad).',
+        '> Der Radweg kommt.\n>\n> — Anna, Rätin',
+        '> [!info]\n> Baubeginn im Mai.',
+        '| Jahr | km |\n| --- | --- |\n| 2026 | 4 |',
+        '![Rad](stock:rad "Am Fluss")',
+      ].join('\n\n'),
     });
-    const fields = m.create.mock.calls[0]![2] as { body: unknown };
-    expect(JSON.stringify(fields.body)).toContain('"table"');
-    expect(JSON.stringify(fields.body)).toContain('"caption":"Am Fluss"');
+    const fragment = new Y.Doc().getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(fragment, m.create.mock.calls[0]![3] as string);
+    const { body } = docHtmlToArticle(blockNoteToHtml(fragment), 'Radweg');
+    expect(body.content?.map((node) => node.type)).toEqual([
+      'paragraph',
+      'blockquote',
+      'infoBox',
+      'table',
+      'image',
+    ]);
+    expect(body.content?.[0]?.content).toContainEqual({
+      type: 'text',
+      text: 'gruene.at',
+      marks: [{ type: 'link', attrs: { href: 'https://gruene.at/rad' } }],
+    });
+    expect(body.content?.[1]?.attrs).toEqual({ cite: 'Anna, Rätin' });
+    expect(JSON.stringify(body.content?.[1])).toContain('Der Radweg kommt.');
+    expect(JSON.stringify(body.content?.[2])).toContain('Baubeginn im Mai.');
+    expect(body.content?.[3]?.content).toHaveLength(2);
+    expect(body.content?.[4]?.attrs).toMatchObject({
+      src: '/api/image-picker/stock-image/rad.jpg',
+      alt: 'Rad',
+      caption: 'Am Fluss',
+    });
     expect(result).toMatchObject({ dokument: '/office/d2' });
     expect(String(result['note'])).toContain('/office/d2');
   });

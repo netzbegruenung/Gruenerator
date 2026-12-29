@@ -5,7 +5,6 @@
 import { randomUUID } from 'node:crypto';
 
 import {
-  articleDocSchema,
   publishedSiteSnapshotSchema,
   siteDraftFromSite,
   type SiteFormat,
@@ -101,10 +100,7 @@ const links = (patch: Partial<Extract<SiteFormat, { kind: 'links' }>> = {}): Sit
   ...patch,
 });
 
-const body = articleDocSchema.parse({
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ein Absatz.' }] }],
-});
+const HTML = '<p>Ein Absatz.</p>';
 
 const snapshot = publishedSiteSnapshotSchema.parse({
   version: 3,
@@ -162,7 +158,7 @@ describe.skipIf(!url)('Artikel einer Linkseite (DB)', () => {
   }
 
   async function publishArticle(siteId: string, title: string) {
-    const draft = await posts.createSitePost(person, siteId, { title, body });
+    const draft = await posts.createSitePost(person, siteId, { title }, HTML);
     if (!draft.ok) throw new Error(draft.reason);
     const live = await posts.publishSitePost(person, siteId, draft.value.id, {
       action: 'publish',

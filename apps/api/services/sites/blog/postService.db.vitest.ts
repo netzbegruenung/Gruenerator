@@ -8,7 +8,6 @@ import { type AddressInfo, type Server } from 'node:net';
 import { gzipSync } from 'node:zlib';
 
 import {
-  articleDocSchema,
   SITE_POST_CHANGED_CODE,
   sitePostPreviewSchema,
   sitePostSchema,
@@ -131,10 +130,7 @@ const viewer = randomUUID();
 const siteId = randomUUID();
 const handle = `blog-${siteId.slice(0, 8)}`;
 
-const body = articleDocSchema.parse({
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ein Absatz.' }] }],
-});
+const HTML = '<p>Ein Absatz.</p>';
 
 async function withServer(app: express.Express, run: (base: string) => Promise<void>) {
   const server = await new Promise<Server>((resolve) => {
@@ -258,7 +254,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
 
   /** An article of the owner with a title and a text, ready to publish. */
   const draft = async (title: string) =>
-    unwrap(await posts.createSitePost(owner, siteId, { title, body }));
+    unwrap(await posts.createSitePost(owner, siteId, { title }, HTML));
   const publish = (post: { id: string; rev: number }, user = owner) =>
     posts.publishSitePost(user, siteId, post.id, { action: 'publish', rev: post.rev });
   const unpublish = (post: { id: string; rev: number }) =>
@@ -282,10 +278,10 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
 
   it('creates a draft with a document of the creating person; a viewer cannot write', async () => {
     const post = unwrap(
-      await posts.createSitePost(editor, siteId, { title: 'Aus dem Blog', body })
+      await posts.createSitePost(editor, siteId, { title: 'Aus dem Blog' }, HTML)
     );
     expect(post).toMatchObject({ slug: '', status: 'draft', rev: 1, title: 'Aus dem Blog' });
-    expect(JSON.stringify(post.body)).toContain('Ein Absatz.');
+    expect(JSON.stringify((await preview(post.id)).post.body)).toContain('Ein Absatz.');
     const { rows } = await pool.query<{ permissions: object }>(
       `SELECT title, created_by, document_subtype, permissions, is_public
          FROM collaborative_documents WHERE id = $1`,
@@ -341,7 +337,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     const documents = () =>
       Promise.all([count('collaborative_documents'), count('collaborative_documents_init')]);
     const before = await documents();
-    expect(await posts.createSitePost(owner, siteId, { slug: 'belegt', body })).toMatchObject({
+    expect(await posts.createSitePost(owner, siteId, { slug: 'belegt' }, HTML)).toMatchObject({
       ok: false,
       reason: 'conflict',
     });
@@ -386,7 +382,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(await count('site_posts')).toBe(before);
     const post = unwrap(await connect(owner, documentId));
     expect(post).toMatchObject({ documentId, title: 'Mein Doc' });
-    expect(JSON.stringify(post.body)).toContain('Meins');
+    expect(JSON.stringify((await preview(post.id)).post.body)).toContain('Meins');
   });
 
   it('zwei gleichzeitige Verbindungen oder Veröffentlichungen: eine gelingt, eine 409', async () => {
@@ -415,7 +411,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     await writeText(post.documentId, '<p>Nur im Dokument</p>');
     const found = await read(post.id, viewer);
     expect(found.title).toBe('Zebrastreifen');
-    expect(JSON.stringify(found.body)).toContain('Nur im Dokument');
+    expect(JSON.stringify((await preview(post.id, viewer)).post.body)).toContain('Nur im Dokument');
     const search = async (q: string) => unwrap(await posts.listSitePosts(viewer, siteId, { q }));
     expect((await search('zebra')).posts).toEqual([
       expect.objectContaining({ id: post.id, documentId: post.documentId }),
@@ -431,15 +427,16 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     const before = [await storedPublished(live.id), await count('site_posts')];
     const unavailable = { ok: false, reason: 'unavailable' };
     await whileDown(async () => {
-      expect(await posts.getSitePost(owner, siteId, live.id)).toMatchObject(unavailable);
       expect(await posts.previewSitePost(owner, siteId, live.id)).toMatchObject(unavailable);
-      expect(
-        await posts.updateSitePost(owner, siteId, live.id, { rev: live.rev, excerpt: 'Nein' })
-      ).toMatchObject(unavailable);
       expect(await posts.createSitePost(owner, siteId, { documentId })).toMatchObject(unavailable);
       expect(await publish(live)).toMatchObject(unavailable);
       expect([await storedPublished(live.id), await count('site_posts')]).toEqual(before);
-      expect(unwrap(await unpublish(live))).toMatchObject({ status: 'draft' });
+      // Reading and saving the other fields do not need the text.
+      expect((await read(live.id)).title).toBe('Ausfall');
+      const saved = unwrap(
+        await posts.updateSitePost(owner, siteId, live.id, { rev: live.rev, excerpt: 'Ja' })
+      );
+      expect(unwrap(await unpublish(saved))).toMatchObject({ status: 'draft' });
       expect(unwrap(await posts.listSitePosts(owner, siteId, { q: 'Ausfall' })).posts).toHaveLength(
         1
       );
@@ -514,7 +511,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       const shown = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}/preview`);
       expect(shown.headers.get('cache-control')).toBe('private, no-store');
       await whileDown(async () => {
-        const down = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
+        const down = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}/preview`);
         expect(down.status).toBe(503);
       });
     });
@@ -537,12 +534,16 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
 
   it('the public state stays frozen until the next publish', async () => {
     const post = unwrap(
-      await posts.createSitePost(editor, siteId, {
-        title: 'Schulhof',
-        body,
-        categories: ['Bildung'],
-        tags: ['Schule', 'Grün'],
-      })
+      await posts.createSitePost(
+        editor,
+        siteId,
+        {
+          title: 'Schulhof',
+          categories: ['Bildung'],
+          tags: ['Schule', 'Grün'],
+        },
+        HTML
+      )
     );
     expect(post.categories.map((c) => c.name)).toEqual(['Bildung']);
     const live = unwrap(await publish(post));

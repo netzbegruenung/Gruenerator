@@ -13,17 +13,13 @@ import {
   isUnsplashPhotoUrl,
   SITE_POST_CHANGED_CODE,
   updateSitePostBodySchema,
-  type ArticleDoc,
   type ArticleNotice,
   type SitePost,
   type SitePostListItem,
 } from '@gruenerator/contracts';
 import { dropTitleHeading } from '@gruenerator/contracts/site-markdown';
-import { blockNoteToHtml } from '@gruenerator/hocuspocus';
-import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { tool, type Tool } from 'ai';
 import { load } from 'cheerio';
-import * as Y from 'yjs';
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
@@ -38,7 +34,6 @@ import {
 } from '../../../services/docs/docContentService.js';
 import { docHtmlToMarkdown } from '../../../services/docs/docHtml.js';
 import { keepWhatMarkdownLoses, sameAddress } from '../../../services/docs/imageDetails.js';
-import { docHtmlToArticle } from '../../../services/sites/blog/articleHtml.js';
 import {
   siteAccess,
   type BlogFailure,
@@ -159,13 +154,6 @@ async function textToHtml(
     img.attribs['src'] = resolved.url;
   }
   return { ok: true, html: $.html() };
-}
-
-/** `html` as a document holds it: that form carries captions as `<figure>`. */
-function asDocumentHtml(html: string): string {
-  const fragment = new Y.Doc().getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-  injectHtmlIntoFragment(fragment, html);
-  return blockNoteToHtml(fragment);
 }
 
 /** Whether rewriting the document through Markdown would lose some of it. */
@@ -461,7 +449,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       // The document of an existing article that this call writes into, or null.
       let documentId: string | null = null;
       let rewrite: { html: string; hash: string } | null = null;
-      let body: ArticleDoc | undefined;
+      let html = '';
       if (existing && (changesText || title !== undefined)) {
         // The document's own rights do not count here: this door writes articles of the Website.
         const access = await siteAccess(site.id, userId, 'editor');
@@ -489,7 +477,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
           dropTitleHeading(realLineBreaks(args.text), title ?? '')
         );
         if (!next.ok) return { error: next.message, note: 'Nichts ist gespeichert.' };
-        body = docHtmlToArticle(asDocumentHtml(next.html), title ?? '').body;
+        html = next.html;
       }
       let coverImage: string | undefined;
       if (args.titelbild !== undefined) {
@@ -501,7 +489,6 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         title: existing ? undefined : args.titel,
         slug: args.adresse?.trim().toLowerCase(),
         excerpt: args.kurzfassung,
-        body,
         coverImage,
         authorName: args.autorin,
         metaDescription: args.beschreibung,
@@ -518,7 +505,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       if (!existing) {
         const parsed = createSitePostBodySchema.safeParse(defined);
         if (!parsed.success) return invalidFields(parsed.error);
-        const created = await createSitePost(userId, site.id, parsed.data);
+        const created = await createSitePost(userId, site.id, parsed.data, html);
         if (!created.ok) return failure(created);
         post = created.value;
       } else if (Object.keys(defined).length > 0 || documentId === null) {
@@ -632,7 +619,6 @@ function invalidFields(error: z.ZodError) {
     title: 'titel',
     slug: 'adresse',
     excerpt: 'kurzfassung',
-    body: 'text',
     coverImage: 'titelbild',
     authorName: 'autorin',
     metaDescription: 'beschreibung',

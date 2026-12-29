@@ -55,10 +55,6 @@ const POST: SitePost = {
   slug: '',
   title: 'Ein Radweg für die Altstadt',
   excerpt: 'Warum wir den Ring sicher machen.',
-  body: {
-    type: 'doc',
-    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Text' }] }],
-  },
   documentId: 'd1',
   coverImage: '',
   coverImageFocus: null,
@@ -264,6 +260,20 @@ describe('BlogPanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Meine Eingabe speichern' }));
     await waitFor(() => expect(server.excerpt).toBe('Meine Fassung'));
+  });
+
+  it('drops the refusal of a publish once the article was read again', async () => {
+    api.siteBlog.publishSitePost.mockResolvedValueOnce({
+      status: 422,
+      body: { error: 'x', issues: [{ field: 'slug', message: 'Diese Adresse ist vergeben' }] },
+    });
+    const { user } = renderPanel();
+    await screen.findByRole('region', { name: 'Hinweise' });
+    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
+    expect(await screen.findByText('Diese Adresse ist vergeben')).toBeInTheDocument();
+
+    act(() => listeners.forEach((listener) => listener({ payload: ARTICLE_TEXT_STORED })));
+    await waitFor(() => expect(screen.queryByText('Diese Adresse ist vergeben')).toBeNull());
   });
 
   it('lists what blocks publishing with a jump, and the hints apart from it', async () => {

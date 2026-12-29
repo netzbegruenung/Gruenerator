@@ -63,7 +63,7 @@ export const siteBlogContract = c.router({
     method: 'GET',
     path: '/api/sites/:id/posts/:postId',
     pathParams: postParams,
-    responses: { 200: sitePostResponseSchema, ...errors, ...unavailable },
+    responses: { 200: sitePostResponseSchema, ...errors },
     summary: 'Read one article',
   },
   previewSitePost: {
@@ -86,7 +86,7 @@ export const siteBlogContract = c.router({
     path: '/api/sites/:id/posts/:postId',
     pathParams: postParams,
     body: updateSitePostBodySchema,
-    responses: { 200: sitePostResponseSchema, ...writeErrors, ...unavailable },
+    responses: { 200: sitePostResponseSchema, ...writeErrors },
     summary: 'Change the working copy of an article',
   },
   publishSitePost: {

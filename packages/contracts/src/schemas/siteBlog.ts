@@ -336,7 +336,6 @@ export const sitePostSchema = z.object({
   slug: z.string(),
   title: z.string(),
   excerpt: z.string(),
-  body: articleDocShapeSchema,
   documentId: z.string(),
   coverImage: z.string(),
   coverImageFocus: siteImageFocusSchema.nullable(),
@@ -389,7 +388,6 @@ export const sitePostFieldsSchema = z.object({
   title: z.string().max(SITE_POST_TITLE_MAX),
   slug: z.string().max(SITE_POST_SLUG_MAX),
   excerpt: z.string().max(SITE_POST_EXCERPT_MAX),
-  body: articleDocSchema,
   coverImage: postImage,
   coverImageFocus: siteImageFocusSchema.nullable(),
   authorName: z.string().max(SITE_POST_AUTHOR_MAX),
@@ -400,19 +398,23 @@ export const sitePostFieldsSchema = z.object({
 });
 export type SitePostFields = z.infer<typeof sitePostFieldsSchema>;
 
-/** With `documentId` that document becomes the article; without it `title` and `body` fill a new one. */
+/**
+ * With `documentId` that document becomes the article; without it a new one gets `title`.
+ * `strict` here and below: a text or title that would not be stored is refused, not dropped.
+ */
 export const createSitePostBodySchema = sitePostFieldsSchema
   .partial()
   .extend({ documentId: z.string().uuid().optional() })
+  .strict()
   .refine(
-    (body) => !body.documentId || (body.title === undefined && body.body === undefined),
-    'Titel und Text kommen aus dem Dokument'
+    (body) => !body.documentId || body.title === undefined,
+    'Der Titel kommt aus dem Dokument'
   );
 export type CreateSitePostBody = z.infer<typeof createSitePostBodySchema>;
 
-/** Title and text belong to the document; `strict` refuses them instead of dropping them. */
+/** Title and text belong to the document. */
 export const updateSitePostBodySchema = sitePostFieldsSchema
-  .omit({ title: true, body: true })
+  .omit({ title: true })
   .partial()
   .extend({ rev: z.number().int() })
   .strict();

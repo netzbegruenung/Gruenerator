@@ -10,12 +10,10 @@
  * build that state with the same `prepareArticle`.
  */
 import {
-  type ArticleDoc,
   type ArticleNotice,
   articleNoticeSchema,
   type CreateSitePostBody,
   DEFAULT_DOC_TITLES,
-  emptyArticleDoc,
   publishedSitePostSchema,
   type PublishSitePostBody,
   SITE_POST_CHANGED_CODE,
@@ -38,7 +36,7 @@ import { type CollabDocRow, isDocumentOwner } from '../../docs/CollaborativeDocu
 import { type LiveDocument, readLiveDocument } from '../../docs/docContentService.js';
 import { isRowId, isUniqueViolation } from '../../trash/ownedRowTrash.js';
 
-import { articleToDocHtml, docHtmlToArticle } from './articleHtml.js';
+import { docHtmlToArticle } from './articleHtml.js';
 import { type BlogFailure, type BlogResult, notFound, ok, siteAccess } from './blogResult.js';
 import { connectDocument, insertSeededDocument } from './postDocument.js';
 import { setPostTerms, termsOfPosts } from './termService.js';
@@ -110,11 +108,10 @@ function toListItem(row: PostRow, terms: Terms): SitePostListItem {
   };
 }
 
-function toPost(row: PostRow, terms: Terms, body: ArticleDoc): SitePost {
+function toPost(row: PostRow, terms: Terms): SitePost {
   return {
     ...toListItem(row, terms),
     siteId: row.site_id,
-    body,
     coverImageFocus: row.cover_image_focus ?? null,
     authorName: row.author_name,
     metaDescription: row.meta_description,
@@ -210,17 +207,12 @@ function prepareArticle(
   };
 }
 
-/** The article as it stands now, with a text that was already read; empty without one. */
-async function composePost(
-  siteId: string,
-  postId: string,
-  html: string | null
-): Promise<BlogResult<SitePost>> {
+/** The article as it stands now. */
+async function composePost(siteId: string, postId: string): Promise<BlogResult<SitePost>> {
   const row = await findRow(siteId, postId);
   if (!row) return notFound();
   const terms = await termsOfPosts([postId]);
-  const body = html === null ? emptyArticleDoc() : docHtmlToArticle(html, row.title).body;
-  return ok(toPost(row, terms.get(postId)!, body));
+  return ok(toPost(row, terms.get(postId)!));
 }
 
 export async function getSitePost(
@@ -232,9 +224,9 @@ export async function getSitePost(
   if (!access.ok) return access;
   const row = await findRow(siteId, postId);
   if (!row) return notFound();
-  const text = await readText(row);
-  if (!text.ok) return text;
-  return composePost(siteId, postId, text.live.html);
+  if (row.live_document_id === null) return DOCUMENT_TRASHED;
+  const terms = await termsOfPosts([postId]);
+  return ok(toPost(row, terms.get(postId)!));
 }
 
 /** What publishing now would put online; reads only. */
@@ -358,7 +350,9 @@ class Refused extends Error {
 export async function createSitePost(
   userId: string,
   siteId: string,
-  { documentId, ...fields }: CreateSitePostBody
+  { documentId, ...fields }: CreateSitePostBody,
+  /** The text of a new document; the chat tools write it, no request body carries it. */
+  html = ''
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'editor');
   if (!access.ok) return access;
@@ -382,17 +376,18 @@ export async function createSitePost(
         });
       }
 
-      let document: { id: string; html: string; hash: string };
+      let document: { id: string; hash: string };
       if (documentId) {
         const connected = await connectDocument(client, { userId, documentId });
         if (connected !== 'ok') throw new Refused(NOT_CONNECTED[connected]);
         if (!live) throw new Refused(UNAVAILABLE);
-        document = { id: documentId, html: live.html, hash: live.hash };
+        document = { id: documentId, hash: live.hash };
       } else {
         document = await insertSeededDocument(client, {
           userId,
           title: fields.title?.trim() || DEFAULT_DOC_TITLES[0]!,
-          html: articleToDocHtml(fields.body ?? emptyArticleDoc()),
+          // An empty paragraph: without any block the collab service would fill in a template.
+          html: html || '<p></p>',
         });
       }
 
@@ -416,9 +411,9 @@ export async function createSitePost(
       );
       const id = rows[0]!.id;
       await writeTerms(client, siteId, id, fields);
-      return { id, html: document.html };
+      return id;
     });
-    return composePost(siteId, created.id, created.html);
+    return composePost(siteId, created);
   } catch (error) {
     if (error instanceof Refused) return error.failure;
     if (isUniqueViolation(error)) return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
@@ -449,11 +444,6 @@ export async function updateSitePost(
     const refused = invalidSlug(update.slug);
     if (refused) return refused;
   }
-  const current = await findRow(siteId, postId);
-  if (!current) return notFound();
-  // Before the write: an answer that fails afterwards would leave the client with a stale rev.
-  const text = await readText(current);
-  if (!text.ok) return text;
   try {
     const outcome = await getPostgresInstance().transaction(async (client) => {
       const row = await lockPost(client, siteId, postId);
@@ -481,7 +471,7 @@ export async function updateSitePost(
     });
     if (outcome === 'not_found') return notFound();
     if (outcome === 'changed') return changed();
-    return composePost(siteId, postId, text.live.html);
+    return composePost(siteId, postId);
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
     throw error;
@@ -560,7 +550,7 @@ export async function publishSitePost(
       issues: outcome.issues,
     };
   }
-  return composePost(siteId, postId, text.ok ? text.live.html : null);
+  return composePost(siteId, postId);
 }
 
 /** Whether the article is backed by a live document that `userId` owns. */

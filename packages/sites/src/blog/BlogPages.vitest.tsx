@@ -43,7 +43,6 @@ const POST: SitePost = {
   slug: 'radweg',
   title: 'Ein Radweg für die Altstadt',
   excerpt: 'Warum wir den Ring sicher machen.',
-  body: { type: 'doc', content: [{ type: 'paragraph' }] },
   coverImage: '',
   coverImageFocus: null,
   authorName: 'Anna',
