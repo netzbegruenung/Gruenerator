@@ -152,8 +152,6 @@ function unwrap<T>(result: { ok: true; value: T } | { ok: false; reason: string 
   return result.value;
 }
 
-const TEXT_IN_DOC = 'Den Text bearbeitest du jetzt im Dokument. Bitte aktualisiere die App.';
-
 async function insertDoc(
   userId: string,
   { html = '', subtype = 'blank', title = 'Mein Doc', trashed = false } = {}
@@ -377,25 +375,6 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(foreign).toMatchObject({ ok: false, reason: 'not_found' });
   });
 
-  it('finds an article for the chat without the collab service, with the same rights', async () => {
-    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Für den Chat' }));
-    collab.down = true;
-    try {
-      expect(unwrap(await posts.findSitePost(viewer, siteId, post.id))).toEqual({
-        id: post.id,
-        title: 'Für den Chat',
-      });
-      expect(await posts.findSitePost(randomUUID(), siteId, post.id)).toMatchObject({ ok: false });
-      unwrap(await posts.trashSitePost(owner, siteId, post.id));
-      expect(await posts.findSitePost(owner, siteId, post.id)).toMatchObject({
-        ok: false,
-        reason: 'not_found',
-      });
-    } finally {
-      collab.down = false;
-    }
-  });
-
   it('nur wer das Doc besitzt, verbindet es; Website-Viewer bekommen 403', async () => {
     const documentId = await insertDoc(owner, { html: '<p>Meins</p>' });
     await pool.query(`UPDATE collaborative_documents SET permissions = $2 WHERE id = $1`, [
@@ -416,14 +395,6 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     const post = unwrap(await posts.createSitePost(owner, siteId, { documentId }));
     expect(post).toMatchObject({ documentId, title: 'Mein Doc' });
     expect(JSON.stringify(post.body)).toContain('Meins');
-  });
-
-  it('refuses text together with a documentId instead of dropping it', async () => {
-    const documentId = await insertDoc(owner);
-    expect(await posts.createSitePost(owner, siteId, { documentId, title: 'X' })).toMatchObject({
-      ok: false,
-      reason: 'invalid',
-    });
   });
 
   it.each([
@@ -458,21 +429,6 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       documentId,
     ]);
     expect(rows).toHaveLength(1);
-  });
-
-  it('updateSitePost mit title oder body: 400, nichts gespeichert', async () => {
-    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Fest', body }));
-    for (const change of [{ title: 'Neu' }, { body }]) {
-      expect(
-        await posts.updateSitePost(owner, siteId, post.id, {
-          rev: post.rev,
-          excerpt: 'Auch nicht',
-          ...change,
-        })
-      ).toMatchObject({ ok: false, reason: 'invalid', message: TEXT_IN_DOC });
-    }
-    const after = unwrap(await posts.getSitePost(owner, siteId, post.id));
-    expect(after).toMatchObject({ rev: post.rev, excerpt: '', title: 'Fest' });
   });
 
   it('reads title and text from the live document and searches the document title', async () => {
@@ -528,36 +484,6 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       collab.down = false;
     }
     expect(unwrap(await posts.getSitePost(owner, siteId, post.id)).rev).toBe(post.rev + 1);
-  });
-
-  it('keeps an article without a document readable, listed and deletable', async () => {
-    const { rows } = await pool.query<{ id: string }>(
-      `INSERT INTO site_posts (site_id, slug, title, body)
-       VALUES ($1, 'von-frueher', 'Von früher', $2) RETURNING id`,
-      [siteId, JSON.stringify(body)]
-    );
-    const id = rows[0]!.id;
-    const read = unwrap(await posts.getSitePost(owner, siteId, id));
-    expect(read).toMatchObject({ documentId: null, title: 'Von früher' });
-    expect(JSON.stringify(read.body)).toContain('Ein Absatz.');
-    expect(unwrap(await posts.listSitePosts(owner, siteId, { q: 'früher' })).posts).toHaveLength(1);
-    expect(
-      await posts.publishSitePost(owner, siteId, id, { action: 'publish', rev: read.rev })
-    ).toMatchObject({
-      ok: false,
-      reason: 'invalid',
-      message: 'Dieser Artikel hat noch kein Dokument.',
-    });
-    expect(await posts.previewSitePost(viewer, siteId, id)).toMatchObject({
-      ok: false,
-      reason: 'invalid',
-      message: 'Dieser Artikel hat noch kein Dokument.',
-    });
-    expect(
-      await posts.updateSitePost(owner, siteId, id, { rev: read.rev, title: 'X' })
-    ).toMatchObject({ ok: false, reason: 'invalid', message: TEXT_IN_DOC });
-    unwrap(await posts.publishSitePost(owner, siteId, id, { action: 'unpublish', rev: read.rev }));
-    unwrap(await posts.trashSitePost(owner, siteId, id));
   });
 
   it('ein Artikel mit 50.000 Zeichen lässt sich lesen und auflisten', async () => {
@@ -637,12 +563,20 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       expect(await found.json()).toMatchObject({ post: { postId: post.id, role: 'admin' } });
       const none = await fetch(`${base}/api/sites/by-document/${randomUUID()}`);
       expect([none.status, await none.json()]).toEqual([200, { post: null, ownedArticle: null }]);
-      const textWrite = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`, {
-        method: 'PUT',
-        headers: json,
-        body: JSON.stringify({ rev: 1, body: { type: 'doc' } }),
-      });
-      expect([textWrite.status, await textWrite.json()]).toEqual([400, { error: TEXT_IN_DOC }]);
+      // Title and text belong to the document: refused, never dropped.
+      const send = (method: string, path: string, body: object) =>
+        fetch(`${base}/api/sites/${siteId}/posts${path}`, {
+          method,
+          headers: json,
+          body: JSON.stringify(body),
+        });
+      for (const text of [{ title: 'Neu' }, { body: { type: 'doc' } }]) {
+        const update = await send('PUT', `/${post.id}`, { rev: 1, excerpt: 'Auch nicht', ...text });
+        const create = await send('POST', '', { documentId: randomUUID(), ...text });
+        expect([update.status, create.status]).toEqual([400, 400]);
+      }
+      const read = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
+      expect(await read.json()).toMatchObject({ post: { rev: 1, excerpt: '' } });
       collab.down = true;
       try {
         const down = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
@@ -747,7 +681,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     );
     return rows[0]!;
   };
-  const setTitle = (documentId: string | null, title: string) =>
+  const setTitle = (documentId: string, title: string) =>
     pool.query('UPDATE collaborative_documents SET title = $2 WHERE id = $1', [documentId, title]);
   /** What the store hook of the collab service does. */
   const storeHash = (documentId: string, hash: string) =>

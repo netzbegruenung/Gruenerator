@@ -18,7 +18,7 @@ import {
   type SitePost,
   type SitePostListItem,
 } from '@gruenerator/contracts';
-import { articleDocToMarkdown, dropTitleHeading } from '@gruenerator/contracts/site-markdown';
+import { dropTitleHeading } from '@gruenerator/contracts/site-markdown';
 import { blockNoteToHtml } from '@gruenerator/hocuspocus';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { tool, type Tool } from 'ai';
@@ -79,8 +79,6 @@ const ARTICLE_REF = z
 const documentLink = (documentId: string) => `/office/${documentId}`;
 
 const blogLink = (site: Site) => `${editorPath(site.subdomain)}/blog`;
-const articleLink = (site: Site, postId: string) =>
-  `${blogLink(site)}/${encodeURIComponent(postId)}`;
 
 /** Where a published article stands online; null without a configured sites host. */
 function publicArticleUrl(site: Site, slug: string): string | null {
@@ -188,8 +186,6 @@ const openSuggestions = (documentId: string) =>
 const openComments = (documentId: string) =>
   `In diesem Dokument gibt es offene Kommentare, die beim Ändern von hier aus ihre Stelle im Text verlieren würden. Bearbeite es direkt: ${documentLink(documentId)}.`;
 const UNREACHABLE = 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
-const NO_DOCUMENT =
-  'Dieser Artikel hat noch kein Dokument. Titel und Text kann ich noch nicht ändern, die anderen Angaben schon.';
 
 /** A refused text write: nothing of this call is stored unless the caller says so. */
 const refusal = (error: string, documentId: string) => ({
@@ -270,7 +266,7 @@ const NOTICES: Record<ArticleNotice, string> = {
   own_links: 'Links auf Seiten im Grünerator fehlen auf der Website, ihr Text bleibt.',
 };
 
-function describePost(site: Site, post: SitePost, live: LiveDocument | null) {
+function describePost(site: Site, post: SitePost, live: LiveDocument) {
   const url = post.status === 'published' ? publicArticleUrl(site, post.slug) : null;
   return {
     id: post.id,
@@ -280,20 +276,15 @@ function describePost(site: Site, post: SitePost, live: LiveDocument | null) {
     titel: post.title,
     adresse: post.slug,
     kurzfassung: post.excerpt,
-    ...(live
-      ? {
-          text: docHtmlToMarkdown(live.html),
-          textstand: live.hash,
-          dokument: documentLink(post.documentId!),
-        }
-      : { text: articleDocToMarkdown(post.body) }),
+    text: docHtmlToMarkdown(live.html),
+    textstand: live.hash,
+    dokument: documentLink(post.documentId),
     titelbild: post.coverImage,
     autorin: post.authorName,
     beschreibung: post.metaDescription,
     kategorien: post.categories.map((term) => term.name),
     schlagwoerter: post.tags.map((term) => term.name),
     ...(post.publishedAt ? { veroeffentlicht_am: post.publishedAt } : {}),
-    editor_link: articleLink(site, post.id),
     ...(url ? { oeffentlich: url } : {}),
   };
 }
@@ -321,13 +312,11 @@ NUTZE vor jedem Ändern, Veröffentlichen oder Löschen eines Artikels: Ids und 
         if (!ref.ok) return failure(ref);
         const post = await getSitePost(userId, site.id, ref.value.id);
         if (!post.ok) return failure(post);
-        let live: LiveDocument | null = null;
-        if (post.value.documentId) {
-          try {
-            live = await readLiveDocument(post.value.documentId);
-          } catch {
-            return { error: UNREACHABLE };
-          }
+        let live: LiveDocument;
+        try {
+          live = await readLiveDocument(post.value.documentId);
+        } catch {
+          return { error: UNREACHABLE };
         }
         groundNote(sourceRegistry, `Artikel „${post.value.title}“`, `Artikel gelesen.`);
         return describePost(site, post.value, live);
@@ -474,7 +463,6 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       let rewrite: { html: string; hash: string } | null = null;
       let body: ArticleDoc | undefined;
       if (existing && (changesText || title !== undefined)) {
-        if (!existing.documentId) return { error: NO_DOCUMENT, note: 'Nichts ist gespeichert.' };
         // The document's own rights do not count here: this door writes articles of the Website.
         const access = await siteAccess(site.id, userId, 'editor');
         if (!access.ok) return failure(access);
@@ -588,18 +576,17 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       }
       // Id and rev in the text too: the MCP bridge passes on only the note of an `ok` answer.
       const ref = `(Id ${post.id}, rev ${post.rev}${post.slug ? `, Adresse ${post.slug}` : ''})`;
-      const dokument = post.documentId ? documentLink(post.documentId) : null;
-      const where = dokument ? ` Titel und Text stehen im Dokument: ${dokument}.` : '';
+      const dokument = documentLink(post.documentId);
+      const where = ` Titel und Text stehen im Dokument: ${dokument}.`;
       const note =
         post.status === 'published'
           ? `Änderungen am Artikel „${post.title}“ ${ref} gespeichert; online steht weiter der veröffentlichte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.${where}`
-          : `Artikel „${post.title || 'ohne Titel'}“ ${ref} als Entwurf gespeichert: ${articleLink(site, post.id)}.${where} Online erst nach blog_artikel_veroeffentlichen.`;
+          : `Artikel „${post.title || 'ohne Titel'}“ ${ref} als Entwurf gespeichert.${where} Online erst nach blog_artikel_veroeffentlichen.`;
       groundNote(sourceRegistry, 'Artikel gespeichert', note);
       return {
         ok: true,
         artikel: { id: post.id, rev: post.rev, adresse: post.slug, status: post.status },
-        editor_link: articleLink(site, post.id),
-        ...(dokument ? { dokument } : {}),
+        dokument,
         note,
       };
     },
@@ -691,7 +678,7 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       if (!result.ok) {
         return {
           ...failure(result),
-          ...(ref.value.documentId ? { dokument: documentLink(ref.value.documentId) } : {}),
+          dokument: documentLink(ref.value.documentId),
         };
       }
       const post = result.value;

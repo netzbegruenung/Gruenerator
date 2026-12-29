@@ -2,7 +2,6 @@
  * Articles of a Website's blog: the one door for the REST router and the chat and MCP tools.
  *
  * Title and text of an article live in its document (`postDocument.ts`), the other fields here.
- * The `title` and `body` columns are read only for articles from before that.
  *
  * Roles as on the Website: `viewer` reads, `editor` writes the working copy, `admin` publishes
  * and deletes. A write carries the `rev` of the last read and is refused with
@@ -52,24 +51,22 @@ const FIELDS_JSON = `jsonb_build_object(
   'excerpt', p.excerpt, 'coverImage', p.cover_image, 'coverImageFocus', p.cover_image_focus,
   'authorName', p.author_name, 'metaDescription', p.meta_description)`;
 
-const TITLE = `CASE WHEN p.document_id IS NULL THEN p.title ELSE COALESCE(cd.title, '') END`;
+/** Empty while the document is in the Papierkorb. */
+const TITLE = `COALESCE(cd.title, '')`;
 
-// Without its document an article compares the stored columns; with one, the text's hash, so
-// that no list has to decode a document.
-const HAS_UNPUBLISHED_CHANGES = `(p.status = 'published' AND CASE
-    WHEN p.document_id IS NULL THEN p.published IS DISTINCT FROM
-      ${FIELDS_JSON} || jsonb_build_object('title', p.title, 'body', p.body)
-    ELSE p.text_hash IS DISTINCT FROM p.published_text_hash
-      OR cd.title IS DISTINCT FROM p.published->>'title'
-      OR p.published - 'title' - 'body' IS DISTINCT FROM ${FIELDS_JSON}
-  END)`;
+// The text is compared by its hash, so that no list has to decode a document.
+const HAS_UNPUBLISHED_CHANGES = `(p.status = 'published' AND (
+    p.text_hash IS DISTINCT FROM p.published_text_hash
+    OR cd.title IS DISTINCT FROM p.published->>'title'
+    OR p.published - 'title' - 'body' IS DISTINCT FROM ${FIELDS_JSON}
+  ))`;
 
 /** Whoever has the link may write into the document, so also into the next published text. */
 const LINK_EDITABLE = `((cd.is_public OR cd.share_mode <> 'private')
   AND COALESCE(cd.share_permission, 'editor') <> 'viewer')`;
 
 const POST_COLUMNS = `p.id, p.site_id, p.rev, p.status, p.slug, ${TITLE} AS title, p.excerpt,
-  p.body, p.cover_image, p.cover_image_focus, p.author_name, p.meta_description,
+  p.cover_image, p.cover_image_focus, p.author_name, p.meta_description,
   p.published_at, p.created_at, p.updated_at, p.document_id, cd.id AS live_document_id,
   p.text_hash, ${LINK_EDITABLE} AS link_editable,
   ${HAS_UNPUBLISHED_CHANGES} AS has_unpublished_changes`;
@@ -81,6 +78,8 @@ type PostRow = Omit<
   SitePostRow,
   'published' | 'created_by' | 'deleted_at' | 'published_text_hash'
 > & {
+  /** The document's title, empty while it is in the Papierkorb. */
+  title: string;
   /** Null when the document is in the Papierkorb. */
   live_document_id: string | null;
   /** Null without a readable document. */
@@ -166,23 +165,12 @@ async function findRow(siteId: string, postId: string): Promise<PostRow | null> 
   return rows[0] ?? null;
 }
 
-/**
- * The text of an article: its document's HTML and hash, or nothing for an article without one.
- */
-async function readText(
-  row: PostRow
-): Promise<{ ok: true; live: LiveDocument | null } | BlogFailure> {
-  if (row.document_id === null) return { ok: true, live: null };
+/** The text of an article: its document's HTML and hash. */
+async function readText(row: PostRow): Promise<{ ok: true; live: LiveDocument } | BlogFailure> {
   if (row.live_document_id === null) return DOCUMENT_TRASHED;
   const live = await readDocument(row.document_id);
   return live ? { ok: true, live } : UNAVAILABLE;
 }
-
-const NO_DOCUMENT: BlogFailure = {
-  ok: false,
-  reason: 'invalid',
-  message: 'Dieser Artikel hat noch kein Dokument.',
-};
 
 /**
  * The article as publishing it now would put it online, with what keeps it offline and what
@@ -222,7 +210,7 @@ function prepareArticle(
   };
 }
 
-/** The article as it stands now, with a text that was already read. */
+/** The article as it stands now, with a text that was already read; empty without one. */
 async function composePost(
   siteId: string,
   postId: string,
@@ -231,7 +219,7 @@ async function composePost(
   const row = await findRow(siteId, postId);
   if (!row) return notFound();
   const terms = await termsOfPosts([postId]);
-  const body = html === null ? row.body : docHtmlToArticle(html, row.title).body;
+  const body = html === null ? emptyArticleDoc() : docHtmlToArticle(html, row.title).body;
   return ok(toPost(row, terms.get(postId)!, body));
 }
 
@@ -246,7 +234,7 @@ export async function getSitePost(
   if (!row) return notFound();
   const text = await readText(row);
   if (!text.ok) return text;
-  return composePost(siteId, postId, text.live?.html ?? null);
+  return composePost(siteId, postId, text.live.html);
 }
 
 /** What publishing now would put online; reads only. */
@@ -259,22 +247,9 @@ export async function previewSitePost(
   if (!access.ok) return access;
   const row = await findRow(siteId, postId);
   if (!row) return notFound();
-  if (row.document_id === null) return NO_DOCUMENT;
   const text = await readText(row);
   if (!text.ok) return text;
-  return ok(prepareArticle(row, row, text.live!));
-}
-
-/** Id and title of an article, for callers that need no text and so no collab service. */
-export async function findSitePost(
-  userId: string,
-  siteId: string,
-  postId: string
-): Promise<BlogResult<{ id: string; title: string }>> {
-  const access = await siteAccess(siteId, userId, 'viewer');
-  if (!access.ok) return access;
-  const row = await findRow(siteId, postId);
-  return row ? ok({ id: row.id, title: row.title }) : notFound();
+  return ok(prepareArticle(row, row, text.live));
 }
 
 export async function listSitePosts(
@@ -360,12 +335,6 @@ function invalidSlug(slug: string): BlogResult<never> | null {
     : null;
 }
 
-const TEXT_LIVES_IN_DOCUMENT: BlogFailure = {
-  ok: false,
-  reason: 'invalid',
-  message: 'Den Text bearbeitest du jetzt im Dokument. Bitte aktualisiere die App.',
-};
-
 const NOT_CONNECTED: Record<
   Exclude<Awaited<ReturnType<typeof connectDocument>>, 'ok'>,
   BlogFailure
@@ -393,9 +362,6 @@ export async function createSitePost(
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'editor');
   if (!access.ok) return access;
-  if (documentId && (fields.title !== undefined || fields.body !== undefined)) {
-    return TEXT_LIVES_IN_DOCUMENT;
-  }
   if (fields.slug) {
     const refused = invalidSlug(fields.slug);
     if (refused) return refused;
@@ -431,14 +397,13 @@ export async function createSitePost(
       }
 
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO site_posts (site_id, slug, body, excerpt, cover_image, cover_image_focus,
+        `INSERT INTO site_posts (site_id, slug, excerpt, cover_image, cover_image_focus,
            author_name, meta_description, created_by, document_id, text_hash)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING id`,
         [
           siteId,
           fields.slug ?? '',
-          JSON.stringify(emptyArticleDoc()),
           fields.excerpt ?? '',
           fields.coverImage ?? '',
           fields.coverImageFocus ? JSON.stringify(fields.coverImageFocus) : null,
@@ -471,7 +436,7 @@ async function lockPost(client: PoolClient, siteId: string, postId: string) {
   return rows[0] ?? null;
 }
 
-/** Changes the article's own fields; title and text are refused, they belong to the document. */
+/** Changes the article's own fields; title and text belong to the document. */
 export async function updateSitePost(
   userId: string,
   siteId: string,
@@ -480,7 +445,6 @@ export async function updateSitePost(
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'editor');
   if (!access.ok) return access;
-  if (update.title !== undefined || update.body !== undefined) return TEXT_LIVES_IN_DOCUMENT;
   if (update.slug !== undefined) {
     const refused = invalidSlug(update.slug);
     if (refused) return refused;
@@ -517,7 +481,7 @@ export async function updateSitePost(
     });
     if (outcome === 'not_found') return notFound();
     if (outcome === 'changed') return changed();
-    return composePost(siteId, postId, text.live?.html ?? null);
+    return composePost(siteId, postId, text.live.html);
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
     throw error;
@@ -538,7 +502,6 @@ export async function publishSitePost(
   if (!access.ok) return access;
   const current = await findRow(siteId, postId);
   if (!current) return notFound();
-  if (action === 'publish' && current.document_id === null) return NO_DOCUMENT;
   const text = await readText(current);
   // Going offline must work even when the document cannot be read.
   if (!text.ok && action === 'publish') return text;
@@ -553,8 +516,8 @@ export async function publishSitePost(
       );
       return { kind: 'ok' as const };
     }
-    // Unreachable: an unreadable text returned above, and only a document gets this far.
-    if (!text.ok || !text.live) throw new Error('publishing without a text');
+    // Unreachable: an unreadable text returned above.
+    if (!text.ok) throw new Error('publishing without a text');
     const live = text.live;
     const { post, problems } = prepareArticle(current, row, live);
     // The address comes from the title the first time an article goes online, then it stays.
@@ -597,7 +560,7 @@ export async function publishSitePost(
       issues: outcome.issues,
     };
   }
-  return composePost(siteId, postId, text.ok ? (text.live?.html ?? null) : null);
+  return composePost(siteId, postId, text.ok ? text.live.html : null);
 }
 
 /** Whether the article is backed by a live document that `userId` owns. */
@@ -631,7 +594,7 @@ export async function trashSitePost(
   if (!access.ok && !(await ownsArticleDocument(userId, siteId, postId))) return access;
   if (!isRowId(postId)) return notFound();
   // The status is part of the write, so a publish that runs meanwhile wins.
-  const rows = await getPostgresInstance().query<{ document_id: string | null }>(
+  const rows = await getPostgresInstance().query<{ document_id: string }>(
     `UPDATE site_posts SET deleted_at = now()
       WHERE id = $1 AND site_id = $2 AND deleted_at IS NULL
         AND ($3::boolean OR status = 'draft')
@@ -648,6 +611,6 @@ export async function trashSitePost(
         };
   }
   // The team loses the document with the article; reconnecting asks for the rights again.
-  if (rows[0].document_id) void closeCollabRooms([rows[0].document_id]);
+  void closeCollabRooms([rows[0].document_id]);
   return ok(null);
 }

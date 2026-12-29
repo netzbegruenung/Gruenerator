@@ -58,7 +58,7 @@ function failure(result: BlogFailure) {
   }
 }
 
-/** A refused publish or preview is about the article's content, not the request. */
+/** A refused publish is about the article's content, not the request. */
 function contentFailure(result: BlogFailure) {
   if (result.reason !== 'invalid') return failure(result);
   return {
@@ -102,7 +102,7 @@ const router = s.router(siteBlogContract, {
     // Shows the unpublished text.
     res.setHeader('Cache-Control', 'private, no-store');
     const result = await previewSitePost(userId, params.id, params.postId);
-    return result.ok ? { status: 200 as const, body: result.value } : contentFailure(result);
+    return result.ok ? { status: 200 as const, body: result.value } : failure(result);
   }),
   createSitePost: withUser('createSitePost', async ({ params, body }, userId) => {
     const result = await createSitePost(userId, params.id, body);

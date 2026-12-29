@@ -259,7 +259,7 @@ export const isArticleDocEmpty = (doc: ArticleDoc | null | undefined): boolean =
   !doc || (getArticleTextLength(doc) === 0 && !articleImages(doc).length);
 
 /** Every picture of the text, in order. */
-export function articleImages(doc: ArticleDoc): { src: string; alt: string }[] {
+function articleImages(doc: ArticleDoc): { src: string; alt: string }[] {
   const out: { src: string; alt: string }[] = [];
   const walk = (nodes: readonly ArticleNode[]) => {
     for (const node of nodes) {
@@ -327,10 +327,7 @@ const postImage = z
     'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash'
   );
 
-/**
- * The working copy of an article, as the editor and the tools read it. Title and text come from
- * its document; `documentId` is null only for an article from before articles had one.
- */
+/** The working copy of an article; title and text come from its document. */
 export const sitePostSchema = z.object({
   id: z.string(),
   siteId: z.string(),
@@ -340,7 +337,7 @@ export const sitePostSchema = z.object({
   title: z.string(),
   excerpt: z.string(),
   body: articleDocShapeSchema,
-  documentId: z.string().nullable(),
+  documentId: z.string(),
   coverImage: z.string(),
   coverImageFocus: siteImageFocusSchema.nullable(),
   authorName: z.string(),
@@ -406,16 +403,19 @@ export type SitePostFields = z.infer<typeof sitePostFieldsSchema>;
 /** With `documentId` that document becomes the article; without it `title` and `body` fill a new one. */
 export const createSitePostBodySchema = sitePostFieldsSchema
   .partial()
-  .extend({ documentId: z.string().uuid().optional() });
+  .extend({ documentId: z.string().uuid().optional() })
+  .refine(
+    (body) => !body.documentId || (body.title === undefined && body.body === undefined),
+    'Titel und Text kommen aus dem Dokument'
+  );
 export type CreateSitePostBody = z.infer<typeof createSitePostBodySchema>;
 
-// `title` and `body` belong to the document: still read, so that the server can refuse an old
-// editor instead of dropping its text silently. No limits, or that refusal would not be reached.
-export const updateSitePostBodySchema = sitePostFieldsSchema.partial().extend({
-  title: z.string().optional(),
-  body: articleDocShapeSchema.optional(),
-  rev: z.number().int(),
-});
+/** Title and text belong to the document; `strict` refuses them instead of dropping them. */
+export const updateSitePostBodySchema = sitePostFieldsSchema
+  .omit({ title: true, body: true })
+  .partial()
+  .extend({ rev: z.number().int() })
+  .strict();
 export type UpdateSitePostBody = z.infer<typeof updateSitePostBodySchema>;
 
 export const publishSitePostBodySchema = z.object({

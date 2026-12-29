@@ -27,9 +27,7 @@ import type { PoolClient } from 'pg';
 
 type TrashedPostRow = Trashed<{ title: string }>;
 
-/** The document's title, for an article that has one; its own column otherwise. */
-const TITLE = `CASE WHEN p.document_id IS NULL THEN p.title
-  ELSE COALESCE(NULLIF(cd.title, ''), 'Ohne Titel') END AS title`;
+const TITLE = `COALESCE(NULLIF(cd.title, ''), 'Ohne Titel') AS title`;
 const DOC_JOIN = `LEFT JOIN collaborative_documents cd
          ON cd.id = p.document_id AND cd.deleted_at IS NULL`;
 
@@ -114,30 +112,28 @@ export async function restoreSitePost(userId: string, id: string): Promise<SiteP
   try {
     return await getPostgresInstance().transaction(
       async (client): Promise<SitePostRestoreResult> => {
-        const { rows } = await client.query<{ site_id: string; document_id: string | null }>(
+        const { rows } = await client.query<{ site_id: string; document_id: string }>(
           'SELECT site_id, document_id FROM site_posts WHERE id = $1 AND deleted_at IS NOT NULL',
           [id]
         );
         if (!rows[0]) return 'not_found';
         const { site_id: siteId, document_id: documentId } = rows[0];
-        if (documentId) {
-          // Lock order: document, then article, as `connectDocument`.
-          const { rows: documents } = await client.query<
-            { trashed: boolean; created_by: string | null } & Pick<CollabDocRow, 'permissions'>
-          >(
-            `SELECT deleted_at IS NOT NULL AS trashed, created_by, permissions
-               FROM collaborative_documents WHERE id = $1 FOR UPDATE`,
-            [documentId]
-          );
-          if (!documents[0]) return 'not_found';
-          if (documents[0].trashed) return 'document_trashed';
-          const { rowCount } = await client.query(
-            'SELECT 1 FROM site_posts WHERE document_id = $1 AND id <> $2 AND deleted_at IS NULL',
-            [documentId, id]
-          );
-          if (rowCount) return 'document_taken';
-          if (!(await ownerStillWrites(client, siteId, documents[0]))) return 'owner_left';
-        }
+        // Lock order: document, then article, as `connectDocument`.
+        const { rows: documents } = await client.query<
+          { trashed: boolean; created_by: string | null } & Pick<CollabDocRow, 'permissions'>
+        >(
+          `SELECT deleted_at IS NOT NULL AS trashed, created_by, permissions
+             FROM collaborative_documents WHERE id = $1 FOR UPDATE`,
+          [documentId]
+        );
+        if (!documents[0]) return 'not_found';
+        if (documents[0].trashed) return 'document_trashed';
+        const { rowCount: taken } = await client.query(
+          'SELECT 1 FROM site_posts WHERE document_id = $1 AND id <> $2 AND deleted_at IS NULL',
+          [documentId, id]
+        );
+        if (taken) return 'document_taken';
+        if (!(await ownerStillWrites(client, siteId, documents[0]))) return 'owner_left';
         const { rowCount } = await client.query(
           `UPDATE site_posts SET deleted_at = NULL, status = 'draft', published = NULL,
              rev = rev + 1, updated_at = now()
@@ -155,7 +151,7 @@ export async function restoreSitePost(userId: string, id: string): Promise<SiteP
 
 export async function purgeSitePost(id: string, cutoff: Date | null): Promise<boolean> {
   if (!isRowId(id)) return false;
-  const rows = await getPostgresInstance().query<{ document_id: string | null }>(
+  const rows = await getPostgresInstance().query<{ document_id: string }>(
     `DELETE FROM site_posts
       WHERE id = $1 AND deleted_at IS NOT NULL AND ($2::timestamptz IS NULL OR deleted_at < $2)
       RETURNING document_id`,

@@ -121,7 +121,7 @@ async function makeSite(title = 'Anna'): Promise<string> {
 
 async function article(siteId: string, user = owner, title = 'Radweg') {
   const post = unwrap(await posts.createSitePost(user, siteId, { title }));
-  return { id: post.id, rev: post.rev, documentId: post.documentId! };
+  return { id: post.id, rev: post.rev, documentId: post.documentId };
 }
 
 async function insertDoc(userId = owner): Promise<string> {
@@ -190,8 +190,8 @@ async function connect(client: pg.PoolClient, siteId: string, documentId: string
   const result = await connectDocument(client, { userId: owner, siteId, documentId });
   if (result === 'ok') {
     await client.query(
-      `INSERT INTO site_posts (site_id, slug, body, created_by, document_id)
-       VALUES ($1, '', '{}', $2, $3)`,
+      `INSERT INTO site_posts (site_id, slug, created_by, document_id)
+       VALUES ($1, '', $2, $3)`,
       [siteId, owner, documentId]
     );
   }

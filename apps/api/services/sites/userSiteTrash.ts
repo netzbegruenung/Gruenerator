@@ -234,7 +234,7 @@ export async function purgeUserSite(id: string, cutoff: Date | null): Promise<bo
   const chatbot = await chatbotForSite(id);
   const db = getPostgresInstance();
   // Asked before the delete: it cascades the articles away.
-  const articles = await db.query<{ document_id: string | null }>(
+  const articles = await db.query<{ document_id: string }>(
     'SELECT document_id FROM site_posts WHERE site_id = $1',
     [id]
   );

@@ -447,11 +447,10 @@ export async function purgeCollaborativeDocument(
  * no project share, no article (a trashed one counts). Only account deletion leaves a document
  * without a creator. Best effort: the row that led here is already gone.
  */
-export async function purgeOrphanedDocuments(documentIds: Array<string | null>): Promise<void> {
+export async function purgeOrphanedDocuments(documentIds: string[]): Promise<void> {
   const db = getPostgresInstance();
   const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) => db.query<T>(sql, params);
   for (const id of new Set(documentIds)) {
-    if (!id) continue;
     try {
       // Check and trash in one statement keeps the window small; it locks out no concurrent
       // insert of a share or an article row.

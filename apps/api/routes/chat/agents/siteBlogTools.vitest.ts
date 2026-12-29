@@ -102,7 +102,7 @@ const post = {
   publishedAt: null,
   createdAt: '',
   updatedAt: '',
-  documentId: null,
+  documentId: 'd0',
   hasUnpublishedChanges: false,
 };
 
@@ -111,8 +111,12 @@ beforeEach(() => {
   m.findSite.mockResolvedValue({ site });
   m.list.mockResolvedValue({
     ok: true,
-    value: { posts: [{ ...item, categories: [], tags: [] }], siteIsPublished: true },
+    value: {
+      posts: [{ ...item, documentId: 'd0', categories: [], tags: [] }],
+      siteIsPublished: true,
+    },
   });
+  m.readLive.mockResolvedValue(stored('<p>Endlich.</p>'));
   m.role.mockResolvedValue({ role: 'editor' });
   m.preview.mockResolvedValue({ ok: true, value: { problems: [], notices: [] } });
   m.rename.mockResolvedValue({ status: 'ok' });
@@ -125,7 +129,7 @@ beforeEach(() => {
 });
 
 describe('blog_lesen', () => {
-  it('reads one article by its address, the text as Markdown, with the editor link', async () => {
+  it('reads one article by its address, the text as Markdown, with the document link', async () => {
     m.get.mockResolvedValue({ ok: true, value: post });
     const result = await runner(makeBlogReadTool)({ site: 'anna', artikel: 'radweg' });
     expect(m.get).toHaveBeenCalledWith('u1', 's1', 'p1');
@@ -133,7 +137,8 @@ describe('blog_lesen', () => {
       id: 'p1',
       rev: 3,
       kategorien: ['Verkehr'],
-      editor_link: '/sites/anna/blog/p1',
+      text: 'Endlich.',
+      dokument: '/office/d0',
     });
     expect(result).not.toHaveProperty('oeffentlich');
   });
@@ -151,7 +156,7 @@ describe('blog_artikel_schreiben', () => {
     expect(m.image).toHaveBeenCalledWith('u1', 'stock:Radweg Freiburg');
     const fields = m.create.mock.calls[0]![2] as { body: { content: unknown[] } };
     expect(JSON.stringify(fields.body)).toContain('/api/image-picker/stock-image/rad.jpg');
-    expect(result).toMatchObject({ ok: true, editor_link: '/sites/anna/blog/p1' });
+    expect(result).toMatchObject({ ok: true, dokument: '/office/d0' });
   });
 
   it('drops a first heading that repeats the title', async () => {

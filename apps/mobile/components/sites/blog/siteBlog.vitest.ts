@@ -103,13 +103,4 @@ describe('der Artikel ist ein Dokument', () => {
     // „Neuer Artikel“ takes the same way.
     expect(articleRoute(site(), post, true)).toEqual(web);
   });
-
-  it('App: ein Artikel ohne Dokument bleibt im eigenen Editor', () => {
-    const post = { id: 'p1', documentId: null };
-    expect(articleRoute(site(), post)).toEqual({
-      pathname: '/(focused)/sites/artikel/[postId]',
-      params: { postId: 'p1', site: 's1' },
-    });
-    expect(articleRoute(site(), post, true).params).toMatchObject({ neu: '1' });
-  });
 });

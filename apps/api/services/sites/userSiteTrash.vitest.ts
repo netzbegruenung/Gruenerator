@@ -151,7 +151,7 @@ describe('Website purge', () => {
     const rowDelete = statements.findIndex((s) => s.startsWith('DELETE FROM user_sites'));
     expect(rowDelete).toBeGreaterThan(-1);
     expect(statements.slice(rowDelete + 1)).toEqual([
-      'SELECT document_id FROM site_posts WHERE site_id = ANY($1::uuid[]) AND document_id IS NOT NULL AND deleted_at IS NULL',
+      'SELECT document_id FROM site_posts WHERE site_id = ANY($1::uuid[]) AND deleted_at IS NULL',
       'DELETE FROM yjs_document_updates WHERE document_id = $1',
       'DELETE FROM yjs_document_snapshots WHERE document_id = $1',
       "DELETE FROM group_content_shares WHERE content_type = 'user_sites' AND content_id = $1",

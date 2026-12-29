@@ -70,13 +70,7 @@ export const siteBlogContract = c.router({
     method: 'GET',
     path: '/api/sites/:id/posts/:postId/preview',
     pathParams: postParams,
-    responses: {
-      200: sitePostPreviewSchema,
-      ...errors,
-      ...unavailable,
-      /** An article from before articles had a document. */
-      422: siteBlogErrorSchema,
-    },
+    responses: { 200: sitePostPreviewSchema, ...errors, ...unavailable },
     summary: 'The article as publishing it now would put it online',
   },
   createSitePost: {

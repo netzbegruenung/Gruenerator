@@ -75,24 +75,35 @@ describe.skipIf(!url)('runMigrations auf einer leeren Datenbank', () => {
       `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, 'blogdocs', 'B') RETURNING id`,
       [user.rows[0]!.id]
     );
-    const document = await pool.query<{ id: string }>(
-      `INSERT INTO collaborative_documents (title) VALUES ('Artikel') RETURNING id`
-    );
-    const insert = (slug: string, documentId: string | null = null) =>
+    const newDocument = async () =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO collaborative_documents (title) VALUES ('Artikel') RETURNING id`
+        )
+      ).rows[0]!.id;
+    const insert = (slug: string, documentId: string | null) =>
       pool.query(`INSERT INTO site_posts (site_id, slug, document_id) VALUES ($1, $2, $3)`, [
         site.rows[0]!.id,
         slug,
         documentId,
       ]);
 
-    // Ohne Adresse dürfen beliebig viele Entwürfe nebeneinander liegen.
-    await insert('');
-    await insert('');
-    await insert('radweg', document.rows[0]!.id);
-    await expect(insert('radweg')).rejects.toMatchObject({ code: '23505' });
-    await expect(insert('', document.rows[0]!.id)).rejects.toMatchObject({ code: '23505' });
+    // Eine Zeile ohne Dokument aus der Zeit davor verschwindet, danach ist keine mehr möglich.
+    await pool.query('ALTER TABLE site_posts ALTER COLUMN document_id DROP NOT NULL');
+    await insert('alt', null);
+    await pool.query(sql);
+    expect((await pool.query(`SELECT 1 FROM site_posts WHERE slug = 'alt'`)).rows).toHaveLength(0);
+    await expect(insert('', null)).rejects.toMatchObject({ code: '23502' });
 
-    await pool.query('DELETE FROM collaborative_documents WHERE id = $1', [document.rows[0]!.id]);
+    // Ohne Adresse dürfen beliebig viele Entwürfe nebeneinander liegen.
+    const document = await newDocument();
+    await insert('', await newDocument());
+    await insert('', await newDocument());
+    await insert('radweg', document);
+    await expect(insert('radweg', await newDocument())).rejects.toMatchObject({ code: '23505' });
+    await expect(insert('', document)).rejects.toMatchObject({ code: '23505' });
+
+    await pool.query('DELETE FROM collaborative_documents WHERE id = $1', [document]);
     const left = await pool.query(`SELECT id FROM site_posts WHERE slug = 'radweg'`);
     expect(left.rows).toHaveLength(0);
   }, 30_000);

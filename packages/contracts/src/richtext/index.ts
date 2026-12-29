@@ -71,7 +71,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 const dataOnly = <T>(fallback: T) => ({ default: fallback, renderHTML: () => ({}) });
 
 /** A quoted passage with who said it (`cite`); holds paragraphs, headings and lists. */
-export const ArticleQuote = Node.create({
+const ArticleQuote = Node.create({
   name: 'blockquote',
   group: 'block',
   content: 'block+',
@@ -154,7 +154,7 @@ const ARTICLE_TABLE = [
  * A picture on its own line; only images a site may show, with a description (`alt`), an
  * optional caption and credit, and `wide` to reach past the text column.
  */
-export const ArticleImage = Image.configure({ inline: false, allowBase64: false }).extend({
+const ArticleImage = Image.configure({ inline: false, allowBase64: false }).extend({
   addAttributes() {
     return {
       src: { default: null },

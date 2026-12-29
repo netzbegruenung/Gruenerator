@@ -64,7 +64,6 @@ import {
   docKey,
   newImageBlock,
   newTextBlock,
-  toArticleDoc,
   toEditorBlocks,
   toggleHeading,
   toggleList,
@@ -206,12 +205,9 @@ function ArticleEditor({
   const live = articleLiveUrl(site, post, publicOrigin);
 
   const changes = (): Partial<UpdateSitePostBody> => {
-    const body = docKey(toArticleDoc(blocks));
     const out: Partial<UpdateSitePostBody> = {};
-    if (title !== saved.title) out.title = title;
     if (excerpt !== saved.excerpt) out.excerpt = excerpt;
     if (coverImage !== saved.coverImage) out.coverImage = coverImage;
-    if (body !== saved.body) out.body = toArticleDoc(blocks);
     return out;
   };
   const dirty = Object.keys(changes()).length > 0;

@@ -242,7 +242,7 @@ export async function purgeGroup(groupId: string, cutoff: Date | null): Promise<
       `SELECT p.document_id::text AS id FROM site_posts p
          JOIN user_sites us ON us.id = p.site_id WHERE us.group_id = $1`,
       [groupId]
-    )) as Array<{ id: string | null }>;
+    )) as Array<{ id: string }>;
 
     await postgres.transactionExec(client, 'DELETE FROM group_instructions WHERE group_id = $1', [
       groupId,

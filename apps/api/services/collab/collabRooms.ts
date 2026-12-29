@@ -42,7 +42,7 @@ export async function roomsOfSites(siteIds: string[]): Promise<string[]> {
   try {
     const posts = await getPostgresInstance().query<{ document_id: string }>(
       `SELECT document_id FROM site_posts
-        WHERE site_id = ANY($1::uuid[]) AND document_id IS NOT NULL AND deleted_at IS NULL`,
+        WHERE site_id = ANY($1::uuid[]) AND deleted_at IS NULL`,
       [siteIds]
     );
     return [...siteRooms, ...posts.map((post) => post.document_id)];
