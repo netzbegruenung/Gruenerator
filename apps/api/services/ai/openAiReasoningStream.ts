@@ -27,7 +27,6 @@ import {
 } from './cortecsRequestPolicy.js';
 import { createAnswerToolCallFilter, createGemmaChannelFilter } from './gemmaChannelFilter.js';
 import { meliousBookedProvider, parseMeliousImpact } from './meliousImpact.js';
-import { meliousWireModel } from './meliousThinkingFetch.js';
 import { recordModelSample } from './modelHealth.js';
 import { MELIOUS_BASE_URL } from './providerInstances.js';
 
@@ -208,7 +207,6 @@ export async function* streamWithReasoning(
     stream: true,
     ...config.bodyExtras,
   };
-  if (params.provider === 'melious') body.model = meliousWireModel(body) ?? body.model;
 
   const startedAt = Date.now();
   const response = await fetch(config.endpoint, {

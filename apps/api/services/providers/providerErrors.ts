@@ -90,6 +90,14 @@ export function classifyProviderError(error: unknown): ProviderErrorInfo {
   return { code: 'unknown', retryable: false };
 }
 
+/** Der Prompt passt nicht in das Fenster dieses Hosts — ein anderer nimmt ihn vielleicht. */
+export function isContextLengthError(error: unknown): boolean {
+  return (
+    APICallError.isInstance(error) &&
+    error.responseBody?.includes('context_length_exceeded') === true
+  );
+}
+
 /**
  * Typed provider failure. Downstream consumers (retry layers, SSE error
  * emitters) branch on `code`/`retryable` instead of parsing message strings.

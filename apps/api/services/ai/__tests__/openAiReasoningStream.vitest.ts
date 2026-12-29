@@ -120,8 +120,8 @@ describe('streamWithReasoning — Melious-Flavor nach Grösse', () => {
     expect(await sentModel(1_000)).toBe('gemma-4-31b:balanced');
   });
 
-  it('schickt einen grossen Denk-Zug an :speed', async () => {
-    expect(await sentModel(150_000)).toBe('gemma-4-31b:speed');
+  it('bleibt auch bei einem grossen Denk-Zug auf :balanced', async () => {
+    expect(await sentModel(400_000)).toBe('gemma-4-31b:balanced');
   });
 });
 

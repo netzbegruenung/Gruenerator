@@ -6,9 +6,6 @@
  * the whole text found 19 of 36 tasks, sections of 50k 24, of 25k 27 and of 12k
  * all 36, for about 1.0 instead of 0.7 cents. The size matters, not the
  * number of calls: a model loses single sentences in a long text.
- *
- * Small sections also stay on `:eco`. `meliousThinkingFetch` sends requests
- * above roughly 108k characters to `:speed`.
  */
 import {
   MEETING_DECISIONS_MAX,
