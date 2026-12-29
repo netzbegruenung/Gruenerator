@@ -508,7 +508,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         const created = await createSitePost(userId, site.id, parsed.data, html);
         if (!created.ok) return failure(created);
         post = created.value;
-      } else if (Object.keys(defined).length > 0 || documentId === null) {
+      } else if (Object.keys(defined).length > 0) {
         const parsed = updateSitePostBodySchema.safeParse({ ...defined, rev: args.rev });
         if (!parsed.success) return invalidFields(parsed.error);
         const updated = await updateSitePost(userId, site.id, existing.id, parsed.data);
