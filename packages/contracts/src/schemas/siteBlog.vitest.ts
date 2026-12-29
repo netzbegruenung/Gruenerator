@@ -1,5 +1,7 @@
+import { getSchema } from '@tiptap/core';
 import { describe, expect, it } from 'vitest';
 
+import { articleRichTextExtensions, renderArticleToHTMLString } from '../richtext/index.js';
 import {
   articleDocToMarkdown,
   articleMarkdownToDoc,
@@ -11,7 +13,11 @@ import {
 
 import {
   type ArticleDoc,
+  type ArticleNode,
   articleDocSchema,
+  articleDocShapeSchema,
+  articleNoticeSchema,
+  DEFAULT_DOC_TITLES,
   isArticleDocEmpty,
   keepPictureDetails,
   RESERVED_POST_SLUGS,
@@ -237,5 +243,106 @@ describe('shortenToExcerpt', () => {
     expect(words.length).toBeLessThanOrEqual(50);
     expect(words.endsWith('wort…')).toBe(true);
     expect(shortenToExcerpt('kurz', 50)).toBe('kurz');
+  });
+});
+
+describe('tables in articles', () => {
+  const cell = (type: ArticleNode['type'], value: string, attrs = {}): ArticleNode => ({
+    type,
+    attrs: { colspan: 1, rowspan: 1, ...attrs },
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: value }] }],
+  });
+  const table: ArticleDoc = {
+    type: 'doc',
+    content: [
+      {
+        type: 'table',
+        content: [
+          {
+            type: 'tableRow',
+            content: [cell('tableHeader', 'Jahr'), cell('tableHeader', 'a|b', { colspan: 2 })],
+          },
+          {
+            type: 'tableRow',
+            content: [
+              cell('tableCell', '2026', { rowspan: 2 }),
+              cell('tableCell', 'x'),
+              cell('tableCell', 'y'),
+            ],
+          },
+          { type: 'tableRow', content: [cell('tableCell', 'z'), cell('tableCell', 'w')] },
+        ],
+      },
+    ],
+  };
+
+  it('accepts a table and refuses a broken span', () => {
+    expect(articleDocSchema.safeParse(table).success).toBe(true);
+    const broken = {
+      type: 'doc',
+      content: [{ type: 'table', content: [cell('tableCell', 'a', { colspan: 0 })] }],
+    };
+    expect(articleDocSchema.safeParse(broken).success).toBe(false);
+  });
+
+  it('writes a pipe table as Markdown', () => {
+    expect(articleDocToMarkdown(table)).toBe(
+      ['| Jahr | a\\|b |  |', '| --- | --- | --- |', '| 2026 | x | y |', '|  | z | w |'].join('\n')
+    );
+  });
+
+  it('keeps a table that sits in a list item', () => {
+    const inList: ArticleDoc = {
+      type: 'doc',
+      content: [
+        {
+          type: 'bulletList',
+          content: [{ type: 'listItem', content: [{ type: 'paragraph' }, table.content![0]!] }],
+        },
+      ],
+    };
+    expect(articleDocToMarkdown(inList)).toContain('| 2026 | x | y |');
+  });
+
+  it('is kept by an editor built from the article set', () => {
+    const node = getSchema(articleRichTextExtensions).nodeFromJSON(table);
+    expect(() => node.check()).not.toThrow();
+    expect(node.toJSON()).toEqual(table);
+  });
+
+  it('renders the table for the feed', () => {
+    const html = renderArticleToHTMLString(table, 'https://example.org');
+    expect(html).toContain('<table');
+    expect(html).toMatch(/<th[^>]*colspan="2"/);
+    expect(html).toMatch(/<td[^>]*rowspan="2"/);
+    expect(html).not.toContain('colspan="1"');
+  });
+});
+
+describe('reading without length limits', () => {
+  const long: ArticleDoc = {
+    type: 'doc',
+    content: [
+      {
+        type: 'blockquote',
+        attrs: { cite: 'c'.repeat(500) },
+        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'a'.repeat(50_000) }] }],
+      },
+    ],
+  };
+
+  it('takes what publishing refuses, and still no outside picture', () => {
+    expect(articleDocSchema.safeParse(long).success).toBe(false);
+    expect(articleDocShapeSchema.safeParse(long).success).toBe(true);
+    const outside = {
+      type: 'doc',
+      content: [{ type: 'image', attrs: { src: 'https://evil.example/x.png' } }],
+    };
+    expect(articleDocShapeSchema.safeParse(outside).success).toBe(false);
+  });
+
+  it('names the notices and the default titles of a new document', () => {
+    expect(articleNoticeSchema.options).toContain('link_editable');
+    expect(DEFAULT_DOC_TITLES).toContain('Neues Dokument');
   });
 });

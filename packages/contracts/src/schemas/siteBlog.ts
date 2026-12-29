@@ -51,7 +51,8 @@ export type SiteTermKind = z.infer<typeof siteTermKindSchema>;
 
 /**
  * The site's closed rich-text set plus the article's own blocks: a quote (`cite`: who said it),
- * an info box, a divider and a picture (`alt`, `caption`, `credit`, `wide`). A picture takes only
+ * an info box, a divider, a picture (`alt`, `caption`, `credit`, `wide`) and a table (rows of
+ * header and body cells with `colspan`/`rowspan`, each holding paragraphs). A picture takes only
  * an image a site may show (`isSiteImage`: own media library or stock), never an outside URL.
  */
 export const ARTICLE_NODE_TYPES = [
@@ -60,6 +61,10 @@ export const ARTICLE_NODE_TYPES = [
   'image',
   'infoBox',
   'horizontalRule',
+  'table',
+  'tableRow',
+  'tableHeader',
+  'tableCell',
 ] as const;
 export type ArticleNodeType = (typeof ARTICLE_NODE_TYPES)[number];
 
@@ -84,46 +89,76 @@ function optionalText(value: unknown, max: number, label: string, ctx: z.Refinem
   }
 }
 
-export const articleNodeSchema: z.ZodType<ArticleNode> = z.lazy(() =>
-  z
-    .object({
-      type: z.enum(ARTICLE_NODE_TYPES),
-      attrs: z.record(z.string(), z.unknown()).optional(),
-      marks: z.array(richTextMarkSchema).optional(),
-      text: z.string().optional(),
-      content: z.array(articleNodeSchema).optional(),
-    })
-    .superRefine((node, ctx) => {
-      if (node.type === 'heading') {
-        const level = node.attrs?.['level'];
-        if (level !== 2 && level !== 3) {
-          ctx.addIssue({ code: 'custom', message: 'heading level must be 2 or 3' });
+/** `limits` off: the same node set without the length limits (`articleDocShapeSchema`). */
+function articleNode(limits: boolean): z.ZodType<ArticleNode> {
+  const max = (length: number) => (limits ? length : Infinity);
+  const self: z.ZodType<ArticleNode> = z.lazy(() =>
+    z
+      .object({
+        type: z.enum(ARTICLE_NODE_TYPES),
+        attrs: z.record(z.string(), z.unknown()).optional(),
+        marks: z.array(richTextMarkSchema).optional(),
+        text: z.string().optional(),
+        content: z.array(self).optional(),
+      })
+      .superRefine((node, ctx) => {
+        if (node.type === 'heading') {
+          const level = node.attrs?.['level'];
+          if (level !== 2 && level !== 3) {
+            ctx.addIssue({ code: 'custom', message: 'heading level must be 2 or 3' });
+          }
         }
-      }
-      if (node.type === 'image') {
-        const src = node.attrs?.['src'];
-        const alt = node.attrs?.['alt'] ?? '';
-        if (typeof src !== 'string' || src === '' || !isSiteImage(src)) {
-          ctx.addIssue({
-            code: 'custom',
-            message: 'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash',
-          });
+        if (node.type === 'image') {
+          const src = node.attrs?.['src'];
+          const alt = node.attrs?.['alt'] ?? '';
+          if (typeof src !== 'string' || src === '' || !isSiteImage(src)) {
+            ctx.addIssue({
+              code: 'custom',
+              message: 'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash',
+            });
+          }
+          if (typeof alt !== 'string' || alt.length > max(SITE_POST_IMAGE_ALT_MAX)) {
+            ctx.addIssue({ code: 'custom', message: 'Bildbeschreibung zu lang' });
+          }
+          optionalText(
+            node.attrs?.['caption'],
+            max(SITE_POST_IMAGE_CAPTION_MAX),
+            'Bildunterschrift',
+            ctx
+          );
+          optionalText(
+            node.attrs?.['credit'],
+            max(SITE_POST_IMAGE_CREDIT_MAX),
+            'Bildnachweis',
+            ctx
+          );
+          const wide = node.attrs?.['wide'];
+          if (wide !== undefined && typeof wide !== 'boolean') {
+            ctx.addIssue({ code: 'custom', message: 'Bildbreite ungültig' });
+          }
         }
-        if (typeof alt !== 'string' || alt.length > SITE_POST_IMAGE_ALT_MAX) {
-          ctx.addIssue({ code: 'custom', message: 'Bildbeschreibung zu lang' });
+        if (node.type === 'blockquote') {
+          optionalText(
+            node.attrs?.['cite'],
+            max(SITE_POST_QUOTE_CITE_MAX),
+            'Quelle des Zitats',
+            ctx
+          );
         }
-        optionalText(node.attrs?.['caption'], SITE_POST_IMAGE_CAPTION_MAX, 'Bildunterschrift', ctx);
-        optionalText(node.attrs?.['credit'], SITE_POST_IMAGE_CREDIT_MAX, 'Bildnachweis', ctx);
-        const wide = node.attrs?.['wide'];
-        if (wide !== undefined && typeof wide !== 'boolean') {
-          ctx.addIssue({ code: 'custom', message: 'Bildbreite ungültig' });
+        if (node.type === 'tableHeader' || node.type === 'tableCell') {
+          for (const name of ['colspan', 'rowspan']) {
+            const span = node.attrs?.[name] ?? 1;
+            if (typeof span !== 'number' || !Number.isInteger(span) || span < 1) {
+              ctx.addIssue({ code: 'custom', message: 'Verbundene Zellen ungültig' });
+            }
+          }
         }
-      }
-      if (node.type === 'blockquote') {
-        optionalText(node.attrs?.['cite'], SITE_POST_QUOTE_CITE_MAX, 'Quelle des Zitats', ctx);
-      }
-    })
-);
+      })
+  );
+  return self;
+}
+
+export const articleNodeSchema = articleNode(true);
 
 /** Plain-text length, as `getRichTextLength` counts it (a picture counts as nothing). */
 export function getArticleTextLength(doc: ArticleDoc): number {
@@ -159,6 +194,36 @@ export const articleDocSchema: z.ZodType<ArticleDoc> = z
       });
     }
   });
+
+/** For reading: a document that is too long to publish must still open. */
+export const articleDocShapeSchema: z.ZodType<ArticleDoc> = z.object({
+  type: z.literal('doc'),
+  content: z.array(articleNode(false)).optional(),
+});
+
+/** What the conversion of a document tells the person: what the Website will not show as written. */
+export const articleNoticeSchema = z.enum([
+  'colors',
+  'code',
+  'lists',
+  'media',
+  'foreign_images',
+  'missing_alt',
+  'mentions',
+  'link_editable',
+]);
+export type ArticleNotice = z.infer<typeof articleNoticeSchema>;
+
+/** Titles a new document is born with; none of them counts as a title someone chose. */
+export const DEFAULT_DOC_TITLES: readonly string[] = [
+  'Neues Dokument',
+  'Neuer Antrag',
+  'Neue Pressemitteilung',
+  'Neues Protokoll',
+  'Neue Notiz',
+  'Neuer Redaktionsplan',
+  'Untitled Document',
+];
 
 export function emptyArticleDoc(): ArticleDoc {
   return { type: 'doc', content: [{ type: 'paragraph' }] };

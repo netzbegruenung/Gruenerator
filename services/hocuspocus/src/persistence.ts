@@ -1,6 +1,7 @@
 import { promisify } from 'util';
 import { gzip, gunzip } from 'zlib';
 
+import { DEFAULT_DOC_TITLES } from '@gruenerator/contracts';
 import { escapeHtml, stripHtmlTags } from '@gruenerator/shared/utils';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import * as Y from 'yjs';
@@ -25,15 +26,7 @@ const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 const log = createLogger('PostgresPersistence');
 
-const DEFAULT_TITLES = new Set([
-  'Neues Dokument',
-  'Neuer Antrag',
-  'Neue Pressemitteilung',
-  'Neues Protokoll',
-  'Neue Notiz',
-  'Neuer Redaktionsplan',
-  'Untitled Document',
-]);
+const DEFAULT_TITLES = new Set(DEFAULT_DOC_TITLES);
 
 // Subtypes whose `content` column stores a BlockNote HTML preview written by
 // this service. Boards (and any future polymorphic subtype) share the same

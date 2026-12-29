@@ -59,4 +59,41 @@ describe.skipIf(!url)('runMigrations auf einer leeren Datenbank', () => {
       [...COLLAB_SUBTYPE_VALUES].sort()
     );
   }, 30_000);
+
+  it('die Spalten der Artikel-Dokumente lassen sich wiederholt anlegen', async () => {
+    const sql = fs.readFileSync(
+      `${getMigrationsPath()}/zz_20270102_site_post_documents.sql`,
+      'utf8'
+    );
+    await pool.query(sql);
+    await pool.query(sql);
+
+    const user = await pool.query<{ id: string }>(
+      `INSERT INTO profiles (email) VALUES ('blog@example.org') RETURNING id`
+    );
+    const site = await pool.query<{ id: string }>(
+      `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, 'blogdocs', 'B') RETURNING id`,
+      [user.rows[0]!.id]
+    );
+    const document = await pool.query<{ id: string }>(
+      `INSERT INTO collaborative_documents (title) VALUES ('Artikel') RETURNING id`
+    );
+    const insert = (slug: string, documentId: string | null = null) =>
+      pool.query(`INSERT INTO site_posts (site_id, slug, document_id) VALUES ($1, $2, $3)`, [
+        site.rows[0]!.id,
+        slug,
+        documentId,
+      ]);
+
+    // Ohne Adresse dürfen beliebig viele Entwürfe nebeneinander liegen.
+    await insert('');
+    await insert('');
+    await insert('radweg', document.rows[0]!.id);
+    await expect(insert('radweg')).rejects.toMatchObject({ code: '23505' });
+    await expect(insert('', document.rows[0]!.id)).rejects.toMatchObject({ code: '23505' });
+
+    await pool.query('DELETE FROM collaborative_documents WHERE id = $1', [document.rows[0]!.id]);
+    const left = await pool.query(`SELECT id FROM site_posts WHERE slug = 'radweg'`);
+    expect(left.rows).toHaveLength(0);
+  }, 30_000);
 });

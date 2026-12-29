@@ -165,11 +165,17 @@ export const sitePosts = pgTable(
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deleted_at: timestamp('deleted_at', { withTimezone: true }),
+    document_id: uuid('document_id'),
+    text_hash: text('text_hash'),
+    published_text_hash: text('published_text_hash'),
   },
   (t) => [
+    uniqueIndex('site_posts_document_unique')
+      .on(t.document_id)
+      .where(sql`deleted_at IS NULL`),
     uniqueIndex('site_posts_slug_unique')
       .on(t.site_id, t.slug)
-      .where(sql`deleted_at IS NULL`),
+      .where(sql`deleted_at IS NULL AND slug <> ''`),
   ]
 );
 

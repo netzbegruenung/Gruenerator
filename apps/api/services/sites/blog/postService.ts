@@ -44,7 +44,10 @@ const POST_COLUMNS = `p.id, p.site_id, p.rev, p.status, p.slug, p.title, p.excer
   p.created_at, p.updated_at,
   (p.status = 'published' AND p.published IS DISTINCT FROM ${WORKING_JSON}) AS has_unpublished_changes`;
 
-type PostRow = Omit<SitePostRow, 'published' | 'created_by' | 'deleted_at'> & {
+type PostRow = Omit<
+  SitePostRow,
+  'published' | 'created_by' | 'deleted_at' | 'document_id' | 'text_hash' | 'published_text_hash'
+> & {
   has_unpublished_changes: boolean;
 };
 

@@ -13,7 +13,8 @@ import { siteImageAttrs } from '../model/images.js';
 
 import { ImageCreditText, useImageCredit } from './ImageCredit.js';
 
-/** A Website text, or a blog article's (the same set plus quote, info box, divider, picture). */
+/** A Website text, or a blog article's (the same set plus quote, info box, divider, picture,
+ * table). */
 type Doc = RichTextDoc | ArticleDoc;
 
 type HeadingTag = 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
@@ -45,8 +46,49 @@ function renderText(node: ArticleNode, key: number): ReactNode {
   return <span key={key}>{out}</span>;
 }
 
-function renderNodes(nodes: readonly ArticleNode[] | undefined, offset: number): ReactNode[] {
-  return (nodes ?? []).map((node, i) => renderNode(node, i, offset));
+interface Context {
+  /** Added to the heading levels. */
+  offset: number;
+  /** Tables rendered so far: each scroll region needs a name of its own. */
+  tables: number;
+}
+
+function renderNodes(nodes: readonly ArticleNode[] | undefined, context: Context): ReactNode[] {
+  return (nodes ?? []).map((node, i) => renderNode(node, i, context));
+}
+
+/** A wide table scrolls sideways; the region takes the focus so the keyboard can scroll it. */
+function renderTable(node: ArticleNode, key: number, context: Context): ReactNode {
+  context.tables += 1;
+  const label = context.tables === 1 ? 'Tabelle' : `Tabelle ${context.tables}`;
+  return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable region (WCAG 2.1.1)
+    <div key={key} data-table="" role="region" aria-label={label} tabIndex={0}>
+      <table>
+        <tbody>
+          {(node.content ?? []).map((row, y) => (
+            <tr key={y}>
+              {(row.content ?? []).map((cell, x) => {
+                const Tag = cell.type === 'tableHeader' ? 'th' : 'td';
+                const colSpan = Number(cell.attrs?.['colspan'] ?? 1);
+                const rowSpan = Number(cell.attrs?.['rowspan'] ?? 1);
+                return (
+                  <Tag
+                    key={x}
+                    {...(Tag === 'th' ? { scope: y === 0 ? 'col' : 'row' } : {})}
+                    {...(colSpan > 1 ? { colSpan } : {})}
+                    {...(rowSpan > 1 ? { rowSpan } : {})}
+                  >
+                    {renderNodes(cell.content, context)}
+                  </Tag>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 }
 
 const textAttr = (node: ArticleNode, name: string): string => {
@@ -104,8 +146,9 @@ function ArticlePicture({ node, src }: { node: ArticleNode; src: string }) {
   );
 }
 
-function renderNode(node: ArticleNode, key: number, offset: number): ReactNode {
-  const children = renderNodes(node.content, offset);
+function renderNode(node: ArticleNode, key: number, context: Context): ReactNode {
+  if (node.type === 'table') return renderTable(node, key, context);
+  const children = renderNodes(node.content, context);
   switch (node.type) {
     case 'text':
       return renderText(node, key);
@@ -114,7 +157,7 @@ function renderNode(node: ArticleNode, key: number, offset: number): ReactNode {
     case 'paragraph':
       return <p key={key}>{children}</p>;
     case 'heading':
-      return createElement(headingTag(node.attrs?.['level'], offset), { key }, children);
+      return createElement(headingTag(node.attrs?.['level'], context.offset), { key }, children);
     case 'bulletList':
       return <ul key={key}>{children}</ul>;
     case 'orderedList': {
@@ -158,7 +201,10 @@ export function SiteRichText({
   return (
     <div data-rich-text="" data-field={field} className={className}>
       {/* Boundary cast: the site's set is a subset of the article's. */}
-      {renderNodes(content.content as ArticleNode[] | undefined, headingOffset)}
+      {renderNodes(content.content as ArticleNode[] | undefined, {
+        offset: headingOffset,
+        tables: 0,
+      })}
     </div>
   );
 }
