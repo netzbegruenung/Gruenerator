@@ -23,10 +23,10 @@ import {
   makeChatbotRemoveTool,
   makeChatbotSetTool,
 } from '../chat/agents/siteChatbotTools.js';
+import { makeSiteCreateTool } from '../chat/agents/siteCreateTool.js';
+import { makeSiteFormCreateTool } from '../chat/agents/siteFormTool.js';
 import {
-  makeSiteCreateTool,
   makeSiteEditTool,
-  makeSiteFormCreateTool,
   makeSitePublishTool,
   makeSiteRebuildTool,
   makeSitesReadTool,
@@ -271,7 +271,7 @@ export function registerSiteTools(
   registerAiTool(server, SITES_MCP_FORM_CREATE_TOOL, wrapped(makeSiteFormCreateTool(ctx)), {
     title: `${LINK_PAGE_NAME} oder Visitenkarte anlegen`,
     description:
-      'Legt einen Linktree (form=links, Designs klar|plakat|kacheln) oder eine digitale Visitenkarte (form=card, Designs karte|bild|plakat) als privaten Entwurf unter grsites.de an. Für gedruckte Visitenkarten ist der Druckbereich da. Es läuft kein Modell, nichts wird erfunden: nur übergeben, was die Person selbst gesagt hat; fehlen Links oder Kontaktdaten, in einer Frage danach fragen. anschrift nur, wenn sie öffentlich sein soll. Antwort mit Editor-Link und dem, was noch leer ist; bei ungültigen Angaben wird nichts angelegt. Das Impressum trägt die Person im Editor ein, veröffentlicht wird nichts.',
+      'Legt einen Linktree (form=links) oder eine digitale Visitenkarte (form=card) als privaten Entwurf unter grsites.de an. Hat die Person kein Design genannt, nenn ihr vorher alle drei der Form und frag, welches es sein soll; ist es ihr egal, lass design weg. Linktree: klar (Links und Themen, für Personen und Verbände), plakat (laut, ohne Foto), kacheln (nur Porträt und Kanäle, keine Links). Visitenkarte: karte (dreht sich zum QR-Code, braucht kein Foto), bild (mit eigenem Foto oder Landschaft), plakat (großer Name, ein starker Satz). Für gedruckte Visitenkarten ist der Druckbereich da. Es läuft kein Modell, nichts wird erfunden: nur übergeben, was die Person selbst gesagt hat; fehlen Links oder Kontaktdaten, in derselben Frage danach fragen. anschrift nur, wenn sie öffentlich sein soll. Antwort mit Editor-Link und dem, was noch leer ist; bei ungültigen Angaben wird nichts angelegt. Das Impressum trägt die Person im Editor ein, veröffentlicht wird nichts.',
   });
   registerAiTool(server, SITES_MCP_EDIT_TOOL, wrapped(makeSiteEditTool(ctx)), {
     title: 'Website bearbeiten',

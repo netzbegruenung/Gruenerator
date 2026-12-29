@@ -17,10 +17,10 @@ import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspe
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
 import { loopClarificationStateStore } from '../loopClarificationStateStore.js';
+import { restoreCardSupport, type SSEWriter } from '../sseHelpers.js';
 
 import { streamResumedLoop } from './streamResumedLoop.js';
 
-import type { SSEWriter } from '../sseHelpers.js';
 import type { PersistedStep } from './types.js';
 import type { Request } from 'express';
 
@@ -82,6 +82,7 @@ export async function runClarificationLoopResume(params: {
   };
 
   const { classifiedState, requestContext } = stored;
+  restoreCardSupport(sse, requestContext);
   const requestId = `clarification_resume_${Date.now()}`;
 
   try {

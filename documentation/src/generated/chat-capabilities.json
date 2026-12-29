@@ -1025,6 +1025,27 @@
       "description": "Nextcloud-Ordner durchsuchen, aufräumen und befüllen: Ordner anlegen, umbenennen, verschieben, Dokumente und Sharepics ablegen. Nutzen, wenn jemand in der verbundenen Wolke etwas finden, ablegen oder ordnen will.",
       "avatar": "🗂️",
       "category": "sonstiges"
+    },
+    {
+      "command": "@website",
+      "title": "Website",
+      "description": "Baut nach einem kurzen Gespräch den Entwurf einer eigenen Website unter grsites.de. Nutzen, wenn jemand eine Website für Kandidatur, Ortsgruppe, Projekt oder Kampagne will.",
+      "avatar": "🌐",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@linktree",
+      "title": "Linkseite",
+      "description": "Legt einen Linktree unter grsites.de an, mit Auswahl des Designs. Nutzen, wenn mehrere eigene Links an einer Adresse stehen sollen.",
+      "avatar": "🔗",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@visitenkarte-digital",
+      "title": "Digitale Visitenkarte",
+      "description": "Legt eine digitale Visitenkarte unter grsites.de an, mit Auswahl des Designs. Nutzen, wenn Kontaktdaten per Link geteilt werden sollen, nicht zum Drucken.",
+      "avatar": "📇",
+      "category": "sonstiges"
     }
   ],
   "skillCategoryLabels": {

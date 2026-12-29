@@ -63,6 +63,7 @@ import {
   type createSSEStream,
   getIntentMessage,
   PROGRESS_MESSAGES,
+  restoreCardSupport,
   sendChatWarning,
   sendSearchDegradedWarning,
   sseFail,
@@ -255,6 +256,7 @@ async function runChatGraphResumeUnlocked({
     await pipelineStateStore.delete(threadId);
 
     const { classifiedState, requestContext } = stored;
+    restoreCardSupport(sse, requestContext);
 
     if (requestContext.userId !== user.id) {
       return sseFail(sse, PROGRESS_MESSAGES.unauthorized, { code: 'unauthorized' });

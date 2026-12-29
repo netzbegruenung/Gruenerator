@@ -342,7 +342,6 @@ export const DEFERRABLE_GROUPS = [
       'sites_lesen',
       'site_anlegen',
       'site_form_anlegen',
-      'site_skizze',
       'site_bearbeiten',
       'site_neu_aufbauen',
       'site_veroeffentlichen',
@@ -369,7 +368,7 @@ export const DEFERRABLE_GROUPS = [
         .join('|'),
       'i'
     ),
-    loaderDescription: `Schaltet die Sites-Werkzeuge frei: sites_lesen, site_anlegen, site_form_anlegen (Linktree, digitale Visitenkarte), site_bearbeiten, site_neu_aufbauen, site_veroeffentlichen, blog_* und, falls freigeschaltet, chatbot_*.\n\nNUTZE WENN die Person ihre eigene Website (auch für ein Projekt), ihren Linktree (${LINK_PAGE_NAME}), ihre digitale Visitenkarte, deren Blog oder Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url) und nicht für Visitenkarten zum Drucken.`,
+    loaderDescription: `Schaltet die Sites-Werkzeuge frei: sites_lesen, site_anlegen, site_form_anlegen (Linktree, digitale Visitenkarte), site_bearbeiten, site_neu_aufbauen, site_veroeffentlichen, blog_* und, falls freigeschaltet, chatbot_*.\n\nNUTZE WENN die Person ihre eigene Website (auch für ein Projekt), ihren Linktree (${LINK_PAGE_NAME}), ihre digitale Visitenkarte, deren Blog oder Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url) und nicht für gedruckte Visitenkarten: Dafür nennst du die Druckvorlagen, [Visitenkarten drucken](/vorlagen?cat=print&druck=visitenkarte).`,
   },
 ] as const satisfies readonly DeferrableGroup[];
 

@@ -1,10 +1,12 @@
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
 import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
+import { useAnnouncement } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
   Pencil,
   LayoutGrid,
+  LayoutTemplate,
   Share2,
   Users,
   UserPlus,
@@ -32,6 +34,8 @@ import {
   type ConfirmOutcomeHandler,
 } from '../../stores/confirmActionStore';
 
+import { SiteFormChoiceCard } from './SiteFormChoiceCard';
+
 import type { ConfirmActionData, ConfirmActionType } from '../../types/messageMetadata';
 
 const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
@@ -58,6 +62,7 @@ const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   edit_doc_text: Pencil,
   wolke_reorganize: FolderInput,
   change_friend_settings: Settings,
+  create_site_form: LayoutTemplate,
 };
 
 const GROUP_ACTION_TYPES: ReadonlySet<ConfirmActionType> = new Set([
@@ -178,6 +183,17 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
 
   const Icon = ICON_MAP[action.type] || FileText;
 
+  // The design card is gone by then, so its own announcement cannot say it.
+  useAnnouncement(action.type === 'create_site_form' && status === 'confirmed' ? 'Angelegt' : '');
+
+  // Open or failed, the design card asks for a design; once decided it is a line like the others.
+  if (
+    action.type === 'create_site_form' &&
+    (status === 'idle' || status === 'loading' || status === 'error')
+  ) {
+    return <SiteFormChoiceCard action={action} onOutcome={onOutcome} />;
+  }
+
   function handleConfirm(confirmed: boolean) {
     void decide(action, confirmed, onOutcome);
   }
@@ -198,25 +214,27 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
                   : {})}
                 className="inline-flex items-center gap-1 text-primary hover:text-primary/80 transition-colors"
               >
-                {action.type === 'change_friend_settings'
-                  ? 'Einstellungen öffnen'
-                  : action.type === 'modify_board'
-                    ? 'Board öffnen'
-                    : action.type === 'create_antragsgruen_site'
-                      ? 'Seite öffnen'
-                      : action.type === 'create_antragsgruen_motion'
-                        ? 'Antrag öffnen'
-                        : action.type === 'set_antragsgruen_agenda'
-                          ? 'Tagesordnung öffnen'
-                          : action.type === 'create_recurring_task'
-                            ? 'Aufgaben öffnen'
-                            : action.type === 'create_user_agent'
-                              ? 'Grünerator-Agent öffnen'
-                              : GROUP_ACTION_TYPES.has(action.type)
-                                ? 'Projekt öffnen'
-                                : NOTEBOOK_ACTION_TYPES.has(action.type)
-                                  ? 'Notebook öffnen'
-                                  : 'Dokument öffnen'}
+                {action.type === 'create_site_form'
+                  ? 'Im Editor öffnen'
+                  : action.type === 'change_friend_settings'
+                    ? 'Einstellungen öffnen'
+                    : action.type === 'modify_board'
+                      ? 'Board öffnen'
+                      : action.type === 'create_antragsgruen_site'
+                        ? 'Seite öffnen'
+                        : action.type === 'create_antragsgruen_motion'
+                          ? 'Antrag öffnen'
+                          : action.type === 'set_antragsgruen_agenda'
+                            ? 'Tagesordnung öffnen'
+                            : action.type === 'create_recurring_task'
+                              ? 'Aufgaben öffnen'
+                              : action.type === 'create_user_agent'
+                                ? 'Grünerator-Agent öffnen'
+                                : GROUP_ACTION_TYPES.has(action.type)
+                                  ? 'Projekt öffnen'
+                                  : NOTEBOOK_ACTION_TYPES.has(action.type)
+                                    ? 'Notebook öffnen'
+                                    : 'Dokument öffnen'}
                 <ArrowRight className="h-3 w-3" />
               </a>
             </>

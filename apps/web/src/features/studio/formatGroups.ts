@@ -116,10 +116,20 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     columns: 3,
     align: 'end',
     formats: [
-      { tiles: ['website'], keywords: ['website', 'webseite', 'homepage', 'sites'] },
-      { tiles: ['linkseite'], keywords: ['linkseite', 'linktree', 'links', 'bio', 'sites'] },
+      {
+        // The chat leads here. The app's chat has no Sites tools, so the shared paths stay.
+        tiles: ['website'],
+        href: '/chat?rezept=website',
+        keywords: ['website', 'webseite', 'homepage', 'sites'],
+      },
+      {
+        tiles: ['linkseite'],
+        href: '/chat?rezept=linktree',
+        keywords: ['linkseite', 'linktree', 'links', 'bio', 'sites'],
+      },
       {
         tiles: ['visitenkarte-digital'],
+        href: '/chat?rezept=visitenkarte-digital',
         keywords: ['grüne visitenkarte', 'digital', 'qr code', 'kontakt', 'sites'],
       },
     ],

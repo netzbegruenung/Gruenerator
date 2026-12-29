@@ -107,8 +107,7 @@ export function runRoutingStage({
   // Ein Turn aus der KI-Seitenleiste des Sites-Editors geht immer in die
   // Schleife, wo die Website-Werkzeuge hängen (`hasSiteScope` in `turnPlan`):
   // „schreib den Über-mich-Text neu" ist dort eine Änderung, kein Textauftrag.
-  // Der Website-Assistent (/sites/erstellen) genauso: dort entsteht die Website im Gespräch.
-  const siteTurn = classifiedState.siteScope != null || classifiedState.siteCreate === true;
+  const siteTurn = classifiedState.siteScope != null;
   const proposedIntent = siteTurn ? 'agentic' : classifiedState.intent;
 
   const pipelineAgent = getPipelineAgent(classifiedState.agentConfig?.identifier);

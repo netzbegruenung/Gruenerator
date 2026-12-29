@@ -19,7 +19,7 @@ import { ResearchToolRender } from './ResearchToolRender';
 import { RunPythonToolUI } from './RunPythonToolUI';
 import { SchedulePollToolUI } from './SchedulePollToolUI';
 import { SharepicToolRender } from './SharepicToolRender';
-import { SiteCreateToolUI, SiteSketchToolUI } from './SiteCreatorToolUI';
+import { SiteCreateToolUI } from './SiteCreatorToolUI';
 import { SiteEditToolUI } from './SiteEditToolUI';
 import { TabelleAuswertenToolUI } from './TabelleAuswertenToolUI';
 import { ToolApprovalCard, type ToolApprovalState } from './ToolApprovalCard';
@@ -121,8 +121,12 @@ const DEDICATED_RENDERS: Partial<Record<UiToolName, (props: ToolRenderProps) => 
   terminumfrage_teilen: SchedulePollToolUI,
   terminumfrage_festlegen: SchedulePollToolUI,
   terminumfrage_loeschen: SchedulePollToolUI,
-  site_skizze: ({ args }) => <SiteSketchToolUI args={args ?? {}} />,
+  // Drew the old site creator's phone, never the chat (threads from before 12/2026).
+  site_skizze: () => null,
   site_anlegen: ({ toolName, args, result }) => (
+    <SiteCreateToolUI toolName={toolName} args={args ?? {}} result={result} />
+  ),
+  site_form_anlegen: ({ toolName, args, result }) => (
     <SiteCreateToolUI toolName={toolName} args={args ?? {}} result={result} />
   ),
   site_bearbeiten: ({ toolName, args, result }) => (
