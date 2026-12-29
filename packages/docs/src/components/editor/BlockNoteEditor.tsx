@@ -23,7 +23,6 @@ import {
   FileReplaceButton,
   FilePanelController,
   type FilePanelProps,
-  FileRenameButton,
   FileDeleteButton,
   FileDownloadButton,
   BasicTextStyleButton,
@@ -79,6 +78,7 @@ import { keepQuoteSourcesInMarkdown } from '../../lib/quoteSourceMarkdown';
 import { isDocAIInvocationInFlight, noteDocAIResponse } from '../../lib/invokeDocumentAI';
 import { useSuggestionMode } from '../../hooks/useSuggestionMode';
 import { isSuggestionModeEnabled } from '../../lib/suggestionMode';
+import { ArticleDetailButtons, NonImageRenameButton, withInfoBoxItem } from './articleDetails';
 import {
   createUploadFile,
   cursorTarget,
@@ -650,9 +650,10 @@ const BlockNoteEditorInner = ({
       <TableCellMergeButton key="tableCellMergeButton" />,
       <FileCaptionButton key="fileCaptionButton" />,
       <FileReplaceButton key="replaceFileButton" />,
-      <FileRenameButton key="fileRenameButton" />,
+      <NonImageRenameButton key="fileRenameButton" />,
       <FileDeleteButton key="fileDeleteButton" />,
       <FileDownloadButton key="fileDownloadButton" />,
+      <ArticleDetailButtons key="articleDetailButtons" />,
       <span key="div-1" aria-hidden="true" className="docs-toolbar-divider" />,
       <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />,
       <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />,
@@ -735,7 +736,10 @@ const BlockNoteEditorInner = ({
               getItems={async (query) =>
                 filterSuggestionItems(
                   [
-                    ...getDefaultReactSlashMenuItems(editor),
+                    ...withInfoBoxItem(
+                      editor as unknown as typeof docsEditorSchema.BlockNoteEditor,
+                      getDefaultReactSlashMenuItems(editor)
+                    ),
                     ...(suggestionModeEnabled ? [] : getAISlashMenuItems(editor)),
                   ],
                   query

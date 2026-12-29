@@ -46,6 +46,13 @@ turndown.addRule('quoteSource', {
   filter: (node) => node.nodeName === 'FOOTER' && node.parentNode?.nodeName === 'BLOCKQUOTE',
   replacement: (content) => `\n\n— ${content}\n\n`,
 });
+turndown.addRule('infoBox', {
+  filter: (node) => node.nodeName === 'ASIDE' && node.getAttribute('data-block') === 'info-box',
+  replacement: (content) => {
+    const lines = content.replace(/^\n+|\n+$/g, '').replace(/^/gm, '> ');
+    return `\n\n> [!info]\n${lines}\n\n`;
+  },
+});
 // Turndown leaves typed markup alone, and marked would read it as HTML.
 const escapeMarkdown = turndown.escape.bind(turndown);
 turndown.escape = (text) =>

@@ -1,6 +1,5 @@
 import { load } from 'cheerio';
-
-import { MarkdownService } from '../markdown/MarkdownService.js';
+import { Marked } from 'marked';
 
 import { SOURCE_LINE, sameAddress } from './imageDetails.js';
 
@@ -29,6 +28,23 @@ export function promoteLeadingBoldToHeading(html: string): string {
     inner.trim() ? `<h1>${inner.trim()}</h1>` : match
   );
 }
+
+// The first line of an info box's quote (`docHtml.ts`). Read from the raw
+// Markdown: a typed one arrives escaped (`\[!info\]`) and stays a quote.
+const INFO_BOX_MARKER = /^\[!info\][ \t]*(?:\n|$)/i;
+
+const markdown: Marked = new Marked(
+  { breaks: true, gfm: true },
+  {
+    renderer: {
+      blockquote({ text }) {
+        if (!INFO_BOX_MARKER.test(text)) return false;
+        const inner = markdown.parse(text.replace(INFO_BOX_MARKER, ''), { async: false });
+        return `<aside data-block="info-box">\n${inner}</aside>\n`;
+      },
+    },
+  }
+);
 
 /** A bare address as GFM links it; the footer keeps its text and so loses nothing. */
 function isAutolink(href: string, text: string): boolean {
@@ -84,6 +100,6 @@ export function ensureHtml(content: string): string {
   if (!content?.trim()) return '';
   const html = content.trim().startsWith('<')
     ? content
-    : readQuoteSources(new MarkdownService().markdownToHtml(content));
+    : readQuoteSources(markdown.parse(content, { async: false }));
   return promoteLeadingBoldToHeading(html);
 }
