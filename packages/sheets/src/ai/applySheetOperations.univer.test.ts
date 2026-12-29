@@ -40,6 +40,7 @@ function setup(): { api: FUniver; workbook: FWorkbook } {
     core.UniverFormulaEnginePlugin,
     core.UniverSheetsPlugin,
     core.UniverSheetsFormulaPlugin,
+    core.UniverSheetsNumfmtPlugin,
     UniverSheetsConditionalFormattingPlugin,
     UniverDataValidationPlugin,
     UniverSheetsDataValidationPlugin,
@@ -260,5 +261,20 @@ describe('serializeSheetContext structure section', () => {
     expect(context).toContain('- Filter aktiv: A1:B4');
     expect(context).toContain('- Bedingte Formate: B2:B4 (dataBar)');
     expect(context).toContain('- Notizen: B2 „Quelle: Wahlamt“');
+  });
+});
+
+describe('serializeSheetContext against the installed Univer', () => {
+  it('shows formatted cells as the person sees them, not as raw numbers', () => {
+    const { workbook } = setup();
+    const sheet = workbook.getActiveSheet();
+    sheet.getRange('C2').setValue(45658).setNumberFormat('dd.mm.yyyy');
+    sheet.getRange('D2').setValue(0.2).setNumberFormat('0%');
+
+    const row = serializeSheetContext(workbook)
+      .split('\n')
+      .find((line) => line.includes('Altstadt |'));
+
+    expect(row).toContain('| 01.01.2025 | 20% |');
   });
 });
