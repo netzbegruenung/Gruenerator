@@ -1,4 +1,5 @@
 import { type CollabAuthFailureCode } from '@gruenerator/contracts/collab-auth';
+import { ARTICLE_TEXT_STORED } from '@gruenerator/contracts/collab-events';
 import { Logger } from '@hocuspocus/extension-logger';
 import { Server } from '@hocuspocus/server';
 import * as Y from 'yjs';
@@ -227,7 +228,9 @@ export function createHocuspocusServer(config: HocuspocusConfig): Server {
       }
 
       void persistence.touchUpdatedAt(documentName);
-      void persistence.updateContentPreview(documentName, document);
+      void persistence.updateContentPreview(documentName, document, () =>
+        document.broadcastStateless(ARTICLE_TEXT_STORED)
+      );
     },
 
     async onConnect(data) {

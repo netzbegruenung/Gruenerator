@@ -322,6 +322,21 @@ describe('PostgresPersistence: text hash of a blog article', () => {
     ]);
   });
 
+  it('reports a new hash of an article, so that open pages can read its state again', async () => {
+    const rows = (result: unknown[]) =>
+      new PostgresPersistence((async (sql: string) =>
+        sql.includes('site_posts') ? result : []) as unknown as DbQueryFn);
+    let reports = 0;
+    const report = () => {
+      reports += 1;
+    };
+
+    await rows([]).updateContentPreview(DOC_ID, proseDoc('Kein Artikel'), report);
+    expect(reports).toBe(0);
+    await rows([{ id: 'p1' }]).updateContentPreview(DOC_ID, proseDoc('Artikel'), report);
+    expect(reports).toBe(1);
+  });
+
   it('changes the hash when the text goes back to an older version', async () => {
     const { calls, persistence } = recorder();
     await persistence.updateContentPreview(DOC_ID, proseDoc('Neu'));

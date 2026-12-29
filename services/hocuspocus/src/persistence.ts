@@ -411,7 +411,11 @@ export class PostgresPersistence {
     }
   }
 
-  async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
+  async updateContentPreview(
+    documentId: string,
+    ydoc: Y.Doc,
+    onArticleText?: () => void
+  ): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
       // PDF-Editor docs hold no prose; their `content` stays untouched.
@@ -429,7 +433,9 @@ export class PostgresPersistence {
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
       const html = blockNoteToHtml(fragment);
       // Canvas docs pass as `blocknote` here; they carry no prose.
-      if (countCanvasPages(ydoc) === null) await this.storeTextHash(documentId, html);
+      if (countCanvasPages(ydoc) === null && (await this.storeTextHash(documentId, html))) {
+        onArticleText?.();
+      }
       const preview = html.slice(0, 2000);
 
       if (preview) {
@@ -467,16 +473,22 @@ export class PostgresPersistence {
     }
   }
 
-  /** Tells a blog article that its text differs from the published one. No-op for other docs. */
-  private async storeTextHash(documentId: string, html: string): Promise<void> {
+  /**
+   * Tells a blog article that its text differs from the published one. No-op for other docs.
+   * True when the hash of an article changed.
+   */
+  private async storeTextHash(documentId: string, html: string): Promise<boolean> {
     try {
-      await this.db(
+      const rows = await this.db(
         `UPDATE site_posts SET text_hash = $2
-         WHERE document_id = $1 AND deleted_at IS NULL AND text_hash IS DISTINCT FROM $2`,
+         WHERE document_id = $1 AND deleted_at IS NULL AND text_hash IS DISTINCT FROM $2
+         RETURNING id`,
         [documentId, docTextHash(html)]
       );
+      return rows.length > 0;
     } catch (error) {
       log.warn(`[TextHash] Failed to update text hash for ${documentId}: ${error}`);
+      return false;
     }
   }
 
