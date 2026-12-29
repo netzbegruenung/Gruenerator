@@ -10,7 +10,6 @@ export { EditPage } from './pages/EditPage';
 
 export { ChatbotsSection } from './chatbots/ChatbotsSection';
 export { SiteTile } from './components/SiteTile';
-export { SiteMediaPicker } from './components/media/SiteMediaPicker';
 
 export {
   SitesProvider,

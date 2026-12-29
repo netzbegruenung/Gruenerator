@@ -7,6 +7,7 @@ import {
   type PublishedSiteSnapshot,
   type SiteFormat,
 } from '@gruenerator/contracts';
+import { useUnsplashCredits } from '@gruenerator/shared/media-library/ui/unsplashCredits';
 import {
   formatUsesRaleway,
   ImageCreditsProvider,
@@ -25,7 +26,6 @@ import siteCss from '@gruenerator/sites-design/site.css?inline';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useUnsplashCredits } from '../components/media/unsplashCredits';
 import { formatAddress } from '../utils/siteAddress';
 
 import { EditorInstagram } from './EditorInstagram';

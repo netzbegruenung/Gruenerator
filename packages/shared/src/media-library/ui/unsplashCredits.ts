@@ -3,9 +3,10 @@
  * picked. The picker hands a fresh credit in directly; a draft opened later asks once per URL.
  */
 import { type UnsplashCredit, type UnsplashCredits } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
 import { useEffect } from 'react';
 import { create } from 'zustand';
+
+import { getContractsClient } from '../../api/index.js';
 
 const useCreditsStore = create<{ credits: UnsplashCredits }>(() => ({ credits: {} }));
 // URLs already asked for (or being asked for); a failed request lets them be asked again.

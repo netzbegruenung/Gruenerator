@@ -47,6 +47,8 @@ import {
   PillTitle,
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsTouchDevice, useMediaQuery } from '@gruenerator/shared/hooks';
+import { uploadMedia } from '@gruenerator/shared/media-library';
+import { ImagePicker, type ImageSource } from '@gruenerator/shared/media-library/ui';
 import { hasNativeHost } from '@gruenerator/shared/platform';
 import { markdownToPlainText } from '@gruenerator/shared/utils';
 import {
@@ -116,6 +118,15 @@ import type { LetterheadChoice } from './LetterheadChooser';
 import type { Block, BlockNoteEditor } from '@blocknote/core';
 
 const MemoizedBlockNoteEditor = memo(BlockNoteEditorComponent);
+
+const DOC_IMAGE_SOURCES: ImageSource[] = ['mediathek'];
+
+async function uploadDocImage(file: File): Promise<{ url: string }> {
+  const res = await uploadMedia(file, { title: file.name, uploadSource: 'upload' });
+  if (!res.success || !res.data) throw new Error(res.error ?? 'Upload failed');
+  // The preview address is readable without a session, as readers of a shared doc need.
+  return { url: `/api/share/${res.data.shareToken}/preview` };
+}
 
 const ShareModal = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
@@ -1135,6 +1146,9 @@ function EditorContent() {
                 localUser={suggestionAuthor}
                 // Dictation sits in the header pill, next to export.
                 showDictationButton={false}
+                {...(isGuest
+                  ? {}
+                  : { uploadImage: uploadDocImage, imageSources: DOC_IMAGE_SOURCES })}
               />
             ) : syncGate === 'unavailable' ? (
               <CollabUnavailable provider={provider} />
@@ -1270,6 +1284,7 @@ function EditorContent() {
         )}
       </div>
 
+      {!isGuest && <ImagePicker />}
       {showShareModal && !isGuest && (
         <Suspense fallback={null}>
           <ShareModal

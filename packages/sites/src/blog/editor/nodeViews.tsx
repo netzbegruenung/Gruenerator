@@ -9,6 +9,7 @@ import {
   SITE_POST_QUOTE_CITE_MAX,
 } from '@gruenerator/contracts';
 import { ArticleImage, ArticleQuote } from '@gruenerator/contracts/sites-richtext';
+import { useUnsplashCredits } from '@gruenerator/shared/media-library/ui/unsplashCredits';
 import { cn } from '@gruenerator/shared/utils';
 import { sizedSrc } from '@gruenerator/sites-design';
 import {
@@ -18,8 +19,7 @@ import {
   type ReactNodeViewProps,
 } from '@tiptap/react';
 
-import { useSiteImagePicker } from '../../components/media/siteImagePicker';
-import { useUnsplashCredits } from '../../components/media/unsplashCredits';
+import { useSiteImagePicker } from '../../components/media/useSiteImagePicker';
 
 import { setBlockAttrs } from './blockCommands';
 

@@ -1,12 +1,15 @@
+import {
+  ImagePicker,
+  useImagePickerStore,
+  type ImageSource,
+} from '@gruenerator/shared/media-library/ui';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { useSiteImagePickerStore } from './siteImagePicker';
-import { SiteMediaPicker } from './SiteMediaPicker';
-
 const api = vi.hoisted(() => ({ usePhoto: vi.fn() }));
-vi.mock('@gruenerator/shared/api', () => ({
+// The picker imports its grids relatively, so the mocks name the files.
+vi.mock('../../../../shared/src/api/index', () => ({
   getContractsClient: () => ({ unsplash: { usePhoto: api.usePhoto } }),
 }));
 
@@ -20,13 +23,13 @@ const PHOTO = {
     downloadLocation: 'https://api.unsplash.com/photos/AbCdEfGhIjK/download?ixid=M3w1MDB8MHwx',
   },
 };
-vi.mock('@gruenerator/shared/media-library/ui', () => ({
+vi.mock('../../../../shared/src/media-library/ui/MediaPickerGrid', () => ({
   MediaPickerGrid: (props: {
-    onPick: (item: { mediaUrl?: string; shareToken: string }) => void;
+    onPick: (item: { mediaUrl?: string; shareToken: string; altText?: string }) => void;
     onUploaded: (result: { shareToken: string }) => void;
   }) => (
     <>
-      <button type="button" onClick={() => props.onPick({ shareToken: 'tok123' })}>
+      <button type="button" onClick={() => props.onPick({ shareToken: 'tok123', altText: 'Baum' })}>
         Bild aus der Mediathek
       </button>
       <button type="button" onClick={() => props.onUploaded({ shareToken: 'up456' })}>
@@ -34,6 +37,8 @@ vi.mock('@gruenerator/shared/media-library/ui', () => ({
       </button>
     </>
   ),
+}));
+vi.mock('../../../../shared/src/media-library/ui/UnsplashPickerGrid', () => ({
   UnsplashPickerGrid: (props: { onPick: (image: typeof PHOTO) => void }) => (
     <button type="button" onClick={() => props.onPick(PHOTO)}>
       Foto von Ada
@@ -41,27 +46,31 @@ vi.mock('@gruenerator/shared/media-library/ui', () => ({
   ),
 }));
 
-const open = () => {
+const open = (sources: ImageSource[] = ['mediathek', 'unsplash']) => {
   const onPick = vi.fn();
-  useSiteImagePickerStore.getState().open(onPick);
-  render(<SiteMediaPicker />);
+  useImagePickerStore.getState().open({ sources, onPick });
+  render(<ImagePicker />);
   return onPick;
 };
 
-afterEach(() => useSiteImagePickerStore.getState().close());
+afterEach(() => useImagePickerStore.getState().close());
 
-describe('SiteMediaPicker', () => {
+describe('ImagePicker', () => {
   it('a library pick hands its URL over and closes', async () => {
     const onPick = open();
     await userEvent.click(screen.getByRole('button', { name: 'Bild aus der Mediathek' }));
-    expect(onPick).toHaveBeenCalledWith('/api/share/tok123/preview');
-    expect(useSiteImagePickerStore.getState().onPick).toBeNull();
+    expect(onPick).toHaveBeenCalledWith({
+      url: '/api/share/tok123/preview',
+      credit: '',
+      alt: 'Baum',
+    });
+    expect(useImagePickerStore.getState().request).toBeNull();
   });
 
   it('an upload from the picker is the pick', async () => {
     const onPick = open();
     await userEvent.click(screen.getByRole('button', { name: 'Hochgeladen' }));
-    expect(onPick).toHaveBeenCalledWith('/api/share/up456/preview');
+    expect(onPick).toHaveBeenCalledWith({ url: '/api/share/up456/preview', credit: '', alt: '' });
   });
 
   it('takes an Unsplash photo over on the server and hands over the stored URL', async () => {
@@ -76,7 +85,11 @@ describe('SiteMediaPicker', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Unsplash' }));
     await userEvent.click(screen.getByRole('button', { name: 'Foto von Ada' }));
     await waitFor(() =>
-      expect(onPick).toHaveBeenCalledWith('https://images.unsplash.com/photo-1?ixid=x')
+      expect(onPick).toHaveBeenCalledWith({
+        url: 'https://images.unsplash.com/photo-1?ixid=x',
+        credit: 'Foto: Ada Lens / Unsplash',
+        alt: '',
+      })
     );
     expect(api.usePhoto).toHaveBeenCalledWith({ params: { photoId: 'AbCdEfGhIjK' } });
   });
@@ -91,6 +104,13 @@ describe('SiteMediaPicker', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Foto von Ada' }));
     expect(await screen.findByText(/aufgebraucht/)).toBeInTheDocument();
     expect(onPick).not.toHaveBeenCalled();
-    expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
+    expect(useImagePickerStore.getState().request).not.toBeNull();
+  });
+
+  it('offers no Unsplash when the request names only the library', () => {
+    open(['mediathek']);
+    expect(screen.getByRole('button', { name: 'Bild aus der Mediathek' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Foto von Ada' })).toBeNull();
   });
 });

@@ -16,6 +16,7 @@ import {
   type SupportedLocale,
   sitePostSlugProblem,
 } from '@gruenerator/contracts';
+import { useUnsplashCredits } from '@gruenerator/shared/media-library/ui/unsplashCredits';
 import { cn } from '@gruenerator/shared/utils';
 import { formatPostDate } from '@gruenerator/sites-design';
 import {
@@ -36,7 +37,6 @@ import {
   FiX,
 } from 'react-icons/fi';
 
-import { useUnsplashCredits } from '../../components/media/unsplashCredits';
 import { TermPicker } from '../TermPicker';
 
 import { ARTICLE_BLOCKS, blockOf } from './articleBlocks';

@@ -1,10 +1,5 @@
-import {
-  ChatbotPage,
-  CreateSitePage,
-  EditPage,
-  FormatOverviewPage,
-  SiteMediaPicker,
-} from '@gruenerator/sites';
+import { ImagePicker } from '@gruenerator/shared/media-library/ui';
+import { ChatbotPage, CreateSitePage, EditPage, FormatOverviewPage } from '@gruenerator/sites';
 import { useMemo, useState } from 'react';
 import { Navigate, useLocation, useMatch, useParams } from 'react-router-dom';
 
@@ -54,7 +49,7 @@ export function SitesEditPage() {
       ) : (
         <EditPage handle={handle} onExit={exit} onTitle={setTitle} blog={blog} />
       )}
-      <SiteMediaPicker />
+      <ImagePicker />
     </SitesProviderWeb>
   );
 }
