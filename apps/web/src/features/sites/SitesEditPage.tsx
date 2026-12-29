@@ -1,6 +1,5 @@
 import {
   ChatbotPage,
-  CreatePreviewPage,
   CreateSitePage,
   EditPage,
   FormatOverviewPage,
@@ -19,9 +18,9 @@ import { SitesProviderWeb } from './SitesProviderWeb';
  * `/sites/erstellen` creates a site, `/sites/<handle>` edits one. The overview is the Workplace
  * (`/workplace?typ=site`), where `/sites` redirects.
  * `/sites/<handle>/blog` lists the site's articles, `/sites/<handle>/blog/<postId>` edits one.
- * `/sites/erstellen/vorschau` is only the creator's phone, for the app's native creator.
  * `/sites/erstellen/formate` chooses the design of a link page or business card and creates it.
- * `/sites/neu` was the create path until 11/2026; old links land on the create page.
+ * `/sites/neu` was the create path until 11/2026 and `/sites/erstellen/vorschau` its phone in
+ * app 1.7.6; old links land on the create page.
  */
 export function SitesEditPage() {
   const back = useHostAwareBack('/');
@@ -32,7 +31,6 @@ export function SitesEditPage() {
   const params = useParams<{ handle: string; '*': string }>();
   // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
   const creating = useMatch('/sites/erstellen') !== null;
-  const previewing = useMatch('/sites/erstellen/vorschau') !== null;
   const choosing = useMatch('/sites/erstellen/formate') !== null;
   // `chatbots` is a reserved handle; `/sites/chatbots/<slug>` edits a Chatbot.
   const chatbotSlug = useMatch('/sites/chatbots/:slug')?.params.slug ?? null;
@@ -43,13 +41,12 @@ export function SitesEditPage() {
   const blog = useMemo(() => (onBlog ? { postId: postId || null } : null), [onBlog, postId]);
   const state: unknown = useLocation().state;
   useDocumentTitle(handle && handle !== 'erstellen' ? title : null);
-  if (handle === 'neu') return <Navigate to="/sites/erstellen" replace state={state} />;
+  if (handle === 'neu' || (handle === 'erstellen' && section))
+    return <Navigate to="/sites/erstellen" replace state={state} />;
   return (
     <SitesProviderWeb>
       {chatbotSlug ? (
         <ChatbotPage slug={chatbotSlug} {...(isEmbedded() ? { onExit: back } : {})} />
-      ) : previewing ? (
-        <CreatePreviewPage />
       ) : choosing ? (
         <FormatOverviewPage />
       ) : handle === 'erstellen' ? (

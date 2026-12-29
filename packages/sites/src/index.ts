@@ -1,6 +1,5 @@
 import './styles/sites-animations.css';
 
-export { CreatePreviewPage } from './create/CreatePreviewPage';
 export { FormatOverviewPage } from './formats/FormatOverviewPage';
 export { FormProposalPreview } from './formats/FormProposalPreview';
 export { formatGroups } from './formats/formatSamples';

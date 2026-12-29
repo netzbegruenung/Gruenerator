@@ -60,12 +60,6 @@
   border-radius: 8px;
 }
 
-.site-create__photo {
-  background-color: #3a6b50;
-  background-size: cover;
-  background-position: center;
-}
-
 /* A device: real size inside, scaled from its top left corner by DeviceFrame. Switching the
    device morphs the box. */
 .site-create__device-box,
@@ -447,47 +441,4 @@
     animation: none;
     border-color: var(--sc-akz);
   }
-}
-
-/* The part a yes/no question is about: a ring inside its bounds, so the phone does not clip it. */
-.site-create__focus {
-  position: relative;
-  scroll-margin: 12px;
-}
-.site-create__focus::after {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border: 3px solid #8abd24;
-  border-radius: 12px;
-  pointer-events: none;
-  animation: site-create-focus 0.4s ease-out;
-}
-@keyframes site-create-focus {
-  from {
-    opacity: 0;
-    transform: scale(1.03);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .site-create__focus::after {
-    animation: none;
-  }
-}
-
-/* The app's phone preview (`/sites/erstellen/vorschau`, in a WebView): no room, no chat, the
-   stage fills the view. `fixed` rather than `dvh`: WKWebView keeps the old `dvh` after the
-   view resizes (keyboard strip and back). Last in the file so it beats the narrow-screen rules
-   above at equal specificity. */
-.site-create.site-create--embedded {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  min-height: 0;
-  padding: 0;
-}
-.site-create--embedded .site-create__stage {
-  height: auto;
-  flex: 1 1 0;
-  min-height: 0;
 }

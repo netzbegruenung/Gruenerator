@@ -25,7 +25,6 @@ import { randomUUID } from 'node:crypto';
 import {
   LINK_PAGE_NAME,
   siteFormLabel,
-  siteHeroLayoutSchema,
   siteOpInputSchema,
   SITE_OPS_MAX,
   type SitePublishIssue,
@@ -224,40 +223,6 @@ NUTZE vor jedem site_bearbeiten: die Ids und revs kommen nur von hier. Die Blöc
       );
       return describeOutline(read.outline);
     },
-  });
-}
-
-/**
- * The site creator's sketch: what the conversation has learned so far, drawn on the phone
- * beside the chat. No side effect; the client's tool card hands the arguments to the preview.
- */
-export function makeSiteSketchTool(): Tool {
-  return tool({
-    description: `Zeichnet die entstehende Website als Skizze auf das Handy neben dem Gespräch, ohne etwas anzulegen. Ruf es jedes Mal, wenn du etwas Neues über die Seite erfahren hast (Name, Über mich, Themen, Adresse, Kopf, Blog), mit allem, was du bisher weißt, und stell danach die nächste Frage. Erwähne die Skizze nicht.`,
-    inputSchema: z.object({
-      name: z.string().trim().max(80).optional().describe('Name der Person bzw. des Projekts'),
-      ueber: z
-        .string()
-        .trim()
-        .max(400)
-        .optional()
-        .describe('Zwei, drei Sätze „Über mich“ in der Ich-Form, aus dem, was die Person sagte'),
-      themen: z
-        .array(z.string().trim().min(1).max(60))
-        .max(4)
-        .optional()
-        .describe('Die Themen der Person als kurze Überschriften'),
-      adresse: z.string().trim().max(30).optional().describe('Die vereinbarte Adresse'),
-      kopf: siteHeroLayoutSchema.optional(),
-      blog: z.boolean().optional(),
-      frage: z
-        .enum(['kopf', 'blog'])
-        .optional()
-        .describe(
-          'Die Ja/Nein-Frage, die du gleich stellst, zum Vorschlag in kopf bzw. blog: das Handy zeigt ihn markiert, darunter Ja und Nein. Nach dem Ja ohne frage rufen.'
-        ),
-    }),
-    execute: () => Promise.resolve({ ok: true }),
   });
 }
 

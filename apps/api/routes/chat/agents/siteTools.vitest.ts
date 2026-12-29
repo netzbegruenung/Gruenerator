@@ -26,7 +26,6 @@ vi.mock('../../../services/sites/generation/createGeneratedSite.js', () => ({
 import { makeSiteCreateTool } from './siteCreateTool.js';
 import {
   makeSiteEditTool,
-  makeSiteSketchTool,
   makeSitePublishTool,
   makeSitesReadTool,
   publishHint,
@@ -194,13 +193,5 @@ describe('site_anlegen', () => {
     expect(createMock.mock.calls[0]?.[1]).toMatchObject({
       design: { heroLayout: 'vollbild', blog: 'none' },
     });
-  });
-});
-
-describe('site_skizze', () => {
-  it('has no side effect', async () => {
-    const result = await run(makeSiteSketchTool(), { name: 'Anna', themen: ['Klima'] });
-    expect(result).toEqual({ ok: true });
-    expect(createMock).not.toHaveBeenCalled();
   });
 });

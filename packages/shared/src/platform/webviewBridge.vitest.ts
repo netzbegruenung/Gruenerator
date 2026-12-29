@@ -756,39 +756,6 @@ describe('file transfer messages', () => {
   });
 });
 
-describe('site creator preview', () => {
-  it('parseWebViewMessage accepts SITE_PREVIEW_READY, reconstructed', () => {
-    expect(parseWebViewMessage('{"type":"SITE_PREVIEW_READY","x":1}')).toEqual({
-      type: 'SITE_PREVIEW_READY',
-    });
-  });
-
-  it('parseHostMessage keeps only the known sketch fields', () => {
-    expect(
-      parseHostMessage({
-        type: 'SITE_PREVIEW_SKETCH',
-        detail: { name: 'Anna', kopf: 'karte', frage: 'kopf', blog: false, evil: '<script>' },
-      })
-    ).toEqual({
-      type: 'SITE_PREVIEW_SKETCH',
-      detail: { name: 'Anna', kopf: 'karte', frage: 'kopf', blog: false },
-    });
-  });
-
-  it('parseHostMessage rejects a sketch of the wrong shape', () => {
-    expect(parseHostMessage({ type: 'SITE_PREVIEW_SKETCH', detail: { name: 42 } })).toBeNull();
-    expect(parseHostMessage({ type: 'SITE_PREVIEW_SKETCH', detail: { kopf: 'zelt' } })).toBeNull();
-    expect(parseHostMessage({ type: 'SITE_PREVIEW_SKETCH' })).toBeNull();
-  });
-
-  it('parseHostMessage accepts SITE_PREVIEW_CREATED only with an address', () => {
-    expect(parseHostMessage({ type: 'SITE_PREVIEW_CREATED', detail: { adresse: 'anna' } })).toEqual(
-      { type: 'SITE_PREVIEW_CREATED', detail: { adresse: 'anna' } }
-    );
-    expect(parseHostMessage({ type: 'SITE_PREVIEW_CREATED', detail: {} })).toBeNull();
-  });
-});
-
 describe('page search', () => {
   it('takes the term from the host up to its length limit', () => {
     expect(parseHostMessage({ type: 'PAGE_SEARCH', term: 'Tempo', x: 1 })).toEqual({
