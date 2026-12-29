@@ -113,6 +113,25 @@ describe('validateWebsiteContent', () => {
     if (result.ok) expect(result.value.themes).toHaveLength(3);
   });
 
+  // Zod counts an emoji as one character, the page blocks as two: 1000 passed here and the
+  // finished site was then refused with 1002.
+  it('measures long texts the way the page blocks do', () => {
+    const about = content(1, 1);
+    about.about.content = `${'a'.repeat(998)}🌻🌻`;
+    const theme = content(1, 1);
+    theme.themes[0]!.content = `${'a'.repeat(248)}🌻🌻`;
+    for (const [input, field] of [
+      [about, 'about.content'],
+      [theme, 'themes.0.content'],
+    ] as const) {
+      const result = validateWebsiteContent('de-DE')(input);
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.error).toContain(field);
+    }
+    about.about.content = `${'a'.repeat(996)}🌻🌻`;
+    expect(validateWebsiteContent('de-DE')(about).ok).toBe(true);
+  });
+
   it('names the field of an overlong text', () => {
     const input = content(3, 1);
     input.actions[0] = { text: 'x'.repeat(SITE_ACTION_TEXT_MAX + 1), link: '#kontakt' };

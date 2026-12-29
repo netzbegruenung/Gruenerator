@@ -240,6 +240,8 @@ export class WolkeSyncService {
       // Extract text using OCR service (supports documents and images via Mistral OCR)
       console.log(`[WolkeSyncService] Extracting text from: ${file.name}`);
       let extractedText: string;
+      let pageCount: number | undefined;
+      let unreadPages: number[] | undefined;
 
       if (isOcrWolkeExtension(fileExtension)) {
         // Use Mistral OCR for documents and images
@@ -253,8 +255,12 @@ export class WolkeSyncService {
 
         try {
           await fs.writeFile(tempFilePath, fileData.buffer);
-          const ocrResult = await ocrService.extractTextFromDocument(tempFilePath);
+          const ocrResult = await ocrService.extractTextFromDocument(tempFilePath, undefined, {
+            pageMarkers: true,
+          });
           extractedText = ocrResult.text;
+          pageCount = ocrResult.pageCount;
+          unreadPages = ocrResult.unreadPages;
           await fs.unlink(tempFilePath); // Clean up
         } catch (error) {
           try {
@@ -287,13 +293,15 @@ export class WolkeSyncService {
         title: file.name,
         filename: file.name,
         fileSize: file.size || 0,
+        unreadPages,
         create: {
+          pageCount,
           sourceType: 'wolke',
           wolkeShareLinkId: shareLinkId,
           wolkeFilePath: file.href,
           wolkeEtag: file.etag,
         },
-        update: { wolkeEtag: file.etag },
+        update: { wolkeEtag: file.etag, pageCount },
         vectorMetadata: {
           sourceType: 'wolke',
           wolkeShareLinkId: shareLinkId,

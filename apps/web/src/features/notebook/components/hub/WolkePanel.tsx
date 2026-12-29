@@ -24,7 +24,13 @@ import { useSetNotebookAutoSync } from '../../hooks/usePendingWolkeFiles';
 import { removeWolkeFolder, updateWolkeFolder, wolkeFolderKey } from '../../hooks/wolkeFolderRefs';
 import NotebookPendingFilesPanel from '../NotebookPendingFilesPanel';
 
-import { kindLabel, sourceStatus, SOURCE_STATUS_LABELS, type WolkeGroup } from './hubSources';
+import {
+  kindLabel,
+  sourceStatus,
+  SOURCE_STATUS_LABELS,
+  type WolkeGroup,
+  unreadPagesLabel,
+} from './hubSources';
 import { EmptySources } from './PanelChrome';
 import { StatusDot } from './StatusDot';
 
@@ -396,6 +402,7 @@ export function WolkePanel({
                   <>
                     {files.map((doc) => {
                       const status = sourceStatus(doc);
+                      const unread = unreadPagesLabel(doc);
                       return (
                         <div
                           key={doc.id}
@@ -418,7 +425,12 @@ export function WolkePanel({
                             <span className="text-xs text-grey-500 @min-[760px]:hidden">
                               {formatRelativeTime(doc.created_at)} · {SOURCE_STATUS_LABELS[status]}
                             </span>
-                            {status === 'failed' && doc.reindexable ? (
+                            {unread ? (
+                              <span className="text-xs text-amber-800 dark:text-amber-300">
+                                {unread}
+                              </span>
+                            ) : null}
+                            {(status === 'failed' || unread) && doc.reindexable ? (
                               <button
                                 type="button"
                                 onClick={() => void onReindex([doc.id])}

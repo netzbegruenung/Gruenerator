@@ -200,6 +200,8 @@ export const documentRecordSchema = z.object({
    * failure was only ever visible until the editor was closed.
    */
   processing_error: z.string().nullish(),
+  /** 1-basiert: Seiten einer PDF ohne Textschicht, die auch die Texterkennung nicht lesen konnte. */
+  unread_pages: z.array(z.number().int().positive()).nullish(),
   /**
    * Ob „Neu indexieren" das Original noch erreicht — nur Wolke-Dateien. Ein
    * Upload ist `false` (seine Datei ist nach der Verarbeitung gelöscht), URL-

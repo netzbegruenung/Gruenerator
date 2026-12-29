@@ -241,7 +241,7 @@ async function enrichNotebookCollection(
         typeof row.metadata === 'string'
           ? (JSON.parse(row.metadata) as Record<string, unknown>)
           : ((row.metadata ?? {}) as Record<string, unknown>)
-      ) as { processing_error?: unknown };
+      ) as { processing_error?: unknown; unread_pages?: unknown };
       return {
         id: row.id,
         title: row.title,
@@ -251,9 +251,14 @@ async function enrichNotebookCollection(
         wolke_share_link_id: row.wolke_share_link_id,
         status: row.status,
         processing_error: typeof meta.processing_error === 'string' ? meta.processing_error : null,
+        unread_pages: Array.isArray(meta.unread_pages) ? (meta.unread_pages as number[]) : null,
         reindexable: isReindexable({ ...row, metadata: meta }),
         priority: priorities.get(row.id) ?? null,
-      } as DocumentRecord & { processing_error: string | null; reindexable: boolean };
+      } as DocumentRecord & {
+        processing_error: string | null;
+        unread_pages: number[] | null;
+        reindexable: boolean;
+      };
     });
   }
 
