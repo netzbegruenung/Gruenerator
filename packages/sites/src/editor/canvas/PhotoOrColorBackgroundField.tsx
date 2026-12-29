@@ -3,7 +3,7 @@ import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
 import { useRef, useState } from 'react';
 
 import { ImageUpload } from '../../components/editor/common/ImageUpload';
-import { useSiteImagePicker } from '../../components/media/siteImagePicker';
+import { useSiteImagePicker } from '../../components/media/useSiteImagePicker';
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { ConfirmAlert } from '../publish/DeleteSiteDialog';
 

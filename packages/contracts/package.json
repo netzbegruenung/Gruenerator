@@ -49,6 +49,12 @@
       "import": "./dist/brand/grueneBrand.js",
       "default": "./dist/brand/grueneBrand.js"
     },
+    "./collab-events": {
+      "development": "./src/collabEvents.ts",
+      "types": "./src/collabEvents.ts",
+      "import": "./dist/collabEvents.js",
+      "default": "./dist/collabEvents.js"
+    },
     "./collab-auth": {
       "development": "./src/collabAuth.ts",
       "types": "./src/collabAuth.ts",

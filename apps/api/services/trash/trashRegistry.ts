@@ -84,6 +84,7 @@ import {
   listTrashedSitePosts,
   purgeSitePost,
   restoreSitePost,
+  type SitePostRestoreResult,
   trashSitePostById,
 } from '../sites/blog/postTrash.js';
 import {
@@ -186,7 +187,7 @@ export interface TrashKindHandler {
   /** Only where fewer people may destroy an item than may restore it. */
   getPurgeable?(userId: string, id: string): Promise<TrashLookup>;
   trash(userId: string, id: string): Promise<'ok' | 'not_found' | 'forbidden'>;
-  restore(userId: string, id: string): Promise<'ok' | 'not_found' | 'forbidden' | 'conflict'>;
+  restore(userId: string, id: string): Promise<SitePostRestoreResult>;
   /**
    * Idempotent hard delete plus side stores. Only a row trashed before `cutoff`
    * (any trashed row when null) is removed; true when a row was deleted.
@@ -219,7 +220,8 @@ const collaborativeDocumentHandler: TrashKindHandler = {
     return found.status === 'ok' ? collabItem(found.row) : found.status;
   },
   async trash(userId, id) {
-    return (await trashCollaborativeDocument(runQuery, id, userId, null)).status;
+    const { status } = await trashCollaborativeDocument(id, userId, null);
+    return status === 'linked_article' ? 'forbidden' : status;
   },
   async restore(userId, id) {
     return (await restoreCollaborativeDocument(runQuery, id, userId)).status;

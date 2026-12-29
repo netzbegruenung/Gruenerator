@@ -13,7 +13,9 @@ vi.mock('@gruenerator/sites-design', async (importOriginal) => ({
     return null;
   },
 }));
-vi.mock('../components/media/unsplashCredits', () => ({ useUnsplashCredits: () => new Map() }));
+vi.mock('@gruenerator/shared/media-library/ui/unsplashCredits', () => ({
+  useUnsplashCredits: () => new Map(),
+}));
 
 import { BASE_DRAFT } from '../draft/testDoc';
 

@@ -1,4 +1,5 @@
-import { type TrashKind } from '@gruenerator/contracts';
+import { docsErrorSchema, type TrashKind } from '@gruenerator/contracts';
+import { LinkedArticleError } from '@gruenerator/shared/media-library';
 import {
   Button,
   CardActionsMenu,
@@ -62,6 +63,7 @@ import { parseDocPreview } from '../../../utils/parseDocPreview';
 import { parseTablePreview } from '../../../utils/parseTablePreview';
 import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
 import { webAppDocsAdapter } from '../../docs/docsAdapter';
+import { LinkedArticleDialog } from '../../docs/LinkedArticleDialog';
 import { useCanvasEditorPrefetch } from '../../image-studio/canvasEditorPrefetch';
 import { Lightbox } from '../../image-studio/components/Lightbox';
 import { profilbildReopenPath } from '../../studio-tools/profilbildHandoff';
@@ -537,6 +539,7 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
   const columns = useGridColumns(grid) || 2;
   const visibleCount = columns * (expanded ? expandedRows(columns) : collapsedRows(columns));
   const [sharing, setSharing] = useState<RecentItem | null>(null);
+  const [refusal, setRefusal] = useState<LinkedArticleError | null>(null);
 
   // Only the delete mutation is used here; the board list is not read, so it must not be fetched.
   const { deleteBoard } = useBoardsTyped({ enabled: false });
@@ -549,10 +552,17 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
       // on stale recent-activity entries). On 401/403/404 we invalidate
       // the list so the ghost entry disappears from the UI.
       const onDeleteError = (err: unknown, endpoint: string) => {
-        const status =
+        const response =
           typeof err === 'object' && err !== null && 'response' in err
-            ? (err as { response?: { status?: number } }).response?.status
+            ? (err as { response?: { status?: number; data?: unknown } }).response
             : undefined;
+        const status = response?.status;
+        // A blog article's document: the one refusal whose sentence the person gets.
+        const refused = docsErrorSchema.safeParse(response?.data);
+        if (status === 409 && endpoint.startsWith('/docs/') && refused.success) {
+          setRefusal(new LinkedArticleError(item.id, refused.data.error));
+          return;
+        }
         console.warn('[RecentlyCreatedSection] delete failed', {
           endpoint,
           status,
@@ -670,6 +680,7 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
         </>
       )}
 
+      {refusal && <LinkedArticleDialog refusal={refusal} onClose={() => setRefusal(null)} />}
       {sharing && (sharing.type === 'doc' || sharing.type === 'board') && (
         <Suspense fallback={null}>
           <LazyShareModal

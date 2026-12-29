@@ -59,9 +59,54 @@ Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. We
 
 Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Website ändert sich erst, wenn du **Veröffentlichen** wählst. Gibt es nichts Neues, steht dort „Veröffentlicht“. Der Pfeil daneben öffnet **Vorschau**, **Website öffnen** und **Teilen & Zugriff**. In der Vorschau wechselst du zwischen deinem **Entwurf** und dem Stand, der gerade **live** ist.
 
+## Blog
+
+Den Blog schaltest du in den Einstellungen unter **Bei Bedarf** ein. **Jeder Artikel ist ein [Dokument](./dokument-bearbeiten.mdx).** Titel und Text schreibst du dort, gemeinsam mit anderen, wenn du möchtest.
+
+- **Neuer Artikel:** In der Blog-Übersicht öffnet **„Neuer Artikel“** ein leeres Dokument mit dem Bereich **„Blog“** daneben.
+- **Vorhandenes Dokument:** Ein eigenes Dokument machst du über [„Als Blogartikel verwenden …“](#aus-einem-dokument-einen-blogartikel-machen) zum Artikel.
+- **Wer mitschreiben kann:** Wer auf der Website schreiben darf, kann das Dokument zum Artikel bearbeiten; wer nur lesen darf, kann es lesen.
+
+Im Bereich **„Blog“** ergänzt du **Titelbild**, **Kurzfassung**, **Kategorien** und **Schlagworte**, unter **Mehr** auch **Adresse**, **Autor\*in** und **Beschreibung für Suchmaschinen**. In Dokumenten mit Artikel bietet die Bildauswahl zusätzlich Fotos von Unsplash an und trägt den Nachweis selbst ein.
+
+### Aus einem Dokument einen Blogartikel machen
+
+Aus einem eigenen Dokument kann ein Artikel im Blog deiner Website werden. Es bleibt dasselbe Dokument, es entsteht keine Kopie.
+
+1. Öffne im Dokument das Menü **„Exportieren“** (Download-Symbol) und wähle **„Als Blogartikel verwenden …“**.
+2. Wähle die Website. Zur Wahl stehen nur Websites, auf denen du schreiben darfst.
+3. Lies den Hinweis und die bisherigen Freigaben und bestätige mit **„Als Blogartikel verwenden“**. Online geht dabei noch nichts.
+
+**Wer auf der Website schreiben darf, kann dieses Dokument dann bearbeiten**, samt Kommentaren, früheren Versionen und dem Chat zum Dokument. Wer auf der Website nur lesen darf, kann es lesen. Bisherige Freigaben bleiben bestehen. Das geht nur mit Dokumenten, die dir gehören. Ein fremdes Dokument duplizierst du vorher.
+
+Neben dem Dokument öffnet sich der Bereich **„Blog“**; über die Schaltfläche **„Blog“** (Globus-Symbol) holst du ihn wieder hervor.
+
+### Artikel veröffentlichen
+
+Was du im Dokument tippst oder im Bereich „Blog“ änderst, geht **nicht von selbst online**. **„Vorschau“** zeigt den Artikel im Design deiner Website. Admins der Website bringen ihn mit **„Veröffentlichen“** online und übernehmen spätere Änderungen mit **„Aktualisieren“**. Dann steht dort „Online · Änderungen noch nicht veröffentlicht“, bis du aktualisierst. **„Offline nehmen“** macht den Artikel wieder zum Entwurf. Öffentlich sichtbar ist er erst, wenn auch die Website veröffentlicht ist.
+
+Nicht veröffentlichen lässt sich ein Artikel unter anderem, wenn
+
+- der Titel fehlt oder länger als 140 Zeichen ist,
+- der Text fehlt oder länger als 40.000 Zeichen ist,
+- im Text noch Änderungsvorschläge offen sind,
+- die Adresse ungültig oder schon vergeben ist.
+
+Manches zeigt die Website anders als das Dokument: Farben und Ausrichtung entfallen, ebenso Videos, Audio, Dateien und Bilder mit fremder Adresse. Checklisten werden normale Listen. Links auf Seiten im Grünerator verlieren ihr Ziel, der Text bleibt. Der Bereich „Blog“ weist dich darauf hin.
+
+### Artikel und Dokument löschen
+
+- **„Artikel löschen“** nimmt den Artikel offline und legt ihn für 30 Tage in den [Papierkorb](../einrichten/inhalte-wiederherstellen.md). **Das Dokument bleibt**, das Team verliert aber den Zugang, den es über die Website hatte. Löschen dürfen Admins der Website und, solange der Artikel ein Entwurf ist, die Person, der das Dokument gehört.
+- **Das Dokument** lässt sich erst löschen, wenn sein Artikel gelöscht ist. Das gilt auch, solange die Website im Papierkorb liegt.
+- **Wiederherstellen:** Der Artikel kommt als Entwurf zurück. Liegt sein Dokument im Papierkorb, stellst du zuerst das Dokument wieder her. Darf die Person, der das Dokument gehört, nicht mehr auf der Website schreiben, geht das erst, wenn sie wieder dabei ist.
+- **Verlässt jemand das Team**, behält die Person ihr Dokument, und der Artikel bleibt auf der Website.
+- **Löscht jemand das eigene Konto**, geht das Dokument zum Artikel an eine andere Person mit Admin-Rechten. Gibt es keine, bleibt es ohne Eigentümer\*in und privat, nur noch über die Website erreichbar, und wird mit dem Artikel endgültig gelöscht.
+
 ## Im Chat
 
 Du kannst deine Websites auch im **Chat** bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ „Schreib den Über-mich-Text meiner Website kürzer“ oder „Leg eine Unterseite ‚Meine Themen‘ an“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. **Veröffentlichen** fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein.
+
+Auch Blogartikel kannst du im Chat entwerfen, ändern, veröffentlichen und löschen; vor Veröffentlichen und Löschen fragt er nach. Stehen im Dokument eines Artikels Dinge, die beim Ändern von hier aus verloren gingen (Videos, Audio, Dateien, Checklisten, Aufklapplisten, farbiger Text, Erwähnungen mit @, verbundene Tabellenzellen), oder sind Kommentare oder Änderungsvorschläge offen, ändert der Chat den Text nicht und nennt dir stattdessen den Link zum Dokument.
 
 Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz.
 

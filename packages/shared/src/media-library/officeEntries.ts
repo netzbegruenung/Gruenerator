@@ -2,6 +2,8 @@ import { type BoardPreview, type MediathekOfficeItem } from '@gruenerator/contra
 
 import { getContractsClient } from '../api/index.js';
 
+import { deleteTextDocument } from './linkedArticle.js';
+
 /**
  * A document, sheet, presentation or board in the Workplace library: the row
  * `GET /api/content/mediathek?office=1` returns. One owner per kind of
@@ -13,13 +15,16 @@ export const isBoardEntry = (entry: OfficeEntry) => entry.document_subtype === '
 /** A canvas deck someone shared: it is a canvas, so it renames and deletes as one. */
 export const isDeckEntry = (entry: OfficeEntry) => entry.document_subtype === 'canvas';
 
-/** Moves a document, deck or board to the Papierkorb; the status the server answered. */
+/**
+ * Moves a document, deck or board to the Papierkorb; the status the server answered. A blog
+ * article's document is refused with `LinkedArticleError`.
+ */
 export async function removeOfficeEntry(entry: OfficeEntry): Promise<number> {
   const client = getContractsClient();
   if (isBoardEntry(entry))
     return (await client.boards.deleteBoard({ params: { id: entry.id }, body: {} })).status;
   if (isDeckEntry(entry)) return (await client.canvas.remove({ params: { id: entry.id } })).status;
-  return (await client.docs.deleteDocument({ params: { id: entry.id } })).status;
+  return deleteTextDocument(entry.id);
 }
 
 /** Renames a document, deck or board; the status the server answered. */

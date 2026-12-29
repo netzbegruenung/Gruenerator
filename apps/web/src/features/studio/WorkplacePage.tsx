@@ -1,6 +1,10 @@
 import { isWorkplaceSectionId, type WorkplaceSectionId } from '@gruenerator/contracts';
 import { DocsProvider } from '@gruenerator/docs';
-import { type MediaItem, useWorkplaceManifest } from '@gruenerator/shared/media-library';
+import {
+  LinkedArticleError,
+  type MediaItem,
+  useWorkplaceManifest,
+} from '@gruenerator/shared/media-library';
 import { Button } from '@gruenerator/ui';
 import {
   Fragment,
@@ -35,6 +39,7 @@ import { useCanSeeSites } from '../../config/sitesGate';
 import { useOptimizedAuth } from '../../hooks/useAuth';
 import { useGridColumns } from '../../hooks/useGridColumns';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
+import { LinkedArticleDialog } from '../docs/LinkedArticleDialog';
 import { SubscribedCollectionSection } from '../marketplace/SubscribedCollectionSection';
 import { LinkedEntryCard } from '../media-library/components/LinkedEntryCard';
 import { MediaCard } from '../media-library/components/MediaCard';
@@ -165,6 +170,7 @@ function Workplace(): JSX.Element {
 
   const [openId, setOpenId] = useState<string | null>(null);
   const [sharing, setSharing] = useState<MediaItem | null>(null);
+  const [refusal, setRefusal] = useState<LinkedArticleError | null>(null);
   const openItem =
     entries.flatMap((entry) =>
       entry.kind === 'media' && entry.id === openId ? [entry.item] : []
@@ -173,7 +179,13 @@ function Workplace(): JSX.Element {
   // DELETE /api/media/:id takes the row id; the trash addresses a share by its token.
   const handleDeleteEntry = useCallback(
     async (entry: EditableEntry) => {
-      if (!(await remove(entry))) return;
+      try {
+        if (!(await remove(entry))) return;
+      } catch (error) {
+        if (!(error instanceof LinkedArticleError)) throw error;
+        setRefusal(error);
+        return;
+      }
       if (entry.kind === 'media') {
         setOpenId((current) => (current === entry.id ? null : current));
         showTrashUndo({ kind: 'shared_media', id: entry.item.shareToken, title: entry.item.title });
@@ -478,6 +490,7 @@ function Workplace(): JSX.Element {
 
       {actions.dialogs}
       {workplace.dialogs}
+      {refusal && <LinkedArticleDialog refusal={refusal} onClose={() => setRefusal(null)} />}
 
       {sharing && (
         <ShareMediaModal

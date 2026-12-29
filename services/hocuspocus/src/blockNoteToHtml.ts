@@ -15,6 +15,80 @@ export function blockNoteToHtml(fragment: Y.XmlFragment): string {
 
 type Node = Y.XmlElement | Y.XmlText;
 
+/** What a document holds that publishing it has to refuse or warn about. */
+export interface DocSignals {
+  openSuggestions: boolean;
+  colors: boolean;
+  lists: boolean;
+  media: boolean;
+  mentions: boolean;
+  /** A rewrite of the text detaches the comment marks of these threads. */
+  openComments: boolean;
+}
+
+const SUGGESTION_NAMES = new Set(['insertion', 'deletion', 'modification']);
+const LIST_SIGNAL_NAMES = new Set(['checklistitem', 'togglelistitem']);
+const MEDIA_NAMES = new Set(['video', 'audio', 'file']);
+/** Colour and alignment, with the values that mean "not set". */
+const STYLE_DEFAULTS = {
+  textColor: 'default',
+  backgroundColor: 'default',
+  textAlignment: 'left',
+} as const;
+
+/**
+ * Read from the fragment, not from the HTML: `blockNoteToHtml` shows suggestions as if they
+ * were accepted and drops colours altogether. Suggestions on whole nodes (block removed from
+ * the side menu, heading level) never reach Yjs — y-prosemirror stores no node marks (#7115).
+ */
+export function docSignals(fragment: Y.XmlFragment): DocSignals {
+  const signals: DocSignals = {
+    openSuggestions: false,
+    colors: false,
+    lists: false,
+    media: false,
+    mentions: false,
+    openComments: false,
+  };
+
+  // BlockNote's `YjsThreadStore`. Its own orphan rule: a mark counts only while its thread
+  // exists and is neither resolved nor deleted. `share.has` keeps reading from creating it.
+  const doc = fragment.doc;
+  const threads = doc?.share.has('threads') ? doc.getMap('threads') : null;
+  const isOpenThread = (threadId: unknown): boolean => {
+    const thread = typeof threadId === 'string' ? threads?.get(threadId) : null;
+    return thread instanceof Y.Map && !thread.get('resolved') && !thread.get('deletedAt');
+  };
+
+  const visit = (node: Node): void => {
+    if (node instanceof Y.XmlText) {
+      for (const { marks } of allRuns(node)) {
+        for (const [mark, value] of Object.entries(marks)) {
+          if (mark === 'comment' && isOpenThread((value as { threadId?: unknown }).threadId)) {
+            signals.openComments = true;
+          }
+          if (SUGGESTION_NAMES.has(mark)) signals.openSuggestions = true;
+          if (mark === 'textColor' || mark === 'backgroundColor') signals.colors = true;
+        }
+      }
+      return;
+    }
+    const name = nameOf(node);
+    if (SUGGESTION_NAMES.has(name)) signals.openSuggestions = true;
+    if (LIST_SIGNAL_NAMES.has(name)) signals.lists = true;
+    if (MEDIA_NAMES.has(name)) signals.media = true;
+    if (name === 'mention') signals.mentions = true;
+    for (const [key, unset] of Object.entries(STYLE_DEFAULTS)) {
+      const value = attribute(node, key);
+      if (value && value !== unset) signals.colors = true;
+    }
+    childNodes(node).forEach(visit);
+  };
+
+  childNodes(fragment).forEach(visit);
+  return signals;
+}
+
 /** Mark → tag, outermost first. Links are written around all of them. */
 const MARK_TAGS = [
   ['bold', 'strong'],
@@ -217,8 +291,8 @@ interface Run {
   marks: Record<string, unknown>;
 }
 
-/** Text runs without what a suggestion deletes; mark names without y-prosemirror's `--hash`. */
-function runsOf(text: Y.XmlText): Run[] {
+/** Every text run; mark names without y-prosemirror's `--hash`. */
+function allRuns(text: Y.XmlText): Run[] {
   return (text.toDelta() as Array<{ insert: unknown; attributes?: Record<string, unknown> }>)
     .filter((op): op is typeof op & { insert: string } => typeof op.insert === 'string')
     .map(({ insert, attributes = {} }) => ({
@@ -226,8 +300,12 @@ function runsOf(text: Y.XmlText): Run[] {
       marks: Object.fromEntries(
         Object.entries(attributes).map(([name, value]) => [name.replace(/--.*$/, ''), value])
       ),
-    }))
-    .filter(({ marks }) => !('deletion' in marks));
+    }));
+}
+
+/** Text runs without what a suggestion deletes. */
+function runsOf(text: Y.XmlText): Run[] {
+  return allRuns(text).filter(({ marks }) => !('deletion' in marks));
 }
 
 function plainText(parent: Y.XmlElement): string {

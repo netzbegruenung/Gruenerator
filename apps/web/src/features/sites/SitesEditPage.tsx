@@ -1,11 +1,6 @@
-import {
-  ChatbotPage,
-  CreateSitePage,
-  EditPage,
-  FormatOverviewPage,
-  SiteMediaPicker,
-} from '@gruenerator/sites';
-import { useMemo, useState } from 'react';
+import { ImagePicker } from '@gruenerator/shared/media-library/ui';
+import { ChatbotPage, CreateSitePage, EditPage, FormatOverviewPage } from '@gruenerator/sites';
+import { useState } from 'react';
 import { Navigate, useLocation, useMatch, useParams } from 'react-router-dom';
 
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
@@ -17,7 +12,7 @@ import { SitesProviderWeb } from './SitesProviderWeb';
 /**
  * `/sites/erstellen` creates a site, `/sites/<handle>` edits one. The overview is the Workplace
  * (`/workplace?typ=site`), where `/sites` redirects.
- * `/sites/<handle>/blog` lists the site's articles, `/sites/<handle>/blog/<postId>` edits one.
+ * `/sites/<handle>/blog` lists the site's articles; an article is edited in its document.
  * `/sites/erstellen/formate` chooses the design of a link page or business card and creates it.
  * `/sites/neu` was the create path until 11/2026 and `/sites/erstellen/vorschau` its phone in
  * app 1.7.6; old links land on the create page.
@@ -36,9 +31,7 @@ export function SitesEditPage() {
   const chatbotSlug = useMatch('/sites/chatbots/:slug')?.params.slug ?? null;
   const handle = creating ? 'erstellen' : (params.handle ?? '');
   // `/sites/:handle/*` is one route, so the editor stays mounted between the site and its blog.
-  const [section, postId] = (params['*'] ?? '').split('/');
-  const onBlog = section === 'blog';
-  const blog = useMemo(() => (onBlog ? { postId: postId || null } : null), [onBlog, postId]);
+  const [section] = (params['*'] ?? '').split('/');
   const state: unknown = useLocation().state;
   useDocumentTitle(handle && handle !== 'erstellen' ? title : null);
   if (handle === 'neu' || (handle === 'erstellen' && section))
@@ -52,9 +45,9 @@ export function SitesEditPage() {
       ) : handle === 'erstellen' ? (
         <CreateSitePage />
       ) : (
-        <EditPage handle={handle} onExit={exit} onTitle={setTitle} blog={blog} />
+        <EditPage handle={handle} onExit={exit} onTitle={setTitle} blog={section === 'blog'} />
       )}
-      <SiteMediaPicker />
+      <ImagePicker />
     </SitesProviderWeb>
   );
 }

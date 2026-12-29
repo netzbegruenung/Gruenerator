@@ -24,10 +24,27 @@ import {
 } from '../docs/CollaborativeDocumentService.js';
 
 // Only the scheduler's SQL constant is used; its module-level pool is never touched.
-// The global instance has no `query`: a purge statement escaping `run` fails here.
+// The global instance has no `query`: a purge statement escaping `run` fails here. Trashing a
+// document opens its own transaction, on the same database.
+const db = vi.hoisted(() => ({ pool: null as import('pg').Pool | null }));
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  getPostgresInstance: () => ({}),
+  getPostgresInstance: () => ({
+    async transaction<T>(work: (client: import('pg').PoolClient) => Promise<T>): Promise<T> {
+      const client = await db.pool!.connect();
+      try {
+        await client.query('BEGIN');
+        const result = await work(client);
+        await client.query('COMMIT');
+        return result;
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      } finally {
+        client.release();
+      }
+    },
+  }),
 }));
 const { DUE_SCHEDULES_SQL } = await import('../boards/boardScheduleService.js');
 // The collab purge imports the thread purge lazily; load it here so the
@@ -51,6 +68,7 @@ describe.skipIf(!url)('Papierkorb schema (zz_20260929_trash_deleted_at.sql)', ()
     const target = new URL(url!);
     target.pathname = `/${dbName}`;
     pool = new pg.Pool({ connectionString: target.toString() });
+    db.pool = pool;
     expect(await runMigrations(pool)).toBe(true);
   }, 180_000);
 
@@ -125,7 +143,7 @@ describe.skipIf(!url)('Papierkorb schema (zz_20260929_trash_deleted_at.sql)', ()
         )
       ).rows[0];
 
-    expect(await trashCollaborativeDocument(run, doc.id, owner, null)).toEqual({ status: 'ok' });
+    expect(await trashCollaborativeDocument(doc.id, owner, null)).toEqual({ status: 'ok' });
     expect(await state()).toMatchObject({ is_deleted: true, deleted_at: expect.any(Date) });
     // A trashed board stops firing its schedules.
     expect(await dueForDoc()).toBe(0);
@@ -139,7 +157,7 @@ describe.skipIf(!url)('Papierkorb schema (zz_20260929_trash_deleted_at.sql)', ()
     expect(await purgeCollaborativeDocument(run, doc.id, null)).toBe(false);
     expect(await state()).toBeDefined();
 
-    await trashCollaborativeDocument(run, doc.id, owner, null);
+    await trashCollaborativeDocument(doc.id, owner, null);
     // Not yet expired for a cutoff in the past.
     expect(await purgeCollaborativeDocument(run, doc.id, new Date(Date.now() - 86_400_000))).toBe(
       false
@@ -176,7 +194,7 @@ describe.skipIf(!url)('Papierkorb schema (zz_20260929_trash_deleted_at.sql)', ()
     const editedOnly = await insertDoc(JSON.stringify({ [heir]: { level: 'editor' } }));
     const jsonNull = await insertDoc('null');
     const alreadyTrashed = await insertDoc('{}');
-    await trashCollaborativeDocument(run, alreadyTrashed, gone, null);
+    await trashCollaborativeDocument(alreadyTrashed, gone, null);
 
     expect(await purgeSoleOwnedCollaborativeDocuments(run, gone)).toBe(5);
 
@@ -243,7 +261,7 @@ describe.skipIf(!url)('Papierkorb schema (zz_20260929_trash_deleted_at.sql)', ()
        WHERE id = $1`,
       [legacy]
     );
-    await trashCollaborativeDocument(run, fresh, owner, null);
+    await trashCollaborativeDocument(fresh, owner, null);
 
     const listed = await listTrashedCollaborativeDocuments(run, owner, { limit: 10, before: null });
     const byId = Object.fromEntries(listed.map((r) => [r.id, r.deleted_before_trash]));

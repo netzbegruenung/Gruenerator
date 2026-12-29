@@ -1,7 +1,9 @@
 import { fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../components/media/unsplashCredits', () => ({ useUnsplashCredits: () => new Map() }));
+vi.mock('@gruenerator/shared/media-library/ui/unsplashCredits', () => ({
+  useUnsplashCredits: () => new Map(),
+}));
 
 const latestPosts = vi.hoisted(() => vi.fn());
 vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: latestPosts }));

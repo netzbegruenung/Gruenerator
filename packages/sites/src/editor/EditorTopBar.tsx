@@ -1,11 +1,11 @@
 /**
- * The top bar of the Sites editors (Website and blog article): one quiet bar in three zones —
+ * The top bar of the Sites editor: one quiet bar in three zones —
  * where am I (start), how do I see it (centre, the device size), what happens to it (end). Colour
  * belongs to the publish button only.
  *
  * Built by composition: `EditorTopBar` is only the frame, the parts below take their data as
- * props. Each editor puts its own bar together (`EditorHeader`, the article editor) and binds the
- * parts to its own state; no part reads a store.
+ * props. `EditorHeader` puts the bar together and binds the parts to its state; no part reads a
+ * store.
  */
 import { cn } from '@gruenerator/shared/utils';
 import { Button } from '@gruenerator/ui';

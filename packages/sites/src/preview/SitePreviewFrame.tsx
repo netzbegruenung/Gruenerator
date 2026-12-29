@@ -7,14 +7,17 @@ import {
   type PublishedSiteSnapshot,
   type SiteFormat,
 } from '@gruenerator/contracts';
+import { useUnsplashCredits } from '@gruenerator/shared/media-library/ui/unsplashCredits';
 import {
   formatUsesRaleway,
   ImageCreditsProvider,
+  SiteArticleBody,
   SiteBlockPreview,
   SiteBody,
   siteFontFaceCss,
   siteRootAttributes,
   sitePaths,
+  type SiteArticle,
   type SiteEditSlots,
   type SiteFontFile,
   type SiteFormatArticles,
@@ -25,7 +28,6 @@ import siteCss from '@gruenerator/sites-design/site.css?inline';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
-import { useUnsplashCredits } from '../components/media/unsplashCredits';
 import { formatAddress } from '../utils/siteAddress';
 
 import { EditorInstagram } from './EditorInstagram';
@@ -168,6 +170,8 @@ interface SitePreviewFrameProps {
   mode?: SiteRenderMode;
   /** The blog's published articles: the block „Neueste Artikel“ shows them, the menu links „Blog“. */
   latestPosts?: readonly PublicSitePost[];
+  /** Draws this blog article as its public page does, instead of a page of the site. */
+  article?: SiteArticle;
 }
 
 export function SitePreviewFrame({
@@ -183,6 +187,7 @@ export function SitePreviewFrame({
   pageId = null,
   onPageLink,
   latestPosts = NO_POSTS,
+  article,
 }: SitePreviewFrameProps) {
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
@@ -226,7 +231,7 @@ export function SitePreviewFrame({
     () => siteFontFaceCss(snapshot.locale, previewFontUrl, null, raleway),
     [snapshot.locale, raleway]
   );
-  const hasBlog = latestPosts.length > 0;
+  const hasBlog = latestPosts.length > 0 || !!article;
   const links = useMemo(() => {
     const { blogPaths, ...paths } = sitePaths(handle || 'vorschau');
     return { ...paths, blog: hasBlog ? blogPaths : null, report: null };
@@ -242,8 +247,8 @@ export function SitePreviewFrame({
   );
   const blog = useMemo(() => ({ latest: latestPosts }), [latestPosts]);
   const unsplashUrls = useMemo(
-    () => collectUnsplashUrls([snapshot, latestPosts]),
-    [snapshot, latestPosts]
+    () => collectUnsplashUrls([snapshot, latestPosts, article]),
+    [snapshot, latestPosts, article]
   );
   const credits = useUnsplashCredits(unsplashUrls);
 
@@ -262,7 +267,9 @@ export function SitePreviewFrame({
       {frameDoc &&
         createPortal(
           <ImageCreditsProvider credits={credits}>
-            {blockOnly ? (
+            {article ? (
+              <SiteArticleBody snapshot={snapshot} links={links} article={article} />
+            ) : blockOnly ? (
               <SiteBlockPreview snapshot={snapshot} />
             ) : (
               <SiteBody

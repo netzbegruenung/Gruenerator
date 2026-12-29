@@ -7,10 +7,12 @@ import { siteBlogContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { type BlogFailure } from '../../services/sites/blog/blogResult.js';
+import { ownedArticleOfDocument, postOfDocument } from '../../services/sites/blog/postDocument.js';
 import {
   createSitePost,
   getSitePost,
   listSitePosts,
+  previewSitePost,
   publishSitePost,
   trashSitePost,
   updateSitePost,
@@ -41,6 +43,8 @@ function failure(result: BlogFailure) {
       return { status: 404 as const, body: { error: result.message } };
     case 'forbidden':
       return { status: 403 as const, body: { error: result.message } };
+    case 'unavailable':
+      return { status: 503 as const, body: { error: result.message } };
     case 'conflict':
       return {
         status: 409 as const,
@@ -52,6 +56,15 @@ function failure(result: BlogFailure) {
         body: { error: result.message, ...(result.issues ? { issues: result.issues } : {}) },
       };
   }
+}
+
+/** A refused publish is about the article's content, not the request. */
+function contentFailure(result: BlogFailure) {
+  if (result.reason !== 'invalid') return failure(result);
+  return {
+    status: 422 as const,
+    body: { error: result.message, ...(result.issues ? { issues: result.issues } : {}) },
+  };
 }
 
 /** Runs a handler with the caller's id; an unexpected error is logged and answers 500. */
@@ -76,9 +89,20 @@ const router = s.router(siteBlogContract, {
     const result = await listSitePosts(userId, params.id, query);
     return result.ok ? { status: 200 as const, body: result.value } : failure(result);
   }),
+  getPostOfDocument: withUser('getPostOfDocument', async ({ params }, userId) => {
+    const post = await postOfDocument(userId, params.documentId);
+    const ownedArticle = post ? null : await ownedArticleOfDocument(userId, params.documentId);
+    return { status: 200 as const, body: { post, ownedArticle } };
+  }),
   getSitePost: withUser('getSitePost', async ({ params }, userId) => {
     const result = await getSitePost(userId, params.id, params.postId);
     return result.ok ? { status: 200 as const, body: { post: result.value } } : failure(result);
+  }),
+  previewSitePost: withUser('previewSitePost', async ({ params, res }, userId) => {
+    // Shows the unpublished text.
+    res.setHeader('Cache-Control', 'private, no-store');
+    const result = await previewSitePost(userId, params.id, params.postId);
+    return result.ok ? { status: 200 as const, body: result.value } : failure(result);
   }),
   createSitePost: withUser('createSitePost', async ({ params, body }, userId) => {
     const result = await createSitePost(userId, params.id, body);
@@ -90,15 +114,9 @@ const router = s.router(siteBlogContract, {
   }),
   publishSitePost: withUser('publishSitePost', async ({ params, body }, userId) => {
     const result = await publishSitePost(userId, params.id, params.postId, body);
-    if (result.ok) return { status: 200 as const, body: { post: result.value } };
-    // A refused publish is about the article's content, not the request.
-    if (result.reason === 'invalid') {
-      return {
-        status: 422 as const,
-        body: { error: result.message, ...(result.issues ? { issues: result.issues } : {}) },
-      };
-    }
-    return failure(result);
+    return result.ok
+      ? { status: 200 as const, body: { post: result.value } }
+      : contentFailure(result);
   }),
   deleteSitePost: withUser('deleteSitePost', async ({ params }, userId) => {
     const result = await trashSitePost(userId, params.id, params.postId);

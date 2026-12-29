@@ -147,11 +147,12 @@ export async function isThreadTemporary(threadId: string): Promise<boolean> {
  * one thread per doc, shared across all collaborators (real-time sharing rides
  * the existing thread permissions/collab layer). The first user to open the doc
  * becomes user_id; downstream access checks should consult both user_id and
- * the doc's permissions.
+ * the doc's permissions. `userId` is null for a document whose owner's account is gone: nobody
+ * owns that thread, access comes from the document alone.
  */
 export async function ensureDocChatThread(
   docId: string,
-  userId: string,
+  userId: string | null,
   agentId: string = 'gruenerator-universal'
 ): Promise<{ id: string }> {
   const postgres = getPostgresInstance();

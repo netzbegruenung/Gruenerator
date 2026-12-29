@@ -208,6 +208,18 @@
       "import": "./dist/media-library/ui/index.js",
       "default": "./dist/media-library/ui/index.js"
     },
+    "./media-library/ui/imagePickerStore": {
+      "development": "./src/media-library/ui/imagePickerStore.ts",
+      "types": "./src/media-library/ui/imagePickerStore.ts",
+      "import": "./dist/media-library/ui/imagePickerStore.js",
+      "default": "./dist/media-library/ui/imagePickerStore.js"
+    },
+    "./media-library/ui/unsplashCredits": {
+      "development": "./src/media-library/ui/unsplashCredits.ts",
+      "types": "./src/media-library/ui/unsplashCredits.ts",
+      "import": "./dist/media-library/ui/unsplashCredits.js",
+      "default": "./dist/media-library/ui/unsplashCredits.js"
+    },
     "./media-library/constants": {
       "development": "./src/media-library/constants.ts",
       "types": "./src/media-library/constants.ts",

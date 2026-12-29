@@ -57,8 +57,9 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
     const made = await createSiteFor(person, { subdomain: handle(), site_title: 'Blog' });
     if (!made.ok) throw new Error(made.message);
     await pool.query(
-      `INSERT INTO site_posts (site_id, slug, status, published_at)
-       VALUES ($1, 'a', 'published', now())`,
+      `WITH d AS (INSERT INTO collaborative_documents (title) VALUES ('A') RETURNING id)
+       INSERT INTO site_posts (site_id, slug, status, published_at, document_id)
+       SELECT $1, 'a', 'published', now(), d.id FROM d`,
       [made.site.id]
     );
     await pool.query('UPDATE user_sites SET is_published = true WHERE id = $1', [made.site.id]);

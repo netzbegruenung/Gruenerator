@@ -65,7 +65,11 @@ export function useSitePosts(siteId: string, filter: SitePostFilter = {}) {
   });
 }
 
-export function useSitePost(siteId: string, postId: string) {
+export function useSitePost(
+  siteId: string,
+  postId: string,
+  { refetchOnFocus = false }: { refetchOnFocus?: boolean } = {}
+) {
   return useQuery({
     queryKey: postKey(siteId, postId),
     queryFn: async () => {
@@ -76,8 +80,26 @@ export function useSitePost(siteId: string, postId: string) {
       if (res.status !== 200) throw new BlogApiError(res);
       return res.body.post;
     },
-    // The editor holds its own copy while typing; a refetch would reset the fields under it.
-    refetchOnWindowFocus: false,
+    // Only where asked: somebody else may have published meanwhile.
+    refetchOnWindowFocus: refetchOnFocus ? 'always' : false,
+  });
+}
+
+/**
+ * The article as publishing would freeze it now, read from the live document: what the preview
+ * draws, what blocks publishing and what the Website will not show as written.
+ */
+export function useSitePostPreview(siteId: string, postId: string) {
+  return useQuery({
+    queryKey: [...blogKey(siteId), 'preview', postId],
+    retry: false,
+    queryFn: async () => {
+      const res = await getContractsClient().siteBlog.previewSitePost({
+        params: { id: siteId, postId },
+      });
+      if (res.status !== 200) throw new BlogApiError(res);
+      return res.body;
+    },
   });
 }
 
@@ -93,7 +115,7 @@ export function useSiteTerms(siteId: string) {
 }
 
 /** Writes on one article; each answers the saved article and refreshes the rest of the blog. */
-export function useSitePostActions(siteId: string) {
+export function useSitePostActions(siteId: string, { onTrashed }: { onTrashed?: () => void } = {}) {
   const queryClient = useQueryClient();
   const client = getContractsClient().siteBlog;
   const saved = (post: SitePost) => {
@@ -109,11 +131,15 @@ export function useSitePostActions(siteId: string) {
     mutationFn: async (body: CreateSitePostBody) => {
       const res = await client.createSitePost({ params: { id: siteId }, body });
       if (res.status !== 201) throw new BlogApiError(res);
+      // The new article is a new document.
+      for (const queryKey of [['documents', 'list'], ['content'], ['recent-activity']]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       return saved(res.body.post);
     },
   });
   const update = useMutation({
-    // The editor shows its own outcome (save state, conflict banner, toast).
+    // The panel shows its own outcome.
     meta: { silent: true },
     mutationFn: async ({ postId, body }: { postId: string; body: UpdateSitePostBody }) => {
       const res = await client.updateSitePost({ params: { id: siteId, postId }, body });
@@ -122,7 +148,7 @@ export function useSitePostActions(siteId: string) {
     },
   });
   const publish = useMutation({
-    // The editor shows its own outcome (save state, conflict banner, toast).
+    // The panel shows its own outcome.
     meta: { silent: true },
     mutationFn: async ({ postId, body }: { postId: string; body: PublishSitePostBody }) => {
       const res = await client.publishSitePost({ params: { id: siteId, postId }, body });
@@ -135,8 +161,14 @@ export function useSitePostActions(siteId: string) {
       const res = await client.deleteSitePost({ params: { id: siteId, postId }, body: {} });
       if (res.status !== 204) throw new BlogApiError(res);
       queryClient.removeQueries({ queryKey: postKey(siteId, postId) });
-      await queryClient.invalidateQueries({ queryKey: blogKey(siteId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: blogKey(siteId) }),
+        // The document is no article any more; whoever asked about it may be gone by now.
+        queryClient.invalidateQueries({ queryKey: ['sites', 'post-of-document'] }),
+      ]);
     },
+    // Here, not on `mutate`: the server closes the room, and the panel unmounts with it.
+    onSuccess: onTrashed,
   });
   return { create, update, publish, trash };
 }

@@ -247,7 +247,9 @@ describe.skipIf(!url)('Sites routes by role (DB)', () => {
     const user = projMember;
     const post = (site: string, status: string, deleted: boolean) =>
       pool.query(
-        'INSERT INTO site_posts (site_id, slug, status, deleted_at) VALUES ($1, $2, $3, $4)',
+        `WITH d AS (INSERT INTO collaborative_documents (title) VALUES ('A') RETURNING id)
+         INSERT INTO site_posts (site_id, slug, status, deleted_at, document_id)
+         SELECT $1, $2, $3, $4, d.id FROM d`,
         [site, randomUUID(), status, deleted ? new Date() : null]
       );
     const sites: string[] = [];

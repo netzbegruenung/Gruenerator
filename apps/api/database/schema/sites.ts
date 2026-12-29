@@ -1,5 +1,4 @@
 import {
-  type ArticleDoc,
   type ModerationState,
   type SiteImageFocus,
   type SitePostStatus,
@@ -152,9 +151,7 @@ export const sitePosts = pgTable(
     slug: text('slug').notNull(),
     rev: integer('rev').notNull().default(1),
     status: text('status').$type<SitePostStatus>().notNull().default('draft'),
-    title: text('title').notNull().default(''),
     excerpt: text('excerpt').notNull().default(''),
-    body: jsonb('body').$type<ArticleDoc>().notNull(),
     cover_image: text('cover_image').notNull().default(''),
     cover_image_focus: jsonb('cover_image_focus').$type<SiteImageFocus>(),
     author_name: text('author_name').notNull().default(''),
@@ -165,11 +162,17 @@ export const sitePosts = pgTable(
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deleted_at: timestamp('deleted_at', { withTimezone: true }),
+    document_id: uuid('document_id').notNull(),
+    text_hash: text('text_hash'),
+    published_text_hash: text('published_text_hash'),
   },
   (t) => [
+    uniqueIndex('site_posts_document_unique')
+      .on(t.document_id)
+      .where(sql`deleted_at IS NULL`),
     uniqueIndex('site_posts_slug_unique')
       .on(t.site_id, t.slug)
-      .where(sql`deleted_at IS NULL`),
+      .where(sql`deleted_at IS NULL AND slug <> ''`),
   ]
 );
 

@@ -32,7 +32,6 @@ import {
   hasPendingSuggestions,
   useVersionHistoryShortcut,
   useUpdateDocument,
-  useDuplicateDocument,
   lazyWithRetry,
   highlightPassages,
   ErrorBoundary,
@@ -47,8 +46,15 @@ import {
   PillTitle,
 } from '@gruenerator/shared/components/EditorChrome';
 import { useIsTouchDevice, useMediaQuery } from '@gruenerator/shared/hooks';
+import { uploadMedia } from '@gruenerator/shared/media-library';
+import { ImagePicker, type ImageSource } from '@gruenerator/shared/media-library/ui';
 import { hasNativeHost } from '@gruenerator/shared/platform';
 import { markdownToPlainText } from '@gruenerator/shared/utils';
+import {
+  blogPanelRef,
+  useArticleTextRefresh,
+  usePostOfDocument,
+} from '@gruenerator/sites/blog/usePostOfDocument';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -72,8 +78,10 @@ import {
 import {
   FiArrowLeft,
   FiCheckSquare,
+  FiChevronLeft,
   FiClock,
   FiDownload,
+  FiGlobe,
   FiEdit3,
   FiMic,
   FiSquare,
@@ -102,6 +110,7 @@ import { useArtifactPanelExportCommand } from '../chat/useArtifactPanelExportCom
 import { letterheadApi, LETTERHEADS_QUERY_KEY } from '../settings/letterheadApi';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
+import { isDocumentOwner, useArticleFlush, useOpenBlogPanel } from './blogArticle';
 import { DocAiReviewBar } from './DocAiReviewBar';
 import { documentQueryOptions } from './docQuery';
 import { webAppDocsAdapter } from './docsAdapter';
@@ -110,7 +119,7 @@ import { GuestBadge, GUEST_ANIMALS } from './GuestBadge';
 import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
-import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
+import { useBlogConnect } from './useBlogConnect';
 import { useDocSession } from './useDocSession';
 
 import type { LetterheadChoice } from './LetterheadChooser';
@@ -118,8 +127,23 @@ import type { Block, BlockNoteEditor } from '@blocknote/core';
 
 const MemoizedBlockNoteEditor = memo(BlockNoteEditorComponent);
 
+const DOC_IMAGE_SOURCES: ImageSource[] = ['mediathek'];
+/** A blog article is public anyway, so it may also take stock photos. */
+const ARTICLE_IMAGE_SOURCES: ImageSource[] = ['mediathek', 'unsplash'];
+
+async function uploadDocImage(file: File): Promise<{ url: string }> {
+  const res = await uploadMedia(file, { title: file.name, uploadSource: 'upload' });
+  if (!res.success || !res.data) throw new Error(res.error ?? 'Upload failed');
+  // The preview address is readable without a session, as readers of a shared doc need.
+  return { url: `/api/share/${res.data.shareToken}/preview` };
+}
+
 const ShareModal = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
+);
+// Its own entry point, so a document without an article loads nothing of Websites.
+const BlogPanel = lazyWithRetry(() =>
+  import('@gruenerator/sites/blog/BlogPanel').then((m) => ({ default: m.BlogPanel }))
 );
 const ChatSidebar = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ChatSidebar }))
@@ -128,7 +152,7 @@ const DocsChatPanel = lazyWithRetry(() =>
   import('./DocsChatPanel').then((m) => ({ default: m.DocsChatPanel }))
 );
 
-type SidebarPanel = 'chat' | 'legacy-chat' | 'comments' | 'versions' | 'suggestions';
+type SidebarPanel = 'chat' | 'legacy-chat' | 'comments' | 'versions' | 'suggestions' | 'blog';
 
 const SIDEBAR_TITLES: Record<SidebarPanel, string> = {
   chat: 'Chat',
@@ -136,6 +160,7 @@ const SIDEBAR_TITLES: Record<SidebarPanel, string> = {
   comments: 'Kommentare',
   versions: 'Versionen',
   suggestions: 'Änderungen',
+  blog: 'Blog',
 };
 
 // Die Seitenleiste (Chat/Kommentare/Versionen/Änderungen) ist `w-80` und reicht
@@ -280,9 +305,11 @@ function EditorContent() {
   const queryClient = useQueryClient();
   const { mutateAsync: updateDocument } = useUpdateDocument();
 
-  const handleTitleChange = useCallback(
+  const { trackRename, flush } = useArticleFlush();
+
+  const rename = useCallback(
     async (newTitle: string) => {
-      if (!id) return;
+      if (!id) return true;
       const activeKey = ['document', id];
       queryClient.setQueryData(activeKey, (old: Document | undefined) =>
         old ? { ...old, title: newTitle } : old
@@ -291,29 +318,27 @@ function EditorContent() {
         // useUpdateDocument also syncs the documents-list cache on success,
         // so the rename shows up on the list page immediately.
         await updateDocument({ id, updates: { title: newTitle } });
+        // The title of a blog article is the document's.
+        void queryClient.invalidateQueries({ queryKey: ['sites', 'blog'] });
+        return true;
       } catch {
         // Refetch the canonical state instead of writing back the closure's
         // possibly outdated docData snapshot.
         await queryClient.invalidateQueries({ queryKey: activeKey });
+        return false;
       }
     },
     [id, queryClient, updateDocument]
   );
 
-  const navigate = useNavigate();
-  const { mutateAsync: duplicateDocument } = useDuplicateDocument();
-  const handleDuplicate = useCallback(async () => {
-    if (!id) return;
-    const { toast } = await import('sonner');
-    try {
-      const copy = await duplicateDocument(id);
-      toast.success('Kopie angelegt');
-      void navigate(`/office/${copy.id}`);
-    } catch {
-      toast.error('Duplizieren fehlgeschlagen');
-    }
-  }, [id, duplicateDocument, navigate]);
+  const handleTitleChange = useCallback(
+    (newTitle: string) => {
+      trackRename(rename(newTitle));
+    },
+    [rename, trackRename]
+  );
 
+  const navigate = useNavigate();
   const [showShareModal, setShowShareModal] = useState(false);
   // Also gates the connected-providers query: only fetched once export opens.
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -321,7 +346,6 @@ function EditorContent() {
   // so a second click has to be blocked rather than queueing another render.
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [showPdfDialog, setShowPdfDialog] = useState(false);
-  const [blogDraft, setBlogDraft] = useState<BlogArticleDraft | null>(null);
   const canSeeSites = useCanSeeSites();
   const [activeSidebar, setActiveSidebar] = useState<SidebarPanel | null>(null);
   // Sticky: once the chat panel is opened, DocsChatPanel stays mounted to
@@ -335,6 +359,7 @@ function EditorContent() {
     if (activeSidebar === 'chat' && !hasOpenedChat) setHasOpenedChat(true);
   }, [activeSidebar, hasOpenedChat]);
   const [editor, setEditor] = useState<BlockNoteEditor | null>(null);
+  const blogToggleRef = useRef<HTMLButtonElement>(null);
 
   const chatToggleRef = useRef<HTMLButtonElement>(null);
   const commentsPortalRef = useRef<HTMLDivElement>(null);
@@ -357,6 +382,27 @@ function EditorContent() {
   });
   const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
+
+  // Whether this document is a blog article on a Website; then it gets the „Blog“ panel.
+  const { data: articleOfDocument } = usePostOfDocument(user && id ? id : null);
+  const ownsDocument = isDocumentOwner(docData, user ? String(user.id) : null);
+  const blogRef = blogPanelRef(articleOfDocument, { canSeeSites, ownsDocument });
+  const canConnectBlog = canSeeSites && !isGuest && !blogRef;
+  // The way back to the Website, for who has a role there.
+  const blogSite = blogRef && 'role' in blogRef && !blogRef.deleteOnly ? blogRef.subdomain : null;
+  useArticleTextRefresh(provider, id ?? null);
+  const flushDocument = useCallback(
+    () => flush(provider, isConnected),
+    [flush, provider, isConnected]
+  );
+  const openBlogPanel = useCallback(() => setActiveSidebar('blog'), []);
+  const { openConnect, connectDialog, duplicate } = useBlogConnect({
+    documentId: id ?? null,
+    ownsDocument,
+    userId: user ? String(user.id) : null,
+    onConnected: openBlogPanel,
+  });
+
   // Gate the editor mount until the initial Yjs sync completes (or times out).
   // Binding the y-prosemirror view to a not-yet-synced doc crashes with
   // "nodeSize undefined" when the first server state restructures the doc.
@@ -388,6 +434,7 @@ function EditorContent() {
   );
   // Tailwind max-md boundary — below it the sidebar is a full-screen overlay.
   const isMobile = useMediaQuery('(max-width: 767px)');
+  useOpenBlogPanel(id, searchParams.get('bereich'), !!blogRef, openBlogPanel, isMobile);
   // On a phone the floating pills cover a good part of the text: out of the way while reading.
   const { hidden: chromeHidden, onScroll: onSurfaceScroll } = useHideOnScroll(
     isMobile && activeSidebar === null
@@ -563,23 +610,6 @@ function EditorContent() {
     },
     [docData, editor, exportBlockedBySuggestions]
   );
-
-  /** The live editor's Markdown as a blog article draft; the dialog picks the Website. */
-  const handleExportToBlog = useCallback(async () => {
-    if (!docData || !editor) return;
-    if (exportBlockedBySuggestions()) return;
-    const [{ docMarkdownToArticle }, { isArticleDocEmpty }] = await Promise.all([
-      import('@gruenerator/contracts/site-markdown'),
-      import('@gruenerator/contracts'),
-    ]);
-    const title = docData.title?.trim() || 'Ohne Titel';
-    const article = docMarkdownToArticle(editor.blocksToMarkdownLossy(editor.document), title);
-    if (isArticleDocEmpty(article.body)) {
-      void import('sonner').then(({ toast }) => toast.error('Das Dokument ist leer.'));
-      return;
-    }
-    setBlogDraft({ title, ...article });
-  }, [docData, editor, exportBlockedBySuggestions]);
 
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // docx/pdf are built from the live editor, not by the server. runPdfExport
@@ -791,8 +821,10 @@ function EditorContent() {
     onInsertText: editor ? (text) => editor.insertInlineContent(text) : undefined,
     // The chat has its own floating pill, in the app too.
     actions: [
-      ...(!isGuest
-        ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void handleDuplicate() }]
+      ...(!isGuest ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void duplicate() }] : []),
+      ...(blogRef ? [{ id: 'blog', label: 'Blog', run: () => togglePanel('blog') }] : []),
+      ...(canConnectBlog
+        ? [{ id: 'blog-connect', label: 'Als Blogartikel verwenden …', run: openConnect }]
         : []),
       ...(!isGuest && commentCount > 0
         ? [{ id: 'comments', label: 'Kommentare', run: () => togglePanel('comments') }]
@@ -837,6 +869,16 @@ function EditorContent() {
       },
     ],
   });
+
+  /** „Zum Feld“ for what stands in the document itself. */
+  const jumpFromBlogPanel = (target: 'title' | 'body') => {
+    // On a phone the panel covers the document.
+    if (isMobile) setActiveSidebar(null);
+    requestAnimationFrame(() => {
+      if (target === 'body') editor?.focus();
+      else document.querySelector<HTMLElement>('button.ec-title--menu')?.focus();
+    });
+  };
 
   const closeVersions = useCallback(() => setActiveSidebar(null), []);
 
@@ -909,7 +951,8 @@ function EditorContent() {
   const effectivePanel: SidebarPanel | null =
     activeSidebar === 'legacy-chat' && !hasLegacyMessages
       ? 'chat'
-      : activeSidebar === 'comments' && commentCount === 0
+      : (activeSidebar === 'comments' && commentCount === 0) ||
+          (activeSidebar === 'blog' && !blogRef)
         ? null
         : activeSidebar;
 
@@ -968,6 +1011,16 @@ function EditorContent() {
       {HAS_VOICE && isEditable && editor && !nativeDictation && !hasNativeHost() && (
         <BrowserDictationPill editor={editor} />
       )}
+      {blogRef && (
+        <PillButton
+          ref={blogToggleRef}
+          aria-label="Blog"
+          aria-expanded={effectivePanel === 'blog'}
+          onClick={() => togglePanel('blog')}
+        >
+          <FiGlobe />
+        </PillButton>
+      )}
       {!isGuest && canEdit && (
         <PillButton
           aria-label="Änderungen nachverfolgen (Experimentell)"
@@ -1009,13 +1062,11 @@ function EditorContent() {
             Als Markdown (.md)
           </PillMenuItem>
           <PillMenuItem onSelect={() => void handleExportText('txt')}>Als Text (.txt)</PillMenuItem>
-          {((canSeeSites && !isGuest) || cloudTargets.length > 0 || sendTargets.length > 0) && (
+          {(canConnectBlog || cloudTargets.length > 0 || sendTargets.length > 0) && (
             <PillMenuSeparator />
           )}
-          {canSeeSites && !isGuest && (
-            <PillMenuItem onSelect={() => void handleExportToBlog()}>
-              Als Blogbeitrag auf Website …
-            </PillMenuItem>
+          {canConnectBlog && (
+            <PillMenuItem onSelect={openConnect}>Als Blogartikel verwenden …</PillMenuItem>
           )}
           {cloudTargets.map((provider) => (
             <PillMenuItem key={provider} onSelect={() => void handleExportToCloud(provider)}>
@@ -1070,11 +1121,21 @@ function EditorContent() {
                         <FiArrowLeft />
                       </PillButton>
                     )}
+                    {blogSite && (
+                      <PillButton
+                        variant="label"
+                        aria-label="Zurück zum Blog"
+                        onClick={() => void navigate(`/sites/${blogSite}/blog`)}
+                      >
+                        <FiChevronLeft aria-hidden="true" />
+                        Blog
+                      </PillButton>
+                    )}
                     <PillTitle
                       title={docData.title}
                       editable={isEditable}
                       onTitleChange={handleTitleChange}
-                      {...(!isGuest ? { onDuplicate: () => void handleDuplicate() } : {})}
+                      {...(!isGuest ? { onDuplicate: () => void duplicate() } : {})}
                     />
                   </FloatingPill>
                   {connectionStatus && (
@@ -1145,6 +1206,12 @@ function EditorContent() {
                 localUser={suggestionAuthor}
                 // Dictation sits in the header pill, next to export.
                 showDictationButton={false}
+                {...(isGuest
+                  ? {}
+                  : {
+                      uploadImage: uploadDocImage,
+                      imageSources: blogRef ? ARTICLE_IMAGE_SOURCES : DOC_IMAGE_SOURCES,
+                    })}
               />
             ) : syncGate === 'unavailable' ? (
               <CollabUnavailable provider={provider} />
@@ -1233,7 +1300,10 @@ function EditorContent() {
                   </button>
                 )}
                 <button
-                  onClick={() => setActiveSidebar(null)}
+                  onClick={() => {
+                    setActiveSidebar(null);
+                    if (effectivePanel === 'blog') blogToggleRef.current?.focus();
+                  }}
                   className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg text-grey-500 hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-700"
                   aria-label="Seitenleiste schließen"
                 >
@@ -1263,6 +1333,21 @@ function EditorContent() {
               </div>
             )}
 
+            {effectivePanel === 'blog' && blogRef && id && (
+              <div className="flex-1 overflow-y-auto">
+                <Suspense fallback={<p className="m-0 p-md text-sm">Lädt …</p>}>
+                  <BlogPanel
+                    key={id}
+                    postRef={blogRef}
+                    ownsDocument={ownsDocument}
+                    flushDocument={flushDocument}
+                    onJump={jumpFromBlogPanel}
+                    canJumpToTitle={!nativeBar}
+                  />
+                </Suspense>
+              </div>
+            )}
+
             {effectivePanel === 'comments' && (
               <div className="flex-1 overflow-y-auto">
                 <div className="p-2" ref={commentsPortalRef} />
@@ -1280,6 +1365,7 @@ function EditorContent() {
         )}
       </div>
 
+      {!isGuest && <ImagePicker />}
       {showShareModal && !isGuest && (
         <Suspense fallback={null}>
           <ShareModal
@@ -1302,7 +1388,7 @@ function EditorContent() {
         />
       )}
 
-      {blogDraft && <PublishToBlogDialog draft={blogDraft} onClose={() => setBlogDraft(null)} />}
+      {connectDialog}
     </div>
   );
 }

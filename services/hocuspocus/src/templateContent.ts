@@ -1,4 +1,9 @@
 import { NEUTRAL_TEMPLATES } from '@gruenerator/shared/neutral-templates';
+import { DOCUMENT_FRAGMENT_NAME } from '@gruenerator/shared/yjs';
+
+import { countCanvasPages } from './canvasPageCount.js';
+
+import type * as Y from 'yjs';
 
 /**
  * Simplified template HTML for server-side Yjs injection.
@@ -119,3 +124,11 @@ export const TEMPLATE_CONTENT: Record<string, string> =
         ])
       )
     : PARTY_TEMPLATE_CONTENT;
+
+/**
+ * Does opening this doc put its template (or stored content) into it? BlockNote keeps at least
+ * one block, so an empty fragment was never initialized; a canvas never has one.
+ */
+export function needsTemplate(doc: Y.Doc): boolean {
+  return doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME).length === 0 && countCanvasPages(doc) === null;
+}

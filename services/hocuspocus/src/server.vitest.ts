@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
 
+import { ARTICLE_TEXT_STORED } from '@gruenerator/contracts/collab-events';
 import { createHocuspocusServer } from './server.js';
 import { SITE_NOT_SEEDED, applySiteSeed } from './siteRooms.js';
 
@@ -205,5 +206,34 @@ describe('onAuthenticate: the refusal carries its code (#6434)', () => {
     await expect(server.hocuspocus.hooks('onAuthenticate', payload as never)).rejects.toMatchObject(
       { reason: 'deleted', message: 'Document has been deleted' }
     );
+  });
+});
+
+describe('doc rooms: a new text hash is announced to the open pages', () => {
+  it('broadcasts after the store recorded it', async () => {
+    const room = '7a1c0b52-9d3e-4f8a-8b21-5c6d7e8f9a0b';
+    const { persistence } = memoryPersistence();
+    let recorded: (() => void) | null = null;
+    persistence.updateContentPreview = async (_room, _doc, onArticleText) => {
+      recorded = onArticleText ?? null;
+    };
+    const server = createHocuspocusServer({
+      port: 0,
+      host: '127.0.0.1',
+      persistence,
+      auth: ownerAuth,
+      db: liveSiteDb,
+    });
+    const connection = await server.hocuspocus.openDirectConnection(room);
+    await connection.transact((doc) => {
+      doc.getMap('any').set('x', 1);
+    });
+    const document = server.hocuspocus.documents.get(room)!;
+    const broadcast = vi.spyOn(document, 'broadcastStateless');
+    await connection.disconnect();
+
+    await vi.waitFor(() => expect(recorded).not.toBeNull());
+    recorded!();
+    expect(broadcast).toHaveBeenCalledWith(ARTICLE_TEXT_STORED);
   });
 });

@@ -25,6 +25,7 @@ import { isNewBoardCard } from '@gruenerator/shared/utils';
 import { jsonBody } from '../../middleware/jsonBody.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { keepWhatMarkdownLoses } from '../../services/docs/imageDetails.js';
+import { siteRoleForDocument } from '../../services/sites/documentSiteRole.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { productText } from '../../utils/productText.js';
@@ -54,7 +55,8 @@ async function isNonTextDocument(documentId: string): Promise<boolean> {
 
 /**
  * Check if a user has write access to a collaborative_documents row.
- * Checks: owner → direct permission (owner/editor) → group share (write: true).
+ * Checks: owner → direct permission (owner/editor) → group share (write: true)
+ * → Website role of an article's doc.
  */
 export async function hasWriteAccess(documentId: string, userId: string): Promise<boolean> {
   const { getPostgresInstance } = await import('../../database/services/PostgresService.js');
@@ -80,7 +82,10 @@ export async function hasWriteAccess(documentId: string, userId: string): Promis
     [userId, documentId]
   )) as { permissions: { read: boolean; write: boolean } | null }[];
 
-  return groupAccess.length > 0 && groupAccess[0].permissions?.write === true;
+  if (groupAccess.length > 0 && groupAccess[0].permissions?.write === true) return true;
+
+  const siteRole = await siteRoleForDocument(documentId, userId);
+  return siteRole === 'admin' || siteRole === 'editor';
 }
 
 /**

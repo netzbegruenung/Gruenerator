@@ -11,12 +11,8 @@ import {
   type EditorSurfaceAdapter,
 } from '@gruenerator/chat';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import {
-  type SitesAssistant,
-  type SitesAssistantControls,
-  type SitesAssistantTarget,
-} from '@gruenerator/sites';
-import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
+import { type SitesAssistant, type SitesAssistantTarget } from '@gruenerator/sites';
+import { useMemo, useRef, type ReactNode } from 'react';
 
 import { useAuthStore } from '@/stores/authStore';
 
@@ -63,9 +59,8 @@ function SitesChatProvider({
         }
         return result.body.threadId;
       },
-      // Awaited: in the article editor this first saves the draft the model is about to read.
       getRequestContext: async (): Promise<ChatRequestContext> => ({
-        currentSite: { id: siteId, ...(await selectionRef.current()) },
+        currentSite: { id: siteId, ...selectionRef.current() },
       }),
       getTools: () => ({
         enabledTools: {
@@ -103,11 +98,7 @@ function Status({ children }: { children: ReactNode }) {
   );
 }
 
-function SitesChatPanel({
-  openingQuestions = OPENING_QUESTIONS,
-}: {
-  openingQuestions?: readonly string[];
-}) {
+function SitesChatPanel() {
   const state = useEditorAssistant();
   const userLocale = useAuthStore((s) => s.locale);
   if (state.status === 'guest') {
@@ -123,32 +114,12 @@ function SitesChatPanel({
       firstName={state.userName ?? null}
       density="compact"
       showToolToggles={false}
-      openingQuestions={openingQuestions}
+      openingQuestions={OPENING_QUESTIONS}
     />
-  );
-}
-
-const NO_SUBSCRIPTION = () => () => {};
-
-/** The article editor watches the run (to reload its article afterwards) and fills the composer. */
-function useSitesChatControls(): SitesAssistantControls | null {
-  const state = useEditorAssistant();
-  const runtime = state.status === 'ready' ? state.runtime : null;
-  const running = useSyncExternalStore(
-    runtime ? (notify) => runtime.thread.subscribe(notify) : NO_SUBSCRIPTION,
-    () => runtime?.thread.getState().isRunning ?? false
-  );
-  return useMemo(
-    () =>
-      runtime
-        ? { running, prefill: (text: string) => runtime.thread.composer.setText(text) }
-        : null,
-    [runtime, running]
   );
 }
 
 export const SITES_ASSISTANT: SitesAssistant = {
   Provider: SitesChatProvider,
   Panel: SitesChatPanel,
-  useControls: useSitesChatControls,
 };

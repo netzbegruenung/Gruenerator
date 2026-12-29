@@ -77,7 +77,7 @@ function ArticleList({ site }: { site: SiteListItem }) {
   const all = posts.data?.posts ?? [];
   const shown = articlesOf(all, tab);
   const [hero, ...rest] = shown;
-  const open = (post: SitePostListItem) => openArticle(router, site, post.id);
+  const open = (post: SitePostListItem) => openArticle(router, site, post);
 
   return (
     <View style={[styles.root, { backgroundColor: theme.background }]}>

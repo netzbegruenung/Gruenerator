@@ -13,6 +13,8 @@ import {
   siteBlogErrorSchema,
   sitePostListQuerySchema,
   sitePostListResponseSchema,
+  sitePostOfDocumentResponseSchema,
+  sitePostPreviewSchema,
   sitePostResponseSchema,
   siteTermListResponseSchema,
   siteTermSchema,
@@ -34,6 +36,8 @@ const errors = {
 };
 /** A write with a stale `rev` (`SITE_POST_CHANGED`) or a taken address. */
 const writeErrors = { ...errors, 400: siteBlogErrorSchema, 409: siteBlogErrorSchema };
+/** The article's document cannot be read right now. */
+const unavailable = { 503: siteBlogErrorSchema };
 
 export const siteBlogContract = c.router({
   listSitePosts: {
@@ -44,6 +48,17 @@ export const siteBlogContract = c.router({
     responses: { 200: sitePostListResponseSchema, ...errors },
     summary: 'List the articles of a site',
   },
+  getPostOfDocument: {
+    method: 'GET',
+    path: '/api/sites/by-document/:documentId',
+    pathParams: z.object({ documentId: z.string().guid() }),
+    responses: {
+      200: sitePostOfDocumentResponseSchema,
+      401: siteBlogErrorSchema,
+      500: siteBlogErrorSchema,
+    },
+    summary: 'The article a document belongs to, if the caller may see it',
+  },
   getSitePost: {
     method: 'GET',
     path: '/api/sites/:id/posts/:postId',
@@ -51,12 +66,19 @@ export const siteBlogContract = c.router({
     responses: { 200: sitePostResponseSchema, ...errors },
     summary: 'Read one article',
   },
+  previewSitePost: {
+    method: 'GET',
+    path: '/api/sites/:id/posts/:postId/preview',
+    pathParams: postParams,
+    responses: { 200: sitePostPreviewSchema, ...errors, ...unavailable },
+    summary: 'The article as publishing it now would put it online',
+  },
   createSitePost: {
     method: 'POST',
     path: '/api/sites/:id/posts',
     pathParams: siteParams,
     body: createSitePostBodySchema,
-    responses: { 201: sitePostResponseSchema, ...writeErrors },
+    responses: { 201: sitePostResponseSchema, ...writeErrors, ...unavailable },
     summary: 'Create an article draft',
   },
   updateSitePost: {
@@ -72,7 +94,12 @@ export const siteBlogContract = c.router({
     path: '/api/sites/:id/posts/:postId/publish',
     pathParams: postParams,
     body: publishSitePostBodySchema,
-    responses: { 200: sitePostResponseSchema, ...writeErrors, 422: siteBlogErrorSchema },
+    responses: {
+      200: sitePostResponseSchema,
+      ...writeErrors,
+      ...unavailable,
+      422: siteBlogErrorSchema,
+    },
     summary: 'Publish or unpublish an article',
   },
   deleteSitePost: {

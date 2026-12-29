@@ -2,6 +2,8 @@ import { type RecentItem } from '@gruenerator/contracts';
 
 import { getContractsClient } from '../api/index.js';
 
+import { deleteTextDocument } from './linkedArticle.js';
+
 /**
  * Rename and delete for a row of the sidebar's „Zuletzt", shared by web and app.
  * Chats have their own actions; notebooks rename on their edit page.
@@ -33,13 +35,16 @@ export async function renameRecent(item: RenamableRecent, title: string): Promis
   }
 }
 
-/** Moves the item to the Papierkorb; true when that worked. */
+/**
+ * Moves the item to the Papierkorb; true when that worked. A blog article's document is refused
+ * with `LinkedArticleError`.
+ */
 export async function deleteRecent(item: RenamableRecent): Promise<boolean> {
   const client = getContractsClient();
   const params = { id: item.id };
   switch (item.kind) {
     case 'doc':
-      return (await client.docs.deleteDocument({ params })).status === 200;
+      return (await deleteTextDocument(item.id)) === 200;
     case 'board':
       return (await client.boards.deleteBoard({ params, body: {} })).status === 200;
     case 'sharepic':

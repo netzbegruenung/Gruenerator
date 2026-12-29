@@ -121,6 +121,36 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'SELECT id FROM user_sites WHERE id IN (',
   ],
   [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'collaborative_documents',
+    'account deletion: the second owner of a document that is being handed over',
+    'CROSS JOIN LATERAL jsonb_each',
+  ],
+  [
+    'apps/api/services/docs/CollaborativeDocumentService.ts',
+    'site_posts',
+    'orphaned documents: an article row keeps its document, trashed ones too',
+    'SELECT 1 FROM site_posts p WHERE p.document_id = d.id',
+  ],
+  [
+    'apps/api/services/groups/groupTrash.ts',
+    'site_posts',
+    'project purge: the documents behind all articles of its sites, trashed ones too',
+    'SELECT p.document_id::text AS id FROM site_posts p',
+  ],
+  [
+    'apps/api/services/groups/groupTrash.ts',
+    'user_sites',
+    'project purge: the documents behind all articles of its sites, trashed sites too',
+    'SELECT p.document_id::text AS id FROM site_posts p',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'site_posts',
+    'website purge: the documents behind all its articles, trashed ones too',
+    'SELECT document_id FROM site_posts WHERE site_id = $1',
+  ],
+  [
     'apps/api/services/groups/groupTrash.ts',
     'user_sites',
     'project purge: every site of the project goes with it (FK cascade), trashed ones included, so their Yjs rows and shares go too',
