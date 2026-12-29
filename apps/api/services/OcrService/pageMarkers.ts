@@ -47,8 +47,8 @@ export function removePageMarkerLines(text: string): string {
   return text.replace(/^##[ \t]*Seite[ \t]+\d+[ \t]*(?:\r?\n)*/gm, '');
 }
 
-/** Bildverweise (Mistral) und Kommentare wie `<!-- image -->` (Docling): kein lesbarer Text. */
-const NOT_TEXT = /!\[[^\]]*\]\([^)]*\)|<!--[\s\S]*?-->/g;
+/** Nichts oder nur Bildverweise (Mistral) und Platzhalter wie `<!-- image -->` (Docling). */
+const NO_READABLE_TEXT = /^(?:\s|!\[[^\]]*\]\([^)]*\)|<!-- [a-z-]+ -->)*$/;
 
 const MARKER_LINE = /^##[ \t]*Seite[ \t]+(\d+)[ \t]*$/gm;
 
@@ -88,7 +88,7 @@ export function replaceMarkedPages(
 export function insertMarkedPages(text: string, pages: readonly NumberedPageText[]): string {
   let out = text;
   for (const page of pages) {
-    if (!page.text.replace(NOT_TEXT, '').trim()) continue;
+    if (NO_READABLE_TEXT.test(page.text)) continue;
     const block = joinPagesWithMarkers([page]);
     const next = [...out.matchAll(MARKER_LINE)].find((m) => Number(m[1]) > page.page);
     out = next

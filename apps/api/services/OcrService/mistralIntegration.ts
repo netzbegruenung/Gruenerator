@@ -294,11 +294,12 @@ export async function extractBase64WithMistralOCR(
  * Für eine leere Seite erfindet Mistral OCR eine leere Liste von 1 bis 1000
  * („1.   2.   3. …"), mit Konfidenz 0,99 (gemessen am 29.12.2026, auch für
  * weisse Scans). Erkennbar ist sie nur daran, dass die Seite lückenlos ab 1
- * zählt und sonst nichts trägt.
+ * zählt und sonst nichts trägt. Die Schwelle liegt weit über jeder echten
+ * Liste, von der nur die Nummern lesbar sind.
  */
 function isBlankPageCount(markdown: string): boolean {
   const tokens = markdown.trim().split(/\s+/);
-  return tokens.length >= 10 && tokens.every((token, i) => token === `${i + 1}.`);
+  return tokens.length >= 100 && tokens.every((token, i) => token === `${i + 1}.`);
 }
 
 /**
