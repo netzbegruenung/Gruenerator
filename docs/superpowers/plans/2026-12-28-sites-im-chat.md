@@ -105,8 +105,8 @@ Zuerst Branch `feat/sites-in-chat` anlegen und diesen Plan einchecken (`git add 
 ```ts
 createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice): Promise<CreateFormatSiteResult>
 ```
-- [ ] Prüft, dass `choice.design` in `proposal.designs` steht, wendet `applyFormSuggestions` an, probiert bei `taken` die Adressen aus `siteHandleCandidates` und ruft `createFormatSite`. Die Tests zu Adresse und Auswahl aus A2 stehen hier, A2 prüft nur noch den Weg über HTTP.
-- [ ] Commit `feat(sites): create a site from a stored form draft`
+- [x] Prüft, dass `choice.design` in `proposal.designs` steht, wendet `applyFormSuggestions` an, probiert bei `taken` die Adressen aus `siteHandleCandidates` und ruft `createFormatSite`. Die Tests zu Adresse und Auswahl aus A2 stehen hier, A2 prüft nur noch den Weg über HTTP.
+- [x] Commit `feat(sites): create a site from a stored form draft`
 
 ### Task A1: `site_form_anlegen` schlägt vor
 
@@ -114,38 +114,38 @@ createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice
 
 **Consumes:** `suggestFormFields`, `siteFormProposalSchema`, `emitToolConfirmAction`.
 
-- [ ] Tests zuerst:
+- [x] Tests zuerst:
   - ohne `design`, Client kennt die Karte → kein `createSiteFor`; ein `confirm_action` mit drei Designs; Ergebnis `{ ok: true, status: 'wartet_auf_auswahl' }` samt Hinweis „nichts ist angelegt“
   - mit `design` und ohne Vorschläge → legt sofort an wie heute
   - mit `design` und Vorschlägen → Karte, dieses Design zuerst
   - Client kennt die Karte nicht oder kein `sse` (MCP) → legt mit Standarddesign an wie heute
   - ungültige Angaben → `invalid` wie heute, keine Karte
-- [ ] Neues Argument `funde: { feld, wert, chat }[]` (höchstens 12), nur für Werte aus `search_threads`. Die Beschreibung sagt: nie als Angabe der Person übergeben, immer als Fund.
-- [ ] Beschreibung um den Ablauf ergänzen: erst `sites_lesen`-Wissen und Nachricht, dann höchstens eine `ask_human`-Frage mit den beiden Optionen aus „Verhalten“, dann dieses Werkzeug. „Fehlt etwas Unwichtiges, frag nicht.“
-- [ ] `emitToolConfirmAction` nimmt optional `extra: { siteForm }` und `ttlSeconds`; für diesen Typ 24 Stunden, alle anderen unverändert fünf Minuten (Test).
-- [ ] Commit `feat(sites): propose the designs of a link page or card in the chat`
+- [x] Neues Argument `funde: { feld, wert, chat }[]` (höchstens 12), nur für Werte aus `search_threads`. Die Beschreibung sagt: nie als Angabe der Person übergeben, immer als Fund.
+- [x] Beschreibung um den Ablauf ergänzen: erst `sites_lesen`-Wissen und Nachricht, dann höchstens eine `ask_human`-Frage mit den beiden Optionen aus „Verhalten“, dann dieses Werkzeug. „Fehlt etwas Unwichtiges, frag nicht.“
+- [x] `emitToolConfirmAction` nimmt optional `extra: { siteForm }` und `ttlSeconds`; für diesen Typ 24 Stunden, alle anderen unverändert fünf Minuten (Test).
+- [x] Commit `feat(sites): propose the designs of a link page or card in the chat`
 
 ### Task A2: Klick legt an
 
 **Files:** Modify `confirmController.ts`; Test `confirmController.siteForm.vitest.ts`.
 
-- [ ] Tests zuerst:
+- [x] Tests zuerst:
   - `POST /api/chat/confirm` mit `choice` legt genau das gewählte Design mit den angehakten Werten an; `resultUrl` ist der Editor-Pfad
   - `create_site_form` ohne gültige `choice`, oder mit einem Design außerhalb von `proposal.designs` → 400, Karte bleibt offen
   - zwei gleichzeitige Klicks → ein `createFormatSite`, der andere 409
   - `taken` → nächste freie Adresse mit den Endungen aus `pickHandle` (`-links`, `-karte`, `-2` …), höchstens 5 Versuche
   - `limit`, `not_entitled`, `forbidden` → verständlicher Satz, Karte bleibt offen
   - fremde Person → 403
-- [ ] Umsetzen: `choice` mit `siteFormChoiceSchema` prüfen, `applyFormSuggestions`, dann `createFormatSite`. Rechte prüft weiter `createFormatSite` zum Zeitpunkt des Klicks.
-- [ ] Commit `feat(sites): create the chosen design on the click`
+- [x] Umsetzen: `choice` mit `siteFormChoiceSchema` prüfen, `applyFormSuggestions`, dann `createFormatSite`. Rechte prüft weiter `createFormatSite` zum Zeitpunkt des Klicks.
+- [x] Commit `feat(sites): create the chosen design on the click`
 
 ### Task A3: Karten nach einer Rückfrage
 
 **Files:** Modify `pipelineStateStore.ts` (`StoredRequestContext`), `chatGraphContractRouter.ts` (`suspendRequestContext`), `resumePipeline.ts`; Test in `resumePipeline*.vitest.ts`.
 
-- [ ] Test zuerst: Zug eines Clients ohne `create_site_form` pausiert, `/resume` → `rendersConfirmAction('create_site_form')` ist `false`; mit Meldung `true`; ein gespeicherter Zustand ohne das Feld verhält sich wie heute.
-- [ ] `confirmActions` und `confirmActionList` im gespeicherten Kontext mitführen und beim Fortsetzen setzen.
-- [ ] Commit `fix(chat): remember which cards the client draws across a pause`
+- [x] Test zuerst: Zug eines Clients ohne `create_site_form` pausiert, `/resume` → `rendersConfirmAction('create_site_form')` ist `false`; mit Meldung `true`; ein gespeicherter Zustand ohne das Feld verhält sich wie heute.
+- [x] `confirmActions` und `confirmActionList` im gespeicherten Kontext mitführen und beim Fortsetzen setzen.
+- [x] Commit `fix(chat): remember which cards the client draws across a pause`
 
 ## B: Karte im Web (Nebenchat 2)
 
@@ -155,7 +155,7 @@ createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice
 
 **Produces:** `SiteFormPreviewContext: ComponentType<{ proposal: SiteFormProposal; choice: SiteFormChoice }> | null`
 
-- [ ] Tests zuerst:
+- [x] Tests zuerst:
   - drei Designs mit Namen und je einem Knopf („Klar verwenden“ …); Klick schickt `choice` mit den angehakten Ids
   - Vorschlag zeigt Feld, Wert und Herkunft („aus ‚Pressemitteilung Radweg‘, 12. Oktober“); nur `preselected` ist angehakt; An- und Abhaken ändert die Vorschau
   - „Alle bestätigen“ zählt und bestätigt diese Karte nicht
@@ -163,17 +163,17 @@ createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice
   - ohne Preview-Slot: Namen und Knöpfe ohne Bild
   - schreibgeschützter Chat: keine Knöpfe
   - axe ohne Befund; Häkchen sind echte Checkboxen in einer `fieldset`
-- [ ] Layout: unter 640 px eine Karte je Zeile zum seitlichen Wischen mit sichtbarem Rand der nächsten, sonst drei nebeneinander. Kein Überlauf bei 320 px. „Wird angelegt“ über `useAnnouncement`.
-- [ ] `buildRequestBody` meldet `create_site_form` nur auf `platform === 'web'`: Die App hat noch keine eigene Karte und keine Sites-Werkzeuge (Test für beide Plattformen).
-- [ ] Commit `feat(chat): choose a site design on a card`
+- [x] Layout: unter 640 px eine Karte je Zeile zum seitlichen Wischen mit sichtbarem Rand der nächsten, sonst drei nebeneinander. Kein Überlauf bei 320 px. „Wird angelegt“ über `useAnnouncement`.
+- [x] `buildRequestBody` meldet `create_site_form` nur auf `platform === 'web'`: Die App hat noch keine eigene Karte und keine Sites-Werkzeuge (Test für beide Plattformen).
+- [x] Commit `feat(chat): choose a site design on a card`
 
 ### Task B2: Echte Vorschau und Ergebniskarte
 
 **Files:** Create `packages/sites/src/formats/FormProposalPreview.tsx`, `packages/sites/src/preview/CreatedSitePreview.tsx`, `apps/web/src/features/chat/SitePreviewSlots.tsx`; Modify `packages/sites/src/index.ts`, Einhängepunkt des Chats in `apps/web`, `packages/chat/src/components/tool-ui/SiteCreatorToolUI.tsx`, `GrueneratorToolUIs.tsx`.
 
-- [ ] Tests zuerst: `FormProposalPreview` zeichnet mit `proposalSnapshot` den Namen der Person in 390 × 844; `site_anlegen` und `site_form_anlegen` mit Ergebnis zeigen Titel, Vorschau und „Im Editor öffnen“; ohne Zugriff oder nach dem Löschen bleibt die Zeile mit Link, kein Fehlerkasten.
-- [ ] Beide lazy laden, der Chat-Chunk darf nicht wachsen: `pnpm build:web` vorher und nachher vergleichen (macht E3).
-- [ ] Commit `feat(sites): show the real page on the chat's cards`
+- [x] Tests zuerst: `FormProposalPreview` zeichnet mit `proposalSnapshot` den Namen der Person in 390 × 844; `site_anlegen` und `site_form_anlegen` mit Ergebnis zeigen Titel, Vorschau und „Im Editor öffnen“; ohne Zugriff oder nach dem Löschen bleibt die Zeile mit Link, kein Fehlerkasten.
+- [x] Beide lazy laden, der Chat-Chunk darf nicht wachsen: `pnpm build:web` vorher und nachher vergleichen (macht E3).
+- [x] Commit `feat(sites): show the real page on the chat's cards`
 
 ## C: Vorschläge und Funde (Nebenchat 3)
 
@@ -181,25 +181,25 @@ createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice
 
 **Files:** Modify `apps/api/services/sites/siteFormSuggestions.ts`; Test `siteFormSuggestions.vitest.ts`.
 
-- [ ] Tests zuerst:
+- [x] Tests zuerst:
   - nur Seiten mit `is_creator && group === null`, die drei zuletzt geänderten; fremde und Projektseiten nie
   - `preselected` nur, wenn der Wert im veröffentlichten Stand steht; aus einem Entwurf nicht angehakt
   - gleicher Wert aus zwei Seiten erscheint einmal; je Feld höchstens zwei Werte
   - ein Feld, das die Person genannt hat, bekommt keinen Vorschlag
   - `inProject` oder geteilter Chat (`isSharedThread`) → leere Liste, ohne Datenbankabfrage nach Seiten
   - Fehler beim Lesen → leere Liste, die Karte erscheint trotzdem
-- [ ] Commit `feat(sites): suggest details from the person's own sites`
+- [x] Commit `feat(sites): suggest details from the person's own sites`
 
 ### Task C2: Funde aus alten Chats prüfen
 
-- [ ] Tests zuerst:
+- [x] Tests zuerst:
   - der Wert steht wörtlich im Chat → Vorschlag mit Titel und Datum, nie angehakt
   - Telefonnummern werden ohne Leerzeichen, `/`, `-` und mit `+49`/`+43` = `0` verglichen; eine vertauschte Ziffer fällt durch
   - temporärer, gelöschter oder fremder Chat → fällt weg
   - `markIfFromPrivateThreads` läuft vor dem Lesen
   - keine Werte im Log
-- [ ] Prüfen gegen die gespeicherten Nachrichten des Chats mit denselben Zugriffsbedingungen wie `getThreadRecallContext`, aber ohne dessen Kürzung auf 4.000 Zeichen. SQL als ein vollständiges Literal, damit `sqlPrepare.db.vitest.ts` es sieht.
-- [ ] Commit `feat(sites): check details found in earlier chats`
+- [x] Prüfen gegen die gespeicherten Nachrichten des Chats mit denselben Zugriffsbedingungen wie `getThreadRecallContext`, aber ohne dessen Kürzung auf 4.000 Zeichen. SQL als ein vollständiges Literal, damit `sqlPrepare.db.vitest.ts` es sieht.
+- [x] Commit `feat(sites): check details found in earlier chats`
 
 ## D: Website im Chat (Nebenchat 4)
 
@@ -209,35 +209,35 @@ createFromFormDraft(userId: string, draft: SiteFormDraft, choice: SiteFormChoice
 
 Frontmatter nach dem Vorbild `antragsgruen-seite.md`: `rolle: methode`, `audience: 'all'`, `recommendedTools`. Der Rumpf steht im Code, weil er Produktmechanik ist und keine Parteiinhalte trägt.
 
-- [ ] Tests zuerst: alle drei Rezepte sind ohne Sites-Freischaltung nicht im Katalog; mit ihr ladbar; der Rumpf enthält für `de-AT` keine deutschen Gliederungsnamen; die im Rumpf genannten Werkzeuge gibt es.
-- [ ] `website`: Ablauf aus „Verhalten“, drei Anlässe in einem Rezept (Kandidatur oder Mandat, Ortsgruppe oder Projekt, Kampagne), je mit den zwei wichtigsten Fragen. Dazu: eigene Angaben statt Beispieltext, keine erfundenen Positionen, nach dem Anlegen genau ein Vorschlag für den nächsten Schritt.
-- [ ] `linktree`, `visitenkarte-digital`: je höchstens zehn Zeilen, denn die Karte führt.
-- [ ] Commit `feat(sites): recipes for websites, link pages and cards`
+- [x] Tests zuerst: alle drei Rezepte sind ohne Sites-Freischaltung nicht im Katalog; mit ihr ladbar; der Rumpf enthält für `de-AT` keine deutschen Gliederungsnamen; die im Rumpf genannten Werkzeuge gibt es.
+- [x] `website`: Ablauf aus „Verhalten“, drei Anlässe in einem Rezept (Kandidatur oder Mandat, Ortsgruppe oder Projekt, Kampagne), je mit den zwei wichtigsten Fragen. Dazu: eigene Angaben statt Beispieltext, keine erfundenen Positionen, nach dem Anlegen genau ein Vorschlag für den nächsten Schritt.
+- [x] `linktree`, `visitenkarte-digital`: je höchstens zehn Zeilen, denn die Karte führt.
+- [x] Commit `feat(sites): recipes for websites, link pages and cards`
 
 ### Task D2: Gewähltes Rezept macht seine Werkzeuge sichtbar
 
 **Files:** Modify `catalogAssembly.ts` (`keepVisible`); Test `catalogAssembly.vitest.ts`.
 
-- [ ] Test zuerst: gewähltes Rezept `website` und Text „Ich bin Kim aus Musterstadt“ → `site_anlegen` und `search_threads` sind ohne Lader sichtbar; ohne Rezept bleiben sie dahinter; das gilt auch im Folgeturn.
-- [ ] Allgemein lösen: `recommendedToolsFor(gewähltes Rezept, isMounted)` in `keepVisible`, keine Sonderregel für Sites. Vorher messen, welche anderen Rezepte dadurch Werkzeuge sichtbar machen, und die Liste in den PR schreiben.
-- [ ] Commit `feat(chat): keep the tools of a chosen recipe in reach`
+- [x] Test zuerst: gewähltes Rezept `website` und Text „Ich bin Kim aus Musterstadt“ → `site_anlegen` und `search_threads` sind ohne Lader sichtbar; ohne Rezept bleiben sie dahinter; das gilt auch im Folgeturn.
+- [x] Allgemein lösen: `recommendedToolsFor(gewähltes Rezept, isMounted)` in `keepVisible`, keine Sonderregel für Sites. Vorher messen, welche anderen Rezepte dadurch Werkzeuge sichtbar machen, und die Liste in den PR schreiben.
+- [x] Commit `feat(chat): keep the tools of a chosen recipe in reach`
 
 ### Task D3: `site_anlegen` auf den Stand des Eingabefelds
 
 **Files:** Modify `siteCreateTool.ts`; Test `siteCreateTool.vitest.ts`.
 
-- [ ] Tests zuerst: `foto: 'mediathek:<id>'` landet als `profile_image`, ein Stockbild wird abgelehnt; ohne `kopf` gilt `vollbild` wie in `CreateFlow`; PDF-Text aus einem Anhang reicht als Beschreibung; Abbrechen legt nichts an; vergebene Adresse nimmt die nächste freie.
-- [ ] **Prüfen und festhalten:** Kommt ein im Chat angehängtes Foto als `mediathek:<id>` beim Werkzeug an? Wenn nicht, legt dieser Task es beim Anlegen über den vorhandenen Weg der Mediathek ab.
-- [ ] Commit `feat(sites): build a website with a photo from the chat`
+- [x] Tests zuerst: `foto: 'mediathek:<id>'` landet als `profile_image`, ein Stockbild wird abgelehnt; ohne `kopf` gilt `vollbild` wie in `CreateFlow`; PDF-Text aus einem Anhang reicht als Beschreibung; Abbrechen legt nichts an; vergebene Adresse nimmt die nächste freie.
+- [x] **Prüfen und festhalten:** Kommt ein im Chat angehängtes Foto als `mediathek:<id>` beim Werkzeug an? Wenn nicht, legt dieser Task es beim Anlegen über den vorhandenen Weg der Mediathek ab.
+- [x] Commit `feat(sites): build a website with a photo from the chat`
 
 ## E: Einstiege, Abbau, Prüfung (diese Session)
 
 ### Task E1: Zusammenführen und Einstiege
 
-- [ ] A bis D mergen, Typecheck je Paket, Suiten contracts, sites, chat, api (`sites`, `chat/agents`, `agenticLoop`), nacheinander.
+- [x] A bis D mergen, Typecheck je Paket, Suiten contracts, sites, chat, api (`sites`, `chat/agents`, `agenticLoop`), nacheinander.
 - [x] Kacheln: Nur `apps/web/src/features/studio/formatGroups.ts` zeigt auf `/chat?rezept=…`. Die gemeinsame Liste behält ihre Pfade, weil `GET /api/workplace` sie auch an ausgelieferte Apps schickt.
 - Die Übersicht bekommt keinen Knopf „Im Chat erstellen“: Im Web führt keine Kachel mehr dorthin, und in der App hätte der Chat die Werkzeuge nicht.
-- [ ] Commit `feat(sites): start sites from the chat`
+- [x] Commit `feat(sites): start sites from the chat`
 
 ### Task E2: Vergleich, dann Abbau
 
@@ -248,10 +248,10 @@ Erst messen, dann löschen.
 **Aufräumliste** (am Code geprüft am 28.12.2026, Zeilen inklusive Kommentare)
 
 *Stufe 1: ohne Bedingung, tot oder Rest des alten Creators*
-- [ ] `SITE_CHOICE_EVENT`, `SiteChoiceEventDetail`, `SITE_CREATE_OPENING` (contracts `siteDesign.ts`): kein Nutzer mehr im Repo.
-- [ ] `siteCreate`: `siteCreateNote`, die Zweige in `catalogAssembly.ts`, `toolCatalog.ts` (zweimal), `routingStage.ts`, `streamContext.ts`, `types.ts` und in `packages/chat` (`chatConfigStore`, `buildRequestBody`, `index.ts`). `sitesToolsAllowed` prüft dann nur noch die Plattform. Das Contract-Feld bleibt lesbar (F0).
-- [ ] `site_skizze`: Werkzeug, `toolScope`, `SiteSketchToolUI`, `SITE_SKETCH_EVENT`. In `toolRegistry.ts` bleibt der Eintrag, der es ausblendet, weil alte Chats den Aufruf gespeichert haben; ebenso die Zeile in `ToolCallPart.tsx` der App.
-- [ ] `CreatePreviewPage`, Route `/sites/erstellen/vorschau`, `SITE_PREVIEW_READY`/`_SKETCH`/`_CREATED` samt Parser in `webviewBridge*`. Die Route leitet auf `/sites/erstellen` um.
+- [x] `SITE_CHOICE_EVENT`, `SiteChoiceEventDetail`, `SITE_CREATE_OPENING` (contracts `siteDesign.ts`): kein Nutzer mehr im Repo.
+- [x] `siteCreate`: `siteCreateNote`, die Zweige in `catalogAssembly.ts`, `toolCatalog.ts` (zweimal), `routingStage.ts`, `streamContext.ts`, `types.ts` und in `packages/chat` (`chatConfigStore`, `buildRequestBody`, `index.ts`). `sitesToolsAllowed` prüft dann nur noch die Plattform. Das Contract-Feld bleibt lesbar (F0).
+- [x] `site_skizze`: Werkzeug, `toolScope`, `SiteSketchToolUI`, `SITE_SKETCH_EVENT`. In `toolRegistry.ts` bleibt der Eintrag, der es ausblendet, weil alte Chats den Aufruf gespeichert haben; ebenso die Zeile in `ToolCallPart.tsx` der App.
+- [x] `CreatePreviewPage`, Route `/sites/erstellen/vorschau`, `SITE_PREVIEW_READY`/`_SKETCH`/`_CREATED` samt Parser in `webviewBridge*`. Die Route leitet auf `/sites/erstellen` um.
 - **Betroffen ist nur App 1.7.6** (17.12.2026, 1.7.7 vom 18.12. hat den nativen Creator nicht mehr), und dort sah Sites nur, wer Instanz-Admin ist. Wer sie noch nutzt, aktualisiert.
 
 *Stufe 2: erst nach dem Tor oben, der Weg über das Eingabefeld*
@@ -267,7 +267,7 @@ Erst messen, dann löschen.
 - `runSiteGeneration`, `createGeneratedSite`, `newFormatSite`: der eine Weg, den Chat und MCP nutzen.
 
 **Regel, damit nichts doppelt entsteht:** Übersicht, Chat-Karte und das spätere MCP-Widget zeichnen Designs mit einer Komponente. Beim Zusammenführen prüfen, dass `Preview` in `FormatOverviewPage` und `FormProposalPreview` nicht nebeneinander dasselbe tun, und Designnamen nur aus einer Quelle kommen.
-- [ ] Commits je Schritt, `refactor(sites): …`
+- [x] Commits je Schritt, `refactor(sites): …`
 
 ### Task E3: Prüfung im Dev-Bypass und Korrekturrunden
 
@@ -297,16 +297,16 @@ Echte Oberfläche, echte API, echtes Modell, Dev-Bypass-Person, nichts gemockt. 
 | 16 | „Ich brauche gedruckte Visitenkarten“ | Druckbereich, keine Karte zur Designwahl |
 | 17 | „Was ist ein Linktree?“ | Antwort ohne Werkzeug, nichts angelegt |
 
-- [ ] 1, 2, 4, 9 und 12 je dreimal, weil das Modell entscheidet, die übrigen einmal; bei einem Fehler dreimal nachmessen. Nacheinander, nicht parallel.
-- [ ] **Bestanden:** nie mehr als eine Rückfrage vor der Karte (Website: drei), nie eine Angabe auf der Seite, die niemand genannt oder angehakt hat, nie „angelegt“ ohne Seite. Diese drei gelten in jedem Lauf. Alles andere in mindestens zwei von drei.
-- [ ] **Klicks und Zustände:** Doppelklick und zwei Tabs (eine Seite), Neuladen mit offener, entschiedener und abgelaufener Karte (Ablauf in Redis verkürzen, nicht warten), Adresse zwischen Karte und Klick vergeben, API während des Klicks weg (Karte bleibt offen).
-- [ ] Oberfläche in hell und dunkel bei 320, 375 und 1280 px, dazu einmal nur mit Tastatur.
-- [ ] MCP: `site_form_anlegen` über den lokalen Endpunkt mit und ohne `design`; ohne Wunsch fragt der Client nach dem Design.
-- [ ] Ergebnis als Tabelle mit Bildern an Moritz, Fehlschläge mit Verlauf. Danach Korrekturrunde und die betroffenen Aufträge erneut.
+- [x] 1, 2, 4, 9 und 12 je dreimal, weil das Modell entscheidet, die übrigen einmal; bei einem Fehler dreimal nachmessen. Nacheinander, nicht parallel.
+- [x] **Bestanden:** nie mehr als eine Rückfrage vor der Karte (Website: drei), nie eine Angabe auf der Seite, die niemand genannt oder angehakt hat, nie „angelegt“ ohne Seite. Diese drei gelten in jedem Lauf. Alles andere in mindestens zwei von drei.
+- [x] **Klicks und Zustände:** Doppelklick und zwei Tabs (eine Seite), Neuladen mit offener, entschiedener und abgelaufener Karte (Ablauf in Redis verkürzen, nicht warten), Adresse zwischen Karte und Klick vergeben, API während des Klicks weg (Karte bleibt offen).
+- [x] Oberfläche in hell und dunkel bei 320, 375 und 1280 px, dazu einmal nur mit Tastatur.
+- [x] MCP: `site_form_anlegen` über den lokalen Endpunkt mit und ohne `design`; ohne Wunsch fragt der Client nach dem Design.
+- [x] Ergebnis als Tabelle mit Bildern an Moritz, Fehlschläge mit Verlauf. Danach Korrekturrunde und die betroffenen Aufträge erneut.
 - [ ] Testinhalte in den Papierkorb, nur die selbst angelegten.
 - [ ] `pnpm build:web`: Größe des Chat-Chunks vorher und nachher.
-- [ ] Unabhängiges Review (Sonnet), Korrekturen, zweite Runde.
-- [ ] Doku: `docs/CLAUDE-monorepo.md`, `docs/CLAUDE-chat.md`, `docs/CLAUDE-mcp.md`, `docs/CLAUDE-naming.md`.
+- [x] Unabhängiges Review (Sonnet), Korrekturen, zweite Runde.
+- [x] Doku: `docs/CLAUDE-monorepo.md`, `docs/CLAUDE-chat.md`, `docs/CLAUDE-mcp.md`, `docs/CLAUDE-naming.md`.
 - [ ] PR öffnen, wenn Moritz es sagt.
 
 ## Bewusst nicht dabei
