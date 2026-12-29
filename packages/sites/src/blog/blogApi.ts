@@ -81,6 +81,24 @@ export function useSitePost(siteId: string, postId: string) {
   });
 }
 
+/**
+ * The article as publishing would freeze it now, read from the live document: what the preview
+ * draws, what blocks publishing and what the Website will not show as written.
+ */
+export function useSitePostPreview(siteId: string, postId: string) {
+  return useQuery({
+    queryKey: [...blogKey(siteId), 'preview', postId],
+    retry: false,
+    queryFn: async () => {
+      const res = await getContractsClient().siteBlog.previewSitePost({
+        params: { id: siteId, postId },
+      });
+      if (res.status !== 200) throw new BlogApiError(res);
+      return res.body;
+    },
+  });
+}
+
 export function useSiteTerms(siteId: string) {
   return useQuery({
     queryKey: [...blogKey(siteId), 'terms'],

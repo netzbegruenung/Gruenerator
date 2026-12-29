@@ -88,7 +88,6 @@ import { type AssistAction, assistPrompt, markedPassage } from './editor/assist'
 import { blockAtPoint, currentBlock } from './editor/blockCommands';
 import { KeyboardBar } from './editor/KeyboardBar';
 import { ArticleOutline, BlockLibrary } from './editor/LeftPanels';
-import { type CheckTarget } from './editor/publishCheck';
 import {
   ArticleDetails,
   BlockTab,
@@ -97,6 +96,7 @@ import {
   statusOf,
 } from './editor/SettingsPanel';
 import { SidePanel } from './editor/SidePanel';
+import { type CheckTarget } from './publishCheck';
 import { type ArticleDraft, type ArticleSaveState, useArticleDraft } from './useArticleDraft';
 
 /** Clicking these opens their settings. Text blocks are written, not set up: a click there

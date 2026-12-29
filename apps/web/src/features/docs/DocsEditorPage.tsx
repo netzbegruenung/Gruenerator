@@ -52,6 +52,11 @@ import { ImagePicker, type ImageSource } from '@gruenerator/shared/media-library
 import { hasNativeHost } from '@gruenerator/shared/platform';
 import { markdownToPlainText } from '@gruenerator/shared/utils';
 import {
+  blogPanelRef,
+  useArticleTextRefresh,
+  usePostOfDocument,
+} from '@gruenerator/sites/blog/usePostOfDocument';
+import {
   DropdownMenu,
   DropdownMenuTrigger,
   Fab,
@@ -76,6 +81,7 @@ import {
   FiCheckSquare,
   FiClock,
   FiDownload,
+  FiGlobe,
   FiEdit3,
   FiMic,
   FiSquare,
@@ -113,6 +119,7 @@ import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetect
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
 import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
 import { useDocSession } from './useDocSession';
+import { waitUntilSent } from './waitUntilSent';
 
 import type { LetterheadChoice } from './LetterheadChooser';
 import type { Block, BlockNoteEditor } from '@blocknote/core';
@@ -120,6 +127,8 @@ import type { Block, BlockNoteEditor } from '@blocknote/core';
 const MemoizedBlockNoteEditor = memo(BlockNoteEditorComponent);
 
 const DOC_IMAGE_SOURCES: ImageSource[] = ['mediathek'];
+/** A blog article is public anyway, so it may also take stock photos. */
+const ARTICLE_IMAGE_SOURCES: ImageSource[] = ['mediathek', 'unsplash'];
 
 async function uploadDocImage(file: File): Promise<{ url: string }> {
   const res = await uploadMedia(file, { title: file.name, uploadSource: 'upload' });
@@ -131,6 +140,10 @@ async function uploadDocImage(file: File): Promise<{ url: string }> {
 const ShareModal = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
 );
+// Its own entry point, so a document without an article loads nothing of Websites.
+const BlogPanel = lazyWithRetry(() =>
+  import('@gruenerator/sites/blog/BlogPanel').then((m) => ({ default: m.BlogPanel }))
+);
 const ChatSidebar = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ChatSidebar }))
 );
@@ -138,7 +151,7 @@ const DocsChatPanel = lazyWithRetry(() =>
   import('./DocsChatPanel').then((m) => ({ default: m.DocsChatPanel }))
 );
 
-type SidebarPanel = 'chat' | 'legacy-chat' | 'comments' | 'versions' | 'suggestions';
+type SidebarPanel = 'chat' | 'legacy-chat' | 'comments' | 'versions' | 'suggestions' | 'blog';
 
 const SIDEBAR_TITLES: Record<SidebarPanel, string> = {
   chat: 'Chat',
@@ -146,6 +159,7 @@ const SIDEBAR_TITLES: Record<SidebarPanel, string> = {
   comments: 'Kommentare',
   versions: 'Versionen',
   suggestions: 'Änderungen',
+  blog: 'Blog',
 };
 
 // Die Seitenleiste (Chat/Kommentare/Versionen/Änderungen) ist `w-80` und reicht
@@ -281,9 +295,12 @@ function EditorContent() {
   const queryClient = useQueryClient();
   const { mutateAsync: updateDocument } = useUpdateDocument();
 
-  const handleTitleChange = useCallback(
+  /** The rename still on its way; publishing an article waits for it. */
+  const renameRef = useRef<Promise<boolean>>(Promise.resolve(true));
+
+  const rename = useCallback(
     async (newTitle: string) => {
-      if (!id) return;
+      if (!id) return true;
       const activeKey = ['document', id];
       queryClient.setQueryData(activeKey, (old: Document | undefined) =>
         old ? { ...old, title: newTitle } : old
@@ -292,13 +309,24 @@ function EditorContent() {
         // useUpdateDocument also syncs the documents-list cache on success,
         // so the rename shows up on the list page immediately.
         await updateDocument({ id, updates: { title: newTitle } });
+        // The title of a blog article is the document's.
+        void queryClient.invalidateQueries({ queryKey: ['sites', 'blog'] });
+        return true;
       } catch {
         // Refetch the canonical state instead of writing back the closure's
         // possibly outdated docData snapshot.
         await queryClient.invalidateQueries({ queryKey: activeKey });
+        return false;
       }
     },
     [id, queryClient, updateDocument]
+  );
+
+  const handleTitleChange = useCallback(
+    (newTitle: string) => {
+      renameRef.current = rename(newTitle);
+    },
+    [rename]
   );
 
   const navigate = useNavigate();
@@ -336,6 +364,7 @@ function EditorContent() {
     if (activeSidebar === 'chat' && !hasOpenedChat) setHasOpenedChat(true);
   }, [activeSidebar, hasOpenedChat]);
   const [editor, setEditor] = useState<BlockNoteEditor | null>(null);
+  const blogToggleRef = useRef<HTMLButtonElement>(null);
 
   const chatToggleRef = useRef<HTMLButtonElement>(null);
   const commentsPortalRef = useRef<HTMLDivElement>(null);
@@ -358,6 +387,29 @@ function EditorContent() {
   });
   const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
+
+  // Whether this document is a blog article on a Website; then it gets the „Blog“ panel.
+  const { data: articleOfDocument } = usePostOfDocument(user && id ? id : null);
+  const ownsDocument =
+    !!user &&
+    (docData?.created_by === String(user.id) ||
+      docData?.permissions?.[String(user.id)]?.level === 'owner');
+  const blogRef = blogPanelRef(articleOfDocument, { canSeeSites });
+  useArticleTextRefresh(provider);
+  const flushDocument = useCallback(async () => {
+    const renamed = await renameRef.current;
+    renameRef.current = Promise.resolve(true);
+    return renamed && (await waitUntilSent(provider, isConnected));
+  }, [provider, isConnected]);
+  // `?bereich=blog` (the links from the blog overview) opens the panel once the article is known.
+  const openedFor = useRef<string | null>(null);
+  const wantsBlog = searchParams.get('bereich') === 'blog' && !!blogRef;
+  useEffect(() => {
+    if (!wantsBlog || openedFor.current === id) return;
+    openedFor.current = id ?? null;
+    setActiveSidebar('blog');
+  }, [wantsBlog, id]);
+
   // Gate the editor mount until the initial Yjs sync completes (or times out).
   // Binding the y-prosemirror view to a not-yet-synced doc crashes with
   // "nodeSize undefined" when the first server state restructures the doc.
@@ -795,6 +847,7 @@ function EditorContent() {
       ...(!isGuest
         ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void handleDuplicate() }]
         : []),
+      ...(blogRef ? [{ id: 'blog', label: 'Blog', run: () => togglePanel('blog') }] : []),
       ...(!isGuest && commentCount > 0
         ? [{ id: 'comments', label: 'Kommentare', run: () => togglePanel('comments') }]
         : []),
@@ -838,6 +891,16 @@ function EditorContent() {
       },
     ],
   });
+
+  /** „Zum Feld“ for what stands in the document itself. */
+  const jumpFromBlogPanel = (target: 'title' | 'body') => {
+    // On a phone the panel covers the document.
+    if (isMobile) setActiveSidebar(null);
+    requestAnimationFrame(() => {
+      if (target === 'body') editor?.focus();
+      else document.querySelector<HTMLElement>('button.ec-title--menu')?.focus();
+    });
+  };
 
   const closeVersions = useCallback(() => setActiveSidebar(null), []);
 
@@ -910,7 +973,8 @@ function EditorContent() {
   const effectivePanel: SidebarPanel | null =
     activeSidebar === 'legacy-chat' && !hasLegacyMessages
       ? 'chat'
-      : activeSidebar === 'comments' && commentCount === 0
+      : (activeSidebar === 'comments' && commentCount === 0) ||
+          (activeSidebar === 'blog' && !blogRef)
         ? null
         : activeSidebar;
 
@@ -968,6 +1032,16 @@ function EditorContent() {
       )}
       {isEditable && editor && !nativeDictation && !hasNativeHost() && (
         <BrowserDictationPill editor={editor} />
+      )}
+      {blogRef && (
+        <PillButton
+          ref={blogToggleRef}
+          aria-label="Blog"
+          aria-expanded={effectivePanel === 'blog'}
+          onClick={() => togglePanel('blog')}
+        >
+          <FiGlobe />
+        </PillButton>
       )}
       {!isGuest && canEdit && (
         <PillButton
@@ -1148,7 +1222,10 @@ function EditorContent() {
                 showDictationButton={false}
                 {...(isGuest
                   ? {}
-                  : { uploadImage: uploadDocImage, imageSources: DOC_IMAGE_SOURCES })}
+                  : {
+                      uploadImage: uploadDocImage,
+                      imageSources: blogRef ? ARTICLE_IMAGE_SOURCES : DOC_IMAGE_SOURCES,
+                    })}
               />
             ) : syncGate === 'unavailable' ? (
               <CollabUnavailable provider={provider} />
@@ -1237,7 +1314,10 @@ function EditorContent() {
                   </button>
                 )}
                 <button
-                  onClick={() => setActiveSidebar(null)}
+                  onClick={() => {
+                    setActiveSidebar(null);
+                    if (effectivePanel === 'blog') blogToggleRef.current?.focus();
+                  }}
                   className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg text-grey-500 hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-700"
                   aria-label="Seitenleiste schließen"
                 >
@@ -1262,6 +1342,21 @@ function EditorContent() {
                     typingUsers={typingUsers}
                     onTypingChange={setTyping}
                     embedded
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {effectivePanel === 'blog' && blogRef && id && (
+              <div className="flex-1 overflow-y-auto">
+                <Suspense fallback={<p className="m-0 p-md text-sm">Lädt …</p>}>
+                  <BlogPanel
+                    key={id}
+                    documentId={id}
+                    postRef={blogRef}
+                    ownsDocument={ownsDocument}
+                    flushDocument={flushDocument}
+                    onJump={jumpFromBlogPanel}
                   />
                 </Suspense>
               </div>

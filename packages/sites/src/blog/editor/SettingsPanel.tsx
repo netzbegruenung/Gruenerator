@@ -37,6 +37,7 @@ import {
   FiX,
 } from 'react-icons/fi';
 
+import { type CheckTarget, publishCheck } from '../publishCheck';
 import { TermPicker } from '../TermPicker';
 
 import { ARTICLE_BLOCKS, blockOf } from './articleBlocks';
@@ -47,7 +48,6 @@ import {
   moveBlock,
   setBlockAttrs,
 } from './blockCommands';
-import { type CheckTarget, publishCheck } from './publishCheck';
 
 /** The right panel: chat, publish check, and on a phone the block settings as a sheet. */
 export type SideView = 'block' | 'ki' | 'check';

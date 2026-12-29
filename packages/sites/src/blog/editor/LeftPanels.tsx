@@ -2,6 +2,8 @@
 import { cn } from '@gruenerator/shared/utils';
 import { type Editor, useEditorState } from '@tiptap/react';
 
+import { textStats } from '../publishCheck';
+
 import {
   addBlock,
   ARTICLE_BLOCKS,
@@ -10,7 +12,6 @@ import {
   insertAfterCurrent,
 } from './articleBlocks';
 import { currentBlock, goToBlock } from './blockCommands';
-import { textStats } from './publishCheck';
 
 export function BlockLibrary({ editor }: { editor: Editor }) {
   const groups = (['Text', 'Medien'] as const).map((name) => ({

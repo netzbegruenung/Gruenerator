@@ -1,0 +1,69 @@
+/**
+ * Whether a document is a blog article, for the docs editor. This module stays free of the rest
+ * of `packages/sites`: every document asks, only an article loads the panel behind it.
+ */
+import {
+  ARTICLE_TEXT_STORED,
+  type OwnedArticle,
+  type SitePostOfDocument,
+} from '@gruenerator/contracts';
+import { getContractsClient } from '@gruenerator/shared/api';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
+
+export const postOfDocumentKey = (documentId: string | null) =>
+  ['sites', 'post-of-document', documentId] as const;
+
+/** `documentId` null asks nothing (guests). */
+export function usePostOfDocument(documentId: string | null) {
+  return useQuery({
+    queryKey: postOfDocumentKey(documentId),
+    enabled: documentId !== null,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const res = await getContractsClient().siteBlog.getPostOfDocument({
+        params: { documentId: documentId! },
+      });
+      // No answer means no panel; the document works without it.
+      return res.status === 200 ? res.body : null;
+    },
+  });
+}
+
+export type BlogPanelRef = SitePostOfDocument | OwnedArticle;
+
+/**
+ * What the panel is about; null hides it. The article itself needs access to Websites; the
+ * document's owner without a role on the Website always gets what deleting takes.
+ */
+export function blogPanelRef(
+  found: { post: SitePostOfDocument | null; ownedArticle: OwnedArticle | null } | null | undefined,
+  { canSeeSites }: { canSeeSites: boolean }
+): BlogPanelRef | null {
+  if (!found) return null;
+  if (found.post) return canSeeSites ? found.post : null;
+  return found.ownedArticle;
+}
+
+interface StatelessSource {
+  on: (event: 'stateless', listener: (data: { payload: string }) => void) => unknown;
+  off: (event: 'stateless', listener: (data: { payload: string }) => void) => unknown;
+}
+
+/** Reads the article anew once the collab service has noted a changed text. */
+export function useArticleTextRefresh(provider: StatelessSource | null): void {
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!provider) return;
+    const onStateless = ({ payload }: { payload: string }) => {
+      if (payload === ARTICLE_TEXT_STORED) {
+        void queryClient.invalidateQueries({ queryKey: ['sites', 'blog'] });
+      }
+    };
+    provider.on('stateless', onStateless);
+    return () => {
+      provider.off('stateless', onStateless);
+    };
+  }, [provider, queryClient]);
+}
