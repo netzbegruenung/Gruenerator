@@ -80,7 +80,7 @@ Nicht veröffentlichen lässt sich ein Artikel unter anderem, wenn
 - im Text noch Änderungsvorschläge offen sind,
 - die Adresse ungültig oder schon vergeben ist.
 
-Manches zeigt die Website anders als das Dokument: Farben und Ausrichtung entfallen, ebenso Videos, Audio, Dateien und Bilder mit fremder Adresse. Checklisten werden normale Listen. Der Bereich „Blog“ weist dich darauf hin.
+Manches zeigt die Website anders als das Dokument: Farben und Ausrichtung entfallen, ebenso Videos, Audio, Dateien und Bilder mit fremder Adresse. Checklisten werden normale Listen. Links auf Seiten im Grünerator verlieren ihr Ziel, der Text bleibt. Der Bereich „Blog“ weist dich darauf hin.
 
 ### Artikel und Dokument löschen
 

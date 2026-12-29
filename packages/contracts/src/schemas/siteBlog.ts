@@ -236,6 +236,7 @@ export const articleNoticeSchema = z.enum([
   'missing_alt',
   'mentions',
   'link_editable',
+  'own_links',
 ]);
 export type ArticleNotice = z.infer<typeof articleNoticeSchema>;
 
@@ -434,6 +435,8 @@ export const sitePostOfDocumentResponseSchema = z.object({
       postId: z.string(),
       siteTitle: z.string(),
       subdomain: z.string(),
+      /** False while the Website is offline: then no article of it is visible. */
+      sitePublished: z.boolean(),
       role: siteRoleSchema,
     })
     .nullable(),

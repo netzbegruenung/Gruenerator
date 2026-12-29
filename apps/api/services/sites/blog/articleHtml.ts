@@ -3,7 +3,7 @@
  *
  * In: what `blockNoteToHtml` (Hocuspocus) writes, though nothing about the HTML is trusted. No
  * word is dropped: an unknown element is unwrapped into paragraphs. Left out on purpose are
- * videos, audio and files, pictures from outside and unsafe link targets; lengths are not
+ * videos, audio and files, pictures from outside, unsafe link targets and own paths; lengths are not
  * checked, publishing does that (`articleDocSchema`).
  *
  * Out: the same forms, so that `injectHtmlIntoFragment` makes a document of them.
@@ -151,6 +151,8 @@ function readInline(node: DomNode, marks: readonly Mark[], line: Line, notices: 
   else if (isSafeLinkHref(href) && !marks.some((mark) => mark.type === 'link')) {
     inner = [...marks, { type: 'link', attrs: { href } }];
   }
+  // A path inside the Grünerator leads nowhere on a Website.
+  if (/^\/(?!\/)/.test(href)) notices.add('own_links');
   for (const child of node.children) readInline(child, inner, line, notices);
 }
 

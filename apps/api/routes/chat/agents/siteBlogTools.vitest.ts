@@ -518,6 +518,18 @@ describe('the text in the document', () => {
     nothingWritten();
   });
 
+  it('renames a document whose stored title has outer spaces', async () => {
+    serve(RICH, { media: true });
+    m.list.mockResolvedValue({
+      ok: true,
+      value: {
+        posts: [{ ...item, title: ' Radweg ', documentId: 'd1', categories: [], tags: [] }],
+      },
+    });
+    const result = await write({ titel: 'Neu', bisheriger_titel: 'Radweg' });
+    expect(result['ok']).toBe(true);
+  });
+
   it('does not rename over a title someone changed meanwhile', async () => {
     for (const bisheriger_titel of ['Alter Weg', undefined]) {
       const result = await write({ titel: 'Neu', bisheriger_titel });

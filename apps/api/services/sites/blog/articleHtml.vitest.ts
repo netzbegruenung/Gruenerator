@@ -118,8 +118,16 @@ describe('docHtmlToArticle', () => {
     ],
     ['<img src="https://evil.example/x.png">', 'foreign_images'],
     [`<img src="${IMG}" alt="">`, 'missing_alt'],
+    ['<p><a href="/docs/x">v</a></p>', 'own_links'],
   ])('%s meldet %s', (html, notice) => {
     expect(convert(html).notices).toEqual([notice]);
+  });
+
+  it('ein Link auf eine eigene Seite verliert nur sein Ziel', () => {
+    expect(convert('<p><a href="/docs/x">v</a></p>')).toEqual({
+      body: doc(p(text('v'))),
+      notices: ['own_links'],
+    });
   });
 
   it('ein Bild ohne Adresse entfällt ohne Hinweis', () => {

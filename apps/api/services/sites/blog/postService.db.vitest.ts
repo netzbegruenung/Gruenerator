@@ -579,8 +579,11 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       postId: post.id,
       siteTitle: 'T',
       subdomain: handle,
+      sitePublished: false,
       role: 'viewer',
     });
+    await pool.query('UPDATE user_sites SET is_published = true WHERE id = $1', [siteId]);
+    expect(await postOfDocument(viewer, post.documentId!)).toMatchObject({ sitePublished: true });
     expect(await postOfDocument(randomUUID(), post.documentId!)).toBeNull();
     expect(await postOfDocument(owner, randomUUID())).toBeNull();
     expect(await postOfDocument(owner, 'kein-doc')).toBeNull();

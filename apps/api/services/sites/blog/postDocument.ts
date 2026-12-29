@@ -111,11 +111,11 @@ async function liveArticleOf(documentId: string) {
       status: SitePostStatus;
       site_title: string | null;
       subdomain: string;
-      created_by: string | null;
-    } & Pick<CollabDocRow, 'permissions'>
+      site_published: boolean | null;
+    } & Pick<CollabDocRow, 'created_by' | 'permissions'>
   >(
     `SELECT p.id AS post_id, p.site_id, p.status, us.site_title, us.subdomain,
-            cd.created_by, cd.permissions
+            us.is_published AS site_published, cd.created_by, cd.permissions
        FROM site_posts p
        JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
        JOIN collaborative_documents cd ON cd.id = p.document_id AND cd.deleted_at IS NULL
@@ -139,6 +139,7 @@ export async function postOfDocument(
     postId: row.post_id,
     siteTitle: row.site_title || row.subdomain,
     subdomain: row.subdomain,
+    sitePublished: row.site_published === true,
     role: access.role,
   };
 }

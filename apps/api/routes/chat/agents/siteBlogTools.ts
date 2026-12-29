@@ -267,6 +267,7 @@ const NOTICES: Record<ArticleNotice, string> = {
   mentions: 'Erwähnungen (@Name) stehen öffentlich im Text.',
   link_editable:
     'Das Dokument ist per Link bearbeitbar: Auch wer nur den Link hat, ändert den Text, der beim nächsten Veröffentlichen online geht.',
+  own_links: 'Links auf Seiten im Grünerator fehlen auf der Website, ihr Text bleibt.',
 };
 
 function describePost(site: Site, post: SitePost, live: LiveDocument | null) {
@@ -385,7 +386,7 @@ So schreibst du einen neuen Artikel:
 - Der Blog hat keine Kommentare: kein „Schreibt es in die Kommentare“; als Aufruf passen Kontakt, Termine oder Mitmachen.
 
 - "bisheriger_titel" (der Titel aus blog_lesen) ist Pflicht zusammen mit "titel" bei bestehenden Artikeln.
-- "textstand" aus blog_lesen ist bei bestehenden Artikeln Pflicht zusammen mit "text"; nach jeder Textänderung neu lesen. "rev" gehört zu den Angaben (Adresse, Kurzfassung, Titelbild …) und zum Veröffentlichen, nicht zum Text.
+- "textstand" aus blog_lesen ist bei bestehenden Artikeln Pflicht zusammen mit "text"; nach jeder Textänderung neu lesen. "rev" ist bei jeder Änderung Pflicht, auch an Titel oder Text, und muss aktuell sein.
 - Lehnt die Antwort "text" oder "ersetzen" ab (offene Vorschläge oder Kommentare, Videos, Checklisten, Farben, Erwähnungen, verbundene Tabellenzellen …), nenn der Person den Link zum Dokument.
 - "ersetzen" ändert einzelne Stellen eines bestehenden Artikels: je Eintrag "alt" wörtlich aus "text" von blog_lesen (muss genau einmal vorkommen) und "neu". Für eine überarbeitete Stelle immer "ersetzen" statt "text" — der Rest bleibt dann sicher, wie er ist.
 - "text" als Markdown ersetzt den ganzen Text: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> " (letzte Zeile "> — Name, Funktion" nennt, wer es sagt), eine Infobox mit "> [!info]" in der ersten Zeile, "---" als Trenner, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id> "Bildunterschrift"). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder, Zitate, Infoboxen und Hervorhebungen aus blog_lesen übernehmen.
@@ -457,7 +458,11 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         });
       }
       // The title lives in the document and a rename there moves no `rev` either.
-      if (existing && title !== undefined && args.bisheriger_titel?.trim() !== existing.title) {
+      if (
+        existing &&
+        title !== undefined &&
+        args.bisheriger_titel?.trim() !== existing.title.trim()
+      ) {
         return {
           error:
             'Zum Umbenennen braucht es "bisheriger_titel", den aktuellen Titel. Lies den Artikel mit blog_lesen neu.',
