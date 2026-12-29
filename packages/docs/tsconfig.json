@@ -6,7 +6,8 @@
     "declaration": true,
     "declarationMap": true,
     "outDir": "./dist",
-    "rootDir": "./src",
+    // Repo root: one test reads the server's signals from `services/hocuspocus`.
+    "rootDir": "../..",
     "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]

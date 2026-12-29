@@ -38,7 +38,7 @@ import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/sha
 import express from 'express';
 import * as Y from 'yjs';
 
-import { blockNoteToHtml } from './blockNoteToHtml.js';
+import { blockNoteToHtml, docSignals } from './blockNoteToHtml.js';
 import {
   CANVAS_DOCUMENT_NEWER_CODE,
   CANVAS_STATE_UNWRITABLE_CODE,
@@ -56,6 +56,7 @@ import {
 import { mergeStalePatch } from './canvasMerge.js';
 import { detectPreviewKind } from './contentPreviews.js';
 import { createLogger } from './logger.js';
+import { docTextHash } from './persistence.js';
 import {
   SITE_DOC_MAX_BYTES,
   applySiteSeed,
@@ -385,6 +386,18 @@ export function parseRoomCloseInput(v: unknown): { rooms: string[]; userId: stri
 /** The document's prose as BlockNote HTML. Empty string for an empty doc. */
 export function readDocHtml(doc: Y.Doc): string {
   return blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
+}
+
+/** Answer of the read endpoint: the HTML, its hash and what publishing has to know. */
+function docReadout(doc: Y.Doc, live: boolean) {
+  const html = readDocHtml(doc);
+  return {
+    html,
+    hash: docTextHash(html),
+    signals: docSignals(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME)),
+    hasYState: docBlockCount(doc) > 0,
+    live,
+  };
 }
 
 export const docBlockCount = (doc: Y.Doc): number =>
@@ -969,19 +982,20 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     try {
       const liveDoc = deps.server.hocuspocus.documents.get(documentId);
       if (liveDoc) {
-        res.json({ html: readDocHtml(liveDoc), hasYState: docBlockCount(liveDoc) > 0, live: true });
+        res.json(docReadout(liveDoc, true));
         return;
       }
       // Same three tiers the editor hydrates from (snapshot → updates →
       // init_data), so a document that was never opened reads back too.
       const stored = await deps.persistence.loadDocument(documentId);
-      if (!stored) {
-        res.json({ html: '', hasYState: false, live: false });
-        return;
-      }
       const doc = new Y.Doc();
-      Y.applyUpdate(doc, stored);
-      res.json({ html: readDocHtml(doc), hasYState: docBlockCount(doc) > 0, live: false });
+      if (stored) Y.applyUpdate(doc, stored);
+      // As the server opens it: an empty doc gets its template. Without this a
+      // conditional write would compare against text this read never showed.
+      if (docBlockCount(doc) === 0 && detectPreviewKind(doc) === 'blocknote') {
+        await deps.persistence.initializeWithTemplate(documentId, doc);
+      }
+      res.json(docReadout(doc, false));
     } catch (error) {
       const msg = error instanceof Error ? error.message : String(error);
       log.error(`GET doc html failed for ${documentId}: ${msg}`);
@@ -991,7 +1005,18 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   router.post('/doc/:documentId/html', async (req, res) => {
     const { documentId } = req.params;
-    const html = (req.body as { html?: unknown } | undefined)?.html;
+    const { html, expectedHash, refuseOpenSuggestions } = (req.body ?? {}) as {
+      html?: unknown;
+      expectedHash?: unknown;
+      refuseOpenSuggestions?: unknown;
+    };
+    if (
+      (expectedHash !== undefined && typeof expectedHash !== 'string') ||
+      (refuseOpenSuggestions !== undefined && typeof refuseOpenSuggestions !== 'boolean')
+    ) {
+      res.status(400).json({ error: 'expectedHash: string, refuseOpenSuggestions: boolean' });
+      return;
+    }
     if (typeof html !== 'string' || !html.trim()) {
       res.status(400).json({ error: 'html (non-empty string) is required' });
       return;
@@ -1005,6 +1030,7 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
       const connection = await deps.server.hocuspocus.openDirectConnection(documentId);
       try {
         let wrongKind: string | null = null;
+        let conflict: 'TEXT_CHANGED' | 'OPEN_SUGGESTIONS' | null = null;
         let resultHtml = '';
         let blocks = 0;
         await connection.transact((doc) => {
@@ -1017,6 +1043,18 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
             wrongKind = kind;
             return;
           }
+          // Compare and write in this one synchronous callback: nothing can edit in between.
+          if (expectedHash !== undefined && docTextHash(readDocHtml(doc)) !== expectedHash) {
+            conflict = 'TEXT_CHANGED';
+            return;
+          }
+          if (
+            refuseOpenSuggestions &&
+            docSignals(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME)).openSuggestions
+          ) {
+            conflict = 'OPEN_SUGGESTIONS';
+            return;
+          }
           replaceDocHtml(doc, html);
           resultHtml = readDocHtml(doc);
           blocks = docBlockCount(doc);
@@ -1025,8 +1063,12 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
           res.status(409).json({ error: `document is a ${wrongKind}, not a prose document` });
           return;
         }
+        if (conflict !== null) {
+          res.status(409).json({ error: 'document was not written', code: conflict });
+          return;
+        }
         log.info(`Replaced prose of ${documentId} (${blocks} block(s))`);
-        res.json({ ok: true, html: resultHtml, blocks });
+        res.json({ ok: true, html: resultHtml, hash: docTextHash(resultHtml), blocks });
       } finally {
         await connection.disconnect();
       }

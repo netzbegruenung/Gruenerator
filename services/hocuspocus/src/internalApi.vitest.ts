@@ -3,6 +3,7 @@ import express from 'express';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as Y from 'yjs';
 
+import { docSignals } from './blockNoteToHtml.js';
 import { detectPreviewKind } from './contentPreviews.js';
 import { SITE_DOC_MAX_BYTES } from './siteRooms.js';
 import {
@@ -23,6 +24,7 @@ import {
   replaceDocHtml,
   type PageDef,
 } from './internalApi.js';
+import { docTextHash } from './persistence.js';
 
 function buildPage(state: Record<string, unknown>): Y.Map<unknown> {
   const page = new Y.Map<unknown>();
@@ -773,5 +775,199 @@ describe('POST /internal/chat/:threadId/turn-signal', () => {
       400
     );
     expect((await post(`${base}/${THREAD}/turn-signal`, { kind: 'x' })).status).toBe(400);
+  });
+});
+
+describe('internal doc API: text hash, signals and conditional writes', () => {
+  let close: (() => Promise<void>) | null = null;
+
+  afterEach(async () => {
+    await close?.();
+    close = null;
+    vi.unstubAllEnvs();
+  });
+
+  /** `stored` is what persistence holds; `doc` is the open (or opened on demand) document. */
+  async function start(doc: Y.Doc, { open = true, stored = true, template = '' } = {}) {
+    vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
+    const app = express();
+    registerInternalApi(app, {
+      db: async () => [],
+      server: {
+        hocuspocus: {
+          documents: new Map(open ? [['doc-1', doc]] : []),
+          openDirectConnection: async () => ({
+            transact: async (fn: (d: Y.Doc) => void) => fn(doc),
+            disconnect: async () => {},
+          }),
+        },
+      } as unknown as Parameters<typeof registerInternalApi>[1]['server'],
+      persistence: {
+        loadDocument: async () => (stored ? Y.encodeStateAsUpdate(doc) : null),
+        initializeWithTemplate: async (_id: string, target: Y.Doc) => {
+          if (template) replaceDocHtml(target, template);
+        },
+      } as unknown as Parameters<typeof registerInternalApi>[1]['persistence'],
+    });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    close = () => new Promise<void>((resolve) => server.close(() => resolve()));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('no port');
+    const url = `http://127.0.0.1:${address.port}/internal/doc/doc-1/html`;
+    const headers = { 'x-internal-token': 'secret', 'content-type': 'application/json' };
+    return {
+      get: async () =>
+        (await (await fetch(url, { headers })).json()) as {
+          html: string;
+          hash: string;
+          signals: Record<string, boolean>;
+        },
+      post: async (body: object) => {
+        const res = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body) });
+        return { status: res.status, body: (await res.json()) as Record<string, unknown> };
+      },
+    };
+  }
+
+  const docOf = (html: string): Y.Doc => {
+    const doc = new Y.Doc();
+    replaceDocHtml(doc, html);
+    return doc;
+  };
+
+  const paragraphOf = (doc: Y.Doc): Y.XmlText => {
+    const walker = doc
+      .getXmlFragment('document-store')
+      .createTreeWalker((n) => n instanceof Y.XmlText);
+    return [...walker][0] as Y.XmlText;
+  };
+
+  const NO_SIGNALS = {
+    openSuggestions: false,
+    colors: false,
+    lists: false,
+    media: false,
+    mentions: false,
+  };
+
+  it.each([
+    ['open', true],
+    ['stored', false],
+  ])('answers the %s document with the hash of its HTML and its signals', async (_n, open) => {
+    const api = await start(docOf('<p>Alt</p>'), { open });
+    const body = await api.get();
+    expect(body.hash).toBe(docTextHash(body.html));
+    expect(body.hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(body.signals).toEqual(NO_SIGNALS);
+  });
+
+  it('writes when the hash matches and returns the hash a following GET returns', async () => {
+    const api = await start(docOf('<p>Alt</p>'));
+    const { hash } = await api.get();
+    const res = await api.post({ html: '<p>Neu</p>', expectedHash: hash });
+    expect(res.status).toBe(200);
+    expect(res.body.hash).toBe((await api.get()).hash);
+    expect(res.body.hash).not.toBe(hash);
+  });
+
+  it('refuses a wrong hash with 409 TEXT_CHANGED and leaves the doc alone', async () => {
+    const doc = docOf('<p>Alt</p>');
+    const before = Y.encodeStateAsUpdate(doc);
+    const api = await start(doc);
+    const res = await api.post({ html: '<p>Neu</p>', expectedHash: 'nope' });
+    expect(res.status).toBe(409);
+    expect(res.body.code).toBe('TEXT_CHANGED');
+    expect(Y.encodeStateAsUpdate(doc)).toEqual(before);
+  });
+
+  it('compares and writes on the live doc: a change between GET and POST is 409', async () => {
+    const doc = docOf('<p>Alt</p>');
+    const api = await start(doc);
+    const { hash } = await api.get();
+    paragraphOf(doc).insert(0, 'Ganz ');
+    const res = await api.post({ html: '<p>Neu</p>', expectedHash: hash });
+    expect(res.status).toBe(409);
+    expect(readDocHtml(doc)).toBe('<p>Ganz Alt</p>');
+  });
+
+  it('refuses a doc with open suggestions only when asked to', async () => {
+    const doc = docOf('<p>Alt</p>');
+    paragraphOf(doc).format(0, 3, { deletion: { id: 1 } });
+    const api = await start(doc);
+
+    const refused = await api.post({ html: '<p>Neu</p>', refuseOpenSuggestions: true });
+    expect(refused.status).toBe(409);
+    expect(refused.body.code).toBe('OPEN_SUGGESTIONS');
+    expect(paragraphOf(doc).toDelta()).toHaveLength(1);
+
+    expect((await api.post({ html: '<p>Neu</p>' })).status).toBe(200);
+  });
+
+  it('rejects options of the wrong type', async () => {
+    const api = await start(docOf('<p>Alt</p>'));
+    expect((await api.post({ html: '<p>Neu</p>', expectedHash: 1 })).status).toBe(400);
+    expect((await api.post({ html: '<p>Neu</p>', refuseOpenSuggestions: 'ja' })).status).toBe(400);
+  });
+
+  it('reads a never-stored doc as the editor will open it, so its hash can be written against', async () => {
+    const api = await start(new Y.Doc(), {
+      open: false,
+      stored: false,
+      template: '<p>Vorlage</p>',
+    });
+    const body = await api.get();
+    expect(body.html).toBe('<p>Vorlage</p>');
+    expect(body.hash).toBe(docTextHash('<p>Vorlage</p>'));
+  });
+
+  const signalsOf = (doc: Y.Doc) => docSignals(doc.getXmlFragment('document-store'));
+
+  /** A block as y-prosemirror stores it, with what the HTML path cannot produce. */
+  function blockDoc(name: string, attributes: Record<string, string> = {}): Y.Doc {
+    const doc = new Y.Doc();
+    const block = new Y.XmlElement(name);
+    for (const [key, value] of Object.entries(attributes)) block.setAttribute(key, value);
+    const container = new Y.XmlElement('blockContainer');
+    container.insert(0, [block]);
+    const group = new Y.XmlElement('blockGroup');
+    group.insert(0, [container]);
+    doc.getXmlFragment('document-store').insert(0, [group]);
+    return doc;
+  }
+
+  it.each<[string, Y.Doc, string]>([
+    ['text colour', blockDoc('paragraph', { textColor: 'red' }), 'colors'],
+    ['background', blockDoc('paragraph', { backgroundColor: 'red' }), 'colors'],
+    ['alignment', blockDoc('paragraph', { textAlignment: 'center' }), 'colors'],
+    ['checklist', blockDoc('checkListItem'), 'lists'],
+    ['toggle list', blockDoc('toggleListItem'), 'lists'],
+    ['video', blockDoc('video'), 'media'],
+    ['audio', blockDoc('audio'), 'media'],
+    ['file', blockDoc('file'), 'media'],
+    ['mention', blockDoc('mention'), 'mentions'],
+  ])('signals %s', (_name, doc, signal) => {
+    expect(signalsOf(doc)).toEqual({ ...NO_SIGNALS, [signal]: true });
+  });
+
+  it('signals a colour mark on text and suggestion marks with a hash suffix', () => {
+    const colored = docOf('<p>Alt</p>');
+    paragraphOf(colored).format(0, 3, { textColor: { stringValue: 'red' } });
+    expect(signalsOf(colored)).toEqual({ ...NO_SIGNALS, colors: true });
+
+    for (const mark of ['insertion', 'deletion', 'modification--AbCd1234']) {
+      const doc = docOf('<p>Alt</p>');
+      paragraphOf(doc).format(0, 3, { [mark]: { id: 1 } });
+      expect(signalsOf(doc)).toEqual({ ...NO_SIGNALS, openSuggestions: true });
+    }
+  });
+
+  it('signals nothing for a plain doc with default block settings', () => {
+    const doc = blockDoc('paragraph', {
+      textColor: 'default',
+      backgroundColor: 'default',
+      textAlignment: 'left',
+    });
+    expect(signalsOf(doc)).toEqual(NO_SIGNALS);
   });
 });

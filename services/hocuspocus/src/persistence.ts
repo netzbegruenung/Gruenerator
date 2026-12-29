@@ -1,3 +1,4 @@
+import { createHash } from 'crypto';
 import { promisify } from 'util';
 import { gzip, gunzip } from 'zlib';
 
@@ -52,6 +53,11 @@ const DOC_SUBTYPES = [
 ] as const;
 type DocSubtype = (typeof DOC_SUBTYPES)[number];
 const DOC_SUBTYPES_PARAM: readonly DocSubtype[] = DOC_SUBTYPES;
+
+/** Fingerprint of a document's text (its full `blockNoteToHtml`), kept in `site_posts`. */
+export function docTextHash(html: string): string {
+  return createHash('sha256').update(html).digest('hex');
+}
 
 /**
  * Extract a title from the first heading or paragraph in HTML output.
@@ -421,7 +427,10 @@ export class PostgresPersistence {
       }
 
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-      const preview = blockNoteToHtml(fragment).slice(0, 2000);
+      const html = blockNoteToHtml(fragment);
+      // Canvas docs pass as `blocknote` here; they carry no prose.
+      if (countCanvasPages(ydoc) === null) await this.storeTextHash(documentId, html);
+      const preview = html.slice(0, 2000);
 
       if (preview) {
         await this.db(
@@ -455,6 +464,19 @@ export class PostgresPersistence {
       }
     } catch (error) {
       log.debug(`[Preview] Failed to update content preview for ${documentId}: ${error}`);
+    }
+  }
+
+  /** Tells a blog article that its text differs from the published one. No-op for other docs. */
+  private async storeTextHash(documentId: string, html: string): Promise<void> {
+    try {
+      await this.db(
+        `UPDATE site_posts SET text_hash = $2
+         WHERE document_id = $1 AND deleted_at IS NULL AND text_hash IS DISTINCT FROM $2`,
+        [documentId, docTextHash(html)]
+      );
+    } catch (error) {
+      log.warn(`[TextHash] Failed to update text hash for ${documentId}: ${error}`);
     }
   }
 
