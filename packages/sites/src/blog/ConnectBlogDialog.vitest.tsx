@@ -55,6 +55,7 @@ function renderDialog(over: Partial<Parameters<typeof ConnectBlogDialog>[0]> = {
     ...over,
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const invalidate = vi.spyOn(client, 'invalidateQueries');
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
@@ -62,7 +63,7 @@ function renderDialog(over: Partial<Parameters<typeof ConnectBlogDialog>[0]> = {
       </MemoryRouter>
     </QueryClientProvider>
   );
-  return props;
+  return { ...props, invalidate };
 }
 
 const warning = (name: string) =>
@@ -174,5 +175,9 @@ describe('ConnectBlogDialog', () => {
     await userEvent.click(connectButton());
     expect(await screen.findByText(error)).toBeInTheDocument();
     expect(props.onConnected).not.toHaveBeenCalled();
+    // Somebody else connected it meanwhile: menu and panel read it anew.
+    expect(props.invalidate).toHaveBeenCalledWith({
+      queryKey: ['sites', 'post-of-document', 'd1'],
+    });
   });
 });

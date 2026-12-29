@@ -75,16 +75,11 @@ export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps
     );
   }
 
-  const editor = (
-    <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
-      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} blog={blog} />
-    </CurrentSiteProvider>
-  );
-  return blog?.postId ? (
-    <ArticleRoute siteId={site.id} postId={blog.postId}>
-      {editor}
+  return (
+    <ArticleRoute siteId={site.id} handle={site.subdomain} postId={blog?.postId ?? null}>
+      <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
+        <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} blog={blog} />
+      </CurrentSiteProvider>
     </ArticleRoute>
-  ) : (
-    editor
   );
 }

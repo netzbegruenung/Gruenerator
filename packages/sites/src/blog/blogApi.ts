@@ -51,8 +51,13 @@ export interface SitePostFilter {
   term?: string;
 }
 
-export function useSitePosts(siteId: string, filter: SitePostFilter = {}) {
+export function useSitePosts(
+  siteId: string,
+  filter: SitePostFilter = {},
+  { enabled = true }: { enabled?: boolean } = {}
+) {
   return useQuery({
+    enabled,
     queryKey: [...blogKey(siteId), 'list', filter],
     queryFn: async () => {
       const res = await getContractsClient().siteBlog.listSitePosts({

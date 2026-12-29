@@ -68,10 +68,13 @@ function Location() {
   return <output data-testid="location">{pathname + search}</output>;
 }
 
-function renderPage(page: ReactElement, at = '/sites/anna/blog') {
-  const client = new QueryClient({
+function renderPage(
+  page: ReactElement,
+  at = '/sites/anna/blog',
+  client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+  })
+) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
@@ -218,7 +221,7 @@ describe('der Artikel ist ein Dokument', () => {
   });
 
   const route = (postId: string) => (
-    <ArticleRoute siteId="s1" postId={postId}>
+    <ArticleRoute siteId="s1" handle="anna" postId={postId}>
       <p>Alter Editor</p>
     </ArticleRoute>
   );
@@ -238,5 +241,47 @@ describe('der Artikel ist ein Dokument', () => {
     renderPage(route('p1'), '/sites/anna/blog/p1');
     expect(await screen.findByText('Alter Editor')).toBeInTheDocument();
     expect(location()).toBe('/sites/anna/blog/p1');
+  });
+
+  it('zeigt bei einem Ladefehler den Fehler mit „Erneut versuchen“, nie den alten Editor', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({ status: 500, body: { error: 'x' } });
+    renderPage(route('p1'), '/sites/anna/blog/p1');
+    const retry = await screen.findByRole('button', { name: 'Erneut versuchen' });
+    expect(screen.queryByText('Alter Editor')).toBeNull();
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: { posts: [{ ...POST, documentId: 'd1' }] },
+    });
+    await userEvent.click(retry);
+    await waitFor(() => expect(location()).toBe('/office/d1?bereich=blog'));
+  });
+
+  it('wartet, solange eine gespeicherte Liste den Artikel noch nicht kennt', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.siteBlog.listSitePosts.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const client = new QueryClient();
+    client.setQueryData(['sites', 'blog', 's1', 'list', {}], { posts: [] });
+    renderPage(route('p1'), '/sites/anna/blog/p1', client);
+    await waitFor(() => expect(api.siteBlog.listSitePosts).toHaveBeenCalled());
+    expect(screen.queryByText('Alter Editor')).toBeNull();
+    answer({ status: 200, body: { posts: [{ ...POST, documentId: 'd1' }] } });
+    await waitFor(() => expect(location()).toBe('/office/d1?bereich=blog'));
+  });
+
+  it('sagt „nicht gefunden“, wenn auch die frische Liste den Artikel nicht hat', async () => {
+    renderPage(route('weg'), '/sites/anna/blog/weg');
+    expect(await screen.findByRole('heading', { name: 'Artikel nicht gefunden' })).toBeVisible();
+    expect(screen.queryByText('Alter Editor')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Zu allen Artikeln' }));
+    expect(location()).toBe('/sites/anna/blog');
+  });
+
+  it('behält den alten Editor, wenn er seinen Artikel selbst löscht', async () => {
+    const client = new QueryClient();
+    renderPage(route('p1'), '/sites/anna/blog/p1', client);
+    await screen.findByText('Alter Editor');
+    api.siteBlog.listSitePosts.mockResolvedValue({ status: 200, body: { posts: [] } });
+    await client.invalidateQueries({ queryKey: ['sites', 'blog'] });
+    expect(screen.getByText('Alter Editor')).toBeInTheDocument();
   });
 });

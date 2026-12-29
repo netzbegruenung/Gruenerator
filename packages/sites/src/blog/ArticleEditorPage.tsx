@@ -129,8 +129,6 @@ const noRename = (_title: string): void => {};
 
 export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
   const { data: post, isLoading, error, refetch } = useSitePost(rest.site.id, postId);
-  const paths = useSitesPaths();
-  const navigate = useNavigate();
   const assistant = useSitesAssistant();
   // Here, not in the editor: a reload after a chat answer keeps the chat open.
   const [side, setSide] = useState<SideView | null>(null);
@@ -164,16 +162,7 @@ export function ArticleEditorPage({ postId, ...rest }: ArticleEditorPageProps) {
   });
   if (isLoading) return <Skeleton className="m-lg h-96" />;
   if (error) return <LoadErrorState onRetry={() => void refetch()} />;
-  if (!post) {
-    return (
-      <div role="alert" className="flex flex-col items-center gap-md p-lg text-center">
-        <h2 className="m-0 text-lg">Artikel nicht gefunden</h2>
-        <Button onClick={() => void navigate(paths.blog(rest.site.subdomain))}>
-          Zu allen Artikeln
-        </Button>
-      </div>
-    );
-  }
+  if (!post) return <ArticleNotFound handle={rest.site.subdomain} />;
   // A fresh session (draft and editor) per „Neu laden“; the side panel stays.
   return (
     <ArticleSession
@@ -949,6 +938,17 @@ function ChatPanel({ chat }: { chat: SitesAssistant }) {
   return (
     <div className="min-h-0 flex-1">
       <Panel openingQuestions={ARTICLE_QUESTIONS} />
+    </div>
+  );
+}
+
+export function ArticleNotFound({ handle }: { handle: string }) {
+  const navigate = useNavigate();
+  const paths = useSitesPaths();
+  return (
+    <div role="alert" className="flex flex-col items-center gap-md p-lg text-center">
+      <h2 className="m-0 text-lg">Artikel nicht gefunden</h2>
+      <Button onClick={() => void navigate(paths.blog(handle))}>Zu allen Artikeln</Button>
     </div>
   );
 }

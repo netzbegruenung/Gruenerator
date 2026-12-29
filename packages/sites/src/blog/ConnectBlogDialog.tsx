@@ -107,6 +107,10 @@ function Connect({
         body: { documentId },
       });
       if (res.status !== 201) {
+        // „Schon ein Artikel“: somebody else connected it, so menu and panel are out of date.
+        if (res.status === 409) {
+          void queryClient.invalidateQueries({ queryKey: postOfDocumentKey(documentId) });
+        }
         const parsed = siteBlogErrorSchema.safeParse(res.body);
         throw new Error(
           parsed.success ? parsed.data.error : 'Der Artikel konnte nicht angelegt werden.'

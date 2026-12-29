@@ -32,7 +32,6 @@ import {
   hasPendingSuggestions,
   useVersionHistoryShortcut,
   useUpdateDocument,
-  useDuplicateDocument,
   lazyWithRetry,
   highlightPassages,
   ErrorBoundary,
@@ -119,6 +118,7 @@ import { GuestBadge, GUEST_ANIMALS } from './GuestBadge';
 import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
+import { useBlogConnect } from './useBlogConnect';
 import { useDocSession } from './useDocSession';
 
 import type { LetterheadChoice } from './LetterheadChooser';
@@ -143,11 +143,6 @@ const ShareModal = lazyWithRetry(() =>
 // Its own entry point, so a document without an article loads nothing of Websites.
 const BlogPanel = lazyWithRetry(() =>
   import('@gruenerator/sites/blog/BlogPanel').then((m) => ({ default: m.BlogPanel }))
-);
-const ConnectBlogDialog = lazyWithRetry(() =>
-  import('@gruenerator/sites/blog/ConnectBlogDialog').then((m) => ({
-    default: m.ConnectBlogDialog,
-  }))
 );
 const ChatSidebar = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ChatSidebar }))
@@ -334,21 +329,6 @@ function EditorContent() {
   );
 
   const navigate = useNavigate();
-  const { mutateAsync: duplicateDocument } = useDuplicateDocument();
-  const handleDuplicate = useCallback(async (): Promise<string | null> => {
-    if (!id) return null;
-    const { toast } = await import('sonner');
-    try {
-      const copy = await duplicateDocument(id);
-      toast.success('Kopie angelegt');
-      void navigate(`/office/${copy.id}`);
-      return copy.id;
-    } catch {
-      toast.error('Duplizieren fehlgeschlagen');
-      return null;
-    }
-  }, [id, duplicateDocument, navigate]);
-
   const [showShareModal, setShowShareModal] = useState(false);
   // Also gates the connected-providers query: only fetched once export opens.
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
@@ -356,8 +336,6 @@ function EditorContent() {
   // so a second click has to be blocked rather than queueing another render.
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [showPdfDialog, setShowPdfDialog] = useState(false);
-  // The document „Als Blogartikel verwenden …“ is open for; after duplicating, the copy.
-  const [connectFor, setConnectFor] = useState<string | null>(null);
   const canSeeSites = useCanSeeSites();
   const [activeSidebar, setActiveSidebar] = useState<SidebarPanel | null>(null);
   // Sticky: once the chat panel is opened, DocsChatPanel stays mounted to
@@ -409,6 +387,12 @@ function EditorContent() {
   );
   const openBlogPanel = useCallback(() => setActiveSidebar('blog'), []);
   useOpenBlogPanel(id, searchParams.get('bereich'), !!blogRef, openBlogPanel);
+  const { openConnect, connectDialog, duplicate } = useBlogConnect({
+    documentId: id ?? null,
+    ownsDocument,
+    userId: user ? String(user.id) : null,
+    onConnected: openBlogPanel,
+  });
 
   // Gate the editor mount until the initial Yjs sync completes (or times out).
   // Binding the y-prosemirror view to a not-yet-synced doc crashes with
@@ -827,18 +811,10 @@ function EditorContent() {
     onInsertText: editor ? (text) => editor.insertInlineContent(text) : undefined,
     // The chat has its own floating pill, in the app too.
     actions: [
-      ...(!isGuest
-        ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void handleDuplicate() }]
-        : []),
+      ...(!isGuest ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void duplicate() }] : []),
       ...(blogRef ? [{ id: 'blog', label: 'Blog', run: () => togglePanel('blog') }] : []),
-      ...(canConnectBlog && id
-        ? [
-            {
-              id: 'blog-connect',
-              label: 'Als Blogartikel verwenden …',
-              run: () => setConnectFor(id),
-            },
-          ]
+      ...(canConnectBlog
+        ? [{ id: 'blog-connect', label: 'Als Blogartikel verwenden …', run: openConnect }]
         : []),
       ...(!isGuest && commentCount > 0
         ? [{ id: 'comments', label: 'Kommentare', run: () => togglePanel('comments') }]
@@ -1079,10 +1055,8 @@ function EditorContent() {
           {(canConnectBlog || cloudTargets.length > 0 || sendTargets.length > 0) && (
             <PillMenuSeparator />
           )}
-          {canConnectBlog && id && (
-            <PillMenuItem onSelect={() => setConnectFor(id)}>
-              Als Blogartikel verwenden …
-            </PillMenuItem>
+          {canConnectBlog && (
+            <PillMenuItem onSelect={openConnect}>Als Blogartikel verwenden …</PillMenuItem>
           )}
           {cloudTargets.map((provider) => (
             <PillMenuItem key={provider} onSelect={() => void handleExportToCloud(provider)}>
@@ -1151,7 +1125,7 @@ function EditorContent() {
                       title={docData.title}
                       editable={isEditable}
                       onTitleChange={handleTitleChange}
-                      {...(!isGuest ? { onDuplicate: () => void handleDuplicate() } : {})}
+                      {...(!isGuest ? { onDuplicate: () => void duplicate() } : {})}
                     />
                   </FloatingPill>
                   {connectionStatus && (
@@ -1405,22 +1379,7 @@ function EditorContent() {
         />
       )}
 
-      {connectFor === id && id && user && (
-        <Suspense fallback={null}>
-          <ConnectBlogDialog
-            key={id}
-            documentId={id}
-            ownsDocument={ownsDocument}
-            userId={String(user.id)}
-            onDuplicate={() => void handleDuplicate().then((copy) => copy && setConnectFor(copy))}
-            onConnected={() => {
-              setConnectFor(null);
-              openBlogPanel();
-            }}
-            onClose={() => setConnectFor(null)}
-          />
-        </Suspense>
-      )}
+      {connectDialog}
     </div>
   );
 }

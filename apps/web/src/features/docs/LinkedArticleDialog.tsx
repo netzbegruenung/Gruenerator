@@ -2,6 +2,7 @@
  * Deleting a document that is a blog article is refused: the server's sentence, and for the
  * owner of a draft the way out, „Artikel löschen“.
  */
+import { lazyWithRetry } from '@gruenerator/docs/utils/lazyWithRetry';
 import { blogPanelRef, usePostOfDocument } from '@gruenerator/sites/blog/usePostOfDocument';
 import {
   Button,
@@ -12,12 +13,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@gruenerator/ui';
-import { lazy, Suspense } from 'react';
+import { Suspense } from 'react';
 
 import type { LinkedArticleError } from '@gruenerator/shared/media-library';
 
 // The delete button lives with the article; nothing of Websites loads until a refusal.
-const DeleteDraftArticle = lazy(() =>
+const DeleteDraftArticle = lazyWithRetry(() =>
   import('@gruenerator/sites/blog/BlogPanel').then((m) => ({ default: m.DeleteDraftArticle }))
 );
 
