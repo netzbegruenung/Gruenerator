@@ -23,8 +23,6 @@ import {
 import { isNewBoardCard } from '@gruenerator/shared/utils';
 
 import { jsonBody } from '../../middleware/jsonBody.js';
-import { ensureHtml } from '../../services/docs/contentNormalization.js';
-import { keepWhatMarkdownLoses } from '../../services/docs/imageDetails.js';
 import { siteRoleForDocument } from '../../services/sites/documentSiteRole.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
@@ -161,16 +159,8 @@ export async function executeAction(
       // hydration chain consults — hence "chat reports success, document
       // unchanged". An open editor tab is no longer a reason to refuse; it is
       // the case this path handles best (the change appears without a reload).
-      const { getDocumentHtml, replaceDocumentHtml } =
-        await import('../../services/docs/docContentService.js');
-      // Markdown cannot say all the old document knows; a failed read throws
-      // rather than write without it.
-      const { html: oldHtml } = await getDocumentHtml(docId);
-      const result = await replaceDocumentHtml(
-        docId,
-        keepWhatMarkdownLoses(oldHtml, ensureHtml(newContent)),
-        { userId: action.userId }
-      );
+      const { writeDocumentMarkdown } = await import('../../services/docs/docTextEditService.js');
+      const result = await writeDocumentMarkdown(docId, newContent, action.userId);
 
       // Report success only after reading the stored state back. `html` is what
       // the endpoint decoded from the document AFTER the write; empty means the

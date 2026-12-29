@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type NewBoardCard } from '@gruenerator/shared/utils';
 
@@ -92,9 +92,18 @@ describe('modify_doc', () => {
     payload: { docId: 'p1', newContent: '<p>Neu</p>' },
   };
 
-  beforeEach(() => {
+  // The real writer, so that the tests see what reaches the document.
+  beforeEach(async () => {
     vi.clearAllMocks();
     docContent.getDocumentHtml.mockResolvedValue({ html: '', source: 'none', live: true });
+    const { writeDocumentMarkdown } = await vi.importActual<
+      typeof import('../../services/docs/docTextEditService.js')
+    >('../../services/docs/docTextEditService.js');
+    textEdit.writeDocumentMarkdown.mockImplementation(writeDocumentMarkdown);
+  });
+
+  afterAll(() => {
+    textEdit.writeDocumentMarkdown.mockReset();
   });
 
   it('refuses to overwrite a presentation with text', async () => {
@@ -114,6 +123,7 @@ describe('modify_doc', () => {
 
     expect(docContent.replaceDocumentHtml).toHaveBeenCalledWith('p1', '<p>Neu</p>', {
       userId: 'u1',
+      baseHtml: '',
     });
     expect(result.url).toBe('/document/p1');
   });

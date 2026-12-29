@@ -23,6 +23,8 @@ interface TextBlock {
 
 interface TableCell {
   header: boolean;
+  colspan: number;
+  rowspan: number;
   delta: DeltaOp[];
 }
 
@@ -375,11 +377,24 @@ function readTable($: CheerioAPI, table: DomElement): Block[] {
           const header = cell.name === 'th';
           // The editor draws header cells like body cells, so the header row
           // carries its emphasis as bold text.
-          return { header, delta: readInline(cell.children, header ? { bold: {} } : {}) };
+          return {
+            header,
+            colspan: readSpan(cell, 'colspan'),
+            rowspan: readSpan(cell, 'rowspan'),
+            delta: readInline(cell.children, header ? { bold: {} } : {}),
+          };
         })
     )
     .filter((cells) => cells.length > 0);
   return rows.length > 0 ? [...captions, { kind: 'table', rows }] : captions;
+}
+
+/** Every row is padded to the table's width, so a made-up span must not set it. */
+const MAX_SPAN = 100;
+
+function readSpan(cell: DomElement, name: 'colspan' | 'rowspan'): number {
+  const span = Number.parseInt(cell.attribs[name] ?? '', 10);
+  return span > 1 ? Math.min(span, MAX_SPAN) : 1;
 }
 
 /**
@@ -572,27 +587,40 @@ function writeCode(container: Y.XmlElement, code: string): void {
 
 /**
  * A BlockNote table: table > tableRow > (tableHeader | tableCell) >
- * tableParagraph > text — the node names of @blocknote/core's Table block. Cell
- * attributes (colspan, rowspan, colwidth) are left to their schema defaults.
- * Rows are padded to the widest row: prosemirror-tables repairs a ragged table
- * on load, but a seed should not depend on that.
+ * tableParagraph > text — the node names of @blocknote/core's Table block. Column
+ * widths are left to their schema default. Rows are padded to the widest row:
+ * prosemirror-tables repairs a ragged table on load, but a seed should not
+ * depend on that.
  */
 function writeTable(container: Y.XmlElement, rows: readonly TableCell[][]): void {
   const table = new Y.XmlElement('table');
   container.push([table]);
   table.setAttribute('textColor', 'default');
 
-  const width = Math.max(...rows.map((cells) => cells.length));
-  for (const cells of rows) {
+  // Columns each row fills, with the cells that reach into it from above.
+  const filled = rows.map(() => 0);
+  rows.forEach((cells, index) => {
+    for (const { colspan, rowspan } of cells) {
+      const end = Math.min(index + rowspan, rows.length);
+      for (let row = index; row < end; row++) filled[row] = (filled[row] ?? 0) + colspan;
+    }
+  });
+  const width = Math.max(...filled);
+
+  rows.forEach((cells, index) => {
     const row = new Y.XmlElement('tableRow');
     table.push([row]);
-    for (let column = 0; column < width; column++) {
-      const cell = cells[column];
+    const padding = Array.from({ length: width - (filled[index] ?? 0) }, () => null);
+    for (const cell of [...cells, ...padding]) {
       const node = new Y.XmlElement(cell?.header ? 'tableHeader' : 'tableCell');
       row.push([node]);
+      // Yjs stores any JSON value; its default typing only knows strings.
+      if (cell && cell.colspan > 1) node.setAttribute('colspan', cell.colspan as unknown as string);
+      const rowspan = Math.min(cell?.rowspan ?? 1, rows.length - index);
+      if (rowspan > 1) node.setAttribute('rowspan', rowspan as unknown as string);
       const content = new Y.XmlElement('tableParagraph');
       node.push([content]);
       writeInline(content, cell?.delta ?? []);
     }
-  }
+  });
 }

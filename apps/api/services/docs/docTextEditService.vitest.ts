@@ -1,4 +1,4 @@
-import { blockNoteToHtml } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml, mergeDocHtml } from '@gruenerator/hocuspocus';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { describe, expect, it, vi } from 'vitest';
 import * as Y from 'yjs';
@@ -115,28 +115,94 @@ describe('planReplacements', () => {
   });
 });
 
-/** HTML as the live document holds it after a write. */
-function stored(html: string): string {
+function seeded(html: string): Y.XmlFragment {
   const fragment = new Y.Doc().getXmlFragment(DOCUMENT_FRAGMENT_NAME);
   injectHtmlIntoFragment(fragment, html);
-  return blockNoteToHtml(fragment);
+  return fragment;
 }
 
-/** One chat edit through the real converters; only the live document is faked. */
-async function chatEdit(before: string, edit: (markdown: string) => string): Promise<string> {
-  let html = stored(before);
+/** HTML as the live document holds it after a write. */
+const stored = (html: string): string => blockNoteToHtml(seeded(html));
+
+/** One chat edit through the real converters and the real merge; only the transport is faked. */
+async function chatEdit(
+  before: string | Y.XmlFragment,
+  edit: (markdown: string) => string
+): Promise<string> {
+  const fragment = typeof before === 'string' ? seeded(before) : before;
   vi.mocked(transport.getDocumentHtml).mockImplementation(async () => ({
-    html,
+    html: blockNoteToHtml(fragment),
     source: 'yjs',
     live: true,
   }));
-  vi.mocked(transport.replaceDocumentHtml).mockImplementation(async (_id, next) => {
-    html = stored(next);
-    return { html, live: true };
+  vi.mocked(transport.replaceDocumentHtml).mockImplementation(async (_id, next, opts) => {
+    expect(mergeDocHtml(fragment, opts.baseHtml ?? '', next)).toBe(true);
+    return { html: blockNoteToHtml(fragment), live: true };
   });
   await writeDocumentMarkdown('d1', edit(await readDocumentMarkdown('d1')), 'u1');
-  return html;
+  return blockNoteToHtml(fragment);
 }
+
+describe('chat edit writes only what it changes', () => {
+  it('makes a bold first line of a rewrite the heading', async () => {
+    const after = await chatEdit('<p>Alt</p>', () => '**Pressemitteilung**\n\nNeuer Text');
+    expect(after).toBe('<h1>Pressemitteilung</h1><p>Neuer Text</p>');
+  });
+
+  it('leaves a bold first line that was already there alone', async () => {
+    const html = '<p><strong>Notiz</strong></p><p>Text</p>';
+    const after = await chatEdit(html, (md) => md.replace('Text', 'Neuer Text'));
+    expect(after).toBe(html.replace('Text', 'Neuer Text'));
+  });
+
+  // #7112: text that starts with `<` was taken for finished HTML.
+  it('reads the Markdown of a document that starts with a table', async () => {
+    const html =
+      '<table><tr><td>Rad</td></tr></table><h2>Titel</h2><p>Text <strong>fett</strong></p>';
+    const after = await chatEdit(html, (md) => md.replace('Text', 'Neuer Text'));
+    expect(after).toBe(html.replace('Text', 'Neuer Text'));
+  });
+
+  // #7118: header cells became bold with every edit, merged cells came apart.
+  it('leaves header cells and merged cells as they are', async () => {
+    const fragment = seeded(
+      '<p>Alt</p><table><tr><th colspan="2">Kopf</th></tr><tr><td>a</td><td>b</td></tr></table>'
+    );
+    const header = (
+      ((fragment.get(0) as Y.XmlElement).get(1) as Y.XmlElement).get(0) as Y.XmlElement
+    ).firstChild as Y.XmlElement;
+    const text = ((header.get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlText;
+    text.format(0, text.length, { bold: null });
+    const before = blockNoteToHtml(fragment);
+    expect(before).toContain('<th colspan="2">Kopf</th>');
+    expect(await chatEdit(fragment, (md) => md.replace('Alt', 'Neu'))).toBe(
+      before.replace('Alt', 'Neu')
+    );
+  });
+
+  // #7116
+  it('keeps every node it does not change, comments and ids included', async () => {
+    const fragment = seeded(
+      '<p>Alt</p><p>Ein Satz mit Kommentar.</p><pre><code>run();</code></pre>' +
+        '<img src="/uploads/a (1).png" alt="A"><aside data-block="info-box"><p>Gut zu wissen</p></aside>'
+    );
+    const group = fragment.get(0) as Y.XmlElement;
+    const blockAt = (index: number): Y.XmlElement =>
+      (group.get(index) as Y.XmlElement).get(0) as Y.XmlElement;
+    (blockAt(1).get(0) as Y.XmlText).format(4, 4, { comment: { threadId: 't1' } });
+    blockAt(2).setAttribute('language', 'typescript');
+    blockAt(3).setAttribute('previewWidth', 300 as unknown as string);
+    const nodes = group.toArray();
+    const rest = nodes.slice(1).map((node) => node.toJSON() as unknown);
+
+    await chatEdit(fragment, (md) => md.replace('Alt', 'Neu'));
+
+    expect(group.toArray()).toEqual(nodes);
+    expect(group.toArray().every((node, index) => node === nodes[index])).toBe(true);
+    expect(nodes.slice(1).map((node) => node.toJSON() as unknown)).toEqual(rest);
+    expect(blockNoteToHtml(fragment)).toMatch(/^<p>Neu<\/p>/);
+  });
+});
 
 describe('chat edit keeps what Markdown cannot say', () => {
   const article =

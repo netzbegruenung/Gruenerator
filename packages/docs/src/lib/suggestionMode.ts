@@ -129,6 +129,33 @@ export function collectNewSuggestionIds(ydoc: Y.Doc, trackedTr: Transaction): nu
 }
 
 /**
+ * The suggestions other people would not see: y-prosemirror stores marks on text
+ * only, so a mark on a block never leaves this editor, nor does one that has
+ * nothing but a mention or line break to sit on.
+ */
+function localOnlySuggestionIds(doc: PMNode): Set<number> {
+  const onBlocks = new Set<number>();
+  const onInlineNodes = new Set<number>();
+  const onText = new Set<number>();
+  doc.descendants((node) => {
+    const ids = node.isText ? onText : node.isInline ? onInlineNodes : onBlocks;
+    for (const mark of node.marks) {
+      const id = readSuggestionMarkId(mark);
+      if (id != null) ids.add(id);
+    }
+    return true;
+  });
+  for (const id of onInlineNodes) if (!onText.has(id)) onBlocks.add(id);
+  return onBlocks;
+}
+
+/** Whether `trackedTr` suggests something that cannot be shared as a suggestion. */
+export function addsLocalOnlySuggestion(trackedTr: Transaction): boolean {
+  const before = localOnlySuggestionIds(trackedTr.before);
+  return [...localOnlySuggestionIds(trackedTr.doc)].some((id) => !before.has(id));
+}
+
+/**
  * Write author/timestamp for the given suggestion ids (first-writer-wins). Skips
  * ids already attributed — safe to call repeatedly, e.g. when flushing a queue
  * of ids whose author only resolved after the edit.

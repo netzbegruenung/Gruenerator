@@ -319,29 +319,25 @@ describe('suggestions in the shared doc, as the server sees them', () => {
           t.view.state.tr.delete(t.rangeOf('eins zwei')[1], t.rangeOf('weg damit')[1])
         ),
     ],
-    [
-      'a new block',
-      (t) =>
-        t.editor.insertBlocks(
-          [{ type: 'paragraph', content: 'ganz neu' }],
-          t.editor.document[1],
-          'after'
-        ),
-    ],
   ])('reports %s as open', (_name, suggest) => {
     const t = suggestingEditor();
     suggest(t);
     expect(docSignals(t.fragment).openSuggestions).toBe(true);
   });
 
-  // Known limit: y-prosemirror does not store marks on nodes, so such a suggestion exists
-  // only in the suggester's own editor. Goes red when a binding starts storing them.
-  it('cannot see a block removed from the side menu: nothing reaches the shared doc', () => {
+  // y-prosemirror does not store marks on nodes, so no one else could see such a
+  // suggestion: the change applies directly.
+  it('applies a new and a removed block instead of suggesting them', () => {
     const t = suggestingEditor();
-    const before = t.fragment.toString();
-    t.editor.removeBlocks([t.editor.document[1]]);
+    t.editor.insertBlocks(
+      [{ type: 'paragraph', content: 'ganz neu' }],
+      t.editor.document[1],
+      'after'
+    );
+    expect(t.fragment.toString()).toContain('ganz neu');
 
-    expect(t.fragment.toString()).toBe(before);
+    t.editor.removeBlocks([t.editor.document[1]]);
+    expect(t.fragment.toString()).not.toContain('weg damit');
     expect(docSignals(t.fragment).openSuggestions).toBe(false);
   });
 });

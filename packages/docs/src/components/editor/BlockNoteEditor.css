@@ -307,9 +307,9 @@
   border-color: var(--secondary-400, #8ab5a0);
 }
 
-/* Code block */
+/* Code block. BlockNote's own colours are made for a dark background: white text,
+   language menu, suggestions. */
 .bn-block-content[data-content-type='codeBlock'] {
-  background-color: var(--grey-100, #f3f4f6);
   border-radius: 6px;
   padding: 1rem;
   font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;

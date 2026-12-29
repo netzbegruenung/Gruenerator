@@ -26,6 +26,7 @@ const MAX_LIST_ITEMS = 200;
 const MAX_TABLE_ROWS = 200;
 const MAX_COLUMNS = 8;
 const MAX_CAPTION = 300;
+const MAX_ALT = 1000;
 const MAX_KV_LABEL = 200;
 const MAX_KV_VALUE = 2000;
 const MAX_KV_ENTRIES = 60;
@@ -34,6 +35,7 @@ const MAX_QUOTE_SOURCE = 300;
 const MAX_LIST_LEVEL = 3;
 /** Deckel gegen `colspan="10000"`: ein Raster darf nicht den Speicher sprengen. */
 const MAX_SPAN = 64;
+const IMAGE_FILE_NAME = /^\S.*\.(?:png|jpe?g|gif|webp|avif|heic|svg)$/i;
 const MAX_GRID_COLUMNS = 512;
 
 interface ListEntry {
@@ -41,6 +43,14 @@ interface ListEntry {
   level: number;
   ordered: boolean;
 }
+
+/** Adresse eines Bildes aus der Mediathek; Gruppe 1 ist der Teilen-Token. */
+export const MEDIA_IMAGE_URL = /\/api\/share\/([\w-]+)\/(?:preview|download)(?![\w/-])/;
+
+const mediaTokenOf = (src: string): string => MEDIA_IMAGE_URL.exec(src)?.[1] ?? '';
+
+/** Geladene Bilder nach Teilen-Token; die Breite steht in Punkt. */
+export type PdfImageSizes = ReadonlyMap<string, { width: number }>;
 
 const EMPTY_FALLBACK: PdfBlock = {
   type: 'paragraph',
@@ -66,6 +76,7 @@ const BLOCK_TAGS = new Set([
   'blockquote',
   'div',
   'dl',
+  'figcaption',
   'figure',
   'footer',
   'h1',
@@ -141,6 +152,28 @@ function splitAtLimit(text: string, limit: number): [string, string] {
  */
 class BlockSink {
   readonly blocks: PdfBlock[] = [];
+
+  constructor(private readonly images: PdfImageSizes) {}
+
+  hasImage(src: string | undefined): boolean {
+    return this.images.has(mediaTokenOf(src ?? ''));
+  }
+
+  /** Nur für geladene Bilder (`hasImage`). `caption` ist Klartext. */
+  image(src: string, alt: string, caption: string, shownWidth: number): void {
+    const ref = mediaTokenOf(src);
+    const width = shownWidth || this.images.get(ref)?.width;
+    const [head, captionRest] = splitAtLimit(caption, MAX_CAPTION);
+    this.blocks.push({
+      type: 'image',
+      ref,
+      // Der Editor trägt bei Uploads den Dateinamen als Alternativtext ein.
+      alt: ((IMAGE_FILE_NAME.test(alt) ? '' : alt) || head || 'Bild').slice(0, MAX_ALT),
+      ...(head && { caption: head }),
+      ...(width && { width }),
+    });
+    if (captionRest) this.paragraph(escapeInline(captionRest));
+  }
 
   private chunks(text: string): string[] {
     if (text.length <= MAX_TEXT) return [text];
@@ -357,6 +390,28 @@ function markdownTableRows(table: Tokens.Table): string[][] {
   });
 }
 
+/** Ein Bild im Absatz wird ein eigener Block; der Text davor und danach bleibt Absatz. */
+function markdownParagraphToSink(token: Token, sink: BlockSink): void {
+  const inline = (token as Tokens.Paragraph).tokens ?? [];
+  const isImage = (part: Token): part is Tokens.Image =>
+    part.type === 'image' && sink.hasImage((part as Tokens.Image).href);
+  if (!inline.some(isImage)) {
+    sink.paragraph(collapse(tokenText(token)));
+    return;
+  }
+  let text = '';
+  for (const part of inline) {
+    if (!isImage(part)) {
+      text += part.raw;
+      continue;
+    }
+    sink.paragraph(collapse(text));
+    text = '';
+    sink.image(part.href, part.text, part.title ?? '', 0);
+  }
+  sink.paragraph(collapse(text));
+}
+
 function markdownTokensToBlocks(tokens: Token[], sink: BlockSink): void {
   for (const token of tokens) {
     switch (token.type) {
@@ -367,7 +422,7 @@ function markdownTokensToBlocks(tokens: Token[], sink: BlockSink): void {
         break;
       case 'paragraph':
       case 'text':
-        sink.paragraph(collapse(tokenText(token)));
+        markdownParagraphToSink(token, sink);
         break;
       case 'code':
         // Als Kasten ohne Titel; `\n` überlebt bis in den Renderer.
@@ -409,8 +464,8 @@ function markdownTokensToBlocks(tokens: Token[], sink: BlockSink): void {
   }
 }
 
-export function markdownToBlocks(content: string): PdfBlock[] {
-  const sink = new BlockSink();
+export function markdownToBlocks(content: string, images: PdfImageSizes = new Map()): PdfBlock[] {
+  const sink = new BlockSink(images);
   markdownTokensToBlocks(marked.lexer(content), sink);
   return sink.blocks;
 }
@@ -650,6 +705,25 @@ function definitionListToSink(dl: DomNode, sink: BlockSink): void {
   sink.keyvalue(entries);
 }
 
+/** Das Bild einer Figur mit Unterschrift und Nachweis; false, wenn es nicht geladen ist. */
+function figureToSink(figure: DomNode, sink: BlockSink): boolean {
+  const [img, ...more] = childElements(figure, ['img']);
+  if (!img || more.length || !sink.hasImage(img.attribs?.src)) return false;
+  const plain = (node: DomNode): string => rawText(node).replace(/\s+/g, ' ').trim();
+  const caption = [
+    ...childElements(figure, ['figcaption']).map(plain),
+    (figure.attribs?.['data-credit'] ?? '').replace(/\s+/g, ' ').trim(),
+  ];
+  imageToSink(img, caption.filter(Boolean).join(' · '), sink);
+  return true;
+}
+
+function imageToSink(img: DomNode, caption: string, sink: BlockSink): void {
+  const { src = '', alt = '', width = '' } = img.attribs ?? {};
+  // `width` steht in CSS-Pixeln, das PDF rechnet in Punkt.
+  sink.image(src, alt.trim(), caption, (Number.parseInt(width, 10) || 0) * 0.75);
+}
+
 function htmlNodesToSink(nodes: DomNode[], sink: BlockSink): void {
   // Inline-Inhalt zwischen Blockelementen (typisch für Editor-Exporte ohne
   // sauberes <p>) wird gepuffert und als Absatz abgelegt, statt zu verfallen.
@@ -667,6 +741,11 @@ function htmlNodesToSink(nodes: DomNode[], sink: BlockSink): void {
     if (!isElement(node)) continue;
     const name = node.name ?? '';
     if (INVISIBLE_TAGS.has(name)) continue;
+    if (name === 'img' && sink.hasImage(node.attribs?.src)) {
+      flush();
+      imageToSink(node, '', sink);
+      continue;
+    }
     if (!BLOCK_TAGS.has(name)) {
       buffer += inlineText(node);
       continue;
@@ -686,12 +765,18 @@ function htmlNodesToSink(nodes: DomNode[], sink: BlockSink): void {
         sink.divider();
         break;
       case 'p':
-        sink.paragraph(collapse(inlineText(node)));
+        // Hineinsteigen trennt ein Bild vom Text um es herum.
+        if (childElements(node, ['img']).some((img) => sink.hasImage(img.attribs?.src))) {
+          htmlNodesToSink(node.children ?? [], sink);
+        } else {
+          sink.paragraph(collapse(inlineText(node)));
+        }
         break;
       case 'blockquote':
         quoteToSink(node, sink);
         break;
       case 'figure':
+        if (figureToSink(node, sink)) break;
         htmlNodesToSink(node.children ?? [], sink);
         sink.paragraph(figureCredit(node));
         break;
@@ -730,13 +815,22 @@ function htmlNodesToSink(nodes: DomNode[], sink: BlockSink): void {
 
 function htmlToSink(html: string, sink: BlockSink): void {
   const $ = cheerio.load(html);
+  // Listen und Tabellen sind im Blockmodell reiner Text: ihre Bilder folgen dahinter.
+  for (const img of $('ul img, ol img, table img').toArray().reverse()) {
+    if (!sink.hasImage($(img).attr('src'))) continue;
+    const figure = $(img).closest('figure');
+    $(img)
+      .parents('ul, ol, table')
+      .last()
+      .after(figure.length ? figure : $(img));
+  }
   const root = $('body')[0] as unknown as DomNode | undefined;
   const nodes = root?.children ?? ($.root()[0] as unknown as DomNode).children ?? [];
   htmlNodesToSink(nodes, sink);
 }
 
-export function htmlToBlocks(content: string): PdfBlock[] {
-  const sink = new BlockSink();
+export function htmlToBlocks(content: string, images: PdfImageSizes = new Map()): PdfBlock[] {
+  const sink = new BlockSink(images);
   htmlToSink(content, sink);
   return sink.blocks;
 }
@@ -763,8 +857,10 @@ export function looksLikeHtml(content: string): boolean {
   return markdownHits === 0 || content.trimStart().startsWith('<');
 }
 
-export function contentToBlocks(content: string): PdfBlock[] {
+export function contentToBlocks(content: string, images: PdfImageSizes = new Map()): PdfBlock[] {
   if (typeof content !== 'string' || !content.trim()) return [EMPTY_FALLBACK];
-  const blocks = looksLikeHtml(content) ? htmlToBlocks(content) : markdownToBlocks(content);
+  const blocks = looksLikeHtml(content)
+    ? htmlToBlocks(content, images)
+    : markdownToBlocks(content, images);
   return blocks.length ? blocks : [EMPTY_FALLBACK];
 }

@@ -34,3 +34,11 @@ describe('BlockNoteEditor.css Slash-Menü-Labels (#6586)', () => {
     );
   });
 });
+
+describe('BlockNoteEditor.css Code-Block (#7121)', () => {
+  it('lässt BlockNotes dunklen Grund stehen, zu dem die weiße Schrift gehört', () => {
+    const rule = /^\.bn-block-content\[data-content-type='codeBlock'\]\s*\{([^}]*)\}/m.exec(CSS);
+    expect(rule?.[1]).toBeDefined();
+    expect(rule?.[1]).not.toContain('background');
+  });
+});
