@@ -62,7 +62,7 @@ describe.skipIf(!url)('runMigrations auf einer leeren Datenbank', () => {
 
   it('die Spalten der Artikel-Dokumente lassen sich wiederholt anlegen', async () => {
     const sql = fs.readFileSync(
-      `${getMigrationsPath()}/zz_20270102_site_post_documents.sql`,
+      `${getMigrationsPath()}/zz_20270102b_site_post_documents.sql`,
       'utf8'
     );
     await pool.query(sql);
