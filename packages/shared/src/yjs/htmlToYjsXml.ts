@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 
+import { isUnsplashPhotoUrl } from '@gruenerator/contracts';
 import { type CheerioAPI, load } from 'cheerio';
 import * as Y from 'yjs';
 
@@ -25,9 +26,28 @@ interface TableCell {
   delta: DeltaOp[];
 }
 
+interface ImageBlock {
+  kind: 'image';
+  url: string;
+  name: string;
+  caption: string;
+  credit: string;
+  wide: boolean;
+}
+
+/** A quote or info box: inline content only, its lines split by `\n` ops. */
+interface BoxBlock {
+  kind: 'box';
+  type: 'quote' | 'infoBox';
+  delta: DeltaOp[];
+  cite: string;
+}
+
 type Block =
   | TextBlock
-  | { kind: 'image'; url: string; name: string }
+  | ImageBlock
+  | BoxBlock
+  | { kind: 'divider' }
   | { kind: 'code'; code: string }
   | { kind: 'table'; rows: TableCell[][] };
 
@@ -64,8 +84,8 @@ const INLINE_MARKS = new Map([
  * blockGroup > blockContainer[id] > (heading|paragraph|…) + optional blockGroup of children.
  *
  * No visible text may be dropped: an element this converter does not know is
- * unwrapped, never skipped. What has no block of its own becomes a paragraph
- * (quotes, `hr` as a line), nested lists become child blocks.
+ * unwrapped, never skipped. Nested lists become child blocks. What a quote or
+ * info box cannot hold (an image, a table) stands next to it.
  *
  * Text without a single block tag yields nothing — callers rely on it to tell
  * plain text from HTML (`parsesToBlocks`, the recovery in hocuspocus' persistence).
@@ -92,12 +112,15 @@ export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): v
 
 const isElement = (node: DomNode): node is DomElement => 'attribs' in node;
 
-/** Mixed content: runs of inline nodes become paragraphs between the blocks. */
-function readFlow($: CheerioAPI, nodes: readonly DomNode[]): Block[] {
+/**
+ * Mixed content: runs of inline nodes become paragraphs between the blocks.
+ * `br` is what a `<br>` becomes: a space, or `\n` inside a quote or info box.
+ */
+function readFlow($: CheerioAPI, nodes: readonly DomNode[], br = ' '): Block[] {
   const blocks: Block[] = [];
   let inline: DomNode[] = [];
   const flush = (): void => {
-    const delta = readInline(inline);
+    const delta = readInline(inline, {}, br);
     inline = [];
     if (delta.length > 0) blocks.push(paragraph(delta));
   };
@@ -113,7 +136,7 @@ function readFlow($: CheerioAPI, nodes: readonly DomNode[]): Block[] {
       (BLOCK_TAGS.has(node.name) || $(node).find(`${BLOCK_SELECTOR},img`).length > 0)
     ) {
       flush();
-      blocks.push(...readBlock($, node));
+      blocks.push(...readBlock($, node, br));
     } else {
       inline.push(node);
     }
@@ -122,7 +145,7 @@ function readFlow($: CheerioAPI, nodes: readonly DomNode[]): Block[] {
   return blocks;
 }
 
-function readBlock($: CheerioAPI, el: DomElement): Block[] {
+function readBlock($: CheerioAPI, el: DomElement, br: string): Block[] {
   if (SKIPPED_TAGS.has(el.name)) return [];
 
   switch (el.name) {
@@ -132,12 +155,20 @@ function readBlock($: CheerioAPI, el: DomElement): Block[] {
     case 'h4':
     case 'h5':
     case 'h6': {
-      const delta = readInline(el.children);
+      const delta = readInline(el.children, {}, br);
       if (delta.length === 0) return [];
       return [{ kind: 'text', type: 'heading', attrs: { level: el.name[1] }, delta, children: [] }];
     }
     case 'hr':
-      return [paragraph([{ insert: '───' }])];
+      return [{ kind: 'divider' }];
+    case 'blockquote':
+      return readQuote($, el);
+    case 'aside':
+      return el.attribs['data-block'] === 'info-box'
+        ? toBoxes('infoBox', readFlow($, el.children, '\n'))
+        : readFlow($, el.children, br);
+    case 'figure':
+      return readFigure($, el, br);
     case 'pre': {
       const code = $(el)
         .text()
@@ -149,22 +180,110 @@ function readBlock($: CheerioAPI, el: DomElement): Block[] {
       return readTable($, el);
     case 'ul':
     case 'ol':
-      return readList($, el);
+      return readList($, el, br);
     case 'li':
-      return readListItem($, el, 'bulletListItem');
+      return readListItem($, el, 'bulletListItem', br);
     default:
-      return readFlow($, el.children);
+      return readFlow($, el.children, br);
   }
+}
+
+/** A last `<footer>` is the quote's source. */
+function readQuote($: CheerioAPI, quote: DomElement): Block[] {
+  const last = quote.children.filter(isElement).at(-1);
+  const footer = last?.name === 'footer' ? last : null;
+  const content = quote.children.filter((child) => child !== footer);
+  const cite = footer ? plainInline(footer.children) : '';
+  return toBoxes('quote', readFlow($, content, '\n'), cite);
+}
+
+/**
+ * The blocks inside a quote or info box as its lines: every paragraph one,
+ * every list item one after a dash. An image, table or divider cannot be a
+ * line and splits the box.
+ */
+function toBoxes(type: BoxBlock['type'], content: readonly Block[], cite = ''): Block[] {
+  const blocks: Block[] = [];
+  let delta: DeltaOp[] = [];
+  const addLine = (line: DeltaOp[]): void => {
+    if (line.length === 0) return;
+    if (delta.length > 0) delta.push({ insert: '\n' });
+    delta.push(...line);
+  };
+  const close = (): void => {
+    if (delta.length > 0) blocks.push({ kind: 'box', type, delta, cite: '' });
+    delta = [];
+  };
+
+  const add = (block: Block): void => {
+    switch (block.kind) {
+      case 'text': {
+        const isItem = block.type !== 'paragraph' && block.type !== 'heading';
+        const dash = isItem && block.delta.length > 0 ? [{ insert: '– ' }] : [];
+        addLine([...dash, ...block.delta]);
+        for (const child of block.children) add(child);
+        break;
+      }
+      case 'code':
+        addLine(
+          block.code
+            .split(/(\n)/)
+            .filter(Boolean)
+            .map((insert) => ({ insert }))
+        );
+        break;
+      case 'box':
+        addLine(block.delta);
+        if (block.cite) addLine([{ insert: block.cite }]);
+        break;
+      default:
+        close();
+        blocks.push(block);
+    }
+  };
+  for (const block of content) add(block);
+  close();
+
+  if (cite) {
+    const box = blocks.filter((block) => block.kind === 'box').at(-1);
+    if (box) box.cite = cite;
+    else blocks.push({ kind: 'box', type, delta: [], cite });
+  }
+  return blocks;
+}
+
+/**
+ * The figure's caption, credit and width belong to its first image; without one
+ * that may be loaded, the figure is read as ordinary content.
+ */
+function readFigure($: CheerioAPI, figure: DomElement, br: string): Block[] {
+  const captions = figure.children.filter(
+    (child): child is DomElement => isElement(child) && child.name === 'figcaption'
+  );
+  const content = readFlow(
+    $,
+    figure.children.filter((child) => !captions.includes(child as DomElement)),
+    br
+  );
+  const image = content.find((block) => block.kind === 'image');
+  if (!image) return readFlow($, figure.children, br);
+
+  image.caption = captions.map((el) => plainInline(el.children)).join(' ') || image.caption;
+  image.credit = figure.attribs['data-credit'] ?? '';
+  image.wide = figure.attribs['data-wide'] === 'true';
+  return content;
 }
 
 function paragraph(delta: DeltaOp[]): TextBlock {
   return { kind: 'text', type: 'paragraph', attrs: {}, delta, children: [] };
 }
 
-function readList($: CheerioAPI, list: DomElement): Block[] {
+function readList($: CheerioAPI, list: DomElement, br: string): Block[] {
   const type = list.name === 'ol' ? 'numberedListItem' : 'bulletListItem';
   const blocks = list.children.flatMap((child) =>
-    isElement(child) && child.name === 'li' ? readListItem($, child, type) : readFlow($, [child])
+    isElement(child) && child.name === 'li'
+      ? readListItem($, child, type, br)
+      : readFlow($, [child], br)
   );
 
   // A number, not a string: BlockNote counts on from it.
@@ -180,9 +299,10 @@ function readList($: CheerioAPI, list: DomElement): Block[] {
 function readListItem(
   $: CheerioAPI,
   li: DomElement,
-  type: 'bulletListItem' | 'numberedListItem'
+  type: 'bulletListItem' | 'numberedListItem',
+  br: string
 ): Block[] {
-  const content = readFlow($, li.children);
+  const content = readFlow($, li.children, br);
   const first = content[0];
   if (!first) return [];
 
@@ -239,28 +359,43 @@ function readTable($: CheerioAPI, table: DomElement): Block[] {
 /**
  * Only our own addresses: the same converter seeds model-written HTML, and an
  * outside URL would load a third-party image (a tracking pixel) every time the
- * document opens.
+ * document opens. Unsplash photos are the one exception.
  */
-function readImage(img: DomElement): Block | null {
+function readImage(img: DomElement): ImageBlock | null {
   const url = img.attribs.src ?? '';
-  return /^\/(?!\/)/.test(url) ? { kind: 'image', url, name: img.attribs.alt ?? '' } : null;
+  if (!/^\/(?!\/)/.test(url) && !isUnsplashPhotoUrl(url)) return null;
+  return {
+    kind: 'image',
+    url,
+    name: img.attribs.alt ?? '',
+    caption: img.attribs.title ?? '',
+    credit: '',
+    wide: false,
+  };
 }
+
+/** Inline content as a plain string, for caption and quote source. */
+const plainInline = (nodes: readonly DomNode[]): string =>
+  readInline(nodes)
+    .map((op) => op.insert)
+    .join('');
 
 /**
  * Inline nodes as a Yjs delta. Unknown tags are unwrapped, whitespace collapses
- * as in a browser, `<br>` and the edge of a block inside (a table cell with
- * paragraphs) become a space.
+ * as in a browser, the edge of a block inside (a table cell with paragraphs)
+ * becomes a space and `<br>` becomes `br`.
  */
 function readInline(
   nodes: readonly DomNode[],
-  outerMarks: Record<string, unknown> = {}
+  outerMarks: Record<string, unknown> = {},
+  br = ' '
 ): DeltaOp[] {
   const ops: DeltaOp[] = [];
 
   const push = (raw: string, marks: Record<string, unknown>): void => {
     const collapsed = raw.replace(/[ \t\n\r\f\u00a0]+/g, ' ');
     const last = ops.at(-1);
-    const insert = !last || last.insert.endsWith(' ') ? collapsed.replace(/^ /, '') : collapsed;
+    const insert = !last || /[ \n]$/.test(last.insert) ? collapsed.replace(/^ /, '') : collapsed;
     if (!insert) return;
     ops.push(Object.keys(marks).length > 0 ? { insert, attributes: marks } : { insert });
   };
@@ -272,7 +407,14 @@ function readInline(
     }
     if (!isElement(node) || SKIPPED_TAGS.has(node.name)) return;
     if (node.name === 'br') {
-      push(' ', {});
+      if (br === ' ') {
+        push(' ', {});
+        return;
+      }
+      const last = ops.at(-1);
+      if (last) last.insert = last.insert.replace(/ $/, '');
+      if (last && !last.insert) ops.pop();
+      ops.push({ insert: br });
       return;
     }
 
@@ -315,7 +457,13 @@ function writeBlocks(group: Y.XmlElement, blocks: readonly Block[]): void {
         writeText(container, block);
         break;
       case 'image':
-        writeImage(container, block.url, block.name);
+        writeImage(container, block);
+        break;
+      case 'box':
+        writeBox(container, block);
+        break;
+      case 'divider':
+        container.push([new Y.XmlElement('divider')]);
         break;
       case 'code':
         writeCode(container, block.code);
@@ -352,13 +500,36 @@ function writeDelta(parent: Y.XmlElement, delta: DeltaOp[]): void {
   if (delta.length > 0) text.applyDelta(delta);
 }
 
+/** BlockNote stores a line break as a `hardBreak` node between the text nodes. */
+function writeBox(container: Y.XmlElement, block: BoxBlock): void {
+  const node = new Y.XmlElement(block.type);
+  container.push([node]);
+  if (block.type === 'quote') node.setAttribute('cite', block.cite);
+  node.setAttribute('backgroundColor', 'default');
+  node.setAttribute('textColor', 'default');
+
+  let line: DeltaOp[] = [];
+  for (const op of block.delta) {
+    if (op.insert !== '\n') {
+      line.push(op);
+      continue;
+    }
+    if (line.length > 0) writeDelta(node, line);
+    node.push([new Y.XmlElement('hardBreak')]);
+    line = [];
+  }
+  if (line.length > 0 || block.delta.length === 0) writeDelta(node, line);
+}
+
 /** BlockNote's image block: no content, the address in `url`, the alt text as `name`. */
-function writeImage(container: Y.XmlElement, url: string, name: string): void {
+function writeImage(container: Y.XmlElement, block: ImageBlock): void {
   const image = new Y.XmlElement('image');
   container.push([image]);
-  image.setAttribute('url', url);
-  image.setAttribute('name', name);
-  image.setAttribute('caption', '');
+  image.setAttribute('url', block.url);
+  image.setAttribute('name', block.name);
+  image.setAttribute('caption', block.caption);
+  image.setAttribute('credit', block.credit);
+  image.setAttribute('wide', block.wide as unknown as string);
   image.setAttribute('backgroundColor', 'default');
   image.setAttribute('textAlignment', 'left');
 }

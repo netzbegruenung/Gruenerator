@@ -120,8 +120,13 @@ function blockToHtml(block: Node): string {
     }
     case 'paragraph':
       return `<p>${inlineToHtml(block)}</p>`;
-    case 'quote':
-      return `<blockquote><p>${inlineToHtml(block)}</p></blockquote>`;
+    case 'quote': {
+      const cite = escapeText(attribute(block, 'cite'));
+      const footer = cite ? `<footer>${cite}</footer>` : '';
+      return `<blockquote><p>${inlineToHtml(block)}</p>${footer}</blockquote>`;
+    }
+    case 'infobox':
+      return `<aside data-block="info-box"><p>${inlineToHtml(block)}</p></aside>`;
     case 'codeblock':
       return `<pre><code>${escapeText(plainText(block))}</code></pre>`;
     case 'divider':
@@ -144,17 +149,26 @@ function blockToHtml(block: Node): string {
 function mediaToHtml(block: Y.XmlElement): string {
   const url = safeUrl(attribute(block, 'url'));
   const name = attribute(block, 'name');
+  const kind = nameOf(block);
   const caption = escapeText(attribute(block, 'caption'));
+  // Marks the link paragraph so that it can be told from an ordinary one.
+  const paragraphTag = kind === 'image' ? '<p>' : `<p data-media="${kind}">`;
 
   let media = '';
-  if (url && nameOf(block) === 'image') {
+  let figureAttributes = '';
+  if (url && kind === 'image') {
     media = `<img src="${escapeAttribute(url)}" alt="${escapeAttribute(name)}">`;
+    const credit = attribute(block, 'credit');
+    if (credit) figureAttributes += ` data-credit="${escapeAttribute(credit)}"`;
+    if (attribute(block, 'wide') === 'true') figureAttributes += ' data-wide="true"';
   } else if (url) {
-    media = `<p><a href="${escapeAttribute(url)}">${escapeText(name || url)}</a></p>`;
+    media = `${paragraphTag}<a href="${escapeAttribute(url)}">${escapeText(name || url)}</a></p>`;
   } else if (name) {
-    media = `<p>${escapeText(name)}</p>`;
+    media = `${paragraphTag}${escapeText(name)}</p>`;
   }
-  return caption ? `<figure>${media}<figcaption>${caption}</figcaption></figure>` : media;
+  if (!caption && !figureAttributes) return media;
+  const figcaption = caption ? `<figcaption>${caption}</figcaption>` : '';
+  return `<figure${figureAttributes}>${media}${figcaption}</figure>`;
 }
 
 function tableToHtml(table: Y.XmlElement): string {
