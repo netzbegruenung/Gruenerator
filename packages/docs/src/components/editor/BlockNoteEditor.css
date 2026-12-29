@@ -367,7 +367,7 @@
 }
 
 /* Article blocks: image credit, quote source, info box (articleBlocks.tsx) */
-.docs-image-credit,
+.bn-block-content[data-content-type='image'] .docs-image-credit,
 .bn-block-content[data-content-type='quote'] footer {
   margin: 0;
   font-size: 0.8em;
@@ -380,7 +380,8 @@
 }
 
 .bn-block-content[data-content-type='quote'] footer {
-  padding-left: 1em;
+  /* 1em of the quote's own text size */
+  padding-left: 1.25em;
 }
 
 .bn-block-content[data-content-type='quote'] footer::before {
@@ -405,7 +406,7 @@
   background-color: var(--grey-100, #f3f4f6);
 }
 
-[data-theme='dark'] .docs-image-credit,
+[data-theme='dark'] .bn-block-content[data-content-type='image'] .docs-image-credit,
 [data-theme='dark'] .bn-block-content[data-content-type='quote'] footer {
   color: var(--grey-300, #d1d5db);
 }
