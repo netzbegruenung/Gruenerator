@@ -200,6 +200,23 @@ describe('streamWithReasoning — Fehlerarten und Delta-Formen', () => {
     expect(chunks).toEqual(['Hal']);
   });
 
+  it.each([
+    ['ohne finish_reason und ohne [DONE]', '', true],
+    ['mit finish_reason', 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n', false],
+    ['mit [DONE]', 'data: [DONE]\n', false],
+  ])('meldet, ob der Strom abriss: %s', async (_name, ending, interrupted) => {
+    const { streamWithReasoning } = await load();
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(`data: {"choices":[{"delta":{"content":"Hal"}}]}\n${ending}`, { status: 200 })
+    );
+    const stream = streamWithReasoning(PARAMS);
+    let next = await stream.next();
+    while (!next.done) next = await stream.next();
+    expect(next.value).toEqual({ interrupted });
+  });
+
   it('liest Denken aus delta.reasoning_content und delta.reasoning', async () => {
     const { streamWithReasoning } = await load();
     vi.stubGlobal(

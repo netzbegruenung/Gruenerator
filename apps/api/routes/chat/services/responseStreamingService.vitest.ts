@@ -1236,6 +1236,49 @@ describe('Uhr-Abbruch verliert den Zug nicht mehr', () => {
     expect(sse.events.some((e) => e.event === 'fallback')).toBe(false);
   });
 
+  it('SDK-Pfad: ein vom Anbieter abgerissener Strom gilt nicht als fertige Antwort', async () => {
+    mockStreamText.mockImplementationOnce(() =>
+      streamOf([
+        { type: 'text-delta', text: 'Der Anfang der' },
+        { type: 'finish', finishReason: 'interrupted' },
+      ])
+    );
+    const sse = makeSse();
+    const result = await runStream(makeResolution({ reasoningEffort: 'off' }), sse);
+    expect(result).toContain('Der Anfang der');
+    expect(result).toContain(TRUNCATION_NOTE.trim());
+    expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
+  });
+
+  it('SDK-Pfad: ein regulär beendeter Strom bekommt keine Notiz', async () => {
+    mockStreamText.mockImplementationOnce(() =>
+      streamOf([
+        { type: 'text-delta', text: 'Fertig.' },
+        { type: 'finish', finishReason: 'stop' },
+      ])
+    );
+    expect(await runStream(makeResolution({ reasoningEffort: 'off' }), makeSse())).toBe('Fertig.');
+  });
+
+  it('Roh-Pfad: ein abgerissener Strom gilt nicht als fertige Antwort', async () => {
+    mockStreamWithReasoning.mockImplementationOnce(async function* () {
+      yield { type: 'text', delta: 'Der Anfang der' };
+      return { interrupted: true };
+    });
+    const sse = makeSse();
+    const result = await runStream(
+      makeResolution({
+        provider: 'melious',
+        modelName: 'gemma-4-31b:balanced',
+        reasoningEffort: 'on',
+      }),
+      sse
+    );
+    expect(result).toContain('Der Anfang der');
+    expect(result).toContain(TRUNCATION_NOTE.trim());
+    expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
+  });
+
   it('ein Nutzer-Abbruch löst KEINEN Sibling-Versuch aus', async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
