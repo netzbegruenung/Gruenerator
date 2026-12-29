@@ -89,17 +89,15 @@ export async function duplicateContent(original: CollaborativeDocument): Promise
   }
 
   const source = await loadLiveYjsDoc(original.id);
-  // Never opened: `content` is still the full text, and the editor hydrates from it.
-  // With a Yjs state, an empty fragment means empty: `content` may hold deleted text.
-  if (!source) {
+  // Never initialised: Hocuspocus `onLoadDocument` treats an empty fragment like no
+  // state at all and refills it from `content`, so the copy does the same.
+  const sourceFragment = source?.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+  if (!sourceFragment?.length) {
     return { content: ensureHtml(stored), state: null, seedFromContent: false };
   }
 
   const state = new Y.Doc();
   const fragment = state.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-  fragment.insert(
-    0,
-    source.getXmlFragment(DOCUMENT_FRAGMENT_NAME).toArray().map(cloneWithoutComments)
-  );
+  fragment.insert(0, sourceFragment.toArray().map(cloneWithoutComments));
   return { content: blockNoteToHtml(fragment), state, seedFromContent: false };
 }

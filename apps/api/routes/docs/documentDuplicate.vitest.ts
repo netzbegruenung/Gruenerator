@@ -252,17 +252,18 @@ describe('POST /api/docs/:id/duplicate', () => {
     expect([...copy.share.keys()]).toEqual([DOCUMENT_FRAGMENT_NAME]);
   });
 
-  it('does not bring back deleted text when the stored fragment is empty', async () => {
+  // Hocuspocus refills an empty fragment from `content` when it loads the original.
+  it('treats an empty stored fragment like a never-opened document', async () => {
     const source = new Y.Doc();
     source.getMap('threads').set('t1', { body: 'alt' });
     m.persisted.mockResolvedValue(source);
-    document('blank', '<p>gelöschter Text</p>');
+    document('blank', '<p>aus der Spalte</p>');
 
     const res = await duplicate();
 
     expect(res.status).toBe(201);
-    expect(m.inserted[0].content).toBe('');
-    expect(fragmentOf(copiedDoc()).length).toBe(0);
+    expect(m.inserted[0].content).toBe('<p>aus der Spalte</p>');
+    expect(m.init.size).toBe(0);
   });
 
   it('copies a never-opened document from its full content', async () => {
