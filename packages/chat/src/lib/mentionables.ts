@@ -61,7 +61,7 @@ import {
 } from '@gruenerator/shared/products';
 import { mcpBrandColor, slugifyName } from '@gruenerator/shared/utils';
 
-import { agentsList, type AgentListItem, type SkillCategory } from './agents';
+import { agentsList, defaultAgentRecipes, type AgentListItem, type SkillCategory } from './agents';
 import { getMentionInstance, setMentionInstance as setInstanceState } from './instanceState';
 import { resolveSkillIcon } from './skillIcons';
 
@@ -1240,6 +1240,8 @@ export function getAllMentionables(): Mentionable[] {
   ];
 }
 
+const unlistedRecipeMentionables = defaultAgentRecipes.map(agentToMentionable);
+
 const mentionableMap = new Map<string, Mentionable>();
 
 function rebuildMentionableMap(): void {
@@ -1268,6 +1270,7 @@ function rebuildMentionableMap(): void {
     // Full set (incl. disabled) so historical `@hamburg`/`@sh` tokens still
     // resolve — last, so a live mention can take over the slug (`@agh`).
     allNotebookMentionables,
+    unlistedRecipeMentionables,
   ];
   // A restricted product resolves only what its picker offers.
   const orderedSources =

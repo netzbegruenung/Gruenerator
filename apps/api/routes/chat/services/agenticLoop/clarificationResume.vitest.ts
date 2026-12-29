@@ -78,6 +78,8 @@ vi.mock('./agenticRespondService.js', () => ({
   streamAgenticResponse: streamMock,
 }));
 
+import { createNullSSE } from '../sseHelpers.js';
+
 import { runClarificationLoopResume } from './clarificationResume.js';
 
 import type { StoredLoopClarificationState } from '../loopClarificationStateStore.js';
@@ -172,6 +174,30 @@ describe('runClarificationLoopResume — fail-closed-Pfade', () => {
     });
     expect(fails).toEqual([expect.objectContaining({ code: 'invalid_request' })]);
     expect(streamMock).not.toHaveBeenCalled();
+  });
+
+  it('kennt nach der Rückfrage noch die Karten des Clients', async () => {
+    const state = storedState();
+    Object.assign(state.requestContext, {
+      confirmActions: ['save_as_doc'],
+      confirmActionList: false,
+    });
+    storeMock.get.mockResolvedValue(state);
+    storeMock.claim.mockResolvedValue(true);
+    streamMock.mockResolvedValue(goodOutcome());
+    const sse = createNullSSE();
+
+    await runClarificationLoopResume({
+      req: {} as Request,
+      sse,
+      threadId: 't1',
+      userId: 'user-1',
+      answer: 'x',
+      fail,
+    });
+
+    expect(sse.rendersConfirmAction('create_site_form')).toBe(false);
+    expect(sse.rendersConfirmAction('save_as_doc')).toBe(true);
   });
 
   it('fremde Nutzer*in ⇒ unauthorized', async () => {

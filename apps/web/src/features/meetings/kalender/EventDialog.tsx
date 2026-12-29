@@ -11,6 +11,7 @@ import { addDays } from '@gruenerator/shared/utils';
 import { cn, Dialog, DialogFrame, Textarea } from '@gruenerator/ui';
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
+import { TimeField } from '../../../components/common/TimeField';
 import { useAuthStore } from '../../../stores/authStore';
 import { plainButton, primaryButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
@@ -158,6 +159,7 @@ function TimeRow({
   day,
   time,
   allDay,
+  after,
   isWrong = false,
   errorId,
   onDay,
@@ -167,6 +169,8 @@ function TimeRow({
   day: string;
   time: string;
   allDay: boolean;
+  /** Offers only times after this one. */
+  after?: string;
   isWrong?: boolean;
   errorId?: string;
   onDay: (day: string) => void;
@@ -187,13 +191,13 @@ function TimeRow({
           {...invalid}
         />
         {!allDay && (
-          <input
-            type="time"
+          <TimeField
             aria-label={`${label}, Uhrzeit`}
             required
             value={time}
-            onChange={(e) => onTime(e.target.value)}
-            className={cn(textField, 'min-w-0 flex-[2]')}
+            after={after}
+            onChange={onTime}
+            className={cn(textField, 'min-w-0 flex-[2] px-0 dark:bg-background')}
             {...invalid}
           />
         )}
@@ -326,6 +330,7 @@ function EventForm({
         day={times.endDay}
         time={times.endTime}
         allDay={times.allDay}
+        {...(times.endDay === times.startDay && { after: times.startTime })}
         isWrong={isBackwards}
         errorId="event-end-error"
         onDay={(endDay) => setTimes({ endDay })}

@@ -137,6 +137,10 @@ function ComboboxList({ className, ...props }: ComboboxPrimitive.List.Props) {
         'max-h-[min(calc(--spacing(96)---spacing(9)),calc(var(--available-height)---spacing(9)))] scroll-py-1 overflow-y-auto p-1 data-empty:p-0',
         className
       )}
+      // A Radix dialog around it stops wheel and touch scrolling outside its own content,
+      // and this list lies in a portal.
+      onWheel={(event) => event.stopPropagation()}
+      onTouchMove={(event) => event.stopPropagation()}
       {...props}
     />
   );

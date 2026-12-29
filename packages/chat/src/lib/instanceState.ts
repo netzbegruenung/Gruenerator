@@ -64,3 +64,8 @@ export function isMeteredProduct(): boolean {
 export function hasCloudFiles(): boolean {
   return isAllowed(currentProduct().apiPrefixes, '/api/nextcloud');
 }
+
+/** Whether sharepics and videos can be made here. */
+export function hasStudio(): boolean {
+  return isAllowed(currentProduct().webPaths, '/studio');
+}

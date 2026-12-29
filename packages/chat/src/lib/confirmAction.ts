@@ -2,6 +2,8 @@
 // board, …). Platform cards (web ConfirmActionCard, mobile ConfirmActionCard)
 // render their own UI around this single POST so the protocol can't drift.
 
+import { siteFormProposalSchema, type SiteFormChoice } from '@gruenerator/contracts';
+
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
 import type { ConfirmActionData } from '../types/messageMetadata';
@@ -43,6 +45,10 @@ export function normalizePersistedConfirmAction(raw: unknown): ConfirmActionData
           typeof (m as Record<string, unknown>).value === 'string'
       )
     : [];
+  // The design card draws from `siteForm`; without a readable one there is nothing to show.
+  const siteForm =
+    card.type === 'create_site_form' ? siteFormProposalSchema.safeParse(card.siteForm) : null;
+  if (siteForm && !siteForm.success) return null;
   return {
     actionId: card.actionId,
     type: card.type as ConfirmActionData['type'],
@@ -55,12 +61,14 @@ export function normalizePersistedConfirmAction(raw: unknown): ConfirmActionData
     threadId: typeof card.threadId === 'string' ? card.threadId : '',
     ...(status !== undefined ? { status: status as ConfirmActionData['status'] } : {}),
     ...(resultUrl !== null ? { resultUrl } : {}),
+    ...(siteForm ? { siteForm: siteForm.data } : {}),
   };
 }
 
 export async function confirmChatAction(
   action: ConfirmActionData,
-  confirmed: boolean
+  confirmed: boolean,
+  choice?: SiteFormChoice
 ): Promise<ConfirmActionOutcome> {
   try {
     const { fetch: configFetch, endpoints } = useChatConfigStore.getState();
@@ -71,6 +79,7 @@ export async function confirmChatAction(
         threadId: action.threadId,
         actionId: action.actionId,
         confirmed,
+        ...(choice ? { choice } : {}),
       }),
     });
 

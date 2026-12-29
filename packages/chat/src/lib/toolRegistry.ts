@@ -1675,9 +1675,11 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     kind: 'text-note',
     text:
       getString(r, 'error') ??
-      (getString(r, 'editor_link')
-        ? `${siteFormLabel(readSiteFormat({ kind: getString(r, 'form'), design: getString(r, 'design') }))} „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'editor_link')}`
-        : 'Seite angelegt'),
+      (getString(r, 'status') === 'wartet_auf_auswahl'
+        ? 'Wartet auf deine Auswahl'
+        : getString(r, 'editor_link')
+          ? `${siteFormLabel(readSiteFormat({ kind: getString(r, 'form'), design: getString(r, 'design') }))} „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'editor_link')}`
+          : 'Seite angelegt'),
   })),
   site_skizze: entry('site_skizze', 'text-note', () => ({
     kind: 'text-note',

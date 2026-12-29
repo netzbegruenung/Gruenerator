@@ -1,3 +1,4 @@
+import { siteCardDesignSchema, siteLinksDesignSchema } from '@gruenerator/contracts';
 import { z } from 'zod';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,11 +20,15 @@ const loose = () => z.object({}).passthrough();
 
 vi.mock('../chat/agents/siteTools.js', () => ({
   makeSitesReadTool: () => ({ inputSchema: loose(), execute: mocks.read }),
-  makeSiteCreateTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
-  makeSiteFormCreateTool: () => ({ inputSchema: loose(), execute: mocks.form }),
   makeSiteEditTool: () => ({ inputSchema: loose(), execute: mocks.edit }),
   makeSiteRebuildTool: () => ({ inputSchema: loose(), execute: mocks.rebuild }),
   makeSitePublishTool: () => ({ inputSchema: loose(), execute: mocks.publish }),
+}));
+vi.mock('../chat/agents/siteCreateTool.js', () => ({
+  makeSiteCreateTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
+}));
+vi.mock('../chat/agents/siteFormTool.js', () => ({
+  makeSiteFormCreateTool: () => ({ inputSchema: loose(), execute: mocks.form }),
 }));
 vi.mock('../chat/agents/siteBlogTools.js', () => ({
   makeBlogReadTool: () => ({ inputSchema: loose(), execute: vi.fn() }),
@@ -45,7 +50,7 @@ type Handler = (args: Record<string, unknown>) => Promise<{
   isError?: boolean;
 }>;
 type Registered = {
-  config: { title?: string; annotations?: Record<string, unknown> };
+  config: { title?: string; description?: string; annotations?: Record<string, unknown> };
   h: Handler;
 };
 
@@ -79,6 +84,15 @@ describe('sites MCP tools', () => {
       'site_veroeffentlichen',
       'site_neu_aufbauen',
     ]);
+  });
+
+  it('offers every design of both forms and asks which one', () => {
+    const { description } = setup(true).get('site_form_anlegen')!.config;
+    // Each with a word on what it is for: over MCP nobody sees a preview.
+    for (const design of [...siteLinksDesignSchema.options, ...siteCardDesignSchema.options]) {
+      expect(description).toMatch(new RegExp(`\\b${design} \\([^)]+\\)`));
+    }
+    expect(description).toContain('frag');
   });
 
   it('marks only publishing as open-world: the site is public afterwards', () => {

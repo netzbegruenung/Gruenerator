@@ -2568,11 +2568,10 @@ describe('site_form_anlegen', () => {
       },
     }).toolNames;
 
-  it('is mounted with the Sites unlock, not in the editor sidebar or the site creator', () => {
+  it('is mounted with the Sites unlock, not in the editor sidebar', () => {
     expect(names({ sitesEntitled: true })).toContain('site_form_anlegen');
     expect(names({})).not.toContain('site_form_anlegen');
     const siteScope = { siteId: 's', subdomain: 'a', title: 'A', role: 'admin', outline: null };
     expect(names({ sitesEntitled: true, siteScope })).not.toContain('site_form_anlegen');
-    expect(names({ sitesEntitled: true, siteCreate: true })).not.toContain('site_form_anlegen');
   });
 });

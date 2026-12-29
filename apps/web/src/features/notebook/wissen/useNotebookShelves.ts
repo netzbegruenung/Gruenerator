@@ -28,5 +28,6 @@ export type Shelf = SharedShelf<
 >;
 
 /** URL-Fragment eines Nutzer-Notebooks: Notion-Slug, für Altzeilen ohne Suffix die UUID. */
-export const collectionSlug = (c: NotebookCollection): string =>
-  c.slug_suffix ? buildNotebookSlug(c.name, c.slug_suffix) : c.id;
+export const collectionSlug = (
+  c: Pick<NotebookCollection, 'id' | 'name' | 'slug_suffix'>
+): string => (c.slug_suffix ? buildNotebookSlug(c.name, c.slug_suffix) : c.id);

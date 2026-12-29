@@ -1,5 +1,6 @@
 import { hasNativeHost } from '@gruenerator/shared';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { extractSlugSuffix } from '@gruenerator/shared/utils';
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -71,7 +72,10 @@ function sourceRefFor(search: string): string | null {
 
 export default function VideoEditorPage() {
   const { slug } = useParams<{ slug: string }>();
-  return slug ? <VideoEditorFrame slug={slug} /> : <CreateVideoProject />;
+  if (!slug) return <CreateVideoProject />;
+  // The frame reads its project once, so another project needs a new frame. By
+  // the suffix: a rename changes the rest of the slug, not the project.
+  return <VideoEditorFrame key={extractSlugSuffix(slug) ?? slug} slug={slug} />;
 }
 
 /** No slug in the route: make (or find, via source_ref) the server project, then move to its URL. */

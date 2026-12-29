@@ -59,6 +59,7 @@ const { listPublicUserAgentListings, getPublicUserAgent } =
   await import('../userAgents/userAgentsRepository.js');
 const { getPromptVectorService } = await import('../prompts/PromptVectorService.js');
 const { getThreadAccessLevel } = await import('../../routes/chat/services/threadAccessService.js');
+const { readsThreadSql } = await import('../groups/projectThreadScope.js');
 const { searchChatHistory } = await import('../../routes/chat/services/chatSearchService.js');
 const { checkDocumentAccess } = await import('../docs/documentAccess.js');
 const { authorizeDocumentScope } =
@@ -230,6 +231,9 @@ describe.skipIf(!url)('accounts of unrelated organisations', () => {
     expect((await getPromptVectorService().getPublicPrompts(10, a)).results).toEqual([]);
     expect(await searchChatHistory(a, 'Haushaltsplan')).toEqual([]);
     expect(await getThreadAccessLevel(publicThread as never, a as never)).toBe('none');
+    expect(
+      await adapter.query(`SELECT t.id FROM chat_threads t WHERE ${readsThreadSql('t', '$1')}`, [a])
+    ).toEqual([]);
   });
 
   it('keeps vector searches away from the documents of B', async () => {

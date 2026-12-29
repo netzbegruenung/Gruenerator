@@ -31,6 +31,7 @@ const { createSiteFor } = await import('./siteService.js');
 const { SITES_PER_ACCOUNT_MAX } = await import('@gruenerator/contracts');
 
 type Input = Parameters<typeof createFormatSite>[1];
+type Over = Partial<Omit<Input, 'page'>> & { page?: Partial<Input['page']> };
 
 describe.skipIf(!url)('createFormatSite (DB)', () => {
   const dbName = `format_create_${randomUUID().replace(/-/g, '')}`;
@@ -42,13 +43,12 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
     await pool.query("INSERT INTO profiles (id, display_name) VALUES ($1, 'P')", [id]);
     return id;
   }
-  const linkPage = (over: Partial<Input> = {}): Input => ({
+  const linkPage = ({ page, ...over }: Over = {}): Input => ({
     subdomain: handle(),
     groupId: null,
     format: { kind: 'links', design: 'klar' },
-    name: 'Anna Beispiel',
-    content: {},
     ...over,
+    page: { name: 'Anna Beispiel', ...page },
   });
   const countSites = async (person: string) =>
     (await pool.query('SELECT 1 FROM user_sites WHERE user_id = $1', [person])).rowCount;
@@ -90,7 +90,7 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
       { title: 'Wohnen', text: 'Bezahlbar' },
     ];
 
-    const made = await createFormatSite(person, linkPage({ content: { links, themes } }));
+    const made = await createFormatSite(person, linkPage({ page: { links, themes } }));
 
     if (!made.ok) throw new Error(JSON.stringify(made));
     expect(made.site.is_published).toBe(false);
@@ -112,11 +112,13 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
       await newPerson(),
       linkPage({
         format: { kind: 'card', design: 'karte', intro: 'Hallo', address: 'Markt 1' },
-        phone: '+49 30 1',
-        email: 'a@b.de',
-        tagline: 'Stadträtin',
-        socialLinks: { instagram: 'https://instagram.com/a' },
-        variant: 'dunkel',
+        page: {
+          phone: '+49 30 1',
+          email: 'a@b.de',
+          tagline: 'Stadträtin',
+          socialLinks: { instagram: 'https://instagram.com/a' },
+          variant: 'dunkel',
+        },
       })
     );
 
@@ -188,12 +190,12 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
     expect(offline).toMatchObject({ ok: true, source: null, sources: [] });
   });
 
-  it.each<[string, Partial<Input>, string]>([
+  it.each<[string, Over, string]>([
     [
       'links on a card',
       {
         format: { kind: 'card', design: 'karte' },
-        content: { links: [{ title: 'A', link: 'https://a.de' }] },
+        page: { links: [{ title: 'A', link: 'https://a.de' }] },
       },
       'links',
     ],
@@ -201,14 +203,14 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
       'themes on tiles',
       {
         format: { kind: 'links', design: 'kacheln' },
-        content: { themes: [{ title: 'A', text: 'b' }] },
+        page: { themes: [{ title: 'A', text: 'b' }] },
       },
       'themen',
     ],
     [
       'a seventh link',
       {
-        content: {
+        page: {
           links: Array.from({ length: 7 }, (_, i) => ({ title: `L${i}`, link: 'https://a.de' })),
         },
       },
@@ -216,15 +218,19 @@ describe.skipIf(!url)('createFormatSite (DB)', () => {
     ],
     [
       'a javascript link',
-      { content: { links: [{ title: 'A', link: 'javascript:alert(1)' }] } },
+      { page: { links: [{ title: 'A', link: 'javascript:alert(1)' }] } },
       'links.0.link',
     ],
-    ['an anchor', { content: { links: [{ title: 'A', link: '#kontakt' }] } }, 'links.0.link'],
-    ['a photo not in the library', { profileImage: 'mediathek:abc123' }, 'foto'],
-    ['a stock photo', { profileImage: 'stock:Porträt' }, 'foto'],
-    ['a broken email', { email: 'nix' }, 'email'],
-    ['letters as phone', { phone: 'ruf an' }, 'telefon'],
-    ['a plain-http profile', { socialLinks: { instagram: 'http://a.de' } }, 'kanaele.instagram'],
+    ['an anchor', { page: { links: [{ title: 'A', link: '#kontakt' }] } }, 'links.0.link'],
+    ['a photo not in the library', { page: { image: 'mediathek:abc123' } }, 'foto'],
+    ['a stock photo', { page: { image: 'stock:Porträt' } }, 'foto'],
+    ['a broken email', { page: { email: 'nix' } }, 'email'],
+    ['letters as phone', { page: { phone: 'ruf an' } }, 'telefon'],
+    [
+      'a plain-http profile',
+      { page: { socialLinks: { instagram: 'http://a.de' } } },
+      'kanaele.instagram',
+    ],
     [
       'a design of the other form',
       { format: { kind: 'links', design: 'karte' as never } },

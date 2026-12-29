@@ -7,7 +7,16 @@ export {
 } from './types/messageMetadata';
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
+export { RenameDialog } from './components/thread/RenameThreadDialog';
+export { MORE_TRIGGER_CLASS } from './components/thread/RowEnd';
+export { buildRecentEntries, type RecentEntry } from './lib/recentEntries';
+export { useRecentsFilterStore } from './stores/recentsFilterStore';
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+export { SITE_FORM_DESIGN_NAMES } from './components/tool-ui/SiteFormChoiceCard';
+export {
+  CreatedSitePreviewContext,
+  SiteFormPreviewContext,
+} from './context/SiteFormPreviewContext';
 
 // Alt text of one carousel slide, and the sharepic placeholder bloom as data;
 // both barrels export them so web and app read the same values.
@@ -199,6 +208,7 @@ export {
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
+  threadHasSharepic,
   resolveThreadBySlugSuffix,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';

@@ -120,8 +120,8 @@ describe('streamWithReasoning — Melious-Flavor nach Grösse', () => {
     expect(await sentModel(1_000)).toBe('gemma-4-31b:balanced');
   });
 
-  it('schickt einen grossen Denk-Zug an :speed', async () => {
-    expect(await sentModel(150_000)).toBe('gemma-4-31b:speed');
+  it('bleibt auch bei einem grossen Denk-Zug auf :balanced', async () => {
+    expect(await sentModel(400_000)).toBe('gemma-4-31b:balanced');
   });
 });
 
@@ -198,6 +198,25 @@ describe('streamWithReasoning — Fehlerarten und Delta-Formen', () => {
 
     await expect(consume()).rejects.not.toBeInstanceOf(ReasoningStreamUnavailableError);
     expect(chunks).toEqual(['Hal']);
+  });
+
+  it.each([
+    ['ohne finish_reason und ohne [DONE]', '', true],
+    ['mit finish_reason', 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n', false],
+    ['mit [DONE]', 'data: [DONE]\n', false],
+    ['mit [DONE] ohne Zeilenende', 'data: [DONE]', false],
+    ['mitten in einer Zeile', 'data: {"choices":[{"delta":{"con', true],
+  ])('meldet, ob der Strom abriss: %s', async (_name, ending, interrupted) => {
+    const { streamWithReasoning } = await load();
+    vi.stubGlobal(
+      'fetch',
+      async () =>
+        new Response(`data: {"choices":[{"delta":{"content":"Hal"}}]}\n${ending}`, { status: 200 })
+    );
+    const stream = streamWithReasoning(PARAMS);
+    let next = await stream.next();
+    while (!next.done) next = await stream.next();
+    expect(next.value).toEqual({ interrupted });
   });
 
   it('liest Denken aus delta.reasoning_content und delta.reasoning', async () => {

@@ -66,7 +66,6 @@ function buildFor(
     schedulePollsEntitled = false,
     calendarEntitled = false,
     meetingsEntitled = false,
-    siteCreate = false,
   } = {}
 ): ToolSet {
   const state = {
@@ -82,8 +81,6 @@ function buildFor(
     schedulePollsEntitled,
     calendarEntitled,
     meetingsEntitled,
-    // `site_skizze` gibt es nur im Website-Creator.
-    siteCreate,
   } as unknown as ChatGraphState;
   const { tools } = buildChatToolCatalog({
     agentConfig,
@@ -113,18 +110,12 @@ function tokensOf(tools: ToolSet, names: readonly string[]): number {
 
 describe('Werkzeugkatalog — Budget je Aufruf', () => {
   it('montiert jedes Werkzeug, das die zurückgestellte Gruppe nennt', () => {
-    const all = {
+    const tools = buildFor(RECHERCHE_TURN, {
       sitesEntitled: true,
       schedulePollsEntitled: true,
       calendarEntitled: true,
       meetingsEntitled: true,
-    };
-    // Der Website-Creator hat `site_skizze`, aber kein `site_form_anlegen`: erst beide
-    // Kataloge zusammen kennen jeden Namen.
-    const tools = {
-      ...buildFor(RECHERCHE_TURN, all),
-      ...buildFor(RECHERCHE_TURN, { ...all, siteCreate: true }),
-    };
+    });
     for (const group of DEFERRABLE_GROUPS) {
       for (const name of group.tools) {
         // Schlägt fehl, sobald ein Werkzeug umbenannt oder ausgebaut wurde —

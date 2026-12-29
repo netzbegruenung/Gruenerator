@@ -78,6 +78,26 @@ export function checkSiteHandle(
   return { ok: true, handle };
 }
 
+/** How many addresses are tried before the last answer stands. */
+const HANDLE_CANDIDATES = 20;
+
+/**
+ * The addresses to try for a name, best first: `anna`, `anna-2`, …; a form says what it is before
+ * it counts: `anna`, `anna-links`, `anna-links-2`, …
+ */
+export function siteHandleCandidates(base: string, suffix?: 'links' | 'karte'): string[] {
+  const endings = suffix ? ['', `-${suffix}`] : [''];
+  for (let n = 2; endings.length < HANDLE_CANDIDATES; n++) {
+    endings.push(suffix ? `-${suffix}-${n}` : `-${n}`);
+  }
+  return endings.map((ending) =>
+    ending === ''
+      ? base
+      : // A cut right after a hyphen would leave two in a row.
+        `${base.slice(0, SITE_HANDLE_MAX - ending.length).replace(/-$/, '')}${ending}`
+  );
+}
+
 /** Why an address cannot be had, in the words server, web and app show. */
 export const SITE_HANDLE_MESSAGES = {
   invalid:

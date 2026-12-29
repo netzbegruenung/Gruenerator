@@ -26,6 +26,7 @@ import { executeMultiDocFanout } from '../../../../agents/langgraph/ChatGraph/no
 import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { namedProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
 import { McpServerRegistry } from '../../../../services/mcp/McpServerRegistry.js';
+import { SITE_RECIPE_TOOL } from '../../../../services/skills/siteRecipes.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { makeAskHumanTool } from '../../agents/askHumanTool.js';
 import { preferredLvRecipeMention } from '../../agents/lvRecipePreference.js';
@@ -373,6 +374,11 @@ export async function assembleToolCatalog(
   // `loopAgentDefaultRecipe`). Wählt das Modell über `rezept_laden` ein anderes
   // Rezept, ersetzt es das vorgeladene (`preloaded`), statt sich danebenzulegen.
   const isMounted = (tool: string): boolean => tool in tools;
+  // A site recipe without its tool is a promise without means (`SITE_RECIPE_TOOL`).
+  const lacksSiteTool = (mention: string): boolean => {
+    const needed = SITE_RECIPE_TOOL[mention];
+    return needed !== undefined && !isMounted(needed);
+  };
 
   // Das ausdrücklich gewählte Rezept (@-Erwähnung, gepinnte Zeile) trägt die
   // Registry wie jedes andere — EIN Injektionsweg, nicht mehr nebenher im
@@ -380,6 +386,9 @@ export async function assembleToolCatalog(
   // auslässt und die Kappe seinen Platz kennt. Gilt auch im Rollen-Chat: eine
   // Bestellung überstimmt keine Persona (`resolveEffectiveRecipeMention`).
   let pinnedKey: string | null = null;
+  // What the recipes the person chose work with: visible from the start, or a
+  // chosen recipe names tools that wait behind a loader (`keepVisible` below).
+  const chosenRecipeTools: string[] = [];
   if (state.activeSkillMention || state.activeRecipeId) {
     const resolved = await deps.resolveRecipe({
       mention: state.activeSkillMention ?? null,
@@ -387,15 +396,17 @@ export async function assembleToolCatalog(
       userId: userId ?? null,
       visualBlocks: state.visualBlocks ?? [],
     });
-    if (resolved) {
+    if (resolved && !lacksSiteTool(resolved.mention)) {
       const mention = resolved.mention;
       const pinned = { mention, id: resolved.id };
+      const recommendedTools = recommendedToolsFor(mention, isMounted);
+      chosenRecipeTools.push(...recommendedTools);
       recipeRegistry.register({
         ...pinned,
         title: catalogDescription(resolved.title, 120),
         body: resolved.body,
         source: resolved.source,
-        recommendedTools: recommendedToolsFor(mention, isMounted),
+        recommendedTools,
         rolle: skillRole(mention),
         pinned: true,
       });
@@ -476,17 +487,19 @@ export async function assembleToolCatalog(
       userId: userId ?? null,
       visualBlocks: state.visualBlocks ?? [],
     });
-    if (!resolved) {
+    if (!resolved || lacksSiteTool(mention)) {
       log.warn(`[Rezept] Methode nicht verfügbar: ${mention}`);
       continue;
     }
+    const recommendedTools = recommendedToolsFor(mention, isMounted);
+    chosenRecipeTools.push(...recommendedTools);
     const outcome = recipeRegistry.register({
       id: resolved.id,
       mention,
       title: resolved.title,
       body: resolved.body,
       source: resolved.source,
-      recommendedTools: recommendedToolsFor(mention, isMounted),
+      recommendedTools,
       preloaded: true,
       rolle: 'methode',
     });
@@ -567,6 +580,7 @@ export async function assembleToolCatalog(
       // Das Rezept wirbt für jede Terminfindung; mit eigenen Terminumfragen gehört die
       // nicht mehr zu nuudel. Wer `@nuudel` wählt, bekommt es weiter (gepinnt).
       .filter((entry) => !(state.schedulePollsEntitled && entry.mention === 'nuudel'))
+      .filter((entry) => !lacksSiteTool(entry.mention))
       .flatMap((entry) => {
         if (!entry.recommendedTools) return [entry];
         const recommendedTools = entry.recommendedTools.filter(isMounted);
@@ -642,6 +656,7 @@ export async function assembleToolCatalog(
     // Prompt sagt ihm das (`buildToolUsageBlock`), also darf das Werkzeug nicht
     // hinter „meine Inhalte" warten.
     keepVisible: [
+      ...chosenRecipeTools,
       ...((boundSystemNotebook(state) ?? boundUserNotebook(state)) != null
         ? ['notebook_quellen']
         : []),
@@ -674,10 +689,6 @@ export async function assembleToolCatalog(
             'chatbot_einrichten',
             'chatbot_entfernen',
           ]
-        : []),
-      // Im Website-Assistenten (/sites/erstellen) entsteht die Website im Gespräch.
-      ...(state.siteCreate
-        ? ['site_skizze', 'site_anlegen', 'sites_lesen', 'site_bearbeiten']
         : []),
     ],
     enforce: isToolScopeEnforced(),

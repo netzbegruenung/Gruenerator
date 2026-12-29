@@ -26,7 +26,7 @@ import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
-import { currentCardStatus } from './services/confirmActionService.js';
+import { loadConfirmCard } from './services/confirmActionService.js';
 import { withImageProxy } from './services/searchImagePayload.js';
 import { dropDeadCanvasStamps } from './services/sharepicCanvasStamps.js';
 import { canAccessThread, isThreadOwner } from './services/threadAccessService.js';
@@ -106,20 +106,24 @@ function rehydrateSearchImages(raw: unknown[]): unknown[] {
 }
 
 /**
- * Offene Bestätigungskarten, deren Redis-Eintrag weg ist, in der Antwort als
+ * Die Karten, wie diese Person sie sieht (`loadConfirmCard`). Offene
+ * Bestätigungskarten, deren Redis-Eintrag weg ist, in der Antwort als
  * `expired` stempeln (#6838) — sonst zeigt der Reload eine Karte, deren Knöpfe
  * ins Leere führen. Bewusst nur ein Lesezeit-Stempel in der Antwort, kein
  * DB-Schreibzugriff im GET: klickt die Person trotzdem auf die Karte, stempelt
  * der 404-Pfad des confirmController durable nach.
  */
-async function stampExpiredConfirmActions(
+async function loadConfirmCards(
   messages: Array<{ metadata?: { confirmActions?: PersistedConfirmAction[] } }>,
-  threadId: string
+  threadId: string,
+  readerId: string
 ): Promise<void> {
-  const cards = messages.flatMap((message) => message.metadata?.confirmActions ?? []);
   await Promise.all(
-    cards.map(async (card) => {
-      card.status = await currentCardStatus(threadId, card);
+    messages.map(async ({ metadata }) => {
+      if (!metadata?.confirmActions) return;
+      metadata.confirmActions = await Promise.all(
+        metadata.confirmActions.map((card) => loadConfirmCard(threadId, card, readerId))
+      );
     })
   );
 }
@@ -513,8 +517,7 @@ router.get('/', async (req, res) => {
       };
     });
 
-    // Offene Bestätigungskarten ohne Redis-Eintrag als abgelaufen stempeln (#6838).
-    await stampExpiredConfirmActions(formattedMessages, threadId);
+    await loadConfirmCards(formattedMessages, threadId, user.id);
 
     res.json(formattedMessages);
   } catch (error) {

@@ -21,6 +21,7 @@ import type {
   ComputeData,
 } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { StreamRecorder } from '../../../services/chat/resumableStreams.js';
+import type { StoredRequestContext } from './pipelineStateStore.js';
 import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   CanvasAiSuggestion,
@@ -493,6 +494,14 @@ export const PROGRESS_MESSAGES = {
   internalError: 'Es ist ein interner Fehler aufgetreten. Bitte versuche es erneut.',
 };
 
+type CardSupport = Pick<StoredRequestContext, 'confirmActions' | 'confirmActionList'>;
+
+/** Gives a resumed stream the card support its turn had; a state without it changes nothing. */
+export function restoreCardSupport(sse: SSEWriter, stored: CardSupport): void {
+  if (stored.confirmActions) sse.setConfirmActionTypes(stored.confirmActions);
+  if (stored.confirmActionList !== undefined) sse.setConfirmActionList(stored.confirmActionList);
+}
+
 /**
  * SSE Stream Writer class for type-safe event emission.
  */
@@ -578,6 +587,14 @@ export class SSEWriter {
   /** False when the client would drop this card type unseen. */
   rendersConfirmAction(type: string): boolean {
     return this.confirmActionTypes === null || this.confirmActionTypes.has(type);
+  }
+
+  /** What a paused turn stores, so the resumed stream knows it too. */
+  get cardSupport(): CardSupport {
+    return {
+      ...(this.confirmActionTypes ? { confirmActions: [...this.confirmActionTypes] } : {}),
+      confirmActionList: this.confirmActionList,
+    };
   }
 
   /** Die in diesem Turn gesendeten confirm_action-Karten (für die Persistenz, #6838). */

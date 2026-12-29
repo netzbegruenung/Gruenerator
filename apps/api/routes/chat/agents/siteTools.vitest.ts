@@ -23,10 +23,9 @@ vi.mock('../../../services/sites/generation/createGeneratedSite.js', () => ({
   createGeneratedSite: createMock,
 }));
 
+import { makeSiteCreateTool } from './siteCreateTool.js';
 import {
-  makeSiteCreateTool,
   makeSiteEditTool,
-  makeSiteSketchTool,
   makeSitePublishTool,
   makeSitesReadTool,
   publishHint,
@@ -73,6 +72,12 @@ describe('sites_lesen', () => {
         editor_link: '/sites/anna',
       },
     ]);
+  });
+
+  it('marks the sites that have published articles', async () => {
+    listMock.mockResolvedValue([{ ...site, has_posts: true }]);
+    const result = await run(makeSitesReadTool(ctx), {});
+    expect(result['sites']).toMatchObject([{ adresse: 'anna', artikel: 'veröffentlicht' }]);
   });
 });
 
@@ -179,22 +184,14 @@ describe('site_anlegen', () => {
     expect(result).toMatchObject({ ok: true, adresse: 'anna' });
   });
 
-  it('defaults to the portrait top without a blog', async () => {
+  it('defaults to the full-width top without a blog', async () => {
     createMock.mockResolvedValue({ ok: true, site: { subdomain: 'anna', site_title: 'Anna' } });
     await run(makeSiteCreateTool(ctx), {
       beschreibung: 'Anna, Kandidatin in Musterstadt',
       adresse: 'anna',
     });
     expect(createMock.mock.calls[0]?.[1]).toMatchObject({
-      design: { heroLayout: 'portrait', blog: 'none' },
+      design: { heroLayout: 'vollbild', blog: 'none' },
     });
-  });
-});
-
-describe('site_skizze', () => {
-  it('has no side effect', async () => {
-    const result = await run(makeSiteSketchTool(), { name: 'Anna', themen: ['Klima'] });
-    expect(result).toEqual({ ok: true });
-    expect(createMock).not.toHaveBeenCalled();
   });
 });

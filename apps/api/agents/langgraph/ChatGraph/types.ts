@@ -23,6 +23,7 @@ import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDoc
 import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
 import type { SystemCollection } from '../../../services/notebook/systemNotebookSources.js';
+import type { SiteFormDraft } from '../../../services/sites/siteFormDraft.js';
 import type { UserAgentInput } from '../../../services/userAgents/userAgentsRepository.js';
 import type { ForbiddableArtifact } from './nodes/fastPathGuards.js';
 import type {
@@ -1222,12 +1223,6 @@ export interface ChatGraphState {
    * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
    */
   siteScope?: SiteScope | null;
-  /**
-   * The turn comes from the site creator (/sites/erstellen, `siteCreate` on the request,
-   * entitlement checked in `streamContext`): the loop leads through a new Website, sketches it
-   * with `site_skizze` and builds it with `site_anlegen`. Never set next to `siteScope`.
-   */
-  siteCreate?: boolean;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
@@ -1921,6 +1916,7 @@ export type PendingAction = {
   | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
   | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
   | { type: 'edit_doc_text'; payload: EditDocTextPayload }
+  | { type: 'create_site_form'; payload: SiteFormDraft }
 );
 
 /**

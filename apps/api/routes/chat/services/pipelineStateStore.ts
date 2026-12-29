@@ -2,8 +2,8 @@ import { createLogger } from '../../../utils/logger.js';
 import { parseJSON } from '../../../utils/parseJSON.js';
 import redisClient from '../../../utils/redis/client.js';
 
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
 import type { ChatGraphState, ImageAttachment } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('PipelineStateStore');
@@ -26,6 +26,9 @@ export interface StoredRequestContext {
   validMessages: ModelMessage[];
   forcedTool: boolean;
   rawDocumentIds?: string[];
+  /** The cards the client announced; `/resume` does not repeat them. Absent in older states. */
+  confirmActions?: string[];
+  confirmActionList?: boolean;
 }
 
 interface StoredPipelineState {

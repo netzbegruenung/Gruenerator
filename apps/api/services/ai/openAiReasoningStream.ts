@@ -27,7 +27,6 @@ import {
 } from './cortecsRequestPolicy.js';
 import { createAnswerToolCallFilter, createGemmaChannelFilter } from './gemmaChannelFilter.js';
 import { meliousBookedProvider, parseMeliousImpact } from './meliousImpact.js';
-import { meliousWireModel } from './meliousThinkingFetch.js';
 import { recordModelSample } from './modelHealth.js';
 import { MELIOUS_BASE_URL } from './providerInstances.js';
 
@@ -36,6 +35,12 @@ import type { ModelMessage } from 'ai';
 export interface ReasoningStreamChunk {
   type: 'text' | 'reasoning';
   delta: string;
+}
+
+/** How the stream ended. `interrupted`: the connection closed without a
+ *  `finish_reason` or `[DONE]`, so the text so far is not a finished answer. */
+export interface ReasoningStreamEnd {
+  interrupted: boolean;
 }
 
 export interface ReasoningStreamParams {
@@ -182,7 +187,7 @@ function resolveConfig(
  */
 export async function* streamWithReasoning(
   params: ReasoningStreamParams
-): AsyncGenerator<ReasoningStreamChunk, void, unknown> {
+): AsyncGenerator<ReasoningStreamChunk, ReasoningStreamEnd | undefined, unknown> {
   const config = resolveConfig(params.provider, params.model, params.maxReasoning ?? false);
   if (!config) {
     throw new Error(`No reasoning-stream config for provider '${params.provider}'`);
@@ -202,7 +207,6 @@ export async function* streamWithReasoning(
     stream: true,
     ...config.bodyExtras,
   };
-  if (params.provider === 'melious') body.model = meliousWireModel(body) ?? body.model;
 
   const startedAt = Date.now();
   const response = await fetch(config.endpoint, {
@@ -240,6 +244,7 @@ export async function* streamWithReasoning(
   const decoder = new TextDecoder();
   let buffer = '';
   let firstTextAt: number | null = null;
+  let completed = false;
   let usage: StreamUsage | null = null;
   // Melious' eigene Messung steht im letzten Chunk (gemessen 28.10.2026, auch
   // ohne `include_usage`). `recordImpact` bucht sie als gemessen; der
@@ -257,8 +262,8 @@ export async function* streamWithReasoning(
   try {
     read: while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      // The last line may come without a line break; close it so it is read too.
+      buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
 
       let lineBreak: number;
       while ((lineBreak = buffer.indexOf('\n')) !== -1) {
@@ -267,7 +272,10 @@ export async function* streamWithReasoning(
         if (!line || !line.startsWith('data:')) continue;
 
         const payload = line.slice(5).trim();
-        if (payload === '[DONE]') break read;
+        if (payload === '[DONE]') {
+          completed = true;
+          break read;
+        }
 
         let parsed: unknown;
         try {
@@ -276,6 +284,7 @@ export async function* streamWithReasoning(
           continue;
         }
 
+        completed ||= hasFinishReason(parsed);
         usage = extractUsage(parsed) ?? usage;
         if (params.provider === 'melious') impact = parseMeliousImpact(parsed) ?? impact;
         const delta = extractDelta(parsed);
@@ -286,9 +295,11 @@ export async function* streamWithReasoning(
           yield { type: 'text', delta: text };
         }
       }
+      if (done) break;
     }
     const rest = toolCalls.push(channels.flush()).text + toolCalls.flush();
     if (rest) yield { type: 'text', delta: rest };
+    return { interrupted: !completed };
   } finally {
     reader.releaseLock();
     // Dieser Pfad ruft rohes `fetch` und geht damit an `withUsageTracking`
@@ -332,6 +343,11 @@ function extractUsage(chunk: unknown): StreamUsage | null {
     outputTokens: typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0,
     cachedInputTokens: typeof details?.cached_tokens === 'number' ? details.cached_tokens : 0,
   };
+}
+
+function hasFinishReason(chunk: unknown): boolean {
+  const choices = (chunk as { choices?: Array<{ finish_reason?: unknown }> }).choices;
+  return typeof choices?.[0]?.finish_reason === 'string';
 }
 
 function extractDelta(chunk: unknown): { text: string; reasoning: string } {

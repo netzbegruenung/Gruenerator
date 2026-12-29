@@ -4,6 +4,7 @@
  * Syncs with profileStore for UI state management and optimistic updates
  */
 import { deriveIndexingState } from '@gruenerator/contracts';
+import { RECENTS_QUERY_KEY } from '@gruenerator/shared/hooks';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
@@ -131,6 +132,7 @@ export const useNotebookCollections = ({ isActive, enabled = true }: TabHookOpti
   const deleteMutation = useMutation({
     mutationFn: profileApiService.deleteQACollection,
     onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: RECENTS_QUERY_KEY });
       void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.notebookCollections(user?.id) });
       void queryClient.invalidateQueries({ queryKey: ['notebook', 'collection'] });
       invalidateFileMentions(queryClient);

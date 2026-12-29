@@ -124,9 +124,8 @@ const CTX_FULL = 262_144;
  *
  * Fenster 128k wie die übrigen Gemma-Lanes: Melious vermittelt `:eco` zwar bis
  * ~198k an berget, aber Budgets und Fristen sind gegen 128k bemessen
- * (Begründung bei GEMMA_31B_ON_CORTECS). Grosse Bodies gehen auf dem Draht an
- * `:speed` (`meliousGoesWide`). Ausweich wie bei Mittel: dieselben Gewichte bei
- * Cortecs.
+ * (Begründung bei GEMMA_31B_ON_CORTECS). Ausweich wie bei Mittel: dieselben
+ * Gewichte bei Cortecs.
  */
 // Die Route „Eco" aus services/ai/tierRoutes.ts.
 // Fenster und Stream-Ausweich (Cortecs) stehen an der Route; der Ausweich wird
@@ -197,9 +196,7 @@ const GEMMA_4_MELIOUS: ModelConfigSingle = {
   //
   // `ResolvedModelTuple.sibling` führt sein Fenster seit #4198 mit: ist es
   // kleiner als das des Primärs, kürzt `messagesForLane` den Verlauf für den
-  // Ausweich neu. Für diese Lane sind beide Seiten 128k — Melious'
-  // Standardweg nimmt nur ~45k, grössere Züge tauscht `meliousWireModel` auf
-  // `:speed`.
+  // Ausweich neu. Für diese Lane sind beide Seiten 128k.
   //
   // `streamWithFallback` ist single-step by design — der eigene Fallback des
   // Ausweichs greift auf DIESEM Weg also nicht.

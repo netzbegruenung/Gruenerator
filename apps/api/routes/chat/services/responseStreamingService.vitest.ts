@@ -93,6 +93,8 @@ const {
 
 const { TRUNCATION_NOTE } = await import('./turnAbortOutcome.js');
 const { prefillAllowanceMs } = await import('./prefillAllowance.js');
+const { isModelSlow, _resetModelHealthForTests } =
+  await import('../../../services/ai/modelHealth.js');
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1070,6 +1072,22 @@ describe('Upstream-Fehler vor dem ersten Token', () => {
     expect(sse.events.some((e) => e.event === 'fallback')).toBe(false);
   });
 
+  // Melious lehnt über ~131k Tokens sofort ab, Cortecs nimmt mehr (gemessen
+  // 28.12.2026). Die Lane ist dabei gesund, also kein Vermerk.
+  it('gibt einen zu grossen Prompt an den Sibling, ohne die Lane als zäh zu vermerken', async () => {
+    const tooLong = Object.assign(apiError(400), {
+      responseBody: '{"error":{"code":"context_length_exceeded"}}',
+    });
+    mockStreamText
+      .mockReturnValueOnce(streamOf([{ type: 'error', error: tooLong }]))
+      .mockReturnValueOnce(streamOf([{ type: 'text-delta', text: 'vom Sibling' }]));
+    const resolution = withSibling();
+    _resetModelHealthForTests();
+
+    expect(await runStream(resolution, makeSse())).toBe('vom Sibling');
+    expect(isModelSlow(resolution.provider, resolution.modelName)).toBe(false);
+  });
+
   it('meldet provider_unavailable, wenn auch der Sibling stirbt', async () => {
     mockStreamText
       .mockReturnValueOnce(streamOf([{ type: 'error', error: apiError(503) }]))
@@ -1234,6 +1252,49 @@ describe('Uhr-Abbruch verliert den Zug nicht mehr', () => {
     // Die Notiz ging AUCH über die Leitung — live und nach Reload dieselbe Warnung.
     expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
     expect(sse.events.some((e) => e.event === 'fallback')).toBe(false);
+  });
+
+  it('SDK-Pfad: ein vom Anbieter abgerissener Strom gilt nicht als fertige Antwort', async () => {
+    mockStreamText.mockImplementationOnce(() =>
+      streamOf([
+        { type: 'text-delta', text: 'Der Anfang der' },
+        { type: 'finish', finishReason: 'interrupted' },
+      ])
+    );
+    const sse = makeSse();
+    const result = await runStream(makeResolution({ reasoningEffort: 'off' }), sse);
+    expect(result).toContain('Der Anfang der');
+    expect(result).toContain(TRUNCATION_NOTE.trim());
+    expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
+  });
+
+  it('SDK-Pfad: ein regulär beendeter Strom bekommt keine Notiz', async () => {
+    mockStreamText.mockImplementationOnce(() =>
+      streamOf([
+        { type: 'text-delta', text: 'Fertig.' },
+        { type: 'finish', finishReason: 'stop' },
+      ])
+    );
+    expect(await runStream(makeResolution({ reasoningEffort: 'off' }), makeSse())).toBe('Fertig.');
+  });
+
+  it('Roh-Pfad: ein abgerissener Strom gilt nicht als fertige Antwort', async () => {
+    mockStreamWithReasoning.mockImplementationOnce(async function* () {
+      yield { type: 'text', delta: 'Der Anfang der' };
+      return { interrupted: true };
+    });
+    const sse = makeSse();
+    const result = await runStream(
+      makeResolution({
+        provider: 'melious',
+        modelName: 'gemma-4-31b:balanced',
+        reasoningEffort: 'on',
+      }),
+      sse
+    );
+    expect(result).toContain('Der Anfang der');
+    expect(result).toContain(TRUNCATION_NOTE.trim());
+    expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
   });
 
   it('ein Nutzer-Abbruch löst KEINEN Sibling-Versuch aus', async () => {

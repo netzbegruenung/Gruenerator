@@ -19,7 +19,7 @@ import {
   siteOpInputSchema,
   sitePageListSchema,
   type SiteFormat,
-  type SiteFormatContent,
+  type SiteFormProposalPage,
   type SiteListItem,
   type SiteOpIssue,
   type SiteVariant,
@@ -41,15 +41,8 @@ export interface CreateFormatSiteInput {
   groupId: string | null;
   /** `postsFrom` may name the source by id, address or title. */
   format: SiteFormat;
-  name: string;
-  tagline?: string;
-  email?: string;
-  phone?: string;
-  socialLinks?: Record<string, string>;
-  /** `mediathek:<id>`; never a stock photo, that would invent a portrait. */
-  profileImage?: string;
-  variant?: SiteVariant;
-  content: SiteFormatContent;
+  /** `image` may be `mediathek:<id>`; never a stock photo, that would invent a portrait. */
+  page: SiteFormProposalPage;
 }
 
 export type CreateFormatSiteResult =
@@ -72,16 +65,16 @@ const FIELD_NAMES: Record<string, string> = {
 };
 
 /** The same bounds as editing the fields later: the input is read as one `set_page`. */
-function fieldIssues(input: CreateFormatSiteInput): SiteOpIssue[] {
+function fieldIssues(page: SiteFormProposalPage): SiteOpIssue[] {
   const parsed = siteOpInputSchema.safeParse({
     op: 'set_page',
     rev: '00000000',
-    site_title: input.name,
-    tagline: input.tagline,
-    contact_email: input.email,
-    contact_phone: input.phone,
-    ...(input.socialLinks && Object.keys(input.socialLinks).length > 0
-      ? { social_links: input.socialLinks }
+    site_title: page.name,
+    tagline: page.tagline,
+    contact_email: page.email,
+    contact_phone: page.phone,
+    ...(page.socialLinks && Object.keys(page.socialLinks).length > 0
+      ? { social_links: page.socialLinks }
       : {}),
   });
   if (parsed.success) return [];
@@ -92,7 +85,7 @@ function fieldIssues(input: CreateFormatSiteInput): SiteOpIssue[] {
 }
 
 /** What the design does not draw would be lost silently; a link only a website can follow, too. */
-function contentIssues(format: SiteFormat, content: SiteFormatContent): SiteOpIssue[] {
+function contentIssues(format: SiteFormat, content: SiteFormProposalPage): SiteOpIssue[] {
   const drawn = formatBlockTypes(format) ?? [];
   const issues: SiteOpIssue[] = [];
   const notDrawn = (path: string) =>
@@ -113,10 +106,30 @@ function contentIssues(format: SiteFormat, content: SiteFormatContent): SiteOpIs
   return issues;
 }
 
-export async function createFormatSite(
+type CreateFailure = Extract<CreateSiteResult, { ok: false }>;
+
+export type CheckedFormatSite =
+  | {
+      ok: true;
+      /** Set when the address is in use; everything else passed. */
+      taken: CreateFailure | null;
+      theme: SiteVariant;
+      sections: ReturnType<typeof newFormatSite>['sections'];
+      profileImage: string | undefined;
+      sources: SiteListItem[];
+      source: SiteListItem | null;
+    }
+  | CreateFailure
+  | { ok: false; code: 'invalid'; issues: SiteOpIssue[] };
+
+/**
+ * Everything `createFormatSite` refuses, without writing. The design card asks before it is
+ * shown, so bad input comes back to the model and not to the click.
+ */
+export async function checkFormatSite(
   userId: string,
   input: CreateFormatSiteInput
-): Promise<CreateFormatSiteResult> {
+): Promise<CheckedFormatSite> {
   if (!(await isUserSitesEntitled(userId))) {
     return {
       ok: false,
@@ -128,10 +141,10 @@ export async function createFormatSite(
     subdomain: input.subdomain,
     group_id: input.groupId,
   });
-  if (blocked) return blocked;
+  if (blocked && blocked.code !== 'taken') return blocked;
 
-  const { format } = input;
-  const issues = [...fieldIssues(input), ...contentIssues(format, input.content)];
+  const { format, page } = input;
+  const issues = [...fieldIssues(page), ...contentIssues(format, page)];
 
   // The source is resolved below; its name is not the guid the schema wants.
   const { postsFrom: ref, ...own } = { postsFrom: undefined, ...format };
@@ -146,10 +159,10 @@ export async function createFormatSite(
   }
 
   let profileImage: string | undefined;
-  if (input.profileImage) {
-    const resolved = input.profileImage.startsWith('stock:')
+  if (page.image) {
+    const resolved = page.image.startsWith('stock:')
       ? { ok: false as const, message: 'Ein Porträt nur als „mediathek:<id>“, kein Stockbild' }
-      : await resolveSiteImage(userId, input.profileImage);
+      : await resolveSiteImage(userId, page.image);
     if (resolved.ok) profileImage = resolved.url;
     else issues.push({ path: 'foto', message: resolved.message });
   }
@@ -177,7 +190,7 @@ export async function createFormatSite(
 
   const { theme, sections } = newFormatSite(
     { ...shape.data!, ...(source ? { postsFrom: source.id } : {}) } as SiteFormat,
-    input.content,
+    page,
     randomUUID
   );
   // Counts and lengths of the blocks are the page schema's.
@@ -194,15 +207,28 @@ export async function createFormatSite(
     };
   }
 
+  return { ok: true, taken: blocked, theme, sections, profileImage, sources, source };
+}
+
+export async function createFormatSite(
+  userId: string,
+  input: CreateFormatSiteInput
+): Promise<CreateFormatSiteResult> {
+  const checked = await checkFormatSite(userId, input);
+  if (!checked.ok) return checked;
+  if (checked.taken) return checked.taken;
+  const { theme, sections, profileImage, sources, source } = checked;
+  const { page } = input;
+
   const created = await createSiteFor(userId, {
     subdomain: input.subdomain,
-    site_title: input.name.trim(),
-    theme: input.variant ?? theme,
+    site_title: page.name.trim(),
+    theme: page.variant ?? theme,
     sections,
-    ...(input.tagline ? { tagline: input.tagline } : {}),
-    ...(input.email ? { contact_email: input.email } : {}),
-    ...(input.phone ? { contact_phone: input.phone } : {}),
-    ...(input.socialLinks ? { social_links: input.socialLinks } : {}),
+    ...(page.tagline ? { tagline: page.tagline } : {}),
+    ...(page.email ? { contact_email: page.email } : {}),
+    ...(page.phone ? { contact_phone: page.phone } : {}),
+    ...(page.socialLinks ? { social_links: page.socialLinks } : {}),
     ...(profileImage ? { profile_image: profileImage } : {}),
     ...(input.groupId ? { group_id: input.groupId } : {}),
   });

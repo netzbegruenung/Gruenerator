@@ -14,6 +14,12 @@
  * 6. On reject: action is deleted, no side effects
  */
 
+import {
+  siteFormChoiceSchema,
+  siteFormLabel,
+  type SiteFormat,
+  type SiteFormChoice,
+} from '@gruenerator/contracts';
 import { isNewBoardCard } from '@gruenerator/shared/utils';
 
 import { jsonBody } from '../../middleware/jsonBody.js';
@@ -105,7 +111,8 @@ class ConfirmActionRefusal extends Error {
  * Returns a user-facing result message.
  */
 export async function executeAction(
-  action: PendingAction
+  action: PendingAction,
+  choice?: SiteFormChoice
 ): Promise<{ message: string; url?: string; appliedPassages?: string[] }> {
   switch (action.type) {
     case 'save_as_doc': {
@@ -604,6 +611,25 @@ export async function executeAction(
       return { message: result.message, url: result.url };
     }
 
+    case 'create_site_form': {
+      if (!choice) throw new ConfirmActionRefusal('Bitte wähle zuerst ein Design.');
+      const { createFromFormDraft } = await import('../../services/sites/siteFormDraft.js');
+      const { editorPath } = await import('./agents/siteTools.js');
+      const created = await createFromFormDraft(action.userId, action.payload, choice);
+      if (!created.ok) {
+        throw new ConfirmActionRefusal(
+          created.code === 'invalid'
+            ? `Nicht angelegt: ${created.issues.map((i) => `${i.path}: ${i.message}`).join('; ')}`
+            : created.message
+        );
+      }
+      const format = { kind: action.payload.proposal.kind, design: choice.design } as SiteFormat;
+      return {
+        message: `${siteFormLabel(format)} **„${created.site.site_title}“** ist als privater Entwurf angelegt. Vor dem Veröffentlichen fehlt noch das Impressum.`,
+        url: editorPath(created.site.subdomain),
+      };
+    }
+
     default: {
       const _exhaustive: never = action;
       throw new Error(`Unknown action type: ${(action as PendingAction).type}`);
@@ -688,6 +714,16 @@ router.post('/', async (req, res) => {
       return res.json({ success: true, rejected: true });
     }
 
+    // Checked before the claim: a click without a usable choice leaves the card as it is.
+    let choice: SiteFormChoice | undefined;
+    if (action.type === 'create_site_form') {
+      const parsed = siteFormChoiceSchema.safeParse((req.body as { choice?: unknown }).choice);
+      if (!parsed.success || !action.payload.proposal.designs.includes(parsed.data.design)) {
+        return res.status(400).json({ error: 'Bitte wähle eines der angebotenen Designs.' });
+      }
+      choice = parsed.data;
+    }
+
     // Deleted only once the side effect landed. Deleting first turned every
     // refusal into a one-shot: the user read "im Editor geöffnet", closed the
     // editor, pressed again — and got "Aktion abgelaufen", because the card's
@@ -706,10 +742,16 @@ router.post('/', async (req, res) => {
       });
     }
 
+    // Another click may have finished, and dropped its claim, since this one read the action.
+    if (!(await pendingActionStore.get(threadId, actionId))) {
+      await pendingActionStore.releaseClaim(threadId, actionId);
+      return res.status(409).json({ error: 'Diese Aktion ist schon erledigt. Lade den Chat neu.' });
+    }
+
     log.info(`Executing confirmed action ${actionId} (${action.type})`);
     let result: Awaited<ReturnType<typeof executeAction>>;
     try {
-      result = await executeAction(action);
+      result = await executeAction(action, choice);
     } catch (err) {
       await pendingActionStore.releaseClaim(threadId, actionId);
       throw err;

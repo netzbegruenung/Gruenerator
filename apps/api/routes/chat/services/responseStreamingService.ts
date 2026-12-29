@@ -20,7 +20,10 @@ import {
   isReasoningStreamModel,
   streamWithReasoning,
 } from '../../../services/ai/openAiReasoningStream.js';
-import { classifyProviderError } from '../../../services/providers/providerErrors.js';
+import {
+  classifyProviderError,
+  isContextLengthError,
+} from '../../../services/providers/providerErrors.js';
 import { createLogger } from '../../../utils/logger.js';
 import {
   mayWriteAnswer,
@@ -545,6 +548,8 @@ class ReasoningBudgetExceededError extends Error {
  * Nur RETRYABLE Fehler werden hierher übersetzt (siehe
  * {@link classifyProviderError}): ein 4xx trägt denselben Payload zum Sibling
  * und bekäme dieselbe Absage, und ein Abbruch ist gar kein Upstream-Fehler.
+ * Ausnahme: `context_length_exceeded`. Melious lehnt über ~131k Tokens ab,
+ * Cortecs vermittelt solche Prompts an berget (~198k, siehe gemmaHosts.ts).
  */
 class UpstreamProviderError extends Error {
   readonly kind: FallbackReason = 'upstream_error';
@@ -597,7 +602,9 @@ function phase1UpstreamError(err: unknown, cause: AbortCause): unknown {
   // Kein HTTP-Fehler, aber derselbe Fall: das Modell lieferte nichts Brauchbares,
   // bevor ein Token beim Nutzer stand — der Sibling kann es noch richten.
   if (err instanceof GemmaChannelLoopError) return new UpstreamProviderError(err);
-  return classifyProviderError(err).retryable ? new UpstreamProviderError(err) : err;
+  return classifyProviderError(err).retryable || isContextLengthError(err)
+    ? new UpstreamProviderError(err)
+    : err;
 }
 
 /**
@@ -852,6 +859,12 @@ async function streamAndAccumulateOrThrow(params: {
         aborted = true;
         break;
       }
+      // The provider dropped the connection: the SDK reports that as a finish
+      // reason, not as an error (since ai 7.0.149).
+      if (part.type === 'finish' && part.finishReason === 'interrupted') {
+        aborted = true;
+        break;
+      }
       if (part.type === 'reasoning-delta' && part.text.length > 0) {
         sse.send('reasoning_delta', { text: part.text });
       } else if (part.type === 'text-delta' && part.text.length > 0) {
@@ -1037,11 +1050,15 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   }
 
   // Phase 2 — first text chunk is in. Drain without deadline.
+  let interrupted = false;
   const degeneration = createDegenerationGuard();
   try {
     while (true) {
       const { done, value } = await iterator.next();
-      if (done) break;
+      if (done) {
+        interrupted = value?.interrupted === true;
+        break;
+      }
       if (value.type === 'text') {
         fullText += value.delta;
         sse.send('text_delta', { text: value.delta });
@@ -1077,7 +1094,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   }
 
   wall.clear();
-  return fullText;
+  return interrupted ? markTruncated(fullText, sse, logPrefix) : fullText;
 }
 
 const GENERIC_GENERATION_ERROR =
@@ -1221,8 +1238,10 @@ export async function streamWithFallback<M>(params: {
 
     // Das Verdikt, das die Messung nicht liefern kann: es kamen gar keine
     // Tokens. Der nächste Turn wartet dann nicht noch einmal die volle Frist
-    // auf dasselbe Paar.
-    recordSlowVerdict(primary.provider, primary.modelName, err.kind);
+    // auf dasselbe Paar. Ein zu grosser Prompt sagt nichts über die Lane.
+    if (!isContextLengthError(err.cause)) {
+      recordSlowVerdict(primary.provider, primary.modelName, err.kind);
+    }
 
     const sibling = primary.sibling;
     if (!sibling) {
