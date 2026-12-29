@@ -297,7 +297,9 @@ REGELN:
       try {
         // Without a card to show (MCP, older apps) the page is created at once.
         const cardThread =
-          state.confirmMode !== 'mcp' && ctx.sse.rendersConfirmAction('create_site_form')
+          ctx.threadId &&
+          state.confirmMode !== 'mcp' &&
+          ctx.sse.rendersConfirmAction('create_site_form')
             ? ctx.threadId
             : null;
         if (cardThread) {
