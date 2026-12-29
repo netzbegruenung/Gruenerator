@@ -17,6 +17,11 @@ import { trashSitePost } from './postService.js';
 
 type TrashedPostRow = Trashed<{ title: string }>;
 
+/** The document's title, for an article that has one; its own column otherwise. */
+const TITLE = `CASE WHEN p.document_id IS NULL THEN p.title ELSE COALESCE(cd.title, '') END AS title`;
+const DOC_JOIN = `LEFT JOIN collaborative_documents cd
+         ON cd.id = p.document_id AND cd.deleted_at IS NULL`;
+
 export function listTrashedSitePosts(
   userId: string,
   opts: { limit: number; before: TrashCursor | null }
@@ -25,8 +30,9 @@ export function listTrashedSitePosts(
   const keyset = trashKeysetWhere('p.deleted_at', 'p.id', opts.before, params);
   params.push(opts.limit);
   return getPostgresInstance().query<TrashedPostRow>(
-    `SELECT p.id, p.title, p.deleted_at FROM site_posts p
+    `SELECT p.id, ${TITLE}, p.deleted_at FROM site_posts p
        JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
+       ${DOC_JOIN}
       WHERE p.deleted_at IS NOT NULL AND ${siteAdminExpr('us', '$1')} AND ${keyset}
       ORDER BY ${trashOrderBy('p.deleted_at', 'p.id')}
       LIMIT $${params.length}`,
@@ -40,9 +46,10 @@ export async function getTrashedSitePost(
 ): Promise<TrashedPostRow | 'not_found' | 'forbidden'> {
   if (!isRowId(id)) return 'not_found';
   const rows = await getPostgresInstance().query<TrashedPostRow & { is_admin: boolean }>(
-    `SELECT p.id, p.title, p.deleted_at, ${siteAdminExpr('us', '$2')} AS is_admin
+    `SELECT p.id, ${TITLE}, p.deleted_at, ${siteAdminExpr('us', '$2')} AS is_admin
        FROM site_posts p
        JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
+       ${DOC_JOIN}
       WHERE p.id = $1 AND p.deleted_at IS NOT NULL`,
     [id, userId]
   );

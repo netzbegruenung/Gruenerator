@@ -76,6 +76,7 @@ const post = {
   publishedAt: null,
   createdAt: '',
   updatedAt: '',
+  documentId: null,
   hasUnpublishedChanges: false,
 };
 

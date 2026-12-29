@@ -10,9 +10,12 @@ import {
   siteDraftFromSite,
   type SiteFormat,
 } from '@gruenerator/contracts';
+import { blockNoteToHtml, docTextHash, PostgresPersistence } from '@gruenerator/hocuspocus';
+import { DOCUMENT_FRAGMENT_NAME } from '@gruenerator/shared/yjs';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
 
@@ -50,6 +53,19 @@ vi.mock('../../database/services/PostgresService.js', async (importOriginal) => 
 }));
 vi.mock('../../database/services/DrizzleService.js', () => ({
   getDrizzleInstance: () => drizzle(pool),
+}));
+// Publishing reads the article's document from the collab service, which is not running here.
+vi.mock('../docs/docContentService.js', () => ({
+  readLiveDocument: async (documentId: string) => {
+    const persistence = new PostgresPersistence(
+      async (sql, params) => (await pool.query<Record<string, unknown>>(sql, params)).rows
+    );
+    const doc = new Y.Doc();
+    const stored = await persistence.loadDocument(documentId);
+    if (stored) Y.applyUpdate(doc, stored);
+    const html = blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
+    return { html, hash: docTextHash(html) };
+  },
 }));
 vi.mock('../user/sitesEntitlement.js', () => ({ isUserSitesEntitled: async () => true }));
 

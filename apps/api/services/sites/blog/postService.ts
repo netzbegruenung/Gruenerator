@@ -1,13 +1,18 @@
 /**
  * Articles of a Website's blog: the one door for the REST router and the chat and MCP tools.
  *
+ * Title and text of an article live in its document (`postDocument.ts`), the other fields here.
+ * The `title` and `body` columns are read only for articles from before that.
+ *
  * Roles as on the Website: `viewer` reads, `editor` writes the working copy, `admin` publishes
  * and deletes. A write carries the `rev` of the last read and is refused with
  * `SITE_POST_CHANGED` when someone changed the article since. Publishing freezes the working
  * copy into `published`; public pages read only that (`publicBlog.ts`).
  */
 import {
+  type ArticleDoc,
   type CreateSitePostBody,
+  DEFAULT_DOC_TITLES,
   emptyArticleDoc,
   publishedSitePostSchema,
   type PublishSitePostBody,
@@ -25,58 +30,84 @@ import {
 
 import { type SitePostRow } from '../../../database/schema/sites.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { HocuspocusInternalError } from '../../collab/hocuspocusInternal.js';
+import { type LiveDocument, readLiveDocument } from '../../docs/docContentService.js';
 import { isRowId, isUniqueViolation } from '../../trash/ownedRowTrash.js';
 
-import { type BlogResult, notFound, ok, siteAccess } from './blogResult.js';
+import { articleToDocHtml, docHtmlToArticle } from './articleHtml.js';
+import { type BlogFailure, type BlogResult, notFound, ok, siteAccess } from './blogResult.js';
+import { connectDocument, insertSeededDocument } from './postDocument.js';
 import { setPostTerms, termsOfPosts } from './termService.js';
 
 import type { PoolClient } from 'pg';
 import type { z } from 'zod';
 
-/** The working copy as `published` stores it; jsonb compares it by value, not key order. */
-const WORKING_JSON = `jsonb_build_object(
-  'title', p.title, 'excerpt', p.excerpt, 'body', p.body, 'coverImage', p.cover_image,
-  'coverImageFocus', p.cover_image_focus, 'authorName', p.author_name,
-  'metaDescription', p.meta_description)`;
+/** The article's own fields as `published` stores them; jsonb compares by value, not key order. */
+const FIELDS_JSON = `jsonb_build_object(
+  'excerpt', p.excerpt, 'coverImage', p.cover_image, 'coverImageFocus', p.cover_image_focus,
+  'authorName', p.author_name, 'metaDescription', p.meta_description)`;
 
-const POST_COLUMNS = `p.id, p.site_id, p.rev, p.status, p.slug, p.title, p.excerpt, p.body,
-  p.cover_image, p.cover_image_focus, p.author_name, p.meta_description, p.published_at,
-  p.created_at, p.updated_at,
-  (p.status = 'published' AND p.published IS DISTINCT FROM ${WORKING_JSON}) AS has_unpublished_changes`;
+const TITLE = `CASE WHEN p.document_id IS NULL THEN p.title ELSE COALESCE(cd.title, '') END`;
+
+// Without its document an article compares the stored columns; with one, the text's hash, so
+// that no list has to decode a document.
+const HAS_UNPUBLISHED_CHANGES = `(p.status = 'published' AND CASE
+    WHEN p.document_id IS NULL THEN p.published IS DISTINCT FROM
+      ${FIELDS_JSON} || jsonb_build_object('title', p.title, 'body', p.body)
+    ELSE p.text_hash IS DISTINCT FROM p.published_text_hash
+      OR cd.title IS DISTINCT FROM p.published->>'title'
+      OR p.published - 'title' - 'body' IS DISTINCT FROM ${FIELDS_JSON}
+  END)`;
+
+const POST_COLUMNS = `p.id, p.site_id, p.rev, p.status, p.slug, ${TITLE} AS title, p.excerpt,
+  p.body, p.cover_image, p.cover_image_focus, p.author_name, p.meta_description,
+  p.published_at, p.created_at, p.updated_at, p.document_id, cd.id AS live_document_id,
+  ${HAS_UNPUBLISHED_CHANGES} AS has_unpublished_changes`;
+
+const POST_FROM = `FROM site_posts p
+  LEFT JOIN collaborative_documents cd ON cd.id = p.document_id AND cd.deleted_at IS NULL`;
 
 type PostRow = Omit<
   SitePostRow,
-  'published' | 'created_by' | 'deleted_at' | 'document_id' | 'text_hash' | 'published_text_hash'
+  'published' | 'created_by' | 'deleted_at' | 'text_hash' | 'published_text_hash'
 > & {
+  /** Null when the document is in the Papierkorb. */
+  live_document_id: string | null;
   has_unpublished_changes: boolean;
 };
 
 const iso = (value: Date | string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
 
-function toPost(
-  row: PostRow,
-  terms: { categories: SitePost['categories']; tags: SitePost['tags'] }
-): SitePost {
+type Terms = { categories: SitePost['categories']; tags: SitePost['tags'] };
+
+function toListItem(row: PostRow, terms: Terms): SitePostListItem {
   return {
     id: row.id,
-    siteId: row.site_id,
     rev: row.rev,
     status: row.status,
     slug: row.slug,
     title: row.title,
     excerpt: row.excerpt,
-    body: row.body,
+    documentId: row.document_id,
     coverImage: row.cover_image,
-    coverImageFocus: row.cover_image_focus ?? null,
-    authorName: row.author_name,
-    metaDescription: row.meta_description,
     categories: terms.categories,
     tags: terms.tags,
     publishedAt: iso(row.published_at),
-    createdAt: iso(row.created_at)!,
     updatedAt: iso(row.updated_at)!,
     hasUnpublishedChanges: row.has_unpublished_changes,
+  };
+}
+
+function toPost(row: PostRow, terms: Terms, body: ArticleDoc): SitePost {
+  return {
+    ...toListItem(row, terms),
+    siteId: row.site_id,
+    body,
+    coverImageFocus: row.cover_image_focus ?? null,
+    authorName: row.author_name,
+    metaDescription: row.meta_description,
+    createdAt: iso(row.created_at)!,
   };
 }
 
@@ -89,16 +120,54 @@ const changed = (): BlogResult<never> => ({
 
 const SLUG_TAKEN = 'Diese Adresse hat schon ein anderer Artikel';
 
-async function readPost(siteId: string, postId: string): Promise<SitePost | null> {
+const UNAVAILABLE: BlogFailure = {
+  ok: false,
+  reason: 'unavailable',
+  message: 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
+};
+
+/** The document as the collab service shows it; null when it cannot be read. */
+async function readDocument(documentId: string): Promise<LiveDocument | null> {
+  try {
+    return await readLiveDocument(documentId);
+  } catch (error) {
+    if (error instanceof HocuspocusInternalError) return null;
+    throw error;
+  }
+}
+
+async function findRow(siteId: string, postId: string): Promise<PostRow | null> {
   if (!isRowId(postId)) return null;
   const rows = await getPostgresInstance().query<PostRow>(
-    `SELECT ${POST_COLUMNS} FROM site_posts p
+    `SELECT ${POST_COLUMNS} ${POST_FROM}
       WHERE p.id = $1 AND p.site_id = $2 AND p.deleted_at IS NULL`,
     [postId, siteId]
   );
-  if (!rows[0]) return null;
+  return rows[0] ?? null;
+}
+
+/**
+ * The text of an article: its document's HTML and hash, or nothing for an article without one.
+ * Null when the document cannot be read.
+ */
+async function readText(row: PostRow): Promise<{ live: LiveDocument | null } | null> {
+  if (row.document_id === null) return { live: null };
+  if (row.live_document_id === null) return null;
+  const live = await readDocument(row.document_id);
+  return live && { live };
+}
+
+/** The article as it stands now, with a text that was already read. */
+async function composePost(
+  siteId: string,
+  postId: string,
+  html: string | null
+): Promise<BlogResult<SitePost>> {
+  const row = await findRow(siteId, postId);
+  if (!row) return notFound();
   const terms = await termsOfPosts([postId]);
-  return toPost(rows[0], terms.get(postId)!);
+  const body = html === null ? row.body : docHtmlToArticle(html, row.title).body;
+  return ok(toPost(row, terms.get(postId)!, body));
 }
 
 export async function getSitePost(
@@ -108,8 +177,11 @@ export async function getSitePost(
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'viewer');
   if (!access.ok) return access;
-  const post = await readPost(siteId, postId);
-  return post ? ok(post) : notFound();
+  const row = await findRow(siteId, postId);
+  if (!row) return notFound();
+  const text = await readText(row);
+  if (!text) return UNAVAILABLE;
+  return composePost(siteId, postId, text.live?.html ?? null);
 }
 
 export async function listSitePosts(
@@ -121,10 +193,10 @@ export async function listSitePosts(
   if (!access.ok) return access;
   const db = getPostgresInstance();
   const rows = await db.query<PostRow>(
-    `SELECT ${POST_COLUMNS} FROM site_posts p
+    `SELECT ${POST_COLUMNS} ${POST_FROM}
       WHERE p.site_id = $1 AND p.deleted_at IS NULL
         AND ($2::text IS NULL OR p.status = $2)
-        AND ($3::text IS NULL OR p.title ILIKE '%' || $3 || '%')
+        AND ($3::text IS NULL OR ${TITLE} ILIKE '%' || $3 || '%')
         AND ($4::text IS NULL OR EXISTS (
               SELECT 1 FROM site_post_terms pt JOIN site_terms t ON t.id = pt.term_id
                WHERE pt.post_id = p.id AND t.slug = $4))
@@ -137,23 +209,7 @@ export async function listSitePosts(
     [siteId]
   );
   const terms = await termsOfPosts(rows.map((row) => row.id));
-  const posts = rows.map((row) => {
-    const post = toPost(row, terms.get(row.id)!);
-    return {
-      id: post.id,
-      rev: post.rev,
-      status: post.status,
-      slug: post.slug,
-      title: post.title,
-      excerpt: post.excerpt,
-      coverImage: post.coverImage,
-      categories: post.categories,
-      tags: post.tags,
-      publishedAt: post.publishedAt,
-      updatedAt: post.updatedAt,
-      hasUnpublishedChanges: post.hasUnpublishedChanges,
-    };
-  });
+  const posts = rows.map((row) => toListItem(row, terms.get(row.id)!));
   return ok({ posts, siteIsPublished: site?.is_published === true });
 }
 
@@ -190,26 +246,7 @@ export function slugFromTitle(title: string): string {
   return sitePostSlugProblem(slug) === null ? slug : `artikel-${slug}`;
 }
 
-/**
- * Until an article is first published and while nobody chose its address, the address follows
- * the title, as in WordPress: `artikel-2` becomes `der-neue-radweg` once the title is written.
- */
-async function slugFollowingTitle(
-  client: PoolClient,
-  siteId: string,
-  row: Pick<SitePostRow, 'id' | 'slug' | 'title' | 'published_at'>,
-  title: string | undefined
-): Promise<string> {
-  if (row.published_at !== null || title === undefined || title.trim() === '') return row.slug;
-  const derived = slugFromTitle(row.title);
-  const followed = row.slug === derived || new RegExp(`^${derived}-\\d+$`).test(row.slug);
-  if (!followed) return row.slug;
-  const next = slugFromTitle(title);
-  if (next === derived) return row.slug;
-  return freeSlug(client, siteId, next, row.id);
-}
-
-type Fields = CreateSitePostBody;
+type Fields = Omit<CreateSitePostBody, 'documentId'>;
 
 async function writeTerms(client: PoolClient, siteId: string, postId: string, fields: Fields) {
   if (fields.categories) {
@@ -230,57 +267,102 @@ function invalidSlug(slug: string): BlogResult<never> | null {
     : null;
 }
 
+const TEXT_LIVES_IN_DOCUMENT: BlogFailure = {
+  ok: false,
+  reason: 'invalid',
+  message: 'Den Text bearbeitest du jetzt im Dokument. Bitte aktualisiere die App.',
+};
+
+const NOT_CONNECTED: Record<
+  Exclude<Awaited<ReturnType<typeof connectDocument>>, 'ok'>,
+  BlogFailure
+> = {
+  not_owner: {
+    ok: false,
+    reason: 'forbidden',
+    message: 'Nur wem das Dokument gehört, kann daraus einen Artikel machen. Dupliziere es vorher.',
+  },
+  not_found: notFound('Dokument nicht gefunden'),
+  taken: { ok: false, reason: 'conflict', message: 'Dieses Dokument ist schon ein Artikel' },
+};
+
+/** Rolls the transaction of `createSitePost` back with the answer for the caller. */
+class Refused extends Error {
+  constructor(readonly failure: BlogFailure) {
+    super(failure.message);
+  }
+}
+
 export async function createSitePost(
   userId: string,
   siteId: string,
-  fields: Fields
+  { documentId, ...fields }: CreateSitePostBody
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'editor');
   if (!access.ok) return access;
-  if (fields.slug !== undefined) {
+  if (documentId && (fields.title !== undefined || fields.body !== undefined)) {
+    return TEXT_LIVES_IN_DOCUMENT;
+  }
+  if (fields.slug) {
     const refused = invalidSlug(fields.slug);
     if (refused) return refused;
   }
   try {
-    const postId = await getPostgresInstance().transaction(async (client) => {
+    const created = await getPostgresInstance().transaction(async (client) => {
       const { rows: count } = await client.query<{ n: string }>(
         'SELECT count(*) AS n FROM site_posts WHERE site_id = $1 AND deleted_at IS NULL',
         [siteId]
       );
-      if (Number(count[0]?.n ?? 0) >= SITE_POSTS_MAX) return null;
-      const title = fields.title ?? '';
-      const slug = fields.slug ?? (await freeSlug(client, siteId, slugFromTitle(title)));
+      if (Number(count[0]?.n ?? 0) >= SITE_POSTS_MAX) {
+        throw new Refused({
+          ok: false,
+          reason: 'invalid',
+          message: `Eine Website hat höchstens ${SITE_POSTS_MAX} Artikel`,
+        });
+      }
+
+      let document: { id: string; html: string; hash: string };
+      if (documentId) {
+        const connected = await connectDocument(client, { userId, siteId, documentId });
+        if (connected !== 'ok') throw new Refused(NOT_CONNECTED[connected]);
+        // Read under the document's lock; the collab service only reads here.
+        const live = await readDocument(documentId);
+        if (!live) throw new Refused(UNAVAILABLE);
+        document = { id: documentId, html: live.html, hash: live.hash };
+      } else {
+        document = await insertSeededDocument(client, {
+          userId,
+          title: fields.title?.trim() || DEFAULT_DOC_TITLES[0]!,
+          html: articleToDocHtml(fields.body ?? emptyArticleDoc()),
+        });
+      }
+
       const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO site_posts (site_id, slug, title, excerpt, body, cover_image,
-           cover_image_focus, author_name, meta_description, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        `INSERT INTO site_posts (site_id, slug, body, excerpt, cover_image, cover_image_focus,
+           author_name, meta_description, created_by, document_id, text_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
          RETURNING id`,
         [
           siteId,
-          slug,
-          title,
+          fields.slug ?? '',
+          JSON.stringify(emptyArticleDoc()),
           fields.excerpt ?? '',
-          JSON.stringify(fields.body ?? emptyArticleDoc()),
           fields.coverImage ?? '',
           fields.coverImageFocus ? JSON.stringify(fields.coverImageFocus) : null,
           fields.authorName ?? '',
           fields.metaDescription ?? '',
           userId,
+          document.id,
+          document.hash,
         ]
       );
       const id = rows[0]!.id;
       await writeTerms(client, siteId, id, fields);
-      return id;
+      return { id, html: document.html };
     });
-    if (postId === null) {
-      return {
-        ok: false,
-        reason: 'invalid',
-        message: `Eine Website hat höchstens ${SITE_POSTS_MAX} Artikel`,
-      };
-    }
-    return ok((await readPost(siteId, postId))!);
+    return composePost(siteId, created.id, created.html);
   } catch (error) {
+    if (error instanceof Refused) return error.failure;
     if (isUniqueViolation(error)) return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
     throw error;
   }
@@ -296,6 +378,7 @@ async function lockPost(client: PoolClient, siteId: string, postId: string) {
   return rows[0] ?? null;
 }
 
+/** Changes the article's own fields; title and text are refused, they belong to the document. */
 export async function updateSitePost(
   userId: string,
   siteId: string,
@@ -304,30 +387,32 @@ export async function updateSitePost(
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'editor');
   if (!access.ok) return access;
-  if (!isRowId(postId)) return notFound();
+  if (update.title !== undefined || update.body !== undefined) return TEXT_LIVES_IN_DOCUMENT;
   if (update.slug !== undefined) {
     const refused = invalidSlug(update.slug);
     if (refused) return refused;
   }
+  const current = await findRow(siteId, postId);
+  if (!current) return notFound();
+  // Before the write: an answer that fails afterwards would leave the client with a stale rev.
+  const text = await readText(current);
+  if (!text) return UNAVAILABLE;
   try {
     const outcome = await getPostgresInstance().transaction(async (client) => {
       const row = await lockPost(client, siteId, postId);
       if (!row) return 'not_found' as const;
       if (row.rev !== update.rev) return 'changed' as const;
-      const slug = update.slug ?? (await slugFollowingTitle(client, siteId, row, update.title));
       const focus =
         update.coverImageFocus === undefined ? row.cover_image_focus : update.coverImageFocus;
       await client.query(
-        `UPDATE site_posts SET slug = $2, title = $3, excerpt = $4, body = $5, cover_image = $6,
-           cover_image_focus = $7, author_name = $8, meta_description = $9,
+        `UPDATE site_posts SET slug = $2, excerpt = $3, cover_image = $4,
+           cover_image_focus = $5, author_name = $6, meta_description = $7,
            rev = rev + 1, updated_at = now()
          WHERE id = $1`,
         [
           postId,
-          slug,
-          update.title ?? row.title,
+          update.slug ?? row.slug,
           update.excerpt ?? row.excerpt,
-          JSON.stringify(update.body ?? row.body),
           update.coverImage ?? row.cover_image,
           focus ? JSON.stringify(focus) : null,
           update.authorName ?? row.author_name,
@@ -339,7 +424,7 @@ export async function updateSitePost(
     });
     if (outcome === 'not_found') return notFound();
     if (outcome === 'changed') return changed();
-    return ok((await readPost(siteId, postId))!);
+    return composePost(siteId, postId, text.live?.html ?? null);
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
     throw error;
@@ -358,8 +443,15 @@ export async function publishSitePost(
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'admin');
   if (!access.ok) return access;
-  if (!isRowId(postId)) return notFound();
-  const outcome = await getPostgresInstance().transaction(async (client) => {
+  const current = await findRow(siteId, postId);
+  if (!current) return notFound();
+  if (action === 'publish' && current.document_id === null) {
+    return { ok: false, reason: 'invalid', message: 'Dieser Artikel hat noch kein Dokument.' };
+  }
+  const text = await readText(current);
+  // Going offline must work even when the document cannot be read; only the answer fails then.
+  if (!text && action === 'publish') return UNAVAILABLE;
+  const write = getPostgresInstance().transaction(async (client) => {
     const row = await lockPost(client, siteId, postId);
     if (!row) return { kind: 'not_found' as const };
     if (row.rev !== rev) return { kind: 'changed' as const };
@@ -370,11 +462,16 @@ export async function publishSitePost(
       );
       return { kind: 'ok' as const };
     }
-    const issues = sitePostPublishProblems(row);
+    const { html, hash } = text!.live!;
+    const title = current.title;
+    const body = docHtmlToArticle(html, title).body;
+    // The address comes from the title the first time an article goes online, then it stays.
+    const slug = row.slug || (await freeSlug(client, siteId, slugFromTitle(title), postId));
+    const issues = sitePostPublishProblems({ title, slug, body });
     const frozen = publishedSitePostSchema.safeParse({
-      title: row.title,
+      title,
       excerpt: row.excerpt,
-      body: row.body,
+      body,
       coverImage: row.cover_image,
       coverImageFocus: row.cover_image_focus ?? null,
       authorName: row.author_name,
@@ -390,13 +487,20 @@ export async function publishSitePost(
     }
     if (issues.length > 0 || !frozen.success) return { kind: 'invalid' as const, issues };
     await client.query(
-      `UPDATE site_posts SET status = 'published', published = $2,
+      `UPDATE site_posts SET status = 'published', published = $2, slug = $3,
+         text_hash = $4, published_text_hash = $4,
          published_at = COALESCE(published_at, now()), rev = rev + 1
        WHERE id = $1`,
-      [postId, JSON.stringify(frozen.data)]
+      [postId, JSON.stringify(frozen.data), slug, hash]
     );
     return { kind: 'ok' as const };
   });
+  // Two first publishes of the same title can pick the same address.
+  const outcome = await write.catch((error: unknown) => {
+    if (isUniqueViolation(error)) return { kind: 'taken' as const };
+    throw error;
+  });
+  if (outcome.kind === 'taken') return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
   if (outcome.kind === 'not_found') return notFound();
   if (outcome.kind === 'changed') return changed();
   if (outcome.kind === 'invalid') {
@@ -407,7 +511,8 @@ export async function publishSitePost(
       issues: outcome.issues,
     };
   }
-  return ok((await readPost(siteId, postId))!);
+  if (!text) return UNAVAILABLE;
+  return composePost(siteId, postId, text.live?.html ?? null);
 }
 
 /** Moves an article to the Papierkorb (`postTrash.ts` restores it as a draft). */

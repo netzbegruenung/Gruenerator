@@ -31,6 +31,7 @@ const post = (patch: Partial<SitePost> = {}): SitePost => ({
   publishedAt: null,
   createdAt: '2026-12-15T10:00:00.000Z',
   updatedAt: '2026-12-15T10:00:00.000Z',
+  documentId: null,
   hasUnpublishedChanges: false,
   ...patch,
 });

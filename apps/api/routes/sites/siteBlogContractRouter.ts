@@ -7,6 +7,7 @@ import { siteBlogContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { type BlogFailure } from '../../services/sites/blog/blogResult.js';
+import { postOfDocument } from '../../services/sites/blog/postDocument.js';
 import {
   createSitePost,
   getSitePost,
@@ -41,6 +42,8 @@ function failure(result: BlogFailure) {
       return { status: 404 as const, body: { error: result.message } };
     case 'forbidden':
       return { status: 403 as const, body: { error: result.message } };
+    case 'unavailable':
+      return { status: 503 as const, body: { error: result.message } };
     case 'conflict':
       return {
         status: 409 as const,
@@ -76,6 +79,10 @@ const router = s.router(siteBlogContract, {
     const result = await listSitePosts(userId, params.id, query);
     return result.ok ? { status: 200 as const, body: result.value } : failure(result);
   }),
+  getPostOfDocument: withUser('getPostOfDocument', async ({ params }, userId) => ({
+    status: 200 as const,
+    body: { post: await postOfDocument(userId, params.documentId) },
+  })),
   getSitePost: withUser('getSitePost', async ({ params }, userId) => {
     const result = await getSitePost(userId, params.id, params.postId);
     return result.ok ? { status: 200 as const, body: { post: result.value } } : failure(result);

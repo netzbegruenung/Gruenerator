@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { slugifyName } from '../slug.js';
 
 import { RICH_TEXT_NODE_TYPES, type RichTextMark, richTextMarkSchema } from './richtext.js';
-import { isSiteImage, siteImageFocusSchema } from './sites.js';
+import { isSiteImage, siteImageFocusSchema, siteRoleSchema } from './sites.js';
 
 export const SITE_POSTS_MAX = 500;
 export const SITE_POST_TITLE_MAX = 140;
@@ -357,7 +357,10 @@ const postImage = z
     'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash'
   );
 
-/** The working copy of an article, as the editor and the tools read it. */
+/**
+ * The working copy of an article, as the editor and the tools read it. Title and text come from
+ * its document; `documentId` is null only for an article from before articles had one.
+ */
 export const sitePostSchema = z.object({
   id: z.string(),
   siteId: z.string(),
@@ -366,7 +369,8 @@ export const sitePostSchema = z.object({
   slug: z.string(),
   title: z.string(),
   excerpt: z.string(),
-  body: articleDocSchema,
+  body: articleDocShapeSchema,
+  documentId: z.string().nullable(),
   coverImage: z.string(),
   coverImageFocus: siteImageFocusSchema.nullable(),
   authorName: z.string(),
@@ -388,6 +392,7 @@ export const sitePostListItemSchema = sitePostSchema.pick({
   slug: true,
   title: true,
   excerpt: true,
+  documentId: true,
   coverImage: true,
   categories: true,
   tags: true,
@@ -428,12 +433,19 @@ export const sitePostFieldsSchema = z.object({
 });
 export type SitePostFields = z.infer<typeof sitePostFieldsSchema>;
 
-export const createSitePostBodySchema = sitePostFieldsSchema.partial();
+/** With `documentId` that document becomes the article; without it `title` and `body` fill a new one. */
+export const createSitePostBodySchema = sitePostFieldsSchema
+  .partial()
+  .extend({ documentId: z.string().uuid().optional() });
 export type CreateSitePostBody = z.infer<typeof createSitePostBodySchema>;
 
-export const updateSitePostBodySchema = sitePostFieldsSchema
-  .partial()
-  .extend({ rev: z.number().int() });
+// `title` and `body` belong to the document: still read, so that the server can refuse an old
+// editor instead of dropping its text silently. No limits, or that refusal would not be reached.
+export const updateSitePostBodySchema = sitePostFieldsSchema.partial().extend({
+  title: z.string().optional(),
+  body: articleDocShapeSchema.optional(),
+  rev: z.number().int(),
+});
 export type UpdateSitePostBody = z.infer<typeof updateSitePostBodySchema>;
 
 export const publishSitePostBodySchema = z.object({
@@ -444,6 +456,22 @@ export const publishSitePostBodySchema = z.object({
 export type PublishSitePostBody = z.infer<typeof publishSitePostBodySchema>;
 
 export const sitePostResponseSchema = z.object({ post: sitePostSchema });
+
+/** Where a document is used as an article; null when it is none the caller may see. */
+export const sitePostOfDocumentResponseSchema = z.object({
+  post: z
+    .object({
+      siteId: z.string(),
+      postId: z.string(),
+      siteTitle: z.string(),
+      subdomain: z.string(),
+      role: siteRoleSchema,
+    })
+    .nullable(),
+});
+export type SitePostOfDocument = NonNullable<
+  z.infer<typeof sitePostOfDocumentResponseSchema>['post']
+>;
 
 export const siteBlogErrorSchema = z.object({
   error: z.string(),

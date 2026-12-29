@@ -51,6 +51,7 @@ const POST: SitePost = {
   publishedAt: '2026-12-01T10:00:00.000Z',
   createdAt: '2026-12-01T09:00:00.000Z',
   updatedAt: '2026-12-01T10:00:00.000Z',
+  documentId: null,
   hasUnpublishedChanges: false,
 };
 
