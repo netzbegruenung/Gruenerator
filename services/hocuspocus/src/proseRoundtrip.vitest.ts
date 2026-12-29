@@ -80,6 +80,57 @@ describe('prose round trip', () => {
     ).toBe('<p>a<br>b</p><h2>T</h2><ul><li>c</li></ul><table><tr><td></td><td>d</td></tr></table>');
   });
 
+  it('verliert in einer Galerie keine Unterschrift', () => {
+    const once = roundtrip(
+      '<figure><figure><img src="/api/a" alt=""><figcaption>A</figcaption></figure>' +
+        '<figure><img src="/api/b" alt=""><figcaption>B</figcaption></figure>' +
+        '<figcaption>G</figcaption></figure>'
+    );
+    expect(once).toBe(
+      '<figure><img src="/api/a" alt=""><figcaption>A</figcaption></figure>' +
+        '<figure><img src="/api/b" alt=""><figcaption>B</figcaption></figure><p>G</p>'
+    );
+    expect(roundtrip(once)).toBe(once);
+  });
+
+  it('behält Nachweis und Breite einer inneren figure', () => {
+    expect(
+      roundtrip(
+        '<figure><figure data-credit="C" data-wide="true"><img src="/api/a" alt=""></figure></figure>'
+      )
+    ).toBe('<figure data-credit="C" data-wide="true"><img src="/api/a" alt=""></figure>');
+  });
+
+  it('liest tief verschachtelte figures ohne ladbares Bild in linearer Zeit', () => {
+    const depth = 200;
+    const html = `${'<figure>'.repeat(depth)}Wort${'</figure>'.repeat(depth)}`;
+    const started = performance.now();
+    expect(roundtrip(html)).toBe('<p>Wort</p>');
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+
+  it('lässt eine führende Unterschrift ohne Bild vorne', () => {
+    expect(roundtrip('<figure><figcaption>Erst</figcaption><p>Dann</p></figure>')).toBe(
+      '<p>Erst</p><p>Dann</p>'
+    );
+  });
+
+  it('stellt ein Bild aus der Quellenzeile neben das Zitat', () => {
+    expect(
+      roundtrip('<blockquote><p>q</p><footer><img src="/api/a" alt="x">Anna</footer></blockquote>')
+    ).toBe('<blockquote><p>q</p><footer>Anna</footer></blockquote><img src="/api/a" alt="x">');
+  });
+
+  it('beginnt nach einem Block nicht mit einer Leerzeile', () => {
+    expect(roundtrip('<p>a</p><br>text')).toBe('<p>a</p><p>text</p>');
+  });
+
+  it('beschneidet Leerzeilen um Code in einer Infobox', () => {
+    const once = roundtrip('<aside data-block="info-box"><pre>\n\nc1\n\n\n</pre></aside>');
+    expect(once).toBe('<aside data-block="info-box"><p>c1</p></aside>');
+    expect(roundtrip(once)).toBe(once);
+  });
+
   it('schreibt die Attribute in den Typen, die BlockNote speichert', () => {
     const [plain, wide, quote, box, divider] = blocksOf(
       seed(

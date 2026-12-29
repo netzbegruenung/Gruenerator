@@ -31,6 +31,8 @@ interface ImageBlock {
   url: string;
   name: string;
   caption: string;
+  /** Set once a `<figcaption>` gave the caption; an outer figure then leaves it. */
+  captioned?: boolean;
   credit: string;
   wide: boolean;
 }
@@ -191,7 +193,14 @@ function readQuote($: CheerioAPI, quote: DomElement): Block[] {
   const footer = last?.name === 'footer' ? last : null;
   const content = quote.children.filter((child) => child !== footer);
   const cite = footer ? plainInline(footer.children) : '';
-  return toBoxes('quote', readFlow($, content), cite);
+  // The source is a plain string, so an image in it stands next to the quote.
+  const images = footer
+    ? $(footer)
+        .find('img')
+        .toArray()
+        .flatMap((img) => readImage(img) ?? [])
+    : [];
+  return [...toBoxes('quote', readFlow($, content), cite), ...images];
 }
 
 /**
@@ -222,8 +231,10 @@ function toBoxes(type: BoxBlock['type'], content: readonly Block[], cite = ''): 
         break;
       }
       case 'code':
+        // A box keeps no blank line at its ends.
         addLine(
           block.code
+            .replace(/^\n+|\n+$/g, '')
             .split(/(\n)/)
             .filter(Boolean)
             .map((insert) => ({ insert }))
@@ -250,23 +261,45 @@ function toBoxes(type: BoxBlock['type'], content: readonly Block[], cite = ''): 
 }
 
 /**
- * The figure's caption, credit and width belong to its first image; without one
- * that may be loaded, the figure is read as ordinary content.
+ * The figure's caption, credit and width belong to its first image, as far as
+ * an inner figure has not set them; without an image that may be loaded, the
+ * figure is read as ordinary content.
  */
 function readFigure($: CheerioAPI, figure: DomElement): Block[] {
-  const captions = figure.children.filter(
-    (child): child is DomElement => isElement(child) && child.name === 'figcaption'
-  );
-  const content = readFlow(
-    $,
-    figure.children.filter((child) => !captions.includes(child as DomElement))
-  );
-  const image = content.find((block) => block.kind === 'image');
-  if (!image) return readFlow($, figure.children);
+  // In document order: blocks already read, and figcaptions still unread. No
+  // node is read twice, which in nested figures would take exponential time.
+  const parts: Array<Block[] | DomElement> = [];
+  let run: DomNode[] = [];
+  for (const child of figure.children) {
+    if (isElement(child) && child.name === 'figcaption') {
+      parts.push(readFlow($, run), child);
+      run = [];
+    } else {
+      run.push(child);
+    }
+  }
+  parts.push(readFlow($, run));
 
-  image.caption = captions.map((el) => plainInline(el.children)).join(' ') || image.caption;
-  image.credit = figure.attribs['data-credit'] ?? '';
-  image.wide = figure.attribs['data-wide'] === 'true';
+  const content = parts.flatMap((part) => (Array.isArray(part) ? part : []));
+  const image = content.find((block) => block.kind === 'image');
+  if (!image) {
+    return parts.flatMap((part) => (Array.isArray(part) ? part : readFlow($, part.children)));
+  }
+
+  image.credit ||= figure.attribs['data-credit'] ?? '';
+  image.wide ||= figure.attribs['data-wide'] === 'true';
+
+  const captions = parts.filter((part): part is DomElement => !Array.isArray(part));
+  const caption = captions
+    .map((el) => plainInline(el.children))
+    .join(' ')
+    .trim();
+  if (!caption) return content;
+  if (image.captioned) {
+    return [...content, ...captions.flatMap((el) => readFlow($, el.children))];
+  }
+  image.caption = caption;
+  image.captioned = true;
   return content;
 }
 
@@ -400,8 +433,10 @@ function readInline(
     if (!isElement(node) || SKIPPED_TAGS.has(node.name)) return;
     if (node.name === 'br') {
       const last = ops.at(-1);
-      if (last) last.insert = last.insert.replace(/ $/, '');
-      if (last && !last.insert) ops.pop();
+      // Nor does a run start with a blank line.
+      if (!last) return;
+      last.insert = last.insert.replace(/ $/, '');
+      if (!last.insert) ops.pop();
       ops.push({ insert: '\n' });
       return;
     }
@@ -521,6 +556,7 @@ function writeImage(container: Y.XmlElement, block: ImageBlock): void {
   image.setAttribute('name', block.name);
   image.setAttribute('caption', block.caption);
   image.setAttribute('credit', block.credit);
+  // Yjs stores any JSON value; its default typing only knows strings.
   image.setAttribute('wide', block.wide as unknown as string);
   image.setAttribute('backgroundColor', 'default');
   image.setAttribute('textAlignment', 'left');
