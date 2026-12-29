@@ -18,6 +18,9 @@ export const HAS_BOARD_AGENT = isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent');
 /** Whether dictation and reading aloud are served; both are billed per use. */
 export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice/realtime');
 
+/** Whether letterheads can be saved; typing one into an export works without. */
+export const HAS_LETTERHEADS = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/auth/letterheads');
+
 /** Whether OneDrive and Google Drive accounts can be connected. */
 export const HAS_DRIVES = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/connections');
 

@@ -12,6 +12,7 @@ import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useContext, useEffect } from 'react';
 
+import { hasFriends } from '../lib/instanceState';
 import { requestThreadListReload } from '../runtime/threadListReload';
 
 const STORAGE_KEY = 'gruenerator.friendVisit.day';
@@ -57,7 +58,7 @@ function forgetVisitedDay(): void {
 
 async function visit(): Promise<void> {
   const day = berlinDay();
-  if (inFlight || readVisitedDay() === day) return;
+  if (!hasFriends() || inFlight || readVisitedDay() === day) return;
   inFlight = true;
   try {
     const res = await getContractsClient().friends.visit();

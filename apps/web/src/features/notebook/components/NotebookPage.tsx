@@ -28,6 +28,7 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import PageContainer from '../../../components/common/PageContainer';
 import ErrorBoundary from '../../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
+import { servesPath } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { whenIdle } from '../../../utils/whenIdle';
 import { useModelPreferences } from '../../models/hooks/useModelPreferences';
@@ -483,7 +484,7 @@ export const NotebookPageContent = ({
       {...(offersSourceTier ? { sourceTier } : {})}
       recipe={recipeChoice}
       documentIds={documentIds}
-      offerExplainable
+      offerExplainable={servesPath('/erklaert/slug')}
     >
       <PendingQuestionSender />
       <CitationPanelProvider>

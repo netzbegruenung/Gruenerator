@@ -311,12 +311,14 @@ export const surfaceCreationMentionables = (): Mentionable[] => [
  * A restricted product's own recipes. `agentsList` leaves them out, because
  * their owning agent is the universal one, which is hidden from inventory.
  */
-function productRecipeMentionables(): Mentionable[] {
+export function productRecipeMentionables(): Mentionable[] {
   const id = getInstance(getMentionInstance()).product;
   if (!isRestrictedProduct(id)) return [];
-  return SKILLS.filter((s) => isUserFacingSkill(s) && isSkillOfProduct(s, id)).map((s) =>
-    agentToMentionable({ ...s, icon: resolveSkillIcon(s.iconKey) })
-  );
+  // A handful, all made for this product: every one is worth showing unasked.
+  return SKILLS.filter((s) => isUserFacingSkill(s) && isSkillOfProduct(s, id)).map((s) => ({
+    ...agentToMentionable({ ...s, icon: resolveSkillIcon(s.iconKey) }),
+    isSystemDefault: true,
+  }));
 }
 
 // Rezept `mention`s an admin hid from discovery on this deployment

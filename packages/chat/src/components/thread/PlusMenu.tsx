@@ -45,7 +45,7 @@ import {
   type ComposerIconKey,
 } from '../../lib/composerControls';
 import { connectorBrandIcon, legibleBrandColor } from '../../lib/connectorBrand';
-import { hasCloudFiles } from '../../lib/instanceState';
+import { hasCloudFiles, offersRoles } from '../../lib/instanceState';
 import { resolveMentionable, type Mentionable } from '../../lib/mentionables';
 import { buildMentionSections } from '../../lib/mentionSections';
 import {
@@ -295,6 +295,7 @@ export const PlusMenu = memo(function PlusMenu({
   const setActiveRole = useScopedSetActiveRole();
 
   const showModes = includeModes && !insideAgent;
+  const showRoles = showModes && offersRoles();
   // Eine Katalogrolle bringt keinen Prompttext mit — ihr Auftrag ist
   // parteiintern und wird server-seitig aufgelöst. „Eigener Chat" ist deshalb
   // aktiv, sobald das eine ODER das andere gesetzt ist.
@@ -374,12 +375,13 @@ export const PlusMenu = memo(function PlusMenu({
     );
   };
 
-  const rolesEntry = onNavigate ? (
-    <DropdownMenuItem onSelect={() => onNavigate('/dein-gruenerator')}>
-      <Settings className="h-3.5 w-3.5" />
-      <span className="flex-1">Rollen einrichten</span>
-    </DropdownMenuItem>
-  ) : null;
+  const rolesEntry =
+    onNavigate && offersRoles() ? (
+      <DropdownMenuItem onSelect={() => onNavigate('/dein-gruenerator')}>
+        <Settings className="h-3.5 w-3.5" />
+        <span className="flex-1">Rollen einrichten</span>
+      </DropdownMenuItem>
+    ) : null;
 
   // With a way to manage them, the section stays even when nothing is
   // connected — otherwise nobody without a connector learns they exist.
@@ -515,7 +517,7 @@ export const PlusMenu = memo(function PlusMenu({
         </DropdownMenuSubContent>
       </DropdownMenuSub>
 
-      {showModes && (
+      {showRoles && (
         <DropdownMenuSub>
           <DropdownMenuSubTrigger className={threadMode === 'eigener' ? activeClass : ''}>
             <EigenerModeIcon className="h-3.5 w-3.5" />
@@ -791,7 +793,7 @@ export const PlusMenu = memo(function PlusMenu({
 
       <ResponsiveMenuSection title="Bereiche">
         {drillRow('rezepte', <Wand2 />, 'Rezepte')}
-        {showModes &&
+        {showRoles &&
           drillRow(
             'rollen',
             <EigenerModeIcon />,
@@ -801,7 +803,7 @@ export const PlusMenu = memo(function PlusMenu({
         {showConnectors && drillRow('konnektoren', <Plug />, 'Konnektoren', connectorsHint)}
       </ResponsiveMenuSection>
 
-      {includeModes && insideAgent && onNavigate && (
+      {includeModes && insideAgent && onNavigate && offersRoles() && (
         <ResponsiveMenuSection title="Profil">
           <ResponsiveMenuItem
             icon={<Settings />}

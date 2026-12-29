@@ -86,7 +86,7 @@ import { useBeforeUnload, useNavigate, useParams, useSearchParams } from 'react-
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
-import { HAS_VOICE, productPath } from '../../config/product';
+import { HAS_LETTERHEADS, HAS_VOICE, productPath } from '../../config/product';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
@@ -242,7 +242,7 @@ function EditorContent() {
   const { data: letterheads = [] } = useQuery({
     queryKey: LETTERHEADS_QUERY_KEY,
     queryFn: letterheadApi.list,
-    enabled: Boolean(user),
+    enabled: HAS_LETTERHEADS && Boolean(user),
     staleTime: 5 * 60 * 1000,
   });
   const isGuest = Boolean(isAuthResolved) && !user;

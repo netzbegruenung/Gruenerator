@@ -69,3 +69,20 @@ export function hasCloudFiles(): boolean {
 export function hasStudio(): boolean {
   return isAllowed(currentProduct().webPaths, '/studio');
 }
+
+/** Whether people can set up roles, each with its own instructions. */
+export function offersRoles(): boolean {
+  return isAllowed(currentProduct().settingsTabs, 'rollen');
+}
+
+/** Whether Friends, the chats that write first, exist here. */
+export function hasFriends(): boolean {
+  return isAllowed(currentProduct().apiPrefixes, '/api/friends');
+}
+
+/** Where recipes are browsed: the marketplace, or the own ones without it. */
+export function getRecipeLibraryPath(): string {
+  return isAllowed(currentProduct().webPaths, '/marktplatz')
+    ? '/marktplatz?art=rezepte'
+    : '/projekte?tab=rezepte';
+}

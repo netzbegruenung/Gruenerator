@@ -22,9 +22,23 @@ import {
   setMentionInstance,
   setMentionLocale,
 } from './mentionables';
-import { creationMentionables, functionMentionables } from './plusMenu';
+import { creationMentionables, functionMentionables, quickSkillMentionables } from './plusMenu';
 
 const mentions = (list: { mention: string }[]) => list.map((m) => m.mention);
+
+describe('quickSkillMentionables', () => {
+  it('shows the recipes a restricted product brings along', () => {
+    setMentionInstance('greendesk');
+    try {
+      expect(mentions(quickSkillMentionables([]))).toEqual(
+        expect.arrayContaining(['einladung', 'protokoll'])
+      );
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
+    expect(mentions(quickSkillMentionables([]))).not.toContain('einladung');
+  });
+});
 
 describe('creationMentionables', () => {
   it('offers the generation intents', () => {

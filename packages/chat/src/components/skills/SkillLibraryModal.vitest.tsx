@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { listedAgentsList } from '../../lib/agents';
-import { setTextforms } from '../../lib/mentionables';
+import { setMentionInstance, setTextforms } from '../../lib/mentionables';
 
 import { SkillLibraryModal } from './SkillLibraryModal';
 
@@ -61,6 +61,19 @@ const ownForm = (over: {
 });
 
 describe('SkillLibraryModal', () => {
+  it('lists the recipes of a restricted product, and only those', async () => {
+    setMentionInstance('greendesk');
+    try {
+      renderModal();
+      expect(await screen.findByText('Einladung')).toBeInTheDocument();
+      const own = ['Pressemitteilung', 'Newsletter', 'Einladung', 'Stellungnahme', 'Protokoll'];
+      const foreign = listedAgentsList.find((s) => !own.includes(s.title));
+      expect(screen.queryByText(foreign!.title)).toBeNull();
+    } finally {
+      setMentionInstance('production');
+    }
+  });
+
   it('lists an own recipe with category social under "Social Media"', async () => {
     setTextforms([ownForm({ id: 'r1', mention: 'ov-post', title: 'OV-Post', category: 'social' })]);
     renderModal();
