@@ -11,15 +11,47 @@ import {
   DropdownMenuTrigger,
   toast,
 } from '@gruenerator/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useQueryClient } from '@tanstack/react-query';
 import { MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { BOARDS_QUERY_KEY } from '../../hooks/useBoardsTyped';
 import { requestArtifactShare } from '../chat/ArtifactShareBridge';
 import { OwnNotebookActions } from '../notebook/wissen/OwnNotebookMenu';
+import { useOpenReelStore } from '../subtitler/openReelStore';
 import { invalidateAfterTrashChange } from '../trash/invalidateAfterTrashChange';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
+
+/** The queries an open editor and the lists outside `['content']` read the title from. */
+function titleQueries({ kind, id }: RecentItem): readonly QueryKey[] {
+  switch (kind) {
+    case 'doc':
+      return [
+        ['document', id],
+        ['documents', 'list'],
+      ];
+    case 'board':
+      return [BOARDS_QUERY_KEY];
+    case 'sharepic':
+      return [['canvas', id]];
+    default:
+      return [];
+  }
+}
+
+/** Whether the page shows this item. The address alone does not tell for videos. */
+function isOpen(item: RecentItem, pathname: string): boolean {
+  if (item.kind !== 'video') return pathname === item.href;
+  if (item.subtype === 'reel') return useOpenReelStore.getState().projectId === item.id;
+  // A rename changes the name in the slug, not its suffix.
+  const suffix = extractSlugSuffix(item.href);
+  return (
+    suffix !== null &&
+    pathname.startsWith('/studio/videoeditor/') &&
+    extractSlugSuffix(pathname) === suffix
+  );
+}
 
 /**
  * „Mehr Optionen" of a row under „Zuletzt" that is not a chat, with the actions
@@ -32,8 +64,6 @@ export function RecentItemMenu({ item }: { item: RecentItem }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const showTrashUndo = useTrashUndoToast();
-
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ['content'] });
 
   const share = () => {
     if (item.kind === 'sharepic') {
@@ -55,7 +85,7 @@ export function RecentItemMenu({ item }: { item: RecentItem }) {
       return;
     }
     // Its editor would keep saving into a trashed document.
-    if (pathname === item.href) void navigate('/workplace');
+    if (isOpen(item, pathname)) void navigate('/workplace');
     invalidateAfterTrashChange(queryClient, kind);
     showTrashUndo({ kind, id: item.id, title: item.title });
   };
@@ -109,11 +139,10 @@ export function RecentItemMenu({ item }: { item: RecentItem }) {
           onOpenChange={setRenaming}
           onRename={async (title) => {
             if (!(await renameRecent(item, title))) throw new Error('rename failed');
-            await refresh();
-            // An open editor reads its title from its own query.
-            if (item.kind === 'sharepic') {
-              void queryClient.invalidateQueries({ queryKey: ['canvas', item.id] });
+            for (const queryKey of titleQueries(item)) {
+              void queryClient.invalidateQueries({ queryKey });
             }
+            await queryClient.invalidateQueries({ queryKey: ['content'] });
           }}
         />
       )}

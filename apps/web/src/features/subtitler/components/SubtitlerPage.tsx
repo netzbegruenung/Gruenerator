@@ -16,6 +16,7 @@ import { getPublicAppOrigin } from '../../../utils/platform';
 import { getTusAuthOptions } from '../../../utils/tusAuth';
 import { videoStartFiles } from '../../video/videoStartState';
 import useSocialTextGenerator from '../hooks/useSocialTextGenerator';
+import { useOpenReelStore } from '../openReelStore';
 import { parseSubtitleBlocks, formatSubtitleBlocks } from '../utils/subtitleSegmentUtils';
 import { getVideoMetadata, TUS_UPLOAD_ENDPOINT, type VideoMetadata } from '../utils/videoUtils';
 
@@ -172,16 +173,20 @@ const SubtitlerPage = (): React.ReactElement => {
     window.history.pushState({ step: next }, '', `#${next}`);
   }, []);
 
-  // Deep-link: load project from ?project=<id> query param
-  const deepLinkLoadedRef = useRef(false);
+  // Deep-link: load project from ?project=<id> query param. The sidebar links
+  // here too, so another reel can follow while this page stays mounted.
+  const deepLinkProjectRef = useRef<string | null>(null);
   useEffect(() => {
     const projectId = searchParams.get('project');
-    if (!projectId || !user?.id || deepLinkLoadedRef.current) return;
-    deepLinkLoadedRef.current = true;
+    if (!projectId) deepLinkProjectRef.current = null;
+    if (!projectId || !user?.id || deepLinkProjectRef.current === projectId) return;
+    deepLinkProjectRef.current = projectId;
 
     getContractsClient()
       .subtitler.getProject({ params: { projectId } })
       .then((res) => {
+        // Another reel was picked while this one was loading.
+        if (deepLinkProjectRef.current !== projectId) return;
         if (res.status !== 200)
           throw new ApiError(res.status, 'Projekt konnte nicht geladen werden.');
         // Contract SubtitlerProject is nullability-wide and lacks `upload_id`;
@@ -189,8 +194,14 @@ const SubtitlerPage = (): React.ReactElement => {
         const project = res.body.project as unknown as LoadedProject;
         if (!project) return;
 
+        // Nothing of the reel that was open before may reach this one.
+        setError(null);
+        setOriginalVideoFile(null);
+        setAutoSavedProjectId(null);
+        resetExport();
+        resetSocialText();
         setLoadedProject(project);
-        if (project.subtitles) setSegments(parseSubtitleBlocks(project.subtitles));
+        setSegments(project.subtitles ? parseSubtitleBlocks(project.subtitles) : []);
         setUploadInfo({
           uploadId: project.id,
           metadata: project.video_metadata ?? undefined,
@@ -199,19 +210,18 @@ const SubtitlerPage = (): React.ReactElement => {
           isFromProject: true,
           videoUrl: `/api/subtitler/projects/${project.id}/video`,
         });
-        if (project.style_preference)
-          setStylePreference(project.style_preference as StylePreference);
-        if (project.height_preference)
-          setHeightPreference(project.height_preference as HeightPreference);
+        setStylePreference((project.style_preference || 'shadow') as StylePreference);
+        setHeightPreference((project.height_preference || 'tief') as HeightPreference);
         goToStep('edit');
         setSearchParams({}, { replace: true });
       })
       .catch((err) => {
+        if (deepLinkProjectRef.current !== projectId) return;
         console.error('[SubtitlerPage] Failed to load project from deep link:', err);
         setError('Projekt konnte nicht geladen werden.');
         setSearchParams({}, { replace: true });
       });
-  }, [searchParams, user?.id, setSearchParams, goToStep]);
+  }, [searchParams, user?.id, setSearchParams, goToStep, resetExport, resetSocialText]);
 
   // Deep-link from a parteitag speech: ?parteitagRede=<speechId>. The server
   // subtitles the stored speech from its word timings (no upload, no
@@ -538,6 +548,10 @@ const SubtitlerPage = (): React.ReactElement => {
   }, [resetExport, goToStep]);
 
   const editorProjectId = loadedProject?.id || autoSavedProjectId;
+  useEffect(() => {
+    useOpenReelStore.setState({ projectId: editorProjectId });
+    return () => useOpenReelStore.setState({ projectId: null });
+  }, [editorProjectId]);
   const handleOpenInEditor = useCallback(() => {
     if (!editorProjectId) return;
     void navigate(`/studio/videoeditor?untertitel=${encodeURIComponent(editorProjectId)}`);
@@ -692,6 +706,7 @@ const SubtitlerPage = (): React.ReactElement => {
 
               {step === 'edit' && segments.length > 0 && uploadInfo?.uploadId && (
                 <SubtitleEditor
+                  key={uploadInfo.uploadId}
                   videoFile={originalVideoFile}
                   videoUrl={uploadInfo.videoUrl ?? undefined}
                   segments={segments}
