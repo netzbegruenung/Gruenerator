@@ -17,8 +17,10 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
 import { deleteThreadRecallPointsForUser } from '../chat/threadRecallEmbeddingService.js';
+import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import { ConnectionService } from '../connections/ConnectionService.js';
 import { purgeSoleOwnedCollaborativeDocuments } from '../docs/CollaborativeDocumentService.js';
+import { removeCollabIndex } from '../docs/collabSearchIndex.js';
 import { removeUserOriginals } from '../document-services/documentOriginals.js';
 import {
   deleteCommentsForEntity,
@@ -36,7 +38,7 @@ import { deleteAudioOfUser } from '../meetings/meetingAudio.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
 import { purgeSchedulePoll, SCHEDULE_POLL_TRASH } from '../schedulePolls/pollRepository.js';
 import {
-  closeSiteRooms,
+  handOverArticleDocuments,
   purgeSiteChatThreads,
   reassignSitesBeforeAccountDeletion,
 } from '../sites/userSiteTrash.js';
@@ -75,6 +77,26 @@ async function purgeAllOwnedRows(
 
 export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> {
   const postgres = getPostgresInstance();
+
+  // First, and not best-effort: the profile DELETE cascades `user_sites.user_id`, and the purge
+  // below would take the documents behind a team's articles. A failed handover stops the
+  // deletion before anything is removed.
+  const { purged, handedOver } = await postgres.transaction(async (tx) => ({
+    purged: await reassignSitesBeforeAccountDeletion(userId, tx),
+    handedOver: await handOverArticleDocuments(userId, tx),
+  }));
+  await closeCollabRooms(purged.rooms);
+  await purgeSiteChatThreads(purged.siteIds);
+  const sites = purged.siteIds.length;
+  // The index row went in the transaction; the points themselves live in Qdrant.
+  for (const id of handedOver) {
+    try {
+      await removeCollabIndex(id);
+    } catch (error) {
+      reportBackgroundError(error, { job: 'account-deletion', store: 'collab_search_points', id });
+    }
+  }
+
   const docs = await purgeSoleOwnedCollaborativeDocuments(
     (sql, params) => postgres.query(sql, params),
     userId
@@ -145,15 +167,6 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
   // The rows would cascade, their shares into projects would not.
   const polls = await purgeAllOwnedRows(SCHEDULE_POLL_TRASH, userId, purgeSchedulePoll);
 
-  // Not best-effort: the profile DELETE cascades `user_sites.user_id`, so a failed handover
-  // must stop the deletion rather than take shared sites along.
-  const purgedSites = await postgres.transaction((tx) =>
-    reassignSitesBeforeAccountDeletion(userId, tx)
-  );
-  await closeSiteRooms(purgedSites);
-  await purgeSiteChatThreads(purgedSites);
-  const sites = purgedSites.length;
-
   try {
     await deleteLikesOfDeletedUser(userId);
   } catch (error) {
@@ -182,6 +195,6 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
   }
 
   log.info(
-    `Removed ${docs} sole-owned documents, ${notebooks} notebooks, ${agents} agents, ${recipes} recipes, ${polls} polls, ${sites} websites (sole-admin, no one left) and ${connections} connections of ${userId}`
+    `Removed ${docs} sole-owned documents, ${notebooks} notebooks, ${agents} agents, ${recipes} recipes, ${polls} polls, ${sites} websites (sole-admin, no one left), handed over ${handedOver.length} article documents and ${connections} connections of ${userId}`
   );
 }

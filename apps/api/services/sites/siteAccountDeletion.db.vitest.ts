@@ -16,16 +16,73 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
+    (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
+  async transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getPostgresInstance: () => adapter,
 }));
-vi.mock('../collab/hocuspocusInternal.js', () => ({ closeCollabRooms: vi.fn(async () => {}) }));
+vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getPostgresInstance: () => adapter,
+}));
+const closeCollabRooms = vi.fn(async (_rooms: string[]) => {});
+vi.mock('../collab/hocuspocusInternal.js', () => ({ closeCollabRooms }));
+// Everything outside Postgres: no test may reach the dev stores.
+const removeCollabIndex = vi.fn(async (_id: string) => {});
+vi.mock('../docs/collabSearchIndex.js', () => ({ removeCollabIndex }));
+vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
+  NotebookQdrantHelper: class {
+    listAllNotebookIdsOfUser = async () => [];
+  },
+}));
+vi.mock('../chat/threadRecallEmbeddingService.js', () => ({
+  deleteThreadRecallPointsForUser: async () => {},
+  deleteThreadRecallPoint: async () => {},
+  upsertThreadRecallPoint: async () => {},
+}));
+vi.mock('../memory/memoryStore.js', () => ({ qdrantMemoryVectors: { removeAll: async () => {} } }));
+vi.mock('../document-services/documentOriginals.js', () => ({
+  removeUserOriginals: async () => {},
+}));
+vi.mock('../meetings/meetingAudio.js', () => ({ deleteAudioOfUser: async () => {} }));
+vi.mock('../user/profileAvatarImage.js', () => ({ removeProfileAvatarImage: async () => {} }));
+vi.mock('../startSuggestions/cache.js', () => ({ forgetStartSuggestions: async () => {} }));
+vi.mock('../connections/ConnectionService.js', () => ({
+  ConnectionService: { deleteAllConnections: async () => 0 },
+}));
 
-const { reassignSitesBeforeAccountDeletion, listTrashedUserSites, getTrashedUserSite } =
-  await import('./userSiteTrash.js');
+const {
+  reassignSitesBeforeAccountDeletion,
+  handOverArticleDocuments,
+  listTrashedUserSites,
+  getTrashedUserSite,
+} = await import('./userSiteTrash.js');
+const { cleanUpBeforeProfileDelete } = await import('../user/accountDeletionCleanup.js');
+const { isDocumentOwner } = await import('../docs/CollaborativeDocumentService.js');
+const { canWriteDocument } = await import('../docs/documentAccess.js');
+const { connectDocument } = await import('./blog/postDocument.js');
+const { restoreSitePost } = await import('./blog/postTrash.js');
+const { ensureDocChatThread } =
+  await import('../../routes/chat/services/threadPersistenceService.js');
+const { getThreadAccessLevel } = await import('../../routes/chat/services/threadAccessService.js');
+const { ThreadId, UserId } = await import('../../utils/types/branded.js');
 
 const a = randomUUID();
 const b = randomUUID();
@@ -55,9 +112,9 @@ const run = async (user: string) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const purged = await reassignSitesBeforeAccountDeletion(user, client);
+    const { siteIds } = await reassignSitesBeforeAccountDeletion(user, client);
     await client.query('COMMIT');
-    return purged;
+    return siteIds;
   } finally {
     client.release();
   }
@@ -200,5 +257,300 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
     expect(await getTrashedUserSite(c, projectSite)).toMatchObject({ id: projectSite });
     expect(await getTrashedUserSite(d, personal)).toBe('forbidden');
     expect(await getTrashedUserSite(a, randomUUID())).toBe('not_found');
+  });
+
+  describe('Docs hinter Artikeln', () => {
+    interface Doc {
+      created_by: string | null;
+      permissions: Record<string, { level: string }>;
+      folder_id: string | null;
+    }
+
+    let leaver: string;
+    let senior: string;
+    let junior: string;
+
+    const mkUser = async () => {
+      const id = randomUUID();
+      await pool.query("INSERT INTO profiles (id, display_name) VALUES ($1, 'P')", [id]);
+      return id;
+    };
+    const mkDoc = async (
+      creator: string | null,
+      permissions: Record<string, { level: string }> = creator
+        ? { [creator]: { level: 'owner' } }
+        : {}
+    ) => {
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO collaborative_documents (id, title, created_by, document_subtype, permissions)
+         VALUES ($1, 'D', $2, 'blank', $3)`,
+        [id, creator, JSON.stringify(permissions)]
+      );
+      await pool.query(
+        "INSERT INTO yjs_document_updates (document_id, update_data) VALUES ($1, '\\x00')",
+        [id]
+      );
+      return id;
+    };
+    const mkPost = async (siteId: string, documentId: string, trashed = false) => {
+      const id = randomUUID();
+      await pool.query(
+        `INSERT INTO site_posts (id, site_id, document_id, slug, status, published, deleted_at)
+         VALUES ($1, $2, $3, '', 'published', '{}', ${trashed ? 'now()' : 'NULL'})`,
+        [id, siteId, documentId]
+      );
+      return id;
+    };
+    const docRow = async (id: string): Promise<Doc | undefined> =>
+      (
+        await pool.query<Doc>(
+          'SELECT created_by, permissions, folder_id FROM collaborative_documents WHERE id = $1',
+          [id]
+        )
+      ).rows[0];
+    const postRow = async (id: string) =>
+      (await pool.query('SELECT status, deleted_at FROM site_posts WHERE id = $1', [id])).rows[0];
+    const yjsRows = async (id: string) =>
+      (await pool.query('SELECT 1 FROM yjs_document_updates WHERE document_id = $1', [id])).rows
+        .length;
+    /** What `ProfileService.deleteProfile` does. */
+    const deleteAccount = async (user: string) => {
+      await cleanUpBeforeProfileDelete(user);
+      await pool.query('DELETE FROM profiles WHERE id = $1', [user]);
+    };
+    /** A personal site of the leaver with two further admins, `senior` the longer one. */
+    const personalSite = async () => {
+      const s = await mkSite(leaver);
+      await member(s, leaver, 'admin', "now() - interval '9 days'");
+      await member(s, junior, 'admin', "now() - interval '1 day'");
+      await member(s, senior, 'admin', "now() - interval '5 days'");
+      return s;
+    };
+    const projectSite = async (roles: Array<[string, string, number]>) => {
+      const g = randomUUID();
+      await pool.query("INSERT INTO groups (id, name) VALUES ($1, 'G')", [g]);
+      for (const [user, role, days] of roles) {
+        await pool.query(
+          `INSERT INTO group_memberships (group_id, user_id, role, is_active, joined_at)
+           VALUES ($1, $2, $3, TRUE, now() - $4 * interval '1 day')`,
+          [g, user, role, days]
+        );
+      }
+      return mkSite(leaver, g);
+    };
+    const writes = async (documentId: string, user: string) => {
+      const row = (await docRow(documentId))!;
+      return canWriteDocument(
+        { id: documentId, ...row, is_public: false, share_mode: null, share_permission: null },
+        user
+      );
+    };
+    const connects = async (user: string, siteId: string, documentId: string) =>
+      adapter.transaction((client) =>
+        connectDocument(client, { userId: user, siteId, documentId })
+      );
+
+    beforeEach(async () => {
+      await pool.query('DELETE FROM collaborative_documents');
+      [leaver, senior, junior] = [await mkUser(), await mkUser(), await mkUser()];
+      vi.clearAllMocks();
+    });
+
+    it('persönliche Website mit zweitem Admin: Doc gehört danach dem dienstältesten Admin, Artikel bleibt online', async () => {
+      const s = await personalSite();
+      const folder = randomUUID();
+      await pool.query(
+        "INSERT INTO collaborative_document_folders (id, name, created_by) VALUES ($1, 'F', $2)",
+        [folder, leaver]
+      );
+      const doc = await mkDoc(leaver);
+      await pool.query(
+        `UPDATE collaborative_documents
+            SET folder_id = $2, wolke_share_link_id = 'x', wolke_file_path = '/p' WHERE id = $1`,
+        [doc, folder]
+      );
+      await pool.query(
+        `INSERT INTO collab_search_index (document_id, content_hash, checked_at)
+         VALUES ($1, 'h', now())`,
+        [doc]
+      );
+      const post = await mkPost(s, doc);
+
+      await deleteAccount(leaver);
+
+      const row = (await docRow(doc))!;
+      expect(row.created_by).toBe(senior);
+      expect(row.permissions).toMatchObject({ [senior]: { level: 'owner' } });
+      expect(row.folder_id).toBeNull();
+      expect(await postRow(post)).toEqual({ status: 'published', deleted_at: null });
+      expect(await yjsRows(doc)).toBe(1);
+      const wolke = await pool.query(
+        'SELECT wolke_share_link_id, wolke_file_path FROM collaborative_documents WHERE id = $1',
+        [doc]
+      );
+      expect(wolke.rows[0]).toEqual({ wolke_share_link_id: null, wolke_file_path: null });
+      // Its search points carry the old owner.
+      expect(removeCollabIndex).toHaveBeenCalledWith(doc);
+
+      // All three ways of asking for the owner name the heir.
+      expect(isDocumentOwner(row, senior)).toBe(true);
+      expect(await connects(senior, s, doc)).toBe('taken');
+      await pool.query('UPDATE site_posts SET deleted_at = now() WHERE id = $1', [post]);
+      expect(await restoreSitePost(senior, post)).toBe('ok');
+    });
+
+    it('Projekt-Website: Doc gehört danach dem dienstältesten anderen Projekt-Admin', async () => {
+      const member1 = await mkUser();
+      const s = await projectSite([
+        [leaver, 'admin', 9],
+        [member1, 'member', 8],
+        [junior, 'admin', 1],
+        [senior, 'admin', 5],
+      ]);
+      const doc = await mkDoc(leaver);
+      const post = await mkPost(s, doc);
+      await deleteAccount(leaver);
+      const row = (await docRow(doc))!;
+      expect(row.created_by).toBe(senior);
+      expect(Object.keys(row.permissions)).toEqual([senior]);
+      expect(await connects(senior, s, doc)).toBe('taken');
+      await pool.query('UPDATE site_posts SET deleted_at = now() WHERE id = $1', [post]);
+      expect(await restoreSitePost(senior, post)).toBe('ok');
+    });
+
+    it('niemand da: Doc ohne Eigentümer*in, über die Website weiter bearbeitbar', async () => {
+      const s = await projectSite([
+        [leaver, 'admin', 9],
+        [senior, 'member', 5],
+      ]);
+      const doc = await mkDoc(leaver);
+      const post = await mkPost(s, doc);
+      await ensureDocChatThread(doc, leaver);
+
+      await deleteAccount(leaver);
+
+      const row = (await docRow(doc))!;
+      expect(row.created_by).toBeNull();
+      expect(row.permissions).toEqual({});
+      expect(await writes(doc, senior)).toBe(true);
+      // The leaver's doc chat went with the account; the team opens a new one that nobody owns.
+      const { id: threadId } = await ensureDocChatThread(doc, null);
+      expect(await getThreadAccessLevel(ThreadId(threadId), UserId(senior))).toBe('write');
+      expect(await ensureDocChatThread(doc, null)).toEqual({ id: threadId });
+      await pool.query('UPDATE site_posts SET deleted_at = now() WHERE id = $1', [post]);
+      await pool.query("UPDATE group_memberships SET role = 'admin' WHERE user_id = $1", [senior]);
+      expect(await restoreSitePost(senior, post)).toBe('ok');
+    });
+
+    it('private Docs und Docs mit Artikel im Papierkorb werden gelöscht', async () => {
+      const s = await personalSite();
+      const privateDoc = await mkDoc(leaver);
+      const trashedArticleDoc = await mkDoc(leaver);
+      const trashedPost = await mkPost(s, trashedArticleDoc, true);
+      await deleteAccount(leaver);
+      for (const doc of [privateDoc, trashedArticleDoc]) {
+        expect(await docRow(doc)).toBeUndefined();
+        expect(await yjsRows(doc)).toBe(0);
+      }
+      expect(await postRow(trashedPost)).toBeUndefined();
+    });
+
+    it('Website ohne Nachfolge: eigene Docs gehen mit, fremde bleiben, Räume werden geschlossen', async () => {
+      const s = await mkSite(leaver);
+      await member(s, leaver, 'admin');
+      const own = await mkDoc(leaver);
+      const foreign = await mkDoc(senior);
+      await mkPost(s, own);
+      await mkPost(s, foreign);
+      await deleteAccount(leaver);
+      expect(await siteRow(s)).toBeUndefined();
+      expect(await docRow(own)).toBeUndefined();
+      expect((await docRow(foreign))?.created_by).toBe(senior);
+      // Asked before the delete: afterwards no query finds the article docs.
+      expect(closeCollabRooms.mock.calls.flatMap(([rooms]) => rooms)).toEqual(
+        expect.arrayContaining([`site-${s}`, own, foreign])
+      );
+    });
+
+    it('Website im Papierkorb mit weiterem Admin: ihr Doc wird übergeben', async () => {
+      const s = await personalSite();
+      const doc = await mkDoc(leaver);
+      const post = await mkPost(s, doc);
+      await pool.query('UPDATE user_sites SET deleted_at = now() WHERE id = $1', [s]);
+      await deleteAccount(leaver);
+      expect((await docRow(doc))?.created_by).toBe(senior);
+      expect(await postRow(post)).toEqual({ status: 'published', deleted_at: null });
+    });
+
+    it('eine vorhandene zweite Eigentümer*in bleibt es', async () => {
+      const s = await personalSite();
+      const owner = await mkUser();
+      const doc = await mkDoc(leaver, {
+        [leaver]: { level: 'owner' },
+        [owner]: { level: 'owner' },
+      });
+      await mkPost(s, doc);
+      await deleteAccount(leaver);
+      expect(await docRow(doc)).toMatchObject({
+        created_by: owner,
+        permissions: { [owner]: { level: 'owner' } },
+      });
+    });
+
+    it('auch ein früher geerbtes Doc ohne created_by wird weitergegeben', async () => {
+      const s = await personalSite();
+      const doc = await mkDoc(null, { [leaver]: { level: 'owner' } });
+      await mkPost(s, doc);
+      await deleteAccount(leaver);
+      expect((await docRow(doc))?.created_by).toBe(senior);
+    });
+
+    it('im übergebenen Doc steht die gelöschte Person nicht mehr in permissions', async () => {
+      const s = await personalSite();
+      const doc = await mkDoc(leaver, {
+        [leaver]: { level: 'owner' },
+        [junior]: { level: 'viewer' },
+      });
+      await mkPost(s, doc);
+      await deleteAccount(leaver);
+      const { permissions } = (await docRow(doc))!;
+      expect(permissions).not.toHaveProperty(leaver);
+      expect(permissions[junior]).toEqual({ level: 'viewer' });
+    });
+
+    it('scheitert die Übergabe, bricht die Kontolöschung ab und kein Doc ist gelöscht', async () => {
+      const s = await personalSite();
+      const handed = await mkDoc(leaver);
+      const privateDoc = await mkDoc(leaver);
+      await mkPost(s, handed);
+      const alone = await mkSite(leaver);
+      await member(alone, leaver, 'admin');
+      await pool.query(
+        `CREATE FUNCTION fail_hand_over() RETURNS trigger LANGUAGE plpgsql
+         AS $$ BEGIN RAISE EXCEPTION 'hand over failed'; END $$`
+      );
+      await pool.query(
+        `CREATE TRIGGER fail_hand_over BEFORE UPDATE OF created_by ON collaborative_documents
+         FOR EACH ROW EXECUTE FUNCTION fail_hand_over()`
+      );
+      try {
+        await expect(cleanUpBeforeProfileDelete(leaver)).rejects.toThrow('hand over failed');
+      } finally {
+        await pool.query('DROP FUNCTION fail_hand_over CASCADE');
+      }
+      expect((await docRow(handed))?.created_by).toBe(leaver);
+      expect((await docRow(privateDoc))?.created_by).toBe(leaver);
+      expect((await siteRow(alone))?.user_id).toBe(leaver);
+      expect(closeCollabRooms).not.toHaveBeenCalled();
+
+      // The second run starts from the untouched state, a third finds nothing left to do.
+      await cleanUpBeforeProfileDelete(leaver);
+      await deleteAccount(leaver);
+      expect((await docRow(handed))?.created_by).toBe(senior);
+      expect(await docRow(privateDoc)).toBeUndefined();
+      expect(await siteRow(alone)).toBeUndefined();
+      expect(await adapter.transaction((tx) => handOverArticleDocuments(leaver, tx))).toEqual([]);
+    });
   });
 });

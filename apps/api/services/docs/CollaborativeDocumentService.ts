@@ -471,9 +471,16 @@ export async function purgeSoleOwnedCollaborativeDocuments(
   let purged = 0;
   for (const { id } of rows) {
     try {
-      // Already trashed → not_found; the purge below takes it either way. A document
-      // with a live article is refused and therefore survives the purge.
-      await trashCollaborativeDocument(id, userId, null);
+      // Already trashed → not_found; the purge below takes it either way. Documents behind
+      // live articles were handed over before; one that is still refused stays, reported.
+      const { status } = await trashCollaborativeDocument(id, userId, null);
+      if (status === 'linked_article') {
+        reportBackgroundError(new Error('document with a live article was not handed over'), {
+          job: 'account-deletion',
+          kind: 'collaborative_document',
+          id,
+        });
+      }
       if (await purgeCollaborativeDocument(runQuery, id, null)) purged++;
     } catch (error) {
       reportBackgroundError(error, { job: 'account-deletion', kind: 'collaborative_document', id });

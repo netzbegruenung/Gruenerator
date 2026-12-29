@@ -121,6 +121,12 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'SELECT id FROM user_sites WHERE id IN (',
   ],
   [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'collaborative_documents',
+    'account deletion: the second owner of a document that is being handed over',
+    'CROSS JOIN LATERAL jsonb_each',
+  ],
+  [
     'apps/api/services/groups/groupTrash.ts',
     'user_sites',
     'project purge: every site of the project goes with it (FK cascade), trashed ones included, so their Yjs rows and shares go too',
