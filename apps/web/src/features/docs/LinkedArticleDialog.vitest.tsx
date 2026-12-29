@@ -1,7 +1,7 @@
 import { LinkedArticleError } from '@gruenerator/shared/media-library';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../test-utils';
 
@@ -22,6 +22,8 @@ const owned = (status: 'draft' | 'published') => ({
   body: { post: null, ownedArticle: { siteId: 's1', postId: 'p1', siteTitle: 'Anna', status } },
 });
 
+// The dialog loads the button lazily; the first import can outlast `findByRole` in CI.
+beforeAll(() => import('@gruenerator/sites/blog/BlogPanel'), 30_000);
 beforeEach(() => vi.resetAllMocks());
 
 describe('LinkedArticleDialog', () => {

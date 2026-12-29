@@ -18,5 +18,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS site_posts_document_unique
 
 -- Die Adresse bleibt leer, bis jemand sie setzt; eindeutig sind nur vergebene Adressen.
 DROP INDEX IF EXISTS site_posts_slug_unique;
-CREATE UNIQUE INDEX site_posts_slug_unique
+CREATE UNIQUE INDEX IF NOT EXISTS site_posts_slug_unique
     ON site_posts (site_id, slug) WHERE deleted_at IS NULL AND slug <> '';
