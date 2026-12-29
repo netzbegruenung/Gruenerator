@@ -643,4 +643,5 @@ overrides:
   '@tiptap/pm': ^3.35.3
   '@tiptap/react': ^3.35.3
   '@tiptap/static-renderer': ^3.35.3
+  '@tiptap/y-tiptap': ^3.3.3
   '@babel/core': 7.29.13
