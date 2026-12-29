@@ -22,6 +22,8 @@ import {
   FiUsers,
 } from 'react-icons/fi';
 
+import { productText } from '../../../config/product';
+
 import WolkeAccessMenu from './WolkeAccessMenu';
 import WolkeFiles from './WolkeFiles';
 import { actionsButtonId, projectCount, useWolkeFolder } from './wolkeFolder';
@@ -182,7 +184,7 @@ const WolkeFolderRow = ({ link, actions }: { link: ShareLink; actions: WolkeFold
                     rel="noopener noreferrer"
                     className="text-foreground no-underline"
                   >
-                    In der Wolke öffnen
+                    {productText('In der Wolke öffnen')}
                   </a>
                 </DropdownMenuItem>
               )}
@@ -244,7 +246,7 @@ const WolkeFolderTable = ({ links, actions }: WolkeFolderTableProps) => (
             Ordner
           </TableHead>
           <TableHead scope="col" className={cn(HEAD, 'w-[31%]')}>
-            Grünerator darf
+            {productText('Grünerator darf')}
           </TableHead>
           <TableHead scope="col" className={cn(HEAD, 'w-[15%]')}>
             KI-Apps
@@ -261,8 +263,9 @@ const WolkeFolderTable = ({ links, actions }: WolkeFolderTableProps) => (
       </TableBody>
     </Table>
     <p className="m-0 text-sm text-muted-foreground">
-      KI-Apps: Claude, ChatGPT und andere lesen über deinen Grünerator-Zugang mit. Wo der Grünerator
-      ablegen darf, dürfen sie es auch.
+      {productText(
+        'KI-Apps: Claude, ChatGPT und andere lesen über deinen Grünerator-Zugang mit. Wo der Grünerator ablegen darf, dürfen sie es auch.'
+      )}
     </p>
   </div>
 );

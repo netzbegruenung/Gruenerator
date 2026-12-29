@@ -13,6 +13,7 @@ import { memo, useId, useRef, useState } from 'react';
 import { PiCheckBold, PiPlusBold, PiTildeBold } from 'react-icons/pi';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
+import { HAS_CALENDAR } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { plainButton, primaryButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
@@ -253,7 +254,7 @@ export function AnswerView({
     change(Object.fromEntries(options.map((option) => [option.id, vote] as const)));
 
   const canSeeCalendar = useCanSeeAdminTools();
-  const calendar = useCalendarMatch(token, !isGuest && canSeeCalendar).data;
+  const calendar = useCalendarMatch(token, HAS_CALENDAR && !isGuest && canSeeCalendar).data;
   const hints: Hints = new Map(calendar?.options.map((option) => [option.optionId, option]));
 
   const days = groupByDay(poll.options);

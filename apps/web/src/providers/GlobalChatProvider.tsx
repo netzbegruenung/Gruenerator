@@ -32,7 +32,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
 import { CURRENT_INSTANCE } from '../config/instance';
-import { CURRENT_PRODUCT } from '../config/product';
+import { CURRENT_PRODUCT, servesPath } from '../config/product';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
 import {
   ChatPdfLetterheadExportHost,
@@ -523,7 +523,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         };
       },
       onExportPdfLetterhead: requestPdfLetterheadExport,
-      getPodcastUrl: (podcastSlug: string) => `/podcast/${podcastSlug}`,
+      ...(servesPath('/podcast/slug')
+        ? { getPodcastUrl: (podcastSlug: string) => `/podcast/${podcastSlug}` }
+        : {}),
       persistActiveRole: (role: RoleRef | null) => {
         // Best effort: die Rolle gilt in dieser Sitzung ohnehin schon. Die
         // Mutation rollt den Cache bei Fehlschlag selbst zurück; ein Hinweis

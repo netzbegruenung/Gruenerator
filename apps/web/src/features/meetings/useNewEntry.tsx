@@ -3,10 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { type MenuAction } from '../../components/common/ActionMenu';
 import { useAllowedTools } from '../../config/adminToolsGate';
+import { servesPath } from '../../config/product';
 
 import { RecordDialog } from './components/RecordDialog';
 import { UploadDialog } from './components/UploadDialog';
 import { NEW_POLL_PATH } from './termine/paths';
+
+const NEW_EXPENSES = '/reisekosten/neu';
 
 /** What „Neu“ offers on the pages of „Termine“, with the dialogs it opens. */
 export function useNewEntry(): {
@@ -44,7 +47,9 @@ export function useNewEntry(): {
       ...(tools.has('terminumfragen')
         ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }]
         : []),
-      { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
+      ...(servesPath(NEW_EXPENSES)
+        ? [{ label: 'Reisekosten', run: () => void navigate(NEW_EXPENSES) }]
+        : []),
     ],
     dialogs: (
       <>

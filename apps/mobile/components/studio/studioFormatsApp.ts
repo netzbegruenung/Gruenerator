@@ -16,19 +16,22 @@ import { DEV_AUTH_BYPASS } from '../../services/devAuth';
 import { isVideoEditorSupported } from '../../services/videoEditorSupport';
 import { pushOfficeItem } from '../office/officeItem';
 
+/** Without `pres`: the app has no tile for an empty presentation. */
+type AppOfficeKind = Exclude<CreateInProjectKind, 'pres'>;
+
 /**
  * The office tiles the app creates natively: an empty document, sheet, board
  * or whiteboard opens in its viewer. PDF, import and the office template
  * gallery act on web's Workplace page; the app has none of them yet.
  */
-const APP_ACTIONS: Partial<Record<StudioFormatAction, CreateInProjectKind>> = {
+const APP_ACTIONS: Partial<Record<StudioFormatAction, AppOfficeKind>> = {
   doc: 'doc',
   sheet: 'sheet',
   board: 'board',
   whiteboard: 'whiteboard',
 };
 
-const OFFICE_TITLES: Record<CreateInProjectKind, string> = {
+const OFFICE_TITLES: Record<AppOfficeKind, string> = {
   doc: 'Neues Dokument',
   sheet: 'Neue Tabelle',
   board: 'Neues Board',

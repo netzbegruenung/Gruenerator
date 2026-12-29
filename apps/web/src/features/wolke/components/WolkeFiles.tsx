@@ -8,6 +8,8 @@ import {
 import { useId, useState } from 'react';
 import { FiChevronDown, FiChevronRight, FiFileText, FiFolder, FiImage } from 'react-icons/fi';
 
+import { productText } from '../../../config/product';
+
 import { cn } from '@/utils/cn';
 
 const MAX_ENTRIES = 5;
@@ -192,7 +194,7 @@ const WolkeFiles = ({ linkId, linkUrl, label }: Omit<WolkeFileLevelProps, 'path'
         rel="noopener noreferrer"
         className={cn(TEXT_LINK, 'inline-flex min-h-10 items-center max-md:min-h-11')}
       >
-        In der Wolke öffnen
+        {productText('In der Wolke öffnen')}
       </a>
     )}
   </>

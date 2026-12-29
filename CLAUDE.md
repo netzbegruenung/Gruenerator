@@ -59,11 +59,13 @@ Single workspace: `pnpm --filter @gruenerator/api test`, `pnpm --filter @gruener
 
 ### Produkte: Grünerator und Greendesk
 
-**Ein Repo, zwei Produkte.** „Greendesk“ ist der Grünerator ohne Parteibezug, für NGOs und Verbände (Chat, Dokumente, Tabellen, Boards, Projekte, Notebooks; noch nicht: Sharepics, Präsentationen, Sprache, Konnektoren, Cloud, KI-Spalten in Boards; eine gemeinsame Instanz, in der sich alle selbst anmelden). Was ein Produkt ausliefert, steht an genau einer Stelle: `packages/shared/src/products/index.ts`. Jede Instanz (`shared/instances`) gehört zu einem Produkt.
+**Ein Repo, zwei Produkte.** „Greendesk“ ist der Grünerator ohne Parteibezug, für NGOs und Verbände (Chat, Dokumente, Tabellen, Präsentationen, Boards, Projekte, Notebooks, Terminumfragen, Diktat und Vorlesen, Konnektoren, Cloud; noch nicht: Sharepics, Sprachgespräch, KI-Spalten in Boards; eine gemeinsame Instanz, in der sich alle selbst anmelden). Was ein Produkt ausliefert, steht an genau einer Stelle: `packages/shared/src/products/index.ts`. Jede Instanz (`shared/instances`) gehört zu einem Produkt.
 
 - **Freigabelisten, keine Sperrlisten.** `null` heißt „keine Einschränkung“ (Grünerator), Greendesk nennt jeden API-Präfix, Webpfad, Job, Intent und jedes Chat-Werkzeug, das es führt. Neues ist dort also erst einmal nicht da. Wer es dort haben will, trägt es ein.
 - **Gelesen** wird das Produkt über `CURRENT_PRODUCT` (`apps/api/config/product.ts` aus `PRODUCT`, `apps/web/src/config/product.ts` aus der Instanz), im Chat-Paket über `lib/instanceState.ts`. Verzweigt wird nach Eigenschaft (`partyMembership`, `publicContent`, `metered`), nicht nach der Produkt-Id.
 - **Neuer Prompt oder Text, den Greendesk erreicht:** kein Parteibezug ohne Zweig auf `partyMembership`; `services/chat/partyFree.vitest.ts` durchsucht die Prompts, neue dort eintragen. Den Namen dekliniert `services/chat/assistantName.ts`.
+- **Oberflächentext, der den Produktnamen oder die „Wolke“ nennt:** `productText` (`apps/web/src/config/product.ts`); in Greendesk heißt sie „Cloud“.
+- **Präsentationen** baut Greendesk als Folien-Dokument (`/office/:id`) in der Marke `neutral` (`presentationBrand.ts`: freie Schriften, kein Logo), nicht als Design im Studio.
 - **Neue KI-Tür:** `meterAi(<pfad>)` in `routes.ts`, sonst zählt sie nicht aufs Tageskontingent.
 - **Fremde sehen einander nicht** (`publicContent: false`): Regeln und bekannte Grenzen in `docs/greendesk-sichtbarkeit.md`, Test `strangers.db.vitest.ts`. Konten verknüpft Greendesk nur bei bestätigter E-Mail-Adresse.
 - **Rolle und Rezepte** liegen unter `apps/api/content/greendesk` (nicht parteiintern, dürfen ins Repo). Lokal starten: `docs/greendesk-lokal.md`, immer mit eigener Datenbank und eigenem Qdrant.

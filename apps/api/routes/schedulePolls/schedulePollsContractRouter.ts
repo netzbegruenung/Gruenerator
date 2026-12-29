@@ -4,10 +4,13 @@
  * in services/schedulePolls/pollService.ts.
  */
 import { schedulePollsContract, type SchedulePollFit } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { hasEarlyAccess } from '../../services/earlyAccess/earlyAccess.js';
 import { matchPollCalendar } from '../../services/schedulePolls/pollCalendar.js';
+import { PollError } from '../../services/schedulePolls/pollError.js';
 import {
   createPoll,
   decidePoll,
@@ -54,6 +57,10 @@ export const schedulePollsContractRouter = s.router(schedulePollsContract, {
     res.setHeader('Cache-Control', 'no-store');
     const userId = userIdOf(req);
     try {
+      // A product without calendars serves the polls, but reads nobody's calendar.
+      if (!isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/calendar')) {
+        throw new PollError('NOT_FOUND');
+      }
       const poll = await openPoll(params.token, { userId, guestSecret: null });
       const { options, read, unreadable } = await matchPollCalendar(
         userId,

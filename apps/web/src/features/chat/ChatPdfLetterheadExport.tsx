@@ -16,6 +16,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 
+import { HAS_LETTERHEADS } from '../../config/product';
 import { useAuthStore } from '../../stores/authStore';
 import { useExportStore } from '../../stores/core/exportStore';
 import { detectRecipient } from '../docs/letterDetection';
@@ -75,7 +76,7 @@ export function ChatPdfLetterheadExportHost() {
   const { data: letterheads = [] } = useQuery({
     queryKey: LETTERHEADS_QUERY_KEY,
     queryFn: letterheadApi.list,
-    enabled: Boolean(userId),
+    enabled: HAS_LETTERHEADS && Boolean(userId),
     staleTime: 5 * 60 * 1000,
   });
 

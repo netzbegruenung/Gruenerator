@@ -21,6 +21,8 @@ const matchPollCalendar = vi.hoisted(() => vi.fn());
 const hasEarlyAccess = vi.hoisted(() => vi.fn());
 vi.mock('../../services/earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess }));
 vi.mock('../../services/schedulePolls/pollCalendar.js', () => ({ matchPollCalendar }));
+const product = vi.hoisted(() => ({ apiPrefixes: null as string[] | null }));
+vi.mock('../../config/product.js', () => ({ CURRENT_PRODUCT: product }));
 
 const { PollError } = await import('../../services/schedulePolls/pollError.js');
 const { pollAccess } = await import('../../services/schedulePolls/pollAccess.js');
@@ -283,6 +285,16 @@ describe('matching my calendar', () => {
   it('answers empty when no calendar exists', async () => {
     const res = await send('anna', 'GET', MATCH);
     expect(res.body).toEqual({ options: [], read: [], unreadable: [] });
+  });
+
+  it('reads no calendar in a product without calendars', async () => {
+    product.apiPrefixes = ['/api/schedule-polls'];
+    try {
+      expect((await send('anna', 'GET', MATCH)).status).toBe(404);
+      expect(matchPollCalendar).not.toHaveBeenCalled();
+    } finally {
+      product.apiPrefixes = null;
+    }
   });
 
   it('knows no calendar for a poll that does not exist', async () => {

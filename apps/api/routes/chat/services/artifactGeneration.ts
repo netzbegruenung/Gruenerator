@@ -10,6 +10,7 @@
  * exactly why both can share these.
  */
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { ensureHtml } from '../../../services/docs/contentNormalization.js';
 import {
   extractLocaleFromRequest,
@@ -301,6 +302,49 @@ async function generateDocArtifact(opts: {
   };
   const { aiObject } = await import('../../../services/ai/generate.js');
   const { viaLaxParser, withContent } = await import('../../../services/ai/structuredParsing.js');
+
+  if (kind === 'presentation' && !CURRENT_PRODUCT.partyMembership) {
+    // The canvas layouts below are party CI; without a party the deck is a
+    // reveal document in the neutral design.
+    const {
+      PRESENTATION_GENERATION_PROMPT,
+      PRESENTATION_TOOL_SCHEMA,
+      createPresentationDocument,
+      findEmptySlides,
+      parsePresentationStructure,
+    } = await import('../../../services/presentations/PresentationGenerationService.js');
+    const parse = viaLaxParser(parsePresentationStructure, 'title oder slides fehlen');
+    const generated = await aiObject({
+      lane: 'doc_generation',
+      system: PRESENTATION_GENERATION_PROMPT,
+      prompt: userContent,
+      toolName: 'create_presentation',
+      toolDescription: 'Erzeugt den Foliensatz (Titel, Folien mit Layout und Inhalt).',
+      schema: PRESENTATION_TOOL_SCHEMA,
+      validate: (raw) => {
+        const parsed = parse(raw);
+        const empty = parsed.ok ? findEmptySlides(parsed.value) : [];
+        return empty.length === 0
+          ? parsed
+          : { ok: false as const, error: `Folien ohne Inhalt: ${empty.join(', ')}` };
+      },
+      temperature: 0.4,
+      label: 'presentation',
+    });
+    if (!generated.ok) {
+      log.warn(`[ChatGraph] Presentation generation failed: ${generated.error}`);
+      return null;
+    }
+    if (abandonedBeforeCommit(opts.abandoned, 'Presentation generation')) return null;
+    onCommit?.();
+    const doc = await createPresentationDocument(generated.data, userId, 'chat');
+    return {
+      documentId: doc.id,
+      title: doc.title,
+      subtype: 'presentations',
+      url: `/office/${doc.id}`,
+    };
+  }
 
   if (kind === 'presentation') {
     // Canvas deck (`slide-16-9`, subtype 'canvas'): the CD layouts, editable in

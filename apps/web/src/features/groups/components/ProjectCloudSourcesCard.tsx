@@ -36,6 +36,8 @@ import {
 import { useState } from 'react';
 import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo } from 'react-icons/pi';
 
+import { HAS_DRIVES, productText } from '../../../config/product';
+
 interface ProjectCloudSourcesCardProps {
   groupId: string;
   isAdmin: boolean;
@@ -119,9 +121,9 @@ export function ProjectCloudSourcesCard({
           setOpen(false);
           setLink('');
           setName('');
-          report(result, 'Wolke-Ordner verbunden: ');
+          report(result, productText('Wolke-Ordner verbunden: '));
         },
-        onError: (error: Error) => onErrorMessage(error.message),
+        onError: (error: Error) => onErrorMessage(productText(error.message)),
       }
     );
   };
@@ -149,7 +151,7 @@ export function ProjectCloudSourcesCard({
   const disconnect = async (source: GroupCloudSource) => {
     const ok = await confirm({
       title: `„${source.name}" trennen?`,
-      description: detachCloudSourceDescription(source),
+      description: productText(detachCloudSourceDescription(source)),
       confirmLabel: 'Trennen',
     });
     if (!ok) return;
@@ -184,12 +186,14 @@ export function ProjectCloudSourcesCard({
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => setOpen(true)}>
                     <PiCloud aria-hidden className="mr-xs size-4" />
-                    Wolke-Ordner …
+                    {productText('Wolke-Ordner …')}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void addDriveFiles()}>
-                    <PiGoogleDriveLogo aria-hidden className="mr-xs size-4" />
-                    Dateien aus Google Drive …
-                  </DropdownMenuItem>
+                  {HAS_DRIVES && (
+                    <DropdownMenuItem onSelect={() => void addDriveFiles()}>
+                      <PiGoogleDriveLogo aria-hidden className="mr-xs size-4" />
+                      Dateien aus Google Drive …
+                    </DropdownMenuItem>
+                  )}
                 </DropdownMenuContent>
               </DropdownMenu>
             )}
@@ -226,7 +230,9 @@ export function ProjectCloudSourcesCard({
                     </span>
                     {source.attachedByName && (
                       <span className="truncate text-sm text-muted-foreground">
-                        {source.provider === 'wolke' ? 'über die Wolke' : 'über das Google Drive'}{' '}
+                        {source.provider === 'wolke'
+                          ? productText('über die Wolke')
+                          : 'über das Google Drive'}{' '}
                         von {source.attachedByName}
                       </span>
                     )}
@@ -265,7 +271,7 @@ export function ProjectCloudSourcesCard({
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[30rem]">
           <DialogHeader>
-            <DialogTitle>Wolke-Ordner verbinden</DialogTitle>
+            <DialogTitle>{productText('Wolke-Ordner verbinden')}</DialogTitle>
             <DialogDescription>
               Die Dateien des Ordners werden als Projektwissen eingelesen und stündlich abgeglichen:
               Neue kommen dazu, gelöschte verschwinden aus dem Projekt. Gelesen wird mit deinem
@@ -283,7 +289,7 @@ export function ProjectCloudSourcesCard({
               onKeyDown={(e) => {
                 if (e.key === 'Enter') submitWolke();
               }}
-              placeholder="https://wolke.netzbegruenung.de/s/…"
+              placeholder={productText('https://wolke.netzbegruenung.de/s/…')}
               aria-invalid={Boolean(problem)}
               aria-describedby={
                 problem ? 'projekt-wolke-hint projekt-wolke-error' : 'projekt-wolke-hint'
@@ -291,8 +297,9 @@ export function ProjectCloudSourcesCard({
               disabled={attachWolke.isPending}
             />
             <span id="projekt-wolke-hint" className="text-xs text-pretty text-muted-foreground">
-              In der Wolke: Ordner → Teilen → „Link kopieren“. Höchstens 200 Dateien je Ordner;
-              große Ordner kommen über mehrere Abgleiche herein.
+              {productText(
+                'In der Wolke: Ordner → Teilen → „Link kopieren“. Höchstens 200 Dateien je Ordner; große Ordner kommen über mehrere Abgleiche herein.'
+              )}
             </span>
             <FieldError
               id="projekt-wolke-error"

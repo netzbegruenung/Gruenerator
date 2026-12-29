@@ -1,5 +1,6 @@
 import http from 'http';
 
+import { getProduct } from '@gruenerator/shared/products';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket, WebSocketServer } from 'ws';
 
@@ -64,7 +65,14 @@ describe('realtime dictation session', () => {
     upstreamAddress.url = `http://127.0.0.1:${await listen(upstreamHttp)}`;
 
     const api = http.createServer();
-    attachRealtimeWebSocket(api);
+    attachRealtimeWebSocket(api, {
+      product: getProduct('gruenerator'),
+      quota: {
+        redis: { incr: async () => 1, expire: async () => true },
+        limit: 50,
+        now: () => new Date(),
+      },
+    });
     const client = new WebSocket(`ws://127.0.0.1:${await listen(api)}/api/voice/realtime`);
     cleanups.push(() => {
       client.terminate();

@@ -1,9 +1,11 @@
 /** Frage eines verbundenen Dienstes: Absender, Formular, Adresse, Ausgang. */
 import { type McpElicitation } from '@gruenerator/contracts';
+import { DEFAULT_INSTANCE_ID } from '@gruenerator/shared/instances';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setMentionInstance } from '../../lib/instanceState';
 import { axe } from '../../test-utils';
 
 import { ElicitationCard } from './ElicitationCard';
@@ -59,6 +61,22 @@ describe('ElicitationCard', () => {
     expect(screen.getByText(/nicht vom Grünerator/)).toBeTruthy();
     expect(screen.getByText(/keine Passwörter/)).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('nennt in Greendesk den Namen des Produkts', () => {
+    setMentionInstance('greendesk');
+    try {
+      const { container } = render(
+        <>
+          <ElicitationCard elicitation={form} isRunning />
+          <ElicitationCard elicitation={url} isRunning />
+        </>
+      );
+      expect(container.textContent).toContain('nicht von Greendesk');
+      expect(container.textContent).not.toContain('Grünerator');
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
   });
 
   it('schickt die Werte in den Typen des Dienstes', async () => {

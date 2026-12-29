@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setMentionInstance } from '../lib/instanceState';
 import { subscribeThreadListReload } from '../runtime/threadListReload';
 
 import { requestFriendVisitNow, useFriendVisit } from './useFriendVisit';
@@ -34,6 +35,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('useFriendVisit', () => {
+  it('fragt nicht, wo es keine Friends gibt', async () => {
+    setMentionInstance('greendesk');
+    try {
+      mount();
+      await settle();
+      expect(visit).not.toHaveBeenCalled();
+    } finally {
+      setMentionInstance('production');
+    }
+  });
+
   it('fragt am selben Tag nur einmal', async () => {
     const first = mount();
     await settle();

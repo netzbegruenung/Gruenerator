@@ -13,11 +13,14 @@ const h = vi.hoisted(() => ({
   failing: new Set<string>(),
   /** Request headers each HTTP transport was built with. */
   headers: [] as Record<string, string>[],
+  /** The fetch each transport was built with. */
+  fetches: [] as unknown[],
+  guardedFetch: () => Promise.reject(new Error('not used')),
 }));
 
 vi.mock('../../utils/validation/urlSecurity.js', () => ({
   validateUrlForFetch: (url: string) => Promise.resolve({ isValid: true, url }),
-  guardedFetch: () => Promise.reject(new Error('no network in this file')),
+  guardedFetch: h.guardedFetch,
 }));
 
 vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
@@ -37,8 +40,12 @@ vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
 vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
   StreamableHTTPClientTransport: class {
     kind = 'http';
-    constructor(_url: URL, opts?: { requestInit?: { headers?: Record<string, string> } }) {
+    constructor(
+      _url: URL,
+      opts?: { requestInit?: { headers?: Record<string, string> }; fetch?: unknown }
+    ) {
       h.headers.push(opts?.requestInit?.headers ?? {});
+      h.fetches.push(opts?.fetch);
     }
     protocolVersion = '2025-06-18';
     close() {
@@ -50,6 +57,9 @@ vi.mock('@modelcontextprotocol/sdk/client/streamableHttp.js', () => ({
 vi.mock('@modelcontextprotocol/sdk/client/sse.js', () => ({
   SSEClientTransport: class {
     kind = 'sse';
+    constructor(_url: URL, opts?: { fetch?: unknown }) {
+      h.fetches.push(opts?.fetch);
+    }
     close() {
       return Promise.resolve();
     }
@@ -65,6 +75,7 @@ function connectTo(url: string) {
 beforeEach(() => {
   h.attempts.length = 0;
   h.headers.length = 0;
+  h.fetches.length = 0;
   h.failing.clear();
 });
 
@@ -93,6 +104,12 @@ describe('UserMCPClient transport selection', () => {
     await client.connect();
     expect(h.attempts).toEqual(['http', 'sse']);
     expect(client.transportKind).toBe('sse');
+  });
+
+  it('sends every request of both transports through the SSRF guard', async () => {
+    h.failing.add('http');
+    await connectTo('https://example.invalid/mcp').connect();
+    expect(h.fetches).toEqual([h.guardedFetch, h.guardedFetch]);
   });
 
   it('reports the first failure when neither transport connects', async () => {

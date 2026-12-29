@@ -19,11 +19,13 @@
  * Test ohne Netz und ohne Datenbank.
  */
 import { type WolkeFolderRef } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { looksLikeCloudSharePath } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { lastUserText } from '../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import {
   classifyWebdavStatus,
@@ -57,6 +59,7 @@ import {
 } from '../../../services/files/index.js';
 import { NoTextExtractedError } from '../../../services/OcrService/errors.js';
 import { createLogger } from '../../../utils/logger.js';
+import { productText } from '../../../utils/productText.js';
 import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { attachedCloudShareLinks, findCloudShareUrls } from '../services/cloudConnectionContext.js';
@@ -177,12 +180,17 @@ const CLOUD_TREE_MAX_DEPTH = 8;
 const TREE_MAX_FOLDERS = 150;
 const TREE_FILES_PER_FOLDER = 8;
 
-const NO_WRITABLE_CONNECTION =
-  'Keine Verbindung erlaubt das Schreiben. Die Person schaltet es an einer eigenen Wolke-Verbindung unter Einstellungen → Wolke mit „Lesen und ablegen" ein; dafür muss der Ordner in Nextcloud mit „Bearbeiten erlauben" geteilt sein — sag ihr das.';
+/** OneDrive and Google Drive come through the account connections. */
+const HAS_DRIVES = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/connections');
+/** Sharepics and the recipe for tidy folders are Grünerator content. */
+const HAS_SHAREPICS = CURRENT_PRODUCT.partyMembership;
+
+const NO_WRITABLE_CONNECTION = productText(
+  'Keine Verbindung erlaubt das Schreiben. Die Person schaltet es an einer eigenen Wolke-Verbindung unter Einstellungen → Wolke mit „Lesen und ablegen" ein; dafür muss der Ordner in Nextcloud mit „Bearbeiten erlauben" geteilt sein — sag ihr das.'
+);
 
 const NO_SESSION = 'Keine Nutzer-Sitzung — diese Aktion braucht eine angemeldete Person.';
-const NO_CONNECTION =
-  'Für dieses Konto ist keine Wolke verbunden (und auch kein OneDrive oder Google Drive). Eine Wolke-Verbindung entsteht über einen öffentlichen Freigabe-Link aus der Wolke — entweder unter Einstellungen → Wolke, oder hier im Chat mit action="add_connection". OneDrive (Microsoft 365) und Google Drive verbindet die Person in den Einstellungen unter Konnektoren.';
+const NO_CONNECTION = productText`Für dieses Konto ist keine Wolke verbunden${HAS_DRIVES ? ' (und auch kein OneDrive oder Google Drive)' : ''}. Eine Wolke-Verbindung entsteht über einen öffentlichen Freigabe-Link aus der Wolke — entweder unter Einstellungen → Wolke, oder hier im Chat mit action="add_connection".${HAS_DRIVES ? ' OneDrive (Microsoft 365) und Google Drive verbindet die Person in den Einstellungen unter Konnektoren.' : ''}`;
 
 /**
  * Die eine errorCode→Prosa-Stelle im Backend, ans MODELL gerichtet: sie muss
@@ -197,18 +205,22 @@ const NO_CONNECTION =
  * (gelöscht, abgelaufen).
  */
 const CLOUD_ERROR_REASONS: Record<CloudConnectionErrorCode, string> = {
-  invalid_link:
-    'Der Freigabe-Link ist nicht (mehr) nutzbar: Entweder hat er nicht die Form https://<wolke>/s/<token>, oder die Freigabe wurde gelöscht oder ist abgelaufen. Die Person kann in der Wolke einen neuen Link erstellen und ihn unter Einstellungen → Wolke (oder hier per add_connection) neu verbinden — sag ihr das.',
-  password_required:
-    'Die Freigabe ist passwortgeschützt, und das Passwort fehlt oder stimmt nicht mehr. Die Person trägt es unter Einstellungen → Wolke an der Verbindung ein — sag ihr das, und frag NICHT im Chat nach dem Passwort.',
+  invalid_link: productText(
+    'Der Freigabe-Link ist nicht (mehr) nutzbar: Entweder hat er nicht die Form https://<wolke>/s/<token>, oder die Freigabe wurde gelöscht oder ist abgelaufen. Die Person kann in der Wolke einen neuen Link erstellen und ihn unter Einstellungen → Wolke (oder hier per add_connection) neu verbinden — sag ihr das.'
+  ),
+  password_required: productText(
+    'Die Freigabe ist passwortgeschützt, und das Passwort fehlt oder stimmt nicht mehr. Die Person trägt es unter Einstellungen → Wolke an der Verbindung ein — sag ihr das, und frag NICHT im Chat nach dem Passwort.'
+  ),
   forbidden: 'Die Freigabe ist nicht mehr aktiv.',
   not_found: 'Unter diesem Link liegt nichts (mehr).',
   file_drop:
     'Das ist eine Upload-Freigabe („Dateien ablegen") — aus ihr kann nichts gelesen werden. Die Person braucht einen Freigabe-Link mit der Berechtigung „Nur anzeigen" — sag ihr das.',
-  no_write_permission:
-    'Die Freigabe erlaubt kein Bearbeiten. Die Person teilt den Ordner in Nextcloud mit „Bearbeiten erlauben", verbindet den neuen Link und schaltet unter Einstellungen → Wolke das Ablegen ein — sag ihr das.',
-  file_share:
-    'Der Link gibt eine einzelne Datei frei, keinen Ordner — als Wolke-Verbindung taugt er nicht. Die Person sollte in der Wolke den übergeordneten Ordner teilen und diesen Link verbinden; soll nur diese eine Datei in ein Notebook, kann sie den Link im Notebook unter „Wolke" einfügen — sag ihr das.',
+  no_write_permission: productText(
+    'Die Freigabe erlaubt kein Bearbeiten. Die Person teilt den Ordner in Nextcloud mit „Bearbeiten erlauben", verbindet den neuen Link und schaltet unter Einstellungen → Wolke das Ablegen ein — sag ihr das.'
+  ),
+  file_share: productText(
+    'Der Link gibt eine einzelne Datei frei, keinen Ordner — als Wolke-Verbindung taugt er nicht. Die Person sollte in der Wolke den übergeordneten Ordner teilen und diesen Link verbinden; soll nur diese eine Datei in ein Notebook, kann sie den Link im Notebook unter „Wolke" einfügen — sag ihr das.'
+  ),
   unknown: 'Der Link ließ sich nicht öffnen.',
 };
 
@@ -218,7 +230,7 @@ function requireUserId(state: ChatGraphState): string | null {
 
 /** Wie der Anbieter in Titeln und Meldungen heißt. */
 const SERVICE_NAME: Record<CloudProviderId, string> = {
-  'nextcloud-share': 'Wolke',
+  'nextcloud-share': productText('Wolke'),
   onedrive: 'OneDrive',
   'google-drive': 'Google Drive',
 };
@@ -236,7 +248,7 @@ function reasonFor(root: CloudRoot, code: CloudConnectionErrorCode): string {
 
 /** Anzeigename einer Wurzel — nie der Link, der ist das Zugangsmittel. */
 function rootLabel(root: CloudRoot): string {
-  const base = root.label || root.host || 'Wolke';
+  const base = root.label || root.host || productText('Wolke');
   return root.origin === 'group' && root.sharedVia
     ? `${base} (geteilt über ${root.sharedVia.groupName})`
     : base;
@@ -505,15 +517,15 @@ export function makeCloudFilesTool(ctx: CloudToolCtx): Tool {
       : '';
 
   return tool({
-    description: `Zugriff auf die verbundenen Dateiablagen der Person — die WOLKE (Nextcloud-Freigaben), OneDrive (Microsoft 365) und Google Drive: Ordner durchsehen, Dateien finden und lesen.
+    description: productText`Zugriff auf die verbundenen Dateiablagen der Person — die ${productText('Wolke').toUpperCase()} (Nextcloud-Freigaben)${HAS_DRIVES ? ', OneDrive (Microsoft 365) und Google Drive' : ''}: Ordner durchsehen, Dateien finden und lesen.
 
-NUTZE FÜR: welche Ablagen (Wolke-Links, OneDrive, Google Drive) die Person verbunden hat und an welchen Notebooks sie hängen (list_connections — beantwortet „welche Ordner sind verbunden?" vollständig, ein zweiter Aufruf ist dafür nicht nötig), was in einem Ordner liegt (list), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), eine Datei über ihren Namen finden (find, optional ab einem Unterordner mit path), Stichwörter IM INHALT der Dateien suchen (search mit query, optional path und extensions — liest bis zu ${CONTENT_SEARCH_MAX_FILES} Dateien ohne Texterkennung und liefert Fundstellen; Scans findet sie nicht), den Inhalt einer Datei lesen und zitieren (read), eine Verbindung prüfen (test_connection), einen Freigabe-Link hinzufügen (add_connection — wird der Person zur Bestätigung angezeigt).
+NUTZE FÜR: welche Ablagen (Wolke-Links${HAS_DRIVES ? ', OneDrive, Google Drive' : ''}) die Person verbunden hat und an welchen Notebooks sie hängen (list_connections — beantwortet „welche Ordner sind verbunden?" vollständig, ein zweiter Aufruf ist dafür nicht nötig), was in einem Ordner liegt (list), die Ordnerstruktur auf einen Blick (tree — nur Ordner mit Dateianzahl), eine Datei über ihren Namen finden (find, optional ab einem Unterordner mit path), Stichwörter IM INHALT der Dateien suchen (search mit query, optional path und extensions — liest bis zu ${CONTENT_SEARCH_MAX_FILES} Dateien ohne Texterkennung und liefert Fundstellen; Scans findet sie nicht), den Inhalt einer Datei lesen und zitieren (read), eine Verbindung prüfen (test_connection), einen Freigabe-Link hinzufügen (add_connection — wird der Person zur Bestätigung angezeigt).
 
-SCHREIBEN geht nur in einer Wolke-Verbindung mit writable=true (siehe list_connections): Ordner anlegen, auch verschachtelt (create_folder mit path), Text als Datei ablegen (save mit path = Zielordner, name, content), ein Grünerator-Dokument oder Sharepic ablegen (save_artifact mit artifactKind + artifactId, Dokument → .docx, Sharepic → PNG) — das läuft direkt. Umbenennen (rename mit path + newName), Verschieben (move mit path + targetPath) und Aufräumen (reorganize mit operations, höchstens ${CLOUD_REORGANIZE_MAX_OPS} Schritte) zeigen der Person erst eine Bestätigungskarte. Mehrere Änderungen an einer Struktur sind EIN reorganize, nie viele Einzelaufrufe; vorher mit tree ansehen. Belegte Namen werden nie überschrieben (Datei bekommt „ (2)"), gelöscht wird nichts. Wie man eine Ablage sinnvoll ordnet, beschreibt das Rezept @wolke-ablage.
+SCHREIBEN geht nur in einer Wolke-Verbindung mit writable=true (siehe list_connections): Ordner anlegen, auch verschachtelt (create_folder mit path), Text als Datei ablegen (save mit path = Zielordner, name, content), ein Grünerator-Dokument${HAS_SHAREPICS ? ' oder Sharepic' : ''} ablegen (save_artifact mit artifactKind + artifactId, Dokument → .docx${HAS_SHAREPICS ? ', Sharepic → PNG' : ''}) — das läuft direkt. Umbenennen (rename mit path + newName), Verschieben (move mit path + targetPath) und Aufräumen (reorganize mit operations, höchstens ${CLOUD_REORGANIZE_MAX_OPS} Schritte) zeigen der Person erst eine Bestätigungskarte. Mehrere Änderungen an einer Struktur sind EIN reorganize, nie viele Einzelaufrufe; vorher mit tree ansehen. Belegte Namen werden nie überschrieben (Datei bekommt „ (2)"), gelöscht wird nichts.${HAS_SHAREPICS ? ' Wie man eine Ablage sinnvoll ordnet, beschreibt das Rezept @wolke-ablage.' : ''}
 
 NICHT für: Dateien, die in DIESER Nachricht angehängt sind (dafür 'dokumente_lesen'), eigene Grünerator-Dokumente und Tabellen (dafür 'documents'), Notebooks (dafür 'notebooks') oder das Web (dafür 'web_search').
 
-Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, rate sie nie. add_connection gilt nur für Wolke-Freigabe-Links. GOOGLE DRIVE ist flach und zeigt NUR Dateien, die die Person im Google-Dateiwähler ausgewählt hat — eine leere oder dünne Liste heißt „nicht ausgewählt", nie „leeres Drive"; die Antwort trägt dazu einen Hinweis, den du weitergibst. OneDrive hat echte Ordner und Pfade.${attachedNote}`,
+Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, rate sie nie. add_connection gilt nur für Wolke-Freigabe-Links.${HAS_DRIVES ? ' GOOGLE DRIVE ist flach und zeigt NUR Dateien, die die Person im Google-Dateiwähler ausgewählt hat — eine leere oder dünne Liste heißt „nicht ausgewählt", nie „leeres Drive"; die Antwort trägt dazu einen Hinweis, den du weitergibst. OneDrive hat echte Ordner und Pfade.' : ''}${attachedNote}`,
     inputSchema: z.object({
       action: z.enum([
         'list_connections',
@@ -569,9 +581,14 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
         .enum(SAVABLE_ARTIFACT_KINDS)
         .optional()
         .describe(
-          'Art des Grünerator-Inhalts (save_artifact): doc, canvas (Sharepic/Design), pdf, file'
+          productText(
+            'Art des Grünerator-Inhalts (save_artifact): doc, canvas (Sharepic/Design), pdf, file'
+          )
         ),
-      artifactId: z.string().optional().describe('Id des Grünerator-Inhalts (save_artifact)'),
+      artifactId: z
+        .string()
+        .optional()
+        .describe(productText('Id des Grünerator-Inhalts (save_artifact)')),
       operations: z
         .array(
           z.discriminatedUnion('op', [
@@ -619,7 +636,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
         const note = result.ok
           ? `Der Link funktioniert${result.entryCount != null ? ` und enthält ${result.entryCount} Einträge` : ''}.`
           : `Der Link ist nicht nutzbar. ${CLOUD_ERROR_REASONS[result.errorCode ?? 'unknown']}`;
-        groundNote(sourceRegistry, 'Wolke-Link geprüft', note);
+        groundNote(sourceRegistry, productText('Wolke-Link geprüft'), note);
         return { ...result, note };
       }
 
@@ -629,7 +646,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
       } catch (err) {
         log.warn('listRoots failed', err);
         const message = `Verbindungen konnten nicht geladen werden: ${errMessage(err)}`;
-        groundNote(sourceRegistry, 'Wolke', message);
+        groundNote(sourceRegistry, productText('Wolke'), message);
         return { error: message };
       }
 
@@ -639,7 +656,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
           // Kein leeres Ergebnis zurückgeben: eine erfundene Fehlanzeige („du
           // hast keine Dateien") ist teurer als ein klarer Hinweis. Bleibt eine
           // Vorgangszeile — eine Fehlanzeige ist kein abgerufenes Material.
-          groundNote(sourceRegistry, 'Wolke', NO_CONNECTION);
+          groundNote(sourceRegistry, productText('Wolke'), NO_CONNECTION);
           return { connectionCount: 0, connections: [], note: NO_CONNECTION };
         }
         // Die Ordner dürfen die Antwort nicht aufhalten: sie liegen in Qdrant,
@@ -697,7 +714,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
 
       const picked = pickRoot(roots, connectionId, WRITE_ACTIONS.has(action));
       if ('error' in picked) {
-        groundNote(sourceRegistry, 'Wolke', picked.error);
+        groundNote(sourceRegistry, productText('Wolke'), picked.error);
         return { error: picked.error };
       }
       const root = picked.root;
@@ -709,7 +726,7 @@ Pfade sind immer relativ zur Verbindung; nimm sie aus einer vorherigen Antwort, 
       if ((action === 'list' || action === 'read') && path && looksLikeCloudSharePath(path)) {
         const message =
           'Das ist ein Freigabe-Link, kein Dateipfad. Eine neue Freigabe verbindest du mit action="add_connection" und link="<URL>" (oder prüfst sie mit test_connection); Pfade kommen aus einer list-Antwort.';
-        groundNote(sourceRegistry, 'Wolke', message);
+        groundNote(sourceRegistry, productText('Wolke'), message);
         return { error: message };
       }
 
@@ -901,7 +918,7 @@ async function addConnection(args: {
   const test = await provider.test({ link: raw });
   if (!test.ok) {
     const note = CLOUD_ERROR_REASONS[test.errorCode ?? 'unknown'];
-    groundNote(sourceRegistry, 'Wolke-Link nicht nutzbar', note);
+    groundNote(sourceRegistry, productText('Wolke-Link nicht nutzbar'), note);
     return { ok: false, errorCode: test.errorCode ?? 'unknown', note };
   }
 
@@ -909,7 +926,7 @@ async function addConnection(args: {
     actionId: newActionId(),
     threadId: threadId ?? '',
     userId,
-    title: 'Wolke-Verbindung hinzufügen',
+    title: productText('Wolke-Verbindung hinzufügen'),
     preview: `${host} verbinden${label?.trim() ? ` als „${label.trim()}"` : ''}`,
     createdAt: Date.now(),
     type: 'add_cloud_connection',
@@ -923,24 +940,24 @@ async function addConnection(args: {
   if (!threadId) {
     const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
     if (direct) {
-      groundNote(sourceRegistry, 'Wolke verbinden', 'ok' in direct ? direct.note : '');
+      groundNote(sourceRegistry, productText('Wolke verbinden'), 'ok' in direct ? direct.note : '');
       return direct;
     }
     return { error: 'Verbinden ist in diesem Kontext nicht möglich.' };
   }
   await emitToolConfirmAction(sse, pending, [
-    { key: 'Wolke', value: host },
+    { key: productText('Wolke'), value: host },
     ...(label?.trim() ? [{ key: 'Name', value: label.trim() }] : []),
     ...(test.entryCount != null
       ? [{ key: 'Inhalt', value: `${test.entryCount} Einträge im Wurzelordner` }]
       : []),
     {
       key: 'Zugriff',
-      value: 'lesend (Ablegen lässt sich unter Einstellungen → Wolke einschalten)',
+      value: productText('lesend (Ablegen lässt sich unter Einstellungen → Wolke einschalten)'),
     },
   ]);
   const note = `Der Link zu ${host} funktioniert. Bestätigung zum Hinzufügen angefordert.`;
-  groundNote(sourceRegistry, 'Wolke verbinden', note);
+  groundNote(sourceRegistry, productText('Wolke verbinden'), note);
   return awaitingConfirmation(note);
 }
 
@@ -1042,7 +1059,7 @@ async function runWriteAction(opts: {
   const { state, sse, threadId, sourceRegistry } = ctx;
   const where = rootLabel(root);
   const fail = (message: string) => {
-    groundNote(sourceRegistry, 'Wolke-Ablage', message);
+    groundNote(sourceRegistry, productText('Wolke-Ablage'), message);
     return { error: message };
   };
   // Doppelt zum Writer: ein geteilter Ordner gehört jemand anderem, egal was
@@ -1050,14 +1067,14 @@ async function runWriteAction(opts: {
   if (root.writable !== true || root.origin !== 'own') {
     return fail(
       root.origin === 'group'
-        ? `„${where}" ist über ein Projekt geteilt — dort legt der Grünerator nichts ab. Schreiben geht nur in eigenen Verbindungen.`
+        ? productText`„${where}" ist über ein Projekt geteilt — dort legt der Grünerator nichts ab. Schreiben geht nur in eigenen Verbindungen.`
         : `In „${where}" ist das Ablegen nicht eingeschaltet. ${NO_WRITABLE_CONNECTION}`
     );
   }
   const isMcp = state.confirmMode === 'mcp';
   const interactive = isMcp || !!threadId;
   if (!interactive && state.headlessAllowWrites !== true) {
-    return fail('In die Wolke wird in diesem Kontext nichts geschrieben.');
+    return fail(productText('In die Wolke wird in diesem Kontext nichts geschrieben.'));
   }
 
   // Verändern: eine Liste von Schritten, eine Zustimmung.
@@ -1081,13 +1098,13 @@ async function runWriteAction(opts: {
         state,
         threadId,
         confirm: args.confirm === true,
-        question: `Soll der Grünerator in „${where}" diese ${steps.length} Schritt(e) ausführen?\n${steps.map((s) => `- ${s}`).join('\n')}`,
+        question: productText`Soll der Grünerator in „${where}" diese ${steps.length} Schritt(e) ausführen?\n${steps.map((s) => `- ${s}`).join('\n')}`,
       });
       if (stop) return stop;
       try {
         const result = await writer.reorganize(root, operations);
         const note = summarizeReorganize(result, where);
-        groundNote(sourceRegistry, 'Wolke umsortiert', note);
+        groundNote(sourceRegistry, productText('Wolke umsortiert'), note);
         return {
           ok: !result.failed,
           note,
@@ -1104,19 +1121,19 @@ async function runWriteAction(opts: {
       actionId: newActionId(),
       threadId,
       userId,
-      title: 'Wolke-Ordner umsortieren',
+      title: productText('Wolke-Ordner umsortieren'),
       preview: `${steps.length} Schritt${steps.length === 1 ? '' : 'e'} in „${where}"`,
       createdAt: Date.now(),
       type: 'wolke_reorganize',
       payload: { connectionId: root.connectionId, connectionLabel: where, operations },
     };
     await emitToolConfirmAction(sse, pending, [
-      { key: 'Wolke', value: where },
+      { key: productText('Wolke'), value: where },
       ...steps.slice(0, 20).map((s, i) => ({ key: `Schritt ${i + 1}`, value: s })),
       ...(steps.length > 20 ? [{ key: '…', value: `und ${steps.length - 20} weitere` }] : []),
     ]);
     const note = `Bestätigung für ${steps.length} Schritt(e) in „${where}" angefordert — noch ist nichts geändert.`;
-    groundNote(sourceRegistry, 'Wolke umsortieren', note);
+    groundNote(sourceRegistry, productText('Wolke umsortieren'), note);
     return awaitingConfirmation(note);
   }
 
@@ -1127,7 +1144,7 @@ async function runWriteAction(opts: {
       const note = res.created
         ? `Ordner „${res.path}" in „${where}" angelegt.`
         : `Ordner „${res.path}" gab es in „${where}" schon.`;
-      groundNote(sourceRegistry, 'Wolke-Ablage', note);
+      groundNote(sourceRegistry, productText('Wolke-Ablage'), note);
       return { ok: true, path: res.path, created: res.created, note };
     }
 
@@ -1145,7 +1162,7 @@ async function runWriteAction(opts: {
         mime
       );
       const note = `„${res.path}" in „${where}" abgelegt.`;
-      groundNote(sourceRegistry, 'Wolke-Ablage', note);
+      groundNote(sourceRegistry, productText('Wolke-Ablage'), note);
       return { ok: true, path: res.path, note };
     }
 
@@ -1165,7 +1182,7 @@ async function runWriteAction(opts: {
       saved.push((await writer.saveFile(root, args.path ?? '', f.name, f.buffer, f.mimeType)).path);
     }
     const note = `In „${where}" abgelegt: ${saved.join(', ')}.`;
-    groundNote(sourceRegistry, 'Wolke-Ablage', note);
+    groundNote(sourceRegistry, productText('Wolke-Ablage'), note);
     return { ok: true, paths: saved, note };
   } catch (err) {
     log.warn(`[cloud_files] ${args.action} failed`, err);

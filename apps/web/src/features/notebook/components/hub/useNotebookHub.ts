@@ -10,6 +10,7 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { productText } from '../../../../config/product';
 import { useNotebookCollection } from '../../hooks/useNotebookCollection';
 
 type MetaPatch = Partial<
@@ -153,7 +154,8 @@ export function useNotebookHub(slugOrId: string | undefined) {
           params: { id },
           body,
         });
-        if (result.status !== 200) throw errorOf(result, 'Der Wolke-Ordner ließ sich nicht lesen.');
+        if (result.status !== 200)
+          throw errorOf(result, productText('Der Wolke-Ordner ließ sich nicht lesen.'));
         return result.body;
       } finally {
         await refresh();

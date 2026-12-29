@@ -10,6 +10,7 @@ import {
 import { useEffect, useRef } from 'react';
 import { HiCheck, HiCloud, HiDocumentText, HiExclamation } from 'react-icons/hi';
 
+import { productText } from '../../../config/product';
 import { cn } from '../../../utils/cn';
 import {
   useNotebookFullSync,
@@ -108,13 +109,16 @@ export function NotebookFullSyncModal({ collection, open, onOpenChange }: Props)
         <DialogHeader>
           <DialogTitle>Alle Quellen aktualisieren</DialogTitle>
           <DialogDescription>
-            Wolke-Ordner und verknüpfte Docs werden neu importiert. Fehlende Inhalte werden
-            entfernt.
+            {productText(
+              'Wolke-Ordner und verknüpfte Docs werden neu importiert. Fehlende Inhalte werden entfernt.'
+            )}
           </DialogDescription>
         </DialogHeader>
 
         {noWork ? (
-          <p className="text-sm text-grey-500">Keine Wolke-Ordner oder Docs verknüpft.</p>
+          <p className="text-sm text-grey-500">
+            {productText('Keine Wolke-Ordner oder Docs verknüpft.')}
+          </p>
         ) : (
           <div className="flex max-h-[60vh] flex-col gap-xs overflow-y-auto">
             {rows.map((row) => (

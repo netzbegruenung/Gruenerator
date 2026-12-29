@@ -13,6 +13,7 @@ import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { toPublicShareLink } from '../../utils/integrations/nextcloud/linkCodec.js';
 import { createLogger } from '../../utils/logger.js';
+import { productText } from '../../utils/productText.js';
 
 import type { ShareLinkUpdates } from '../../utils/integrations/nextcloud/types.js';
 
@@ -360,8 +361,9 @@ router.post(
         res.status(400).json({
           error: 'File share link',
           errorCode: 'file_share',
-          message:
-            'Das ist ein Link auf eine einzelne Datei, nicht auf einen Ordner. Teile in der Wolke den Ordner, in dem die Datei liegt, und füge dessen Link ein.',
+          message: productText(
+            'Das ist ein Link auf eine einzelne Datei, nicht auf einen Ordner. Teile in der Wolke den Ordner, in dem die Datei liegt, und füge dessen Link ein.'
+          ),
         });
         return;
       }
@@ -373,7 +375,7 @@ router.post(
           error: 'Password required',
           errorCode: 'password_required',
           message: password
-            ? 'Das Passwort stimmt nicht. Prüfe es in der Wolke unter „Teilen".'
+            ? productText('Das Passwort stimmt nicht. Prüfe es in der Wolke unter „Teilen".')
             : 'Dieser Ordner ist mit einem Passwort geschützt. Gib das Passwort der Freigabe ein.',
         });
         return;
@@ -400,7 +402,7 @@ router.post(
       if (err.message.includes('already saved')) {
         res.status(409).json({
           error: 'Share link already exists',
-          message: 'Dieser Wolke-Link ist schon gespeichert.',
+          message: productText('Dieser Wolke-Link ist schon gespeichert.'),
         });
         return;
       }
@@ -529,7 +531,7 @@ router.post(
         res.status(400).json({
           error: 'Invalid share link',
           errorCode: 'invalid_link',
-          message: 'Das ist kein Freigabe-Link aus der Wolke.',
+          message: productText('Das ist kein Freigabe-Link aus der Wolke.'),
         });
         return;
       }
@@ -539,7 +541,9 @@ router.post(
         res.status(400).json({
           error: 'Share link not readable',
           errorCode: test.errorCode ?? 'unknown',
-          message: 'Mit diesem Link lässt sich der Ordner nicht lesen. Prüfe ihn in der Wolke.',
+          message: productText(
+            'Mit diesem Link lässt sich der Ordner nicht lesen. Prüfe ihn in der Wolke.'
+          ),
         });
         return;
       }
@@ -570,7 +574,9 @@ router.post(
       if (err.message.includes('already saved')) {
         res.status(409).json({
           error: 'Share link already exists',
-          message: 'Dieser Wolke-Link gehört schon zu einem anderen verbundenen Ordner.',
+          message: productText(
+            'Dieser Wolke-Link gehört schon zu einem anderen verbundenen Ordner.'
+          ),
         });
         return;
       }

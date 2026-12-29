@@ -13,6 +13,7 @@ import {
   useWolkeBrowseQuery,
 } from '../../hooks/useMentionablesQuery';
 import { type PickedGoogleFile } from '../../lib/googlePicker';
+import { productText } from '../../lib/instanceState';
 import { type ConnectFileToken, type WolkeFileToken } from '../../lib/mentionables';
 import { joinWolkePath, wolkeParentPath } from '../../lib/wolkePath';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
@@ -107,7 +108,8 @@ export function CloudFileBrowser({
         kind: 'wolke' as const,
         id: l.id,
         label:
-          (shareLinks.data?.length ?? 0) > 1 ? `Wolke · ${l.label || l.id.slice(0, 8)}` : 'Wolke',
+          productText('Wolke') +
+          ((shareLinks.data?.length ?? 0) > 1 ? ` · ${l.label || l.id.slice(0, 8)}` : ''),
       })),
       ...(providers.data ?? []).map((p) => ({
         kind: 'drive' as const,
@@ -411,7 +413,9 @@ export function CloudFileBrowser({
             <div className="flex flex-col items-start gap-2 px-3 py-4">
               <p className="text-sm font-medium text-foreground">Keine Ablage verbunden</p>
               <p className="text-xs text-foreground-muted">
-                Verbinde zuerst einen Wolke-Ordner, damit du Dateien daraus einfügen kannst.
+                {productText(
+                  'Verbinde zuerst einen Wolke-Ordner, damit du Dateien daraus einfügen kannst.'
+                )}
               </p>
               {wolkeConnectUrl && (
                 <a
@@ -421,7 +425,7 @@ export function CloudFileBrowser({
                   className="mt-1 inline-flex items-center rounded-md bg-primary-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-primary-600/90"
                   onMouseDown={(e) => e.stopPropagation()}
                 >
-                  Wolke verbinden
+                  {productText('Wolke verbinden')}
                 </a>
               )}
             </div>

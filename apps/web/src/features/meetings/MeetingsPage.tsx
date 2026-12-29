@@ -19,6 +19,7 @@ import withAuthRequired from '../../components/common/LoginRequired/withAuthRequ
 import PageContainer from '../../components/common/PageContainer';
 import NotFound from '../../components/pages/NotFound';
 import { type GatedToolId, useAllowedTools } from '../../config/adminToolsGate';
+import { servesPath } from '../../config/product';
 import { useAbrechnungen } from '../reisekosten/api';
 
 import { quietButton } from './components/buttons';
@@ -46,6 +47,9 @@ import { useNewEntry } from './useNewEntry';
 /** „Zuletzt“ is a look back; everything stands on the other tabs. */
 const RECENT_COUNT = 20;
 
+/** Where only the polls are served, they are the whole page. */
+const TITLE = servesPath(RECENT_PATH) ? 'Termine' : 'Grudels';
+
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
   { href: CALENDAR_PATH, label: 'Kalender' },
@@ -63,6 +67,7 @@ const TOOL_OF_TAB: Partial<Record<string, GatedToolId>> = {
 };
 
 function mayOpenTab(href: string, tools: ReadonlySet<GatedToolId>): boolean {
+  if (!servesPath(href)) return false;
   const tool = TOOL_OF_TAB[href];
   return !tool || tools.has(tool);
 }
@@ -101,6 +106,7 @@ function MeetingsPage() {
   const { pathname } = useLocation();
   const isCalendar = pathname === CALENDAR_PATH;
   const current = isCalendar || pathname in EMPTY ? pathname : RECENT_PATH;
+  const tabs = TABS.filter(({ href }) => mayOpenTab(href, tools));
   const isRecent = current === RECENT_PATH;
   const { actions, dialogs, upload } = useNewEntry();
   const [search, setSearch] = useState('');
@@ -161,10 +167,10 @@ function MeetingsPage() {
   return (
     <PageContainer bgClassName="bg-background" className={entryListPage}>
       <ListHeader
-        title="Termine"
-        tabs={TABS.filter(({ href }) => mayOpenTab(href, tools))}
+        title={TITLE}
+        tabs={tabs.length > 1 ? tabs : []}
         current={current}
-        searchLabel="Termine durchsuchen"
+        searchLabel={`${TITLE} durchsuchen`}
         searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
         onSearch={setSearch}
         actions={actions}
@@ -233,4 +239,4 @@ function MeetingsRoute() {
   );
 }
 
-export default withAuthRequired(MeetingsRoute, { title: 'Termine' });
+export default withAuthRequired(MeetingsRoute, { title: TITLE });

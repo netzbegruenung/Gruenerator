@@ -8,6 +8,7 @@ import { PiClock, PiMapPin, PiUser } from 'react-icons/pi';
 import { Link, useParams } from 'react-router-dom';
 
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
+import { productText } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { buildLoginUrl } from '../../../utils/authRedirect';
 import { isEmbedded } from '../../../utils/platform';
@@ -124,7 +125,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
           {/* The app's viewer has its own title and close button. */}
           {!isEmbedded() && (
             <Link to="/" className="text-primary-700 dark:text-primary-200">
-              Grudel im Grünerator
+              {productText('Grudel im Grünerator')}
             </Link>
           )}
         </footer>

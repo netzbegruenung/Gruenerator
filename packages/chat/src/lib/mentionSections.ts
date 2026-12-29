@@ -1,3 +1,4 @@
+import { productText } from './instanceState';
 import { filterMentionables, type Mentionable } from './mentionables';
 
 export interface MentionSubgroup {
@@ -129,7 +130,7 @@ export function buildMentionSections(query: string): MentionSection[] {
     { kind: 'flat', label: 'Boards', items: boards },
     { kind: 'flat', label: 'Dokumente', items: docs },
     { kind: 'flat', label: 'Dateien', items: documents },
-    { kind: 'flat', label: 'Wolke', items: wolke },
+    { kind: 'flat', label: productText('Wolke'), items: wolke },
     { kind: 'flat', label: 'Verbundene Accounts', items: connect },
     { kind: 'flat', label: 'Vorlagen', items: vorlagen },
     ...(notebookGroups.length > 0

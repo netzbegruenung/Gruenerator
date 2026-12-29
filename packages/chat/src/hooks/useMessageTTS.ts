@@ -6,6 +6,9 @@ import {
 } from '@gruenerator/voice';
 import { useCallback, useRef, useState } from 'react';
 
+import { handleDictationError } from '../lib/dictationErrorHandler';
+import { isMeteredProduct } from '../lib/instanceState';
+import { joinForMeteredSpeech } from '../lib/speechPieces';
 import { stripForSpeech } from '../lib/speechText';
 
 export type TTSState = 'idle' | 'loading' | 'playing';
@@ -58,7 +61,8 @@ export function useMessageTTS({ apiBaseUrl, fetchFn, voiceId }: UseMessageTTSOpt
       let firstChunk = true;
       let hadError = false;
 
-      for (const sentence of sentences) {
+      const metered = isMeteredProduct();
+      for (const sentence of metered ? joinForMeteredSpeech(sentences) : sentences) {
         if (abortedRef.current || hadError) break;
 
         await streamSentence(sentence, {
@@ -71,8 +75,9 @@ export function useMessageTTS({ apiBaseUrl, fetchFn, voiceId }: UseMessageTTSOpt
             enqueue(chunk.audio, chunk.sampleRate);
           },
           onDone: () => {},
-          onError: (err) => {
+          onError: (err, status) => {
             hadError = true;
+            if (metered && status === 429) handleDictationError('daily-limit', err, 'Vorlesen');
             if (!abortedRef.current) {
               console.warn('[TTS] Vorlesen fehlgeschlagen:', err);
             }

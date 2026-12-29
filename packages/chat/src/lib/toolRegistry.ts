@@ -9,6 +9,7 @@
 import { readSiteFormat, siteFormLabel } from '@gruenerator/contracts';
 import { z } from 'zod';
 
+import { productText } from './instanceState';
 import {
   getArray,
   getBoolean,
@@ -580,7 +581,7 @@ function parseNotebooksVM(args: unknown, result: unknown): ToolResultVM {
     const folders = getArray(notebook, 'wolkeFolders') ?? [];
     if (folders.length) {
       entries.push({
-        label: 'Wolke-Ordner',
+        label: productText('Wolke-Ordner'),
         value: folders.map((f) => getString(f, 'folderName') ?? '—').join(', '),
       });
     }
@@ -1035,7 +1036,10 @@ function parseCloudFilesVM(args: unknown, result: unknown): ToolResultVM {
   const connections = getArray(result, 'connections');
   if (connections) {
     if (connections.length === 0) {
-      return { kind: 'text-note', text: getString(result, 'note') ?? 'Keine Wolke verbunden.' };
+      return {
+        kind: 'text-note',
+        text: getString(result, 'note') ?? productText('Keine Wolke verbunden.'),
+      };
     }
     return {
       kind: 'key-value',

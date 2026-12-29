@@ -18,6 +18,7 @@ import {
   getCustomAgentMentionables,
   getTextformMentionables,
   getMentionInstance,
+  productRecipeMentionables,
   type Mentionable,
 } from '../../lib/mentionables';
 
@@ -42,14 +43,12 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
   // `lvIds` `null` und der Filter lässt alles durch.
   const allSkills = useMemo(
     () =>
-      listedAgentsList
-        .map(agentToMentionable)
-        .filter(
-          (s) =>
-            isAdminVisibleSkill(s.mention, hiddenSkillMentions) &&
-            isSkillOfferedIn(s, getMentionInstance()) &&
-            isLvItemVisibleForRoles(s.identifier, lvIds)
-        ),
+      [...listedAgentsList.map(agentToMentionable), ...productRecipeMentionables()].filter(
+        (s) =>
+          isAdminVisibleSkill(s.mention, hiddenSkillMentions) &&
+          isSkillOfferedIn(s, getMentionInstance()) &&
+          isLvItemVisibleForRoles(s.identifier, lvIds)
+      ),
     [hiddenSkillMentions, lvIds]
   );
 

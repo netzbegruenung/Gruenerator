@@ -78,6 +78,7 @@ import {
 } from '../../../../services/search/relevantExcerpt.js';
 import { recordDecision, type BranchOf } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { productText } from '../../../../utils/productText.js';
 import { formatGermanDate } from '../../../../utils/stringUtils.js';
 import { isSourceAvailabilityError, renderDegradationNotes } from '../types.js';
 
@@ -704,7 +705,7 @@ function formatImageContext(state: ChatGraphState, opts: SystemMessageOptions): 
       .map((img, i) => {
         const label =
           img.kind === 'wolke'
-            ? `${img.name} (aus der Wolke)`
+            ? productText`${img.name} (aus der Wolke)`
             : img.kind === 'verlauf'
               ? `${img.name} (aus einer früheren Nachricht)`
               : img.name;
@@ -721,7 +722,7 @@ function formatImageContext(state: ChatGraphState, opts: SystemMessageOptions): 
 
 ## ANGEHÄNGTE BILDER
 
-Der*die Nutzer*in hat ${count} Bild${count > 1 ? 'er' : ''} ${turnImages.some((i) => i.kind === 'wolke') ? 'angehängt oder aus der Wolke gewählt' : 'angehängt'} (${names}). ${sentence}`);
+Der*die Nutzer*in hat ${count} Bild${count > 1 ? 'er' : ''} ${turnImages.some((i) => i.kind === 'wolke') ? productText('angehängt oder aus der Wolke gewählt') : 'angehängt'} (${names}). ${sentence}`);
   }
 
   if (editDescriptions && hasEditDescriptions) {

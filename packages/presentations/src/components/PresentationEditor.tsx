@@ -47,9 +47,9 @@ export interface PresentationEditorProps {
   /** Suspends the editor's global keyboard shortcuts while another surface
    * (present mode) is layered on top and owns the keys. */
   shortcutsDisabled?: boolean;
-  /** Profile locale of the current user ('de-DE' | 'de-AT'); writes the deck's
-   * country brand once on first editable open. Pass null for guests. */
-  userLocale?: string | null;
+  /** Written into the deck once on first editable open: the profile locale of
+   * the current user, or 'neutral' without a party. Pass null for guests. */
+  brand?: string | null;
 }
 
 /**
@@ -77,7 +77,7 @@ export function PresentationEditor({
   onReady,
   seedSlides,
   shortcutsDisabled,
-  userLocale,
+  brand,
 }: PresentationEditorProps) {
   const {
     slides,
@@ -112,8 +112,8 @@ export function PresentationEditor({
     if (!editable) return;
     seedIfNeeded(seedSlidesRef.current ?? buildBlankDeckSlides());
     // Country brand: written on first editable open (fresh AND legacy decks).
-    ensureBrand(userLocale);
-  }, [editable, seedIfNeeded, ensureBrand, userLocale]);
+    ensureBrand(brand);
+  }, [editable, seedIfNeeded, ensureBrand, brand]);
 
   useEffect(() => {
     if (activeIndex >= slides.length && slides.length > 0) setActiveIndex(slides.length - 1);

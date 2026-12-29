@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { IS_GRUENERATOR } from '../../config/product';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useAuthStore } from '../../stores/authStore';
 
@@ -46,6 +47,14 @@ export function useOfficeCreate() {
 
   const createBlankPresentation = useCallback(async () => {
     try {
+      if (!IS_GRUENERATOR) {
+        const newDoc = await createDocumentMutation.mutateAsync({
+          title: 'Neue Präsentation',
+          documentSubtype: 'presentations',
+        });
+        adapter.navigateToDocument(newDoc.id);
+        return;
+      }
       // canvasQuery brings the canvas host data; loaded on the click so the
       // start page and /office do not ship it (#5891).
       const [deck, { seedCanvasQuery }] = await Promise.all([
@@ -57,7 +66,7 @@ export function useOfficeCreate() {
     } catch (err) {
       console.error('Failed to create presentation:', err);
     }
-  }, [locale, queryClient, navigate]);
+  }, [locale, queryClient, navigate, createDocumentMutation, adapter]);
 
   const createBlankBoard = useCallback(
     (boardType: BoardType = 'kanban') => {

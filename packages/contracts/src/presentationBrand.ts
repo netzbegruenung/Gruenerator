@@ -13,7 +13,8 @@
 
 import { type SupportedLocale } from './schemas/userProfile.js';
 
-export type PresentationBrand = SupportedLocale;
+/** `neutral` is the design of a product without a party: no logo, free fonts. */
+export type PresentationBrand = SupportedLocale | 'neutral';
 
 export interface PresentationBrandLogo {
   /** Asset path under the web app's public root (SVG allowed). */
@@ -67,7 +68,7 @@ export interface PresentationBrandTheme {
     /** width / height, so exporters can size without decoding the image. */
     aspect: number;
     label: string;
-  };
+  } | null;
 }
 
 export const PRESENTATION_BRANDS: Record<PresentationBrand, PresentationBrandTheme> = {
@@ -133,6 +134,33 @@ export const PRESENTATION_BRANDS: Record<PresentationBrand, PresentationBrandThe
       label: 'Die Grünen',
     },
   },
+  neutral: {
+    brand: 'neutral',
+    defaultAccent: '#1F5F8B',
+    colors: { primary: '#1F5F8B', accent: '#1F5F8B', onDarkSoft: '#a9cbe3', ink: '#262a28' },
+    cssFonts: {
+      heading: "'Raleway', 'PT Sans', system-ui, sans-serif",
+      body: "'PT Sans', system-ui, -apple-system, 'Segoe UI', sans-serif",
+      quoteEmphasis: null,
+    },
+    pptxFonts: { heading: 'Raleway', body: 'PT Sans', quote: null },
+    headingLineHeight: 1.1,
+    accentOptions: [
+      { value: '#1F5F8B', name: 'Blau' },
+      { value: '#0F6B6B', name: 'Petrol' },
+      { value: '#7A3E6D', name: 'Beere' },
+      { value: '#A3401F', name: 'Ziegel' },
+      { value: '#3A4149', name: 'Graphit' },
+    ],
+    backgroundSwatches: [
+      { value: '#1F5F8B', name: 'Blau' },
+      { value: '#3A4149', name: 'Graphit' },
+      { value: '#F5F1E9', name: 'Sand' },
+      { value: '#ffffff', name: 'Weiß' },
+    ],
+    aiPalette: ['#1F5F8B', '#0F6B6B', '#7A3E6D', '#A3401F', '#3A4149'],
+    logo: null,
+  },
 };
 
 export function getPresentationBrandTheme(brand?: string | null): PresentationBrandTheme {
@@ -140,6 +168,12 @@ export function getPresentationBrandTheme(brand?: string | null): PresentationBr
     ? PRESENTATION_BRANDS[brand as PresentationBrand]
     : PRESENTATION_BRANDS['de-DE'];
 }
+
+export const PRESENTATION_BRAND_IDS = [
+  'de-DE',
+  'de-AT',
+  'neutral',
+] as const satisfies readonly PresentationBrand[];
 
 export function isPresentationBrand(value: unknown): value is PresentationBrand {
   return typeof value === 'string' && value in PRESENTATION_BRANDS;

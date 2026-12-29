@@ -16,6 +16,7 @@ import NextcloudApiClient from '../../../../services/api-clients/nextcloudApiCli
 import { extractTextFromFile } from '../../../../services/document-services/DocumentProcessingService/textExtraction.js';
 import { NextcloudShareManager } from '../../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { productText } from '../../../../utils/productText.js';
 import { SOURCE_PREFIX, type DocumentSource, type SearchResult } from '../types.js';
 
 import { chunkText, mimeTypeFromName } from './retrievalChunking.js';
@@ -62,7 +63,7 @@ export async function downloadWolkeFile(userId: string, ref: WolkeFileRef): Prom
   const shareLink = await resolveShareLink(userId, shareLinkId);
   if (!shareLink) {
     log.warn(`[Wolke] Skip ${name}: share link ${shareLinkId} not available`);
-    return { ok: false, message: `Wolke-Freigabe für "${name}" nicht verfügbar` };
+    return { ok: false, message: productText`Wolke-Freigabe für "${name}" nicht verfügbar` };
   }
 
   let client: NextcloudApiClient;
@@ -73,7 +74,7 @@ export async function downloadWolkeFile(userId: string, ref: WolkeFileRef): Prom
     });
   } catch (err) {
     log.warn(`[Wolke] NextcloudApiClient init failed for ${shareLinkId}`, err);
-    return { ok: false, message: `Wolke-Verbindung fehlgeschlagen: ${errMessage(err)}` };
+    return { ok: false, message: productText`Wolke-Verbindung fehlgeschlagen: ${errMessage(err)}` };
   }
 
   try {

@@ -42,7 +42,11 @@ import {
   type DocumentMention,
   type CollabDocSelection,
 } from '../../lib/documentMentionables';
-import { getMessageInputLabel, getProductName } from '../../lib/instanceState';
+import {
+  getMessageInputLabel,
+  getProductName,
+  getRecipeLibraryPath,
+} from '../../lib/instanceState';
 import { mentionableKey, vorlageToMentionable, type Mentionable } from '../../lib/mentionables';
 import {
   buildConnectAttachment,
@@ -1103,7 +1107,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   // Stable, so `PlusMenu`'s memo holds: an inline arrow here was a new prop on
   // every composer render and re-rendered the whole menu with it.
   const handleOpenSkillsPage = useCallback(
-    () => onNavigate?.('/marktplatz?art=rezepte'),
+    () => onNavigate?.(getRecipeLibraryPath()),
     [onNavigate]
   );
 

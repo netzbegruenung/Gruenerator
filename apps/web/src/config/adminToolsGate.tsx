@@ -5,6 +5,7 @@ import NotFound from '../components/pages/NotFound';
 import { useEarlyAccess } from '../features/next/useEarlyAccess';
 import { useAuthStore } from '../stores/authStore';
 
+import { CURRENT_PRODUCT, servesPath } from './product';
 import { type ToolId } from './toolRegistry';
 
 /**
@@ -28,7 +29,13 @@ import { type ToolId } from './toolRegistry';
  *   answer, is open to everybody with the link.
  *   Reisekosten are open to everybody too: once „Termine“ opens, `/reisekosten`
  *   can redirect for all (`ReisekostenListPage`) and its Experimente tile can go.
+ *
+ * A product with a path list of its own is not gated: naming the path there is
+ * its decision to serve the page to everybody, and what it does not name is there
+ * for nobody, instance admins included.
  */
+const HAS_GATE = CURRENT_PRODUCT.webPaths === null;
+
 const GATED_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt', earlyAccess: true },
@@ -40,6 +47,9 @@ const GATED_TOOLS = [
 export type GatedToolId = (typeof GATED_TOOLS)[number]['id'];
 
 const ALL_TOOLS: ReadonlySet<GatedToolId> = new Set(GATED_TOOLS.map(({ id }) => id));
+const SERVED_TOOLS: ReadonlySet<GatedToolId> = new Set(
+  GATED_TOOLS.filter(({ path }) => servesPath(path)).map(({ id }) => id)
+);
 
 /** The gated tool a path belongs to, the closest one if they are nested; null for an open path. */
 export function gatedToolOf(path: string): GatedToolId | null {
@@ -55,6 +65,7 @@ export function useAllowedTools(): { tools: ReadonlySet<GatedToolId>; isLoading:
   const isAdmin = useCanSeeAdminTools();
   const { data: entries, isLoading } = useEarlyAccess(!isAdmin);
   const tools = useMemo<ReadonlySet<GatedToolId>>(() => {
+    if (!HAS_GATE) return SERVED_TOOLS;
     if (isAdmin) return ALL_TOOLS;
     const granted = new Set<string>(
       (entries ?? []).filter(({ status }) => status === 'granted').map(({ feature }) => feature)

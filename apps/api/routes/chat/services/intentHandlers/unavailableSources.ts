@@ -3,6 +3,7 @@
  * search branch and the resume pipeline.
  */
 
+import { productText } from '../../../../utils/productText.js';
 import { sendChatWarning } from '../sseHelpers.js';
 
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
@@ -10,7 +11,7 @@ import type { SSEWriter } from '../sseHelpers.js';
 
 /** Human label for a `<kind>:<id>` source key, for user- and model-facing copy. */
 const SOURCE_KIND_LABELS: Record<string, string> = {
-  wolke: 'Wolke-Datei',
+  wolke: productText('Wolke-Datei'),
   connect: 'verbundene Datei',
   doc_mention: 'verlinktes Dokument',
   notebook: 'Notebook',

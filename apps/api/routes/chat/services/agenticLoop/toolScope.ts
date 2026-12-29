@@ -62,8 +62,12 @@
  * werden nicht umbenannt.
  */
 import { LINK_PAGE_NAME } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { tool } from 'ai';
 import { z } from 'zod';
+
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { productText } from '../../../../utils/productText.js';
 
 import type { ToolSet } from 'ai';
 
@@ -330,8 +334,9 @@ export const DEFERRABLE_GROUPS = [
       'terminumfrage_loeschen',
     ],
     hint: /grudel|doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
-    loaderDescription:
-      'Schaltet die Grudels des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, mit den eigenen Kalendern abgleichen, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um einen bestehenden Grudel („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
+    loaderDescription: productText(
+      `Schaltet die Grudels des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten,${isAllowed(CURRENT_PRODUCT.chatTools, 'terminumfrage_kalender_abgleichen') ? ' mit den eigenen Kalendern abgleichen,' : ''} in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um einen bestehenden Grudel („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
+    ),
   },
   {
     // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und

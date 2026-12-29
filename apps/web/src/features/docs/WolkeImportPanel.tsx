@@ -10,6 +10,8 @@ import {
 import { useCallback, useState } from 'react';
 import { FiAlertCircle, FiArrowLeft, FiChevronRight, FiFolder } from 'react-icons/fi';
 
+import { productText } from '../../config/product';
+
 import { DOCUMENT_IMPORT_EXTENSIONS, importDocumentFromWolke } from './importDocument';
 
 interface WolkeImportPanelProps {
@@ -77,18 +79,24 @@ export function WolkeImportPanel({ onBusyChange, onImported }: WolkeImportPanelP
       {isLoadingLinks ? (
         <div className="flex items-center justify-center py-8">
           <div className="h-5 w-5 animate-spin rounded-full border-2 border-grey-300 border-t-primary-600" />
-          <span className="ml-2 text-sm text-grey-500">Wolke-Verbindungen werden geladen…</span>
+          <span className="ml-2 text-sm text-grey-500">
+            {productText('Wolke-Verbindungen werden geladen…')}
+          </span>
         </div>
       ) : activeShareLinks.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-8 text-center">
-          <span className="text-sm text-grey-500">Keine Wolke-Verbindungen vorhanden.</span>
+          <span className="text-sm text-grey-500">
+            {productText('Keine Wolke-Verbindungen vorhanden.')}
+          </span>
           <span className="text-xs text-grey-400">
             Richte eine Verbindung in den Einstellungen ein.
           </span>
         </div>
       ) : !selectedShareLinkId ? (
         <div className="flex flex-col gap-1">
-          <span className="text-sm text-grey-500">Wolke-Verbindung auswählen:</span>
+          <span className="text-sm text-grey-500">
+            {productText('Wolke-Verbindung auswählen:')}
+          </span>
           {activeShareLinks.map((link) => (
             <button
               key={link.id}
@@ -99,7 +107,7 @@ export function WolkeImportPanel({ onBusyChange, onImported }: WolkeImportPanelP
               <FiFolder className="shrink-0 text-primary-600 dark:text-primary-400" />
               <div>
                 <span className="text-sm font-medium text-foreground">
-                  {link.label || 'Wolke-Verbindung'}
+                  {link.label || productText('Wolke-Verbindung')}
                 </span>
                 {link.base_url && (
                   <span className="block text-xs text-grey-500">{link.base_url}</span>
@@ -112,7 +120,7 @@ export function WolkeImportPanel({ onBusyChange, onImported }: WolkeImportPanelP
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <span className="text-sm font-medium text-foreground">
-              {selectedShareLink?.label || 'Wolke'}
+              {selectedShareLink?.label || productText('Wolke')}
             </span>
             <button
               type="button"

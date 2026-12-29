@@ -84,3 +84,20 @@ describe('SlideSurface text alignment', () => {
     expect(surface(container)?.className).not.toMatch(/text-align-/);
   });
 });
+
+describe('SlideSurface design', () => {
+  const deck = (brand: string | null) =>
+    render(<SlideSurface slide={slide({ layout: 'title', title: 'Deck' })} brand={brand} />)
+      .container;
+
+  it('shows no logo in the neutral design', () => {
+    const container = deck('neutral');
+    expect(container.querySelector('.brand-neutral')).not.toBeNull();
+    expect(container.querySelector('.gruene-slide__logo')).toBeNull();
+  });
+
+  it('keeps the logo of the party designs', () => {
+    expect(deck('de-DE').querySelector('.gruene-slide__logo')).not.toBeNull();
+    expect(deck('de-AT').querySelector('.brand-at .gruene-slide__logo')).not.toBeNull();
+  });
+});

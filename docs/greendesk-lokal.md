@@ -47,3 +47,6 @@ EVAL_BASE_URL=http://localhost:3101 pnpm --filter @gruenerator/api eval:greendes
 
 Die Fragen liegen in `apps/api/evals/greendesk/`, nicht in `evals/corpus/`: Was dort liegt, zählt
 in die Klassifikator-Baseline des Grünerators.
+
+Verbundene Cloud-Ordner gleicht `POST /api/internal/wolke-watch/run` ab (mit `ADMIN_TOKEN`). Die
+Greendesk-Instanz braucht dafür einen eigenen stündlichen Aufruf.

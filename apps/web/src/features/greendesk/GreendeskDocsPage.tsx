@@ -50,7 +50,7 @@ const Boards = () => {
 };
 
 const Overview = () => {
-  const { createBlankSheet, createBlankBoard } = useOfficeCreate();
+  const { createBlankSheet, createBlankPresentation, createBlankBoard } = useOfficeCreate();
 
   return (
     <div className="flex flex-col gap-xl">
@@ -58,6 +58,10 @@ const Overview = () => {
         <Button variant="outline" onClick={() => void createBlankSheet()}>
           <Plus aria-hidden="true" className="mr-xs h-4 w-4" />
           Neue Tabelle
+        </Button>
+        <Button variant="outline" onClick={() => void createBlankPresentation()}>
+          <Plus aria-hidden="true" className="mr-xs h-4 w-4" />
+          Neue Präsentation
         </Button>
         <Button variant="outline" onClick={() => createBlankBoard()}>
           <Plus aria-hidden="true" className="mr-xs h-4 w-4" />
@@ -73,11 +77,11 @@ const Overview = () => {
   );
 };
 
-/** `/docs`: the overview of documents, tables and boards. The Grünerator has its Workplace. */
+/** `/docs`: the overview of documents, tables, presentations and boards. The Grünerator has its Workplace. */
 const GreendeskDocsPage = () => (
   <PageContainer
     title="Dokumente"
-    subtitle="Deine Dokumente, Tabellen und Boards und die, die mit dir geteilt sind."
+    subtitle="Deine Dokumente, Tabellen, Präsentationen und Boards und die, die mit dir geteilt sind."
   >
     <DocsProvider adapter={webAppDocsAdapter}>
       <Overview />

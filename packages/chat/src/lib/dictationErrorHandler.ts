@@ -8,16 +8,21 @@ const MESSAGES: Record<VoxtralErrorReason, string> = {
   'worklet-failed': 'Die Audio-Verarbeitung konnte nicht initialisiert werden.',
   'websocket-failed': 'Verbindung zum Diktat-Server fehlgeschlagen.',
   'session-handshake-failed': 'Diktat-Session konnte nicht gestartet werden.',
+  'daily-limit': 'Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.',
   'server-error': 'Der Diktat-Server hat einen Fehler gemeldet.',
   unknown: 'Diktat konnte nicht gestartet werden.',
 };
 
-export function handleDictationError(reason: VoxtralErrorReason, error: unknown): void {
+export function handleDictationError(
+  reason: VoxtralErrorReason,
+  error: unknown,
+  title = 'Diktat'
+): void {
   const message = MESSAGES[reason] ?? MESSAGES.unknown;
   console.warn('[Dictation]', reason, error);
   void import('sonner')
     .then(({ toast }) => {
-      toast.error('Diktat', { description: message });
+      toast.error(title, { description: message });
     })
     .catch(() => {
       // sonner not installed in host app — fall back to console only

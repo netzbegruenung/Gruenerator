@@ -1,5 +1,6 @@
 import {
   getPresentationBrandTheme,
+  type PresentationBrand,
   PRESENTATION_FONT_SIZE_SCALE,
   type Slide,
   supportsTextAlign,
@@ -53,6 +54,12 @@ const LAYOUT_CLASS: Record<Slide['layout'], string> = {
   quote: 'layout-quote',
   image: 'layout-image',
   code: 'layout-code',
+};
+
+/** de-DE is the default of the stylesheet. */
+const BRAND_CLASS: Partial<Record<PresentationBrand, string>> = {
+  'de-AT': ' brand-at',
+  neutral: ' brand-neutral',
 };
 
 const SAND = '#f5f1e9';
@@ -169,7 +176,7 @@ export function SlideSurface({
     <div
       ref={surfaceRef}
       className={`gruene-slide ${layoutClass} variant-${variant}${alignClass}${dark ? ' is-dark' : ''}${
-        theme.brand === 'de-AT' ? ' brand-at' : ''
+        BRAND_CLASS[theme.brand] ?? ''
       }`}
       style={
         { ...bgStyle, '--deck-accent': deckAccent, '--gs-font-scale': fontScale } as CSSProperties
@@ -178,7 +185,7 @@ export function SlideSurface({
       {/* Title-variant decoration: Sand (v2) top bar, Geteilt (v1) side panel. */}
       {isTitle && variant === 2 && <span className="gruene-slide__bar" aria-hidden="true" />}
 
-      {isTitle && showLogo !== false && (
+      {isTitle && showLogo !== false && theme.logo && (
         <img
           className="gruene-slide__logo"
           src={logoOnDark ? theme.logo.dark.webPath : theme.logo.light.webPath}

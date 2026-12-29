@@ -58,7 +58,7 @@ import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
 import { WidgetBoard } from './widgets/WidgetBoard';
 
-const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'cloud', 'kalender']);
+const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'kalender']);
 
 export interface GroupInfo {
   id?: string;
@@ -294,7 +294,7 @@ const ProjectPage = memo(
         hasAustausch,
         hasRecurring,
         hasCalendar,
-        // Scheduled tasks, Wolke and the calendar are Grünerator features.
+        // Scheduled tasks and the calendar are Grünerator features.
       }).filter((card) => IS_GRUENERATOR || !GRUENERATOR_WIDGETS.has(card)),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,

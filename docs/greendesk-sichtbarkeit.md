@@ -49,9 +49,10 @@ Id oder den Link hat, darf öffnen. Verzeichnisse und Suchen über Fremde gibt e
 |---|---|
 | Thread-Liste, Chat-Suche, Zugriff auf Threads (API und Hocuspocus) | `chat_threads.is_public` zählt nicht |
 | `@`-Erwähnung von Dokumenten | `is_public` zählt nicht |
+| Terminumfragen | hängen am Link: Mit Konto sieht man, wer wann kann, ohne Konto nur Zahlen und den Namen der Person, die gefragt hat. Anlegen dürfen alle, nicht nur Admins |
 | Globale Suche | sucht schon nur eigene Chats |
 | Vektorsuche mit fremden `documentIds` | schon vorher gesperrt: `authorizeDocumentScope` (Chat), Besitzprüfung in `/api/documents` |
-| Kommentare an Beiträgen, Inhalte melden, Mediathek, Papierkorb, Benachrichtigungen, Support, Gedächtnis | hängen an Besitz, Projekt oder Link; unverändert |
+| Kommentare an Beiträgen, Inhalte melden, Mediathek (Bilder auf Folien), Konnektoren, verbundene Cloud-Ordner, Papierkorb, Benachrichtigungen, Support, Gedächtnis | hängen an Besitz, Projekt oder Link; unverändert |
 
 ## Was Fremde noch sehen können
 
@@ -70,3 +71,5 @@ Id oder den Link hat, darf öffnen. Verzeichnisse und Suchen über Fremde gibt e
   die Grünerator-Regel.
 - `apps/api/routes/chat/agents/agentLoader.ts` lädt öffentliche Prompts weiter über ihre Id. Neue
   öffentliche Prompts können auf Greendesk nicht entstehen.
+- Die Mediathek (`/api/media`) hat keine Speichergrenze je Person; Bilder dort sind über ihren Link ohne
+  Anmeldung abrufbar.

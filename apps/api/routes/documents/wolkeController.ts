@@ -19,6 +19,7 @@ import {
   wolkeFileExtension,
 } from '../../services/sync/supportedFileTypes.js';
 import { createLogger } from '../../utils/logger.js';
+import { productText } from '../../utils/productText.js';
 import { CloudPathError } from '../../utils/validation/cloudPaths.js';
 
 import { formatFileSize } from './helpers.js';
@@ -149,7 +150,7 @@ router.get(
       });
     } catch (error) {
       log.error('[GET /browse/:shareLinkId] Error:', error);
-      const message = (error as Error).message || 'Failed to browse Wolke files';
+      const message = (error as Error).message || productText('Failed to browse Wolke files');
       // Ein `?path=` mit `..` ist eine schlechte Anfrage, kein Serverfehler —
       // und ausdrücklich kein still zurechtgebogener Ordner (#3043).
       const status =
@@ -263,7 +264,7 @@ router.post(
       log.error('[POST /import] Error:', error);
       res.status(500).json({
         success: false,
-        message: (error as Error).message || 'Failed to import Wolke files',
+        message: (error as Error).message || productText('Failed to import Wolke files'),
       });
     }
   }

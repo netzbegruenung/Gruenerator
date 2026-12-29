@@ -54,3 +54,9 @@ export const VARIANT_NAMES: Partial<Record<SlideLayout, string[]>> = {
   quote: ['Grün', 'Sand'],
   image: ['Groß', 'Geteilt'],
 };
+
+/** The accent of the neutral design is not green. */
+export const NEUTRAL_VARIANT_NAMES: typeof VARIANT_NAMES = {
+  ...VARIANT_NAMES,
+  quote: ['Farbe', 'Sand'],
+};

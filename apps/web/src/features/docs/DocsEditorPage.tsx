@@ -94,7 +94,7 @@ import { useBeforeUnload, useNavigate, useParams, useSearchParams } from 'react-
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
-import { HAS_VOICE, productPath } from '../../config/product';
+import { HAS_LETTERHEADS, HAS_VOICE, productPath } from '../../config/product';
 import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
@@ -192,6 +192,12 @@ function DictationPill({ dictating, onToggle }: { dictating: boolean; onToggle: 
 }
 
 /** In the browser: Voxtral over the page's own microphone. */
+function notifyDailyLimit(): void {
+  void import('sonner').then(({ toast }) =>
+    toast.error('Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.')
+  );
+}
+
 function BrowserDictationPill({ editor }: { editor: BlockNoteEditor }) {
   const handleDelta = useCallback(
     (delta: string) => {
@@ -199,7 +205,10 @@ function BrowserDictationPill({ editor }: { editor: BlockNoteEditor }) {
     },
     [editor]
   );
-  const { isDictating, toggle } = useVoxtralDictation({ onDelta: handleDelta });
+  const { isDictating, toggle } = useVoxtralDictation({
+    onDelta: handleDelta,
+    onDailyLimit: notifyDailyLimit,
+  });
   return <DictationPill dictating={isDictating} onToggle={toggle} />;
 }
 
@@ -258,7 +267,7 @@ function EditorContent() {
   const { data: letterheads = [] } = useQuery({
     queryKey: LETTERHEADS_QUERY_KEY,
     queryFn: letterheadApi.list,
-    enabled: Boolean(user),
+    enabled: HAS_LETTERHEADS && Boolean(user),
     staleTime: 5 * 60 * 1000,
   });
   const isGuest = Boolean(isAuthResolved) && !user;

@@ -32,7 +32,7 @@ import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
-import { productPath } from '../../config/product';
+import { IS_GRUENERATOR, productPath } from '../../config/product';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
@@ -75,7 +75,7 @@ function PresentationsEditorContent() {
   // Country brand source: only an authenticated profile locale may stamp the
   // deck (guests would backfill their browser default onto foreign decks).
   const authLocale = useAuthStore((s) => s.locale);
-  const userLocale = user ? authLocale : null;
+  const brand = !user ? null : IS_GRUENERATOR ? authLocale : 'neutral';
 
   const [searchParams] = useSearchParams();
 
@@ -428,7 +428,7 @@ function PresentationsEditorContent() {
               onReady={setEditorApi}
               seedSlides={seedSlides}
               shortcutsDisabled={presenting || showShareModal}
-              userLocale={userLocale}
+              brand={brand}
             />
           ) : syncGate === 'unavailable' ? (
             <CollabUnavailable provider={provider} />

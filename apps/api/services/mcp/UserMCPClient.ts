@@ -27,12 +27,14 @@ import {
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { createLogger } from '../../utils/logger.js';
-import { guardedFetch, validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
+import { guardedFetch } from '../../utils/validation/urlSecurity.js';
 import { startWorkTimer, type PersonWait } from '../chat/personWait.js';
 
 import { type SystemMcpKey } from './connectorAdapters.js';
 import { seedConnectionHints } from './McpRegistryService.js';
+import { validateMcpServerUrl } from './mcpServerPolicy.js';
 
 const log = createLogger('user-mcp-client');
 
@@ -377,9 +379,10 @@ export class UserMCPClient {
       );
     }
     // SSRF guard at the connect chokepoint: the server URL is user-provided, so
-    // re-validate on every connect (not just at create time — DNS can rebind to
-    // an internal address between). Blocks localhost/private IPs/metadata hosts.
-    const urlCheck = await validateUrlForFetch(this.config.url);
+    // re-validate on every connect. Blocks localhost/private IPs/metadata hosts
+    // with a readable reason; the transports' `guardedFetch` checks again on
+    // each request, at the socket, where DNS can no longer change the answer.
+    const urlCheck = await validateMcpServerUrl(this.config.url);
     if (!urlCheck.isValid) {
       throw new Error(
         `Unsichere MCP-Server-URL (${this.config.name}): ${urlCheck.error ?? 'blockiert'}`
@@ -395,7 +398,7 @@ export class UserMCPClient {
       // A fresh Client per attempt — a half-completed handshake leaves the
       // previous one unusable.
       const client = new Client(
-        { name: 'gruenerator-chat', version: '1.0.0' },
+        { name: `${CURRENT_PRODUCT.id}-chat`, version: '1.0.0' },
         // Both modes by name: an empty `elicitation` object means form only.
         { capabilities: this.elicitation ? { elicitation: { form: {}, url: {} } } : {} }
       );

@@ -17,6 +17,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setMentionInstance } from '../../lib/instanceState';
 import { getAgentMentionables, setMcpServerMentionables } from '../../lib/mentionables';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
@@ -495,6 +496,19 @@ describe('Wechsel zurück auf „Ohne Rolle"', () => {
     expect(state.customSystemPrompt).toBeNull();
     expect(state.customRoleName).toBeNull();
     expect(state.customRoleRef).toBeNull();
+  });
+});
+
+describe('a product without roles', () => {
+  afterEach(() => setMentionInstance('production'));
+
+  it('leaves the roles out and keeps the tools', async () => {
+    setMentionInstance('greendesk');
+    const user = userEvent.setup();
+    renderMenu({ onNavigate: vi.fn() });
+    const menu = await openMenu(user);
+    expect(within(menu).queryByRole('menuitem', { name: /Rollen/ })).toBeNull();
+    expect(within(menu).getByRole('menuitem', { name: /Werkzeuge/ })).toBeInTheDocument();
   });
 });
 

@@ -68,4 +68,23 @@ describe('generatePresentationOperations', () => {
       { type: 'add_slide', layout: 'content', title: 'Argumente', body: '- Eins' },
     ]);
   });
+
+  const plan = (operations: unknown[]) => {
+    aiTools.mockResolvedValue(toolCallResult(operations));
+    return generatePresentationOperations({
+      userPrompt: 'Füge eine Dankesfolie hinzu',
+      presentationContext: 'Folie 1: Titel',
+    });
+  };
+
+  it('keeps a title slide without a body', async () => {
+    expect(await plan([{ type: 'add_slide', layout: 'title', title: 'Danke' }])).toEqual([
+      { type: 'add_slide', layout: 'title', title: 'Danke', body: '' },
+    ]);
+  });
+
+  it('fails when every planned op was invalid, and stays quiet when none was planned', async () => {
+    await expect(plan([{ type: 'delete_slide' }])).rejects.toThrow();
+    expect(await plan([])).toEqual([]);
+  });
 });

@@ -4,7 +4,7 @@ import {
   TARGET_SAMPLE_RATE,
   installPcmDownsampleWorklet,
 } from '../lib/pcmDownsampleWorklet';
-import { resolveVoiceWsUrl } from '../lib/resolveVoiceWsUrl';
+import { isDailyLimitMessage, resolveVoiceWsUrl } from '../lib/resolveVoiceWsUrl';
 
 type Unsubscribe = () => void;
 
@@ -17,6 +17,7 @@ export type VoxtralErrorReason =
   | 'worklet-failed'
   | 'websocket-failed'
   | 'session-handshake-failed'
+  | 'daily-limit'
   | 'server-error'
   | 'unknown';
 
@@ -187,6 +188,7 @@ export class VoxtralDictationAdapter implements DictationAdapter {
         return;
       }
 
+      let dailyLimit = false;
       try {
         await new Promise<void>((resolve, reject) => {
           const timeout = setTimeout(
@@ -201,6 +203,7 @@ export class VoxtralDictationAdapter implements DictationAdapter {
                 resolve();
               } else if (msg.type === 'error') {
                 clearTimeout(timeout);
+                dailyLimit = isDailyLimitMessage(msg);
                 reject(new Error((msg as { message?: string }).message || 'Session error'));
               }
             } catch {
@@ -217,7 +220,7 @@ export class VoxtralDictationAdapter implements DictationAdapter {
           };
         });
       } catch (err) {
-        fail('session-handshake-failed', err);
+        fail(dailyLimit ? 'daily-limit' : 'session-handshake-failed', err);
         return;
       }
 

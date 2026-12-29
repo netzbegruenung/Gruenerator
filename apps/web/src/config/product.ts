@@ -1,10 +1,13 @@
 import { getInstance } from '@gruenerator/shared/instances';
-import { getProduct, isAllowed } from '@gruenerator/shared/products';
+import { createProductText, getProduct, isAllowed } from '@gruenerator/shared/products';
 import { matchPath } from 'react-router-dom';
 
 import { CURRENT_INSTANCE } from './instance';
 
 export const CURRENT_PRODUCT = getProduct(getInstance(CURRENT_INSTANCE).product);
+
+/** Our copy in the words of this product; see `inProductWords`. */
+export const productText = createProductText(CURRENT_PRODUCT);
 
 /** For what only the Grünerator has and no allowlist of the registry names. */
 export const IS_GRUENERATOR = CURRENT_PRODUCT.id === 'gruenerator';
@@ -13,7 +16,16 @@ export const IS_GRUENERATOR = CURRENT_PRODUCT.id === 'gruenerator';
 export const HAS_BOARD_AGENT = isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent');
 
 /** Whether dictation and reading aloud are served; both are billed per use. */
-export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice');
+export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice/realtime');
+
+/** Whether letterheads can be saved; typing one into an export works without. */
+export const HAS_LETTERHEADS = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/auth/letterheads');
+
+/** Whether OneDrive and Google Drive accounts can be connected. */
+export const HAS_DRIVES = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/connections');
+
+/** Whether the product has calendars, and with them a match of polls against them. */
+export const HAS_CALENDAR = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/calendar');
 
 /**
  * Whether this product serves the page a link points at. Tiles, search entries,

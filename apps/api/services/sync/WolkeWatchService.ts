@@ -21,6 +21,7 @@ import { documents, wolkePendingFiles } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { createLogger } from '../../utils/logger.js';
+import { productText } from '../../utils/productText.js';
 import { createNotification } from '../notifications/NotificationService.js';
 
 import { insertPendingFiles } from './wolkePendingFiles.js';
@@ -149,7 +150,7 @@ export class WolkeWatchService {
           userId: collection.user_id,
           type: 'wolke_new_files',
           title: `${plural} in „${collection.name}“`,
-          body: `In deinem Notebook „${collection.name}“ wurde${
+          body: productText`In deinem Notebook „${collection.name}“ wurde${
             newCount === 1 ? '' : 'n'
           } ${plural} aus der Wolke gefunden. Du kannst sie mit einem Klick hinzufügen.`,
           metadata: { collectionId: collection.id, newCount },

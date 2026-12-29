@@ -40,7 +40,7 @@ import { PageShell, PageHeroSearch } from '../../../../components/common/PageHer
 import { PillTabs, type PillTab } from '../../../../components/common/PillTabs';
 import ErrorBoundary from '../../../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../../../components/hooks/useDocumentTitle';
-import { CURRENT_PRODUCT } from '../../../../config/product';
+import { CURRENT_PRODUCT, productText } from '../../../../config/product';
 import { useAuthStore } from '../../../../stores/authStore';
 import { webAppDocsAdapter } from '../../../docs/docsAdapter';
 import { notebookCollectionKey } from '../../hooks/useNotebookCollection';
@@ -66,14 +66,14 @@ import { WordpressPanel } from './WordpressPanel';
 
 const TAB_META: Record<HubTab, Omit<PillTab<HubTab>, 'key'>> = {
   upload: { label: 'Upload', icon: HiUpload },
-  wolke: { label: 'Wolke', icon: HiCloud },
+  wolke: { label: productText('Wolke'), icon: HiCloud },
   docs: { label: 'Docs', icon: HiDocumentText },
   wordpress: { label: 'WordPress', icon: HiGlobeAlt },
 };
 
 const SOURCE_KIND_TEXT: Record<HubTab, { label: string; description: string }> = {
   upload: { label: 'Dateien', description: `${DOCUMENT_UPLOAD_FORMAT_HINT} hochladen` },
-  wolke: { label: 'Wolke', description: 'Nextcloud-Ordner per Freigabelink' },
+  wolke: { label: productText('Wolke'), description: 'Nextcloud-Ordner per Freigabelink' },
   docs: { label: 'Docs', description: `${CURRENT_PRODUCT.name}-Dokumente verknüpfen` },
   wordpress: { label: 'WordPress', description: 'Beiträge einer Website importieren · Beta' },
 };

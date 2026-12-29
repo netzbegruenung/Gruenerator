@@ -18,6 +18,8 @@ import {
 } from '@gruenerator/wolke';
 import { useId, useState, type FormEvent } from 'react';
 
+import { productText } from '../../../config/product';
+
 import { errorText } from './wolkeFolder';
 
 interface WolkePasswordDialogProps {
@@ -50,7 +52,7 @@ const WolkePasswordDialog = ({ link, onClose, onCloseAutoFocus }: WolkePasswordD
           return;
         }
         if (!result.success) {
-          setError(connectionErrorMessage(result.errorCode));
+          setError(productText(connectionErrorMessage(result.errorCode)));
           return;
         }
       }
@@ -114,7 +116,7 @@ const WolkePasswordDialog = ({ link, onClose, onCloseAutoFocus }: WolkePasswordD
               {error}
             </FieldError>
             <p id={`${id}-hint`} className="m-0 text-sm text-muted-foreground">
-              Das Passwort, mit dem der Freigabe-Link in der Wolke geschützt ist.
+              {productText('Das Passwort, mit dem der Freigabe-Link in der Wolke geschützt ist.')}
               {link.has_password && ' Es ist schon eins gespeichert, ein neues ersetzt es.'}
             </p>
           </div>

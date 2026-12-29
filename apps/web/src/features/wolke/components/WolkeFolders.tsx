@@ -9,6 +9,8 @@ import {
 import { useEffect, useRef, useState } from 'react';
 import { FiCloud } from 'react-icons/fi';
 
+import { productText } from '../../../config/product';
+
 import { actionsButtonId, errorText } from './wolkeFolder';
 import WolkeFolderList from './WolkeFolderList';
 import WolkeFolderTable, { type WolkeFolderActions } from './WolkeFolderTable';
@@ -86,7 +88,7 @@ const WolkeFolders = () => {
           id="wolke-ordner"
           className="m-0 font-[Raleway] text-xl font-semibold text-foreground-heading"
         >
-          Grüne Wolke
+          {productText('Grüne Wolke')}
         </h2>
         <Button
           id={CONNECT_BUTTON_ID}
@@ -123,7 +125,9 @@ const WolkeFolders = () => {
           />
           <p className="m-0 text-base text-foreground">Noch kein Ordner verbunden</p>
           <p className="m-0 max-w-[340px] text-[15px] text-muted-foreground">
-            Mit einem Freigabe-Link aus der Wolke findet der Grünerator deine Dateien im Chat.
+            {productText(
+              'Mit einem Freigabe-Link aus der Wolke findet der Grünerator deine Dateien im Chat.'
+            )}
           </p>
         </div>
       )}
