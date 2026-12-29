@@ -14,7 +14,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
 
-const { closeGroupCollabRooms, closeShareRoom, collabRoomForShare } =
+const { closeGroupCollabRooms, closeShareRoom, collabRoomForShare, roomsOfSites } =
   await import('./collabRooms.js');
 
 beforeEach(() => {
@@ -48,6 +48,25 @@ describe('closeShareRoom', () => {
   });
 });
 
+describe('roomsOfSites', () => {
+  it('names each draft room and the docs of its live articles', async () => {
+    query.mockResolvedValue([{ document_id: 'doc-7' }]);
+    expect(await roomsOfSites(['s-1'])).toEqual(['site-s-1', 'doc-7']);
+    expect(query.mock.calls[0]?.[0]).toContain('deleted_at IS NULL');
+  });
+
+  it('still names the site rooms when the lookup fails', async () => {
+    query.mockRejectedValue(new Error('db down'));
+    expect(await roomsOfSites(['s-1'])).toEqual(['site-s-1']);
+  });
+
+  it('closes the article docs with a revoked site share', async () => {
+    query.mockResolvedValue([{ document_id: 'doc-7' }]);
+    await closeShareRoom('user_sites', 's-1');
+    expect(closeCollabRooms).toHaveBeenCalledWith(['site-s-1', 'doc-7']);
+  });
+});
+
 describe('closeGroupCollabRooms', () => {
   it("closes every shared room plus the project's presence room", async () => {
     query
@@ -70,11 +89,12 @@ describe('closeGroupCollabRooms', () => {
   it('also closes the rooms of the sites the project owns', async () => {
     query
       .mockResolvedValueOnce([{ content_type: 'user_sites', content_id: 's-shared' }])
-      .mockResolvedValueOnce([{ id: 's-own' }, { id: 's-shared' }]);
+      .mockResolvedValueOnce([{ id: 's-own' }, { id: 's-shared' }])
+      .mockResolvedValueOnce([{ document_id: 'doc-7' }]);
     await closeGroupCollabRooms('g-1', null);
     expect(query.mock.calls[1]?.[0]).toContain('FROM user_sites WHERE group_id = $1');
     expect(closeCollabRooms).toHaveBeenCalledWith(
-      ['site-s-shared', 'site-s-own', 'group-presence-g-1'],
+      ['site-s-shared', 'site-s-own', 'doc-7', 'group-presence-g-1'],
       null
     );
   });

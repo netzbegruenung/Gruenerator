@@ -12,6 +12,7 @@ import { type PoolClient } from 'pg';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { roomsOfSites } from '../collab/collabRooms.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import {
   deleteTrashedRow,
@@ -25,7 +26,6 @@ import {
 import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trashCursor.js';
 
 import { requireSiteRole } from './siteAccess.js';
-import { siteRoom } from './siteDraftDoc.js';
 
 const log = createLogger('userSiteTrash');
 
@@ -38,9 +38,9 @@ export const USER_SITE_TRASH: OwnedTrashTable = {
   columns: 'id, site_title AS title',
 };
 
-/** Drop every open editor connection to these Websites' draft rooms (never throws). */
+/** Drop every open editor connection to these Websites' drafts and article docs (never throws). */
 export async function closeSiteRooms(siteIds: string[]): Promise<void> {
-  await closeCollabRooms(siteIds.map(siteRoom));
+  await closeCollabRooms(await roomsOfSites(siteIds));
 }
 
 /** The same for all live Websites of a person whose access to Sites was taken back. */

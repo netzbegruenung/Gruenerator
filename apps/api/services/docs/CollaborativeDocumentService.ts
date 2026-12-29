@@ -18,6 +18,8 @@ import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trashCursor.js';
 
+import { canWriteDocument, type DocumentWriteSubject } from './documentAccess.js';
+
 export type QueryRunner = <T = Record<string, unknown>>(
   sql: string,
   params?: unknown[]
@@ -55,8 +57,7 @@ export type EditAccess =
 
 /**
  * Resolve edit access to a collaborative document within `allowedSubtypes`.
- * Edit = owner, a direct owner/editor permission, or membership in a group the
- * doc is shared to with write permission.
+ * Who may edit is `canWriteDocument`, the rule of the live connection.
  */
 export async function checkEditAccess(
   runQuery: QueryRunner,
@@ -64,30 +65,16 @@ export async function checkEditAccess(
   userId: string,
   allowedSubtypes: string[]
 ): Promise<EditAccess> {
-  const rows = await runQuery<CollabDocRow>(
+  const rows = await runQuery<CollabDocRow & DocumentWriteSubject>(
     'SELECT * FROM collaborative_documents WHERE id = $1 AND document_subtype = ANY($2::text[]) AND is_deleted = false',
     [id, allowedSubtypes]
   );
   if (rows.length === 0) return { status: 'not_found' };
 
   const document = rows[0];
-  const perm = document.permissions?.[userId];
-  const isOwner = document.created_by === userId || perm?.level === 'owner';
-  let canEdit = isOwner || perm?.level === 'editor';
-
-  if (!canEdit) {
-    const groupRows = await runQuery<{ permissions: { read: boolean; write: boolean } | null }>(
-      `SELECT gcs.permissions FROM group_content_shares gcs
-       INNER JOIN group_memberships gm
-         ON gm.group_id = gcs.group_id AND gm.user_id = $1 AND gm.is_active = TRUE
-       INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
-       WHERE gcs.content_type = 'collaborative_documents' AND gcs.content_id = $2 LIMIT 1`,
-      [userId, id]
-    );
-    if (groupRows.length > 0 && groupRows[0].permissions?.write === true) canEdit = true;
-  }
-
-  if (!canEdit) return { status: 'forbidden' };
+  if (!(await canWriteDocument(document, userId))) return { status: 'forbidden' };
+  const isOwner =
+    document.created_by === userId || document.permissions?.[userId]?.level === 'owner';
   return { status: 'ok', document, isOwner };
 }
 

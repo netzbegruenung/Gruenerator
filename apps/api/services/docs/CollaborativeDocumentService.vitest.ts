@@ -38,6 +38,11 @@ const removeDocumentFiles = vi.hoisted(() => vi.fn(async (_id: string) => undefi
 vi.mock('../pdfEditor/pdfStorage.js', () => ({ removeDocumentFiles }));
 const removeCollabIndex = vi.hoisted(() => vi.fn(async (_id: string) => undefined));
 vi.mock('./collabSearchIndex.js', () => ({ removeCollabIndex }));
+// `canWriteDocument` asks the database itself: the project shares, then the Website role.
+const accessQuery = vi.hoisted(() => vi.fn(async (_sql: string): Promise<unknown[]> => []));
+vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
+  getPostgresInstance: () => ({ query: accessQuery }),
+}));
 
 import {
   checkEditAccess,
@@ -65,17 +70,16 @@ const doc = (overrides: Record<string, unknown> = {}) => ({
 
 /**
  * Mock query runner routing by SQL shape. `select` answers the initial
- * document lookup (empty ⇒ not found), `group` the group-write lookup, and
- * `update` the RETURNING row. Records calls for assertions.
+ * document lookup (empty ⇒ not found) and `update` the RETURNING row.
+ * Records calls for assertions.
  */
-function makeRunner(opts: { select?: unknown[]; group?: unknown[]; update?: unknown[] }): {
+function makeRunner(opts: { select?: unknown[]; update?: unknown[] }): {
   run: QueryRunner;
   calls: string[];
 } {
   const calls: string[] = [];
   const run = (async (sql: string) => {
     calls.push(sql);
-    if (sql.includes('group_content_shares')) return opts.group ?? [];
     if (sql.trimStart().startsWith('UPDATE')) return opts.update ?? [];
     return opts.select ?? [];
   }) as QueryRunner;
@@ -105,7 +109,6 @@ describe('checkEditAccess', () => {
 
     const viewerRunner = makeRunner({
       select: [doc({ created_by: STRANGER, permissions: { [VIEWER]: { level: 'viewer' } } })],
-      group: [],
     });
     expect(await checkEditAccess(viewerRunner.run, 'doc-1', VIEWER, DOCS_ONLY)).toEqual({
       status: 'forbidden',
@@ -113,10 +116,8 @@ describe('checkEditAccess', () => {
   });
 
   it('allows a group member with write permission', async () => {
-    const { run } = makeRunner({
-      select: [doc({ created_by: STRANGER, permissions: {} })],
-      group: [{ permissions: { read: true, write: true } }],
-    });
+    const { run } = makeRunner({ select: [doc({ created_by: STRANGER, permissions: {} })] });
+    accessQuery.mockImplementationOnce(async () => [{ doc_write: true, via_document: true }]);
     expect(await checkEditAccess(run, 'doc-1', STRANGER, DOCS_ONLY)).toMatchObject({
       status: 'ok',
     });
@@ -127,7 +128,6 @@ describe('updateCollaborativeDocument', () => {
   it('propagates forbidden without issuing an UPDATE', async () => {
     const { run, calls } = makeRunner({
       select: [doc({ created_by: STRANGER, permissions: { [VIEWER]: { level: 'viewer' } } })],
-      group: [],
     });
     const res = await updateCollaborativeDocument(run, 'doc-1', VIEWER, DOCS_ONLY, { title: 'x' });
     expect(res.status).toBe('forbidden');

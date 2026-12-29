@@ -13,6 +13,10 @@ vi.mock('./services/pendingActionStore.js', () => ({ pendingActionStore: store }
 vi.mock('./services/threadPersistenceService.js', () => ({}));
 const pg = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => pg }));
+// Nobody here has a Website role; `documentSiteAccess.db.vitest.ts` covers it.
+vi.mock('../../services/sites/documentSiteRole.js', () => ({
+  siteRoleForDocument: async () => null,
+}));
 const docContent = vi.hoisted(() => ({
   replaceDocumentHtml: vi.fn(),
   getDocumentHtml: vi.fn(),

@@ -51,7 +51,13 @@ describe('@doc mention of a presentation', () => {
 
   it('reads the deck through the presentation reader', async () => {
     pg.query.mockResolvedValue([
-      { id: 'p1', title: 'Radwege', content: null, document_subtype: 'presentations' },
+      {
+        id: 'p1',
+        title: 'Radwege',
+        content: null,
+        document_subtype: 'presentations',
+        created_by: 'u1',
+      },
     ]);
     deck.loadPresentationState.mockResolvedValue({ title: 'Radwege', slides: [] });
     deck.formatPresentationAsContext.mockReturnValue('# Radwege\n\n## Folie 1: Sichere Kreuzungen');
@@ -66,7 +72,7 @@ describe('@doc mention of a presentation', () => {
 
   it('reads a canvas deck through the canvas reader', async () => {
     pg.query.mockResolvedValue([
-      { id: 'c1', title: 'Radwege', content: null, document_subtype: 'canvas' },
+      { id: 'c1', title: 'Radwege', content: null, document_subtype: 'canvas', created_by: 'u1' },
     ]);
     canvas.loadCanvasAsContext.mockResolvedValue('# Radwege\n\n## Folie 1\nSichere Kreuzungen');
 
@@ -84,7 +90,7 @@ describe('@doc mention of a presentation', () => {
       await import('../../../services/canvas/canvasWriteErrors.js');
     const refusal = new CanvasDocumentNewerReadError('c1');
     pg.query.mockResolvedValue([
-      { id: 'c1', title: 'Radwege', content: null, document_subtype: 'canvas' },
+      { id: 'c1', title: 'Radwege', content: null, document_subtype: 'canvas', created_by: 'u1' },
     ]);
     canvas.loadCanvasAsContext.mockRejectedValue(refusal);
 
@@ -96,7 +102,7 @@ describe('@doc mention of a presentation', () => {
 
   it('keeps reading text documents from Yjs', async () => {
     pg.query.mockResolvedValue([
-      { id: 'd1', title: 'Antrag', content: null, document_subtype: 'docs' },
+      { id: 'd1', title: 'Antrag', content: null, document_subtype: 'docs', created_by: 'u1' },
     ]);
     docs.getDocumentHtml.mockResolvedValue({ html: '<p>Tempo 30</p>', live: false });
 

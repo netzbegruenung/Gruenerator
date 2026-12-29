@@ -16,6 +16,10 @@ import {
 } from '../../../services/canvas/canvasWriteErrors.js';
 import { docHtmlToText } from '../../../services/docs/docHtml.js';
 import {
+  checkDocumentAccess,
+  type DocumentAccessSubject,
+} from '../../../services/docs/documentAccess.js';
+import {
   formatPresentationAsContext,
   loadPresentationState,
 } from '../../../services/presentations/PresentationGenerationService.js';
@@ -50,16 +54,27 @@ export async function readMentionedDocs(
 ): Promise<
   Array<{ id: string; title: string; content: string | null; document_subtype: string | null }>
 > {
-  return getPostgresInstance().query(
-    `SELECT id, title, content, document_subtype FROM collaborative_documents
-     WHERE id = ANY($1::uuid[]) AND is_deleted = false AND document_subtype NOT IN ('boards', 'sheets', 'video')
-     AND (created_by = $2::uuid OR permissions ? $2::text OR is_public = true
-          OR id IN (SELECT gcs.content_id::uuid FROM group_content_shares gcs
-                    INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = $2::uuid AND gm.is_active = TRUE
-                    INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
-                    WHERE gcs.content_type = 'collaborative_documents'))`,
-    [ids, userId]
-  );
+  const rows = (await getPostgresInstance().query(
+    `SELECT id, title, content, document_subtype, created_by, permissions, is_public, share_mode
+     FROM collaborative_documents
+     WHERE id = ANY($1::uuid[]) AND is_deleted = false AND document_subtype NOT IN ('boards', 'sheets', 'video')`,
+    [ids]
+  )) as Array<
+    DocumentAccessSubject & {
+      title: string;
+      content: string | null;
+      document_subtype: string | null;
+    }
+  >;
+  const access = await Promise.all(rows.map((row) => checkDocumentAccess(row, userId)));
+  return rows
+    .filter((_, i) => access[i]?.hasAccess)
+    .map(({ id, title, content, document_subtype }) => ({
+      id,
+      title,
+      content,
+      document_subtype,
+    }));
 }
 
 type MentionedDoc = Awaited<ReturnType<typeof readMentionedDocs>>[number];
