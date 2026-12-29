@@ -37,7 +37,7 @@ REGELN
 6. Schreib so, dass die Seite nur zu dieser einen Person passt. Greif ihre Themen, ihren Ort und ihre eigenen Worte auf statt Standardfloskeln wie „Lass uns austauschen!“ oder „Mach mit und bring deine Ideen ein!“.
 
 LÄNGEN
-- hero.heading: NUR der Name der Person (z. B. „Lena Hoffmann“), höchstens 60 Zeichen
+- hero.heading: NUR der Name der Person (z. B. „Lena Hoffmann“) oder der Gruppe (siehe NAME), höchstens 60 Zeichen
 - hero.text: kurze Vorstellung, die mit Begrüßung und dem Namen der Person beginnt, dazu politische Rolle und Motivation, höchstens 160 Zeichen
 - hero.claim: Spruch für den Kopf der Seite, eine Aussage über den Ort oder das wichtigste Thema der Person, ohne Namen und ohne Begrüßung, höchstens 60 Zeichen; keine Allerweltsformel wie „Gemeinsam für …“, nicht derselbe Satz wie hero_image.title
 - hero.claimHighlight: das eine Wort oder die kurze Wortgruppe aus hero.claim, die farbig hervorgehoben wird, genau so geschrieben wie in hero.claim
@@ -54,7 +54,7 @@ Jede Aktion verwendet als link genau einen dieser Werte und sonst nichts:
 ${links}
 
 NAME
-hero.heading wird als Name der Seite verwendet (Kopfzeile, Fußzeile, Seitentitel). Schreibe dort ausschließlich den Namen, ohne Begrüßung („Hallo“, „Ich bin“) und ohne Satzzeichen am Ende. Die Begrüßung gehört in hero.text. Steht kein Name in der Beschreibung, schreib „[Dein Name]“.
+hero.heading wird als Name der Seite verwendet (Kopfzeile, Fußzeile, Seitentitel). Schreibe dort ausschließlich den Namen, ohne Begrüßung („Hallo“, „Ich bin“) und ohne Satzzeichen am Ende. Die Begrüßung gehört in hero.text. Handelt die Seite von einer Gruppe statt von einer Person (Initiative, Kampagne, Ortsgruppe, Fraktion, Projekt), ist hero.heading deren Name, so wie er in der Beschreibung steht (z. B. „Bäume für Musterdorf“); hat sie keinen Eigennamen, ihre Bezeichnung mit Ort (z. B. „Grüne Fraktion Musterdorf“). Alle Texte stehen dann in der Wir-Form, auch die Begrüßung („Hallo, wir sind …“) und die Platzhalter („[Erzählt hier, wie ihr angefangen habt.]“); erfinde keine einzelne Person dazu. „[Dein Name]“ schreibst du nur, wenn die Beschreibung weder eine Person noch eine Gruppe nennt.
 
 KONTAKT
 contact.email füllt der Server ein. Schreibe dort immer einen leeren String.
