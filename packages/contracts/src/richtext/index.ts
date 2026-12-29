@@ -112,7 +112,9 @@ export const ArticleDivider = Node.create({
 /** A merged cell: kept in the doc, written to HTML only when it spans more than one. */
 const span = (name: 'colspan' | 'rowspan') => ({
   default: 1,
-  parseHTML: (element: HTMLElement) => Number(element.getAttribute(name)) || 1,
+  // No DOM types: the collab service compiles this file without them.
+  parseHTML: (element: { getAttribute(name: string): string | null }) =>
+    Number(element.getAttribute(name)) || 1,
   renderHTML: (attributes: Record<string, unknown>) =>
     Number(attributes[name]) > 1 ? { [name]: attributes[name] } : {},
 });

@@ -210,7 +210,7 @@ function inlineOut(nodes: readonly Node[] | undefined): string {
   let run = '';
   let runHref: string | null = null;
   const flush = () => {
-    if (runHref !== null) out += `[${run}](${runHref})`;
+    if (runHref !== null) out += `[${run}](${runHref.split('\\').join('%5C')})`;
     run = '';
     runHref = null;
   };
@@ -256,11 +256,14 @@ function tableOut(node: Node): string {
       skipCovered();
       const colspan = Number(cell.attrs?.['colspan'] ?? 1);
       const below = Number(cell.attrs?.['rowspan'] ?? 1) - 1;
+      // Backslashes are escaped already (`escapeMarkdown`, `flush`), so only `|` is left.
       const value = (cell.content ?? [])
-        .map((child) => inlineOut(child.content))
+        .flatMap((child) => inlineOut(child.content).split('\n'))
+        .map((line) => line.trimEnd())
+        .filter(Boolean)
         .join(' ')
-        .replace(/\s*\n/g, ' ')
-        .replace(/\|/g, '\\|');
+        .split('|')
+        .join('\\|');
       for (let dx = 0; dx === 0 || (dx < colspan && out.length < TABLE_PAD_MAX); dx += 1) {
         if (out.length < TABLE_PAD_MAX) covered[out.length] = below;
         out.push(dx ? '' : value);
