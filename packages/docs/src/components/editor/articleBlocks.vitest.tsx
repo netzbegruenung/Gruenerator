@@ -136,6 +136,12 @@ describe('article blocks', () => {
     for (const container of old.getXmlFragment('doc').createTreeWalker(() => true)) {
       if (!(container instanceof Y.XmlElement)) continue;
       for (const key of ['credit', 'wide', 'cite']) container.removeAttribute(key);
+      // What people have set on real documents.
+      if (container.nodeName === 'image') {
+        container.setAttribute('previewWidth', 320 as unknown as string);
+        container.setAttribute('textAlignment', 'center');
+      }
+      if (container.nodeName === 'quote') container.setAttribute('textColor', 'red');
     }
 
     const fixture = new Y.Doc();
@@ -148,8 +154,15 @@ describe('article blocks', () => {
       const before = doc.getXmlFragment(name).toString();
       let writes = 0;
       doc.on('update', () => writes++);
-      open(doc, docsEditorSchema, name);
+      const editor = open(doc, docsEditorSchema, name);
       await settle();
+      if (doc === old) {
+        expect(byType(editor, 'image')?.props).toMatchObject({
+          previewWidth: 320,
+          textAlignment: 'center',
+        });
+        expect(byType(editor, 'quote')?.props).toMatchObject({ textColor: 'red' });
+      }
       expect(writes).toBe(0);
       expect(doc.getXmlFragment(name).toString()).toBe(before);
     }
@@ -280,6 +293,47 @@ describe('article blocks', () => {
       content: [{ text: 'Wir bauen\njetzt.' }],
     });
     expect(back[2]).toMatchObject({ content: [{ text: 'Baubeginn: Mai\nKosten: 2 Mio.' }] });
+  });
+
+  const TWO_PARAGRAPHS = '<p>Erster Absatz.</p><p>Zweiter Absatz.</p>';
+  const JOINED = [{ text: 'Erster Absatz.\nZweiter Absatz.' }];
+
+  it('keeps the paragraphs of a pasted quote and info box apart like the default schema', async () => {
+    const editor = open(new Y.Doc(), docsEditorSchema);
+    const plain = open(new Y.Doc(), oldSchema);
+    const html = `<blockquote>${TWO_PARAGRAPHS}</blockquote>`;
+    const markdown = '> Erster Absatz.\n>\n> Zweiter Absatz.';
+
+    for (const [parsed, expected] of [
+      [await editor.tryParseHTMLToBlocks(html), await plain.tryParseHTMLToBlocks(html)],
+      [
+        await editor.tryParseMarkdownToBlocks(markdown),
+        await plain.tryParseMarkdownToBlocks(markdown),
+      ],
+    ]) {
+      expect(expected).toMatchObject([{ type: 'quote', content: JOINED }]);
+      expect(parsed?.map((b) => [b.type, b.content])).toEqual(
+        expected?.map((b) => [b.type, b.content])
+      );
+    }
+
+    const [cited] = await editor.tryParseHTMLToBlocks(
+      `<blockquote>${TWO_PARAGRAPHS}<footer>Anna</footer></blockquote>`
+    );
+    expect(cited).toMatchObject({ props: { cite: 'Anna' }, content: JOINED });
+
+    const box = await editor.tryParseHTMLToBlocks(
+      `<aside data-block="info-box">${TWO_PARAGRAPHS}</aside>`
+    );
+    expect(box).toMatchObject([{ type: 'infoBox', content: JOINED }]);
+  });
+
+  it('reads a line break in a pasted quote source as a space', async () => {
+    const editor = open(new Y.Doc(), docsEditorSchema);
+    const [quote] = await editor.tryParseHTMLToBlocks(
+      '<blockquote><p>Zitat</p><footer>Anna<br>Sprecherin</footer></blockquote>'
+    );
+    expect(quote).toMatchObject({ props: { cite: 'Anna Sprecherin' } });
   });
 
   it('keeps credit and width of an image without caption, and ignores other asides', async () => {

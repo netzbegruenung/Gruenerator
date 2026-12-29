@@ -16,6 +16,7 @@ import {
   imageParse,
   imageRender,
   imageToExternalHTML,
+  mergeParagraphs,
   parseDefaultProps,
 } from '@blocknote/core';
 import { DOMParser } from 'prosemirror-model';
@@ -82,6 +83,13 @@ const quoteConfig = createQuoteBlockConfig();
 const quoteFooter = (quote: Element): Element | null =>
   quote.lastElementChild?.tagName === 'FOOTER' ? quote.lastElementChild : null;
 
+/** A plain string, so a line break is read as a space, as the server does. */
+function citeText(footer: Element): string {
+  const copy = footer.cloneNode(true) as Element;
+  copy.querySelectorAll('br').forEach((br) => br.replaceWith(' '));
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
+
 function quoteElements(cite: string): { quote: HTMLElement; footer: HTMLElement | null } {
   const quote = document.createElement('blockquote');
   if (!cite) return { quote, footer: null };
@@ -99,13 +107,16 @@ export const citedQuoteSpec = createBlockSpec(
     meta: { isolating: false },
     parse: (element) => {
       if (element.tagName !== 'BLOCKQUOTE') return undefined;
-      const cite = quoteFooter(element)?.textContent?.trim();
+      const footer = quoteFooter(element);
+      const cite = footer ? citeText(footer) : '';
       return { ...parseDefaultProps(element), ...(cite ? { cite } : {}) };
     },
     // Without this the source would also be read as quoted text.
     parseContent: ({ el, schema }) => {
       const content = el.cloneNode(true) as HTMLElement;
       quoteFooter(content)?.remove();
+      // As BlockNote's default parser does: otherwise paragraphs run together.
+      mergeParagraphs(content, '<br>');
       return DOMParser.fromSchema(schema).parse(content, {
         topNode: schema.nodes.paragraph!.create(),
         preserveWhitespace: true,
