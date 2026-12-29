@@ -856,6 +856,7 @@ describe('internal doc API: text hash, signals and conditional writes', () => {
     lists: false,
     media: false,
     mentions: false,
+    openComments: false,
   };
 
   it.each([
@@ -977,6 +978,18 @@ describe('internal doc API: text hash, signals and conditional writes', () => {
       paragraphOf(doc).format(0, 3, { [mark]: { id: 1 } });
       expect(signalsOf(doc)).toEqual({ ...NO_SIGNALS, openSuggestions: true });
     }
+  });
+
+  it.each<[string, Record<string, unknown> | null, boolean]>([
+    ['an open thread', { resolved: false }, true],
+    ['a resolved thread', { resolved: true }, false],
+    ['a deleted thread', { resolved: false, deletedAt: 1 }, false],
+    ['a thread that is gone', null, false],
+  ])('signals a comment mark of %s: %#', (_name, thread, open) => {
+    const doc = docOf('<p>Alt</p>');
+    paragraphOf(doc).format(0, 3, { 'comment--AbCd1234': { threadId: 't1', orphan: false } });
+    if (thread) doc.getMap('threads').set('t1', new Y.Map(Object.entries(thread)));
+    expect(signalsOf(doc)).toEqual({ ...NO_SIGNALS, openComments: open });
   });
 
   it('signals nothing for a plain doc with default block settings', () => {

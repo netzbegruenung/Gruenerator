@@ -185,6 +185,8 @@ function holdsMoreThanMarkdown({ html, signals }: LiveDocument): boolean {
 const TEXT_CHANGED = 'Der Text wurde inzwischen geändert. Lies ihn mit blog_lesen neu.';
 const openSuggestions = (documentId: string) =>
   `Im Dokument sind noch Änderungsvorschläge offen. Die Person nimmt sie dort an oder lehnt sie ab: ${documentLink(documentId)}`;
+const openComments = (documentId: string) =>
+  `In diesem Dokument gibt es offene Kommentare, die beim Ändern von hier aus ihre Stelle im Text verlieren würden. Bearbeite es direkt: ${documentLink(documentId)}.`;
 const UNREACHABLE = 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
 const NO_DOCUMENT =
   'Dieser Artikel hat noch kein Dokument. Titel und Text kann ich noch nicht ändern, die anderen Angaben schon.';
@@ -224,6 +226,7 @@ async function rewriteText(
   }
   if (change.text !== undefined && change.textstand !== live.hash) return refuse(TEXT_CHANGED);
   if (live.signals.openSuggestions) return refuse(openSuggestions(documentId));
+  if (live.signals.openComments) return refuse(openComments(documentId));
   if (holdsMoreThanMarkdown(live)) {
     return refuse(
       `In diesem Dokument stehen Inhalte, die ich hier nicht unverändert zurückschreiben kann. Bearbeite es direkt: ${documentLink(documentId)}`
@@ -381,8 +384,9 @@ So schreibst du einen neuen Artikel:
 - Keine Platzhalter wie „[Name einfügen]“: was du nicht weißt, lass weg oder formuliere allgemein, und sag es danach im Chat.
 - Der Blog hat keine Kommentare: kein „Schreibt es in die Kommentare“; als Aufruf passen Kontakt, Termine oder Mitmachen.
 
+- "bisheriger_titel" (der Titel aus blog_lesen) ist Pflicht zusammen mit "titel" bei bestehenden Artikeln.
 - "textstand" aus blog_lesen ist bei bestehenden Artikeln Pflicht zusammen mit "text"; nach jeder Textänderung neu lesen. "rev" gehört zu den Angaben (Adresse, Kurzfassung, Titelbild …) und zum Veröffentlichen, nicht zum Text.
-- Lehnt die Antwort "text" oder "ersetzen" ab (offene Vorschläge, Videos, Checklisten, Farben, Erwähnungen, verbundene Tabellenzellen …), nenn der Person den Link zum Dokument.
+- Lehnt die Antwort "text" oder "ersetzen" ab (offene Vorschläge oder Kommentare, Videos, Checklisten, Farben, Erwähnungen, verbundene Tabellenzellen …), nenn der Person den Link zum Dokument.
 - "ersetzen" ändert einzelne Stellen eines bestehenden Artikels: je Eintrag "alt" wörtlich aus "text" von blog_lesen (muss genau einmal vorkommen) und "neu". Für eine überarbeitete Stelle immer "ersetzen" statt "text" — der Rest bleibt dann sicher, wie er ist.
 - "text" als Markdown ersetzt den ganzen Text: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> " (letzte Zeile "> — Name, Funktion" nennt, wer es sagt), eine Infobox mit "> [!info]" in der ersten Zeile, "---" als Trenner, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id> "Bildunterschrift"). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder, Zitate, Infoboxen und Hervorhebungen aus blog_lesen übernehmen.
 - "titelbild": stock:<Stichwort>, mediathek:<id> oder ein Bildpfad aus blog_lesen; "" entfernt es.
@@ -396,6 +400,10 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       artikel: ARTICLE_REF.optional().describe('Weglassen für einen neuen Artikel'),
       rev: z.number().int().optional().describe('Pflicht beim Ändern: rev aus blog_lesen'),
       titel: z.string().optional(),
+      bisheriger_titel: z
+        .string()
+        .optional()
+        .describe('Pflicht mit "titel" beim Ändern: titel aus blog_lesen'),
       text: z.string().optional(),
       textstand: z
         .string()
@@ -439,6 +447,23 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       }
       const changesText = args.text !== undefined || args.ersetzen !== undefined;
       const title = args.titel?.trim();
+      // A change of title or text moves no `rev` and may skip the fields' own check of it.
+      if (existing && (changesText || title !== undefined) && args.rev !== existing.rev) {
+        return failure({
+          ok: false,
+          reason: 'conflict',
+          code: SITE_POST_CHANGED_CODE,
+          message: '',
+        });
+      }
+      // The title lives in the document and a rename there moves no `rev` either.
+      if (existing && title !== undefined && args.bisheriger_titel?.trim() !== existing.title) {
+        return {
+          error:
+            'Zum Umbenennen braucht es "bisheriger_titel", den aktuellen Titel. Lies den Artikel mit blog_lesen neu.',
+          note: 'Nichts ist gespeichert.',
+        };
+      }
       // The document of an existing article that this call writes into, or null.
       let documentId: string | null = null;
       let rewrite: { html: string; hash: string } | null = null;
@@ -514,14 +539,20 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         post = existing;
       }
 
-      /** A write into the document failed after the fields were stored: say what stands. */
-      const partial = (error: string) => ({
-        error,
-        note: fieldsSaved
-          ? `Die übrigen Angaben sind gespeichert (rev ${post.rev}), Titel und Text nicht.`
-          : 'Nichts ist gespeichert.',
-        ...(documentId ? { dokument: documentLink(documentId) } : {}),
-      });
+      /**
+       * A write into the document failed: what is already stored stands in the error itself,
+       * where no client can drop it.
+       */
+      const partial = (error: string, textSaved = false) => {
+        const saved = [
+          ...(textSaved ? ['der Text'] : []),
+          ...(fieldsSaved ? [`die übrigen Angaben (neue rev ${post.rev})`] : []),
+        ].join(' und ');
+        return {
+          error: `${error} ${saved ? `Schon gespeichert: ${saved}. Alles andere nicht.` : 'Nichts ist gespeichert.'}`,
+          ...(documentId ? { dokument: documentLink(documentId) } : {}),
+        };
+      };
       if (documentId && rewrite) {
         try {
           await replaceDocumentHtml(documentId, rewrite.html, {
@@ -546,13 +577,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
           { title }
         );
         if (renamed.status !== 'ok') {
-          return {
-            error: 'Der Titel ließ sich nicht ändern.',
-            note: rewrite
-              ? 'Der Text ist gespeichert, der Titel nicht.'
-              : 'Der Titel ist unverändert.',
-            dokument: documentLink(documentId),
-          };
+          return partial('Der Titel ließ sich nicht ändern.', rewrite !== null);
         }
         post = { ...post, title };
       }
@@ -593,6 +618,7 @@ export function replacePassages(
   let next = text;
   for (const passage of passages) {
     const old = realLineBreaks(passage.alt).trim();
+    if (!old) return { ok: false, message: '"alt" ist leer. Nimm die Stelle wörtlich aus "text".' };
     const count = next.split(old).length - 1;
     if (count !== 1) {
       const short = old.length > 60 ? `${old.slice(0, 60)} …` : old;

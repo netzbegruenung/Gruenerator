@@ -197,6 +197,7 @@ describe('readLiveDocument', () => {
     lists: true,
     media: false,
     mentions: false,
+    openComments: false,
   };
 
   it('returns html, hash and signals as the collab service reads them', async () => {

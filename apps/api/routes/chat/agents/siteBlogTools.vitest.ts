@@ -66,6 +66,7 @@ import {
   realLineBreaks,
   replacePassages,
 } from './siteBlogTools.js';
+import { formatToolResult } from '../../mcp-server/chatToolBridge.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
 
@@ -256,6 +257,15 @@ describe('ersetzen and twice-escaped line breaks', () => {
     });
   });
 
+  it('refuses a passage of blanks only', () => {
+    for (const text of ['A B', '']) {
+      expect(replacePassages(text, [{ alt: '  \n ', neu: 'x' }])).toMatchObject({
+        ok: false,
+        message: expect.stringContaining('leer') as unknown,
+      });
+    }
+  });
+
   it('refuses a passage that is missing or not unique', () => {
     expect(replacePassages('A. B.', [{ alt: 'C.', neu: 'D.' }])).toMatchObject({ ok: false });
     expect(replacePassages('Ja. Ja.', [{ alt: 'Ja.', neu: 'Nein.' }])).toMatchObject({
@@ -424,7 +434,11 @@ describe('the text in the document', () => {
 
   it('renames and changes the excerpt without a textstand, whatever the document holds', async () => {
     serve(RICH, { media: true });
-    const result = await write({ titel: 'Neuer Titel', kurzfassung: 'Kurz.' });
+    const result = await write({
+      titel: 'Neuer Titel',
+      bisheriger_titel: 'Radweg',
+      kurzfassung: 'Kurz.',
+    });
     expect(result['ok']).toBe(true);
     expect(m.rename).toHaveBeenCalledWith(expect.any(Function), 'd1', 'u1', expect.any(Array), {
       title: 'Neuer Titel',
@@ -435,7 +449,7 @@ describe('the text in the document', () => {
 
   it('writes no document for a person who may only look at the website', async () => {
     m.role.mockResolvedValue('forbidden');
-    const result = await write({ titel: 'x' });
+    const result = await write({ titel: 'x', bisheriger_titel: 'Radweg' });
     expect(result['error']).toBe('Du darfst diese Website nur ansehen');
     nothingWritten();
   });
@@ -450,6 +464,66 @@ describe('the text in the document', () => {
     const result = await write({ text: 'Neu.', textstand: live.hash, kurzfassung: 'k' });
     expect(result['error']).toBe('changed');
     expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it('leaves a document with open comments untouched, but takes the other fields', async () => {
+    serve(RICH, { openComments: true });
+    for (const args of [
+      { text: 'Neu.', textstand: live.hash },
+      { ersetzen: [{ alt: 'Plan', neu: 'Ziel' }] },
+    ]) {
+      const result = await write(args);
+      expect(result['error']).toBe(
+        'In diesem Dokument gibt es offene Kommentare, die beim Ändern von hier aus ihre Stelle im Text verlieren würden. Bearbeite es direkt: /office/d1.'
+      );
+    }
+    nothingWritten();
+    const result = await write({
+      titel: 'Neu',
+      bisheriger_titel: 'Radweg',
+      kurzfassung: 'Kurz.',
+    });
+    expect(result['ok']).toBe(true);
+  });
+
+  it('tells through MCP what is stored when the text is refused after the fields', async () => {
+    m.replace.mockRejectedValue(new DocumentWriteConflict('TEXT_CHANGED'));
+    const { text, isError } = formatToolResult(
+      await write({ text: 'Neu.', textstand: live.hash, kurzfassung: 'k' })
+    );
+    expect(isError).toBe(true);
+    expect(text).toContain('Der Text wurde inzwischen geändert.');
+    expect(text).toContain('die übrigen Angaben (neue rev 4)');
+  });
+
+  it('tells through MCP what is stored when the title fails after the text', async () => {
+    m.rename.mockResolvedValue({ status: 'forbidden' });
+    const { text, isError } = formatToolResult(
+      await write({
+        text: 'Neu.',
+        textstand: live.hash,
+        titel: 'Anders',
+        bisheriger_titel: 'Radweg',
+        kurzfassung: 'k',
+      })
+    );
+    expect(isError).toBe(true);
+    expect(text).toContain('Der Titel ließ sich nicht ändern.');
+    expect(text).toContain('der Text und die übrigen Angaben (neue rev 4)');
+  });
+
+  it('checks the rev also when only the title changes', async () => {
+    const result = await write({ rev: 2, titel: 'Neu', bisheriger_titel: 'Radweg' });
+    expect(result['error']).toBe('changed');
+    nothingWritten();
+  });
+
+  it('does not rename over a title someone changed meanwhile', async () => {
+    for (const bisheriger_titel of ['Alter Weg', undefined]) {
+      const result = await write({ titel: 'Neu', bisheriger_titel });
+      expect(result['error']).toContain('blog_lesen');
+    }
+    nothingWritten();
   });
 
   it('fails with the message of the web when publishing meets an open suggestion', async () => {

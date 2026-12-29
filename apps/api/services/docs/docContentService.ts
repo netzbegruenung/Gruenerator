@@ -123,6 +123,7 @@ const liveDocumentSchema = z.object({
     lists: z.boolean(),
     media: z.boolean(),
     mentions: z.boolean(),
+    openComments: z.boolean(),
   }) satisfies z.ZodType<DocSignals>,
 });
 

@@ -22,6 +22,8 @@ export interface DocSignals {
   lists: boolean;
   media: boolean;
   mentions: boolean;
+  /** A rewrite of the text detaches the comment marks of these threads. */
+  openComments: boolean;
 }
 
 const SUGGESTION_NAMES = new Set(['insertion', 'deletion', 'modification']);
@@ -46,12 +48,25 @@ export function docSignals(fragment: Y.XmlFragment): DocSignals {
     lists: false,
     media: false,
     mentions: false,
+    openComments: false,
+  };
+
+  // BlockNote's `YjsThreadStore`. Its own orphan rule: a mark counts only while its thread
+  // exists and is neither resolved nor deleted. `share.has` keeps reading from creating it.
+  const doc = fragment.doc;
+  const threads = doc?.share.has('threads') ? doc.getMap('threads') : null;
+  const isOpenThread = (threadId: unknown): boolean => {
+    const thread = typeof threadId === 'string' ? threads?.get(threadId) : null;
+    return thread instanceof Y.Map && !thread.get('resolved') && !thread.get('deletedAt');
   };
 
   const visit = (node: Node): void => {
     if (node instanceof Y.XmlText) {
       for (const { marks } of allRuns(node)) {
-        for (const mark of Object.keys(marks)) {
+        for (const [mark, value] of Object.entries(marks)) {
+          if (mark === 'comment' && isOpenThread((value as { threadId?: unknown }).threadId)) {
+            signals.openComments = true;
+          }
           if (SUGGESTION_NAMES.has(mark)) signals.openSuggestions = true;
           if (mark === 'textColor' || mark === 'backgroundColor') signals.colors = true;
         }
