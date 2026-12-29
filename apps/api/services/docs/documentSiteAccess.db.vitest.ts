@@ -281,6 +281,10 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
   it.each(MATRIX)('%s: API und Hocuspocus antworten gleich', async (actor, read, write) => {
     const { docId } = await mkArticle();
     expect(await answers(docId, people[actor])).toEqual(expected(read, write));
+    if (actor === 'siteViewer') {
+      const access = await checkDocumentAccess(await accessSubject(docId), people[actor]);
+      expect(access).toEqual({ hasAccess: true, accessMethod: 'site' });
+    }
   });
 
   // What the site itself allows such a person (SITE_ROLE_SQL) is what the article's doc allows.
@@ -344,12 +348,6 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
         ...expected(right !== undefined, right === 'write'),
       });
     }
-  });
-
-  it('meldet accessMethod site', async () => {
-    const { docId } = await mkArticle();
-    const access = await checkDocumentAccess(await accessSubject(docId), people.siteViewer);
-    expect(access).toEqual({ hasAccess: true, accessMethod: 'site' });
   });
 
   it.each([
@@ -438,42 +436,37 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
     expect((await trashCollaborativeDocument(docId, user, null)).status).toBe('forbidden');
   });
 
-  it('Website-Viewer liest den Chat und den Text, schreibt aber nirgends', async () => {
+  it.each([
+    ['siteViewer', 'read', 200, 1],
+    ['stranger', 'none', 403, 0],
+  ] as const)('%s am Doc: Chat %s, Export %i', async (actor, chat, status, mentioned) => {
     const { docId } = await mkArticle();
-    const user = people.siteViewer;
+    const user = people[actor];
     const { id: threadId } = await ensureDocChatThread(docId, people.owner);
-    expect(await getThreadAccessLevel(ThreadId(threadId), UserId(user))).toBe('read');
-    expect(await live(`chat-${threadId}`, user)).toEqual({ read: true, write: false });
-    expect((await exportAs(docId, user, 'text')).status).toBe(200);
-    expect((await readMentionedDocs([docId], user)).length).toBe(1);
+    expect(await getThreadAccessLevel(ThreadId(threadId), UserId(user))).toBe(chat);
+    expect(await live(`chat-${threadId}`, user)).toEqual({ read: chat === 'read', write: false });
+    expect((await exportAs(docId, user, 'text')).status).toBe(status);
+    expect(await readMentionedDocs([docId], user)).toHaveLength(mentioned);
+    if (chat === 'none') expect(await loadDocumentProse(docId, user)).toBeNull();
   });
 
-  it('Fremde bekommen weder Chat noch Export noch Erwähnung', async () => {
-    const { docId } = await mkArticle();
-    const user = people.stranger;
-    const { id: threadId } = await ensureDocChatThread(docId, people.owner);
-    expect(await getThreadAccessLevel(ThreadId(threadId), UserId(user))).toBe('none');
-    expect((await exportAs(docId, user, 'text')).status).toBe(403);
-    expect(await readMentionedDocs([docId], user)).toEqual([]);
-    expect(await loadDocumentProse(docId, user)).toBeNull();
-  });
-
-  it('Export eines nie geöffneten Artikels enthält seinen Text', async () => {
-    const { docId } = await mkArticle('Nur als Startzustand');
-    const res = await exportAs(docId, people.owner, 'markdown');
-    expect(await res.text()).toContain('Nur als Startzustand');
-  });
-
-  it('Export eines Docs, das nur als Snapshot existiert, enthält seinen Text', async () => {
-    const { docId, state } = await mkArticle('Nur als Snapshot');
-    await pool.query('DELETE FROM collaborative_documents_init WHERE document_id = $1', [docId]);
-    await pool.query(
-      `INSERT INTO yjs_document_snapshots (document_id, snapshot_data, version) VALUES ($1, $2, 1)`,
-      [docId, state]
-    );
-    const res = await exportAs(docId, people.owner, 'text');
-    expect(await res.text()).toContain('Nur als Snapshot');
-  });
+  it.each(['collaborative_documents_init', 'yjs_document_snapshots'])(
+    'Export eines nie geöffneten Artikels enthält seinen Text (%s)',
+    async (table) => {
+      const { docId, state } = await mkArticle('Nur als Startzustand');
+      if (table === 'yjs_document_snapshots') {
+        await pool.query('DELETE FROM collaborative_documents_init WHERE document_id = $1', [
+          docId,
+        ]);
+        await pool.query(
+          `INSERT INTO yjs_document_snapshots (document_id, snapshot_data, version) VALUES ($1, $2, 1)`,
+          [docId, state]
+        );
+      }
+      const res = await exportAs(docId, people.owner, 'markdown');
+      expect(await res.text()).toContain('Nur als Startzustand');
+    }
+  );
 
   it('das Doc steht nicht in der Doc-Liste und Suche der Website-Mitglieder', async () => {
     const { docId } = await mkArticle();

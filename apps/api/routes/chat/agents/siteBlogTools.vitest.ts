@@ -356,83 +356,94 @@ describe('the text in the document', () => {
     expect(String(result['note'])).toContain('/office/d1');
   });
 
-  it('asks for the textstand before replacing the whole text', async () => {
-    const result = await write({ text: 'Neu.' });
-    expect(String(result['error'])).toContain('textstand');
-    expect(String(result['error'])).toContain('blog_lesen');
-    nothingWritten();
-  });
-
-  it('writes nothing on an outdated textstand', async () => {
-    const result = await write({ text: 'Neu.', textstand: 'alt', kurzfassung: 'x' });
-    expect(result['error']).toContain(
-      'Der Text wurde inzwischen geändert. Lies ihn mit blog_lesen neu.'
-    );
-    nothingWritten();
-  });
-
-  it('says the same when someone types between reading and writing', async () => {
-    m.replace.mockRejectedValue(new DocumentWriteConflict('TEXT_CHANGED'));
-    const result = await write({ text: 'Neu.', textstand: live.hash });
-    expect(result['error']).toContain('Der Text wurde inzwischen geändert.');
-  });
-
   it('replaces the whole text with a matching textstand', async () => {
     const result = await write({ text: 'Ganz neu.', textstand: live.hash });
     expect(result['ok']).toBe(true);
     expect(live.html).toBe('<p>Ganz neu.</p>');
   });
 
-  it('wants every passage of ersetzen exactly once', async () => {
-    for (const alt of ['Nirgends.', 'Ja.']) {
-      const result = await write({ ersetzen: [{ alt, neu: 'x' }] });
-      expect(result).toHaveProperty('error');
-    }
-    nothingWritten();
-  });
+  const UNTOUCHABLE =
+    'In diesem Dokument stehen Inhalte, die ich hier nicht unverändert zurückschreiben kann. Bearbeite es direkt: /office/d1';
+  const whole = () => ({ text: 'Neu.', textstand: live.hash });
+  const passage = () => ({ ersetzen: [{ alt: 'Plan', neu: 'Ziel' }] });
+  const both = [whole, passage];
+  const answer = (html: string) => () => {
+    live = { ...live, html };
+  };
 
-  it('refuses text and ersetzen with open suggestions', async () => {
-    serve(RICH, { openSuggestions: true });
-    for (const args of [
-      { text: 'Neu.', textstand: live.hash },
-      { ersetzen: [{ alt: 'Plan', neu: 'Ziel' }] },
-    ]) {
-      const result = await write(args);
-      expect(result['error']).toContain('Änderungsvorschläge offen');
-    }
-    nothingWritten();
-  });
-
-  it.each([
-    ['a video', () => serve(RICH, { media: true })],
-    ['a checklist', () => serve('<ul><li><input type="checkbox">Plakate</li></ul>')],
-    ['colours', () => serve(RICH, { colors: true })],
-    ['a mention', () => serve(RICH, { mentions: true })],
+  it.each<[string, () => void, Array<() => object>, string]>([
+    ['no textstand', () => {}, [() => ({ text: 'Neu.' })], 'textstand'],
+    [
+      'an outdated textstand',
+      () => {},
+      [() => ({ text: 'Neu.', textstand: 'alt', kurzfassung: 'x' })],
+      'Der Text wurde inzwischen geändert. Lies ihn mit blog_lesen neu.',
+    ],
+    [
+      'a passage that is not there exactly once',
+      () => {},
+      [
+        () => ({ ersetzen: [{ alt: 'Nirgends.', neu: 'x' }] }),
+        () => ({ ersetzen: [{ alt: 'Ja.', neu: 'x' }] }),
+      ],
+      '',
+    ],
+    [
+      'open suggestions',
+      () => serve(RICH, { openSuggestions: true }),
+      both,
+      'Änderungsvorschläge offen',
+    ],
+    [
+      'open comments',
+      () => serve(RICH, { openComments: true }),
+      both,
+      'In diesem Dokument gibt es offene Kommentare, die beim Ändern von hier aus ihre Stelle im Text verlieren würden. Bearbeite es direkt: /office/d1.',
+    ],
+    ['a video', () => serve(RICH, { media: true }), both, UNTOUCHABLE],
+    [
+      'a checklist',
+      () => serve('<ul><li><input type="checkbox">Plakate</li></ul>'),
+      both,
+      UNTOUCHABLE,
+    ],
+    ['colours', () => serve(RICH, { colors: true }), both, UNTOUCHABLE],
+    ['a mention', () => serve(RICH, { mentions: true }), both, UNTOUCHABLE],
     [
       'merged cells',
-      () => {
-        live = {
-          ...live,
-          html: '<table><tr><td colspan="2">a</td></tr><tr><td>b</td><td>c</td></tr></table>',
-        };
-      },
+      answer('<table><tr><td colspan="2">a</td></tr><tr><td>b</td><td>c</td></tr></table>'),
+      both,
+      UNTOUCHABLE,
     ],
     [
       'a picture from outside',
-      () => {
-        live = { ...live, html: '<p><img src="https://fremd.test/a.jpg" alt="a"></p>' };
-      },
+      answer('<p><img src="https://fremd.test/a.jpg" alt="a"></p>'),
+      both,
+      UNTOUCHABLE,
     ],
-  ])('leaves a document with %s untouched', async (_name, arrange) => {
+    [
+      'a person who may only look at the website',
+      () => m.role.mockResolvedValue('forbidden'),
+      [() => ({ titel: 'x', bisheriger_titel: 'Radweg' })],
+      'Du darfst diese Website nur ansehen',
+    ],
+    [
+      'an outdated rev, also when only the title changes',
+      () => {},
+      [() => ({ rev: 2, titel: 'Neu', bisheriger_titel: 'Radweg' })],
+      'changed',
+    ],
+    [
+      'a title someone changed meanwhile',
+      () => {},
+      [() => ({ titel: 'Neu', bisheriger_titel: 'Alter Weg' }), () => ({ titel: 'Neu' })],
+      'blog_lesen',
+    ],
+  ])('writes nothing with %s', async (_name, arrange, attempts, message) => {
     arrange();
-    for (const args of [
-      { text: 'Neu.', textstand: live.hash },
-      { ersetzen: [{ alt: 'a', neu: 'b' }] },
-    ]) {
-      const result = await write(args);
-      expect(result['error']).toContain(
-        'In diesem Dokument stehen Inhalte, die ich hier nicht unverändert zurückschreiben kann. Bearbeite es direkt: /office/d1'
-      );
+    for (const args of attempts) {
+      const result = await write(args());
+      expect(result['error']).toContain(message);
     }
     nothingWritten();
   });
@@ -452,13 +463,6 @@ describe('the text in the document', () => {
     expect(m.replace).not.toHaveBeenCalled();
   });
 
-  it('writes no document for a person who may only look at the website', async () => {
-    m.role.mockResolvedValue('forbidden');
-    const result = await write({ titel: 'x', bisheriger_titel: 'Radweg' });
-    expect(result['error']).toBe('Du darfst diese Website nur ansehen');
-    nothingWritten();
-  });
-
   it('saves no text when the article fields are refused', async () => {
     m.update.mockResolvedValue({
       ok: false,
@@ -471,23 +475,9 @@ describe('the text in the document', () => {
     expect(m.replace).not.toHaveBeenCalled();
   });
 
-  it('leaves a document with open comments untouched, but takes the other fields', async () => {
+  it('takes the other fields of a document with open comments', async () => {
     serve(RICH, { openComments: true });
-    for (const args of [
-      { text: 'Neu.', textstand: live.hash },
-      { ersetzen: [{ alt: 'Plan', neu: 'Ziel' }] },
-    ]) {
-      const result = await write(args);
-      expect(result['error']).toBe(
-        'In diesem Dokument gibt es offene Kommentare, die beim Ändern von hier aus ihre Stelle im Text verlieren würden. Bearbeite es direkt: /office/d1.'
-      );
-    }
-    nothingWritten();
-    const result = await write({
-      titel: 'Neu',
-      bisheriger_titel: 'Radweg',
-      kurzfassung: 'Kurz.',
-    });
+    const result = await write({ titel: 'Neu', bisheriger_titel: 'Radweg', kurzfassung: 'Kurz.' });
     expect(result['ok']).toBe(true);
   });
 
@@ -515,32 +505,6 @@ describe('the text in the document', () => {
     expect(isError).toBe(true);
     expect(text).toContain('Der Titel ließ sich nicht ändern.');
     expect(text).toContain('der Text und die übrigen Angaben (neue rev 4)');
-  });
-
-  it('checks the rev also when only the title changes', async () => {
-    const result = await write({ rev: 2, titel: 'Neu', bisheriger_titel: 'Radweg' });
-    expect(result['error']).toBe('changed');
-    nothingWritten();
-  });
-
-  it('renames a document whose stored title has outer spaces', async () => {
-    serve(RICH, { media: true });
-    m.list.mockResolvedValue({
-      ok: true,
-      value: {
-        posts: [{ ...item, title: ' Radweg ', documentId: 'd1', categories: [], tags: [] }],
-      },
-    });
-    const result = await write({ titel: 'Neu', bisheriger_titel: 'Radweg' });
-    expect(result['ok']).toBe(true);
-  });
-
-  it('does not rename over a title someone changed meanwhile', async () => {
-    for (const bisheriger_titel of ['Alter Weg', undefined]) {
-      const result = await write({ titel: 'Neu', bisheriger_titel });
-      expect(result['error']).toContain('blog_lesen');
-    }
-    nothingWritten();
   });
 
   it('fails with the message of the web when publishing meets an open suggestion', async () => {

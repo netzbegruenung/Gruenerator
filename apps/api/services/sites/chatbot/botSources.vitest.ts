@@ -1,5 +1,5 @@
 import { type PublicSitePost, type PublishedSiteSnapshot } from '@gruenerator/contracts';
-import { siteMarkdownToRichText, articleMarkdownToDoc } from '@gruenerator/contracts/site-markdown';
+import { siteMarkdownToRichText } from '@gruenerator/contracts/site-markdown';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../database/services/DrizzleService.js', () => ({ getDrizzleInstance: () => ({}) }));
@@ -73,7 +73,15 @@ const snapshot = {
 const post = {
   slug: 'wahlkampf',
   title: 'Wahlkampfauftakt',
-  body: articleMarkdownToDoc('Wir starten am Samstag auf dem Marktplatz.'),
+  body: {
+    type: 'doc',
+    content: [
+      {
+        type: 'paragraph',
+        content: [{ type: 'text', text: 'Wir starten am Samstag auf dem Marktplatz.' }],
+      },
+    ],
+  },
   publishedAt: '2026-12-01T10:00:00.000Z',
   authorName: 'Anna',
 } as unknown as PublicSitePost;

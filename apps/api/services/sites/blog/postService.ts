@@ -384,7 +384,7 @@ export async function createSitePost(
 
       let document: { id: string; html: string; hash: string };
       if (documentId) {
-        const connected = await connectDocument(client, { userId, siteId, documentId });
+        const connected = await connectDocument(client, { userId, documentId });
         if (connected !== 'ok') throw new Refused(NOT_CONNECTED[connected]);
         if (!live) throw new Refused(UNAVAILABLE);
         document = { id: documentId, html: live.html, hash: live.hash };

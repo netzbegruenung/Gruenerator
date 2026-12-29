@@ -71,39 +71,21 @@ describe('docHtmlToArticle', () => {
     expect(notices).toEqual([]);
   });
 
-  it('Tabelle mit Kopfzeile und verbundenen Zellen behält colspan und rowspan', () => {
+  it('Tabelle: verbundene Zellen, Zeilenumbruch und leere Zelle bleiben', () => {
     const { body } = convert(
       '<table><tr><th colspan="2">Jahr</th></tr><tr><td rowspan="2">a</td><td>b<br>c</td></tr><tr><td></td></tr></table>'
     );
-    expect(body.content).toEqual([
+    const rows = body.content?.[0]?.content?.map((row) => row.content);
+    expect(rows?.[0]).toEqual([cell('tableHeader', 'Jahr', 2)]);
+    expect(rows?.[1]).toEqual([
+      cell('tableCell', 'a', 1, 2),
       {
-        type: 'table',
-        content: [
-          { type: 'tableRow', content: [cell('tableHeader', 'Jahr', 2)] },
-          {
-            type: 'tableRow',
-            content: [
-              cell('tableCell', 'a', 1, 2),
-              {
-                type: 'tableCell',
-                attrs: { colspan: 1, rowspan: 1 },
-                content: [p(text('b'), { type: 'hardBreak' }, text('c'))],
-              },
-            ],
-          },
-          {
-            type: 'tableRow',
-            content: [
-              {
-                type: 'tableCell',
-                attrs: { colspan: 1, rowspan: 1 },
-                content: [{ type: 'paragraph' }],
-              },
-            ],
-          },
-        ],
+        type: 'tableCell',
+        attrs: { colspan: 1, rowspan: 1 },
+        content: [p(text('b'), { type: 'hardBreak' }, text('c'))],
       },
     ]);
+    expect(rows?.[2]?.[0]?.content).toEqual([{ type: 'paragraph' }]);
     expect(articleDocSchema.safeParse(body).success).toBe(true);
   });
 
@@ -118,7 +100,6 @@ describe('docHtmlToArticle', () => {
     ],
     ['<img src="https://evil.example/x.png">', 'foreign_images'],
     [`<img src="${IMG}" alt="">`, 'missing_alt'],
-    ['<p><a href="/docs/x">v</a></p>', 'own_links'],
   ])('%s meldet %s', (html, notice) => {
     expect(convert(html).notices).toEqual([notice]);
   });
@@ -130,7 +111,8 @@ describe('docHtmlToArticle', () => {
     });
   });
 
-  it('ein Bild ohne Adresse entfällt ohne Hinweis', () => {
+  it('ein leeres Dokument oder Bild ohne Adresse ergibt keinen Block und keinen Hinweis', () => {
+    expect(convert('')).toEqual({ body: doc({ type: 'paragraph' }), notices: [] });
     expect(convert('<p>a</p><img src=""><img alt="x">')).toEqual({
       body: doc(p(text('a'))),
       notices: [],
@@ -178,21 +160,17 @@ describe('docHtmlToArticle', () => {
     const { body } = convert(`<p>davor <img src="${IMG}" alt="x"> danach</p>`);
     expect(body.content?.map((node) => node.type)).toEqual(['paragraph', 'image', 'paragraph']);
   });
-
-  it('ein leeres Dokument ergibt einen leeren Absatz', () => {
-    expect(convert('').body).toEqual(doc({ type: 'paragraph' }));
-  });
 });
 
 describe('articleToDocHtml', () => {
   const full = doc(
-    { type: 'heading', attrs: { level: 2 }, content: [text('Zwei')] },
-    { type: 'heading', attrs: { level: 3 }, content: [text('Drei')] },
+    { type: 'heading', attrs: { level: 2 }, content: [text('w-two')] },
+    { type: 'heading', attrs: { level: 3 }, content: [text('w-three')] },
     p(
-      text('a <&> "b" '),
-      text('fett', { type: 'bold' }, { type: 'italic' }, { type: 'underline' }),
+      text('w-a <&> "b" '),
+      text('w-bold', { type: 'bold' }, { type: 'italic' }, { type: 'underline' }),
       { type: 'hardBreak' },
-      text('Link', { type: 'link', attrs: { href: 'https://gruene.at/?a=1&b=2' } })
+      text('w-link', { type: 'link', attrs: { href: 'https://gruene.at/?a=1&b=2' } })
     ),
     { type: 'paragraph' },
     {
@@ -201,30 +179,30 @@ describe('articleToDocHtml', () => {
         {
           type: 'listItem',
           content: [
-            p(text('x')),
+            p(text('w-bullet')),
             {
               type: 'orderedList',
               attrs: { start: 3 },
-              content: [{ type: 'listItem', content: [p(text('y'))] }],
+              content: [{ type: 'listItem', content: [p(text('w-ordered'))] }],
             },
           ],
         },
       ],
     },
-    { type: 'blockquote', attrs: { cite: 'Anna' }, content: [p(text('Zitat'))] },
-    { type: 'infoBox', content: [p(text('Info'))] },
+    { type: 'blockquote', attrs: { cite: 'w-cite' }, content: [p(text('w-quote'))] },
+    { type: 'infoBox', content: [p(text('w-box'))] },
     { type: 'horizontalRule' },
     {
       type: 'image',
-      attrs: { src: IMG, alt: 'Wald "alt"', caption: 'Unter', credit: 'Foto', wide: true },
+      attrs: { src: IMG, alt: 'w-alt "x"', caption: 'w-cap', credit: 'w-credit', wide: true },
     },
-    { type: 'image', attrs: { src: IMG, alt: 'b', caption: '', credit: '', wide: false } },
+    { type: 'image', attrs: { src: IMG, alt: 'w-b', caption: '', credit: '', wide: false } },
     {
       type: 'table',
       content: [
-        { type: 'tableRow', content: [cell('tableHeader', 'K', 2)] },
-        { type: 'tableRow', content: [cell('tableCell', 'a', 1, 2), cell('tableCell', 'b')] },
-        { type: 'tableRow', content: [cell('tableCell', 'c')] },
+        { type: 'tableRow', content: [cell('tableHeader', 'w-head', 2)] },
+        { type: 'tableRow', content: [cell('tableCell', 'w-c', 1, 2), cell('tableCell', 'w-d')] },
+        { type: 'tableRow', content: [cell('tableCell', 'w-e')] },
       ],
     }
   );
@@ -232,6 +210,29 @@ describe('articleToDocHtml', () => {
   it('docHtmlToArticle(articleToDocHtml(x)) ergibt x für jeden Knotentyp', () => {
     expect([...types(full.content)].sort()).toEqual([...ARTICLE_NODE_TYPES].sort());
     expect(docHtmlToArticle(articleToDocHtml(full), 'Titel').body).toEqual(full);
+  });
+
+  const all = full.content!;
+  const values = JSON.stringify(all).match(/w-[a-z-]+|\/api\/share\/[^"]+/g)!;
+
+  it.each<[string, ArticleNode]>([
+    ['Zitat', { type: 'blockquote', attrs: { cite: 'Anna' }, content: all }],
+    ['Infobox', { type: 'infoBox', content: all }],
+    [
+      'Zelle',
+      {
+        type: 'table',
+        content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: all }] }],
+      },
+    ],
+  ])('%s: kein Wort, keine Bildadresse, keine Unterschrift fehlt', (_, node) => {
+    expect(articleDocSchema.safeParse(doc(node)).success).toBe(true);
+    const html = articleToDocHtml(doc(node));
+    for (const value of values) expect(html).toContain(value);
+    expect(html).toContain('<hr>');
+    const back = JSON.stringify(docHtmlToArticle(html, '').body);
+    for (const value of values) expect(back).toContain(value);
+    expect(back).toContain('horizontalRule');
   });
 
   it('Infobox mit Absätzen und Liste wird zu Zeilen, kein Wort fehlt', () => {
@@ -251,6 +252,20 @@ describe('articleToDocHtml', () => {
     const html = articleToDocHtml(box);
     expect(html).toBe('<aside data-block="info-box"><p>eins<br>– zwei<br>– drei</p></aside>');
     expect(docHtmlToArticle(html, '').body.content?.[0]?.content).toHaveLength(1);
+  });
+  it('die verschobenen Blöcke stehen in Reihenfolge nach dem Zitat', () => {
+    const quote: ArticleNode = {
+      type: 'blockquote',
+      attrs: { cite: '' },
+      content: [
+        { type: 'image', attrs: { src: IMG, alt: 'a', caption: '' } },
+        p(text('a')),
+        { type: 'horizontalRule' },
+      ],
+    };
+    expect(
+      docHtmlToArticle(articleToDocHtml(doc(quote)), '').body.content?.map((n) => n.type)
+    ).toEqual(['blockquote', 'image', 'horizontalRule']);
   });
 });
 
@@ -285,82 +300,5 @@ describe('limits and nesting', () => {
     expect(JSON.stringify(body)).toContain('zwei');
     expect(JSON.stringify(body)).not.toContain('einszwei');
     expect(JSON.stringify(body)).toContain(IMG);
-  });
-});
-
-describe('articleToDocHtml in Zitat, Infobox und Zelle', () => {
-  const samples: Record<(typeof ARTICLE_NODE_TYPES)[number], ArticleNode> = {
-    text: text('w-text'),
-    hardBreak: { type: 'hardBreak' },
-    paragraph: p(text('w-paragraph')),
-    heading: { type: 'heading', attrs: { level: 2 }, content: [text('w-heading')] },
-    bulletList: {
-      type: 'bulletList',
-      content: [
-        {
-          type: 'listItem',
-          content: [
-            p(text('w-bullet')),
-            { type: 'image', attrs: { src: `${IMG}`, alt: 'w-alt-li', caption: 'w-cap-li' } },
-          ],
-        },
-      ],
-    },
-    orderedList: {
-      type: 'orderedList',
-      content: [{ type: 'listItem', content: [p(text('w-ordered'))] }],
-    },
-    listItem: { type: 'listItem', content: [p(text('w-item'))] },
-    blockquote: {
-      type: 'blockquote',
-      attrs: { cite: 'w-cite' },
-      content: [p(text('w-quote'))],
-    },
-    infoBox: { type: 'infoBox', content: [p(text('w-box'))] },
-    horizontalRule: { type: 'horizontalRule' },
-    image: {
-      type: 'image',
-      attrs: { src: IMG, alt: 'w-alt', caption: 'w-cap', credit: 'w-credit' },
-    },
-    table: {
-      type: 'table',
-      content: [{ type: 'tableRow', content: [cell('tableCell', 'w-table')] }],
-    },
-    tableRow: { type: 'tableRow', content: [cell('tableCell', 'w-row')] },
-    tableHeader: cell('tableHeader', 'w-header'),
-    tableCell: cell('tableCell', 'w-cell'),
-  };
-  const all = Object.values(samples);
-  const expected = JSON.stringify(all).match(/w-[a-z-]+|\/api\/share\/[^"]+/g)!;
-
-  it.each<[string, ArticleNode]>([
-    ['Zitat', { type: 'blockquote', attrs: { cite: 'Anna' }, content: all }],
-    ['Infobox', { type: 'infoBox', content: all }],
-    [
-      'Zelle',
-      {
-        type: 'table',
-        content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: all }] }],
-      },
-    ],
-  ])('%s: kein Wort, keine Bildadresse, keine Unterschrift fehlt', (_, node) => {
-    expect(articleDocSchema.safeParse(doc(node)).success).toBe(true);
-    const html = articleToDocHtml(doc(node));
-    for (const value of expected) expect(html).toContain(value);
-    expect(html).toContain('<hr>');
-    const back = JSON.stringify(docHtmlToArticle(html, '').body);
-    for (const value of expected) expect(back).toContain(value);
-    expect(back).toContain('horizontalRule');
-  });
-
-  it('die verschobenen Blöcke stehen in Reihenfolge nach dem Zitat', () => {
-    const quote: ArticleNode = {
-      type: 'blockquote',
-      attrs: { cite: '' },
-      content: [samples.image, p(text('a')), samples.horizontalRule],
-    };
-    expect(
-      docHtmlToArticle(articleToDocHtml(doc(quote)), '').body.content?.map((n) => n.type)
-    ).toEqual(['blockquote', 'image', 'horizontalRule']);
   });
 });

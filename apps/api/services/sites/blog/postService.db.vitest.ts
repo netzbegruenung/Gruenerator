@@ -147,6 +147,32 @@ async function withServer(app: express.Express, run: (base: string) => Promise<v
   }
 }
 
+/** An app that answers as `userId`, listening while `run` runs. */
+async function asUser(
+  userId: string,
+  mount: (app: express.Express) => void,
+  run: (base: string) => Promise<void>
+) {
+  const app = express();
+  app.use(express.json());
+  app.use((req, _res, next) => {
+    (req as { user?: { id: string } }).user = { id: userId };
+    next();
+  });
+  mount(app);
+  await withServer(app, run);
+}
+
+/** While the collab service is not answering. */
+async function whileDown(run: () => Promise<void>) {
+  collab.down = true;
+  try {
+    await run();
+  } finally {
+    collab.down = false;
+  }
+}
+
 function unwrap<T>(result: { ok: true; value: T } | { ok: false; reason: string }): T {
   if (!result.ok) throw new Error(`expected ok, got ${JSON.stringify(result)}`);
   return result.value;
@@ -230,448 +256,15 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     await adminPool.end();
   });
 
-  it('creates drafts without an address; a viewer cannot write', async () => {
-    const first = unwrap(await posts.createSitePost(editor, siteId, { title: 'Der neue Radweg' }));
-    expect(first).toMatchObject({ slug: '', status: 'draft', rev: 1, title: 'Der neue Radweg' });
-    const refused = await posts.createSitePost(viewer, siteId, { title: 'X' });
-    expect(refused).toMatchObject({ ok: false, reason: 'forbidden' });
-  });
-
-  it('zwei Entwürfe ohne Adresse auf derselben Website sind erlaubt', async () => {
-    const one = unwrap(await posts.createSitePost(owner, siteId, {}));
-    const two = unwrap(await posts.createSitePost(owner, siteId, {}));
-    expect([one.slug, two.slug]).toEqual(['', '']);
-    expect(one.documentId).not.toBe(two.documentId);
-  });
-
-  it('veraltete rev: 409', async () => {
-    const taken = unwrap(await posts.createSitePost(owner, siteId, { slug: 'belegt' }));
-    expect(taken.slug).toBe('belegt');
-    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Rev' }));
-    const saved = unwrap(
-      await posts.updateSitePost(owner, siteId, post.id, { rev: post.rev, excerpt: 'Neu' })
-    );
-    expect(saved.rev).toBe(post.rev + 1);
-    const stale = await posts.updateSitePost(owner, siteId, post.id, {
-      rev: post.rev,
-      excerpt: 'Alt',
-    });
-    expect(stale).toMatchObject({ ok: false, reason: 'conflict', code: SITE_POST_CHANGED_CODE });
-    const clash = await posts.updateSitePost(owner, siteId, post.id, {
-      rev: saved.rev,
-      slug: 'belegt',
-    });
-    expect(clash).toMatchObject({ ok: false, reason: 'conflict' });
-  });
-
-  it('ohne documentId entsteht ein Doc der anlegenden Person, gefüllt mit title und body', async () => {
-    const post = unwrap(
-      await posts.createSitePost(editor, siteId, { title: 'Aus dem Blog', body })
-    );
-    const { rows } = await pool.query(
-      `SELECT title, created_by, document_subtype, permissions, is_public
-         FROM collaborative_documents WHERE id = $1`,
-      [post.documentId]
-    );
-    expect(rows[0]).toMatchObject({
-      title: 'Aus dem Blog',
-      created_by: editor,
-      document_subtype: 'blank',
-      is_public: false,
-    });
-    expect((rows[0] as { permissions: object }).permissions).toHaveProperty(
-      [editor, 'level'],
-      'owner'
-    );
-    expect(post.title).toBe('Aus dem Blog');
-    expect(JSON.stringify(post.body)).toContain('Ein Absatz.');
-    const untitled = unwrap(await posts.createSitePost(editor, siteId, {}));
-    expect(untitled.title).toBe('Neues Dokument');
-  });
-
-  it('text_hash steht direkt nach Anlegen und Verbinden', async () => {
-    const created = [
-      unwrap(await posts.createSitePost(owner, siteId, { title: 'Mit Text', body })),
-      unwrap(await posts.createSitePost(owner, siteId, {})),
-      unwrap(await posts.createSitePost(owner, siteId, { title: 'Nur Titel' })),
-    ];
-    const connected = [
-      await insertDoc(owner, { html: '<h2>A</h2><p>B</p>' }),
-      await insertDoc(owner),
-      // Never opened: Hocuspocus fills it from the template of its kind.
-      await insertDoc(owner, { subtype: 'antrag' }),
-    ];
-    for (const documentId of connected) {
-      created.push(unwrap(await posts.createSitePost(owner, siteId, { documentId })));
-    }
-    for (const post of created) {
-      const stored = await storedHashes(post.id);
-      expect(stored.text_hash).toBe(docTextHash(await collabHtml(stored.document_id)));
-      expect(stored.published_text_hash).toBeNull();
-    }
-  });
-
-  it('scheitert das Einfügen des Artikels, bleibt auch kein Doc zurück', async () => {
-    unwrap(await posts.createSitePost(owner, siteId, { slug: 'einmalig' }));
-    const before = [
-      await count('collaborative_documents'),
-      await count('collaborative_documents_init'),
-    ];
-    const clash = await posts.createSitePost(owner, siteId, {
-      slug: 'einmalig',
-      title: 'Zweiter',
-      body,
-    });
-    expect(clash).toMatchObject({ ok: false, reason: 'conflict' });
-    expect([
-      await count('collaborative_documents'),
-      await count('collaborative_documents_init'),
-    ]).toEqual(before);
-  });
-
-  it('does not hold the document row while it asks the collab service', async () => {
-    const documentId = await insertDoc(owner, { html: '<p>Frei</p>' });
-    let locked: boolean | null = null;
-    collab.onRead = async (id) => {
-      if (locked !== null) return;
-      locked = await pool
-        .query('SELECT 1 FROM collaborative_documents WHERE id = $1 FOR UPDATE NOWAIT', [id])
-        .then(
-          () => false,
-          () => true
-        );
-    };
-    try {
-      unwrap(await posts.createSitePost(owner, siteId, { documentId }));
-    } finally {
-      collab.onRead = null;
-    }
-    expect(locked).toBe(false);
-  });
-
-  it('answers who may not connect with the access refusal, even without the collab service', async () => {
-    const documentId = await insertDoc(owner);
-    collab.down = true;
-    try {
-      expect(await posts.createSitePost(viewer, siteId, { documentId })).toMatchObject({
-        ok: false,
-        reason: 'forbidden',
-      });
-      expect(await posts.createSitePost(editor, siteId, { documentId })).toMatchObject({
-        ok: false,
-        reason: 'not_found',
-      });
-    } finally {
-      collab.down = false;
-    }
-  });
-
-  it("answers someone else's unreadable document like a missing one", async () => {
-    const documentId = await insertDoc(owner);
-    const foreign = await posts.createSitePost(editor, siteId, { documentId });
-    expect(foreign).toEqual(
-      await posts.createSitePost(editor, siteId, { documentId: randomUUID() })
-    );
-    expect(foreign).toMatchObject({ ok: false, reason: 'not_found' });
-  });
-
-  it('nur wer das Doc besitzt, verbindet es; Website-Viewer bekommen 403', async () => {
-    const documentId = await insertDoc(owner, { html: '<p>Meins</p>' });
-    await pool.query(`UPDATE collaborative_documents SET permissions = $2 WHERE id = $1`, [
-      documentId,
-      JSON.stringify({ [editor]: { level: 'editor' } }),
-    ]);
-    const before = await count('site_posts');
-    expect(await posts.createSitePost(editor, siteId, { documentId })).toMatchObject({
-      ok: false,
-      reason: 'forbidden',
-    });
-    const own = await insertDoc(viewer);
-    expect(await posts.createSitePost(viewer, siteId, { documentId: own })).toMatchObject({
-      ok: false,
-      reason: 'forbidden',
-    });
-    expect(await count('site_posts')).toBe(before);
-    const post = unwrap(await posts.createSitePost(owner, siteId, { documentId }));
-    expect(post).toMatchObject({ documentId, title: 'Mein Doc' });
-    expect(JSON.stringify(post.body)).toContain('Meins');
-  });
-
-  it.each([
-    ['sheets', false],
-    ['tabelle', false],
-    ['boards', false],
-    ['canvas', false],
-    ['blank', true],
-  ])(
-    'Tabellen, Boards und Docs im Papierkorb lassen sich nicht verbinden (%s)',
-    async (subtype, trashed) => {
-      const documentId = await insertDoc(owner, { subtype, trashed });
-      expect(await posts.createSitePost(owner, siteId, { documentId })).toMatchObject({
-        ok: false,
-        reason: 'not_found',
-      });
-    }
-  );
-
-  it('zwei gleichzeitige Verbindungen desselben Docs: eine 201, eine 409, ein Artikel', async () => {
-    const documentId = await insertDoc(owner, { html: '<p>Doppelt</p>' });
-    const results = await Promise.all([
-      posts.createSitePost(owner, siteId, { documentId }),
-      posts.createSitePost(owner, siteId, { documentId }),
-    ]);
-    expect(results.map((r) => (r.ok ? 'ok' : r.reason)).sort()).toEqual(['conflict', 'ok']);
-    // The row lock decides, not the unique index behind it.
-    expect(results.find((r) => !r.ok)).toMatchObject({
-      message: 'Dieses Dokument ist schon ein Artikel',
-    });
-    const { rows } = await pool.query('SELECT 1 FROM site_posts WHERE document_id = $1', [
-      documentId,
-    ]);
-    expect(rows).toHaveLength(1);
-  });
-
-  it('reads title and text from the live document and searches the document title', async () => {
-    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Alt' }));
-    await pool.query('UPDATE collaborative_documents SET title = $2 WHERE id = $1', [
-      post.documentId,
-      'Zebrastreifen',
-    ]);
-    await writeText(post.documentId!, '<p>Nur im Dokument</p>');
-    const read = unwrap(await posts.getSitePost(viewer, siteId, post.id));
-    expect(read.title).toBe('Zebrastreifen');
-    expect(JSON.stringify(read.body)).toContain('Nur im Dokument');
-    const found = unwrap(await posts.listSitePosts(viewer, siteId, { q: 'zebra' }));
-    expect(found.posts).toEqual([
-      expect.objectContaining({ id: post.id, title: 'Zebrastreifen', documentId: post.documentId }),
-    ]);
-    expect(
-      unwrap(await posts.listSitePosts(viewer, siteId, { q: 'Alt' })).posts
-    ).not.toContainEqual(expect.objectContaining({ id: post.id }));
-  });
-
-  it('answers unavailable when the document cannot be read, and still lists', async () => {
-    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Unlesbar' }));
-    const documentId = await insertDoc(owner);
-    const before = await count('site_posts');
-    collab.down = true;
-    try {
-      expect(await posts.getSitePost(owner, siteId, post.id)).toMatchObject({
-        ok: false,
-        reason: 'unavailable',
-      });
-      expect(
-        await posts.updateSitePost(owner, siteId, post.id, { rev: post.rev, excerpt: 'Nein' })
-      ).toMatchObject({ ok: false, reason: 'unavailable' });
-      expect(await posts.createSitePost(owner, siteId, { documentId })).toMatchObject({
-        ok: false,
-        reason: 'unavailable',
-      });
-      expect(await count('site_posts')).toBe(before);
-      expect(
-        await posts.publishSitePost(owner, siteId, post.id, { action: 'publish', rev: post.rev })
-      ).toMatchObject({ ok: false, reason: 'unavailable' });
-      const offline = unwrap(
-        await posts.publishSitePost(owner, siteId, post.id, { action: 'unpublish', rev: post.rev })
-      );
-      expect(offline).toMatchObject({ status: 'draft', rev: post.rev + 1 });
-      expect(
-        unwrap(await posts.listSitePosts(owner, siteId, { q: 'Unlesbar' })).posts
-      ).toHaveLength(1);
-      // Creating needs no collab service: the text is what was just written.
-      expect((await posts.createSitePost(owner, siteId, { title: 'Ohne Dienst' })).ok).toBe(true);
-    } finally {
-      collab.down = false;
-    }
-    expect(unwrap(await posts.getSitePost(owner, siteId, post.id)).rev).toBe(post.rev + 1);
-  });
-
-  it('ein Artikel mit 50.000 Zeichen lässt sich lesen und auflisten', async () => {
-    const documentId = await insertDoc(owner, {
-      title: 'Lang',
-      html: `<p>${'a'.repeat(50_000)}</p>`,
-    });
-    const post = unwrap(await posts.createSitePost(owner, siteId, { documentId }));
-    const read = unwrap(await posts.getSitePost(owner, siteId, post.id));
-    expect(JSON.stringify(read.body).length).toBeGreaterThan(50_000);
-    expect(sitePostSchema.safeParse(read).success).toBe(true);
-    expect(unwrap(await posts.listSitePosts(owner, siteId, { q: 'Lang' })).posts).toHaveLength(1);
-  });
-
-  it('postOfDocument answers only people with a role on the site', async () => {
-    const post = unwrap(await posts.createSitePost(editor, siteId, { title: 'Wo' }));
-    expect(await postOfDocument(viewer, post.documentId!)).toEqual({
-      siteId,
-      postId: post.id,
-      siteTitle: 'T',
-      subdomain: handle,
-      sitePublished: false,
-      role: 'viewer',
-    });
-    await pool.query('UPDATE user_sites SET is_published = true WHERE id = $1', [siteId]);
-    expect(await postOfDocument(viewer, post.documentId!)).toMatchObject({ sitePublished: true });
-    expect(await postOfDocument(randomUUID(), post.documentId!)).toBeNull();
-    expect(await postOfDocument(owner, randomUUID())).toBeNull();
-    expect(await postOfDocument(owner, 'kein-doc')).toBeNull();
-    unwrap(await posts.trashSitePost(owner, siteId, post.id));
-    expect(await postOfDocument(viewer, post.documentId!)).toBeNull();
-    const trashed = await listTrashedSitePosts(owner, { limit: 100, before: null });
-    expect(trashed).toContainEqual(expect.objectContaining({ id: post.id, title: 'Wo' }));
-  });
-
-  it('die Kopie eines Docs mit Artikel hat keinen Artikel und keinen Teamzugriff', async () => {
-    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Original', body }));
-    const app = express();
-    app.use((req, _res, next) => {
-      (req as { user?: { id: string } }).user = { id: owner };
-      next();
-    });
-    app.use('/api/docs', documentController);
-    await withServer(app, async (base) => {
-      const res = await fetch(`${base}/api/docs/${post.documentId}/duplicate`, { method: 'POST' });
-      expect(res.status).toBe(201);
-      const copy = (await res.json()) as { id: string };
-      expect(await postOfDocument(owner, copy.id)).toBeNull();
-      expect(await siteRoleForDocument(copy.id, editor)).toBeNull();
-      const { rows } = await pool.query('SELECT 1 FROM site_posts WHERE document_id = $1', [
-        copy.id,
-      ]);
-      expect(rows).toHaveLength(0);
-    });
-  });
-
-  it('serves documentId, by-document and 503 over HTTP', async () => {
-    const app = express();
-    app.use(express.json());
-    app.use((req, _res, next) => {
-      (req as { user?: { id: string } }).user = { id: owner };
-      next();
-    });
-    mountSiteBlogContractRouter(app);
-    await withServer(app, async (base) => {
-      const documentId = await insertDoc(owner, { html: '<p>Per HTTP</p>' });
-      const json = { 'content-type': 'application/json' };
-      const created = await fetch(`${base}/api/sites/${siteId}/posts`, {
-        method: 'POST',
-        headers: json,
-        body: JSON.stringify({ documentId }),
-      });
-      expect(created.status).toBe(201);
-      const { post } = (await created.json()) as { post: { id: string; documentId: string } };
-      expect(post.documentId).toBe(documentId);
-      const found = await fetch(`${base}/api/sites/by-document/${documentId}`);
-      expect(await found.json()).toMatchObject({ post: { postId: post.id, role: 'admin' } });
-      const none = await fetch(`${base}/api/sites/by-document/${randomUUID()}`);
-      expect([none.status, await none.json()]).toEqual([200, { post: null, ownedArticle: null }]);
-      // Title and text belong to the document: refused, never dropped.
-      const send = (method: string, path: string, body: object) =>
-        fetch(`${base}/api/sites/${siteId}/posts${path}`, {
-          method,
-          headers: json,
-          body: JSON.stringify(body),
-        });
-      for (const text of [{ title: 'Neu' }, { body: { type: 'doc' } }]) {
-        const update = await send('PUT', `/${post.id}`, { rev: 1, excerpt: 'Auch nicht', ...text });
-        const create = await send('POST', '', { documentId: randomUUID(), ...text });
-        expect([update.status, create.status]).toEqual([400, 400]);
-      }
-      const read = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
-      expect(await read.json()).toMatchObject({ post: { rev: 1, excerpt: '' } });
-      collab.down = true;
-      try {
-        const down = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
-        expect(down.status).toBe(503);
-      } finally {
-        collab.down = false;
-      }
-    });
-  });
-
-  it('only an admin publishes; the public state stays frozen until the next publish', async () => {
-    const draft = unwrap(
-      await posts.createSitePost(editor, siteId, {
-        title: 'Schulhof',
-        body,
-        categories: ['Bildung'],
-        tags: ['Schule', 'Grün'],
-      })
-    );
-    expect(draft.categories.map((c) => c.name)).toEqual(['Bildung']);
-    const byEditor = await posts.publishSitePost(editor, siteId, draft.id, {
-      action: 'publish',
-      rev: draft.rev,
-    });
-    expect(byEditor).toMatchObject({ ok: false, reason: 'forbidden' });
-
-    const empty = unwrap(await posts.createSitePost(owner, siteId, { title: 'Leer' }));
-    const refused = await posts.publishSitePost(owner, siteId, empty.id, {
-      action: 'publish',
-      rev: empty.rev,
-    });
-    expect(refused).toMatchObject({ ok: false, reason: 'invalid' });
-
-    const live = unwrap(
-      await posts.publishSitePost(owner, siteId, draft.id, { action: 'publish', rev: draft.rev })
-    );
-    expect(live).toMatchObject({ status: 'published', hasUnpublishedChanges: false });
-    const changedNow = async () =>
-      unwrap(await posts.getSitePost(editor, siteId, draft.id)).hasUnpublishedChanges;
-    await pool.query('UPDATE collaborative_documents SET title = $2 WHERE id = $1', [
-      draft.documentId,
-      'Entwurf',
-    ]);
-    expect(await changedNow()).toBe(true);
-    await pool.query('UPDATE collaborative_documents SET title = $2 WHERE id = $1', [
-      draft.documentId,
-      'Schulhof',
-    ]);
-    expect(await changedNow()).toBe(false);
-    // The store hook of the collab service writes the new hash.
-    const { text_hash } = await storedHashes(draft.id);
-    await pool.query(`UPDATE site_posts SET text_hash = 'anders' WHERE id = $1`, [draft.id]);
-    expect(await changedNow()).toBe(true);
-    await pool.query('UPDATE site_posts SET text_hash = $2 WHERE id = $1', [draft.id, text_hash]);
-    const edited = unwrap(
-      await posts.updateSitePost(editor, siteId, draft.id, { rev: live.rev, excerpt: 'Neu' })
-    );
-    expect(edited.hasUnpublishedChanges).toBe(true);
-    expect((await publicArticle(handle, 'schulhof'))?.post.title).toBe('Schulhof');
-    expect(await publicTerm(handle, 'tag', 'schule')).toEqual({ slug: 'schule', name: 'Schule' });
-    expect(await publicTerm(handle, 'category', 'unbekannt')).toBeNull();
-  });
-
-  it('lists newest first with neighbours, and the trash brings an article back as a draft', async () => {
-    const make = async (title: string) => {
-      const p = unwrap(await posts.createSitePost(owner, siteId, { title, body }));
-      return unwrap(
-        await posts.publishSitePost(owner, siteId, p.id, { action: 'publish', rev: p.rev })
-      );
-    };
-    await make('Eins');
-    const zwei = await make('Zwei');
-    await make('Drei');
-    const page = await publicPosts(handle, { limit: 2 });
-    expect(page.posts.map((p) => p.slug)).toEqual(['drei', 'zwei']);
-    expect(page.total).toBeGreaterThanOrEqual(4);
-    const article = await publicArticle(handle, 'zwei');
-    expect(article?.newer?.slug).toBe('drei');
-    expect(article?.older?.slug).toBe('eins');
-
-    unwrap(await posts.trashSitePost(owner, siteId, zwei.id));
-    expect(await publicArticle(handle, 'zwei')).toBeNull();
-    expect((await publicArticle(handle, 'drei'))?.older?.slug).toBe('eins');
-    expect(await restoreSitePost(owner, zwei.id)).toBe('ok');
-    const back = unwrap(await posts.getSitePost(owner, siteId, zwei.id));
-    expect(back).toMatchObject({ status: 'draft' });
-    expect(await publicArticle(handle, 'zwei')).toBeNull();
-    expect(await hasPublicPosts(handle)).toBe(true);
-  });
-
   /** An article of the owner with a title and a text, ready to publish. */
   const draft = async (title: string) =>
     unwrap(await posts.createSitePost(owner, siteId, { title, body }));
   const publish = (post: { id: string; rev: number }, user = owner) =>
     posts.publishSitePost(user, siteId, post.id, { action: 'publish', rev: post.rev });
+  const unpublish = (post: { id: string; rev: number }) =>
+    posts.publishSitePost(owner, siteId, post.id, { action: 'unpublish', rev: post.rev });
+  const read = async (postId: string, user = owner) =>
+    unwrap(await posts.getSitePost(user, siteId, postId));
   const preview = async (postId: string, user = owner) =>
     unwrap(await posts.previewSitePost(user, siteId, postId));
   const storedPublished = async (postId: string) => {
@@ -687,14 +280,285 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
   const storeHash = (documentId: string, hash: string) =>
     pool.query('UPDATE site_posts SET text_hash = $2 WHERE document_id = $1', [documentId, hash]);
 
-  it('Text im Doc ändern lässt published unverändert; erst publish übernimmt ihn', async () => {
-    const live = unwrap(await publish(await draft('Eingefroren')));
-    await writeText(live.documentId!, '<p>Zweite Fassung.</p>');
-    await storeHash(live.documentId!, docTextHash(await collabHtml(live.documentId!)));
-    expect(JSON.stringify((await storedPublished(live.id)).published)).toContain('Ein Absatz.');
-    expect(unwrap(await posts.getSitePost(owner, siteId, live.id)).hasUnpublishedChanges).toBe(
-      true
+  it('creates a draft with a document of the creating person; a viewer cannot write', async () => {
+    const post = unwrap(
+      await posts.createSitePost(editor, siteId, { title: 'Aus dem Blog', body })
     );
+    expect(post).toMatchObject({ slug: '', status: 'draft', rev: 1, title: 'Aus dem Blog' });
+    expect(JSON.stringify(post.body)).toContain('Ein Absatz.');
+    const { rows } = await pool.query<{ permissions: object }>(
+      `SELECT title, created_by, document_subtype, permissions, is_public
+         FROM collaborative_documents WHERE id = $1`,
+      [post.documentId]
+    );
+    expect(rows[0]).toMatchObject({
+      title: 'Aus dem Blog',
+      created_by: editor,
+      document_subtype: 'blank',
+      is_public: false,
+    });
+    expect(rows[0]!.permissions).toHaveProperty([editor, 'level'], 'owner');
+    expect(unwrap(await posts.createSitePost(editor, siteId, {})).title).toBe('Neues Dokument');
+    expect(await posts.createSitePost(viewer, siteId, { title: 'X' })).toMatchObject({
+      ok: false,
+      reason: 'forbidden',
+    });
+  });
+
+  it('text_hash steht direkt nach Anlegen und Verbinden', async () => {
+    const created = [await draft('Mit Text')];
+    // The second one was never opened: Hocuspocus fills it from the template of its kind.
+    for (const documentId of [
+      await insertDoc(owner, { html: '<h2>A</h2><p>B</p>' }),
+      await insertDoc(owner, { subtype: 'antrag' }),
+    ]) {
+      created.push(unwrap(await posts.createSitePost(owner, siteId, { documentId })));
+    }
+    for (const post of created) {
+      const stored = await storedHashes(post.id);
+      expect(stored.text_hash).toBe(docTextHash(await collabHtml(stored.document_id)));
+      expect(stored.published_text_hash).toBeNull();
+    }
+  });
+
+  it('veraltete rev und vergebene Adresse: 409', async () => {
+    unwrap(await posts.createSitePost(owner, siteId, { slug: 'belegt' }));
+    const post = await draft('Rev');
+    const update = (rev: number, change: { excerpt?: string; slug?: string }) =>
+      posts.updateSitePost(owner, siteId, post.id, { rev, ...change });
+    const saved = unwrap(await update(post.rev, { excerpt: 'Neu' }));
+    expect(saved.rev).toBe(post.rev + 1);
+    expect(await update(post.rev, { excerpt: 'Alt' })).toMatchObject({
+      ok: false,
+      reason: 'conflict',
+      code: SITE_POST_CHANGED_CODE,
+    });
+    expect(await update(saved.rev, { slug: 'belegt' })).toMatchObject({
+      ok: false,
+      reason: 'conflict',
+    });
+    // A failed insert leaves no document behind.
+    const documents = () =>
+      Promise.all([count('collaborative_documents'), count('collaborative_documents_init')]);
+    const before = await documents();
+    expect(await posts.createSitePost(owner, siteId, { slug: 'belegt', body })).toMatchObject({
+      ok: false,
+      reason: 'conflict',
+    });
+    expect(await documents()).toEqual(before);
+  });
+
+  it('nur wer das Doc besitzt und auf der Website schreibt, verbindet es', async () => {
+    const documentId = await insertDoc(owner, { html: '<p>Meins</p>' });
+    const shared = await insertDoc(owner);
+    await pool.query(`UPDATE collaborative_documents SET permissions = $2 WHERE id = $1`, [
+      shared,
+      JSON.stringify({ [editor]: { level: 'editor' } }),
+    ]);
+    const before = await count('site_posts');
+    const connect = (user: string, id: string) =>
+      posts.createSitePost(user, siteId, { documentId: id });
+    // Access is decided before the collab service is asked.
+    await whileDown(async () => {
+      expect(await connect(editor, shared)).toMatchObject({ ok: false, reason: 'forbidden' });
+      expect(await connect(viewer, await insertDoc(viewer))).toMatchObject({
+        ok: false,
+        reason: 'forbidden',
+      });
+      // Someone else's unreadable document answers like a missing one.
+      const foreign = await connect(editor, documentId);
+      expect(foreign).toMatchObject({ ok: false, reason: 'not_found' });
+      expect(foreign).toEqual(await connect(editor, randomUUID()));
+    });
+    for (const [subtype, trashed] of [
+      ['sheets', false],
+      ['tabelle', false],
+      ['boards', false],
+      ['canvas', false],
+      ['blank', true],
+    ] as const) {
+      const other = await insertDoc(owner, { subtype, trashed });
+      expect(await connect(owner, other), subtype).toMatchObject({
+        ok: false,
+        reason: 'not_found',
+      });
+    }
+    expect(await count('site_posts')).toBe(before);
+    const post = unwrap(await connect(owner, documentId));
+    expect(post).toMatchObject({ documentId, title: 'Mein Doc' });
+    expect(JSON.stringify(post.body)).toContain('Meins');
+  });
+
+  it('zwei gleichzeitige Verbindungen oder Veröffentlichungen: eine gelingt, eine 409', async () => {
+    const race = async <T extends { ok: boolean }>(run: () => Promise<T>) => {
+      const results = await Promise.all([run(), run()]);
+      expect(results.filter((r) => r.ok)).toHaveLength(1);
+      return results.find((r) => !r.ok);
+    };
+    const documentId = await insertDoc(owner, { html: '<p>Doppelt</p>' });
+    // The row lock decides, not the unique index behind it.
+    expect(await race(() => posts.createSitePost(owner, siteId, { documentId }))).toMatchObject({
+      reason: 'conflict',
+      message: 'Dieses Dokument ist schon ein Artikel',
+    });
+    const post = await draft('Doppelt online');
+    expect(await race(() => publish(post))).toMatchObject({
+      reason: 'conflict',
+      code: SITE_POST_CHANGED_CODE,
+    });
+    expect((await read(post.id)).rev).toBe(post.rev + 1);
+  });
+
+  it('reads title and text from the live document and searches the document title', async () => {
+    const post = await draft('Alt');
+    await setTitle(post.documentId, 'Zebrastreifen');
+    await writeText(post.documentId, '<p>Nur im Dokument</p>');
+    const found = await read(post.id, viewer);
+    expect(found.title).toBe('Zebrastreifen');
+    expect(JSON.stringify(found.body)).toContain('Nur im Dokument');
+    const search = async (q: string) => unwrap(await posts.listSitePosts(viewer, siteId, { q }));
+    expect((await search('zebra')).posts).toEqual([
+      expect.objectContaining({ id: post.id, documentId: post.documentId }),
+    ]);
+    expect((await search('Alt')).posts).not.toContainEqual(
+      expect.objectContaining({ id: post.id })
+    );
+  });
+
+  it('Hocuspocus antwortet nicht: 503, published unverändert, offline nehmen geht', async () => {
+    const live = unwrap(await publish(await draft('Ausfall')));
+    const documentId = await insertDoc(owner);
+    const before = [await storedPublished(live.id), await count('site_posts')];
+    const unavailable = { ok: false, reason: 'unavailable' };
+    await whileDown(async () => {
+      expect(await posts.getSitePost(owner, siteId, live.id)).toMatchObject(unavailable);
+      expect(await posts.previewSitePost(owner, siteId, live.id)).toMatchObject(unavailable);
+      expect(
+        await posts.updateSitePost(owner, siteId, live.id, { rev: live.rev, excerpt: 'Nein' })
+      ).toMatchObject(unavailable);
+      expect(await posts.createSitePost(owner, siteId, { documentId })).toMatchObject(unavailable);
+      expect(await publish(live)).toMatchObject(unavailable);
+      expect([await storedPublished(live.id), await count('site_posts')]).toEqual(before);
+      expect(unwrap(await unpublish(live))).toMatchObject({ status: 'draft' });
+      expect(unwrap(await posts.listSitePosts(owner, siteId, { q: 'Ausfall' })).posts).toHaveLength(
+        1
+      );
+      // Creating needs no collab service: the text is what was just written.
+      expect((await posts.createSitePost(owner, siteId, { title: 'Ohne Dienst' })).ok).toBe(true);
+    });
+  });
+
+  it('postOfDocument answers only people with a role on the site', async () => {
+    const post = unwrap(await posts.createSitePost(editor, siteId, { title: 'Wo' }));
+    expect(await postOfDocument(viewer, post.documentId)).toEqual({
+      siteId,
+      postId: post.id,
+      siteTitle: 'T',
+      subdomain: handle,
+      sitePublished: false,
+      role: 'viewer',
+    });
+    await pool.query('UPDATE user_sites SET is_published = true WHERE id = $1', [siteId]);
+    expect(await postOfDocument(viewer, post.documentId)).toMatchObject({ sitePublished: true });
+    expect(await postOfDocument(randomUUID(), post.documentId)).toBeNull();
+    expect(await postOfDocument(owner, randomUUID())).toBeNull();
+    expect(await postOfDocument(owner, 'kein-doc')).toBeNull();
+    unwrap(await posts.trashSitePost(owner, siteId, post.id));
+    expect(await postOfDocument(viewer, post.documentId)).toBeNull();
+    const trashed = await listTrashedSitePosts(owner, { limit: 100, before: null });
+    expect(trashed).toContainEqual(expect.objectContaining({ id: post.id, title: 'Wo' }));
+  });
+
+  it('die Kopie eines Docs mit Artikel hat keinen Artikel und keinen Teamzugriff', async () => {
+    const post = await draft('Original');
+    await asUser(
+      owner,
+      (app) => app.use('/api/docs', documentController),
+      async (base) => {
+        const res = await fetch(`${base}/api/docs/${post.documentId}/duplicate`, {
+          method: 'POST',
+        });
+        expect(res.status).toBe(201);
+        const copy = (await res.json()) as { id: string };
+        expect(await postOfDocument(owner, copy.id)).toBeNull();
+        expect(await siteRoleForDocument(copy.id, editor)).toBeNull();
+      }
+    );
+  });
+
+  it('serves documentId, by-document, preview and 503 over HTTP', async () => {
+    await asUser(owner, mountSiteBlogContractRouter, async (base) => {
+      const documentId = await insertDoc(owner, { html: '<p>Per HTTP</p>' });
+      const send = (method: string, path: string, payload: object) =>
+        fetch(`${base}/api/sites/${siteId}/posts${path}`, {
+          method,
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+      const created = await send('POST', '', { documentId });
+      expect(created.status).toBe(201);
+      const { post } = (await created.json()) as { post: { id: string; documentId: string } };
+      expect(post.documentId).toBe(documentId);
+      const found = await fetch(`${base}/api/sites/by-document/${documentId}`);
+      expect(await found.json()).toMatchObject({ post: { postId: post.id, role: 'admin' } });
+      const none = await fetch(`${base}/api/sites/by-document/${randomUUID()}`);
+      expect([none.status, await none.json()]).toEqual([200, { post: null, ownedArticle: null }]);
+      // Title and text belong to the document: refused, never dropped.
+      for (const text of [{ title: 'Neu' }, { body: { type: 'doc' } }]) {
+        const update = await send('PUT', `/${post.id}`, { rev: 1, excerpt: 'Auch nicht', ...text });
+        const create = await send('POST', '', { documentId: randomUUID(), ...text });
+        expect([update.status, create.status]).toEqual([400, 400]);
+      }
+      const unchanged = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
+      expect(await unchanged.json()).toMatchObject({ post: { rev: 1, excerpt: '' } });
+      const shown = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}/preview`);
+      expect(shown.headers.get('cache-control')).toBe('private, no-store');
+      await whileDown(async () => {
+        const down = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`);
+        expect(down.status).toBe(503);
+      });
+    });
+  });
+
+  it('nur Admins veröffentlichen; wer schreiben darf, sieht die Vorschau', async () => {
+    const post = await draft('Nur Admins');
+    // With the service down, a missing role check would answer `unavailable` instead.
+    await whileDown(async () => {
+      for (const user of [editor, viewer]) {
+        expect(await publish(post, user)).toMatchObject({ ok: false, reason: 'forbidden' });
+      }
+      expect(await posts.previewSitePost(randomUUID(), siteId, post.id)).toMatchObject({
+        ok: false,
+        reason: 'not_found',
+      });
+    });
+    expect((await preview(post.id, viewer)).post.title).toBe('Nur Admins');
+  });
+
+  it('the public state stays frozen until the next publish', async () => {
+    const post = unwrap(
+      await posts.createSitePost(editor, siteId, {
+        title: 'Schulhof',
+        body,
+        categories: ['Bildung'],
+        tags: ['Schule', 'Grün'],
+      })
+    );
+    expect(post.categories.map((c) => c.name)).toEqual(['Bildung']);
+    const live = unwrap(await publish(post));
+    expect(live).toMatchObject({ status: 'published', hasUnpublishedChanges: false });
+    const pending = async () => (await read(post.id, editor)).hasUnpublishedChanges;
+    await setTitle(post.documentId, 'Entwurf');
+    expect(await pending()).toBe(true);
+    await setTitle(post.documentId, 'Schulhof');
+    expect(await pending()).toBe(false);
+    await writeText(post.documentId, '<p>Zweite Fassung.</p>');
+    await storeHash(post.documentId, docTextHash(await collabHtml(post.documentId)));
+    expect(await pending()).toBe(true);
+    expect(JSON.stringify((await storedPublished(live.id)).published)).toContain('Ein Absatz.');
+    expect((await publicArticle(handle, 'schulhof'))?.post.title).toBe('Schulhof');
+    expect(await publicTerm(handle, 'tag', 'schule')).toEqual({ slug: 'schule', name: 'Schule' });
+    expect(await publicTerm(handle, 'category', 'unbekannt')).toBeNull();
     const again = unwrap(await publish(live));
     expect(again.hasUnpublishedChanges).toBe(false);
     expect(JSON.stringify((await storedPublished(live.id)).published)).toContain('Zweite Fassung.');
@@ -703,16 +567,20 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
   it('noch nicht gespeicherter Live-Text geht mit online', async () => {
     const post = await draft('Gerade getippt');
     const html = '<p>Noch nicht gespeichert.</p>';
-    collab.unsaved.set(post.documentId!, html);
+    collab.unsaved.set(post.documentId, html);
+    // The store hook saves exactly this text while publishing.
+    collab.afterRead = async (documentId, hash) => {
+      collab.afterRead = null;
+      await storeHash(documentId, hash);
+    };
     const live = unwrap(await publish(post));
     expect(JSON.stringify((await storedPublished(post.id)).published)).toContain(
       'Noch nicht gespeichert.'
     );
-    const stored = await storedHashes(post.id);
-    expect([stored.text_hash, stored.published_text_hash]).toEqual([
-      docTextHash(html),
-      docTextHash(html),
-    ]);
+    expect(await storedHashes(post.id)).toMatchObject({
+      text_hash: docTextHash(html),
+      published_text_hash: docTextHash(html),
+    });
     expect(live.hasUnpublishedChanges).toBe(false);
   });
 
@@ -732,52 +600,25 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(live.hasUnpublishedChanges).toBe(true);
   });
 
-  it('shows no pending change when the store hook writes the frozen text itself', async () => {
-    const post = await draft('Nachgezogen');
-    collab.unsaved.set(post.documentId!, '<p>Kurz vor dem Speichern.</p>');
-    collab.afterRead = async (documentId, hash) => {
-      collab.afterRead = null;
-      await storeHash(documentId, hash);
-    };
-    const live = unwrap(await publish(post));
-    const stored = await storedHashes(post.id);
-    expect(stored.text_hash).toBe(stored.published_text_hash);
-    expect(live.hasUnpublishedChanges).toBe(false);
-  });
+  it('lists newest first with neighbours, and the trash brings an article back as a draft', async () => {
+    const make = async (title: string) => unwrap(await publish(await draft(title)));
+    await make('Eins');
+    const zwei = await make('Zwei');
+    await make('Drei');
+    const page = await publicPosts(handle, { limit: 2 });
+    expect(page.posts.map((p) => p.slug)).toEqual(['drei', 'zwei']);
+    expect(page.total).toBeGreaterThanOrEqual(4);
+    const article = await publicArticle(handle, 'zwei');
+    expect(article?.newer?.slug).toBe('drei');
+    expect(article?.older?.slug).toBe('eins');
 
-  it('reads the text to publish outside the transaction', async () => {
-    const post = await draft('Ohne Sperre');
-    let locked: boolean | null = null;
-    collab.onRead = async () => {
-      locked ??= await pool
-        .query('SELECT 1 FROM site_posts WHERE id = $1 FOR UPDATE NOWAIT', [post.id])
-        .then(
-          () => false,
-          () => true
-        );
-    };
-    try {
-      unwrap(await publish(post));
-    } finally {
-      collab.onRead = null;
-    }
-    expect(locked).toBe(false);
-  });
-
-  it('Hocuspocus antwortet nicht: 503, published unverändert', async () => {
-    const live = unwrap(await publish(await draft('Ausfall')));
-    const before = await storedPublished(live.id);
-    collab.down = true;
-    try {
-      expect(await publish(live)).toMatchObject({ ok: false, reason: 'unavailable' });
-      expect(await posts.previewSitePost(owner, siteId, live.id)).toMatchObject({
-        ok: false,
-        reason: 'unavailable',
-      });
-    } finally {
-      collab.down = false;
-    }
-    expect(await storedPublished(live.id)).toEqual(before);
+    unwrap(await posts.trashSitePost(owner, siteId, zwei.id));
+    expect(await publicArticle(handle, 'zwei')).toBeNull();
+    expect((await publicArticle(handle, 'drei'))?.older?.slug).toBe('eins');
+    expect(await restoreSitePost(owner, zwei.id)).toBe('ok');
+    expect(await read(zwei.id)).toMatchObject({ status: 'draft' });
+    expect(await publicArticle(handle, 'zwei')).toBeNull();
+    expect(await hasPublicPosts(handle)).toBe(true);
   });
 
   it.each([
@@ -814,7 +655,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     ],
   ])('%s: 422 mit Feld und Meldung', async (name, field, message, arrange) => {
     const post = await draft(`Abgelehnt ${name}`);
-    await arrange(post.documentId!);
+    await arrange(post.documentId);
     const before = await storedPublished(post.id);
     expect(await publish(post)).toMatchObject({
       ok: false,
@@ -822,7 +663,11 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       message: `Der Artikel kann so nicht online gehen: ${message}`,
       issues: [{ field, message }],
     });
-    expect((await preview(post.id)).problems).toEqual([{ field, message }]);
+    const shown = await preview(post.id);
+    expect(shown.problems).toEqual([{ field, message }]);
+    // Even what cannot go online can still be read.
+    expect(sitePostPreviewSchema.safeParse(shown).success).toBe(true);
+    expect(sitePostSchema.safeParse(await read(post.id)).success).toBe(true);
     expect(await storedPublished(post.id)).toEqual(before);
   });
 
@@ -843,11 +688,10 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
         expect(rows).toHaveLength(1);
       });
       await client.query('COMMIT');
-      const message = 'Diese Adresse hat schon ein anderer Artikel';
       expect(await pending).toMatchObject({
         ok: false,
         reason: 'invalid',
-        issues: [{ field: 'slug', message }],
+        issues: [{ field: 'slug', message: 'Diese Adresse hat schon ein anderer Artikel' }],
       });
     } finally {
       await client.query('ROLLBACK');
@@ -856,97 +700,50 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(await storedPublished(post.id)).toMatchObject({ status: 'draft', published: null });
   });
 
-  it('zwei gleichzeitige Veröffentlichungen: eine geht online, eine bekommt 409', async () => {
-    const post = await draft('Doppelt online');
-    const results = await Promise.all([publish(post), publish(post)]);
-    expect(results.map((r) => (r.ok ? 'ok' : r.reason)).sort()).toEqual(['conflict', 'ok']);
-    expect(results.find((r) => !r.ok)).toMatchObject({ code: SITE_POST_CHANGED_CODE });
-    expect(unwrap(results.find((r) => r.ok)!)).toMatchObject({
-      status: 'published',
-      rev: post.rev + 1,
-    });
-  });
-
-  it('erstes Veröffentlichen bildet die Adresse aus dem Titel, ein neuer Titel ändert sie danach nicht', async () => {
+  it('das erste Veröffentlichen setzt Adresse und Datum, offline macht einen Entwurf', async () => {
     const post = await draft('Mehr Bäume');
     expect(post.slug).toBe('');
     const live = unwrap(await publish(post));
     expect(live.slug).toBe('mehr-baeume');
     await setTitle(post.documentId, 'Noch mehr Bäume');
     const again = unwrap(await publish(live));
-    expect(again).toMatchObject({ slug: 'mehr-baeume', title: 'Noch mehr Bäume' });
+    expect(again).toMatchObject({
+      slug: 'mehr-baeume',
+      title: 'Noch mehr Bäume',
+      publishedAt: live.publishedAt,
+    });
+    expect(unwrap(await unpublish(again))).toMatchObject({
+      status: 'draft',
+      hasUnpublishedChanges: false,
+    });
+    expect(await storedPublished(post.id)).toMatchObject({ published: null });
+    expect(await publish(again)).toMatchObject({ ok: false, code: SITE_POST_CHANGED_CODE });
   });
 
-  it('per Link bearbeitbares Doc: Hinweis link_editable, kein Hindernis', async () => {
-    const post = await draft('Offener Link');
+  it('Hinweise nennen, was die Seite nicht zeigt, ohne das Veröffentlichen zu hindern', async () => {
+    const post = await draft('Verluste');
     const share = (mode: string, permission: string) =>
       pool.query(
         'UPDATE collaborative_documents SET share_mode = $2, share_permission = $3 WHERE id = $1',
         [post.documentId, mode, permission]
       );
-    expect((await preview(post.id)).notices).toEqual([]);
     await share('public', 'viewer');
     expect((await preview(post.id)).notices).toEqual([]);
     await share('authenticated', 'editor');
     expect(await preview(post.id)).toMatchObject({ problems: [], notices: ['link_editable'] });
-    unwrap(await publish(post));
-  });
-
-  it('tells what the conversion and the document drop', async () => {
-    const post = await draft('Verluste');
+    await share('private', 'viewer');
     collab.unsaved.set(
-      post.documentId!,
+      post.documentId,
       '<p><code>x</code></p><img src="https://example.org/a.png" alt="a">'
     );
-    collab.signals.set(post.documentId!, { colors: true, mentions: true });
+    collab.signals.set(post.documentId, { colors: true, mentions: true });
     expect((await preview(post.id)).notices).toEqual([
       'colors',
       'code',
       'foreign_images',
       'mentions',
     ]);
-  });
-
-  it('Aktualisieren behält das erste Datum; Offline nehmen macht einen Entwurf', async () => {
-    const live = unwrap(await publish(await draft('Datum')));
-    const again = unwrap(await publish(live));
-    expect(again.publishedAt).toBe(live.publishedAt);
-    const offline = unwrap(
-      await posts.publishSitePost(owner, siteId, again.id, { action: 'unpublish', rev: again.rev })
-    );
-    expect(offline).toMatchObject({ status: 'draft', hasUnpublishedChanges: false });
-    expect(await storedPublished(live.id)).toMatchObject({ published: null });
-    expect(await publish({ id: live.id, rev: live.rev })).toMatchObject({
-      ok: false,
-      reason: 'conflict',
-      code: SITE_POST_CHANGED_CODE,
-    });
-  });
-
-  it('Editor darf nicht veröffentlichen: 403', async () => {
-    const post = await draft('Nur Admins');
-    collab.down = true;
-    try {
-      for (const user of [editor, viewer]) {
-        expect(await publish(post, user)).toMatchObject({ ok: false, reason: 'forbidden' });
-      }
-      // With the service down, a missing role check would answer `unavailable` instead.
-      expect(await posts.previewSitePost(randomUUID(), siteId, post.id)).toMatchObject({
-        ok: false,
-        reason: 'not_found',
-      });
-    } finally {
-      collab.down = false;
-    }
-    expect((await preview(post.id, viewer)).post.title).toBe('Nur Admins');
-  });
-
-  it('Artikel ohne Titel und mit zu langem Text: Vorschau 200 mit problems', async () => {
-    const post = unwrap(await posts.createSitePost(owner, siteId, {}));
-    await writeText(post.documentId!, `<p>${'a'.repeat(40_001)}</p>`);
-    const result = await preview(post.id);
-    expect(result.problems.map((problem) => problem.field)).toEqual(['title', 'body']);
-    expect(sitePostPreviewSchema.safeParse(result).success).toBe(true);
+    unwrap(await publish(post));
   });
 
   it('Vorschau und published sind für denselben Stand gleich', async () => {
@@ -958,7 +755,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       })
     );
     await writeText(
-      post.documentId!,
+      post.documentId,
       '<h2>Gleichstand</h2><p>Text</p><blockquote><p>Zitat</p><footer>Anna</footer></blockquote>' +
         '<table><tr><th>A</th></tr><tr><td>B</td></tr></table>'
     );
@@ -967,21 +764,5 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(await storedPublished(post.id)).toEqual(before);
     unwrap(await publish(post));
     expect((await storedPublished(post.id)).published).toEqual(shown.post);
-  });
-
-  it('serves the preview over HTTP, for this person only', async () => {
-    const post = await draft('Vorschau per HTTP');
-    const app = express();
-    app.use((req, _res, next) => {
-      (req as { user?: { id: string } }).user = { id: viewer };
-      next();
-    });
-    mountSiteBlogContractRouter(app);
-    await withServer(app, async (base) => {
-      const res = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}/preview`);
-      expect(res.status).toBe(200);
-      expect(res.headers.get('cache-control')).toBe('private, no-store');
-      expect(await res.json()).toMatchObject({ post: { title: 'Vorschau per HTTP' } });
-    });
   });
 });

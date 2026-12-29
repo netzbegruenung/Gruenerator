@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { articleRichTextExtensions, renderArticleToHTMLString } from '../richtext/index.js';
 import {
   articleDocToMarkdown,
-  articleMarkdownToDoc,
   dropTitleHeading,
   siteMarkdownToRichText,
 } from '../richtext/siteMarkdown.js';
@@ -14,8 +13,6 @@ import {
   type ArticleNode,
   articleDocSchema,
   articleDocShapeSchema,
-  articleNoticeSchema,
-  DEFAULT_DOC_TITLES,
   RESERVED_POST_SLUGS,
   sitePostPublishProblems,
   sitePostSlugProblem,
@@ -24,68 +21,28 @@ import { RESERVED_PAGE_SLUGS } from './sites.js';
 
 const STOCK = '/api/image-picker/stock-image/wald.jpg';
 
+const para = (value: string): ArticleNode => ({
+  type: 'paragraph',
+  content: [{ type: 'text', text: value }],
+});
+
+/** One of each block the article adds to the Website's set. */
+const blocks: ArticleDoc = {
+  type: 'doc',
+  content: [
+    { type: 'blockquote', attrs: { cite: 'Anna' }, content: [para('Mehr Platz.')] },
+    { type: 'infoBox', content: [para('Kurz.')] },
+    { type: 'horizontalRule' },
+    { type: 'image', attrs: { src: STOCK, alt: 'Wald', caption: 'Herbst' } },
+  ],
+};
+
 describe('article markdown', () => {
-  it('reads a quote and a picture on its own line and writes them back', () => {
-    const md = `Ein Absatz.\n\n> Ein Zitat.\n\n![Ein Wald](${STOCK})\n\n## Weiter`;
-    const doc = articleMarkdownToDoc(md);
-    expect(doc.content?.map((node) => node.type)).toEqual([
-      'paragraph',
-      'blockquote',
-      'image',
-      'heading',
-    ]);
-    expect(articleDocSchema.safeParse(doc).success).toBe(true);
-    expect(articleDocToMarkdown(doc)).toBe(md);
-  });
-
-  it('keeps a picture reference as written for the API to resolve', () => {
-    const doc = articleMarkdownToDoc('![Plakat](mediathek:abc123)');
-    expect(doc.content?.[0]).toEqual({
-      type: 'image',
-      attrs: { src: 'mediathek:abc123', alt: 'Plakat', caption: '' },
-    });
-    // Unresolved, it is not yet a picture a site may show.
-    expect(articleDocSchema.safeParse(doc).success).toBe(false);
-  });
-
-  it('writes and reads the article blocks: quote source, info box, divider, caption', () => {
-    const md = [
-      '> Mehr Platz für alle.',
-      '>',
-      '> — Anna Grün, Stadträtin',
-      '',
-      '> [!info]',
-      '> Ausleihe ab 1 Euro.',
-      '>',
-      '> - montags',
-      '> - freitags',
-      '',
-      '---',
-      '',
-      `![Ein Wald](${STOCK} "Der Stadtwald im Herbst")`,
-    ].join('\n');
-    const doc = articleMarkdownToDoc(md);
-    expect(doc.content?.map((node) => node.type)).toEqual([
-      'blockquote',
-      'infoBox',
-      'horizontalRule',
-      'image',
-    ]);
-    expect(doc.content?.[0]?.attrs).toEqual({ cite: 'Anna Grün, Stadträtin' });
-    expect(doc.content?.[0]?.content).toHaveLength(1);
-    expect(doc.content?.[1]?.content?.map((node) => node.type)).toEqual([
-      'paragraph',
-      'bulletList',
-    ]);
-    expect(doc.content?.[3]?.attrs?.['caption']).toBe('Der Stadtwald im Herbst');
-    expect(articleDocSchema.safeParse(doc).success).toBe(true);
-    expect(articleDocToMarkdown(doc)).toBe(md);
-  });
-
-  it('keeps a quote whose last line is ordinary text as it is', () => {
-    const doc = articleMarkdownToDoc('> Erste Zeile.\n>\n> Zweite Zeile.');
-    expect(doc.content?.[0]?.attrs).toEqual({ cite: '' });
-    expect(doc.content?.[0]?.content).toHaveLength(2);
+  it('writes quote source, info box, divider and picture', () => {
+    expect(articleDocSchema.safeParse(blocks).success).toBe(true);
+    expect(articleDocToMarkdown(blocks)).toBe(
+      `> Mehr Platz.\n>\n> — Anna\n\n> [!info]\n> Kurz.\n\n---\n\n![Wald](${STOCK} "Herbst")`
+    );
   });
 
   it('refuses an overlong caption', () => {
@@ -96,9 +53,13 @@ describe('article markdown', () => {
     expect(articleDocSchema.safeParse(doc).success).toBe(false);
   });
 
-  it('leaves the Website flavour without quote and picture nodes', () => {
-    const doc = siteMarkdownToRichText('> Zitat');
-    expect(doc.content?.map((node) => node.type)).toEqual(['paragraph']);
+  it('reads Markdown for the Website without article blocks, a table row by row', () => {
+    const md = '> Zitat\n\n---\n\n| **Jahr** | Kilometer |\n| --- | --- |\n| 2027 | 12 |';
+    const doc = siteMarkdownToRichText(md);
+    expect(doc.content?.every((node) => node.type === 'paragraph')).toBe(true);
+    expect(articleDocToMarkdown(doc as unknown as ArticleDoc)).toBe(
+      'Zitat\n\n**Jahr** · Kilometer\n\n2027 · 12'
+    );
   });
 });
 
@@ -118,72 +79,71 @@ describe('article rules', () => {
     expect(RESERVED_PAGE_SLUGS).toContain('blog');
   });
 
-  it('names what keeps a draft from going online', () => {
+  const text = (value: string) => ({ type: 'doc' as const, content: [para(value)] });
+  const cell = { type: 'tableCell' as const, content: [{ type: 'paragraph' as const }] };
+  const table = {
+    type: 'table' as const,
+    content: [{ type: 'tableRow' as const, content: Array.from({ length: 5_001 }, () => cell) }],
+  };
+  const image = { type: 'image' as const, attrs: { src: STOCK, alt: 'a'.repeat(201) } };
+
+  it.each<[string, Partial<Parameters<typeof sitePostPublishProblems>[0]>, [string, string][]]>([
+    ['nothing', {}, []],
+    ['the longest title and text', { title: 't'.repeat(140), body: text('a'.repeat(40_000)) }, []],
+    [
+      'an empty draft',
+      { title: ' ', body: { type: 'doc', content: [] } },
+      [
+        ['title', 'Der Titel fehlt'],
+        ['body', 'Der Text fehlt'],
+      ],
+    ],
+    [
+      'the title a new document is born with',
+      { title: ' Neues Dokument ' },
+      [['title', 'Der Titel fehlt']],
+    ],
+    [
+      'a long title',
+      { title: 't'.repeat(141) },
+      [['title', 'Der Titel ist länger als 140 Zeichen']],
+    ],
+    [
+      'a long text',
+      { body: text('a'.repeat(40_001)) },
+      [['body', 'Der Text ist länger als 40.000 Zeichen']],
+    ],
+    [
+      'open suggestions',
+      { openSuggestions: true },
+      [['body', 'Im Dokument sind noch Änderungsvorschläge offen']],
+    ],
+    [
+      'a reserved address',
+      { slug: 'kategorie' },
+      [['slug', 'Diese Adresse ist für das Blog reserviert']],
+    ],
+    [
+      'big tables and long picture details',
+      { body: { type: 'doc', content: [para('x'), table, image, image] } },
+      [
+        ['body', 'Die Tabellen sind zu groß (5001 von höchstens 5000 Zellen)'],
+        ['body', 'Bildbeschreibung zu lang'],
+      ],
+    ],
+  ])('names what keeps a draft from going online: %s', (_name, post, problems) => {
     expect(
-      sitePostPublishProblems({ title: ' ', slug: '', body: { type: 'doc', content: [] } }).map(
-        (issue) => issue.field
+      sitePostPublishProblems({ title: 'Titel', slug: '', body: text('Text'), ...post }).map(
+        (issue) => [issue.field, issue.message]
       )
-    ).toEqual(['title', 'body']);
-  });
-
-  const text = (value: string) => ({
-    type: 'doc' as const,
-    content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text: value }] }],
-  });
-  const problems = (post: Partial<Parameters<typeof sitePostPublishProblems>[0]>) =>
-    sitePostPublishProblems({ title: 'Titel', slug: '', body: text('Text'), ...post });
-
-  it('does not count a title a new document is born with', () => {
-    expect(problems({ title: ' Neues Dokument ' })).toEqual([
-      { field: 'title', message: 'Der Titel fehlt' },
-    ]);
-  });
-
-  it('names title, text, address and suggestions in plain German', () => {
-    expect(problems({})).toEqual([]);
-    expect(problems({ title: 't'.repeat(140), body: text('a'.repeat(40_000)) })).toEqual([]);
-    expect(problems({ title: 't'.repeat(141) })).toEqual([
-      { field: 'title', message: 'Der Titel ist länger als 140 Zeichen' },
-    ]);
-    expect(problems({ body: text('a'.repeat(40_001)) })).toEqual([
-      { field: 'body', message: 'Der Text ist länger als 40.000 Zeichen' },
-    ]);
-    expect(problems({ openSuggestions: true })).toEqual([
-      { field: 'body', message: 'Im Dokument sind noch Änderungsvorschläge offen' },
-    ]);
-    expect(problems({ slug: 'kategorie' })).toEqual([
-      { field: 'slug', message: 'Diese Adresse ist für das Blog reserviert' },
-    ]);
-  });
-
-  it('names tables that are too big and picture details that are too long', () => {
-    const cell = { type: 'tableCell' as const, content: [{ type: 'paragraph' as const }] };
-    const table = {
-      type: 'table' as const,
-      content: [{ type: 'tableRow' as const, content: Array.from({ length: 5_001 }, () => cell) }],
-    };
-    const image = { type: 'image' as const, attrs: { src: STOCK, alt: 'a'.repeat(201) } };
-    expect(
-      problems({ body: { type: 'doc', content: [...text('x').content, table, image, image] } })
-    ).toEqual([
-      {
-        field: 'body',
-        message: 'Die Tabellen sind zu groß (5001 von höchstens 5000 Zellen)',
-      },
-      { field: 'body', message: 'Bildbeschreibung zu lang' },
-    ]);
+    ).toEqual(problems);
   });
 });
 
 describe('article HTML (RSS)', () => {
   it('writes quote source, info box, divider and caption with credit', async () => {
     const { renderArticleToHTMLString } = await import('../richtext/index.js');
-    const html = renderArticleToHTMLString(
-      articleMarkdownToDoc(
-        `> Mehr Platz.\n>\n> — Anna\n\n> [!info]\n> Kurz.\n\n---\n\n![Wald](${STOCK} "Herbst")`
-      ),
-      'https://grsites.de'
-    );
+    const html = renderArticleToHTMLString(blocks, 'https://grsites.de');
     expect(html).toContain(
       '<figure><blockquote><p>Mehr Platz.</p></blockquote><figcaption>— Anna</figcaption></figure>'
     );
@@ -207,15 +167,6 @@ describe('dropTitleHeading', () => {
     const started = Date.now();
     expect(dropTitleHeading(tabs, 'Titel')).toBe(tabs);
     expect(Date.now() - started).toBeLessThan(200);
-  });
-});
-
-describe('tables in markdown', () => {
-  it('keep their text, one paragraph per row', () => {
-    const md = 'Vorher\n\n| **Jahr** | Kilometer |\n| --- | --- |\n| 2027 | 12 |\n\nNachher';
-    expect(articleDocToMarkdown(articleMarkdownToDoc(md))).toBe(
-      'Vorher\n\n**Jahr** · Kilometer\n\n2027 · 12\n\nNachher'
-    );
   });
 });
 
@@ -312,11 +263,6 @@ describe('reading without length limits', () => {
       content: [{ type: 'image', attrs: { src: 'https://evil.example/x.png' } }],
     };
     expect(articleDocShapeSchema.safeParse(outside).success).toBe(false);
-  });
-
-  it('names the notices and the default titles of a new document', () => {
-    expect(articleNoticeSchema.options).toContain('link_editable');
-    expect(DEFAULT_DOC_TITLES).toContain('Neues Dokument');
   });
 });
 

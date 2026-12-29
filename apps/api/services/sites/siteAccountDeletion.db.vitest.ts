@@ -381,9 +381,7 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
       );
     };
     const connects = async (user: string, siteId: string, documentId: string) =>
-      adapter.transaction((client) =>
-        connectDocument(client, { userId: user, siteId, documentId })
-      );
+      adapter.transaction((client) => connectDocument(client, { userId: user, documentId }));
 
     beforeEach(async () => {
       await pool.query('DELETE FROM collaborative_documents');
@@ -504,75 +502,53 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
       const privateDoc = await mkDoc(leaver);
       const trashedArticleDoc = await mkDoc(leaver);
       const trashedPost = await mkPost(s, trashedArticleDoc, true);
+      // A site nobody else belongs to takes the leaver's docs with it, not other people's.
+      const alone = await mkSite(leaver);
+      await member(alone, leaver, 'admin');
+      const own = await mkDoc(leaver);
+      const foreign = await mkDoc(senior);
+      await mkPost(alone, own);
+      await mkPost(alone, foreign);
       await deleteAccount(leaver);
-      for (const doc of [privateDoc, trashedArticleDoc]) {
+      for (const doc of [privateDoc, trashedArticleDoc, own]) {
         expect(await docRow(doc)).toBeUndefined();
         expect(await yjsRows(doc)).toBe(0);
       }
       expect(await postRow(trashedPost)).toBeUndefined();
-    });
-
-    it('Website ohne Nachfolge: eigene Docs gehen mit, fremde bleiben, Räume werden geschlossen', async () => {
-      const s = await mkSite(leaver);
-      await member(s, leaver, 'admin');
-      const own = await mkDoc(leaver);
-      const foreign = await mkDoc(senior);
-      await mkPost(s, own);
-      await mkPost(s, foreign);
-      await deleteAccount(leaver);
-      expect(await siteRow(s)).toBeUndefined();
-      expect(await docRow(own)).toBeUndefined();
+      expect(await siteRow(alone)).toBeUndefined();
       expect((await docRow(foreign))?.created_by).toBe(senior);
       // Asked before the delete: afterwards no query finds the article docs.
       expect(closeCollabRooms.mock.calls.flatMap(([rooms]) => rooms)).toEqual(
-        expect.arrayContaining([`site-${s}`, own, foreign])
+        expect.arrayContaining([`site-${alone}`, own, foreign])
       );
     });
 
-    it('Website im Papierkorb mit weiterem Admin: ihr Doc wird übergeben', async () => {
-      const s = await personalSite();
-      const doc = await mkDoc(leaver);
-      const post = await mkPost(s, doc);
-      await pool.query('UPDATE user_sites SET deleted_at = now() WHERE id = $1', [s]);
-      await deleteAccount(leaver);
-      expect((await docRow(doc))?.created_by).toBe(senior);
-      expect(await postRow(post)).toEqual({ status: 'published', deleted_at: null });
-    });
-
-    it('eine vorhandene zweite Eigentümer*in bleibt es', async () => {
+    it('wer erbt: eine zweite Eigentümer*in bleibt es, ein Doc ohne created_by zählt, auch im Papierkorb der Website', async () => {
       const s = await personalSite();
       const owner = await mkUser();
-      const doc = await mkDoc(leaver, {
+      const coOwned = await mkDoc(leaver, {
         [leaver]: { level: 'owner' },
         [owner]: { level: 'owner' },
       });
-      await mkPost(s, doc);
-      await deleteAccount(leaver);
-      expect(await docRow(doc)).toMatchObject({
-        created_by: owner,
-        permissions: { [owner]: { level: 'owner' } },
-      });
-    });
-
-    it('auch ein früher geerbtes Doc ohne created_by wird weitergegeben', async () => {
-      const s = await personalSite();
-      const doc = await mkDoc(null, { [leaver]: { level: 'owner' } });
-      await mkPost(s, doc);
-      await deleteAccount(leaver);
-      expect((await docRow(doc))?.created_by).toBe(senior);
-    });
-
-    it('im übergebenen Doc steht die gelöschte Person nicht mehr in permissions', async () => {
-      const s = await personalSite();
-      const doc = await mkDoc(leaver, {
+      const inherited = await mkDoc(null, {
         [leaver]: { level: 'owner' },
         [junior]: { level: 'viewer' },
       });
-      await mkPost(s, doc);
+      await mkPost(s, coOwned);
+      const post = await mkPost(s, inherited);
+      await pool.query('UPDATE user_sites SET deleted_at = now() WHERE id = $1', [s]);
+
       await deleteAccount(leaver);
-      const { permissions } = (await docRow(doc))!;
-      expect(permissions).not.toHaveProperty(leaver);
-      expect(permissions[junior]).toEqual({ level: 'viewer' });
+
+      expect(await docRow(coOwned)).toMatchObject({
+        created_by: owner,
+        permissions: { [owner]: { level: 'owner' } },
+      });
+      const row = (await docRow(inherited))!;
+      expect(row.created_by).toBe(senior);
+      expect(row.permissions).not.toHaveProperty(leaver);
+      expect(row.permissions[junior]).toEqual({ level: 'viewer' });
+      expect(await postRow(post)).toEqual({ status: 'published', deleted_at: null });
     });
 
     it('scheitert das Entfernen der Suchpunkte, baut der Worker sie unter der neuen Person neu', async () => {

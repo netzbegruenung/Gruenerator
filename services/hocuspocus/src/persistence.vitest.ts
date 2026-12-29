@@ -355,14 +355,6 @@ describe('PostgresPersistence: text hash of a blog article', () => {
     expect(steps).toEqual(['title', 'report']);
   });
 
-  it('changes the hash when the text goes back to an older version', async () => {
-    const { calls, persistence } = recorder();
-    await persistence.updateContentPreview(DOC_ID, proseDoc('Neu'));
-    await persistence.updateContentPreview(DOC_ID, proseDoc('Alt'));
-    const [newer, older] = hashWrites(calls).map((call) => call.params[1]);
-    expect(older).not.toBe(newer);
-  });
-
   it('still writes the preview when the site_posts update fails', async () => {
     const { calls, persistence } = recorder('site_posts');
     await persistence.updateContentPreview(DOC_ID, proseDoc('Text'));

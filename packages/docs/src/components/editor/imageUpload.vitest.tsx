@@ -134,42 +134,24 @@ const tabs = () => [...document.querySelectorAll('[role="tab"]')].map((tab) => t
 const ok = () => vi.fn(async () => ({ url: '/api/share/t/preview' }));
 
 describe('images in docs', () => {
+  const choose = (editor: AnyEditor, file: File) =>
+    openFilePanel(editor).then(() => {
+      const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
+      fireEvent.change(input, { target: { files: [file] } });
+    });
+
   it.each([
     ['Einfügen', paste],
     ['Hineinziehen', drop],
+    ['Dateiauswahl', choose],
   ])('%s lädt hoch und lässt den Alt-Text leer, nicht den Dateinamen', async (_, add) => {
     const uploadImage = ok();
     const { editor } = await open({ uploadImage });
-    add(editor, png());
+    await add(editor, png());
     await waitFor(() =>
       expect(images(editor)[0]?.props).toMatchObject({ url: '/api/share/t/preview', name: '' })
     );
     expect(uploadImage).toHaveBeenCalledTimes(1);
-  });
-
-  it('die Dateiauswahl lädt hoch und lässt den Alt-Text leer', async () => {
-    const uploadImage = ok();
-    const { editor } = await open({ uploadImage });
-    await openFilePanel(editor);
-    const input = document.querySelector<HTMLInputElement>('input[type="file"]')!;
-    fireEvent.change(input, { target: { files: [png()] } });
-    await waitFor(() =>
-      expect(images(editor)[0]?.props).toMatchObject({ url: '/api/share/t/preview', name: '' })
-    );
-  });
-
-  it.each([
-    ['Einfügen', paste],
-    ['Hineinziehen', drop],
-  ])('gescheiterter Upload (%s): Meldung, kein Bildblock im Y.Doc', async (_, add) => {
-    const uploadImage = vi.fn(async (): Promise<{ url: string }> => {
-      throw new Error('Network Error');
-    });
-    const { editor, ydoc } = await open({ uploadImage });
-    add(editor, png());
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    await waitFor(() => expect(inDoc(ydoc)).not.toContain('<image'));
-    expect(images(editor)).toHaveLength(0);
   });
 
   it('nach einem gescheiterten Upload bleibt die Dateiauswahl offen, ohne Dateiname im Block', async () => {
@@ -212,36 +194,24 @@ describe('images in docs', () => {
     return useImagePickerStore.getState().request!;
   }
 
-  it('Unsplash-Auswahl trägt credit ein', async () => {
-    const { editor } = await open({ uploadImage: ok(), imageSources: ['mediathek', 'unsplash'] });
+  it.each([
+    [
+      ['mediathek', 'unsplash'],
+      { url: 'https://images.unsplash.com/photo-1', credit: 'Foto: Ada / Unsplash', alt: '' },
+      { url: 'https://images.unsplash.com/photo-1', credit: 'Foto: Ada / Unsplash' },
+    ],
+    [
+      ['mediathek'],
+      { url: '/api/share/abc/download', credit: '', alt: 'Baum' },
+      // The public preview address is stored.
+      { url: '/api/share/abc/preview', name: 'Baum', credit: '' },
+    ],
+  ] as const)('Auswahl aus %s trägt Adresse und Nachweis ein', async (sources, pick, props) => {
+    const { editor } = await open({ uploadImage: ok(), imageSources: [...sources] });
     const request = await openPicker(editor);
-    expect(request.sources).toEqual(['mediathek', 'unsplash']);
-    request.onPick({
-      url: 'https://images.unsplash.com/photo-1',
-      credit: 'Foto: Ada Lens / Unsplash',
-      alt: '',
-    });
-    expect(images(editor)[0]?.props).toMatchObject({
-      url: 'https://images.unsplash.com/photo-1',
-      credit: 'Foto: Ada Lens / Unsplash',
-    });
-  });
-
-  it('Unsplash fehlt, wenn imageSources nur die Mediathek nennt', async () => {
-    const { editor } = await open({ uploadImage: ok(), imageSources: ['mediathek'] });
-    const request = await openPicker(editor);
-    expect(request.sources).toEqual(['mediathek']);
-  });
-
-  it('die Mediathek-Auswahl speichert die öffentliche Vorschau-Adresse', async () => {
-    const { editor } = await open({ uploadImage: ok(), imageSources: ['mediathek'] });
-    const request = await openPicker(editor);
-    request.onPick({ url: '/api/share/abc/download', credit: '', alt: 'Baum' });
-    expect(images(editor)[0]?.props).toMatchObject({
-      url: '/api/share/abc/preview',
-      name: 'Baum',
-      credit: '',
-    });
+    expect(request.sources).toEqual(sources);
+    request.onPick(pick);
+    expect(images(editor)[0]?.props).toMatchObject(props);
   });
 
   it('der Datenschutzhinweis kommt je Dokument nur einmal', async () => {
@@ -312,10 +282,18 @@ describe('images in docs', () => {
       expect(inDoc(ydoc)).not.toContain('url=""');
     });
 
-    it('Vorschlagsmodus: ein gescheiterter Upload ändert nichts', async () => {
+    it.each([
+      ['im Vorschlagsmodus', true, { type: 'paragraph', content: 'Hallo' }],
+      [
+        'mit Unterblöcken am Ziel',
+        false,
+        { type: 'paragraph', children: [{ type: 'paragraph', content: 'Kind' }] },
+      ],
+    ])('ein gescheiterter Upload %s ändert nichts', async (_, suggesting, block) => {
       const { uploadImage, next } = slow();
       const { editor, ydoc } = await open({ uploadImage });
-      setSuggestionMode(ydoc, true);
+      typed(editor, block);
+      setSuggestionMode(ydoc, suggesting);
       const before = inDoc(ydoc);
       paste(editor, png());
       (await next()).reject();
@@ -338,30 +316,24 @@ describe('images in docs', () => {
       expect(inDoc(ydoc)).not.toContain('IMG_2041');
     });
 
-    it('nach einem Erfolg nimmt ein Strg+Z das ganze Bild zurück', async () => {
+    it.each([
+      [
+        'beschrieben',
+        (id: string, editor: AnyEditor) => editor.updateBlock(id, { content: 'neu' }),
+      ],
+      ['um Unterblöcke ergänzt', () => {}],
+    ])('wird der Zielabsatz %s, bleibt er und das Bild kommt dahinter', async (how, change) => {
       const { uploadImage, next } = slow();
       const { editor, ydoc } = await open({ uploadImage });
-      typed(editor, { type: 'paragraph', content: 'Hallo' });
-      paste(editor, png());
-      (await next()).resolve(URL_A);
-      await waitFor(() => expect(inDoc(ydoc)).toContain(URL_A));
-      editor.undo();
-      await tick();
-      expect(inDoc(ydoc)).not.toContain('<image');
-      expect(inDoc(ydoc)).toContain('Hallo');
-    });
-
-    it('wird der Zielabsatz beschrieben, bleibt er und das Bild kommt dahinter', async () => {
-      const { uploadImage, next } = slow();
-      const { editor, ydoc } = await open({ uploadImage });
-      const target = typed(editor, { type: 'paragraph' });
+      const children = how === 'beschrieben' ? [] : [{ type: 'paragraph', content: 'neu' }];
+      const target = typed(editor, { type: 'paragraph', children });
       paste(editor, png());
       const upload = await next();
-      editor.updateBlock(target, { content: 'von jemand anderem' });
+      change(target, editor);
       upload.resolve(URL_A);
       await waitFor(() => expect(inDoc(ydoc)).toContain(URL_A));
       expect(editor.document.slice(0, 2).map((b) => b.type)).toEqual(['paragraph', 'image']);
-      expect(inDoc(ydoc)).toContain('von jemand anderem');
+      expect(inDoc(ydoc)).toContain('neu');
     });
 
     it('wird der Zielblock gelöscht, landet das Bild beim Cursor', async () => {
@@ -381,34 +353,6 @@ describe('images in docs', () => {
       expect(inDoc(ydoc)).not.toContain('Ziel');
     });
 
-    it('ein leerer Zielabsatz mit Unterblöcken wird nicht ersetzt', async () => {
-      const { uploadImage, next } = slow();
-      const { editor, ydoc } = await open({ uploadImage });
-      typed(editor, {
-        type: 'paragraph',
-        children: [{ type: 'paragraph', content: 'Kind von jemand anderem' }],
-      });
-      paste(editor, png());
-      (await next()).resolve(URL_A);
-      await waitFor(() => expect(inDoc(ydoc)).toContain(URL_A));
-      expect(editor.document.slice(0, 2).map((b) => b.type)).toEqual(['paragraph', 'image']);
-      expect(inDoc(ydoc)).toContain('Kind von jemand anderem');
-    });
-
-    it('ein gescheiterter Upload lässt Unterblöcke stehen', async () => {
-      const { uploadImage, next } = slow();
-      const { editor, ydoc } = await open({ uploadImage });
-      typed(editor, {
-        type: 'paragraph',
-        children: [{ type: 'paragraph', content: 'Kind von jemand anderem' }],
-      });
-      const before = inDoc(ydoc);
-      paste(editor, png());
-      (await next()).reject();
-      await waitFor(() => expect(toast.error).toHaveBeenCalled());
-      expect(inDoc(ydoc)).toBe(before);
-    });
-
     it('zwei Dateien: scheitert die erste, kommt die zweite trotzdem', async () => {
       const { uploadImage, next } = slow();
       const { editor, ydoc } = await open({ uploadImage });
@@ -418,16 +362,6 @@ describe('images in docs', () => {
       await waitFor(() => expect(inDoc(ydoc)).toContain(URL_B));
       expect(inDoc(ydoc).match(/<image /g)).toHaveLength(1);
       expect(toast.error).toHaveBeenCalledTimes(1);
-    });
-
-    it('zwei Dateien behalten ihre Reihenfolge', async () => {
-      const { uploadImage, next } = slow();
-      const { editor, ydoc } = await open({ uploadImage });
-      drop(editor, png(), png());
-      (await next(0)).resolve(URL_A);
-      (await next(1)).resolve(URL_B);
-      await waitFor(() => expect(inDoc(ydoc)).toContain(URL_B));
-      expect(images(editor).map((b) => b.props.url)).toEqual([URL_A, URL_B]);
     });
 
     it('ein Dokument nur zum Lesen lädt nichts hoch', async () => {

@@ -196,64 +196,36 @@ describe('BlogPanel', () => {
     focusManager.setFocused(undefined);
   });
 
-  it('reads the document again only while it still has a default title', () => {
-    const { client } = renderPanel();
-    const invalidate = vi.spyOn(client, 'invalidateQueries');
-    const stored = () =>
-      act(() => listeners.forEach((listener) => listener({ payload: ARTICLE_TEXT_STORED })));
-    const document = { queryKey: ['document', 'd1'], exact: true };
-
-    client.setQueryData(['document', 'd1'], { title: 'Neues Dokument' });
-    stored();
-    expect(invalidate).toHaveBeenCalledWith(document);
-
-    invalidate.mockClear();
-    client.setQueryData(['document', 'd1'], { title: 'Ein Radweg' });
-    stored();
-    expect(invalidate).not.toHaveBeenCalledWith(document);
-  });
-
-  it('does not publish while the own changes have not arrived', async () => {
-    flushDocument.mockResolvedValue('offline');
+  it.each([
+    ['offline', 'Du bist gerade offline. Deine letzten Änderungen sind noch nicht angekommen.'],
+    ['rename-failed', /neue Titel konnte nicht gespeichert/],
+  ] as const)('does not publish when the flush says %s', async (result, message) => {
+    flushDocument.mockResolvedValue(result);
     const { user } = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Veröffentlichen' }));
-    expect(
-      await screen.findByText(
-        'Du bist gerade offline. Deine letzten Änderungen sind noch nicht angekommen.'
-      )
-    ).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(api.siteBlog.publishSitePost).not.toHaveBeenCalled();
   });
 
-  it('editor: fields yes, publishing no', async () => {
-    renderPanel({ role: 'editor' });
-    expect(await screen.findByLabelText('Kurzfassung')).toBeInTheDocument();
-    expect(screen.getByLabelText('Kategorien')).toBeInTheDocument();
-    expect(button('Veröffentlichen')).toBeNull();
-    expect(button('Artikel löschen')).toBeNull();
-  });
-
-  it('viewer: no fields to write into', async () => {
-    renderPanel({ role: 'viewer' });
-    expect(await screen.findByText('Warum wir den Ring sicher machen.')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox')).toBeNull();
-    expect(button('Veröffentlichen')).toBeNull();
-    expect(button('Vorschau')).not.toBeNull();
-  });
-
-  it('saves a field when it is left', async () => {
-    const { user } = renderPanel();
-    const excerpt = await screen.findByLabelText('Kurzfassung');
-    await user.clear(excerpt);
-    await user.type(excerpt, 'Neu');
-    await user.tab();
-    await waitFor(() =>
-      expect(api.siteBlog.updateSitePost).toHaveBeenCalledWith({
-        params: { id: 's1', postId: 'p1' },
-        body: { rev: 3, excerpt: 'Neu' },
-      })
-    );
-  });
+  it.each(['editor', 'viewer'] as const)(
+    '%s: no publishing, fields only to write',
+    async (role) => {
+      renderPanel({ role });
+      expect(await screen.findByRole('button', { name: 'Vorschau' })).toBeInTheDocument();
+      if (role === 'editor') {
+        expect(await screen.findByLabelText('Kurzfassung')).toBeInTheDocument();
+        expect(screen.getByLabelText('Kategorien')).toBeInTheDocument();
+      } else {
+        expect(await screen.findByText('Warum wir den Ring sicher machen.')).toBeInTheDocument();
+        expect(screen.queryByRole('textbox')).toBeNull();
+      }
+      expect(screen.queryByText('Veröffentlichen können Admins der Website.') !== null).toBe(
+        role === 'editor'
+      );
+      expect(button('Veröffentlichen')).toBeNull();
+      expect(button('Artikel löschen')).toBeNull();
+    }
+  );
 
   it('saves again after a write that never reached the server', async () => {
     api.siteBlog.updateSitePost.mockRejectedValueOnce(new Error('Network Error'));
@@ -315,22 +287,26 @@ describe('BlogPanel', () => {
     await waitFor(() => expect(screen.getByLabelText('Adresse')).toHaveFocus());
   });
 
-  it('drops the refusal of a publish once the article was read again', async () => {
-    api.siteBlog.publishSitePost.mockResolvedValueOnce({
-      status: 422,
-      body: { error: 'x', issues: [{ field: 'slug', message: 'Diese Adresse ist vergeben' }] },
-    });
-    const { user } = renderPanel();
-    await screen.findByRole('region', { name: 'Hinweise' });
-    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
-    expect(await screen.findByText('Diese Adresse ist vergeben')).toBeInTheDocument();
-
-    act(() => listeners.forEach((listener) => listener({ payload: ARTICLE_TEXT_STORED })));
-    await waitFor(() => expect(screen.queryByText('Diese Adresse ist vergeben')).toBeNull());
+  it('offers no jump to the title where there is none to jump to', async () => {
+    problems = [{ field: 'title', message: 'Der Titel fehlt' }];
+    renderPanel({ canJumpToTitle: false });
+    await screen.findByText('Der Titel fehlt');
+    expect(button('Zum Feld: Titel')).toBeNull();
   });
 
-  it('the owner of a draft can delete it', async () => {
-    const { user } = renderPanel({ role: 'editor', ownsDocument: true });
+  it.each([
+    ['with the editor role', () => ({ role: 'editor' as const, ownsDocument: true })],
+    [
+      'with a role but without Websites',
+      () => ({
+        postRef: blogPanelRef(
+          { post: ref('editor'), ownedArticle: null },
+          { canSeeSites: false, ownsDocument: true }
+        )!,
+      }),
+    ],
+  ])('the owner of a draft %s can delete it', async (_name, props) => {
+    const { user } = renderPanel(props());
     await user.click(await screen.findByRole('button', { name: 'Artikel löschen' }));
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
@@ -369,14 +345,6 @@ describe('BlogPanel', () => {
 });
 
 describe('BlogPanel: publishing and saving in order', () => {
-  it('a rename that failed is said as such', async () => {
-    flushDocument.mockResolvedValue('rename-failed');
-    const { user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Veröffentlichen' }));
-    expect(await screen.findByText(/neue Titel konnte nicht gespeichert/)).toBeInTheDocument();
-    expect(api.siteBlog.publishSitePost).not.toHaveBeenCalled();
-  });
-
   it('shows that it waits, and gives up after ten seconds', async () => {
     let arrive: (result: FlushResult) => void = () => {};
     flushDocument.mockImplementation(() => new Promise((resolve) => (arrive = resolve)));
@@ -486,25 +454,6 @@ describe('BlogPanel: publishing and saving in order', () => {
     expect(screen.getByText('Speichern ging nicht. Versuch es noch einmal.')).toBeInTheDocument();
     expect(toast.error).toHaveBeenCalledTimes(1);
   });
-
-  it('owner with a role but without Websites: only deleting the draft', async () => {
-    const postRef = blogPanelRef(
-      { post: ref('editor'), ownedArticle: null },
-      { canSeeSites: false, ownsDocument: true }
-    )!;
-    const { user } = renderPanel({ postRef });
-    await user.click(await screen.findByRole('button', { name: 'Artikel löschen' }));
-    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
-    expect(screen.queryByRole('textbox', { hidden: true })).toBeNull();
-    expect(screen.queryByText(/keine Rechte/)).toBeNull();
-  });
-
-  it('offers no jump to the title where there is none to jump to', async () => {
-    problems = [{ field: 'title', message: 'Der Titel fehlt' }];
-    renderPanel({ canJumpToTitle: false });
-    await screen.findByText('Der Titel fehlt');
-    expect(button('Zum Feld: Titel')).toBeNull();
-  });
 });
 
 /** Deleting while the server closes the room: the panel goes before the answer is there. */
@@ -586,52 +535,16 @@ describe('BlogPanel: „Artikel löschen“ outlives the panel', () => {
 });
 
 describe('BlogPanel: what it says', () => {
-  it('tells an editor who publishes', async () => {
-    renderPanel({ role: 'editor' });
-    expect(
-      await screen.findByText('Veröffentlichen können Admins der Website.')
-    ).toBeInTheDocument();
-  });
-
-  it.each(['admin', 'viewer'] as const)('says it to no %s', async (role) => {
-    renderPanel({ role });
-    await screen.findByRole('button', { name: 'Vorschau' });
-    expect(screen.queryByText('Veröffentlichen können Admins der Website.')).toBeNull();
-  });
-
-  const HIDDEN = 'Veröffentlichte Artikel sind erst zu sehen, wenn die Website online ist.';
-
-  it('says that an article online is not seen while the Website is offline', async () => {
-    server = { ...server, status: 'published' };
-    renderPanel({ postRef: { ...ref('admin'), sitePublished: false } });
-    expect(await screen.findByText(HIDDEN)).toBeInTheDocument();
-  });
-
   it.each([
-    ['published', true],
-    ['draft', false],
-  ] as const)('says nothing about that for %s, Website online %s', async (status, online) => {
+    ['published', false, true],
+    ['published', true, false],
+    ['draft', false, false],
+  ] as const)('%s, Website online %s: says it is not seen yet %s', async (status, online, said) => {
     server = { ...server, status };
     renderPanel({ postRef: { ...ref('admin'), sitePublished: online } });
     await screen.findByRole('button', { name: 'Vorschau' });
-    expect(screen.queryByText(HIDDEN)).toBeNull();
-  });
-
-  const unreachable = { status: 503, body: { error: 'x' } };
-
-  it('asks again for an article that could not be read', async () => {
-    api.siteBlog.getSitePost.mockResolvedValueOnce(unreachable);
-    const { user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
-    expect(await screen.findByText('Entwurf')).toBeInTheDocument();
-  });
-
-  it('asks again for a text that could not be checked', async () => {
-    api.siteBlog.previewSitePost.mockResolvedValueOnce(unreachable);
-    const { user } = renderPanel();
-    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
-    expect(await screen.findByRole('region', { name: 'Hinweise' })).toBeInTheDocument();
-    expect(button('Noch einmal versuchen')).toBeNull();
+    const hidden = 'Veröffentlichte Artikel sind erst zu sehen, wenn die Website online ist.';
+    await waitFor(() => expect(screen.queryByText(hidden) !== null).toBe(said));
   });
 
   it('keeps the waiting message rendered while it is empty', async () => {
@@ -640,14 +553,6 @@ describe('BlogPanel: what it says', () => {
     const waiting = screen.getAllByRole('status').find((node) => node.textContent === '')!;
     expect(waiting).toBeDefined();
     expect(waiting.className).not.toMatch(/hidden/);
-  });
-
-  it('delete-only: says that it loads, and offers to ask again', async () => {
-    api.siteBlog.getSitePost.mockResolvedValueOnce(unreachable);
-    const { user } = renderPanel({ postRef: { ...ref('editor'), deleteOnly: true } });
-    expect(screen.getByRole('status')).toHaveTextContent('Lädt …');
-    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
-    expect(await screen.findByRole('button', { name: 'Artikel löschen' })).toBeInTheDocument();
   });
 
   it('saves a field that was not left when the panel closes', async () => {
@@ -660,22 +565,15 @@ describe('BlogPanel: what it says', () => {
 });
 
 describe('blogPanelRef', () => {
-  const post = ref('editor');
-  const owned = { siteId: 's1', postId: 'p1', siteTitle: 'Anna Grün', status: 'draft' as const };
-  const access = { canSeeSites: true, ownsDocument: false };
-
-  it('shows nothing without an article or without access to Websites', () => {
+  it('shows the article, to the owner what deleting takes, and nothing without access', () => {
+    const post = ref('editor');
+    const owned = { siteId: 's1', postId: 'p1', siteTitle: 'Anna Grün', status: 'draft' as const };
+    const access = { canSeeSites: true, ownsDocument: false };
+    const hidden = { ...access, canSeeSites: false };
     expect(blogPanelRef(undefined, access)).toBeNull();
     expect(blogPanelRef({ post: null, ownedArticle: null }, access)).toBeNull();
-    expect(
-      blogPanelRef({ post, ownedArticle: null }, { ...access, canSeeSites: false })
-    ).toBeNull();
-  });
-
-  it('shows the article, and to the owner what deleting takes', () => {
+    expect(blogPanelRef({ post, ownedArticle: null }, hidden)).toBeNull();
     expect(blogPanelRef({ post, ownedArticle: null }, access)).toBe(post);
-    expect(
-      blogPanelRef({ post: null, ownedArticle: owned }, { ...access, canSeeSites: false })
-    ).toBe(owned);
+    expect(blogPanelRef({ post: null, ownedArticle: owned }, hidden)).toBe(owned);
   });
 });

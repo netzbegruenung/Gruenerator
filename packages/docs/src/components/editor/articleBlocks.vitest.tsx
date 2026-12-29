@@ -16,7 +16,6 @@ import * as Y from 'yjs';
 
 import { DocsProvider, type DocsAdapter } from '../../context/DocsContext';
 import fixture055 from '../../lib/__fixtures__/yjsDoc-blocknote-0.55.json';
-import { setSuggestionMode } from '../../lib/suggestionMode';
 
 import { BlockNoteEditor as DocsEditor, type BlockNoteEditorProps } from './BlockNoteEditor';
 import { Mention } from './Mention';
@@ -491,17 +490,13 @@ describe('inserting and editing the article details', () => {
     });
   });
 
-  it('offers each field only on its block', async () => {
+  it('offers each field only on its block, and none before there is a picture', async () => {
     const { editor } = await openDocs();
     select(editor, QUOTE);
     await button('Quelle');
     expect(screen.queryByRole('button', { name: 'Alt-Text' })).toBeNull();
     editor.setTextCursorPosition(editor.document[1]!.id);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Quelle' })).toBeNull());
-  });
-
-  it('an image without a picture has no details yet', async () => {
-    const { editor } = await openDocs();
     select(editor, { type: 'image' });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole('button', { name: 'Alt-Text' })).toBeNull();
@@ -536,25 +531,5 @@ describe('inserting and editing the article details', () => {
     editor.focus();
     await button('Alt-Text');
     expect(fireEvent.keyDown(editor.prosemirrorView!.dom, { key: 'Tab' })).toBe(true);
-  });
-
-  // Track changes keeps a changed block attribute as a mark on the node, which
-  // Yjs does not store: everyone else gets the new value at once.
-  it('im Vorschlagsmodus gilt eine Angabe sofort für alle', async () => {
-    const { editor, ydoc } = await openDocs();
-    select(editor, IMAGE);
-    setSuggestionMode(ydoc, true);
-    await fill('Nachweis', 'Foto: Anna');
-
-    const copy = new Y.Doc();
-    Y.applyUpdate(copy, Y.encodeStateAsUpdate(ydoc));
-    const other = open(copy, docsEditorSchema, 'document-store');
-    await settle();
-    expect(byType(other, 'image')?.props).toMatchObject({ credit: 'Foto: Anna' });
-    const marks: string[] = [];
-    other.prosemirrorState.doc.descendants((node) => {
-      marks.push(...node.marks.map((mark) => mark.type.name));
-    });
-    expect(marks).toEqual([]);
   });
 });

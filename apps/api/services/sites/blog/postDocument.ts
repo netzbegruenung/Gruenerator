@@ -79,7 +79,7 @@ export async function insertSeededDocument(
  */
 export async function connectDocument(
   client: PoolClient,
-  { userId, documentId }: { userId: string; siteId: string; documentId: string }
+  { userId, documentId }: { userId: string; documentId: string }
 ): Promise<'ok' | 'not_owner' | 'not_found' | 'taken'> {
   const { rows } = await client.query<DocumentAccessSubject>(
     `SELECT id, created_by, permissions, is_public, share_mode FROM collaborative_documents
