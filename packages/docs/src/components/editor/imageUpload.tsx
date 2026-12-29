@@ -11,7 +11,6 @@ import {
   useComponentsContext,
   useDictionary,
 } from '@blocknote/react';
-import { suggestChangesKey } from '@handlewithcare/prosemirror-suggest-changes';
 import { MAX_FILE_SIZE, SUPPORTED_IMAGE_TYPES } from '@gruenerator/shared/media-library/constants';
 import {
   type ImageSource,
@@ -21,7 +20,10 @@ import {
 import { shareTokenFromDownloadUrl } from '@gruenerator/shared/media-library/shareUrl';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import type { EditorView } from 'prosemirror-view';
 import type * as Y from 'yjs';
+
+import { getDocUndoManager, type UndoableEditor } from '../../hooks/useDocUndoState';
 
 import { type docsEditorSchema } from './schema';
 
@@ -41,17 +43,6 @@ export function showPrivacyHint(ydoc: Y.Doc | null, shown: { current: boolean })
   toast.info(PRIVACY_HINT, { duration: 10_000 });
 }
 
-/** A failed upload must not leave the empty block BlockNote made for it in the shared doc. */
-function removeEmptyBlock(editor: DocsEditor, blockId: string): void {
-  const block = editor.getBlock(blockId);
-  if (!block || !('url' in block.props) || block.props.url) return;
-  editor.transact((tr) => {
-    // Track changes would otherwise keep the block as a suggested deletion.
-    tr.setMeta(suggestChangesKey, { skip: true });
-    editor.removeBlocks([blockId]);
-  });
-}
-
 function refusal(file: File): string | null {
   if (!(SUPPORTED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
     return 'Hier lassen sich nur Bilder im Format JPEG, PNG, WebP oder GIF hochladen.';
@@ -59,17 +50,18 @@ function refusal(file: File): string | null {
   return file.size > MAX_FILE_SIZE ? 'Das Bild ist größer als 50 MB.' : null;
 }
 
-/** BlockNote's `uploadFile`: the alt text stays empty instead of becoming the file name. */
+/**
+ * BlockNote's `uploadFile`, used by the file panel only: the alt text stays empty instead of
+ * becoming the file name. On failure the placeholder the person opened stays for another try.
+ */
 export function createUploadFile({
-  getEditor,
   upload,
   onAdded,
 }: {
-  getEditor: () => DocsEditor | null;
   upload: UploadImage;
   onAdded: () => void;
 }) {
-  return async (file: File, blockId?: string) => {
+  return async (file: File) => {
     try {
       const reason = refusal(file);
       if (reason) throw new Error(reason);
@@ -77,12 +69,126 @@ export function createUploadFile({
       onAdded();
       return { props: { url, name: '', credit: '' } };
     } catch (error) {
-      const editor = getEditor();
-      if (editor && blockId) removeEmptyBlock(editor, blockId);
       toast.error(refusal(file) ?? UPLOAD_FAILED);
       throw error;
     }
   };
+}
+
+/** What BlockNote pastes before files: clipboard content carrying any of these is not a file paste. */
+const TEXT_TYPES = [
+  'vscode-editor-data',
+  'blocknote/html',
+  'text/markdown',
+  'text/html',
+  'text/plain',
+];
+
+/** The files of a paste or drop that brings nothing but files, else `null`. */
+export function filesOnly(data: DataTransfer | null): File[] | null {
+  if (!data?.types.includes('Files') || TEXT_TYPES.some((type) => data.types.includes(type))) {
+    return null;
+  }
+  const files = Array.from(data.items, (item) => item.getAsFile()).filter((file) => file !== null);
+  return files.length > 0 ? files : null;
+}
+
+export interface ImageTarget {
+  blockId: string;
+  placement: 'before' | 'after';
+}
+
+export function cursorTarget(editor: DocsEditor): ImageTarget {
+  return { blockId: editor.getTextCursorPosition().block.id, placement: 'after' };
+}
+
+/** Before or after the block under the pointer, as BlockNote places dropped files. */
+export function dropTarget(view: EditorView, event: DragEvent): ImageTarget | null {
+  const hit = view.posAtCoords({ left: event.clientX, top: event.clientY });
+  if (!hit) return null;
+  const $pos = view.state.doc.resolve(hit.pos);
+  let node = $pos.nodeAfter;
+  for (let depth = $pos.depth; depth > 0; depth--) {
+    if ($pos.node(depth).type.name === 'blockContainer') {
+      node = $pos.node(depth);
+      break;
+    }
+  }
+  const blockId: unknown = node?.attrs.id;
+  if (typeof blockId !== 'string') return null;
+  const rect = view.dom
+    .querySelector(`.bn-block[data-id="${blockId}"] > .bn-block-content`)
+    ?.getBoundingClientRect();
+  const above = rect !== undefined && event.clientY < rect.top + rect.height / 2;
+  return { blockId, placement: above ? 'before' : 'after' };
+}
+
+/** Puts a finished image block at the target; one step of its own in the undo history. */
+function placeImage(
+  editor: DocsEditor,
+  url: string,
+  target: ImageTarget,
+  suggesting: boolean
+): ImageTarget {
+  const found = editor.getBlock(target.blockId);
+  const block = found ?? editor.getTextCursorPosition().block;
+  const image = { type: 'image' as const, props: { url, name: '' } };
+  // Track changes cannot turn a paragraph into an image; there the empty paragraph stays.
+  const replace =
+    !suggesting &&
+    block.type === 'paragraph' &&
+    block.content.length === 0 &&
+    block.children.length === 0;
+  const undoManager = getDocUndoManager(editor as unknown as UndoableEditor);
+  undoManager?.stopCapturing();
+  const placed = replace
+    ? editor.updateBlock(block, image)
+    : editor.insertBlocks([image], block, found ? target.placement : 'after')[0]!;
+  undoManager?.stopCapturing();
+  return { blockId: placed.id, placement: 'after' };
+}
+
+/**
+ * Paste and drop: upload first and insert only what arrived, so the shared doc never holds an
+ * empty block, and a failure or a closed tab leaves nothing behind. Several files keep their order.
+ */
+export async function uploadAndInsert(
+  files: File[],
+  target: ImageTarget,
+  {
+    getEditor,
+    upload,
+    isSuggesting,
+    onAdded,
+  }: {
+    /** `null` once the doc the files were meant for is closed. */
+    getEditor: () => DocsEditor | null;
+    upload: UploadImage;
+    isSuggesting: () => boolean;
+    onAdded: () => void;
+  }
+): Promise<void> {
+  let next = target;
+  for (const file of files) {
+    const reason = refusal(file);
+    if (reason) {
+      toast.error(reason);
+      continue;
+    }
+    const loading = toast.loading('Bild wird hochgeladen …');
+    try {
+      const { url } = await upload(file);
+      const editor = getEditor();
+      if (editor?.isEditable) {
+        next = placeImage(editor, url, next, isSuggesting());
+        onAdded();
+      }
+    } catch {
+      toast.error(UPLOAD_FAILED);
+    } finally {
+      toast.dismiss(loading);
+    }
+  }
 }
 
 /** The library hands out the download address, which needs a session; the doc stores the public one. */

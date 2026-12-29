@@ -52,6 +52,7 @@ import '@blocknote/shadcn/style.css';
 import '@blocknote/xl-ai/style.css';
 import type * as Y from 'yjs';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
+import type { EditorView } from 'prosemirror-view';
 
 import { useEditorStore } from '../../stores/editorStore';
 import { useBlockNoteComments } from '../../hooks/useBlockNoteComments';
@@ -77,7 +78,18 @@ import { HoldTableFixesExtension } from '../../lib/holdTableFixes';
 import { keepQuoteSourcesInMarkdown } from '../../lib/quoteSourceMarkdown';
 import { isDocAIInvocationInFlight, noteDocAIResponse } from '../../lib/invokeDocumentAI';
 import { useSuggestionMode } from '../../hooks/useSuggestionMode';
-import { createUploadFile, ImageFilePanel, showPrivacyHint, type UploadImage } from './imageUpload';
+import { isSuggestionModeEnabled } from '../../lib/suggestionMode';
+import {
+  createUploadFile,
+  cursorTarget,
+  dropTarget,
+  filesOnly,
+  ImageFilePanel,
+  type ImageTarget,
+  showPrivacyHint,
+  uploadAndInsert,
+  type UploadImage,
+} from './imageUpload';
 import './BlockNoteEditor.css';
 
 export interface BlockNoteEditorProps {
@@ -283,6 +295,26 @@ const BlockNoteEditorInner = ({
   const getEditor = useCallback(() => editorRef.current, []);
   const onImageAdded = useCallback(() => showPrivacyHint(ydoc ?? null, privacyHintShown), [ydoc]);
   const canUpload = Boolean(uploadImage);
+  // An upload can finish after the doc it was meant for is closed.
+  const documentIdRef = useRef(documentId);
+  documentIdRef.current = documentId;
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const insertFiles = (files: File[], target: ImageTarget) => {
+    const startedIn = documentIdRef.current;
+    void uploadAndInsert(files, target, {
+      getEditor: () =>
+        isMounted.current && documentIdRef.current === startedIn ? editorRef.current : null,
+      upload: (file) => uploadImageRef.current!(file),
+      isSuggesting: () => Boolean(ydoc && isSuggestionModeEnabled(ydoc)),
+      onAdded: onImageAdded,
+    });
+  };
 
   const aiApiUrl = `${adapter.getApiBaseUrl()}/docs/ai`;
 
@@ -423,10 +455,39 @@ const BlockNoteEditorInner = ({
     ...(canUpload
       ? {
           uploadFile: createUploadFile({
-            getEditor,
             upload: (file) => uploadImageRef.current!(file),
             onAdded: onImageAdded,
           }),
+          pasteHandler: ({
+            event,
+            editor: target,
+            defaultPasteHandler,
+          }: {
+            event: ClipboardEvent;
+            editor: unknown;
+            defaultPasteHandler: () => boolean | undefined;
+          }) => {
+            const files = filesOnly(event.clipboardData);
+            if (!files) return defaultPasteHandler();
+            insertFiles(files, cursorTarget(target as typeof docsEditorSchema.BlockNoteEditor));
+            return true;
+          },
+          // BlockNote has no drop option; the view's own props run before its file plugin.
+          _tiptapOptions: {
+            editorProps: {
+              ...EDITOR_TIPTAP_OPTIONS.editorProps,
+              handleDOMEvents: {
+                drop: (view: EditorView, event: DragEvent) => {
+                  const files = view.editable ? filesOnly(event.dataTransfer) : null;
+                  const current = editorRef.current;
+                  if (!files || !current) return false;
+                  event.preventDefault();
+                  insertFiles(files, dropTarget(view, event) ?? cursorTarget(current));
+                  return true;
+                },
+              },
+            },
+          },
         }
       : {}),
   };
