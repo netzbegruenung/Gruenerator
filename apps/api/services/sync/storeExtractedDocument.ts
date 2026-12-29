@@ -32,6 +32,8 @@ export interface StoreExtractedDocumentInput {
   title: string;
   filename: string;
   fileSize: number;
+  /** Seiten, die auch die OCR nicht lesen konnte (`FileExtraction.unreadPages`). */
+  unreadPages?: number[] | undefined;
   /** Felder nur beim Anlegen (Herkunft: `sourceType`, Wolke-Kennungen, `sourceUrl` …). */
   create: Omit<DocumentMetadata, 'title' | 'filename' | 'vectorCount' | 'fileSize' | 'status'>;
   /** Felder nur beim Ersetzen (z. B. der neue ETag). */
@@ -72,7 +74,8 @@ export async function storeExtractedDocument(
       lastSyncedAt: new Date().toISOString(),
       status: 'completed',
       markdownContent: capStoredText(input.text),
-      additionalMetadata: { content_preview: contentPreview },
+      // `undefined` räumt den Stand der vorigen Fassung ab.
+      additionalMetadata: { content_preview: contentPreview, unread_pages: input.unreadPages },
     });
   } else {
     const created = await documents.saveDocumentMetadata(input.userId, {
@@ -83,7 +86,11 @@ export async function storeExtractedDocument(
       fileSize: input.fileSize,
       // Ohne Volltext setzt das Notebook die überlappenden Chunks zusammen (#6144).
       markdownContent: capStoredText(input.text),
-      additionalMetadata: { ...input.create.additionalMetadata, content_preview: contentPreview },
+      additionalMetadata: {
+        ...input.create.additionalMetadata,
+        content_preview: contentPreview,
+        unread_pages: input.unreadPages,
+      },
       status: 'completed',
     });
     documentId = String(created.id);

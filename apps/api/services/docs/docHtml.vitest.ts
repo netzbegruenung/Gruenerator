@@ -40,10 +40,26 @@ describe('a chat edit leaves the rest of the document as it was', () => {
       'markup typed as text',
       '<p>Das Tag &lt;b&gt;fett&lt;/b&gt;, 3 &lt; 4, R&amp;D, &amp;amp; und *Stern*.</p>',
     ],
+    [
+      'captions',
+      '<figure><img src="/uploads/a.png" alt="A"><figcaption>Am Fluss</figcaption></figure><p>Nach</p>',
+    ],
+    ['quote sources', '<blockquote><p>Wir fahren.</p><footer>Jo Kern</footer></blockquote>'],
   ])('%s', (_name, html) => {
     const before = documentHtml(html);
     expect(before).toBe(html);
     expect(documentHtml(ensureHtml(docHtmlToMarkdown(before)))).toBe(before);
+  });
+});
+
+describe('docHtmlToMarkdown', () => {
+  it('writes captions and quote sources in the article Markdown forms', () => {
+    expect(
+      docHtmlToMarkdown(
+        '<figure data-credit="X"><img src="/a.png" alt="A"><figcaption>Am Fluss</figcaption></figure>' +
+          '<blockquote><p>Wir fahren.</p><footer>Jo Kern</footer></blockquote>'
+      )
+    ).toBe('![A](/a.png "Am Fluss")\n\n> Wir fahren.\n> \n> — Jo Kern');
   });
 });
 

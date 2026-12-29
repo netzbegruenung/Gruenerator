@@ -51,6 +51,23 @@ describe('SourceTable', () => {
     expect(within(table).getByRole('checkbox', { name: 'Scan.pdf auswählen' })).toBeInTheDocument();
   });
 
+  it('nennt an einer fertigen Quelle die Seiten, die nicht gelesen werden konnten', () => {
+    render(
+      <SourceTable
+        rows={[
+          { ...rows[0], page_count: 12, unread_pages: [3, 8, 9, 10] },
+          { ...rows[1], page_count: 12, unread_pages: [1] },
+        ]}
+        onPreview={vi.fn()}
+        actions={[]}
+        onRemove={vi.fn(async () => {})}
+      />
+    );
+    expect(screen.getByText('4 von 12 Seiten nicht lesbar (S. 3, 8–10)')).toBeInTheDocument();
+    // Während des Neu-Indexierens gilt der alte Befund nicht mehr.
+    expect(screen.getAllByText(/nicht lesbar/)).toHaveLength(1);
+  });
+
   it('zeigt die Bulk-Leiste erst mit einer Auswahl und entfernt die ausgewählten Zeilen', async () => {
     const { user, onRemove } = setup();
     expect(screen.queryByText(/ausgewählt/)).not.toBeInTheDocument();

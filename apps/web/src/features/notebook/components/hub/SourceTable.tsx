@@ -19,7 +19,13 @@ import { HiDotsHorizontal } from 'react-icons/hi';
 
 import { cn } from '../../../../utils/cn';
 
-import { kindLabel, pagesLabel, sourceStatus, SOURCE_STATUS_LABELS } from './hubSources';
+import {
+  kindLabel,
+  pagesLabel,
+  sourceStatus,
+  SOURCE_STATUS_LABELS,
+  unreadPagesLabel,
+} from './hubSources';
 import { StatusDot } from './StatusDot';
 
 export interface RowAction {
@@ -191,6 +197,7 @@ export function SourceTable({
             const isChecked = checked.has(doc.id);
             const status = sourceStatus(doc);
             const added = formatRelativeTime(doc.created_at);
+            const unread = unreadPagesLabel(doc);
             const rowActions = actions.filter((a) => !a.when || a.when(doc));
             return (
               <div
@@ -239,6 +246,9 @@ export function SourceTable({
                       >
                         {doc.processing_error}
                       </span>
+                    ) : null}
+                    {unread ? (
+                      <span className="text-xs text-amber-800 dark:text-amber-300">{unread}</span>
                     ) : null}
                   </div>
                 </div>

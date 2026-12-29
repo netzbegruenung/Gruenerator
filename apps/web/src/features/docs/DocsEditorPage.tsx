@@ -464,9 +464,9 @@ function EditorContent() {
     if (!docData || !editor) return;
     if (exportBlockedBySuggestions()) return;
     try {
-      const { createDocxExporter } = await import('./documentExporters');
+      const { createDocxExporter, docsBlocks } = await import('./documentExporters');
       const exporter = createDocxExporter();
-      const blob = await exporter.toBlob(editor.document);
+      const blob = await exporter.toBlob(docsBlocks(editor));
       await downloadBlob(blob, `${docData.title || 'Dokument'}.docx`);
     } catch (error) {
       console.error('Export failed:', error);
@@ -523,9 +523,9 @@ function EditorContent() {
     if (!docData || !editor) return;
     if (exportBlockedBySuggestions()) return;
     try {
-      const { createOdtExporter } = await import('./documentExporters');
+      const { createOdtExporter, docsBlocks } = await import('./documentExporters');
       const exporter = createOdtExporter();
-      const blob = await exporter.toODTDocument(editor.document);
+      const blob = await exporter.toODTDocument(docsBlocks(editor));
       await downloadBlob(blob, `${docData.title || 'Dokument'}.odt`);
     } catch (error) {
       console.error('ODT export failed:', error);
@@ -690,8 +690,8 @@ function EditorContent() {
       const { toast } = await import('sonner');
       const pending = toast.loading('Wird gespeichert …');
       try {
-        const { createDocxExporter } = await import('./documentExporters');
-        const blob = await createDocxExporter().toBlob(editor.document);
+        const { createDocxExporter, docsBlocks } = await import('./documentExporters');
+        const blob = await createDocxExporter().toBlob(docsBlocks(editor));
         const result = await uploadToCloud(
           authedFetch,
           provider,
@@ -719,8 +719,8 @@ function EditorContent() {
         const title = docData.title || 'Dokument';
         let input: Parameters<typeof sendToConnector>[2];
         if (provider === 'microsoft-teams') {
-          const { createDocxExporter } = await import('./documentExporters');
-          const blob = await createDocxExporter().toBlob(editor.document);
+          const { createDocxExporter, docsBlocks } = await import('./documentExporters');
+          const blob = await createDocxExporter().toBlob(docsBlocks(editor));
           input = { targetId: target.id, title, docx: { blob, filename: `${title}.docx` } };
         } else {
           const text = editor.blocksToMarkdownLossy(editor.document);

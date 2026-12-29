@@ -15,7 +15,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { PDFDocument } from 'pdf-lib';
+import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const mistral = vi.hoisted(() => ({
   extractTextWithMistralOCR: vi.fn(),
@@ -253,7 +254,66 @@ describe('extractTextFromDocument — Tabellenseiten', () => {
   }, 30_000);
 });
 
-describe('applyTablePages — Kappung', () => {
+describe('Seiten ohne Textschicht in einer sonst lesbaren PDF', () => {
+  let mixed: Buffer;
+  beforeAll(async () => {
+    const pdf = await PDFDocument.create();
+    for (let page = 1; page <= 12; page++) {
+      const sheet = pdf.addPage([600, 800]);
+      if (page >= 8 && page <= 10) continue;
+      for (let line = 0; line < 10; line++) {
+        sheet.drawText(`Seite ${page} Zeile ${line}: Der Antrag zur Verkehrswende.`, {
+          x: 40,
+          y: 740 - line * 30,
+          size: 12,
+        });
+      }
+    }
+    mixed = Buffer.from(await pdf.save());
+  });
+  const read = () =>
+    service.extractTextFromBase64(mixed.toString('base64'), 'antrag.pdf', 'application/pdf', {
+      pageMarkers: true,
+    });
+
+  it('schickt nur diese Seiten an die OCR und setzt sie an ihre Stelle', async () => {
+    mistral.extractPagesWithMistralOCR.mockImplementation(
+      async (_b64: string, _mime: string, pages: number[]) =>
+        new Map(pages.map((p) => [p, `Anhang ${p}`]))
+    );
+    const result = await read();
+    expect(mistral.extractPagesWithMistralOCR).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      'application/pdf',
+      [8, 9, 10]
+    );
+    const pages = splitTextByPageMarkers(result.text);
+    expect(pages.map((p) => p.pageNumber)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+    expect(pages[8].textWithoutMarker).toContain('Anhang 9');
+    expect(result.unreadPages).toBeUndefined();
+  });
+
+  it('nennt nur die Seiten, die auch die OCR nicht lieferte; leere und reine Bildseiten gelten als gelesen', async () => {
+    mistral.extractPagesWithMistralOCR.mockResolvedValue(
+      new Map([
+        [8, ''],
+        [9, '![img-0.jpeg](img-0.jpeg)'],
+      ])
+    );
+    const result = await read();
+    expect(result.unreadPages).toEqual([10]);
+    expect(result.text).not.toContain('img-0');
+  });
+
+  it('behält den übrigen Text und meldet alle drei Seiten, wenn die OCR ausfällt', async () => {
+    mistral.extractPagesWithMistralOCR.mockRejectedValue(new Error('503'));
+    const result = await read();
+    expect(result.unreadPages).toEqual([8, 9, 10]);
+    expect(splitTextByPageMarkers(result.text)).toHaveLength(9);
+  });
+});
+
+describe('applyOcrPages — Kappung', () => {
   const direct = {
     text: '## Seite 1\n\nText',
     pageCount: 30,
@@ -263,7 +323,7 @@ describe('applyTablePages — Kappung', () => {
 
   it('schickt bei mehr als 20 Tabellenseiten die ganze Datei an Mistral OCR', async () => {
     const wholeFile = vi.fn().mockResolvedValue(ocrResult('## Seite 1\n\nganz'));
-    const { result, provider } = await service['applyTablePages'](
+    const { result, provider } = await service['applyOcrPages'](
       direct,
       () => Promise.resolve('b64'),
       wholeFile
@@ -276,7 +336,7 @@ describe('applyTablePages — Kappung', () => {
 
   it('behält den pdfjs-Text, wenn auch das scheitert', async () => {
     const wholeFile = vi.fn().mockRejectedValue(new Error('timeout'));
-    const { result, provider } = await service['applyTablePages'](
+    const { result, provider } = await service['applyOcrPages'](
       direct,
       () => Promise.resolve('b64'),
       wholeFile
@@ -317,7 +377,7 @@ describe('Tabellenseiten und Scans über Docling, wenn ausdrücklich bestellt (S
   it('kappt nicht bei 20 Seiten: Docling bekommt alle Tabellenseiten, nie die ganze Datei', async () => {
     const wholeFile = vi.fn();
     const pages = Array.from({ length: 21 }, (_, i) => i + 1);
-    const { provider } = await service['applyTablePages'](
+    const { provider } = await service['applyOcrPages'](
       { text: '## Seite 1\n\nText', pageCount: 30, method: 'pdfjs-dist', tablePages: pages },
       () => Promise.resolve('YjY0'),
       wholeFile,

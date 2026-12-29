@@ -106,6 +106,7 @@ export {
   type SuggestionMeta,
 } from './lib/suggestionMode';
 export { highlightPassages } from './lib/passageHighlight';
+export { keepQuoteSourcesInMarkdown } from './lib/quoteSourceMarkdown';
 export {
   invokeDocumentAI,
   isDocAIInvocationInFlight,

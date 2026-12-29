@@ -29,6 +29,7 @@ const MAX_CAPTION = 300;
 const MAX_KV_LABEL = 200;
 const MAX_KV_VALUE = 2000;
 const MAX_KV_ENTRIES = 60;
+const MAX_QUOTE_SOURCE = 300;
 /** Tieferes wird auf diese Ebene gefaltet — das Schema lässt 0–3 zu. */
 const MAX_LIST_LEVEL = 3;
 /** Deckel gegen `colspan="10000"`: ein Raster darf nicht den Speicher sprengen. */
@@ -164,12 +165,18 @@ class BlockSink {
     for (const chunk of rest) this.paragraph(chunk);
   }
 
-  quote(text: string): void {
+  /** `source` ist Klartext: der Renderer setzt ihn ohne Markdown-Lauf. */
+  quote(text: string, source = ''): void {
     const clean = nonEmpty(text);
-    if (!clean) return;
+    if (!clean) {
+      if (source) this.paragraph(`— ${escapeInline(source)}`);
+      return;
+    }
+    const [head, sourceRest] = splitAtLimit(source, MAX_QUOTE_SOURCE);
     const [first, ...rest] = this.chunks(clean);
-    this.blocks.push({ type: 'quote', text: first });
+    this.blocks.push({ type: 'quote', text: first, ...(head && { source: head }) });
     for (const chunk of rest) this.paragraph(chunk);
+    if (sourceRest) this.paragraph(escapeInline(sourceRest));
   }
 
   note(text: string): void {
@@ -454,6 +461,39 @@ function cellText(node: DomNode): string {
   return collapse(inlineText(node)).replace(/\n/g, ' ').trim();
 }
 
+/** BlockNote schreibt für leeren Inline-Inhalt U+FFFC. */
+function blockContent(node: DomNode): string {
+  return collapse(inlineText(node))
+    .replace(/\uFFFC/g, '')
+    .trim();
+}
+
+/** Zitatquelle ist der letzte `<footer>`, wie im Editor und im Chat-Umweg. */
+function quoteToSink(node: DomNode, sink: BlockSink): void {
+  const children = node.children ?? [];
+  const last = children.filter(isElement).at(-1);
+  if (last?.name !== 'footer') {
+    sink.quote(collapse(inlineText(node)));
+    return;
+  }
+  const body = { ...node, children: children.filter((child) => child !== last) };
+  // Die Quelle ist Klartext; `textContent` kommt hier ohne Maskierung aus.
+  sink.quote(blockContent(body), rawText(last).replace(/\s+/g, ' ').trim());
+}
+
+/** Text eines Teilbaums ohne jede Maskierung; `<br>` zählt als Weißraum. */
+function rawText(node: DomNode): string {
+  if (node.type === 'text') return node.data ?? '';
+  if (node.name === 'br') return ' ';
+  return (node.children ?? []).map(rawText).join('');
+}
+
+/** Der Bildnachweis steht nur im Attribut der Figur. */
+function figureCredit(node: DomNode): string {
+  const credit = node.name === 'figure' ? (node.attribs?.['data-credit'] ?? '') : '';
+  return escapeInline(credit.replace(/\s+/g, ' ').trim());
+}
+
 function childElements(node: DomNode, names: string[]): DomNode[] {
   const wanted = new Set(names);
   const out: DomNode[] = [];
@@ -507,7 +547,7 @@ function splitListItem(li: DomNode): { text: string; nested: DomNode[] } {
       if (isElement(child) && BLOCK_TAGS.has(child.name ?? '')) {
         parts.push(' ');
         walk(child);
-        parts.push(' ');
+        parts.push(' ', figureCredit(child), ' ');
         continue;
       }
       parts.push(inlineText(child));
@@ -649,7 +689,15 @@ function htmlNodesToSink(nodes: DomNode[], sink: BlockSink): void {
         sink.paragraph(collapse(inlineText(node)));
         break;
       case 'blockquote':
-        sink.quote(collapse(inlineText(node)));
+        quoteToSink(node, sink);
+        break;
+      case 'figure':
+        htmlNodesToSink(node.children ?? [], sink);
+        sink.paragraph(figureCredit(node));
+        break;
+      case 'aside':
+        if (node.attribs?.['data-block'] === 'info-box') sink.note(blockContent(node));
+        else htmlNodesToSink(node.children ?? [], sink);
         break;
       case 'pre':
         sink.note(inlineText(node, true));

@@ -1,4 +1,8 @@
+import { load } from 'cheerio';
+
 import { MarkdownService } from '../markdown/MarkdownService.js';
+
+import { SOURCE_LINE, sameAddress } from './imageDetails.js';
 
 // A leading paragraph whose entire content is a single bold run — e.g.
 // `<p><strong>PRESSEMITTEILUNG</strong></p>`. The `\s*<\/p>` tail (no text after
@@ -26,6 +30,48 @@ export function promoteLeadingBoldToHeading(html: string): string {
   );
 }
 
+/** A bare address as GFM links it; the footer keeps its text and so loses nothing. */
+function isAutolink(href: string, text: string): boolean {
+  return ['', 'mailto:', 'http://'].some(
+    (prefix) => sameAddress(href) === sameAddress(prefix + text)
+  );
+}
+
+/**
+ * A quote's last line `— Name` says who said it (`siteMarkdown.ts`): it becomes
+ * the `<footer>` the document keeps as the source. A quote of that line alone
+ * stays text.
+ */
+function readQuoteSources(html: string): string {
+  if (!html.includes('<blockquote')) return html;
+  const $ = load(html, null, false);
+  let found = false;
+  for (const quote of $('blockquote').toArray()) {
+    const last = $(quote).children().last();
+    if (!last.is('p')) continue;
+    const nodes = last.contents().toArray();
+    const br = nodes.map((node) => 'name' in node && node.name === 'br').lastIndexOf(true);
+    const line = nodes.slice(br + 1);
+    // A source is plain text: a line with markup, or a link that would lose its
+    // address, stays as it is.
+    const plain = line.every(
+      (node) =>
+        node.type === 'text' ||
+        ('name' in node &&
+          node.name === 'a' &&
+          isAutolink($(node).attr('href') ?? '', $(node).text()))
+    );
+    if (!plain) continue;
+    const source = SOURCE_LINE.exec($(line).text())?.[1]?.trim();
+    if (!source || (br < 0 && $(quote).children().length === 1)) continue;
+    if (br < 0) last.remove();
+    else $(nodes.slice(br)).remove();
+    $(quote).append($('<footer>').text(source));
+    found = true;
+  }
+  return found ? $.html() : html;
+}
+
 /**
  * Normalizes free-form content (HTML, markdown, or plain prose) to HTML
  * suitable for storage in `collaborative_documents.content` and for seeding
@@ -38,6 +84,6 @@ export function ensureHtml(content: string): string {
   if (!content?.trim()) return '';
   const html = content.trim().startsWith('<')
     ? content
-    : new MarkdownService().markdownToHtml(content);
+    : readQuoteSources(new MarkdownService().markdownToHtml(content));
   return promoteLeadingBoldToHeading(html);
 }

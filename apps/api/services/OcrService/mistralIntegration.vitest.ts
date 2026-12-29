@@ -27,7 +27,11 @@ vi.mock('fs', () => ({
 }));
 
 import { NoTextExtractedError } from './errors.js';
-import { extractBase64WithMistralOCR, extractTextWithMistralOCR } from './mistralIntegration.js';
+import {
+  extractBase64WithMistralOCR,
+  extractPagesWithMistralOCR,
+  extractTextWithMistralOCR,
+} from './mistralIntegration.js';
 
 const getMediaType = (ext: string) => {
   const map: Record<string, string> = {
@@ -330,5 +334,27 @@ describe('extractBase64WithMistralOCR', () => {
     await expect(
       extractBase64WithMistralOCR(base64, 'datenschutz.pdf', 'application/pdf')
     ).rejects.toThrow('Mistral OCR extraction failed: API rate limit exceeded');
+  });
+});
+
+describe('extractPagesWithMistralOCR', () => {
+  it('gibt für die erfundene Zählung einer leeren Seite leeren Text zurück, echte Zahlen bleiben', async () => {
+    const invented = Array.from({ length: 1000 }, (_, i) => `${i + 1}.`).join('   ');
+    const shortList = Array.from({ length: 12 }, (_, i) => `${i + 1}.`).join('\n');
+    mockProcess.mockResolvedValue({
+      pages: [
+        { index: 7, markdown: '# Anlage 8' },
+        { index: 8, markdown: '2024 1.200 3.400\n\n2025 1.900 3.800' },
+        { index: 9, markdown: `\n ${invented}` },
+        { index: 10, markdown: shortList },
+      ],
+    });
+    const byPage = await extractPagesWithMistralOCR('YjY0', 'application/pdf', [8, 9, 10, 11]);
+    expect([...byPage]).toEqual([
+      [8, '# Anlage 8'],
+      [9, '2024 1.200 3.400\n\n2025 1.900 3.800'],
+      [10, ''],
+      [11, shortList],
+    ]);
   });
 });

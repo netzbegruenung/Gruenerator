@@ -4,7 +4,7 @@
  * `tabelle_auswerten` hängt, und Pyodide rechnet mit einem echten `df` (#6174).
  *
  * Die Tabellen liegen schon im Text: Tabellenseiten gehen an Mistral OCR bzw.
- * Docling und kommen als Markdown-Pipe-Tabellen zurück (`OcrService.applyTablePages`).
+ * Docling und kommen als Markdown-Pipe-Tabellen zurück (`OcrService.applyOcrPages`).
  * `tableFormat` von Mistral liefert gemessen denselben Inhalt, nur als eigenes
  * Objekt — der Text hier deckt dafür beide Anbieter ab.
  *

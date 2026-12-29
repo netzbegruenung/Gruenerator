@@ -23,7 +23,7 @@ vi.mock('fs', () => ({
 const { extractBase64WithMistralOCR, extractTextWithMistralOCR } =
   await import('./mistralIntegration.js');
 const { extractTextDirectlyFromPDF, extractTextFromBase64PDF } = await import('./pdfOperations.js');
-const { joinPagesWithMarkers, replaceMarkedPages, stripPageMarkers } =
+const { insertMarkedPages, joinPagesWithMarkers, replaceMarkedPages, stripPageMarkers } =
   await import('./pageMarkers.js');
 
 const getMediaType = () => 'application/pdf';
@@ -211,5 +211,22 @@ describe('joinPagesWithMarkers / stripPageMarkers', () => {
     expect(stripPageMarkers('## Seite 1\n\nPräambel\n\n## Seite 3\n\nBeschluss')).toBe(
       'Präambel\n\nBeschluss'
     );
+  });
+});
+
+describe('insertMarkedPages', () => {
+  const text = '## Seite 1\n\nAnfang\n\n## Seite 4\n\nEnde';
+
+  it('setzt gelesene Seiten an ihre Stelle, auch mit Bildern neben dem Text', () => {
+    expect(insertMarkedPages(text, [{ page: 3, text: '<!-- image -->\n\nAnlage' }])).toBe(
+      '## Seite 1\n\nAnfang\n\n## Seite 3\n\n<!-- image -->\n\nAnlage\n\n## Seite 4\n\nEnde'
+    );
+  });
+
+  it('lässt leere Seiten und reine Bildseiten weg', () => {
+    const pages = ['', ' \n', '![a.jpeg](a.jpeg)\n\n![b.jpeg](b.jpeg)', '<!-- image -->'];
+    for (const page of pages) {
+      expect(insertMarkedPages(text, [{ page: 2, text: page }])).toBe(text);
+    }
   });
 });

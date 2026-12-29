@@ -188,6 +188,7 @@ export async function extractTextDirectlyFromPDF(
     const allPageTexts: string[] = [];
     const numberedPages: Array<{ page: number; text: string }> = [];
     const tablePages: number[] = [];
+    const textlessPages: number[] = [];
     let successfulPages = 0;
 
     for (let batchStart = 1; batchStart <= totalPages; batchStart += batchSize) {
@@ -209,6 +210,9 @@ export async function extractTextDirectlyFromPDF(
       const batchResults = await Promise.allSettled(batchPromises);
 
       for (const [offset, result] of batchResults.entries()) {
+        if (result.status === 'rejected' || !result.value.text.trim()) {
+          textlessPages.push(batchStart + offset);
+        }
         if (result.status === 'fulfilled' && result.value.success) {
           allPageTexts.push(result.value.text);
           numberedPages.push({ page: batchStart + offset, text: result.value.text });
@@ -243,7 +247,7 @@ export async function extractTextDirectlyFromPDF(
         successfulPages,
         processingTimeMs,
       },
-      ...(options.pageMarkers && { tablePages }),
+      ...(options.pageMarkers && { tablePages, textlessPages }),
     };
   } catch (error) {
     console.error('[OcrService] PDF.js extraction failed:', (error as Error).message);
@@ -312,6 +316,7 @@ export async function extractTextFromBase64PDF(
     const allPageTexts: string[] = [];
     const numberedPages: Array<{ page: number; text: string }> = [];
     const tablePages: number[] = [];
+    const textlessPages: number[] = [];
     let successfulPages = 0;
 
     for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
@@ -332,8 +337,11 @@ export async function extractTextFromBase64PDF(
             tablePages.push(pageNum);
           }
           successfulPages++;
+        } else {
+          textlessPages.push(pageNum);
         }
       } catch (error) {
+        textlessPages.push(pageNum);
         console.warn(
           `[OcrService] Failed to extract text from page ${pageNum}:`,
           (error as Error).message
@@ -360,7 +368,7 @@ export async function extractTextFromBase64PDF(
         successfulPages,
         processingTimeMs,
       },
-      ...(options.pageMarkers && { tablePages }),
+      ...(options.pageMarkers && { tablePages, textlessPages }),
     };
   } catch (error) {
     console.error('[OcrService] Base64 PDF extraction failed:', (error as Error).message);

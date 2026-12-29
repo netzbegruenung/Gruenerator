@@ -1315,6 +1315,9 @@ importers:
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
+      docx:
+        specifier: 9.21.0
+        version: 9.21.0
       dompurify:
         specifier: '>=3.5.0'
         version: 3.5.2

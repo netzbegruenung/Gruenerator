@@ -103,6 +103,7 @@ export async function processFileUpload(
     additionalMetadata: {
       content_preview: generateContentPreview(extractedText),
       ...(extraction.extractionMethod ? { extractionMethod: extraction.extractionMethod } : {}),
+      ...(extraction.unreadPages ? { unread_pages: extraction.unreadPages } : {}),
       ...(origin ? { originalUrl: origin.sourceUrl } : {}),
     },
   });
@@ -414,6 +415,8 @@ export async function processUploadedDocument(
           ...RETRY_DONE,
           content_preview: generateContentPreview(extractedText),
           ...(extraction.extractionMethod ? { extractionMethod: extraction.extractionMethod } : {}),
+          // `undefined` räumt den Stand des vorigen Laufs ab.
+          unread_pages: extraction.unreadPages,
         },
       });
     } catch (error) {
