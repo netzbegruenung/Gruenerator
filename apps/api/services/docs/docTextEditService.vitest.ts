@@ -144,6 +144,17 @@ async function chatEdit(
 }
 
 describe('chat edit writes only what it changes', () => {
+  it('makes a bold first line of a rewrite the heading', async () => {
+    const after = await chatEdit('<p>Alt</p>', () => '**Pressemitteilung**\n\nNeuer Text');
+    expect(after).toBe('<h1>Pressemitteilung</h1><p>Neuer Text</p>');
+  });
+
+  it('leaves a bold first line that was already there alone', async () => {
+    const html = '<p><strong>Notiz</strong></p><p>Text</p>';
+    const after = await chatEdit(html, (md) => md.replace('Text', 'Neuer Text'));
+    expect(after).toBe(html.replace('Text', 'Neuer Text'));
+  });
+
   // #7112: text that starts with `<` was taken for finished HTML.
   it('reads the Markdown of a document that starts with a table', async () => {
     const html =

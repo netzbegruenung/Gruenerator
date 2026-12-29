@@ -6,7 +6,7 @@
  */
 import { aiObject } from '../ai/generate.js';
 
-import { markdownToDocHtml } from './contentNormalization.js';
+import { markdownToDocHtml, promoteLeadingBoldToHeading } from './contentNormalization.js';
 import { getDocumentHtml, replaceDocumentHtml, type ReplaceResult } from './docContentService.js';
 import { docHtmlToMarkdown } from './docHtml.js';
 import { keepWhatMarkdownLoses } from './imageDetails.js';
@@ -74,7 +74,8 @@ export async function writeDocumentMarkdown(
   userId: string
 ): Promise<ReplaceResult> {
   const { html } = await getDocumentHtml(docId);
-  const toHtml = (text: string): string => keepWhatMarkdownLoses(html, markdownToDocHtml(text));
+  const toHtml = (text: string): string =>
+    keepWhatMarkdownLoses(html, promoteLeadingBoldToHeading(markdownToDocHtml(text)));
   return replaceDocumentHtml(docId, toHtml(markdown), {
     userId,
     baseHtml: toHtml(docHtmlToMarkdown(html)),
