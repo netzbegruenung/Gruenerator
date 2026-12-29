@@ -47,3 +47,25 @@ describe('ensureHtml', () => {
     expect(ensureHtml('   ')).toBe('');
   });
 });
+
+describe('ensureHtml quote sources', () => {
+  it.each(['> Zitat\n>\n> — Jo Kern', '> Zitat\n> — Jo Kern'])(
+    'reads a last `— Name` line as the source: %j',
+    (markdown) => {
+      const html = ensureHtml(markdown);
+      expect(html).toContain('<footer>Jo Kern</footer>');
+      expect(html).toContain('<p>Zitat</p>');
+      expect(html).not.toContain('—');
+    }
+  );
+
+  it.each([
+    '> — Jo Kern',
+    '> Zitat\n>\n> - Punkt',
+    '> Zitat\n> – Punkt',
+    '> — nicht am Ende\n>\n> Zitat',
+    'Zitat\n\n— Jo Kern',
+  ])('leaves other dashes as text: %j', (markdown) => {
+    expect(ensureHtml(markdown)).not.toContain('<footer>');
+  });
+});

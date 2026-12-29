@@ -13,7 +13,10 @@ vi.mock('./services/pendingActionStore.js', () => ({ pendingActionStore: store }
 vi.mock('./services/threadPersistenceService.js', () => ({}));
 const pg = vi.hoisted(() => ({ query: vi.fn() }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => pg }));
-const docContent = vi.hoisted(() => ({ replaceDocumentHtml: vi.fn() }));
+const docContent = vi.hoisted(() => ({
+  replaceDocumentHtml: vi.fn(),
+  getDocumentHtml: vi.fn(),
+}));
 vi.mock('../../services/docs/docContentService.js', () => docContent);
 
 const textEdit = vi.hoisted(() => ({
@@ -87,6 +90,7 @@ describe('modify_doc', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    docContent.getDocumentHtml.mockResolvedValue({ html: '', source: 'none', live: true });
   });
 
   it('refuses to overwrite a presentation with text', async () => {
@@ -108,6 +112,37 @@ describe('modify_doc', () => {
       userId: 'u1',
     });
     expect(result.url).toBe('/document/p1');
+  });
+
+  it('keeps image credits and quote sources in a confirmed rewrite', async () => {
+    pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null, document_subtype: 'docs' }]);
+    docContent.getDocumentHtml.mockResolvedValue({
+      html: '<figure data-credit="Foto: A. Berg" data-wide="true"><img src="/uploads/a.png" alt="A"></figure>',
+      source: 'yjs',
+      live: true,
+    });
+    docContent.replaceDocumentHtml.mockResolvedValue({ html: '<p>Neu</p>', live: true });
+
+    await executeAction({
+      ...modify,
+      payload: {
+        docId: 'p1',
+        newContent: 'Neu\n\n![A](/uploads/a.png "Am Fluss")\n\n> Zitat\n>\n> — Jo Kern',
+      },
+    } as PendingAction);
+
+    const written = docContent.replaceDocumentHtml.mock.calls[0]?.[1] as string;
+    expect(written).toContain('<figure data-credit="Foto: A. Berg" data-wide="true">');
+    expect(written).toContain('title="Am Fluss"');
+    expect(written).toContain('<footer>Jo Kern</footer>');
+  });
+
+  it('writes nothing when the old document cannot be read', async () => {
+    pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null, document_subtype: 'docs' }]);
+    docContent.getDocumentHtml.mockRejectedValue(new Error('db down'));
+
+    await expect(executeAction(modify)).rejects.toThrow('db down');
+    expect(docContent.replaceDocumentHtml).not.toHaveBeenCalled();
   });
 });
 

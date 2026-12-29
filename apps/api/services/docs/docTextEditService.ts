@@ -9,6 +9,7 @@ import { aiObject } from '../ai/generate.js';
 import { ensureHtml } from './contentNormalization.js';
 import { getDocumentHtml, replaceDocumentHtml } from './docContentService.js';
 import { docHtmlToMarkdown } from './docHtml.js';
+import { keepImageDetails } from './imageDetails.js';
 
 export interface TextReplacement {
   alt: string;
@@ -67,7 +68,8 @@ export async function writeDocumentMarkdown(
   markdown: string,
   userId: string
 ): Promise<void> {
-  await replaceDocumentHtml(docId, ensureHtml(markdown), { userId });
+  const { html } = await getDocumentHtml(docId);
+  await replaceDocumentHtml(docId, keepImageDetails(html, ensureHtml(markdown)), { userId });
 }
 
 const REPLACEMENTS_SCHEMA = {

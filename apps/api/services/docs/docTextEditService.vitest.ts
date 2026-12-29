@@ -1,4 +1,7 @@
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
+import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 vi.mock('./docContentService.js', () => ({
   getDocumentHtml: vi.fn(async () => ({
@@ -10,8 +13,14 @@ vi.mock('./docContentService.js', () => ({
 const aiObject = vi.hoisted(() => vi.fn());
 vi.mock('../ai/generate.js', () => ({ aiObject }));
 
-const { applyReplacements, describeReplacements, planReplacements, readDocumentMarkdown } =
-  await import('./docTextEditService.js');
+const {
+  applyReplacements,
+  describeReplacements,
+  planReplacements,
+  readDocumentMarkdown,
+  writeDocumentMarkdown,
+} = await import('./docTextEditService.js');
+const transport = await import('./docContentService.js');
 
 describe('applyReplacements', () => {
   const text = 'Begründung: Der Verkehr wächst. Fazit: Wir handeln.';
@@ -93,5 +102,92 @@ describe('planReplacements', () => {
   it('passes a failed plan through', async () => {
     aiObject.mockResolvedValue({ ok: false, error: 'nope' });
     expect(await planReplacements(doc, 'x')).toEqual({ ok: false, error: 'nope' });
+  });
+});
+
+/** HTML as the live document holds it after a write. */
+function stored(html: string): string {
+  const fragment = new Y.Doc().getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+  injectHtmlIntoFragment(fragment, html);
+  return blockNoteToHtml(fragment);
+}
+
+/** One chat edit through the real converters; only the live document is faked. */
+async function chatEdit(before: string, edit: (markdown: string) => string): Promise<string> {
+  let html = stored(before);
+  vi.mocked(transport.getDocumentHtml).mockImplementation(async () => ({
+    html,
+    source: 'yjs',
+    live: true,
+  }));
+  vi.mocked(transport.replaceDocumentHtml).mockImplementation(async (_id, next) => {
+    html = stored(next);
+    return { html, live: true };
+  });
+  await writeDocumentMarkdown('d1', edit(await readDocumentMarkdown('d1')), 'u1');
+  return html;
+}
+
+describe('chat edit keeps what Markdown cannot say', () => {
+  const article =
+    '<p>Alt</p>' +
+    '<figure data-credit="Foto: A. Berg" data-wide="true"><img src="/api/share/t/preview?w=800&amp;h=600" alt="Rad"><figcaption>Am Fluss</figcaption></figure>' +
+    '<blockquote><p>Wir fahren.</p><footer>Jo Kern, Stadtrat</footer></blockquote>';
+
+  it('leaves image, credit, width and quote source alone', async () => {
+    const before = stored(article);
+    expect(before).toBe(article);
+    const after = await chatEdit(article, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(article.replace('Alt', 'Neu'));
+  });
+
+  it('keeps each credit when the same picture occurs twice', async () => {
+    const twice =
+      '<p>Alt</p><figure data-credit="Eins"><img src="/uploads/a (1).png" alt=""></figure>' +
+      '<p>Mitte</p><figure data-credit="Zwei"><img src="/uploads/a (1).png" alt=""></figure>';
+    const after = await chatEdit(twice, (md) => md.replace('Alt', 'Neu'));
+    expect(after.match(/data-credit="[^"]*"/g)).toEqual([
+      'data-credit="Eins"',
+      'data-credit="Zwei"',
+    ]);
+  });
+
+  it('does not hand the old credit to an exchanged picture', async () => {
+    const after = await chatEdit(article, (md) =>
+      md.replace('/api/share/t/preview', '/api/share/neu/preview')
+    );
+    expect(after).toContain('/api/share/neu/preview');
+    expect(after).not.toContain('data-credit');
+    expect(after).not.toContain('data-wide');
+  });
+
+  it('takes a dropped caption as an edit and keeps the credit', async () => {
+    const after = await chatEdit(article, (md) => md.replace(' "Am Fluss"', ''));
+    expect(after).not.toContain('figcaption');
+    expect(after).toContain('data-credit="Foto: A. Berg" data-wide="true"');
+  });
+
+  it.each([
+    ['quotes', 'Das &quot;neue&quot; Rad'],
+    ['backslashes and typed entities', 'C:\\ und &amp;amp; mehr'],
+  ])('carries a caption with %s through the Markdown trip', async (_name, caption) => {
+    const html = `<p>Alt</p><figure><img src="/uploads/b.png" alt="B"><figcaption>${caption}</figcaption></figure>`;
+    const before = stored(html);
+    const after = await chatEdit(html, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(before.replace('Alt', 'Neu'));
+  });
+
+  it('keeps a dash list in a quote as text', async () => {
+    const quote = '<p>Alt</p><blockquote><p>Ziele:<br>– Rad<br>– Bus</p></blockquote>';
+    const after = await chatEdit(quote, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(quote.replace('Alt', 'Neu'));
+  });
+
+  it('keeps the text of an info box', async () => {
+    const after = await chatEdit(
+      '<p>Alt</p><aside data-block="info-box"><p>Gut zu wissen</p></aside>',
+      (md) => md.replace('Alt', 'Neu')
+    );
+    expect(after).toContain('Gut zu wissen');
   });
 });

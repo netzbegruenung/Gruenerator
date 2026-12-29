@@ -18,6 +18,7 @@ import { isNewBoardCard } from '@gruenerator/shared/utils';
 
 import { jsonBody } from '../../middleware/jsonBody.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
+import { keepImageDetails } from '../../services/docs/imageDetails.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -147,10 +148,16 @@ export async function executeAction(
       // hydration chain consults — hence "chat reports success, document
       // unchanged". An open editor tab is no longer a reason to refuse; it is
       // the case this path handles best (the change appears without a reload).
-      const { replaceDocumentHtml } = await import('../../services/docs/docContentService.js');
-      const result = await replaceDocumentHtml(docId, ensureHtml(newContent), {
-        userId: action.userId,
-      });
+      const { getDocumentHtml, replaceDocumentHtml } =
+        await import('../../services/docs/docContentService.js');
+      // Markdown cannot say an image's credit or width; a failed read throws
+      // rather than write without them.
+      const { html: oldHtml } = await getDocumentHtml(docId);
+      const result = await replaceDocumentHtml(
+        docId,
+        keepImageDetails(oldHtml, ensureHtml(newContent)),
+        { userId: action.userId }
+      );
 
       // Report success only after reading the stored state back. `html` is what
       // the endpoint decoded from the document AFTER the write; empty means the

@@ -1,3 +1,5 @@
+import { load } from 'cheerio';
+
 import { MarkdownService } from '../markdown/MarkdownService.js';
 
 // A leading paragraph whose entire content is a single bold run — e.g.
@@ -26,6 +28,38 @@ export function promoteLeadingBoldToHeading(html: string): string {
   );
 }
 
+// Only the em dash: a quoted dash list is stored as lines that start with `–`.
+const SOURCE_LINE = /^\s*—\s*(\S[\s\S]*)$/;
+
+/**
+ * A quote's last line `— Name` says who said it (`siteMarkdown.ts`): it becomes
+ * the `<footer>` the document keeps as the source. A quote of that line alone
+ * stays text.
+ */
+function readQuoteSources(html: string): string {
+  if (!html.includes('<blockquote')) return html;
+  const $ = load(html, null, false);
+  let found = false;
+  for (const quote of $('blockquote').toArray()) {
+    const last = $(quote).children().last();
+    if (!last.is('p')) continue;
+    const nodes = last.contents().toArray();
+    const br = nodes.map((node) => 'name' in node && node.name === 'br').lastIndexOf(true);
+    const line = nodes.slice(br + 1);
+    // A bare address in the source arrives as a link; other markup is text.
+    if (line.some((node) => node.type !== 'text' && !('name' in node && node.name === 'a'))) {
+      continue;
+    }
+    const source = SOURCE_LINE.exec($(line).text())?.[1]?.trim();
+    if (!source || (br < 0 && $(quote).children().length === 1)) continue;
+    if (br < 0) last.remove();
+    else $(nodes.slice(br)).remove();
+    $(quote).append($('<footer>').text(source));
+    found = true;
+  }
+  return found ? $.html() : html;
+}
+
 /**
  * Normalizes free-form content (HTML, markdown, or plain prose) to HTML
  * suitable for storage in `collaborative_documents.content` and for seeding
@@ -38,6 +72,6 @@ export function ensureHtml(content: string): string {
   if (!content?.trim()) return '';
   const html = content.trim().startsWith('<')
     ? content
-    : new MarkdownService().markdownToHtml(content);
+    : readQuoteSources(new MarkdownService().markdownToHtml(content));
   return promoteLeadingBoldToHeading(html);
 }
