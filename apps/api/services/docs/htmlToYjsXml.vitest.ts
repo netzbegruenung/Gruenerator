@@ -339,3 +339,23 @@ describe('injectHtmlIntoFragment — nothing visible is lost', () => {
     expect(outline('Zeile <strong>fett</strong>')).toEqual([]);
   });
 });
+
+describe('injectHtmlIntoFragment — merged cells', () => {
+  it('keeps colspan and rowspan and pads only what is really missing', () => {
+    const fragment = new Y.Doc().getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(
+      fragment,
+      '<table><tr><td rowspan="2">A</td><td colspan="2">B</td></tr><tr><td>1</td><td>2</td></tr>' +
+        '<tr><td>x</td></tr></table>'
+    );
+    const table = ((fragment.get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlElement;
+    const spans = (table.toArray() as Y.XmlElement[]).map((row) =>
+      (row.toArray() as Y.XmlElement[]).map((cell) => cell.getAttributes())
+    );
+    expect(spans).toEqual([
+      [{ rowspan: 2 }, { colspan: 2 }],
+      [{}, {}],
+      [{}, {}, {}],
+    ]);
+  });
+});
