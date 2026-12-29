@@ -187,6 +187,7 @@ describe('Seitenzahlen — nur der Dokument-Ingest setzt Marken', () => {
       text: '## Seite 1\n\nPräambel',
       pageCount: 7,
       extractionMethod: 'pdfjs-direct',
+      unreadPages: [4, 5],
     });
 
     await processFileUpload(pg, qdrant, 'u1', file, 'antrag.pdf');
@@ -199,6 +200,7 @@ describe('Seitenzahlen — nur der Dokument-Ingest setzt Marken', () => {
         markdownContent: '## Seite 1\n\nPräambel',
         additionalMetadata: expect.objectContaining({
           extractionMethod: 'pdfjs-direct',
+          unread_pages: [4, 5],
           content_preview: 'Präambel',
         }),
       })
@@ -237,7 +239,11 @@ describe('Seitenzahlen — nur der Dokument-Ingest setzt Marken', () => {
       expect.objectContaining({
         status: 'completed',
         pageCount: 3,
-        additionalMetadata: expect.objectContaining({ extractionMethod: 'mistral-ocr' }),
+        // Der Schlüssel steht auch ohne Befund da: `undefined` räumt den alten ab.
+        additionalMetadata: expect.objectContaining({
+          extractionMethod: 'mistral-ocr',
+          unread_pages: undefined,
+        }),
       })
     );
   });
