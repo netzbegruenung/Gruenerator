@@ -37,6 +37,16 @@ describe('useOpenBlogPanel', () => {
     expect(open).toHaveBeenCalledTimes(2);
   });
 
+  it('opens nothing on a narrow window, and not later when it gets wider', () => {
+    const open = vi.fn();
+    const { rerender } = renderHook(
+      (props: { narrow: boolean }) => useOpenBlogPanel('d1', 'blog', true, open, props.narrow),
+      { initialProps: { narrow: true } }
+    );
+    rerender({ narrow: false });
+    expect(open).not.toHaveBeenCalled();
+  });
+
   it('opens nothing without the parameter', () => {
     const open = vi.fn();
     renderHook(() => useOpenBlogPanel('d1', null, true, open));

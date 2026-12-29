@@ -4,6 +4,7 @@
  */
 import {
   ARTICLE_TEXT_STORED,
+  DEFAULT_DOC_TITLES,
   type OwnedArticle,
   type SitePostOfDocument,
 } from '@gruenerator/contracts';
@@ -58,19 +59,30 @@ interface StatelessSource {
   off: (event: 'stateless', listener: (data: { payload: string }) => void) => unknown;
 }
 
-/** Reads the article anew once the collab service has noted a changed text. */
-export function useArticleTextRefresh(provider: StatelessSource | null): void {
+/**
+ * Reads the article anew once the collab service has noted a changed text, and the document
+ * too while it still has a default title: the service names it after its first line.
+ */
+export function useArticleTextRefresh(
+  provider: StatelessSource | null,
+  documentId: string | null
+): void {
   const queryClient = useQueryClient();
   useEffect(() => {
     if (!provider) return;
     const onStateless = ({ payload }: { payload: string }) => {
       if (payload === ARTICLE_TEXT_STORED) {
         void queryClient.invalidateQueries({ queryKey: ['sites', 'blog'] });
+        const queryKey = ['document', documentId];
+        const title = queryClient.getQueryData<{ title: string }>(queryKey)?.title;
+        if (title !== undefined && DEFAULT_DOC_TITLES.includes(title)) {
+          void queryClient.invalidateQueries({ queryKey, exact: true });
+        }
       }
     };
     provider.on('stateless', onStateless);
     return () => {
       provider.off('stateless', onStateless);
     };
-  }, [provider, queryClient]);
+  }, [provider, documentId, queryClient]);
 }

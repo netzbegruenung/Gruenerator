@@ -7,7 +7,7 @@ import {
   type SitePostOfDocument,
   type SiteRole,
 } from '@gruenerator/contracts';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactNode } from 'react';
@@ -94,7 +94,7 @@ const flushDocument = vi.fn(async (): Promise<FlushResult> => 'ok');
 const onJump = vi.fn();
 
 function Refresh() {
-  useArticleTextRefresh(provider);
+  useArticleTextRefresh(provider, 'd1');
   return null;
 }
 
@@ -182,6 +182,35 @@ describe('BlogPanel', () => {
 
     await user.click(screen.getByRole('button', { name: 'Offline nehmen' }));
     expect(await screen.findByText('Entwurf')).toBeInTheDocument();
+  });
+
+  it('reads the article again when the window is back, as somebody else may have published', async () => {
+    server = { ...server, status: 'published', hasUnpublishedChanges: true };
+    renderPanel({ role: 'editor' });
+    await screen.findByText('Online · Änderungen noch nicht veröffentlicht');
+
+    server = { ...server, hasUnpublishedChanges: false };
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    expect(await screen.findByText('Online')).toBeInTheDocument();
+    focusManager.setFocused(undefined);
+  });
+
+  it('reads the document again only while it still has a default title', () => {
+    const { client } = renderPanel();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const stored = () =>
+      act(() => listeners.forEach((listener) => listener({ payload: ARTICLE_TEXT_STORED })));
+    const document = { queryKey: ['document', 'd1'], exact: true };
+
+    client.setQueryData(['document', 'd1'], { title: 'Neues Dokument' });
+    stored();
+    expect(invalidate).toHaveBeenCalledWith(document);
+
+    invalidate.mockClear();
+    client.setQueryData(['document', 'd1'], { title: 'Ein Radweg' });
+    stored();
+    expect(invalidate).not.toHaveBeenCalledWith(document);
   });
 
   it('does not publish while the own changes have not arrived', async () => {

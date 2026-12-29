@@ -79,8 +79,9 @@ export function articlePublishOutcome(res: { status: number; body: unknown }): P
 }
 
 /**
- * Where an article opens: its document in the web view, with the article panel; one from before
- * articles had a document in the app's own editor (`fresh` for one just created).
+ * Where an article opens: its document in the web view (a wide screen also shows the article
+ * panel); one from before articles had a document in the app's own editor (`fresh` for one just
+ * created).
  */
 export function articleRoute(
   site: SiteListItem,

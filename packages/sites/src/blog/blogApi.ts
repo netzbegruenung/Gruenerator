@@ -70,7 +70,11 @@ export function useSitePosts(
   });
 }
 
-export function useSitePost(siteId: string, postId: string) {
+export function useSitePost(
+  siteId: string,
+  postId: string,
+  { refetchOnFocus = false }: { refetchOnFocus?: boolean } = {}
+) {
   return useQuery({
     queryKey: postKey(siteId, postId),
     queryFn: async () => {
@@ -82,7 +86,8 @@ export function useSitePost(siteId: string, postId: string) {
       return res.body.post;
     },
     // The editor holds its own copy while typing; a refetch would reset the fields under it.
-    refetchOnWindowFocus: false,
+    // The panel asks for it anyway: somebody else may have published meanwhile.
+    refetchOnWindowFocus: refetchOnFocus ? 'always' : false,
   });
 }
 

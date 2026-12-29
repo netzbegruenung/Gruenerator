@@ -380,13 +380,12 @@ function EditorContent() {
   const canConnectBlog = canSeeSites && !isGuest && !blogRef;
   // The way back to the Website, for who has a role there.
   const blogSite = blogRef && 'role' in blogRef && !blogRef.deleteOnly ? blogRef.subdomain : null;
-  useArticleTextRefresh(provider);
+  useArticleTextRefresh(provider, id ?? null);
   const flushDocument = useCallback(
     () => flush(provider, isConnected),
     [flush, provider, isConnected]
   );
   const openBlogPanel = useCallback(() => setActiveSidebar('blog'), []);
-  useOpenBlogPanel(id, searchParams.get('bereich'), !!blogRef, openBlogPanel);
   const { openConnect, connectDialog, duplicate } = useBlogConnect({
     documentId: id ?? null,
     ownsDocument,
@@ -425,6 +424,7 @@ function EditorContent() {
   );
   // Tailwind max-md boundary — below it the sidebar is a full-screen overlay.
   const isMobile = useMediaQuery('(max-width: 767px)');
+  useOpenBlogPanel(id, searchParams.get('bereich'), !!blogRef, openBlogPanel, isMobile);
   // On a phone the floating pills cover a good part of the text: out of the way while reading.
   const { hidden: chromeHidden, onScroll: onSurfaceScroll } = useHideOnScroll(
     isMobile && activeSidebar === null

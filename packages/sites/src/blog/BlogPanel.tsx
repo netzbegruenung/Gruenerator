@@ -208,7 +208,7 @@ type PanelProps = Omit<BlogPanelProps, 'postRef'> & { postRef: SitePostOfDocumen
 
 function ArticlePanel(props: PanelProps) {
   const { siteId, postId } = props.postRef;
-  const { data: post, isError, refetch } = useSitePost(siteId, postId);
+  const { data: post, isError, refetch } = useSitePost(siteId, postId, { refetchOnFocus: true });
   if (!post) {
     return <NoArticle failed={isError || post === null} onRetry={() => void refetch()} />;
   }

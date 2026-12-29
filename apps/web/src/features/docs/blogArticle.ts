@@ -16,20 +16,24 @@ export function isDocumentOwner(
   return document.created_by === userId || document.permissions?.[userId]?.level === 'owner';
 }
 
-/** `?bereich=blog` (links from the blog overview) opens the panel once the article is known. */
+/**
+ * `?bereich=blog` (links from the blog overview) opens the panel once the article is known. Not
+ * on a `narrow` window: there the panel covers the text the person came to write.
+ */
 export function useOpenBlogPanel(
   documentId: string | undefined,
   bereich: string | null,
   hasArticle: boolean,
-  open: () => void
+  open: () => void,
+  narrow = false
 ): void {
   const openedFor = useRef<string | null>(null);
   const wanted = bereich === 'blog' && hasArticle;
   useEffect(() => {
     if (!wanted || !documentId || openedFor.current === documentId) return;
     openedFor.current = documentId;
-    open();
-  }, [wanted, documentId, open]);
+    if (!narrow) open();
+  }, [wanted, documentId, open, narrow]);
 }
 
 /** Publishing and the preview wait for the rename and the last keystrokes. */
