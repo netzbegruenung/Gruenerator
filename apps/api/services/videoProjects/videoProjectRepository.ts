@@ -329,6 +329,7 @@ export async function updateVideoProject(
 
 /** Moves the project to the Papierkorb; the purge removes it for good. */
 export async function deleteVideoProject(id: string, userId: string): Promise<MutationResult> {
-  const result = await trashCollaborativeDocument(runQuery, id, userId, [VIDEO_SUBTYPE]);
-  return { kind: result.status };
+  const result = await trashCollaborativeDocument(id, userId, [VIDEO_SUBTYPE]);
+  // `linked_article` cannot happen: only prose documents back an article.
+  return { kind: result.status === 'linked_article' ? 'forbidden' : result.status };
 }

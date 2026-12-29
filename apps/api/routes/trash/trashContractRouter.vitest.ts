@@ -120,6 +120,27 @@ describe('restore', () => {
     expect(JSON.stringify(res.body)).not.toContain('umbenennen');
   });
 
+  it.each([
+    ['document_trashed', 'Stelle zuerst das Dokument wieder her.'],
+    ['document_taken', 'Aus diesem Dokument ist inzwischen ein anderer Artikel geworden.'],
+  ] as const)('409 with its own sentence for %s', async (result, error) => {
+    handler.getTrashed.mockResolvedValue(item('p1', '2026-09-01T00:00:00.000Z'));
+    handler.restore.mockResolvedValueOnce(result);
+    expect(await call('POST', '/api/trash/site_post/p1/restore')).toEqual({
+      status: 409,
+      body: { error },
+    });
+  });
+
+  it('a taken address of an article names the address', async () => {
+    handler.getTrashed.mockResolvedValue(item('p1', '2026-09-01T00:00:00.000Z'));
+    handler.restore.mockResolvedValueOnce('conflict');
+    expect(await call('POST', '/api/trash/site_post/p1/restore')).toMatchObject({
+      status: 409,
+      body: { error: expect.stringContaining('Adresse') },
+    });
+  });
+
   it('200 with the item it restored', async () => {
     const restored = item('d1', '2026-09-01T00:00:00.000Z');
     handler.getTrashed.mockResolvedValue(restored);

@@ -18,7 +18,8 @@ import { trashSitePost } from './postService.js';
 type TrashedPostRow = Trashed<{ title: string }>;
 
 /** The document's title, for an article that has one; its own column otherwise. */
-const TITLE = `CASE WHEN p.document_id IS NULL THEN p.title ELSE COALESCE(cd.title, '') END AS title`;
+const TITLE = `CASE WHEN p.document_id IS NULL THEN p.title
+  ELSE COALESCE(NULLIF(cd.title, ''), 'Ohne Titel') END AS title`;
 const DOC_JOIN = `LEFT JOIN collaborative_documents cd
          ON cd.id = p.document_id AND cd.deleted_at IS NULL`;
 
@@ -58,20 +59,50 @@ export async function getTrashedSitePost(
   return is_admin ? row : 'forbidden';
 }
 
+export type SitePostRestoreResult =
+  | OwnedRestoreResult
+  /** Its document is in the Papierkorb and has to come back first. */
+  | 'document_trashed'
+  /** Its document backs another article by now. */
+  | 'document_taken';
+
 /** Back as a draft; an address another article took meanwhile answers `conflict`. */
-export async function restoreSitePost(userId: string, id: string): Promise<OwnedRestoreResult> {
+export async function restoreSitePost(userId: string, id: string): Promise<SitePostRestoreResult> {
   const found = await getTrashedSitePost(userId, id);
   if (typeof found === 'string') return found;
   try {
-    await getPostgresInstance().transaction((client) =>
-      client.query(
-        `UPDATE site_posts SET deleted_at = NULL, status = 'draft', published = NULL,
-           rev = rev + 1, updated_at = now()
-         WHERE id = $1 AND deleted_at IS NOT NULL`,
-        [id]
-      )
+    return await getPostgresInstance().transaction(
+      async (client): Promise<SitePostRestoreResult> => {
+        const { rows } = await client.query<{ document_id: string | null }>(
+          'SELECT document_id FROM site_posts WHERE id = $1 AND deleted_at IS NOT NULL',
+          [id]
+        );
+        if (!rows[0]) return 'not_found';
+        const documentId = rows[0].document_id;
+        if (documentId) {
+          // Lock order: document, then article, as `connectDocument`.
+          const { rows: documents } = await client.query<{ trashed: boolean }>(
+            `SELECT deleted_at IS NOT NULL AS trashed FROM collaborative_documents
+              WHERE id = $1 FOR UPDATE`,
+            [documentId]
+          );
+          if (!documents[0]) return 'not_found';
+          if (documents[0].trashed) return 'document_trashed';
+          const { rowCount } = await client.query(
+            'SELECT 1 FROM site_posts WHERE document_id = $1 AND id <> $2 AND deleted_at IS NULL',
+            [documentId, id]
+          );
+          if (rowCount) return 'document_taken';
+        }
+        const { rowCount } = await client.query(
+          `UPDATE site_posts SET deleted_at = NULL, status = 'draft', published = NULL,
+             rev = rev + 1, updated_at = now()
+           WHERE id = $1 AND deleted_at IS NOT NULL`,
+          [id]
+        );
+        return rowCount ? 'ok' : 'not_found';
+      }
     );
-    return 'ok';
   } catch (error) {
     if (isUniqueViolation(error)) return 'conflict';
     throw error;

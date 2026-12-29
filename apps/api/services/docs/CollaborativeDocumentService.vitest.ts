@@ -40,8 +40,20 @@ const removeCollabIndex = vi.hoisted(() => vi.fn(async (_id: string) => undefine
 vi.mock('./collabSearchIndex.js', () => ({ removeCollabIndex }));
 // `canWriteDocument` asks the database itself: the project shares, then the Website role.
 const accessQuery = vi.hoisted(() => vi.fn(async (_sql: string): Promise<unknown[]> => []));
+// `trashCollaborativeDocument` opens its own transaction; each test says what it sees.
+const trashDb = vi.hoisted(() => ({
+  run: null as ((sql: string, params?: unknown[]) => Promise<unknown[]>) | null,
+}));
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
-  getPostgresInstance: () => ({ query: accessQuery }),
+  getPostgresInstance: () => ({
+    query: accessQuery,
+    transaction: (work: (client: unknown) => Promise<unknown>) =>
+      work({
+        query: async (sql: string, params?: unknown[]) => ({
+          rows: await trashDb.run!(sql, params),
+        }),
+      }),
+  }),
 }));
 
 import {
@@ -81,8 +93,10 @@ function makeRunner(opts: { select?: unknown[]; update?: unknown[] }): {
   const run = (async (sql: string) => {
     calls.push(sql);
     if (sql.trimStart().startsWith('UPDATE')) return opts.update ?? [];
+    if (sql.includes('FROM site_posts')) return [];
     return opts.select ?? [];
   }) as QueryRunner;
+  trashDb.run = run;
   return { run, calls };
 }
 
@@ -188,25 +202,25 @@ describe('trashCollaborativeDocument', () => {
   it('rejects a foreign board via the docs scope (row filtered out ⇒ not_found)', async () => {
     // A board id queried under DOCS_ONLY subtypes matches no row — this is the
     // guard that keeps the /docs route from deleting boards/canvas.
-    const { run, calls } = makeRunner({ select: [] });
-    expect(await trashCollaborativeDocument(run, 'board-1', OWNER, DOCS_ONLY)).toEqual({
+    const { calls } = makeRunner({ select: [] });
+    expect(await trashCollaborativeDocument('board-1', OWNER, DOCS_ONLY)).toEqual({
       status: 'not_found',
     });
     expect(calls.some((s) => s.trimStart().startsWith('UPDATE'))).toBe(false);
   });
 
   it('forbids a non-owner (editor) from deleting', async () => {
-    const { run } = makeRunner({
+    makeRunner({
       select: [{ created_by: STRANGER, permissions: { [EDITOR]: { level: 'editor' } } }],
     });
-    expect(await trashCollaborativeDocument(run, 'doc-1', EDITOR, DOCS_ONLY)).toEqual({
+    expect(await trashCollaborativeDocument('doc-1', EDITOR, DOCS_ONLY)).toEqual({
       status: 'forbidden',
     });
   });
 
   it('moves the document to the trash for the owner', async () => {
-    const { run, calls } = makeRunner({ select: [{ created_by: OWNER, permissions: null }] });
-    expect(await trashCollaborativeDocument(run, 'doc-1', OWNER, DOCS_ONLY)).toEqual({
+    const { calls } = makeRunner({ select: [{ created_by: OWNER, permissions: null }] });
+    expect(await trashCollaborativeDocument('doc-1', OWNER, DOCS_ONLY)).toEqual({
       status: 'ok',
     });
     expect(calls.some((s) => s.includes('is_deleted = true, deleted_at = now()'))).toBe(true);
@@ -244,8 +258,10 @@ function makeTrashTable(initial: { created_by: string; permissions?: unknown }) 
       if (row.deleted_at) Object.assign(row, { is_deleted: false, deleted_at: null });
       return [];
     }
+    if (s.includes('FROM site_posts')) return [];
     throw new Error(`unexpected SQL: ${s}`);
   }) as QueryRunner;
+  trashDb.run = run;
   return { row, run };
 }
 
@@ -261,7 +277,7 @@ describe('trashCollaborativeDocument and open collaboration connections', () => 
       trashedWhenClosed = row.is_deleted;
     });
 
-    expect(await trashCollaborativeDocument(run, 'doc-1', OWNER, null)).toEqual({ status: 'ok' });
+    expect(await trashCollaborativeDocument('doc-1', OWNER, null)).toEqual({ status: 'ok' });
 
     expect(closeCollabRooms).toHaveBeenCalledWith(['doc-1']);
     // After the write: a client that reconnects is refused.
@@ -270,18 +286,18 @@ describe('trashCollaborativeDocument and open collaboration connections', () => 
 
   it('drops the document from the search index once it is trashed', async () => {
     removeCollabIndex.mockClear();
-    const { run } = makeTrashTable({ created_by: OWNER });
-    await trashCollaborativeDocument(run, 'doc-1', OWNER, null);
+    makeTrashTable({ created_by: OWNER });
+    await trashCollaborativeDocument('doc-1', OWNER, null);
     await vi.waitFor(() => expect(removeCollabIndex).toHaveBeenCalledWith('doc-1'));
   });
 
   it('closes nothing when the trash is refused', async () => {
-    const { run } = makeRunner({ select: [{ created_by: STRANGER, permissions: null }] });
-    expect(await trashCollaborativeDocument(run, 'doc-1', EDITOR, null)).toEqual({
+    makeRunner({ select: [{ created_by: STRANGER, permissions: null }] });
+    expect(await trashCollaborativeDocument('doc-1', EDITOR, null)).toEqual({
       status: 'forbidden',
     });
-    const missing = makeRunner({ select: [] });
-    expect(await trashCollaborativeDocument(missing.run, 'doc-1', OWNER, null)).toEqual({
+    makeRunner({ select: [] });
+    expect(await trashCollaborativeDocument('doc-1', OWNER, null)).toEqual({
       status: 'not_found',
     });
     expect(closeCollabRooms).not.toHaveBeenCalled();
@@ -292,7 +308,7 @@ describe('trash lifecycle', () => {
   it('trash sets both columns, restore clears both', async () => {
     const { row, run } = makeTrashTable({ created_by: OWNER });
 
-    expect(await trashCollaborativeDocument(run, 'doc-1', OWNER, null)).toEqual({ status: 'ok' });
+    expect(await trashCollaborativeDocument('doc-1', OWNER, null)).toEqual({ status: 'ok' });
     expect(row.is_deleted).toBe(true);
     expect(row.deleted_at).toBeInstanceOf(Date);
 
@@ -307,11 +323,11 @@ describe('trash lifecycle', () => {
       created_by: STRANGER,
       permissions: { [EDITOR]: { level: 'editor' }, [OWNER]: { level: 'owner' } },
     });
-    expect(await trashCollaborativeDocument(run, 'doc-1', EDITOR, null)).toEqual({
+    expect(await trashCollaborativeDocument('doc-1', EDITOR, null)).toEqual({
       status: 'forbidden',
     });
     // A permission-level owner may trash although someone else created the doc.
-    expect(await trashCollaborativeDocument(run, 'doc-1', OWNER, null)).toEqual({ status: 'ok' });
+    expect(await trashCollaborativeDocument('doc-1', OWNER, null)).toEqual({ status: 'ok' });
 
     expect(await restoreCollaborativeDocument(run, 'doc-1', EDITOR)).toEqual({
       status: 'forbidden',

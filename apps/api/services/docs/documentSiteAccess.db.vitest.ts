@@ -30,6 +30,20 @@ const adapter = {
     (await pool.query<Record<string, unknown>>(text, params)).rows,
   queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
+  async transaction<T>(work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await work(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
@@ -420,9 +434,7 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
       body: JSON.stringify({ user_id: people.stranger, permission_level: 'editor' }),
     });
     expect(grant.status).toBe(403);
-    expect((await trashCollaborativeDocument(runQuery, docId, user, null)).status).toBe(
-      'forbidden'
-    );
+    expect((await trashCollaborativeDocument(docId, user, null)).status).toBe('forbidden');
   });
 
   it('Website-Viewer liest den Chat und den Text, schreibt aber nirgends', async () => {

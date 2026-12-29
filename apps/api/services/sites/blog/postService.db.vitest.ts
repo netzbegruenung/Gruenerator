@@ -913,9 +913,21 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
         issues: [{ field: 'slug', message }],
       });
     } finally {
+      await client.query('ROLLBACK');
       client.release();
     }
     expect(await storedPublished(post.id)).toMatchObject({ status: 'draft', published: null });
+  });
+
+  it('zwei gleichzeitige Veröffentlichungen: eine geht online, eine bekommt 409', async () => {
+    const post = await draft('Doppelt online');
+    const results = await Promise.all([publish(post), publish(post)]);
+    expect(results.map((r) => (r.ok ? 'ok' : r.reason)).sort()).toEqual(['conflict', 'ok']);
+    expect(results.find((r) => !r.ok)).toMatchObject({ code: SITE_POST_CHANGED_CODE });
+    expect(unwrap(results.find((r) => r.ok)!)).toMatchObject({
+      status: 'published',
+      rev: post.rev + 1,
+    });
   });
 
   it('erstes Veröffentlichen bildet die Adresse aus dem Titel, ein neuer Titel ändert sie danach nicht', async () => {
@@ -981,8 +993,10 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       for (const user of [editor, viewer]) {
         expect(await publish(post, user)).toMatchObject({ ok: false, reason: 'forbidden' });
       }
+      // With the service down, a missing role check would answer `unavailable` instead.
       expect(await posts.previewSitePost(randomUUID(), siteId, post.id)).toMatchObject({
         ok: false,
+        reason: 'not_found',
       });
     } finally {
       collab.down = false;

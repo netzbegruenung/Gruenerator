@@ -34,7 +34,8 @@ import {
 
 import { type SitePostRow } from '../../../database/schema/sites.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { HocuspocusInternalError } from '../../collab/hocuspocusInternal.js';
+import { closeCollabRooms, HocuspocusInternalError } from '../../collab/hocuspocusInternal.js';
+import { type CollabDocRow, isDocumentOwner } from '../../docs/CollaborativeDocumentService.js';
 import { type LiveDocument, readLiveDocument } from '../../docs/docContentService.js';
 import { isRowId, isUniqueViolation } from '../../trash/ownedRowTrash.js';
 
@@ -137,6 +138,14 @@ const UNAVAILABLE: BlogFailure = {
   message: 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.',
 };
 
+// No door leads here (a document with a live article cannot be deleted), but waiting would not
+// help, so it must not read like an outage.
+const DOCUMENT_TRASHED: BlogFailure = {
+  ok: false,
+  reason: 'conflict',
+  message: 'Das Dokument zu diesem Artikel liegt im Papierkorb. Stelle es zuerst wieder her.',
+};
+
 /** The document as the collab service shows it; null when it cannot be read. */
 async function readDocument(documentId: string): Promise<LiveDocument | null> {
   try {
@@ -159,13 +168,14 @@ async function findRow(siteId: string, postId: string): Promise<PostRow | null> 
 
 /**
  * The text of an article: its document's HTML and hash, or nothing for an article without one.
- * Null when the document cannot be read.
  */
-async function readText(row: PostRow): Promise<{ live: LiveDocument | null } | null> {
-  if (row.document_id === null) return { live: null };
-  if (row.live_document_id === null) return null;
+async function readText(
+  row: PostRow
+): Promise<{ ok: true; live: LiveDocument | null } | BlogFailure> {
+  if (row.document_id === null) return { ok: true, live: null };
+  if (row.live_document_id === null) return DOCUMENT_TRASHED;
   const live = await readDocument(row.document_id);
-  return live && { live };
+  return live ? { ok: true, live } : UNAVAILABLE;
 }
 
 const NO_DOCUMENT: BlogFailure = {
@@ -235,7 +245,7 @@ export async function getSitePost(
   const row = await findRow(siteId, postId);
   if (!row) return notFound();
   const text = await readText(row);
-  if (!text) return UNAVAILABLE;
+  if (!text.ok) return text;
   return composePost(siteId, postId, text.live?.html ?? null);
 }
 
@@ -250,8 +260,9 @@ export async function previewSitePost(
   const row = await findRow(siteId, postId);
   if (!row) return notFound();
   if (row.document_id === null) return NO_DOCUMENT;
-  const live = (await readText(row))?.live;
-  return live ? ok(prepareArticle(row, row, live)) : UNAVAILABLE;
+  const text = await readText(row);
+  if (!text.ok) return text;
+  return ok(prepareArticle(row, row, text.live!));
 }
 
 /** Id and title of an article, for callers that need no text and so no collab service. */
@@ -478,7 +489,7 @@ export async function updateSitePost(
   if (!current) return notFound();
   // Before the write: an answer that fails afterwards would leave the client with a stale rev.
   const text = await readText(current);
-  if (!text) return UNAVAILABLE;
+  if (!text.ok) return text;
   try {
     const outcome = await getPostgresInstance().transaction(async (client) => {
       const row = await lockPost(client, siteId, postId);
@@ -530,7 +541,7 @@ export async function publishSitePost(
   if (action === 'publish' && current.document_id === null) return NO_DOCUMENT;
   const text = await readText(current);
   // Going offline must work even when the document cannot be read.
-  if (!text && action === 'publish') return UNAVAILABLE;
+  if (!text.ok && action === 'publish') return text;
   const write = getPostgresInstance().transaction(async (client) => {
     const row = await lockPost(client, siteId, postId);
     if (!row) return { kind: 'not_found' as const };
@@ -542,7 +553,8 @@ export async function publishSitePost(
       );
       return { kind: 'ok' as const };
     }
-    const live = text!.live!;
+    // Only `unpublish` gets past a text that could not be read.
+    const live = (text as { live: LiveDocument }).live;
     const { post, problems } = prepareArticle(current, row, live);
     // The address comes from the title the first time an article goes online, then it stays.
     const slug = row.slug || (await freeSlug(client, siteId, slugFromTitle(post.title), postId));
@@ -584,22 +596,57 @@ export async function publishSitePost(
       issues: outcome.issues,
     };
   }
-  return composePost(siteId, postId, text?.live?.html ?? null);
+  return composePost(siteId, postId, text.ok ? (text.live?.html ?? null) : null);
 }
 
-/** Moves an article to the Papierkorb (`postTrash.ts` restores it as a draft). */
+/** Whether the article is backed by a live document that `userId` owns. */
+async function ownsArticleDocument(
+  userId: string,
+  siteId: string,
+  postId: string
+): Promise<boolean> {
+  if (!isRowId(siteId) || !isRowId(postId)) return false;
+  const rows = await getPostgresInstance().query<Pick<CollabDocRow, 'created_by' | 'permissions'>>(
+    `SELECT cd.created_by, cd.permissions FROM site_posts p
+       JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
+       JOIN collaborative_documents cd ON cd.id = p.document_id AND cd.deleted_at IS NULL
+      WHERE p.id = $1 AND p.site_id = $2 AND p.deleted_at IS NULL`,
+    [postId, siteId]
+  );
+  return rows[0] ? isDocumentOwner(rows[0], userId) : false;
+}
+
+/**
+ * Moves an article to the Papierkorb (`postTrash.ts` restores it as a draft); its document stays.
+ * Admins of the Website may, and the document's owner while the article is a draft: without that
+ * they could not delete their own document.
+ */
 export async function trashSitePost(
   userId: string,
   siteId: string,
   postId: string
 ): Promise<BlogResult<null>> {
   const access = await siteAccess(siteId, userId, 'admin');
-  if (!access.ok) return access;
+  if (!access.ok && !(await ownsArticleDocument(userId, siteId, postId))) return access;
   if (!isRowId(postId)) return notFound();
-  const rows = await getPostgresInstance().query<{ id: string }>(
+  // The status is part of the write, so a publish that runs meanwhile wins.
+  const rows = await getPostgresInstance().query<{ document_id: string | null }>(
     `UPDATE site_posts SET deleted_at = now()
-      WHERE id = $1 AND site_id = $2 AND deleted_at IS NULL RETURNING id`,
-    [postId, siteId]
+      WHERE id = $1 AND site_id = $2 AND deleted_at IS NULL
+        AND ($3::boolean OR status = 'draft')
+      RETURNING document_id`,
+    [postId, siteId, access.ok]
   );
-  return rows[0] ? ok(null) : notFound();
+  if (!rows[0]) {
+    return access.ok
+      ? notFound()
+      : {
+          ok: false,
+          reason: 'forbidden',
+          message: 'Solange der Artikel online ist, können ihn nur Admins der Website löschen',
+        };
+  }
+  // The team loses the document with the article; reconnecting asks for the rights again.
+  if (rows[0].document_id) void closeCollabRooms([rows[0].document_id]);
+  return ok(null);
 }

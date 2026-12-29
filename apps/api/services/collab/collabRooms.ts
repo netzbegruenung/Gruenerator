@@ -34,7 +34,8 @@ export function collabRoomForShare(contentType: string, contentId: string): stri
  * throws: the site rooms come back even when the lookup fails.
  */
 export async function roomsOfSites(siteIds: string[]): Promise<string[]> {
-  const siteRooms = siteIds.map((id) => `site-${id}`);
+  // Room names carry the id as Postgres writes it; a path parameter may not.
+  const siteRooms = siteIds.map((id) => `site-${id.toLowerCase()}`);
   if (siteIds.length === 0) return siteRooms;
   try {
     const posts = await getPostgresInstance().query<{ document_id: string }>(

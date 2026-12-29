@@ -9,10 +9,12 @@
  * `allowedSubtypes` scope it owns (docs → DOCS_ONLY_SUBTYPES, boards → ['boards']),
  * which is what keeps cross-type mutation impossible.
  *
- * Every function takes an injectable `QueryRunner` so the access/permission
- * branches are unit-testable without a live database.
+ * Functions take an injectable `QueryRunner` so the access/permission branches
+ * are unit-testable without a live database; `trashCollaborativeDocument` needs
+ * a transaction and opens its own.
  */
 
+import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { deleteStoredFile } from '../../routes/boards/boardAttachmentStorage.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
@@ -149,15 +151,32 @@ export type DeleteResult = { status: 'not_found' } | { status: 'forbidden' } | {
  * Delete rights: the creator or a `level: 'owner'` permission entry. Trash,
  * restore and purge-now all ask exactly this.
  */
-function isDocumentOwner(
+export function isDocumentOwner(
   document: Pick<CollabDocRow, 'created_by' | 'permissions'>,
   userId: string
 ): boolean {
   return document.created_by === userId || document.permissions?.[userId]?.level === 'owner';
 }
 
+export type TrashDocumentResult =
+  | DeleteResult
+  /** The document backs a live blog article, so it stays. */
+  | { status: 'linked_article'; siteTitle: string; siteTrashed: boolean };
+
+export function linkedArticleMessage({
+  siteTitle,
+  siteTrashed,
+}: {
+  siteTitle: string;
+  siteTrashed: boolean;
+}): string {
+  const site = siteTrashed ? `${siteTitle} (im Papierkorb)` : siteTitle;
+  return `Dieses Dokument ist ein Artikel auf ${site}. Lösche zuerst den Artikel.`;
+}
+
 /**
- * Move a collaborative document to the Papierkorb. Owner only.
+ * Move a collaborative document to the Papierkorb. Owner only, and never while a
+ * live article points at it, also not one of a trashed Website.
  *
  * This is the ONLY writer of `is_deleted = true`: the CHECK
  * `collaborative_documents_trash_pair` requires `deleted_at` to move with it,
@@ -166,30 +185,59 @@ function isDocumentOwner(
  * means any subtype.
  */
 export async function trashCollaborativeDocument(
-  runQuery: QueryRunner,
   id: string,
   userId: string,
   allowedSubtypes: string[] | null
-): Promise<DeleteResult> {
-  const rows = await runQuery<CollabDocRow>(
-    `SELECT created_by, permissions FROM collaborative_documents
-     WHERE id = $1 AND ($2::text[] IS NULL OR document_subtype = ANY($2::text[])) AND is_deleted = false`,
-    [id, allowedSubtypes]
-  );
-  if (rows.length === 0) return { status: 'not_found' };
-  if (!isDocumentOwner(rows[0], userId)) return { status: 'forbidden' };
+): Promise<TrashDocumentResult> {
+  const result = await getPostgresInstance().transaction(
+    async (client): Promise<TrashDocumentResult> => {
+      // Lock order: document, then article, as `connectDocument`.
+      const { rows } = await client.query<Pick<CollabDocRow, 'created_by' | 'permissions'>>(
+        `SELECT created_by, permissions FROM collaborative_documents
+         WHERE id = $1 AND ($2::text[] IS NULL OR document_subtype = ANY($2::text[])) AND is_deleted = false
+         FOR UPDATE`,
+        [id, allowedSubtypes]
+      );
+      if (!rows[0]) return { status: 'not_found' };
+      if (!isDocumentOwner(rows[0], userId)) return { status: 'forbidden' };
 
-  await runQuery(
-    `UPDATE collaborative_documents
-     SET is_deleted = true, deleted_at = now(), updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 AND is_deleted = false`,
-    [id]
+      // Its own statement: a new snapshot, which sees an article that was connected
+      // while we waited for the lock. A trashed Website's article counts too.
+      const { rows: articles } = await client.query<{
+        site_title: string | null;
+        subdomain: string;
+        site_trashed: boolean;
+      }>(
+        `SELECT us.site_title, us.subdomain, us.deleted_at IS NOT NULL AS site_trashed
+         FROM site_posts p JOIN user_sites us ON us.id = p.site_id
+         WHERE p.document_id = $1 AND p.deleted_at IS NULL`,
+        [id]
+      );
+      const article = articles[0];
+      if (article) {
+        return {
+          status: 'linked_article',
+          siteTitle: article.site_title || article.subdomain,
+          siteTrashed: article.site_trashed,
+        };
+      }
+
+      await client.query(
+        `UPDATE collaborative_documents
+         SET is_deleted = true, deleted_at = now(), updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND is_deleted = false`,
+        [id]
+      );
+      return { status: 'ok' };
+    }
   );
-  // Open editors would otherwise keep editing a trashed document; on reconnect
-  // Hocuspocus refuses it.
-  void closeCollabRooms([id]);
-  void dropCollabSearchIndex(id);
-  return { status: 'ok' };
+  if (result.status === 'ok') {
+    // Open editors would otherwise keep editing a trashed document; on reconnect
+    // Hocuspocus refuses it.
+    void closeCollabRooms([id]);
+    void dropCollabSearchIndex(id);
+  }
+  return result;
 }
 
 export interface TrashedCollabDocRow {
@@ -423,8 +471,9 @@ export async function purgeSoleOwnedCollaborativeDocuments(
   let purged = 0;
   for (const { id } of rows) {
     try {
-      // Already trashed → not_found; the purge below takes it either way.
-      await trashCollaborativeDocument(runQuery, id, userId, null);
+      // Already trashed → not_found; the purge below takes it either way. A document
+      // with a live article is refused and therefore survives the purge.
+      await trashCollaborativeDocument(id, userId, null);
       if (await purgeCollaborativeDocument(runQuery, id, null)) purged++;
     } catch (error) {
       reportBackgroundError(error, { job: 'account-deletion', kind: 'collaborative_document', id });
