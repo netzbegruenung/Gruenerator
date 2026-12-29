@@ -273,37 +273,6 @@ export function articleImages(doc: ArticleDoc): { src: string; alt: string }[] {
   return out;
 }
 
-/**
- * A picture's credit and width have no Markdown form (`articleDocToMarkdown`). A writer that
- * reads the text as Markdown and writes it back keeps them from the stored picture with the
- * same source; a new picture starts without.
- */
-export function keepPictureDetails(next: ArticleDoc, stored: ArticleDoc | null): ArticleDoc {
-  const details = new Map<string, Record<string, unknown>>();
-  const collect = (nodes: readonly ArticleNode[]) => {
-    for (const node of nodes) {
-      const src = node.attrs?.['src'];
-      if (node.type === 'image' && typeof src === 'string' && !details.has(src)) {
-        details.set(src, {
-          credit: node.attrs?.['credit'] ?? '',
-          wide: node.attrs?.['wide'] ?? false,
-        });
-      }
-      if (node.content) collect(node.content);
-    }
-  };
-  collect(stored?.content ?? []);
-  if (!details.size) return next;
-  const apply = (nodes: readonly ArticleNode[]): ArticleNode[] =>
-    nodes.map((node) => {
-      const src = node.attrs?.['src'];
-      const kept = node.type === 'image' && typeof src === 'string' ? details.get(src) : undefined;
-      if (kept) return { ...node, attrs: { ...kept, ...node.attrs } };
-      return node.content ? { ...node, content: apply(node.content) } : node;
-    });
-  return { ...next, content: apply(next.content ?? []) };
-}
-
 // ── Addresses ───────────────────────────────────────────────────────────────
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

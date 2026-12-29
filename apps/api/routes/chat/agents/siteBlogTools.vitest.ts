@@ -1,5 +1,8 @@
 import { SITE_POST_CHANGED_CODE, emptyArticleDoc } from '@gruenerator/contracts';
+import { blockNoteToHtml, docSignals, docTextHash } from '@gruenerator/hocuspocus';
+import { injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 const m = vi.hoisted(() => ({
   findSite: vi.fn(),
@@ -11,6 +14,25 @@ const m = vi.hoisted(() => ({
   trash: vi.fn(),
   terms: vi.fn(),
   image: vi.fn(),
+  preview: vi.fn(),
+  readLive: vi.fn(),
+  replace: vi.fn(),
+  rename: vi.fn(),
+  role: vi.fn(),
+}));
+
+vi.mock('../../../services/sites/siteAccess.js', () => ({ requireSiteRole: m.role }));
+vi.mock('../../../services/docs/docContentService.js', () => ({
+  readLiveDocument: m.readLive,
+  replaceDocumentHtml: m.replace,
+  DocumentWriteConflict: class extends Error {
+    constructor(readonly code: string) {
+      super(code);
+    }
+  },
+}));
+vi.mock('../../../services/docs/CollaborativeDocumentService.js', () => ({
+  updateCollaborativeDocument: m.rename,
 }));
 
 vi.mock('../../../services/sites/siteService.js', () => ({
@@ -33,6 +55,7 @@ vi.mock('../../../services/sites/blog/postService.js', () => ({
   updateSitePost: m.update,
   publishSitePost: m.publish,
   trashSitePost: m.trash,
+  previewSitePost: m.preview,
 }));
 
 import {
@@ -45,6 +68,8 @@ import {
 } from './siteBlogTools.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
+
+const { DocumentWriteConflict } = await import('../../../services/docs/docContentService.js');
 
 const ctx = {
   state: { agentConfig: { userId: 'u1' }, messages: [] },
@@ -87,6 +112,9 @@ beforeEach(() => {
     ok: true,
     value: { posts: [{ ...item, categories: [], tags: [] }], siteIsPublished: true },
   });
+  m.role.mockResolvedValue({ role: 'editor' });
+  m.preview.mockResolvedValue({ ok: true, value: { problems: [], notices: [] } });
+  m.rename.mockResolvedValue({ status: 'ok' });
   m.terms.mockResolvedValue({ ok: true, value: [] });
   m.image.mockImplementation(async (_u: string, ref: string) =>
     ref.startsWith('stock:')
@@ -162,9 +190,9 @@ describe('blog_artikel_schreiben', () => {
       site: 'anna',
       artikel: 'radweg',
       rev: 2,
-      titel: 'Neu',
+      kurzfassung: 'Neu',
     });
-    expect(m.update).toHaveBeenCalledWith('u1', 's1', 'p1', { title: 'Neu', rev: 2 });
+    expect(m.update).toHaveBeenCalledWith('u1', 's1', 'p1', { excerpt: 'Neu', rev: 2 });
     expect(result['error']).toBe('changed');
   });
 
@@ -234,5 +262,242 @@ describe('ersetzen and twice-escaped line breaks', () => {
       ok: false,
       message: expect.stringContaining('2-mal') as unknown,
     });
+  });
+});
+
+/** What Hocuspocus stores for `html` and answers with. */
+function stored(html: string) {
+  const doc = new Y.Doc();
+  const fragment = doc.getXmlFragment('document-store');
+  injectHtmlIntoFragment(fragment, html);
+  const out = blockNoteToHtml(fragment);
+  return { html: out, hash: docTextHash(out), signals: docSignals(fragment) };
+}
+
+const RICH = [
+  '<table><tr><th>Jahr</th><th>Bäume</th></tr><tr><td>2026</td><td>200</td></tr></table>',
+  '<h2>Plan</h2>',
+  '<p>Wir pflanzen 200 neue Bäume.</p>',
+  '<figure data-credit="Foto: Kim" data-wide="true">',
+  '<img src="/api/share/abc/preview" alt="Ein Wald"><figcaption>Der Wald</figcaption></figure>',
+  '<blockquote><p>Endlich.</p><footer>Alex, Stadtrat</footer></blockquote>',
+  '<aside data-block="info-box"><p>Mitmachen am Samstag.</p></aside>',
+  '<p>Ja. Ja. <u>Wichtig</u> und <a href="https://example.org">hier</a>.</p>',
+].join('');
+
+describe('the text in the document', () => {
+  let live: ReturnType<typeof stored>;
+  const write = (args: object) =>
+    runner(makeBlogWriteTool)({ site: 'anna', artikel: 'p1', rev: 3, ...args });
+  const serve = (html: string, signals: Partial<ReturnType<typeof stored>['signals']> = {}) => {
+    const next = stored(html);
+    live = { ...next, signals: { ...next.signals, ...signals } };
+  };
+  const nothingWritten = () => {
+    expect(m.replace).not.toHaveBeenCalled();
+    expect(m.update).not.toHaveBeenCalled();
+    expect(m.rename).not.toHaveBeenCalled();
+  };
+
+  beforeEach(() => {
+    const linked = { ...item, documentId: 'd1', categories: [], tags: [] };
+    m.list.mockResolvedValue({ ok: true, value: { posts: [linked], siteIsPublished: true } });
+    m.get.mockResolvedValue({ ok: true, value: { ...post, documentId: 'd1' } });
+    m.update.mockResolvedValue({ ok: true, value: { ...post, documentId: 'd1', rev: 4 } });
+    serve(RICH);
+    m.readLive.mockImplementation(async () => live);
+    m.replace.mockImplementation(
+      async (_id: string, html: string, opts: { expectedHash?: string }) => {
+        if (opts.expectedHash !== live.hash) throw new DocumentWriteConflict('TEXT_CHANGED');
+        live = stored(html);
+        return { html: live.html, live: true };
+      }
+    );
+  });
+
+  it('gives blog_lesen the Markdown of the live document, its textstand and its address', async () => {
+    const result = await runner(makeBlogReadTool)({ site: 'anna', artikel: 'p1' });
+    expect(result).toMatchObject({ textstand: live.hash, dokument: '/office/d1' });
+    expect(result['text']).toContain('<table>');
+    expect(result['text']).toContain('> — Alex, Stadtrat');
+  });
+
+  it('keeps tables, quote source, info box and picture details through ersetzen', async () => {
+    const before = live.html;
+    const result = await write({
+      ersetzen: [{ alt: 'Wir pflanzen 200 neue Bäume.', neu: 'Es kommen 200 neue Bäume.' }],
+    });
+    expect(result['ok']).toBe(true);
+    expect(live.html).toBe(
+      before.replace('Wir pflanzen 200 neue Bäume.', 'Es kommen 200 neue Bäume.')
+    );
+    expect(m.replace).toHaveBeenCalledWith('d1', expect.any(String), {
+      userId: 'u1',
+      expectedHash: docTextHash(before),
+      refuseOpenSuggestions: true,
+    });
+    // Text alone changes no field of the article, so no rev moves.
+    expect(m.update).not.toHaveBeenCalled();
+    expect(String(result['note'])).toContain('/office/d1');
+  });
+
+  it('asks for the textstand before replacing the whole text', async () => {
+    const result = await write({ text: 'Neu.' });
+    expect(String(result['error'])).toContain('textstand');
+    expect(String(result['error'])).toContain('blog_lesen');
+    nothingWritten();
+  });
+
+  it('writes nothing on an outdated textstand', async () => {
+    const result = await write({ text: 'Neu.', textstand: 'alt', kurzfassung: 'x' });
+    expect(result['error']).toContain(
+      'Der Text wurde inzwischen geändert. Lies ihn mit blog_lesen neu.'
+    );
+    nothingWritten();
+  });
+
+  it('says the same when someone types between reading and writing', async () => {
+    m.replace.mockRejectedValue(new DocumentWriteConflict('TEXT_CHANGED'));
+    const result = await write({ text: 'Neu.', textstand: live.hash });
+    expect(result['error']).toContain('Der Text wurde inzwischen geändert.');
+  });
+
+  it('replaces the whole text with a matching textstand', async () => {
+    const result = await write({ text: 'Ganz neu.', textstand: live.hash });
+    expect(result['ok']).toBe(true);
+    expect(live.html).toBe('<p>Ganz neu.</p>');
+  });
+
+  it('wants every passage of ersetzen exactly once', async () => {
+    for (const alt of ['Nirgends.', 'Ja.']) {
+      const result = await write({ ersetzen: [{ alt, neu: 'x' }] });
+      expect(result).toHaveProperty('error');
+    }
+    nothingWritten();
+  });
+
+  it('refuses text and ersetzen with open suggestions', async () => {
+    serve(RICH, { openSuggestions: true });
+    for (const args of [
+      { text: 'Neu.', textstand: live.hash },
+      { ersetzen: [{ alt: 'Plan', neu: 'Ziel' }] },
+    ]) {
+      const result = await write(args);
+      expect(result['error']).toContain('Änderungsvorschläge offen');
+    }
+    nothingWritten();
+  });
+
+  it.each([
+    ['a video', () => serve(RICH, { media: true })],
+    ['a checklist', () => serve('<ul><li><input type="checkbox">Plakate</li></ul>')],
+    ['colours', () => serve(RICH, { colors: true })],
+    ['a mention', () => serve(RICH, { mentions: true })],
+    [
+      'merged cells',
+      () => {
+        live = {
+          ...live,
+          html: '<table><tr><td colspan="2">a</td></tr><tr><td>b</td><td>c</td></tr></table>',
+        };
+      },
+    ],
+    [
+      'a picture from outside',
+      () => {
+        live = { ...live, html: '<p><img src="https://fremd.test/a.jpg" alt="a"></p>' };
+      },
+    ],
+  ])('leaves a document with %s untouched', async (_name, arrange) => {
+    arrange();
+    for (const args of [
+      { text: 'Neu.', textstand: live.hash },
+      { ersetzen: [{ alt: 'a', neu: 'b' }] },
+    ]) {
+      const result = await write(args);
+      expect(result['error']).toContain(
+        'In diesem Dokument stehen Inhalte, die ich hier nicht unverändert zurückschreiben kann. Bearbeite es direkt: /office/d1'
+      );
+    }
+    nothingWritten();
+  });
+
+  it('renames and changes the excerpt without a textstand, whatever the document holds', async () => {
+    serve(RICH, { media: true });
+    const result = await write({ titel: 'Neuer Titel', kurzfassung: 'Kurz.' });
+    expect(result['ok']).toBe(true);
+    expect(m.rename).toHaveBeenCalledWith(expect.any(Function), 'd1', 'u1', expect.any(Array), {
+      title: 'Neuer Titel',
+    });
+    expect(m.update).toHaveBeenCalledWith('u1', 's1', 'p1', { excerpt: 'Kurz.', rev: 3 });
+    expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it('writes no document for a person who may only look at the website', async () => {
+    m.role.mockResolvedValue('forbidden');
+    const result = await write({ titel: 'x' });
+    expect(result['error']).toBe('Du darfst diese Website nur ansehen');
+    nothingWritten();
+  });
+
+  it('saves no text when the article fields are refused', async () => {
+    m.update.mockResolvedValue({
+      ok: false,
+      reason: 'conflict',
+      code: SITE_POST_CHANGED_CODE,
+      message: 'x',
+    });
+    const result = await write({ text: 'Neu.', textstand: live.hash, kurzfassung: 'k' });
+    expect(result['error']).toBe('changed');
+    expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it('fails with the message of the web when publishing meets an open suggestion', async () => {
+    const message =
+      'Der Artikel kann so nicht online gehen: Im Dokument sind noch Änderungsvorschläge offen';
+    m.publish.mockResolvedValue({
+      ok: false,
+      reason: 'invalid',
+      message,
+      issues: [{ field: 'body', message: 'Im Dokument sind noch Änderungsvorschläge offen' }],
+    });
+    const result = await runner(makeBlogPublishTool)({
+      site: 'anna',
+      artikel: 'p1',
+      rev: 3,
+      veroeffentlichen: true,
+    });
+    expect(result).toMatchObject({ error: message, dokument: '/office/d1' });
+  });
+
+  it('passes on what the website shows differently after publishing', async () => {
+    m.publish.mockResolvedValue({ ok: true, value: { ...post, status: 'published' } });
+    m.preview.mockResolvedValue({
+      ok: true,
+      value: { problems: [], notices: ['link_editable'] },
+    });
+    const result = await runner(makeBlogPublishTool)({
+      site: 'anna',
+      artikel: 'p1',
+      rev: 3,
+      veroeffentlichen: true,
+    });
+    expect(String(result['note'])).toContain('per Link bearbeitbar');
+  });
+});
+
+describe('a new article with text', () => {
+  it('keeps a table and a caption and says where the document is', async () => {
+    m.create.mockResolvedValue({ ok: true, value: { ...post, documentId: 'd2' } });
+    const result = await runner(makeBlogWriteTool)({
+      site: 'anna',
+      titel: 'Radweg',
+      text: '| Jahr | km |\n| --- | --- |\n| 2026 | 4 |\n\n![Rad](stock:rad "Am Fluss")',
+    });
+    const fields = m.create.mock.calls[0]![2] as { body: unknown };
+    expect(JSON.stringify(fields.body)).toContain('"table"');
+    expect(JSON.stringify(fields.body)).toContain('"caption":"Am Fluss"');
+    expect(result).toMatchObject({ dokument: '/office/d2' });
+    expect(String(result['note'])).toContain('/office/d2');
   });
 });

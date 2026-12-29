@@ -13,8 +13,7 @@
  * - an info box, `> [!info]` followed by its lines;
  * - a divider, `---`;
  * - a picture on its own line, `![Beschreibung](quelle "Bildunterschrift")`.
- * A picture's credit and width have no Markdown form; a writer keeps them from the stored text
- * (`keepPictureDetails`). The source is kept as written; the API resolves references such as
+ * A picture's credit and width have no Markdown form. The source is kept as written; the API resolves references such as
  * `mediathek:<id>` before the doc is checked.
  */
 import { marked, type Token, type Tokens } from 'marked';

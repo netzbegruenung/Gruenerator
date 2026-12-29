@@ -89,6 +89,14 @@ function readQuoteSources(html: string): string {
 }
 
 /**
+ * Text that is Markdown, whatever its first character: a document's own Markdown
+ * may open with a table or `<u>`, which `ensureHtml` would take for HTML.
+ */
+export function markdownToDocHtml(content: string): string {
+  return readQuoteSources(markdown.parse(content, { async: false }));
+}
+
+/**
  * Normalizes free-form content (HTML, markdown, or plain prose) to HTML
  * suitable for storage in `collaborative_documents.content` and for seeding
  * Yjs state via `seedYjsState`.
@@ -98,8 +106,6 @@ function readQuoteSources(html: string): string {
  */
 export function ensureHtml(content: string): string {
   if (!content?.trim()) return '';
-  const html = content.trim().startsWith('<')
-    ? content
-    : readQuoteSources(markdown.parse(content, { async: false }));
+  const html = content.trim().startsWith('<') ? content : markdownToDocHtml(content);
   return promoteLeadingBoldToHeading(html);
 }

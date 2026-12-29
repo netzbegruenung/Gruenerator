@@ -2,35 +2,53 @@
  * Der Blog einer Website im Chat: `blog_lesen`, `blog_artikel_schreiben`,
  * `blog_artikel_veroeffentlichen` und `blog_artikel_loeschen`.
  *
- * Artikel liegen nicht im Y.Doc der Website, sondern in `site_posts`; jede Tür (REST, Chat,
- * MCP) schreibt über dieselben Dienste (`services/sites/blog/`), mit derselben `rev`-Prüfung
- * und denselben Rollen. Schreiben ändert nur den Arbeitsstand und bleibt privat; nach außen
+ * Artikel liegen in `site_posts`, Titel und Text in ihrem Dokument. Jede Tür (REST, Chat, MCP)
+ * nutzt dieselben Dienste (`services/sites/blog/`) und Rollen; die Felder des Artikels schützt
+ * `rev`, den Text `textstand` (die Prüfsumme des Live-Dokuments). Schreiben ändert nur den Arbeitsstand und bleibt privat; nach außen
  * sichtbar wird erst das Veröffentlichen, und das fragt wie Löschen über das Freigabe-Gate
  * (`INTERNAL_APPROVAL_REQUIRED_TOOLS`). Website-Auswahl und Freischaltung wie `siteTools.ts`.
  */
 import {
   createSitePostBodySchema,
-  keepPictureDetails,
+  isUnsplashPhotoUrl,
   SITE_POST_CHANGED_CODE,
   updateSitePostBodySchema,
   type ArticleDoc,
-  type ArticleNode,
+  type ArticleNotice,
   type SitePost,
   type SitePostListItem,
 } from '@gruenerator/contracts';
-import {
-  articleDocToMarkdown,
-  articleMarkdownToDoc,
-  dropTitleHeading,
-} from '@gruenerator/contracts/site-markdown';
+import { articleDocToMarkdown, dropTitleHeading } from '@gruenerator/contracts/site-markdown';
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
+import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import { tool, type Tool } from 'ai';
+import { load } from 'cheerio';
+import * as Y from 'yjs';
 import { z } from 'zod';
 
-import { type BlogFailure, type BlogResult } from '../../../services/sites/blog/blogResult.js';
+import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { updateCollaborativeDocument } from '../../../services/docs/CollaborativeDocumentService.js';
+import { DOCS_ONLY_SUBTYPES } from '../../../services/docs/constants.js';
+import { markdownToDocHtml } from '../../../services/docs/contentNormalization.js';
+import {
+  DocumentWriteConflict,
+  readLiveDocument,
+  replaceDocumentHtml,
+  type LiveDocument,
+} from '../../../services/docs/docContentService.js';
+import { docHtmlToMarkdown } from '../../../services/docs/docHtml.js';
+import { keepWhatMarkdownLoses, sameAddress } from '../../../services/docs/imageDetails.js';
+import { docHtmlToArticle } from '../../../services/sites/blog/articleHtml.js';
+import {
+  siteAccess,
+  type BlogFailure,
+  type BlogResult,
+} from '../../../services/sites/blog/blogResult.js';
 import {
   createSitePost,
   getSitePost,
   listSitePosts,
+  previewSitePost,
   publishSitePost,
   trashSitePost,
   updateSitePost,
@@ -57,6 +75,8 @@ const ARTICLE_REF = z
   .min(1)
   .max(120)
   .describe('Id oder Adresse (slug) des Artikels aus blog_lesen');
+
+const documentLink = (documentId: string) => `/office/${documentId}`;
 
 const blogLink = (site: Site) => `${editorPath(site.subdomain)}/blog`;
 const articleLink = (site: Site, postId: string) =>
@@ -120,32 +140,133 @@ const decodeRef = (src: string): string => {
   }
 };
 
-/** Every picture reference of a text → a URL the site accepts, or the first one that fails. */
-async function resolveBodyImages(
+/** An address a document keeps; the conversion into Yjs drops every other picture. */
+const isDocumentImage = (src: string): boolean => /^\/(?!\/)/.test(src) || isUnsplashPhotoUrl(src);
+
+/**
+ * Markdown → HTML for a document, every new picture reference resolved. Pictures the document
+ * already holds (`kept`) stay as they are.
+ */
+async function textToHtml(
   userId: string,
-  doc: ArticleDoc
-): Promise<{ ok: true; doc: ArticleDoc } | { ok: false; message: string }> {
-  let refused: string | null = null;
-  const walk = async (nodes: readonly ArticleNode[]): Promise<ArticleNode[]> =>
-    Promise.all(
-      nodes.map(async (node) => {
-        const content = node.content ? await walk(node.content) : undefined;
-        if (node.type !== 'image' || typeof node.attrs?.['src'] !== 'string') {
-          return content ? { ...node, content } : node;
-        }
-        const resolved = await resolveSiteImage(userId, decodeRef(node.attrs['src']));
-        if (!resolved.ok) {
-          refused ??= resolved.message;
-          return node;
-        }
-        return { ...node, attrs: { ...node.attrs, src: resolved.url } };
-      })
-    );
-  const content = await walk(doc.content ?? []);
-  return refused ? { ok: false, message: refused } : { ok: true, doc: { ...doc, content } };
+  markdown: string,
+  kept: ReadonlySet<string> = new Set()
+): Promise<{ ok: true; html: string } | { ok: false; message: string }> {
+  const $ = load(markdownToDocHtml(encodeImageRefs(markdown)), null, false);
+  for (const img of $('img').toArray()) {
+    const src = img.attribs['src'] ?? '';
+    if (kept.has(sameAddress(src))) continue;
+    const resolved = await resolveSiteImage(userId, decodeRef(src));
+    if (!resolved.ok) return resolved;
+    img.attribs['src'] = resolved.url;
+  }
+  return { ok: true, html: $.html() };
 }
 
-function describePost(site: Site, post: SitePost) {
+/** `html` as a document holds it: that form carries captions as `<figure>`. */
+function asDocumentHtml(html: string): string {
+  const fragment = new Y.Doc().getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+  injectHtmlIntoFragment(fragment, html);
+  return blockNoteToHtml(fragment);
+}
+
+/** Whether rewriting the document through Markdown would lose some of it. */
+function holdsMoreThanMarkdown({ html, signals }: LiveDocument): boolean {
+  if (signals.colors || signals.lists || signals.media || signals.mentions) return true;
+  const $ = load(html, null, false);
+  return (
+    $('[colspan], [rowspan]').length > 0 ||
+    $('img')
+      .toArray()
+      .some((img) => !isDocumentImage(img.attribs['src'] ?? ''))
+  );
+}
+
+const TEXT_CHANGED = 'Der Text wurde inzwischen geändert. Lies ihn mit blog_lesen neu.';
+const openSuggestions = (documentId: string) =>
+  `Im Dokument sind noch Änderungsvorschläge offen. Die Person nimmt sie dort an oder lehnt sie ab: ${documentLink(documentId)}`;
+const UNREACHABLE = 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
+const NO_DOCUMENT =
+  'Dieser Artikel hat noch kein Dokument. Titel und Text kann ich noch nicht ändern, die anderen Angaben schon.';
+
+/** A refused text write: nothing of this call is stored unless the caller says so. */
+const refusal = (error: string, documentId: string) => ({
+  error,
+  note: 'Nichts ist gespeichert.',
+  dokument: documentLink(documentId),
+});
+
+/**
+ * The new HTML of an article's document from `text` or `ersetzen`, built on the live text and
+ * bound to its hash; or why the document stays as it is.
+ */
+async function rewriteText(
+  userId: string,
+  documentId: string,
+  change: {
+    text: string | undefined;
+    ersetzen: readonly { alt: string; neu: string }[] | undefined;
+    textstand: string | undefined;
+    title: string;
+  }
+): Promise<{ ok: true; html: string; hash: string } | { ok: false; refused: object }> {
+  const refuse = (error: string) => ({ ok: false as const, refused: refusal(error, documentId) });
+  if (change.text !== undefined && change.textstand === undefined) {
+    return refuse(
+      'Für "text" fehlt "textstand": erst den Artikel mit blog_lesen lesen, dann mit diesem textstand schreiben.'
+    );
+  }
+  let live: LiveDocument;
+  try {
+    live = await readLiveDocument(documentId);
+  } catch {
+    return refuse(UNREACHABLE);
+  }
+  if (change.text !== undefined && change.textstand !== live.hash) return refuse(TEXT_CHANGED);
+  if (live.signals.openSuggestions) return refuse(openSuggestions(documentId));
+  if (holdsMoreThanMarkdown(live)) {
+    return refuse(
+      `In diesem Dokument stehen Inhalte, die ich hier nicht unverändert zurückschreiben kann. Bearbeite es direkt: ${documentLink(documentId)}`
+    );
+  }
+
+  let markdown: string;
+  if (change.ersetzen) {
+    const replaced = replacePassages(docHtmlToMarkdown(live.html), change.ersetzen);
+    if (!replaced.ok) return refuse(replaced.message);
+    markdown = replaced.text;
+  } else {
+    markdown = dropTitleHeading(realLineBreaks(change.text ?? ''), change.title);
+  }
+  const kept = new Set(
+    load(
+      live.html,
+      null,
+      false
+    )('img')
+      .toArray()
+      .map((img) => sameAddress(img.attribs['src'] ?? ''))
+  );
+  const next = await textToHtml(userId, markdown, kept);
+  if (!next.ok) return refuse(next.message);
+  if (!next.html.trim()) return refuse('Der neue Text ist leer.');
+  return { ok: true, html: keepWhatMarkdownLoses(live.html, next.html), hash: live.hash };
+}
+
+/** What the Website shows differently from the document, in the words of the answer. */
+const NOTICES: Record<ArticleNotice, string> = {
+  colors: 'Farben und Ausrichtung entfallen auf der Website.',
+  code: 'Durchgestrichenes und Code erscheinen als normaler Text.',
+  lists: 'Checklisten und Aufklapplisten erscheinen als normale Listen.',
+  media: 'Videos, Audio und Dateien fehlen auf der Website.',
+  foreign_images: 'Bilder mit fremder Adresse fehlen auf der Website.',
+  missing_alt: 'Mindestens ein Bild hat keine Beschreibung.',
+  mentions: 'Erwähnungen (@Name) stehen öffentlich im Text.',
+  link_editable:
+    'Das Dokument ist per Link bearbeitbar: Auch wer nur den Link hat, ändert den Text, der beim nächsten Veröffentlichen online geht.',
+};
+
+function describePost(site: Site, post: SitePost, live: LiveDocument | null) {
   const url = post.status === 'published' ? publicArticleUrl(site, post.slug) : null;
   return {
     id: post.id,
@@ -155,7 +276,13 @@ function describePost(site: Site, post: SitePost) {
     titel: post.title,
     adresse: post.slug,
     kurzfassung: post.excerpt,
-    text: articleDocToMarkdown(post.body),
+    ...(live
+      ? {
+          text: docHtmlToMarkdown(live.html),
+          textstand: live.hash,
+          dokument: documentLink(post.documentId!),
+        }
+      : { text: articleDocToMarkdown(post.body) }),
     titelbild: post.coverImage,
     autorin: post.authorName,
     beschreibung: post.metaDescription,
@@ -170,7 +297,7 @@ function describePost(site: Site, post: SitePost) {
 export function makeBlogReadTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Liest den Blog einer eigenen Website (Sites, grsites.de). Ohne "artikel": die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev), dazu die Kategorien und Schlagwörter der Website. Mit "artikel" (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit "rev".
+    description: `Liest den Blog einer eigenen Website (Sites, grsites.de). Ohne "artikel": die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev), dazu die Kategorien und Schlagwörter der Website. Mit "artikel" (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit "rev", "textstand" und "dokument" (hier bearbeitet die Person Titel und Text). Eine leere "adresse" heißt: sie entsteht beim ersten Veröffentlichen aus dem Titel.
 
 NUTZE vor jedem Ändern, Veröffentlichen oder Löschen eines Artikels: Ids und revs kommen nur von hier oder aus der Antwort von blog_artikel_schreiben.`,
     inputSchema: z.object({
@@ -190,8 +317,16 @@ NUTZE vor jedem Ändern, Veröffentlichen oder Löschen eines Artikels: Ids und 
         if (!ref.ok) return failure(ref);
         const post = await getSitePost(userId, site.id, ref.value.id);
         if (!post.ok) return failure(post);
+        let live: LiveDocument | null = null;
+        if (post.value.documentId) {
+          try {
+            live = await readLiveDocument(post.value.documentId);
+          } catch {
+            return { error: UNREACHABLE };
+          }
+        }
         groundNote(sourceRegistry, `Artikel „${post.value.title}“`, `Artikel gelesen.`);
-        return describePost(site, post.value);
+        return describePost(site, post.value, live);
       }
       const [list, terms] = await Promise.all([
         listSitePosts(userId, site.id, {
@@ -235,7 +370,7 @@ NUTZE vor jedem Ändern, Veröffentlichen oder Löschen eines Artikels: Ids und 
 export function makeBlogWriteTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Legt einen Blog-Artikel einer Website als Entwurf an (ohne "artikel") oder ändert einen (mit "artikel" und "rev" aus blog_lesen). Nur die genannten Felder ändern sich. Gespeichert wird der Arbeitsstand: ein Entwurf bleibt privat, bei einem veröffentlichten Artikel bleibt online der alte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.
+    description: `Legt einen Blog-Artikel einer Website als Entwurf an (ohne "artikel") oder ändert einen (mit "artikel" und "rev" aus blog_lesen; für "text" zusätzlich "textstand"). Titel und Text stehen im Dokument des Artikels. Nur die genannten Felder ändern sich. Gespeichert wird der Arbeitsstand: ein Entwurf bleibt privat, bei einem veröffentlichten Artikel bleibt online der alte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.
 
 NUTZE WENN die Person einen Blogbeitrag oder Artikel für ihre Website oder ihren Blog will: leg ihn gleich als Entwurf an, statt ihn erst in den Chat zu schreiben, und frag nicht vorher, ob du ihn anlegen sollst (ein Entwurf ist privat). "site" darfst du weglassen, wenn die Person nur eine Website hat; bei mehreren nennt die Antwort sie, dann frag. Danach im Chat nur kurz sagen, was drinsteht, und den Link nennen.
 
@@ -246,11 +381,13 @@ So schreibst du einen neuen Artikel:
 - Keine Platzhalter wie „[Name einfügen]“: was du nicht weißt, lass weg oder formuliere allgemein, und sag es danach im Chat.
 - Der Blog hat keine Kommentare: kein „Schreibt es in die Kommentare“; als Aufruf passen Kontakt, Termine oder Mitmachen.
 
+- "textstand" aus blog_lesen ist bei bestehenden Artikeln Pflicht zusammen mit "text"; nach jeder Textänderung neu lesen. "rev" gehört zu den Angaben (Adresse, Kurzfassung, Titelbild …) und zum Veröffentlichen, nicht zum Text.
+- Lehnt die Antwort "text" oder "ersetzen" ab (offene Vorschläge, Videos, Checklisten, Farben, Erwähnungen, verbundene Tabellenzellen …), nenn der Person den Link zum Dokument.
 - "ersetzen" ändert einzelne Stellen eines bestehenden Artikels: je Eintrag "alt" wörtlich aus "text" von blog_lesen (muss genau einmal vorkommen) und "neu". Für eine überarbeitete Stelle immer "ersetzen" statt "text" — der Rest bleibt dann sicher, wie er ist.
 - "text" als Markdown ersetzt den ganzen Text: Absätze, "## " und "### ", Listen, **fett**, *kursiv*, Links [Text](https://…), Zitate mit "> " (letzte Zeile "> — Name, Funktion" nennt, wer es sagt), eine Infobox mit "> [!info]" in der ersten Zeile, "---" als Trenner, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id> "Bildunterschrift"). Jedes Bild braucht eine Beschreibung. Beim Umschreiben Links, Bilder, Zitate, Infoboxen und Hervorhebungen aus blog_lesen übernehmen.
 - "titelbild": stock:<Stichwort>, mediathek:<id> oder ein Bildpfad aus blog_lesen; "" entfernt es.
 - "kategorien" (höchstens 5) und "schlagwoerter" (höchstens 15) als Namen; neue Namen werden angelegt, die Liste ersetzt die bisherige.
-- "adresse" nur, wenn die Person eine bestimmte will; sonst folgt sie bis zum ersten Veröffentlichen dem Titel.
+- "adresse" nur, wenn die Person eine bestimmte will; sonst entsteht sie beim ersten Veröffentlichen aus dem Titel und bleibt dann.
 - "kurzfassung" steht in der Übersicht, "beschreibung" (höchstens 160 Zeichen) für Suchmaschinen.
 
 Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen rev wiederholen.`,
@@ -260,6 +397,10 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
       rev: z.number().int().optional().describe('Pflicht beim Ändern: rev aus blog_lesen'),
       titel: z.string().optional(),
       text: z.string().optional(),
+      textstand: z
+        .string()
+        .optional()
+        .describe('Pflicht mit "text" beim Ändern: textstand aus blog_lesen'),
       ersetzen: z
         .array(z.object({ alt: z.string().min(1), neu: z.string() }))
         .max(20)
@@ -293,26 +434,44 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         existing = ref.value;
       }
 
-      let markdown =
-        args.text === undefined
-          ? undefined
-          : dropTitleHeading(realLineBreaks(args.text), args.titel ?? existing?.title ?? '');
-      if (args.ersetzen && existing) {
-        const stored = await getSitePost(userId, site.id, existing.id);
-        if (!stored.ok) return failure(stored);
-        const replaced = replacePassages(articleDocToMarkdown(stored.value.body), args.ersetzen);
-        if (!replaced.ok) return { error: replaced.message, note: 'Nichts ist gespeichert.' };
-        markdown = replaced.text;
+      if (existing && args.rev === undefined) {
+        return { error: 'Zum Ändern fehlt "rev": erst blog_lesen, dann mit dieser rev.' };
       }
-
+      const changesText = args.text !== undefined || args.ersetzen !== undefined;
+      const title = args.titel?.trim();
+      // The document of an existing article that this call writes into, or null.
+      let documentId: string | null = null;
+      let rewrite: { html: string; hash: string } | null = null;
       let body: ArticleDoc | undefined;
-      if (markdown !== undefined) {
-        const resolved = await resolveBodyImages(
+      if (existing && (changesText || title !== undefined)) {
+        if (!existing.documentId) return { error: NO_DOCUMENT, note: 'Nichts ist gespeichert.' };
+        // The document's own rights do not count here: this door writes articles of the Website.
+        const access = await siteAccess(site.id, userId, 'editor');
+        if (!access.ok) return failure(access);
+        if (title === '') return { error: 'Der Titel darf nicht leer sein.' };
+        const parsed = createSitePostBodySchema.safeParse({ title });
+        if (!parsed.success) return invalidFields(parsed.error);
+        documentId = existing.documentId;
+        if (changesText) {
+          // Says when the document is in the Papierkorb.
+          const stored = await getSitePost(userId, site.id, existing.id);
+          if (!stored.ok) return failure(stored);
+          const next = await rewriteText(userId, documentId, {
+            text: args.text,
+            ersetzen: args.ersetzen,
+            textstand: args.textstand,
+            title: title ?? existing.title,
+          });
+          if (!next.ok) return next.refused;
+          rewrite = next;
+        }
+      } else if (!existing && args.text !== undefined) {
+        const next = await textToHtml(
           userId,
-          articleMarkdownToDoc(encodeImageRefs(markdown))
+          dropTitleHeading(realLineBreaks(args.text), title ?? '')
         );
-        if (!resolved.ok) return { error: resolved.message, note: 'Nichts ist gespeichert.' };
-        body = resolved.doc;
+        if (!next.ok) return { error: next.message, note: 'Nichts ist gespeichert.' };
+        body = docHtmlToArticle(asDocumentHtml(next.html), title ?? '').body;
       }
       let coverImage: string | undefined;
       if (args.titelbild !== undefined) {
@@ -321,7 +480,7 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         coverImage = resolved.url;
       }
       const fields = {
-        title: args.titel,
+        title: existing ? undefined : args.titel,
         slug: args.adresse?.trim().toLowerCase(),
         excerpt: args.kurzfassung,
         body,
@@ -335,37 +494,82 @@ Bei "changed" wurde der Artikel inzwischen geändert: neu lesen, mit der neuen r
         Object.entries(fields).filter(([, value]) => value !== undefined)
       );
 
-      let result: BlogResult<SitePost>;
+      let post: Pick<SitePost, 'id' | 'rev' | 'slug' | 'status' | 'title' | 'documentId'>;
+      let fieldsSaved = false;
+      // The article's own fields go first: they are refused more often than the document.
       if (!existing) {
         const parsed = createSitePostBodySchema.safeParse(defined);
         if (!parsed.success) return invalidFields(parsed.error);
-        result = await createSitePost(userId, site.id, parsed.data);
-      } else {
-        if (args.rev === undefined) {
-          return { error: 'Zum Ändern fehlt "rev": erst blog_lesen, dann mit dieser rev.' };
-        }
-        if (body) {
-          // Credit and width of a picture have no Markdown form: kept from the stored text.
-          const stored = await getSitePost(userId, site.id, existing.id);
-          if (stored.ok) defined['body'] = keepPictureDetails(body, stored.value.body);
-        }
+        const created = await createSitePost(userId, site.id, parsed.data);
+        if (!created.ok) return failure(created);
+        post = created.value;
+      } else if (Object.keys(defined).length > 0 || documentId === null) {
         const parsed = updateSitePostBodySchema.safeParse({ ...defined, rev: args.rev });
         if (!parsed.success) return invalidFields(parsed.error);
-        result = await updateSitePost(userId, site.id, existing.id, parsed.data);
+        const updated = await updateSitePost(userId, site.id, existing.id, parsed.data);
+        if (!updated.ok) return failure(updated);
+        post = updated.value;
+        fieldsSaved = true;
+      } else {
+        post = existing;
       }
-      if (!result.ok) return failure(result);
-      const post = result.value;
+
+      /** A write into the document failed after the fields were stored: say what stands. */
+      const partial = (error: string) => ({
+        error,
+        note: fieldsSaved
+          ? `Die übrigen Angaben sind gespeichert (rev ${post.rev}), Titel und Text nicht.`
+          : 'Nichts ist gespeichert.',
+        ...(documentId ? { dokument: documentLink(documentId) } : {}),
+      });
+      if (documentId && rewrite) {
+        try {
+          await replaceDocumentHtml(documentId, rewrite.html, {
+            userId,
+            expectedHash: rewrite.hash,
+            refuseOpenSuggestions: true,
+          });
+        } catch (error) {
+          if (!(error instanceof DocumentWriteConflict)) return partial(UNREACHABLE);
+          return partial(
+            error.code === 'TEXT_CHANGED' ? TEXT_CHANGED : openSuggestions(documentId)
+          );
+        }
+      }
+      if (documentId && title !== undefined) {
+        const db = getPostgresInstance();
+        const renamed = await updateCollaborativeDocument(
+          (sql, params) => db.query(sql, params),
+          documentId,
+          userId,
+          DOCS_ONLY_SUBTYPES,
+          { title }
+        );
+        if (renamed.status !== 'ok') {
+          return {
+            error: 'Der Titel ließ sich nicht ändern.',
+            note: rewrite
+              ? 'Der Text ist gespeichert, der Titel nicht.'
+              : 'Der Titel ist unverändert.',
+            dokument: documentLink(documentId),
+          };
+        }
+        post = { ...post, title };
+      }
       // Id and rev in the text too: the MCP bridge passes on only the note of an `ok` answer.
-      const ref = `(Id ${post.id}, rev ${post.rev}, Adresse ${post.slug})`;
+      const ref = `(Id ${post.id}, rev ${post.rev}${post.slug ? `, Adresse ${post.slug}` : ''})`;
+      const dokument = post.documentId ? documentLink(post.documentId) : null;
+      const where = dokument ? ` Titel und Text stehen im Dokument: ${dokument}.` : '';
       const note =
         post.status === 'published'
-          ? `Änderungen am Artikel „${post.title}“ ${ref} gespeichert; online steht weiter der veröffentlichte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.`
-          : `Artikel „${post.title || 'ohne Titel'}“ ${ref} als Entwurf gespeichert: ${articleLink(site, post.id)}. Online erst nach blog_artikel_veroeffentlichen.`;
+          ? `Änderungen am Artikel „${post.title}“ ${ref} gespeichert; online steht weiter der veröffentlichte Stand, bis blog_artikel_veroeffentlichen ihn erneuert.${where}`
+          : `Artikel „${post.title || 'ohne Titel'}“ ${ref} als Entwurf gespeichert: ${articleLink(site, post.id)}.${where} Online erst nach blog_artikel_veroeffentlichen.`;
       groundNote(sourceRegistry, 'Artikel gespeichert', note);
       return {
         ok: true,
         artikel: { id: post.id, rev: post.rev, adresse: post.slug, status: post.status },
         editor_link: articleLink(site, post.id),
+        ...(dokument ? { dokument } : {}),
         note,
       };
     },
@@ -432,7 +636,7 @@ export function makeBlogPublishTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Veröffentlicht einen Blog-Artikel mit seinem aktuellen Arbeitsstand (veroeffentlichen=true; auch zum Erneuern eines schon veröffentlichten) oder nimmt ihn offline (false; er wird wieder Entwurf). Nur Admins der Website. Braucht "rev" aus blog_lesen bzw. blog_artikel_schreiben. Online sichtbar ist der Artikel, sobald auch die Website veröffentlicht ist.
 
-Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Fehlt etwas (Titel, Text), kommen die Hindernisse zurück.`,
+Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die Oberfläche zeigt ihr den Aufruf, und sie erlaubt oder lehnt ab. Fehlt etwas (Titel, Text) oder sind im Dokument Vorschläge offen, kommen die Hindernisse zurück. Sag der Person auch die Hinweise aus der Antwort.`,
     inputSchema: z.object({
       site: SITE_REF.optional(),
       artikel: ARTICLE_REF,
@@ -453,7 +657,12 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
         action: args.veroeffentlichen ? 'publish' : 'unpublish',
         rev: args.rev,
       });
-      if (!result.ok) return failure(result);
+      if (!result.ok) {
+        return {
+          ...failure(result),
+          ...(ref.value.documentId ? { dokument: documentLink(ref.value.documentId) } : {}),
+        };
+      }
       const post = result.value;
       if (!args.veroeffentlichen) {
         const note = `Artikel „${post.title}“ ist offline und wieder ein Entwurf (rev ${post.rev}).`;
@@ -463,9 +672,15 @@ Ruf es auf, wenn die Person das will, ohne vorher „Soll ich?“ zu fragen: die
       const siteRow = await findSite(userId, site.id);
       const siteOnline = 'site' in siteRow && siteRow.site.is_published;
       const url = publicArticleUrl(site, post.slug);
-      const note = siteOnline
-        ? `Artikel „${post.title}“ ist veröffentlicht (rev ${post.rev})${url ? `: ${url}` : ''}.`
-        : `Artikel „${post.title}“ ist veröffentlicht (rev ${post.rev}), aber die Website ist noch nicht online; sichtbar wird er mit ihr (site_veroeffentlichen).`;
+      // The publish answer carries no notices; the preview of the same text does.
+      const preview = await previewSitePost(userId, site.id, post.id);
+      const notices = preview.ok ? preview.value.notices.map((notice) => NOTICES[notice]) : [];
+      const note = [
+        siteOnline
+          ? `Artikel „${post.title}“ ist veröffentlicht (rev ${post.rev})${url ? `: ${url}` : ''}.`
+          : `Artikel „${post.title}“ ist veröffentlicht (rev ${post.rev}), aber die Website ist noch nicht online; sichtbar wird er mit ihr (site_veroeffentlichen).`,
+        ...notices,
+      ].join(' ');
       groundNote(sourceRegistry, 'Artikel veröffentlicht', note);
       return { ok: true, rev: post.rev, ...(siteOnline && url ? { oeffentlich: url } : {}), note };
     },

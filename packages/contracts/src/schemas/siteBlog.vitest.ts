@@ -19,7 +19,6 @@ import {
   articleNoticeSchema,
   DEFAULT_DOC_TITLES,
   isArticleDocEmpty,
-  keepPictureDetails,
   RESERVED_POST_SLUGS,
   sitePostPublishProblems,
   sitePostSlugProblem,
@@ -90,30 +89,6 @@ describe('article markdown', () => {
     const doc = articleMarkdownToDoc('> Erste Zeile.\n>\n> Zweite Zeile.');
     expect(doc.content?.[0]?.attrs).toEqual({ cite: '' });
     expect(doc.content?.[0]?.content).toHaveLength(2);
-  });
-
-  it('keeps credit and width of a picture the Markdown cannot carry', () => {
-    const stored: ArticleDoc = {
-      type: 'doc',
-      content: [
-        {
-          type: 'image',
-          attrs: { src: STOCK, alt: 'Wald', caption: 'alt', credit: 'Foto: Anna', wide: true },
-        },
-      ],
-    };
-    const rewritten = articleMarkdownToDoc(
-      `Neu davor.\n\n![Ein Wald](${STOCK} "Neu")\n\n![Anderes](/api/image-picker/stock-image/see.jpg)`
-    );
-    const kept = keepPictureDetails(rewritten, stored);
-    expect(kept.content?.[1]?.attrs).toEqual({
-      src: STOCK,
-      alt: 'Ein Wald',
-      caption: 'Neu',
-      credit: 'Foto: Anna',
-      wide: true,
-    });
-    expect(kept.content?.[2]?.attrs?.['credit']).toBeUndefined();
   });
 
   it('refuses an overlong caption', () => {
