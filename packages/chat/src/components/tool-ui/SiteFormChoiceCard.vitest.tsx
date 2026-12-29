@@ -2,8 +2,9 @@
  * The design card of a link page or card: three designs with the person's own details, suggestions
  * to tick, and one click that creates the page without a model turn.
  */
+import { Announcer } from '@gruenerator/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -166,10 +167,16 @@ describe('SiteFormChoiceCard', () => {
       status: 'error',
       message: 'Du hast schon fünf Seiten.',
     });
+    render(<Announcer />);
     const { user } = renderCards([cardAction()]);
     await user.click(screen.getAllByRole('checkbox')[1]!);
     await user.click(screen.getByRole('button', { name: 'Karte verwenden' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Du hast schon fünf Seiten.');
+    expect(screen.getByText('Du hast schon fünf Seiten.', { selector: 'p' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="assertive"]')).toHaveTextContent(
+        'Du hast schon fünf Seiten.'
+      )
+    );
     expect(screen.getByRole('button', { name: 'Karte verwenden' })).toHaveFocus();
     expect(screen.getAllByRole('checkbox')[1]).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Karte verwenden' }));

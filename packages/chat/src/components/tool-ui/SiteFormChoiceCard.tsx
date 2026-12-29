@@ -77,6 +77,7 @@ export const SiteFormChoiceCard = memo(function SiteFormChoiceCard({
   const [chosen, setChosen] = useState<SiteFormDesign | null>(null);
   const busy = status === 'loading';
   useAnnouncement(busy ? 'Wird angelegt' : '');
+  useAnnouncement(status === 'error' ? (error ?? '') : '', 'assertive');
 
   if (!proposal) return null;
   const { designs, suggestions } = proposal;
@@ -160,11 +161,7 @@ export const SiteFormChoiceCard = memo(function SiteFormChoiceCard({
         </fieldset>
       )}
 
-      {status === 'error' && (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {status === 'error' && <p className="mt-2 text-sm text-destructive">{error}</p>}
 
       {readonly ? (
         <p className="mt-2 text-xs text-foreground-muted">Wartet auf Bestätigung</p>
