@@ -14,6 +14,7 @@ import {
   sitePostListQuerySchema,
   sitePostListResponseSchema,
   sitePostOfDocumentResponseSchema,
+  sitePostPreviewSchema,
   sitePostResponseSchema,
   siteTermListResponseSchema,
   siteTermSchema,
@@ -64,6 +65,19 @@ export const siteBlogContract = c.router({
     pathParams: postParams,
     responses: { 200: sitePostResponseSchema, ...errors, ...unavailable },
     summary: 'Read one article',
+  },
+  previewSitePost: {
+    method: 'GET',
+    path: '/api/sites/:id/posts/:postId/preview',
+    pathParams: postParams,
+    responses: {
+      200: sitePostPreviewSchema,
+      ...errors,
+      ...unavailable,
+      /** An article from before articles had a document. */
+      422: siteBlogErrorSchema,
+    },
+    summary: 'The article as publishing it now would put it online',
   },
   createSitePost: {
     method: 'POST',

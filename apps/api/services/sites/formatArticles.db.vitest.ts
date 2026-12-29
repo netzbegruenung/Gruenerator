@@ -10,7 +10,12 @@ import {
   siteDraftFromSite,
   type SiteFormat,
 } from '@gruenerator/contracts';
-import { blockNoteToHtml, docTextHash, PostgresPersistence } from '@gruenerator/hocuspocus';
+import {
+  blockNoteToHtml,
+  docSignals,
+  docTextHash,
+  PostgresPersistence,
+} from '@gruenerator/hocuspocus';
 import { DOCUMENT_FRAGMENT_NAME } from '@gruenerator/shared/yjs';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -64,7 +69,8 @@ vi.mock('../docs/docContentService.js', () => ({
     const stored = await persistence.loadDocument(documentId);
     if (stored) Y.applyUpdate(doc, stored);
     const html = blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
-    return { html, hash: docTextHash(html) };
+    const signals = docSignals(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
+    return { html, hash: docTextHash(html), signals };
   },
 }));
 vi.mock('../user/sitesEntitlement.js', () => ({ isUserSitesEntitled: async () => true }));

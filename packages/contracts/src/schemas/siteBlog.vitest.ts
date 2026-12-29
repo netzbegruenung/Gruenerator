@@ -151,7 +151,55 @@ describe('article rules', () => {
       sitePostPublishProblems({ title: ' ', slug: '', body: { type: 'doc', content: [] } }).map(
         (issue) => issue.field
       )
-    ).toEqual(['title', 'slug', 'body']);
+    ).toEqual(['title', 'body']);
+  });
+
+  const text = (value: string) => ({
+    type: 'doc' as const,
+    content: [{ type: 'paragraph' as const, content: [{ type: 'text' as const, text: value }] }],
+  });
+  const problems = (post: Partial<Parameters<typeof sitePostPublishProblems>[0]>) =>
+    sitePostPublishProblems({ title: 'Titel', slug: '', body: text('Text'), ...post });
+
+  it('does not count a title a new document is born with', () => {
+    expect(problems({ title: ' Neues Dokument ' })).toEqual([
+      { field: 'title', message: 'Der Titel fehlt' },
+    ]);
+  });
+
+  it('names title, text, address and suggestions in plain German', () => {
+    expect(problems({})).toEqual([]);
+    expect(problems({ title: 't'.repeat(140), body: text('a'.repeat(40_000)) })).toEqual([]);
+    expect(problems({ title: 't'.repeat(141) })).toEqual([
+      { field: 'title', message: 'Der Titel ist länger als 140 Zeichen' },
+    ]);
+    expect(problems({ body: text('a'.repeat(40_001)) })).toEqual([
+      { field: 'body', message: 'Der Text ist länger als 40.000 Zeichen' },
+    ]);
+    expect(problems({ openSuggestions: true })).toEqual([
+      { field: 'body', message: 'Im Dokument sind noch Änderungsvorschläge offen' },
+    ]);
+    expect(problems({ slug: 'kategorie' })).toEqual([
+      { field: 'slug', message: 'Diese Adresse ist für das Blog reserviert' },
+    ]);
+  });
+
+  it('names tables that are too big and picture details that are too long', () => {
+    const cell = { type: 'tableCell' as const, content: [{ type: 'paragraph' as const }] };
+    const table = {
+      type: 'table' as const,
+      content: [{ type: 'tableRow' as const, content: Array.from({ length: 5_001 }, () => cell) }],
+    };
+    const image = { type: 'image' as const, attrs: { src: STOCK, alt: 'a'.repeat(201) } };
+    expect(
+      problems({ body: { type: 'doc', content: [...text('x').content, table, image, image] } })
+    ).toEqual([
+      {
+        field: 'body',
+        message: 'Die Tabellen sind zu groß (5001 von höchstens 5000 Zellen)',
+      },
+      { field: 'body', message: 'Bildbeschreibung zu lang' },
+    ]);
   });
 });
 

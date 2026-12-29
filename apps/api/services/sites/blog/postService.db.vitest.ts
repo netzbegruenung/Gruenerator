@@ -7,8 +7,19 @@ import { randomUUID } from 'node:crypto';
 import { type AddressInfo, type Server } from 'node:net';
 import { gzipSync } from 'node:zlib';
 
-import { articleDocSchema, SITE_POST_CHANGED_CODE, sitePostSchema } from '@gruenerator/contracts';
-import { blockNoteToHtml, docTextHash, PostgresPersistence } from '@gruenerator/hocuspocus';
+import {
+  articleDocSchema,
+  SITE_POST_CHANGED_CODE,
+  sitePostPreviewSchema,
+  sitePostSchema,
+} from '@gruenerator/contracts';
+import {
+  blockNoteToHtml,
+  docSignals,
+  type DocSignals,
+  docTextHash,
+  PostgresPersistence,
+} from '@gruenerator/hocuspocus';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import express from 'express';
 import pg from 'pg';
@@ -51,7 +62,7 @@ const adapter = {
 };
 
 /** What Hocuspocus shows of a document nobody has open: its loader, then its template. */
-async function collabHtml(documentId: string): Promise<string> {
+async function collabFragment(documentId: string): Promise<Y.XmlFragment> {
   const persistence = new PostgresPersistence(
     async (sql, params) => (await pool.query<Record<string, unknown>>(sql, params)).rows
   );
@@ -60,12 +71,21 @@ async function collabHtml(documentId: string): Promise<string> {
   if (stored) Y.applyUpdate(doc, stored);
   const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
   if (fragment.length === 0) await persistence.initializeWithTemplate(documentId, doc);
-  return blockNoteToHtml(fragment);
+  return fragment;
 }
+
+const collabHtml = async (documentId: string): Promise<string> =>
+  blockNoteToHtml(await collabFragment(documentId));
 
 const collab = {
   down: false,
   onRead: null as ((documentId: string) => Promise<void>) | null,
+  /** Runs after the text was read, before the caller gets it. */
+  afterRead: null as ((documentId: string, hash: string) => Promise<void>) | null,
+  /** Text an open editor holds that the store hook has not saved yet. */
+  unsaved: new Map<string, string>(),
+  /** Signals on top of what the stored document gives. */
+  signals: new Map<string, Partial<DocSignals>>(),
 };
 
 vi.mock('../../../database/services/PostgresService.js', async (importOriginal) => ({
@@ -86,8 +106,12 @@ vi.mock('../../docs/docContentService.js', async () => {
     readLiveDocument: async (documentId: string) => {
       await collab.onRead?.(documentId);
       if (collab.down) throw new HocuspocusInternalError('GET', documentId, 503, {});
-      const html = await collabHtml(documentId);
-      return { html, hash: docTextHash(html) };
+      const fragment = await collabFragment(documentId);
+      const html = collab.unsaved.get(documentId) ?? blockNoteToHtml(fragment);
+      const hash = docTextHash(html);
+      const signals = { ...docSignals(fragment), ...collab.signals.get(documentId) };
+      await collab.afterRead?.(documentId, hash);
+      return { html, hash, signals };
     },
   };
 });
@@ -524,6 +548,11 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       reason: 'invalid',
       message: 'Dieser Artikel hat noch kein Dokument.',
     });
+    expect(await posts.previewSitePost(viewer, siteId, id)).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      message: 'Dieser Artikel hat noch kein Dokument.',
+    });
     expect(
       await posts.updateSitePost(owner, siteId, id, { rev: read.rev, title: 'X' })
     ).toMatchObject({ ok: false, reason: 'invalid', message: TEXT_IN_DOC });
@@ -699,5 +728,309 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(back).toMatchObject({ status: 'draft' });
     expect(await publicArticle(handle, 'zwei')).toBeNull();
     expect(await hasPublicPosts(handle)).toBe(true);
+  });
+
+  /** An article of the owner with a title and a text, ready to publish. */
+  const draft = async (title: string) =>
+    unwrap(await posts.createSitePost(owner, siteId, { title, body }));
+  const publish = (post: { id: string; rev: number }, user = owner) =>
+    posts.publishSitePost(user, siteId, post.id, { action: 'publish', rev: post.rev });
+  const preview = async (postId: string, user = owner) =>
+    unwrap(await posts.previewSitePost(user, siteId, postId));
+  const storedPublished = async (postId: string) => {
+    const { rows } = await pool.query<{ published: unknown; status: string; rev: number }>(
+      'SELECT published, status, rev FROM site_posts WHERE id = $1',
+      [postId]
+    );
+    return rows[0]!;
+  };
+  const setTitle = (documentId: string | null, title: string) =>
+    pool.query('UPDATE collaborative_documents SET title = $2 WHERE id = $1', [documentId, title]);
+  /** What the store hook of the collab service does. */
+  const storeHash = (documentId: string, hash: string) =>
+    pool.query('UPDATE site_posts SET text_hash = $2 WHERE document_id = $1', [documentId, hash]);
+
+  it('Text im Doc ändern lässt published unverändert; erst publish übernimmt ihn', async () => {
+    const live = unwrap(await publish(await draft('Eingefroren')));
+    await writeText(live.documentId!, '<p>Zweite Fassung.</p>');
+    await storeHash(live.documentId!, docTextHash(await collabHtml(live.documentId!)));
+    expect(JSON.stringify((await storedPublished(live.id)).published)).toContain('Ein Absatz.');
+    expect(unwrap(await posts.getSitePost(owner, siteId, live.id)).hasUnpublishedChanges).toBe(
+      true
+    );
+    const again = unwrap(await publish(live));
+    expect(again.hasUnpublishedChanges).toBe(false);
+    expect(JSON.stringify((await storedPublished(live.id)).published)).toContain('Zweite Fassung.');
+  });
+
+  it('noch nicht gespeicherter Live-Text geht mit online', async () => {
+    const post = await draft('Gerade getippt');
+    const html = '<p>Noch nicht gespeichert.</p>';
+    collab.unsaved.set(post.documentId!, html);
+    const live = unwrap(await publish(post));
+    expect(JSON.stringify((await storedPublished(post.id)).published)).toContain(
+      'Noch nicht gespeichert.'
+    );
+    const stored = await storedHashes(post.id);
+    expect([stored.text_hash, stored.published_text_hash]).toEqual([
+      docTextHash(html),
+      docTextHash(html),
+    ]);
+    expect(live.hasUnpublishedChanges).toBe(false);
+  });
+
+  it('keeps a newer text_hash the store hook wrote after the live read', async () => {
+    const post = await draft('Überholt');
+    let frozen = '';
+    collab.afterRead = async (documentId, hash) => {
+      collab.afterRead = null;
+      frozen = hash;
+      await storeHash(documentId, 'neuer');
+    };
+    const live = unwrap(await publish(post));
+    expect(await storedHashes(post.id)).toMatchObject({
+      text_hash: 'neuer',
+      published_text_hash: frozen,
+    });
+    expect(live.hasUnpublishedChanges).toBe(true);
+  });
+
+  it('shows no pending change when the store hook writes the frozen text itself', async () => {
+    const post = await draft('Nachgezogen');
+    collab.unsaved.set(post.documentId!, '<p>Kurz vor dem Speichern.</p>');
+    collab.afterRead = async (documentId, hash) => {
+      collab.afterRead = null;
+      await storeHash(documentId, hash);
+    };
+    const live = unwrap(await publish(post));
+    const stored = await storedHashes(post.id);
+    expect(stored.text_hash).toBe(stored.published_text_hash);
+    expect(live.hasUnpublishedChanges).toBe(false);
+  });
+
+  it('reads the text to publish outside the transaction', async () => {
+    const post = await draft('Ohne Sperre');
+    let locked: boolean | null = null;
+    collab.onRead = async () => {
+      locked ??= await pool
+        .query('SELECT 1 FROM site_posts WHERE id = $1 FOR UPDATE NOWAIT', [post.id])
+        .then(
+          () => false,
+          () => true
+        );
+    };
+    try {
+      unwrap(await publish(post));
+    } finally {
+      collab.onRead = null;
+    }
+    expect(locked).toBe(false);
+  });
+
+  it('Hocuspocus antwortet nicht: 503, published unverändert', async () => {
+    const live = unwrap(await publish(await draft('Ausfall')));
+    const before = await storedPublished(live.id);
+    collab.down = true;
+    try {
+      expect(await publish(live)).toMatchObject({ ok: false, reason: 'unavailable' });
+      expect(await posts.previewSitePost(owner, siteId, live.id)).toMatchObject({
+        ok: false,
+        reason: 'unavailable',
+      });
+    } finally {
+      collab.down = false;
+    }
+    expect(await storedPublished(live.id)).toEqual(before);
+  });
+
+  it.each([
+    [
+      'Vorgabetitel',
+      'title',
+      'Der Titel fehlt',
+      (documentId: string) => setTitle(documentId, 'Neues Dokument'),
+    ],
+    [
+      'Titel 141 Zeichen',
+      'title',
+      'Der Titel ist länger als 140 Zeichen',
+      (documentId: string) => setTitle(documentId, 't'.repeat(141)),
+    ],
+    [
+      'leerer Text',
+      'body',
+      'Der Text fehlt',
+      // Only the title again as a heading, which the page shows anyway.
+      (documentId: string) => writeText(documentId, '<h2>Abgelehnt leerer Text</h2>'),
+    ],
+    [
+      'Text 40.001 Zeichen',
+      'body',
+      'Der Text ist länger als 40.000 Zeichen',
+      (documentId: string) => writeText(documentId, `<p>${'a'.repeat(40_001)}</p>`),
+    ],
+    [
+      'offener Vorschlag',
+      'body',
+      'Im Dokument sind noch Änderungsvorschläge offen',
+      async (documentId: string) => void collab.signals.set(documentId, { openSuggestions: true }),
+    ],
+  ])('%s: 422 mit Feld und Meldung', async (name, field, message, arrange) => {
+    const post = await draft(`Abgelehnt ${name}`);
+    await arrange(post.documentId!);
+    const before = await storedPublished(post.id);
+    expect(await publish(post)).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      message: `Der Artikel kann so nicht online gehen: ${message}`,
+      issues: [{ field, message }],
+    });
+    expect((await preview(post.id)).problems).toEqual([{ field, message }]);
+    expect(await storedPublished(post.id)).toEqual(before);
+  });
+
+  it('vergebene Adresse: 422 mit Feld und Meldung', async () => {
+    const other = await draft('Schneller');
+    const post = await draft('Adressrennen');
+    const client = await pool.connect();
+    try {
+      // Takes the address this publish will pick, without it being visible yet.
+      await client.query('BEGIN');
+      await client.query(`UPDATE site_posts SET slug = 'adressrennen' WHERE id = $1`, [other.id]);
+      const pending = publish(post);
+      await vi.waitFor(async () => {
+        const { rows } = await pool.query(
+          `SELECT 1 FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`
+        );
+        expect(rows).toHaveLength(1);
+      });
+      await client.query('COMMIT');
+      const message = 'Diese Adresse hat schon ein anderer Artikel';
+      expect(await pending).toMatchObject({
+        ok: false,
+        reason: 'invalid',
+        issues: [{ field: 'slug', message }],
+      });
+    } finally {
+      client.release();
+    }
+    expect(await storedPublished(post.id)).toMatchObject({ status: 'draft', published: null });
+  });
+
+  it('erstes Veröffentlichen bildet die Adresse aus dem Titel, ein neuer Titel ändert sie danach nicht', async () => {
+    const post = await draft('Mehr Bäume');
+    expect(post.slug).toBe('');
+    const live = unwrap(await publish(post));
+    expect(live.slug).toBe('mehr-baeume');
+    await setTitle(post.documentId, 'Noch mehr Bäume');
+    const again = unwrap(await publish(live));
+    expect(again).toMatchObject({ slug: 'mehr-baeume', title: 'Noch mehr Bäume' });
+  });
+
+  it('per Link bearbeitbares Doc: Hinweis link_editable, kein Hindernis', async () => {
+    const post = await draft('Offener Link');
+    const share = (mode: string, permission: string) =>
+      pool.query(
+        'UPDATE collaborative_documents SET share_mode = $2, share_permission = $3 WHERE id = $1',
+        [post.documentId, mode, permission]
+      );
+    expect((await preview(post.id)).notices).toEqual([]);
+    await share('public', 'viewer');
+    expect((await preview(post.id)).notices).toEqual([]);
+    await share('authenticated', 'editor');
+    expect(await preview(post.id)).toMatchObject({ problems: [], notices: ['link_editable'] });
+    unwrap(await publish(post));
+  });
+
+  it('tells what the conversion and the document drop', async () => {
+    const post = await draft('Verluste');
+    collab.unsaved.set(
+      post.documentId!,
+      '<p><code>x</code></p><img src="https://example.org/a.png" alt="a">'
+    );
+    collab.signals.set(post.documentId!, { colors: true, mentions: true });
+    expect((await preview(post.id)).notices).toEqual([
+      'colors',
+      'code',
+      'foreign_images',
+      'mentions',
+    ]);
+  });
+
+  it('Aktualisieren behält das erste Datum; Offline nehmen macht einen Entwurf', async () => {
+    const live = unwrap(await publish(await draft('Datum')));
+    const again = unwrap(await publish(live));
+    expect(again.publishedAt).toBe(live.publishedAt);
+    const offline = unwrap(
+      await posts.publishSitePost(owner, siteId, again.id, { action: 'unpublish', rev: again.rev })
+    );
+    expect(offline).toMatchObject({ status: 'draft', hasUnpublishedChanges: false });
+    expect(await storedPublished(live.id)).toMatchObject({ published: null });
+    expect(await publish({ id: live.id, rev: live.rev })).toMatchObject({
+      ok: false,
+      reason: 'conflict',
+      code: SITE_POST_CHANGED_CODE,
+    });
+  });
+
+  it('Editor darf nicht veröffentlichen: 403', async () => {
+    const post = await draft('Nur Admins');
+    collab.down = true;
+    try {
+      for (const user of [editor, viewer]) {
+        expect(await publish(post, user)).toMatchObject({ ok: false, reason: 'forbidden' });
+      }
+      expect(await posts.previewSitePost(randomUUID(), siteId, post.id)).toMatchObject({
+        ok: false,
+      });
+    } finally {
+      collab.down = false;
+    }
+    expect((await preview(post.id, viewer)).post.title).toBe('Nur Admins');
+  });
+
+  it('Artikel ohne Titel und mit zu langem Text: Vorschau 200 mit problems', async () => {
+    const post = unwrap(await posts.createSitePost(owner, siteId, {}));
+    await writeText(post.documentId!, `<p>${'a'.repeat(40_001)}</p>`);
+    const result = await preview(post.id);
+    expect(result.problems.map((problem) => problem.field)).toEqual(['title', 'body']);
+    expect(sitePostPreviewSchema.safeParse(result).success).toBe(true);
+  });
+
+  it('Vorschau und published sind für denselben Stand gleich', async () => {
+    const post = unwrap(
+      await posts.createSitePost(owner, siteId, {
+        title: 'Gleichstand',
+        excerpt: 'Kurz',
+        authorName: 'Anna',
+      })
+    );
+    await writeText(
+      post.documentId!,
+      '<h2>Gleichstand</h2><p>Text</p><blockquote><p>Zitat</p><footer>Anna</footer></blockquote>' +
+        '<table><tr><th>A</th></tr><tr><td>B</td></tr></table>'
+    );
+    const before = await storedPublished(post.id);
+    const shown = await preview(post.id);
+    expect(await storedPublished(post.id)).toEqual(before);
+    unwrap(await publish(post));
+    expect((await storedPublished(post.id)).published).toEqual(shown.post);
+  });
+
+  it('serves the preview over HTTP, for this person only', async () => {
+    const post = await draft('Vorschau per HTTP');
+    const app = express();
+    app.use((req, _res, next) => {
+      (req as { user?: { id: string } }).user = { id: viewer };
+      next();
+    });
+    mountSiteBlogContractRouter(app);
+    await withServer(app, async (base) => {
+      const res = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}/preview`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      expect(await res.json()).toMatchObject({ post: { title: 'Vorschau per HTTP' } });
+    });
   });
 });

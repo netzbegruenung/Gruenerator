@@ -169,6 +169,9 @@ function articleNode(limits: boolean): z.ZodType<ArticleNode> {
 
 export const articleNodeSchema = articleNode(true);
 
+const tableProblem = (cells: number): string =>
+  `Die Tabellen sind zu groß (${cells} von höchstens ${SITE_POST_TABLE_CELLS_MAX} Zellen)`;
+
 function countTableCells(nodes: readonly ArticleNode[]): number {
   let cells = 0;
   for (const node of nodes) {
@@ -213,10 +216,7 @@ export const articleDocSchema: z.ZodType<ArticleDoc> = z
     }
     const cells = countTableCells(doc.content ?? []);
     if (cells > SITE_POST_TABLE_CELLS_MAX) {
-      ctx.addIssue({
-        code: 'custom',
-        message: `Die Tabellen sind zu groß (${cells} von höchstens ${SITE_POST_TABLE_CELLS_MAX} Zellen)`,
-      });
+      ctx.addIssue({ code: 'custom', message: tableProblem(cells) });
     }
   });
 
@@ -503,16 +503,60 @@ export interface PublicSitePost extends PublishedSitePost {
   tags: SiteTermRef[];
 }
 
-/** Problems that keep the working copy from going online, by field. */
+/**
+ * The article as it would go online, without the limits and required fields of
+ * `publishedSitePostSchema`, so that an unfinished article has a preview too.
+ */
+export const sitePostPreviewSchema = z.object({
+  post: z.object({
+    title: z.string(),
+    excerpt: z.string(),
+    body: articleDocShapeSchema,
+    coverImage: z.string(),
+    coverImageFocus: siteImageFocusSchema.nullable(),
+    authorName: z.string(),
+    metaDescription: z.string(),
+  }),
+  /** What keeps it from going online. */
+  problems: z.array(z.object({ field: z.string(), message: z.string() })),
+  notices: z.array(articleNoticeSchema),
+});
+export type SitePostPreview = z.infer<typeof sitePostPreviewSchema>;
+
+/** `articleDocSchema` in the words shown when publishing. */
+function articleBodyProblems(body: ArticleDoc): string[] {
+  const out = new Set<string>();
+  if (getArticleTextLength(body) > SITE_POST_BODY_MAX) {
+    out.add(`Der Text ist länger als ${SITE_POST_BODY_MAX.toLocaleString('de-DE')} Zeichen`);
+  }
+  const cells = countTableCells(body.content ?? []);
+  if (cells > SITE_POST_TABLE_CELLS_MAX) out.add(tableProblem(cells));
+  const nodes = z.array(articleNodeSchema).safeParse(body.content ?? []);
+  if (!nodes.success) for (const issue of nodes.error.issues) out.add(issue.message);
+  return [...out];
+}
+
+/**
+ * Problems that keep the working copy from going online, by field. An empty address is none:
+ * publishing forms it from the title.
+ */
 export function sitePostPublishProblems(post: {
   title: string;
   slug: string;
   body: ArticleDoc;
+  openSuggestions?: boolean | undefined;
 }): { field: string; message: string }[] {
   const issues: { field: string; message: string }[] = [];
-  if (post.title.trim() === '') issues.push({ field: 'title', message: 'Der Titel fehlt' });
-  const slug = sitePostSlugProblem(post.slug);
-  if (slug) issues.push({ field: 'slug', message: slug });
-  if (isArticleDocEmpty(post.body)) issues.push({ field: 'body', message: 'Der Text fehlt' });
+  const add = (field: string, message: string) => issues.push({ field, message });
+  const title = post.title.trim();
+  if (title === '' || DEFAULT_DOC_TITLES.includes(title)) add('title', 'Der Titel fehlt');
+  else if (post.title.length > SITE_POST_TITLE_MAX) {
+    add('title', `Der Titel ist länger als ${SITE_POST_TITLE_MAX} Zeichen`);
+  }
+  const slug = post.slug === '' ? null : sitePostSlugProblem(post.slug);
+  if (slug) add('slug', slug);
+  if (isArticleDocEmpty(post.body)) add('body', 'Der Text fehlt');
+  for (const message of articleBodyProblems(post.body)) add('body', message);
+  if (post.openSuggestions) add('body', 'Im Dokument sind noch Änderungsvorschläge offen');
   return issues;
 }

@@ -7,10 +7,13 @@
  * Roles as on the Website: `viewer` reads, `editor` writes the working copy, `admin` publishes
  * and deletes. A write carries the `rev` of the last read and is refused with
  * `SITE_POST_CHANGED` when someone changed the article since. Publishing freezes the working
- * copy into `published`; public pages read only that (`publicBlog.ts`).
+ * copy into `published`; public pages read only that (`publicBlog.ts`). Preview and publish
+ * build that state with the same `prepareArticle`.
  */
 import {
   type ArticleDoc,
+  type ArticleNotice,
+  articleNoticeSchema,
   type CreateSitePostBody,
   DEFAULT_DOC_TITLES,
   emptyArticleDoc,
@@ -22,6 +25,7 @@ import {
   type SitePost,
   type SitePostListItem,
   type sitePostListQuerySchema,
+  type SitePostPreview,
   sitePostPublishProblems,
   sitePostSlugProblem,
   slugifyName,
@@ -59,9 +63,14 @@ const HAS_UNPUBLISHED_CHANGES = `(p.status = 'published' AND CASE
       OR p.published - 'title' - 'body' IS DISTINCT FROM ${FIELDS_JSON}
   END)`;
 
+/** Whoever has the link may write into the document, so also into the next published text. */
+const LINK_EDITABLE = `((cd.is_public OR cd.share_mode <> 'private')
+  AND COALESCE(cd.share_permission, 'editor') <> 'viewer')`;
+
 const POST_COLUMNS = `p.id, p.site_id, p.rev, p.status, p.slug, ${TITLE} AS title, p.excerpt,
   p.body, p.cover_image, p.cover_image_focus, p.author_name, p.meta_description,
   p.published_at, p.created_at, p.updated_at, p.document_id, cd.id AS live_document_id,
+  p.text_hash, ${LINK_EDITABLE} AS link_editable,
   ${HAS_UNPUBLISHED_CHANGES} AS has_unpublished_changes`;
 
 const POST_FROM = `FROM site_posts p
@@ -69,10 +78,12 @@ const POST_FROM = `FROM site_posts p
 
 type PostRow = Omit<
   SitePostRow,
-  'published' | 'created_by' | 'deleted_at' | 'text_hash' | 'published_text_hash'
+  'published' | 'created_by' | 'deleted_at' | 'published_text_hash'
 > & {
   /** Null when the document is in the Papierkorb. */
   live_document_id: string | null;
+  /** Null without a readable document. */
+  link_editable: boolean | null;
   has_unpublished_changes: boolean;
 };
 
@@ -157,6 +168,50 @@ async function readText(row: PostRow): Promise<{ live: LiveDocument | null } | n
   return live && { live };
 }
 
+const NO_DOCUMENT: BlogFailure = {
+  ok: false,
+  reason: 'invalid',
+  message: 'Dieser Artikel hat noch kein Dokument.',
+};
+
+/**
+ * The article as publishing it now would put it online, with what keeps it offline and what
+ * its document loses on the way. `slug` is the address it has, empty before the first publish.
+ */
+function prepareArticle(
+  { title, slug, link_editable }: PostRow,
+  fields: Pick<
+    SitePostRow,
+    'excerpt' | 'cover_image' | 'cover_image_focus' | 'author_name' | 'meta_description'
+  >,
+  { html, signals }: LiveDocument
+): SitePostPreview {
+  const { body, notices } = docHtmlToArticle(html, title);
+  const found = new Set<ArticleNotice>(notices);
+  for (const name of ['colors', 'lists', 'media', 'mentions'] as const) {
+    if (signals[name]) found.add(name);
+  }
+  if (link_editable) found.add('link_editable');
+  return {
+    post: {
+      title,
+      excerpt: fields.excerpt,
+      body,
+      coverImage: fields.cover_image,
+      coverImageFocus: fields.cover_image_focus ?? null,
+      authorName: fields.author_name,
+      metaDescription: fields.meta_description,
+    },
+    problems: sitePostPublishProblems({
+      title,
+      slug,
+      body,
+      openSuggestions: signals.openSuggestions,
+    }),
+    notices: articleNoticeSchema.options.filter((notice) => found.has(notice)),
+  };
+}
+
 /** The article as it stands now, with a text that was already read. */
 async function composePost(
   siteId: string,
@@ -182,6 +237,21 @@ export async function getSitePost(
   const text = await readText(row);
   if (!text) return UNAVAILABLE;
   return composePost(siteId, postId, text.live?.html ?? null);
+}
+
+/** What publishing now would put online; reads only. */
+export async function previewSitePost(
+  userId: string,
+  siteId: string,
+  postId: string
+): Promise<BlogResult<SitePostPreview>> {
+  const access = await siteAccess(siteId, userId, 'viewer');
+  if (!access.ok) return access;
+  const row = await findRow(siteId, postId);
+  if (!row) return notFound();
+  if (row.document_id === null) return NO_DOCUMENT;
+  const live = (await readText(row))?.live;
+  return live ? ok(prepareArticle(row, row, live)) : UNAVAILABLE;
 }
 
 /** Id and title of an article, for callers that need no text and so no collab service. */
@@ -457,9 +527,7 @@ export async function publishSitePost(
   if (!access.ok) return access;
   const current = await findRow(siteId, postId);
   if (!current) return notFound();
-  if (action === 'publish' && current.document_id === null) {
-    return { ok: false, reason: 'invalid', message: 'Dieser Artikel hat noch kein Dokument.' };
-  }
+  if (action === 'publish' && current.document_id === null) return NO_DOCUMENT;
   const text = await readText(current);
   // Going offline must work even when the document cannot be read.
   if (!text && action === 'publish') return UNAVAILABLE;
@@ -474,45 +542,38 @@ export async function publishSitePost(
       );
       return { kind: 'ok' as const };
     }
-    const { html, hash } = text!.live!;
-    const title = current.title;
-    const body = docHtmlToArticle(html, title).body;
+    const live = text!.live!;
+    const { post, problems } = prepareArticle(current, row, live);
     // The address comes from the title the first time an article goes online, then it stays.
-    const slug = row.slug || (await freeSlug(client, siteId, slugFromTitle(title), postId));
-    const issues = sitePostPublishProblems({ title, slug, body });
-    const frozen = publishedSitePostSchema.safeParse({
-      title,
-      excerpt: row.excerpt,
-      body,
-      coverImage: row.cover_image,
-      coverImageFocus: row.cover_image_focus ?? null,
-      authorName: row.author_name,
-      metaDescription: row.meta_description,
-    });
-    if (issues.length === 0 && !frozen.success) {
-      issues.push(
-        ...frozen.error.issues.map((issue) => ({
-          field: String(issue.path[0] ?? ''),
-          message: issue.message,
-        }))
-      );
+    const slug = row.slug || (await freeSlug(client, siteId, slugFromTitle(post.title), postId));
+    const frozen = publishedSitePostSchema.safeParse(post);
+    if (problems.length > 0 || !frozen.success) {
+      return {
+        kind: 'invalid' as const,
+        issues: problems.length
+          ? problems
+          : [{ field: 'post', message: 'Die Angaben zum Artikel sind ungültig' }],
+      };
     }
-    if (issues.length > 0 || !frozen.success) return { kind: 'invalid' as const, issues };
+    // `text_hash` may have been written since the read before the live text, by the store hook
+    // of the collab service. That value is newer and stays.
     await client.query(
       `UPDATE site_posts SET status = 'published', published = $2, slug = $3,
-         text_hash = $4, published_text_hash = $4,
+         text_hash = CASE WHEN text_hash IS NOT DISTINCT FROM $5 THEN $4 ELSE text_hash END,
+         published_text_hash = $4,
          published_at = COALESCE(published_at, now()), rev = rev + 1
        WHERE id = $1`,
-      [postId, JSON.stringify(frozen.data), slug, hash]
+      [postId, JSON.stringify(frozen.data), slug, live.hash, current.text_hash]
     );
     return { kind: 'ok' as const };
   });
   // Two first publishes of the same title can pick the same address.
   const outcome = await write.catch((error: unknown) => {
-    if (isUniqueViolation(error)) return { kind: 'taken' as const };
+    if (isUniqueViolation(error)) {
+      return { kind: 'invalid' as const, issues: [{ field: 'slug', message: SLUG_TAKEN }] };
+    }
     throw error;
   });
-  if (outcome.kind === 'taken') return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
   if (outcome.kind === 'not_found') return notFound();
   if (outcome.kind === 'changed') return changed();
   if (outcome.kind === 'invalid') {
