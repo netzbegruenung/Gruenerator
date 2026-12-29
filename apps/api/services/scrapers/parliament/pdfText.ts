@@ -72,7 +72,7 @@ export async function downloadPdf(
 
 /**
  * PDF.js liest jede Seite; nur Tabellenseiten und Seiten ohne Textschicht
- * gehen an GreenPTs Docling (`OcrService.applyTablePages`), das bei uns nichts
+ * gehen an GreenPTs Docling (`OcrService.applyOcrPages`), das bei uns nichts
  * je Seite kostet. Bis 11/2026 war es Mistral OCR, und das las jedes Dokument
  * mit mehr als 20 Tabellenseiten ganz — in PARDOK fast nur lange Antworten
  * MIT Textschicht, bezahlt für Zahlen, die schon im PDF stehen. Die

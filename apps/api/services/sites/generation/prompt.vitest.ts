@@ -22,6 +22,13 @@ describe('buildWebsiteSystemPrompt', () => {
     expect(prompt).toContain('hero.claimHighlight:');
   });
 
+  it('writes for a group under its own name, not as an unnamed person', () => {
+    const prompt = buildWebsiteSystemPrompt('de-DE');
+    expect(prompt).toContain('deren Name');
+    expect(prompt).toContain('Wir-Form');
+    expect(prompt).toContain('weder eine Person noch eine Gruppe');
+  });
+
   it('lists exactly the allowed action links of the locale', () => {
     for (const locale of ['de-DE', 'de-AT'] as const) {
       const prompt = buildWebsiteSystemPrompt(locale);

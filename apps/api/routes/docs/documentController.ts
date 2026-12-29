@@ -8,14 +8,18 @@
  * CollaborativeDocumentService. Other migrated routes (create/list/get/…) also
  * live there; it is mounted before this router so it matches first.
  */
+import { promisify } from 'util';
+import { gzip } from 'zlib';
+
 import { Router, type Request, type Response } from 'express';
+import * as Y from 'yjs';
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
-import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { checkDocumentAccess } from '../../services/docs/documentAccess.js';
+import { duplicateContent } from '../../services/docs/duplicateContent.js';
 import { seedYjsStateSafe } from '../../services/docs/seedYjsState.js';
 import { type CollaborativeDocument } from '../../services/docs/types.js';
 import {
@@ -32,6 +36,8 @@ const saveAsTemplateSchema = z.object({
   categories: z.array(z.unknown()).optional(),
   tags: z.array(z.unknown()).optional(),
 });
+
+const gzipAsync = promisify(gzip);
 
 const router = Router();
 const db = getPostgresInstance();
@@ -74,24 +80,38 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
     }
 
     const newTitle = `${original.title} (Kopie)`;
-    const duplicatedContent = ensureHtml(original.content || '');
-    const newDoc = (await db.query(
-      `INSERT INTO collaborative_documents
-        (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
-       VALUES ($1, $2, $2, $3, $4, false, $5, 'copy')
-       RETURNING *`,
-      [
-        newTitle,
-        userId,
-        original.document_subtype,
-        JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
-        duplicatedContent,
-      ]
-    )) as CollaborativeDocument[];
+    // Read first: if the content cannot be read, no copy is created.
+    const { content, state, seedFromContent } = await duplicateContent(original);
+    const initData = state ? await gzipAsync(Y.encodeStateAsUpdate(state)) : null;
 
-    await seedYjsStateSafe(newDoc[0].id, duplicatedContent, 'Docs/duplicate');
+    const copy = await db.transaction(async (client) => {
+      const [row] = (await db.transactionQuery(
+        client,
+        `INSERT INTO collaborative_documents
+          (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
+         VALUES ($1, $2, $2, $3, $4, false, $5, 'copy')
+         RETURNING *`,
+        [
+          newTitle,
+          userId,
+          original.document_subtype,
+          JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
+          content,
+        ]
+      )) as unknown as CollaborativeDocument[];
+      if (initData) {
+        await db.transactionExec(
+          client,
+          'INSERT INTO collaborative_documents_init (document_id, init_data) VALUES ($1, $2)',
+          [row.id, initData]
+        );
+      }
+      return row;
+    });
 
-    return res.status(201).json(newDoc[0]);
+    if (seedFromContent) await seedYjsStateSafe(copy.id, content, 'Docs/duplicate');
+
+    return res.status(201).json(copy);
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     console.error('[Docs] Error duplicating document:', error);

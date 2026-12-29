@@ -9,7 +9,12 @@
  */
 import { z } from 'zod';
 
-import { SITE_ABOUT_MAX_LENGTH, SITE_THEME_CONTENT_MAX_LENGTH } from './richtext.js';
+import {
+  getRichTextLength,
+  richTextDocFromPlainText,
+  SITE_ABOUT_MAX_LENGTH,
+  SITE_THEME_CONTENT_MAX_LENGTH,
+} from './richtext.js';
 import { SITE_CLAIM_MAX } from './siteClaim.js';
 import {
   LEGAL_EMAIL_MAX,
@@ -70,9 +75,22 @@ export type SlideAltTextResponse = z.infer<typeof slideAltTextResponseSchema>;
 
 // ── Landing-Page-Inhalte ────────────────────────────────────────────────────
 
+/**
+ * Wird der Text später ein Baustein, gilt dessen Zählung: `.max()` zählt ein Emoji als ein
+ * Zeichen, `getRichTextLength` als zwei. `.max()` bleibt daneben für das Werkzeugschema.
+ */
+const fitsBlock = (max: number) =>
+  [
+    (text: string) => getRichTextLength(richTextDocFromPlainText(text)) <= max,
+    `höchstens ${max} Zeichen, ein Emoji zählt als zwei`,
+  ] as const;
+
 export const websiteThemeSchema = z.object({
   title: z.string().trim().min(1).max(SITE_SECTION_TITLE_MAX),
-  content: z.string().max(SITE_THEME_CONTENT_MAX_LENGTH),
+  content: z
+    .string()
+    .max(SITE_THEME_CONTENT_MAX_LENGTH)
+    .refine(...fitsBlock(SITE_THEME_CONTENT_MAX_LENGTH)),
   /** Vom Bildwähler nachgetragen; leer, wenn er nichts Passendes fand. */
   imageUrl: z.string().max(SITE_URL_MAX).optional(),
 });
@@ -103,7 +121,12 @@ export const websiteContentSchema = z.object({
   }),
   about: z.object({
     title: z.string().max(SITE_SECTION_TITLE_MAX),
-    content: z.string().trim().min(1).max(SITE_ABOUT_MAX_LENGTH),
+    content: z
+      .string()
+      .trim()
+      .min(1)
+      .max(SITE_ABOUT_MAX_LENGTH)
+      .refine(...fitsBlock(SITE_ABOUT_MAX_LENGTH)),
   }),
   hero_image: z.object({
     title: z.string().max(SITE_TITLE_MAX),

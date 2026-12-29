@@ -1741,7 +1741,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Keine Treffer? Probiere andere Suchbegriffe, entferne Filter oder warte, bis deine Quellen indexiert sind. Falscher Suchmodus? Wähle Manuell, wenn du nur Quellen sehen willst. Quelle nicht durchsuchbar? Prüfe den angezeigten Grund und lade gegebenenfalls eine lesbare Datei erneut hoch."
+    "text": "Keine Treffer? Probiere andere Suchbegriffe, entferne Filter oder warte, bis deine Quellen indexiert sind. Falscher Suchmodus? Wähle Manuell, wenn du nur Quellen sehen willst. Quelle nicht durchsuchbar? Prüfe den angezeigten Grund und lade gegebenenfalls eine lesbare Datei erneut hoch. „3 von 12 Seiten nicht lesbar“? Diese Seiten haben keinen auslesbaren Text, meist sind es Scans, und die Texterkennung ist daran gescheitert. Antworten berücksichtigen sie nicht. Wähle im Menü der Quelle Neu indexieren oder lade eine besser lesbare Datei hoch."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",

@@ -168,3 +168,25 @@ export function pagesLabel(doc: Pick<NotebookDocumentRecord, 'page_count'>): str
   if (n <= 0) return '—';
   return n === 1 ? '1 Seite' : `${n} Seiten`;
 }
+
+/** Aufeinanderfolgende Seiten zusammengefasst: `[3, 8, 9, 10]` → „3, 8–10". */
+function pageRanges(pages: readonly number[]): string {
+  const runs: Array<[number, number]> = [];
+  for (const page of pages) {
+    const last = runs.at(-1);
+    if (last && page === last[1] + 1) last[1] = page;
+    else runs.push([page, page]);
+  }
+  return runs.map(([from, to]) => (from === to ? `${from}` : `${from}–${to}`)).join(', ');
+}
+
+/** Hinweis an einer fertigen Quelle, deren Datei nur teilweise gelesen wurde; sonst `null`. */
+export function unreadPagesLabel(
+  doc: Pick<NotebookDocumentRecord, 'status' | 'page_count' | 'unread_pages'>
+): string | null {
+  const pages = doc.unread_pages ?? [];
+  if (pages.length === 0 || sourceStatus(doc) !== 'ready') return null;
+  const total = doc.page_count ?? 0;
+  const count = total > 0 ? `${pages.length} von ${total} Seiten` : `${pages.length} Seiten`;
+  return `${count} nicht lesbar (S. ${pageRanges(pages)})`;
+}

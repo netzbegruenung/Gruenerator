@@ -1165,6 +1165,7 @@ function formatLocaleContext(userLocale: string | undefined): string {
 Der Nutzer ist in Österreich. Beachte:
 - "Hauptstadt" = Wien, "Parlament" = Nationalrat, "Bundesregierung" = österreichische Bundesregierung
 ${CURRENT_PRODUCT.partyMembership ? '- "Die Grünen" bezieht sich auf Die Grünen – Die Grüne Alternative (Österreich), nicht auf Bündnis 90/Die Grünen (Deutschland)\n' : ''}- Verwende österreichische Begriffe wenn passend (z.B. "Landeshauptmann" statt "Ministerpräsident")
+- "Folder" = gedrucktes Faltblatt, also ein Flyer, kein Dateiordner. Hängt eine Datei an, ist sie dieser Folder
 - Politische Referenzen beziehen sich auf österreichische Politik, sofern nicht anders angegeben`;
   }
   return '';
