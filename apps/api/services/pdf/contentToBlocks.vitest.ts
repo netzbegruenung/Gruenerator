@@ -5,7 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { marked, type Token, type Tokens } from 'marked';
 import { describe, expect, it } from 'vitest';
 
-import { contentToBlocks, escapeInline, htmlToBlocks, looksLikeHtml } from './contentToBlocks.js';
+import {
+  contentToBlocks,
+  escapeInline,
+  htmlToBlocks,
+  looksLikeHtml,
+  markdownToBlocks,
+} from './contentToBlocks.js';
 import { pdfBlockSchema, type PdfBlock } from './pdfDocument.js';
 
 const FIXTURES = path.join(
@@ -567,5 +573,67 @@ describe('Artikeldetails', () => {
     expect(quote?.source?.length).toBeLessThanOrEqual(300);
     expect(blocks.some((b) => blockText(b).includes('Schlusswort'))).toBe(true);
     for (const block of blocks) expect(() => pdfBlockSchema.parse(block)).not.toThrow();
+  });
+});
+
+// ── Bilder aus der Mediathek ─────────────────────────────────────────────────
+
+describe('Bilder', () => {
+  const images = new Map([['tok-1', { width: 300 }]]);
+  const src = '/api/share/tok-1/preview';
+
+  it('setzt ein Bild mit Unterschrift und Nachweis statt des Dateinamens', () => {
+    expect(
+      htmlToBlocks(
+        `<p>Vor</p><figure data-credit="Foto: Anna"><img src="${src}" alt="plakat.png" width="200"><figcaption>Am Fluss</figcaption></figure><p>Nach</p>`,
+        images
+      )
+    ).toEqual([
+      { type: 'paragraph', text: 'Vor' },
+      {
+        type: 'image',
+        ref: 'tok-1',
+        alt: 'Am Fluss · Foto: Anna',
+        caption: 'Am Fluss · Foto: Anna',
+        width: 150,
+      },
+      { type: 'paragraph', text: 'Nach' },
+    ]);
+  });
+
+  it('trennt Alternativtext und Unterschrift eines Bildes, das fehlt', () => {
+    expect(
+      htmlToBlocks(
+        '<figure><img src="https://example.org/a.png" alt="Radweg"><figcaption>Am Fluss</figcaption></figure>',
+        images
+      )
+    ).toEqual([
+      { type: 'paragraph', text: 'Radweg' },
+      { type: 'paragraph', text: 'Am Fluss' },
+    ]);
+  });
+
+  it('trennt ein Bild vom Text seines Absatzes, in HTML und Markdown', () => {
+    const blocks = [
+      { type: 'paragraph', text: 'Davor' },
+      { type: 'image', ref: 'tok-1', alt: 'Radweg', width: 300 },
+      { type: 'paragraph', text: 'danach' },
+    ];
+    expect(htmlToBlocks(`<p>Davor <img src="${src}" alt="Radweg"> danach</p>`, images)).toEqual(
+      blocks
+    );
+    expect(markdownToBlocks(`Davor ![Radweg](${src}) danach`, images)).toEqual(blocks);
+  });
+
+  it('setzt Bilder aus Listen und Tabellen dahinter', () => {
+    const image = (n: string) => `<figure><img src="/api/share/${n}/preview" alt="${n}"></figure>`;
+    const both = new Map([
+      ['a', { width: 10 }],
+      ['b', { width: 10 }],
+    ]);
+    const list = `<ul><li>Eins${image('a')}<ul><li>Zwei${image('b')}</li></ul></li></ul>`;
+    expect(
+      htmlToBlocks(`${list}<p>Ende</p>`, both).map((b) => ('ref' in b ? b.ref : b.type))
+    ).toEqual(['list', 'a', 'b', 'paragraph']);
   });
 });

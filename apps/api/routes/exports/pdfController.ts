@@ -13,6 +13,7 @@ import express, { type Request, type Response } from 'express';
 
 import { segmentForExport } from '../../services/exports/visualBlockImages.js';
 import { contentToBlocks } from '../../services/pdf/contentToBlocks.js';
+import { loadPdfMediaImages } from '../../services/pdf/pdfMediaImages.js';
 import {
   renderPdf,
   type PdfLocale,
@@ -24,8 +25,8 @@ import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
 import { sanitizeFilename as sanitizeFilenameCentral } from '../../utils/validation/index.js';
 
-import type { ExportRequestBody, ExportResponse } from './types.js';
 import type { PdfBlock, PdfDocumentSpec } from '../../services/pdf/pdfDocument.js';
+import type { ExportRequestBody, ExportResponse } from './types.js';
 import type { PdfExportLayout, pdfExportLetterSchema } from '@gruenerator/contracts';
 import type { z } from 'zod';
 
@@ -63,13 +64,14 @@ export interface PdfExportOptions extends Pick<
  * list, quote). Each Markdown stretch converts on its own so a figure lands
  * exactly where the block stood.
  */
-function visualBlocksToPdfBlocks(content: string): {
+async function visualBlocksToPdfBlocks(content: string): Promise<{
   blocks: PdfBlock[];
-  images: Map<string, { bytes: Buffer; type: 'png' }>;
-} {
-  const images = new Map<string, { bytes: Buffer; type: 'png' }>();
+  images: Map<string, { bytes: Buffer; type: 'png' | 'jpg' }>;
+}> {
+  const media = await loadPdfMediaImages(content);
+  const images = new Map<string, { bytes: Buffer; type: 'png' | 'jpg' }>(media);
   const blocks = segmentForExport(content).flatMap((segment): PdfBlock[] => {
-    if (segment.kind === 'markdown') return contentToBlocks(segment.text);
+    if (segment.kind === 'markdown') return contentToBlocks(segment.text, media);
     const { figure } = segment;
     images.set(figure.ref, { bytes: figure.png, type: 'png' });
     return [
@@ -93,7 +95,7 @@ export async function generatePdfBuffer(
   const layout = options.layout ?? 'document';
   const isLetter = layout === 'letter';
 
-  const { blocks, images } = visualBlocksToPdfBlocks(content ?? '');
+  const { blocks, images } = await visualBlocksToPdfBlocks(content ?? '');
   const spec: PdfDocumentSpec = {
     title: (title ?? '').trim() || 'Dokument',
     // 'document' for BOTH 'document' and 'letterhead': the letterhead is an

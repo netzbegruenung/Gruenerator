@@ -115,6 +115,8 @@ export const pdfBlockSchema = z.discriminatedUnion('type', [
     ref: z.string().min(1).max(200),
     alt: z.string().min(1).max(1000),
     caption: z.string().max(300).optional(),
+    /** Points; without it, or when wider, the image fills the text width. */
+    width: z.number().positive().optional(),
   }),
 ]);
 

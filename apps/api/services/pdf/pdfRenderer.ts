@@ -1178,12 +1178,12 @@ class PdfRenderer {
     }
   }
 
-  /** Content width, at most ~45 % of the page height; moves to a new page when it does not fit. */
+  /** Content width or the block's own (then left-aligned), at most ~45 % of the page height; moves to a new page when it does not fit. */
   private renderImage(block: Extract<PdfBlock, { type: 'image' }>): void {
     const image = this.images.get(block.ref);
     if (!image) return;
     const maxHeight = PAGE_H * 0.45;
-    let width = CONTENT_W;
+    let width = Math.min(block.width ?? CONTENT_W, CONTENT_W);
     let height = (image.height / image.width) * width;
     if (height > maxHeight) {
       height = maxHeight;
@@ -1192,7 +1192,8 @@ class PdfRenderer {
     this.ensureSpace(height + 22);
     this.y -= 6;
     const page = this.page;
-    const x = MARGIN_L + (CONTENT_W - width) / 2;
+    // A picture with its own width stands left, like its caption and in the editor.
+    const x = block.width ? MARGIN_L : MARGIN_L + (CONTENT_W - width) / 2;
     const y = this.y - height;
     this.tagger.tag(
       'Figure',
