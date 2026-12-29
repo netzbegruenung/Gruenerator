@@ -380,8 +380,8 @@
 }
 
 .bn-block-content[data-content-type='quote'] footer {
-  /* 1em of the quote's own text size */
-  padding-left: 1.25em;
+  /* the quote's bar plus 1em of its own text size */
+  padding-left: calc(2px + 1.25em);
 }
 
 .bn-block-content[data-content-type='quote'] footer::before {
