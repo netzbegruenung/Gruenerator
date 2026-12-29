@@ -366,6 +366,61 @@
   color: var(--grey-400, #9ca3af);
 }
 
+/* Article blocks: image credit, quote source, info box (articleBlocks.tsx) */
+.docs-image-credit,
+.bn-block-content[data-content-type='quote'] footer {
+  margin: 0;
+  font-size: 0.8em;
+  color: var(--grey-600, #4b5563);
+}
+
+/* With a source the quote sits in a wrapper; keep it as wide as without. */
+.bn-block-content[data-content-type='quote'] > div {
+  flex: 1;
+}
+
+.bn-block-content[data-content-type='quote'] footer {
+  padding-left: 1em;
+}
+
+.bn-block-content[data-content-type='quote'] footer::before {
+  content: '— ';
+}
+
+.bn-block-content[data-content-type='infoBox'] aside {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--grey-300, #d1d5db);
+  border-left: 4px solid var(--secondary-500, #6a9583);
+  border-radius: 8px;
+}
+
+.bn-block-content[data-content-type='infoBox'] aside p {
+  margin: 0;
+}
+
+/* A background colour set on the block stays visible. */
+.bn-block-content[data-content-type='infoBox']:not([data-background-color]) aside {
+  background-color: var(--grey-100, #f3f4f6);
+}
+
+[data-theme='dark'] .docs-image-credit,
+[data-theme='dark'] .bn-block-content[data-content-type='quote'] footer {
+  color: var(--grey-300, #d1d5db);
+}
+
+[data-theme='dark'] .bn-block-content[data-content-type='infoBox'] aside {
+  border-color: var(--grey-600, #4b5563);
+  border-left-color: var(--secondary-500, #6a9583);
+}
+
+[data-theme='dark']
+  .bn-block-content[data-content-type='infoBox']:not([data-background-color])
+  aside {
+  background-color: var(--grey-700, #374151);
+}
+
 /* Placeholder text */
 .bn-block-content[data-content-type='paragraph'].bn-is-empty::before {
   color: var(--grey-400, #9ca3af);
