@@ -19,6 +19,11 @@ const m = vi.hoisted(() => ({
   failInit: false,
   internal: vi.fn(),
   persisted: vi.fn(),
+  warn: vi.fn(),
+}));
+
+vi.mock('../../utils/logger.js', () => ({
+  createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: m.warn, error: vi.fn() }),
 }));
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => {
@@ -116,9 +121,48 @@ function textNodes(node: Y.XmlFragment | Y.XmlElement): Y.XmlText[] {
   });
 }
 
+function element(
+  name: string,
+  attributes: Record<string, unknown>,
+  children: (Y.XmlElement | Y.XmlText)[] = []
+): Y.XmlElement {
+  const node = new Y.XmlElement(name);
+  // Boundary cast: BlockNote stores booleans, numbers and arrays; the Yjs type says string.
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value as string);
+  node.insert(0, children);
+  return node;
+}
+
+function find(node: Y.XmlFragment | Y.XmlElement, name: string): Y.XmlElement | undefined {
+  for (const child of node.toArray()) {
+    if (!(child instanceof Y.XmlElement)) continue;
+    const match = child.nodeName === name ? child : find(child, name);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+/** The formatting and block attributes a copy must carry over. */
+function details(doc: Y.Doc) {
+  const root = fragmentOf(doc);
+  const attributes = (name: string) => find(root, name)?.getAttributes();
+  return {
+    coloured: textNodes(root)
+      .flatMap((t) => t.toDelta() as { insert: string; attributes?: Record<string, unknown> }[])
+      .filter((op) => op.attributes?.textColor)
+      .map((op) => [op.insert, op.attributes?.textColor]),
+    image: attributes('image'),
+    quote: attributes('quote'),
+    infoBox: find(root, 'infoBox')?.toString(),
+    cell: attributes('tableCell'),
+  };
+}
+
 const LONG_HTML = `<h1>Titel</h1>${'<p>Radwege für alle in der ganzen Stadt.</p>'.repeat(300)}<p>Schlusssatz</p>`;
 
 beforeEach(() => {
+  vi.restoreAllMocks();
+  m.warn.mockReset();
   m.inserted.length = 0;
   m.init.clear();
   m.failInit = false;
@@ -153,39 +197,72 @@ describe('POST /api/docs/:id/duplicate', () => {
   });
 
   it('keeps colours, image details and tables, drops comments and chat', async () => {
-    const source = textDoc(
-      '<p><span style="color: red">rot</span> <strong>fett</strong> kommentiert vorschlag</p>' +
-        '<figure><img src="https://example.org/a.png" alt="Alt"><figcaption>Bildtext</figcaption></figure>' +
-        '<table><tr><td>Zelle</td></tr></table>'
-    );
-    const box = new Y.XmlElement('callout');
-    box.setAttribute('variant', 'info');
-    box.insert(0, [new Y.XmlText('Infokasten')]);
-    fragmentOf(source).push([box]);
+    const source = textDoc('<p>rot <strong>fett</strong> kommentiert vorschlag</p>');
+    // Built in Yjs: the HTML import keeps neither colours nor images.
+    const image = {
+      url: 'https://example.org/a.png',
+      name: 'Alt',
+      caption: 'Bildtext',
+      credit: 'Kim',
+      wide: true,
+      previewWidth: 512,
+    };
+    const cell = { colwidth: [120], backgroundColor: 'blue' };
+    fragmentOf(source).push([
+      element('image', image),
+      element('quote', { cite: 'Petra Kelly' }, [new Y.XmlText('Zitat')]),
+      element('infoBox', {}, [new Y.XmlText('Infokasten')]),
+      element('table', {}, [
+        element('tableRow', {}, [
+          element('tableCell', cell, [element('tableParagraph', {}, [new Y.XmlText('Zelle')])]),
+        ]),
+      ]),
+    ]);
     const paragraph = textNodes(fragmentOf(source))[0]!;
-    const plain = paragraph.toString();
+    paragraph.format(0, 3, { textColor: { stringValue: 'red' } });
     paragraph.insert(paragraph.length, ' neu', { insertion: { id: 7 } });
-    const withSuggestion = fragmentOf(source).toString();
+    const expected = {
+      coloured: [['rot', { stringValue: 'red' }]],
+      image,
+      quote: { cite: 'Petra Kelly' },
+      infoBox: '<infobox>Infokasten</infobox>',
+      cell,
+    };
+    expect(details(source)).toEqual(expected);
+    const withoutComments = fragmentOf(source).toString();
     // BlockNote's comment mark overlaps itself, so y-prosemirror hashes its name.
     paragraph.format(0, 3, { 'comment--AbCd1234': { threadId: 't1', orphan: false } });
-    paragraph.format(1, 4, { comment: { threadId: 't2', orphan: false } });
+    paragraph.format(5, 2, { comment: { threadId: 't2', orphan: false } });
     source.getMap('threads').set('t1', { body: 'geheim' });
     source.getMap('suggestions').set('7', { name: 'Kim' });
     source.getMap('meta').set('suggestChanges', true);
     source.getArray('chat').push(['Nachricht']);
-    expect(plain).toContain('rot');
     live(source);
     document('blank', '<p>rot</p>');
 
     await duplicate();
 
     const copy = copiedDoc();
+    expect(details(copy)).toEqual(expected);
     // Where an anchor ended, Yjs may keep two runs with the same formatting.
-    expect(fragmentOf(copy).toString().replaceAll('</bold><bold>', '')).toBe(withSuggestion);
+    expect(fragmentOf(copy).toString().replaceAll('</bold><bold>', '')).toBe(withoutComments);
     expect(JSON.stringify(textNodes(fragmentOf(copy)).map((t) => t.toDelta()))).not.toContain(
       'threadId'
     );
     expect([...copy.share.keys()]).toEqual([DOCUMENT_FRAGMENT_NAME]);
+  });
+
+  it('does not bring back deleted text when the stored fragment is empty', async () => {
+    const source = new Y.Doc();
+    source.getMap('threads').set('t1', { body: 'alt' });
+    m.persisted.mockResolvedValue(source);
+    document('blank', '<p>gelöschter Text</p>');
+
+    const res = await duplicate();
+
+    expect(res.status).toBe(201);
+    expect(m.inserted[0].content).toBe('');
+    expect(fragmentOf(copiedDoc()).length).toBe(0);
   });
 
   it('copies a never-opened document from its full content', async () => {
@@ -230,21 +307,32 @@ describe('POST /api/docs/:id/duplicate', () => {
     document('blank', '<p>nur die Vorschau</p>');
     m.internal.mockRejectedValue(new Error('down'));
     m.persisted.mockRejectedValue(new Error('unreadable'));
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await duplicate();
 
     expect(res.status).toBe(500);
     expect(m.inserted).toEqual([]);
+    expect(m.warn).toHaveBeenCalledWith(expect.stringContaining('Live state of src unavailable'));
+    expect(error).toHaveBeenCalledWith(
+      '[Docs] Error duplicating document:',
+      expect.objectContaining({ message: 'unreadable' })
+    );
   });
 
   it('leaves no half-made copy when the initial state cannot be written', async () => {
     document('blank', '<p>x</p>');
     m.persisted.mockResolvedValue(textDoc('<p>x</p>'));
     m.failInit = true;
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = await duplicate();
 
     expect(res.status).toBe(500);
     expect(m.inserted).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      '[Docs] Error duplicating document:',
+      expect.objectContaining({ message: 'disk full' })
+    );
   });
 });

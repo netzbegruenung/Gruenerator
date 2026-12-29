@@ -12,32 +12,35 @@ import { ensureHtml } from './contentNormalization.js';
 import { loadLiveYjsDoc } from './liveYjsDoc.js';
 import { type CollaborativeDocument } from './types.js';
 
-/** BlockNote documents: only the text fragment is copied. */
-const TEXT_SUBTYPES: ReadonlySet<string> = new Set<CollabSubtype>([
-  'blank',
-  'docs',
-  'antrag',
-  'pressemitteilung',
-  'protokoll',
-  'notizen',
-  'redaktionsplan',
-  'checkliste',
-  'einladung',
-  'tabelle',
-]);
-
-/** Their Y.Doc is the whole model, and `content` is a preview or metadata of it. */
-const STATE_SUBTYPES: ReadonlySet<string> = new Set<CollabSubtype>([
-  'sheets',
-  'presentations',
-  'boards',
-]);
+/**
+ * `text`: a BlockNote document, only the text fragment is copied. `state`: the
+ * Y.Doc is the whole model, and `content` is a preview or metadata of it.
+ * `content`: needs more than a Y.Doc and is still seeded from `content`.
+ */
+const COPY_SOURCE = {
+  blank: 'text',
+  docs: 'text',
+  antrag: 'text',
+  pressemitteilung: 'text',
+  protokoll: 'text',
+  notizen: 'text',
+  redaktionsplan: 'text',
+  checkliste: 'text',
+  einladung: 'text',
+  tabelle: 'text',
+  sheets: 'state',
+  presentations: 'state',
+  boards: 'state',
+  canvas: 'content',
+  video: 'content',
+  pdf: 'content',
+} as const satisfies Record<CollabSubtype, 'text' | 'state' | 'content'>;
 
 export interface DuplicateContent {
   content: string;
   /** Initial Y.Doc of the copy; null: it hydrates from `content`, like its original. */
   state: Y.Doc | null;
-  /** Canvas, video and PDF need more than a Y.Doc and are still seeded from `content`. */
+  /** The `content` kind of subtype: the Yjs state is seeded from the column. */
   seedFromContent: boolean;
 }
 
@@ -74,24 +77,29 @@ function cloneWithoutComments(node: unknown): Y.XmlElement | Y.XmlText {
 
 /** Throws when the stored state cannot be read; a copy of the preview would lose text. */
 export async function duplicateContent(original: CollaborativeDocument): Promise<DuplicateContent> {
-  const subtype = original.document_subtype ?? 'docs';
+  // The route selects known subtypes only.
+  const kind = COPY_SOURCE[(original.document_subtype ?? 'docs') as CollabSubtype];
   const stored = original.content || '';
 
-  if (STATE_SUBTYPES.has(subtype)) {
+  if (kind === 'state') {
     return { content: stored, state: await loadLiveYjsDoc(original.id), seedFromContent: false };
   }
-  if (!TEXT_SUBTYPES.has(subtype)) {
+  if (kind === 'content') {
     return { content: ensureHtml(stored), state: null, seedFromContent: true };
   }
 
-  const source = (await loadLiveYjsDoc(original.id))?.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+  const source = await loadLiveYjsDoc(original.id);
   // Never opened: `content` is still the full text, and the editor hydrates from it.
-  if (!source || source.length === 0) {
+  // With a Yjs state, an empty fragment means empty: `content` may hold deleted text.
+  if (!source) {
     return { content: ensureHtml(stored), state: null, seedFromContent: false };
   }
 
   const state = new Y.Doc();
   const fragment = state.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-  fragment.insert(0, source.toArray().map(cloneWithoutComments));
+  fragment.insert(
+    0,
+    source.getXmlFragment(DOCUMENT_FRAGMENT_NAME).toArray().map(cloneWithoutComments)
+  );
   return { content: blockNoteToHtml(fragment), state, seedFromContent: false };
 }
