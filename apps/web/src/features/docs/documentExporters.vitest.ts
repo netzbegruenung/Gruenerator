@@ -189,7 +189,7 @@ describe.each([
     }
   });
 
-  it('indents the source of a nested quote like the quote', async () => {
+  it('writes the source of a nested quote once', async () => {
     const out = await exportText([
       {
         type: 'paragraph',

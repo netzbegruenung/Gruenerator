@@ -68,6 +68,16 @@ describe('table round trip', () => {
   });
 });
 
+describe('writeDocumentMarkdown', () => {
+  it('writes nothing when the old document cannot be read', async () => {
+    vi.mocked(transport.getDocumentHtml).mockRejectedValueOnce(new Error('unreadable'));
+    vi.mocked(transport.replaceDocumentHtml).mockClear();
+
+    await expect(writeDocumentMarkdown('d1', 'neu', 'u1')).rejects.toThrow('unreadable');
+    expect(transport.replaceDocumentHtml).not.toHaveBeenCalled();
+  });
+});
+
 describe('readDocumentMarkdown / describeReplacements', () => {
   it('reads the document as markdown', async () => {
     expect(await readDocumentMarkdown('d1')).toMatch(/^# Antrag/);
