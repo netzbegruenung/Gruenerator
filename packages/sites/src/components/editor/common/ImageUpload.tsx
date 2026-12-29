@@ -4,7 +4,7 @@ import { sizedSrc } from '@gruenerator/sites-design';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@gruenerator/ui';
 import { useEffect } from 'react';
 
-import { useSiteImagePicker } from '../../media/siteImagePicker';
+import { useSiteImagePicker } from '../../media/useSiteImagePicker';
 
 import { ImageMenuItems, type ImageFocusControl } from './ImageMenuItems';
 

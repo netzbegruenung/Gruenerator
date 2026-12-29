@@ -129,7 +129,10 @@ describe('user_site handler', () => {
     requireSiteRole.mockResolvedValueOnce({ role: 'admin', groupId: null, creatorId: 'u1' });
     expect(await trashHandlerFor('user_site').trash('u1', ID)).toBe('ok');
     expect(requireSiteRole).toHaveBeenCalledWith(ID, 'u1', 'admin');
-    expect(closeCollabRooms).toHaveBeenCalledWith([`site-${ID.toLowerCase()}`]);
+    // Not awaited by the delete: the rooms are looked up first.
+    await vi.waitFor(() =>
+      expect(closeCollabRooms).toHaveBeenCalledWith([`site-${ID.toLowerCase()}`])
+    );
 
     closeCollabRooms.mockClear();
     requireSiteRole.mockResolvedValueOnce('forbidden');

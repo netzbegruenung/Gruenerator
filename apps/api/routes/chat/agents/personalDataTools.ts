@@ -91,8 +91,8 @@ import {
 import { recordAssignment } from '../../../services/boards/cardAssignmentNotifications.js';
 import { CANVAS_SUBTYPE } from '../../../services/canvas/canvasRepository.js';
 import {
+  linkedArticleMessage,
   trashCollaborativeDocument,
-  type QueryRunner,
 } from '../../../services/docs/CollaborativeDocumentService.js';
 import { OFFICE_SUBTYPES } from '../../../services/docs/constants.js';
 import { findGroups } from '../../../services/groups/groupQueries.js';
@@ -720,9 +720,8 @@ NUTZE FÜR: eigene Dokumente auflisten (list), Titel, Art und Link eines Dokumen
           if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
           return stop;
         }
-        const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
-          db.query(sql, params) as Promise<T[]>;
-        const result = await trashCollaborativeDocument(runQuery, match.id, userId, null);
+        const result = await trashCollaborativeDocument(match.id, userId, null);
+        if (result.status === 'linked_article') return { error: linkedArticleMessage(result) };
         if (result.status !== 'ok') {
           return { error: 'Nur Eigentümer*innen können dieses Dokument löschen.' };
         }
@@ -1932,10 +1931,7 @@ FELDER STATT FLIESSTEXT: Zuständige gehören in assignee, Termine in dueDate (Y
             if ('note' in stop) groundNote(sourceRegistry, 'Bestätigung nötig', stop.note);
             return stop;
           }
-          const db = getPostgresInstance();
-          const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
-            db.query(sql, params) as Promise<T[]>;
-          const result = await trashCollaborativeDocument(runQuery, boardId, userId, ['boards']);
+          const result = await trashCollaborativeDocument(boardId, userId, ['boards']);
           if (result.status === 'not_found') return { error: 'Board nicht gefunden.' };
           if (result.status !== 'ok') {
             return { error: 'Nur Eigentümer*innen können dieses Board löschen.' };

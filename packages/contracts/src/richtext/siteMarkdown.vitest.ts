@@ -1,8 +1,13 @@
+import { marked, type Tokens } from 'marked';
 import { describe, expect, it } from 'vitest';
 
 import { type RichTextDoc, type RichTextNode } from '../schemas/richtext.js';
 
-import { siteMarkdownToRichText, siteRichTextToMarkdown } from './siteMarkdown.js';
+import {
+  articleDocToMarkdown,
+  siteMarkdownToRichText,
+  siteRichTextToMarkdown,
+} from './siteMarkdown.js';
 
 const doc = (...content: RichTextNode[]): RichTextDoc => ({
   type: 'doc',
@@ -59,4 +64,33 @@ describe('site Markdown', () => {
     expect(siteRichTextToMarkdown(list)).toBe('3. drei\n4. vier');
     expect(siteMarkdownToRichText('1. eins').content?.[0]?.attrs).toBeUndefined();
   });
+});
+
+it('keeps a table cell together with a pipe, a backslash and line breaks in it', () => {
+  const text = (value: string, href?: string) => ({
+    type: 'text' as const,
+    text: value,
+    ...(href && { marks: [{ type: 'link' as const, attrs: { href } }] }),
+  });
+  const cell = {
+    type: 'tableCell' as const,
+    content: [
+      {
+        type: 'paragraph' as const,
+        content: [
+          text('a\\|b'),
+          { type: 'hardBreak' as const },
+          { type: 'hardBreak' as const },
+          text('c', 'https://example.org/x\\|y'),
+        ],
+      },
+    ],
+  };
+  const md = articleDocToMarkdown({
+    type: 'doc',
+    content: [{ type: 'table', content: [{ type: 'tableRow', content: [cell] }] }],
+  } as Parameters<typeof articleDocToMarkdown>[0]);
+  const [table] = marked.lexer(md) as Tokens.Table[];
+  expect(table?.header).toHaveLength(1);
+  expect(md.split('\n')[0]).toBe('| a\\\\\\|b [c](https://example.org/x%5C\\|y) |');
 });

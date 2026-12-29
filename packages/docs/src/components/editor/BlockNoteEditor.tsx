@@ -21,7 +21,8 @@ import {
   TableCellMergeButton,
   FileCaptionButton,
   FileReplaceButton,
-  FileRenameButton,
+  FilePanelController,
+  type FilePanelProps,
   FileDeleteButton,
   FileDownloadButton,
   BasicTextStyleButton,
@@ -50,6 +51,7 @@ import '@blocknote/shadcn/style.css';
 import '@blocknote/xl-ai/style.css';
 import type * as Y from 'yjs';
 import { type HocuspocusProvider } from '@hocuspocus/provider';
+import type { EditorView } from 'prosemirror-view';
 
 import { useEditorStore } from '../../stores/editorStore';
 import { useBlockNoteComments } from '../../hooks/useBlockNoteComments';
@@ -57,6 +59,7 @@ import { useResolveUsers } from '../../hooks/useResolveUsers';
 import { useMentionUsers } from '../../hooks/useMentionUsers';
 import { useDocsAdapter } from '../../context/DocsContext';
 import { useIsTouchDevice } from '@gruenerator/shared/hooks';
+import { type ImageSource } from '@gruenerator/shared/media-library/ui/imagePickerStore';
 import { useEditorPreferencesStore } from '../../stores/editorPreferencesStore';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { docsEditorSchema } from './schema';
@@ -74,6 +77,19 @@ import { HoldTableFixesExtension } from '../../lib/holdTableFixes';
 import { keepQuoteSourcesInMarkdown } from '../../lib/quoteSourceMarkdown';
 import { isDocAIInvocationInFlight, noteDocAIResponse } from '../../lib/invokeDocumentAI';
 import { useSuggestionMode } from '../../hooks/useSuggestionMode';
+import { isSuggestionModeEnabled } from '../../lib/suggestionMode';
+import { ArticleDetailButtons, NonImageRenameButton, withInfoBoxItem } from './articleDetails';
+import {
+  createUploadFile,
+  cursorTarget,
+  dropTarget,
+  filesOnly,
+  ImageFilePanel,
+  type ImageTarget,
+  showPrivacyHint,
+  uploadAndInsert,
+  type UploadImage,
+} from './imageUpload';
 import './BlockNoteEditor.css';
 
 export interface BlockNoteEditorProps {
@@ -105,6 +121,10 @@ export interface BlockNoteEditorProps {
    * assistant chat takes the display name from the auth user, not awareness.
    */
   localUser?: SuggestionAuthor | null;
+  /** Stores a picture and returns its address. Without it (guests) nothing can be uploaded. */
+  uploadImage?: UploadImage;
+  /** Where „Bild auswählen“ looks; the host renders the `ImagePicker` dialog. */
+  imageSources?: ImageSource[];
 }
 
 interface SuggestionAuthor {
@@ -182,6 +202,8 @@ const EDITOR_TIPTAP_OPTIONS = {
   editorProps: { scrollThreshold: { top: 0, left: 0, right: 0, bottom: 72 } },
 };
 
+const NO_SOURCES: ImageSource[] = [];
+
 const BlockNoteEditorInner = ({
   documentId,
   initialContent = '',
@@ -199,6 +221,8 @@ const BlockNoteEditorInner = ({
   hideFormattingToolbar = false,
   showDictationButton = true,
   localUser,
+  uploadImage,
+  imageSources = NO_SOURCES,
 }: BlockNoteEditorProps) => {
   const { setEditor: setEditorInStore, setDocContext, removeEditor } = useEditorStore();
   const adapter = useDocsAdapter();
@@ -262,6 +286,35 @@ const BlockNoteEditorInner = ({
   // same suggestion marks on a forked doc and its accept applies ALL of them, so
   // the two must not run at once (mutual exclusion, see suggestChangesExtension).
   const { enabled: suggestionModeEnabled } = useSuggestionMode(ydoc, documentId);
+
+  // Read live by the upload and picker callbacks, which outlive a render and an editor.
+  const editorRef = useRef<typeof docsEditorSchema.BlockNoteEditor | null>(null);
+  const uploadImageRef = useRef(uploadImage);
+  uploadImageRef.current = uploadImage;
+  const privacyHintShown = useRef(false);
+  const getEditor = useCallback(() => editorRef.current, []);
+  const onImageAdded = useCallback(() => showPrivacyHint(ydoc ?? null, privacyHintShown), [ydoc]);
+  const canUpload = Boolean(uploadImage);
+  // An upload can finish after the doc it was meant for is closed.
+  const documentIdRef = useRef(documentId);
+  documentIdRef.current = documentId;
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const insertFiles = (files: File[], target: ImageTarget) => {
+    const startedIn = documentIdRef.current;
+    void uploadAndInsert(files, target, {
+      getEditor: () =>
+        isMounted.current && documentIdRef.current === startedIn ? editorRef.current : null,
+      upload: (file) => uploadImageRef.current!(file),
+      isSuggesting: () => Boolean(ydoc && isSuggestionModeEnabled(ydoc)),
+      onAdded: onImageAdded,
+    });
+  };
 
   const aiApiUrl = `${adapter.getApiBaseUrl()}/docs/ai`;
 
@@ -399,6 +452,44 @@ const BlockNoteEditorInner = ({
     extensions,
     domAttributes: EDITOR_DOM_ATTRIBUTES,
     _tiptapOptions: EDITOR_TIPTAP_OPTIONS,
+    ...(canUpload
+      ? {
+          uploadFile: createUploadFile({
+            upload: (file) => uploadImageRef.current!(file),
+            onAdded: onImageAdded,
+          }),
+          pasteHandler: ({
+            event,
+            editor: target,
+            defaultPasteHandler,
+          }: {
+            event: ClipboardEvent;
+            editor: unknown;
+            defaultPasteHandler: () => boolean | undefined;
+          }) => {
+            const files = filesOnly(event.clipboardData);
+            if (!files) return defaultPasteHandler();
+            insertFiles(files, cursorTarget(target as typeof docsEditorSchema.BlockNoteEditor));
+            return true;
+          },
+          // BlockNote has no drop option; the view's own props run before its file plugin.
+          _tiptapOptions: {
+            editorProps: {
+              ...EDITOR_TIPTAP_OPTIONS.editorProps,
+              handleDOMEvents: {
+                drop: (view: EditorView, event: DragEvent) => {
+                  const files = view.editable ? filesOnly(event.dataTransfer) : null;
+                  const current = editorRef.current;
+                  if (!files || !current) return false;
+                  event.preventDefault();
+                  insertFiles(files, dropTarget(view, event) ?? cursorTarget(current));
+                  return true;
+                },
+              },
+            },
+          },
+        }
+      : {}),
   };
 
   const editor = useCreateBlockNote(
@@ -416,8 +507,9 @@ const BlockNoteEditorInner = ({
     // mid-session; recreating the editor then is safe (content lives in Yjs).
     // Gated on showComments so surfaces without comments (mobile) never churn.
     // aiApiUrl/documentId/resolveUsers are creation-stable by construction.
-    [collaborationOptions, showComments ? threadStore : null]
+    [collaborationOptions, showComments ? threadStore : null, canUpload]
   );
+  editorRef.current = editor;
   // In render, not in an effect: exports, chat and xl-ai must never see the unpatched method.
   keepQuoteSourcesInMarkdown(editor);
 
@@ -549,11 +641,6 @@ const BlockNoteEditorInner = ({
     };
   }, [editor, initialContent, ydoc]);
 
-  const handleUploadFile = useCallback(async (file: File) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return '/images/tiptap-ui-placeholder-image.jpg';
-  }, []);
-
   // BlockNote's default items, grouped with dividers: block type, file/table
   // context buttons, inline styles, alignment, colour and indent, link and
   // comment. The AI button follows in the same group as link and comment.
@@ -563,9 +650,10 @@ const BlockNoteEditorInner = ({
       <TableCellMergeButton key="tableCellMergeButton" />,
       <FileCaptionButton key="fileCaptionButton" />,
       <FileReplaceButton key="replaceFileButton" />,
-      <FileRenameButton key="fileRenameButton" />,
+      <NonImageRenameButton key="fileRenameButton" />,
       <FileDeleteButton key="fileDeleteButton" />,
       <FileDownloadButton key="fileDownloadButton" />,
+      <ArticleDetailButtons key="articleDetailButtons" />,
       <span key="div-1" aria-hidden="true" className="docs-toolbar-divider" />,
       <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />,
       <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />,
@@ -597,6 +685,18 @@ const BlockNoteEditorInner = ({
     [toolbarItems, isTouchDevice, suggestionModeEnabled]
   );
 
+  const filePanel = useCallback(
+    (props: FilePanelProps) => (
+      <ImageFilePanel
+        {...props}
+        sources={imageSources}
+        getEditor={getEditor}
+        onAdded={onImageAdded}
+      />
+    ),
+    [imageSources, getEditor, onImageAdded]
+  );
+
   if (!editor) {
     return <div className="blocknote-loading">Lädt Editor...</div>;
   }
@@ -615,7 +715,9 @@ const BlockNoteEditorInner = ({
           slashMenu={false}
           sideMenu={false}
           tableHandles={false}
+          filePanel={false}
         >
+          <FilePanelController filePanel={filePanel} />
           {hideFormattingToolbar ? null : <AIMenuController />}
           {hideFormattingToolbar ? null : staticToolbar ? (
             <FormattingToolbar>
@@ -634,7 +736,10 @@ const BlockNoteEditorInner = ({
               getItems={async (query) =>
                 filterSuggestionItems(
                   [
-                    ...getDefaultReactSlashMenuItems(editor),
+                    ...withInfoBoxItem(
+                      editor as unknown as typeof docsEditorSchema.BlockNoteEditor,
+                      getDefaultReactSlashMenuItems(editor)
+                    ),
                     ...(suggestionModeEnabled ? [] : getAISlashMenuItems(editor)),
                   ],
                   query

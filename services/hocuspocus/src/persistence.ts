@@ -1,6 +1,8 @@
+import { createHash } from 'crypto';
 import { promisify } from 'util';
 import { gzip, gunzip } from 'zlib';
 
+import { DEFAULT_DOC_TITLES } from '@gruenerator/contracts';
 import { escapeHtml, stripHtmlTags } from '@gruenerator/shared/utils';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import * as Y from 'yjs';
@@ -25,15 +27,7 @@ const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 const log = createLogger('PostgresPersistence');
 
-const DEFAULT_TITLES = new Set([
-  'Neues Dokument',
-  'Neuer Antrag',
-  'Neue Pressemitteilung',
-  'Neues Protokoll',
-  'Neue Notiz',
-  'Neuer Redaktionsplan',
-  'Untitled Document',
-]);
+const DEFAULT_TITLES = new Set(DEFAULT_DOC_TITLES);
 
 // Subtypes whose `content` column stores a BlockNote HTML preview written by
 // this service. Boards (and any future polymorphic subtype) share the same
@@ -59,6 +53,11 @@ const DOC_SUBTYPES = [
 ] as const;
 type DocSubtype = (typeof DOC_SUBTYPES)[number];
 const DOC_SUBTYPES_PARAM: readonly DocSubtype[] = DOC_SUBTYPES;
+
+/** Fingerprint of a document's text (its full `blockNoteToHtml`), kept in `site_posts`. */
+export function docTextHash(html: string): string {
+  return createHash('sha256').update(html).digest('hex');
+}
 
 /**
  * Extract a title from the first heading or paragraph in HTML output.
@@ -412,7 +411,11 @@ export class PostgresPersistence {
     }
   }
 
-  async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
+  async updateContentPreview(
+    documentId: string,
+    ydoc: Y.Doc,
+    onArticleText?: () => void
+  ): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
       // PDF-Editor docs hold no prose; their `content` stays untouched.
@@ -428,40 +431,68 @@ export class PostgresPersistence {
       }
 
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-      const preview = blockNoteToHtml(fragment).slice(0, 2000);
+      const html = blockNoteToHtml(fragment);
+      // Canvas docs pass as `blocknote` here; they carry no prose.
+      const textChanged =
+        countCanvasPages(ydoc) === null && (await this.storeTextHash(documentId, html));
+      // Reported last: the open page then reads the title the text may just have given.
+      try {
+        const preview = html.slice(0, 2000);
 
-      if (preview) {
-        await this.db(
-          `UPDATE collaborative_documents
-           SET content = $2, updated_at = CURRENT_TIMESTAMP
-           WHERE id = $1
-             AND document_subtype = ANY($3::text[])
-             AND content IS DISTINCT FROM $2`,
-          [documentId, preview, DOC_SUBTYPES_PARAM]
-        );
-        log.debug(`[Preview] Updated preview for ${documentId} (${preview.length} chars)`);
-
-        const autoTitle = extractAutoTitle(preview);
-        if (autoTitle) {
-          // Same subtype scope as the preview write above: the Y.Doc shape alone
-          // does not prove this row is a doc, and a board created from the
-          // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
-          const result = await this.db(
+        if (preview) {
+          await this.db(
             `UPDATE collaborative_documents
-             SET title = $2
+             SET content = $2, updated_at = CURRENT_TIMESTAMP
              WHERE id = $1
-               AND title = ANY($3::text[])
-               AND document_subtype = ANY($4::text[])
-             RETURNING id`,
-            [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
+               AND document_subtype = ANY($3::text[])
+               AND content IS DISTINCT FROM $2`,
+            [documentId, preview, DOC_SUBTYPES_PARAM]
           );
-          if (result.length > 0) {
-            log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
+          log.debug(`[Preview] Updated preview for ${documentId} (${preview.length} chars)`);
+
+          const autoTitle = extractAutoTitle(preview);
+          if (autoTitle) {
+            // Same subtype scope as the preview write above: the Y.Doc shape alone
+            // does not prove this row is a doc, and a board created from the
+            // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
+            const result = await this.db(
+              `UPDATE collaborative_documents
+               SET title = $2
+               WHERE id = $1
+                 AND title = ANY($3::text[])
+                 AND document_subtype = ANY($4::text[])
+               RETURNING id`,
+              [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
+            );
+            if (result.length > 0) {
+              log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
+            }
           }
         }
+      } finally {
+        if (textChanged) onArticleText?.();
       }
     } catch (error) {
       log.debug(`[Preview] Failed to update content preview for ${documentId}: ${error}`);
+    }
+  }
+
+  /**
+   * Tells a blog article that its text differs from the published one. No-op for other docs.
+   * True when the hash of an article changed.
+   */
+  private async storeTextHash(documentId: string, html: string): Promise<boolean> {
+    try {
+      const rows = await this.db(
+        `UPDATE site_posts SET text_hash = $2
+         WHERE document_id = $1 AND deleted_at IS NULL AND text_hash IS DISTINCT FROM $2
+         RETURNING id`,
+        [documentId, docTextHash(html)]
+      );
+      return rows.length > 0;
+    } catch (error) {
+      log.warn(`[TextHash] Failed to update text hash for ${documentId}: ${error}`);
+      return false;
     }
   }
 

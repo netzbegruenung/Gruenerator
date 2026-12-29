@@ -35,9 +35,17 @@ const trashAllOwnedRowsOfDeletedUser = vi.fn(async (t: { table: string }) =>
 );
 const reassignSitesBeforeAccountDeletion = vi.fn(async (_userId: string, _tx: unknown) => {
   effects.push('reassign sites');
-  return ['s-1'];
+  return { siteIds: ['s-1'], rooms: ['site-s-1', 'doc-9'] };
 });
-const closeSiteRooms = vi.fn(async (ids: string[]) => {
+const handOverArticleDocuments = vi.fn(async (_userId: string, _tx: unknown) => {
+  effects.push('hand over documents');
+  return [
+    { id: 'd-1', heir: 'user-2' },
+    { id: 'd-2', heir: null },
+  ];
+});
+const removeCollabIndex = vi.fn(async (_id: string) => {});
+const closeCollabRooms = vi.fn(async (ids: string[]) => {
   effects.push(`close rooms ${ids.join(',')}`);
 });
 const purgeSiteChatThreads = vi.fn(async (ids: string[]) => {
@@ -106,9 +114,11 @@ vi.mock('./textFormRepository.js', () => ({
 }));
 vi.mock('../sites/userSiteTrash.js', () => ({
   reassignSitesBeforeAccountDeletion,
-  closeSiteRooms,
+  handOverArticleDocuments,
   purgeSiteChatThreads,
 }));
+vi.mock('../collab/hocuspocusInternal.js', () => ({ closeCollabRooms }));
+vi.mock('../docs/collabSearchIndex.js', () => ({ removeCollabIndex }));
 vi.mock('../memory/memoryStore.js', () => ({
   qdrantMemoryVectors: { removeAll: removeAllMemoryVectors },
 }));
@@ -139,7 +149,14 @@ describe('cleanUpBeforeProfileDelete', () => {
     await cleanUpBeforeProfileDelete('user-1');
 
     expect(listAllNotebookIdsOfUser).toHaveBeenCalledWith('user-1');
+    // Websites and the hand-over come before any document is removed.
     expect(effects).toEqual([
+      'reassign sites',
+      'hand over documents',
+      'close rooms site-s-1,doc-9',
+      'purge site chats s-1',
+      'close rooms d-1,d-2',
+      'close rooms d-2',
       'purge documents',
       'delete notebook nb-1',
       'likes notebook nb-1',
@@ -150,9 +167,6 @@ describe('cleanUpBeforeProfileDelete', () => {
       'purge agent a-1 null',
       'purge agent a-2 null',
       'purge recipe r-1 null',
-      'reassign sites',
-      'close rooms s-1',
-      'purge site chats s-1',
       'likes of user-1',
       'comments on items of user-1',
       'favorites of user-1',
@@ -179,7 +193,13 @@ describe('cleanUpBeforeProfileDelete', () => {
     await cleanUpBeforeProfileDelete('user-1');
 
     expect(reassignSitesBeforeAccountDeletion).toHaveBeenCalledWith('user-1', { tx: true });
-    expect(closeSiteRooms).toHaveBeenCalledWith(['s-1']);
+    expect(handOverArticleDocuments).toHaveBeenCalledWith('user-1', { tx: true });
+    expect(closeCollabRooms).toHaveBeenCalledWith(['site-s-1', 'doc-9']);
+    expect(closeCollabRooms).toHaveBeenCalledWith(['d-1', 'd-2'], 'user-1');
+    // No owner left: the share link is gone, so its guests go too.
+    expect(closeCollabRooms).toHaveBeenCalledWith(['d-2']);
+    expect(removeCollabIndex).toHaveBeenCalledWith('d-1');
+    expect(removeCollabIndex).toHaveBeenCalledWith('d-2');
     expect(purgeSiteChatThreads).toHaveBeenCalledWith(['s-1']);
   });
 
@@ -187,6 +207,19 @@ describe('cleanUpBeforeProfileDelete', () => {
     reassignSitesBeforeAccountDeletion.mockRejectedValueOnce(new Error('pg down'));
 
     await expect(cleanUpBeforeProfileDelete('user-1')).rejects.toThrow('pg down');
+    expect(effects).toEqual([]);
+  });
+
+  it('goes on when the chats of purged sites cannot be removed, and reports it', async () => {
+    purgeSiteChatThreads.mockRejectedValueOnce(new Error('pg down'));
+
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(effects).toContain('purge documents');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'pg down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'site_chat_threads' })
+    );
   });
 
   it('purges the other agents and the recipes when one agent purge fails, and reports it', async () => {

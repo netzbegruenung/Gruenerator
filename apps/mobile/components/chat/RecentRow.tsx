@@ -1,7 +1,12 @@
 import { type MenuAction } from '@expo/ui/community/menu';
 import { type RecentItem, type RecentKind } from '@gruenerator/contracts';
 import { RECENT_KIND_LABELS } from '@gruenerator/shared/hooks';
-import { canRenameRecent, deleteRecent, renameRecent } from '@gruenerator/shared/media-library';
+import {
+  canRenameRecent,
+  deleteRecent,
+  renameRecent,
+  LinkedArticleError,
+} from '@gruenerator/shared/media-library';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { memo, useState } from 'react';
@@ -59,8 +64,14 @@ export const RecentRow = memo(function RecentRow({
   };
 
   const run = async (action: () => Promise<boolean>, failure: string) => {
-    if (await action().catch(() => false)) refresh();
-    else Alert.alert(failure, 'Bitte versuche es erneut.');
+    // A blog article's document says why it stays; everything else only that it did not work.
+    let why = 'Bitte versuche es erneut.';
+    const ok = await action().catch((error: unknown) => {
+      if (error instanceof LinkedArticleError) why = error.message;
+      return false;
+    });
+    if (ok) refresh();
+    else Alert.alert(failure, why);
   };
 
   const confirmDelete = () =>

@@ -11,6 +11,8 @@ export type BlogFailure =
   | { ok: false; reason: 'forbidden'; message: string }
   /** A stale `rev` (`SITE_POST_CHANGED`) or a taken address. */
   | { ok: false; reason: 'conflict'; message: string; code?: string }
+  /** The article's document cannot be read right now. */
+  | { ok: false; reason: 'unavailable'; message: string }
   | {
       ok: false;
       reason: 'invalid';

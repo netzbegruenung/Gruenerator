@@ -139,10 +139,16 @@ export function useMediathek(filters: {
     async (entry: EditableEntry, title: string): Promise<boolean> => {
       if (entry.kind === 'media') return update(entry.id, { title });
       const ok = await renameMediathekItem(entry, title);
-      if (ok) refresh();
+      if (ok) {
+        refresh();
+        // The title of a blog article is its document's.
+        if (entry.kind === 'office') {
+          void queryClient.invalidateQueries({ queryKey: ['sites', 'blog'] });
+        }
+      }
       return ok;
     },
-    [refresh, update]
+    [queryClient, refresh, update]
   );
 
   const lastPage = query.data?.pages.at(-1);

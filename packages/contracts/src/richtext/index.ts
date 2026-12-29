@@ -71,7 +71,7 @@ const text = (value: unknown): string => (typeof value === 'string' ? value.trim
 const dataOnly = <T>(fallback: T) => ({ default: fallback, renderHTML: () => ({}) });
 
 /** A quoted passage with who said it (`cite`); holds paragraphs, headings and lists. */
-export const ArticleQuote = Node.create({
+const ArticleQuote = Node.create({
   name: 'blockquote',
   group: 'block',
   content: 'block+',
@@ -109,11 +109,54 @@ export const ArticleDivider = Node.create({
   renderHTML: () => ['hr'],
 });
 
+/** A merged cell: kept in the doc, written to HTML only when it spans more than one. */
+const span = (name: 'colspan' | 'rowspan') => ({
+  default: 1,
+  // No DOM types: the collab service compiles this file without them.
+  parseHTML: (element: { getAttribute(name: string): string | null }) =>
+    Number(element.getAttribute(name)) || 1,
+  renderHTML: (attributes: Record<string, unknown>) =>
+    Number(attributes[name]) > 1 ? { [name]: attributes[name] } : {},
+});
+
+const tableCellNode = (name: 'tableHeader' | 'tableCell', tag: 'th' | 'td') =>
+  Node.create({
+    name,
+    content: 'paragraph+',
+    isolating: true,
+    addAttributes: () => ({ colspan: span('colspan'), rowspan: span('rowspan') }),
+    parseHTML: () => [{ tag }],
+    renderHTML: ({ HTMLAttributes }) => [tag, mergeAttributes(HTMLAttributes), 0],
+  });
+
+/**
+ * A table as a Docs document brings it. Only the schema, no table editing: the Website shows it
+ * and an editor that opens the article keeps it.
+ */
+const ARTICLE_TABLE = [
+  Node.create({
+    name: 'table',
+    group: 'block',
+    content: 'tableRow+',
+    isolating: true,
+    parseHTML: () => [{ tag: 'table' }],
+    renderHTML: () => ['table', ['tbody', 0]],
+  }),
+  Node.create({
+    name: 'tableRow',
+    content: '(tableHeader | tableCell)*',
+    parseHTML: () => [{ tag: 'tr' }],
+    renderHTML: () => ['tr', 0],
+  }),
+  tableCellNode('tableHeader', 'th'),
+  tableCellNode('tableCell', 'td'),
+];
+
 /**
  * A picture on its own line; only images a site may show, with a description (`alt`), an
  * optional caption and credit, and `wide` to reach past the text column.
  */
-export const ArticleImage = Image.configure({ inline: false, allowBase64: false }).extend({
+const ArticleImage = Image.configure({ inline: false, allowBase64: false }).extend({
   addAttributes() {
     return {
       src: { default: null },
@@ -138,6 +181,7 @@ export const articleRichTextExtensions = [
   ArticleInfoBox,
   ArticleDivider,
   ArticleImage,
+  ...ARTICLE_TABLE,
 ];
 
 /**

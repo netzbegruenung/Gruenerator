@@ -10,7 +10,7 @@ import { PhotoOrColorBackgroundField } from './PhotoOrColorBackgroundField';
 import { bannerImage, contactImage } from './targets';
 
 const picker = vi.hoisted(() => ({ open: vi.fn() }));
-vi.mock('../../components/media/siteImagePicker', () => ({
+vi.mock('../../components/media/useSiteImagePicker', () => ({
   useSiteImagePicker: () => picker.open,
 }));
 

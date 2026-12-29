@@ -14,6 +14,9 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
 
+const { siteRole } = vi.hoisted(() => ({ siteRole: vi.fn() }));
+vi.mock('../sites/documentSiteRole.js', () => ({ siteRoleForDocument: siteRole }));
+
 const { canWriteDocument, checkDocumentWriteAccess } = await import('./documentAccess.js');
 
 type Group = { read?: boolean; write?: boolean } | null;
@@ -82,7 +85,25 @@ const cases: [string, Record<string, unknown>, Group, boolean][] = [
 ];
 
 describe('canWriteDocument', () => {
-  beforeEach(() => primeDb(null));
+  beforeEach(() => {
+    primeDb(null);
+    siteRole.mockReset().mockResolvedValue(null);
+  });
+
+  it.each([
+    ['admin', true],
+    ['editor', true],
+    ['viewer', false],
+  ])('Website role %s on an article doc, over a viewer entry → %s', async (role, expected) => {
+    siteRole.mockResolvedValue(role);
+    expect(await canWriteDocument(doc({ permissions: viewerEntry }), 'user-9')).toBe(expected);
+  });
+
+  it('never asks the Website for an anonymous reader', async () => {
+    siteRole.mockResolvedValue('admin');
+    expect(await canWriteDocument(doc(), null)).toBe(false);
+    expect(siteRole).not.toHaveBeenCalled();
+  });
 
   it.each(cases)('%s', async (_name, overrides, group, expected) => {
     primeDb(group);

@@ -33,8 +33,8 @@ vi.mock('../../../database/services/PostgresService.js', async () => {
       return Promise.resolve(userId === IDS.user && ids.includes(text.id) ? [text] : []);
     }
     if (sql.includes('FROM collaborative_documents')) {
-      const [ids, userId] = params as [string[], string];
-      return Promise.resolve(userId === IDS.user && ids.includes(doc.id) ? [doc] : []);
+      const [ids] = params as [string[]];
+      return Promise.resolve(ids.includes(doc.id) ? [{ ...doc, created_by: IDS.user }] : []);
     }
     throw new Error(`unexpected Postgres query: ${String(sql).slice(0, 300)}`);
   };

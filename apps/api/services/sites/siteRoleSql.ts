@@ -102,3 +102,11 @@ SELECT DISTINCT ON (c.site_id)
  INNER JOIN site ON site.id = c.site_id
  ORDER BY c.site_id, CASE c.role WHEN 'admin' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC
 `;
+
+/** The live article a document belongs to. Takes `$1` document id. Copied by services/hocuspocus. */
+export const DOCUMENT_SITE_SQL = `
+SELECT sp.site_id FROM site_posts sp
+  JOIN user_sites us ON us.id = sp.site_id AND us.deleted_at IS NULL
+  JOIN collaborative_documents cd ON cd.id = sp.document_id AND cd.deleted_at IS NULL
+ WHERE sp.document_id = $1 AND sp.deleted_at IS NULL
+`;

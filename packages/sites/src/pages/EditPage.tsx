@@ -21,11 +21,11 @@ interface EditPageProps {
   onExit?: (() => void) | null;
   /** The site's title once it is loaded, for the window or tab around the editor. */
   onTitle?: (title: string) => void;
-  /** `/sites/<handle>/blog[/<postId>]`: the article list, or one article. */
-  blog?: { postId: string | null } | null;
+  /** `/sites/<handle>/blog`: the article list. */
+  blog?: boolean;
 }
 
-export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps) {
+export function EditPage({ handle, onExit, onTitle, blog = false }: EditPageProps) {
   const { site, role, group, publicOrigin, locale, isLoading, error, refetch } =
     useSiteByHandle(handle);
   const navigate = useNavigate();
@@ -43,11 +43,7 @@ export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps
   const canonical = site && site.subdomain !== handle ? site.subdomain : null;
   useEffect(() => {
     if (!canonical) return;
-    const target = !blog
-      ? paths.site(canonical)
-      : blog.postId
-        ? paths.article(canonical, blog.postId)
-        : paths.blog(canonical);
+    const target = blog ? paths.blog(canonical) : paths.site(canonical);
     void navigate(target, { replace: true, state: routeState });
   }, [blog, canonical, navigate, paths, routeState]);
 

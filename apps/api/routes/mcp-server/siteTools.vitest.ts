@@ -180,6 +180,15 @@ describe('sites MCP tools', () => {
     expect(out.content.map((c) => c.text).join('\n')).toMatch(/https?:\/\/[^"\s]+\/sites\/anna/);
   });
 
+  it('makes the link to an article document absolute, also inside a refusal', async () => {
+    mocks.read.mockResolvedValue({
+      error: 'Bearbeite es direkt: /office/d1',
+      dokument: '/office/d1',
+    });
+    const out = await setup(false).get('sites_lesen')!.h({});
+    expect(out.content.map((c) => c.text).join('\n')).toMatch(/https?:\/\/[^"\s]+\/office\/d1/);
+  });
+
   it('creates a link page with an absolute editor link in the answer', async () => {
     mocks.form.mockResolvedValue({
       ok: true,

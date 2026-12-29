@@ -5,14 +5,21 @@
 import { randomUUID } from 'node:crypto';
 
 import {
-  articleDocSchema,
   publishedSiteSnapshotSchema,
   siteDraftFromSite,
   type SiteFormat,
 } from '@gruenerator/contracts';
+import {
+  blockNoteToHtml,
+  docSignals,
+  docTextHash,
+  PostgresPersistence,
+} from '@gruenerator/hocuspocus';
+import { DOCUMENT_FRAGMENT_NAME } from '@gruenerator/shared/yjs';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
 
@@ -51,6 +58,20 @@ vi.mock('../../database/services/PostgresService.js', async (importOriginal) => 
 vi.mock('../../database/services/DrizzleService.js', () => ({
   getDrizzleInstance: () => drizzle(pool),
 }));
+// Publishing reads the article's document from the collab service, which is not running here.
+vi.mock('../docs/docContentService.js', () => ({
+  readLiveDocument: async (documentId: string) => {
+    const persistence = new PostgresPersistence(
+      async (sql, params) => (await pool.query<Record<string, unknown>>(sql, params)).rows
+    );
+    const doc = new Y.Doc();
+    const stored = await persistence.loadDocument(documentId);
+    if (stored) Y.applyUpdate(doc, stored);
+    const html = blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
+    const signals = docSignals(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
+    return { html, hash: docTextHash(html), signals };
+  },
+}));
 vi.mock('../user/sitesEntitlement.js', () => ({ isUserSitesEntitled: async () => true }));
 
 const { loadFormatArticles } = await import('./formatArticles.js');
@@ -79,10 +100,7 @@ const links = (patch: Partial<Extract<SiteFormat, { kind: 'links' }>> = {}): Sit
   ...patch,
 });
 
-const body = articleDocSchema.parse({
-  type: 'doc',
-  content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Ein Absatz.' }] }],
-});
+const HTML = '<p>Ein Absatz.</p>';
 
 const snapshot = publishedSiteSnapshotSchema.parse({
   version: 3,
@@ -140,7 +158,7 @@ describe.skipIf(!url)('Artikel einer Linkseite (DB)', () => {
   }
 
   async function publishArticle(siteId: string, title: string) {
-    const draft = await posts.createSitePost(person, siteId, { title, body });
+    const draft = await posts.createSitePost(person, siteId, { title }, HTML);
     if (!draft.ok) throw new Error(draft.reason);
     const live = await posts.publishSitePost(person, siteId, draft.value.id, {
       action: 'publish',

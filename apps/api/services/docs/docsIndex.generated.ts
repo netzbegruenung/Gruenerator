@@ -2146,6 +2146,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
+    "heading": "Bilder, Infobox und Zitat",
+    "anchor": "#bilder-infobox-und-zitat",
+    "category": "Guides",
+    "text": "Bild einfügen: Tippe / und wähle „Bild“. Unter „Hochladen“ nimmst du eine Datei von deinem Gerät, unter „Mediathek“ wählst du mit „Bild auswählen“ ein vorhandenes Bild, unter „Einbetten“ gibst du eine Adresse ein. Du kannst Bilder auch in den Text ziehen oder einfügen. Möglich sind JPEG, PNG, WebP und GIF bis 50 MB. Hochgeladene Bilder liegen danach in deiner Mediathek. Zum Hochladen brauchst du ein Konto. Angaben zum Bild: Klicke auf das Bild. In der Werkzeugleiste trägst du „Alt-Text“ (die Beschreibung für alle, die das Bild nicht sehen) und „Nachweis“ (zum Beispiel wer fotografiert hat) ein. Mit „Breit“ stellst du das Bild breiter dar. Infobox: Tippe / und wähle „Infobox“. Der Text steht dann in einem hervorgehobenen Kasten. Zitat mit Quelle: Tippe /, wähle „Zitat“, klicke in das Zitat, markiere ein Wort und trage über „Quelle“ ein, wer es gesagt hat. Wer die Adresse eines Bildes aus einem Dokument kennt, kann es ohne Anmeldung ansehen, auch wenn das Dokument privat ist."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
+    "pageTitle": "Wie bearbeite ich ein Dokument?",
     "heading": "Das Dokument mit dem Chat bearbeiten",
     "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
     "category": "Guides",
@@ -2189,7 +2197,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Frühere Fassungen und Export",
     "anchor": "#frühere-fassungen-und-export",
     "category": "Guides",
-    "text": "Über das Uhr-Symbol und „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Über das Download-Symbol („Exportieren“) lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Für einen Absender oder Brief wählst du Als PDF mit Briefkopf oder Brief …. Bei verbundenen Diensten stehen auch Google Drive, OneDrive, Teams und Slack zur Verfügung. Solange Änderungsvorschläge offen sind, ist der Export gesperrt: Übernimm oder verwirf den KI-Vorschlag und nimm die manuellen Vorschläge an oder lehne sie ab. Wenn du eine Website mit Sites hast, findest du dort auch „Als Blogbeitrag auf Website …“. Der Grünerator legt das Dokument als Entwurf im Blog deiner Website an und öffnet den Artikel. Dort prüfst du Titelbild, Kategorie und Kurzfassung und veröffentlichst ihn. Der Artikel ist eine Kopie: Spätere Änderungen am Dokument landen nicht darin. Bilder aus dem Dokument werden nicht übernommen, du fügst sie im Artikel hinzu."
+    "text": "Über das Uhr-Symbol und „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Über das Download-Symbol („Exportieren“) lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Für einen Absender oder Brief wählst du Als PDF mit Briefkopf oder Brief …. Bei verbundenen Diensten stehen auch Google Drive, OneDrive, Teams und Slack zur Verfügung. Solange Änderungsvorschläge offen sind, ist der Export gesperrt: Übernimm oder verwirf den KI-Vorschlag und nimm die manuellen Vorschläge an oder lehne sie ab."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",

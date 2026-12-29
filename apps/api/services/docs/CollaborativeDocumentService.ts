@@ -9,14 +9,18 @@
  * `allowedSubtypes` scope it owns (docs → DOCS_ONLY_SUBTYPES, boards → ['boards']),
  * which is what keeps cross-type mutation impossible.
  *
- * Every function takes an injectable `QueryRunner` so the access/permission
- * branches are unit-testable without a live database.
+ * Functions take an injectable `QueryRunner` so the access/permission branches
+ * are unit-testable without a live database; `trashCollaborativeDocument` needs
+ * a transaction and opens its own.
  */
 
+import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { deleteStoredFile } from '../../routes/boards/boardAttachmentStorage.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trashCursor.js';
+
+import { canWriteDocument, type DocumentWriteSubject } from './documentAccess.js';
 
 export type QueryRunner = <T = Record<string, unknown>>(
   sql: string,
@@ -43,7 +47,8 @@ export interface PermissionEntry {
 
 export interface CollabDocRow {
   id: string;
-  created_by: string;
+  /** Null once the creator's account is gone and the document stayed. */
+  created_by: string | null;
   permissions: Record<string, PermissionEntry> | null;
   [key: string]: unknown;
 }
@@ -55,8 +60,7 @@ export type EditAccess =
 
 /**
  * Resolve edit access to a collaborative document within `allowedSubtypes`.
- * Edit = owner, a direct owner/editor permission, or membership in a group the
- * doc is shared to with write permission.
+ * Who may edit is `canWriteDocument`, the rule of the live connection.
  */
 export async function checkEditAccess(
   runQuery: QueryRunner,
@@ -64,30 +68,16 @@ export async function checkEditAccess(
   userId: string,
   allowedSubtypes: string[]
 ): Promise<EditAccess> {
-  const rows = await runQuery<CollabDocRow>(
+  const rows = await runQuery<CollabDocRow & DocumentWriteSubject>(
     'SELECT * FROM collaborative_documents WHERE id = $1 AND document_subtype = ANY($2::text[]) AND is_deleted = false',
     [id, allowedSubtypes]
   );
   if (rows.length === 0) return { status: 'not_found' };
 
   const document = rows[0];
-  const perm = document.permissions?.[userId];
-  const isOwner = document.created_by === userId || perm?.level === 'owner';
-  let canEdit = isOwner || perm?.level === 'editor';
-
-  if (!canEdit) {
-    const groupRows = await runQuery<{ permissions: { read: boolean; write: boolean } | null }>(
-      `SELECT gcs.permissions FROM group_content_shares gcs
-       INNER JOIN group_memberships gm
-         ON gm.group_id = gcs.group_id AND gm.user_id = $1 AND gm.is_active = TRUE
-       INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
-       WHERE gcs.content_type = 'collaborative_documents' AND gcs.content_id = $2 LIMIT 1`,
-      [userId, id]
-    );
-    if (groupRows.length > 0 && groupRows[0].permissions?.write === true) canEdit = true;
-  }
-
-  if (!canEdit) return { status: 'forbidden' };
+  if (!(await canWriteDocument(document, userId))) return { status: 'forbidden' };
+  const isOwner =
+    document.created_by === userId || document.permissions?.[userId]?.level === 'owner';
   return { status: 'ok', document, isOwner };
 }
 
@@ -117,6 +107,14 @@ export async function updateCollaborativeDocument(
 ): Promise<UpdateResult> {
   const access = await checkEditAccess(runQuery, id, userId, allowedSubtypes);
   if (access.status !== 'ok') return access;
+  // The folder is the owner's filing. An unchanged value passes, so it may be sent along.
+  if (
+    !access.isOwner &&
+    fields.folder_id !== undefined &&
+    fields.folder_id !== access.document.folder_id
+  ) {
+    return { status: 'forbidden' };
+  }
 
   const setClauses: string[] = [];
   const values: unknown[] = [];
@@ -154,47 +152,93 @@ export type DeleteResult = { status: 'not_found' } | { status: 'forbidden' } | {
  * Delete rights: the creator or a `level: 'owner'` permission entry. Trash,
  * restore and purge-now all ask exactly this.
  */
-function isDocumentOwner(
+export function isDocumentOwner(
   document: Pick<CollabDocRow, 'created_by' | 'permissions'>,
   userId: string
 ): boolean {
   return document.created_by === userId || document.permissions?.[userId]?.level === 'owner';
 }
 
+export type TrashDocumentResult =
+  | DeleteResult
+  /** The document backs a live blog article, so it stays. */
+  | { status: 'linked_article'; siteTitle: string; siteTrashed: boolean };
+
+export function linkedArticleMessage({
+  siteTitle,
+  siteTrashed,
+}: {
+  siteTitle: string;
+  siteTrashed: boolean;
+}): string {
+  const site = siteTrashed ? `${siteTitle} (im Papierkorb)` : siteTitle;
+  return `Dieses Dokument ist ein Artikel auf ${site}. Lösche zuerst den Artikel.`;
+}
+
 /**
- * Move a collaborative document to the Papierkorb. Owner only.
+ * Move a collaborative document to the Papierkorb. Owner only, and never while a
+ * live article points at it, also not one of a trashed Website.
  *
- * This is the ONLY writer of `is_deleted = true`: the CHECK
- * `collaborative_documents_trash_pair` requires `deleted_at` to move with it,
+ * The one door there for a person; `purgeOrphanedDocuments` below sets `is_deleted = true`
+ * too. The CHECK `collaborative_documents_trash_pair` requires `deleted_at` to move with it,
  * so a stray `SET is_deleted = true` fails with 23514. `allowedSubtypes`
  * scopes the call to the caller's route (docs must not delete boards); `null`
  * means any subtype.
  */
 export async function trashCollaborativeDocument(
-  runQuery: QueryRunner,
   id: string,
   userId: string,
   allowedSubtypes: string[] | null
-): Promise<DeleteResult> {
-  const rows = await runQuery<CollabDocRow>(
-    `SELECT created_by, permissions FROM collaborative_documents
-     WHERE id = $1 AND ($2::text[] IS NULL OR document_subtype = ANY($2::text[])) AND is_deleted = false`,
-    [id, allowedSubtypes]
-  );
-  if (rows.length === 0) return { status: 'not_found' };
-  if (!isDocumentOwner(rows[0], userId)) return { status: 'forbidden' };
+): Promise<TrashDocumentResult> {
+  const result = await getPostgresInstance().transaction(
+    async (client): Promise<TrashDocumentResult> => {
+      // Lock order: document, then article, as `connectDocument`.
+      const { rows } = await client.query<Pick<CollabDocRow, 'created_by' | 'permissions'>>(
+        `SELECT created_by, permissions FROM collaborative_documents
+         WHERE id = $1 AND ($2::text[] IS NULL OR document_subtype = ANY($2::text[])) AND is_deleted = false
+         FOR UPDATE`,
+        [id, allowedSubtypes]
+      );
+      if (!rows[0]) return { status: 'not_found' };
+      if (!isDocumentOwner(rows[0], userId)) return { status: 'forbidden' };
 
-  await runQuery(
-    `UPDATE collaborative_documents
-     SET is_deleted = true, deleted_at = now(), updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 AND is_deleted = false`,
-    [id]
+      // Its own statement: a new snapshot, which sees an article that was connected
+      // while we waited for the lock. A trashed Website's article counts too.
+      const { rows: articles } = await client.query<{
+        site_title: string | null;
+        subdomain: string;
+        site_trashed: boolean;
+      }>(
+        `SELECT us.site_title, us.subdomain, us.deleted_at IS NOT NULL AS site_trashed
+         FROM site_posts p JOIN user_sites us ON us.id = p.site_id
+         WHERE p.document_id = $1 AND p.deleted_at IS NULL`,
+        [id]
+      );
+      const article = articles[0];
+      if (article) {
+        return {
+          status: 'linked_article',
+          siteTitle: article.site_title || article.subdomain,
+          siteTrashed: article.site_trashed,
+        };
+      }
+
+      await client.query(
+        `UPDATE collaborative_documents
+         SET is_deleted = true, deleted_at = now(), updated_at = CURRENT_TIMESTAMP
+         WHERE id = $1 AND is_deleted = false`,
+        [id]
+      );
+      return { status: 'ok' };
+    }
   );
-  // Open editors would otherwise keep editing a trashed document; on reconnect
-  // Hocuspocus refuses it.
-  void closeCollabRooms([id]);
-  void dropCollabSearchIndex(id);
-  return { status: 'ok' };
+  if (result.status === 'ok') {
+    // Open editors would otherwise keep editing a trashed document; on reconnect
+    // Hocuspocus refuses it.
+    void closeCollabRooms([id]);
+    void dropCollabSearchIndex(id);
+  }
+  return result;
 }
 
 export interface TrashedCollabDocRow {
@@ -398,6 +442,47 @@ export async function purgeCollaborativeDocument(
 }
 
 /**
+ * After an article, a Website or a project was purged: of these documents, purge the ones
+ * nobody can reach any more — no creator, no permission entry of an existing profile, no link,
+ * no project share, no article (a trashed one counts). Only account deletion leaves a document
+ * without a creator. Best effort: the row that led here is already gone.
+ */
+export async function purgeOrphanedDocuments(documentIds: string[]): Promise<void> {
+  const db = getPostgresInstance();
+  const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) => db.query<T>(sql, params);
+  for (const id of new Set(documentIds)) {
+    try {
+      // Check and trash in one statement keeps the window small; it locks out no concurrent
+      // insert of a share or an article row.
+      const trashed = await runQuery<{ id: string }>(
+        `UPDATE collaborative_documents d
+            SET is_deleted = true, deleted_at = COALESCE(d.deleted_at, now())
+          WHERE d.id = $1 AND d.created_by IS NULL
+            AND COALESCE(d.is_public, false) = false
+            AND COALESCE(d.share_mode, 'private') = 'private'
+            AND NOT EXISTS (
+              SELECT 1
+                FROM jsonb_object_keys(CASE WHEN jsonb_typeof(d.permissions) = 'object'
+                                            THEN d.permissions ELSE '{}'::jsonb END) AS k(key)
+                JOIN profiles pr
+                  ON pr.id = CASE WHEN k.key ~* '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$'
+                                  THEN k.key::uuid END)
+            AND NOT EXISTS (
+              SELECT 1 FROM group_content_shares gcs
+               WHERE gcs.content_type IN ('collaborative_documents', 'canvas_template')
+                 AND gcs.content_id = d.id::text)
+            AND NOT EXISTS (SELECT 1 FROM site_posts p WHERE p.document_id = d.id)
+          RETURNING d.id`,
+        [id]
+      );
+      if (trashed.length > 0) await purgeCollaborativeDocument(runQuery, id, null);
+    } catch (error) {
+      reportBackgroundError(error, { job: 'trash-purge', kind: 'collaborative_document', id });
+    }
+  }
+}
+
+/**
  * Account deletion: purge the documents `userId` created and nobody else owns.
  * `created_by` is `ON DELETE SET NULL`, so without this every such document
  * would outlive the profile with no owner — nobody could trash it and the
@@ -428,8 +513,16 @@ export async function purgeSoleOwnedCollaborativeDocuments(
   let purged = 0;
   for (const { id } of rows) {
     try {
-      // Already trashed → not_found; the purge below takes it either way.
-      await trashCollaborativeDocument(runQuery, id, userId, null);
+      // Already trashed → not_found; the purge below takes it either way. Documents behind
+      // live articles were handed over before; one that is still refused stays, reported.
+      const { status } = await trashCollaborativeDocument(id, userId, null);
+      if (status === 'linked_article') {
+        reportBackgroundError(new Error('document with a live article was not handed over'), {
+          job: 'account-deletion',
+          kind: 'collaborative_document',
+          id,
+        });
+      }
       if (await purgeCollaborativeDocument(runQuery, id, null)) purged++;
     } catch (error) {
       reportBackgroundError(error, { job: 'account-deletion', kind: 'collaborative_document', id });

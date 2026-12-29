@@ -1,6 +1,11 @@
 import { MORE_TRIGGER_CLASS, RenameDialog } from '@gruenerator/chat';
 import { type RecentItem } from '@gruenerator/contracts';
-import { canRenameRecent, deleteRecent, renameRecent } from '@gruenerator/shared/media-library';
+import {
+  canRenameRecent,
+  deleteRecent,
+  LinkedArticleError,
+  renameRecent,
+} from '@gruenerator/shared/media-library';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
   ConfirmDialogProvider,
@@ -18,6 +23,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { BOARDS_QUERY_KEY } from '../../hooks/useBoardsTyped';
 import { requestArtifactShare } from '../chat/ArtifactShareBridge';
+import { LinkedArticleDialog } from '../docs/LinkedArticleDialog';
 import { OwnNotebookActions } from '../notebook/wissen/OwnNotebookMenu';
 import { useOpenReelStore } from '../subtitler/openReelStore';
 import { invalidateAfterTrashChange } from '../trash/invalidateAfterTrashChange';
@@ -30,6 +36,8 @@ function titleQueries({ kind, id }: RecentItem): readonly QueryKey[] {
       return [
         ['document', id],
         ['documents', 'list'],
+        // The title of a blog article is the document's.
+        ['sites', 'blog'],
       ];
     case 'board':
       return [BOARDS_QUERY_KEY];
@@ -60,6 +68,7 @@ function isOpen(item: RecentItem, pathname: string): boolean {
  */
 export function RecentItemMenu({ item }: { item: RecentItem }) {
   const [renaming, setRenaming] = useState(false);
+  const [refusal, setRefusal] = useState<LinkedArticleError | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -80,8 +89,11 @@ export function RecentItemMenu({ item }: { item: RecentItem }) {
 
   const remove = async () => {
     const kind = item.subtype === 'reel' ? 'subtitler_project' : 'collaborative_document';
-    if (!(await deleteRecent(item).catch(() => false))) {
-      toast.error(`„${item.title}“ konnte nicht gelöscht werden.`);
+    try {
+      if (!(await deleteRecent(item))) throw new Error('delete failed');
+    } catch (error) {
+      if (error instanceof LinkedArticleError) setRefusal(error);
+      else toast.error(`„${item.title}“ konnte nicht gelöscht werden.`);
       return;
     }
     // Its editor would keep saving into a trashed document.
@@ -130,6 +142,7 @@ export function RecentItemMenu({ item }: { item: RecentItem }) {
           )}
         </DropdownMenuContent>
       </DropdownMenu>
+      {refusal && <LinkedArticleDialog refusal={refusal} onClose={() => setRefusal(null)} />}
       {renaming && (
         <RenameDialog
           heading="Umbenennen"

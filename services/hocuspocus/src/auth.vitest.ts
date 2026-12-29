@@ -35,6 +35,8 @@ interface Rows {
   profilesFail?: boolean;
   /** The `user_sites` row behind a `site-` room, as the access query would see it. */
   site?: { role: string } | null;
+  /** The role on the Website whose live article the document is. */
+  articleRole?: string;
   /** A `user_sites` row with the bare room's id exists (trashed or not). */
   siteExists?: boolean;
 }
@@ -47,7 +49,11 @@ function makeDb(rows: Rows) {
   const db: DbQueryFn = vi.fn(async (sql: string, params?: unknown[]) => {
     captured.push({ sql, params });
     if (/SELECT 1 FROM user_sites/i.test(sql)) return rows.siteExists ? [{ '?column?': 1 }] : [];
-    if (/WITH site AS/.test(sql)) return rows.site ? [rows.site] : [];
+    if (/FROM site_posts/.test(sql)) return rows.articleRole ? [{ site_id: 's-1' }] : [];
+    if (/WITH site AS/.test(sql)) {
+      if (rows.articleRole) return [{ role: rows.articleRole }];
+      return rows.site ? [rows.site] : [];
+    }
     if (/UPDATE collaborative_documents/i.test(sql)) return [];
     if (/FROM collaborative_documents/i.test(sql)) return rows.doc ? [rows.doc] : [];
     if (/FROM chat_threads/i.test(sql)) return rows.thread ? [rows.thread] : [];
@@ -339,6 +345,39 @@ describe('AuthService — write rule shared with the REST layer', () => {
     const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
     expect(res.authenticated).toBe(true);
     expect(granted(res).readOnly).toBe(readOnly);
+  });
+});
+
+describe('AuthService — a blog article’s doc and the Website role', () => {
+  const realFetch = global.fetch;
+  beforeEach(() => {
+    global.fetch = vi.fn(
+      async () => new Response(JSON.stringify({ user: { id: 'user-9' } }), { status: 200 })
+    ) as unknown as typeof fetch;
+  });
+  afterEach(() => {
+    global.fetch = realFetch;
+  });
+
+  const privateDoc = (overrides: Record<string, unknown> = {}) =>
+    publicDoc({ is_public: false, share_mode: 'private', share_permission: null, ...overrides });
+
+  it.each([
+    ['an editor writes', 'editor', {}, false],
+    ['an admin writes', 'admin', {}, false],
+    ['a viewer only reads', 'viewer', {}, true],
+    ['an editor with a viewer entry writes', 'editor', { 'user-9': { level: 'viewer' } }, false],
+    ['a viewer with an editor entry writes', 'viewer', { 'user-9': { level: 'editor' } }, false],
+  ])('%s', async (_name, articleRole, permissions, readOnly) => {
+    const { db } = makeDb({ doc: privateDoc({ permissions }), articleRole });
+    const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
+    expect(granted(res).readOnly).toBe(readOnly);
+  });
+
+  it('keeps a trashed document closed', async () => {
+    const { db } = makeDb({ doc: privateDoc({ is_deleted: true }), articleRole: 'admin' });
+    const res = await new AuthService({ db, redis }).authenticateConnection(withToken(DOC));
+    expect(res.authenticated).toBe(false);
   });
 });
 

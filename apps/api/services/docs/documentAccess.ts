@@ -1,4 +1,5 @@
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { siteRoleForDocument } from '../sites/documentSiteRole.js';
 
 import { GRANTED_BY_SHARE_LINK } from './constants.js';
 import { type CollaborativeDocument, type PermissionEntry } from './types.js';
@@ -85,7 +86,13 @@ export async function checkDocumentAccess(
   const direct = checkDirectAccess(document, userId);
   if (direct.hasAccess) return direct;
 
-  return checkGroupAccess(userId, document.id);
+  const group = await checkGroupAccess(userId, document.id);
+  if (group.hasAccess) return group;
+
+  if (await siteRoleForDocument(document.id, userId)) {
+    return { hasAccess: true, accessMethod: 'site' };
+  }
+  return group;
 }
 
 export interface DocumentWriteSubject {
@@ -100,8 +107,10 @@ export interface DocumentWriteSubject {
 /**
  * The write rule the Hocuspocus connection enforces (`readOnly` in
  * services/hocuspocus/src/auth.ts `checkDocumentPermissions`), which has no
- * cross-package deps and keeps its own copy. The first rule that applies
- * decides: owner, own permission entry, share link, project share.
+ * cross-package deps and keeps its own copy. Among the document's own rules the
+ * first one that applies decides: owner, own permission entry, share link,
+ * project share. The Website role of an article's doc is OR-ed on top: it can
+ * only raise the right, so a „viewer“ entry does not lower it.
  *
  * `userId === null` is an anonymous reader: the connection's guest branch
  * (`authenticateAsGuest`) lets them in only on a public document and writes
@@ -117,6 +126,16 @@ export async function canWriteDocument(
     );
   }
 
+  if (await canWriteByDocumentRules(doc, userId)) return true;
+
+  const role = await siteRoleForDocument(doc.id, userId);
+  return role === 'admin' || role === 'editor';
+}
+
+async function canWriteByDocumentRules(
+  doc: DocumentWriteSubject,
+  userId: string
+): Promise<boolean> {
   if (doc.created_by === userId) return true;
 
   const entry = doc.permissions?.[userId];

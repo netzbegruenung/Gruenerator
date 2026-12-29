@@ -58,7 +58,7 @@ export function absolutizeEditorLinks(value: unknown): unknown {
   return Object.fromEntries(
     Object.entries(value).map(([key, inner]) => [
       key,
-      key === 'editor_link' && typeof inner === 'string'
+      (key === 'editor_link' || key === 'dokument') && typeof inner === 'string'
         ? absolutizeUrl(inner)
         : absolutizeEditorLinks(inner),
     ])
@@ -107,12 +107,18 @@ function wrapped(base: Tool, confirmNote: ((args: ToolArgs) => string) | null = 
   } as Tool;
 }
 
-/** The bridge answers a success with its `note` alone, so the link written there must work too. */
+/** The bridge answers with `note` or `error` alone, so a link written there must work too. */
 function absolutizeNote(result: unknown): unknown {
   if (!result || typeof result !== 'object') return result;
-  const r = result as Record<string, unknown>;
-  if (typeof r.note !== 'string' || typeof r.editor_link !== 'string') return result;
-  return { ...r, note: r.note.replaceAll(r.editor_link, absolutizeUrl(r.editor_link)) };
+  const r = { ...(result as Record<string, unknown>) };
+  for (const link of [r.editor_link, r.dokument]) {
+    if (typeof link !== 'string') continue;
+    for (const key of ['note', 'error']) {
+      const text = r[key];
+      if (typeof text === 'string') r[key] = text.replaceAll(link, absolutizeUrl(link));
+    }
+  }
+  return r;
 }
 
 /** The undo button lives in the chat UI; an MCP client has no way to press it. */
@@ -206,7 +212,7 @@ export function registerSiteTools(
     registerAiTool(server, BLOG_MCP_READ_TOOL, wrapped(makeBlogReadTool(ctx)), {
       title: 'Blog lesen',
       description:
-        'Liest den Blog einer eigenen Website. Ohne artikel: die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev) und die Kategorien und Schlagwörter der Website. Mit artikel (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit rev. Vor jedem Ändern, Veröffentlichen oder Löschen aufrufen: Ids und revs kommen nur von hier.',
+        'Liest den Blog einer eigenen Website. Ohne artikel: die Artikel (Id, Titel, Adresse, Status, Datum, Kategorien, Schlagwörter, rev) und die Kategorien und Schlagwörter der Website. Mit artikel (Id oder Adresse): ein Artikel ganz, der Text als Markdown, mit rev, textstand und dem Link zum Dokument. Vor jedem Ändern, Veröffentlichen oder Löschen aufrufen: Ids und revs kommen nur von hier.',
       readOnly: true,
     });
     if (chatbots) {
@@ -243,7 +249,7 @@ export function registerSiteTools(
   registerAiTool(server, BLOG_MCP_WRITE_TOOL, wrapped(makeBlogWriteTool(ctx)), {
     title: 'Blog-Artikel schreiben',
     description:
-      'Legt einen Artikel im Blog einer Website als Entwurf an (ohne artikel) oder ändert einen (mit artikel und rev aus blog_lesen); nur die genannten Felder ändern sich, veröffentlicht wird nichts. text als Markdown (Absätze, ## und ###, Listen, fett, kursiv, Links, Zitate mit >, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id>)); titelbild als stock:<Stichwort> oder mediathek:<id>; kategorien (höchstens 5) und schlagwoerter (höchstens 15) als Namen, neue werden angelegt. Bei error="changed" neu lesen und mit der neuen rev wiederholen.',
+      'Legt einen Artikel im Blog einer Website als Entwurf an (ohne artikel) oder ändert einen (mit artikel und rev aus blog_lesen); nur die genannten Felder ändern sich, veröffentlicht wird nichts. Titel und Text stehen im Dokument des Artikels; text beim Ändern nur mit textstand aus blog_lesen, einzelne Stellen besser mit ersetzen. titel beim Ändern nur mit bisheriger_titel (dem aktuellen Titel). Bei offenen Vorschlägen oder Kommentaren oder Inhalten, die nur der Editor kennt, wird das abgelehnt und die Antwort nennt den Link zum Dokument. text als Markdown (Absätze, ## und ###, Listen, fett, kursiv, Links, Zitate mit >, Bilder als eigene Zeile ![Beschreibung](stock:<Stichwort>) oder ![Beschreibung](mediathek:<id>)); titelbild als stock:<Stichwort> oder mediathek:<id>; kategorien (höchstens 5) und schlagwoerter (höchstens 15) als Namen, neue werden angelegt. Bei error="changed" neu lesen und mit der neuen rev wiederholen.',
   });
   registerAiTool(
     server,

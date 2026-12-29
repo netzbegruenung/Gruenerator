@@ -10,7 +10,6 @@ export { EditPage } from './pages/EditPage';
 
 export { ChatbotsSection } from './chatbots/ChatbotsSection';
 export { SiteTile } from './components/SiteTile';
-export { SiteMediaPicker } from './components/media/SiteMediaPicker';
 
 export {
   SitesProvider,
@@ -19,7 +18,6 @@ export {
   type SitesContextValue,
   type SitesProviderProps,
   type SitesAssistant,
-  type SitesAssistantControls,
   type SitesAssistantSelection,
   type SitesAssistantTarget,
   type SitesNativeEditorBar,

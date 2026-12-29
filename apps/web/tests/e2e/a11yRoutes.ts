@@ -486,7 +486,7 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/sites/:handle/*': {
     art: 'anderer-block',
     warum:
-      'Der Website-Editor samt Blog (`blog`, `blog/<id>`) braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) misst den Editor, `packages/sites/src/blog/BlogPages.vitest.tsx` Artikelliste und Artikel-Editor mit axe.',
+      'Der Website-Editor samt Blog (`blog`) braucht einen Hocuspocus mit Entwurf; `sites.spec.ts` (Rollen im Editor) misst den Editor, `packages/sites/src/blog/BlogPages.vitest.tsx` die Artikelliste mit axe.',
   },
 
   // Kanal `internal`.

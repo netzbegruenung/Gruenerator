@@ -19,6 +19,7 @@
       "require": "./src/mobile.ts",
       "types": "./src/mobile.ts"
     },
+    "./utils/lazyWithRetry": "./src/utils/lazyWithRetry.ts",
     "./templates": {
       "import": "./src/lib/templates.ts",
       "require": "./src/lib/templates.ts",

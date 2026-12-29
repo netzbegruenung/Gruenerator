@@ -1,6 +1,6 @@
-import { type EditableMediathekItem } from '@gruenerator/shared/media-library';
+import { type EditableMediathekItem, LinkedArticleError } from '@gruenerator/shared/media-library';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 // `mock`-prefixed, so babel-plugin-jest-hoist lets the factory below use it.
 import * as mockReact from 'react';
@@ -166,5 +166,26 @@ describe('LibrarySection', () => {
     mockUseMediathek.mockReturnValue(library([]));
     await render(<LibrarySection search="xyz" />);
     expect(screen.getByText('Nichts gefunden')).toBeTruthy();
+  });
+});
+
+describe('LibrarySection, ein Artikel-Dokument löschen', () => {
+  it('nennt den Satz des Servers', async () => {
+    const sentence = 'Dieses Dokument ist ein Artikel auf Anna. Lösche zuerst den Artikel.';
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    mockUseMediathek.mockReturnValue(
+      library([design], {
+        remove: jest.fn(() => Promise.reject(new LinkedArticleError('d1', sentence))),
+      })
+    );
+    await render(<LibrarySection search="" />);
+    await fireEvent.press(screen.getAllByLabelText('Weitere Optionen')[0]!);
+    await fireEvent.press(screen.getByText('Löschen'));
+    const confirm = alert.mock.calls[0]?.[2]?.find((button) => button.style === 'destructive');
+    await act(async () => {
+      confirm?.onPress?.();
+    });
+    expect(alert).toHaveBeenLastCalledWith('Nicht gelöscht', sentence);
+    alert.mockRestore();
   });
 });

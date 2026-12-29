@@ -3,7 +3,7 @@ import { gzipSync } from 'zlib';
 import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
-import { PostgresPersistence } from './persistence.js';
+import { docTextHash, PostgresPersistence } from './persistence.js';
 
 import type { DbQueryFn } from './types.js';
 
@@ -267,5 +267,110 @@ describe('PostgresPersistence: auto-title', () => {
     expect(rename).toBeDefined();
     expect(rename?.sql).toMatch(/document_subtype = ANY\(\$4::text\[\]\)/);
     expect(rename?.params[3]).not.toContain('boards');
+  });
+});
+
+describe('PostgresPersistence: text hash of a blog article', () => {
+  function recorder(failOn: string | null = null) {
+    const calls: Array<{ sql: string; params: unknown[] }> = [];
+    const db = (async (sql: string, params: unknown[] = []) => {
+      if (failOn && sql.includes(failOn)) throw new Error('boom');
+      calls.push({ sql, params });
+      return [];
+    }) as unknown as DbQueryFn;
+    return { calls, persistence: new PostgresPersistence(db) };
+  }
+
+  const proseDoc = (text: string): Y.Doc => {
+    const ydoc = new Y.Doc();
+    const paragraph = new Y.XmlElement('paragraph');
+    paragraph.insert(0, [new Y.XmlText(text)]);
+    ydoc.getXmlFragment('document-store').insert(0, [paragraph]);
+    return ydoc;
+  };
+
+  const hashWrites = (calls: Array<{ sql: string; params: unknown[] }>) =>
+    calls.filter((call) => call.sql.includes('site_posts'));
+
+  it('writes the hash of the whole HTML, not of the preview, for a live article only', async () => {
+    const { calls, persistence } = recorder();
+    const text = 'x'.repeat(3000);
+    await persistence.updateContentPreview(DOC_ID, proseDoc(text));
+
+    const [write, ...more] = hashWrites(calls);
+    expect(more).toEqual([]);
+    expect(write.params).toEqual([DOC_ID, docTextHash(`<p>${text}</p>`)]);
+    expect(write.sql).toContain('deleted_at IS NULL');
+    // Publishing state is the API's: a restored version must not touch it.
+    expect(write.sql).not.toContain('published');
+  });
+
+  it('writes it for an emptied doc too, and the same hash after a reload', async () => {
+    const ydoc = proseDoc('Alt');
+    const paragraph = ydoc.getXmlFragment('document-store').get(0) as Y.XmlElement;
+    paragraph.delete(0, 1);
+    const reloaded = new Y.Doc();
+    Y.applyUpdate(reloaded, Y.encodeStateAsUpdate(ydoc));
+
+    const { calls, persistence } = recorder();
+    await persistence.updateContentPreview(DOC_ID, ydoc);
+    await persistence.updateContentPreview(DOC_ID, reloaded);
+
+    expect(hashWrites(calls).map((call) => call.params[1])).toEqual([
+      docTextHash('<p></p>'),
+      docTextHash('<p></p>'),
+    ]);
+  });
+
+  it('reports a new hash of an article, so that open pages can read its state again', async () => {
+    const rows = (result: unknown[]) =>
+      new PostgresPersistence((async (sql: string) =>
+        sql.includes('site_posts') ? result : []) as unknown as DbQueryFn);
+    let reports = 0;
+    const report = () => {
+      reports += 1;
+    };
+
+    await rows([]).updateContentPreview(DOC_ID, proseDoc('Kein Artikel'), report);
+    expect(reports).toBe(0);
+    await rows([{ id: 'p1' }]).updateContentPreview(DOC_ID, proseDoc('Artikel'), report);
+    expect(reports).toBe(1);
+  });
+
+  it.each<[string, string | null]>([
+    ['after the auto title', null],
+    ['even when the title update fails', 'SET title'],
+  ])('reports it %s, so that the page reads the new title', async (_case, failOn) => {
+    const steps: string[] = [];
+    const db = (async (sql: string) => {
+      if (sql.includes('SET title')) steps.push('title');
+      if (failOn && sql.includes(failOn)) throw new Error('boom');
+      return sql.includes('site_posts') ? [{ id: 'p1' }] : [];
+    }) as unknown as DbQueryFn;
+
+    await new PostgresPersistence(db).updateContentPreview(DOC_ID, proseDoc('Artikel'), () =>
+      steps.push('report')
+    );
+
+    expect(steps).toEqual(['title', 'report']);
+  });
+
+  it('still writes the preview when the site_posts update fails', async () => {
+    const { calls, persistence } = recorder('site_posts');
+    await persistence.updateContentPreview(DOC_ID, proseDoc('Text'));
+    expect(calls.some((call) => call.sql.includes('SET content = $2'))).toBe(true);
+  });
+
+  it.each<[string, (ydoc: Y.Doc) => void]>([
+    ['sheet', (d) => d.getMap('sheetMeta').set('v', 1)],
+    ['presentation', (d) => d.getArray('slides').push([1])],
+    ['board', (d) => d.getArray('rows').push([{ id: 'r' }])],
+    ['canvas', (d) => d.getMap('formState').set('line1', 'A')],
+  ])('never runs for a %s', async (_name, fill) => {
+    const ydoc = new Y.Doc();
+    fill(ydoc);
+    const { calls, persistence } = recorder();
+    await persistence.updateContentPreview(DOC_ID, ydoc);
+    expect(hashWrites(calls)).toEqual([]);
   });
 });

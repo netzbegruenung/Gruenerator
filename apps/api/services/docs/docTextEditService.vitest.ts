@@ -193,12 +193,66 @@ describe('chat edit keeps what Markdown cannot say', () => {
     expect(after).toBe(quote.replace('Alt', 'Neu'));
   });
 
-  it('keeps the text of an info box', async () => {
-    const after = await chatEdit(
-      '<p>Alt</p><aside data-block="info-box"><p>Gut zu wissen</p></aside>',
-      (md) => md.replace('Alt', 'Neu')
-    );
-    expect(after).toContain('Gut zu wissen');
+  const box = (inner: string) => `<aside data-block="info-box"><p>${inner}</p></aside>`;
+
+  it.each([
+    ['plain text', box('Gut zu wissen')],
+    [
+      'bold, links and several lines',
+      box(
+        '<strong>Baubeginn:</strong> Mai<br><a href="https://taz.de/x">mehr</a> <em>dazu</em><br>Ende'
+      ),
+    ],
+    [
+      'text that looks like Markdown',
+      box(
+        '# kein Titel<br>- keine Liste<br>1. keine Liste<br>&gt; kein Zitat<br>---<br>===<br>~~~<br>**nicht fett** _nicht_ `nicht` [a](b) &lt;b&gt; &amp;amp; C:\\'
+      ),
+    ],
+    ['text that looks like the marker', box('[!info]<br>&gt; [!info]')],
+    ['a dash line at the end', box('Zitat<br>— Jo Kern')],
+    [
+      'two boxes and a quote in a row',
+      box('Eins') + box('Zwei') + '<blockquote><p>Q</p></blockquote>',
+    ],
+    ['a box indented below a list item', `<ul><li>Punkt${box('Innen')}</li></ul>`],
+    ['an empty line', box('a<br><br>b')],
+    ['two empty lines, in bold', box('<strong>a<br><br><br>b</strong>')],
+    ['breaks at its ends', box('<br>a<br><br>b<br>')],
+    ['a quote with empty lines', '<blockquote><p>a<br><br>b<br><br><br>c</p></blockquote>'],
+    ['a quote with breaks at its ends', '<blockquote><p><br>a<br><br>b<br></p></blockquote>'],
+    [
+      'a sourced quote with an empty line',
+      '<blockquote><p>a<br><br>b</p><footer>Jo</footer></blockquote>',
+    ],
+  ])('leaves an info box or quote with %s byte for byte', async (_name, html) => {
+    const article = `<p>Alt</p>${html}<p>Ende</p>`;
+    const before = stored(article);
+    const after = await chatEdit(article, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(before.replace('Alt', 'Neu'));
+  });
+
+  it('writes an info box as `> [!info]`', async () => {
+    vi.mocked(transport.getDocumentHtml).mockImplementation(async () => ({
+      html: box('Eins<br>Zwei'),
+      source: 'yjs',
+      live: true,
+    }));
+    expect(await readDocumentMarkdown('d1')).toBe('> [!info]\n> Eins  \n> Zwei');
+  });
+
+  it.each([['[!info]<br>bleibt ein Zitat'], ['[!info]'], ['[!INFO] auch so']])(
+    'keeps the quote %s a quote',
+    async (inner) => {
+      const quote = `<p>Alt</p><blockquote><p>${inner}</p></blockquote>`;
+      const after = await chatEdit(quote, (md) => md.replace('Alt', 'Neu'));
+      expect(after).toBe(quote.replace('Alt', 'Neu'));
+    }
+  );
+
+  it('reads a newly written `> [!info]` as an info box', async () => {
+    const after = await chatEdit('<p>Alt</p>', (md) => `${md}\n\n> [!INFO]\n> Neu im Kasten`);
+    expect(after).toContain(box('Neu im Kasten'));
   });
 
   it('keeps quote lines that start with an em dash as text, and real sources as sources', async () => {
