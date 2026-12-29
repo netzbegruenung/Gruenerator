@@ -80,8 +80,11 @@ describe('„Als Blogartikel verwenden“ auf einem fremden Dokument', () => {
 
     // The copy's dialog, not the one asking to duplicate.
     expect(await screen.findByRole('link', { name: 'Website anlegen' })).toBeInTheDocument();
-    // Nothing left in the history entry that a reload would read again.
-    expect(screen.getByTestId('location', {})).toHaveTextContent('/office/copy null');
+    // Nothing left in the history entry that a reload would read again. An effect clears it,
+    // so the dialog can be there a moment earlier.
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/office/copy null')
+    );
 
     await user.click(screen.getByRole('button', { name: 'Schließen' }));
     await user.click(screen.getByRole('button', { name: 'Verlauf zurück' }));
