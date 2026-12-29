@@ -1,3 +1,4 @@
+import { COLORS_DEFAULT } from '@blocknote/core';
 import { docxDefaultSchemaMappings, DOCXExporter } from '@blocknote/xl-docx-exporter';
 import { odtDefaultSchemaMappings, ODTExporter } from '@blocknote/xl-odt-exporter';
 import { docsEditorSchema } from '@gruenerator/docs';
@@ -11,6 +12,14 @@ const mentionAsText = (mention: { props: { userName: string } }) => ({
   text: `@${mention.props.userName}`,
   styles: {},
 });
+
+// BlockNote's default sends every image address to its own hosted proxy. Our
+// addresses are relative, so the proxy cannot load them and the whole export
+// fails, and an address with a share token must not leave the page.
+const exporterOptions = {
+  colors: COLORS_DEFAULT,
+  resolveFileUrl: async (url: string) => url,
+};
 
 // A block mapping is typed as a function or `{ withChildren }`; BlockNote's
 // own image mapping is the plain function form (only column/columnList use
@@ -79,29 +88,33 @@ const paletteColor = (
 const BOX_BORDER = { style: BorderStyle.SINGLE, size: 8, space: 8, color: '7D797A' };
 
 export function createDocxExporter() {
-  return new DOCXExporter(docsEditorSchema, {
-    ...docxDefaultSchemaMappings,
-    blockMapping: {
-      ...docxDefaultSchemaMappings.blockMapping,
-      image: imageWithCredit,
-      quote: quoteWithCite,
-      infoBox: (block, exporter) => {
-        const { backgroundColor, textColor } = block.props as InfoBoxProps;
-        const fill = paletteColor(exporter.options.colors, backgroundColor, 'background');
-        const color = paletteColor(exporter.options.colors, textColor, 'text');
-        return new Paragraph({
-          border: { top: BOX_BORDER, left: BOX_BORDER, bottom: BOX_BORDER, right: BOX_BORDER },
-          shading: fill ? { type: ShadingType.CLEAR, fill: fill.slice(1) } : undefined,
-          run: color ? { color: color.slice(1) } : undefined,
-          children: exporter.transformInlineContent(block.content),
-        });
+  return new DOCXExporter(
+    docsEditorSchema,
+    {
+      ...docxDefaultSchemaMappings,
+      blockMapping: {
+        ...docxDefaultSchemaMappings.blockMapping,
+        image: imageWithCredit,
+        quote: quoteWithCite,
+        infoBox: (block, exporter) => {
+          const { backgroundColor, textColor } = block.props as InfoBoxProps;
+          const fill = paletteColor(exporter.options.colors, backgroundColor, 'background');
+          const color = paletteColor(exporter.options.colors, textColor, 'text');
+          return new Paragraph({
+            border: { top: BOX_BORDER, left: BOX_BORDER, bottom: BOX_BORDER, right: BOX_BORDER },
+            shading: fill ? { type: ShadingType.CLEAR, fill: fill.slice(1) } : undefined,
+            run: color ? { color: color.slice(1) } : undefined,
+            children: exporter.transformInlineContent(block.content),
+          });
+        },
+      },
+      inlineContentMapping: {
+        ...docxDefaultSchemaMappings.inlineContentMapping,
+        mention: (ic, exporter) => exporter.transformStyledText(mentionAsText(ic)),
       },
     },
-    inlineContentMapping: {
-      ...docxDefaultSchemaMappings.inlineContentMapping,
-      mention: (ic, exporter) => exporter.transformStyledText(mentionAsText(ic)),
-    },
-  });
+    exporterOptions
+  );
 }
 
 type OdtMapping<Type extends 'image' | 'quote'> = BlockMappingOf<
@@ -133,45 +146,49 @@ const odtQuoteWithCite: typeof defaultOdtQuote = async (block, exporter, nesting
 };
 
 export function createOdtExporter() {
-  return new ODTExporter(docsEditorSchema, {
-    ...odtDefaultSchemaMappings,
-    blockMapping: {
-      ...odtDefaultSchemaMappings.blockMapping,
-      image: odtImageWithCredit,
-      quote: odtQuoteWithCite,
-      infoBox: (block, exporter) => {
-        const { backgroundColor, textColor } = block.props as InfoBoxProps;
-        const colors = exporter.options.colors;
-        const fill = paletteColor(colors, backgroundColor, 'background');
-        const color = paletteColor(colors, textColor, 'text');
-        const styleName = (exporter as ODTExporter<never, never, never>).registerStyle((name) =>
-          createElement(
-            'style:style',
-            {
-              'style:name': name,
-              'style:family': 'paragraph',
-              'style:parent-style-name': 'Standard',
-            },
-            createElement('style:paragraph-properties', {
-              'fo:border': '1pt solid #7D797A',
-              'fo:padding': '0.1in',
-              'fo:background-color': fill,
-            }),
-            createElement('style:text-properties', { 'fo:color': color })
-          )
-        );
-        return createElement(
-          'text:p',
-          { 'text:style-name': styleName },
-          ...exporter.transformInlineContent(block.content)
-        );
+  return new ODTExporter(
+    docsEditorSchema,
+    {
+      ...odtDefaultSchemaMappings,
+      blockMapping: {
+        ...odtDefaultSchemaMappings.blockMapping,
+        image: odtImageWithCredit,
+        quote: odtQuoteWithCite,
+        infoBox: (block, exporter) => {
+          const { backgroundColor, textColor } = block.props as InfoBoxProps;
+          const colors = exporter.options.colors;
+          const fill = paletteColor(colors, backgroundColor, 'background');
+          const color = paletteColor(colors, textColor, 'text');
+          const styleName = (exporter as ODTExporter<never, never, never>).registerStyle((name) =>
+            createElement(
+              'style:style',
+              {
+                'style:name': name,
+                'style:family': 'paragraph',
+                'style:parent-style-name': 'Standard',
+              },
+              createElement('style:paragraph-properties', {
+                'fo:border': '1pt solid #7D797A',
+                'fo:padding': '0.1in',
+                'fo:background-color': fill,
+              }),
+              createElement('style:text-properties', { 'fo:color': color })
+            )
+          );
+          return createElement(
+            'text:p',
+            { 'text:style-name': styleName },
+            ...exporter.transformInlineContent(block.content)
+          );
+        },
+      },
+      inlineContentMapping: {
+        ...odtDefaultSchemaMappings.inlineContentMapping,
+        mention: (ic, exporter) => exporter.transformStyledText(mentionAsText(ic)),
       },
     },
-    inlineContentMapping: {
-      ...odtDefaultSchemaMappings.inlineContentMapping,
-      mention: (ic, exporter) => exporter.transformStyledText(mentionAsText(ic)),
-    },
-  });
+    exporterOptions
+  );
 }
 
 /**

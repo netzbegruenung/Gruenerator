@@ -251,3 +251,20 @@ describe('image that cannot be decoded', () => {
     expect(count(out, 'Foto: Anna')).toBe(1);
   });
 });
+
+describe('images of the document', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('are loaded from their own address, never through a foreign proxy', async () => {
+    const png = await (await fetch(PNG_DATA_URL)).blob();
+    const requested: string[] = [];
+    vi.stubGlobal('fetch', async (url: string) => {
+      requested.push(String(url));
+      return new Response(png);
+    });
+    const url = '/api/share/abc/preview';
+    await createDocxExporter().resolveFile(url);
+    await createOdtExporter().resolveFile(url);
+    expect(requested).toEqual([url, url]);
+  });
+});
