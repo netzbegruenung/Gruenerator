@@ -104,6 +104,14 @@ export async function updateCollaborativeDocument(
 ): Promise<UpdateResult> {
   const access = await checkEditAccess(runQuery, id, userId, allowedSubtypes);
   if (access.status !== 'ok') return access;
+  // The folder is the owner's filing. An unchanged value passes, so it may be sent along.
+  if (
+    !access.isOwner &&
+    fields.folder_id !== undefined &&
+    fields.folder_id !== access.document.folder_id
+  ) {
+    return { status: 'forbidden' };
+  }
 
   const setClauses: string[] = [];
   const values: unknown[] = [];

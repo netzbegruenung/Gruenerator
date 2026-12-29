@@ -125,6 +125,43 @@ describe('checkEditAccess', () => {
 });
 
 describe('updateCollaborativeDocument', () => {
+  const shared = doc({
+    created_by: STRANGER,
+    folder_id: 'folder-1',
+    permissions: { [EDITOR]: { level: 'editor' } },
+  });
+  const update = async (
+    userId: string,
+    fields: Parameters<typeof updateCollaborativeDocument>[4]
+  ) => {
+    const { run, calls } = makeRunner({ select: [shared], update: [shared] });
+    const res = await updateCollaborativeDocument(run, 'doc-1', userId, DOCS_ONLY, fields);
+    return { status: res.status, updated: calls.some((sql) => sql.startsWith('UPDATE')) };
+  };
+
+  it.each([
+    ['moves it', { folder_id: 'folder-2' }],
+    ['takes it out of its folder', { folder_id: null }],
+    ['moves it along with a new title', { title: 'Neu', folder_id: 'folder-2' }],
+  ])('refuses an editor who %s, writing nothing', async (_name, fields) => {
+    expect(await update(EDITOR, fields)).toEqual({ status: 'forbidden', updated: false });
+  });
+
+  it('lets an editor rename, also with the unchanged folder sent along', async () => {
+    expect(await update(EDITOR, { title: 'Neu' })).toEqual({ status: 'ok', updated: true });
+    expect(await update(EDITOR, { title: 'Neu', folder_id: 'folder-1' })).toEqual({
+      status: 'ok',
+      updated: true,
+    });
+  });
+
+  it('lets the owner move it', async () => {
+    expect(await update(STRANGER, { folder_id: 'folder-2' })).toEqual({
+      status: 'ok',
+      updated: true,
+    });
+  });
+
   it('propagates forbidden without issuing an UPDATE', async () => {
     const { run, calls } = makeRunner({
       select: [doc({ created_by: STRANGER, permissions: { [VIEWER]: { level: 'viewer' } } })],

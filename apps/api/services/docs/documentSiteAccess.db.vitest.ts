@@ -111,7 +111,14 @@ async function live(room: string, userId: string): Promise<{ read: boolean; writ
     : { read: false, write: false };
 }
 
-async function mkArticle(text = 'Radwege für alle') {
+interface SiteSetup {
+  /** A personal site shared into the project instead of a project site. */
+  share?: 'read' | 'write';
+  archived?: boolean;
+  removed?: boolean;
+}
+
+async function mkArticle(text = 'Radwege für alle', setup: SiteSetup = {}) {
   const groupId = randomUUID();
   const siteId = randomUUID();
   await pool.query(`INSERT INTO groups (id, name, created_by) VALUES ($1, 'P', $2)`, [
@@ -121,8 +128,21 @@ async function mkArticle(text = 'Radwege für alle') {
   await pool.query(
     `INSERT INTO user_sites (id, user_id, group_id, subdomain, site_title)
      VALUES ($1, $2, $3, $4, 'T')`,
-    [siteId, people.owner, groupId, `s-${siteId.slice(0, 8)}`]
+    [siteId, people.owner, setup.share ? null : groupId, `s-${siteId.slice(0, 8)}`]
   );
+  if (setup.share) {
+    await pool.query(
+      `INSERT INTO group_content_shares (group_id, content_type, content_id, shared_by_user_id, permissions)
+       VALUES ($1, 'user_sites', $2, $3, $4)`,
+      [groupId, siteId, people.owner, { read: true, write: setup.share === 'write' }]
+    );
+  }
+  if (setup.archived) {
+    await pool.query('UPDATE groups SET archived_at = now() WHERE id = $1', [groupId]);
+  }
+  if (setup.removed) {
+    await pool.query(`UPDATE user_sites SET moderation = 'removed' WHERE id = $1`, [siteId]);
+  }
   const members: Array<[Actor, string]> = [
     ['siteAdmin', 'admin'],
     ['siteEditor', 'editor'],
@@ -248,6 +268,69 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
     expect(await answers(docId, people[actor])).toEqual(expected(read, write));
   });
 
+  // What the site itself allows such a person (SITE_ROLE_SQL) is what the article's doc allows.
+  it.each<[string, SiteSetup, Partial<Record<Actor, 'read' | 'write'>>]>([
+    [
+      'persönliche Website, im Projekt nur lesend geteilt',
+      { share: 'read' },
+      {
+        siteAdmin: 'write',
+        siteEditor: 'write',
+        siteEditorWithDocViewerEntry: 'write',
+        projectEditorOfProjectSite: 'read',
+        siteViewer: 'read',
+        siteViewerWithDocEditorEntry: 'write',
+      },
+    ],
+    [
+      'persönliche Website, im Projekt schreibend geteilt',
+      { share: 'write' },
+      {
+        siteAdmin: 'write',
+        siteEditor: 'write',
+        siteEditorWithDocViewerEntry: 'write',
+        projectEditorOfProjectSite: 'write',
+        siteViewer: 'read',
+        siteViewerWithDocEditorEntry: 'write',
+      },
+    ],
+    [
+      'archiviertes Projekt (eigene Website-Rollen bleiben)',
+      { archived: true },
+      {
+        siteAdmin: 'write',
+        siteEditor: 'write',
+        siteEditorWithDocViewerEntry: 'write',
+        projectEditorOfProjectSite: 'read',
+        siteViewer: 'read',
+        siteViewerWithDocEditorEntry: 'write',
+      },
+    ],
+    [
+      'gesperrte Website',
+      { removed: true },
+      {
+        siteAdmin: 'read',
+        siteEditor: 'read',
+        // The doc's own viewer entry and the site both say read.
+        siteEditorWithDocViewerEntry: 'read',
+        projectEditorOfProjectSite: 'read',
+        siteViewer: 'read',
+        siteViewerWithDocEditorEntry: 'write',
+      },
+    ],
+  ])('%s', async (_name, setup, rights) => {
+    const { docId } = await mkArticle(undefined, setup);
+    for (const actor of ACTORS) {
+      const right = actor === 'owner' ? 'write' : rights[actor];
+      const got = await answers(docId, people[actor]);
+      expect({ actor, ...got }).toEqual({
+        actor,
+        ...expected(right !== undefined, right === 'write'),
+      });
+    }
+  });
+
   it('meldet accessMethod site', async () => {
     const { docId } = await mkArticle();
     const access = await checkDocumentAccess(await accessSubject(docId), people.siteViewer);
@@ -259,6 +342,7 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
     ['Website im Papierkorb', 'UPDATE user_sites SET deleted_at = now() WHERE id = $1', 'siteId'],
   ] as const)('%s: nur die Eigentümer*in kommt noch hinein', async (_name, sql, key) => {
     const article = await mkArticle();
+    const { id: threadId } = await ensureDocChatThread(article.docId, people.owner);
     await pool.query(sql, [article[key]]);
     for (const actor of ACTORS) {
       // The doc's own entries stay; only what the website granted goes.
@@ -271,6 +355,20 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
       const got = await answers(article.docId, people[actor]);
       // checkEditAccess and friends answer the same as the rest.
       expect({ actor, ...got }).toEqual({ actor, ...expected(read, write) });
+
+      const userId = people[actor];
+      expect({
+        actor,
+        // Any entry of the doc's own gets 'write' in the chat, a viewer entry included.
+        chat: await getThreadAccessLevel(ThreadId(threadId), UserId(userId)),
+        exported: (await exportAs(article.docId, userId, 'text')).status,
+        mentioned: (await readMentionedDocs([article.docId], userId)).length,
+      }).toEqual({
+        actor,
+        chat: actor === 'owner' ? 'owner' : read ? 'write' : 'none',
+        exported: read ? 200 : 403,
+        mentioned: read ? 1 : 0,
+      });
     }
   });
 
@@ -302,6 +400,10 @@ describe.skipIf(!url)('Website-Rolle am Doc eines Artikels', () => {
       title: 'Neu',
     });
     expect(renamed.status).toBe('ok');
+    const moved = await updateCollaborativeDocument(runQuery, docId, user, ['docs'], {
+      folder_id: randomUUID(),
+    });
+    expect(moved.status).toBe('forbidden');
 
     for (const format of ['html', 'markdown', 'text']) {
       const res = await exportAs(docId, user, format);

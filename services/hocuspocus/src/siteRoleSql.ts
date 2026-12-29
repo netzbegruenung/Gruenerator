@@ -46,9 +46,10 @@ SELECT CASE WHEN site.moderation = 'removed' THEN 'viewer' ELSE c.role END AS ro
  LIMIT 1
 `;
 
-/** The live article a document belongs to; same as `siteRoleForDocument` in apps/api. */
+/** Verbatim copy of `DOCUMENT_SITE_SQL` in the API file; the same guard compares both. */
 export const DOCUMENT_SITE_SQL = `
 SELECT sp.site_id FROM site_posts sp
   JOIN user_sites us ON us.id = sp.site_id AND us.deleted_at IS NULL
+  JOIN collaborative_documents cd ON cd.id = sp.document_id AND cd.deleted_at IS NULL
  WHERE sp.document_id = $1 AND sp.deleted_at IS NULL
 `;
