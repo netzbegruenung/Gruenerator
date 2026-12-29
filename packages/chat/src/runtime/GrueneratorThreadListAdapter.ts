@@ -28,6 +28,7 @@ interface ApiThread {
   notebookCollectionIds?: string[] | null;
   groupId?: string | null;
   tags?: string[];
+  hasSharepic?: boolean;
   slugSuffix?: string | null;
   accessType?: 'owner' | 'shared' | 'group' | null;
   teamShared?: boolean;
@@ -169,6 +170,20 @@ export function markThreadKept(remoteId: string): void {
   if (temporaryThreadCache.delete(remoteId)) tagListeners.forEach((l) => l());
 }
 
+// Threads a sharepic was made in; draws the sharepic icon on the row.
+const sharepicThreadCache = new Set<string>();
+
+export function threadHasSharepic(remoteId: string): boolean {
+  return sharepicThreadCache.has(remoteId);
+}
+
+/** A sharepic was just made in this thread: show the icon before the next list(). */
+export function markThreadSharepic(remoteId: string): void {
+  if (sharepicThreadCache.has(remoteId)) return;
+  sharepicThreadCache.add(remoteId);
+  tagListeners.forEach((l) => l());
+}
+
 // Tagesbriefing threads that were not opened yet; drives the "Neu" badge.
 const unreadBriefingCache = new Set<string>();
 
@@ -227,6 +242,7 @@ function forgetThreadCaches(remoteId: string): void {
   threadReadOnlyCache.delete(remoteId);
   threadTeamSharedCache.delete(remoteId);
   unreadBriefingCache.delete(remoteId);
+  sharepicThreadCache.delete(remoteId);
   temporaryThreadCache.delete(remoteId);
 }
 
@@ -368,6 +384,12 @@ function populateThreadCaches(t: ApiThread): boolean {
   if (temporaryThreadCache.has(t.id) !== temporary) {
     if (temporary) temporaryThreadCache.add(t.id);
     else temporaryThreadCache.delete(t.id);
+    shareMetaChanged = true;
+  }
+  const hasSharepic = t.hasSharepic === true;
+  if (sharepicThreadCache.has(t.id) !== hasSharepic) {
+    if (hasSharepic) sharepicThreadCache.add(t.id);
+    else sharepicThreadCache.delete(t.id);
     shareMetaChanged = true;
   }
   const briefingUnread = t.briefing?.unread === true;

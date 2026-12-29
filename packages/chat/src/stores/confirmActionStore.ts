@@ -3,6 +3,7 @@ import { create } from 'zustand';
 import { confirmChatAction, type ConfirmActionOutcome } from '../lib/confirmAction';
 
 import type { ConfirmActionData } from '../types/messageMetadata';
+import type { SiteFormChoice } from '@gruenerator/contracts';
 
 /**
  * Der Zustand jeder Bestätigungskarte, je `actionId`. Eine Antwort trägt so
@@ -32,7 +33,9 @@ interface ConfirmActionStoreState {
   decide: (
     action: ConfirmActionData,
     confirmed: boolean,
-    onOutcome?: ConfirmOutcomeHandler
+    onOutcome?: ConfirmOutcomeHandler,
+    /** What a design card was confirmed with (`create_site_form` only). */
+    choice?: SiteFormChoice
   ) => Promise<void>;
   /** Bestätigt alle noch offenen Karten nacheinander, nie gleichzeitig. */
   confirmAll: (actions: ConfirmActionData[], onOutcome?: ConfirmOutcomeHandler) => Promise<void>;
@@ -68,11 +71,13 @@ export function effectiveConfirmCardState(
 
 export const useConfirmActionStore = create<ConfirmActionStoreState>((set, get) => ({
   cards: {},
-  decide: async (action, confirmed, onOutcome) => {
+  decide: async (action, confirmed, onOutcome, choice) => {
     const current = effectiveConfirmCardState(action, get().cards).status;
     if (current !== 'idle') return;
     set((s) => ({ cards: { ...s.cards, [action.actionId]: { status: 'loading' } } }));
-    const outcome = await confirmChatAction(action, confirmed);
+    const outcome = choice
+      ? await confirmChatAction(action, confirmed, choice)
+      : await confirmChatAction(action, confirmed);
     const next: ConfirmCardState =
       outcome.status === 'error'
         ? { status: 'error', error: outcome.message }
@@ -86,7 +91,7 @@ export const useConfirmActionStore = create<ConfirmActionStoreState>((set, get) 
     // Nacheinander: mehrere Karten treffen oft dasselbe Board-Dokument, und
     // jede Bestätigung lädt und schreibt es einmal.
     for (const action of actions) {
-      if (effectiveConfirmCardState(action, get().cards).status !== 'idle') continue;
+      if (!isBulkConfirmable(action, get().cards)) continue;
       await get().decide(action, true, onOutcome);
     }
   },
@@ -103,10 +108,20 @@ export function useConfirmCard(action: ConfirmActionData): ConfirmCardState {
   return stored ?? effectiveConfirmCardState(action, NO_STORE_ENTRIES);
 }
 
-/** Wie viele der Karten noch auf eine Entscheidung warten. */
+/** A design card takes a choice, so no collective click can decide it. */
+function isBulkConfirmable(
+  action: ConfirmActionData,
+  cards: Record<string, ConfirmCardState>
+): boolean {
+  return (
+    action.type !== 'create_site_form' && effectiveConfirmCardState(action, cards).status === 'idle'
+  );
+}
+
+/** Wie viele der Karten „Alle bestätigen" entscheiden kann. */
 export function countOpenConfirmCards(
   cards: Record<string, ConfirmCardState>,
   actions: ConfirmActionData[]
 ): number {
-  return actions.filter((a) => effectiveConfirmCardState(a, cards).status === 'idle').length;
+  return actions.filter((a) => isBulkConfirmable(a, cards)).length;
 }

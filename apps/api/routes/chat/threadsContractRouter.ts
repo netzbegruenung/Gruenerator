@@ -24,7 +24,13 @@ import {
   SHARE_ADMINS_ONLY_MESSAGE,
 } from '../../services/groups/groupMembership.js';
 import { addGroupShare } from '../../services/groups/groupShareWriter.js';
-import { ownsThreadSql, teamChatShareExistsSql } from '../../services/groups/projectThreadScope.js';
+import {
+  listedThreadSql,
+  ownsThreadSql,
+  readsThreadSql,
+  teamChatShareExistsSql,
+  threadHasSharepicSql,
+} from '../../services/groups/projectThreadScope.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 import { toIsoString } from '../../utils/toIsoString.js';
@@ -110,7 +116,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       // so it is not listed under "Chats" either — same lookup exception. The
       // sidebar chat of a website lives in its editor only.
       if (!threadId && !slugSuffix) {
-        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL AND t.site_id IS NULL';
+        cursorClause += ` AND ${listedThreadSql('t')}`;
       }
       // Keyset on (updated_at at millisecond precision, id): the cursor travels
       // as an ISO string, which cannot carry Postgres' microseconds, so both the
@@ -159,6 +165,7 @@ export const threadsContractRouter = s.router(threadsContract, {
                   OR COALESCE(t.share_mode, 'private') <> 'private'
                   OR t.is_public = true
                 ) AS shared,
+                ${threadHasSharepicSql('t')} AS has_sharepic,
                 CASE
                   WHEN ${ownsThreadSql('t', '$1')} THEN 'owner'
                   WHEN t.permissions ? $2::text THEN 'shared'
@@ -186,18 +193,7 @@ export const threadsContractRouter = s.router(threadsContract, {
            ORDER BY created_at DESC
            LIMIT 1
          ) m ON true
-         WHERE t.deleted_at IS NULL AND (
-           ${ownsThreadSql('t', '$1')}
-           OR t.permissions ? $2::text
-           OR t.is_public = true
-           OR t.id IN (
-             SELECT gcs.content_id::uuid FROM group_content_shares gcs
-             INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id::text = $1 AND gm.is_active = TRUE
-             INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
-             WHERE gcs.content_type = 'chat_threads'
-               AND COALESCE((gcs.permissions->>'read')::boolean, true) = true
-           )
-         )${statusClause}${cursorClause}
+         WHERE t.deleted_at IS NULL AND ${readsThreadSql('t', '$1')}${statusClause}${cursorClause}
          ORDER BY ${paged ? "date_trunc('milliseconds', t.updated_at) DESC, t.id DESC" : 't.updated_at DESC'}${limitClause}`,
         params
       );
@@ -219,6 +215,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         ownerName: (row.owner_name as string | null) ?? null,
         teamShared: row.team_shared === true,
         shared: row.shared === true,
+        hasSharepic: row.has_sharepic === true,
         temporary: row.is_temporary === true,
         friendId: (row.friend_id as string | null) ?? null,
         createdAt: row.created_at as Date | string,
@@ -261,6 +258,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         ownerName: t.ownerName,
         teamShared: t.teamShared,
         shared: t.shared,
+        hasSharepic: t.hasSharepic,
         ...(t.temporary ? { temporary: true } : {}),
         ...(t.friendId ? { friendId: t.friendId } : {}),
         createdAt: toIsoString(t.createdAt),

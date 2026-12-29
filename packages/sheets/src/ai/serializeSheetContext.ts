@@ -153,12 +153,13 @@ export function serializeSheetContext(workbook: FWorkbook): string {
   const rows = Math.min(lastRow + 1, MAX_ROWS);
   const cols = Math.min(lastCol + 1, MAX_COLS);
   const range = active.getRange(0, 0, rows, cols);
-  // Logical cell model ({ v, t, f }) — NOT getValues(), which returns the
-  // formatted display string (a date serial reads back as "2022-12-05"); writing
-  // that string back would corrupt the typed cell. Display values are shown only
-  // for formatted cells (readability), with the column legend flagging the type.
+  // Logical cell model ({ v, t, f }) — NOT the display string (a date serial
+  // shows as "2022-12-05"); writing that string back would corrupt the typed
+  // cell. Display values are shown only for formatted cells (readability), with
+  // the column legend flagging the type. getValues() is no substitute: since
+  // Univer 1.6.2 it skips the number format and returns the serial.
   const cellDatas = range.getCellDatas();
-  const displays = range.getValues();
+  const displays = range.getDisplayValues();
   const numberFormats = range.getNumberFormats();
 
   push(`\nAktives Blatt „${active.getSheetName()}" (A1:${columnLabel(cols - 1)}${rows}):\n`);

@@ -7,16 +7,19 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
 const getDecision = vi.fn(async (_threadId: string, _actionId: string): Promise<unknown> => null);
+const getStrict = vi.fn(async (_threadId: string, _actionId: string): Promise<unknown> => null);
 vi.mock('./pendingActionStore.js', () => ({
   pendingActionStore: {
     store: vi.fn(),
     getDecision: (threadId: string, actionId: string) => getDecision(threadId, actionId),
+    getStrict: (threadId: string, actionId: string) => getStrict(threadId, actionId),
   },
 }));
 
 const {
   buildPendingAction,
   emitConfirmAction,
+  loadConfirmCard,
   persistedConfirmCards,
   MIN_MODIFY_DOC_CONTENT_CHARS,
 } = await import('./confirmActionService.js');
@@ -214,5 +217,52 @@ describe('persistedConfirmCards — die Reload-Hälfte der Karten (#6838)', () =
     ]);
     expect(getDecision).toHaveBeenLastCalledWith('thread-1', 'action-1');
     expect(cards[0]).toMatchObject({ status: 'confirmed', resultUrl: '/document/d1' });
+  });
+});
+
+describe('the details offered on a design card belong to one person', () => {
+  const proposal = {
+    kind: 'card' as const,
+    designs: ['karte' as const],
+    page: { name: 'Kim Beispiel' },
+    suggestions: [
+      {
+        id: 'vorschlag-1',
+        field: 'telefon' as const,
+        value: '0171 5550000',
+        origin: { kind: 'chat' as const, label: 'Privater Chat' },
+        preselected: false,
+      },
+    ],
+  };
+  const card = {
+    actionId: 'action-1',
+    type: 'create_site_form' as const,
+    title: 'Design wählen',
+    siteForm: proposal,
+  };
+  const pending = { userId: 'owner', type: 'create_site_form', payload: { proposal } };
+
+  it('never stores them in the message', async () => {
+    const [stored] = await persistedConfirmCards('thread-1', [card]);
+    expect(stored!.siteForm).toEqual({ ...proposal, suggestions: [] });
+    expect(JSON.stringify(stored)).not.toContain('0171');
+  });
+
+  it('gives them back to the owner while the card is open, and to nobody else', async () => {
+    const [stored] = await persistedConfirmCards('thread-1', [card]);
+    getStrict.mockResolvedValue(pending);
+    expect((await loadConfirmCard('thread-1', stored!, 'owner')).siteForm).toEqual(proposal);
+    expect((await loadConfirmCard('thread-1', stored!, 'other')).siteForm?.suggestions).toEqual([]);
+  });
+
+  it('keeps the card open without them when the store is down, and expires a lost one', async () => {
+    const [stored] = await persistedConfirmCards('thread-1', [card]);
+    getStrict.mockRejectedValueOnce(new Error('redis'));
+    expect(await loadConfirmCard('thread-1', stored!, 'owner')).toEqual(stored);
+    getStrict.mockResolvedValueOnce(null);
+    expect(await loadConfirmCard('thread-1', stored!, 'owner')).toMatchObject({
+      status: 'expired',
+    });
   });
 });

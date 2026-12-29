@@ -2,11 +2,13 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Announcer } from '@gruenerator/ui';
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { Link } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
 import { renderWithProviders } from '../../../test-utils';
+import { useOpenReelStore } from '../openReelStore';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -100,6 +102,39 @@ describe('SubtitlerPage with several clips from /video', () => {
     await user.click(await screen.findByRole('button', { name: 'Bearbeiten' }));
 
     expect(await screen.findByText('Vorschau lokal')).toBeInTheDocument();
+  });
+
+  it('opens a second reel from the sidebar and names the open one', async () => {
+    server.use(
+      http.get('http://localhost/api/subtitler/projects/:id', ({ params }) =>
+        HttpResponse.json({
+          success: true,
+          project: {
+            id: params['id'],
+            title: 'Reel',
+            subtitles: JSON.stringify([{ text: 'Hallo', startTime: 0, endTime: 2 }]),
+            style_preference: 'shadow',
+            height_preference: 'tief',
+          },
+        })
+      )
+    );
+    const { user, unmount } = renderWithProviders(
+      <>
+        <Link to="/studio/video?project=r2">zweites</Link>
+        <SubtitlerPage />
+      </>,
+      { route: '/studio/video?project=r1' }
+    );
+    await screen.findByText('Vorschau /api/subtitler/projects/r1/video');
+    expect(useOpenReelStore.getState().projectId).toBe('r1');
+
+    await user.click(screen.getByRole('link', { name: 'zweites' }));
+    await screen.findByText('Vorschau /api/subtitler/projects/r2/video');
+    expect(useOpenReelStore.getState().projectId).toBe('r2');
+
+    unmount();
+    expect(useOpenReelStore.getState().projectId).toBeNull();
   });
 
   it('announces a failed project load assertively', async () => {

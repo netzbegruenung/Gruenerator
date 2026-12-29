@@ -6,26 +6,57 @@ import {
   useAuiState,
 } from '@assistant-ui/react-native';
 import {
+  buildRecentEntries,
   getDefaultAgent,
   getNotebookCollectionIds,
   getThreadAgentId,
   getThreadType,
+  subscribeThreadTags,
+  threadHasSharepic,
+  useRecentsFilterStore,
+  type RecentEntry,
 } from '@gruenerator/chat';
+import { type RecentItem } from '@gruenerator/contracts';
+import {
+  RECENT_KIND_LABELS,
+  RECENTS_FILTERS,
+  RECENTS_QUERY_KEY,
+  useRecents,
+} from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigationContainerRef, useRouter, type Href } from 'expo-router';
-import { type ReactElement, memo, useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, View, Text, Pressable, StyleSheet, Alert } from 'react-native';
+import {
+  type ReactElement,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  ActivityIndicator,
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Alert,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawerStore } from '../../hooks/useDrawerStore';
 import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTheme } from '../../hooks/useTheme';
 import { useToolTiles } from '../../hooks/useToolTiles';
+import { useDrawerRecentsStore } from '../../stores/drawerRecentsStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { DRAWER_MESH } from '../../theme/chatBackgrounds';
 import { route, routeWithParams, type AppRoute } from '../../types/routes';
 import { goHome } from '../../utils/navigation';
+import { recentRoute } from '../../utils/recentRoute';
 import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/threadRoute';
 import { GlassSurface } from '../common/GlassSurface';
 import { MeshSurface } from '../common/MeshSurface';
@@ -33,9 +64,12 @@ import { MenuIcon } from '../icons/WebMirrorIcons';
 import { openSettings } from '../settings/openSettings';
 import { isLinkTool, type ToolDef } from '../tools/toolsConfig';
 
+import { DRAWER_ICON, DrawerNavRow, ROW_HEIGHT } from './DrawerNavRow';
 import { FriendsSection, type FriendTarget } from './FriendsSection';
 import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
 import { MenuActionSheet } from './MenuActionSheet';
+import { RecentKindIcon, RecentRow } from './RecentRow';
+import { RecentsHeader } from './RecentsHeader';
 import { ThreadRenameSheet } from './ThreadRenameSheet';
 import { ThreadShareSheet } from './ThreadShareSheet';
 
@@ -80,6 +114,11 @@ const ThreadItemBody = memo(function ThreadItemBody({
   const aui = useAui();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
+
+  const remoteId = useAuiState((s) => s.threadListItem.remoteId) ?? '';
+  const hasSharepic = useSyncExternalStore(subscribeThreadTags, () => threadHasSharepic(remoteId));
+
+  const title = useAuiState((s) => s.threadListItem.title) || 'Neue Unterhaltung';
 
   const [actionsOpen, setActionsOpen] = useState(false);
 
@@ -143,13 +182,16 @@ const ThreadItemBody = memo(function ThreadItemBody({
         delayLongPress={350}
         style={({ pressed }) => [
           styles.itemTrigger,
+          !hasSharepic && styles.itemWithoutIcon,
           { backgroundColor: pressed ? theme.surface : 'transparent' },
         ]}
+        accessibilityLabel={hasSharepic ? `${title}, ${RECENT_KIND_LABELS.chat}` : title}
         accessibilityRole="button"
       >
         <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>
           <ThreadListItemPrimitive.Title fallback="Neue Unterhaltung" />
         </Text>
+        {hasSharepic && <RecentKindIcon kind="chat" theme={theme} />}
       </Pressable>
       {isActive && <View style={[styles.activeDot, { backgroundColor: colors.primary[500] }]} />}
       <MenuActionSheet
@@ -306,29 +348,25 @@ function DrawerSections({
   theme,
   tools,
   onSelectTool,
+  onOpenFriend,
 }: {
   theme: Theme;
   tools: ToolDef[];
   onSelectTool: (route: AppRoute) => void;
+  onOpenFriend: (target: FriendTarget) => void;
 }) {
   return (
     <View>
       {tools.map((tool) => (
-        <Pressable
+        <DrawerNavRow
           key={tool.id}
+          theme={theme}
+          title={tool.title}
+          icon={<MenuIcon name={tool.icon} size={DRAWER_ICON} color={theme.text} />}
           onPress={() => onSelectTool(tool.route)}
-          style={({ pressed }) => [
-            styles.navRow,
-            { backgroundColor: pressed ? theme.surface : 'transparent' },
-          ]}
-          accessibilityRole="button"
-        >
-          <MenuIcon name={tool.icon} size={DRAWER_ICON} color={theme.text} />
-          <Text style={[styles.navLabel, { color: theme.text }]} numberOfLines={1}>
-            {tool.title}
-          </Text>
-        </Pressable>
+        />
       ))}
+      <FriendsSection theme={theme} onOpen={onOpenFriend} />
       <View style={[styles.sectionDivider, { backgroundColor: theme.border }]} />
     </View>
   );
@@ -414,10 +452,14 @@ function DrawerFooter({
   );
 }
 
+const NO_ENTRIES: RecentEntry[] = [];
+const entryKey = (entry: RecentEntry) => entry.key;
+
 export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themeProp }: Props) {
   const resolvedTheme = useTheme();
   const theme = themeProp ?? resolvedTheme;
   const insets = useSafeAreaInsets();
+  const aui = useAui();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
   const closeDrawer = useDrawerStore((s) => s.closeDrawer);
@@ -465,18 +507,85 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const [selected, setSelected] = useState<SelectedThread | null>(null);
   const closeSheet = useCallback(() => setSelected(null), []);
 
-  const renderItem = useCallback(
-    ({ threadId, index }: { threadId: string; index: number }): ReactElement => (
-      <ThreadItem
-        index={index}
-        theme={theme}
-        onSelect={closeDrawer}
-        onOpenSheet={setSelected}
-        isActive={threadId === activeThreadId}
-      />
-    ),
-    [theme, closeDrawer, activeThreadId]
+  const handleOpenRecent = useCallback(
+    (item: RecentItem) => {
+      const href = recentRoute(item);
+      if (!href) return;
+      if (item.kind === 'chat') {
+        openConversation(router, navigationRef.getCurrentRoute(), {
+          href,
+          threadId: item.id,
+          withAnchor: false,
+        });
+      } else {
+        router.push(href);
+      }
+      closeDrawer();
+    },
+    [closeDrawer, router, navigationRef]
   );
+
+  const expanded = useDrawerRecentsStore((s) => s.expanded);
+  const filter = useRecentsFilterStore((s) => s.filter);
+  const drawerOpen = useDrawerStore((s) => s.open);
+  const queryClient = useQueryClient();
+  const threadIds = useAuiState((s) => s.threads.threadIds);
+  const threadItems = useAuiState((s) => s.threads.threadItems);
+  const hasMoreThreads = useAuiState((s) => s.threads.hasMore);
+  const recents = useRecents(filter);
+
+  // Documents and sharepics change on screens the drawer never hears about.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    void queryClient.refetchQueries({ queryKey: RECENTS_QUERY_KEY, type: 'active', stale: true });
+  }, [drawerOpen, queryClient]);
+
+  const { entries, loadNext } = useMemo(() => {
+    const byId = new Map(threadItems.map((item) => [item.id, item]));
+    return buildRecentEntries({
+      filter,
+      threads: threadIds.map((id) => byId.get(id) ?? { id }),
+      hasMoreThreads,
+      rows: recents.data?.items ?? [],
+      hasMoreRows: recents.hasNextPage && !recents.isError,
+    });
+  }, [
+    filter,
+    threadIds,
+    threadItems,
+    hasMoreThreads,
+    recents.data,
+    recents.hasNextPage,
+    recents.isError,
+  ]);
+
+  const { fetchNextPage } = recents;
+  const loadMore = useCallback(() => {
+    if (!expanded) return;
+    if (loadNext === 'chat') void aui.threads.loadMore();
+    else if (loadNext === 'row') void fetchNextPage();
+  }, [aui, expanded, loadNext, fetchNextPage]);
+
+  const renderItem = useCallback(
+    ({ item }: { item: RecentEntry }): ReactElement =>
+      item.type === 'thread' ? (
+        <ThreadItem
+          index={item.index}
+          theme={theme}
+          onSelect={closeDrawer}
+          onOpenSheet={setSelected}
+          isActive={item.key === activeThreadId}
+        />
+      ) : (
+        <RecentRow item={item.item} theme={theme} onOpen={handleOpenRecent} />
+      ),
+    [theme, closeDrawer, activeThreadId, handleOpenRecent]
+  );
+
+  const usesRows = filter !== 'chat';
+  const usesThreads = filter === 'all' || filter === 'chat';
+  const isLoading = (usesThreads && isLoadingThreads) || (usesRows && recents.isPending);
+  const failed = usesRows && recents.isError;
 
   // A Friend's thread is excluded from the thread list server-side, so it opens by id.
   const handleOpenFriend = useCallback(
@@ -494,17 +603,58 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const listHeader = useMemo(
     () => (
       <>
-        <DrawerSections theme={theme} tools={tools} onSelectTool={handleNavigate} />
-        <FriendsSection theme={theme} onOpen={handleOpenFriend} />
+        <DrawerSections
+          theme={theme}
+          tools={tools}
+          onSelectTool={handleNavigate}
+          onOpenFriend={handleOpenFriend}
+        />
+        <RecentsHeader theme={theme} />
       </>
     ),
     [theme, tools, handleNavigate, handleOpenFriend]
   );
 
-  const listFooter = useMemo(
-    () => <ArchivedSection theme={theme} onSelect={closeDrawer} onOpenSheet={setSelected} />,
-    [theme, closeDrawer]
-  );
+  const listFooter = expanded ? (
+    <>
+      {failed && (
+        <Pressable
+          onPress={() => void recents.refetch()}
+          accessibilityRole="button"
+          style={styles.note}
+        >
+          <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+            Nicht alles konnte geladen werden. Erneut versuchen
+          </Text>
+        </Pressable>
+      )}
+      {usesRows && recents.data?.notebooksMissing && (
+        <View style={styles.note}>
+          <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+            Notebooks sind gerade nicht erreichbar.
+          </Text>
+        </View>
+      )}
+      {usesThreads && (
+        <ArchivedSection theme={theme} onSelect={closeDrawer} onOpenSheet={setSelected} />
+      )}
+    </>
+  ) : null;
+
+  // An empty list while it loads is not "no conversations" — the first load
+  // after a cold start can take many seconds.
+  const listEmpty =
+    !expanded || failed || recents.data?.notebooksMissing ? null : isLoading || loadNext ? (
+      <ActivityIndicator style={styles.empty} color={theme.textSecondary} />
+    ) : usesThreads ? (
+      <EmptyThreads theme={theme} onNewChat={handleNewChat} />
+    ) : (
+      <View style={styles.note}>
+        <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+          {RECENTS_FILTERS.find(({ id }) => id === filter)?.empty}
+        </Text>
+      </View>
+    );
 
   return (
     <ThreadListPrimitive.Root style={styles.container}>
@@ -531,24 +681,20 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
         </Pressable>
       </View>
 
-      <ThreadListPrimitive.Items
+      <FlatList
+        data={expanded ? entries : NO_ENTRIES}
+        keyExtractor={entryKey}
         renderItem={renderItem}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         style={styles.list}
         contentContainerStyle={[
           styles.listContent,
           { paddingBottom: FOOTER_HEIGHT + insets.bottom + spacing.small },
         ]}
         ListHeaderComponent={listHeader}
-        ListFooterComponent={listFooter}
-        ListEmptyComponent={
-          // An empty list while list() runs is not "no conversations" — the
-          // first load after a cold start can take many seconds.
-          isLoadingThreads ? (
-            <ActivityIndicator style={styles.empty} color={theme.textSecondary} />
-          ) : (
-            <EmptyThreads theme={theme} onNewChat={handleNewChat} />
-          )
-        }
+        ListFooterComponent={<>{listFooter}</>}
+        ListEmptyComponent={<>{listEmpty}</>}
       />
 
       {selected && (
@@ -577,12 +723,6 @@ const FOOTER_HEIGHT = 48;
 /** The drawer's single text edge, measured from the panel's left border. */
 const DRAWER_EDGE = 20;
 
-/** One row height for both lists — navigation and conversations. */
-const ROW_HEIGHT = 52;
-
-/** Paired with the row text: a 20dp glyph read undersized beside 17pt. */
-const DRAWER_ICON = 22;
-
 const styles = StyleSheet.create({
   container: {
     flex: 1,
@@ -610,26 +750,7 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.6,
   },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.medium,
-    marginHorizontal: spacing.xsmall,
-    // 8 (list) + 8 (margin) + 4 = 20: the icon sits on the same edge as the text
-    // of every row without one.
-    paddingHorizontal: spacing.xxsmall,
-    minHeight: ROW_HEIGHT,
-    borderRadius: borderRadius.medium,
-  },
-  // chatBody, not chatTitle: in the drawer these rows ARE the content, not the
-  // heading of a card sitting inside it. At chatTitle's 15 they read as captions
-  // next to a 24pt wordmark in a 52dp row — the reference sits at ~17.
-  navLabel: {
-    ...chatType.chatBody,
-    fontWeight: '500',
-  },
-  // The turn from navigation to the conversations, without a heading: a line
-  // says "change of subject" in less height than the old „Letzte" label.
+  // The turn from navigation to „Zuletzt".
   sectionDivider: {
     height: StyleSheet.hairlineWidth,
     marginHorizontal: spacing.small,
@@ -667,12 +788,17 @@ const styles = StyleSheet.create({
   },
   itemTrigger: {
     flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.small,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
+    paddingLeft: spacing.small,
     // Same height as a nav row: the two lists used 45 and 49dp, which is not a
     // distinction anybody can see — only one they can feel as unevenness.
     minHeight: ROW_HEIGHT,
     borderRadius: borderRadius.medium,
+  },
+  itemWithoutIcon: {
+    paddingRight: spacing.small,
   },
   activeDot: {
     width: 8,
@@ -684,6 +810,14 @@ const styles = StyleSheet.create({
     ...chatType.chatBody,
     flex: 1,
     fontFamily: BODY_FONT,
+  },
+  note: {
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: spacing.small,
+  },
+  noteText: {
+    ...chatType.chatLabel,
   },
   empty: {
     alignItems: 'center',

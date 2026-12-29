@@ -1,4 +1,8 @@
-import { useAuiState, useRemoteThreadListRuntime } from '@assistant-ui/react-native';
+import {
+  useAuiState,
+  useRemoteThreadListRuntime,
+  type RemoteThreadListAdapter,
+} from '@assistant-ui/react-native';
 import {
   createGrueneratorThreadListAdapter,
   getDefaultAgent,
@@ -77,17 +81,18 @@ export function useChatDrawerRuntime() {
     // no such redirect (mobileOnUnauthorized only warns), so keep the prior
     // graceful behavior here: a dead session yields an empty drawer, not an
     // error state in the RN runtime.
-    return {
+    const drawerAdapter: RemoteThreadListAdapter = {
       ...base,
-      list: async () => {
+      list: async (params) => {
         try {
-          return await base.list();
+          return await base.list(params);
         } catch (error) {
           if (isUnauthorizedError(error)) return { threads: [] };
           throw error;
         }
       },
     };
+    return drawerAdapter;
   }, [apiClient]);
 
   const runtime = useRemoteThreadListRuntime({

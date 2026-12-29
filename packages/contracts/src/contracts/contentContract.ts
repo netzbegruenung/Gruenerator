@@ -18,6 +18,8 @@ import {
   mediathekResponseSchema,
   officeQuerySchema,
   officeResponseSchema,
+  recentsQuerySchema,
+  recentsResponseSchema,
 } from '../schemas/content.js';
 
 const c = initContract();
@@ -75,6 +77,23 @@ export const contentContract = c.router(
         500: contentErrorSchema,
       },
       summary: 'List everything in the current user’s Mediathek, filterable and paginated',
+    },
+
+    /**
+     * GET /api/content/recents?typ=board&cursor=…
+     *
+     * The sidebar's „Zuletzt": title, format and date only, newest first.
+     */
+    listRecents: {
+      method: 'GET',
+      path: '/api/content/recents',
+      query: recentsQuerySchema,
+      responses: {
+        200: recentsResponseSchema,
+        400: contentErrorSchema,
+        500: contentErrorSchema,
+      },
+      summary: 'List what the current user last worked on, across formats',
     },
   },
   { pathPrefix: '' }

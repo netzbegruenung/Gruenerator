@@ -10,6 +10,7 @@ import {
 } from '@gruenerator/chat';
 import {
   type CanvasSharepicOpsBody,
+  type RecentItem,
   type RoleRef,
   type SharepicQuickEditBody,
 } from '@gruenerator/contracts';
@@ -34,6 +35,7 @@ import {
   requestPdfLetterheadExport,
 } from '../features/chat/ChatPdfLetterheadExport';
 import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
+import { SitePreviewSlots } from '../features/chat/SitePreviewSlots';
 import { computerUseBridge } from '../features/desktop/computerUseBridge';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
 import {
@@ -55,6 +57,9 @@ import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
 
+const RecentItemMenu = lazy(() =>
+  import('../features/recents/RecentItemMenu').then((m) => ({ default: m.RecentItemMenu }))
+);
 const ArtifactShareBridge = lazy(() =>
   import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))
 );
@@ -298,6 +303,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         void import('../features/chat/ArtifactShareBridge').then((m) =>
           m.requestArtifactShare(target)
         ),
+      renderRecentMenu: (item: RecentItem) => <RecentItemMenu item={item} />,
       copyArtifactLink: (target: ArtifactShareTarget) =>
         import('../features/chat/artifactLink').then((m) => m.copyArtifactLink(target)),
       onCanvasDuplicated: (newCanvasId: string) =>
@@ -555,7 +561,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       onNavigate={handleChatNavigate}
     >
       <TooltipProvider>
-        {children}
+        <SitePreviewSlots>{children}</SitePreviewSlots>
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
         <SharepicQualityConsentDialog />

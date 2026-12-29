@@ -1210,8 +1210,6 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites', component: SitesToWorkplace, layoutMode: 'sidebarOnly' },
   // The creator keeps the sidebar; only the editor goes full screen.
   { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
-  // Only the creator's phone, for the app's native creator (it embeds this page).
-  { path: '/sites/erstellen/vorschau', component: SitesEditPage, layoutMode: 'noChrome' },
   // Link pages and business cards, with a design to choose.
   { path: '/sites/erstellen/formate', component: SitesEditPage, layoutMode: 'sidebarOnly' },
   // `chatbots` is a reserved site handle: the Chatbot editor, before `/sites/:handle/*`.

@@ -11,6 +11,7 @@ import type {
   CurrentCanvas,
   CurrentSite,
   EditorOperationsEvent,
+  RecentItem,
   RoleRef,
   SharepicChatReview,
   SharepicOpsResponse,
@@ -18,6 +19,7 @@ import type {
   SharepicQuickEditResponse,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
+import type { ReactNode } from 'react';
 
 /** A raw file handed to the in-browser Python interpreter (Pyodide worker). */
 export interface PythonFile {
@@ -162,6 +164,12 @@ export interface ChatConfig {
   renderSharepicSheet?: (initialProps: Record<string, unknown>) => Promise<string | null>;
   /** Opens the host's share dialog for the artifact in the panel. Web only. */
   openArtifactShare?: (target: ArtifactShareTarget) => void;
+  /**
+   * The „Mehr Optionen" menu of a row under „Zuletzt" that is not a chat. The
+   * host owns it, because it owns those formats. Mounted on the first press and
+   * open from then on. Without it such rows have no menu.
+   */
+  renderRecentMenu?: (item: RecentItem) => ReactNode;
   /**
    * Copies the share link of the artifact in the panel to the clipboard, no
    * dialog. Resolves true when it did (the host shows the „Link kopiert“ toast).
@@ -407,8 +415,6 @@ export interface ChatRequestContext {
   currentCanvas?: CurrentCanvas;
   /** The Website open in the Sites editor and its selection (KI-Seitenleiste). */
   currentSite?: CurrentSite;
-  /** The site creator: the chat leads through a new Website. */
-  siteCreate?: boolean;
 }
 
 export type ChatRequestContextProvider = () => Promise<ChatRequestContext> | ChatRequestContext;
@@ -459,6 +465,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   preloadSharepicRenderer?: ChatConfig['preloadSharepicRenderer'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
   openArtifactShare?: ChatConfig['openArtifactShare'];
+  renderRecentMenu?: ChatConfig['renderRecentMenu'];
   copyArtifactLink?: ChatConfig['copyArtifactLink'];
   onCanvasDuplicated?: ChatConfig['onCanvasDuplicated'];
   reviewSharepic?: ChatConfig['reviewSharepic'];
@@ -619,6 +626,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       preloadSharepicRenderer: config?.preloadSharepicRenderer,
       renderSharepicSheet: config?.renderSharepicSheet,
       openArtifactShare: config?.openArtifactShare,
+      renderRecentMenu: config?.renderRecentMenu,
       copyArtifactLink: config?.copyArtifactLink,
       onCanvasDuplicated: config?.onCanvasDuplicated,
       reviewSharepic: config?.reviewSharepic,

@@ -114,3 +114,6 @@ export {
   type MediathekItemRef,
   type MediathekQuery,
 } from './mediathek.js';
+
+// Row actions of the sidebar's „Zuletzt"
+export { canRenameRecent, deleteRecent, renameRecent, type RenamableRecent } from './recents.js';

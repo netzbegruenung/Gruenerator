@@ -35,11 +35,11 @@ function decisionKey(threadId: string, actionId: string): string {
 }
 
 export const pendingActionStore = {
-  async store(action: PendingAction): Promise<void> {
+  async store(action: PendingAction, ttlSeconds = TTL_SECONDS): Promise<void> {
     try {
       await redisClient.setEx(
         key(action.threadId, action.actionId),
-        TTL_SECONDS,
+        ttlSeconds,
         JSON.stringify(action)
       );
       log.info(

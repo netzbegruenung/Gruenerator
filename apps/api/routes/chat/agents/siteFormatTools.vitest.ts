@@ -79,7 +79,8 @@ vi.mock('../../../services/canvas/canvasRepository.js', () => ({}));
 
 import { registerSiteTools } from '../../mcp-server/siteTools.js';
 
-import { makeSiteEditTool, makeSiteFormCreateTool, makeSitesReadTool } from './siteTools.js';
+import { makeSiteFormCreateTool } from './siteFormTool.js';
+import { makeSiteEditTool, makeSitesReadTool } from './siteTools.js';
 
 import type { PersonalToolCtx } from './personalDataTools.js';
 
@@ -376,11 +377,11 @@ describe('site_form_anlegen', () => {
       subdomain: 'anna',
       groupId: 'g1',
       format: { kind: 'links', design: 'klar' },
-      name: 'Anna',
-      tagline: 'Stadträtin',
-      phone: '+49 1',
-      variant: 'dunkel',
-      content: {
+      page: {
+        name: 'Anna',
+        tagline: 'Stadträtin',
+        phone: '+49 1',
+        variant: 'dunkel',
         links: [{ title: 'Spenden', link: 'https://a.de' }],
         themes: [{ title: 'Klima', text: 'Radwege' }],
       },

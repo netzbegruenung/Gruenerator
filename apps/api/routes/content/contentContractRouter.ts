@@ -15,6 +15,7 @@ import { createLogger } from '../../utils/logger.js';
 import { BadContentRequest, listContent } from './contentController.js';
 import { listMediathek } from './mediathekQueries.js';
 import { listOffice } from './officeQueries.js';
+import { listRecents } from './recentsQueries.js';
 
 import type { Application } from 'express';
 
@@ -60,6 +61,18 @@ export const contentContractRouter = s.router(contentContract, {
         status: 500 as const,
         body: { error: 'Die Mediathek konnte nicht geladen werden.' },
       };
+    }
+  },
+  listRecents: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      return { status: 200 as const, body: await listRecents(userId, args.query) };
+    } catch (error) {
+      if (error instanceof BadContentRequest) {
+        return { status: 400 as const, body: { error: error.reason } };
+      }
+      log.error('[contentContract.listRecents] Error:', error);
+      return { status: 500 as const, body: { error: 'Zuletzt konnte nicht geladen werden.' } };
     }
   },
 });

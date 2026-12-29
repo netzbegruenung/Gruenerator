@@ -45,6 +45,7 @@ import { useAuthStore } from '../../stores/authStore';
 import useCanvasUiStore from '../../stores/canvasUiStore';
 import { isDesktopApp, isEmbedded, isInlineEmbed } from '../../utils/platform';
 import { useTourAutostart } from '../tours/useTourAutostart';
+import { useRecordItemUsage } from '../usage/useItemUsage';
 
 import { CanvasChatDocContext } from './CanvasChatDocContext';
 import { CanvasPresentMode } from './CanvasPresentMode';
@@ -121,6 +122,9 @@ function CollabCanvasStudioContent() {
     isLoading,
     isError,
   } = useQuery({ ...canvasQueryOptions(id ?? ''), enabled: !!id });
+
+  // A sharepic from a chat gets its own row under „Zuletzt“ once it was opened here.
+  useRecordItemUsage('canvas', canvas?.id ?? null);
 
   // Config chunk and fonts load alongside the collab sync instead of after it.
   const templateType = canvas?.template_type;
