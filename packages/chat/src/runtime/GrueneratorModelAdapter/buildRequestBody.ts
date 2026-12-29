@@ -85,8 +85,6 @@ export interface BuildRequestBodyParams {
   injectedCurrentCanvas: CurrentCanvas | undefined;
   /** The Website open in the Sites editor (KI-Seitenleiste), by id. */
   injectedCurrentSite?: CurrentSite;
-  /** The site creator's thread (/sites/erstellen). */
-  injectedSiteCreate?: boolean;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
   /** A „Temporärer Chat": set on the first send of a temporary draft and on
@@ -220,7 +218,6 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentBoard,
     injectedCurrentCanvas,
     injectedCurrentSite,
-    injectedSiteCreate,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
     temporary,
@@ -302,7 +299,6 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     currentBoard: injectedCurrentBoard,
     currentCanvas: injectedCurrentCanvas,
     currentSite: injectedCurrentSite,
-    siteCreate: injectedSiteCreate || undefined,
     currentSharepic: currentSharepic ?? undefined,
     currentSocialPost: currentSocialPost ?? undefined,
     attachmentContext: injectedAttachmentContext,
@@ -332,7 +328,10 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // The card types this bundle's stream parser accepts — exactly the enum it
     // was built with. A type missing here would be dropped at the parser, so
     // the server must not promise a card for it (see `confirmActions`).
-    confirmActions: [...confirmActionTypeSchema.options],
+    // The design card needs the web's page preview and the sites tools, so only the web has it.
+    confirmActions: confirmActionTypeSchema.options.filter(
+      (type) => type !== 'create_site_form' || useChatConfigStore.getState().platform === 'web'
+    ),
     // Web and app draw every card of an answer (`custom.confirmActions`), so
     // the server may propose several actions in one turn.
     confirmActionList: true,

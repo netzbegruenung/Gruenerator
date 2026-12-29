@@ -1,7 +1,9 @@
 import './styles/sites-animations.css';
 
-export { CreatePreviewPage } from './create/CreatePreviewPage';
 export { FormatOverviewPage } from './formats/FormatOverviewPage';
+export { FormProposalPreview } from './formats/FormProposalPreview';
+export { formatGroups } from './formats/formatSamples';
+export { CreatedSitePreview } from './preview/CreatedSitePreview';
 export { ChatbotPage } from './pages/ChatbotPage';
 export { CreateSitePage } from './pages/CreateSitePage';
 export { EditPage } from './pages/EditPage';

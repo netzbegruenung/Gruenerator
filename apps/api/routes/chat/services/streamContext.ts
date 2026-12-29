@@ -121,7 +121,6 @@ import { notebookIdsForTurn } from './notebookScopeFromText.js';
 import { isPdfTableCsvName } from './pdfTableCsv.js';
 import { threadHoldsPrivateContent } from './privateTurn.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
-import { sitesToolsAllowed } from './sitesAccess.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
 import { canWriteThread } from './threadAccessService.js';
 import {
@@ -392,7 +391,6 @@ async function buildStreamContextInner({
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
     currentSite: rawCurrentSite,
-    siteCreate: rawSiteCreate,
   } = body;
   // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
   const clientMessages = contentToUIParts(rawClientMessages);
@@ -1663,9 +1661,9 @@ async function buildStreamContextInner({
     meetingToolsEntitled('kalender', user.id, actualThreadId ?? null),
     meetingToolsEntitled('meetings', user.id, actualThreadId ?? null),
   ]);
-  // Fresh from the database like the REST gate, not from the session snapshot. The app only in
-  // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
-  if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {
+  // Fresh from the database like the REST gate, not from the session snapshot. Only on the web:
+  // the app has no site editor to open a draft in.
+  if (initialState.clientPlatform === 'web') {
     initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
     if (initialState.sitesEntitled) {
       initialState.chatbotsEntitled = await mayUseChatbots(user.id).catch(() => false);
@@ -1678,10 +1676,6 @@ async function buildStreamContextInner({
           return null;
         }
       );
-    }
-    // The site creator: a thread without a site yet. An open site wins.
-    if (initialState.sitesEntitled && rawSiteCreate === true && !initialState.siteScope) {
-      initialState.siteCreate = true;
     }
   }
   if (memoryContext) {

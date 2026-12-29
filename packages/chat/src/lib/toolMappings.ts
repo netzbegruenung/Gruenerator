@@ -83,6 +83,14 @@ const TOOL_COUNT_LABELS: Record<string, readonly [singular: string, plural: stri
   recipes: ['Rezept-Zugriff', 'Rezept-Zugriffe'],
   vertonen: ['Vertonung', 'Vertonungen'],
   rechnen: ['Berechnung', 'Berechnungen'],
+  search_threads: ['Suche in Chats', 'Suchen in Chats'],
+  sites_werkzeuge_laden: ['Mal Sites-Werkzeuge geladen', 'Mal Sites-Werkzeuge geladen'],
+  sites_lesen: ['Website gelesen', 'Websites gelesen'],
+  site_anlegen: ['Website angelegt', 'Websites angelegt'],
+  site_form_anlegen: ['Seite vorbereitet', 'Seiten vorbereitet'],
+  site_bearbeiten: ['Seite geändert', 'Seiten geändert'],
+  site_neu_aufbauen: ['Website neu aufgebaut', 'Websites neu aufgebaut'],
+  site_veroeffentlichen: ['Veröffentlichung', 'Veröffentlichungen'],
 };
 
 /**

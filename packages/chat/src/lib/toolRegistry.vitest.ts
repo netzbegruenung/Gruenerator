@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { INTENT_TO_TOOL, DEEP_TOOL_MAP } from './toolMappings';
+import { INTENT_TO_TOOL, DEEP_TOOL_MAP, toolCountLabel } from './toolMappings';
 import { getToolQuery, toolResultSummary } from './toolResults';
 import {
   parseGenericFallback,
@@ -1307,5 +1307,20 @@ describe('site_form_anlegen note', () => {
       kind: 'text-note',
       text: 'Adresse vergeben',
     });
+  });
+});
+
+describe('toolCountLabel for the site tools', () => {
+  it.each([
+    'sites_werkzeuge_laden',
+    'sites_lesen',
+    'site_anlegen',
+    'site_form_anlegen',
+    'site_bearbeiten',
+    'site_neu_aufbauen',
+    'site_veroeffentlichen',
+    'search_threads',
+  ])('names %s instead of printing its id', (tool) => {
+    expect(toolCountLabel(tool, 1)).not.toContain(tool);
   });
 });

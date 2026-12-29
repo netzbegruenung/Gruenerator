@@ -443,6 +443,7 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
           validMessages,
           forcedTool,
           ...(rawDocumentIds != null && { rawDocumentIds }),
+          ...sse.cardSupport,
         };
         if (response.pendingAsk) {
           return await suspendForLoopClarification({

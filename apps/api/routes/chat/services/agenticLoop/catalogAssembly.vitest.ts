@@ -15,6 +15,8 @@
 import { jsonSchema, tool } from 'ai';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
+import { buildRecipeCatalog, resolveRecipe } from '../../agents/recipeCatalog.js';
+
 import {
   assembleToolCatalog,
   buildToolReplay,
@@ -1546,5 +1548,104 @@ describe('assembleToolCatalog — a product with a tool allowlist', () => {
     expect(Object.keys(assembled.tools).filter((n) => !greendesk.chatTools?.includes(n))).toEqual(
       []
     );
+  });
+});
+
+// The site recipes are only an offer where the tool that does the job is mounted,
+// which is what the Sites entitlement decides (`toolCatalog`).
+describe('assembleToolCatalog — Website-Rezepte nur mit Sites', () => {
+  const SITE_RECIPES = ['website', 'linktree', 'visitenkarte-digital'];
+  const WITH_SITES = ['search_threads', 'sites_lesen', 'site_anlegen', 'site_form_anlegen'];
+
+  const assembleWith = (names: string[], state: Record<string, unknown> = {}) =>
+    assemble(
+      fakeState({
+        agentConfig: { identifier: 'gruenerator-universal', userId: null },
+        ...state,
+      }),
+      deps({
+        buildChatToolCatalog: (() => ({
+          tools: Object.fromEntries(names.map((n) => [n, { execute: async () => ({}) }])),
+          toolNames: names,
+        })) as unknown as CatalogDeps['buildChatToolCatalog'],
+        buildRecipeCatalog,
+        resolveRecipe,
+      })
+    );
+
+  it('bietet sie ohne Sites-Freischaltung nicht an', async () => {
+    const { recipeCatalog } = await assembleWith(['search_threads']);
+    expect(recipeCatalog.map((e) => e.key).filter((k) => SITE_RECIPES.includes(k))).toEqual([]);
+  });
+
+  it('bietet sie mit Freischaltung an', async () => {
+    const { recipeCatalog } = await assembleWith(WITH_SITES);
+    expect(recipeCatalog.map((e) => e.key)).toEqual(expect.arrayContaining(SITE_RECIPES));
+  });
+
+  it.each(SITE_RECIPES)('lädt auch das gewählte Rezept %s nur mit Freischaltung', async (m) => {
+    const without = await assembleWith(['search_threads'], { activeSkillMention: m });
+    expect(without.recipeRegistry.size).toBe(0);
+    const entitled = await assembleWith(WITH_SITES, { activeSkillMention: m });
+    expect(entitled.recipeRegistry.size).toBe(1);
+  });
+
+  // A method recipe the person chose rides in `methodSkillMentions` (`partitionTurnRecipes`).
+  it.each(SITE_RECIPES)('lädt %s als gewählte Methode nur mit Freischaltung', async (m) => {
+    const without = await assembleWith(['search_threads'], { methodSkillMentions: [m] });
+    expect(without.recipeRegistry.size).toBe(0);
+    const entitled = await assembleWith(WITH_SITES, { methodSkillMentions: [m] });
+    expect(entitled.recipeRegistry.size).toBe(1);
+  });
+});
+
+// A chosen recipe opens its tools: „Ich bin Kim aus Musterstadt" matches no group's hint.
+describe('assembleToolCatalog — Werkzeuge des gewählten Rezepts bleiben sichtbar', () => {
+  const NAMES = ['search_threads', 'documents', 'site_anlegen', 'sites_lesen', 'site_bearbeiten'];
+  const visibleFor = async (state: Record<string, unknown>) => {
+    const assembled = await assemble(
+      fakeState({
+        agentConfig: { identifier: 'gruenerator-universal', userId: null },
+        lastUserTextNoMentions: 'Ich bin Kim aus Musterstadt',
+        ...state,
+      }),
+      deps({
+        buildChatToolCatalog: (() => ({
+          tools: Object.fromEntries(NAMES.map((n) => [n, { execute: async () => ({}) }])),
+          toolNames: NAMES,
+        })) as unknown as CatalogDeps['buildChatToolCatalog'],
+        resolveRecipe,
+      }),
+      { threadId: 't1' }
+    );
+    return assembled.toolScope.activeTools([]) ?? Object.keys(assembled.tools);
+  };
+
+  it('ohne Rezept bleiben sie hinter dem Lader', async () => {
+    const visible = await visibleFor({});
+    expect(visible).not.toContain('site_anlegen');
+    expect(visible).not.toContain('search_threads');
+  });
+
+  // The client keeps sending the choice on every turn of the thread.
+  it.each([
+    ['als Methode gewählt', { methodSkillMentions: ['website'] }],
+    ['gepinnt', { activeSkillMention: 'website' }],
+    [
+      'im Folgeturn ohne Werkzeugaufruf davor',
+      {
+        methodSkillMentions: ['website'],
+        messages: [
+          { role: 'user', content: 'Ich möchte eine Website' },
+          { role: 'assistant', content: 'Wer bist du?' },
+          { role: 'user', content: 'Ich bin Kim aus Musterstadt' },
+        ],
+      },
+    ],
+  ])('%s: nur die Werkzeuge des Rezepts, nicht die ganze Gruppe', async (_name, state) => {
+    const visible = await visibleFor(state);
+    expect(visible).toEqual(expect.arrayContaining(['site_anlegen', 'search_threads']));
+    expect(visible).not.toContain('documents');
+    expect(visible).not.toContain('site_bearbeiten');
   });
 });

@@ -859,6 +859,12 @@ async function streamAndAccumulateOrThrow(params: {
         aborted = true;
         break;
       }
+      // The provider dropped the connection: the SDK reports that as a finish
+      // reason, not as an error (since ai 7.0.149).
+      if (part.type === 'finish' && part.finishReason === 'interrupted') {
+        aborted = true;
+        break;
+      }
       if (part.type === 'reasoning-delta' && part.text.length > 0) {
         sse.send('reasoning_delta', { text: part.text });
       } else if (part.type === 'text-delta' && part.text.length > 0) {
@@ -1044,11 +1050,15 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   }
 
   // Phase 2 — first text chunk is in. Drain without deadline.
+  let interrupted = false;
   const degeneration = createDegenerationGuard();
   try {
     while (true) {
       const { done, value } = await iterator.next();
-      if (done) break;
+      if (done) {
+        interrupted = value?.interrupted === true;
+        break;
+      }
       if (value.type === 'text') {
         fullText += value.delta;
         sse.send('text_delta', { text: value.delta });
@@ -1084,7 +1094,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   }
 
   wall.clear();
-  return fullText;
+  return interrupted ? markTruncated(fullText, sse, logPrefix) : fullText;
 }
 
 const GENERIC_GENERATION_ERROR =
