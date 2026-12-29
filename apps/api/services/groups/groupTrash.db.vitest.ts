@@ -312,7 +312,7 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
     }
   });
 
-  it('purges the documents the project leaves without anyone; the dry run purges none', async () => {
+  it('purges the article documents left without anyone; merely shared ones and the dry run stay', async () => {
     const [gone, other] = [randomUUID(), randomUUID()];
     for (const [id, deleted] of [
       [gone, "now() - interval '40 days'"],
@@ -344,6 +344,11 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
     const article = await mkDoc(null);
     const sharedOnlyHere = await mkDoc(null);
     const sharedElsewhere = await mkDoc(null);
+    const boardOnlyHere = await mkDoc(null);
+    await pool.query(
+      `UPDATE collaborative_documents SET document_subtype = 'boards' WHERE id = $1`,
+      [boardOnlyHere]
+    );
     const owned = await mkDoc(ids.member);
     for (const doc of [article, sharedElsewhere, owned]) {
       await pool.query(`INSERT INTO site_posts (site_id, document_id, slug) VALUES ($1, $2, '')`, [
@@ -352,13 +357,14 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
       ]);
     }
     await share(gone, sharedOnlyHere);
+    await share(gone, boardOnlyHere);
     await share(gone, sharedElsewhere);
     await share(other, sharedElsewhere);
     const left = async () =>
       (
         await pool.query<{ id: string }>(
           'SELECT id FROM collaborative_documents WHERE id = ANY($1::uuid[])',
-          [[article, sharedOnlyHere, sharedElsewhere, owned]]
+          [[article, sharedOnlyHere, boardOnlyHere, sharedElsewhere, owned]]
         )
       ).rows
         .map((r) => r.id)
@@ -366,9 +372,9 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
 
     const report = await purgeExpiredTrash();
     expect(report.find((r) => r.kind === 'group')).toMatchObject({ found: 1, purged: 0 });
-    expect(await left()).toHaveLength(4);
+    expect(await left()).toHaveLength(5);
 
     expect(await purgeGroup(gone, null)).toBe(true);
-    expect(await left()).toEqual([sharedElsewhere, owned].sort());
+    expect(await left()).toEqual([sharedOnlyHere, boardOnlyHere, sharedElsewhere, owned].sort());
   });
 });

@@ -235,15 +235,12 @@ export async function purgeGroup(groupId: string, cutoff: Date | null): Promise<
       );
     }
 
-    // The documents this purge may leave without anyone: behind the articles of its sites,
-    // and shared into the project. Asked before both fall.
+    // The documents behind the articles of its sites, asked before the sites fall. Documents
+    // merely shared into the project stay.
     const docs = (await postgres.transactionQuery(
       client,
       `SELECT p.document_id::text AS id FROM site_posts p
-         JOIN user_sites us ON us.id = p.site_id WHERE us.group_id = $1
-       UNION
-       SELECT content_id FROM group_content_shares
-        WHERE group_id = $1 AND content_type IN ('collaborative_documents', 'canvas_template')`,
+         JOIN user_sites us ON us.id = p.site_id WHERE us.group_id = $1`,
       [groupId]
     )) as Array<{ id: string | null }>;
 

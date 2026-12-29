@@ -452,7 +452,8 @@ export async function purgeOrphanedDocuments(documentIds: Array<string | null>):
   for (const id of new Set(documentIds)) {
     if (!id) continue;
     try {
-      // One statement, so nothing can attach to the document between check and trash.
+      // Check and trash in one statement keeps the window small; it locks out no concurrent
+      // insert of a share or an article row.
       const trashed = await runQuery<{ id: string }>(
         `UPDATE collaborative_documents d
             SET is_deleted = true, deleted_at = COALESCE(d.deleted_at, now())
@@ -460,8 +461,12 @@ export async function purgeOrphanedDocuments(documentIds: Array<string | null>):
             AND COALESCE(d.is_public, false) = false
             AND COALESCE(d.share_mode, 'private') = 'private'
             AND NOT EXISTS (
-              SELECT 1 FROM profiles pr
-               WHERE jsonb_typeof(d.permissions) = 'object' AND d.permissions ? pr.id::text)
+              SELECT 1
+                FROM jsonb_object_keys(CASE WHEN jsonb_typeof(d.permissions) = 'object'
+                                            THEN d.permissions ELSE '{}'::jsonb END) AS k(key)
+                JOIN profiles pr
+                  ON pr.id = CASE WHEN k.key ~* '^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$'
+                                  THEN k.key::uuid END)
             AND NOT EXISTS (
               SELECT 1 FROM group_content_shares gcs
                WHERE gcs.content_type IN ('collaborative_documents', 'canvas_template')

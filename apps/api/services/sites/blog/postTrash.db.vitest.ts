@@ -607,6 +607,16 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
       expect(removeCollabIndex).toHaveBeenCalledWith(post.documentId);
     });
 
+    it('ein permissions-Schlüssel, der keine UUID ist, hält das Doc nicht', async () => {
+      const post = await orphanable(await makeSite());
+      await pool.query('UPDATE collaborative_documents SET permissions = $2 WHERE id = $1', [
+        post.documentId,
+        JSON.stringify({ kaputt: { level: 'owner' } }),
+      ]);
+      await purgeSitePost(post.id, null);
+      expect(await exists(post.documentId)).toBe(false);
+    });
+
     it('Website endgültig gelöscht: die Docs ihrer Artikel gehen mit', async () => {
       const siteId = await makeSite();
       const trashed = await orphanable(siteId);
