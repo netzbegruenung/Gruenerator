@@ -37,7 +37,7 @@ const STYLE_DEFAULTS = {
 /**
  * Read from the fragment, not from the HTML: `blockNoteToHtml` shows suggestions as if they
  * were accepted and drops colours altogether. Suggestions on whole nodes (block removed from
- * the side menu, heading level) never reach Yjs — y-prosemirror stores no node marks.
+ * the side menu, heading level) never reach Yjs — y-prosemirror stores no node marks (#7115).
  */
 export function docSignals(fragment: Y.XmlFragment): DocSignals {
   const signals: DocSignals = {

@@ -64,6 +64,7 @@ import {
   siteIsLive,
   siteRoomOf,
 } from './siteRooms.js';
+import { needsTemplate } from './templateContent.js';
 import { addWhiteboardNotes, type AddWhiteboardNotesResult } from './whiteboardWrite.js';
 
 import type { PostgresPersistence } from './persistence.js';
@@ -991,8 +992,9 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
       const doc = new Y.Doc();
       if (stored) Y.applyUpdate(doc, stored);
       // As the server opens it: an empty doc gets its template. Without this a
-      // conditional write would compare against text this read never showed.
-      if (docBlockCount(doc) === 0 && detectPreviewKind(doc) === 'blocknote') {
+      // conditional write would compare against text this read never showed. Boards and
+      // sheets hold no prose, so their read stays empty.
+      if (needsTemplate(doc) && detectPreviewKind(doc) === 'blocknote') {
         await deps.persistence.initializeWithTemplate(documentId, doc);
       }
       res.json(docReadout(doc, false));

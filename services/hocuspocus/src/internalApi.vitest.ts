@@ -25,6 +25,7 @@ import {
   type PageDef,
 } from './internalApi.js';
 import { docTextHash } from './persistence.js';
+import { needsTemplate } from './templateContent.js';
 
 function buildPage(state: Record<string, unknown>): Y.Map<unknown> {
   const page = new Y.Map<unknown>();
@@ -790,23 +791,28 @@ describe('internal doc API: text hash, signals and conditional writes', () => {
   /** `stored` is what persistence holds; `doc` is the open (or opened on demand) document. */
   async function start(doc: Y.Doc, { open = true, stored = true, template = '' } = {}) {
     vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
+    const initializeWithTemplate = vi.fn(async (_id: string, target: Y.Doc) => {
+      if (template) replaceDocHtml(target, template);
+    });
     const app = express();
     registerInternalApi(app, {
       db: async () => [],
       server: {
         hocuspocus: {
           documents: new Map(open ? [['doc-1', doc]] : []),
-          openDirectConnection: async () => ({
-            transact: async (fn: (d: Y.Doc) => void) => fn(doc),
-            disconnect: async () => {},
-          }),
+          // Opens the doc as server.ts does.
+          openDirectConnection: async () => {
+            if (needsTemplate(doc)) await initializeWithTemplate('doc-1', doc);
+            return {
+              transact: async (fn: (d: Y.Doc) => void) => fn(doc),
+              disconnect: async () => {},
+            };
+          },
         },
       } as unknown as Parameters<typeof registerInternalApi>[1]['server'],
       persistence: {
         loadDocument: async () => (stored ? Y.encodeStateAsUpdate(doc) : null),
-        initializeWithTemplate: async (_id: string, target: Y.Doc) => {
-          if (template) replaceDocHtml(target, template);
-        },
+        initializeWithTemplate,
       } as unknown as Parameters<typeof registerInternalApi>[1]['persistence'],
     });
     const server = app.listen(0, '127.0.0.1');
@@ -817,6 +823,7 @@ describe('internal doc API: text hash, signals and conditional writes', () => {
     const url = `http://127.0.0.1:${address.port}/internal/doc/doc-1/html`;
     const headers = { 'x-internal-token': 'secret', 'content-type': 'application/json' };
     return {
+      initializeWithTemplate,
       get: async () =>
         (await (await fetch(url, { headers })).json()) as {
           html: string;
@@ -919,6 +926,16 @@ describe('internal doc API: text hash, signals and conditional writes', () => {
     const body = await api.get();
     expect(body.html).toBe('<p>Vorlage</p>');
     expect(body.hash).toBe(docTextHash('<p>Vorlage</p>'));
+    expect((await api.post({ html: '<p>Neu</p>', expectedHash: body.hash })).status).toBe(200);
+  });
+
+  it('puts no template into a canvas doc, which has no prose fragment', async () => {
+    const doc = new Y.Doc();
+    doc.getMap('formState').set('line1', 'A');
+    const api = await start(doc, { open: false, template: '<p>Vorlage</p>' });
+
+    expect(await api.get()).toMatchObject({ html: '', hasYState: false, live: false });
+    expect(api.initializeWithTemplate).not.toHaveBeenCalled();
   });
 
   const signalsOf = (doc: Y.Doc) => docSignals(doc.getXmlFragment('document-store'));
