@@ -335,11 +335,12 @@ function random(start: number): (limit: number) => number {
 describe('random edits', () => {
   const WORDS = 'Rad Bus Bahn Wald Fluss Stadt Land Klima und die der'.split(' ');
   const block = (next: (limit: number) => number, depth = 0): string => {
+    const plainWords = (): string[] =>
+      Array.from({ length: 1 + next(6) }, () => WORDS[next(WORDS.length)] ?? '');
     const words = (): string =>
-      Array.from({ length: 1 + next(6) }, () => {
-        const word = WORDS[next(WORDS.length)] ?? '';
-        return next(6) === 0 ? `<strong>${word}</strong>` : word;
-      }).join(' ');
+      plainWords()
+        .map((word) => (next(6) === 0 ? `<strong>${word}</strong>` : word))
+        .join(' ');
     switch (next(8)) {
       case 0:
         return `<h${1 + next(3)}>${words()}</h1>`.replace(/<h(\d)>(.*)<\/h1>/, '<h$1>$2</h$1>');
@@ -355,7 +356,7 @@ describe('random edits', () => {
         return `<table>${row()}${next(2) ? row() : ''}</table>`;
       }
       case 4:
-        return `<blockquote><p>${words()}</p><footer>${words().replace(/<[^>]+>/g, '')}</footer></blockquote>`;
+        return `<blockquote><p>${words()}</p><footer>${plainWords().join(' ')}</footer></blockquote>`;
       case 5:
         return `<img src="/uploads/${next(3)}.png" alt="${next(3)}">`;
       case 6:
