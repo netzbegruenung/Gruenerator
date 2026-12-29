@@ -68,14 +68,16 @@ function renderTable(node: ArticleNode, key: number, context: Context): ReactNod
         <tbody>
           {(node.content ?? []).map((row, y) => (
             <tr key={y}>
-              {(row.content ?? []).map((cell, x) => {
+              {(row.content ?? []).map((cell, x, cells) => {
                 const Tag = cell.type === 'tableHeader' ? 'th' : 'td';
                 const colSpan = Number(cell.attrs?.['colspan'] ?? 1);
                 const rowSpan = Number(cell.attrs?.['rowspan'] ?? 1);
+                // Only a first row of nothing but header cells heads the columns.
+                const headsColumn = y === 0 && cells.every((c) => c.type === 'tableHeader');
                 return (
                   <Tag
                     key={x}
-                    {...(Tag === 'th' ? { scope: y === 0 ? 'col' : 'row' } : {})}
+                    {...(Tag === 'th' ? { scope: headsColumn ? 'col' : 'row' } : {})}
                     {...(colSpan > 1 ? { colSpan } : {})}
                     {...(rowSpan > 1 ? { rowSpan } : {})}
                   >

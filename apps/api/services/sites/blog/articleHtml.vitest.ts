@@ -245,3 +245,114 @@ describe('articleToDocHtml', () => {
     expect(docHtmlToArticle(html, '').body.content?.[0]?.content).toHaveLength(1);
   });
 });
+
+describe('limits and nesting', () => {
+  it('klemmt riesige verbundene Zellen', () => {
+    const { body } = convert(
+      '<table><tr><td colspan="1000000000" rowspan="5000">a</td></tr></table>'
+    );
+    expect(body.content?.[0]?.content?.[0]?.content?.[0]?.attrs).toEqual({
+      colspan: 100,
+      rowspan: 100,
+    });
+  });
+
+  it('behält eine Zeile ohne Zellen, die von oben verbunden ist', () => {
+    const { body } = convert(
+      '<table><tr><td rowspan="2">a</td></tr><tr></tr><tr></tr><tr><td>b</td></tr></table>'
+    );
+    expect(body.content?.[0]?.content?.map((row) => row.content?.length)).toEqual([1, 0, 1]);
+  });
+
+  it.each(['div', 'span', 'ul><li', 'blockquote'])('sehr tief verschachtelt: %s', (tag) => {
+    const close = tag
+      .split('><')
+      .reverse()
+      .map((name) => `</${name}>`)
+      .join('');
+    const { body } = convert(
+      `${`<${tag}>`.repeat(5000)}<p>eins</p><p>zwei</p><img src="${IMG}" alt="x">${close.repeat(5000)}`
+    );
+    expect(JSON.stringify(body)).toContain('eins');
+    expect(JSON.stringify(body)).toContain('zwei');
+    expect(JSON.stringify(body)).not.toContain('einszwei');
+    expect(JSON.stringify(body)).toContain(IMG);
+  });
+});
+
+describe('articleToDocHtml in Zitat, Infobox und Zelle', () => {
+  const samples: Record<(typeof ARTICLE_NODE_TYPES)[number], ArticleNode> = {
+    text: text('w-text'),
+    hardBreak: { type: 'hardBreak' },
+    paragraph: p(text('w-paragraph')),
+    heading: { type: 'heading', attrs: { level: 2 }, content: [text('w-heading')] },
+    bulletList: {
+      type: 'bulletList',
+      content: [
+        {
+          type: 'listItem',
+          content: [
+            p(text('w-bullet')),
+            { type: 'image', attrs: { src: `${IMG}`, alt: 'w-alt-li', caption: 'w-cap-li' } },
+          ],
+        },
+      ],
+    },
+    orderedList: {
+      type: 'orderedList',
+      content: [{ type: 'listItem', content: [p(text('w-ordered'))] }],
+    },
+    listItem: { type: 'listItem', content: [p(text('w-item'))] },
+    blockquote: {
+      type: 'blockquote',
+      attrs: { cite: 'w-cite' },
+      content: [p(text('w-quote'))],
+    },
+    infoBox: { type: 'infoBox', content: [p(text('w-box'))] },
+    horizontalRule: { type: 'horizontalRule' },
+    image: {
+      type: 'image',
+      attrs: { src: IMG, alt: 'w-alt', caption: 'w-cap', credit: 'w-credit' },
+    },
+    table: {
+      type: 'table',
+      content: [{ type: 'tableRow', content: [cell('tableCell', 'w-table')] }],
+    },
+    tableRow: { type: 'tableRow', content: [cell('tableCell', 'w-row')] },
+    tableHeader: cell('tableHeader', 'w-header'),
+    tableCell: cell('tableCell', 'w-cell'),
+  };
+  const all = Object.values(samples);
+  const expected = JSON.stringify(all).match(/w-[a-z-]+|\/api\/share\/[^"]+/g)!;
+
+  it.each<[string, ArticleNode]>([
+    ['Zitat', { type: 'blockquote', attrs: { cite: 'Anna' }, content: all }],
+    ['Infobox', { type: 'infoBox', content: all }],
+    [
+      'Zelle',
+      {
+        type: 'table',
+        content: [{ type: 'tableRow', content: [{ type: 'tableCell', content: all }] }],
+      },
+    ],
+  ])('%s: kein Wort, keine Bildadresse, keine Unterschrift fehlt', (_, node) => {
+    expect(articleDocSchema.safeParse(doc(node)).success).toBe(true);
+    const html = articleToDocHtml(doc(node));
+    for (const value of expected) expect(html).toContain(value);
+    expect(html).toContain('<hr>');
+    const back = JSON.stringify(docHtmlToArticle(html, '').body);
+    for (const value of expected) expect(back).toContain(value);
+    expect(back).toContain('horizontalRule');
+  });
+
+  it('die verschobenen Blöcke stehen in Reihenfolge nach dem Zitat', () => {
+    const quote: ArticleNode = {
+      type: 'blockquote',
+      attrs: { cite: '' },
+      content: [samples.image, p(text('a')), samples.horizontalRule],
+    };
+    expect(
+      docHtmlToArticle(articleToDocHtml(doc(quote)), '').body.content?.map((n) => n.type)
+    ).toEqual(['blockquote', 'image', 'horizontalRule']);
+  });
+});

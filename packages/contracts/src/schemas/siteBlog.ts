@@ -23,6 +23,10 @@ export const SITE_POST_TITLE_MAX = 140;
 export const SITE_POST_SLUG_MAX = 80;
 export const SITE_POST_EXCERPT_MAX = 300;
 export const SITE_POST_BODY_MAX = 40_000;
+/** Table cells of a published article; empty ones do not count as text. */
+export const SITE_POST_TABLE_CELLS_MAX = 5_000;
+/** Largest `colspan`/`rowspan` of a cell, also for reading: work must not grow with a number. */
+export const SITE_POST_CELL_SPAN_MAX = 100;
 export const SITE_POST_AUTHOR_MAX = 80;
 export const SITE_POST_META_DESCRIPTION_MAX = 160;
 export const SITE_POST_IMAGE_ALT_MAX = 200;
@@ -148,7 +152,12 @@ function articleNode(limits: boolean): z.ZodType<ArticleNode> {
         if (node.type === 'tableHeader' || node.type === 'tableCell') {
           for (const name of ['colspan', 'rowspan']) {
             const span = node.attrs?.[name] ?? 1;
-            if (typeof span !== 'number' || !Number.isInteger(span) || span < 1) {
+            if (
+              typeof span !== 'number' ||
+              !Number.isInteger(span) ||
+              span < 1 ||
+              span > SITE_POST_CELL_SPAN_MAX
+            ) {
               ctx.addIssue({ code: 'custom', message: 'Verbundene Zellen ungültig' });
             }
           }
@@ -159,6 +168,15 @@ function articleNode(limits: boolean): z.ZodType<ArticleNode> {
 }
 
 export const articleNodeSchema = articleNode(true);
+
+function countTableCells(nodes: readonly ArticleNode[]): number {
+  let cells = 0;
+  for (const node of nodes) {
+    if (node.type === 'tableHeader' || node.type === 'tableCell') cells += 1;
+    if (node.content) cells += countTableCells(node.content);
+  }
+  return cells;
+}
 
 /** Plain-text length, as `getRichTextLength` counts it (a picture counts as nothing). */
 export function getArticleTextLength(doc: ArticleDoc): number {
@@ -191,6 +209,13 @@ export const articleDocSchema: z.ZodType<ArticleDoc> = z
       ctx.addIssue({
         code: 'custom',
         message: `Der Text ist zu lang (${length} von höchstens ${SITE_POST_BODY_MAX} Zeichen)`,
+      });
+    }
+    const cells = countTableCells(doc.content ?? []);
+    if (cells > SITE_POST_TABLE_CELLS_MAX) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Die Tabellen sind zu groß (${cells} von höchstens ${SITE_POST_TABLE_CELLS_MAX} Zellen)`,
       });
     }
   });

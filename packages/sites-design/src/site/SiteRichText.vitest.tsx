@@ -94,3 +94,18 @@ describe('SiteRichText tables', () => {
     expect(result.violations).toEqual([]);
   });
 });
+
+describe('SiteRichText header column', () => {
+  it('heads the rows, the first one too', () => {
+    const row = (name: string): ArticleNode => ({
+      type: 'tableRow',
+      content: [cell('tableHeader', name), cell('tableCell', '1')],
+    });
+    const out = renderToStaticMarkup(
+      <SiteRichText
+        content={{ type: 'doc', content: [{ type: 'table', content: [row('a'), row('b')] }] }}
+      />
+    );
+    expect(out.match(/scope="\w+"/g)).toEqual(['scope="row"', 'scope="row"']);
+  });
+});

@@ -346,3 +346,41 @@ describe('reading without length limits', () => {
     expect(DEFAULT_DOC_TITLES).toContain('Neues Dokument');
   });
 });
+
+describe('table limits', () => {
+  const cell = (attrs = {}): ArticleNode => ({
+    type: 'tableCell',
+    attrs,
+    content: [{ type: 'paragraph' }],
+  });
+  const tableOf = (rows: ArticleNode[][]): ArticleDoc => ({
+    type: 'doc',
+    content: [{ type: 'table', content: rows.map((content) => ({ type: 'tableRow', content })) }],
+  });
+
+  it.each(['colspan', 'rowspan'])('refuses a huge %s in both schemas', (name) => {
+    const huge = tableOf([[cell({ [name]: 1e9 })]]);
+    expect(articleDocSchema.safeParse(huge).success).toBe(false);
+    expect(articleDocShapeSchema.safeParse(huge).success).toBe(false);
+    expect(articleDocSchema.safeParse(tableOf([[cell({ [name]: 100 })]])).success).toBe(true);
+  });
+
+  it('limits the number of cells for publishing only', () => {
+    const many = (n: number) => tableOf([Array.from({ length: n }, () => cell())]);
+    expect(articleDocSchema.safeParse(many(5000)).success).toBe(true);
+    expect(articleDocSchema.safeParse(many(5001)).success).toBe(false);
+    expect(articleDocShapeSchema.safeParse(many(5001)).success).toBe(true);
+  });
+
+  it('writes Markdown that grows with the cells, not with the spans', () => {
+    const rows = Array.from({ length: 3000 }, () => [
+      cell({ colspan: 100, rowspan: 100 }),
+      cell({ colspan: 100 }),
+    ]);
+    rows[0] = Array.from({ length: 2000 }, () => cell({ colspan: 100 }));
+    const started = performance.now();
+    const markdown = articleDocToMarkdown(tableOf(rows));
+    expect(performance.now() - started).toBeLessThan(500);
+    expect(markdown.length).toBeLessThan(400_000);
+  });
+});

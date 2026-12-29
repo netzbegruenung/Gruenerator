@@ -313,34 +313,53 @@ function inlineOut(nodes: readonly Node[] | undefined): string {
   return out;
 }
 
-/** A pipe table with every row as wide as the widest; a merged cell's text stands once. */
+/** Columns up to which merged cells are filled with empty ones. */
+const TABLE_PAD_MAX = 20;
+
+/**
+ * A pipe table. A merged cell's text stands once; the columns it covers stay empty only up to
+ * `TABLE_PAD_MAX`, so the text grows with the cells that are there, not with their spans.
+ */
 function tableOut(node: Node): string {
-  const grid: string[][] = [];
-  (node.content ?? []).forEach((row, y) => {
-    grid[y] ??= [];
-    let x = 0;
+  /** Per column: how many more rows a cell from above covers it. */
+  const covered: number[] = [];
+  let width = 0;
+  const rows = (node.content ?? []).map((row) => {
+    const out: string[] = [];
+    const skipCovered = () => {
+      while (out.length < TABLE_PAD_MAX && (covered[out.length] ?? 0) > 0) {
+        covered[out.length]! -= 1;
+        out.push('');
+      }
+    };
     for (const cell of row.content ?? []) {
-      while (grid[y]![x] !== undefined) x += 1;
+      skipCovered();
+      const colspan = Number(cell.attrs?.['colspan'] ?? 1);
+      const below = Number(cell.attrs?.['rowspan'] ?? 1) - 1;
       const value = (cell.content ?? [])
         .map((child) => inlineOut(child.content))
         .join(' ')
         .replace(/\s*\n/g, ' ')
         .replace(/\|/g, '\\|');
-      const colspan = Number(cell.attrs?.['colspan'] ?? 1);
-      const rowspan = Math.min(Number(cell.attrs?.['rowspan'] ?? 1), node.content!.length - y);
-      for (let dy = 0; dy < rowspan; dy += 1) {
-        grid[y + dy] ??= [];
-        for (let dx = 0; dx < colspan; dx += 1) grid[y + dy]![x + dx] = dy || dx ? '' : value;
+      for (let dx = 0; dx === 0 || (dx < colspan && out.length < TABLE_PAD_MAX); dx += 1) {
+        if (out.length < TABLE_PAD_MAX) covered[out.length] = below;
+        out.push(dx ? '' : value);
       }
-      x += colspan;
     }
+    skipCovered();
+    width = Math.max(width, out.length);
+    return out;
   });
-  const width = Math.max(0, ...grid.map((cells) => cells.length));
   if (!width) return '';
-  const line = (cells: readonly (string | undefined)[]) =>
-    `| ${Array.from({ length: width }, (_, x) => cells[x] ?? '').join(' | ')} |`;
-  const [head = [], ...body] = grid;
-  return [line(head), line(Array<string>(width).fill('---')), ...body.map(line)].join('\n');
+  const line = (cells: readonly string[], size: number) =>
+    `| ${[...cells, ...Array<string>(Math.max(0, size - cells.length)).fill('')].join(' | ')} |`;
+  const [head = [], ...body] = rows;
+  const padded = Math.min(width, TABLE_PAD_MAX);
+  return [
+    line(head, width),
+    line(Array<string>(width).fill('---'), width),
+    ...body.map((cells) => line(cells, padded)),
+  ].join('\n');
 }
 
 function listOut(node: Node, depth: number): string {

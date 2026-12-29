@@ -16,6 +16,7 @@ import {
   emptyArticleDoc,
   isSafeLinkHref,
   isSiteImage,
+  SITE_POST_CELL_SPAN_MAX,
 } from '@gruenerator/contracts';
 import { type CheerioAPI, load } from 'cheerio';
 
@@ -52,6 +53,43 @@ const MARKS = new Map<string, Mark['type']>([
 const FLATTENED = new Set(['code', 's', 'strike', 'del']);
 
 // ── HTML → ArticleDoc ───────────────────────────────────────────────────────
+
+/** Elements nested deeper lose their structure: the walk below recurses once per level. */
+const MAX_DEPTH = 100;
+
+/** Replaces what lies below `MAX_DEPTH` by its texts, breaks and pictures, without recursion. */
+function flattenDeep(roots: readonly DomNode[], notices: Notices): void {
+  const stack: [DomNode, number][] = roots.map((node) => [node, 1]);
+  for (let next = stack.pop(); next; next = stack.pop()) {
+    const [node, depth] = next;
+    if (!isElement(node)) continue;
+    if (depth < MAX_DEPTH) {
+      for (const child of node.children) stack.push([child, depth + 1]);
+      continue;
+    }
+    const leaves: DomElement['children'] = [];
+    const queue: DomElement['children'] = [...node.children].reverse();
+    let boundary = false;
+    for (let child = queue.pop(); child; child = queue.pop()) {
+      if (child.type === 'text') {
+        if (boundary) child.data = ` ${child.data}`;
+        boundary = false;
+        leaves.push(child);
+      } else if (!isElement(child) || SKIPPED_TAGS.has(child.name)) {
+        continue;
+      } else if (child.attribs['data-media'] !== undefined) {
+        notices.add('media');
+      } else if (child.name === 'br' || child.name === 'img') {
+        leaves.push(child);
+      } else {
+        if (BLOCK_TAGS.has(child.name)) boundary = true;
+        for (let i = child.children.length - 1; i >= 0; i -= 1) queue.push(child.children[i]!);
+      }
+    }
+    for (const leaf of leaves) leaf.parent = node;
+    node.children = leaves;
+  }
+}
 
 /** Inline nodes of one paragraph, and the pictures that have to stand on their own. */
 interface Line {
@@ -311,7 +349,7 @@ function readList($: CheerioAPI, list: DomElement, notices: Notices): ArticleNod
 
 const spanOf = (value: string | undefined): number => {
   const span = Number(value);
-  return Number.isInteger(span) && span > 1 ? Math.min(span, 1000) : 1;
+  return Number.isInteger(span) && span > 1 ? Math.min(span, SITE_POST_CELL_SPAN_MAX) : 1;
 };
 
 /** Cells hold paragraphs only: a list in one gives its lines, a picture follows the table. */
@@ -332,6 +370,8 @@ function readTable($: CheerioAPI, table: DomElement, notices: Notices): ArticleN
     });
 
   const captions = own('caption').flatMap((c) => readFlow($, c.children, notices));
+  /** Rows still covered by a `rowspan` from above: such a row stays without a cell of its own. */
+  let covered = 0;
   const rows = own('tr').flatMap((row): ArticleNode[] => {
     const cells = row.children
       .filter(isElement)
@@ -347,7 +387,13 @@ function readTable($: CheerioAPI, table: DomElement, notices: Notices): ArticleN
           content: content.length ? content : [{ type: 'paragraph' }],
         };
       });
-    return cells.length ? [{ type: 'tableRow', content: cells }] : [];
+    const below = cells.reduce(
+      (max, cell) => Math.max(max, Number(cell.attrs?.['rowspan']) - 1),
+      0
+    );
+    const keep = cells.length > 0 || covered > 0;
+    covered = Math.max(covered - 1, below);
+    return keep ? [{ type: 'tableRow', content: cells }] : [];
   });
   return [
     ...captions,
@@ -367,7 +413,9 @@ export function docHtmlToArticle(
 ): { body: ArticleDoc; notices: ArticleNotice[] } {
   const $ = load(html, null, false);
   const notices: Notices = new Set();
-  const content = readFlow($, $.root().contents().toArray(), notices);
+  const roots = $.root().contents().toArray();
+  flattenDeep(roots, notices);
+  const content = readFlow($, roots, notices);
 
   // The page shows the title above the text, so an opening heading that repeats it goes.
   const first = content.findIndex((node) => node.type !== 'paragraph' || node.content);
@@ -418,19 +466,40 @@ function inlineHtml(nodes: readonly ArticleNode[] | undefined): string {
     .join('');
 }
 
-/** A quote and an info box of a document hold one run of text: paragraphs and items as lines. */
-function lines(nodes: readonly ArticleNode[] | undefined, marker = ''): string[] {
+/**
+ * The one run of text a quote, an info box and a cell of a document hold: paragraphs and list
+ * items as lines. What cannot be a line goes to `after`, to be written behind that block.
+ */
+function lines(
+  nodes: readonly ArticleNode[] | undefined,
+  after: ArticleNode[],
+  marker = ''
+): string[] {
   return (nodes ?? []).flatMap((node): string[] => {
-    if (node.type === 'paragraph' || node.type === 'heading') {
-      return node.content ? [`${marker}${inlineHtml(node.content)}`] : [];
+    switch (node.type) {
+      case 'paragraph':
+      case 'heading':
+        return node.content ? [`${marker}${inlineHtml(node.content)}`] : [];
+      case 'text':
+      case 'hardBreak':
+        return [`${marker}${inlineHtml([node])}`];
+      case 'bulletList':
+      case 'orderedList': {
+        const start = typeof node.attrs?.['start'] === 'number' ? node.attrs['start'] : 1;
+        return (node.content ?? []).flatMap((item, i) =>
+          lines(item.content, after, node.type === 'orderedList' ? `${start + i}. ` : '– ')
+        );
+      }
+      case 'image':
+      case 'horizontalRule':
+      case 'table':
+      case 'blockquote':
+      case 'infoBox':
+        after.push(node);
+        return [];
+      default:
+        return lines(node.content, after, marker);
     }
-    if (node.type === 'bulletList' || node.type === 'orderedList') {
-      const start = typeof node.attrs?.['start'] === 'number' ? node.attrs['start'] : 1;
-      return (node.content ?? []).flatMap((item, i) =>
-        lines(item.content, node.type === 'orderedList' ? `${start + i}. ` : '– ')
-      );
-    }
-    return lines(node.content, marker);
   });
 }
 
@@ -449,14 +518,14 @@ function imageHtml(node: ArticleNode): string {
   return `<figure${figure}>${img}${figcaption}</figure>`;
 }
 
-function cellHtml(cell: ArticleNode): string {
+function cellHtml(cell: ArticleNode, after: ArticleNode[]): string {
   const tag = cell.type === 'tableHeader' ? 'th' : 'td';
   const spans = ['colspan', 'rowspan']
     .map((name) => [name, Number(cell.attrs?.[name] ?? 1)] as const)
     .filter(([, span]) => span > 1)
     .map(([name, span]) => ` ${name}="${span}"`)
     .join('');
-  return `<${tag}${spans}>${lines(cell.content).join('<br>')}</${tag}>`;
+  return `<${tag}${spans}>${lines(cell.content, after).join('<br>')}</${tag}>`;
 }
 
 function blockHtml(node: ArticleNode): string {
@@ -479,25 +548,34 @@ function blockHtml(node: ArticleNode): string {
       const own = head?.type === 'paragraph' ? inlineHtml(head.content) : '';
       return `<li>${own}${blocksHtml(head?.type === 'paragraph' ? rest : node.content)}</li>`;
     }
-    case 'blockquote': {
-      const cite = attribute(node, 'cite');
+    case 'blockquote':
+    case 'infoBox': {
+      const after: ArticleNode[] = [];
+      const text = lines(node.content, after).join('<br>');
+      const cite = node.type === 'blockquote' ? attribute(node, 'cite') : '';
       const footer = cite ? `<footer>${escapeText(cite)}</footer>` : '';
-      return `<blockquote><p>${lines(node.content).join('<br>')}</p>${footer}</blockquote>`;
+      const box =
+        node.type === 'blockquote'
+          ? `<blockquote><p>${text}</p>${footer}</blockquote>`
+          : `<aside data-block="info-box"><p>${text}</p></aside>`;
+      return `${text || cite ? box : ''}${blocksHtml(after)}`;
     }
-    case 'infoBox':
-      return `<aside data-block="info-box"><p>${lines(node.content).join('<br>')}</p></aside>`;
     case 'horizontalRule':
       return '<hr>';
     case 'image':
       return imageHtml(node);
     case 'table': {
+      const after: ArticleNode[] = [];
       const rows = (node.content ?? []).map(
-        (row) => `<tr>${(row.content ?? []).map(cellHtml).join('')}</tr>`
+        (row) => `<tr>${(row.content ?? []).map((cell) => cellHtml(cell, after)).join('')}</tr>`
       );
-      return `<table>${rows.join('')}</table>`;
+      return `<table>${rows.join('')}</table>${blocksHtml(after)}`;
     }
-    default:
+    case 'text':
+    case 'hardBreak':
       return inlineHtml([node]);
+    default:
+      return blocksHtml(node.content);
   }
 }
 
