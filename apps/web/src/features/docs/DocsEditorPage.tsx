@@ -109,6 +109,7 @@ import { useArtifactPanelExportCommand } from '../chat/useArtifactPanelExportCom
 import { letterheadApi, LETTERHEADS_QUERY_KEY } from '../settings/letterheadApi';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
+import { isDocumentOwner, useArticleFlush, useOpenBlogPanel } from './blogArticle';
 import { DocAiReviewBar } from './DocAiReviewBar';
 import { documentQueryOptions } from './docQuery';
 import { webAppDocsAdapter } from './docsAdapter';
@@ -119,7 +120,6 @@ import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetect
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
 import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
 import { useDocSession } from './useDocSession';
-import { waitUntilSent } from './waitUntilSent';
 
 import type { LetterheadChoice } from './LetterheadChooser';
 import type { Block, BlockNoteEditor } from '@blocknote/core';
@@ -295,8 +295,7 @@ function EditorContent() {
   const queryClient = useQueryClient();
   const { mutateAsync: updateDocument } = useUpdateDocument();
 
-  /** The rename still on its way; publishing an article waits for it. */
-  const renameRef = useRef<Promise<boolean>>(Promise.resolve(true));
+  const { trackRename, flush } = useArticleFlush();
 
   const rename = useCallback(
     async (newTitle: string) => {
@@ -324,9 +323,9 @@ function EditorContent() {
 
   const handleTitleChange = useCallback(
     (newTitle: string) => {
-      renameRef.current = rename(newTitle);
+      trackRename(rename(newTitle));
     },
-    [rename]
+    [rename, trackRename]
   );
 
   const navigate = useNavigate();
@@ -390,25 +389,15 @@ function EditorContent() {
 
   // Whether this document is a blog article on a Website; then it gets the „Blog“ panel.
   const { data: articleOfDocument } = usePostOfDocument(user && id ? id : null);
-  const ownsDocument =
-    !!user &&
-    (docData?.created_by === String(user.id) ||
-      docData?.permissions?.[String(user.id)]?.level === 'owner');
-  const blogRef = blogPanelRef(articleOfDocument, { canSeeSites });
+  const ownsDocument = isDocumentOwner(docData, user ? String(user.id) : null);
+  const blogRef = blogPanelRef(articleOfDocument, { canSeeSites, ownsDocument });
   useArticleTextRefresh(provider);
-  const flushDocument = useCallback(async () => {
-    const renamed = await renameRef.current;
-    renameRef.current = Promise.resolve(true);
-    return renamed && (await waitUntilSent(provider, isConnected));
-  }, [provider, isConnected]);
-  // `?bereich=blog` (the links from the blog overview) opens the panel once the article is known.
-  const openedFor = useRef<string | null>(null);
-  const wantsBlog = searchParams.get('bereich') === 'blog' && !!blogRef;
-  useEffect(() => {
-    if (!wantsBlog || openedFor.current === id) return;
-    openedFor.current = id ?? null;
-    setActiveSidebar('blog');
-  }, [wantsBlog, id]);
+  const flushDocument = useCallback(
+    () => flush(provider, isConnected),
+    [flush, provider, isConnected]
+  );
+  const openBlogPanel = useCallback(() => setActiveSidebar('blog'), []);
+  useOpenBlogPanel(id, searchParams.get('bereich'), !!blogRef, openBlogPanel);
 
   // Gate the editor mount until the initial Yjs sync completes (or times out).
   // Binding the y-prosemirror view to a not-yet-synced doc crashes with
@@ -1357,6 +1346,7 @@ function EditorContent() {
                     ownsDocument={ownsDocument}
                     flushDocument={flushDocument}
                     onJump={jumpFromBlogPanel}
+                    canJumpToTitle={!nativeBar}
                   />
                 </Suspense>
               </div>

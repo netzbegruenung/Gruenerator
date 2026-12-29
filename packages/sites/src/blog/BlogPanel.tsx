@@ -26,6 +26,7 @@ import {
   FieldError,
   Input,
   Textarea,
+  toast as appToast,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -35,6 +36,14 @@ import { PreviewDialog } from '../editor/PreviewDialog';
 import { ConfirmAlert } from '../editor/publish/DeleteSiteDialog';
 import { useToast } from '../hooks/useToast';
 
+import {
+  draftOf,
+  inArticleOrder,
+  updateDraft,
+  useArticleDraftStore,
+  type ArticleDraft,
+  type EditableField,
+} from './articleDrafts';
 import { ArticlePreview } from './ArticlePreview';
 import {
   BlogApiError,
@@ -46,10 +55,30 @@ import {
 import { publishCheck } from './publishCheck';
 import { TermPicker } from './TermPicker';
 import { fieldsOf } from './useArticleDraft';
-import { postOfDocumentKey, type BlogPanelRef } from './usePostOfDocument';
+import { postOfDocumentKey, type BlogPanelRef, type FlushResult } from './usePostOfDocument';
 
 const OFFLINE = 'Du bist gerade offline. Deine letzten Änderungen sind noch nicht angekommen.';
 const UNREACHABLE = 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
+const SLOW = 'Deine letzten Änderungen sind noch nicht angekommen. Versuch es gleich noch einmal.';
+const NOT_ARRIVED: Record<Exclude<FlushResult, 'ok'> | 'slow', string> = {
+  offline: OFFLINE,
+  'rename-failed':
+    'Der neue Titel konnte nicht gespeichert werden. Benenne das Dokument noch einmal um.',
+  slow: SLOW,
+};
+/** How long publishing and the preview wait for the own changes. */
+const WAIT_LIMIT_MS = 10_000;
+
+const FIELD_LABELS: Record<EditableField, string> = {
+  coverImage: 'Titelbild',
+  excerpt: 'Kurzfassung',
+  categories: 'Kategorien',
+  tags: 'Schlagworte',
+  slug: 'Adresse',
+  authorName: 'Autor*in',
+  metaDescription: 'Beschreibung für Suchmaschinen',
+};
+const MORE_FIELDS: readonly EditableField[] = ['slug', 'authorName', 'metaDescription'];
 
 const NOTICES: Record<ArticleNotice, string> = {
   colors: 'Farben und Ausrichtung entfallen.',
@@ -62,44 +91,65 @@ const NOTICES: Record<ArticleNotice, string> = {
   link_editable: 'Das Dokument kann per Link bearbeitet werden.',
 };
 
-type EditableField =
-  'coverImage' | 'excerpt' | 'categories' | 'tags' | 'slug' | 'authorName' | 'metaDescription';
-
-/** An input not saved yet, with the saved value it started from. */
-interface Pending<T> {
-  value: T;
-  base: T;
-}
-type PendingFields = { [K in EditableField]?: Pending<SitePostFields[K]> };
-type FieldErrors = Partial<Record<EditableField, string>>;
-
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export interface BlogPanelProps {
   documentId: string;
   postRef: BlogPanelRef;
-  /** Resolves once the own changes of title and text have arrived; false while offline. */
-  flushDocument: () => Promise<boolean>;
+  /** Resolves once the own changes of title and text have arrived, or says why they cannot. */
+  flushDocument: () => Promise<FlushResult>;
   /** The person owns the document and may delete the article while it is a draft. */
   ownsDocument?: boolean;
   /** Brings the person to the title or the text of the document. */
   onJump?: (target: 'title' | 'body') => void;
+  /** False where the document's title is not on the page (the app's native bar). */
+  canJumpToTitle?: boolean;
 }
 
 export function BlogPanel({ postRef, ...props }: BlogPanelProps) {
-  return 'role' in postRef ? (
-    <ArticlePanel {...props} postRef={postRef} />
+  if (!('role' in postRef)) {
+    return <OwnedPanel documentId={props.documentId} article={postRef} />;
+  }
+  return postRef.deleteOnly ? (
+    <DeleteOnlyPanel documentId={props.documentId} postRef={postRef} />
   ) : (
-    <OwnedPanel documentId={props.documentId} article={postRef} />
+    <ArticlePanel {...props} postRef={postRef} />
   );
 }
 
-function OwnedPanel({ documentId, article }: { documentId: string; article: OwnedArticle }) {
+function DeleteOnlyPanel({
+  documentId,
+  postRef,
+}: {
+  documentId: string;
+  postRef: SitePostOfDocument;
+}) {
+  const { siteId, postId, siteTitle } = postRef;
+  const { data: post } = useSitePost(siteId, postId);
+  if (!post) return null;
+  return (
+    <OwnedPanel
+      documentId={documentId}
+      article={{ siteId, postId, siteTitle, status: post.status }}
+      hasRole
+    />
+  );
+}
+
+function OwnedPanel({
+  documentId,
+  article,
+  hasRole = false,
+}: {
+  documentId: string;
+  article: OwnedArticle;
+  hasRole?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-md p-md text-sm">
       <p className="m-0">
-        Dieses Dokument ist ein Artikel auf „{article.siteTitle}“. Auf dieser Website hast du keine
-        Rechte mehr.
+        Dieses Dokument ist ein Artikel auf „{article.siteTitle}“.
+        {!hasRole && ' Auf dieser Website hast du keine Rechte mehr.'}
       </p>
       {article.status === 'draft' ? (
         <DeleteArticle documentId={documentId} siteId={article.siteId} postId={article.postId} />
@@ -176,6 +226,7 @@ function ArticleControls({
   flushDocument,
   ownsDocument = false,
   onJump,
+  canJumpToTitle = true,
   post,
 }: PanelProps & { post: SitePost }) {
   const { siteId, postId, role } = postRef;
@@ -192,46 +243,85 @@ function ArticleControls({
     issues: { field: string; message: string }[];
     at: number;
   } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const queryClient = useQueryClient();
+  /** What the running action waits for; null while none runs. */
+  const [waiting, setWaiting] = useState<string | null>(null);
+  const running = useRef(false);
   const [showPreview, setShowPreview] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [problemJumps, setProblemJumps] = useState(0);
-  const focusSlug = useRef(false);
+  const [focusRequest, setFocusRequest] = useState<{ field: EditableField } | null>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
-  const slugInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
 
+  // A new request object each time, so a second jump to the same field focuses again.
   useEffect(() => {
-    if (!focusSlug.current || !moreOpen) return;
-    slugInput.current?.focus();
-    focusSlug.current = false;
-  }, [moreOpen, problemJumps]);
+    if (!focusRequest) return;
+    const target = panel.current?.querySelector<HTMLElement>(
+      `[data-blog-field="${focusRequest.field}"]`
+    );
+    const control = target?.matches('input, textarea')
+      ? target
+      : target?.querySelector<HTMLElement>('input, button');
+    control?.focus();
+  }, [focusRequest, moreOpen]);
 
-  /** The own field writes and the document have to be on the server before anything reads it. */
-  const arrived = async () => {
-    setMessage('');
-    if (!(await flushDocument())) {
-      setMessage(OFFLINE);
-      return false;
-    }
-    return fields.settle();
+  const focusField = (field: EditableField) => {
+    if (MORE_FIELDS.includes(field)) setMoreOpen(true);
+    setFocusRequest({ field });
   };
 
-  const run = async (action: () => Promise<void>) => {
-    if (busy) return;
-    setBusy(true);
+  /**
+   * The own changes of title, text and fields have to be on the server before anything reads
+   * it. A viewer has none.
+   */
+  const arrived = async () => {
+    if (!canEdit) return true;
+    let timer = 0;
+    const limit = new Promise<'slow'>((resolve) => {
+      timer = window.setTimeout(() => resolve('slow'), WAIT_LIMIT_MS);
+    });
+    const sent = async () => {
+      const flushed = await flushDocument();
+      if (flushed !== 'ok') return flushed;
+      return (await fields.settle()) ?? ('ok' as const);
+    };
+    const result = await Promise.race([sent(), limit]);
+    window.clearTimeout(timer);
+    if (result === 'ok') return true;
+    if (result === 'offline' || result === 'rename-failed' || result === 'slow') {
+      setMessage(NOT_ARRIVED[result]);
+    } else {
+      setMessage(`Noch nicht gespeichert. Bitte prüf das Feld „${FIELD_LABELS[result]}“.`);
+      focusField(result);
+    }
+    return false;
+  };
+
+  const run = async (label: string, action: () => Promise<void>) => {
+    if (running.current) return;
+    running.current = true;
+    setMessage('');
+    setWaiting(label);
     try {
       await action();
     } finally {
-      setBusy(false);
+      running.current = false;
+      setWaiting(null);
     }
   };
+  const SENDING = 'Deine letzten Änderungen werden übertragen …';
 
   const setStatus = (action: 'publish' | 'unpublish') =>
-    run(async () => {
+    run(action === 'publish' ? SENDING : 'Wird offline genommen …', async () => {
       setRefused(null);
-      if (action === 'publish' && !(await arrived())) return;
+      if (action === 'publish') {
+        if (!(await arrived())) return;
+        setWaiting('Wird veröffentlicht …');
+      }
       try {
-        await publish.mutateAsync({ postId, body: { action, rev: fields.saved().rev } });
+        await inArticleOrder(postId, () =>
+          publish.mutateAsync({ postId, body: { action, rev: fields.saved().rev } })
+        );
       } catch (error) {
         const refusal = error instanceof BlogApiError ? error : null;
         if (refusal?.changedElsewhere) {
@@ -246,19 +336,19 @@ function ArticleControls({
     });
 
   const openPreview = () =>
-    run(async () => {
+    run(canEdit ? SENDING : 'Vorschau wird geladen …', async () => {
       if (!(await arrived())) return;
-      void preview.refetch();
-      setShowPreview(true);
+      setWaiting('Vorschau wird geladen …');
+      // A read already under way may be older than what was just sent.
+      await queryClient.cancelQueries({ queryKey: ['sites', 'blog', siteId, 'preview', postId] });
+      const fresh = await preview.refetch();
+      if (fresh.isError) setMessage(UNREACHABLE);
+      else setShowPreview(true);
     });
 
   const jump = (field: string) => {
-    if (field === 'slug') {
-      setMoreOpen(true);
-      focusSlug.current = true;
-      // Also when „Mehr“ is open already.
-      setProblemJumps((count) => count + 1);
-    } else onJump?.(field === 'title' ? 'title' : 'body');
+    if (field === 'slug') focusField('slug');
+    else onJump?.(field === 'title' ? 'title' : 'body');
   };
 
   const problems =
@@ -271,7 +361,7 @@ function ArticleControls({
   ];
 
   return (
-    <div className="flex flex-col gap-md p-md text-sm text-foreground">
+    <div ref={panel} className="flex flex-col gap-md p-md text-sm text-foreground">
       <div>
         <p role="status" className="m-0 font-semibold">
           <span aria-hidden="true">● </span>
@@ -291,8 +381,10 @@ function ArticleControls({
         fields={fields}
         siteId={siteId}
         moreOpen={moreOpen}
-        onMoreOpenChange={setMoreOpen}
-        slugInput={slugInput}
+        onMoreOpenChange={(open) => {
+          setFocusRequest(null);
+          setMoreOpen(open);
+        }}
       />
 
       {canEdit && preview.isError && <p className="m-0">{UNREACHABLE}</p>}
@@ -301,12 +393,18 @@ function ArticleControls({
           {problems.map((problem) => (
             <li key={`${problem.field}-${problem.message}`}>
               {problem.message}{' '}
-              <Button variant="link" className="h-auto p-0" onClick={() => jump(problem.field)}>
-                Zum Feld
-                <span className="sr-only">
-                  : {{ title: 'Titel', slug: 'Adresse' }[problem.field] ?? 'Text'}
-                </span>
-              </Button>
+              {(problem.field !== 'title' || canJumpToTitle) && (
+                <Button
+                  variant="link"
+                  className="h-auto min-h-6 p-0"
+                  onClick={() => jump(problem.field)}
+                >
+                  Zum Feld
+                  <span className="sr-only">
+                    : {{ title: 'Titel', slug: 'Adresse' }[problem.field] ?? 'Text'}
+                  </span>
+                </Button>
+              )}
             </li>
           ))}
         </Listed>
@@ -320,23 +418,30 @@ function ArticleControls({
       )}
 
       <FieldError id="blog-panel-message">{message}</FieldError>
+      <p role="status" className="m-0 empty:hidden">
+        {waiting}
+      </p>
 
       <div className="flex flex-col gap-xs">
         <Button
           ref={previewButton}
           variant="outline"
-          aria-busy={busy}
+          aria-busy={waiting !== null}
           onClick={() => void openPreview()}
         >
           Vorschau
         </Button>
         {isAdmin && (!published || post.hasUnpublishedChanges) && (
-          <Button aria-busy={busy} onClick={() => void setStatus('publish')}>
+          <Button aria-busy={waiting !== null} onClick={() => void setStatus('publish')}>
             {published ? 'Aktualisieren' : 'Veröffentlichen'}
           </Button>
         )}
         {isAdmin && published && (
-          <Button variant="outline" aria-busy={busy} onClick={() => void setStatus('unpublish')}>
+          <Button
+            variant="outline"
+            aria-busy={waiting !== null}
+            onClick={() => void setStatus('unpublish')}
+          >
             Offline nehmen
           </Button>
         )}
@@ -368,6 +473,9 @@ function Listed({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** Panels showing an article right now; a failure elsewhere is said with a toast. */
+const openPanels = new Map<string, number>();
+
 /**
  * The article fields: each is saved by itself, one write after the other. An input whose saved
  * value somebody else has changed meanwhile stays in the field and waits for the person.
@@ -375,46 +483,53 @@ function Listed({ title, children }: { title: string; children: ReactNode }) {
 function useArticleFields(siteId: string, postId: string, post: SitePost) {
   const queryClient = useQueryClient();
   const { update } = useSitePostActions(siteId);
-  const [pending, setPending] = useState<PendingFields>({});
-  const [errors, setErrors] = useState<FieldErrors>({});
-  const pendingRef = useRef(pending);
-  const chain = useRef(Promise.resolve(true));
+  const { pending, errors } = useArticleDraftStore((state) => draftOf(state.drafts, postId));
   const key = ['sites', 'blog', siteId, 'post', postId];
   // The cache, not the render: a write that just answered has already moved `rev` on.
   const saved = () => queryClient.getQueryData<SitePost>(key) ?? post;
   const reload = () => queryClient.invalidateQueries({ queryKey: key });
 
-  const store = (next: PendingFields) => {
-    pendingRef.current = next;
-    setPending(next);
+  const current = () => draftOf(useArticleDraftStore.getState().drafts, postId);
+  const setPending = (next: ArticleDraft['pending']) =>
+    updateDraft(postId, (draft) => ({ ...draft, pending: next }));
+  const setError = (field: EditableField, text: string | undefined) =>
+    updateDraft(postId, (draft) => ({ ...draft, errors: { ...draft.errors, [field]: text } }));
+  const sayIfClosed = (field: EditableField) => {
+    if (openPanels.get(postId)) return;
+    appToast.error(
+      `„${FIELD_LABELS[field]}“ wurde nicht gespeichert. Öffne den Bereich „Blog“, um es noch einmal zu versuchen.`
+    );
   };
-  const fail = (field: EditableField, text: string | undefined) =>
-    setErrors((current) => ({ ...current, [field]: text }));
+  const fail = (field: EditableField, text: string) => {
+    setError(field, text);
+    sayIfClosed(field);
+  };
   const forget = (field: EditableField) => {
-    const { [field]: _done, ...rest } = pendingRef.current;
-    store(rest);
-    fail(field, undefined);
+    const { [field]: _done, ...rest } = current().pending;
+    setPending(rest);
+    setError(field, undefined);
   };
 
   const write = async (field: EditableField): Promise<boolean> => {
-    const input = pendingRef.current[field];
+    const input = current().pending[field];
     if (!input) return true;
-    const current = fieldsOf(saved())[field];
-    if (same(input.value, current)) {
+    const stored = fieldsOf(saved())[field];
+    if (same(input.value, stored)) {
       forget(field);
       return true;
     }
-    if (!same(input.base, current)) {
+    if (!same(input.base, stored)) {
       fail(field, SITE_POST_CHANGED_MESSAGE);
       return false;
     }
+    // The field itself says what is wrong with the address.
     if (field === 'slug' && input.value && sitePostSlugProblem(input.value as string)) {
+      sayIfClosed(field);
       return false;
     }
     try {
       await update.mutateAsync({ postId, body: { rev: saved().rev, [field]: input.value } });
     } catch (error) {
-      // Never rethrown: a rejected chain would swallow every later write.
       if (error instanceof BlogApiError && error.changedElsewhere) {
         fail(field, SITE_POST_CHANGED_MESSAGE);
         await reload();
@@ -425,19 +540,33 @@ function useArticleFields(siteId: string, postId: string, post: SitePost) {
       return false;
     }
     // Typed on while the write ran: that is a new input on top of this one.
-    if (pendingRef.current[field] === input) forget(field);
+    if (current().pending[field] === input) forget(field);
     return true;
   };
 
-  const save = (field: EditableField) => {
-    chain.current = chain.current.then(() => write(field));
-    return chain.current;
-  };
+  const save = (field: EditableField) => inArticleOrder(postId, () => write(field));
 
   const change = <K extends EditableField>(field: K, value: SitePostFields[K]) => {
-    const base = pendingRef.current[field]?.base ?? fieldsOf(saved())[field];
-    store({ ...pendingRef.current, [field]: { value, base } });
+    const base = current().pending[field]?.base ?? fieldsOf(saved())[field];
+    setPending({ ...current().pending, [field]: { value, base } });
   };
+
+  // Closed without leaving a field: its input is saved anyway.
+  const saveRest = useRef(() => {});
+  useEffect(() => {
+    saveRest.current = () => {
+      for (const field of Object.keys(current().pending) as EditableField[]) {
+        void inArticleOrder(postId, async () => current().errors[field] || write(field));
+      }
+    };
+  });
+  useEffect(() => {
+    openPanels.set(postId, (openPanels.get(postId) ?? 0) + 1);
+    return () => {
+      openPanels.set(postId, (openPanels.get(postId) ?? 1) - 1);
+      saveRest.current();
+    };
+  }, [postId]);
 
   return {
     saved,
@@ -450,22 +579,23 @@ function useArticleFields(siteId: string, postId: string, post: SitePost) {
     /** The stored value where it is not the one the person's input started from. */
     foreign: <K extends EditableField>(field: K): SitePostFields[K] | null => {
       const input = pending[field];
-      const current = fieldsOf(post)[field];
-      return input && errors[field] && !same(input.base, current) ? current : null;
+      const stored = fieldsOf(post)[field];
+      return input && errors[field] && !same(input.base, stored) ? stored : null;
     },
     /** The person read the other value and keeps theirs. */
     overwrite: (field: EditableField) => {
-      const input = pendingRef.current[field];
+      const input = current().pending[field];
       if (!input) return;
-      store({ ...pendingRef.current, [field]: { ...input, base: fieldsOf(saved())[field] } });
-      fail(field, undefined);
+      setPending({ ...current().pending, [field]: { ...input, base: fieldsOf(saved())[field] } });
+      setError(field, undefined);
       void save(field);
     },
-    /** Saves what is still open; false while an input could not be saved. */
-    settle: async () => {
-      for (const field of Object.keys(pendingRef.current) as EditableField[]) void save(field);
-      await chain.current;
-      return Object.keys(pendingRef.current).length === 0;
+    /** Saves what is still open; answers a field whose input could not be saved. */
+    settle: async (): Promise<EditableField | null> => {
+      const open = Object.keys(current().pending) as EditableField[];
+      await Promise.all(open.map(save));
+      const left = Object.keys(current().pending) as EditableField[];
+      return left.find((field) => current().errors[field]) ?? left[0] ?? null;
     },
   };
 }
@@ -478,14 +608,12 @@ function ArticleFieldList({
   siteId,
   moreOpen,
   onMoreOpenChange,
-  slugInput,
 }: {
   canEdit: boolean;
   fields: ArticleFields;
   siteId: string;
   moreOpen: boolean;
   onMoreOpenChange: (open: boolean) => void;
-  slugInput: React.RefObject<HTMLInputElement | null>;
 }) {
   const id = useId();
   const terms = useSiteTerms(siteId).data ?? [];
@@ -549,7 +677,7 @@ function ArticleFieldList({
 
   return (
     <div className="flex flex-col gap-md">
-      <div>
+      <div data-blog-field="coverImage">
         <p id={`${id}-cover`} className={`m-0 ${label}`}>
           Titelbild
         </p>
@@ -568,6 +696,7 @@ function ArticleFieldList({
         </label>
         <Textarea
           id={`${id}-excerpt`}
+          data-blog-field="excerpt"
           rows={3}
           maxLength={SITE_POST_EXCERPT_MAX}
           value={fields.value('excerpt')}
@@ -576,7 +705,7 @@ function ArticleFieldList({
         />
         {outcome('excerpt')}
       </div>
-      <div>
+      <div data-blog-field="categories">
         <TermPicker
           kind="category"
           label="Kategorien"
@@ -587,7 +716,7 @@ function ArticleFieldList({
         />
         {outcome('categories')}
       </div>
-      <div>
+      <div data-blog-field="tags">
         <TermPicker
           kind="tag"
           label="Schlagworte"
@@ -610,7 +739,7 @@ function ArticleFieldList({
               Adresse
             </label>
             <Input
-              ref={slugInput}
+              data-blog-field="slug"
               id={`${id}-slug`}
               maxLength={SITE_POST_SLUG_MAX}
               value={slug}
@@ -638,6 +767,7 @@ function ArticleFieldList({
             </label>
             <Input
               id={`${id}-author`}
+              data-blog-field="authorName"
               maxLength={SITE_POST_AUTHOR_MAX}
               value={fields.value('authorName')}
               onChange={(event) => fields.change('authorName', event.target.value)}
@@ -651,6 +781,7 @@ function ArticleFieldList({
             </label>
             <Textarea
               id={`${id}-meta`}
+              data-blog-field="metaDescription"
               rows={2}
               maxLength={SITE_POST_META_DESCRIPTION_MAX}
               value={fields.value('metaDescription')}

@@ -25,14 +25,20 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => api }));
+const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
+vi.mock('@gruenerator/ui', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  toast,
+}));
 vi.mock('@gruenerator/shared/media-library', () => ({
   useMediaUpload: () => ({ upload: vi.fn(), isUploading: false, progress: 0 }),
 }));
 // The page inside the preview has its own tests; here only the dialog matters.
 vi.mock('./ArticlePreview', () => ({ ArticlePreview: () => <p>So sieht der Artikel aus</p> }));
 
+import { resetArticleDrafts } from './articleDrafts';
 import { BlogPanel } from './BlogPanel';
-import { blogPanelRef, useArticleTextRefresh } from './usePostOfDocument';
+import { blogPanelRef, useArticleTextRefresh, type FlushResult } from './usePostOfDocument';
 
 const POST: SitePost = {
   id: 'p1',
@@ -76,7 +82,7 @@ const provider = {
   off: (_event: 'stateless', listener: (data: { payload: string }) => void) =>
     listeners.delete(listener),
 };
-const flushDocument = vi.fn(async () => true);
+const flushDocument = vi.fn(async (): Promise<FlushResult> => 'ok');
 const onJump = vi.fn();
 
 function Refresh() {
@@ -88,24 +94,30 @@ function renderPanel(props: Partial<Parameters<typeof BlogPanel>[0]> & { role?: 
   const { role = 'admin', ...rest } = props;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const user = userEvent.setup();
-  const result = render(
+  const tree = (open: boolean) => (
     <QueryClientProvider client={client}>
       <Refresh />
-      <BlogPanel
-        documentId="d1"
-        postRef={ref(role)}
-        flushDocument={flushDocument}
-        onJump={onJump}
-        {...rest}
-      />
+      {open && (
+        <BlogPanel
+          documentId="d1"
+          postRef={ref(role)}
+          flushDocument={flushDocument}
+          onJump={onJump}
+          {...rest}
+        />
+      )}
     </QueryClientProvider>
   );
-  return { ...result, user, client };
+  const result = render(tree(true));
+  /** The sidebar closing or opening, without a blur. */
+  const setOpen = (open: boolean) => result.rerender(tree(open));
+  return { ...result, user, client, setOpen };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  flushDocument.mockResolvedValue(true);
+  resetArticleDrafts();
+  flushDocument.mockResolvedValue('ok');
   listeners.clear();
   server = { ...POST };
   problems = [];
@@ -142,6 +154,7 @@ beforeEach(() => {
   api.siteBlog.deleteSitePost.mockResolvedValue({ status: 204, body: undefined });
 });
 
+type Write = (args: unknown) => Promise<unknown>;
 const button = (name: string) => screen.queryByRole('button', { name });
 
 describe('BlogPanel', () => {
@@ -170,7 +183,7 @@ describe('BlogPanel', () => {
   });
 
   it('does not publish while the own changes have not arrived', async () => {
-    flushDocument.mockResolvedValue(false);
+    flushDocument.mockResolvedValue('offline');
     const { user } = renderPanel();
     await user.click(await screen.findByRole('button', { name: 'Veröffentlichen' }));
     expect(
@@ -324,19 +337,162 @@ describe('BlogPanel', () => {
   });
 });
 
+describe('BlogPanel: publishing and saving in order', () => {
+  it('a rename that failed is said as such', async () => {
+    flushDocument.mockResolvedValue('rename-failed');
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Veröffentlichen' }));
+    expect(await screen.findByText(/neue Titel konnte nicht gespeichert/)).toBeInTheDocument();
+    expect(api.siteBlog.publishSitePost).not.toHaveBeenCalled();
+  });
+
+  it('shows that it waits, and gives up after ten seconds', async () => {
+    let arrive: (result: FlushResult) => void = () => {};
+    flushDocument.mockImplementation(() => new Promise((resolve) => (arrive = resolve)));
+    renderPanel();
+    const publish = await screen.findByRole('button', { name: 'Veröffentlichen' });
+    vi.useFakeTimers();
+    try {
+      await act(async () => publish.click());
+      expect(screen.getByText('Deine letzten Änderungen werden übertragen …')).toBeInTheDocument();
+      await act(async () => vi.advanceTimersByTimeAsync(10_000));
+      expect(
+        screen.getByText(
+          'Deine letzten Änderungen sind noch nicht angekommen. Versuch es gleich noch einmal.'
+        )
+      ).toBeInTheDocument();
+      await act(async () => arrive('ok'));
+      expect(api.siteBlog.publishSitePost).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a viewer previews without sending anything', async () => {
+    flushDocument.mockResolvedValue('offline');
+    const { user } = renderPanel({ role: 'viewer' });
+    await user.click(await screen.findByRole('button', { name: 'Vorschau' }));
+    expect(await screen.findByText('So sieht der Artikel aus')).toBeInTheDocument();
+    expect(flushDocument).not.toHaveBeenCalled();
+  });
+
+  it('opens no preview when the fresh text cannot be read', async () => {
+    const { user } = renderPanel();
+    await screen.findByRole('region', { name: 'Hinweise' });
+    api.siteBlog.previewSitePost.mockResolvedValue({ status: 503, body: { error: 'x' } });
+    await user.click(screen.getByRole('button', { name: 'Vorschau' }));
+    expect((await screen.findAllByText(/Text ist gerade nicht erreichbar/)).length).toBeGreaterThan(
+      0
+    );
+    expect(screen.queryByText('So sieht der Artikel aus')).toBeNull();
+  });
+
+  it('names the unsaved field behind „Mehr“, opens it and focuses it', async () => {
+    const { user } = renderPanel();
+    const more = await screen.findByRole('button', { name: /Mehr/ });
+    await user.click(more);
+    await user.type(screen.getByLabelText('Adresse'), 'a--');
+    await user.click(more);
+    await user.click(screen.getByRole('button', { name: 'Veröffentlichen' }));
+
+    expect(await screen.findByText(/Bitte prüf das Feld „Adresse“/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText('Adresse')).toHaveFocus());
+    expect(api.siteBlog.publishSitePost).not.toHaveBeenCalled();
+  });
+
+  it('„Offline nehmen“ waits for the field save and takes its rev', async () => {
+    server = { ...server, status: 'published' };
+    const { user } = renderPanel();
+    let answer: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    const save = api.siteBlog.updateSitePost.getMockImplementation() as Write;
+    api.siteBlog.updateSitePost.mockImplementation(async (args) => {
+      await gate;
+      return save(args);
+    });
+    await user.type(await screen.findByLabelText('Kurzfassung'), ' Neu');
+    await user.click(screen.getByRole('button', { name: 'Offline nehmen' }));
+    expect(api.siteBlog.publishSitePost).not.toHaveBeenCalled();
+    answer();
+    expect(await screen.findByText('Entwurf')).toBeInTheDocument();
+    expect(api.siteBlog.publishSitePost).toHaveBeenCalledWith({
+      params: { id: 's1', postId: 'p1' },
+      body: { action: 'unpublish', rev: 4 },
+    });
+  });
+
+  it('a field left while publishing runs is saved after it', async () => {
+    const { user } = renderPanel();
+    let answer: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    const publish = api.siteBlog.publishSitePost.getMockImplementation() as Write;
+    api.siteBlog.publishSitePost.mockImplementation(async (args) => {
+      await gate;
+      return publish(args);
+    });
+    await user.click(await screen.findByRole('button', { name: 'Veröffentlichen' }));
+    await waitFor(() => expect(api.siteBlog.publishSitePost).toHaveBeenCalled());
+    await user.type(screen.getByLabelText('Kurzfassung'), ' Neu');
+    await user.tab();
+    expect(api.siteBlog.updateSitePost).not.toHaveBeenCalled();
+    answer();
+    await waitFor(() => expect(server.excerpt).toBe(`${POST.excerpt} Neu`));
+    expect(screen.queryByText(SITE_POST_CHANGED_MESSAGE)).toBeNull();
+  });
+
+  it('keeps a failed save while closed, says so, and shows it again', async () => {
+    api.siteBlog.updateSitePost.mockRejectedValue(new Error('Network Error'));
+    const { user, setOpen } = renderPanel();
+    await user.type(await screen.findByLabelText('Kurzfassung'), ' Neu');
+    setOpen(false);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        '„Kurzfassung“ wurde nicht gespeichert. Öffne den Bereich „Blog“, um es noch einmal zu versuchen.'
+      )
+    );
+    setOpen(true);
+    expect(await screen.findByLabelText('Kurzfassung')).toHaveValue(`${POST.excerpt} Neu`);
+    expect(screen.getByText('Speichern ging nicht. Versuch es noch einmal.')).toBeInTheDocument();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('owner with a role but without Websites: only deleting the draft', async () => {
+    const postRef = blogPanelRef(
+      { post: ref('editor'), ownedArticle: null },
+      { canSeeSites: false, ownsDocument: true }
+    )!;
+    const { user } = renderPanel({ postRef });
+    await user.click(await screen.findByRole('button', { name: 'Artikel löschen' }));
+    expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { hidden: true })).toBeNull();
+    expect(screen.queryByText(/keine Rechte/)).toBeNull();
+  });
+
+  it('offers no jump to the title where there is none to jump to', async () => {
+    problems = [{ field: 'title', message: 'Der Titel fehlt' }];
+    renderPanel({ canJumpToTitle: false });
+    await screen.findByText('Der Titel fehlt');
+    expect(button('Zum Feld: Titel')).toBeNull();
+  });
+});
+
 describe('blogPanelRef', () => {
   const post = ref('editor');
   const owned = { siteId: 's1', postId: 'p1', siteTitle: 'Anna Grün', status: 'draft' as const };
-  const access = { canSeeSites: true };
+  const access = { canSeeSites: true, ownsDocument: false };
 
   it('shows nothing without an article or without access to Websites', () => {
     expect(blogPanelRef(undefined, access)).toBeNull();
     expect(blogPanelRef({ post: null, ownedArticle: null }, access)).toBeNull();
-    expect(blogPanelRef({ post, ownedArticle: null }, { canSeeSites: false })).toBeNull();
+    expect(
+      blogPanelRef({ post, ownedArticle: null }, { ...access, canSeeSites: false })
+    ).toBeNull();
   });
 
   it('shows the article, and to the owner what deleting takes', () => {
     expect(blogPanelRef({ post, ownedArticle: null }, access)).toBe(post);
-    expect(blogPanelRef({ post: null, ownedArticle: owned }, { canSeeSites: false })).toBe(owned);
+    expect(
+      blogPanelRef({ post: null, ownedArticle: owned }, { ...access, canSeeSites: false })
+    ).toBe(owned);
   });
 });

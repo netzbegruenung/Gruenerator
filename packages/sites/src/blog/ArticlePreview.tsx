@@ -57,7 +57,8 @@ export function ArticlePreview({
     };
   }, [preview.data, post]);
 
-  if (!snapshot || !article) {
+  // A failed read keeps the old data around; an older text must not pass for the current one.
+  if (preview.isError || !snapshot || !article) {
     const failed = preview.isError || site.isError || site.data === null;
     return (
       <p role="status" className="p-lg text-center text-sm text-foreground">

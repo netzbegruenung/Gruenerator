@@ -31,18 +31,25 @@ export function usePostOfDocument(documentId: string | null) {
   });
 }
 
-export type BlogPanelRef = SitePostOfDocument | OwnedArticle;
+/** `deleteOnly`: a role on the Website, but no access to Websites. */
+export type BlogPanelRef = (SitePostOfDocument & { deleteOnly?: boolean }) | OwnedArticle;
+
+/** Whether the own changes of title and text are on the server. */
+export type FlushResult = 'ok' | 'offline' | 'rename-failed';
 
 /**
  * What the panel is about; null hides it. The article itself needs access to Websites; the
- * document's owner without a role on the Website always gets what deleting takes.
+ * document's owner always gets what deleting takes.
  */
 export function blogPanelRef(
   found: { post: SitePostOfDocument | null; ownedArticle: OwnedArticle | null } | null | undefined,
-  { canSeeSites }: { canSeeSites: boolean }
+  { canSeeSites, ownsDocument }: { canSeeSites: boolean; ownsDocument: boolean }
 ): BlogPanelRef | null {
   if (!found) return null;
-  if (found.post) return canSeeSites ? found.post : null;
+  if (found.post) {
+    if (canSeeSites) return found.post;
+    return ownsDocument ? { ...found.post, deleteOnly: true } : null;
+  }
   return found.ownedArticle;
 }
 
