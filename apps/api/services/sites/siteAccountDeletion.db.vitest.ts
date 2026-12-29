@@ -571,7 +571,7 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
       expect((await indexRow(doc))?.content_hash).not.toBe('');
     });
 
-    it('ohne Eigentümer*in entfernt der Worker die Suchpunkte beim nächsten Lauf, auch ältere', async () => {
+    it('ohne Eigentümer*in entfernt der Worker markierte Suchpunkte beim nächsten Lauf, ältere bleiben', async () => {
       const s = await projectSite([[leaver, 'admin', 9]]);
       const doc = await mkDoc(leaver);
       await mkIndexRow(doc);
@@ -587,9 +587,8 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
       await runCollabIndexPass();
 
       expect(await indexRow(doc)).toBeUndefined();
-      expect(await indexRow(older)).toBeUndefined();
-      expect(deleteDocumentVectors).toHaveBeenCalledWith(doc, null);
-      expect(deleteDocumentVectors).toHaveBeenCalledWith(older, null);
+      expect(await indexRow(older)).toEqual({ content_hash: 'h' });
+      expect(deleteDocumentVectors.mock.calls).toEqual([[doc, null]]);
       expect(storeDocumentVectors).not.toHaveBeenCalled();
     });
 

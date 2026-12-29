@@ -110,8 +110,13 @@ export async function indexCollabDocument(docId: string): Promise<CollabIndexRes
     return 'removed';
   }
   if (!row.created_by) {
-    // Only account deletion leaves a document without a creator: its points carry the deleted
-    // account and would never be rebuilt. It stays readable with `read_artifact`.
+    // Marked by account deletion (`content_hash = ''`, no index run writes that): the points
+    // carry the deleted account. Older ownerless indexes stay, project chats search them.
+    const marked = (await db.queryOne(
+      'SELECT content_hash FROM collab_search_index WHERE document_id = $1::uuid',
+      [docId]
+    )) as { content_hash: string } | null;
+    if (marked?.content_hash !== '') return 'skipped';
     await removeCollabIndex(docId);
     return 'removed';
   }
@@ -197,8 +202,8 @@ export async function findDueCollabDocuments(
 
 /**
  * Indexzeilen, die auch ohne Projektfreigabe dran sind: getrashte Dokumente (Fallback für jeden
- * Trash-Weg), Dokumente ohne `created_by` und die von der Kontolöschung markierten
- * (`content_hash = ''`: die Punkte gehören noch der gelöschten Person).
+ * Trash-Weg) und die von der Kontolöschung markierten (`content_hash = ''`: die Punkte
+ * gehören noch der gelöschten Person).
  */
 async function findStaleIndexed(limit: number): Promise<string[]> {
   const rows = (await getPostgresInstance().query(
@@ -206,7 +211,7 @@ async function findStaleIndexed(limit: number): Promise<string[]> {
        FROM collab_search_index ci
        JOIN collaborative_documents cd ON cd.id = ci.document_id
       WHERE cd.deleted_at IS NOT NULL OR cd.is_deleted = true
-         OR cd.created_by IS NULL OR ci.content_hash = ''
+         OR ci.content_hash = ''
       LIMIT $1`,
     [limit]
   )) as { id: string }[];

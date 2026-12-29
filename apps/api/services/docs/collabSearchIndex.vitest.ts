@@ -109,8 +109,18 @@ describe('indexCollabDocument', () => {
     expect(mocks.embed).not.toHaveBeenCalled();
   });
 
-  it('removes the index of a document without an owner', async () => {
-    mocks.queryOne.mockResolvedValueOnce({ ...DOC, created_by: null });
+  it('keeps the index of an older document without an owner', async () => {
+    mocks.queryOne
+      .mockResolvedValueOnce({ ...DOC, created_by: null })
+      .mockResolvedValueOnce({ content_hash: 'h' });
+    expect(await indexCollabDocument('doc-1')).toBe('skipped');
+    expect(mocks.deleteVectors).not.toHaveBeenCalled();
+  });
+
+  it('removes a marked index of a document without an owner', async () => {
+    mocks.queryOne
+      .mockResolvedValueOnce({ ...DOC, created_by: null })
+      .mockResolvedValueOnce({ content_hash: '' });
     expect(await indexCollabDocument('doc-1')).toBe('removed');
     expect(mocks.embed).not.toHaveBeenCalled();
     expect(mocks.deleteVectors).toHaveBeenCalledWith('doc-1', null);
