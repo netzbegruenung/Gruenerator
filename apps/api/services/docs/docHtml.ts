@@ -46,12 +46,20 @@ turndown.addRule('quoteSource', {
   filter: (node) => node.nodeName === 'FOOTER' && node.parentNode?.nodeName === 'BLOCKQUOTE',
   replacement: (content) => `\n\n— ${content}\n\n`,
 });
+// A box keeps its empty lines. Turndown writes each break as two blanks and a
+// newline, and two of those in a row would end the paragraph.
+const quoted = (content: string): string =>
+  content
+    .replace(/^\n+|\n+$/g, '')
+    .replace(/(?: {2}\n){2,}/g, (run) => `  \n${'<br>'.repeat(run.length / 3 - 1)}`)
+    .replace(/^/gm, '> ');
+turndown.addRule('quote', {
+  filter: 'blockquote',
+  replacement: (content) => `\n\n${quoted(content)}\n\n`,
+});
 turndown.addRule('infoBox', {
   filter: (node) => node.nodeName === 'ASIDE' && node.getAttribute('data-block') === 'info-box',
-  replacement: (content) => {
-    const lines = content.replace(/^\n+|\n+$/g, '').replace(/^/gm, '> ');
-    return `\n\n> [!info]\n${lines}\n\n`;
-  },
+  replacement: (content) => `\n\n> [!info]\n${quoted(content)}\n\n`,
 });
 // Turndown leaves typed markup alone, and marked would read it as HTML.
 const escapeMarkdown = turndown.escape.bind(turndown);

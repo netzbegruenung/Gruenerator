@@ -124,6 +124,46 @@ describe('info box in Markdown', () => {
     expect(back).toMatchObject([{ type: 'quote', content: [{ text: '[!info]\nweiter' }] }]);
   });
 
+  // Markdown keeps no blanks at the start of a line, so those come back without.
+  it.each([
+    ['', ''],
+    ['# x', '# x'],
+    [' - x', '- x'],
+    ['- x', '- x'],
+    ['1. x', '1. x'],
+    ['> x', '> x'],
+    ['|a|b|', '|a|b|'],
+    ['\n', '\n'],
+    ['\nx', '\nx'],
+    ['x\n', 'x\n'],
+    ['    x', 'x'],
+    ['a\n- b\n# c', 'a\n- b\n# c'],
+    ['---', '---'],
+    ['GRUENERATORINFOBOX', 'GRUENERATORINFOBOX'],
+  ])('survives the round trip with %j, alone and in a list item', (content, text) => {
+    const box: Block = { type: 'infoBox', content };
+    const nested: Block = { type: 'bulletListItem', content: 'Punkt', children: [box] };
+    for (const block of [box, nested]) {
+      const { md, back } = roundTrip([block]);
+      expect(md).not.toContain('\uE000');
+      expect(md).toContain('> [!info]');
+      if (content !== 'GRUENERATORINFOBOX') expect(md).not.toContain('GRUENERATOR');
+      // BlockNote's Markdown writes a quote below a list item after the list.
+      const found = back.at(-1);
+      expect(found?.type).toBe('infoBox');
+      expect((found?.content as { text: string }[]).map((part) => part.text).join('')).toBe(text);
+    }
+  });
+
+  it('keeps the dashes of a list written into a box, as the server does', () => {
+    expect(editor().tryParseMarkdownToBlocks('> [!info]\n> - a\n> - **b**\n')).toMatchObject([
+      {
+        type: 'infoBox',
+        content: [{ text: '– a\n– ' }, { text: 'b', styles: { bold: true } }],
+      },
+    ]);
+  });
+
   it('keeps the marker as text inside a code block', () => {
     const md = '```\n> [!info]\n```';
     expect(editor().tryParseMarkdownToBlocks(md)).toMatchObject([

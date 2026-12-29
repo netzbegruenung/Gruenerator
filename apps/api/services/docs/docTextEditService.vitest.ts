@@ -216,10 +216,18 @@ describe('chat edit keeps what Markdown cannot say', () => {
       box('Eins') + box('Zwei') + '<blockquote><p>Q</p></blockquote>',
     ],
     ['a box indented below a list item', `<ul><li>Punkt${box('Innen')}</li></ul>`],
-  ])('leaves an info box with %s byte for byte', async (_name, html) => {
+    ['an empty line', box('a<br><br>b')],
+    ['two empty lines, in bold', box('<strong>a<br><br><br>b</strong>')],
+    ['breaks at its ends', box('<br>a<br><br>b<br>')],
+    ['a quote with empty lines', '<blockquote><p>a<br><br>b<br><br><br>c</p></blockquote>'],
+    ['a quote with breaks at its ends', '<blockquote><p><br>a<br><br>b<br></p></blockquote>'],
+    [
+      'a sourced quote with an empty line',
+      '<blockquote><p>a<br><br>b</p><footer>Jo</footer></blockquote>',
+    ],
+  ])('leaves an info box or quote with %s byte for byte', async (_name, html) => {
     const article = `<p>Alt</p>${html}<p>Ende</p>`;
     const before = stored(article);
-    expect(before).toContain('data-block="info-box"');
     const after = await chatEdit(article, (md) => md.replace('Alt', 'Neu'));
     expect(after).toBe(before.replace('Alt', 'Neu'));
   });
