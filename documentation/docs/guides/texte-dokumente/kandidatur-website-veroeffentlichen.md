@@ -64,10 +64,22 @@ Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Websi
 Den Blog schaltest du in den Einstellungen unter **Bei Bedarf** ein. **Jeder Artikel ist ein [Dokument](./dokument-bearbeiten.mdx).** Titel und Text schreibst du dort, gemeinsam mit anderen, wenn du möchtest.
 
 - **Neuer Artikel:** In der Blog-Übersicht öffnet **„Neuer Artikel“** ein leeres Dokument mit dem Bereich **„Blog“** daneben.
-- **Vorhandenes Dokument:** Ein eigenes Dokument machst du über [„Als Blogartikel verwenden …“](./dokument-bearbeiten.mdx#aus-einem-dokument-einen-blogartikel-machen) zum Artikel.
+- **Vorhandenes Dokument:** Ein eigenes Dokument machst du über [„Als Blogartikel verwenden …“](#aus-einem-dokument-einen-blogartikel-machen) zum Artikel.
 - **Wer mitschreiben kann:** Wer auf der Website schreiben darf, kann das Dokument zum Artikel bearbeiten; wer nur lesen darf, kann es lesen.
 
 Im Bereich **„Blog“** ergänzt du **Titelbild**, **Kurzfassung**, **Kategorien** und **Schlagworte**, unter **Mehr** auch **Adresse**, **Autor\*in** und **Beschreibung für Suchmaschinen**. In Dokumenten mit Artikel bietet die Bildauswahl zusätzlich Fotos von Unsplash an und trägt den Nachweis selbst ein.
+
+### Aus einem Dokument einen Blogartikel machen
+
+Aus einem eigenen Dokument kann ein Artikel im Blog deiner Website werden. Es bleibt dasselbe Dokument, es entsteht keine Kopie.
+
+1. Öffne im Dokument das Menü **„Exportieren“** (Download-Symbol) und wähle **„Als Blogartikel verwenden …“**.
+2. Wähle die Website. Zur Wahl stehen nur Websites, auf denen du schreiben darfst.
+3. Lies den Hinweis und die bisherigen Freigaben und bestätige mit **„Als Blogartikel verwenden“**. Online geht dabei noch nichts.
+
+**Wer auf der Website schreiben darf, kann dieses Dokument dann bearbeiten**, samt Kommentaren, früheren Versionen und dem Chat zum Dokument. Wer auf der Website nur lesen darf, kann es lesen. Bisherige Freigaben bleiben bestehen. Das geht nur mit Dokumenten, die dir gehören. Ein fremdes Dokument duplizierst du vorher.
+
+Neben dem Dokument öffnet sich der Bereich **„Blog“**; über die Schaltfläche **„Blog“** (Globus-Symbol) holst du ihn wieder hervor.
 
 ### Artikel veröffentlichen
 

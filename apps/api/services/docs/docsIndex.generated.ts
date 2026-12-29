@@ -2146,14 +2146,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
-    "heading": "Aus einem Dokument einen Blogartikel machen",
-    "anchor": "#aus-einem-dokument-einen-blogartikel-machen",
-    "category": "Guides",
-    "text": "Wenn du eine Website mit Sites hast, kann aus deinem Dokument ein Artikel in ihrem Blog werden. Es bleibt dasselbe Dokument, es entsteht keine Kopie. Öffne das Menü „Exportieren“ (Download-Symbol) und wähle „Als Blogartikel verwenden …“. Wähle die Website. Zur Wahl stehen nur Websites, auf denen du schreiben darfst. Lies den Hinweis und die bisherigen Freigaben und bestätige mit „Als Blogartikel verwenden“. Online geht dabei noch nichts. Wer auf der Website schreiben darf, kann dieses Dokument dann bearbeiten, samt Kommentaren, früheren Versionen und dem Chat zum Dokument. Wer auf der Website nur lesen darf, kann es lesen. Bisherige Freigaben bleiben bestehen. Das geht nur mit Dokumenten, die dir gehören. Ein fremdes Dokument duplizierst du vorher. Neben dem Dokument öffnet sich der Bereich „Blog“; über die Schaltfläche „Blog“ (Globus-Symbol) holst du ihn wieder hervor. Wie du dort veröffentlichst und löschst, steht unter Blog. Solange es den Artikel gibt, lässt sich das Dokument nicht löschen. Lösche zuerst den Artikel."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
-    "pageTitle": "Wie bearbeite ich ein Dokument?",
     "heading": "Bilder, Infobox und Zitat",
     "anchor": "#bilder-infobox-und-zitat",
     "category": "Guides",
@@ -2762,14 +2754,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
     "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Blog deiner Website",
-    "anchor": "#blog-deiner-website",
-    "category": "Guides",
-    "text": "Wenn du Sites nutzen kannst, liest und schreibt der Assistent auch die Artikel deines Blogs. Jeder Artikel ist ein Dokument; Änderungen gehen erst mit dem Veröffentlichen online, und davor wird nachgefragt. „Lege einen Blogartikel über unser Sommerfest als Entwurf an\" „Ändere im Artikel zum Radweg den Termin auf den 12. Mai\" Würde beim Ändern etwas verloren gehen (zum Beispiel Videos, Checklisten oder farbiger Text) oder sind im Dokument Kommentare oder Vorschläge offen, bleibt der Text unverändert und du bekommst den Link zum Dokument. ---"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
     "heading": "Bürger*innenanfragen",
     "anchor": "#bürgerinnenanfragen",
     "category": "Guides",
@@ -2805,7 +2789,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Für Landesverbände",
     "anchor": "#für-landesverbände",
     "category": "Guides",
-    "text": "Partner-Zugänge mit einem freigeschalteten Landesverband bekommen zusätzlich die Werkzeuge notebookslist, notebookssearch und notebooksgetfilters — der Zugriff auf den Quellenbestand des jeweiligen Landesverbands."
+    "text": "Partner-Zugänge mit einem freigeschalteten Landesverband bekommen zusätzlich die Werkzeuge notebookslist, notebookssearch und notebooksgetfilters — der Zugriff auf den Quellenbestand des jeweiligen Landesverbands. ---"
   },
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
