@@ -4,7 +4,7 @@
  * from before articles had a document. The old editor saves no text of a document-backed
  * article, so it shows only once the list says that there is no document.
  */
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 
 import { LoadErrorState } from '../components/common/LoadErrorState';
@@ -29,7 +29,7 @@ export function ArticleRoute({
   const paths = useSitesPaths();
   const { search } = useLocation();
   // The list, not the article: it answers also while the text cannot be read.
-  const { data, isFetching, isError, refetch } = useSitePosts(
+  const { data, isFetching, isError, isPaused, refetch } = useSitePosts(
     siteId,
     {},
     { enabled: postId !== null }
@@ -38,6 +38,18 @@ export function ArticleRoute({
   // Kept once decided: deleting it in the old editor takes it off the list before that leaves.
   const [kept, setKept] = useState<string | null>(null);
   if (post && !post.documentId && kept !== postId) setKept(postId);
+
+  // A cached list may be minutes old (the article can be newer: chat, MCP, a colleague), so
+  // „nicht gefunden“ needs an answer asked for this id: once per missing id.
+  const [checked, setChecked] = useState<string | null>(null);
+  const missing = postId !== null && kept !== postId && !post;
+  const check = useCallback(async () => {
+    const result = await refetch();
+    if (result.isSuccess) setChecked(postId);
+  }, [refetch, postId]);
+  useEffect(() => {
+    if (missing) void check();
+  }, [missing, check]);
 
   if (postId === null || kept === postId) return children;
   if (post?.documentId) {
@@ -50,14 +62,15 @@ export function ArticleRoute({
     return <Navigate to={`${path}?${params.toString()}`} replace />;
   }
   if (post) return children;
-  if (isFetching) return <EditorSkeleton label="Artikel wird geöffnet" />;
-  if (isError) {
+  // Offline the query is paused: neither fetching nor failed, and there is no answer.
+  if (!isFetching && (isError || isPaused)) {
     return (
       <LoadErrorState
         title="Der Artikel konnte nicht geladen werden"
-        onRetry={() => void refetch()}
+        onRetry={() => void check()}
       />
     );
   }
+  if (isFetching || checked !== postId) return <EditorSkeleton label="Artikel wird geöffnet" />;
   return <ArticleNotFound handle={handle} />;
 }

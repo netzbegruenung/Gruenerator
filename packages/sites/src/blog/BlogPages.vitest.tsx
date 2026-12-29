@@ -1,8 +1,8 @@
 import { type Site, type SitePost } from '@gruenerator/contracts';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { type ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
@@ -283,5 +283,78 @@ describe('der Artikel ist ein Dokument', () => {
     api.siteBlog.listSitePosts.mockResolvedValue({ status: 200, body: { posts: [] } });
     await client.invalidateQueries({ queryKey: ['sites', 'blog'] });
     expect(screen.getByText('Alter Editor')).toBeInTheDocument();
+  });
+
+  describe('mit der Frische der App (5 Minuten)', () => {
+    const appClient = (posts?: object[]) => {
+      const client = new QueryClient({
+        defaultOptions: { queries: { retry: false, staleTime: 5 * 60_000 } },
+      });
+      if (posts) client.setQueryData(['sites', 'blog', 's1', 'list', {}], { posts });
+      return client;
+    };
+    const answer = (...posts: object[]) =>
+      api.siteBlog.listSitePosts.mockResolvedValue({ status: 200, body: { posts } });
+    const requests = () => api.siteBlog.listSitePosts.mock.calls.length;
+    const notFound = () => screen.queryByRole('heading', { name: 'Artikel nicht gefunden' });
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    beforeEach(() => api.siteBlog.listSitePosts.mockClear());
+
+    it('findet einen Artikel, der nach dem Speichern der Liste entstand', async () => {
+      answer({ ...POST, documentId: 'd1' });
+      renderPage(route('p1'), '/sites/anna/blog/p1', appClient([]));
+      await waitFor(() => expect(location()).toBe('/office/d1?bereich=blog'));
+      expect(requests()).toBe(1);
+    });
+
+    it('fragt für eine unbekannte Kennung genau einmal nach, dann „nicht gefunden“', async () => {
+      answer();
+      renderPage(route('weg'), '/sites/anna/blog/weg', appClient([]));
+      expect(notFound()).toBeNull();
+      await waitFor(() => expect(notFound()).toBeInTheDocument());
+      await settle();
+      expect(requests()).toBe(1);
+    });
+
+    it('fragt nicht, wenn die gespeicherte Liste den Artikel kennt', async () => {
+      renderPage(route('p1'), '/sites/anna/blog/p1', appClient([{ ...POST, documentId: null }]));
+      expect(screen.getByText('Alter Editor')).toBeInTheDocument();
+      await settle();
+      expect(requests()).toBe(0);
+    });
+
+    it('fragt beim Wechsel zu einer anderen unbekannten Kennung neu', async () => {
+      answer();
+      function Switching() {
+        const [postId, setPostId] = useState('weg');
+        return (
+          <>
+            <button type="button" onClick={() => setPostId('p1')}>
+              anderer
+            </button>
+            {route(postId)}
+          </>
+        );
+      }
+      renderPage(<Switching />, '/sites/anna/blog/weg', appClient([]));
+      await waitFor(() => expect(notFound()).toBeInTheDocument());
+      answer({ ...POST, documentId: 'd1' });
+      await userEvent.click(screen.getByRole('button', { name: 'anderer' }));
+      await waitFor(() => expect(location()).toBe('/office/d1?bereich=blog'));
+      expect(requests()).toBe(2);
+    });
+
+    it('sagt offline nie „nicht gefunden“', async () => {
+      onlineManager.setOnline(false);
+      try {
+        renderPage(route('p1'), '/sites/anna/blog/p1', appClient([]));
+        expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeInTheDocument();
+        expect(notFound()).toBeNull();
+        answer({ ...POST, documentId: 'd1' });
+      } finally {
+        onlineManager.setOnline(true);
+      }
+      await waitFor(() => expect(location()).toBe('/office/d1?bereich=blog'));
+    });
   });
 });
