@@ -18,8 +18,9 @@ import { connectRefreshingOnce } from '../../services/mcp/connectRefreshingOnce.
 import { classifyMcpFailure, describeEmptyToolList } from '../../services/mcp/mcpFailure.js';
 import { McpOAuthService } from '../../services/mcp/McpOAuthService.js';
 import { McpRegistryService } from '../../services/mcp/McpRegistryService.js';
-import { MAX_MCP_SERVERS, validateMcpServerUrl } from '../../services/mcp/mcpServerPolicy.js';
+import { validateMcpServerUrl } from '../../services/mcp/mcpServerPolicy.js';
 import {
+  McpServerLimitError,
   McpServerRegistry,
   RegistryConnectorPatchError,
 } from '../../services/mcp/McpServerRegistry.js';
@@ -108,17 +109,6 @@ export const mcpServersContractRouter = s.router(mcpServersContract, {
           body: { error: `Diese Server-URL ist nicht erlaubt: ${urlCheck.error ?? 'blockiert'}` },
         };
       }
-      if (MAX_MCP_SERVERS !== null) {
-        const owned = await McpServerRegistry.countOwn(userId);
-        if (owned >= MAX_MCP_SERVERS) {
-          return {
-            status: 400 as const,
-            body: {
-              error: `Mehr als ${MAX_MCP_SERVERS} eigene Server sind nicht möglich. Entferne zuerst einen.`,
-            },
-          };
-        }
-      }
       const server = await McpServerRegistry.create(userId, {
         name: args.body.name,
         url: args.body.url,
@@ -129,6 +119,14 @@ export const mcpServersContractRouter = s.router(mcpServersContract, {
       });
       return { status: 201 as const, body: { server } };
     } catch (error) {
+      if (error instanceof McpServerLimitError) {
+        return {
+          status: 400 as const,
+          body: {
+            error: `Mehr als ${error.limit} eigene Server sind nicht möglich. Entferne zuerst einen.`,
+          },
+        };
+      }
       const message = (error as Error).message || 'Fehler';
       if (/unique|duplicate/i.test(message)) {
         return {
