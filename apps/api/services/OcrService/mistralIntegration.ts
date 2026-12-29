@@ -291,8 +291,19 @@ export async function extractBase64WithMistralOCR(
 }
 
 /**
- * Liest nur ausgewählte Seiten einer PDF mit Mistral OCR — für Tabellenseiten,
- * deren pdfjs-Text die Spalten verliert. `pages` ist 1-basiert wie die
+ * Für eine leere Seite erfindet Mistral OCR eine leere Liste von 1 bis 1000
+ * („1.   2.   3. …"), mit Konfidenz 0,99 (gemessen am 29.12.2026, auch für
+ * weisse Scans). Erkennbar ist sie nur daran, dass die Seite lückenlos ab 1
+ * zählt und sonst nichts trägt.
+ */
+function isBlankPageCount(markdown: string): boolean {
+  const tokens = markdown.trim().split(/\s+/);
+  return tokens.length >= 10 && tokens.every((token, i) => token === `${i + 1}.`);
+}
+
+/**
+ * Liest nur ausgewählte Seiten einer PDF mit Mistral OCR — für Seiten ohne
+ * Textschicht und für Tabellenseiten, deren pdfjs-Text die Spalten verliert. `pages` ist 1-basiert wie die
  * Seitenmarken; die API zählt ab 0 und gibt in `page.index` die Seite im
  * Dokument zurück, nicht die Position in der Auswahl (live geprüft am
  * 24.09.2026: `pages: [2, 3]` → `index` 2 und 3). Abgerechnet werden nur die
@@ -318,5 +329,10 @@ export async function extractPagesWithMistralOCR(
 
   recordOcrPages(ocrResponse);
 
-  return new Map((ocrResponse.pages ?? []).map((p) => [p.index + 1, p.markdown]));
+  return new Map(
+    (ocrResponse.pages ?? []).map((p) => [
+      p.index + 1,
+      isBlankPageCount(p.markdown) ? '' : p.markdown,
+    ])
+  );
 }

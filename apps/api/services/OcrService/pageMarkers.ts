@@ -47,6 +47,9 @@ export function removePageMarkerLines(text: string): string {
   return text.replace(/^##[ \t]*Seite[ \t]+\d+[ \t]*(?:\r?\n)*/gm, '');
 }
 
+/** Bildverweise (Mistral) und Kommentare wie `<!-- image -->` (Docling): kein lesbarer Text. */
+const NOT_TEXT = /!\[[^\]]*\]\([^)]*\)|<!--[\s\S]*?-->/g;
+
 const MARKER_LINE = /^##[ \t]*Seite[ \t]+(\d+)[ \t]*$/gm;
 
 /**
@@ -74,6 +77,23 @@ export function replaceMarkedPages(
     }
     const separator = i + 1 < markers.length ? '\n\n' : '';
     out += `${marker[0]}\n\n${replacement}${separator}`;
+  }
+  return out;
+}
+
+/**
+ * Ergänzt Seiten, die noch keine Marke haben, an ihrer Stelle im Dokument.
+ * Seiten, auf denen die OCR nur Bilder oder nichts fand, kommen nicht hinein.
+ */
+export function insertMarkedPages(text: string, pages: readonly NumberedPageText[]): string {
+  let out = text;
+  for (const page of pages) {
+    if (!page.text.replace(NOT_TEXT, '').trim()) continue;
+    const block = joinPagesWithMarkers([page]);
+    const next = [...out.matchAll(MARKER_LINE)].find((m) => Number(m[1]) > page.page);
+    out = next
+      ? `${out.slice(0, next.index)}${block}\n\n${out.slice(next.index)}`
+      : [out, block].filter(Boolean).join('\n\n');
   }
   return out;
 }
