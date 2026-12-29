@@ -10,6 +10,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
@@ -21,6 +22,7 @@ const api = vi.hoisted(() => ({
     updateSitePost: vi.fn(),
     publishSitePost: vi.fn(),
     deleteSitePost: vi.fn(),
+    getPostOfDocument: vi.fn(),
   },
 }));
 
@@ -37,8 +39,13 @@ vi.mock('@gruenerator/shared/media-library', () => ({
 vi.mock('./ArticlePreview', () => ({ ArticlePreview: () => <p>So sieht der Artikel aus</p> }));
 
 import { resetArticleDrafts } from './articleDrafts';
-import { BlogPanel } from './BlogPanel';
-import { blogPanelRef, useArticleTextRefresh, type FlushResult } from './usePostOfDocument';
+import { BlogPanel, DeleteDraftArticle } from './BlogPanel';
+import {
+  blogPanelRef,
+  usePostOfDocument,
+  useArticleTextRefresh,
+  type FlushResult,
+} from './usePostOfDocument';
 
 const POST: SitePost = {
   id: 'p1',
@@ -70,6 +77,7 @@ const ref = (role: SiteRole): SitePostOfDocument => ({
   postId: 'p1',
   siteTitle: 'Anna Grün',
   subdomain: 'anna',
+  sitePublished: true,
   role,
 });
 
@@ -98,13 +106,7 @@ function renderPanel(props: Partial<Parameters<typeof BlogPanel>[0]> & { role?: 
     <QueryClientProvider client={client}>
       <Refresh />
       {open && (
-        <BlogPanel
-          documentId="d1"
-          postRef={ref(role)}
-          flushDocument={flushDocument}
-          onJump={onJump}
-          {...rest}
-        />
+        <BlogPanel postRef={ref(role)} flushDocument={flushDocument} onJump={onJump} {...rest} />
       )}
     </QueryClientProvider>
   );
@@ -473,6 +475,158 @@ describe('BlogPanel: publishing and saving in order', () => {
     renderPanel({ canJumpToTitle: false });
     await screen.findByText('Der Titel fehlt');
     expect(button('Zum Feld: Titel')).toBeNull();
+  });
+});
+
+/** Deleting while the server closes the room: the panel goes before the answer is there. */
+describe('BlogPanel: „Artikel löschen“ outlives the panel', () => {
+  let answer: () => void = () => {};
+  let deleted = false;
+
+  beforeEach(() => {
+    deleted = false;
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    api.siteBlog.deleteSitePost.mockImplementation(async () => {
+      await gate;
+      deleted = true;
+      return { status: 204, body: undefined };
+    });
+    api.siteBlog.getPostOfDocument.mockImplementation(async () => ({
+      status: 200,
+      body: { post: deleted ? null : ref('admin'), ownedArticle: null },
+    }));
+  });
+
+  /** What the docs editor knows about the document, above whatever it shows. */
+  function Editor({ children }: { children: ReactNode }) {
+    const { data } = usePostOfDocument('d1');
+    return (
+      <>
+        <output>{data?.post ? 'Artikel' : 'kein Artikel'}</output>
+        {children}
+      </>
+    );
+  }
+
+  const confirm = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(await screen.findByRole('button', { name: 'Artikel löschen' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Artikel löschen',
+      })
+    );
+    await waitFor(() => expect(api.siteBlog.deleteSitePost).toHaveBeenCalled());
+  };
+
+  const renderIn = (content: (open: boolean) => ReactNode) => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const tree = (open: boolean) => (
+      <QueryClientProvider client={client}>
+        <Editor>{content(open)}</Editor>
+      </QueryClientProvider>
+    );
+    const result = render(tree(true));
+    return { user: userEvent.setup(), close: () => result.rerender(tree(false)) };
+  };
+
+  it('the article of the document is asked for again, and the person is told', async () => {
+    const { user, close } = renderIn(
+      (open) => open && <BlogPanel postRef={ref('admin')} flushDocument={flushDocument} />
+    );
+    expect(await screen.findByText('Artikel')).toBeInTheDocument();
+    await confirm(user);
+    close();
+    answer();
+    expect(await screen.findByText('kein Artikel')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Artikel im Papierkorb', expect.anything())
+    );
+  });
+
+  it('the dialog of a refused delete still closes', async () => {
+    const onDeleted = vi.fn();
+    const { user, close } = renderIn(
+      (open) => open && <DeleteDraftArticle postRef={ref('admin')} onDeleted={onDeleted} />
+    );
+    await confirm(user);
+    close();
+    answer();
+    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    expect(screen.getByRole('status')).toHaveTextContent('kein Artikel');
+  });
+});
+
+describe('BlogPanel: what it says', () => {
+  it('tells an editor who publishes', async () => {
+    renderPanel({ role: 'editor' });
+    expect(
+      await screen.findByText('Veröffentlichen können Admins der Website.')
+    ).toBeInTheDocument();
+  });
+
+  it.each(['admin', 'viewer'] as const)('says it to no %s', async (role) => {
+    renderPanel({ role });
+    await screen.findByRole('button', { name: 'Vorschau' });
+    expect(screen.queryByText('Veröffentlichen können Admins der Website.')).toBeNull();
+  });
+
+  const HIDDEN = 'Veröffentlichte Artikel sind erst zu sehen, wenn die Website online ist.';
+
+  it('says that an article online is not seen while the Website is offline', async () => {
+    server = { ...server, status: 'published' };
+    renderPanel({ postRef: { ...ref('admin'), sitePublished: false } });
+    expect(await screen.findByText(HIDDEN)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['published', true],
+    ['draft', false],
+  ] as const)('says nothing about that for %s, Website online %s', async (status, online) => {
+    server = { ...server, status };
+    renderPanel({ postRef: { ...ref('admin'), sitePublished: online } });
+    await screen.findByRole('button', { name: 'Vorschau' });
+    expect(screen.queryByText(HIDDEN)).toBeNull();
+  });
+
+  const unreachable = { status: 503, body: { error: 'x' } };
+
+  it('asks again for an article that could not be read', async () => {
+    api.siteBlog.getSitePost.mockResolvedValueOnce(unreachable);
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
+    expect(await screen.findByText('Entwurf')).toBeInTheDocument();
+  });
+
+  it('asks again for a text that could not be checked', async () => {
+    api.siteBlog.previewSitePost.mockResolvedValueOnce(unreachable);
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
+    expect(await screen.findByRole('region', { name: 'Hinweise' })).toBeInTheDocument();
+    expect(button('Noch einmal versuchen')).toBeNull();
+  });
+
+  it('keeps the waiting message rendered while it is empty', async () => {
+    renderPanel();
+    await screen.findByRole('button', { name: 'Vorschau' });
+    const waiting = screen.getAllByRole('status').find((node) => node.textContent === '')!;
+    expect(waiting).toBeDefined();
+    expect(waiting.className).not.toMatch(/hidden/);
+  });
+
+  it('delete-only: says that it loads, and offers to ask again', async () => {
+    api.siteBlog.getSitePost.mockResolvedValueOnce(unreachable);
+    const { user } = renderPanel({ postRef: { ...ref('editor'), deleteOnly: true } });
+    expect(screen.getByRole('status')).toHaveTextContent('Lädt …');
+    await user.click(await screen.findByRole('button', { name: 'Noch einmal versuchen' }));
+    expect(await screen.findByRole('button', { name: 'Artikel löschen' })).toBeInTheDocument();
+  });
+
+  it('saves a field that was not left when the panel closes', async () => {
+    const { user, setOpen } = renderPanel();
+    await user.type(await screen.findByLabelText('Kurzfassung'), ' Neu');
+    setOpen(false);
+    await waitFor(() => expect(server.excerpt).toBe(`${POST.excerpt} Neu`));
+    expect(toast.error).not.toHaveBeenCalled();
   });
 });
 

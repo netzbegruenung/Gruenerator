@@ -55,7 +55,7 @@ import {
 import { publishCheck } from './publishCheck';
 import { TermPicker } from './TermPicker';
 import { fieldsOf } from './useArticleDraft';
-import { postOfDocumentKey, type BlogPanelRef, type FlushResult } from './usePostOfDocument';
+import { type BlogPanelRef, type FlushResult } from './usePostOfDocument';
 
 const OFFLINE = 'Du bist gerade offline. Deine letzten Änderungen sind noch nicht angekommen.';
 const UNREACHABLE = 'Der Text ist gerade nicht erreichbar. Versuch es gleich noch einmal.';
@@ -89,12 +89,12 @@ const NOTICES: Record<ArticleNotice, string> = {
   missing_alt: 'Mindestens ein Bild hat keinen Alt-Text.',
   mentions: 'Erwähnungen mit @ stehen öffentlich im Text.',
   link_editable: 'Das Dokument kann per Link bearbeitet werden.',
+  own_links: 'Links auf Seiten im Grünerator entfallen, der Text bleibt.',
 };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 export interface BlogPanelProps {
-  documentId: string;
   postRef: BlogPanelRef;
   /** Resolves once the own changes of title and text have arrived, or says why they cannot. */
   flushDocument: () => Promise<FlushResult>;
@@ -107,44 +107,24 @@ export interface BlogPanelProps {
 }
 
 export function BlogPanel({ postRef, ...props }: BlogPanelProps) {
-  if (!('role' in postRef)) {
-    return <OwnedPanel documentId={props.documentId} article={postRef} />;
-  }
+  if (!('role' in postRef)) return <OwnedPanel article={postRef} />;
   return postRef.deleteOnly ? (
-    <DeleteOnlyPanel documentId={props.documentId} postRef={postRef} />
+    <DeleteOnlyPanel postRef={postRef} />
   ) : (
     <ArticlePanel {...props} postRef={postRef} />
   );
 }
 
-function DeleteOnlyPanel({
-  documentId,
-  postRef,
-}: {
-  documentId: string;
-  postRef: SitePostOfDocument;
-}) {
+function DeleteOnlyPanel({ postRef }: { postRef: SitePostOfDocument }) {
   const { siteId, postId, siteTitle } = postRef;
-  const { data: post } = useSitePost(siteId, postId);
-  if (!post) return null;
-  return (
-    <OwnedPanel
-      documentId={documentId}
-      article={{ siteId, postId, siteTitle, status: post.status }}
-      hasRole
-    />
-  );
+  const { data: post, isError, refetch } = useSitePost(siteId, postId);
+  if (!post) {
+    return <NoArticle failed={isError || post === null} onRetry={() => void refetch()} />;
+  }
+  return <OwnedPanel article={{ siteId, postId, siteTitle, status: post.status }} hasRole />;
 }
 
-function OwnedPanel({
-  documentId,
-  article,
-  hasRole = false,
-}: {
-  documentId: string;
-  article: OwnedArticle;
-  hasRole?: boolean;
-}) {
+function OwnedPanel({ article, hasRole = false }: { article: OwnedArticle; hasRole?: boolean }) {
   return (
     <div className="flex flex-col gap-md p-md text-sm">
       <p className="m-0">
@@ -152,7 +132,7 @@ function OwnedPanel({
         {!hasRole && ' Auf dieser Website hast du keine Rechte mehr.'}
       </p>
       {article.status === 'draft' ? (
-        <DeleteArticle documentId={documentId} siteId={article.siteId} postId={article.postId} />
+        <DeleteArticle siteId={article.siteId} postId={article.postId} />
       ) : (
         <p className="m-0">
           Solange der Artikel online ist, können ihn nur Admins der Website löschen.
@@ -167,45 +147,40 @@ function OwnedPanel({
  * dialog for a refused document delete shows it; load `postRef` as if without Websites access.
  */
 export function DeleteDraftArticle({
-  documentId,
   postRef,
   onDeleted,
 }: {
-  documentId: string;
   postRef: BlogPanelRef;
   onDeleted: () => void;
 }) {
-  const props = { documentId, siteId: postRef.siteId, postId: postRef.postId, onDeleted };
+  const props = { siteId: postRef.siteId, postId: postRef.postId, onDeleted };
   if ('role' in postRef) return <DeleteIfDraft {...props} />;
   return postRef.status === 'draft' ? <DeleteArticle {...props} /> : null;
 }
 
-function DeleteIfDraft(props: {
-  documentId: string;
-  siteId: string;
-  postId: string;
-  onDeleted: () => void;
-}) {
+function DeleteIfDraft(props: { siteId: string; postId: string; onDeleted: () => void }) {
   const { data: post } = useSitePost(props.siteId, props.postId);
   return post?.status === 'draft' ? <DeleteArticle {...props} /> : null;
 }
 
 function DeleteArticle({
-  documentId,
   siteId,
   postId,
   onDeleted,
 }: {
-  documentId: string;
   siteId: string;
   postId: string;
   onDeleted?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const { trash } = useSitePostActions(siteId);
-  const queryClient = useQueryClient();
   const toast = useToast();
+  const { trash } = useSitePostActions(siteId, {
+    onTrashed: () => {
+      toast.success('Artikel im Papierkorb');
+      onDeleted?.();
+    },
+  });
   return (
     <>
       <Button
@@ -223,15 +198,7 @@ function DeleteArticle({
         description="Der Artikel liegt dann 30 Tage im Papierkorb. Das Dokument bleibt."
         confirmLabel="Artikel löschen"
         returnFocusRef={trigger}
-        onConfirm={() =>
-          trash.mutate(postId, {
-            onSuccess: () => {
-              toast.success('Artikel im Papierkorb');
-              void queryClient.invalidateQueries({ queryKey: postOfDocumentKey(documentId) });
-              onDeleted?.();
-            },
-          })
-        }
+        onConfirm={() => trash.mutate(postId)}
       />
     </>
   );
@@ -240,19 +207,34 @@ function DeleteArticle({
 type PanelProps = Omit<BlogPanelProps, 'postRef'> & { postRef: SitePostOfDocument };
 
 function ArticlePanel(props: PanelProps) {
-  const { data: post, isError } = useSitePost(props.postRef.siteId, props.postRef.postId);
+  const { siteId, postId } = props.postRef;
+  const { data: post, isError, refetch } = useSitePost(siteId, postId);
   if (!post) {
-    return (
-      <p role="status" className="m-0 p-md text-sm">
-        {isError || post === null ? 'Der Artikel ist gerade nicht erreichbar.' : 'Lädt …'}
-      </p>
-    );
+    return <NoArticle failed={isError || post === null} onRetry={() => void refetch()} />;
   }
   return <ArticleControls {...props} post={post} />;
 }
 
+function NoArticle({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  return (
+    <div className="flex flex-col gap-xs p-md text-sm">
+      <p role="status" className="m-0">
+        {failed ? 'Der Artikel ist gerade nicht erreichbar.' : 'Lädt …'}
+      </p>
+      {failed && <Retry onClick={onRetry} />}
+    </div>
+  );
+}
+
+function Retry({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" className="self-start" onClick={onClick}>
+      Noch einmal versuchen
+    </Button>
+  );
+}
+
 function ArticleControls({
-  documentId,
   postRef,
   flushDocument,
   ownsDocument = false,
@@ -405,6 +387,11 @@ function ArticleControls({
           </span>
         </p>
         <p className="m-0">{postRef.siteTitle}</p>
+        {published && !postRef.sitePublished && (
+          <p className="m-0 mt-xs rounded-md bg-grey-100 px-sm py-xs dark:bg-grey-800">
+            Veröffentlichte Artikel sind erst zu sehen, wenn die Website online ist.
+          </p>
+        )}
       </div>
 
       <ArticleFieldList
@@ -418,7 +405,12 @@ function ArticleControls({
         }}
       />
 
-      {canEdit && preview.isError && <p className="m-0">{UNREACHABLE}</p>}
+      {canEdit && preview.isError && (
+        <div className="flex flex-col gap-xs">
+          <p className="m-0">{UNREACHABLE}</p>
+          <Retry onClick={() => void preview.refetch()} />
+        </div>
+      )}
       {canEdit && problems.length > 0 && (
         <Listed title="Das verhindert das Veröffentlichen">
           {problems.map((problem) => (
@@ -449,11 +441,13 @@ function ArticleControls({
       )}
 
       <FieldError id="blog-panel-message">{message}</FieldError>
-      <p role="status" className="m-0 empty:hidden">
+      {/* Always rendered, else it is not announced; `sr-only` takes no room while empty. */}
+      <p role="status" className={waiting ? 'm-0' : 'sr-only'}>
         {waiting}
       </p>
 
       <div className="flex flex-col gap-xs">
+        {canEdit && !isAdmin && <p className="m-0">Veröffentlichen können Admins der Website.</p>}
         <Button
           ref={previewButton}
           variant="outline"
@@ -477,7 +471,7 @@ function ArticleControls({
           </Button>
         )}
         {(isAdmin || (ownsDocument && !published)) && (
-          <DeleteArticle documentId={documentId} siteId={siteId} postId={postId} />
+          <DeleteArticle siteId={siteId} postId={postId} />
         )}
       </div>
 

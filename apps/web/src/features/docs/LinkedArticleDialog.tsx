@@ -45,11 +45,7 @@ export function LinkedArticleDialog({
           </Button>
           {postRef && (
             <Suspense fallback={null}>
-              <DeleteDraftArticle
-                documentId={refusal.documentId}
-                postRef={postRef}
-                onDeleted={onClose}
-              />
+              <DeleteDraftArticle postRef={postRef} onDeleted={onClose} />
             </Suspense>
           )}
         </DialogFooter>

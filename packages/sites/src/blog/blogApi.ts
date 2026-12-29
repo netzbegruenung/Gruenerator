@@ -116,7 +116,7 @@ export function useSiteTerms(siteId: string) {
 }
 
 /** Writes on one article; each answers the saved article and refreshes the rest of the blog. */
-export function useSitePostActions(siteId: string) {
+export function useSitePostActions(siteId: string, { onTrashed }: { onTrashed?: () => void } = {}) {
   const queryClient = useQueryClient();
   const client = getContractsClient().siteBlog;
   const saved = (post: SitePost) => {
@@ -132,6 +132,10 @@ export function useSitePostActions(siteId: string) {
     mutationFn: async (body: CreateSitePostBody) => {
       const res = await client.createSitePost({ params: { id: siteId }, body });
       if (res.status !== 201) throw new BlogApiError(res);
+      // The new article is a new document.
+      for (const queryKey of [['documents', 'list'], ['content'], ['recent-activity']]) {
+        void queryClient.invalidateQueries({ queryKey });
+      }
       return saved(res.body.post);
     },
   });
@@ -158,8 +162,14 @@ export function useSitePostActions(siteId: string) {
       const res = await client.deleteSitePost({ params: { id: siteId, postId }, body: {} });
       if (res.status !== 204) throw new BlogApiError(res);
       queryClient.removeQueries({ queryKey: postKey(siteId, postId) });
-      await queryClient.invalidateQueries({ queryKey: blogKey(siteId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: blogKey(siteId) }),
+        // The document is no article any more; whoever asked about it may be gone by now.
+        queryClient.invalidateQueries({ queryKey: ['sites', 'post-of-document'] }),
+      ]);
     },
+    // Here, not on `mutate`: the server closes the room, and the panel unmounts with it.
+    onSuccess: onTrashed,
   });
   return { create, update, publish, trash };
 }

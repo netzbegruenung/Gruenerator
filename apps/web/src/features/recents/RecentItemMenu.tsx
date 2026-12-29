@@ -36,6 +36,8 @@ function titleQueries({ kind, id }: RecentItem): readonly QueryKey[] {
       return [
         ['document', id],
         ['documents', 'list'],
+        // The title of a blog article is the document's.
+        ['sites', 'blog'],
       ];
     case 'board':
       return [BOARDS_QUERY_KEY];

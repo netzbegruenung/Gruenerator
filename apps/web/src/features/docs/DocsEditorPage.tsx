@@ -1328,7 +1328,6 @@ function EditorContent() {
                 <Suspense fallback={<p className="m-0 p-md text-sm">Lädt …</p>}>
                   <BlogPanel
                     key={id}
-                    documentId={id}
                     postRef={blogRef}
                     ownsDocument={ownsDocument}
                     flushDocument={flushDocument}

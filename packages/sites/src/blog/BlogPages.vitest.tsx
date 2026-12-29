@@ -13,6 +13,7 @@ const api = vi.hoisted(() => ({
     getSitePost: vi.fn(),
     listSiteTerms: vi.fn(),
     createSitePost: vi.fn(),
+    deleteSitePost: vi.fn(),
   },
 }));
 
@@ -182,6 +183,35 @@ describe('der Artikel ist ein Dokument', () => {
     answer({ status: 201, body: { post: created } });
     await waitFor(() => expect(location()).toBe('/office/d3?bereich=blog'));
     expect(api.siteBlog.createSitePost).toHaveBeenCalledOnce();
+  });
+
+  const cached = (keys: string[][]) => {
+    const client = new QueryClient();
+    for (const key of keys) client.setQueryData(key, []);
+    const stale = () => keys.map((key) => client.getQueryState(key)?.isInvalidated);
+    return { client, stale };
+  };
+
+  it('„Neuer Artikel“ lädt die Dokumentliste und „Zuletzt“ neu', async () => {
+    api.siteBlog.createSitePost.mockResolvedValue({ status: 201, body: { post: created } });
+    const { client, stale } = cached([
+      ['documents', 'list'],
+      ['content', 'recents'],
+      ['recent-activity'],
+    ]);
+    renderPage(<BlogPage {...props} />, '/sites/anna/blog', client);
+    await userEvent.click(await screen.findByRole('button', { name: 'Neuer Artikel' }));
+    await waitFor(() => expect(stale()).toEqual([true, true, true]));
+  });
+
+  it('Löschen aus der Übersicht fragt den Artikel des Dokuments neu', async () => {
+    api.siteBlog.deleteSitePost.mockResolvedValue({ status: 204, body: undefined });
+    const { client, stale } = cached([['sites', 'post-of-document', 'd1']]);
+    renderPage(<BlogPage {...props} />, '/sites/anna/blog', client);
+    await userEvent.click(await screen.findByRole('button', { name: `Mehr zu: ${POST.title}` }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'In den Papierkorb' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'In den Papierkorb' }));
+    await waitFor(() => expect(stale()).toEqual([true]));
   });
 
   it('gibt den Knopf nach einem Fehlschlag wieder frei', async () => {
