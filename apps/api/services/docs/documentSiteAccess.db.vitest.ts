@@ -18,6 +18,8 @@ import * as Y from 'yjs';
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
+import { type QueryRunner } from './CollaborativeDocumentService.js';
+
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 let pool: pg.Pool;
 
@@ -93,8 +95,7 @@ const MATRIX: ReadonlyArray<readonly [Actor, boolean, boolean]> = [
   ['stranger', false, false],
 ];
 
-const runQuery = async <T extends Record<string, unknown>>(text: string, params?: unknown[]) =>
-  (await pool.query<T>(text, params)).rows;
+const runQuery: QueryRunner = async (text, params) => (await pool.query(text, params)).rows;
 
 const auth = new AuthService({
   db: runQuery,

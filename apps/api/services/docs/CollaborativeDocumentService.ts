@@ -47,7 +47,8 @@ export interface PermissionEntry {
 
 export interface CollabDocRow {
   id: string;
-  created_by: string;
+  /** Null once the creator's account is gone and the document stayed. */
+  created_by: string | null;
   permissions: Record<string, PermissionEntry> | null;
   [key: string]: unknown;
 }
@@ -178,8 +179,8 @@ export function linkedArticleMessage({
  * Move a collaborative document to the Papierkorb. Owner only, and never while a
  * live article points at it, also not one of a trashed Website.
  *
- * This is the ONLY writer of `is_deleted = true`: the CHECK
- * `collaborative_documents_trash_pair` requires `deleted_at` to move with it,
+ * The one door there for a person; `purgeOrphanedDocuments` below sets `is_deleted = true`
+ * too. The CHECK `collaborative_documents_trash_pair` requires `deleted_at` to move with it,
  * so a stray `SET is_deleted = true` fails with 23514. `allowedSubtypes`
  * scopes the call to the caller's route (docs must not delete boards); `null`
  * means any subtype.

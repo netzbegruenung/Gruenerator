@@ -7,12 +7,16 @@
  */
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { siteRoom } from '../sites/siteDraftDoc.js';
 
 import { closeCollabRooms } from './hocuspocusInternal.js';
 
 const log = createLogger('collabRooms');
 
-/** Room of a `group_content_shares` content type + id, or null if it has none. */
+/**
+ * Room of a `group_content_shares` content type + id, or null if it has none. A Website has
+ * several: `roomsOfSites`.
+ */
 export function collabRoomForShare(contentType: string, contentId: string): string | null {
   switch (contentType) {
     case 'collaborative_documents':
@@ -20,8 +24,6 @@ export function collabRoomForShare(contentType: string, contentId: string): stri
       return contentId;
     case 'chat_threads':
       return `chat-${contentId}`;
-    case 'user_sites':
-      return `site-${contentId}`;
     default:
       return null;
   }
@@ -35,7 +37,7 @@ export function collabRoomForShare(contentType: string, contentId: string): stri
  */
 export async function roomsOfSites(siteIds: string[]): Promise<string[]> {
   // Room names carry the id as Postgres writes it; a path parameter may not.
-  const siteRooms = siteIds.map((id) => `site-${id.toLowerCase()}`);
+  const siteRooms = siteIds.map(siteRoom);
   if (siteIds.length === 0) return siteRooms;
   try {
     const posts = await getPostgresInstance().query<{ document_id: string }>(
