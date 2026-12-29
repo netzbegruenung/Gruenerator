@@ -145,7 +145,7 @@ const ARTICLE: DocsBlock[] = [
 describe.each([
   ['DOCX', docxText],
   ['ODT', odtText],
-])('%s export of article details', (_format, exportText) => {
+])('%s export of article details', (format, exportText) => {
   beforeEach(() => {
     vi.stubGlobal(
       'createImageBitmap',
@@ -167,6 +167,20 @@ describe.each([
       { type: 'image', props: { url: PNG_DATA_URL, credit: 'Foto: Anna' } },
     ]);
     expect(count(out, 'Foto: Anna')).toBe(1);
+  });
+
+  it('keeps the rest of the document when an image cannot be loaded', async () => {
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    const url = 'https://example.org/bild.png';
+    const out = await exportText([
+      { type: 'image', props: { url, name: 'Radweg', caption: 'Am Fluss', credit: 'Foto: Anna' } },
+      { type: 'paragraph', content: 'Danach' },
+    ]);
+    for (const text of ['Am Fluss', 'Foto: Anna', 'Danach']) expect(count(out, text), text).toBe(1);
+    // docx builds a hyperlink's text only while packing, so only ODT shows it here.
+    if (format === 'ODT') expect(out).toContain('Datei öffnen');
   });
 
   it('keeps formatting and lines in cited quotes and info boxes', async () => {

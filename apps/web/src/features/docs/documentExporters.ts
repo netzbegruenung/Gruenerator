@@ -1,4 +1,4 @@
-import { COLORS_DEFAULT } from '@blocknote/core';
+import { de } from '@blocknote/core/locales';
 import { docxDefaultSchemaMappings, DOCXExporter } from '@blocknote/xl-docx-exporter';
 import { odtDefaultSchemaMappings, ODTExporter } from '@blocknote/xl-odt-exporter';
 import { docsEditorSchema } from '@gruenerator/docs';
@@ -17,7 +17,7 @@ const mentionAsText = (mention: { props: { userName: string } }) => ({
 // addresses are relative, so the proxy cannot load them and the whole export
 // fails, and an address with a share token must not leave the page.
 const exporterOptions = {
-  colors: COLORS_DEFAULT,
+  dictionary: de,
   resolveFileUrl: async (url: string) => url,
 };
 
@@ -60,8 +60,20 @@ const defaultQuoteMapping = docxDefaultSchemaMappings.blockMapping.quote as Bloc
   'quote'
 >;
 
+// An image that cannot be loaded (foreign host, deleted file) becomes a link,
+// so that it does not fail the whole export.
+const defaultFileMapping = docxDefaultSchemaMappings.blockMapping.file as BlockMappingOf<
+  typeof docxDefaultSchemaMappings,
+  'file'
+>;
+
 const imageWithCredit: typeof defaultImageMapping = async (block, ...rest) => {
-  const result = await imageWithOwnAlt(block, ...rest);
+  let result;
+  try {
+    result = await imageWithOwnAlt(block, ...rest);
+  } catch {
+    result = await defaultFileMapping({ ...block, type: 'file' }, ...rest);
+  }
   // `credit` is an extra prop of the editor schema, unknown to the default types.
   const { url, credit } = block.props as typeof block.props & { credit?: string };
   if (!url || !credit) return result;
@@ -117,15 +129,21 @@ export function createDocxExporter() {
   );
 }
 
-type OdtMapping<Type extends 'image' | 'quote'> = BlockMappingOf<
+type OdtMapping<Type extends 'image' | 'quote' | 'file'> = BlockMappingOf<
   typeof odtDefaultSchemaMappings,
   Type
 >;
 const defaultOdtImage = odtDefaultSchemaMappings.blockMapping.image as OdtMapping<'image'>;
+const defaultOdtFile = odtDefaultSchemaMappings.blockMapping.file as OdtMapping<'file'>;
 const defaultOdtQuote = odtDefaultSchemaMappings.blockMapping.quote as OdtMapping<'quote'>;
 
 const odtImageWithCredit: typeof defaultOdtImage = async (block, ...rest) => {
-  const image = await defaultOdtImage(block, ...rest);
+  let image;
+  try {
+    image = await defaultOdtImage(block, ...rest);
+  } catch {
+    image = await defaultOdtFile({ ...block, type: 'file' }, ...rest);
+  }
   const { url, credit } = block.props as typeof block.props & { credit?: string };
   if (!url || !credit) return image;
   return createElement(
