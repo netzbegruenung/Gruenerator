@@ -54,6 +54,32 @@ describe('prose round trip', () => {
     expect(roundtrip(once)).toBe(html);
   });
 
+  it.each([
+    ['Absatz', '<p>a<br>b<br><br>d</p>'],
+    ['Überschrift', '<h2>a<br>b</h2>'],
+    ['Listenpunkt, auch verschachtelt', '<ul><li>a<br>b<ul><li>c<br>d</li></ul></li></ul>'],
+    ['Tabellenzelle', '<table><tr><td>a<br>b</td></tr></table>'],
+  ])('Umbruch in %s übersteht zwei Rundreisen', (_name, html) => {
+    const once = roundtrip(html);
+    expect(once).toBe(html);
+    expect(roundtrip(once)).toBe(html);
+  });
+
+  it('behält einen Umbruch zwischen zwei ausgezeichneten Stücken', () => {
+    const once = roundtrip('<p><strong>a<br>b</strong></p>');
+    expect(once).toBe('<p><strong>a</strong><br><strong>b</strong></p>');
+    expect(roundtrip(once)).toBe(once);
+  });
+
+  it('macht aus Umbrüchen am Ende weder Leerzeile noch Block', () => {
+    expect(
+      roundtrip(
+        '<p>a <br>\n  b<br> <br></p><p><br></p><br><h2>T<br></h2><ul><li>c<br></li><li><br></li></ul>' +
+          '<table><tr><td><br></td><td>d<br></td></tr></table>'
+      )
+    ).toBe('<p>a<br>b</p><h2>T</h2><ul><li>c</li></ul><table><tr><td></td><td>d</td></tr></table>');
+  });
+
   it('schreibt die Attribute in den Typen, die BlockNote speichert', () => {
     const [plain, wide, quote, box, divider] = blocksOf(
       seed(
