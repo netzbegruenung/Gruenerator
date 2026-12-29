@@ -337,6 +337,24 @@ describe('PostgresPersistence: text hash of a blog article', () => {
     expect(reports).toBe(1);
   });
 
+  it.each<[string, string | null]>([
+    ['after the auto title', null],
+    ['even when the title update fails', 'SET title'],
+  ])('reports it %s, so that the page reads the new title', async (_case, failOn) => {
+    const steps: string[] = [];
+    const db = (async (sql: string) => {
+      if (sql.includes('SET title')) steps.push('title');
+      if (failOn && sql.includes(failOn)) throw new Error('boom');
+      return sql.includes('site_posts') ? [{ id: 'p1' }] : [];
+    }) as unknown as DbQueryFn;
+
+    await new PostgresPersistence(db).updateContentPreview(DOC_ID, proseDoc('Artikel'), () =>
+      steps.push('report')
+    );
+
+    expect(steps).toEqual(['title', 'report']);
+  });
+
   it('changes the hash when the text goes back to an older version', async () => {
     const { calls, persistence } = recorder();
     await persistence.updateContentPreview(DOC_ID, proseDoc('Neu'));

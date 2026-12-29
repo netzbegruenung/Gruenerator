@@ -145,22 +145,24 @@ function Connect({
       {sites && sites.length > 1 && (
         <fieldset className="m-0 border-0 p-0">
           <legend className="mb-xs font-medium">Auf welcher Website?</legend>
-          {sites.map((s) => (
-            <label
-              key={s.id}
-              className="flex min-h-9 cursor-pointer items-center gap-sm rounded-md px-xs hover:bg-hover"
-            >
-              <input
-                type="radio"
-                name="blog-website"
-                value={s.id}
-                checked={site?.id === s.id}
-                onChange={() => setChosenId(s.id)}
-              />
-              <span className="flex-1">{s.site_title || s.subdomain}</span>
-              <span className="text-xs text-muted-foreground">{s.subdomain}</span>
-            </label>
-          ))}
+          <div className="max-h-40 overflow-y-auto">
+            {sites.map((s) => (
+              <label
+                key={s.id}
+                className="flex min-h-9 cursor-pointer items-center gap-sm rounded-md px-xs hover:bg-hover"
+              >
+                <input
+                  type="radio"
+                  name="blog-website"
+                  value={s.id}
+                  checked={site?.id === s.id}
+                  onChange={() => setChosenId(s.id)}
+                />
+                <span className="flex-1">{s.site_title || s.subdomain}</span>
+                <span className="text-xs text-muted-foreground">{s.subdomain}</span>
+              </label>
+            ))}
+          </div>
         </fieldset>
       )}
 

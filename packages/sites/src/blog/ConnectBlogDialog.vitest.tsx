@@ -86,6 +86,8 @@ describe('ConnectBlogDialog', () => {
     renderDialog();
     const user = userEvent.setup();
     const anna = await screen.findByRole('radio', { name: /Anna Grün/ });
+    // Many Websites scroll in place, so the warning and the button stay in sight.
+    expect(anna.closest('.overflow-y-auto')).toHaveClass('max-h-40');
     // Several Websites: none is chosen silently, nothing can be connected.
     expect(screen.queryAllByRole('radio', { checked: true })).toHaveLength(0);
     expect(connectButton()).toBeDisabled();

@@ -433,40 +433,44 @@ export class PostgresPersistence {
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
       const html = blockNoteToHtml(fragment);
       // Canvas docs pass as `blocknote` here; they carry no prose.
-      if (countCanvasPages(ydoc) === null && (await this.storeTextHash(documentId, html))) {
-        onArticleText?.();
-      }
-      const preview = html.slice(0, 2000);
+      const textChanged =
+        countCanvasPages(ydoc) === null && (await this.storeTextHash(documentId, html));
+      // Reported last: the open page then reads the title the text may just have given.
+      try {
+        const preview = html.slice(0, 2000);
 
-      if (preview) {
-        await this.db(
-          `UPDATE collaborative_documents
-           SET content = $2, updated_at = CURRENT_TIMESTAMP
-           WHERE id = $1
-             AND document_subtype = ANY($3::text[])
-             AND content IS DISTINCT FROM $2`,
-          [documentId, preview, DOC_SUBTYPES_PARAM]
-        );
-        log.debug(`[Preview] Updated preview for ${documentId} (${preview.length} chars)`);
-
-        const autoTitle = extractAutoTitle(preview);
-        if (autoTitle) {
-          // Same subtype scope as the preview write above: the Y.Doc shape alone
-          // does not prove this row is a doc, and a board created from the
-          // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
-          const result = await this.db(
+        if (preview) {
+          await this.db(
             `UPDATE collaborative_documents
-             SET title = $2
+             SET content = $2, updated_at = CURRENT_TIMESTAMP
              WHERE id = $1
-               AND title = ANY($3::text[])
-               AND document_subtype = ANY($4::text[])
-             RETURNING id`,
-            [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
+               AND document_subtype = ANY($3::text[])
+               AND content IS DISTINCT FROM $2`,
+            [documentId, preview, DOC_SUBTYPES_PARAM]
           );
-          if (result.length > 0) {
-            log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
+          log.debug(`[Preview] Updated preview for ${documentId} (${preview.length} chars)`);
+
+          const autoTitle = extractAutoTitle(preview);
+          if (autoTitle) {
+            // Same subtype scope as the preview write above: the Y.Doc shape alone
+            // does not prove this row is a doc, and a board created from the
+            // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
+            const result = await this.db(
+              `UPDATE collaborative_documents
+               SET title = $2
+               WHERE id = $1
+                 AND title = ANY($3::text[])
+                 AND document_subtype = ANY($4::text[])
+               RETURNING id`,
+              [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
+            );
+            if (result.length > 0) {
+              log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
+            }
           }
         }
+      } finally {
+        if (textChanged) onArticleText?.();
       }
     } catch (error) {
       log.debug(`[Preview] Failed to update content preview for ${documentId}: ${error}`);
