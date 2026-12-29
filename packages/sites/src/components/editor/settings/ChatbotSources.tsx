@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { useId, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { FiBookOpen, FiFileText, FiPlus, FiX } from 'react-icons/fi';
 
 import { CARD } from './SettingsRow';
@@ -93,10 +94,11 @@ export function ChatbotSources({
                 className="size-11 shrink-0"
                 aria-label={`${name} entfernen`}
                 onClick={() => {
-                  remove();
-                  // The pressed button is gone with its row. After the render: at the limit the
-                  // add button is still disabled now.
-                  requestAnimationFrame(() => addRef.current?.focus());
+                  // The pressed button is gone with its row, so focus moves to the add button. At
+                  // the limit that one is disabled until this render lands. Not a frame later:
+                  // focus arriving after the menu has opened closes it again.
+                  flushSync(remove);
+                  addRef.current?.focus();
                 }}
               >
                 <FiX aria-hidden="true" className="size-4" />

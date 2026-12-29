@@ -170,7 +170,8 @@ describe('ChatbotSettings', () => {
     expect(add).toBeDisabled();
     expect(add).toHaveAccessibleDescription(/Mehr als 3 Notebooks gehen nicht/);
     await user.click(screen.getByRole('button', { name: 'Reden entfernen' }));
-    await vi.waitFor(() => expect(add).toHaveFocus());
+    // At once, not a frame later: late focus would close a menu opened in between (#7119).
+    expect(add).toHaveFocus();
     await addSource(user, 'Archiv');
     expect(screen.getByRole('button', { name: 'Archiv entfernen' })).toBeInTheDocument();
   });
