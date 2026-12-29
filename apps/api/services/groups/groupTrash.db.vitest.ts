@@ -72,6 +72,9 @@ vi.mock('./groupPosts.js', () => ({
   },
 }));
 
+vi.mock('../docs/collabSearchIndex.js', () => ({ removeCollabIndex: async () => {} }));
+
+const { purgeExpiredTrash } = await import('../trash/trashPurgeService.js');
 const { getTrashedGroup, listTrashedGroups, purgeGroup, restoreGroup, trashGroup } =
   await import('./groupTrash.js');
 const { getPostgresAndCheckMembership, listShareTargetGroups } =
@@ -307,5 +310,65 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
     } finally {
       unlink.mockRestore();
     }
+  });
+
+  it('purges the documents the project leaves without anyone; the dry run purges none', async () => {
+    const [gone, other] = [randomUUID(), randomUUID()];
+    for (const [id, deleted] of [
+      [gone, "now() - interval '40 days'"],
+      [other, 'NULL'],
+    ]) {
+      await pool.query(`INSERT INTO groups (id, name, deleted_at) VALUES ($1, 'P', ${deleted})`, [
+        id,
+      ]);
+    }
+    const site = randomUUID();
+    await pool.query(
+      `INSERT INTO user_sites (id, group_id, subdomain, site_title) VALUES ($1, $2, 'weg', 'Weg')`,
+      [site, gone]
+    );
+    const mkDoc = async (creator: string | null) =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO collaborative_documents (title, created_by, document_subtype)
+           VALUES ('D', $1, 'blank') RETURNING id`,
+          [creator]
+        )
+      ).rows[0].id;
+    const share = (group: string, doc: string) =>
+      pool.query(
+        `INSERT INTO group_content_shares (group_id, content_type, content_id)
+         VALUES ($1, 'collaborative_documents', $2)`,
+        [group, doc]
+      );
+    const article = await mkDoc(null);
+    const sharedOnlyHere = await mkDoc(null);
+    const sharedElsewhere = await mkDoc(null);
+    const owned = await mkDoc(ids.member);
+    for (const doc of [article, sharedElsewhere, owned]) {
+      await pool.query(`INSERT INTO site_posts (site_id, document_id, slug) VALUES ($1, $2, '')`, [
+        site,
+        doc,
+      ]);
+    }
+    await share(gone, sharedOnlyHere);
+    await share(gone, sharedElsewhere);
+    await share(other, sharedElsewhere);
+    const left = async () =>
+      (
+        await pool.query<{ id: string }>(
+          'SELECT id FROM collaborative_documents WHERE id = ANY($1::uuid[])',
+          [[article, sharedOnlyHere, sharedElsewhere, owned]]
+        )
+      ).rows
+        .map((r) => r.id)
+        .sort();
+
+    const report = await purgeExpiredTrash();
+    expect(report.find((r) => r.kind === 'group')).toMatchObject({ found: 1, purged: 0 });
+    expect(await left()).toHaveLength(4);
+
+    expect(await purgeGroup(gone, null)).toBe(true);
+    expect(await left()).toEqual([sharedElsewhere, owned].sort());
   });
 });

@@ -103,12 +103,17 @@ describe('indexCollabDocument', () => {
     expect(mocks.query.mock.calls[0][0]).toMatch(/DELETE FROM collab_search_index/);
   });
 
-  it('skips a video and a document without an owner', async () => {
+  it('skips a video', async () => {
     mocks.queryOne.mockResolvedValueOnce({ ...DOC, subtype: 'video' });
     expect(await indexCollabDocument('doc-1')).toBe('skipped');
-    mocks.queryOne.mockResolvedValueOnce({ ...DOC, created_by: null });
-    expect(await indexCollabDocument('doc-1')).toBe('skipped');
     expect(mocks.embed).not.toHaveBeenCalled();
+  });
+
+  it('removes the index of a document without an owner', async () => {
+    mocks.queryOne.mockResolvedValueOnce({ ...DOC, created_by: null });
+    expect(await indexCollabDocument('doc-1')).toBe('removed');
+    expect(mocks.embed).not.toHaveBeenCalled();
+    expect(mocks.deleteVectors).toHaveBeenCalledWith('doc-1', null);
   });
 
   it('removes the index of a document that became empty', async () => {

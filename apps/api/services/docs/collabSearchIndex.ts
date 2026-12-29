@@ -109,7 +109,13 @@ export async function indexCollabDocument(docId: string): Promise<CollabIndexRes
     await removeCollabIndex(docId);
     return 'removed';
   }
-  if (!row.created_by || !PROJECT_COLLAB_SUBTYPES.includes(row.subtype as never)) return 'skipped';
+  if (!row.created_by) {
+    // Only account deletion leaves a document without a creator: its points carry the deleted
+    // account and would never be rebuilt. It stays readable with `read_artifact`.
+    await removeCollabIndex(docId);
+    return 'removed';
+  }
+  if (!PROJECT_COLLAB_SUBTYPES.includes(row.subtype as never)) return 'skipped';
 
   const title = (row.title ?? '').trim() || '(ohne Titel)';
   const text = await readCollabText({ ...row, created_by: row.created_by });
@@ -189,13 +195,18 @@ export async function findDueCollabDocuments(
   return rows.map((r) => r.id);
 }
 
-/** Indexzeilen getrashter Dokumente — ihre Punkte müssen weg (Fallback für jeden Trash-Weg). */
-async function findTrashedIndexed(limit: number): Promise<string[]> {
+/**
+ * Indexzeilen, die auch ohne Projektfreigabe dran sind: getrashte Dokumente (Fallback für jeden
+ * Trash-Weg), Dokumente ohne `created_by` und die von der Kontolöschung markierten
+ * (`content_hash = ''`: die Punkte gehören noch der gelöschten Person).
+ */
+async function findStaleIndexed(limit: number): Promise<string[]> {
   const rows = (await getPostgresInstance().query(
     `SELECT ci.document_id AS id
        FROM collab_search_index ci
        JOIN collaborative_documents cd ON cd.id = ci.document_id
       WHERE cd.deleted_at IS NOT NULL OR cd.is_deleted = true
+         OR cd.created_by IS NULL OR ci.content_hash = ''
       LIMIT $1`,
     [limit]
   )) as { id: string }[];
@@ -241,7 +252,7 @@ export async function runCollabIndexPass(
   };
   const ids = [
     ...new Set([
-      ...(await findTrashedIndexed(limit)),
+      ...(await findStaleIndexed(limit)),
       ...(await findDueCollabDocuments(quietMinutes, limit)),
     ]),
   ];

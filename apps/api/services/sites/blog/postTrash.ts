@@ -6,7 +6,10 @@
 import { type SiteRole } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { type CollabDocRow } from '../../docs/CollaborativeDocumentService.js';
+import {
+  type CollabDocRow,
+  purgeOrphanedDocuments,
+} from '../../docs/CollaborativeDocumentService.js';
 import {
   isRowId,
   isUniqueViolation,
@@ -152,12 +155,13 @@ export async function restoreSitePost(userId: string, id: string): Promise<SiteP
 
 export async function purgeSitePost(id: string, cutoff: Date | null): Promise<boolean> {
   if (!isRowId(id)) return false;
-  const rows = await getPostgresInstance().query<{ id: string }>(
+  const rows = await getPostgresInstance().query<{ document_id: string | null }>(
     `DELETE FROM site_posts
       WHERE id = $1 AND deleted_at IS NOT NULL AND ($2::timestamptz IS NULL OR deleted_at < $2)
-      RETURNING id`,
+      RETURNING document_id`,
     [id, cutoff]
   );
+  await purgeOrphanedDocuments(rows.map((row) => row.document_id));
   return rows.length > 0;
 }
 

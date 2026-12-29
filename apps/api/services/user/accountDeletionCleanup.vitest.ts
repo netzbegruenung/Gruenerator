@@ -39,7 +39,10 @@ const reassignSitesBeforeAccountDeletion = vi.fn(async (_userId: string, _tx: un
 });
 const handOverArticleDocuments = vi.fn(async (_userId: string, _tx: unknown) => {
   effects.push('hand over documents');
-  return ['d-1'];
+  return [
+    { id: 'd-1', heir: 'user-2' },
+    { id: 'd-2', heir: null },
+  ];
 });
 const removeCollabIndex = vi.fn(async (_id: string) => {});
 const closeCollabRooms = vi.fn(async (ids: string[]) => {
@@ -152,6 +155,8 @@ describe('cleanUpBeforeProfileDelete', () => {
       'hand over documents',
       'close rooms site-s-1,doc-9',
       'purge site chats s-1',
+      'close rooms d-1,d-2',
+      'close rooms d-2',
       'purge documents',
       'delete notebook nb-1',
       'likes notebook nb-1',
@@ -190,7 +195,11 @@ describe('cleanUpBeforeProfileDelete', () => {
     expect(reassignSitesBeforeAccountDeletion).toHaveBeenCalledWith('user-1', { tx: true });
     expect(handOverArticleDocuments).toHaveBeenCalledWith('user-1', { tx: true });
     expect(closeCollabRooms).toHaveBeenCalledWith(['site-s-1', 'doc-9']);
+    expect(closeCollabRooms).toHaveBeenCalledWith(['d-1', 'd-2'], 'user-1');
+    // No owner left: the share link is gone, so its guests go too.
+    expect(closeCollabRooms).toHaveBeenCalledWith(['d-2']);
     expect(removeCollabIndex).toHaveBeenCalledWith('d-1');
+    expect(removeCollabIndex).toHaveBeenCalledWith('d-2');
     expect(purgeSiteChatThreads).toHaveBeenCalledWith(['s-1']);
   });
 
@@ -199,6 +208,18 @@ describe('cleanUpBeforeProfileDelete', () => {
 
     await expect(cleanUpBeforeProfileDelete('user-1')).rejects.toThrow('pg down');
     expect(effects).toEqual([]);
+  });
+
+  it('goes on when the chats of purged sites cannot be removed, and reports it', async () => {
+    purgeSiteChatThreads.mockRejectedValueOnce(new Error('pg down'));
+
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(effects).toContain('purge documents');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'pg down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'site_chat_threads' })
+    );
   });
 
   it('purges the other agents and the recipes when one agent purge fails, and reports it', async () => {

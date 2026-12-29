@@ -14,6 +14,8 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { createLogger } from '../../utils/logger.js';
 import { roomsOfSites } from '../collab/collabRooms.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
+import { purgeOrphanedDocuments } from '../docs/CollaborativeDocumentService.js';
+import { GRANTED_BY_SHARE_LINK } from '../docs/constants.js';
 import {
   deleteTrashedRow,
   isRowId,
@@ -230,15 +232,21 @@ export async function purgeUserSite(id: string, cutoff: Date | null): Promise<bo
   // The Chatbot row goes with the site (FK cascade); its sources notebook would stay behind.
   const { chatbotForSite } = await import('./chatbot/siteChatbots.js');
   const chatbot = await chatbotForSite(id);
+  const db = getPostgresInstance();
+  // Asked before the delete: it cascades the articles away.
+  const articles = await db.query<{ document_id: string | null }>(
+    'SELECT document_id FROM site_posts WHERE site_id = $1',
+    [id]
+  );
   if ((await deleteTrashedRow(USER_SITE_TRASH, id, cutoff)) === null) return false;
   if (chatbot) {
     const { removeChatbotSources } = await import('./chatbot/botSources.js');
     await removeChatbotSources(chatbot);
   }
   await closeSiteRooms([id]);
-  const db = getPostgresInstance();
   await removeSiteSideStores((text, params) => db.query(text, params), id);
   await purgeSiteChatThreads([id]);
+  await purgeOrphanedDocuments(articles.map((a) => a.document_id));
   return true;
 }
 
@@ -325,13 +333,14 @@ export async function reassignSitesBeforeAccountDeletion(
  * Account deletion, in the same transaction right after `reassignSitesBeforeAccountDeletion`:
  * a document behind a live article must not go with its owner. It passes to a second owner it
  * already has, else to the longest-standing other admin of the Website (personal) or of its
- * project. With nobody left it stays ownerless, reachable through the Website. Returns the
- * handed-over ids.
+ * project. With nobody left it stays ownerless, reachable through the Website, and becomes
+ * private: only an owner could switch a link off again. Project shares and invited people stay.
  */
 export async function handOverArticleDocuments(
   userId: string,
   tx: Pick<PoolClient, 'query'>
-): Promise<string[]> {
+): Promise<Array<{ id: string; heir: string | null }>> {
+  const handedOver: Array<{ id: string; heir: string | null }> = [];
   const docs = await tx.query<{ id: string; site_id: string; group_id: string | null }>(
     `SELECT d.id, us.id AS site_id, us.group_id
        FROM collaborative_documents d
@@ -373,16 +382,29 @@ export async function handOverArticleDocuments(
     // The folder and the cloud link are the leaver's own, not the new owner's.
     await tx.query(
       `UPDATE collaborative_documents
-          SET created_by = $2,
-              permissions = (CASE WHEN jsonb_typeof(permissions) = 'object' THEN permissions
-                                  ELSE '{}'::jsonb END - $3::text) || $4::jsonb,
+          SET created_by = $2::uuid,
+              permissions = (
+                SELECT COALESCE(jsonb_object_agg(key, value), '{}'::jsonb)
+                  FROM jsonb_each(CASE WHEN jsonb_typeof(permissions) = 'object'
+                                       THEN permissions ELSE '{}'::jsonb END)
+                 WHERE key <> $3::text
+                   AND ($2::uuid IS NOT NULL OR value ->> 'granted_by' IS DISTINCT FROM $5)
+              ) || $4::jsonb,
+              is_public = CASE WHEN $2::uuid IS NULL THEN FALSE ELSE is_public END,
+              share_mode = CASE WHEN $2::uuid IS NULL THEN 'private' ELSE share_mode END,
               folder_id = NULL, wolke_share_link_id = NULL, wolke_file_path = NULL,
               wolke_etag = NULL, wolke_live_sync = FALSE, last_synced_at = NULL
         WHERE id = $1`,
-      [doc.id, heir, userId, JSON.stringify(entry)]
+      [doc.id, heir, userId, JSON.stringify(entry), GRANTED_BY_SHARE_LINK]
     );
-    // Its search points carry the old owner: without the index row the next run rebuilds them.
-    await tx.query('DELETE FROM collab_search_index WHERE document_id = $1', [doc.id]);
+    // Its search points carry the old owner. Only marked here: the row goes with the points
+    // (`removeCollabIndex`), and until then the index worker sees it and retries.
+    await tx.query(
+      `UPDATE collab_search_index SET content_hash = '', checked_at = 'epoch'
+        WHERE document_id = $1`,
+      [doc.id]
+    );
+    handedOver.push({ id: doc.id, heir });
   }
-  return docs.rows.map((doc) => doc.id);
+  return handedOver;
 }

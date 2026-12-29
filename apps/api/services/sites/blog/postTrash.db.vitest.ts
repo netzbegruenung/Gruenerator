@@ -60,6 +60,8 @@ vi.mock(
     getPostgresInstance: () => adapter,
   })
 );
+const removeCollabIndex = vi.hoisted(() => vi.fn(async (_id: string) => undefined));
+vi.mock('../../docs/collabSearchIndex.js', () => ({ removeCollabIndex }));
 vi.mock('../../collab/hocuspocusInternal.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   closeCollabRooms,
@@ -573,5 +575,112 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
       await posts.publishSitePost(owner, siteId, post.id, { action: 'publish', rev: 1 })
     ).toMatchObject({ message });
     expect(await posts.previewSitePost(owner, siteId, post.id)).toMatchObject({ message });
+  });
+
+  describe('Docs ohne Eigentümer*in nach dem Purge', () => {
+    /** A trashed article whose doc lost its owner. */
+    async function orphanable(siteId: string) {
+      const post = await article(siteId);
+      await pool.query(
+        `UPDATE collaborative_documents SET created_by = NULL, permissions = '{}' WHERE id = $1`,
+        [post.documentId]
+      );
+      await pool.query(
+        "INSERT INTO yjs_document_updates (document_id, update_data) VALUES ($1, '\\x00')",
+        [post.documentId]
+      );
+      await pool.query('UPDATE site_posts SET deleted_at = now() WHERE id = $1', [post.id]);
+      return post;
+    }
+    const exists = async (documentId: string) =>
+      (await run('SELECT 1 FROM collaborative_documents WHERE id = $1', [documentId])).length === 1;
+    const yjs = async (documentId: string) =>
+      (await run('SELECT 1 FROM yjs_document_updates WHERE document_id = $1', [documentId])).length;
+    const trashSite = (id: string) =>
+      pool.query('UPDATE user_sites SET deleted_at = now() WHERE id = $1', [id]);
+
+    it('Artikel endgültig gelöscht: das Doc geht mit, samt Yjs und Suchpunkten', async () => {
+      const post = await orphanable(await makeSite());
+      expect(await purgeSitePost(post.id, null)).toBe(true);
+      expect(await exists(post.documentId)).toBe(false);
+      expect(await yjs(post.documentId)).toBe(0);
+      expect(removeCollabIndex).toHaveBeenCalledWith(post.documentId);
+    });
+
+    it('Website endgültig gelöscht: die Docs ihrer Artikel gehen mit', async () => {
+      const siteId = await makeSite();
+      const trashed = await orphanable(siteId);
+      const live = await orphanable(siteId);
+      await pool.query('UPDATE site_posts SET deleted_at = NULL WHERE id = $1', [live.id]);
+      await trashSite(siteId);
+      expect(await purgeUserSite(siteId, null)).toBe(true);
+      expect(await exists(trashed.documentId)).toBe(false);
+      expect(await exists(live.documentId)).toBe(false);
+    });
+
+    it('ein Doc mit Eigentümer*in bleibt, auch nur mit Eintrag in permissions', async () => {
+      const siteId = await makeSite();
+      const owned = await article(siteId);
+      const coOwned = await orphanable(siteId);
+      await pool.query('UPDATE collaborative_documents SET permissions = $2 WHERE id = $1', [
+        coOwned.documentId,
+        JSON.stringify({ [stranger]: { level: 'owner' } }),
+      ]);
+      await trashSite(siteId);
+      await purgeUserSite(siteId, null);
+      expect(await exists(owned.documentId)).toBe(true);
+      expect(await exists(coOwned.documentId)).toBe(true);
+    });
+
+    it.each([
+      [
+        'eingeladener Person',
+        (id: string) =>
+          pool.query('UPDATE collaborative_documents SET permissions = $2 WHERE id = $1', [
+            id,
+            JSON.stringify({ [stranger]: { level: 'viewer' } }),
+          ]),
+      ],
+      [
+        'einem Projekt',
+        async (id: string) => {
+          const g = randomUUID();
+          await pool.query("INSERT INTO groups (id, name) VALUES ($1, 'G')", [g]);
+          await pool.query(
+            `INSERT INTO group_content_shares (content_type, content_id, group_id)
+             VALUES ('collaborative_documents', $1, $2)`,
+            [id, g]
+          );
+        },
+      ],
+      [
+        'öffentlichem Link',
+        (id: string) =>
+          pool.query(
+            "UPDATE collaborative_documents SET is_public = TRUE, share_mode = 'public' WHERE id = $1",
+            [id]
+          ),
+      ],
+    ] as const)('mit %s geteilt bleibt das Doc', async (_name, share) => {
+      const post = await orphanable(await makeSite());
+      await share(post.documentId);
+      await purgeSitePost(post.id, null);
+      expect(await exists(post.documentId)).toBe(true);
+    });
+
+    it.each([
+      ['lebenden', false],
+      ['gelöschten', true],
+    ])('mit einem zweiten %s Artikel bleibt das Doc', async (_name, trashed) => {
+      const siteId = await makeSite();
+      const post = await orphanable(siteId);
+      await pool.query(
+        `INSERT INTO site_posts (site_id, document_id, slug, deleted_at)
+         VALUES ($1, $2, 'zwei', ${trashed ? 'now()' : 'NULL'})`,
+        [siteId, post.documentId]
+      );
+      await purgeSitePost(post.id, null);
+      expect(await exists(post.documentId)).toBe(true);
+    });
   });
 });

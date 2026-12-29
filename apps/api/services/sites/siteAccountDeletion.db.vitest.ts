@@ -45,8 +45,27 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 const closeCollabRooms = vi.fn(async (_rooms: string[]) => {});
 vi.mock('../collab/hocuspocusInternal.js', () => ({ closeCollabRooms }));
 // Everything outside Postgres: no test may reach the dev stores.
-const removeCollabIndex = vi.fn(async (_id: string) => {});
-vi.mock('../docs/collabSearchIndex.js', () => ({ removeCollabIndex }));
+// The search index runs for real; only its stores and models are stubbed.
+const deleteDocumentVectors = vi.fn(async (_id: string, _userId: string | null) => {});
+const storeDocumentVectors = vi.fn(async (..._args: unknown[]) => {});
+vi.mock('../document-services/DocumentSearchService/index.js', () => ({
+  getQdrantDocumentService: () => ({ deleteDocumentVectors, storeDocumentVectors }),
+}));
+vi.mock('../document-services/DocumentProcessingService/chunkingPipeline.js', () => ({
+  chunkAndEmbedText: async () => ({ chunks: [{ text: 'a' }], embeddings: [[1]] }),
+}));
+vi.mock('../docs/docContentService.js', () => ({
+  getDocumentHtml: async () => ({ html: '<p>Text</p>' }),
+}));
+vi.mock('../../routes/chat/services/artifactReader.js', () => ({
+  readArtifactContent: async () => 'Text',
+  subtypeToReadKind: () => 'doc',
+}));
+vi.mock('../../utils/redis/client.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ensureConnected: async () => {},
+  redisClient: { set: async () => 'OK', del: async () => 1 },
+}));
 vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
   NotebookQdrantHelper: class {
     listAllNotebookIdsOfUser = async () => [];
@@ -83,6 +102,7 @@ const { ensureDocChatThread } =
   await import('../../routes/chat/services/threadPersistenceService.js');
 const { getThreadAccessLevel } = await import('../../routes/chat/services/threadAccessService.js');
 const { ThreadId, UserId } = await import('../../utils/types/branded.js');
+const { runCollabIndexPass } = await import('../docs/collabSearchIndex.js');
 
 const a = randomUUID();
 const b = randomUUID();
@@ -277,7 +297,7 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
     };
     const mkDoc = async (
       creator: string | null,
-      permissions: Record<string, { level: string }> = creator
+      permissions: Record<string, { level: string; granted_by?: string }> = creator
         ? { [creator]: { level: 'owner' } }
         : {}
     ) => {
@@ -307,6 +327,19 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
         await pool.query<Doc>(
           'SELECT created_by, permissions, folder_id FROM collaborative_documents WHERE id = $1',
           [id]
+        )
+      ).rows[0];
+    const mkIndexRow = (documentId: string) =>
+      pool.query(
+        `INSERT INTO collab_search_index (document_id, content_hash, chunk_count, checked_at)
+         VALUES ($1, 'h', 1, now())`,
+        [documentId]
+      );
+    const indexRow = async (documentId: string) =>
+      (
+        await pool.query<{ content_hash: string }>(
+          'SELECT content_hash FROM collab_search_index WHERE document_id = $1',
+          [documentId]
         )
       ).rows[0];
     const postRow = async (id: string) =>
@@ -391,7 +424,10 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
       );
       expect(wolke.rows[0]).toEqual({ wolke_share_link_id: null, wolke_file_path: null });
       // Its search points carry the old owner.
-      expect(removeCollabIndex).toHaveBeenCalledWith(doc);
+      expect(deleteDocumentVectors).toHaveBeenCalledWith(doc, null);
+      expect(await indexRow(doc)).toBeUndefined();
+      // Whoever has the doc open with the old rights is disconnected.
+      expect(closeCollabRooms).toHaveBeenCalledWith([doc], leaver);
 
       // All three ways of asking for the owner name the heir.
       expect(isDocumentOwner(row, senior)).toBe(true);
@@ -517,6 +553,89 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
       const { permissions } = (await docRow(doc))!;
       expect(permissions).not.toHaveProperty(leaver);
       expect(permissions[junior]).toEqual({ level: 'viewer' });
+    });
+
+    it('scheitert das Entfernen der Suchpunkte, baut der Worker sie unter der neuen Person neu', async () => {
+      const s = await personalSite();
+      const doc = await mkDoc(leaver);
+      await mkIndexRow(doc);
+      await mkPost(s, doc);
+      deleteDocumentVectors.mockRejectedValueOnce(new Error('qdrant down'));
+      await deleteAccount(leaver);
+      expect(await indexRow(doc)).toEqual({ content_hash: '' });
+      expect(storeDocumentVectors).not.toHaveBeenCalled();
+
+      await runCollabIndexPass();
+
+      expect(storeDocumentVectors.mock.calls[0]?.slice(0, 2)).toEqual([senior, doc]);
+      expect((await indexRow(doc))?.content_hash).not.toBe('');
+    });
+
+    it('ohne Eigentümer*in entfernt der Worker die Suchpunkte beim nächsten Lauf, auch ältere', async () => {
+      const s = await projectSite([[leaver, 'admin', 9]]);
+      const doc = await mkDoc(leaver);
+      await mkIndexRow(doc);
+      await mkPost(s, doc);
+      // Ownerless since an earlier deletion.
+      const older = await mkDoc(null);
+      await mkIndexRow(older);
+      deleteDocumentVectors.mockRejectedValueOnce(new Error('qdrant down'));
+      await deleteAccount(leaver);
+      expect(await indexRow(doc)).toBeDefined();
+
+      deleteDocumentVectors.mockClear();
+      await runCollabIndexPass();
+
+      expect(await indexRow(doc)).toBeUndefined();
+      expect(await indexRow(older)).toBeUndefined();
+      expect(deleteDocumentVectors).toHaveBeenCalledWith(doc, null);
+      expect(deleteDocumentVectors).toHaveBeenCalledWith(older, null);
+      expect(storeDocumentVectors).not.toHaveBeenCalled();
+    });
+
+    it('ohne Eigentümer*in wird das Doc privat: Link weg, Eingeladene und Projekt bleiben', async () => {
+      const s = await projectSite([[leaver, 'admin', 9]]);
+      const visitor = await mkUser();
+      const doc = await mkDoc(leaver, {
+        [leaver]: { level: 'owner' },
+        [junior]: { level: 'editor', granted_by: leaver },
+        [visitor]: { level: 'editor', granted_by: 'auto:share_link' },
+      });
+      await mkPost(s, doc);
+      const g = randomUUID();
+      await pool.query("INSERT INTO groups (id, name) VALUES ($1, 'G2')", [g]);
+      await pool.query(
+        `INSERT INTO group_content_shares (content_type, content_id, group_id, shared_by_user_id)
+         VALUES ('collaborative_documents', $1, $2, $3)`,
+        [doc, g, leaver]
+      );
+      const publicLink = `UPDATE collaborative_documents
+          SET is_public = TRUE, share_mode = 'public', share_permission = 'editor' WHERE id = $1`;
+      await pool.query(publicLink, [doc]);
+      // With an heir the link is theirs to switch off.
+      const s2 = await personalSite();
+      const kept = await mkDoc(leaver);
+      await pool.query(publicLink, [kept]);
+      await mkPost(s2, kept);
+
+      await deleteAccount(leaver);
+
+      const link = async (id: string) =>
+        (
+          await pool.query(
+            'SELECT is_public, share_mode FROM collaborative_documents WHERE id = $1',
+            [id]
+          )
+        ).rows[0];
+      expect(await link(doc)).toEqual({ is_public: false, share_mode: 'private' });
+      expect(Object.keys((await docRow(doc))!.permissions)).toEqual([junior]);
+      const shares = await pool.query('SELECT 1 FROM group_content_shares WHERE content_id = $1', [
+        doc,
+      ]);
+      expect(shares.rows).toHaveLength(1);
+      expect(await link(kept)).toEqual({ is_public: true, share_mode: 'public' });
+      // Guests who came through the link are disconnected too.
+      expect(closeCollabRooms).toHaveBeenCalledWith([doc]);
     });
 
     it('scheitert die Übergabe, bricht die Kontolöschung ab und kein Doc ist gelöscht', async () => {

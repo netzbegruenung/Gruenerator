@@ -86,10 +86,20 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     handedOver: await handOverArticleDocuments(userId, tx),
   }));
   await closeCollabRooms(purged.rooms);
-  await purgeSiteChatThreads(purged.siteIds);
+  try {
+    await purgeSiteChatThreads(purged.siteIds);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'site_chat_threads' });
+  }
   const sites = purged.siteIds.length;
-  // The index row went in the transaction; the points themselves live in Qdrant.
-  for (const id of handedOver) {
+  // Open editors keep the rights they connected with: the leaver's on every handed document,
+  // and those of link guests where no owner is left.
+  const handedIds = handedOver.map((doc) => doc.id);
+  const ownerless = handedOver.filter((doc) => !doc.heir).map((doc) => doc.id);
+  await closeCollabRooms(handedIds, userId);
+  await closeCollabRooms(ownerless);
+  // A failure leaves the marked index row, so the index worker retries.
+  for (const id of handedIds) {
     try {
       await removeCollabIndex(id);
     } catch (error) {

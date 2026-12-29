@@ -441,6 +441,43 @@ export async function purgeCollaborativeDocument(
 }
 
 /**
+ * After an article, a Website or a project was purged: of these documents, purge the ones
+ * nobody can reach any more — no creator, no permission entry of an existing profile, no link,
+ * no project share, no article (a trashed one counts). Only account deletion leaves a document
+ * without a creator. Best effort: the row that led here is already gone.
+ */
+export async function purgeOrphanedDocuments(documentIds: Array<string | null>): Promise<void> {
+  const db = getPostgresInstance();
+  const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) => db.query<T>(sql, params);
+  for (const id of new Set(documentIds)) {
+    if (!id) continue;
+    try {
+      // One statement, so nothing can attach to the document between check and trash.
+      const trashed = await runQuery<{ id: string }>(
+        `UPDATE collaborative_documents d
+            SET is_deleted = true, deleted_at = COALESCE(d.deleted_at, now())
+          WHERE d.id = $1 AND d.created_by IS NULL
+            AND COALESCE(d.is_public, false) = false
+            AND COALESCE(d.share_mode, 'private') = 'private'
+            AND NOT EXISTS (
+              SELECT 1 FROM profiles pr
+               WHERE jsonb_typeof(d.permissions) = 'object' AND d.permissions ? pr.id::text)
+            AND NOT EXISTS (
+              SELECT 1 FROM group_content_shares gcs
+               WHERE gcs.content_type IN ('collaborative_documents', 'canvas_template')
+                 AND gcs.content_id = d.id::text)
+            AND NOT EXISTS (SELECT 1 FROM site_posts p WHERE p.document_id = d.id)
+          RETURNING d.id`,
+        [id]
+      );
+      if (trashed.length > 0) await purgeCollaborativeDocument(runQuery, id, null);
+    } catch (error) {
+      reportBackgroundError(error, { job: 'trash-purge', kind: 'collaborative_document', id });
+    }
+  }
+}
+
+/**
  * Account deletion: purge the documents `userId` created and nobody else owns.
  * `created_by` is `ON DELETE SET NULL`, so without this every such document
  * would outlive the profile with no owner — nobody could trash it and the
