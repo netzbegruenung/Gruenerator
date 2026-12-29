@@ -12,6 +12,7 @@ import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/sha
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { checkDocumentAccess, type DocumentAccessSubject } from '../../docs/documentAccess.js';
 import { isRowId } from '../../trash/ownedRowTrash.js';
 import { requireSiteRole } from '../siteAccess.js';
 
@@ -74,15 +75,19 @@ export async function connectDocument(
   client: PoolClient,
   { userId, documentId }: { userId: string; siteId: string; documentId: string }
 ): Promise<'ok' | 'not_owner' | 'not_found' | 'taken'> {
-  const { rows } = await client.query<{ created_by: string | null }>(
-    `SELECT created_by FROM collaborative_documents
+  const { rows } = await client.query<DocumentAccessSubject>(
+    `SELECT id, created_by, permissions, is_public, share_mode FROM collaborative_documents
       WHERE id = $1 AND deleted_at IS NULL AND is_deleted = false
         AND document_subtype = ANY($2::text[])
       FOR UPDATE`,
     [documentId, ARTICLE_SUBTYPES]
   );
   if (!rows[0]) return 'not_found';
-  if (rows[0].created_by !== userId) return 'not_owner';
+  if (rows[0].created_by !== userId) {
+    // Someone who cannot read it must not learn that it exists.
+    const { hasAccess } = await checkDocumentAccess(rows[0], userId);
+    return hasAccess ? 'not_owner' : 'not_found';
+  }
   const { rowCount } = await client.query(
     'SELECT 1 FROM site_posts WHERE document_id = $1 AND deleted_at IS NULL',
     [documentId]

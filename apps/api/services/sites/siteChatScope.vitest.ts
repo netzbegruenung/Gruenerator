@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const requireSiteRole = vi.fn();
 const readSiteOutline = vi.fn();
+const findSitePost = vi.fn();
+vi.mock('./blog/postService.js', () => ({ findSitePost }));
 vi.mock('./siteAccess.js', () => ({ requireSiteRole }));
 vi.mock('./siteDraftOps.js', () => ({ readSiteOutline }));
 
@@ -35,6 +37,15 @@ describe('resolveSiteScope', () => {
       selection: { blockId: 'b1' },
       outline: JSON.stringify(outline),
     });
+  });
+
+  it('binds the open article from its row, without its text', async () => {
+    requireSiteRole.mockResolvedValue({ role: 'editor', groupId: null, creatorId: 'u1' });
+    readSiteOutline.mockResolvedValue({ ok: true, outline });
+    findSitePost.mockResolvedValue({ ok: true, value: { id: 'p1', title: 'Radweg' } });
+    const scope = await resolveSiteScope('u1', { id: SITE, postId: 'p1' });
+    expect(findSitePost).toHaveBeenCalledWith('u1', SITE, 'p1');
+    expect(scope).toMatchObject({ article: { id: 'p1', title: 'Radweg' }, outline: null });
   });
 
   it('admin may publish; a huge outline stays out', async () => {

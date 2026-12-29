@@ -63,7 +63,10 @@ async function collabHtml(documentId: string): Promise<string> {
   return blockNoteToHtml(fragment);
 }
 
-const collab = { down: false };
+const collab = {
+  down: false,
+  onRead: null as ((documentId: string) => Promise<void>) | null,
+};
 
 vi.mock('../../../database/services/PostgresService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -81,6 +84,7 @@ vi.mock('../../docs/docContentService.js', async () => {
   const { HocuspocusInternalError } = await import('../../collab/hocuspocusInternal.js');
   return {
     readLiveDocument: async (documentId: string) => {
+      await collab.onRead?.(documentId);
       if (collab.down) throw new HocuspocusInternalError('GET', documentId, 503, {});
       const html = await collabHtml(documentId);
       return { html, hash: docTextHash(html) };
@@ -303,6 +307,71 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     ]).toEqual(before);
   });
 
+  it('does not hold the document row while it asks the collab service', async () => {
+    const documentId = await insertDoc(owner, { html: '<p>Frei</p>' });
+    let locked: boolean | null = null;
+    collab.onRead = async (id) => {
+      if (locked !== null) return;
+      locked = await pool
+        .query('SELECT 1 FROM collaborative_documents WHERE id = $1 FOR UPDATE NOWAIT', [id])
+        .then(
+          () => false,
+          () => true
+        );
+    };
+    try {
+      unwrap(await posts.createSitePost(owner, siteId, { documentId }));
+    } finally {
+      collab.onRead = null;
+    }
+    expect(locked).toBe(false);
+  });
+
+  it('answers who may not connect with the access refusal, even without the collab service', async () => {
+    const documentId = await insertDoc(owner);
+    collab.down = true;
+    try {
+      expect(await posts.createSitePost(viewer, siteId, { documentId })).toMatchObject({
+        ok: false,
+        reason: 'forbidden',
+      });
+      expect(await posts.createSitePost(editor, siteId, { documentId })).toMatchObject({
+        ok: false,
+        reason: 'not_found',
+      });
+    } finally {
+      collab.down = false;
+    }
+  });
+
+  it("answers someone else's unreadable document like a missing one", async () => {
+    const documentId = await insertDoc(owner);
+    const foreign = await posts.createSitePost(editor, siteId, { documentId });
+    expect(foreign).toEqual(
+      await posts.createSitePost(editor, siteId, { documentId: randomUUID() })
+    );
+    expect(foreign).toMatchObject({ ok: false, reason: 'not_found' });
+  });
+
+  it('finds an article for the chat without the collab service, with the same rights', async () => {
+    const post = unwrap(await posts.createSitePost(owner, siteId, { title: 'Für den Chat' }));
+    collab.down = true;
+    try {
+      expect(unwrap(await posts.findSitePost(viewer, siteId, post.id))).toEqual({
+        id: post.id,
+        title: 'Für den Chat',
+      });
+      expect(await posts.findSitePost(randomUUID(), siteId, post.id)).toMatchObject({ ok: false });
+      unwrap(await posts.trashSitePost(owner, siteId, post.id));
+      expect(await posts.findSitePost(owner, siteId, post.id)).toMatchObject({
+        ok: false,
+        reason: 'not_found',
+      });
+    } finally {
+      collab.down = false;
+    }
+  });
+
   it('nur wer das Doc besitzt, verbindet es; Website-Viewer bekommen 403', async () => {
     const documentId = await insertDoc(owner, { html: '<p>Meins</p>' });
     await pool.query(`UPDATE collaborative_documents SET permissions = $2 WHERE id = $1`, [
@@ -357,6 +426,10 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       posts.createSitePost(owner, siteId, { documentId }),
     ]);
     expect(results.map((r) => (r.ok ? 'ok' : r.reason)).sort()).toEqual(['conflict', 'ok']);
+    // The row lock decides, not the unique index behind it.
+    expect(results.find((r) => !r.ok)).toMatchObject({
+      message: 'Dieses Dokument ist schon ein Artikel',
+    });
     const { rows } = await pool.query('SELECT 1 FROM site_posts WHERE document_id = $1', [
       documentId,
     ]);
@@ -418,9 +491,10 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       expect(
         await posts.publishSitePost(owner, siteId, post.id, { action: 'publish', rev: post.rev })
       ).toMatchObject({ ok: false, reason: 'unavailable' });
-      expect(
+      const offline = unwrap(
         await posts.publishSitePost(owner, siteId, post.id, { action: 'unpublish', rev: post.rev })
-      ).toMatchObject({ ok: false, reason: 'unavailable' });
+      );
+      expect(offline).toMatchObject({ status: 'draft', rev: post.rev + 1 });
       expect(
         unwrap(await posts.listSitePosts(owner, siteId, { q: 'Unlesbar' })).posts
       ).toHaveLength(1);
@@ -429,7 +503,6 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     } finally {
       collab.down = false;
     }
-    // Going offline was written although the answer could not be built.
     expect(unwrap(await posts.getSitePost(owner, siteId, post.id)).rev).toBe(post.rev + 1);
   });
 

@@ -8,7 +8,7 @@
 import { type SiteScope } from '../../agents/langgraph/ChatGraph/types.js';
 import { type StreamBody } from '../../routes/chat/services/streamContext.js';
 
-import { getSitePost } from './blog/postService.js';
+import { findSitePost } from './blog/postService.js';
 import { requireSiteRole } from './siteAccess.js';
 import { readSiteOutline } from './siteDraftOps.js';
 
@@ -26,7 +26,7 @@ export async function resolveSiteScope(
   const role = access.role === 'admin' ? 'admin' : 'editor';
   // From the article editor the turn is about that article; the site's outline is not needed.
   if (current.postId) {
-    const post = await getSitePost(userId, current.id, current.postId);
+    const post = await findSitePost(userId, current.id, current.postId);
     if (!post.ok) return null;
     const read = await readSiteOutline(userId, current.id);
     const subdomain = read.ok ? read.outline.subdomain : '';

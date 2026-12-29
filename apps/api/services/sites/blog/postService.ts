@@ -184,6 +184,18 @@ export async function getSitePost(
   return composePost(siteId, postId, text.live?.html ?? null);
 }
 
+/** Id and title of an article, for callers that need no text and so no collab service. */
+export async function findSitePost(
+  userId: string,
+  siteId: string,
+  postId: string
+): Promise<BlogResult<{ id: string; title: string }>> {
+  const access = await siteAccess(siteId, userId, 'viewer');
+  if (!access.ok) return access;
+  const row = await findRow(siteId, postId);
+  return row ? ok({ id: row.id, title: row.title }) : notFound();
+}
+
 export async function listSitePosts(
   userId: string,
   siteId: string,
@@ -307,6 +319,8 @@ export async function createSitePost(
     const refused = invalidSlug(fields.slug);
     if (refused) return refused;
   }
+  // Outside the transaction: a slow collab service must not hold the document's row lock.
+  const live = documentId ? await readDocument(documentId) : null;
   try {
     const created = await getPostgresInstance().transaction(async (client) => {
       const { rows: count } = await client.query<{ n: string }>(
@@ -325,8 +339,6 @@ export async function createSitePost(
       if (documentId) {
         const connected = await connectDocument(client, { userId, siteId, documentId });
         if (connected !== 'ok') throw new Refused(NOT_CONNECTED[connected]);
-        // Read under the document's lock; the collab service only reads here.
-        const live = await readDocument(documentId);
         if (!live) throw new Refused(UNAVAILABLE);
         document = { id: documentId, html: live.html, hash: live.hash };
       } else {
@@ -449,7 +461,7 @@ export async function publishSitePost(
     return { ok: false, reason: 'invalid', message: 'Dieser Artikel hat noch kein Dokument.' };
   }
   const text = await readText(current);
-  // Going offline must work even when the document cannot be read; only the answer fails then.
+  // Going offline must work even when the document cannot be read.
   if (!text && action === 'publish') return UNAVAILABLE;
   const write = getPostgresInstance().transaction(async (client) => {
     const row = await lockPost(client, siteId, postId);
@@ -511,8 +523,7 @@ export async function publishSitePost(
       issues: outcome.issues,
     };
   }
-  if (!text) return UNAVAILABLE;
-  return composePost(siteId, postId, text.live?.html ?? null);
+  return composePost(siteId, postId, text?.live?.html ?? null);
 }
 
 /** Moves an article to the Papierkorb (`postTrash.ts` restores it as a draft). */
