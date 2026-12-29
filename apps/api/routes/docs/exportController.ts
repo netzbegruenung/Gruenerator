@@ -52,7 +52,7 @@ router.get('/:id/export/html', async (req: Request, res: Response) => {
     if (document.status !== 200) {
       return res.status(document.status).json({ error: document.error });
     }
-    const content = document.html ? document.html : '<p>Empty document</p>';
+    const content = document.html || '<p>Empty document</p>';
 
     const html = `<!DOCTYPE html>
 <html lang="de">
