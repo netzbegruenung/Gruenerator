@@ -55,6 +55,7 @@ import {
 } from './canvasCodec.js';
 import { mergeStalePatch } from './canvasMerge.js';
 import { detectPreviewKind } from './contentPreviews.js';
+import { mergeDocHtml } from './docMerge.js';
 import { createLogger } from './logger.js';
 import { docTextHash } from './persistence.js';
 import {
@@ -417,16 +418,25 @@ export function parsesToBlocks(html: string): boolean {
   return fragment.length > 0;
 }
 
-/**
- * Replace the whole prose body. Full replacement is what the chat edit path
- * produces today; block-addressed ops (which would survive a collaborator's
- * concurrent edit) are the intended successor, not a variant of this.
- */
+/** Replace the whole prose body. For an edit of an existing text use `editDocHtml`. */
 export function replaceDocHtml(doc: Y.Doc, html: string): void {
   const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
   doc.transact(() => {
     if (fragment.length > 0) fragment.delete(0, fragment.length);
     injectHtmlIntoFragment(fragment, html);
+  }, TRANSACT_ORIGIN);
+}
+
+/**
+ * Write the edited version of a document: only the blocks that differ between
+ * `baseHtml` and `html` change (`mergeDocHtml`). `baseHtml` is the text the edit
+ * started from, after the same conversions as `html`; without it, the document
+ * as it stands. A document without blocks to merge into is replaced.
+ */
+export function editDocHtml(doc: Y.Doc, html: string, baseHtml?: string): void {
+  const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+  doc.transact(() => {
+    if (!mergeDocHtml(fragment, baseHtml ?? readDocHtml(doc), html)) replaceDocHtml(doc, html);
   }, TRANSACT_ORIGIN);
 }
 
@@ -1007,16 +1017,20 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   router.post('/doc/:documentId/html', async (req, res) => {
     const { documentId } = req.params;
-    const { html, expectedHash, refuseOpenSuggestions } = (req.body ?? {}) as {
+    const { html, baseHtml, expectedHash, refuseOpenSuggestions } = (req.body ?? {}) as {
       html?: unknown;
+      baseHtml?: unknown;
       expectedHash?: unknown;
       refuseOpenSuggestions?: unknown;
     };
     if (
+      (baseHtml !== undefined && typeof baseHtml !== 'string') ||
       (expectedHash !== undefined && typeof expectedHash !== 'string') ||
       (refuseOpenSuggestions !== undefined && typeof refuseOpenSuggestions !== 'boolean')
     ) {
-      res.status(400).json({ error: 'expectedHash: string, refuseOpenSuggestions: boolean' });
+      res
+        .status(400)
+        .json({ error: 'baseHtml, expectedHash: string, refuseOpenSuggestions: boolean' });
       return;
     }
     if (typeof html !== 'string' || !html.trim()) {
@@ -1057,7 +1071,7 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
             conflict = 'OPEN_SUGGESTIONS';
             return;
           }
-          replaceDocHtml(doc, html);
+          editDocHtml(doc, html, baseHtml);
           resultHtml = readDocHtml(doc);
           blocks = docBlockCount(doc);
         });
@@ -1069,7 +1083,7 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
           res.status(409).json({ error: 'document was not written', code: conflict });
           return;
         }
-        log.info(`Replaced prose of ${documentId} (${blocks} block(s))`);
+        log.info(`Wrote prose of ${documentId} (${blocks} block(s))`);
         res.json({ ok: true, html: resultHtml, hash: docTextHash(resultHtml), blocks });
       } finally {
         await connection.disconnect();

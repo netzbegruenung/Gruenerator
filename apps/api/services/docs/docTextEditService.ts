@@ -6,8 +6,8 @@
  */
 import { aiObject } from '../ai/generate.js';
 
-import { ensureHtml } from './contentNormalization.js';
-import { getDocumentHtml, replaceDocumentHtml } from './docContentService.js';
+import { markdownToDocHtml } from './contentNormalization.js';
+import { getDocumentHtml, replaceDocumentHtml, type ReplaceResult } from './docContentService.js';
 import { docHtmlToMarkdown } from './docHtml.js';
 import { keepWhatMarkdownLoses } from './imageDetails.js';
 
@@ -63,13 +63,22 @@ export function describeReplacements(replacements: readonly TextReplacement[]): 
     .join('\n');
 }
 
+/**
+ * Write the edited Markdown of a document. The unedited text goes along after the
+ * same conversions, so what they lose does not count as an edit: only the blocks
+ * the edit changed are written.
+ */
 export async function writeDocumentMarkdown(
   docId: string,
   markdown: string,
   userId: string
-): Promise<void> {
+): Promise<ReplaceResult> {
   const { html } = await getDocumentHtml(docId);
-  await replaceDocumentHtml(docId, keepWhatMarkdownLoses(html, ensureHtml(markdown)), { userId });
+  const toHtml = (text: string): string => keepWhatMarkdownLoses(html, markdownToDocHtml(text));
+  return replaceDocumentHtml(docId, toHtml(markdown), {
+    userId,
+    baseHtml: toHtml(docHtmlToMarkdown(html)),
+  });
 }
 
 const REPLACEMENTS_SCHEMA = {

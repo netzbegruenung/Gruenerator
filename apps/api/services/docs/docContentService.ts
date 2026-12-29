@@ -186,6 +186,10 @@ export interface ReplaceResult {
  * Replace a document's prose. Throws when the new version could not be put
  * where the editor reads it — callers must not report success on a throw.
  *
+ * Only blocks that differ from `baseHtml` are written. It is the text the edit
+ * started from, after the same conversions as `html`; without it, the document
+ * as it stands.
+ *
  * With `expectedHash` (from `readLiveDocument`) or `refuseOpenSuggestions` the
  * write happens only in the collab service, which can check them; a refusal is a
  * `DocumentWriteConflict`.
@@ -193,7 +197,12 @@ export interface ReplaceResult {
 export async function replaceDocumentHtml(
   docId: string,
   html: string,
-  opts: { userId: string; expectedHash?: string; refuseOpenSuggestions?: boolean }
+  opts: {
+    userId: string;
+    baseHtml?: string;
+    expectedHash?: string;
+    refuseOpenSuggestions?: boolean;
+  }
 ): Promise<ReplaceResult> {
   if (!html.trim()) throw new Error('Leerer Dokumentinhalt — nichts zu schreiben.');
 
@@ -203,6 +212,7 @@ export async function replaceDocumentHtml(
       method: 'POST',
       body: JSON.stringify({
         html,
+        baseHtml: opts.baseHtml,
         expectedHash: opts.expectedHash,
         refuseOpenSuggestions: opts.refuseOpenSuggestions,
       }),
