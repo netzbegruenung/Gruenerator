@@ -1,4 +1,5 @@
 import { isChannelVisibleIn, type InstanceChannel } from '@gruenerator/shared/instances';
+import { isAllowed } from '@gruenerator/shared/products';
 import {
   lazy,
   type ComponentType,
@@ -22,6 +23,7 @@ import { startTabLink } from '../utils/startpage';
 import { withAdminToolGate } from './adminToolsGate';
 import { SHOW_AGENT_CREATOR } from './featureFlags';
 import { CURRENT_INSTANCE } from './instance';
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from './product';
 import { withSitesGate } from './sitesGate';
 
 /**
@@ -301,17 +303,35 @@ const RegistrationPage = lazy(() => import('../features/auth/pages/RegistrationP
 const JoinGroupPage = lazy(() => import('../features/groups/pages/JoinGroupPage'));
 
 // Lazy loading für statische Seiten
-const Startseite = lazy(() => import('../components/pages/Startseite'));
-const Datenschutz = lazy(
-  () => import('../components/pages/Impressum_Datenschutz_Terms/Datenschutz')
+const Startseite = lazy(() =>
+  IS_GRUENERATOR
+    ? import('../components/pages/Startseite')
+    : import('../features/greendesk/GreendeskStartPage')
 );
-const Impressum = lazy(() => import('../components/pages/Impressum_Datenschutz_Terms/Impressum'));
-const Support = lazy(() => import('../components/pages/Impressum_Datenschutz_Terms/Support'));
-const Nutzungsbedingungen = lazy(
-  () => import('../components/pages/Impressum_Datenschutz_Terms/Nutzungsbedingungen')
+const Datenschutz = lazy(() =>
+  IS_GRUENERATOR
+    ? import('../components/pages/Impressum_Datenschutz_Terms/Datenschutz')
+    : import('../components/pages/greendesk/Datenschutz')
 );
-const KITransparenz = lazy(
-  () => import('../components/pages/Impressum_Datenschutz_Terms/KITransparenz')
+const Impressum = lazy(() =>
+  IS_GRUENERATOR
+    ? import('../components/pages/Impressum_Datenschutz_Terms/Impressum')
+    : import('../components/pages/greendesk/Impressum')
+);
+const Support = lazy(() =>
+  IS_GRUENERATOR
+    ? import('../components/pages/Impressum_Datenschutz_Terms/Support')
+    : import('../components/pages/greendesk/Support')
+);
+const Nutzungsbedingungen = lazy(() =>
+  IS_GRUENERATOR
+    ? import('../components/pages/Impressum_Datenschutz_Terms/Nutzungsbedingungen')
+    : import('../components/pages/greendesk/Nutzungsbedingungen')
+);
+const KITransparenz = lazy(() =>
+  IS_GRUENERATOR
+    ? import('../components/pages/Impressum_Datenschutz_Terms/KITransparenz')
+    : import('../components/pages/greendesk/KITransparenz')
 );
 const NotFound = lazy(() => import('../components/pages/NotFound'));
 const Search = lazy(() => import('../features/search/components/SearchPage'));
@@ -445,7 +465,10 @@ const workplaceOfType = (typ: 'doc' | 'sheet' | 'pres' | 'board' | 'site') =>
         }),
     })
   );
-const DocsToWorkplace = workplaceOfType('doc');
+// A product without the Workplace has its own document overview.
+const DocsIndex = IS_GRUENERATOR
+  ? workplaceOfType('doc')
+  : lazy(() => import('../features/greendesk/GreendeskDocsPage'));
 const SheetsToWorkplace = workplaceOfType('sheet');
 const PresentationsToWorkplace = workplaceOfType('pres');
 const BoardsToWorkplace = workplaceOfType('board');
@@ -470,6 +493,10 @@ const NotebooksMarketplaceRedirect = lazy(() =>
     default: () => createElement(Navigate, { to: '/marktplatz?art=notebooks', replace: true }),
   })
 );
+// A product without the Marktplatz has its own notebook list.
+const NotebooksIndex = IS_GRUENERATOR
+  ? NotebooksMarketplaceRedirect
+  : lazy(() => import('../features/greendesk/GreendeskNotebooksPage'));
 // Arbeiten ist ein Tab von /start; die früheren Arbeiten-URLs (/workplace/arbeiten,
 // /desk) bleiben als Weiterleitung auf diesen Tab bestehen. /workplace selbst ist
 // seit 12/2026 der Workplace (früher Studio und Office).
@@ -767,7 +794,7 @@ const standardRoutes: RouteConfig[] = [
   { path: '/kommunal', title: 'Kommunal', component: GrueneratorenBundle.Oparl },
   // Notebook overview now lives in the workplace "Wissen" tab; detail routes
   // below keep their canonical /notebooks/:idOrSlug URLs.
-  { path: '/notebooks', title: 'Notebooks', component: NotebooksMarketplaceRedirect },
+  { path: '/notebooks', title: 'Notebooks', component: NotebooksIndex },
   // Explicit routes must come BEFORE the catch-all /notebooks/:idOrSlug so they
   // win the match — react-router resolves by listed order for path-level conflicts.
   {
@@ -1199,7 +1226,7 @@ const standardRoutes: RouteConfig[] = [
   { path: '/office/:id', component: CollabDocRoute, layoutMode: 'rail', public: true },
   // Former type-scoped overviews open the Workplace filtered to their type. Static
   // paths precede their `:id` siblings so the redirect wins over the editor route.
-  { path: '/docs', component: DocsToWorkplace },
+  { path: '/docs', component: DocsIndex },
   { path: '/docs/:id', component: DocumentToOfficeRedirect, public: true },
   { path: '/sheets', component: SheetsToWorkplace },
   { path: '/presentations', component: PresentationsToWorkplace },
@@ -1221,7 +1248,13 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/login', component: SitesLegacyRedirect, layoutMode: 'immersive', public: true },
   { path: '/sites/demo', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
-  { path: '*', component: NotFound, public: true },
+  {
+    path: '*',
+    component: NotFound,
+    public: true,
+    // The default layout carries the Grünerator sidebar.
+    ...(CURRENT_PRODUCT.id === 'greendesk' && { layoutMode: 'noChrome' as const }),
+  },
 ];
 
 // The docs as a tab of the desktop app; on the web their links open a browser tab.
@@ -1259,8 +1292,9 @@ standardRoutes.push({
 // Flat list of the routes this instance serves. Auth is enforced at mount time
 // by `RequireAuth`, not by bucketing routes here. A route opts out of the
 // auth gate by setting `public: true`.
-export const routes: RouteConfig[] = standardRoutes.filter((r) =>
-  isChannelVisibleIn(r.channel, CURRENT_INSTANCE)
+export const routes: RouteConfig[] = standardRoutes.filter(
+  (r) =>
+    isChannelVisibleIn(r.channel, CURRENT_INSTANCE) && isAllowed(CURRENT_PRODUCT.webPaths, r.path)
 );
 
 export default routes;

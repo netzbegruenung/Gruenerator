@@ -14,6 +14,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import DesktopTitlebar from '../../../components/layout/DesktopTitlebar/DesktopTitlebar';
+import { IS_GRUENERATOR } from '../../../config/product';
 import { TRANSPARENCY_NOTICE } from '../../../config/transparencyNotice';
 import { useInstantAuth } from '../../../hooks/useAuth';
 import { useAuthBootstrap } from '../../../hooks/useAuthBootstrapped';
@@ -22,6 +23,7 @@ import { cn } from '../../../utils/cn';
 import { openDesktopLogin, type AuthSource } from '../../../utils/desktopAuth';
 import { isDesktopApp } from '../../../utils/platform';
 import { homePath } from '../../../utils/startpage';
+import { GreendeskLoginPage } from '../../greendesk/GreendeskAuthPages';
 import { SESSION_EXPIRED_FLAG } from '../storageKeys';
 
 import './login-page-sunrise.css';
@@ -78,7 +80,7 @@ interface LoginPageProps {
   onClose?: () => void;
 }
 
-const LoginPage = ({
+const GrueneratorLoginPage = ({
   mode = 'standalone',
   pageName,
   customMessage,
@@ -501,5 +503,8 @@ const LoginPage = ({
     </>
   );
 };
+
+const LoginPage = (props: LoginPageProps): JSX.Element =>
+  IS_GRUENERATOR ? <GrueneratorLoginPage {...props} /> : <GreendeskLoginPage mode={props.mode} />;
 
 export default LoginPage;

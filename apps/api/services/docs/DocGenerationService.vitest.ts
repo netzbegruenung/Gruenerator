@@ -46,6 +46,11 @@ describe('DocGenerationService', () => {
     it('requires JSON-only output', () => {
       expect(DOCUMENT_GENERATION_PROMPT).toContain('NUR das JSON-Objekt');
     });
+
+    it('shows HTML attributes in single quotes, a double one ends the JSON string', () => {
+      expect(DOCUMENT_GENERATION_PROMPT).toContain("<input type='checkbox'>");
+      expect(DOCUMENT_GENERATION_PROMPT).not.toMatch(/<\w+ [^>]*="/);
+    });
   });
 
   describe('parseDocumentResponse', () => {

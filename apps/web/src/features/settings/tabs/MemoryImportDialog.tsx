@@ -35,6 +35,8 @@ import { useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '@/config/product';
+
 type Source = 'text' | 'file' | 'chats';
 
 interface PreviewRow {
@@ -199,7 +201,7 @@ export default function MemoryImportDialog({
     setError(null);
     const result = previewFromExport(await file.text(), existing);
     if (!result) {
-      setError('Die Datei ist kein Export des Grünerator-Gedächtnisses.');
+      setError(`Die Datei ist kein Export des ${CURRENT_PRODUCT.name}-Gedächtnisses.`);
       return;
     }
     setPreview(result);
@@ -311,10 +313,10 @@ export default function MemoryImportDialog({
             ) : source === 'chats' ? (
               <div className="flex flex-col gap-sm">
                 <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
-                  Der Grünerator liest, was Du in Deinen letzten 50 Chats selbst getippt hast, und
-                  schlägt vor, was er sich über Dich merken könnte. Anhänge, eingefügte Texte,
-                  Projekt-Chats, geteilte und temporäre Chats bleiben außen vor. Gespeichert wird
-                  nur, was Du auswählst.
+                  {IS_GRUENERATOR ? 'Der Grünerator' : CURRENT_PRODUCT.name} liest, was Du in Deinen
+                  letzten 50 Chats selbst getippt hast, und schlägt vor, was er sich über Dich
+                  merken könnte. Anhänge, eingefügte Texte, Projekt-Chats, geteilte und temporäre
+                  Chats bleiben außen vor. Gespeichert wird nur, was Du auswählst.
                 </p>
                 <Button
                   size="sm"

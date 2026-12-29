@@ -3,7 +3,7 @@ import { fetchClientMetadataResource } from '@better-auth/cimd/node';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { mcp } from '@better-auth/mcp';
 import { betterAuth } from 'better-auth';
-import { createAuthMiddleware } from 'better-auth/api';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { bearer } from 'better-auth/plugins/bearer';
 import { genericOAuth } from 'better-auth/plugins/generic-oauth';
 import { jwt } from 'better-auth/plugins/jwt';
@@ -16,6 +16,7 @@ import { loadConfig } from '../database/services/PostgresService/config.js';
 import { mobileTokenExchange } from '../plugins/mobileTokenExchange.js';
 import { webViewHandoff } from '../plugins/webViewHandoff.js';
 import { oauthRequestDefaults } from '../services/auth/oauthRequestDefaults.js';
+import { checkSignup, SIGNUP_REFUSAL_MESSAGES } from '../services/auth/signupPolicy.js';
 import { createLogger } from '../utils/logger.js';
 import { captureAuthIssue } from '../utils/observability/captureAuthIssue.js';
 import { redisClient } from '../utils/redis/client.js';
@@ -33,6 +34,7 @@ import {
   MCP_OAUTH_SCOPES_SUPPORTED,
   MCP_RESOURCE_URL,
 } from './mcpServer.js';
+import { CURRENT_PRODUCT } from './product.js';
 import { syncSherpaIdFromAccount } from './sherpaIdSync.js';
 
 import type { BetterAuthPlugin } from 'better-auth';
@@ -55,7 +57,7 @@ const log = createLogger('BetterAuth');
  * füllt der `account.create.after`-Hook es unmittelbar danach, sofern der IdP
  * überhaupt eines nennt.
  */
-function keycloakProvider(id: string, idpHint: string): GenericOAuthConfig {
+function keycloakProvider(id: string, idp: string, brokered = true): GenericOAuthConfig {
   return {
     providerId: id,
     clientId: KC_CLIENT_ID,
@@ -74,11 +76,34 @@ function keycloakProvider(id: string, idpHint: string): GenericOAuthConfig {
     // das Keycloak nicht schickt. `sub` ist, was 1.6 als `account_id` schrieb.
     accountSubject: ({ profile }) => profile.sub ?? '',
     scopes: ['openid', 'profile', 'email', 'offline_access'],
-    authorizationUrlParams: { kc_idp_hint: idpHint },
-    mapProfileToUser: (profile: Record<string, unknown>) =>
-      mapKeycloakProfileToUser(profile, idpHint),
+    ...(brokered && { authorizationUrlParams: { kc_idp_hint: idp } }),
+    mapProfileToUser: (profile: Record<string, unknown>) => mapKeycloakProfileToUser(profile, idp),
   };
 }
+
+/**
+ * The providers behind the ids in `@gruenerator/shared/auth/loginProviders`.
+ * Repeated here because the API cannot import that client module. Greendesk has
+ * no `kc_idp_hint`: its realm is the identity provider itself, with sign-up and
+ * e-mail verification on Keycloak's own page.
+ */
+const LOGIN_PROVIDERS_BY_ID: Record<string, GenericOAuthConfig> = {
+  'gruenes-netz': keycloakProvider('keycloak-gruenes-netz', 'gruenes-netz'),
+  'gruene-oesterreich': keycloakProvider('keycloak-gruene-at', 'gruene-at-login'),
+  gruenerator: keycloakProvider('keycloak-gruenerator', 'gruenerator-user'),
+  greendesk: keycloakProvider('keycloak-greendesk', 'greendesk', false),
+};
+
+/** `null` = the three party logins, never another product's provider. */
+const PARTY_LOGIN_IDS = ['gruenes-netz', 'gruene-oesterreich', 'gruenerator'];
+
+const loginConfigs: GenericOAuthConfig[] = (
+  CURRENT_PRODUCT.loginProviderIds ?? PARTY_LOGIN_IDS
+).map((id) => {
+  const config = LOGIN_PROVIDERS_BY_ID[id];
+  if (!config) throw new Error(`Unknown login provider "${id}"`);
+  return config;
+});
 
 /**
  * Session-cookie scope for this deployment, derived from its own base URL:
@@ -346,7 +371,7 @@ export const auth = betterAuth({
       createdAt: 'created_at',
       updatedAt: 'updated_at',
     },
-    // Trust all three Keycloak providers for account linking. Without this,
+    // Trust the product's Keycloak providers for account linking. Without this,
     // Better Auth's link-account.mjs:18-26 refuses to link an OAuth account
     // to an existing user unless the provider is trusted OR the OAuth profile
     // returns email_verified: true. Some Keycloak realms don't always return
@@ -367,8 +392,12 @@ export const auth = betterAuth({
     // we operate, and `trustedProviders` is restricted to exactly those realms.
     accountLinking: {
       enabled: true,
-      requireLocalEmailVerified: false,
-      trustedProviders: ['keycloak-gruenes-netz', 'keycloak-gruene-at', 'keycloak-gruenerator'],
+      // Open sign-up: only a verified address may join an existing account, or
+      // anyone could take one over by registering its address.
+      requireLocalEmailVerified: !CURRENT_PRODUCT.partyMembership,
+      trustedProviders: CURRENT_PRODUCT.partyMembership
+        ? loginConfigs.map((c) => c.providerId)
+        : [],
     },
   },
 
@@ -533,8 +562,25 @@ export const auth = betterAuth({
   databaseHooks: {
     user: {
       create: {
+        // Parteien-Logins entscheiden schon am IdP, wer hineindarf. Ohne sie
+        // prüft die API selbst, bevor das Profil entsteht. Der `code` landet als
+        // `?error=` auf der Fehlerseite.
+        ...(!CURRENT_PRODUCT.partyMembership && {
+          before: async (user: { email: string; emailVerified: boolean }) => {
+            const verdict = checkSignup(user, {
+              mode: env.SIGNUP_MODE,
+              allowed: env.SIGNUP_ALLOWED_EMAILS.split(','),
+            });
+            if (verdict === 'ok') return;
+            throw new APIError('FORBIDDEN', {
+              code: verdict,
+              message: SIGNUP_REFUSAL_MESSAGES[verdict],
+            });
+          },
+        }),
         after: async (user) => {
           log.info(`[Auth] user-created id=${user.id}`);
+          if (!CURRENT_PRODUCT.partyMembership) return;
           const { addUserToSystemGroup } = await import('../services/groups/systemGroup.js');
           await addUserToSystemGroup(user.id);
         },
@@ -571,6 +617,8 @@ export const auth = betterAuth({
           const { deliverLoginAnnouncements } =
             await import('../services/notifications/loginAnnouncements.js');
           await deliverLoginAnnouncements(session.userId);
+          // Alles Weitere braucht Parteimitgliedschaft bzw. Parteiquellen.
+          if (!CURRENT_PRODUCT.partyMembership) return;
           // Bestätigte LV-Adresse → LGS-Rolle ergänzen und ins LV-Projekt
           // (services/groups/landesverbandProjects.ts). Nicht abgewartet, wirft nie.
           const { syncLandesverbandAccess } =
@@ -618,6 +666,7 @@ export const auth = betterAuth({
             `[Auth] account-linked id=${account.id} provider=${account.providerId} user=${account.userId}`
           );
           await syncLocaleFromProvider(db, account.userId, account.providerId);
+          if (!CURRENT_PRODUCT.partyMembership) return;
           await syncSherpaIdFromAccount(
             db,
             account.userId,
@@ -632,6 +681,7 @@ export const auth = betterAuth({
             `[Auth] account-updated id=${account.id} provider=${account.providerId} user=${account.userId}`
           );
           await syncLocaleFromProvider(db, account.userId, account.providerId);
+          if (!CURRENT_PRODUCT.partyMembership) return;
           await syncSherpaIdFromAccount(
             db,
             account.userId,
@@ -674,6 +724,8 @@ export const auth = betterAuth({
       } catch {
         code = null;
       }
+      // A refused sign-up is the gate working, not a failed callback.
+      if (code === 'not_invited' || code === 'unverified') return;
       if (code == null || code === 'please_restart_the_process' || code === 'state_mismatch') {
         return;
       }
@@ -695,6 +747,9 @@ export const auth = betterAuth({
   // errors prevents double-capture from plugin endpoints that have already
   // called `captureAuthIssue` before re-throwing.
   onAPIError: {
+    // Without a party login, a refused sign-up has to reach a page of the web
+    // app, not Better Auth's built-in one.
+    ...(!CURRENT_PRODUCT.partyMembership && { errorURL: '/login' }),
     onError: (error, ctx) => {
       const path = (ctx as { path?: unknown } | undefined)?.path;
       const pathStr = typeof path === 'string' ? path : 'unknown';
@@ -714,13 +769,7 @@ export const auth = betterAuth({
     // Datenbank-Nachschlag" — Ressourcenserver prüfen jetzt gegen JWKS, was
     // auch der Grund ist, warum `getMcpSession` ersatzlos entfallen ist.
     jwt(),
-    genericOAuth({
-      config: [
-        keycloakProvider('keycloak-gruenes-netz', 'gruenes-netz'),
-        keycloakProvider('keycloak-gruene-at', 'gruene-at-login'),
-        keycloakProvider('keycloak-gruenerator', 'gruenerator-user'),
-      ],
-    }),
+    genericOAuth({ config: loginConfigs }),
     bearer(),
     mobileTokenExchange(),
     // Hands the mobile Bearer session to an embedded WebView as a real cookie.

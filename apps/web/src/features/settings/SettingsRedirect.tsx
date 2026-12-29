@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
+import { CURRENT_PRODUCT } from '../../config/product';
+
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
 import { TAB_ALIASES } from './settingsTabAliases';
 import { SETTINGS_TABS } from './settingsTabs';
@@ -42,7 +44,7 @@ const SettingsRedirect = () => {
         .getState()
         .openSettings(tab ? (SETTINGS_TAB_MAP[tab] ?? 'allgemein') : undefined);
     }
-    void navigate(pageRedirect ?? '/start', { replace: true });
+    void navigate(pageRedirect ?? CURRENT_PRODUCT.homePath, { replace: true });
   }, [tab, navigate]);
 
   return null;

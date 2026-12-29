@@ -10,6 +10,7 @@ import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 
 import { NOTEBOOK_GATE } from '../../../config/notebookCollectionMap.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import {
   getCanonicalByKey,
   getMcpExposedCollections,
@@ -677,7 +678,7 @@ NICHT FÜR: Positionsrecherche (nutze gruenerator_search), Pressemitteilungen (n
 
 NUTZE WENN:
 - Aktuelle Ereignisse oder Nachrichten gefragt
-- Informationen außerhalb der Grünen-Dokumentation
+- Informationen außerhalb der ${CURRENT_PRODUCT.partyMembership ? 'Grünen-Dokumentation' : 'eigenen Unterlagen'}
 - Allgemeine Fakten aus dem Web
 - Externe Quellen benötigt
 - Der Benutzer "recherchiere", "finde heraus" oder "belege für" sagt → höhere Stufe
@@ -692,7 +693,11 @@ SCOPE GEHÖRT IN DIE PARAMETER, NICHT IN DIE ANFRAGE: Nennt der Benutzer Seiten 
 
 BILDER: Ob eine Suche Bild-Treffer mitliefert, ist vorher entschieden — du hast dafür kein Argument. Kommen welche, sieht der Benutzer sie über deiner Antwort. Es ist Recherchematerial zum Anschauen, KEIN verwendbares Bildmaterial: verwende es nie für Sharepics oder Social-Posts, und behaupte nicht, es sei frei nutzbar. Will der Benutzer ein NEUES Bild erstellt haben, ist die Websuche das falsche Tool.
 
-NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick über die Lage des Tages, Themen, X-Trends und Presse über die Grünen aus dem Monitor (nutze briefing_lesen)`,
+${
+  CURRENT_PRODUCT.partyMembership
+    ? 'NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick über die Lage des Tages, Themen, X-Trends und Presse über die Grünen aus dem Monitor (nutze briefing_lesen)'
+    : 'NICHT FÜR: Fragen, die eigene Dokumente oder Notebooks der Person beantworten'
+}`,
     inputSchema: z.object({
       query: z.string().describe('Suchanfrage in deutscher Sprache'),
       searchType: z

@@ -16,6 +16,7 @@ import {
 import { Check, SlidersHorizontal, TextAlignStart } from 'lucide-react';
 import { type ComponentProps, useState } from 'react';
 
+import { hasStudio } from '../../lib/instanceState';
 import { cn } from '../../lib/utils';
 
 import { RECENT_KIND_ICONS } from './RecentKindIcon';
@@ -85,6 +86,9 @@ export function RecentsFilterMenu({ filter, onChange }: RecentsFilterMenuProps) 
   const isMobile = useIsMobile();
   const [sheetOpen, setSheetOpen] = useState(false);
   const active = filter !== 'all';
+  const filters = RECENTS_FILTERS.filter(
+    ({ id }) => (id !== 'sharepic' && id !== 'video') || hasStudio()
+  );
 
   if (isMobile) {
     return (
@@ -100,7 +104,7 @@ export function RecentsFilterMenu({ filter, onChange }: RecentsFilterMenuProps) 
         >
           <SheetTitle className="sr-only">Filtern</SheetTitle>
           <div role="radiogroup" aria-label="Filtern">
-            {RECENTS_FILTERS.map(({ id, label }) => (
+            {filters.map(({ id, label }) => (
               <button
                 key={id}
                 type="button"
@@ -133,7 +137,7 @@ export function RecentsFilterMenu({ filter, onChange }: RecentsFilterMenuProps) 
             if (isFilter(value)) onChange(value);
           }}
         >
-          {RECENTS_FILTERS.map(({ id, label }) => (
+          {filters.map(({ id, label }) => (
             <DropdownMenuRadioItem
               key={id}
               value={id}

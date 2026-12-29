@@ -1,0 +1,61 @@
+/**
+ * Greendesk's look: its own primary and secondary scales, from the provisional
+ * blue #1F5F8B. Active through <html data-product="greendesk">.
+ *
+ * Contrast (WCAG 2.2, 4.5:1 needed): white on primary-600 6.84, on primary-500
+ * 5.06 (the dark-mode button ground), on secondary-600 5.34; primary-600 on
+ * primary-50 6.27; primary-300 on the dark surface #1e1e1e 8.89.
+ */
+:root[data-product='greendesk'] {
+  --primary-50: #eff6fb;
+  --primary-100: #dcebf6;
+  --primary-200: #b9d7ed;
+  --primary-300: #8cc4ea;
+  --primary-400: #5aa3d3;
+  --primary-500: #2a74a6;
+  --primary-600: #1f5f8b;
+  --primary-700: #1a4e73;
+  --primary-800: #163f5c;
+  --primary-900: #12344d;
+  --primary-950: #0c2233;
+
+  --secondary-50: #f1f4f7;
+  --secondary-100: #dae2ea;
+  --secondary-200: #c1ceda;
+  --secondary-300: #a6b9ca;
+  --secondary-400: #8aa2b9;
+  --secondary-500: #6c89a4;
+  --secondary-600: #4f6e8a;
+  --secondary-700: #3f586f;
+  --secondary-800: #2f4254;
+  --secondary-900: #1e2a36;
+  --secondary-950: #0b1015;
+
+  /* Tokens that variables.css writes out as green literals. Each one needs a
+     value in the dark blocks below too, or the light one would win there. */
+  --color-primary-light-val: var(--primary-400);
+  --color-primary-dark-val: var(--primary-900);
+  --color-accent-hover-val: var(--primary-700);
+  --color-user-bubble-val: var(--primary-50);
+  --color-background-secondary-val: #f8fafb;
+  --color-background-dark-val: var(--primary-900);
+  --color-muted-brand-val: #66747f;
+  --color-ring-val: var(--primary-500);
+}
+
+/* Both dark paths, as in variables.css. */
+:root[data-product='greendesk'][data-theme='dark'] {
+  --color-user-bubble-val: rgba(255, 255, 255, 0.1);
+  --color-background-secondary-val: var(--dark-elevation-1);
+  --color-muted-brand-val: #9aa8b4;
+  --color-ring-val: var(--primary-400);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-product='greendesk']:not([data-theme='light']) {
+    --color-user-bubble-val: rgba(255, 255, 255, 0.1);
+    --color-background-secondary-val: var(--dark-elevation-1);
+    --color-muted-brand-val: #9aa8b4;
+    --color-ring-val: var(--primary-400);
+  }
+}

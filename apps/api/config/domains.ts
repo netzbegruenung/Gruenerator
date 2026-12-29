@@ -10,6 +10,7 @@
 import { domainToASCII } from 'node:url';
 
 import { env } from './env.js';
+import { CURRENT_PRODUCT } from './product.js';
 
 export const PRIMARY_DOMAIN = env.PRIMARY_DOMAIN;
 export const PRIMARY_URL = `https://${PRIMARY_DOMAIN}`;
@@ -48,9 +49,7 @@ const IDN_DOMAINS: string[] = UNICODE_DOMAINS.flatMap((domain) => {
   return ascii ? [domain, ascii] : [domain];
 });
 
-export const ALLOWED_DOMAINS: string[] = [
-  PRIMARY_DOMAIN,
-  `www.${PRIMARY_DOMAIN}`,
+const GRUENERATOR_DOMAINS: string[] = [
   `beta.${PRIMARY_DOMAIN}`,
   'gruenerator.de',
   'www.gruenerator.de',
@@ -79,6 +78,13 @@ export const ALLOWED_DOMAINS: string[] = [
   ...IDN_DOMAINS,
 ];
 
+// Any other product answers on its own domain only, never on a Grünerator one.
+export const ALLOWED_DOMAINS: string[] = [
+  PRIMARY_DOMAIN,
+  `www.${PRIMARY_DOMAIN}`,
+  ...(CURRENT_PRODUCT.id === 'gruenerator' ? GRUENERATOR_DOMAINS : []),
+];
+
 export const DEV_DOMAINS: string[] = ['localhost', '127.0.0.1'];
 
 export interface BrandInfo {
@@ -89,10 +95,11 @@ export interface BrandInfo {
 }
 
 export const BRAND: BrandInfo = {
-  name: 'Grünerator',
+  name: CURRENT_PRODUCT.name,
   email: `info@${PRIMARY_DOMAIN}`,
   devEmail: `dev@${PRIMARY_DOMAIN}`,
-  botUserAgent: `Gruenerator-Bot/1.0 (+${PRIMARY_URL})`,
+  // ASCII only, this is an HTTP header: `Gruenerator-Bot`, `Greendesk-Bot`.
+  botUserAgent: `${CURRENT_PRODUCT.name.replace('ü', 'ue')}-Bot/1.0 (+${PRIMARY_URL})`,
 };
 
 export interface UrlConfig {

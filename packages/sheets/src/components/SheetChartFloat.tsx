@@ -18,9 +18,9 @@ import {
 } from 'recharts';
 
 import { type SheetChartData } from '../ai/buildChartData.js';
+import { chartColors } from '../lib/brandColors.js';
 
-/** Grünerator brand palette (matches packages/ui chart.tsx). */
-const COLORS = ['#005538', '#57ab27', '#8AC9B0', '#46962b', '#e6007e', '#f5a623', '#2b6cb0'];
+const COLORS = chartColors();
 
 /**
  * WCAG 1.4.1: series differ by more than colour. Lines/areas get a dash pattern,

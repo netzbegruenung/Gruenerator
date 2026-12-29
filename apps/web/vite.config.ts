@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -165,6 +166,18 @@ function mcpWidgetManifestPlugin(): Plugin {
   };
 }
 
+// index.html is full of Grünerator: meta tags, terms banner, splash logo.
+// Greendesk swaps in its own small shell instead of patching each of them.
+function greendeskHtmlPlugin(): Plugin {
+  return {
+    name: 'greendesk-html',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: () => fs.readFileSync(path.resolve(__dirname, 'greendesk.html'), 'utf8'),
+    },
+  };
+}
+
 export default defineConfig(({ command }) => ({
   // Always use an absolute base. The Tauri webview serves the bundle from the
   // `tauri://localhost/` origin, so absolute `/assets/...` URLs resolve
@@ -175,6 +188,7 @@ export default defineConfig(({ command }) => ({
   // blank white page).
   base: '/',
   plugins: [
+    ...(process.env.VITE_INSTANCE_ID?.startsWith('greendesk') ? [greendeskHtmlPlugin()] : []),
     // Only use Tauri stub plugin when NOT in Tauri context
     ...(!isTauri ? [tauriStubPlugin()] : []),
     preloadFontsPlugin(),

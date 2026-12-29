@@ -8,6 +8,7 @@
 import { type GetUserActivityResponseDto, type UserActivityDayDto } from '@gruenerator/contracts';
 import { useEffect, useRef } from 'react';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
 import { DOCUMENT_TYPE_LABELS, formatCount, formatDate } from '../../../utils/usageFormat';
 import { useUsageActivity } from '../hooks/useUsageActivity';
 
@@ -192,7 +193,10 @@ function worksTiles(works: GetUserActivityResponseDto['works']) {
   return [
     { label: 'Chats', value: works.chats },
     { label: 'Nachrichten von dir', value: works.user_messages },
-    { label: 'Wörter vom Grünerator (Chat)', value: works.assistant_words },
+    {
+      label: `Wörter ${IS_GRUENERATOR ? 'vom Grünerator' : `von ${CURRENT_PRODUCT.name}`} (Chat)`,
+      value: works.assistant_words,
+    },
     { label: 'Dokumente', value: works.documents },
     { label: 'Sharepics & Designs', value: works.designs },
     { label: 'KI-Bilder', value: works.ai_images },

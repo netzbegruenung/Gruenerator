@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 
 import { env } from '../../config/env.js';
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { loadDocPreview } from '../../services/linkPreview/docPreview.js';
 import { previewDescription } from '../../services/linkPreview/previewTags.js';
 
@@ -14,6 +15,10 @@ function escapeHtml(str: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 }
+
+const FALLBACK_DESCRIPTION = CURRENT_PRODUCT.partyMembership
+  ? 'KI-Assistent für grüne Politik'
+  : 'KI-Assistent für Vereine und Verbände';
 
 function buildOgHtml(title: string, description: string, url: string, imageUrl: string): string {
   const safeTitle = escapeHtml(title);
@@ -30,7 +35,7 @@ function buildOgHtml(title: string, description: string, url: string, imageUrl: 
   <meta property="og:image" content="${escapeHtml(imageUrl)}" />
   <meta property="og:url" content="${escapeHtml(url)}" />
   <meta property="og:type" content="article" />
-  <meta property="og:site_name" content="Grünerator" />
+  <meta property="og:site_name" content="${CURRENT_PRODUCT.name}" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="${safeTitle}" />
   <meta name="twitter:description" content="${safeDesc}" />
@@ -55,8 +60,8 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
 
     if (!doc) {
       const fallbackHtml = buildOgHtml(
-        'Grünerator',
-        'KI-Assistent für grüne Politik',
+        CURRENT_PRODUCT.name,
+        FALLBACK_DESCRIPTION,
         `${WEB_BASE_URL}/office/${encodeURIComponent(id)}`,
         `${WEB_BASE_URL}/og-image.png`
       );
@@ -78,8 +83,8 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
   } catch (error) {
     console.error('[OG] Error generating OG page for docs:', error);
     const fallbackHtml = buildOgHtml(
-      'Grünerator',
-      'KI-Assistent für grüne Politik',
+      CURRENT_PRODUCT.name,
+      FALLBACK_DESCRIPTION,
       WEB_BASE_URL,
       `${WEB_BASE_URL}/og-image.png`
     );

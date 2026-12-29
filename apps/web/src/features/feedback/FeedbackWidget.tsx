@@ -13,6 +13,7 @@ import { ArrowLeft, Camera, CheckCircle2, Loader2, Plus, RotateCcw, X } from 'lu
 import { useCallback, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../config/product';
 import {
   useCreateSupportThread,
   useOwnSupportThread,
@@ -31,6 +32,8 @@ import DraggableFeedbackLauncher, {
 } from './DraggableFeedbackLauncher';
 
 import { cn } from '@/utils/cn';
+
+const TEAM_ANSWERS = `Ein Mensch aus dem ${IS_GRUENERATOR ? 'Grünerator' : CURRENT_PRODUCT.name}-Team antwortet dir hier.`;
 
 // Unterhalb von Tailwinds `lg:` — Handys und Tablets. Dort ist die Textpille
 // (~110px) breit genug, um Bedienelemente am Rand zu überdecken, und der Platz
@@ -462,7 +465,7 @@ function NewThread({
     <>
       <PanelHeader
         title={onBack ? 'Neues Anliegen' : 'Support'}
-        description={onBack ? undefined : 'Ein Mensch aus dem Grünerator-Team antwortet dir hier.'}
+        description={onBack ? undefined : TEAM_ANSWERS}
         onBack={onBack}
       />
       <SupportThread
@@ -477,9 +480,10 @@ function NewThread({
           <div className="rounded-2xl bg-muted/60 p-4 text-sm text-foreground-muted">
             <p className="mb-2 font-medium text-foreground">Wie können wir helfen?</p>
             <p>
-              Frag uns zum Grünerator oder beschreib, was dir aufgefallen ist. Mit deiner Nachricht
-              schicken wir die aktuelle Seite und Browser-Infos mit, auf Wunsch auch einen
-              Screenshot. Fragen an die KI stellst du im Chat.
+              Frag uns {IS_GRUENERATOR ? 'zum Grünerator' : `zu ${CURRENT_PRODUCT.name}`} oder
+              beschreib, was dir aufgefallen ist. Mit deiner Nachricht schicken wir die aktuelle
+              Seite und Browser-Infos mit, auf Wunsch auch einen Screenshot. Fragen an die KI
+              stellst du im Chat.
             </p>
           </div>
         }
@@ -586,10 +590,7 @@ export default function FeedbackWidget({
   } else {
     content = (
       <>
-        <PanelHeader
-          title="Support"
-          description="Ein Mensch aus dem Grünerator-Team antwortet dir hier."
-        />
+        <PanelHeader title="Support" description={TEAM_ANSWERS} />
         {threads.isPending ? (
           <Loading />
         ) : threads.isError ? (

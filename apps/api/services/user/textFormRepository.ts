@@ -33,6 +33,7 @@ import {
 } from '@gruenerator/contracts';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { userTextForms, type UserTextFormRow } from '../../database/schema/textForms.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -405,8 +406,10 @@ const GROUP_SHARE_EXISTS = `(tf.share_mode <> 'private' AND tf.moderation <> 're
 /** The public disjunct: listed, authenticated, unmoderated — and custom, never a system override.
  * Also the chat's public injection branch: a hidden recipe stops loading for everyone but
  * its owner and the Projekte it is shared into, a removed one for everyone but its owner. */
-const PUBLIC_VISIBLE = `(tf.is_public = TRUE AND tf.share_mode = 'authenticated' AND tf.kind = 'custom'
-          AND tf.moderation = 'ok')`;
+const PUBLIC_VISIBLE = CURRENT_PRODUCT.publicContent
+  ? `(tf.is_public = TRUE AND tf.share_mode = 'authenticated' AND tf.kind = 'custom'
+          AND tf.moderation = 'ok')`
+  : 'FALSE';
 
 /** The link disjunct: the owner opened the recipe to every signed-in user
  * ("Mit Anmeldung"), listed or not — whoever holds the link may open and use

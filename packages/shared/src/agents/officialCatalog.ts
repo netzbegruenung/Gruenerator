@@ -22,6 +22,7 @@ import { isAgentVisibleForPlatform, matchesRecipeAudience } from './audience.js'
 import { getVisibleSystemAgentsForLocale } from './audienceCatalog.js';
 import { isLandesverbandIdentifier } from './landesverbaende.js';
 import { isLvItemVisibleForRoles } from './landesverbandForRoles.js';
+import { isProductRecipe } from './productRecipes.js';
 import { isSkillOfferedIn, isUserFacingSkill } from './skillInstances.js';
 import { SKILLS } from './skills/index.js';
 import { isAdminVisibleSkill } from './skillVisibility.js';
@@ -73,7 +74,8 @@ export function selectOfficialCatalog<S extends Skill = Skill>(
     const owner = getSystemAgent(s.identifier);
     // Same switch as `agentsList` in @gruenerator/chat: a recipe whose owner is
     // out of the inventory (a disabled Landesverband) is not offered.
-    if (owner?.hiddenFromInventory === true) return false;
+    // A product recipe hangs on the hidden default agent; the instance gate below decides.
+    if (owner?.hiddenFromInventory === true && !isProductRecipe(s)) return false;
     // Über eine Werkzeug-Erwähnung erreichbar (`@bundestag`), nicht einzeln gelistet.
     if (isSkillAbsorbedByMention(s.mention)) return false;
     if (owner && !isAgentVisibleForPlatform(owner, platform)) return false;

@@ -1,18 +1,24 @@
 import { getContractsClient } from '@gruenerator/shared/api';
 import { createInProject as createSharedInProject } from '@gruenerator/shared/groups';
 
+import { IS_GRUENERATOR } from '../../config/product';
 import { createSlideDeck } from '../docs/createSlideDeck';
 
 export type NewInProjectKind = 'doc' | 'sheet' | 'pres' | 'board' | 'sharepic' | 'video';
 
-export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = [
-  { kind: 'doc', label: 'Neues Doc' },
-  { kind: 'sheet', label: 'Neues Sheet' },
-  { kind: 'pres', label: 'Neue Präsentation' },
-  { kind: 'board', label: 'Neues Board' },
-  { kind: 'sharepic', label: 'Neues Sharepic' },
-  { kind: 'video', label: 'Neues Video' },
-];
+const offered = (kind: NewInProjectKind) =>
+  IS_GRUENERATOR || kind === 'doc' || kind === 'sheet' || kind === 'board';
+
+export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = (
+  [
+    { kind: 'doc', label: 'Neues Doc' },
+    { kind: 'sheet', label: 'Neues Sheet' },
+    { kind: 'pres', label: 'Neue Präsentation' },
+    { kind: 'board', label: 'Neues Board' },
+    { kind: 'sharepic', label: 'Neues Sharepic' },
+    { kind: 'video', label: 'Neues Video' },
+  ] satisfies { kind: NewInProjectKind; label: string }[]
+).filter((entry) => offered(entry.kind));
 
 const FALLBACK = 'Konnte nicht angelegt werden.';
 

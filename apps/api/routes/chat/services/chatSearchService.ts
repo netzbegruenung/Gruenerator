@@ -7,6 +7,7 @@
 
 import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { ownsThreadSql, teamChatMemberSql } from '../../../services/groups/projectThreadScope.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -200,7 +201,7 @@ export async function searchChatHistory(
       ${ownsThreadSql('t', '$1')}
       OR t.permissions ? $1::text
       ${threadIds && threadIds.length > 0 ? `OR ${teamChatMemberSql('t', '$1')}` : ''}
-      ${ownedOnly ? '' : 'OR t.is_public = true'}
+      ${ownedOnly || !CURRENT_PRODUCT.publicContent ? '' : 'OR t.is_public = true'}
     )
     AND m.role IN ('user', 'assistant')
     ${textClause}

@@ -18,6 +18,7 @@ import { notebookContract, notebookFiltersResponseSchema } from '@gruenerator/co
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { type z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import {
   getSystemCollectionConfig,
   getCollectionFilterableFields,
@@ -55,7 +56,9 @@ const notebookHelper = new NotebookQdrantHelper();
 // legacy interactionController — this is the only call site).
 void (async () => {
   try {
-    await notebookHelper.ensureSystemGrundsatzCollection();
+    if (CURRENT_PRODUCT.systemCollections === 'all') {
+      await notebookHelper.ensureSystemGrundsatzCollection();
+    }
     log.debug('System collections initialized');
   } catch (error) {
     log.error('Failed to initialize system collections:', error);

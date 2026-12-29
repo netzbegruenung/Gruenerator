@@ -9,6 +9,7 @@ import { SettingsRowsSkeleton } from '../../components/SettingsSkeleton';
 
 import { DialogLink, formatDay, PrivacySubView } from './PrivacySubView';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '@/config/product';
 import { useAuthStore } from '@/stores/authStore';
 import { formatFileSize } from '@/utils/formatFileSize';
 
@@ -43,7 +44,7 @@ const UploadedFilesView = ({ onBack }: { onBack: () => void }) => {
   const askDelete = async (file: ChatAttachmentItem) => {
     const ok = await confirm({
       title: 'Datei löschen?',
-      description: `„${file.name}" und ihr ausgelesener Text werden endgültig gelöscht. Was der Grünerator daraus schon geantwortet hat, bleibt im Chat stehen.`,
+      description: `„${file.name}" und ihr ausgelesener Text werden endgültig gelöscht. Was ${IS_GRUENERATOR ? 'der Grünerator' : CURRENT_PRODUCT.name} daraus schon geantwortet hat, bleibt im Chat stehen.`,
     });
     if (ok) remove.mutate(file.id);
   };

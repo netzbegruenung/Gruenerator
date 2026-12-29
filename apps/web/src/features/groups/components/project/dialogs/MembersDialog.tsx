@@ -22,6 +22,7 @@ import {
   widgetAction,
 } from '@gruenerator/ui';
 
+import { CURRENT_PRODUCT } from '../../../../../config/product';
 import { useSetGroupEmailNotifications } from '../../../hooks/useGroups';
 import GroupMembersList from '../../GroupMembersList';
 import { useProject } from '../ProjectContext';
@@ -146,31 +147,33 @@ export function MembersDialog({
                 </Select>
               )}
             </SettingRow>
-            <SettingRow
-              title="Sichtbarkeit"
-              description="Bei öffentlichen Projekten können andere den Beitritt anfragen."
-              stacked
-            >
-              {({ labelledby, describedby }) => (
-                <Select
-                  value={isPublic ? audience : PRIVATE}
-                  disabled={setVisibility.isPending}
-                  onValueChange={changeVisibility}
-                >
-                  <SelectTrigger aria-labelledby={labelledby} aria-describedby={describedby}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={PRIVATE}>Nur Mitglieder</SelectItem>
-                    {PUBLIC_VISIBILITY_OPTIONS.map((o) => (
-                      <SelectItem key={o.value} value={o.value}>
-                        {o.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </SettingRow>
+            {CURRENT_PRODUCT.publicContent && (
+              <SettingRow
+                title="Sichtbarkeit"
+                description="Bei öffentlichen Projekten können andere den Beitritt anfragen."
+                stacked
+              >
+                {({ labelledby, describedby }) => (
+                  <Select
+                    value={isPublic ? audience : PRIVATE}
+                    disabled={setVisibility.isPending}
+                    onValueChange={changeVisibility}
+                  >
+                    <SelectTrigger aria-labelledby={labelledby} aria-describedby={describedby}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={PRIVATE}>Nur Mitglieder</SelectItem>
+                      {PUBLIC_VISIBILITY_OPTIONS.map((o) => (
+                        <SelectItem key={o.value} value={o.value}>
+                          {o.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </SettingRow>
+            )}
             {toggles.map((toggle) => (
               <SettingRow key={toggle.label} title={toggle.label} description={toggle.hint}>
                 {({ labelledby, describedby }) => (

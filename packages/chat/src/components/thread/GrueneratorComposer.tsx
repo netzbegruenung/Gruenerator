@@ -42,6 +42,7 @@ import {
   type DocumentMention,
   type CollabDocSelection,
 } from '../../lib/documentMentionables';
+import { getMessageInputLabel, getProductName } from '../../lib/instanceState';
 import { mentionableKey, vorlageToMentionable, type Mentionable } from '../../lib/mentionables';
 import {
   buildConnectAttachment,
@@ -475,7 +476,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   onNavigate,
   firstName,
   placeholder,
-  inputLabel = 'Nachricht an den Grünerator',
+  inputLabel = getMessageInputLabel(),
   disclaimer = 'KI-generierte Ergebnisse vor der Veröffentlichung prüfen — sie können fehlerhaft, unvollständig oder irreführend sein.',
   disclaimerCompact = AI_DISCLAIMER_COMPACT,
   showMentions = true,
@@ -522,7 +523,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       ? `Änderung an „${shortTitle(openTitle)}“ beschreiben …`
       : isMobile
         ? 'Schreibe...'
-        : 'Grünerator schreiben…');
+        : `${getProductName()} schreiben…`);
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const pinnedConnector = useAgentStore((s) => s.pinnedConnector);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);

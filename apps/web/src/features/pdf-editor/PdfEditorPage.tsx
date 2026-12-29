@@ -25,6 +25,7 @@ import { FiCornerUpLeft, FiCornerUpRight, FiDownload, FiShare2, FiX } from 'reac
 import { useParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
+import { productPath } from '../../config/product';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { isDesktopApp } from '../../utils/platform';
 import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
@@ -81,7 +82,7 @@ registerPdfChat();
 
 export default function PdfEditorPage() {
   const { id = '' } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/workplace');
+  const handleBack = useHostAwareBack(productPath('/workplace'));
 
   const meta = useQuery({
     queryKey: ['pdf-document', id],

@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { closeCollabRooms } from '../../services/collab/hocuspocusInternal.js';
@@ -123,7 +124,12 @@ router.get('/:id/permissions', async (req: Request<{ id: string }>, res: Respons
         type: 'user' as const,
         user_id: profile.id,
         display_name: profile.display_name,
-        email: profile.email,
+        // Without public content a reader may be from another organisation:
+        // only the document's creator sees other people's addresses.
+        email:
+          CURRENT_PRODUCT.publicContent || document.created_by === userId || profile.id === userId
+            ? profile.email
+            : null,
         avatar_url: profile.avatar_url,
         avatar_robot_id: profile.avatar_robot_id,
         permission_level: permissions[odId].level,

@@ -21,6 +21,7 @@
  * Ordering is governed by the `order` frontmatter field; ties break
  * alphabetically by `mention`.
  */
+import { isProductRecipe } from '../productRecipes.js';
 import { type LvEbene, type SkillRole } from '../types.js';
 
 import { SKILLS } from './index.generated.js';
@@ -60,15 +61,19 @@ export function canonicalSkillMention(mention: string): string {
   return LEGACY_SKILL_MENTIONS[mention.toLowerCase()] ?? mention;
 }
 
+// The mention lookups below answer for the general product. A restricted
+// product's recipes are found by `mention` in `SKILLS` (see `isSkillOfProduct`).
+const generalSkills = (SKILLS as readonly SystemSkill[]).filter((s) => !isProductRecipe(s));
+
 const mentionMap = new Map<string, string>(
-  SKILLS.map((skill) => [skill.mention.toLowerCase(), skill.identifier])
+  generalSkills.map((skill) => [skill.mention.toLowerCase(), skill.identifier])
 );
 
 export function resolveSkillMention(alias: string): string | null {
   return mentionMap.get(canonicalSkillMention(alias).toLowerCase()) ?? null;
 }
 
-const recipeOwners = new Set<string>(SKILLS.map((skill) => skill.identifier));
+const recipeOwners = new Set<string>(generalSkills.map((skill) => skill.identifier));
 
 /**
  * Gehört diesem Agenten mindestens ein Systemrezept? Dann steht das Rezept vor
@@ -86,7 +91,9 @@ export function ownsSystemRecipe(agentIdentifier: string): boolean {
  */
 export function systemRecipeMentionsOf(agentIdentifiers: Iterable<string>): string[] {
   const agents = new Set(agentIdentifiers);
-  return SKILLS.filter((skill) => agents.has(skill.identifier)).map((skill) => skill.mention);
+  return generalSkills
+    .filter((skill) => agents.has(skill.identifier))
+    .map((skill) => skill.mention);
 }
 
 /**

@@ -198,6 +198,22 @@ describe('injectHtmlIntoFragment — images', () => {
   });
 });
 
+describe('checklists', () => {
+  it('stores the tick as a boolean, the editor reads the string "false" as ticked', () => {
+    const doc = new Y.Doc();
+    const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(
+      fragment,
+      "<ul><li><input type='checkbox'>Offen</li><li><input type='checkbox' checked>Fertig</li></ul>"
+    );
+    const group = fragment.get(0) as Y.XmlElement;
+    const ticks = [0, 1].map(
+      (i) => ((group.get(i) as Y.XmlElement).get(0) as Y.XmlElement).getAttributes()['checked']
+    );
+    expect(ticks).toEqual([false, true]);
+  });
+});
+
 /** The seeded blocks as an indented outline: `type: text`, children two spaces deeper. */
 function outline(html: string): string[] {
   const doc = new Y.Doc();

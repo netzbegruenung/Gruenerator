@@ -34,6 +34,7 @@ import { buildNotebookSlug, extractSlugSuffix } from '@gruenerator/shared/utils'
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getCanonicalByKey } from '../../../config/systemCollectionsConfig.js';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
@@ -101,6 +102,9 @@ const INLINE_IMPORT_MAX = 5;
 /** Labels eines Notebooks (`settings.labels`). */
 const LABEL_MAX_COUNT = 10;
 const LABEL_MAX_CHARS = 40;
+
+/** Only the party product has the Wolke and system collections. */
+const PARTY = CURRENT_PRODUCT.partyMembership;
 
 export interface NotebookToolDeps {
   helper: Pick<
@@ -309,22 +313,27 @@ export function makeNotebooksTool(ctx: NotebookToolCtx): Tool {
   }
 
   return tool({
-    description: `Zugriff auf die Notebooks der Person (eigene Wissenssammlungen aus Dokumenten, Wolke-Ordnern und Office-Dokumenten) — auflisten, ansehen, inhaltlich befragen, anlegen und verwalten.
+    description: `Zugriff auf die Notebooks der Person (eigene Wissenssammlungen aus Dokumenten${PARTY ? ', Wolke-Ordnern' : ''} und Office-Dokumenten) — auflisten, ansehen, inhaltlich befragen, anlegen und verwalten.
 
-NUTZE FÜR: Notebooks auflisten (list — scope="mine" die eigenen, scope="system" die vom Grünerator gepflegten Wissenssammlungen, scope="basis" die öffentlich geteilten Notebooks anderer, scope="shared" die Notebooks, die andere in ein Projekt der Person geteilt haben), Details eines Notebooks mit Dokumenten, Wolke-Ordnern, Freigaben und wartenden Dateien (get), eine Frage AN DEN INHALT eines Notebooks stellen und belegt beantworten (search mit id + query — „was steht im Notebook X zu …?"), ein Notebook anlegen (create; mit wolkeFolder wird der Ordner sofort angehängt und importiert), einen Wolke-Ordner an ein bestehendes Notebook hängen (add_wolke_folder), eigene Dokumente oder Office-Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung (customPrompt) und Labels ändern (update), Sichtbarkeit und Bearbeitungsrechte ändern (set_visibility), mit einem Projekt teilen (share_to_group), löschen (delete mit confirm=true nach Zustimmung).
+NUTZE FÜR: Notebooks auflisten (list — scope="mine" die eigenen, ${PARTY ? 'scope="system" die vom Grünerator gepflegten Wissenssammlungen, ' : ''}scope="basis" die öffentlich geteilten Notebooks anderer, scope="shared" die Notebooks, die andere in ein Projekt der Person geteilt haben), Details eines Notebooks mit Dokumenten${PARTY ? ', Wolke-Ordnern' : ''}, Freigaben und wartenden Dateien (get), eine Frage AN DEN INHALT eines Notebooks stellen und belegt beantworten (search mit id + query — „was steht im Notebook X zu …?"), ${PARTY ? 'ein Notebook anlegen (create; mit wolkeFolder wird der Ordner sofort angehängt und importiert), einen Wolke-Ordner an ein bestehendes Notebook hängen (add_wolke_folder), ' : 'ein Notebook anlegen (create), '}eigene Dokumente oder Office-Dokumente hinzufügen (add_documents), umbenennen (rename), Beschreibung, Anweisung (customPrompt) und Labels ändern (update), Sichtbarkeit und Bearbeitungsrechte ändern (set_visibility), mit einem Projekt teilen (share_to_group), löschen (delete mit confirm=true nach Zustimmung).
 
-Ein System-Notebook hat keine eigene id — search mit seinem Schlüssel aus ref durchsucht seinen Inhalt wie 'gruenerator_search', die übrigen Aktionen gelten nur für eigene und geteilte Notebooks. Öffentlich gelistete und über Projekte geteilte Notebooks haben eine echte id: get und search funktionieren damit wie bei eigenen.
+${PARTY ? "Ein System-Notebook hat keine eigene id — search mit seinem Schlüssel aus ref durchsucht seinen Inhalt wie 'gruenerator_search', die übrigen Aktionen gelten nur für eigene und geteilte Notebooks. \n\n" : ''}Öffentlich gelistete und über Projekte geteilte Notebooks haben eine echte id: get und search funktionieren damit wie bei eigenen.
 
-NICHT für: Dateien in der Wolke durchsehen oder lesen (dafür 'cloud_files' — action=list_connections liefert die connectionId und action=list die Pfade, die wolkeFolder braucht), eigene Dokumente und Tabellen selbst (dafür 'documents'), Projekte verwalten (dafür 'groups'), die grüne Inhaltsdatenbank (dafür 'gruenerator_search'). Quellen lesen, durchsuchen oder auflisten: dafür 'notebook_quellen'.
+${
+  PARTY
+    ? `NICHT für: Dateien in der Wolke durchsehen oder lesen (dafür 'cloud_files' — action=list_connections liefert die connectionId und action=list die Pfade, die wolkeFolder braucht), eigene Dokumente und Tabellen selbst (dafür 'documents'), Projekte verwalten (dafür 'groups'), die grüne Inhaltsdatenbank (dafür 'gruenerator_search'). Quellen lesen, durchsuchen oder auflisten: dafür 'notebook_quellen'.
 
-Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigung angezeigt — kündige nichts als erledigt an, was nur angefordert ist. Die id stammt aus list (Feld ref) oder get; rate sie nie.`,
+Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigung angezeigt — kündige nichts als erledigt an, was nur angefordert ist. `
+    : "NICHT für: eigene Dokumente und Tabellen selbst (dafür 'documents'), Projekte verwalten (dafür 'groups'). Quellen lesen, durchsuchen oder auflisten: dafür 'notebook_quellen'.\n\nSichtbarkeit und Teilen werden der Person als Karte zur Bestätigung angezeigt — kündige nichts als erledigt an, was nur angefordert ist. "
+}Die id stammt aus list (Feld ref) oder get; rate sie nie.`,
     inputSchema: z.object({
       action: z.enum([
         'list',
         'get',
         'search',
         'create',
-        'add_wolke_folder',
+        // Nur ein Produkt mit Wolke bietet die Aktion an.
+        ...((PARTY ? ['add_wolke_folder'] : []) as ['add_wolke_folder']),
         'add_documents',
         'rename',
         'update',
@@ -336,7 +345,9 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         .enum(['mine', 'system', 'basis', 'shared'])
         .default('mine')
         .describe(
-          'Nur bei list: eigene Notebooks (mine), die vom Grünerator gepflegten Wissenssammlungen (system) oder die öffentlich geteilten Notebooks anderer (basis) oder die über Projekte mit der Person geteilten (shared)'
+          PARTY
+            ? 'Nur bei list: eigene Notebooks (mine), die vom Grünerator gepflegten Wissenssammlungen (system) oder die öffentlich geteilten Notebooks anderer (basis) oder die über Projekte mit der Person geteilten (shared)'
+            : 'Nur bei list: eigene Notebooks (mine) oder die über Projekte mit der Person geteilten (shared)'
         ),
       id: z.string().optional().describe('Notebook-ID (alle Aktionen außer list und create)'),
       name: z.string().optional().describe('Name (create) bzw. neuer Name (rename)'),
@@ -355,7 +366,13 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         .array(z.string())
         .optional()
         .describe('IDs eigener Dokumente oder Office-Dokumente (add_documents)'),
-      wolkeFolder: wolkeFolderSchema.optional().describe('Wolke-Ordner (create, add_wolke_folder)'),
+      ...((PARTY
+        ? {
+            wolkeFolder: wolkeFolderSchema
+              .optional()
+              .describe('Wolke-Ordner (create, add_wolke_folder)'),
+          }
+        : {}) as { wolkeFolder: z.ZodOptional<typeof wolkeFolderSchema> }),
       shareMode: z
         .enum(['private', 'groups', 'authenticated'])
         .optional()

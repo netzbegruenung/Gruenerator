@@ -12,6 +12,7 @@ import { slugifyName } from '@gruenerator/shared/utils';
 import AdmZip from 'adm-zip';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import {
   calendarFeeds,
   calendarSubscriptions,
@@ -41,6 +42,7 @@ import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { notTrashed } from '../../database/trash.js';
 import { toIsoOrNull } from '../../utils/toIsoString.js';
 import { decryptCredential } from '../../utils/validation/encryption.js';
+import { ASSISTANT } from '../chat/assistantName.js';
 import { memoryService } from '../memory/index.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
@@ -120,13 +122,13 @@ function json(value: unknown): string {
 
 function readme(data: ExportData): string {
   return [
-    'Deine Daten aus dem Grünerator',
+    `Deine Daten aus ${ASSISTANT.dative}`,
     `Exportiert am ${data.exportedAt}`,
     '',
     'Inhalt:',
     '  profil.json             Dein Profil und deine Einstellungen',
     `  chats/                  Deine Chats mit allen Nachrichten (${data.chats.length})`,
-    `  erinnerungen.json       Was sich der Grünerator über dich merkt (${data.memories.length})`,
+    `  erinnerungen.json       Was sich ${ASSISTANT.nominative} über dich merkt (${data.memories.length})`,
     `  dokumente/              Deine hochgeladenen Dokumente als Text (${data.documents.length})`,
     `  agents.json             Deine Agents (${data.agents.length})`,
     `  rezepte.json            Deine Rezepte (${data.recipes.length})`,
@@ -134,7 +136,7 @@ function readme(data: ExportData): string {
     '  geteilte-inhalte.json   Was du gerade per Link oder öffentlich teilst',
     '  nutzung.json            Deine Nutzung der KI-Modelle',
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
-    `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
+    `  support.json            Deine Anliegen beim ${CURRENT_PRODUCT.name}-Support (${data.support.length})`,
     `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
     `  termine.json            Deine eigenen Termine und Kalender (${data.termine.termine.length})`,
     `  terminumfragen.json     Deine Grudels und deine Antworten (${data.terminumfragen.eigene.length})`,

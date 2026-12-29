@@ -1,9 +1,15 @@
+import { setPublicSharing } from '@gruenerator/docs';
+
 import { handleUnauthorized } from '../../components/utils/apiClient';
+import { CURRENT_PRODUCT, productPath } from '../../config/product';
 import { sessionDebug } from '../../lib/sessionDebug';
 import { useAuthStore } from '../../stores/authStore';
 import { isDesktopApp } from '../../utils/platform';
 
 import type { DocsAdapter } from '@gruenerator/docs';
+
+// Every surface that opens a document share dialog loads this adapter.
+if (!CURRENT_PRODUCT.publicContent) setPublicSharing(false);
 
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
@@ -92,7 +98,7 @@ export const webAppDocsAdapter: DocsAdapter = {
   },
 
   navigateToHome: () => {
-    window.location.href = '/workplace';
+    window.location.href = productPath('/workplace');
   },
 
   getCurrentUserDisplayName: () => useAuthStore.getState().user?.display_name ?? null,

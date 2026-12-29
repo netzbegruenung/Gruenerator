@@ -45,6 +45,7 @@ import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { adoptRejection } from '../lib/adoptRejection';
 import { getDefaultAgent } from '../lib/agents';
 import { handleDictationError } from '../lib/dictationErrorHandler';
+import { hasVoiceApi } from '../lib/instanceState';
 import { notifyError } from '../lib/notify';
 import { chatSuggestions } from '../lib/suggestions';
 import { useChatConfigStore } from '../stores/chatConfigStore';
@@ -442,7 +443,11 @@ function useGrueneratorThreadRuntime() {
   const runtime = useLocalRuntime(modelAdapter, {
     unstable_humanToolNames: ['ask_human'],
     unstable_enableMessageQueue: MESSAGE_QUEUE_ENABLED,
-    adapters: { dictation: dictationAdapter, voice: voiceAdapter, feedback: feedbackAdapter },
+    adapters: {
+      ...(hasVoiceApi() ? { dictation: dictationAdapter } : {}),
+      voice: voiceAdapter,
+      feedback: feedbackAdapter,
+    },
   });
   useEffect(() => {
     runtimeRef.current = runtime;

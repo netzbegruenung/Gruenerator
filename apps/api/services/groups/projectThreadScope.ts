@@ -8,6 +8,7 @@
  * Statements bleiben. Die Verknüpfung endet bei `group_memberships gm`; der
  * Aufrufer hängt weitere JOINs und sein WHERE an.
  */
+import { CURRENT_PRODUCT } from '../../config/product.js';
 
 /** EXISTS-Bedingung: der Thread `t` ist ein Team-Chat des Projekts (lesen + schreiben). */
 export function teamChatShareExistsSql(threadAlias = 't', groupIdExpr = 'g.id'): string {
@@ -73,6 +74,11 @@ export function ownsThreadSql(threadAlias: string, userParam: string): string {
          ))`;
 }
 
+/** Ein öffentlicher Thread, sofern das Produkt Öffentliches überhaupt auflistet. */
+export function publicThreadSql(threadAlias: string): string {
+  return CURRENT_PRODUCT.publicContent ? `${threadAlias}.is_public = true` : 'FALSE';
+}
+
 /**
  * Lesezugriff auf einen Thread, wie ihn die Chat-Liste zeigt: eigener Thread,
  * direkt freigegeben, öffentlich oder mit Leserecht in ein Projekt geteilt, in
@@ -82,7 +88,7 @@ export function readsThreadSql(threadAlias: string, userParam: string): string {
   return `(
            ${ownsThreadSql(threadAlias, userParam)}
            OR ${threadAlias}.permissions ? ${userParam}::text
-           OR ${threadAlias}.is_public = true
+           OR ${publicThreadSql(threadAlias)}
            OR ${threadAlias}.id IN (
              SELECT gcs.content_id::uuid FROM group_content_shares gcs
              INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id::text = ${userParam}::text AND gm.is_active = TRUE

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+import { IS_GRUENERATOR } from '../../../config/product';
 import { useInstantAuth } from '../../../hooks/useAuth';
+import { GreendeskRegistrationPage } from '../../greendesk/GreendeskAuthPages';
 
 // Auth Backend URL aus Environment Variable oder Fallback zu aktuellem Host
 const AUTH_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
-const RegistrationPage = () => {
+const GrueneratorRegistrationPage = () => {
   const location = useLocation();
   const [isRegistering, setIsRegistering] = useState(false);
   const { loading, isAuthenticated, setLoginIntent } = useInstantAuth();
@@ -77,5 +79,8 @@ const RegistrationPage = () => {
     </div>
   );
 };
+
+const RegistrationPage = () =>
+  IS_GRUENERATOR ? <GrueneratorRegistrationPage /> : <GreendeskRegistrationPage />;
 
 export default RegistrationPage;

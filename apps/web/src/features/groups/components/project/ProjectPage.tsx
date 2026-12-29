@@ -23,6 +23,7 @@ import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useMayUseTool } from '../../../../config/adminToolsGate';
+import { IS_GRUENERATOR } from '../../../../config/product';
 import { isEmbedded } from '../../../../utils/platform';
 import { projectCalendarPath } from '../../../meetings/paths';
 import { useScheduledTasksEnabled } from '../../../recurring-tasks/useScheduledTasksEnabled';
@@ -56,6 +57,8 @@ import { ProjectContextDialog } from './widgets/ProjectContextDialog';
 import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
 import { WidgetBoard } from './widgets/WidgetBoard';
+
+const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'cloud', 'kalender']);
 
 export interface GroupInfo {
   id?: string;
@@ -291,7 +294,8 @@ const ProjectPage = memo(
         hasAustausch,
         hasRecurring,
         hasCalendar,
-      }),
+        // Scheduled tasks, Wolke and the calendar are Grünerator features.
+      }).filter((card) => IS_GRUENERATOR || !GRUENERATOR_WIDGETS.has(card)),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,
       savedMain: membership?.main_widgets,
@@ -366,7 +370,8 @@ const ProjectPage = memo(
     const dialogOpen =
       membersOpen || editOpen || contextOpen || invite.open || linkOpen || deleteOpen || leaveOpen;
     useProjekteTour(
-      isTeam &&
+      IS_GRUENERATOR &&
+        isTeam &&
         isMember &&
         !isArchived &&
         view === 'uebersicht' &&

@@ -3,6 +3,7 @@
  * Uses Qdrant for vector storage and Mistral for embeddings
  */
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import {
   type PostgresService,
   getPostgresInstance,
@@ -301,6 +302,9 @@ class PromptVectorService {
     options: PromptSearchOptions = {},
     excludeUserId?: string
   ): Promise<PromptSearchResponse> {
+    if (!CURRENT_PRODUCT.publicContent) {
+      return { success: true, results: [], total: 0, search_type: 'text' };
+    }
     await this.ensureInitialized();
     const { limit = 10, threshold = 0.3 } = options;
 
@@ -357,6 +361,9 @@ class PromptVectorService {
     limit: number = 10,
     excludeUserId?: string
   ): Promise<PromptSearchResponse> {
+    if (!CURRENT_PRODUCT.publicContent) {
+      return { success: true, results: [], total: 0, search_type: 'text' };
+    }
     await this.ensureInitialized();
 
     try {

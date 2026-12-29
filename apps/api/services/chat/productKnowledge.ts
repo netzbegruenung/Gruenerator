@@ -13,13 +13,14 @@
 import { getVisibleSystemAgentsForLocale, isAdminVisibleAgent } from '@gruenerator/shared/agents';
 
 import { CURRENT_INSTANCE } from '../../config/instance.js';
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getMcpExposedCollections } from '../../config/systemCollectionsConfig.js';
 import { getHiddenAgentIdentifiersCached } from '../agents/AdminHiddenAgentsService.js';
-import { localizePlaceholders } from '../localization/index.js';
 import { type Locale } from '../localization/types.js';
 import { getManagedConnectors, isSourceGermanOnly } from '../mcp/connectorAdapters.js';
 
 import { formatGlossaryDefinitions } from './productGlossary.js';
+import { productVoice } from './productVoice.js';
 
 // Meta questions are short; longer texts (pasted documents) are never product
 // meta questions, and skipping them keeps the per-turn regex scan bounded.
@@ -64,8 +65,9 @@ export function isMcpMetaQuestion(text: string): boolean {
  * Produktidentität, nicht im Wissensblock — der kommt nur auf Produktfragen, die
  * Verleugnung („ich lege keine Dateien an") fällt aber auf ganz normale Turns.
  */
-export const PASTE_AS_TEXT_RULE =
-  'Fügt die Person einen längeren Text in den Chat ein, hängt der Grünerator ihn selbst als „Eingefügter Text“ an die Nachricht: Spricht sie von „der Datei“, „dem File“ oder „eingefügt“, meint sie diesen Text. Bestreite nie, dass es ihn gibt, und sag nicht, du legst keine Dateien an.';
+export const PASTE_AS_TEXT_RULE = `Fügt die Person einen längeren Text in den Chat ein, hängt ${
+  CURRENT_PRODUCT.partyMembership ? 'der Grünerator' : CURRENT_PRODUCT.name
+} ihn selbst als „Eingefügter Text“ an die Nachricht: Spricht sie von „der Datei“, „dem File“ oder „eingefügt“, meint sie diesen Text. Bestreite nie, dass es ihn gibt, und sag nicht, du legst keine Dateien an.`;
 
 /**
  * Always-on identity line: fixes the "MCP gehört nicht zu meinem
@@ -85,33 +87,8 @@ export const PASTE_AS_TEXT_RULE =
  * instead. It names the artifact kinds and nothing else.
  */
 export function buildCompactProductIdentity(locale: Locale): string {
-  return localizePlaceholders(
-    `
-
-## PRODUKT-KONTEXT: GRÜNERATOR
-Du bist Teil des Grünerator (gruenerator.eu), des KI-Werkzeugkastens für Aktive {{partyNameGenitive}}; Fragen zu ihm und seinen Funktionen beantwortest du kompetent, statt sie als „nicht mein Kompetenzbereich“ abzulehnen. Er erstellt Sharepics, KI-Bilder, Präsentationen, Tabellen, Dokumente, PDFs und Explainables, aus einer angehängten Tabelle auch Dateien wie Kalender (.ics) – fehlt der Anhang, bitte darum: Behaupte nie, du seist nur ein Textmodell, und beschreibe kein Layout als Ersatz.`,
-    locale
-  );
+  return productVoice(CURRENT_PRODUCT, locale).identityBlock;
 }
-
-// Hand-curated summary of the user-facing tool surface; the canonical
-// (icon-coupled, web-only) source is apps/web/src/config/workplaceToolsConfig.ts.
-const STATIC_TOOL_LINES = [
-  '- Dokumente, Boards, Tabellen & Präsentationen: kollaboratives Office mit KI-Bearbeitung',
-  '- KI-Bilder: Bildgenerierung im grünen Stil',
-  '- Sharepics: Social-Media-Grafiken im Studio, Vorlagen im Grünen-Design',
-  '- Reels: automatische Video-Untertitel',
-  '- Notebooks & Recherche: eigene Wissenssammlungen plus grüne Inhaltsdatenbank — im Chat lassen sich Notebooks inhaltlich befragen, anlegen, aus einem Wolke-Ordner befüllen, mit Dokumenten ergänzen, in der Sichtbarkeit ändern und mit einem Projekt teilen',
-  '- Notebook-Quellen: im Chat lassen sich die Quellen eines Notebooks auflisten (sortiert und gefiltert), gliedern, seiten- oder abschnittsweise lesen und nach Stellen durchsuchen — Belege mit Seite und Fundstelle',
-  '- Grüne Wolke: eigene Nextcloud-Freigaben verbinden — Dateien lassen sich im Chat durchsuchen und lesen',
-  '- Agents: spezialisierte Grüneratoren nutzen (eigene, geteilte und hinzugefügte unter „Grüneratoren“, weitere im Marktplatz) und eigene Agents bauen — im Chat lassen sich die eigenen und die aus Projekten geteilten Agents auflisten, ansehen, aus einer Beschreibung neu anlegen (die Rolle wird entworfen und als Karte bestätigt), ändern, mit einem Projekt teilen und löschen; die System-Grüneratoren selbst sind nicht änderbar',
-  '- Rezepte (Texte anlernen): Rezepte sind Schreibvorgaben je Textsorte und Plattform, eigene Rezepte ein aus Beispieltexten angelernter Stil — im Chat lassen sich alle Rezepte auflisten, ein eigenes Rezept ansehen, aus Beispielen aus der Nachricht oder einem Anhang anlernen (auch als eigener Stil für ein mitgeliefertes Rezept), um Beispiele ergänzen und löschen; angewendet wird ein Rezept beim Schreiben über @mention oder von selbst',
-  '- Wiederkehrende Aufgaben: ein Agent läuft von selbst täglich, wöchentlich oder monatlich und liefert das Ergebnis als Dokument, Chat oder Benachrichtigung — im Chat lassen sie sich einrichten (mit Bestätigung), auflisten, ändern, pausieren, sofort ausführen und löschen',
-  '- Projekte: Arbeitsbereiche, allein oder gemeinsam mit anderen (Mitglieder lassen sich jederzeit einladen) — im Chat lassen sich Projekte auflisten, ansehen, ihre geteilten Inhalte durchsehen, anlegen, per Einladungslink beitreten, in Name und Beschreibung ändern und öffentlich listen; Mitglieder verwalten geht nur auf der Projektseite',
-  '- Scanner, Transkription, Zeichenzähler: Dokumente digitalisieren, Audio verschriftlichen, Textlängen prüfen',
-  '- Übersetzer: Texte und Dokumente (DOCX, PPTX, PDF …) mit DeepL übersetzen, mit dem gepflegten Grünen-Glossar — im Chat übersetzt das Werkzeug text_uebersetzen Texte direkt',
-  '- Monitor: Wahlumfragen, Themen und Stimmungsbilder beobachten',
-];
 
 // Gepuffert nach Locale UND dem Stand der ausgeblendeten Agenten: schaltet ein
 // Admin einen Agenten weg, darf ihn der Systemprompt nicht weiter anpreisen.
@@ -199,6 +176,17 @@ export async function buildProductKnowledgeBlock(opts: {
 }): Promise<string> {
   const { locale, userId, question } = opts;
 
+  // No agents, collections, connectors or MCP server to list: the tool surface
+  // is the whole knowledge.
+  if (!CURRENT_PRODUCT.partyMembership) {
+    return `
+
+## ${CURRENT_PRODUCT.name.toUpperCase()}-WISSEN (Funktionen des Produkts)
+${productVoice(CURRENT_PRODUCT, locale).toolLines.join('\n')}
+
+Fehler lassen sich über die Seite „Support“ melden: erfinde keine E-Mail-Adressen, Formulare oder Kanäle. Beantworte Produktfragen aus diesem Block und erfinde keine Funktionen, die hier nicht stehen.`;
+  }
+
   const hiddenAgentIdentifiers = await getHiddenAgentIdentifiersCached();
 
   const mcpSection =
@@ -214,7 +202,7 @@ export async function buildProductKnowledgeBlock(opts: {
 ${formatAgentLines(locale, hiddenAgentIdentifiers)}
 
 ### Werkzeuge
-${STATIC_TOOL_LINES.join('\n')}
+${productVoice(CURRENT_PRODUCT, locale).toolLines.join('\n')}
 
 ### Begriffe des Grünerators
 ${formatGlossaryDefinitions()}

@@ -17,6 +17,7 @@
  */
 import { toast } from '@gruenerator/ui';
 
+import { IS_GRUENERATOR } from '@/config/product';
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 
 interface OnboardingState {
@@ -51,7 +52,8 @@ export function useOnboarding(): OnboardingState {
   };
 
   return {
-    isActive: isLoaded && value !== true,
+    // The setup asks for a role, a Friend and a background: Grünerator only.
+    isActive: IS_GRUENERATOR && isLoaded && value !== true,
     complete: () => set(true),
     restart: () => set(false),
   };

@@ -465,6 +465,13 @@ describe('textformToMentionable', () => {
   });
 });
 
+describe('recipes of the default agent', () => {
+  it('resolves its own, not those of another product', () => {
+    expect(resolveMentionable('website')?.mention).toBe('website');
+    expect(resolveMentionable('mitteilung')).toBeFalsy();
+  });
+});
+
 describe('landesverbandRecipeMentionables', () => {
   afterEach(() => {
     setMentionLocale('de-DE');

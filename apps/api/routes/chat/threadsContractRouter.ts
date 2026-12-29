@@ -27,6 +27,7 @@ import { addGroupShare } from '../../services/groups/groupShareWriter.js';
 import {
   listedThreadSql,
   ownsThreadSql,
+  publicThreadSql,
   readsThreadSql,
   teamChatShareExistsSql,
   threadHasSharepicSql,
@@ -142,6 +143,7 @@ export const threadsContractRouter = s.router(threadsContract, {
         limitClause = ` LIMIT $${params.length}`;
       }
 
+      const publicThread = publicThreadSql('t');
       const rows = await postgres.query(
         `SELECT t.id, t.user_id, t.agent_id, t.title, t.created_at, t.updated_at,
                 COALESCE(t.status, 'regular') as status, COALESCE(t.thread_type, 'chat') as thread_type,
@@ -163,7 +165,7 @@ export const threadsContractRouter = s.router(threadsContract, {
                   )
                   OR COALESCE(t.permissions, '{}'::jsonb) <> '{}'::jsonb
                   OR COALESCE(t.share_mode, 'private') <> 'private'
-                  OR t.is_public = true
+                  OR ${publicThread}
                 ) AS shared,
                 ${threadHasSharepicSql('t')} AS has_sharepic,
                 CASE
@@ -172,7 +174,7 @@ export const threadsContractRouter = s.router(threadsContract, {
                   ELSE 'group'
                 END as access_type,
                 CASE
-                  WHEN ${ownsThreadSql('t', '$1')} OR t.permissions ? $2::text OR t.is_public = true THEN false
+                  WHEN ${ownsThreadSql('t', '$1')} OR t.permissions ? $2::text OR ${publicThread} THEN false
                   ELSE NOT COALESCE((
                     SELECT bool_or(COALESCE((gcs.permissions->>'write')::boolean, true))
                     FROM group_content_shares gcs

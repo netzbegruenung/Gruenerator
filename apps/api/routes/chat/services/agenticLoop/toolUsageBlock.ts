@@ -9,6 +9,8 @@
 
 import { NO_PHANTOM_ACTION_RULE } from '../../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
 import { sourceLinkRule } from '../../../../agents/langgraph/ChatGraph/nodes/sourceLinkRule.js';
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { productVoice } from '../../../../services/chat/productVoice.js';
 
 import { RECENCY_RULE } from './recencyRule.js';
 
@@ -184,11 +186,7 @@ export function buildToolUsageBlock(
     // Search rules, gated on the mounted toolset. A turn without a search tool
     // cannot act on any of them, and ~1.350 chars of unusable instruction is
     // not free: it pushes the rules that DO apply further from the output.
-    ...(hasSearchTools
-      ? [
-          '- Für grüne Positionen, Programme und Beschlüsse ZUERST die interne Dokumentsuche (gruenerator_search). Nutze die Websuche NUR ergänzend, wenn intern nichts Passendes zu finden ist oder es um tagesaktuelle Ereignisse geht. Bei Fragen OHNE Parteibezug (Allgemeinwissen, Personen, Ereignisse, Zahlen) gehst du DIREKT ins Web — gruenerator_search kennt ausschließlich Parteidokumente und hat dazu nichts.',
-        ]
-      : []),
+    ...(hasSearchTools ? [productVoice(CURRENT_PRODUCT, 'de-DE').usageSearchRule] : []),
     '- NUTZE das passende Tool DIREKT, statt anzubieten es zu tun. Frage NIEMALS "Soll ich das für dich suchen/tun?" — wenn du ein Tool dafür hast, ruf es einfach auf. Frag nur zurück, wenn dir eine echte Angabe fehlt (z.B. um welche Person/Abstimmung es geht).',
     // Nur wenn die Rückfrage diesen Turn wirklich montiert ist — Default false,
     // anders als die übrigen Gates: eine Regel über ein fehlendes Tool wäre

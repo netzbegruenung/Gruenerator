@@ -5,6 +5,7 @@ import { memo, useMemo, type ReactNode } from 'react';
 
 import { CitationProvider } from '../../context/CitationContext';
 import { resolveCitations } from '../../lib/citationUtils';
+import { getMessageInputLabel } from '../../lib/instanceState';
 import { type ElicitationCard as Elicitation } from '../../lib/mcpElicitation';
 import { cn } from '../../lib/utils';
 import { MarkdownContent } from '../MarkdownContent';
@@ -117,7 +118,7 @@ function ModalComposer({ placeholder, extras, textClassName }: ModalComposerProp
         <ComposerPrimitive.Input
           autoFocus
           placeholder={placeholder}
-          aria-label="Nachricht an den Grünerator"
+          aria-label={getMessageInputLabel()}
           className={cn(
             'min-h-10 max-h-28 flex-grow resize-none overflow-y-auto bg-transparent px-2 py-2.5 leading-snug text-foreground outline-none placeholder:text-foreground-muted',
             textClassName

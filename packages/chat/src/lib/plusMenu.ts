@@ -10,14 +10,11 @@
  */
 
 import {
-  boardToolMentionables,
-  docToolMentionables,
   getAgentMentionables,
   getCustomAgentMentionables,
   getMcpServerMentionables,
   getTextformMentionables,
-  presentationToolMentionables,
-  sheetToolMentionables,
+  surfaceCreationMentionables,
   visibleToolMentionables,
   type ConnectorStatus,
   type Mentionable,
@@ -104,10 +101,7 @@ export function creationMentionables(): Mentionable[] {
     ...visibleToolMentionables().filter(
       (m) => m.intentCategory != null && CREATION_INTENT_CATEGORIES.includes(m.intentCategory)
     ),
-    ...docToolMentionables.filter((m) => m.identifier === 'dokument-erstellen'),
-    ...sheetToolMentionables,
-    ...presentationToolMentionables,
-    ...boardToolMentionables,
+    ...surfaceCreationMentionables(),
   ];
 }
 

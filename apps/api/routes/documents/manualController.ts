@@ -43,6 +43,7 @@ import {
   findDuplicateInNotebook,
   hashFile,
 } from '../../services/notebook/notebookDuplicateUpload.js';
+import { sendStorageQuotaError } from '../../services/user/storageQuota.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { AuthenticatedRequest } from '../../middleware/types.js';
@@ -296,6 +297,7 @@ router.post(
         res.status(403).json({ success: false, message: CREATE_IN_GROUP_FORBIDDEN });
         return;
       }
+      if (sendStorageQuotaError(error, res)) return;
       log.error('[POST /upload-only] Error:', error);
       res.status(500).json({
         success: false,
@@ -361,6 +363,7 @@ router.post(
         data: result,
       });
     } catch (error) {
+      if (sendStorageQuotaError(error, res)) return;
       log.error('[POST /upload-manual] Error:', error);
       res.status(500).json({
         success: false,
@@ -423,6 +426,7 @@ router.post('/add-text', async (req: DocumentRequest, res: Response): Promise<vo
       res.status(403).json({ success: false, message: CREATE_IN_GROUP_FORBIDDEN });
       return;
     }
+    if (sendStorageQuotaError(error, res)) return;
     log.error('[POST /add-text] Error:', error);
     res.status(500).json({
       success: false,
@@ -488,6 +492,7 @@ router.post('/crawl-url-manual', async (req: DocumentRequest, res: Response): Pr
       data: result,
     });
   } catch (error) {
+    if (sendStorageQuotaError(error, res)) return;
     log.error('[POST /crawl-url-manual] Error:', error);
     res.status(500).json({
       success: false,
@@ -548,6 +553,7 @@ router.post(
         data: result,
       });
     } catch (error) {
+      if (sendStorageQuotaError(error, res)) return;
       log.error('[POST /upload-default] Error:', error);
       res.status(500).json({
         success: false,

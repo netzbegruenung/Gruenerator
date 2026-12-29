@@ -9,6 +9,7 @@ import { memo, useState, useCallback, useEffect, useMemo } from 'react';
 import { FiEye, FiPlus, FiZap } from 'react-icons/fi';
 import { useShallow } from 'zustand/react/shallow';
 
+import { HAS_BOARD_AGENT } from '../../../config/product';
 import { AiColumnDialog } from '../aiColumns/AiColumnDialog';
 import { BoardAwarenessProvider } from '../context/BoardAwarenessContext';
 import { useBoardEmbedded } from '../context/BoardEmbedContext';
@@ -212,7 +213,7 @@ const ColumnBoard = memo(function ColumnBoard({
           onColorChange={onColor}
           onDuplicate={onDuplicate}
           hasAiTask={hasAiTask}
-          onConfigureAi={onConfigureAi}
+          onConfigureAi={HAS_BOARD_AGENT ? onConfigureAi : undefined}
           onRemoveAi={onRemoveAi}
           onSetLimit={isRealColumn ? onSetLimitCb : undefined}
           onMoveLeft={isRealColumn && canMoveLeft ? onMoveLeft : undefined}
@@ -772,10 +773,12 @@ export function PlannerKanban({
           <FiPlus className="mr-2" size={14} />
           Neue Spalte
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={openAiDialogForNew}>
-          <FiZap className="mr-2" size={14} />
-          Neue Grünerator-Spalte
-        </DropdownMenuItem>
+        {HAS_BOARD_AGENT && (
+          <DropdownMenuItem onClick={openAiDialogForNew}>
+            <FiZap className="mr-2" size={14} />
+            Neue Grünerator-Spalte
+          </DropdownMenuItem>
+        )}
         {hiddenInMenu.map((g) => (
           <DropdownMenuItem key={g.groupId} onClick={() => handleShowGroup(g.groupId)}>
             <FiEye className="mr-2" size={14} />„{g.groupName}“ einblenden

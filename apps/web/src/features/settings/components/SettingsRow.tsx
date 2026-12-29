@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 
-import { getSettingsEntry } from '../settingsCatalog';
+import { getSettingsEntry, isSettingsRowOffered } from '../settingsCatalog';
 
 interface SettingsRowLayoutProps {
   title: string;
@@ -38,6 +38,7 @@ export const SettingsRowLayout = ({ id, title, description, children }: Settings
 };
 
 const SettingsRow = ({ id, children }: SettingsRowProps) => {
+  if (!isSettingsRowOffered(id)) return null;
   const { title, description } = getSettingsEntry(id);
   return (
     <SettingsRowLayout id={id} title={title} description={description}>

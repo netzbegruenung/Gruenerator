@@ -21,6 +21,7 @@ import { MoreVertical, Pencil, Share2, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
+import { productPath } from '../../config/product';
 import { BOARDS_QUERY_KEY } from '../../hooks/useBoardsTyped';
 import { requestArtifactShare } from '../chat/ArtifactShareBridge';
 import { LinkedArticleDialog } from '../docs/LinkedArticleDialog';
@@ -97,7 +98,7 @@ export function RecentItemMenu({ item }: { item: RecentItem }) {
       return;
     }
     // Its editor would keep saving into a trashed document.
-    if (isOpen(item, pathname)) void navigate('/workplace');
+    if (isOpen(item, pathname)) void navigate(productPath('/workplace'));
     invalidateAfterTrashChange(queryClient, kind);
     showTrashUndo({ kind, id: item.id, title: item.title });
   };

@@ -17,6 +17,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { setMentionInstance } from '../lib/instanceState';
 import { useRecentsFilterStore } from '../stores/recentsFilterStore';
 
 import { ChatThreadList } from './ChatThreadList';
@@ -166,6 +167,23 @@ describe('„Zuletzt"', () => {
 
     act(() => useRecentsFilterStore.getState().setFilter('board'));
     expect(await screen.findByText('Noch keine Boards')).toBeTruthy();
+  });
+
+  it('offers sharepics and videos only where the product has them', async () => {
+    const labels = async () => {
+      const { unmount } = render(<Harness />);
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Filtern' }), { key: 'Enter' });
+      const items = await screen.findAllByRole('menuitemradio');
+      unmount();
+      return items.map((item) => item.textContent);
+    };
+    expect(await labels()).toEqual(expect.arrayContaining(['Sharepics', 'Videos']));
+    setMentionInstance('greendesk');
+    try {
+      expect(await labels()).toEqual(['Alles', 'Chats', 'Dokumente', 'Boards', 'Notebooks']);
+    } finally {
+      setMentionInstance('production');
+    }
   });
 
   it('only folds on its heading and keeps the filter', async () => {

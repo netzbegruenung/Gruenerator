@@ -8,6 +8,7 @@
 
 import { lastUserText } from '../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 import { truncateDocument } from '../../../agents/langgraph/ChatGraph/nodes/respondNode.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { loadCanvasAsContext } from '../../../services/canvas/canvasContext.js';
 import {
@@ -66,7 +67,15 @@ export async function readMentionedDocs(
       document_subtype: string | null;
     }
   >;
-  const access = await Promise.all(rows.map((row) => checkDocumentAccess(row, userId)));
+  const access = await Promise.all(
+    rows.map((row) =>
+      checkDocumentAccess(
+        // Without public content, "public" opens a document by its link, not by a mention.
+        { ...row, is_public: CURRENT_PRODUCT.publicContent && row.is_public },
+        userId
+      )
+    )
+  );
   return rows
     .filter((_, i) => access[i]?.hasAccess)
     .map(({ id, title, content, document_subtype }) => ({

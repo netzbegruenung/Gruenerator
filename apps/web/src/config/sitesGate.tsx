@@ -5,11 +5,14 @@ import NotFound from '../components/pages/NotFound';
 import { useEarlyAccess } from '../features/next/useEarlyAccess';
 import { useAuthStore } from '../stores/authStore';
 
+import { servesPath } from './product';
+
 /**
  * Web visibility gate for Sites. Authority stays on the server
  * (`requireSitesAccess`, `sitesEntitlement.ts`); this only hides entry points.
  * Unlocked accounts and instance admins (`is_admin`) may see it. Strict
- * `=== true`: a missing field on a stale persisted user means "no".
+ * `=== true`: a missing field on a stale persisted user means "no". A product
+ * without the Sites pages shows no entry point to anyone, admins included.
  */
 export const SITES_PATH_PREFIX = '/sites';
 
@@ -24,7 +27,7 @@ function useSitesAccess(): { allowed: boolean; isLoading: boolean } {
   const { data: entries, isLoading } = useEarlyAccess(!isUnlocked);
   const isGranted =
     entries?.some(({ feature, status }) => feature === 'sites' && status === 'granted') ?? false;
-  return { allowed: isUnlocked || isGranted, isLoading };
+  return { allowed: servesPath(SITES_PATH_PREFIX) && (isUnlocked || isGranted), isLoading };
 }
 
 export const useCanSeeSites = (): boolean => useSitesAccess().allowed;

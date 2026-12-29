@@ -14,6 +14,7 @@
 
 import { type ChatIntentId, intentsWithDisposition } from '@gruenerator/shared/chat-intents';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { GLOSSARY_TERM_RE } from '../../../../services/chat/productGlossary.js';
 
 import { CREATION_VERB_CORE, isCapabilityQuestion } from './fastPathGuards.js';
@@ -747,8 +748,12 @@ function namesAPerson(query: string): boolean {
  * Empty array means single-source mode (backward compatible, uses intent-based routing).
  */
 export function detectSearchSources(query: string, intent: SearchIntent): SearchSource[] {
-  // Only applies to search-type intents
-  if (!['search', 'web', 'research'].includes(intent)) {
+  // Only applies to search-type intents, and only where there are own
+  // collections to pair the web with: elsewhere a party word means nothing.
+  if (
+    CURRENT_PRODUCT.systemCollections !== 'all' ||
+    !['search', 'web', 'research'].includes(intent)
+  ) {
     return [];
   }
 

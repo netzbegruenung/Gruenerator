@@ -72,6 +72,7 @@ import {
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { findGroups } from '../../../services/groups/groupQueries.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
 import {
@@ -147,7 +148,10 @@ const TYPE_SYSTEM = 'Rezept';
 const TYPE_USER = 'Eigenes Rezept';
 const TYPE_LIBRARY = 'Gespeichertes Rezept';
 
-export const RECIPES_SETTINGS_URL = '/grueneratoren';
+const RECIPES_PAGE = CURRENT_PRODUCT.partyMembership ? 'Grüneratoren' : 'Projekte';
+export const RECIPES_SETTINGS_URL = CURRENT_PRODUCT.partyMembership
+  ? '/grueneratoren'
+  : '/projekte';
 
 /** Wie viel Beispieltext und Stilblock die Antwort zeigt. */
 const EXAMPLE_PREVIEW_CHARS = 200;
@@ -384,7 +388,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
       );
     });
     if (results.length === 0) {
-      const note = `Es sind keine Rezepte verfügbar. Eigene Rezepte lassen sich hier mit create oder unter Grüneratoren (${RECIPES_SETTINGS_URL}) anlernen.`;
+      const note = `Es sind keine Rezepte verfügbar. Eigene Rezepte lassen sich hier mit create oder unter ${RECIPES_PAGE} (${RECIPES_SETTINGS_URL}) anlernen.`;
       groundNote(sourceRegistry, 'Rezepte', note);
       return { resultCount: 0, results: [], note };
     }
@@ -645,7 +649,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
     const note =
       kind === 'custom'
         ? `Rezept „${form.title}" ${origin} — im Chat als @${form.mention} nutzbar, ändern unter ${recipeEditUrl(form.mention)}.`
-        : `Eigener Stil für @${form.mention} ${origin} — er ersetzt ab jetzt die mitgelieferten Vorgaben dieses Rezepts. Ändern unter Grüneratoren (${RECIPES_SETTINGS_URL}).`;
+        : `Eigener Stil für @${form.mention} ${origin} — er ersetzt ab jetzt die mitgelieferten Vorgaben dieses Rezepts. Ändern unter ${RECIPES_PAGE} (${RECIPES_SETTINGS_URL}).`;
     groundNote(sourceRegistry, 'Rezept angelegt', note);
     return {
       ok: true,
@@ -804,7 +808,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       return {
-        error: `Die Stilanalyse ist fehlgeschlagen (${reason}). Es wurde nichts gespeichert — später erneut versuchen oder unter Grüneratoren (${RECIPES_SETTINGS_URL}) anlernen.`,
+        error: `Die Stilanalyse ist fehlgeschlagen (${reason}). Es wurde nichts gespeichert — später erneut versuchen oder unter ${RECIPES_PAGE} (${RECIPES_SETTINGS_URL}) anlernen.`,
       };
     }
   }

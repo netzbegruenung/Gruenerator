@@ -8,8 +8,8 @@
  */
 
 import { textFormTypeSchema } from '@gruenerator/contracts';
-import { SKILLS } from '@gruenerator/shared/agents';
 
+import { PRODUCT_SKILLS } from '../../services/skills/productSkills.js';
 import { type TextFormSharingResult } from '../../services/user/textFormRepository.js';
 
 /** What the router answers with when a sharing write did not go through. */
@@ -28,7 +28,7 @@ export function collectTakenMentions(
   own: ReadonlyArray<{ mention: string; sharedFromGroup: string | null }>
 ): Set<string> {
   return new Set<string>([
-    ...SKILLS.map((s) => s.mention),
+    ...PRODUCT_SKILLS.map((s) => s.mention),
     ...textFormTypeSchema.options,
     ...own.filter((f) => !f.sharedFromGroup).map((f) => f.mention),
   ]);

@@ -17,13 +17,18 @@
  */
 
 import { resolveSkillMention } from '@gruenerator/shared/agents';
-import { type ChatIntentId, degradeTargetForLocale } from '@gruenerator/shared/chat-intents';
+import {
+  type ChatIntentId,
+  degradeTargetForLocale,
+  intentForProduct,
+} from '@gruenerator/shared/chat-intents';
 import { isCloudShareUrl } from '@gruenerator/shared/utils';
 
 import {
   isUserNotebookId,
   resolveNotebookCollections,
 } from '../../../../config/notebookCollectionMap.js';
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { agentAllowsTool } from '../../../../routes/chat/agents/agentToolWhitelist.js';
 import { ownedDefaultRecipeMention } from '../../../../routes/chat/agents/lvRecipePreference.js';
 import { recommendedToolsFor } from '../../../../routes/chat/agents/recipeCatalog.js';
@@ -726,7 +731,7 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
   return {
     ...result,
     ...(documentSubtype != null && { documentSubtype }),
-    intent: intent ?? result.intent,
+    intent: intentForProduct(intent ?? result.intent, CURRENT_PRODUCT),
     injectionSuspected,
     explicitDeepRequest,
     ...(deepRequestContradictsDirect ? { classifierContradictedResearch: true } : {}),

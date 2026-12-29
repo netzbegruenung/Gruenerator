@@ -45,6 +45,7 @@ import {
   type ComposerIconKey,
 } from '../../lib/composerControls';
 import { connectorBrandIcon, legibleBrandColor } from '../../lib/connectorBrand';
+import { hasCloudFiles } from '../../lib/instanceState';
 import { resolveMentionable, type Mentionable } from '../../lib/mentionables';
 import { buildMentionSections } from '../../lib/mentionSections';
 import {
@@ -403,14 +404,14 @@ export const PlusMenu = memo(function PlusMenu({
       <DropdownMenuItem onClick={onOpenFileBrowser}>
         <FolderOpen className="h-3.5 w-3.5" />
         <span className="flex-1 whitespace-nowrap">Vorhandene Datei</span>
-        <Hint>Cloud, Dokumente, Notebooks</Hint>
+        <Hint>{hasCloudFiles() ? 'Cloud, ' : ''}Dokumente, Notebooks</Hint>
       </DropdownMenuItem>
     </>
   ) : (
     <DropdownMenuItem onClick={onOpenFileBrowser}>
       <Paperclip className="h-3.5 w-3.5" />
       <span className="flex-1 whitespace-nowrap">Datei hinzufügen</span>
-      <Hint>Hochladen, Cloud, Dokumente, Notebooks</Hint>
+      <Hint>Hochladen, {hasCloudFiles() ? 'Cloud, ' : ''}Dokumente, Notebooks</Hint>
     </DropdownMenuItem>
   );
 

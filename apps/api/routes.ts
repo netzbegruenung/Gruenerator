@@ -3,11 +3,14 @@
  * Central routing setup for all API endpoints
  */
 
+import { isAllowed } from '@gruenerator/shared/products';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { env } from './config/env.js';
+import { CURRENT_PRODUCT } from './config/product.js';
 import { requireAdminToken } from './middleware/adminTokenMiddleware.js';
 import authMiddleware from './middleware/authMiddleware.js';
+import { createAiMeter } from './middleware/dailyAiQuota.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
@@ -214,6 +217,7 @@ import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
 import { decisionLogMiddleware } from './utils/decisionLog.js';
 import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
+import redisClient from './utils/redis/client.js';
 import { RouteStatsTracker, trackRoutes } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
 
@@ -591,6 +595,14 @@ export async function setupRoutes(app: Application): Promise<void> {
   // CRUD router so they match before the :id CRUD routes.
   mountWolkePendingContractRouter(app);
   mountNotebookCollectionsContractRouter(app);
+  // Daily quota of metered products: one counter for every AI entry point
+  // such a product serves. Mounts nothing otherwise. Each call sits after auth
+  // and consent, so a rejected request costs no slot, and before the contract.
+  const meterAi = createAiMeter(app, CURRENT_PRODUCT, {
+    redis: redisClient,
+    limit: env.DAILY_AI_REQUESTS,
+    now: () => new Date(),
+  });
   // Mixed-auth contract: `optionalAuth` populates req.user without rejecting,
   // so per-handler `requireAuthUser()` gates the writes and the public/:token
   // routes still work.
@@ -598,6 +610,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Öffentliche Notebooks fragen oft anonym — die lässt requireAiConsent
   // durch, angemeldete Aufrufe nicht.
   app.use('/api/auth/notebook/public/:token/ask', requireAiConsent);
+  meterAi('/api/auth/notebook/public/:token/ask');
   mountNotebookContractRouter(app);
   // External API for partner integrations (MCP / programmatic access).
   // Auth: per-route Bearer API key middleware (requireApiKey). Rate-limited
@@ -823,6 +836,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // (large payloads: base64 image attachments).
   app.use('/api/chat-graph', jsonBody('50mb'));
   app.use('/api/chat-graph', aiGenerationLimiter);
+  meterAi('/api/chat-graph/stream');
+  // This prefix has no auth of its own; the router checks it, but too late.
+  meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent);
+  meterAi('/api/chat-service/summarize', requireAuth, requireAiConsent);
+  meterAi('/api/chat-service/generate-system-prompt', requireAuth, requireAiConsent);
   // Dev-only: bind a decision journal per turn and dump it to CHAT_DECISION_LOG_DIR
   // so the live eval lane can render a decision map. Returns null — and mounts
   // nothing — unless NODE_ENV is development AND the directory is configured.
@@ -885,6 +903,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // sub-path, not the prefix, so listing and reading the user's own agents do
   // not spend the AI budget.
   app.use('/api/user-agents/draft', aiGenerationLimiter, requireAiConsent);
+  meterAi('/api/user-agents/draft');
   // Sharing router FIRST so the static `/api/user-agents/public` route resolves
   // before the CRUD `/api/user-agents/:identifier` param route.
   mountUserAgentsSharingContractRouter(app);
@@ -895,6 +914,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // synthesizes a recipe — same reasoning as /api/user-agents/draft above.
   app.use('/api/text-forms/analyze', aiGenerationLimiter, requireAiConsent);
   app.use('/api/text-forms/draft', aiGenerationLimiter, requireAiConsent);
+  meterAi('/api/text-forms/analyze');
+  meterAi('/api/text-forms/draft');
+  meterAi('/api/text-forms/describe');
   mountUserTextFormsContractRouter(app);
   // EXPERIMENTAL: recurring agent tasks. Scheduler worker lives in server.ts.
   app.use('/api/recurring-tasks', requireAuth, authenticatedReadLimiter);
@@ -1028,6 +1050,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);
+  meterAi('/api/memory/import/preview');
+  meterAi('/api/memory/import/from-chats');
   mountMemoryContractRouter(app);
   // "Deine Daten" in the Datenschutz settings. The export is a POST and gets
   // its own tight limiter on top; reads ride the authenticated read limiter.
@@ -1151,6 +1175,8 @@ export async function setupRoutes(app: Application): Promise<void> {
     ['/api/docs/generate', '/api/docs/ai', '/api/docs/from-import', '/api/docs/from-wolke'],
     requireAiConsent
   );
+  meterAi('/api/docs/ai');
+  meterAi('/api/docs/generate');
   mountDocsContractRouter(app);
   // The version history used to live in docsRouter and inherited its limiter;
   // the contract mount registers on `app`, so it gets the same limiter here.
@@ -1181,9 +1207,10 @@ export async function setupRoutes(app: Application): Promise<void> {
     ],
     requireAiConsent
   );
+  meterAi('/api/boards/generate');
   mountBoardsContractRouter(app);
   mountBoardCommentsContractRouter(app);
-  mountBoardAgentContractRouter(app);
+  if (isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent')) mountBoardAgentContractRouter(app);
   mountBoardActivityContractRouter(app);
   mountBoardSubscriptionsContractRouter(app);
   mountBoardSchedulesContractRouter(app);
@@ -1195,6 +1222,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Sheets (Univer): only the AI planning route — CRUD/share run via /api/docs/*.
   app.use('/api/sheets', requireAuth, authenticatedReadLimiter);
   app.use('/api/sheets/:id/ai', requireAiConsent);
+  meterAi('/api/sheets/:id/ai');
   mountSheetsContractRouter(app);
   // Presentations (reveal.js): AI planning route + PPTX export — CRUD/share via /api/docs/*.
   app.use('/api/presentations', requireAuth, authenticatedReadLimiter);

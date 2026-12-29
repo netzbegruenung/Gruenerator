@@ -2,14 +2,26 @@ import { type ContentSyncFinding, describeContentSyncFinding } from '@gruenerato
 import { escapeHtml } from '@gruenerator/shared/utils';
 
 import { BRAND, PRIMARY_URL } from '../../config/domains.js';
+import { CURRENT_PRODUCT } from '../../config/product.js';
 
-export const PRIMARY_COLOR = '#316049';
-export const HEADER_BG_COLOR = '#F5F1E9';
-export const LOGO_URL = `${PRIMARY_URL}/images/gruenerator_logo_gruen.svg`;
+// The Grünerator has its own colours, logo and party tagline. Every other
+// product gets a neutral look with its name set as text.
+const isGruenerator = CURRENT_PRODUCT.id === 'gruenerator';
+
+export const PRIMARY_COLOR = isGruenerator ? '#316049' : '#1F5F8B';
+export const HEADER_BG_COLOR = isGruenerator ? '#F5F1E9' : '#F1F5F9';
+export const LOGO_URL = isGruenerator ? `${PRIMARY_URL}/images/gruenerator_logo_gruen.svg` : null;
+const BORDER_COLOR = isGruenerator ? '#e8e2d0' : '#dde4ec';
+const CHIP_BG_COLOR = isGruenerator ? '#eef2ee' : '#e8f0f6';
+const TAGLINE = isGruenerator ? 'KI-Werkzeuge für Grüne' : 'KI-Werkzeuge für Vereine und Verbände';
 
 export { escapeHtml };
 
 export function baseLayout(content: string): string {
+  const brand = LOGO_URL
+    ? `<img src="${LOGO_URL}" alt="${escapeHtml(BRAND.name)}" width="180" style="max-width:180px;height:auto;" />`
+    : `<span style="font-family:Raleway,Helvetica,Arial,sans-serif;font-size:24px;font-weight:700;color:${PRIMARY_COLOR};">${escapeHtml(BRAND.name)}</span>`;
+  const taglineHtml = TAGLINE.replaceAll('ü', '&uuml;').replaceAll('ä', '&auml;');
   return `<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -24,8 +36,8 @@ export function baseLayout(content: string): string {
         <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:#ffffff;border-radius:8px;overflow:hidden;">
           <!-- Header -->
           <tr>
-            <td style="background-color:${HEADER_BG_COLOR};padding:24px 32px;text-align:center;border-bottom:1px solid #e8e2d0;">
-              <img src="${LOGO_URL}" alt="${escapeHtml(BRAND.name)}" width="180" style="max-width:180px;height:auto;" />
+            <td style="background-color:${HEADER_BG_COLOR};padding:24px 32px;text-align:center;border-bottom:1px solid ${BORDER_COLOR};">
+              ${brand}
             </td>
           </tr>
           <!-- Content -->
@@ -37,7 +49,7 @@ export function baseLayout(content: string): string {
           <!-- Footer -->
           <tr>
             <td style="padding:24px 32px;border-top:1px solid #e5e5e5;text-align:center;color:#666666;font-size:12px;line-height:1.5;">
-              <p style="margin:0;">${escapeHtml(BRAND.name)} &mdash; KI-Werkzeuge f&uuml;r Gr&uuml;ne</p>
+              <p style="margin:0;">${escapeHtml(BRAND.name)} &mdash; ${taglineHtml}</p>
               <p style="margin:4px 0 0 0;">
                 <a href="${PRIMARY_URL}" style="color:${PRIMARY_COLOR};text-decoration:none;">${PRIMARY_URL.replace('https://', '')}</a>
               </p>
@@ -95,7 +107,7 @@ function renderChip(label: string, color?: string): string {
   const dot = safeColor
     ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background-color:${safeColor};margin-right:6px;vertical-align:middle;"></span>`
     : '';
-  return `<span style="display:inline-block;background-color:#eef2ee;color:#316049;font-size:12px;font-weight:600;padding:4px 10px;border-radius:12px;margin:0 6px 6px 0;">${dot}${escapeHtml(label)}</span>`;
+  return `<span style="display:inline-block;background-color:${CHIP_BG_COLOR};color:${PRIMARY_COLOR};font-size:12px;font-weight:600;padding:4px 10px;border-radius:12px;margin:0 6px 6px 0;">${dot}${escapeHtml(label)}</span>`;
 }
 
 export interface ResourcePreviewCardParams {
@@ -126,7 +138,7 @@ function renderResourcePreviewCard(params: ResourcePreviewCardParams): string {
 
   return `<table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin:0 0 24px 0;">
       <tr>
-        <td style="padding:16px 18px;background-color:#fafafa;border:1px solid #e8e2d0;border-radius:8px;">
+        <td style="padding:16px 18px;background-color:#fafafa;border:1px solid ${BORDER_COLOR};border-radius:8px;">
           <p style="margin:0 0 8px 0;font-size:16px;font-weight:700;color:#333333;line-height:1.4;">${escapeHtml(title)}</p>
           ${chipsBlock}
           ${snippetBlock}
@@ -205,7 +217,7 @@ ${senderName} hat das Dokument "${documentTitle}" mit dir geteilt (Berechtigung:
 Dokument öffnen: ${documentUrl}
 
 --
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };
@@ -223,7 +235,7 @@ export function renderGenericNotificationTemplate(params: GenericNotificationTem
   html: string;
   text: string;
 } {
-  const { recipientName, title, body, actionUrl, actionLabel = 'In Grünerator öffnen' } = params;
+  const { recipientName, title, body, actionUrl, actionLabel = `In ${BRAND.name} öffnen` } = params;
 
   const greeting = recipientName
     ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">Hallo ${escapeHtml(recipientName)},</p>`
@@ -262,7 +274,7 @@ export function renderGenericNotificationTemplate(params: GenericNotificationTem
   const text = `${title}
 
 ${greetingText}${bodyText}${ctaText}--
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };
@@ -289,7 +301,7 @@ export function renderGroupInviteTemplate(params: GroupInviteTemplateParams): {
     <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Einladung zum Projekt „${escapeHtml(groupName)}"</h1>
     <p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">
       <strong>${escapeHtml(inviterName)}</strong> hat dich eingeladen, dem Projekt
-      <strong>${escapeHtml(groupName)}</strong> in Grünerator beizutreten.
+      <strong>${escapeHtml(groupName)}</strong> in ${escapeHtml(BRAND.name)} beizutreten.
     </p>
     <p style="margin:0 0 24px 0;font-size:15px;color:#555555;line-height:1.6;">
       In einem Projekt teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort —
@@ -299,13 +311,13 @@ export function renderGroupInviteTemplate(params: GroupInviteTemplateParams): {
 
   const text = `Einladung zum Projekt „${groupName}"
 
-${inviterName} hat dich eingeladen, dem Projekt "${groupName}" in Grünerator beizutreten.
+${inviterName} hat dich eingeladen, dem Projekt "${groupName}" in ${BRAND.name} beizutreten.
 In einem Projekt teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort.
 
 Projekt beitreten: ${joinUrl}
 
 --
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };
@@ -402,7 +414,7 @@ ${textChips}${descriptionSnippet ? `${descriptionSnippet}\n` : ''}${eventText ? 
     actionUrl ? `\n${actionLabel}: ${actionUrl}\n` : ''
   }
 --
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };
@@ -472,7 +484,7 @@ ${textChips}${previewSnippet ? `${previewSnippet}\n` : ''}${
     actionUrl ? `\n${actionLabel}: ${actionUrl}\n` : ''
   }
 --
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };
@@ -762,7 +774,7 @@ Details:
 ${sourceLines}
 ${runUrl ? `\nWorkflow-Log: ${runUrl}` : ''}
 --
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };
@@ -845,7 +857,7 @@ ${articleLines}
 Diese Artikel sind jetzt im ${BRAND.name} durchsuchbar.
 
 --
-${BRAND.name} — KI-Werkzeuge für Grüne
+${BRAND.name} — ${TAGLINE}
 ${PRIMARY_URL}`;
 
   return { html: baseLayout(content), text };

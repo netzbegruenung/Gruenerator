@@ -10,6 +10,7 @@ import { type AgentConversionTarget, type ModerationState } from '@gruenerator/c
 import { type Agent, type AgentProvider } from '@gruenerator/shared/agents';
 import { and, asc, desc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { userAgents, type UserAgentRow } from '../../database/schema/userAgents.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -477,6 +478,8 @@ export async function getGroupSharedUserAgent(
  * is stable across calls rather than left to the planner.
  */
 export async function getPublicUserAgent(identifier: string): Promise<UserAgentRecord | undefined> {
+  // An identifier is guessable, so without public content this is no link.
+  if (!CURRENT_PRODUCT.publicContent) return undefined;
   const db = getDrizzleInstance();
   const rows = await db
     .select()
@@ -721,6 +724,7 @@ export async function listPublicUserAgentListings(
   viewerLocale: string,
   excludeGroupSharedFor: string | null = null
 ): Promise<PublicUserAgentListing[]> {
+  if (!CURRENT_PRODUCT.publicContent) return [];
   const db = getDrizzleInstance();
   const rows = await db
     .select()

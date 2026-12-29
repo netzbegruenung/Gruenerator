@@ -1,4 +1,5 @@
 import { useFriends } from '@gruenerator/shared/hooks';
+import { isAllowed } from '@gruenerator/shared/products';
 import {
   cn,
   Dialog,
@@ -37,6 +38,8 @@ import {
   PiRocketLaunch,
   PiTrain,
 } from 'react-icons/pi';
+
+import { CURRENT_PRODUCT } from '../../config/product';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
 import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
@@ -157,6 +160,7 @@ export function groupSettingsNav(
 export function visibleSettingsNav(isOnboarding: boolean, available: AvailableOptionalTabs = {}) {
   return NAV.filter(
     (entry) =>
+      isAllowed(CURRENT_PRODUCT.settingsTabs, entry.value) &&
       (!entry.onlyWhileOnboarding || isOnboarding) &&
       (!entry.onlyWith || available[entry.onlyWith] === true)
   );
@@ -480,7 +484,7 @@ const SettingsDialog = () => {
                       id={`settings-nav-${group.key}`}
                       className="m-0 px-2.5 pt-1.5 pb-1 text-xs font-normal text-muted-foreground"
                     >
-                      {group.label}
+                      {group.key === 'gruenerator' ? `Dein ${CURRENT_PRODUCT.name}` : group.label}
                     </h3>
                   )}
                   <ul

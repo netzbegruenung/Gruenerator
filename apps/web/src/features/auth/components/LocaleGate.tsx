@@ -26,6 +26,7 @@
 import { Button, Dialog, DialogContent, DialogDescription, DialogTitle } from '@gruenerator/ui';
 import { useState } from 'react';
 
+import { CURRENT_PRODUCT } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 
 import type { SupportedLocale } from '@gruenerator/contracts';
@@ -55,8 +56,13 @@ export default function LocaleGate() {
   // Das Einwilligungs-Gate hat Vorrang: zwei modale Dialoge übereinander wären
   // beide nicht bedienbar, und die Einwilligung steht rechtlich vor allem
   // anderen.
+  // A product without party membership has no country-specific content to choose.
   const needsLocale =
-    isAuthenticated && user != null && user.ai_consent_at != null && user.locale == null;
+    CURRENT_PRODUCT.partyMembership &&
+    isAuthenticated &&
+    user != null &&
+    user.ai_consent_at != null &&
+    user.locale == null;
   if (!needsLocale) return null;
 
   const choose = (locale: SupportedLocale) => {
