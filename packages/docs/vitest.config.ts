@@ -6,7 +6,7 @@ export default defineConfig({
     conditions: ['development'],
   },
   test: {
-    include: ['**/*.vitest.ts'],
+    include: ['**/*.vitest.ts', '**/*.vitest.tsx'],
     environment: 'node',
     ...(process.env['CI'] ? {} : { maxWorkers: 2 }),
   },

@@ -29,6 +29,23 @@ turndown.addRule('nestedListWithStart', {
     node.nodeName === 'OL' && node.parentNode?.nodeName === 'LI' && node.hasAttribute('start'),
   replacement: (content) => `\n\n${content}\n\n`,
 });
+// Captions and quote sources in the article forms of `siteMarkdown.ts`:
+// `![alt](src "Unterschrift")` and `> — Name`. `ensureHtml` reads them back.
+turndown.addRule('captionedImage', {
+  filter: (node) => node.nodeName === 'FIGURE' && node.firstChild?.nodeName === 'IMG',
+  replacement: (content, node) => {
+    const img = node.firstChild as Element;
+    const caption = (node as Element).querySelector('figcaption')?.textContent?.trim();
+    if (!caption) return `\n\n${content}\n\n`;
+    // Turndown escapes only the quotes of a title; marked keeps an entity as one.
+    img.setAttribute('title', caption.replace(/\\/g, '\\\\').replace(/&(?=#?\w+;)/g, '&amp;'));
+    return `\n\n${turndown.turndown(img.outerHTML)}\n\n`;
+  },
+});
+turndown.addRule('quoteSource', {
+  filter: (node) => node.nodeName === 'FOOTER' && node.parentNode?.nodeName === 'BLOCKQUOTE',
+  replacement: (content) => `\n\n— ${content}\n\n`,
+});
 // Turndown leaves typed markup alone, and marked would read it as HTML.
 const escapeMarkdown = turndown.escape.bind(turndown);
 turndown.escape = (text) =>

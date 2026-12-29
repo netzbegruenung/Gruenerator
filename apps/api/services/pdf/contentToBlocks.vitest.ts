@@ -498,3 +498,74 @@ describe('Randfälle', () => {
     expect(htmlToBlocks('<li>Allein</li>')).toEqual([{ type: 'paragraph', text: 'Allein' }]);
   });
 });
+
+// ── Blogartikel: Nachweis, Zitatquelle, Infobox ──────────────────────────────
+
+describe('Artikeldetails', () => {
+  const serverHtml =
+    '<figure data-credit="Foto: Anna" data-wide="true"><img src="https://example.org/a.png" alt=""><figcaption>Am Fluss</figcaption></figure>' +
+    '<blockquote><p>Wir bauen.</p><footer>Anna, Sprecherin</footer></blockquote>' +
+    '<aside data-block="info-box"><p>Baubeginn: Mai</p></aside>';
+  // Wie `blocksToHTMLLossy` mit dem Editor-Schema es schreibt.
+  const editorHtml =
+    '<figure data-credit="Foto: Anna" data-url="https://example.org/a.png" data-caption="Am Fluss"><img src="https://example.org/a.png"><figcaption>Am Fluss</figcaption></figure>' +
+    '<blockquote data-cite="Anna, Sprecherin"><p class="bn-inline-content">Wir bauen.</p><footer>Anna, Sprecherin</footer></blockquote>' +
+    '<aside data-block="info-box" role="note"><p class="bn-inline-content">Baubeginn: Mai</p></aside>';
+
+  it.each([
+    ['Server', serverHtml],
+    ['Editor', editorHtml],
+  ])('schreibt jeden Text einmal und in Reihenfolge (%s-HTML)', (_name, html) => {
+    expect(htmlToBlocks(html)).toEqual([
+      { type: 'paragraph', text: 'Am Fluss' },
+      { type: 'paragraph', text: 'Foto: Anna' },
+      { type: 'quote', text: 'Wir bauen.', source: 'Anna, Sprecherin' },
+      { type: 'note', text: 'Baubeginn: Mai' },
+    ]);
+  });
+
+  it('nimmt einen Nachweis ohne Unterschrift mit', () => {
+    expect(
+      htmlToBlocks('<figure data-credit="Foto: A*B"><img src="a.png" alt=""></figure>')
+    ).toEqual([{ type: 'paragraph', text: 'Foto: A\\*B' }]);
+  });
+
+  it('behält den Nachweis eines Bildes, das unter einem Listenpunkt hängt', () => {
+    const [list] = htmlToBlocks(
+      '<ul><li>Punkt<figure data-credit="Foto: Anna"><img src="a.png"></figure></li></ul>'
+    );
+    expect(blockText(list!)).toContain('Foto: Anna');
+  });
+
+  it('behält Fettung und Zeilen und lässt die Quelle unmaskiert', () => {
+    expect(
+      htmlToBlocks(
+        '<blockquote><p>Ein <strong>fettes</strong> Wort</p><footer>A*B &amp; C</footer></blockquote>' +
+          '<aside data-block="info-box"><p>Beginn: <strong>Mai</strong><br>Ende: Juni</p></aside>'
+      )
+    ).toEqual([
+      { type: 'quote', text: 'Ein **fettes** Wort', source: 'A*B & C' },
+      { type: 'note', text: 'Beginn: **Mai**\nEnde: Juni' },
+    ]);
+  });
+
+  // BlockNote schreibt für leeren Inline-Inhalt U+FFFC.
+  it('lässt eine leere Infobox weg und behält die Quelle eines leeren Zitats', () => {
+    expect(
+      htmlToBlocks(
+        '<aside data-block="info-box"><p>\uFFFC</p></aside>' +
+          '<blockquote><p>\uFFFC</p><footer>Anna</footer></blockquote>'
+      )
+    ).toEqual([{ type: 'paragraph', text: '— Anna' }]);
+  });
+
+  it('rettet eine überlange Quelle als Folgeabsatz', () => {
+    const blocks = htmlToBlocks(
+      `<blockquote><p>Zitat</p><footer>${'Wort '.repeat(80)}Schlusswort</footer></blockquote>`
+    );
+    const quote = blocks.find((b) => b.type === 'quote');
+    expect(quote?.source?.length).toBeLessThanOrEqual(300);
+    expect(blocks.some((b) => blockText(b).includes('Schlusswort'))).toBe(true);
+    for (const block of blocks) expect(() => pdfBlockSchema.parse(block)).not.toThrow();
+  });
+});

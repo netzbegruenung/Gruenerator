@@ -47,3 +47,41 @@ describe('ensureHtml', () => {
     expect(ensureHtml('   ')).toBe('');
   });
 });
+
+describe('ensureHtml quote sources', () => {
+  it.each(['> Zitat\n>\n> — Jo Kern', '> Zitat\n> — Jo Kern'])(
+    'reads a last `— Name` line as the source: %j',
+    (markdown) => {
+      const html = ensureHtml(markdown);
+      expect(html).toContain('<footer>Jo Kern</footer>');
+      expect(html).toContain('<p>Zitat</p>');
+      expect(html).not.toContain('—');
+    }
+  );
+
+  it.each([
+    '> — Jo Kern',
+    '> Zitat\n>\n> - Punkt',
+    '> Zitat\n> – Punkt',
+    '> — nicht am Ende\n>\n> Zitat',
+    'Zitat\n\n— Jo Kern',
+  ])('leaves other dashes as text: %j', (markdown) => {
+    expect(ensureHtml(markdown)).not.toContain('<footer>');
+  });
+});
+
+describe('ensureHtml links in a source line', () => {
+  it.each([
+    ['> Zitat\n> — www.taz.de', 'www.taz.de'],
+    ['> Zitat\n> — jo_kern@gruene.de', 'jo_kern@gruene.de'],
+    ['> Zitat\n> — https://taz.de/Über', 'https://taz.de/Über'],
+  ])('reads an autolinked address as part of the source: %j', (markdown, source) => {
+    expect(ensureHtml(markdown)).toContain(`<footer>${source}</footer>`);
+  });
+
+  it('leaves a line with any other link as text', () => {
+    const html = ensureHtml('> Zitat\n> — [taz](https://taz.de/x)');
+    expect(html).toContain('<a href="https://taz.de/x">taz</a>');
+    expect(html).not.toContain('<footer>');
+  });
+});

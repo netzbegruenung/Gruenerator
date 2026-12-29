@@ -30,11 +30,12 @@ function seedBlocks(html: string): { blocks: SeededBlock[]; fragmentLength: numb
     for (let i = 0; i < group.length; i++) {
       const container = group.get(i) as Y.XmlElement;
       const block = container.get(0) as Y.XmlElement;
-      const xmlText = block.get(0) as Y.XmlText;
+      // A divider has no content.
+      const xmlText = block.length > 0 ? (block.get(0) as Y.XmlText) : null;
       blocks.push({
         type: block.nodeName,
         level: block.getAttribute('level') ?? null,
-        delta: xmlText.toDelta(),
+        delta: xmlText?.toDelta() ?? [],
       });
     }
   }
@@ -151,7 +152,7 @@ describe('injectHtmlIntoFragment — code blocks', () => {
     const { blocks } = seedBlocks(validateAndSanitizeHtml(ensureHtml(answer)));
     expect(blocks.map((b) => b.type)).toEqual([
       'paragraph',
-      'paragraph',
+      'divider',
       'codeBlock',
       'heading',
       'bulletListItem',
@@ -285,10 +286,8 @@ describe('injectHtmlIntoFragment — nothing visible is lost', () => {
   });
 
   it('keeps the paragraphs of a quote and of a list item apart', () => {
-    expect(outline('<blockquote><p>Eins</p><p>Zwei</p></blockquote>')).toEqual([
-      'paragraph: Eins',
-      'paragraph: Zwei',
-    ]);
+    // One quote, a line per paragraph; the outline joins the lines' texts.
+    expect(outline('<blockquote><p>Eins</p><p>Zwei</p></blockquote>')).toEqual(['quote: EinsZwei']);
     expect(outline('<ul><li><p>Eins</p><p>Zwei</p></li></ul>')).toEqual([
       'bulletListItem: Eins',
       '  paragraph: Zwei',

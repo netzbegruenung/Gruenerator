@@ -129,10 +129,14 @@ describe('blockNoteToHtml — documents the editor wrote', () => {
     addBlock(fragment, 'divider');
     addBlock(fragment, 'toggleListItem', {}, [['auf']]);
     addBlock(fragment, 'file', { url: '/api/f/1', name: 'plan.pdf' });
+    addBlock(fragment, 'video', { url: '/api/f/2', name: 'clip.mp4' });
+    addBlock(fragment, 'audio', { url: '', name: 'ton.mp3' });
     addBlock(fragment, 'image', { url: 'https://a.de/b.png', name: 'b', caption: 'Foto: Kim' });
     expect(blockNoteToHtml(fragment)).toBe(
       '<blockquote><p>Zitat</p></blockquote><hr><ul><li>auf</li></ul>' +
-        '<p><a href="/api/f/1">plan.pdf</a></p>' +
+        '<p data-media="file"><a href="/api/f/1">plan.pdf</a></p>' +
+        '<p data-media="video"><a href="/api/f/2">clip.mp4</a></p>' +
+        '<p data-media="audio">ton.mp3</p>' +
         '<figure><img src="https://a.de/b.png" alt="b"><figcaption>Foto: Kim</figcaption></figure>'
     );
   });
