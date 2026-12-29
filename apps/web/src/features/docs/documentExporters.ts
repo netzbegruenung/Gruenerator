@@ -173,3 +173,11 @@ export function createOdtExporter() {
     },
   });
 }
+
+/**
+ * The page holds its editor as BlockNote's default-schema type, which lacks the
+ * article props; at runtime it is always built from `docsEditorSchema`.
+ */
+export function docsBlocks(editor: { document: unknown }) {
+  return editor.document as (typeof docsEditorSchema.Block)[];
+}
