@@ -71,6 +71,7 @@ import { type UndoableEditor } from '../../hooks/useDocUndoState';
 import { SuggestChangesExtension } from '../../lib/suggestChangesExtension';
 import { withStructuralUpdateFallback } from '../../lib/structuralUpdateFallback';
 import { HoldTableFixesExtension } from '../../lib/holdTableFixes';
+import { keepQuoteSourcesInMarkdown } from '../../lib/quoteSourceMarkdown';
 import { isDocAIInvocationInFlight, noteDocAIResponse } from '../../lib/invokeDocumentAI';
 import { useSuggestionMode } from '../../hooks/useSuggestionMode';
 import './BlockNoteEditor.css';
@@ -417,6 +418,8 @@ const BlockNoteEditorInner = ({
     // aiApiUrl/documentId/resolveUsers are creation-stable by construction.
     [collaborationOptions, showComments ? threadStore : null]
   );
+  // In render, not in an effect: exports, chat and xl-ai must never see the unpatched method.
+  keepQuoteSourcesInMarkdown(editor);
 
   useEffect(() => {
     if (!editor) return;
