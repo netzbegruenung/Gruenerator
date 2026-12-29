@@ -1,6 +1,7 @@
 import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { ownsThreadSql } from '../../../services/groups/projectThreadScope.js';
+import { siteRoleForDocument } from '../../../services/sites/documentSiteRole.js';
 import { type ThreadId, type UserId } from '../../../utils/types/branded.js';
 
 /**
@@ -46,10 +47,12 @@ export async function getThreadAccessLevel(
     is_owner: boolean;
     has_write_grant: boolean;
     is_link_shared: boolean;
+    doc_id: string | null;
   }>(
     `SELECT ${ownsThreadSql('ct', '$2')} AS is_owner,
             (ct.permissions ? $2::text OR ($3::boolean AND ct.is_public = true)) AS has_write_grant,
-            (COALESCE(ct.share_mode, 'private') = 'authenticated') AS is_link_shared
+            (COALESCE(ct.share_mode, 'private') = 'authenticated') AS is_link_shared,
+            ct.doc_id::text AS doc_id
      FROM chat_threads ct
      WHERE ct.id = $1 AND ct.deleted_at IS NULL
      LIMIT 1`,
@@ -122,9 +125,13 @@ export async function getThreadAccessLevel(
   );
   if (docGroupAccess.length > 0) return 'write';
 
+  // A blog article's doc: its Website's admins and editors write in the chat, viewers read.
+  const siteRole = direct?.doc_id ? await siteRoleForDocument(direct.doc_id, userId) : null;
+  if (siteRole === 'admin' || siteRole === 'editor') return 'write';
+
   // Read-only grants are the weakest — checked last so any writable path
   // above wins: a read-only group share, or the authenticated link share.
-  if (groupWrite === false || linkShared) return 'read';
+  if (groupWrite === false || linkShared || siteRole === 'viewer') return 'read';
 
   return 'none';
 }

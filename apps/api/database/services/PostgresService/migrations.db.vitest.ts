@@ -59,4 +59,52 @@ describe.skipIf(!url)('runMigrations auf einer leeren Datenbank', () => {
       [...COLLAB_SUBTYPE_VALUES].sort()
     );
   }, 30_000);
+
+  it('die Spalten der Artikel-Dokumente lassen sich wiederholt anlegen', async () => {
+    const sql = fs.readFileSync(
+      `${getMigrationsPath()}/zz_20270102b_site_post_documents.sql`,
+      'utf8'
+    );
+    await pool.query(sql);
+    await pool.query(sql);
+
+    const user = await pool.query<{ id: string }>(
+      `INSERT INTO profiles (email) VALUES ('blog@example.org') RETURNING id`
+    );
+    const site = await pool.query<{ id: string }>(
+      `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, 'blogdocs', 'B') RETURNING id`,
+      [user.rows[0]!.id]
+    );
+    const newDocument = async () =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO collaborative_documents (title) VALUES ('Artikel') RETURNING id`
+        )
+      ).rows[0]!.id;
+    const insert = (slug: string, documentId: string | null) =>
+      pool.query(`INSERT INTO site_posts (site_id, slug, document_id) VALUES ($1, $2, $3)`, [
+        site.rows[0]!.id,
+        slug,
+        documentId,
+      ]);
+
+    // Eine Zeile ohne Dokument aus der Zeit davor verschwindet, danach ist keine mehr möglich.
+    await pool.query('ALTER TABLE site_posts ALTER COLUMN document_id DROP NOT NULL');
+    await insert('alt', null);
+    await pool.query(sql);
+    expect((await pool.query(`SELECT 1 FROM site_posts WHERE slug = 'alt'`)).rows).toHaveLength(0);
+    await expect(insert('', null)).rejects.toMatchObject({ code: '23502' });
+
+    // Ohne Adresse dürfen beliebig viele Entwürfe nebeneinander liegen.
+    const document = await newDocument();
+    await insert('', await newDocument());
+    await insert('', await newDocument());
+    await insert('radweg', document);
+    await expect(insert('radweg', await newDocument())).rejects.toMatchObject({ code: '23505' });
+    await expect(insert('', document)).rejects.toMatchObject({ code: '23505' });
+
+    await pool.query('DELETE FROM collaborative_documents WHERE id = $1', [document]);
+    const left = await pool.query(`SELECT id FROM site_posts WHERE slug = 'radweg'`);
+    expect(left.rows).toHaveLength(0);
+  }, 30_000);
 });

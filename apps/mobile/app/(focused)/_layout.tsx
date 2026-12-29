@@ -32,10 +32,6 @@ export default function FocusedLayout() {
       <Stack.Screen name="sites/index" options={{ title: 'Websites' }} />
       <Stack.Screen name="sites/[id]" options={{ headerShown: false, title: 'Website' }} />
       <Stack.Screen name="sites/blog/[id]" options={{ headerShown: false, title: 'Blog' }} />
-      <Stack.Screen
-        name="sites/artikel/[postId]"
-        options={{ headerShown: false, title: 'Artikel' }}
-      />
       <Stack.Screen name="vorlagen" options={{ title: 'Vorlagen' }} />
       <Stack.Screen name="profilbild" options={{ title: 'Profilbild' }} />
       <Stack.Screen name="sticker" options={{ title: 'Sticker & Hintergründe' }} />

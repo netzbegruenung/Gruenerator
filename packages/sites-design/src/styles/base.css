@@ -181,6 +181,33 @@
       }
     }
 
+    [data-table] {
+      margin-block: 1.5em;
+      overflow-x: auto;
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      th,
+      td {
+        min-width: 6rem;
+        padding: 0.5rem 0.75rem;
+        border-block-end: 1px solid color-mix(in srgb, var(--site-color-ink) 25%, transparent);
+        text-align: start;
+        vertical-align: top;
+      }
+
+      th {
+        font-weight: 700;
+      }
+
+      p {
+        margin: 0;
+      }
+    }
+
     hr {
       width: 6rem;
       margin: 2.25em auto;

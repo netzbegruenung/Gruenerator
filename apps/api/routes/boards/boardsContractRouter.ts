@@ -246,11 +246,12 @@ export const boardsContractRouter = s.router(boardsContract, {
       const userId = getAuthedUser(args.req).id;
 
       // Shared trash impl, scoped to the boards subtype.
-      const result = await trashCollaborativeDocument(runQuery, id, userId, [BOARDS_SUBTYPE]);
+      const result = await trashCollaborativeDocument(id, userId, [BOARDS_SUBTYPE]);
       if (result.status === 'not_found') {
         return { status: 404 as const, body: { error: 'Board not found' } };
       }
-      if (result.status === 'forbidden') {
+      // `linked_article` cannot happen: a board never backs an article.
+      if (result.status !== 'ok') {
         return { status: 403 as const, body: { error: 'Only owners can delete boards' } };
       }
 

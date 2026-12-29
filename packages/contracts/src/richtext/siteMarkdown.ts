@@ -8,23 +8,13 @@
  * phone), otherwise just its text. Both directions carry links and underline, so a writer that
  * reads a text and writes it back loses neither.
  *
- * Blog articles (`articleMarkdownToDoc` / `articleDocToMarkdown`) also take:
- * - a quote, `> …`, whose last line `> — Name, Funktion` says who said it (`cite`);
- * - an info box, `> [!info]` followed by its lines;
- * - a divider, `---`;
- * - a picture on its own line, `![Beschreibung](quelle "Bildunterschrift")`.
- * A picture's credit and width have no Markdown form; a writer keeps them from the stored text
- * (`keepPictureDetails`). The source is kept as written; the API resolves references such as
- * `mediathek:<id>` before the doc is checked.
+ * `articleDocToMarkdown` writes a blog article back, with its quotes, info boxes, dividers,
+ * tables and pictures.
  */
 import { marked, type Token, type Tokens } from 'marked';
 
 import { type RichTextDoc, isSafeLinkHref } from '../schemas/richtext.js';
-import { type ArticleDoc, SITE_POST_EXCERPT_MAX } from '../schemas/siteBlog.js';
-import { isSiteImage } from '../schemas/sites.js';
-
-/** `site`: the Website's closed set; `article`: plus quote and picture. */
-type Flavour = 'site' | 'article';
+import { type ArticleDoc } from '../schemas/siteBlog.js';
 
 interface Mark {
   type: 'bold' | 'italic' | 'underline' | 'link';
@@ -140,63 +130,14 @@ function list(token: Tokens.List): Node {
   };
 }
 
-/** A paragraph that holds nothing but one picture: `![alt](src)` on its own line. */
-function lonePicture(token: Tokens.Paragraph): Tokens.Image | null {
-  const parts = (token.tokens ?? []).filter(
-    (part) => !(part.type === 'text' && (part as Tokens.Text).text.trim() === '')
-  );
-  return parts.length === 1 && parts[0]?.type === 'image' ? (parts[0] as Tokens.Image) : null;
-}
-
-/** First line of an info box: `> [!info]` (as GitHub writes its notes). */
-const INFO_MARKER = /^\s*\[!info\][ \t]*(?:\n|$)/i;
-
-/** An info box holds paragraphs and lists; a heading in it becomes a bold paragraph. */
-function asInfoBoxChild(node: Node): Node {
-  if (node.type !== 'heading') return node;
-  return {
-    type: 'paragraph',
-    content: (node.content ?? []).map((child) => ({
-      ...child,
-      marks: [...(child.marks ?? []), { type: 'bold' as const }],
-    })),
-  };
-}
-
-/** `— Name, Funktion` as a quote's last paragraph: who said it. Null when it is not one. */
-function citeOf(node: Node | undefined): string | null {
-  if (node?.type !== 'paragraph' || !node.content?.length) return null;
-  if (node.content.some((child) => child.type !== 'text' || child.marks?.length)) return null;
-  const line = node.content.map((child) => child.text ?? '').join('');
-  const match = /^\s*(?:—|–|--)\s*(.+)$/.exec(line);
-  return match?.[1]?.trim() || null;
-}
-
-function block(token: Token, flavour: Flavour): Node[] {
+function block(token: Token): Node[] {
   switch (token.type) {
     case 'space':
       return [];
-    case 'blockquote': {
-      const quote = token as Tokens.Blockquote;
-      if (flavour === 'article') {
-        const info = INFO_MARKER.exec(quote.text);
-        if (info) {
-          const inner = marked
-            .lexer(quote.text.slice(info[0].length))
-            .flatMap((child) => block(child, 'site'))
-            .map(asInfoBoxChild);
-          return inner.length ? [{ type: 'infoBox', content: inner }] : [];
-        }
-      }
-      const inner = quote.tokens.flatMap((child) => block(child, 'site'));
-      if (flavour === 'site') return inner;
-      const cite = citeOf(inner.at(-1));
-      const content = cite === null ? inner : inner.slice(0, -1);
-      if (!content.length) return [];
-      return [{ type: 'blockquote', attrs: { cite: cite ?? '' }, content }];
-    }
+    case 'blockquote':
+      return (token as Tokens.Blockquote).tokens.flatMap(block);
     case 'hr':
-      return flavour === 'article' ? [{ type: 'horizontalRule' }] : [];
+      return [];
     case 'heading': {
       const heading = token as Tokens.Heading;
       const content = inline(heading.tokens, []);
@@ -215,22 +156,8 @@ function block(token: Token, flavour: Flavour): Node[] {
       });
     }
     case 'paragraph':
-    case 'text': {
-      const picture = flavour === 'article' ? lonePicture(token as Tokens.Paragraph) : null;
-      if (picture) {
-        return [
-          {
-            type: 'image',
-            attrs: {
-              src: picture.href.trim(),
-              alt: picture.text.trim(),
-              caption: (picture.title ?? '').trim(),
-            },
-          },
-        ];
-      }
+    case 'text':
       return [paragraph(inline((token as Tokens.Paragraph).tokens, []))];
-    }
     default: {
       const value = (token as { text?: string }).text ?? '';
       return value.trim() ? [paragraph(text(value, []))] : [];
@@ -238,21 +165,14 @@ function block(token: Token, flavour: Flavour): Node[] {
   }
 }
 
-function toDoc(md: string, flavour: Flavour): { type: 'doc'; content: Node[] } {
-  const content = marked.lexer(md).flatMap((token) => block(token, flavour));
-  return { type: 'doc', content: content.length ? content : [{ type: 'paragraph' }] };
-}
-
 /** Always a valid doc of the site schema; empty input gives one empty paragraph. */
 export function siteMarkdownToRichText(md: string): RichTextDoc {
+  const content = marked.lexer(md).flatMap(block);
   // Boundary cast: built from the closed node set above, which `RichTextDoc` describes.
-  return toDoc(md, 'site') as unknown as RichTextDoc;
-}
-
-/** An article text; picture sources are kept as written and checked by the caller. */
-export function articleMarkdownToDoc(md: string): ArticleDoc {
-  // Boundary cast: the article node set, which `ArticleDoc` describes.
-  return toDoc(md, 'article') as unknown as ArticleDoc;
+  return {
+    type: 'doc',
+    content: content.length ? content : [{ type: 'paragraph' }],
+  } as unknown as RichTextDoc;
 }
 
 const hrefOf = (node: Node): string | null => {
@@ -290,7 +210,7 @@ function inlineOut(nodes: readonly Node[] | undefined): string {
   let run = '';
   let runHref: string | null = null;
   const flush = () => {
-    if (runHref !== null) out += `[${run}](${runHref})`;
+    if (runHref !== null) out += `[${run}](${runHref.split('\\').join('%5C')})`;
     run = '';
     runHref = null;
   };
@@ -313,6 +233,58 @@ function inlineOut(nodes: readonly Node[] | undefined): string {
   return out;
 }
 
+/** Columns up to which merged cells are filled with empty ones. */
+const TABLE_PAD_MAX = 20;
+
+/**
+ * A pipe table. A merged cell's text stands once; the columns it covers stay empty only up to
+ * `TABLE_PAD_MAX`, so the text grows with the cells that are there, not with their spans.
+ */
+function tableOut(node: Node): string {
+  /** Per column: how many more rows a cell from above covers it. */
+  const covered: number[] = [];
+  let width = 0;
+  const rows = (node.content ?? []).map((row) => {
+    const out: string[] = [];
+    const skipCovered = () => {
+      while (out.length < TABLE_PAD_MAX && (covered[out.length] ?? 0) > 0) {
+        covered[out.length]! -= 1;
+        out.push('');
+      }
+    };
+    for (const cell of row.content ?? []) {
+      skipCovered();
+      const colspan = Number(cell.attrs?.['colspan'] ?? 1);
+      const below = Number(cell.attrs?.['rowspan'] ?? 1) - 1;
+      // Backslashes are escaped already (`escapeMarkdown`, `flush`), so only `|` is left.
+      const value = (cell.content ?? [])
+        .flatMap((child) => inlineOut(child.content).split('\n'))
+        .map((line) => line.trimEnd())
+        .filter(Boolean)
+        .join(' ')
+        .split('|')
+        .join('\\|');
+      for (let dx = 0; dx === 0 || (dx < colspan && out.length < TABLE_PAD_MAX); dx += 1) {
+        if (out.length < TABLE_PAD_MAX) covered[out.length] = below;
+        out.push(dx ? '' : value);
+      }
+    }
+    skipCovered();
+    width = Math.max(width, out.length);
+    return out;
+  });
+  if (!width) return '';
+  const line = (cells: readonly string[], size: number) =>
+    `| ${[...cells, ...Array<string>(Math.max(0, size - cells.length)).fill('')].join(' | ')} |`;
+  const [head = [], ...body] = rows;
+  const padded = Math.min(width, TABLE_PAD_MAX);
+  return [
+    line(head, width),
+    line(Array<string>(width).fill('---'), width),
+    ...body.map((cells) => line(cells, padded)),
+  ].join('\n');
+}
+
 function listOut(node: Node, depth: number): string {
   const indent = '  '.repeat(depth);
   const start = node.attrs?.['start'];
@@ -323,6 +295,9 @@ function listOut(node: Node, depth: number): string {
       const lines = (item.content ?? []).map((child, i) => {
         if (child.type === 'bulletList' || child.type === 'orderedList')
           return listOut(child, depth + 1);
+        if (child.type !== 'paragraph' && child.type !== 'heading') {
+          return `\n${blocksOut([child]).replace(/^/gm, `${indent}  `)}`;
+        }
         const line = escapeLineStarts(inlineOut(child.content));
         return i === 0 ? line : `${indent}  ${line}`;
       });
@@ -356,6 +331,7 @@ function blocksOut(nodes: readonly Node[] | undefined): string {
       }
       if (node.type === 'infoBox') return quoted(`[!info]\n${blocksOut(node.content)}`);
       if (node.type === 'horizontalRule') return '---';
+      if (node.type === 'table') return tableOut(node);
       if (node.type === 'image') {
         const src = textAttr(node, 'src');
         if (!src) return '';
@@ -398,55 +374,4 @@ export function dropTitleHeading(markdown: string, title: string): string {
     text.replace(/[*_`]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   if (plain(heading) !== plain(title)) return markdown;
   return lineEnd === -1 ? '' : markdown.slice(lineEnd + 1).trimStart();
-}
-
-const plainText = (nodes: readonly Node[] | undefined): string =>
-  (nodes ?? [])
-    .map((node) => (node.type === 'hardBreak' ? ' ' : (node.text ?? plainText(node.content))))
-    .join('')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-/** A teaser of at most `max` characters, cut after a sentence, else at a word. */
-export function shortenToExcerpt(value: string, max = SITE_POST_EXCERPT_MAX): string {
-  if (value.length <= max) return value;
-  const head = value.slice(0, max);
-  const sentenceEnd = Math.max(
-    ...['. ', '! ', '? ', '… '].map((end) => head.lastIndexOf(end)).map((i) => (i < 0 ? -1 : i + 1))
-  );
-  if (sentenceEnd > max / 3) return head.slice(0, sentenceEnd).trim();
-  const wordEnd = head.slice(0, max - 1).lastIndexOf(' ');
-  return `${head.slice(0, wordEnd > 0 ? wordEnd : max - 1).trim()}…`;
-}
-
-/**
- * A document from Docs as a blog article: the title heading dropped, pictures a site may not
- * show (`isSiteImage`) left out and counted, and the first paragraph as the teaser.
- */
-export function docMarkdownToArticle(
-  markdown: string,
-  title: string
-): { body: ArticleDoc; excerpt: string; droppedImages: number } {
-  // Boundary cast: the article node set, which `ArticleDoc` describes.
-  const doc = articleMarkdownToDoc(dropTitleHeading(markdown, title)) as unknown as Node;
-  let droppedImages = 0;
-  const keep = (nodes: readonly Node[]): Node[] =>
-    nodes.flatMap((node) => {
-      if (node.type === 'image') {
-        const src = node.attrs?.['src'];
-        if (typeof src === 'string' && src !== '' && isSiteImage(src)) return [node];
-        droppedImages++;
-        return [];
-      }
-      return node.content ? [{ ...node, content: keep(node.content) }] : [node];
-    });
-  const content = keep(doc.content ?? []);
-  const firstParagraph = content.find(
-    (node) => node.type === 'paragraph' && plainText(node.content) !== ''
-  );
-  return {
-    body: { ...doc, content } as unknown as ArticleDoc,
-    excerpt: firstParagraph ? shortenToExcerpt(plainText(firstParagraph.content)) : '',
-    droppedImages,
-  };
 }

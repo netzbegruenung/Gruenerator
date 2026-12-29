@@ -21,10 +21,7 @@ import { type collaborative_documents } from '../../database/schema/collaborativ
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { crossesFormatCategory } from '../../routes/exports/pageConstants.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
-import {
-  trashCollaborativeDocument,
-  type QueryRunner,
-} from '../docs/CollaborativeDocumentService.js';
+import { trashCollaborativeDocument } from '../docs/CollaborativeDocumentService.js';
 import {
   autoGrantSharePermission,
   canWriteDocument,
@@ -45,8 +42,6 @@ export const slideCanvasExists = (alias: string): string =>
 const DEFAULT_CANVAS_FORMAT = 'post-portrait';
 
 const db = getPostgresInstance();
-const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
-  db.query(sql, params) as Promise<T[]>;
 
 type CollabRow = InferSelectModel<typeof collaborative_documents>;
 type SidecarRow = InferSelectModel<typeof canvasDocuments>;
@@ -534,8 +529,9 @@ export async function deleteReplacedThumbnailShare(url: string): Promise<void> {
 
 /** Moves the canvas to the Papierkorb; the purge removes it for good. */
 export async function deleteCanvas(id: string, userId: string): Promise<MutationResult> {
-  const result = await trashCollaborativeDocument(runQuery, id, userId, [CANVAS_SUBTYPE]);
-  return { kind: result.status };
+  const result = await trashCollaborativeDocument(id, userId, [CANVAS_SUBTYPE]);
+  // `linked_article` cannot happen: only prose documents back an article.
+  return { kind: result.status === 'linked_article' ? 'forbidden' : result.status };
 }
 
 // ── Resize (duplicate-with-format) ───────────────────────────────────────────

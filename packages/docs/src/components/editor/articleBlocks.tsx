@@ -1,10 +1,10 @@
 /**
  * The article details of the docs editor: image credit and width, quote source
  * and the info box, in the HTML forms of the chat round trip (`blockNoteToHtml`
- * / `injectHtmlIntoFragment`).
+ * / `injectHtmlIntoFragment`). What inserts and edits them is in `articleDetails.tsx`.
  *
- * A tab whose schema does not know `infoBox` deletes it from the shared doc, so
- * this release only reads it: nothing here offers to insert one.
+ * A tab whose schema does not know `infoBox` deletes it from the shared doc,
+ * so the release reading it went out before the one that inserts it.
  */
 import {
   addDefaultPropsExternalHTML,

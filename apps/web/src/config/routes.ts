@@ -1242,7 +1242,7 @@ const standardRoutes: RouteConfig[] = [
   // `chatbots` is a reserved site handle: the Chatbot editor, before `/sites/:handle/*`.
   // It has its own back button where the floating sidebar toggle would lie.
   { path: '/sites/chatbots/:slug', component: SitesEditPage, layoutMode: 'rail' },
-  // One route for the site and its blog (`blog`, `blog/<postId>`): switching between them keeps
+  // One route for the site and its blog (`blog`): switching between them keeps
   // the editor mounted, so its draft session and open panel survive the move.
   { path: '/sites/:handle/*', component: SitesEditPage, layoutMode: 'immersive' },
   { path: '/sites/login', component: SitesLegacyRedirect, layoutMode: 'immersive', public: true },

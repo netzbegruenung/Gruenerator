@@ -144,7 +144,10 @@ describe('instanceAdminOverviewContract.setUserSites', () => {
             { id: 'ABCDEF12-0000-4000-8000-000000000001' },
             { id: 'ABCDEF12-0000-4000-8000-000000000002' },
           ]
-        : [row(null, false)]
+        : // No article docs behind these sites.
+          sql.includes('FROM site_posts')
+          ? []
+          : [row(null, false)]
     );
     const router = await loadRouter();
     await router.setUserSites({

@@ -34,7 +34,7 @@ import {
 } from 'react-icons/fi';
 
 import { ImageMenuItems } from '../../components/editor/common/ImageMenuItems';
-import { useSiteImagePicker } from '../../components/media/siteImagePicker';
+import { useSiteImagePicker } from '../../components/media/useSiteImagePicker';
 import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
 import { useEditorStore, type CanvasMenu, type EditorSelection } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';

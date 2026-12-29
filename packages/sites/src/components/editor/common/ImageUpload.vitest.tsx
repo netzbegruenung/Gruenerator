@@ -1,9 +1,8 @@
+import { useImagePickerStore } from '@gruenerator/shared/media-library/ui/imagePickerStore';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
-
-import { useSiteImagePickerStore } from '../../media/siteImagePicker';
 
 import { ImageUpload } from './ImageUpload';
 
@@ -66,19 +65,19 @@ describe('ImageUpload', () => {
     render(<ImageUpload value="" onChange={onChange} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild hinzufügen' }));
     expect(screen.queryByRole('menuitem')).toBeNull();
-    const onPick = useSiteImagePickerStore.getState().onPick;
-    expect(onPick).not.toBeNull();
-    onPick?.('/api/share/abcdef/preview');
+    const request = useImagePickerStore.getState().request;
+    expect(request?.sources).toEqual(['mediathek', 'unsplash']);
+    request?.onPick({ url: '/api/share/abcdef/preview', credit: '', alt: '' });
     expect(onChange).toHaveBeenCalledWith('/api/share/abcdef/preview');
-    useSiteImagePickerStore.getState().close();
+    useImagePickerStore.getState().close();
   });
 
   it('Bild ändern opens the picker for a set picture', async () => {
     render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
     await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern…' }));
-    expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
-    useSiteImagePickerStore.getState().close();
+    expect(useImagePickerStore.getState().request).not.toBeNull();
+    useImagePickerStore.getState().close();
   });
 
   it('shows progress as a progressbar', () => {

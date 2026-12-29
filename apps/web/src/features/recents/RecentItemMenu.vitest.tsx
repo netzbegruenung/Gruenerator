@@ -2,7 +2,7 @@ import { type RecentItem } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
 import { useLocation } from 'react-router-dom';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
 import { useOpenReelStore } from '../subtitler/openReelStore';
@@ -71,5 +71,28 @@ describe('RecentItemMenu: deleting a video', () => {
     await removeFrom('/studio/videoeditor/anderes-xyz789', editorVideo);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.getByTestId('location')).toHaveTextContent('/studio/videoeditor/anderes-xyz789');
+  });
+});
+
+describe('RecentItemMenu: renaming a document', () => {
+  it('reads the blog anew: its title is the article’s', async () => {
+    let renamed = false;
+    server.use(
+      http.all('http://localhost/api/docs/d1', () => {
+        renamed = true;
+        return HttpResponse.json({ id: 'd1', title: 'Neu' });
+      })
+    );
+    const { user, queryClient } = renderWithProviders(
+      <RecentItemMenu item={item({ kind: 'doc', id: 'd1', href: '/office/d1', subtype: 'docs' })} />
+    );
+    // A spy: the test client drops unobserved queries at once.
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    await user.click(await screen.findByRole('menuitem', { name: 'Umbenennen' }));
+    const field = await screen.findByRole('textbox');
+    await user.clear(field);
+    await user.type(field, 'Neu{Enter}');
+    await waitFor(() => expect(renamed).toBe(true));
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ['sites', 'blog'] }));
   });
 });

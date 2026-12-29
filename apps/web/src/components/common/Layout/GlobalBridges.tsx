@@ -25,7 +25,7 @@ export function GlobalBridges() {
     (!IS_GRUENERATOR && pathname === CURRENT_PRODUCT.homePath);
   // Wrapped is a full-screen story whose bottom edge holds its own navigation.
   const onWrapped = pathname === '/wrapped' || pathname.startsWith('/wrapped/');
-  // The site editor (with its blog and article editor) holds its own tools at the edges: the
+  // The site editor (with its blog) holds its own tools at the edges: the
   // page bar over the preview, the chat's composer, the bar over the keyboard. Support sits in
   // its settings (Einstellungen › Hilfe).
   const inSiteEditor = /^\/sites\/(?!erstellen(?:\/|$))[^/]+/.test(pathname);

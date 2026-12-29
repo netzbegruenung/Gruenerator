@@ -117,9 +117,22 @@ vi.mock('../services/confirmActionService.js', () => ({
   emitToolConfirmAction: (...a: unknown[]) => emitToolConfirmAction(...a),
   newActionId: () => 'action_test',
 }));
-vi.mock('../../../database/services/PostgresService.js', () => ({
-  getPostgresInstance: () => ({ query: (...a: unknown[]) => dbQuery(...a) }),
+// `dbQuery` is read per call: some services fetch the instance while this file still loads.
+const database = vi.hoisted(() => (dbQuery: () => (...a: unknown[]) => unknown) => ({
+  query: (...a: unknown[]) => dbQuery()(...a),
+  transaction: (work: (client: unknown) => Promise<unknown>) =>
+    work({ query: async (...a: unknown[]) => ({ rows: (await dbQuery()(...a)) ?? [] }) }),
 }));
+vi.mock('../../../database/services/PostgresService.js', () => ({
+  getPostgresInstance: () => database(() => dbQuery),
+}));
+vi.mock(
+  '../../../database/services/PostgresService/PostgresService.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    getPostgresInstance: () => database(() => dbQuery),
+  })
+);
 vi.mock('../../../services/sharedMediaService.js', () => ({
   getSharedMediaService: () => ({
     getUserShares: (...a: unknown[]) => getUserShares(...a),
@@ -511,6 +524,25 @@ describe('documents', () => {
     })) as { ok?: boolean };
     expect(out.ok).toBe(true);
     expect(dbQuery).toHaveBeenLastCalledWith(expect.stringContaining('is_deleted = true'), ['d1']);
+  });
+
+  it('delete of a blog article’s document passes the refusal on', async () => {
+    listUserDocuments.mockResolvedValue([{ id: 'd1', title: 'Alt', document_subtype: 'blank' }]);
+    dbQuery
+      .mockResolvedValueOnce([{ created_by: 'u1' }])
+      .mockResolvedValueOnce([{ site_title: 'Anna', subdomain: 'anna', site_trashed: false }]);
+    const out = (await exec(makeDocumentsTool(askingCtx('u1', 'Lösch das Dokument Alt', 'ja')), {
+      action: 'delete',
+      id: 'd1',
+      permission: 'viewer',
+      confirm: true,
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toBe('Dieses Dokument ist ein Artikel auf Anna. Lösche zuerst den Artikel.');
+    expect(dbQuery).not.toHaveBeenCalledWith(
+      expect.stringContaining('is_deleted = true'),
+      expect.anything()
+    );
   });
 
   it('share_to_group only resolves to a group the user is a MEMBER of', async () => {

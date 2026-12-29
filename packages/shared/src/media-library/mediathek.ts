@@ -7,6 +7,7 @@ import {
 import { ApiError, getContractsClient, getGlobalApiClient } from '../api/index.js';
 
 import { deleteMedia } from './api/index.js';
+import { LinkedArticleError } from './linkedArticle.js';
 import { removeOfficeEntry, renameOfficeEntry } from './officeEntries.js';
 import { type SortOrder } from './types.js';
 
@@ -71,7 +72,10 @@ export async function fetchMediathekPage(q: MediathekQuery, offset: number, limi
 export type MediathekItemRef =
   { kind: 'media'; id: string } | Exclude<EditableMediathekItem, { kind: 'media' }>;
 
-/** Moves the item to the Papierkorb; true when that worked. */
+/**
+ * Moves the item to the Papierkorb; true when that worked. A blog article's document is refused
+ * with `LinkedArticleError`.
+ */
 export async function deleteMediathekItem(item: MediathekItemRef): Promise<boolean> {
   try {
     if (item.kind === 'media') return (await deleteMedia(item.id)).success;
@@ -87,6 +91,7 @@ export async function deleteMediathekItem(item: MediathekItemRef): Promise<boole
     await getGlobalApiClient().delete(item.deleteEndpoint.replace(/^\/api/, ''));
     return true;
   } catch (err) {
+    if (err instanceof LinkedArticleError) throw err;
     console.warn('[mediathek] delete failed', err);
     return false;
   }

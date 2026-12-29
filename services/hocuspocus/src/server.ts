@@ -1,9 +1,9 @@
 import { type CollabAuthFailureCode } from '@gruenerator/contracts/collab-auth';
+import { ARTICLE_TEXT_STORED } from '@gruenerator/contracts/collab-events';
 import { Logger } from '@hocuspocus/extension-logger';
 import { Server } from '@hocuspocus/server';
 import * as Y from 'yjs';
 
-import { countCanvasPages } from './canvasPageCount.js';
 import { closeRoomConnections } from './internalApi.js';
 import { createLogger } from './logger.js';
 import {
@@ -14,6 +14,7 @@ import {
   siteIsLive,
   siteRoomGate,
 } from './siteRooms.js';
+import { needsTemplate } from './templateContent.js';
 
 import type { HocuspocusConfig } from './types.js';
 
@@ -140,13 +141,9 @@ export function createHocuspocusServer(config: HocuspocusConfig): Server {
         // A site draft is seeded by the API (/internal/site/:siteId/seed), never by a template.
         if (documentName.startsWith(SITE_ROOM_PREFIX)) return;
 
-        // Yjs-native safety check: only inject template when the fragment is truly empty.
-        // BlockNote always maintains ≥1 block even when the user clears content,
-        // so fragment.length === 0 means this document was never initialized.
-        // A canvas never has that fragment and no template, so skip its lookup.
         const fragment = document.getXmlFragment('document-store');
         log.info(`[Load] Fragment check for ${documentName}: ${fragment.length} children`);
-        if (fragment.length === 0 && countCanvasPages(document) === null) {
+        if (needsTemplate(document)) {
           log.info(`[Load] Document ${documentName} fragment empty, injecting template`);
           await persistence.initializeWithTemplate(documentName, document);
         }
@@ -231,7 +228,9 @@ export function createHocuspocusServer(config: HocuspocusConfig): Server {
       }
 
       void persistence.touchUpdatedAt(documentName);
-      void persistence.updateContentPreview(documentName, document);
+      void persistence.updateContentPreview(documentName, document, () =>
+        document.broadcastStateless(ARTICLE_TEXT_STORED)
+      );
     },
 
     async onConnect(data) {

@@ -92,6 +92,8 @@ export {
 // Stores
 export { useMediaPickerStore, useMediaPicker } from './stores/mediaPickerStore.js';
 
+export { deleteTextDocument, LinkedArticleError } from './linkedArticle.js';
+
 // Office entries of the Workplace library
 export {
   isBoardEntry,

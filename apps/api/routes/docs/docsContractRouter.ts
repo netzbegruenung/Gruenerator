@@ -28,6 +28,7 @@ import { viaLaxParser, withContent } from '../../services/ai/structuredParsing.j
 import { CANVAS_SUBTYPE, isVorlageSnapshotCanvas } from '../../services/canvas/canvasRepository.js';
 import { closeCollabRooms } from '../../services/collab/hocuspocusInternal.js';
 import {
+  linkedArticleMessage,
   trashCollaborativeDocument,
   updateCollaborativeDocument,
   type QueryRunner,
@@ -181,12 +182,15 @@ export const docsContractRouter = s.router(docsContract, {
     try {
       const userId = getUserId(args.req);
       const { id } = args.params;
-      const result = await trashCollaborativeDocument(runQuery, id, userId, DOCS_ONLY_SUBTYPES);
+      const result = await trashCollaborativeDocument(id, userId, DOCS_ONLY_SUBTYPES);
       if (result.status === 'not_found') {
         return { status: 404 as const, body: { error: 'Document not found' } };
       }
       if (result.status === 'forbidden') {
         return { status: 403 as const, body: { error: 'Only owners can delete documents' } };
+      }
+      if (result.status === 'linked_article') {
+        return { status: 409 as const, body: { error: linkedArticleMessage(result) } };
       }
       return { status: 200 as const, body: { message: 'Document deleted successfully' } };
     } catch (error) {

@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto';
 import { getProduct } from '@gruenerator/shared/products';
 
 import { createLogger } from './logger.js';
-import { SITE_ROLE_SQL } from './siteRoleSql.js';
+import { DOCUMENT_SITE_SQL, SITE_ROLE_SQL } from './siteRoleSql.js';
 import { SITE_ROOM_PREFIX, siteIdFromRoom } from './siteRooms.js';
 
 import type {
@@ -391,6 +391,15 @@ export class AuthService {
     };
   }
 
+  /** Website role on an article's doc (the API's `siteRoleForDocument`). */
+  private async getDocumentSiteRole(documentId: string, userId: string): Promise<string | null> {
+    const posts = await this.db(DOCUMENT_SITE_SQL, [documentId]);
+    const siteId = posts[0]?.site_id as string | undefined;
+    if (!siteId) return null;
+    const rows = await this.db(SITE_ROLE_SQL, [siteId, userId]);
+    return (rows[0] as { role: string } | undefined)?.role ?? null;
+  }
+
   private async checkDocumentPermissions(
     documentName: string,
     userId: string
@@ -467,7 +476,29 @@ export class AuthService {
       }
     }
 
-    if (!hasAccess) {
+    const permissionLevel = userPermission?.level;
+    let readOnly: boolean;
+    if (isOwner) {
+      readOnly = false;
+    } else if (permissionLevel) {
+      readOnly = permissionLevel === 'viewer';
+    } else if (shareMode === 'authenticated' || isPublic) {
+      readOnly = sharePermission === 'viewer';
+    } else if (groupCanEdit !== undefined) {
+      readOnly = !groupCanEdit;
+    } else {
+      readOnly = true;
+    }
+
+    // A blog article's doc: the Website role only raises the right (the API's OR).
+    let viaSite = false;
+    if (!isOwner && (!hasAccess || readOnly)) {
+      const siteRole = await this.getDocumentSiteRole(documentName, userId);
+      viaSite = siteRole !== null;
+      if (siteRole === 'admin' || siteRole === 'editor') readOnly = false;
+    }
+
+    if (!hasAccess && !viaSite) {
       log.warn(`[Auth] FAILED: Access denied - no permission to view document`);
       return {
         authenticated: false,
@@ -502,20 +533,6 @@ export class AuthService {
           `[Auth] Error auto-adding user ${userId} to permissions of ${documentName}: ${error.message}`
         );
       }
-    }
-
-    const permissionLevel = userPermission?.level;
-    let readOnly: boolean;
-    if (isOwner) {
-      readOnly = false;
-    } else if (permissionLevel) {
-      readOnly = permissionLevel === 'viewer';
-    } else if (shareMode === 'authenticated' || isPublic) {
-      readOnly = sharePermission === 'viewer';
-    } else if (groupCanEdit !== undefined) {
-      readOnly = !groupCanEdit;
-    } else {
-      readOnly = true;
     }
 
     log.debug(

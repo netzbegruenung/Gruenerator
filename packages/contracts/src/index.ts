@@ -300,6 +300,7 @@ export * from './schemas/siteFormat.js';
 export * from './schemas/siteFormProposal.js';
 export * from './schemas/siteFormatContent.js';
 export * from './schemas/siteBlog.js';
+export * from './collabEvents.js';
 export * from './schemas/siteDomains.js';
 export * from './schemas/siteChatbot.js';
 export * from './schemas/siteDomainOrders.js';

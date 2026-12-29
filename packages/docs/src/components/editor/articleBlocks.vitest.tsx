@@ -5,13 +5,19 @@ import {
   defaultBlockSpecs,
   defaultInlineContentSpecs,
 } from '@blocknote/core';
+import { SuggestionMenu } from '@blocknote/core/extensions';
 import { withCollaboration } from '@blocknote/core/yjs';
 import { injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { axe } from 'vitest-axe';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
+import { DocsProvider, type DocsAdapter } from '../../context/DocsContext';
 import fixture055 from '../../lib/__fixtures__/yjsDoc-blocknote-0.55.json';
 
+import { BlockNoteEditor as DocsEditor, type BlockNoteEditorProps } from './BlockNoteEditor';
 import { Mention } from './Mention';
 import { docsEditorSchema } from './schema';
 
@@ -29,9 +35,9 @@ const ARTICLE_HTML =
   '<aside data-block="info-box"><p>Baubeginn: Mai<br>Kosten: 2 Mio.</p></aside>' +
   '<p>Ende</p>';
 
-function fakeAwareness() {
+function fakeAwareness(initial: Record<string, unknown> = {}) {
   const states = new Map<number, Record<string, unknown>>();
-  let local: Record<string, unknown> = {};
+  let local = initial;
   return {
     getStates: () => states,
     getLocalState: () => local,
@@ -344,5 +350,186 @@ describe('article blocks', () => {
     );
     expect(image).toMatchObject({ type: 'image', props: { credit: 'Foto: Anna', wide: true } });
     expect(rest.map((block) => block.type)).toEqual(['paragraph']);
+  });
+});
+
+class Box {
+  x = 0;
+  y = 0;
+  width = 0;
+  height = 0;
+  top = 0;
+  left = 0;
+  right = 0;
+  bottom = 0;
+  toJSON() {
+    return { ...this };
+  }
+}
+
+describe('inserting and editing the article details', () => {
+  beforeAll(() => {
+    window.matchMedia ??= ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+    })) as never;
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    } as never;
+    // The suggestion menu scrolls its selected item into view and keeps the caret's box.
+    Element.prototype.scrollIntoView ??= () => {};
+    Element.prototype.getBoundingClientRect = () => new Box() as DOMRect;
+  });
+  afterEach(cleanup);
+
+  const adapter = {
+    getApiBaseUrl: () => '/api',
+    fetch: () => Promise.reject(new Error('unused')),
+    navigateToDocument: () => {},
+  } as unknown as DocsAdapter;
+
+  async function openDocs(props: Partial<BlockNoteEditorProps> = {}) {
+    const ydoc = new Y.Doc();
+    let ready: AnyEditor | null = null;
+    render(
+      <DocsProvider adapter={adapter}>
+        <DocsEditor
+          documentId="d1"
+          ydoc={ydoc}
+          provider={
+            {
+              awareness: fakeAwareness({ user: { id: 'u', name: 'Test', color: '#ff0000' } }),
+              on: () => {},
+              off: () => {},
+            } as never
+          }
+          showComments={false}
+          showDictationButton={false}
+          useStaticFormattingToolbar
+          localUser={{ id: 'u', name: 'Test' }}
+          onEditorReady={(e) => (ready = e as unknown as AnyEditor)}
+          {...props}
+        />
+      </DocsProvider>
+    );
+    // The awareness user turns collaboration on.
+    await waitFor(() => expect(ready).not.toBeNull());
+    return { editor: ready as unknown as AnyEditor, ydoc };
+  }
+
+  function select(editor: AnyEditor, block: object) {
+    editor.replaceBlocks(editor.document, [block, { type: 'paragraph', content: 'Ende' }] as never);
+    editor.setTextCursorPosition(editor.document[0]!.id, 'end');
+  }
+
+  const IMAGE = { type: 'image', props: { url: '/a.jpg' } };
+  const QUOTE = { type: 'quote', content: 'Wir fahren.' };
+  const button = (name: string) => screen.findByRole('button', { name });
+  const first = (editor: AnyEditor) => editor.document[0]!;
+  const inDoc = (ydoc: Y.Doc) => ydoc.getXmlFragment('document-store').toString();
+
+  /** Keyboard only: open the field with Enter, type, confirm with Enter. */
+  async function fill(label: string, value: string) {
+    const user = userEvent.setup();
+    (await button(label)).focus();
+    await user.keyboard('{Enter}');
+    const input = await screen.findByRole('textbox', { name: label });
+    await waitFor(() => expect(document.activeElement).toBe(input));
+    await user.keyboard(value);
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: label })).toBeNull());
+  }
+
+  it('the slash menu entry „Infobox“ inserts an info box', async () => {
+    const { editor } = await openDocs();
+    editor.focus();
+    editor.getExtension(SuggestionMenu)!.openSuggestionMenu('/');
+    editor.insertInlineContent('infob');
+    await screen.findByText('Infobox');
+    fireEvent.keyDown(editor.prosemirrorView!.dom, { key: 'Enter' });
+    await waitFor(() => expect(first(editor).type).toBe('infoBox'));
+    expect(first(editor).content).toEqual([]);
+  });
+
+  it('sets alt text, credit and width of an image with the keyboard', async () => {
+    const { editor } = await openDocs();
+    select(editor, IMAGE);
+    await fill('Alt-Text', 'Baum im Park');
+    await fill('Nachweis', 'Foto: Anna');
+    const user = userEvent.setup();
+    const wide = await button('Breit');
+    expect(wide.getAttribute('aria-pressed')).toBe('false');
+    wide.focus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(wide.getAttribute('aria-pressed')).toBe('true'));
+    expect(first(editor).props).toMatchObject({
+      name: 'Baum im Park',
+      credit: 'Foto: Anna',
+      wide: true,
+    });
+    await user.keyboard(' ');
+    await waitFor(() => expect(first(editor).props).toMatchObject({ wide: false }));
+    // BlockNote's „rename“ would be a second field for the alt text.
+    expect(screen.queryByRole('button', { name: /umbenennen/i })).toBeNull();
+  });
+
+  it('sets the source of a quote with the keyboard', async () => {
+    const { editor } = await openDocs();
+    select(editor, QUOTE);
+    await fill('Quelle', 'Jo Kern, Stadtrat');
+    expect(first(editor)).toMatchObject({
+      type: 'quote',
+      props: { cite: 'Jo Kern, Stadtrat' },
+      content: [{ text: 'Wir fahren.' }],
+    });
+  });
+
+  it('offers each field only on its block, and none before there is a picture', async () => {
+    const { editor } = await openDocs();
+    select(editor, QUOTE);
+    await button('Quelle');
+    expect(screen.queryByRole('button', { name: 'Alt-Text' })).toBeNull();
+    editor.setTextCursorPosition(editor.document[1]!.id);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Quelle' })).toBeNull());
+    select(editor, { type: 'image' });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByRole('button', { name: 'Alt-Text' })).toBeNull();
+  });
+
+  it('has no controls for readers', async () => {
+    const { editor } = await openDocs({ editable: false });
+    select(editor, IMAGE);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    for (const name of ['Alt-Text', 'Nachweis', 'Breit', 'Quelle']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+  });
+
+  it.each([
+    ['Alt-Text', IMAGE],
+    ['Quelle', QUOTE],
+  ])('the field „%s“ and its button are axe clean', async (label, block) => {
+    const { editor } = await openDocs();
+    select(editor, block);
+    const trigger = await button(label);
+    fireEvent.click(trigger);
+    const input = await screen.findByRole('textbox', { name: label });
+    for (const element of [trigger, input.closest('[role="dialog"]')!]) {
+      expect((await axe(element)).violations).toEqual([]);
+    }
+  });
+
+  it('leaves Tab to the browser while the floating toolbar is open', async () => {
+    const { editor } = await openDocs({ useStaticFormattingToolbar: false });
+    select(editor, IMAGE);
+    editor.focus();
+    await button('Alt-Text');
+    expect(fireEvent.keyDown(editor.prosemirrorView!.dom, { key: 'Tab' })).toBe(true);
   });
 });

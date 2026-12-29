@@ -19,7 +19,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from '@gruenerator/ui';
-import { useDeferredValue, useId, useState } from 'react';
+import { useDeferredValue, useId, useRef, useState } from 'react';
 import { FiExternalLink, FiMoreHorizontal, FiPlus, FiTrash2 } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
@@ -81,13 +81,19 @@ export function BlogPage({ site, role, locale, publicOrigin, onDraftInChat }: Bl
     publicOrigin && site.is_published ? `${publicOrigin}/${site.subdomain}/blog` : null;
   const showFilters = total >= FILTERS_FROM;
 
+  // `create.isPending` is only true after a render; a double click comes before it.
+  const starting = useRef(false);
   const startArticle = async () => {
+    if (starting.current) return;
+    starting.current = true;
     try {
       const post = await create.mutateAsync({});
-      void navigate(paths.article(site.subdomain, post.id));
+      void navigate(paths.articleDocument(post.documentId));
     } catch (failure) {
       if (failure instanceof BlogApiError) toast.error('Kein neuer Artikel', failure.message);
       else throw failure;
+    } finally {
+      starting.current = false;
     }
   };
 
@@ -201,7 +207,6 @@ export function BlogPage({ site, role, locale, publicOrigin, onDraftInChat }: Bl
               <PostTable
                 posts={data.posts}
                 locale={locale}
-                hrefOf={(post) => paths.article(site.subdomain, post.id)}
                 publicUrlOf={(post) =>
                   blogUrl && post.status === 'published' ? `${blogUrl}/${post.slug}` : null
                 }
@@ -268,17 +273,16 @@ function EmptyBlog({
 function PostTable({
   posts,
   locale,
-  hrefOf,
   publicUrlOf,
   onTrash,
 }: {
   posts: SitePostListItem[];
   locale: SupportedLocale;
-  hrefOf: (post: SitePostListItem) => string;
   publicUrlOf: (post: SitePostListItem) => string | null;
   onTrash: ((post: SitePostListItem) => void) | null;
 }) {
   const navigate = useNavigate();
+  const paths = useSitesPaths();
   return (
     <table className="w-full border-collapse text-[15px]">
       <thead>
@@ -294,7 +298,7 @@ function PostTable({
       </thead>
       <tbody>
         {posts.map((post) => {
-          const href = hrefOf(post);
+          const href = paths.articleDocument(post.documentId);
           const title = post.title.trim() || 'Ohne Titel';
           const publicUrl = publicUrlOf(post);
           const open = () => void navigate(href);

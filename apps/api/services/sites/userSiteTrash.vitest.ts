@@ -22,6 +22,9 @@ vi.mock('../../database/services/PostgresService.js', () => {
     statements.push(s);
     statementParams.push(params);
     if (s.includes('us.deleted_at IS NOT NULL')) return access ? [access] : [];
+    if (s.includes('FROM site_posts')) return [{ document_id: ARTICLE_DOC }];
+    if (s.startsWith('SELECT content_type, content_id FROM group_content_shares')) return [];
+    if (s.startsWith('SELECT id FROM user_sites WHERE group_id')) return [{ id: ID }];
     if (s.startsWith('DELETE FROM user_sites')) return purgeHit ? [{ id: ID }] : [];
     return [];
   };
@@ -59,8 +62,14 @@ const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const GROUP = '44444444-4444-4444-8444-444444444444';
 const ID = '33333333-3333-4333-8333-333333333333';
+const ARTICLE_DOC = '55555555-5555-4555-8555-555555555555';
 
-const { purgeUserSite, restoreUserSite } = await import('./userSiteTrash.js');
+// Trashing asks for the role first; the role query has its own tests.
+vi.mock('./siteAccess.js', () => ({ requireSiteRole: async () => ({ role: 'admin' }) }));
+
+const { closeSiteRooms, purgeUserSite, restoreUserSite, trashUserSite } =
+  await import('./userSiteTrash.js');
+const { closeGroupCollabRooms } = await import('../collab/collabRooms.js');
 
 beforeEach(() => {
   liveSites = 0;
@@ -142,17 +151,18 @@ describe('Website purge', () => {
     const rowDelete = statements.findIndex((s) => s.startsWith('DELETE FROM user_sites'));
     expect(rowDelete).toBeGreaterThan(-1);
     expect(statements.slice(rowDelete + 1)).toEqual([
+      'SELECT document_id FROM site_posts WHERE site_id = ANY($1::uuid[]) AND deleted_at IS NULL',
       'DELETE FROM yjs_document_updates WHERE document_id = $1',
       'DELETE FROM yjs_document_snapshots WHERE document_id = $1',
       "DELETE FROM group_content_shares WHERE content_type = 'user_sites' AND content_id = $1",
       'SELECT id FROM chat_threads WHERE site_id = ANY($1::uuid[])',
     ]);
-    expect(statementParams.slice(rowDelete + 1)).toEqual([[ID], [ID], [ID], [[ID]]]);
+    expect(statementParams.slice(rowDelete + 1)).toEqual([[[ID]], [ID], [ID], [ID], [[ID]]]);
   });
 
   it('closes the open site room of a purged Website, not of a missed one', async () => {
     await purgeUserSite(ID, null);
-    expect(closeCollabRooms).toHaveBeenCalledWith([`site-${ID}`]);
+    expect(closeCollabRooms).toHaveBeenCalledWith([`site-${ID}`, ARTICLE_DOC]);
     closeCollabRooms.mockClear();
     purgeHit = false;
     await purgeUserSite(ID, null);
@@ -163,5 +173,27 @@ describe('Website purge', () => {
     purgeHit = false;
     expect(await purgeUserSite(ID, null)).toBe(false);
     expect(statements.some((s) => s.includes('yjs_document'))).toBe(false);
+  });
+});
+
+describe('losing Website access closes the article docs too', () => {
+  it('when a member is removed or changes role (closeSiteRooms)', async () => {
+    await closeSiteRooms([ID]);
+    expect(closeCollabRooms).toHaveBeenCalledWith([`site-${ID}`, ARTICLE_DOC]);
+  });
+
+  it('when the Website goes to the Papierkorb', async () => {
+    expect(await trashUserSite(USER, ID)).toBe('ok');
+    await vi.waitFor(() =>
+      expect(closeCollabRooms).toHaveBeenCalledWith([`site-${ID}`, ARTICLE_DOC])
+    );
+  });
+
+  it('when someone leaves the project', async () => {
+    await closeGroupCollabRooms(GROUP, OTHER);
+    expect(closeCollabRooms).toHaveBeenCalledWith(
+      [`site-${ID}`, ARTICLE_DOC, `group-presence-${GROUP}`],
+      OTHER
+    );
   });
 });

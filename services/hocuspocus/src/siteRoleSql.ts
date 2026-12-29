@@ -45,3 +45,11 @@ SELECT CASE WHEN site.moderation = 'removed' THEN 'viewer' ELSE c.role END AS ro
  ORDER BY CASE c.role WHEN 'admin' THEN 3 WHEN 'editor' THEN 2 ELSE 1 END DESC
  LIMIT 1
 `;
+
+/** Verbatim copy of `DOCUMENT_SITE_SQL` in the API file; the same guard compares both. */
+export const DOCUMENT_SITE_SQL = `
+SELECT sp.site_id FROM site_posts sp
+  JOIN user_sites us ON us.id = sp.site_id AND us.deleted_at IS NULL
+  JOIN collaborative_documents cd ON cd.id = sp.document_id AND cd.deleted_at IS NULL
+ WHERE sp.document_id = $1 AND sp.deleted_at IS NULL
+`;
