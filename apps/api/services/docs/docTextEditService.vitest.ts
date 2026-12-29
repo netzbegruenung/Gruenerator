@@ -190,4 +190,47 @@ describe('chat edit keeps what Markdown cannot say', () => {
     );
     expect(after).toContain('Gut zu wissen');
   });
+
+  it('keeps quote lines that start with an em dash as text, and real sources as sources', async () => {
+    const quotes =
+      '<p>Alt</p>' +
+      '<blockquote><p>— Rad<br>— Bus</p></blockquote>' +
+      '<blockquote><p>Wir bauen Radwege<br>— und zwar jetzt.</p></blockquote>' +
+      '<blockquote><p>Erstens.<br>— Und zweitens kommt das.</p></blockquote>' +
+      '<blockquote><p>Wir fahren.</p><footer>Jo Kern</footer></blockquote>';
+    expect(stored(quotes)).toBe(quotes);
+    const after = await chatEdit(quotes, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(quotes.replace('Alt', 'Neu'));
+  });
+
+  it('tells a source from the same words as text by what stands before them', async () => {
+    const quotes =
+      '<p>Alt</p>' +
+      '<blockquote><p>Eins<br>— Jo Kern</p></blockquote>' +
+      '<blockquote><p>Zwei</p><footer>Jo Kern</footer></blockquote>';
+    const after = await chatEdit(quotes, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(quotes.replace('Alt', 'Neu'));
+  });
+
+  it('keeps the line as text when the words before it are edited', async () => {
+    const after = await chatEdit(
+      '<blockquote><p>Wir bauen Radwege<br>— und zwar jetzt.</p></blockquote>',
+      (md) => md.replace('Radwege', 'Brücken')
+    );
+    expect(after).toBe('<blockquote><p>Wir bauen Brücken<br>— und zwar jetzt.</p></blockquote>');
+  });
+
+  it('reads a newly written `> — Name` as the source', async () => {
+    const after = await chatEdit('<p>Alt</p><blockquote><p>Wir fahren.</p></blockquote>', (md) =>
+      md.replace('> Wir fahren.', '> Wir fahren.\n>\n> — Jo Kern')
+    );
+    expect(after).toContain('<blockquote><p>Wir fahren.</p><footer>Jo Kern</footer></blockquote>');
+  });
+
+  it('keeps a link in a quote’s last line', async () => {
+    const linked =
+      '<p>Alt</p><blockquote><p>Zitat<br>— <a href="https://taz.de/x">taz</a></p></blockquote>';
+    const after = await chatEdit(linked, (md) => md.replace('Alt', 'Neu'));
+    expect(after).toBe(linked.replace('Alt', 'Neu'));
+  });
 });

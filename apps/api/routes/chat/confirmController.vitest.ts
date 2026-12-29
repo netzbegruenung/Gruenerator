@@ -137,6 +137,25 @@ describe('modify_doc', () => {
     expect(written).toContain('<footer>Jo Kern</footer>');
   });
 
+  it('leaves a dash line of the old quote as text in a confirmed rewrite', async () => {
+    pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null, document_subtype: 'docs' }]);
+    docContent.getDocumentHtml.mockResolvedValue({
+      html: '<blockquote><p>Erstens.<br>— Zweitens.</p></blockquote>',
+      source: 'yjs',
+      live: true,
+    });
+    docContent.replaceDocumentHtml.mockResolvedValue({ html: '<p>Neu</p>', live: true });
+
+    await executeAction({
+      ...modify,
+      payload: { docId: 'p1', newContent: 'Neu\n\n> Erstens.\n> — Zweitens.' },
+    } as PendingAction);
+
+    const written = docContent.replaceDocumentHtml.mock.calls[0]?.[1] as string;
+    expect(written).not.toContain('<footer>');
+    expect(written).toContain('— Zweitens.');
+  });
+
   it('writes nothing when the old document cannot be read', async () => {
     pg.query.mockResolvedValue([{ created_by: 'u1', permissions: null, document_subtype: 'docs' }]);
     docContent.getDocumentHtml.mockRejectedValue(new Error('db down'));
