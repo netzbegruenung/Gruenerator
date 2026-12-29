@@ -46,6 +46,7 @@ function DialogContent({
   children,
   showCloseButton = true,
   onInteractOutside,
+  onEscapeKeyDown,
   overlayProps,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
@@ -68,6 +69,16 @@ function DialogContent({
         onInteractOutside={(event) => {
           if (isToastEvent(event)) event.preventDefault();
           onInteractOutside?.(event);
+        }}
+        onEscapeKeyDown={(event) => {
+          // Radix hears Escape first and would close the dialog around an open combobox list.
+          if (
+            document.activeElement?.matches(
+              '[data-slot="input-group-control"][aria-expanded="true"]'
+            )
+          )
+            event.preventDefault();
+          onEscapeKeyDown?.(event);
         }}
         {...props}
       >

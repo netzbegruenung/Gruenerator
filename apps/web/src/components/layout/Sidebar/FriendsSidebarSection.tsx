@@ -17,10 +17,13 @@ import { Activity, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { NavTooltip } from './NavTooltip';
 import { menuLinkClass } from './sidebarStyles';
 
+import { cn } from '@/utils/cn';
+
 /**
- * „Friends“ über der Chat-Liste: je Friend genau ein dauerhafter Thread. Die
+ * Soli und Groala als gewöhnliche Menüpunkte: je Friend genau ein dauerhafter Thread. Die
  * Threads stehen absichtlich nicht in der normalen Liste (der Server filtert
  * `friend_id`), deshalb liest dieser Abschnitt `/api/friends` selbst.
  *
@@ -160,8 +163,18 @@ function FriendActivityDialog({
   );
 }
 
-/** `onNavigate` is the sidebar's link handler: it navigates and closes the mobile sheet. */
-export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: string) => void }) {
+interface FriendsSidebarSectionProps {
+  titleClass: string;
+  collapsed: boolean;
+  /** The sidebar's link handler: it navigates and closes the mobile sheet. */
+  onNavigate: (path: string) => void;
+}
+
+export function FriendsSidebarSection({
+  titleClass,
+  collapsed,
+  onNavigate,
+}: FriendsSidebarSectionProps) {
   const friends = useFriends();
   const location = useLocation();
   const queryClient = useQueryClient();
@@ -186,49 +199,55 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
   const activityFriend = FRIENDS.find((f) => f.id === activityFor);
 
   return (
-    <section aria-label="Friends" className="mt-2 px-2">
-      <div className="px-3 py-1 text-xs font-medium text-grey-500">Friends</div>
+    <div className="flex flex-col gap-0 p-0">
       {listed.map((friend) => {
         const summary = byId.get(friend.id)!;
         const active = !!summary.slugSuffix && location.pathname.endsWith(summary.slugSuffix);
         return (
-          <div key={friend.id} className="group/friend relative flex items-center">
-            <button
-              type="button"
-              onClick={() => open.mutate(friend.id)}
-              disabled={open.isPending}
-              aria-current={active ? 'page' : undefined}
-              className={`${menuLinkClass(active)} !mx-0 w-full pr-9 text-left text-sm`}
-            >
-              <svg
-                aria-hidden="true"
-                viewBox="8 2 104 116"
-                className="size-6 shrink-0"
-                dangerouslySetInnerHTML={{ __html: FRIEND_SVG_INNER[friend.id] }}
-              />
-              <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                <span className="truncate">{friend.title}</span>
-                <span className="truncate text-xs text-foreground-muted">{friend.subtitle}</span>
-              </span>
-              {summary.proactive === false && (
-                <span className="shrink-0 text-xs text-grey-500">
-                  {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
-                </span>
-              )}
-              {summary.unread && (
-                <span className="size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400">
-                  <span className="sr-only">Neue Nachricht</span>
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivityFor(friend.id)}
-              aria-label={`Aktivität von ${friend.title}`}
-              className="absolute right-1 flex size-7 items-center justify-center rounded-md text-grey-500 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/friend:opacity-100 [@media(hover:none)]:opacity-100"
-            >
-              <Activity className="h-3.5 w-3.5" aria-hidden />
-            </button>
+          <div key={friend.id} className="group/friend relative flex flex-col">
+            <NavTooltip label={friend.title} collapsed={collapsed}>
+              <button
+                type="button"
+                onClick={() => open.mutate(friend.id)}
+                disabled={open.isPending}
+                aria-current={active ? 'page' : undefined}
+                className={cn(menuLinkClass(active, false, collapsed), !collapsed && 'pr-10')}
+              >
+                {/* Larger than the 20 px icon column and centred in it, so the names line up. */}
+                <svg
+                  aria-hidden="true"
+                  viewBox="8 2 104 116"
+                  className="-m-[3px] size-[26px] shrink-0"
+                  dangerouslySetInnerHTML={{ __html: FRIEND_SVG_INNER[friend.id] }}
+                />
+                <span className={titleClass}>{friend.title}</span>
+                {summary.proactive === false && !collapsed && (
+                  <span className="shrink-0 text-xs text-grey-500">
+                    {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
+                  </span>
+                )}
+                {summary.unread && (
+                  <span
+                    className={cn(
+                      'size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400',
+                      collapsed && 'absolute top-1.5 right-3'
+                    )}
+                  >
+                    <span className="sr-only">Neue Nachricht</span>
+                  </span>
+                )}
+              </button>
+            </NavTooltip>
+            {!collapsed && (
+              <button
+                type="button"
+                onClick={() => setActivityFor(friend.id)}
+                aria-label={`Aktivität von ${friend.title}`}
+                className="absolute inset-y-0 right-[15px] my-auto flex size-7 items-center justify-center rounded-md text-grey-500 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/friend:opacity-100 [@media(hover:none)]:opacity-100"
+              >
+                <Activity className="h-3.5 w-3.5" aria-hidden />
+              </button>
+            )}
           </div>
         );
       })}
@@ -239,6 +258,6 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
           onClose={() => setActivityFor(null)}
         />
       )}
-    </section>
+    </div>
   );
 }

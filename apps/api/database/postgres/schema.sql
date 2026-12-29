@@ -1284,6 +1284,7 @@ CREATE INDEX IF NOT EXISTS idx_chat_messages_created_at ON chat_messages(created
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_created ON chat_messages(thread_id, created_at);
 -- Feedback endpoint: resolve a Langfuse trace id back to the turn that produced it.
 CREATE INDEX IF NOT EXISTS idx_chat_messages_trace_id ON chat_messages ((tool_results ->> 'traceId')) WHERE tool_results ->> 'traceId' IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_chat_messages_sharepic ON chat_messages (thread_id) WHERE tool_results @> '{"toolCalls":[{"toolName":"sharepic","result":{"variants":[{}]}}]}' OR tool_results @> '{"toolCalls":[{"toolName":"edit_sharepic","result":{"variants":[{}]}}]}';
 
 -- Foreign key for chat_threads.compacted_up_to_message_id.
 -- MUST stay after CREATE TABLE chat_messages: the referenced table has to

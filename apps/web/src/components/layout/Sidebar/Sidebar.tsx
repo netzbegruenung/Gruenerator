@@ -70,6 +70,9 @@ import '../../../assets/styles/components/layout/sidebar.css';
 // the main bundle and off the render path until the palette is actually opened.
 const GlobalSearchDialog = lazy(() => import('../../../features/global-search/GlobalSearchDialog'));
 
+/** Admin stands last, below Soli and Groala, whether starred (web) or listed (desktop app). */
+const isAdminItem = ({ id }: { id: string }) => id === 'admin';
+
 interface SidebarProps {
   isDesktop?: boolean;
   /** The rail is slid off-screen (`.sidebar-hidden`) while closed: take it out of tab order and AT. */
@@ -161,7 +164,8 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
     const handleKeyDown = (e: KeyboardEvent) => {
       // Radix dismisses the palette on Escape without stopping propagation, so
       // without this guard one Escape would also collapse the sidebar.
-      if (e.key === 'Escape' && isOpen && !searchOpen) {
+      // The same goes for a menu opened from the sidebar, which marks the event as handled.
+      if (e.key === 'Escape' && isOpen && !searchOpen && !e.defaultPrevented) {
         close();
         return;
       }
@@ -262,6 +266,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
         : [],
     [isDesktop, isAdmin]
   );
+  const mainAreaItems = areaItems.filter((item) => !isAdminItem(item));
   // The Chat logo is a filled mark with air around it: a touch larger (and
   // square, its own size is 1.1em × 1.1em) so it weighs like the outline icons.
   const navIconClass = (item: MenuItemType) =>
@@ -439,8 +444,8 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           <div className="flex flex-col gap-0 p-0">{startItems.map(renderNavItem)}</div>
         )}
 
-        {areaItems.length > 0 && (
-          <div className="flex flex-col gap-0 p-0">{areaItems.map(renderNavItem)}</div>
+        {mainAreaItems.length > 0 && (
+          <div className="flex flex-col gap-0 p-0">{mainAreaItems.map(renderNavItem)}</div>
         )}
 
         {/* Favourites: what was starred here or on a tile, also in the collapsed rail */}
@@ -451,23 +456,34 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           onLinkClick={handleLinkClick}
           isActive={isActive}
           forceExpanded={forceExpanded}
-        />
+        >
+          {/* „Termine“, below Projekte, which is a favourite or an area */}
+          {restItems.length > 0 && (
+            <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
+          )}
 
-        {/* „Termine“, below Projekte, which is a favourite or an area */}
-        {restItems.length > 0 && (
-          <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
-        )}
+          {/* Role quick-select (Landesverband, Grüne Jugend) — also in the collapsed rail */}
+          {roleShortcuts.length > 0 && (
+            <RoleShortcutsSidebarSection
+              shortcuts={roleShortcuts}
+              titleClass={titleClass}
+              collapsed={!sidebarExpanded}
+              onNavigate={handleLinkClick}
+              onClose={close}
+            />
+          )}
 
-        {/* Role quick-select (Landesverband, Grüne Jugend) — also in the collapsed rail */}
-        {roleShortcuts.length > 0 && (
-          <RoleShortcutsSidebarSection
-            shortcuts={roleShortcuts}
-            titleClass={titleClass}
-            collapsed={!sidebarExpanded}
-            onNavigate={handleLinkClick}
-            onClose={close}
-          />
-        )}
+          {/* Soli and Groala */}
+          {user && IS_GRUENERATOR && (
+            <FriendsSidebarSection
+              titleClass={titleClass}
+              collapsed={!sidebarExpanded}
+              onNavigate={handleLinkClick}
+            />
+          )}
+        </SidebarFavourites>
+
+        {areaItems.filter(isAdminItem).map(renderNavItem)}
 
         {/* Everything else, each row with its star */}
         {!isDesktop && (
@@ -489,7 +505,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
         {/* Registers the slot node synchronously (ref callback fires during
             commit), so the global chat runtime's thread-list portal follows it
             atomically across per-route remounts — no flicker. */}
-        {user && IS_GRUENERATOR && <FriendsSidebarSection onNavigate={handleLinkClick} />}
         <div ref={setThreadListSlot} id="chat-thread-portal-slot" className="mt-2" />
       </div>
 
@@ -620,6 +635,7 @@ const SidebarFavourites = memo(function SidebarFavourites({
   onLinkClick,
   isActive,
   forceExpanded,
+  children,
 }: {
   isOpen: boolean;
   isDesktop: boolean;
@@ -628,6 +644,8 @@ const SidebarFavourites = memo(function SidebarFavourites({
   onLinkClick: (path: string, title: string) => void;
   isActive: (path: string, activePaths?: string[], activeQuery?: Record<string, string>) => boolean;
   forceExpanded: boolean;
+  /** Drawn below the favourites, above a starred Admin. */
+  children: React.ReactNode;
 }) {
   const favouriteIds = useSidebarFavouritesStore((s) => s.favouriteIds);
   const removeFavourite = useSidebarFavouritesStore((s) => s.removeFavourite);
@@ -713,14 +731,6 @@ const SidebarFavourites = memo(function SidebarFavourites({
 
   const expanded = isOpen || forceExpanded;
 
-  if (
-    configItems.length === 0 &&
-    projektItems.length === 0 &&
-    notebookItems.length === 0 &&
-    agentItems.length === 0
-  )
-    return null;
-
   // Collapsed: `sr-only`, not `hidden`, so the icon-only row keeps its name.
   const titleClass = cn(
     'min-w-0 flex-1 truncate text-left text-[15px] font-medium leading-tight transition-all duration-150',
@@ -788,17 +798,18 @@ const SidebarFavourites = memo(function SidebarFavourites({
     );
   };
 
+  const renderConfigItem = (item: (typeof configItems)[number]) =>
+    renderRow(
+      item.id,
+      item.icon ? <item.icon aria-hidden="true" className={iconClass} /> : null,
+      item.title,
+      item.path,
+      removeStar(() => removeFavourite(item.id), item.title)
+    );
+
   return (
     <div className="flex flex-col gap-0 p-0">
-      {configItems.map((item) =>
-        renderRow(
-          item.id,
-          item.icon ? <item.icon aria-hidden="true" className={iconClass} /> : null,
-          item.title,
-          item.path,
-          removeStar(() => removeFavourite(item.id), item.title)
-        )
-      )}
+      {configItems.filter((item) => !isAdminItem(item)).map(renderConfigItem)}
       {projektItems.map((p) =>
         renderRow(
           p.id,
@@ -826,6 +837,8 @@ const SidebarFavourites = memo(function SidebarFavourites({
           removeStar(() => toggleAgentFav(a.identifier), a.title)
         )
       )}
+      {children}
+      {configItems.filter(isAdminItem).map(renderConfigItem)}
     </div>
   );
 });

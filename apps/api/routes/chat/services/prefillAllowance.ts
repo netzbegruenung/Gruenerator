@@ -20,6 +20,12 @@
  *                         861.094 tok → 111,2 s
  *   deepseek-v4.1-flash   114.507 tok → 6,1 s
  *   (Melious)             884.661 tok → 52,9 s
+ *   gemma-4-31b:balanced   33.212 tok → 13,4 s   (28.12.2026, ungecacht)
+ *   (Melious; `:eco`       62.851 tok → 37,9 s
+ *   liegt auf demselben    92.625 tok → 80,5 s
+ *   Knoten)               117.557 tok → 121,3 s
+ *   gemma-4-31b-it         33.156 tok → 6,9 s    (28.12.2026; der langsamste Punkt
+ *   (Cortecs)              92.670 tok → 32,3 s    zählt, 118.566 kamen in 17,8 s)
  *   glm-5.3 (Melious)     513.156 tok → 101,5 s   (19.11.2026, nicht gestreamt,
  *                                                  50 Ausgabe-Tokens; ≈ 5.000 tok/s)
  *
@@ -37,6 +43,12 @@
  */
 import { type LanguageModel, type ModelMessage } from 'ai';
 
+import {
+  GEMMA_31B_ON_CORTECS,
+  GEMMA_31B_ON_MELIOUS,
+  GEMMA_31B_ON_MELIOUS_ECO,
+} from '../../../services/ai/gemmaHosts.js';
+
 /** Ohne Import aus messageHelpers.ts, damit Tests, die das Modul mocken, diesen
  *  Zuschlag nicht mit abschalten — dieselbe Zahl wie dort `CHARS_PER_TOKEN`. */
 const CHARS_PER_TOKEN = 3.5;
@@ -51,6 +63,9 @@ const PREFILL_TOKENS_PER_SECOND: Readonly<Record<string, number>> = {
   mistral: 4_000,
   melious: 10_000,
   'melious/glm-5.3': 4_500,
+  [`melious/${GEMMA_31B_ON_MELIOUS.model}`]: 700,
+  [`melious/${GEMMA_31B_ON_MELIOUS_ECO}`]: 700,
+  [`cortecs/${GEMMA_31B_ON_CORTECS.model}`]: 3_000,
 };
 
 /** `mistral.chat` (AI-SDK-Provider) und `mistral` (Lane-Tabelle) sind derselbe Anbieter. */
@@ -111,15 +126,18 @@ export function modelNameOfModel(model: LanguageModel): string {
   return (model.modelId as string | undefined) ?? '';
 }
 
-/** Derselbe Zuschlag für ein Modell-Objekt der agentischen Schleife. */
+/** Derselbe Zuschlag für ein Modell-Objekt der agentischen Schleife. `toolChars`
+ *  sind die mitgeschickten Werkzeug-Schemata (`toolSchemaChars`): der Anbieter
+ *  liest sie wie Text ein. */
 export function prefillAllowanceForModel(
   model: LanguageModel,
   system: string | null | undefined,
-  messages: readonly ModelMessage[]
+  messages: readonly ModelMessage[],
+  toolChars = 0
 ): number {
   return prefillAllowanceMs(
     providerOfModel(model),
-    promptChars(system, messages),
+    promptChars(system, messages) + toolChars,
     modelNameOfModel(model)
   );
 }

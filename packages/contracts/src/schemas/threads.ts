@@ -57,6 +57,9 @@ export const threadSchema = z.object({
   // per-user permissions, a link, or public) — it then needs the live-sync room
   // even though it is no team chat. Optional (F0): older servers do not send it.
   shared: z.boolean().optional(),
+  // True when a sharepic was made in this chat (sidebar icon). Optional (F0):
+  // older servers do not send it.
+  hasSharepic: z.boolean().optional(),
   createdAt: z.string(), // ISO date string
   updatedAt: z.string(),
   lastMessage: lastMessageSchema.nullable().optional(),

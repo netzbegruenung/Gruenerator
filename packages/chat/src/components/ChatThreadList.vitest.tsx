@@ -12,10 +12,23 @@ import {
   type ChatModelAdapter,
   type RemoteThreadListAdapter,
 } from '@assistant-ui/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { setMentionInstance } from '../lib/instanceState';
+import { useRecentsFilterStore } from '../stores/recentsFilterStore';
 
 import { ChatThreadList } from './ChatThreadList';
+
+import type * as SharedApi from '@gruenerator/shared/api';
+
+const listRecents = vi.fn();
+vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof SharedApi>()),
+  getContractsClient: () => ({ content: { listRecents } }),
+}));
 
 const THREAD_PAGE_SIZE = 50;
 const THREAD_COUNT = THREAD_PAGE_SIZE * 2 + 7;
@@ -60,14 +73,30 @@ function useTestThreadRuntime() {
 
 function Harness() {
   const runtime = useRemoteThreadListRuntime({ runtimeHook: useTestThreadRuntime, adapter });
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  );
   return (
-    <AssistantRuntimeProvider runtime={runtime}>
-      <ChatThreadList noScroll />
-    </AssistantRuntimeProvider>
+    <QueryClientProvider client={client}>
+      <AssistantRuntimeProvider runtime={runtime}>
+        <ChatThreadList noScroll />
+      </AssistantRuntimeProvider>
+    </QueryClientProvider>
   );
 }
 
 const rowCount = () => screen.queryAllByText(/^Thread \d+$/).length;
+
+const recents = (items: unknown[]) => ({
+  status: 200,
+  body: { items, nextCursor: null, notebooksMissing: false },
+});
+
+beforeEach(() => {
+  localStorage.clear();
+  useRecentsFilterStore.setState({ filter: 'all' });
+  listRecents.mockReset().mockResolvedValue(recents([]));
+});
 
 describe('ChatThreadList paging', () => {
   afterEach(() => {
@@ -108,5 +137,76 @@ describe('ChatThreadList paging', () => {
 
     await waitFor(() => expect(rowCount()).toBe(THREAD_COUNT));
     expect(screen.queryByRole('button', { name: 'Mehr anzeigen' })).toBeNull();
+  });
+});
+
+describe('„Zuletzt"', () => {
+  const doc = {
+    kind: 'doc',
+    id: 'd1',
+    title: 'Haushaltsrede',
+    date: '2026-12-28T10:00:00.000Z',
+    href: '/office/d1',
+    isOwner: true,
+    subtype: 'docs',
+  };
+
+  it('narrows to one format and says so in the heading', async () => {
+    listRecents.mockImplementation(({ query }: { query: { typ?: string } }) =>
+      Promise.resolve(recents(query.typ === 'board' ? [] : [doc]))
+    );
+    render(<Harness />);
+    await waitFor(() => expect(rowCount()).toBe(THREAD_PAGE_SIZE));
+
+    act(() => useRecentsFilterStore.getState().setFilter('doc'));
+    const row = await screen.findByRole('link', { name: 'Haushaltsrede' });
+    expect(row.getAttribute('href')).toBe('/office/d1');
+    expect(screen.getByRole('img', { name: 'Dokument' })).toBeTruthy();
+    expect(rowCount()).toBe(0);
+    expect(screen.getByRole('button', { name: 'Zuletzt · Dokumente' })).toBeTruthy();
+
+    act(() => useRecentsFilterStore.getState().setFilter('board'));
+    expect(await screen.findByText('Noch keine Boards')).toBeTruthy();
+  });
+
+  it('offers sharepics and videos only where the product has them', async () => {
+    const labels = async () => {
+      const { unmount } = render(<Harness />);
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Filtern' }), { key: 'Enter' });
+      const items = await screen.findAllByRole('menuitemradio');
+      unmount();
+      return items.map((item) => item.textContent);
+    };
+    expect(await labels()).toEqual(expect.arrayContaining(['Sharepics', 'Videos']));
+    setMentionInstance('greendesk');
+    try {
+      expect(await labels()).toEqual(['Alles', 'Chats', 'Dokumente', 'Boards', 'Notebooks']);
+    } finally {
+      setMentionInstance('production');
+    }
+  });
+
+  it('only folds on its heading and keeps the filter', async () => {
+    listRecents.mockResolvedValue(recents([doc]));
+    render(<Harness />);
+    act(() => useRecentsFilterStore.getState().setFilter('doc'));
+    await screen.findByRole('link', { name: 'Haushaltsrede' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zuletzt · Dokumente' }));
+    const heading = screen.getByRole('button', { name: 'Zuletzt' });
+    expect(heading.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Filtern' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Haushaltsrede' })).toBeNull();
+
+    fireEvent.click(heading);
+    expect(await screen.findByRole('link', { name: 'Haushaltsrede' })).toBeTruthy();
+  });
+
+  it('keeps the chats when the other formats fail to load', async () => {
+    listRecents.mockResolvedValue({ status: 500, body: {} });
+    render(<Harness />);
+    await waitFor(() => expect(rowCount()).toBe(THREAD_PAGE_SIZE));
+    expect(await screen.findByRole('button', { name: 'Erneut versuchen' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Mehr anzeigen' })).toBeTruthy();
   });
 });

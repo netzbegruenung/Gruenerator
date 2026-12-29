@@ -43,6 +43,7 @@ import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
 import { applySharepicUpdate, useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
+import { markThreadSharepic } from '../GrueneratorThreadListAdapter';
 import { reviewFreshSharepics, saveFreshSharepic } from '../sharepicReview';
 import { ChatStreamError } from '../streamErrorMessage';
 
@@ -1448,6 +1449,7 @@ async function* parseStream(
               interrupted?: boolean;
             };
             if (doneThreadId) {
+              if (sharepicsToReview.length > 0) markThreadSharepic(doneThreadId);
               for (const { variants, review } of sharepicsToReview.splice(0)) {
                 // Review first: the Mediathek gets the corrected spec, not the draft.
                 void (

@@ -32,3 +32,21 @@ export function toolsForProvider(tools: ToolSet): ToolSet {
   }
   return out;
 }
+
+/** Zeichen, die die Schemata der aktiven Werkzeuge im Request belegen (`active` leer = alle). */
+export async function toolSchemaChars(
+  tools: ToolSet,
+  active: readonly string[] | undefined
+): Promise<number> {
+  const names = active ?? Object.keys(tools);
+  const sizes = await Promise.all(
+    names.map(async (name) => {
+      const tool = tools[name];
+      if (tool?.inputSchema == null) return 0;
+      const schema = JSON.stringify(await asSchema(tool.inputSchema).jsonSchema);
+      const description = typeof tool.description === 'string' ? tool.description : '';
+      return name.length + description.length + schema.length;
+    })
+  );
+  return sizes.reduce((sum, size) => sum + size, 0);
+}

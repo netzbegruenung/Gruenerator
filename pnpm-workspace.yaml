@@ -43,6 +43,11 @@ minimumReleaseAgeExclude:
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
   # Inert from 2026-12-02 04:00 UTC, remove then.
   - 'cross-spawn@7.1.2'
+  # GHSA-9qhm-wq3j-j774 and GHSA-q5xr-2c22-5qfr (node-forge, high, Expo CLI tooling
+  # only) fail the `pnpm audit` gate in Guards on every PR; the floor below needs the
+  # fix release. node-forge 1.5.0 published 2026-12-27 18:29 UTC by the same
+  # maintainer as 1.4.4. Inert from 2026-12-30 18:30 UTC, remove then.
+  - 'node-forge@1.5.0'
 # No exemption by semver: the hijacked releases this gate exists for (chalk/debug,
 # Shai-Hulud) shipped as patch bumps. An urgent fix gets an exact-version entry
 # in a `minimumReleaseAgeExclude:` list here (`name@x.y.z`, with why, publish date
@@ -545,7 +550,7 @@ overrides:
   websocket-driver: '>=0.8.3 <0.9'
   launch-editor: '>=2.14.2'
   follow-redirects: '>=1.16.2'
-  node-forge: '>=1.4.2 <2'
+  node-forge: '>=1.5.0 <2'
   '@tootallnate/once': '>=2.0.0'
   loader-utils: ^2.0.4
   dompurify: '>=3.5.0'
