@@ -60,6 +60,8 @@ export interface FileExtraction {
   pageCount: number | null;
   /** `pdfjs-direct`, `mistral-ocr`, `docling`, `spreadsheet`; `null` für Textformate. */
   extractionMethod: string | null;
+  /** 1-basiert: Seiten ohne Textschicht, die auch die OCR nicht lesen konnte. */
+  unreadPages?: number[] | undefined;
 }
 
 /** Nur der Text — für Aufrufer, die ihn Menschen oder dem Modell zeigen. */
@@ -98,6 +100,7 @@ export async function extractDocumentFromFile(
         text: ocrResult.text,
         pageCount: typeof ocrResult.pageCount === 'number' ? ocrResult.pageCount : null,
         extractionMethod: ocrResult.extractionMethod ?? null,
+        unreadPages: ocrResult.unreadPages,
       };
     } catch (validationError: unknown) {
       if (
