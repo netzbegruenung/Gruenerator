@@ -211,8 +211,8 @@ describe('getContextWindow', () => {
     // 131.072 laut ab, per Nadelprobe bestätigt (#3067, gemmaHosts.ts).
     expect(getContextWindow('gemma-4')).toBe(128_000);
     // `gemma-regolo` (F0-Alias) löst seit dem Melious-Umzug auf Melious auf. Dessen
-    // Standardweg nimmt nur ~45k; grössere Züge gehen auf `:speed` (131k,
-    // Nadelprobe 23.09.2026), daher dieselben 128k wie Cortecs.
+    // Standardweg nimmt bis ~131k (gemessen 28.12.2026), daher dieselben 128k wie
+    // Cortecs.
     expect(getContextWindow('gemma-regolo')).toBe(128_000);
     expect(getContextWindow('melious')).toBe(128_000);
     // F0-Alias `regolo` → Gemma-Antwortlane (Cortecs, 128k).

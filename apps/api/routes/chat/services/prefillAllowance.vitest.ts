@@ -33,6 +33,36 @@ describe('prefillAllowanceMs', () => {
     expect(allowance).toBeGreaterThanOrEqual(seconds * 1000);
   });
 
+  // Gemessen 28.12.2026, `:balanced` auf Melious' FR-Knoten, Prompt ungecacht.
+  // Die 8 s sind die kürzeste Frist, auf die der Zuschlag kommt (loopEngine.ts).
+  it.each([
+    [13_629, 3.6],
+    [33_212, 13.4],
+    [47_894, 23.4],
+    [62_851, 37.9],
+    [92_625, 80.5],
+    [117_557, 121.3],
+  ])('deckt Gemma auf Melious bei %i Tokens (gemessen %f s)', (tokens, seconds) => {
+    for (const model of ['gemma-4-31b:balanced', 'gemma-4-31b:eco']) {
+      const allowance = prefillAllowanceMs('melious', tokens * MELIOUS_CHARS_PER_TOKEN, model);
+      expect(8_000 + allowance).toBeGreaterThanOrEqual(seconds * 1000);
+    }
+  });
+
+  // Der Ausweich im Einzeldurchlauf, dort gilt die Grundfrist von 20 s.
+  it.each([
+    [33_156, 6.9],
+    [92_670, 32.3],
+    [118_566, 17.8],
+  ])('deckt Gemma auf Cortecs bei %i Tokens (gemessen %f s)', (tokens, seconds) => {
+    const allowance = prefillAllowanceMs(
+      'cortecs',
+      tokens * MELIOUS_CHARS_PER_TOKEN,
+      'gemma-4-31b-it'
+    );
+    expect(20_000 + allowance).toBeGreaterThanOrEqual(seconds * 1000);
+  });
+
   it('liest den AI-SDK-Namen des Anbieters wie den der Lane-Tabelle', () => {
     expect(prefillAllowanceMs('mistral.chat', 350_000)).toBe(
       prefillAllowanceMs('mistral', 350_000)

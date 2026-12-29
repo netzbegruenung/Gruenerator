@@ -217,7 +217,7 @@ overrides:
   websocket-driver: '>=0.8.3 <0.9'
   launch-editor: '>=2.14.2'
   follow-redirects: '>=1.16.2'
-  node-forge: '>=1.4.2 <2'
+  node-forge: '>=1.5.0 <2'
   '@tootallnate/once': '>=2.0.0'
   loader-utils: ^2.0.4
   dompurify: '>=3.5.0'
@@ -633,8 +633,8 @@ importers:
         specifier: ^1.25.0
         version: 1.25.0(zod@4.6.7)
       '@ggraphic/editor':
-        specifier: 0.1.0-alpha.40
-        version: 0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))
+        specifier: 0.1.0-alpha.41
+        version: 0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))
       '@gruenerator/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
@@ -730,8 +730,8 @@ importers:
         specifier: 0.1.0-alpha.9
         version: 0.1.0-alpha.9(yjs@13.6.33)
       '@ggraphic/editor':
-        specifier: 0.1.0-alpha.40
-        version: 0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))
+        specifier: 0.1.0-alpha.41
+        version: 0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))
       '@tanstack/react-query':
         specifier: ^5.108.4
         version: 5.108.9(@types/react@19.3.0)(react@19.3.0)
@@ -1430,8 +1430,8 @@ importers:
         specifier: 7.29.13
         version: 7.29.13(supports-color@11.0.0)
       '@ggraphic/editor':
-        specifier: 0.1.0-alpha.40
-        version: 0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.6.0(react@19.3.0))
+        specifier: 0.1.0-alpha.41
+        version: 0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.6.0(react@19.3.0))
       '@gruenerator/eslint-config':
         specifier: workspace:*
         version: link:../../packages/eslint-config
@@ -1587,8 +1587,8 @@ importers:
         specifier: ^3.10.2
         version: 3.10.2(@swc/core@1.16.2(@swc/helpers@0.5.23))(@swc/html@1.16.2)(clean-css@5.3.3)(cssnano@6.1.2(postcss@8.5.35))(csso@5.0.5)(esbuild@0.28.2)(html-minifier-terser@7.2.0)(lightningcss@1.33.0)(postcss@8.5.35)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)(sharp@0.35.6(@types/node@26.6.11))(supports-color@11.0.0)(svgo@3.3.5)(webpack-cli@5.1.4)
       '@ggraphic/editor':
-        specifier: 0.1.0-alpha.40
-        version: 0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))
+        specifier: 0.1.0-alpha.41
+        version: 0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -1602,8 +1602,8 @@ importers:
         specifier: 0.1.0-alpha.9
         version: 0.1.0-alpha.9(yjs@13.6.33)
       '@ggraphic/editor':
-        specifier: 0.1.0-alpha.40
-        version: 0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.6.0(react@19.3.0))
+        specifier: 0.1.0-alpha.41
+        version: 0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.6.0(react@19.3.0))
       '@ggraphic/schema':
         specifier: 0.1.0-alpha.7
         version: 0.1.0-alpha.7
@@ -5844,8 +5844,8 @@ packages:
       react: ^19.0.0
       react-dom: ^19.0.0
 
-  '@ggraphic/editor@0.1.0-alpha.40':
-    resolution: {integrity: sha512-qdNRlvLZjsNRpquEWtjaUk6aPysJ6JJTA2MWnHYQOltcqiYzp2c23T9u9Y6w47jprlA1LA4jv+tKrl0ER5TFuQ==}
+  '@ggraphic/editor@0.1.0-alpha.41':
+    resolution: {integrity: sha512-Jb0WW3BDVQpeksxAMCRmlijLTnlVtJ6WdqQjUwzmBO2tusFFWy28XYJkMLkZiNErySmrzzZ6+XDg23n6jbK8Cg==}
     peerDependencies:
       konva: ^10.9.0
       react: ^19.3.0
@@ -16384,8 +16384,8 @@ packages:
       encoding:
         optional: true
 
-  node-forge@1.4.4:
-    resolution: {integrity: sha512-T6VRRpF3+czIGcXW/LOeoD7Ej28d8CF1UMEAbJyJRUtYMvyXAgxUPW2kbUibumvV9LiUQAznJOFyeYclzSJMMg==}
+  node-forge@1.5.0:
+    resolution: {integrity: sha512-tgu4P1sZf7VLoFb6MYApMTG1R2wEItBN7GFtY180fgwO7ePGH7yIzRK97YsRiRJJZZTwEFOHnz+naCvz8DJgMQ==}
     engines: {node: '>= 6.13.0'}
 
   node-html-better-parser@1.5.9:
@@ -24174,7 +24174,7 @@ snapshots:
       fetch-nodeshim: 0.4.12
       lan-network: 0.2.1
       multitars: 1.0.2
-      node-forge: 1.4.4
+      node-forge: 1.5.0
       npm-package-arg: 11.0.3
       ora: 3.4.0
       picomatch: 4.0.7
@@ -24211,7 +24211,7 @@ snapshots:
 
   '@expo/code-signing-certificates@0.0.7':
     dependencies:
-      node-forge: 1.4.4
+      node-forge: 1.5.0
 
   '@expo/config-plugins@55.0.11(supports-color@11.0.0)':
     dependencies:
@@ -24815,7 +24815,7 @@ snapshots:
       react-icons: 5.7.0(react@19.3.0)
       tailwind-merge: 3.7.3
 
-  '@ggraphic/editor@0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.6.0(react@19.3.0))':
+  '@ggraphic/editor@0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.6.0(react@19.3.0))':
     dependencies:
       '@ggraphic/core': 0.1.0-alpha.9(yjs@13.6.33)
       '@ggraphic/editor-chrome': 0.1.0-alpha.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -24874,7 +24874,7 @@ snapshots:
       - redux
       - use-sync-external-store
 
-  '@ggraphic/editor@0.1.0-alpha.40(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))':
+  '@ggraphic/editor@0.1.0-alpha.41(@floating-ui/dom@1.8.0)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react-konva@19.3.2(@types/react@19.3.0)(konva@10.14.0(@napi-rs/canvas@1.2.1))(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(react@19.3.0)(redux@5.0.1)(use-sync-external-store@1.7.0(react@19.3.0))':
     dependencies:
       '@ggraphic/core': 0.1.0-alpha.9(yjs@13.6.33)
       '@ggraphic/editor-chrome': 0.1.0-alpha.1(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -37295,7 +37295,7 @@ snapshots:
     optionalDependencies:
       encoding: 0.1.13
 
-  node-forge@1.4.4: {}
+  node-forge@1.5.0: {}
 
   node-html-better-parser@1.5.9:
     dependencies:

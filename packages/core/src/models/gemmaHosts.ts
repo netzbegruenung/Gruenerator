@@ -175,12 +175,30 @@ export interface GemmaHost {
 
 /** Melious' European routing endpoint serving the same Gemma 4 31B weights.
  *
- *  ── 128k über zwei Flavors, nicht die 256k der Hub-Seite ──
+ *  ── 128k, nicht die 256k der Hub-Seite. MESSSTAND 28./29.12.2026 ──
  *
- *  Das Fenster gilt für die LOGISCHE Lane: bis ~40k geht der Zug an
- *  `:balanced`, darüber tauscht `meliousWireModel` (`meliousThinkingFetch.ts`)
- *  auf `:speed` (infercom/DE, 130.574 Tokens mit Nadel gefunden). Die Zahlen
- *  unten beschreiben den `:balanced`-Weg.
+ *  Nadel am Anfang, ungecacht, 7–20 Ausgabe-Tokens, `reasoning_effort: 'none'`,
+ *  je Punkt ein Lauf, alle an `melious`/FR, alle gefunden:
+ *
+ *    Eingabe-Tokens   Werkzeuge   erstes Zeichen
+ *         13.629         41            3,6 s
+ *         29.243          –           10,7 s
+ *         33.212         41           13,4 s    (`:eco` 15,4 s)
+ *         47.894         41           23,4 s
+ *         62.851         41           37,9 s    (`:eco` 37,2 s)
+ *         92.625         41           80,5 s
+ *        113.588          –          103,2 s
+ *        117.557         41          121,3 s
+ *        ~142k           –          400 `context_length_exceeded`, nach 0,6 s
+ *
+ *  Nicht gestreamt dauert es gleich lang (62.825 in 37,5 s, 88.720 in 74,3 s);
+ *  die Trennung nach 60 s aus dem Abschnitt vom 23.09. gibt es nicht mehr.
+ *  Werkzeuge ändern nichts ausser ihren Tokens. Das Einlesen wächst schneller
+ *  als der Prompt, deshalb der eigene Zuschlag in `prefillAllowance.ts`.
+ *  Seitdem bleibt jeder Zug auf seinem Flavor. Bis dahin ging ein Body ab
+ *  ~108k Zeichen als `:speed` raus, das seit 22.12.2026 alles ablehnt (#6876).
+ *
+ *  Der Rest dieses Blocks ist ältere Messgeschichte.
  *
  *  Nadelprobe am 23.09.2026 (Markierung am Anfang, 20 Ausgabe-Tokens,
  *  `reasoning_effort: 'none'`): `:balanced` vermittelt an Melious' eigenen
@@ -245,8 +263,8 @@ export const GEMMA_31B_ON_MELIOUS: GemmaHost = {
  *
  * Seit 22.12.2026 beantwortet Melious jede Anfrage an `:speed` mit HTTP 400
  * („malformed“, auch einen Einzeiler, #6876) und steht deshalb in keiner
- * Ausweichkette mehr. Es bleibt die wählbare Variante „Gemma 4 Speed“ und das
- * Ziel grosser Bodies (`meliousThinkingFetch.ts`); beide weichen aus.
+ * Ausweichkette mehr. Es bleiben die wählbaren Varianten „Gemma 4 Speed“ und die
+ * festen Pins (`firstPersonClaims.ts`, Lane `browser_agent`).
  *
  * Preis UNGEPRÜFT: der Kommentar vom 06.11.2026 nannte 0,20/0,35 € gegen
  * 0,10/0,30 € für `:balanced`, die Tabelle bei GEMMA_31B_ON_CORTECS (21.10.)
