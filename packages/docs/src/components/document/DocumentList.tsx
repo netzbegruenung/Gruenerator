@@ -1,3 +1,4 @@
+import { LinkedArticleError } from '@gruenerator/shared/media-library';
 import { Button } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { FiPlus, FiUsers } from 'react-icons/fi';
@@ -98,7 +99,8 @@ export const DocumentList = memo(({ searchQuery }: DocumentListProps) => {
         try {
           await deleteDocumentMutation.mutateAsync(id);
         } catch (err) {
-          console.error('Failed to delete document:', err);
+          if (err instanceof LinkedArticleError) window.alert(err.message);
+          else console.error('Failed to delete document:', err);
         }
       }
     },

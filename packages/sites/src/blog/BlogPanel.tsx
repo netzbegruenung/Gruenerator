@@ -162,14 +162,44 @@ function OwnedPanel({
   );
 }
 
+/**
+ * „Artikel löschen“ for the document's owner while the article is a draft, else nothing. The
+ * dialog for a refused document delete shows it; load `postRef` as if without Websites access.
+ */
+export function DeleteDraftArticle({
+  documentId,
+  postRef,
+  onDeleted,
+}: {
+  documentId: string;
+  postRef: BlogPanelRef;
+  onDeleted: () => void;
+}) {
+  const props = { documentId, siteId: postRef.siteId, postId: postRef.postId, onDeleted };
+  if ('role' in postRef) return <DeleteIfDraft {...props} />;
+  return postRef.status === 'draft' ? <DeleteArticle {...props} /> : null;
+}
+
+function DeleteIfDraft(props: {
+  documentId: string;
+  siteId: string;
+  postId: string;
+  onDeleted: () => void;
+}) {
+  const { data: post } = useSitePost(props.siteId, props.postId);
+  return post?.status === 'draft' ? <DeleteArticle {...props} /> : null;
+}
+
 function DeleteArticle({
   documentId,
   siteId,
   postId,
+  onDeleted,
 }: {
   documentId: string;
   siteId: string;
   postId: string;
+  onDeleted?: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -198,6 +228,7 @@ function DeleteArticle({
             onSuccess: () => {
               toast.success('Artikel im Papierkorb');
               void queryClient.invalidateQueries({ queryKey: postOfDocumentKey(documentId) });
+              onDeleted?.();
             },
           })
         }

@@ -5,6 +5,7 @@ import {
   articleLiveUrl,
   articlesOf,
   articlePublishOutcome,
+  articleRoute,
   articleStatusLabel,
   blogEditorPath,
 } from './siteBlog';
@@ -88,5 +89,27 @@ describe('articlesOf', () => {
   it('lists drafts and changed articles as open, everything published as live', () => {
     expect(articlesOf(posts, 'open').map((p) => p.id)).toEqual(['a', 'b']);
     expect(articlesOf(posts, 'live').map((p) => p.id)).toEqual(['b', 'c']);
+  });
+});
+
+describe('der Artikel ist ein Dokument', () => {
+  it('App: Artikel und „Neuer Artikel“ öffnen die Webansicht mit diesem Pfad', () => {
+    const web = {
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/office/d1?bereich=blog', title: 'Anna', chrome: 'page' },
+    };
+    const post = { id: 'p1', documentId: 'd1' };
+    expect(articleRoute(site(), post)).toEqual(web);
+    // „Neuer Artikel“ takes the same way.
+    expect(articleRoute(site(), post, true)).toEqual(web);
+  });
+
+  it('App: ein Artikel ohne Dokument bleibt im eigenen Editor', () => {
+    const post = { id: 'p1', documentId: null };
+    expect(articleRoute(site(), post)).toEqual({
+      pathname: '/(focused)/sites/artikel/[postId]',
+      params: { postId: 'p1', site: 's1' },
+    });
+    expect(articleRoute(site(), post, true).params).toMatchObject({ neu: '1' });
   });
 });

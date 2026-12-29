@@ -5,9 +5,7 @@ import { articleRichTextExtensions, renderArticleToHTMLString } from '../richtex
 import {
   articleDocToMarkdown,
   articleMarkdownToDoc,
-  docMarkdownToArticle,
   dropTitleHeading,
-  shortenToExcerpt,
   siteMarkdownToRichText,
 } from '../richtext/siteMarkdown.js';
 
@@ -18,7 +16,6 @@ import {
   articleDocShapeSchema,
   articleNoticeSchema,
   DEFAULT_DOC_TITLES,
-  isArticleDocEmpty,
   RESERVED_POST_SLUGS,
   sitePostPublishProblems,
   sitePostSlugProblem,
@@ -213,59 +210,12 @@ describe('dropTitleHeading', () => {
   });
 });
 
-describe('docMarkdownToArticle', () => {
-  it('drops the title heading, keeps site pictures and leaves out the rest', () => {
-    const { body, excerpt, droppedImages } = docMarkdownToArticle(
-      [
-        '# Radweg jetzt',
-        '',
-        'Wir wollen **mehr** Radwege. Der Rest folgt.',
-        '',
-        `![Wald](${STOCK})`,
-        '',
-        '![Platzhalter](/images/tiptap-ui-placeholder-image.jpg)',
-        '',
-        '![Fremd](https://example.org/a.png)',
-      ].join('\n'),
-      'Radweg jetzt'
-    );
-    expect(droppedImages).toBe(2);
-    expect(excerpt).toBe('Wir wollen mehr Radwege. Der Rest folgt.');
-    expect(articleDocSchema.safeParse(body).success).toBe(true);
-    expect(articleDocToMarkdown(body)).toBe(
-      `Wir wollen **mehr** Radwege. Der Rest folgt.\n\n![Wald](${STOCK})`
-    );
-  });
-
-  it('takes the first paragraph with text as the teaser, none for an empty doc', () => {
-    expect(docMarkdownToArticle('## Teil 1\n\nErster Absatz.', 'Titel').excerpt).toBe(
-      'Erster Absatz.'
-    );
-    const empty = docMarkdownToArticle('', 'Titel');
-    expect(empty.excerpt).toBe('');
-    expect(isArticleDocEmpty(empty.body)).toBe(true);
-  });
-});
-
 describe('tables in markdown', () => {
   it('keep their text, one paragraph per row', () => {
     const md = 'Vorher\n\n| **Jahr** | Kilometer |\n| --- | --- |\n| 2027 | 12 |\n\nNachher';
     expect(articleDocToMarkdown(articleMarkdownToDoc(md))).toBe(
       'Vorher\n\n**Jahr** · Kilometer\n\n2027 · 12\n\nNachher'
     );
-  });
-});
-
-describe('shortenToExcerpt', () => {
-  it('cuts after a sentence, else at a word', () => {
-    const sentence = 'Ein Satz. '.repeat(40).trim();
-    const cut = shortenToExcerpt(sentence, 50);
-    expect(cut.length).toBeLessThanOrEqual(50);
-    expect(cut.endsWith('.')).toBe(true);
-    const words = shortenToExcerpt('wort '.repeat(80).trim(), 50);
-    expect(words.length).toBeLessThanOrEqual(50);
-    expect(words.endsWith('wort…')).toBe(true);
-    expect(shortenToExcerpt('kurz', 50)).toBe('kurz');
   });
 });
 

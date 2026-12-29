@@ -1,4 +1,5 @@
 import { getContractsClient } from '@gruenerator/shared/api';
+import { deleteTextDocument } from '@gruenerator/shared/media-library';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo } from 'react';
 
@@ -65,9 +66,9 @@ export function useDeleteDocument() {
 
   return useMutation({
     mutationFn: async (id: string) => {
-      const res = await getContractsClient().docs.deleteDocument({ params: { id } });
-      if (res.status !== 200) throw new Error(`Delete failed (${res.status})`);
-      return res.body;
+      // Throws `LinkedArticleError` with the server's sentence for a blog article.
+      const status = await deleteTextDocument(id);
+      if (status !== 200) throw new Error(`Delete failed (${status})`);
     },
     onMutate: async (id) => {
       await queryClient.cancelQueries({ queryKey: docsKeys.list() });

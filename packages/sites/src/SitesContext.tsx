@@ -179,6 +179,9 @@ export function useSitesPaths() {
       chatbot: (slug: string) => `${basePath}/chatbots/${encodeURIComponent(slug)}`,
       site: (handle: string) => `${basePath}/${encodeURIComponent(handle)}`,
       blog: (handle: string) => `${basePath}/${encodeURIComponent(handle)}/blog`,
+      // The office editor belongs to the host; every host serves it here.
+      articleDocument: (documentId: string) =>
+        `/office/${encodeURIComponent(documentId)}?bereich=blog`,
       article: (handle: string, postId: string) =>
         `${basePath}/${encodeURIComponent(handle)}/blog/${encodeURIComponent(postId)}`,
     }),

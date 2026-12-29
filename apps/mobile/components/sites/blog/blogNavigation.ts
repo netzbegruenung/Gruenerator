@@ -1,10 +1,10 @@
-import { type SiteListItem } from '@gruenerator/contracts';
+import { type SiteListItem, type SitePostListItem } from '@gruenerator/contracts';
 import { useRouter } from 'expo-router';
 
 import { useCreateSitePost } from '../../../hooks/useSiteBlog';
 import { useNoticeStore } from '../../../stores/noticeStore';
 
-import { blogEditorPath } from './siteBlog';
+import { articleRoute, blogEditorPath } from './siteBlog';
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -16,12 +16,13 @@ export function openBlogEditor(router: Router, site: SiteListItem, postId?: stri
   });
 }
 
-/** An article in the app's own editor; `fresh` for one just created („Neuer Artikel“). */
-export function openArticle(router: Router, site: SiteListItem, postId: string, fresh = false) {
-  router.push({
-    pathname: '/(focused)/sites/artikel/[postId]',
-    params: fresh ? { postId, site: site.id, neu: '1' } : { postId, site: site.id },
-  });
+export function openArticle(
+  router: Router,
+  site: SiteListItem,
+  post: Pick<SitePostListItem, 'id' | 'documentId'>,
+  fresh = false
+) {
+  router.push(articleRoute(site, post, fresh));
 }
 
 /** „Neuer Artikel“: an empty draft, then straight into the editor. Viewers cannot write. */
@@ -30,7 +31,7 @@ export function useNewArticle(site: SiteListItem) {
   const create = useCreateSitePost(site.id);
   const start = () =>
     create.mutate(undefined, {
-      onSuccess: (post) => openArticle(router, site, post.id, true),
+      onSuccess: (post) => openArticle(router, site, post, true),
       onError: (e) => useNoticeStore.getState().show('error', e.message),
     });
   return { start, pending: create.isPending, allowed: site.role !== 'viewer' };

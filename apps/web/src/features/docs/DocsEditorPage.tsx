@@ -79,6 +79,7 @@ import {
 import {
   FiArrowLeft,
   FiCheckSquare,
+  FiChevronLeft,
   FiClock,
   FiDownload,
   FiGlobe,
@@ -118,7 +119,6 @@ import { GuestBadge, GUEST_ANIMALS } from './GuestBadge';
 import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
-import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
 import { useDocSession } from './useDocSession';
 
 import type { LetterheadChoice } from './LetterheadChooser';
@@ -143,6 +143,11 @@ const ShareModal = lazyWithRetry(() =>
 // Its own entry point, so a document without an article loads nothing of Websites.
 const BlogPanel = lazyWithRetry(() =>
   import('@gruenerator/sites/blog/BlogPanel').then((m) => ({ default: m.BlogPanel }))
+);
+const ConnectBlogDialog = lazyWithRetry(() =>
+  import('@gruenerator/sites/blog/ConnectBlogDialog').then((m) => ({
+    default: m.ConnectBlogDialog,
+  }))
 );
 const ChatSidebar = lazyWithRetry(() =>
   import('@gruenerator/docs').then((m) => ({ default: m.ChatSidebar }))
@@ -330,15 +335,17 @@ function EditorContent() {
 
   const navigate = useNavigate();
   const { mutateAsync: duplicateDocument } = useDuplicateDocument();
-  const handleDuplicate = useCallback(async () => {
-    if (!id) return;
+  const handleDuplicate = useCallback(async (): Promise<string | null> => {
+    if (!id) return null;
     const { toast } = await import('sonner');
     try {
       const copy = await duplicateDocument(id);
       toast.success('Kopie angelegt');
       void navigate(`/office/${copy.id}`);
+      return copy.id;
     } catch {
       toast.error('Duplizieren fehlgeschlagen');
+      return null;
     }
   }, [id, duplicateDocument, navigate]);
 
@@ -349,7 +356,8 @@ function EditorContent() {
   // so a second click has to be blocked rather than queueing another render.
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [showPdfDialog, setShowPdfDialog] = useState(false);
-  const [blogDraft, setBlogDraft] = useState<BlogArticleDraft | null>(null);
+  // The document „Als Blogartikel verwenden …“ is open for; after duplicating, the copy.
+  const [connectFor, setConnectFor] = useState<string | null>(null);
   const canSeeSites = useCanSeeSites();
   const [activeSidebar, setActiveSidebar] = useState<SidebarPanel | null>(null);
   // Sticky: once the chat panel is opened, DocsChatPanel stays mounted to
@@ -391,6 +399,9 @@ function EditorContent() {
   const { data: articleOfDocument } = usePostOfDocument(user && id ? id : null);
   const ownsDocument = isDocumentOwner(docData, user ? String(user.id) : null);
   const blogRef = blogPanelRef(articleOfDocument, { canSeeSites, ownsDocument });
+  const canConnectBlog = canSeeSites && !isGuest && !blogRef;
+  // The way back to the Website, for who has a role there.
+  const blogSite = blogRef && 'role' in blogRef && !blogRef.deleteOnly ? blogRef.subdomain : null;
   useArticleTextRefresh(provider);
   const flushDocument = useCallback(
     () => flush(provider, isConnected),
@@ -606,23 +617,6 @@ function EditorContent() {
     [docData, editor, exportBlockedBySuggestions]
   );
 
-  /** The live editor's Markdown as a blog article draft; the dialog picks the Website. */
-  const handleExportToBlog = useCallback(async () => {
-    if (!docData || !editor) return;
-    if (exportBlockedBySuggestions()) return;
-    const [{ docMarkdownToArticle }, { isArticleDocEmpty }] = await Promise.all([
-      import('@gruenerator/contracts/site-markdown'),
-      import('@gruenerator/contracts'),
-    ]);
-    const title = docData.title?.trim() || 'Ohne Titel';
-    const article = docMarkdownToArticle(editor.blocksToMarkdownLossy(editor.document), title);
-    if (isArticleDocEmpty(article.body)) {
-      void import('sonner').then(({ toast }) => toast.error('Das Dokument ist leer.'));
-      return;
-    }
-    setBlogDraft({ title, ...article });
-  }, [docData, editor, exportBlockedBySuggestions]);
-
   // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
   // docx/pdf are built from the live editor, not by the server. runPdfExport
   // needs no user gesture, so the command can call it directly.
@@ -837,6 +831,15 @@ function EditorContent() {
         ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void handleDuplicate() }]
         : []),
       ...(blogRef ? [{ id: 'blog', label: 'Blog', run: () => togglePanel('blog') }] : []),
+      ...(canConnectBlog && id
+        ? [
+            {
+              id: 'blog-connect',
+              label: 'Als Blogartikel verwenden …',
+              run: () => setConnectFor(id),
+            },
+          ]
+        : []),
       ...(!isGuest && commentCount > 0
         ? [{ id: 'comments', label: 'Kommentare', run: () => togglePanel('comments') }]
         : []),
@@ -1073,12 +1076,12 @@ function EditorContent() {
             Als Markdown (.md)
           </PillMenuItem>
           <PillMenuItem onSelect={() => void handleExportText('txt')}>Als Text (.txt)</PillMenuItem>
-          {((canSeeSites && !isGuest) || cloudTargets.length > 0 || sendTargets.length > 0) && (
+          {(canConnectBlog || cloudTargets.length > 0 || sendTargets.length > 0) && (
             <PillMenuSeparator />
           )}
-          {canSeeSites && !isGuest && (
-            <PillMenuItem onSelect={() => void handleExportToBlog()}>
-              Als Blogbeitrag auf Website …
+          {canConnectBlog && id && (
+            <PillMenuItem onSelect={() => setConnectFor(id)}>
+              Als Blogartikel verwenden …
             </PillMenuItem>
           )}
           {cloudTargets.map((provider) => (
@@ -1132,6 +1135,16 @@ function EditorContent() {
                     {(isMobile || isEmbedded()) && !isGuest && (
                       <PillButton aria-label="Zurück" onClick={handleBack}>
                         <FiArrowLeft />
+                      </PillButton>
+                    )}
+                    {blogSite && (
+                      <PillButton
+                        variant="label"
+                        aria-label="Zurück zum Blog"
+                        onClick={() => void navigate(`/sites/${blogSite}/blog`)}
+                      >
+                        <FiChevronLeft aria-hidden="true" />
+                        Blog
                       </PillButton>
                     )}
                     <PillTitle
@@ -1392,7 +1405,22 @@ function EditorContent() {
         />
       )}
 
-      {blogDraft && <PublishToBlogDialog draft={blogDraft} onClose={() => setBlogDraft(null)} />}
+      {connectFor === id && id && user && (
+        <Suspense fallback={null}>
+          <ConnectBlogDialog
+            key={id}
+            documentId={id}
+            ownsDocument={ownsDocument}
+            userId={String(user.id)}
+            onDuplicate={() => void handleDuplicate().then((copy) => copy && setConnectFor(copy))}
+            onConnected={() => {
+              setConnectFor(null);
+              openBlogPanel();
+            }}
+            onClose={() => setConnectFor(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

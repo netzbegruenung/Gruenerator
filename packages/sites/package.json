@@ -15,6 +15,7 @@
       "types": "./src/index.ts"
     },
     "./blog/BlogPanel": "./src/blog/BlogPanel.tsx",
+    "./blog/ConnectBlogDialog": "./src/blog/ConnectBlogDialog.tsx",
     "./blog/usePostOfDocument": "./src/blog/usePostOfDocument.ts"
   },
   "scripts": {

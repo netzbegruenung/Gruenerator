@@ -1,13 +1,19 @@
 import { type Site, type SitePost } from '@gruenerator/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type ReactElement } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
 const api = vi.hoisted(() => ({
-  siteBlog: { listSitePosts: vi.fn(), getSitePost: vi.fn(), listSiteTerms: vi.fn() },
+  siteBlog: {
+    listSitePosts: vi.fn(),
+    getSitePost: vi.fn(),
+    listSiteTerms: vi.fn(),
+    createSitePost: vi.fn(),
+  },
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => api }));
@@ -22,12 +28,14 @@ vi.mock('../SitesContext', () => ({
     site: (handle: string) => `/sites/${handle}`,
     blog: (handle: string) => `/sites/${handle}/blog`,
     article: (handle: string, id: string) => `/sites/${handle}/blog/${id}`,
+    articleDocument: (documentId: string) => `/office/${documentId}?bereich=blog`,
   }),
 }));
 // The body editor is Tiptap; its own tests cover it, here it only has to stand in the layout.
 vi.mock('./ArticleBodyEditor', () => ({ default: () => <div>Text des Artikels</div> }));
 
 import { ArticleEditorPage } from './ArticleEditorPage';
+import { ArticleRoute } from './ArticleRoute';
 import { BlogPage } from './BlogPage';
 
 const site = { id: 's1', subdomain: 'anna', is_published: true } as Site;
@@ -55,11 +63,21 @@ const POST: SitePost = {
   hasUnpublishedChanges: false,
 };
 
-function renderPage(page: ReactElement) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function Location() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+
+function renderPage(page: ReactElement, at = '/sites/anna/blog') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{page}</MemoryRouter>
+      <MemoryRouter initialEntries={[at]}>
+        {page}
+        <Location />
+      </MemoryRouter>
     </QueryClientProvider>
   );
 }
@@ -140,5 +158,85 @@ describe('blog workspace', () => {
     screen.getByRole('button', { name: 'Im Chat entwerfen' }).click();
     expect(draftInChat).toHaveBeenCalledOnce();
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+const location = () => screen.getByTestId('location').textContent;
+
+describe('der Artikel ist ein Dokument', () => {
+  const created = { ...POST, id: 'p3', documentId: 'd3' };
+
+  it('„Neuer Artikel“ öffnet /office/<docId>?bereich=blog; ein Doppelklick legt nur einen Artikel an', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.siteBlog.createSitePost.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderPage(<BlogPage {...props} />);
+    await screen.findByText('Entwurf zum Haushalt');
+    const button = screen.getByRole('button', { name: 'Neuer Artikel' });
+    // Both clicks before anything re-rendered.
+    button.click();
+    button.click();
+    await waitFor(() => expect(api.siteBlog.createSitePost).toHaveBeenCalled());
+    answer({ status: 201, body: { post: created } });
+    await waitFor(() => expect(location()).toBe('/office/d3?bereich=blog'));
+    expect(api.siteBlog.createSitePost).toHaveBeenCalledOnce();
+  });
+
+  it('gibt den Knopf nach einem Fehlschlag wieder frei', async () => {
+    api.siteBlog.createSitePost.mockResolvedValue({
+      status: 503,
+      body: { error: 'Gerade nicht.' },
+    });
+    renderPage(<BlogPage {...props} />);
+    await screen.findByText('Entwurf zum Haushalt');
+    const button = screen.getByRole('button', { name: 'Neuer Artikel' });
+    await userEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+    await waitFor(() => expect(api.siteBlog.createSitePost).toHaveBeenCalledTimes(2));
+    expect(location()).toBe('/sites/anna/blog');
+  });
+
+  it('führt aus der Liste zum Dokument, ohne Dokument wie bisher zum Artikel', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: {
+        posts: [
+          { ...POST, documentId: 'd1' },
+          { ...POST, id: 'p2', title: 'Alt' },
+        ],
+      },
+    });
+    renderPage(<BlogPage {...props} />);
+    expect(await screen.findByRole('link', { name: POST.title })).toHaveAttribute(
+      'href',
+      '/office/d1?bereich=blog'
+    );
+    expect(screen.getByRole('link', { name: 'Alt' })).toHaveAttribute(
+      'href',
+      '/sites/anna/blog/p2'
+    );
+  });
+
+  const route = (postId: string) => (
+    <ArticleRoute siteId="s1" postId={postId}>
+      <p>Alter Editor</p>
+    </ArticleRoute>
+  );
+
+  it('/sites/anna/blog/<id> leitet auf /office/<docId>?bereich=blog weiter', async () => {
+    api.siteBlog.listSitePosts.mockResolvedValue({
+      status: 200,
+      body: { posts: [{ ...POST, documentId: 'd1' }] },
+    });
+    // The app's WebView keeps its query.
+    renderPage(route('p1'), '/sites/anna/blog/p1?embedded=1');
+    await waitFor(() => expect(location()).toBe('/office/d1?bereich=blog&embedded=1'));
+    expect(screen.queryByText('Alter Editor')).toBeNull();
+  });
+
+  it('lässt einen Artikel ohne Dokument, wo er ist', async () => {
+    renderPage(route('p1'), '/sites/anna/blog/p1');
+    expect(await screen.findByText('Alter Editor')).toBeInTheDocument();
+    expect(location()).toBe('/sites/anna/blog/p1');
   });
 });

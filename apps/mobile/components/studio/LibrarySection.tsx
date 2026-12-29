@@ -1,5 +1,5 @@
 import { type CanvasFormatId, type MediathekFilter } from '@gruenerator/contracts';
-import { type EditableMediathekItem } from '@gruenerator/shared/media-library';
+import { type EditableMediathekItem, LinkedArticleError } from '@gruenerator/shared/media-library';
 import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
 import { useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
@@ -119,9 +119,16 @@ export function LibrarySection({ search }: { search: string }) {
           text: 'Löschen',
           style: 'destructive',
           onPress: () =>
-            void library.remove(item).then((ok) => {
-              if (!ok) Alert.alert('Nicht gelöscht', 'Bitte versuche es erneut.');
-            }),
+            void library.remove(item).then(
+              (ok) => {
+                if (!ok) Alert.alert('Nicht gelöscht', 'Bitte versuche es erneut.');
+              },
+              (error: unknown) =>
+                Alert.alert(
+                  'Nicht gelöscht',
+                  error instanceof LinkedArticleError ? error.message : 'Bitte versuche es erneut.'
+                )
+            ),
         },
       ]
     );

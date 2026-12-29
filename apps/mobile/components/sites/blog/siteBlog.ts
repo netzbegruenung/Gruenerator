@@ -77,3 +77,30 @@ export function articlePublishOutcome(res: { status: number; body: unknown }): P
     return { kind: 'unavailable', message: parsed.data.error };
   return { kind: 'failed' };
 }
+
+/**
+ * Where an article opens: its document in the web view, with the article panel; one from before
+ * articles had a document in the app's own editor (`fresh` for one just created).
+ */
+export function articleRoute(
+  site: SiteListItem,
+  post: Pick<SitePostListItem, 'id' | 'documentId'>,
+  fresh = false
+) {
+  if (post.documentId) {
+    return {
+      pathname: '/(fullscreen)/web-viewer' as const,
+      params: {
+        path: `/office/${encodeURIComponent(post.documentId)}?bereich=blog`,
+        title: site.site_title,
+        chrome: 'page',
+      },
+    };
+  }
+  return {
+    pathname: '/(focused)/sites/artikel/[postId]' as const,
+    params: fresh
+      ? { postId: post.id, site: site.id, neu: '1' }
+      : { postId: post.id, site: site.id },
+  };
+}
