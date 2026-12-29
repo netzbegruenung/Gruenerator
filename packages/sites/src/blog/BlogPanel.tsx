@@ -52,9 +52,7 @@ import {
   useSitePostPreview,
   useSiteTerms,
 } from './blogApi';
-import { publishCheck } from './publishCheck';
 import { TermPicker } from './TermPicker';
-import { fieldsOf } from './useArticleDraft';
 import { type BlogPanelRef, type FlushResult } from './usePostOfDocument';
 
 const OFFLINE = 'Du bist gerade offline. Deine letzten Änderungen sind noch nicht angekommen.';
@@ -66,6 +64,19 @@ const NOT_ARRIVED: Record<Exclude<FlushResult, 'ok'> | 'slow', string> = {
     'Der neue Titel konnte nicht gespeichert werden. Benenne das Dokument noch einmal um.',
   slow: SLOW,
 };
+/** The editable fields of an article, as the panel's inputs hold them. */
+function fieldsOf(post: SitePost): Pick<SitePostFields, EditableField> {
+  return {
+    slug: post.slug,
+    excerpt: post.excerpt,
+    coverImage: post.coverImage,
+    authorName: post.authorName,
+    metaDescription: post.metaDescription,
+    categories: post.categories.map((term) => term.name),
+    tags: post.tags.map((term) => term.name),
+  };
+}
+
 /** How long publishing and the preview wait for the own changes. */
 const WAIT_LIMIT_MS = 10_000;
 
@@ -368,9 +379,9 @@ function ArticleControls({
     refused?.at === preview.dataUpdatedAt ? refused.issues : (preview.data?.problems ?? []);
   const hints = [
     ...(preview.data?.notices.map((notice) => NOTICES[notice]) ?? []),
-    ...publishCheck(fieldsOf(post))
-      .advised.filter((item) => item.target !== 'alt' && !item.ok)
-      .map((item) => `${item.missing} fehlt.`),
+    ...(post.excerpt.trim() ? [] : ['Kurzfassung fehlt.']),
+    ...(post.coverImage ? [] : ['Titelbild fehlt.']),
+    ...(post.categories.length > 0 ? [] : ['Kategorie fehlt.']),
   ];
 
   return (

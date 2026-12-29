@@ -113,7 +113,6 @@ const PERSISTENT: Record<string, [number, string]> = {
   'packages/collab/src/components/CollabUnavailable.tsx': [1, STATE],
   'packages/presentations/src/components/PresentMode.tsx': [1, STATE],
   'packages/shared/src/media-library/ui/MediaPickerGrid.tsx': [1, STATE],
-  'packages/sites/src/blog/ArticleEditorPage.tsx': [2, STATE],
   'packages/sites/src/blog/ArticlePreview.tsx': [1, STATE],
   'packages/sites/src/blog/BlogPanel.tsx': [3, STATE],
   'packages/sites/src/components/common/LoadErrorState.tsx': [1, STATE],

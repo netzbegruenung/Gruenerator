@@ -27,26 +27,14 @@ export interface SitesAssistantTarget {
   siteId: string;
   /** Viewers get no chat; publishing through it is for admins (the server checks again). */
   role: 'admin' | 'editor';
-  /**
-   * Read on every send: the page shown and the block/card selected, by id — or, in the article
-   * editor, the article. May wait, so the article editor can save its draft first.
-   */
-  getSelection: () => SitesAssistantSelection | Promise<SitesAssistantSelection>;
+  /** Read on every send: the page shown and the block/card selected, by id. */
+  getSelection: () => SitesAssistantSelection;
 }
 
 export interface SitesAssistantSelection {
   pageId: string | null;
   blockId: string | null;
   itemId: string | null;
-  postId?: string | null;
-}
-
-/** What the article editor needs from the chat around it (inside `Provider`). */
-export interface SitesAssistantControls {
-  /** An answer is being written. */
-  running: boolean;
-  /** Puts a text into the composer, to be sent or changed. */
-  prefill: (text: string) => void;
 }
 
 /**
@@ -56,10 +44,8 @@ export interface SitesAssistantControls {
  */
 export interface SitesAssistant {
   Provider: ComponentType<SitesAssistantTarget & { children: ReactNode }>;
-  /** The thread; `openingQuestions` replaces the site editor's start suggestions. */
-  Panel: ComponentType<{ openingQuestions?: readonly string[] }>;
-  /** Hook, only inside `Provider`; null while the chat is not ready. */
-  useControls: () => SitesAssistantControls | null;
+  /** The thread. */
+  Panel: ComponentType;
 }
 
 export interface SitesContextValue {
@@ -182,8 +168,6 @@ export function useSitesPaths() {
       // The office editor belongs to the host; every host serves it here.
       articleDocument: (documentId: string) =>
         `/office/${encodeURIComponent(documentId)}?bereich=blog`,
-      article: (handle: string, postId: string) =>
-        `${basePath}/${encodeURIComponent(handle)}/blog/${encodeURIComponent(postId)}`,
     }),
     [basePath, overviewPath]
   );

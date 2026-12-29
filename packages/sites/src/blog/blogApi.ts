@@ -51,13 +51,8 @@ export interface SitePostFilter {
   term?: string;
 }
 
-export function useSitePosts(
-  siteId: string,
-  filter: SitePostFilter = {},
-  { enabled = true }: { enabled?: boolean } = {}
-) {
+export function useSitePosts(siteId: string, filter: SitePostFilter = {}) {
   return useQuery({
-    enabled,
     queryKey: [...blogKey(siteId), 'list', filter],
     queryFn: async () => {
       const res = await getContractsClient().siteBlog.listSitePosts({
@@ -85,8 +80,7 @@ export function useSitePost(
       if (res.status !== 200) throw new BlogApiError(res);
       return res.body.post;
     },
-    // The editor holds its own copy while typing; a refetch would reset the fields under it.
-    // The panel asks for it anyway: somebody else may have published meanwhile.
+    // Only where asked: somebody else may have published meanwhile.
     refetchOnWindowFocus: refetchOnFocus ? 'always' : false,
   });
 }
@@ -145,7 +139,7 @@ export function useSitePostActions(siteId: string, { onTrashed }: { onTrashed?: 
     },
   });
   const update = useMutation({
-    // The editor shows its own outcome (save state, conflict banner, toast).
+    // The panel shows its own outcome.
     meta: { silent: true },
     mutationFn: async ({ postId, body }: { postId: string; body: UpdateSitePostBody }) => {
       const res = await client.updateSitePost({ params: { id: siteId, postId }, body });
@@ -154,7 +148,7 @@ export function useSitePostActions(siteId: string, { onTrashed }: { onTrashed?: 
     },
   });
   const publish = useMutation({
-    // The editor shows its own outcome (save state, conflict banner, toast).
+    // The panel shows its own outcome.
     meta: { silent: true },
     mutationFn: async ({ postId, body }: { postId: string; body: PublishSitePostBody }) => {
       const res = await client.publishSitePost({ params: { id: siteId, postId }, body });

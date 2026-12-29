@@ -2,7 +2,6 @@ import { Button } from '@gruenerator/ui';
 import { useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import { ArticleRoute } from '../blog/ArticleRoute';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { EditorSkeleton } from '../editor/EditorSkeleton';
 import { SiteEditor } from '../editor/SiteEditor';
@@ -22,11 +21,11 @@ interface EditPageProps {
   onExit?: (() => void) | null;
   /** The site's title once it is loaded, for the window or tab around the editor. */
   onTitle?: (title: string) => void;
-  /** `/sites/<handle>/blog[/<postId>]`: the article list, or one article. */
-  blog?: { postId: string | null } | null;
+  /** `/sites/<handle>/blog`: the article list. */
+  blog?: boolean;
 }
 
-export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps) {
+export function EditPage({ handle, onExit, onTitle, blog = false }: EditPageProps) {
   const { site, role, group, publicOrigin, locale, isLoading, error, refetch } =
     useSiteByHandle(handle);
   const navigate = useNavigate();
@@ -44,11 +43,7 @@ export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps
   const canonical = site && site.subdomain !== handle ? site.subdomain : null;
   useEffect(() => {
     if (!canonical) return;
-    const target = !blog
-      ? paths.site(canonical)
-      : blog.postId
-        ? paths.article(canonical, blog.postId)
-        : paths.blog(canonical);
+    const target = blog ? paths.blog(canonical) : paths.site(canonical);
     void navigate(target, { replace: true, state: routeState });
   }, [blog, canonical, navigate, paths, routeState]);
 
@@ -76,10 +71,8 @@ export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps
   }
 
   return (
-    <ArticleRoute siteId={site.id} handle={site.subdomain} postId={blog?.postId ?? null}>
-      <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
-        <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} blog={blog} />
-      </CurrentSiteProvider>
-    </ArticleRoute>
+    <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
+      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} blog={blog} />
+    </CurrentSiteProvider>
   );
 }

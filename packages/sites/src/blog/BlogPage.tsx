@@ -81,11 +81,6 @@ export function BlogPage({ site, role, locale, publicOrigin, onDraftInChat }: Bl
     publicOrigin && site.is_published ? `${publicOrigin}/${site.subdomain}/blog` : null;
   const showFilters = total >= FILTERS_FROM;
 
-  const hrefOf = (post: { id: string; documentId: string | null }) =>
-    post.documentId
-      ? paths.articleDocument(post.documentId)
-      : paths.article(site.subdomain, post.id);
-
   // `create.isPending` is only true after a render; a double click comes before it.
   const starting = useRef(false);
   const startArticle = async () => {
@@ -93,7 +88,7 @@ export function BlogPage({ site, role, locale, publicOrigin, onDraftInChat }: Bl
     starting.current = true;
     try {
       const post = await create.mutateAsync({});
-      void navigate(hrefOf(post));
+      void navigate(paths.articleDocument(post.documentId));
     } catch (failure) {
       if (failure instanceof BlogApiError) toast.error('Kein neuer Artikel', failure.message);
       else throw failure;
@@ -212,7 +207,6 @@ export function BlogPage({ site, role, locale, publicOrigin, onDraftInChat }: Bl
               <PostTable
                 posts={data.posts}
                 locale={locale}
-                hrefOf={hrefOf}
                 publicUrlOf={(post) =>
                   blogUrl && post.status === 'published' ? `${blogUrl}/${post.slug}` : null
                 }
@@ -279,17 +273,16 @@ function EmptyBlog({
 function PostTable({
   posts,
   locale,
-  hrefOf,
   publicUrlOf,
   onTrash,
 }: {
   posts: SitePostListItem[];
   locale: SupportedLocale;
-  hrefOf: (post: SitePostListItem) => string;
   publicUrlOf: (post: SitePostListItem) => string | null;
   onTrash: ((post: SitePostListItem) => void) | null;
 }) {
   const navigate = useNavigate();
+  const paths = useSitesPaths();
   return (
     <table className="w-full border-collapse text-[15px]">
       <thead>
@@ -305,7 +298,7 @@ function PostTable({
       </thead>
       <tbody>
         {posts.map((post) => {
-          const href = hrefOf(post);
+          const href = paths.articleDocument(post.documentId);
           const title = post.title.trim() || 'Ohne Titel';
           const publicUrl = publicUrlOf(post);
           const open = () => void navigate(href);

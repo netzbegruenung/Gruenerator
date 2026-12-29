@@ -12,7 +12,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { FiEye } from 'react-icons/fi';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import { ArticleEditorPage } from '../blog/ArticleEditorPage';
 import { useLatestPostsPreview } from '../blog/blogApi';
 import { BlogPage } from '../blog/BlogPage';
 import { useBlogEnabled } from '../blog/useBlogEnabled';
@@ -392,17 +391,17 @@ export function SiteEditor({
   role,
   group,
   onBack,
-  blog = null,
+  blog = false,
 }: {
   site: SiteData;
   role: SiteRole;
   group: { id: string; name: string } | null;
   onBack?: () => void;
   /**
-   * `/sites/<handle>/blog[/<postId>]`: the blog workspace beside the rail, the article list or one
-   * article. One editor for both keeps the draft session and the chat connected across the switch.
+   * `/sites/<handle>/blog`: the article list beside the rail. One editor for both keeps the draft
+   * session and the chat connected across the switch.
    */
-  blog?: { postId: string | null } | null;
+  blog?: boolean;
 }) {
   const session = useSiteDraftSession(site.id);
   const { publicOrigin } = useSite();
@@ -451,30 +450,10 @@ export function SiteEditor({
     []
   );
 
-  // One article: its own editor (bar, chat, blocks). It reads and saves over REST, not through
-  // the draft session, so it neither waits for it nor fails with it. The rail only where the
-  // desktop has one: without it the rail is the site chat's launcher, which leaves the article.
-  if (blog?.postId) {
-    return (
-      <ArticleEditorPage
-        site={site}
-        role={role}
-        locale={locale}
-        publicOrigin={publicOrigin}
-        postId={blog.postId}
-        rail={
-          DESKTOP_RAIL && role !== 'viewer' ? (
-            <SiteSidebarTabs handle={site.subdomain} blogOpen />
-          ) : null
-        }
-      />
-    );
-  }
-
   // The article list reads over REST too: where the draft cannot be opened it still shows,
   // without the editor's bar and rail.
   if (
-    blog !== null &&
+    blog &&
     (session.state === 'unavailable' || session.state === 'error' || session.state === 'tooLarge')
   ) {
     return <BlogPage site={site} role={role} locale={locale} publicOrigin={publicOrigin} />;
@@ -509,8 +488,7 @@ export function SiteEditor({
       // The page runs under the top bar, which shrinks to glass while it scrolls down. Not for a
       // viewer (no tools to make room for) and not where an editor's note sits under the bar.
       // In the app the native bar sits above the WebView, not over the page.
-      const underBar =
-        !nativeBar && blog === null && (role === 'admin' || (role === 'editor' && isMobile));
+      const underBar = !nativeBar && !blog && (role === 'admin' || (role === 'editor' && isMobile));
       const compactBar = underBar && previewScrolled;
       const header = {
         save: session.save,
@@ -525,7 +503,7 @@ export function SiteEditor({
           !isMobile && {
             onSettings: () => {
               openTab(settingsOpen ? null : 'einstellungen');
-              if (blog !== null) void navigate(paths.site(site.subdomain));
+              if (blog) void navigate(paths.site(site.subdomain));
             },
           }),
       };
@@ -533,7 +511,7 @@ export function SiteEditor({
         handle: site.subdomain,
         hasBlog,
         hasLanguages,
-        blogOpen: blog !== null,
+        blogOpen: blog,
       };
       const previewAction: SiteAction = {
         key: 'preview',
@@ -556,9 +534,8 @@ export function SiteEditor({
         { key: 'share', label: 'Teilen & Zugriff', onSelect: openShare },
       ];
       const rail = role !== 'viewer' && (
-        <EditorRail handle={site.subdomain} blogOpen={blog !== null} hasBlog={hasBlog} />
+        <EditorRail handle={site.subdomain} blogOpen={blog} hasBlog={hasBlog} />
       );
-      const blogOpen = blog !== null;
       return (
         <SiteDraftProvider ydoc={session.ydoc}>
           <SiteAssistantProvider siteId={site.id} role={role}>
@@ -591,7 +568,7 @@ export function SiteEditor({
                     provider={session.provider}
                     nav={nav}
                     entries={adminActions}
-                    workspace={blogOpen ? 'blog' : 'site'}
+                    workspace={blog ? 'blog' : 'site'}
                     {...header}
                   >
                     <HeaderPresence provider={session.provider} />
@@ -602,7 +579,7 @@ export function SiteEditor({
                     role={role}
                     nav={nav}
                     entries={[previewAction]}
-                    workspace={blogOpen ? 'blog' : 'site'}
+                    workspace={blog ? 'blog' : 'site'}
                     {...header}
                   >
                     <HeaderPresence provider={session.provider} />
@@ -637,7 +614,7 @@ export function SiteEditor({
                     : 'min-h-0 flex-1 canvas-mobile:pl-[calc(var(--image-studio-tab-bar-width)+var(--canvas-panel-width,0px))]'
                 }
               >
-                {blogOpen ? (
+                {blog ? (
                   <BlogPage
                     site={site}
                     role={role}
