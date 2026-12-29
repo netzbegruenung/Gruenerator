@@ -327,7 +327,13 @@ describe('BlogPanel', () => {
   });
 
   it('the owner without a role on the Website sees only what deleting takes', async () => {
-    const owned = { siteId: 's1', postId: 'p1', siteTitle: 'Anna Grün', status: 'draft' as const };
+    const owned = {
+      siteId: 's1',
+      postId: 'p1',
+      siteTitle: 'Anna Grün',
+      siteTrashed: false,
+      status: 'draft' as const,
+    };
     const { user, container } = renderPanel({ postRef: owned, ownsDocument: true });
     expect(screen.getByText(/ein Artikel auf „Anna Grün“/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -335,6 +341,29 @@ describe('BlogPanel', () => {
     expect(await axe(container)).toHaveNoViolations();
     await user.click(screen.getByRole('button', { name: 'Artikel löschen' }));
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
+  });
+
+  it('offers the owner deleting on a Website in the Papierkorb, also what was published', () => {
+    const owned = {
+      siteId: 's1',
+      postId: 'p1',
+      siteTitle: 'Anna Grün',
+      status: 'published' as const,
+    };
+    renderPanel({ postRef: { ...owned, siteTrashed: true }, ownsDocument: true });
+    expect(screen.getByText(/Diese Website liegt im Papierkorb/)).toBeInTheDocument();
+    expect(screen.queryByText(/keine Rechte mehr/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Artikel löschen' })).toBeInTheDocument();
+  });
+
+  it('saves an emptied address of a draft, so that it comes from the title again', async () => {
+    server = { ...server, slug: 'radweg' };
+    const { user } = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /Mehr/ }));
+    await user.clear(screen.getByLabelText('Adresse'));
+    await user.tab();
+    await waitFor(() => expect(server.slug).toBe(''));
+    expect(screen.getByText('…/blog/(aus dem Titel)')).toBeInTheDocument();
   });
 
   it.each(['admin', 'viewer'] as const)('has no axe findings for %s', async (role) => {
@@ -577,7 +606,13 @@ describe('BlogPanel: what it says', () => {
 describe('blogPanelRef', () => {
   it('shows the article, to the owner what deleting takes, and nothing without access', () => {
     const post = ref('editor');
-    const owned = { siteId: 's1', postId: 'p1', siteTitle: 'Anna Grün', status: 'draft' as const };
+    const owned = {
+      siteId: 's1',
+      postId: 'p1',
+      siteTitle: 'Anna Grün',
+      siteTrashed: false,
+      status: 'draft' as const,
+    };
     const access = { canSeeSites: true, ownsDocument: false };
     const hidden = { ...access, canSeeSites: false };
     expect(blogPanelRef(undefined, access)).toBeNull();

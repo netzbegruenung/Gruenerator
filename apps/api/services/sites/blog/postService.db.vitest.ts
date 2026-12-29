@@ -344,6 +344,21 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     expect(await documents()).toEqual(before);
   });
 
+  it('auch wer das Doc laut Freigabe mitbesitzt, verbindet es', async () => {
+    const documentId = await insertDoc(owner);
+    await pool.query(`UPDATE collaborative_documents SET permissions = $2 WHERE id = $1`, [
+      documentId,
+      JSON.stringify({ [editor]: { level: 'owner' }, [viewer]: { level: 'owner' } }),
+    ]);
+    expect(await posts.createSitePost(viewer, siteId, { documentId })).toMatchObject({
+      ok: false,
+      reason: 'forbidden',
+    });
+    expect(unwrap(await posts.createSitePost(editor, siteId, { documentId }))).toMatchObject({
+      documentId,
+    });
+  });
+
   it('nur wer das Doc besitzt und auf der Website schreibt, verbindet es', async () => {
     const documentId = await insertDoc(owner, { html: '<p>Meins</p>' });
     const shared = await insertDoc(owner);
@@ -719,6 +734,23 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
     });
     expect(await storedPublished(post.id)).toMatchObject({ published: null });
     expect(await publish(again)).toMatchObject({ ok: false, code: SITE_POST_CHANGED_CODE });
+  });
+
+  it('die Adresse eines Entwurfs lässt sich leeren, die eines Online-Artikels nicht', async () => {
+    const post = await draft('Neue Bäume');
+    const setSlug = (rev: number, slug: string) =>
+      posts.updateSitePost(owner, siteId, post.id, { rev, slug });
+    const addressed = unwrap(await setSlug(post.rev, 'von-hand'));
+    const emptied = unwrap(await setSlug(addressed.rev, ''));
+    expect(emptied.slug).toBe('');
+    const live = unwrap(await publish(emptied));
+    expect(live.slug).toBe('neue-baeume');
+    expect(await setSlug(live.rev, '')).toMatchObject({
+      ok: false,
+      reason: 'invalid',
+      issues: [{ field: 'slug', message: 'Die Adresse fehlt' }],
+    });
+    expect(await read(post.id)).toMatchObject({ slug: 'neue-baeume', rev: live.rev });
   });
 
   it('Hinweise nennen, was die Seite nicht zeigt, ohne das Veröffentlichen zu hindern', async () => {

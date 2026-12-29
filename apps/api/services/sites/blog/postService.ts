@@ -440,7 +440,9 @@ export async function updateSitePost(
 ): Promise<BlogResult<SitePost>> {
   const access = await siteAccess(siteId, userId, 'editor');
   if (!access.ok) return access;
-  if (update.slug !== undefined) {
+  // An empty address is none again: publishing forms it from the title. Not while it is online.
+  const emptied = update.slug === '' ? invalidSlug('') : null;
+  if (update.slug) {
     const refused = invalidSlug(update.slug);
     if (refused) return refused;
   }
@@ -449,6 +451,7 @@ export async function updateSitePost(
       const row = await lockPost(client, siteId, postId);
       if (!row) return 'not_found' as const;
       if (row.rev !== update.rev) return 'changed' as const;
+      if (emptied && row.status === 'published') return 'no_slug' as const;
       const focus =
         update.coverImageFocus === undefined ? row.cover_image_focus : update.coverImageFocus;
       await client.query(
@@ -471,6 +474,7 @@ export async function updateSitePost(
     });
     if (outcome === 'not_found') return notFound();
     if (outcome === 'changed') return changed();
+    if (outcome === 'no_slug' && emptied) return emptied;
     return composePost(siteId, postId);
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, reason: 'conflict', message: SLUG_TAKEN };
@@ -562,7 +566,6 @@ async function ownsArticleDocument(
   if (!isRowId(siteId) || !isRowId(postId)) return false;
   const rows = await getPostgresInstance().query<Pick<CollabDocRow, 'created_by' | 'permissions'>>(
     `SELECT cd.created_by, cd.permissions FROM site_posts p
-       JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
        JOIN collaborative_documents cd ON cd.id = p.document_id AND cd.deleted_at IS NULL
       WHERE p.id = $1 AND p.site_id = $2 AND p.deleted_at IS NULL`,
     [postId, siteId]
@@ -572,8 +575,8 @@ async function ownsArticleDocument(
 
 /**
  * Moves an article to the Papierkorb (`postTrash.ts` restores it as a draft); its document stays.
- * Admins of the Website may, and the document's owner while the article is a draft: without that
- * they could not delete their own document.
+ * Admins of the Website may, and the document's owner while the article is a draft or its
+ * Website is in the Papierkorb: without that they could not delete their own document.
  */
 export async function trashSitePost(
   userId: string,
@@ -587,7 +590,8 @@ export async function trashSitePost(
   const rows = await getPostgresInstance().query<{ document_id: string }>(
     `UPDATE site_posts SET deleted_at = now()
       WHERE id = $1 AND site_id = $2 AND deleted_at IS NULL
-        AND ($3::boolean OR status = 'draft')
+        AND ($3::boolean OR status = 'draft' OR EXISTS (
+          SELECT 1 FROM user_sites us WHERE us.id = $2 AND us.deleted_at IS NOT NULL))
       RETURNING document_id`,
     [postId, siteId, access.ok]
   );

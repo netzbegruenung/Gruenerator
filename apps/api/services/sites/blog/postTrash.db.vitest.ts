@@ -77,7 +77,8 @@ vi.mock('../../docs/docContentService.js', () => ({
 const posts = await import('./postService.js');
 const { getTrashedSitePost, listTrashedSitePosts, purgeSitePost, restoreSitePost } =
   await import('./postTrash.js');
-const { connectDocument } = await import('./postDocument.js');
+const { connectDocument, ownedArticleOfDocument, postOfDocument } =
+  await import('./postDocument.js');
 const { siteRoleForDocument } = await import('../documentSiteRole.js');
 const { mountSiteBlogContractRouter } =
   await import('../../../routes/sites/siteBlogContractRouter.js');
@@ -344,6 +345,35 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
     expect(await trashDoc(post.documentId, author)).toEqual({ status: 'ok' });
   });
 
+  it('Website im Papierkorb: wem das Doc gehört, löscht erst den Artikel und dann das Doc', async () => {
+    const siteId = await makeSite();
+    const draft = await article(siteId, author);
+    const live = await article(siteId, author, 'Online');
+    const foreign = await article(siteId, owner, 'Fremd');
+    await publish(siteId, live.id);
+    await trashUserSite(owner, siteId);
+    expect(await postOfDocument(author, live.documentId)).toBeNull();
+    expect(await ownedArticleOfDocument(author, live.documentId)).toEqual({
+      siteId,
+      postId: live.id,
+      siteTitle: 'Anna',
+      siteTrashed: true,
+      status: 'published',
+    });
+    for (const user of [author, stranger]) {
+      expect(await posts.trashSitePost(user, siteId, foreign.id)).toMatchObject({
+        ok: false,
+        reason: 'not_found',
+      });
+    }
+    for (const post of [draft, live]) {
+      expect(await trashDoc(post.documentId, author)).toEqual(refusal('Anna', true));
+      await remove(siteId, post.id, author);
+      expect(await trashDoc(post.documentId, author)).toEqual({ status: 'ok' });
+    }
+    expect(await postRow(foreign.id)).toMatchObject({ trashed: false });
+  });
+
   it('geht der Artikel während des Löschens online, bleibt er', async () => {
     const siteId = await makeSite();
     const post = await article(siteId, author);
@@ -448,6 +478,17 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
     ],
     ['darf noch schreiben', 'ok', async () => {}],
     [
+      'ist weg, aber eine Mitbesitzende schreibt noch',
+      'ok',
+      async (siteId: string, documentId: string) => {
+        await leaveTeam(siteId);
+        await pool.query(
+          'UPDATE collaborative_documents SET permissions = permissions || $2::jsonb WHERE id = $1',
+          [documentId, JSON.stringify({ [owner]: { level: 'owner' } })]
+        );
+      },
+    ],
+    [
       'gibt es am Doc nicht mehr',
       'ok',
       async (siteId: string, documentId: string) => {
@@ -483,7 +524,13 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
     await leaveTeam(siteId);
     expect(await ask(author)).toEqual({
       post: null,
-      ownedArticle: { siteId, postId: post.id, siteTitle: 'Anna', status: 'draft' },
+      ownedArticle: {
+        siteId,
+        postId: post.id,
+        siteTitle: 'Anna',
+        siteTrashed: false,
+        status: 'draft',
+      },
     });
     expect(await ask(stranger)).toEqual({ post: null, ownedArticle: null });
   });

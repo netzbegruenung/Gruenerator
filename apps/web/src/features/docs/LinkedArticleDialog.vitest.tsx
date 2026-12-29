@@ -17,9 +17,12 @@ import { LinkedArticleDialog } from './LinkedArticleDialog';
 
 const SENTENCE = 'Dieses Dokument ist ein Artikel auf Anna Grün. Lösche zuerst den Artikel.';
 const refusal = new LinkedArticleError('d1', SENTENCE);
-const owned = (status: 'draft' | 'published') => ({
+const owned = (status: 'draft' | 'published', siteTrashed = false) => ({
   status: 200,
-  body: { post: null, ownedArticle: { siteId: 's1', postId: 'p1', siteTitle: 'Anna', status } },
+  body: {
+    post: null,
+    ownedArticle: { siteId: 's1', postId: 'p1', siteTitle: 'Anna', siteTrashed, status },
+  },
 });
 
 // The dialog loads the button lazily; the first import can outlast `findByRole` in CI.
@@ -56,6 +59,12 @@ describe('LinkedArticleDialog', () => {
       status: 200,
       body: { post: { status: 'draft' } },
     });
+    renderWithProviders(<LinkedArticleDialog refusal={refusal} onClose={vi.fn()} />);
+    expect(await screen.findByRole('button', { name: 'Artikel löschen' })).toBeInTheDocument();
+  });
+
+  it('bietet „Artikel löschen“ an, wenn die Website im Papierkorb liegt', async () => {
+    api.siteBlog.getPostOfDocument.mockResolvedValue(owned('published', true));
     renderWithProviders(<LinkedArticleDialog refusal={refusal} onClose={vi.fn()} />);
     expect(await screen.findByRole('button', { name: 'Artikel löschen' })).toBeInTheDocument();
   });

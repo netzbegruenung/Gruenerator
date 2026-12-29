@@ -132,17 +132,27 @@ function DeleteOnlyPanel({ postRef }: { postRef: SitePostOfDocument }) {
   if (!post) {
     return <NoArticle failed={isError || post === null} onRetry={() => void refetch()} />;
   }
-  return <OwnedPanel article={{ siteId, postId, siteTitle, status: post.status }} hasRole />;
+  return (
+    <OwnedPanel
+      article={{ siteId, postId, siteTitle, siteTrashed: false, status: post.status }}
+      hasRole
+    />
+  );
 }
+
+/** What the server lets the document's owner delete. */
+const ownerMayDelete = (article: OwnedArticle) => article.status === 'draft' || article.siteTrashed;
 
 function OwnedPanel({ article, hasRole = false }: { article: OwnedArticle; hasRole?: boolean }) {
   return (
     <div className="flex flex-col gap-md p-md text-sm">
       <p className="m-0">
         Dieses Dokument ist ein Artikel auf „{article.siteTitle}“.
-        {!hasRole && ' Auf dieser Website hast du keine Rechte mehr.'}
+        {article.siteTrashed
+          ? ' Diese Website liegt im Papierkorb.'
+          : !hasRole && ' Auf dieser Website hast du keine Rechte mehr.'}
       </p>
-      {article.status === 'draft' ? (
+      {ownerMayDelete(article) ? (
         <DeleteArticle siteId={article.siteId} postId={article.postId} />
       ) : (
         <p className="m-0">
@@ -154,7 +164,7 @@ function OwnedPanel({ article, hasRole = false }: { article: OwnedArticle; hasRo
 }
 
 /**
- * „Artikel löschen“ for the document's owner while the article is a draft, else nothing. The
+ * „Artikel löschen“ for the document's owner where the server allows it, else nothing. The
  * dialog for a refused document delete shows it; load `postRef` as if without Websites access.
  */
 export function DeleteDraftArticle({
@@ -166,7 +176,7 @@ export function DeleteDraftArticle({
 }) {
   const props = { siteId: postRef.siteId, postId: postRef.postId, onDeleted };
   if ('role' in postRef) return <DeleteIfDraft {...props} />;
-  return postRef.status === 'draft' ? <DeleteArticle {...props} /> : null;
+  return ownerMayDelete(postRef) ? <DeleteArticle {...props} /> : null;
 }
 
 function DeleteIfDraft(props: { siteId: string; postId: string; onDeleted: () => void }) {

@@ -78,27 +78,24 @@ export type SitePostRestoreResult =
 
 /**
  * Restoring opens the document to the team again. An owner who left may have deleted the draft
- * to take it back, so someone who owns it must still be able to write on the Website. The
- * creator decides; without one, those with an owner entry. A document nobody owns is free.
+ * to take it back, so someone who owns it (creator or owner entry, as for connecting) must still
+ * be able to write on the Website. A document nobody owns is free.
  */
 async function ownerStillWrites(
   client: PoolClient,
   siteId: string,
   { created_by, permissions }: { created_by: string | null } & Pick<CollabDocRow, 'permissions'>
 ): Promise<boolean> {
-  let owners = created_by ? [created_by] : [];
-  if (!created_by) {
-    const ids = Object.entries(permissions ?? {})
-      .filter(([, entry]) => entry.level === 'owner')
-      .map(([userId]) => userId);
-    // An entry of a deleted account owns nothing.
-    const { rows } = await client.query<{ id: string }>(
-      'SELECT id FROM profiles WHERE id::text = ANY($1::text[])',
-      [ids]
-    );
-    owners = rows.map((row) => row.id);
-  }
-  for (const owner of owners) {
+  const ids = Object.entries(permissions ?? {})
+    .filter(([, entry]) => entry.level === 'owner')
+    .map(([userId]) => userId);
+  if (created_by) ids.push(created_by);
+  // An entry of a deleted account owns nothing.
+  const { rows: owners } = await client.query<{ id: string }>(
+    'SELECT id FROM profiles WHERE id::text = ANY($1::text[])',
+    [ids]
+  );
+  for (const { id: owner } of owners) {
     const { rows } = await client.query<{ role: SiteRole }>(SITE_ROLE_SQL, [siteId, owner]);
     if (hasRole(rows[0]?.role ?? null, 'editor')) return true;
   }

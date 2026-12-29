@@ -444,13 +444,14 @@ export const sitePostOfDocumentResponseSchema = z.object({
     .nullable(),
   /**
    * Set instead of `post` for the document's owner without a role on the Website: just enough
-   * to delete the article while it is a draft.
+   * to delete the article while it is a draft or its Website is in the Papierkorb.
    */
   ownedArticle: z
     .object({
       siteId: z.string(),
       postId: z.string(),
       siteTitle: z.string(),
+      siteTrashed: z.boolean(),
       status: sitePostStatusSchema,
     })
     .nullable(),

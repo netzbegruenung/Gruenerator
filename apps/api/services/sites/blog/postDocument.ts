@@ -89,7 +89,7 @@ export async function connectDocument(
     [documentId, ARTICLE_SUBTYPES]
   );
   if (!rows[0]) return 'not_found';
-  if (rows[0].created_by !== userId) {
+  if (!isDocumentOwner(rows[0], userId)) {
     // Someone who cannot read it must not learn that it exists.
     const { hasAccess } = await checkDocumentAccess(rows[0], userId);
     return hasAccess ? 'not_owner' : 'not_found';
@@ -101,7 +101,10 @@ export async function connectDocument(
   return rowCount ? 'taken' : 'ok';
 }
 
-/** The live article of a live document on a live Website, whoever asks. */
+/**
+ * The live article of a live document, whoever asks. Also on a trashed Website: the document's
+ * owner has to find it there to delete it.
+ */
 async function liveArticleOf(documentId: string) {
   if (!isRowId(documentId)) return null;
   const rows = await getPostgresInstance().query<
@@ -112,12 +115,14 @@ async function liveArticleOf(documentId: string) {
       site_title: string | null;
       subdomain: string;
       site_published: boolean | null;
+      site_trashed: boolean;
     } & Pick<CollabDocRow, 'created_by' | 'permissions'>
   >(
     `SELECT p.id AS post_id, p.site_id, p.status, us.site_title, us.subdomain,
-            us.is_published AS site_published, cd.created_by, cd.permissions
+            us.is_published AS site_published, us.deleted_at IS NOT NULL AS site_trashed,
+            cd.created_by, cd.permissions
        FROM site_posts p
-       JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
+       JOIN user_sites us ON us.id = p.site_id
        JOIN collaborative_documents cd ON cd.id = p.document_id AND cd.deleted_at IS NULL
       WHERE p.document_id = $1 AND p.deleted_at IS NULL`,
     [documentId]
@@ -158,6 +163,7 @@ export async function ownedArticleOfDocument(
     siteId: row.site_id,
     postId: row.post_id,
     siteTitle: row.site_title || row.subdomain,
+    siteTrashed: row.site_trashed,
     status: row.status,
   };
 }
