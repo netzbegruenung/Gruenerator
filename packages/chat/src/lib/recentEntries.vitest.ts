@@ -49,6 +49,18 @@ describe('buildRecentEntries', () => {
     expect(keys(build({ filter: 'chat', threads, rows }))).toEqual([]);
   });
 
+  it('holds a notebook chat back until the chats have reached its date', () => {
+    const notebook = thread('notebook:sys', 10, '/n');
+    const rows = [row('doc', 'd', 20)];
+    const first = build({ threads: [thread('a', 50), notebook], hasMoreThreads: true, rows });
+    expect(keys(first)).toEqual(['local-a']);
+    expect(first.loadNext).toBe('chat');
+
+    // The next page is appended behind it.
+    const all = build({ threads: [thread('a', 50), notebook, thread('b', 40)], rows });
+    expect(keys(all)).toEqual(['local-a', 'local-b', 'doc:d', 'local-notebook:sys']);
+  });
+
   it('draws a sharepic chat the runtime holds as that chat, any other as a row', () => {
     const result = build({
       filter: 'sharepic',

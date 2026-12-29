@@ -58,11 +58,22 @@ export function buildRecentEntries({
           ? notebookChats
           : [];
 
+  // Notebook chats all ride on the first page. One older than the loaded chats
+  // waits for the pages in between, or those would land below it.
+  const moreThreads = hasMoreThreads && (filter === 'all' || filter === 'chat');
+  const reached = moreThreads ? Math.min(...chats.map(dateOfThread)) : Number.NEGATIVE_INFINITY;
+
   const merged = mergeRecents(
     {
-      items: shownThreads,
+      items: shownThreads
+        .filter((entry) => dateOfThread(entry) >= reached)
+        .sort((a, b) => {
+          const [dateA, dateB] = [dateOfThread(a), dateOfThread(b)];
+          // Two chats without a date: their difference is not a number.
+          return dateA === dateB ? 0 : dateB - dateA;
+        }),
       dateOf: dateOfThread,
-      hasMore: hasMoreThreads && (filter === 'all' || filter === 'chat'),
+      hasMore: moreThreads,
     },
     {
       items: filter === 'chat' ? [] : rows,
