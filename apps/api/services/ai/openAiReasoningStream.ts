@@ -262,8 +262,8 @@ export async function* streamWithReasoning(
   try {
     read: while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      // The last line may come without a line break; close it so it is read too.
+      buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
 
       let lineBreak: number;
       while ((lineBreak = buffer.indexOf('\n')) !== -1) {
@@ -295,6 +295,7 @@ export async function* streamWithReasoning(
           yield { type: 'text', delta: text };
         }
       }
+      if (done) break;
     }
     const rest = toolCalls.push(channels.flush()).text + toolCalls.flush();
     if (rest) yield { type: 'text', delta: rest };

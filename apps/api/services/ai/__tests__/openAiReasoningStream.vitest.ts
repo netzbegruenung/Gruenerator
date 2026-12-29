@@ -204,6 +204,8 @@ describe('streamWithReasoning — Fehlerarten und Delta-Formen', () => {
     ['ohne finish_reason und ohne [DONE]', '', true],
     ['mit finish_reason', 'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n', false],
     ['mit [DONE]', 'data: [DONE]\n', false],
+    ['mit [DONE] ohne Zeilenende', 'data: [DONE]', false],
+    ['mitten in einer Zeile', 'data: {"choices":[{"delta":{"con', true],
   ])('meldet, ob der Strom abriss: %s', async (_name, ending, interrupted) => {
     const { streamWithReasoning } = await load();
     vi.stubGlobal(
