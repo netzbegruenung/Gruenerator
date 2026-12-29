@@ -3,7 +3,10 @@
  * live Website see, restore and purge it (`siteAdminExpr`, the rule of the site's own trash).
  * A restored article comes back as a draft, so nothing goes online again unasked.
  */
+import { type SiteRole } from '@gruenerator/contracts';
+
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { type CollabDocRow } from '../../docs/CollaborativeDocumentService.js';
 import {
   isRowId,
   isUniqueViolation,
@@ -11,9 +14,13 @@ import {
   type Trashed,
 } from '../../trash/ownedRowTrash.js';
 import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../../trash/trashCursor.js';
+import { hasRole } from '../siteAccess.js';
+import { SITE_ROLE_SQL } from '../siteRoleSql.js';
 import { siteAdminExpr } from '../userSiteTrash.js';
 
 import { trashSitePost } from './postService.js';
+
+import type { PoolClient } from 'pg';
 
 type TrashedPostRow = Trashed<{ title: string }>;
 
@@ -64,7 +71,38 @@ export type SitePostRestoreResult =
   /** Its document is in the Papierkorb and has to come back first. */
   | 'document_trashed'
   /** Its document backs another article by now. */
-  | 'document_taken';
+  | 'document_taken'
+  /** Whoever owns the document can no longer write on the Website. */
+  | 'owner_left';
+
+/**
+ * Restoring opens the document to the team again. An owner who left may have deleted the draft
+ * to take it back, so someone who owns it must still be able to write on the Website. The
+ * creator decides; without one, those with an owner entry. A document nobody owns is free.
+ */
+async function ownerStillWrites(
+  client: PoolClient,
+  siteId: string,
+  { created_by, permissions }: { created_by: string | null } & Pick<CollabDocRow, 'permissions'>
+): Promise<boolean> {
+  let owners = created_by ? [created_by] : [];
+  if (!created_by) {
+    const ids = Object.entries(permissions ?? {})
+      .filter(([, entry]) => entry.level === 'owner')
+      .map(([userId]) => userId);
+    // An entry of a deleted account owns nothing.
+    const { rows } = await client.query<{ id: string }>(
+      'SELECT id FROM profiles WHERE id::text = ANY($1::text[])',
+      [ids]
+    );
+    owners = rows.map((row) => row.id);
+  }
+  for (const owner of owners) {
+    const { rows } = await client.query<{ role: SiteRole }>(SITE_ROLE_SQL, [siteId, owner]);
+    if (hasRole(rows[0]?.role ?? null, 'editor')) return true;
+  }
+  return owners.length === 0;
+}
 
 /** Back as a draft; an address another article took meanwhile answers `conflict`. */
 export async function restoreSitePost(userId: string, id: string): Promise<SitePostRestoreResult> {
@@ -73,17 +111,19 @@ export async function restoreSitePost(userId: string, id: string): Promise<SiteP
   try {
     return await getPostgresInstance().transaction(
       async (client): Promise<SitePostRestoreResult> => {
-        const { rows } = await client.query<{ document_id: string | null }>(
-          'SELECT document_id FROM site_posts WHERE id = $1 AND deleted_at IS NOT NULL',
+        const { rows } = await client.query<{ site_id: string; document_id: string | null }>(
+          'SELECT site_id, document_id FROM site_posts WHERE id = $1 AND deleted_at IS NOT NULL',
           [id]
         );
         if (!rows[0]) return 'not_found';
-        const documentId = rows[0].document_id;
+        const { site_id: siteId, document_id: documentId } = rows[0];
         if (documentId) {
           // Lock order: document, then article, as `connectDocument`.
-          const { rows: documents } = await client.query<{ trashed: boolean }>(
-            `SELECT deleted_at IS NOT NULL AS trashed FROM collaborative_documents
-              WHERE id = $1 FOR UPDATE`,
+          const { rows: documents } = await client.query<
+            { trashed: boolean; created_by: string | null } & Pick<CollabDocRow, 'permissions'>
+          >(
+            `SELECT deleted_at IS NOT NULL AS trashed, created_by, permissions
+               FROM collaborative_documents WHERE id = $1 FOR UPDATE`,
             [documentId]
           );
           if (!documents[0]) return 'not_found';
@@ -93,6 +133,7 @@ export async function restoreSitePost(userId: string, id: string): Promise<SiteP
             [documentId, id]
           );
           if (rowCount) return 'document_taken';
+          if (!(await ownerStillWrites(client, siteId, documents[0]))) return 'owner_left';
         }
         const { rowCount } = await client.query(
           `UPDATE site_posts SET deleted_at = NULL, status = 'draft', published = NULL,

@@ -6,12 +6,18 @@
 import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 
-import { type CollabSubtype, type SitePostOfDocument } from '@gruenerator/contracts';
+import {
+  type CollabSubtype,
+  type OwnedArticle,
+  type SitePostOfDocument,
+  type SitePostStatus,
+} from '@gruenerator/contracts';
 import { blockNoteToHtml, docTextHash } from '@gruenerator/hocuspocus';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { type CollabDocRow, isDocumentOwner } from '../../docs/CollaborativeDocumentService.js';
 import { checkDocumentAccess, type DocumentAccessSubject } from '../../docs/documentAccess.js';
 import { isRowId } from '../../trash/ownedRowTrash.js';
 import { requireSiteRole } from '../siteAccess.js';
@@ -95,26 +101,36 @@ export async function connectDocument(
   return rowCount ? 'taken' : 'ok';
 }
 
-/** The article of a document, for someone with a role on its Website; else null. */
-export async function postOfDocument(
-  userId: string,
-  documentId: string
-): Promise<SitePostOfDocument | null> {
+/** The live article of a live document on a live Website, whoever asks. */
+async function liveArticleOf(documentId: string) {
   if (!isRowId(documentId)) return null;
-  const rows = await getPostgresInstance().query<{
-    post_id: string;
-    site_id: string;
-    site_title: string | null;
-    subdomain: string;
-  }>(
-    `SELECT p.id AS post_id, p.site_id, us.site_title, us.subdomain
+  const rows = await getPostgresInstance().query<
+    {
+      post_id: string;
+      site_id: string;
+      status: SitePostStatus;
+      site_title: string | null;
+      subdomain: string;
+      created_by: string | null;
+    } & Pick<CollabDocRow, 'permissions'>
+  >(
+    `SELECT p.id AS post_id, p.site_id, p.status, us.site_title, us.subdomain,
+            cd.created_by, cd.permissions
        FROM site_posts p
        JOIN user_sites us ON us.id = p.site_id AND us.deleted_at IS NULL
        JOIN collaborative_documents cd ON cd.id = p.document_id AND cd.deleted_at IS NULL
       WHERE p.document_id = $1 AND p.deleted_at IS NULL`,
     [documentId]
   );
-  const row = rows[0];
+  return rows[0] ?? null;
+}
+
+/** The article of a document, for someone with a role on its Website; else null. */
+export async function postOfDocument(
+  userId: string,
+  documentId: string
+): Promise<SitePostOfDocument | null> {
+  const row = await liveArticleOf(documentId);
   if (!row) return null;
   const access = await requireSiteRole(row.site_id, userId, 'viewer');
   if (typeof access === 'string') return null;
@@ -124,5 +140,23 @@ export async function postOfDocument(
     siteTitle: row.site_title || row.subdomain,
     subdomain: row.subdomain,
     role: access.role,
+  };
+}
+
+/**
+ * For the document's owner without a role on the Website (the caller asks `postOfDocument`
+ * first): which article to delete. `siteTitle` is what the refused document delete names anyway.
+ */
+export async function ownedArticleOfDocument(
+  userId: string,
+  documentId: string
+): Promise<OwnedArticle | null> {
+  const row = await liveArticleOf(documentId);
+  if (!row || !isDocumentOwner(row, userId)) return null;
+  return {
+    siteId: row.site_id,
+    postId: row.post_id,
+    siteTitle: row.site_title || row.subdomain,
+    status: row.status,
   };
 }

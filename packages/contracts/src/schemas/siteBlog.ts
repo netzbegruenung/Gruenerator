@@ -468,7 +468,22 @@ export const sitePostOfDocumentResponseSchema = z.object({
       role: siteRoleSchema,
     })
     .nullable(),
+  /**
+   * Set instead of `post` for the document's owner without a role on the Website: just enough
+   * to delete the article while it is a draft.
+   */
+  ownedArticle: z
+    .object({
+      siteId: z.string(),
+      postId: z.string(),
+      siteTitle: z.string(),
+      status: sitePostStatusSchema,
+    })
+    .nullable(),
 });
+export type OwnedArticle = NonNullable<
+  z.infer<typeof sitePostOfDocumentResponseSchema>['ownedArticle']
+>;
 export type SitePostOfDocument = NonNullable<
   z.infer<typeof sitePostOfDocumentResponseSchema>['post']
 >;

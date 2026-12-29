@@ -553,8 +553,9 @@ export async function publishSitePost(
       );
       return { kind: 'ok' as const };
     }
-    // Only `unpublish` gets past a text that could not be read.
-    const live = (text as { live: LiveDocument }).live;
+    // Unreachable: an unreadable text returned above, and only a document gets this far.
+    if (!text.ok || !text.live) throw new Error('publishing without a text');
+    const live = text.live;
     const { post, problems } = prepareArticle(current, row, live);
     // The address comes from the title the first time an article goes online, then it stays.
     const slug = row.slug || (await freeSlug(client, siteId, slugFromTitle(post.title), postId));

@@ -633,7 +633,7 @@ describe.skipIf(!url)('Blog-Artikel (postService)', () => {
       const found = await fetch(`${base}/api/sites/by-document/${documentId}`);
       expect(await found.json()).toMatchObject({ post: { postId: post.id, role: 'admin' } });
       const none = await fetch(`${base}/api/sites/by-document/${randomUUID()}`);
-      expect([none.status, await none.json()]).toEqual([200, { post: null }]);
+      expect([none.status, await none.json()]).toEqual([200, { post: null, ownedArticle: null }]);
       const textWrite = await fetch(`${base}/api/sites/${siteId}/posts/${post.id}`, {
         method: 'PUT',
         headers: json,

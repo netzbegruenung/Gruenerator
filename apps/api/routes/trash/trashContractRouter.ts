@@ -56,6 +56,8 @@ const CONFLICT_MESSAGE_BY_KIND: Partial<Record<TrashKind, string>> = {
 const RESTORE_REFUSALS = {
   document_trashed: 'Stelle zuerst das Dokument wieder her.',
   document_taken: 'Aus diesem Dokument ist inzwischen ein anderer Artikel geworden.',
+  owner_left:
+    'Das Dokument gehört einer Person, die nicht mehr zum Team gehört. Erst wenn sie wieder dabei ist, lässt sich der Artikel wiederherstellen.',
 };
 
 function conflict(kind: TrashKind) {
@@ -140,7 +142,7 @@ export const trashContractRouter = s.router(trashContract, {
       if (result === 'not_found') return NOT_FOUND;
       if (result === 'forbidden') return FORBIDDEN;
       if (result === 'conflict') return conflict(args.params.kind);
-      if (result === 'document_trashed' || result === 'document_taken') {
+      if (result === 'document_trashed' || result === 'document_taken' || result === 'owner_left') {
         return { status: 409 as const, body: { error: RESTORE_REFUSALS[result] } };
       }
       return { status: 200 as const, body: item };

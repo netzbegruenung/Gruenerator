@@ -76,6 +76,9 @@ const posts = await import('./postService.js');
 const { getTrashedSitePost, listTrashedSitePosts, purgeSitePost, restoreSitePost } =
   await import('./postTrash.js');
 const { connectDocument } = await import('./postDocument.js');
+const { siteRoleForDocument } = await import('../documentSiteRole.js');
+const { mountSiteBlogContractRouter } =
+  await import('../../../routes/sites/siteBlogContractRouter.js');
 const { trashCollaborativeDocument, restoreCollaborativeDocument, purgeCollaborativeDocument } =
   await import('../../docs/CollaborativeDocumentService.js');
 const { trashUserSite, restoreUserSite, purgeUserSite } = await import('../userSiteTrash.js');
@@ -193,6 +196,30 @@ async function connect(client: pg.PoolClient, siteId: string, documentId: string
   return result;
 }
 
+const leaveTeam = (siteId: string, userId = author) =>
+  pool.query('DELETE FROM site_members WHERE site_id = $1 AND user_id = $2', [siteId, userId]);
+
+async function withApp(
+  userId: string,
+  mount: (app: express.Express) => void,
+  work: (base: string) => Promise<void>
+) {
+  const app = express();
+  app.use((req, _res, next) => {
+    (req as { user?: { id: string } }).user = { id: userId };
+    next();
+  });
+  mount(app);
+  const server = await new Promise<Server>((resolve) => {
+    const listening: Server = app.listen(0, () => resolve(listening));
+  });
+  try {
+    await work(`http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+  } finally {
+    server.close();
+  }
+}
+
 const refusal = (siteTitle: string, siteTrashed = false) => ({
   status: 'linked_article',
   siteTitle,
@@ -254,27 +281,13 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
 
   it('DELETE /api/docs/:id antwortet 409 mit der Meldung', async () => {
     const post = await article(await makeSite());
-    const app = express();
-    app.use((req, _res, next) => {
-      (req as { user?: { id: string } }).user = { id: owner };
-      next();
-    });
-    mountDocsContractRouter(app);
-    const server = await new Promise<Server>((resolve) => {
-      const listening: Server = app.listen(0, () => resolve(listening));
-    });
-    try {
-      const { port } = server.address() as AddressInfo;
-      const res = await fetch(`http://127.0.0.1:${port}/api/docs/${post.documentId}`, {
-        method: 'DELETE',
-      });
+    await withApp(owner, mountDocsContractRouter, async (base) => {
+      const res = await fetch(`${base}/api/docs/${post.documentId}`, { method: 'DELETE' });
       expect(res.status).toBe(409);
       expect(await res.json()).toEqual({
         error: 'Dieses Dokument ist ein Artikel auf Anna. Lösche zuerst den Artikel.',
       });
-    } finally {
-      server.close();
-    }
+    });
   });
 
   it('Doc löschen, Artikel im Papierkorb: erlaubt; das endgültige Löschen nimmt den Artikel mit', async () => {
@@ -454,6 +467,91 @@ describe.skipIf(!url)('Löschregeln für Artikel und Dokumente', () => {
     const listed = await listTrashedSitePosts(owner, { limit: 100, before: null });
     expect(listed.find((row) => row.id === post.id)).toMatchObject({ title: 'Ohne Titel' });
     expect(await getTrashedSitePost(owner, post.id)).toMatchObject({ title: 'Ohne Titel' });
+  });
+
+  describe('Wiederherstellen und die Eigentümer*in des Docs', () => {
+    /** A draft of `author` in the trash of a Website. */
+    async function deletedDraft() {
+      const siteId = await makeSite();
+      const post = await article(siteId, author);
+      unwrap(await posts.trashSitePost(author, siteId, post.id));
+      return { siteId, post };
+    }
+
+    const expectRefused = async (post: { id: string; documentId: string }) => {
+      expect(await restoreSitePost(owner, post.id)).toBe('owner_left');
+      expect(await postRow(post.id)).toMatchObject({ trashed: true });
+      expect(await siteRoleForDocument(post.documentId, owner)).toBeNull();
+    };
+
+    it('hat sie das Team verlassen, bleibt der Artikel im Papierkorb', async () => {
+      const { siteId, post } = await deletedDraft();
+      await leaveTeam(siteId);
+      await expectRefused(post);
+    });
+
+    it('darf sie die Website nur noch ansehen, ebenso', async () => {
+      const { siteId, post } = await deletedDraft();
+      await pool.query(
+        `UPDATE site_members SET role = 'viewer' WHERE site_id = $1 AND user_id = $2`,
+        [siteId, author]
+      );
+      await expectRefused(post);
+    });
+
+    it('darf sie noch schreiben, kommt er zurück', async () => {
+      const { post } = await deletedDraft();
+      expect(await restoreSitePost(owner, post.id)).toBe('ok');
+      expect(await siteRoleForDocument(post.documentId, owner)).toBe('admin');
+    });
+
+    it('ein Doc ohne Eigentümer*in kommt zurück', async () => {
+      const { siteId, post } = await deletedDraft();
+      await leaveTeam(siteId);
+      await pool.query(
+        `UPDATE collaborative_documents SET created_by = NULL, permissions = '{}' WHERE id = $1`,
+        [post.documentId]
+      );
+      expect(await restoreSitePost(owner, post.id)).toBe('ok');
+    });
+
+    it('hat nur noch ein Freigabe-Eintrag Eigentum, zählt dessen Person', async () => {
+      const { siteId, post } = await deletedDraft();
+      await leaveTeam(siteId);
+      await pool.query('UPDATE collaborative_documents SET created_by = NULL WHERE id = $1', [
+        post.documentId,
+      ]);
+      await expectRefused(post);
+    });
+
+    it('persönliche Website der Eigentümer*in: der Artikel kommt zurück', async () => {
+      const siteId = await makeSite();
+      const post = await article(siteId);
+      unwrap(await posts.trashSitePost(owner, siteId, post.id));
+      expect(await restoreSitePost(owner, post.id)).toBe('ok');
+    });
+  });
+
+  it('postOfDocument: Eigentümer*in ohne Rolle erfährt nur, was sie zum Löschen braucht', async () => {
+    const siteId = await makeSite();
+    const post = await article(siteId, author);
+    await article(siteId);
+    const ask = async (userId: string) => {
+      let body: unknown = null;
+      await withApp(userId, mountSiteBlogContractRouter, async (base) => {
+        const res = await fetch(`${base}/api/sites/by-document/${post.documentId}`);
+        expect(res.status).toBe(200);
+        body = await res.json();
+      });
+      return body;
+    };
+    expect(await ask(author)).toMatchObject({ post: { role: 'editor' }, ownedArticle: null });
+    await leaveTeam(siteId);
+    expect(await ask(author)).toEqual({
+      post: null,
+      ownedArticle: { siteId, postId: post.id, siteTitle: 'Anna', status: 'draft' },
+    });
+    expect(await ask(stranger)).toEqual({ post: null, ownedArticle: null });
   });
 
   it('ein lebender Artikel an einem getrashten Doc verweist nicht auf später', async () => {

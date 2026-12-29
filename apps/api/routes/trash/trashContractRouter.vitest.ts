@@ -123,6 +123,10 @@ describe('restore', () => {
   it.each([
     ['document_trashed', 'Stelle zuerst das Dokument wieder her.'],
     ['document_taken', 'Aus diesem Dokument ist inzwischen ein anderer Artikel geworden.'],
+    [
+      'owner_left',
+      'Das Dokument gehört einer Person, die nicht mehr zum Team gehört. Erst wenn sie wieder dabei ist, lässt sich der Artikel wiederherstellen.',
+    ],
   ] as const)('409 with its own sentence for %s', async (result, error) => {
     handler.getTrashed.mockResolvedValue(item('p1', '2026-09-01T00:00:00.000Z'));
     handler.restore.mockResolvedValueOnce(result);
