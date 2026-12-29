@@ -378,6 +378,14 @@ export async function handOverArticleDocuments(
       );
       heir = admin.rows[0]?.user_id ?? null;
     }
+    // The doc chat holds the team's messages too; it would go with the leaver's profile.
+    if (heir) {
+      await tx.query('UPDATE chat_threads SET user_id = $1 WHERE doc_id = $2 AND user_id = $3', [
+        heir,
+        doc.id,
+        userId,
+      ]);
+    }
     const entry = heir ? { [heir]: { level: 'owner', granted_at: new Date().toISOString() } } : {};
     // The folder and the cloud link are the leaver's own, not the new owner's.
     await tx.query(

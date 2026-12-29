@@ -6,6 +6,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
 
+import { type CollabDocRow } from '../docs/CollaborativeDocumentService.js';
+
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 let pool: pg.Pool;
 
@@ -280,11 +282,10 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
   });
 
   describe('Docs hinter Artikeln', () => {
-    interface Doc {
-      created_by: string | null;
-      permissions: Record<string, { level: string }>;
+    type Doc = Pick<CollabDocRow, 'created_by'> & {
+      permissions: NonNullable<CollabDocRow['permissions']>;
       folder_id: string | null;
-    }
+    };
 
     let leaver: string;
     let senior: string;
@@ -409,8 +410,27 @@ describe.skipIf(!url)('Kontolöschung und Papierkorb von Websites', () => {
         [doc]
       );
       const post = await mkPost(s, doc);
+      const { id: chat } = await ensureDocChatThread(doc, leaver);
+      await pool.query(
+        `INSERT INTO chat_messages (thread_id, role, content, user_id)
+         VALUES ($1, 'user', 'vom Team', $2)`,
+        [chat, junior]
+      );
+      const { rows: own } = await pool.query<{ id: string }>(
+        'INSERT INTO chat_threads (user_id) VALUES ($1) RETURNING id',
+        [leaver]
+      );
 
       await deleteAccount(leaver);
+
+      // The doc chat and what the team wrote there go to the heir; private chats go.
+      const threads = await pool.query(
+        `SELECT t.id, t.user_id, count(m.id)::int AS messages
+           FROM chat_threads t LEFT JOIN chat_messages m ON m.thread_id = t.id
+          WHERE t.id = ANY($1::uuid[]) GROUP BY t.id`,
+        [[chat, own[0]!.id]]
+      );
+      expect(threads.rows).toEqual([{ id: chat, user_id: senior, messages: 1 }]);
 
       const row = (await docRow(doc))!;
       expect(row.created_by).toBe(senior);
