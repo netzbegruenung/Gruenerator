@@ -110,6 +110,10 @@ export async function runToolApprovalResume(params: {
 
   const { classifiedState, requestContext } = stored;
   restoreCardSupport(sse, requestContext);
+  classifiedState.cardAnswers = [
+    ...(classifiedState.cardAnswers ?? []),
+    ...denied.flatMap((d) => (d.reason?.trim() ? [d.reason] : [])),
+  ];
   const requestId = `approval_resume_${Date.now()}`;
 
   try {

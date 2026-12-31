@@ -106,39 +106,8 @@ def _gruen_clean(_df):
     return _df.reset_index(drop=True)
 `;
 
-/**
- * Python that loads the file into a pandas DataFrame `df` before user code runs.
- * CSVs vary wildly — German Excel exports in particular: `;`-separated,
- * cp1252-encoded (umlauts!) and with decimal commas ("1.234,56"). The loader
- * sniffs the separator, falls back through encodings, and converts columns
- * that consistently look like German-formatted numbers to floats (only text
- * columns with at least one comma qualify, so English decimals — already parsed
- * as float64 — are never touched).
- * .xlsx→openpyxl, .xls→xlrd (engines installed on demand by the worker);
- * Excel stores real numbers, so only CSV needs the number normalization.
- * Both paths finish with the trailing-aggregate-row guard (CLEAN_HELPER).
- */
-export function buildFileSetup(name: string, mimeType: string): string {
-  const literal = JSON.stringify(name);
-  if (isXlsx(name, mimeType) || isXls(name, mimeType)) {
-    // pandas auto-selects openpyxl (.xlsx) or xlrd (.xls) by extension.
-    // Multi-sheet workbooks (OpenWebUI/LobeHub parity): every sheet is loaded
-    // and cleaned, `df` stays the FIRST sheet (backward compatible), and the
-    // sheet map is announced via print — that line reaches the model via the
-    // result summary; parseComputeResult keeps it off the compute card.
-    return `import pandas as pd
-${CLEAN_HELPER}
-_gruen_all = pd.read_excel(${literal}, sheet_name=None)
-sheets = {}
-for _gruen_n in _gruen_all:
-    sheets[_gruen_n] = _gruen_clean(_gruen_all[_gruen_n])
-df = sheets[next(iter(sheets))]
-if len(sheets) > 1:
-    print("Hinweis: Arbeitsmappe mit " + str(len(sheets)) + " Blättern: " + ", ".join(sheets) + ". df ist das Blatt '" + next(iter(sheets)) + "', weitere Blätter über sheets['Blattname'].")`;
-  }
-  return `import pandas as pd
+const CSV_HELPER = `
 import re as _re
-${CLEAN_HELPER}
 
 def _gruen_load_csv(_path):
     _df = None
@@ -170,6 +139,58 @@ def _gruen_load_csv(_path):
                 errors='coerce',
             )
     return _df
+`;
 
-df = _gruen_clean(_gruen_load_csv(${literal}))`;
+/**
+ * Python that loads the file into a pandas DataFrame `df` before user code runs.
+ * CSVs vary wildly — German Excel exports in particular: `;`-separated,
+ * cp1252-encoded (umlauts!) and with decimal commas ("1.234,56"). The loader
+ * sniffs the separator, falls back through encodings, and converts columns
+ * that consistently look like German-formatted numbers to floats (only text
+ * columns with at least one comma qualify, so English decimals — already parsed
+ * as float64 — are never touched).
+ * .xlsx→openpyxl, .xls→xlrd (engines installed on demand by the worker);
+ * Excel stores real numbers, so only CSV needs the number normalization.
+ * Both paths finish with the trailing-aggregate-row guard (CLEAN_HELPER).
+ *
+ * `df` is the first file. `sheets` holds the workbook's sheets by name and every
+ * CSV by file name: a PDF with several tables becomes several CSVs.
+ */
+export function buildFileSetup(files: ReadonlyArray<{ name: string; mimeType: string }>): string {
+  const [first, ...rest] = files;
+  if (!first) return '';
+  const { name, mimeType } = first;
+  const moreCsvs = rest
+    .filter((f) => !isXlsx(f.name, f.mimeType) && !isXls(f.name, f.mimeType))
+    .map((f) => f.name);
+  // One unreadable extra table must not cost the others.
+  const extra = moreCsvs.length
+    ? `
+for _gruen_n in ${JSON.stringify(moreCsvs)}:
+    try:
+        sheets[_gruen_n] = _gruen_clean(_gruen_load_csv(_gruen_n))
+    except Exception as _gruen_err:
+        print("Hinweis: Tabelle '" + _gruen_n + "' konnte nicht geladen werden: " + str(_gruen_err))`
+    : '';
+  const literal = JSON.stringify(name);
+  if (isXlsx(name, mimeType) || isXls(name, mimeType)) {
+    // pandas auto-selects openpyxl (.xlsx) or xlrd (.xls) by extension.
+    // Multi-sheet workbooks (OpenWebUI/LobeHub parity): every sheet is loaded
+    // and cleaned, `df` stays the FIRST sheet (backward compatible), and the
+    // sheet map is announced via print — that line reaches the model via the
+    // result summary; parseComputeResult keeps it off the compute card.
+    return `import pandas as pd
+${CLEAN_HELPER}${extra && CSV_HELPER}
+_gruen_all = pd.read_excel(${literal}, sheet_name=None)
+sheets = {}
+for _gruen_n in _gruen_all:
+    sheets[_gruen_n] = _gruen_clean(_gruen_all[_gruen_n])
+df = sheets[next(iter(sheets))]
+if len(sheets) > 1:
+    print("Hinweis: Arbeitsmappe mit " + str(len(sheets)) + " Blättern: " + ", ".join(sheets) + ". df ist das Blatt '" + next(iter(sheets)) + "', weitere Blätter über sheets['Blattname'].")${extra}`;
+  }
+  return `import pandas as pd
+${CLEAN_HELPER}${CSV_HELPER}
+df = _gruen_clean(_gruen_load_csv(${literal}))
+sheets = {${literal}: df}${extra}`;
 }

@@ -72,7 +72,7 @@ export function buildSandboxProgram(code: string, files: readonly SandboxInputFi
     name: f.name,
     blob: deflateSync(Buffer.from(f.data, 'base64')).toString('base64'),
   }));
-  const setup = files[0] ? buildFileSetup(files[0].name, files[0].mimeType) : '';
+  const setup = buildFileSetup(files);
   return `import os, json, base64, zlib, ast, shutil
 os.environ.setdefault('MPLBACKEND', 'AGG')
 __inputs = json.loads(${JSON.stringify(JSON.stringify(inputs))})

@@ -589,6 +589,24 @@ describe('wrapToolsForLoop', () => {
     expect(out.error).toBeUndefined();
   });
 
+  // Live 31.12.2026: a corrected claim differs from the previous one in a field.
+  it('reisekosten_abrechnung: a corrected claim is not blocked as a duplicate', async () => {
+    const { ctx } = makeCtx({ nearDuplicateExemptTools: NEAR_DUPLICATE_EXEMPT_TOOLS });
+    const tools = wrapToolsForLoop(
+      { reisekosten_abrechnung: { execute: async () => ({ ok: true }) } } as unknown as ToolSet,
+      ctx
+    );
+    const claim = { veranstaltung: 'bdk-52', reise: { reisebeginn: 'Mittwoch 07:30' } };
+    await run(tools, 'reisekosten_abrechnung', claim);
+    const out = (await run(
+      tools,
+      'reisekosten_abrechnung',
+      { ...claim, reise: { ...claim.reise, offiziellAb: 'Freitag' } },
+      'call_2'
+    )) as { error?: string };
+    expect(out.error).toBeUndefined();
+  });
+
   it('a tool NOT in nearDuplicateExemptTools still gets blocked as near-duplicate', async () => {
     const { ctx } = makeCtx({ nearDuplicateExemptTools: new Set(['boards_tasks']) });
     const tools = wrapToolsForLoop(

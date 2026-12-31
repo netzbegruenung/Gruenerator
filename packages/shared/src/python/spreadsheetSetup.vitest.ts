@@ -26,7 +26,7 @@ describe('isXlsx', () => {
 
 describe('buildFileSetup', () => {
   it('reads .xlsx with ALL sheets, cleaned, df = first sheet', () => {
-    const setup = buildFileSetup('umsatz.xlsx', XLSX_MIME);
+    const setup = buildFileSetup([{ name: 'umsatz.xlsx', mimeType: XLSX_MIME }]);
     expect(setup).toContain('pd.read_excel("umsatz.xlsx", sheet_name=None)');
     // Every sheet runs through the aggregate-row guard.
     expect(setup).toContain('def _gruen_clean(');
@@ -38,7 +38,7 @@ describe('buildFileSetup', () => {
   });
 
   it('reads CSV with separator sniffing, encoding fallback and German-number normalization', () => {
-    const setup = buildFileSetup('data.csv', 'text/csv');
+    const setup = buildFileSetup([{ name: 'data.csv', mimeType: 'text/csv' }]);
     // Separator sniffing for German `;`-CSVs.
     expect(setup).toContain("sep=None, engine='python'");
     // Encoding fallback chain: BOM-tolerant UTF-8 first, then cp1252 (Excel).
@@ -52,7 +52,7 @@ describe('buildFileSetup', () => {
   });
 
   it('reads legacy .xls via the same multi-sheet path', () => {
-    const setup = buildFileSetup('alt.xls', XLS_MIME);
+    const setup = buildFileSetup([{ name: 'alt.xls', mimeType: XLS_MIME }]);
     expect(setup).toContain('pd.read_excel("alt.xls", sheet_name=None)');
     expect(setup).toContain('df = sheets[next(iter(sheets))]');
   });
@@ -65,12 +65,25 @@ describe('buildFileSetup', () => {
     const typographic = new RegExp(
       `[${String.fromCharCode(0x00a0, 0x202f, 0x200b, 0x201c, 0x201d, 0x201e, 0x2018, 0x2019)}]`
     );
-    const setup = buildFileSetup('umsatz.xlsx', XLSX_MIME);
+    const setup = buildFileSetup([{ name: 'umsatz.xlsx', mimeType: XLSX_MIME }]);
     expect(setup).not.toMatch(typographic);
   });
 
+  // Live 31.12.2026: five tables from one PDF, and the generated code failed with
+  // "name 'sheets' is not defined".
+  it('offers every CSV by file name in `sheets`', () => {
+    const csv = (name: string) => ({ name, mimeType: 'text/csv' });
+    expect(buildFileSetup([csv('a.csv')])).toContain('sheets = {"a.csv": df}');
+    const setup = buildFileSetup([csv('a.csv'), csv('b.csv'), csv('c.csv')]);
+    expect(setup).toContain('for _gruen_n in ["b.csv","c.csv"]:');
+  });
+
+  it('is empty without files', () => {
+    expect(buildFileSetup([])).toBe('');
+  });
+
   it('escapes odd file names safely into the Python literal', () => {
-    expect(buildFileSetup('a"b.csv', 'text/csv')).toContain('"a\\"b.csv"');
+    expect(buildFileSetup([{ name: 'a"b.csv', mimeType: 'text/csv' }])).toContain('"a\\"b.csv"');
   });
 });
 
