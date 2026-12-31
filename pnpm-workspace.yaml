@@ -403,6 +403,14 @@ auditConfig:
     # ignoreGhsas cannot be scoped to a version, so the `zod@>=4 <5` floor
     # override below keeps every zod 4 copy at >=4.6.6. Re-check 2026-11-25.
     - GHSA-mrhx-c7xc-m3w5
+    # html-minifier-terser <=8.0.0 quadratic processing time (GHSA-8hjf-fpv2-qp3w)
+    # and template injection through escaped delimiters (GHSA-fqqw-8w82-9whr), no
+    # patched release. Only build tooling: documentation → @docusaurus/core →
+    # html-webpack-plugin, and @sentry/node / @sentry/react-native →
+    # @sentry/bundler-plugins → webpack → minimizer-webpack-plugin. It only ever
+    # sees HTML from our own docs build, never user input. Re-check 2027-01-31.
+    - GHSA-8hjf-fpv2-qp3w
+    - GHSA-fqqw-8w82-9whr
     # minimatch <11.0.1 globparts amplification DoS (GHSA-g3hv-75wg-m249) and
     # glob 9–14.0.1 AbortSignal bypass (GHSA-3g3m-2fjr-6pw4). Both are fixed
     # only in the newest major (minimatch 11, glob 14); our tree carries
@@ -523,7 +531,7 @@ overrides:
   glob@>=13 <14: '>=13.0.7 <14'
   glob@>=14 <15: '>=14.0.6 <15'
   terser@>=5 <6: '>=5.51.3 <6'
-  ws@>=7 <8: '>=7.5.14 <8'
+  ws@>=7 <8: '>=7.5.15 <8'
   ws@>=8 <9: '>=8.23.0 <9'
   brace-expansion@>=1 <2: '>=1.1.20 <2'
   brace-expansion@>=2 <3: '>=2.1.6 <3'
@@ -592,10 +600,10 @@ overrides:
   joi@>=17.0.0 <18.0.0: '>=17.13.9 <18.0.0'
   joi@>=18.0.0: '>=18.3.1 <19'
   http-proxy-middleware: ^2.0.12
-  '@istanbuljs/load-nyc-config>js-yaml': ^4.3.2
-  gray-matter>js-yaml: ^3.15.2
-  js-yaml@>=3 <4: '>=3.15.2 <4'
-  js-yaml@>=4 <5: '>=4.3.2 <5'
+  '@istanbuljs/load-nyc-config>js-yaml': ^4.3.3
+  gray-matter>js-yaml: ^3.15.3
+  js-yaml@>=3 <4: '>=3.15.3 <4'
+  js-yaml@>=4 <5: '>=4.3.3 <5'
   svgo@>=3 <4: '>=3.3.5 <4'
   colord: '>=2.9.4'
   fflate@>=0.4 <0.5: '>=0.4.9 <0.5'
