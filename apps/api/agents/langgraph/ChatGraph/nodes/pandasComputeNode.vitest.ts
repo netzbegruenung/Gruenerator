@@ -190,6 +190,28 @@ describe('pandasComputeNode', () => {
     );
   });
 
+  // #7129: `threadAttachments` carries earlier turns only.
+  it('shows a workbook added in a follow-up turn next to the earlier one, columns included', async () => {
+    const long = (header: string) => `${header}\n${'Zeile | 1\n'.repeat(2000)}`;
+    const base = makeState('{"related": true, "code": "print(1)"}');
+    const state = {
+      ...base,
+      threadAttachments: [{ ...base.threadAttachments[0]!, extractedText: long('Ort | Umsatz') }],
+      turnTabularTexts: [{ name: 'kosten.xlsx', text: long('Ort | Kosten') }],
+    } as unknown as ChatGraphState;
+    await pandasComputeNode(state);
+    const prompt = requestAt(0).messages[0].content as string;
+    expect(prompt).toContain('(exakt so verwenden): umsatz.xlsx, kosten.xlsx\n');
+    expect(prompt).toContain('### umsatz.xlsx\nOrt | Umsatz');
+    expect(prompt).toContain('### kosten.xlsx\nOrt | Kosten');
+    expect(prompt.length).toBeLessThan(9000);
+  });
+
+  it('leaves the file list out when there is a single table to analyze', async () => {
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'));
+    expect(requestAt(0).messages[0].content).not.toContain('Dateiname(n)');
+  });
+
   it('recovers the exact filename from a labeled first-turn header in fill mode', async () => {
     // Regression: `### name.xlsx (Volltext-Auszug)` used to fail the tabular
     // extension check, dropping the file from the fill-mode prompt entirely.
