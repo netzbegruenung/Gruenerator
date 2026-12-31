@@ -45,7 +45,7 @@ Antworte AUSSCHLIESSLICH mit einem JSON-Objekt dieser Form:
 Regeln für den Code:
 - Verwende die ECHTEN Spaltennamen aus dem Tabellen-Kontext (exakte Schreibweise).
 - Arbeitsmappen mit mehreren Blättern: \`df\` ist das ERSTE Blatt; ALLE Blätter sind als \`sheets["Blattname"]\` verfügbar (Namen stehen im Tabellen-Kontext). Wähle das Blatt, dessen Spalten zur Frage passen.
-- Mehrere CSV-Dateien: \`df\` ist nur EINE davon; jede ist als \`sheets["Dateiname.csv"]\` verfügbar (Dateinamen stehen im Tabellen-Kontext hinter ###).
+- Mehrere Dateien (siehe Dateiname(n) im Arbeitsverzeichnis): verwende NIE \`df\`, auch wenn der Kontext \`df\` einem Blatt zuordnet — sprich jede Tabelle mit ihrem Dateinamen an: \`sheets["Dateiname.csv"]\`, \`sheets["Dateiname.xlsx"]\` (erstes Blatt der Arbeitsmappe) oder \`sheets["Dateiname.xlsx/Blattname"]\` (ein bestimmtes Blatt).
 - Gib jedes Ergebnis mit \`print("Label:", wert)\` aus — ein klares deutsches Label pro Zeile (z.B. \`print("Gesamtgewinn:", round(gewinn, 2))\`).
 - In der print-Ausgabe deutsche Schreibweise (nie in exportierten Dateien): Dezimalzahlen als \`f"{wert:,.2f}".replace(",", " ").replace(".", ",").replace(" ", ".")\` (→ 2.114,23), Datumswerte als \`wert.strftime("%d.%m.%Y")\` (→ 31.01.2004). Erst rechnen, dann formatieren.
 - Halte den Code kurz und robust; keine Datei-/Netzwerkzugriffe, keine Plots.
@@ -84,7 +84,6 @@ Regeln für den Code:
 - Wenn die Anfrage nichts mit dem Ausfüllen dieser Datei zu tun hat, antworte mit {"related": false, "code": ""}`;
 
 const MAX_TABLE_CONTEXT_CHARS = 8000;
-const TABLE_TAIL_CHARS = 2000;
 /**
  * Obergrenze für erzeugten Code. Darüber wird NICHT gekürzt, sondern abgelehnt:
  * abgeschnittener Python-Code ist ein Syntaxfehler. Bis 12/2026 standen hier
@@ -134,50 +133,56 @@ export function parseCodegenResponse(raw: string): { related: boolean; code: str
  * slice hid a real user's total row from the codegen, which then summed it as
  * data. Cut on line boundaries so no half rows confuse the model.
  */
-export function truncateTableContext(text: string): string {
-  if (text.length <= MAX_TABLE_CONTEXT_CHARS) return text;
-  const headBudget = MAX_TABLE_CONTEXT_CHARS - TABLE_TAIL_CHARS;
+export function truncateTableContext(text: string, maxChars = MAX_TABLE_CONTEXT_CHARS): string {
+  if (text.length <= maxChars) return text;
+  const tailBudget = Math.floor(maxChars / 4);
+  const headBudget = maxChars - tailBudget;
   const headCut = text.lastIndexOf('\n', headBudget);
   const head = text.slice(0, headCut > 0 ? headCut : headBudget);
-  const tailCut = text.indexOf('\n', text.length - TABLE_TAIL_CHARS);
-  const tail = text.slice(tailCut > 0 ? tailCut + 1 : text.length - TABLE_TAIL_CHARS);
+  const tailCut = text.indexOf('\n', text.length - tailBudget);
+  const tail = text.slice(tailCut > 0 ? tailCut + 1 : text.length - tailBudget);
   return `${head}\n... [Tabelle gekürzt] ...\n${tail}`;
 }
 
 /**
  * Collect column names + sample rows for the codegen prompt: extracted text of
- * tabular thread attachments first (survives across turns), then this turn's
- * tables, then the current turn's attachment context as fallback.
+ * tabular thread attachments (survives across turns) plus this turn's tables —
+ * `threadAttachments` holds EARLIER turns only, so a workbook added in a
+ * follow-up turn exists nowhere else (#7129) — then the current turn's
+ * attachment context as fallback. The budget is split per file: cutting the
+ * joined text dropped the column headers of every file but the first.
  */
 function buildTableContext(state: ChatGraphState): string {
-  const fromThread = (state.threadAttachments ?? [])
-    .filter((a) => !a.isImage && a.extractedText && isTabularAttachment(a.name, a.mimeType))
-    .map((a) => `### ${a.name}\n${a.extractedText}`);
-  const tabularTexts =
-    fromThread.length > 0
-      ? fromThread
-      : (state.turnTabularTexts ?? []).map((t) => `### ${t.name}\n${t.text}`);
+  const texts = new Map<string, string>();
+  for (const a of state.threadAttachments ?? []) {
+    if (!a.isImage && a.extractedText && isTabularAttachment(a.name, a.mimeType)) {
+      texts.set(a.name, a.extractedText);
+    }
+  }
+  for (const t of state.turnTabularTexts ?? []) texts.set(t.name, t.text);
+  if (texts.size === 0) return truncateTableContext(state.attachmentContext ?? '');
 
-  const combined = tabularTexts.length
-    ? tabularTexts.join('\n\n')
-    : (state.attachmentContext ?? '');
-  return truncateTableContext(combined);
+  const perFile = Math.floor(MAX_TABLE_CONTEXT_CHARS / texts.size);
+  return [...texts]
+    .map(([name, text]) => truncateTableContext(`### ${name}\n${text}`, perFile))
+    .join('\n\n');
 }
 
 /**
  * Exact upload names of the tabular attachments. Fill mode needs them verbatim
- * for `load_workbook(...)` — `buildTableContext` only carries them as a `###`
+ * for `load_workbook(...)`, several files for `sheets[...]` — `buildTableContext` only carries them as a `###`
  * heading inside a possibly truncated blob, which is not a reliable source for
  * a file path. Falls back to the names in this turn's material when the
  * thread-attachment rows are not loaded yet (first turn).
  */
 function tabularFileNames(state: ChatGraphState): string[] {
-  const fromAttachments = (state.threadAttachments ?? [])
-    .filter((a) => !a.isImage && isTabularAttachment(a.name, a.mimeType))
-    .map((a) => a.name);
-  if (fromAttachments.length > 0) return fromAttachments;
-  const fromTurn = (state.turnTabularTexts ?? []).map((t) => t.name);
-  if (fromTurn.length > 0) return fromTurn;
+  const names = new Set([
+    ...(state.threadAttachments ?? [])
+      .filter((a) => !a.isImage && isTabularAttachment(a.name, a.mimeType))
+      .map((a) => a.name),
+    ...(state.turnTabularTexts ?? []).map((t) => t.name),
+  ]);
+  if (names.size > 0) return [...names];
 
   return turnMaterialOf(state)
     .filter(isFileItem)
@@ -215,12 +220,14 @@ Fehlermeldung: ${opts.previousError}
 Analysiere den Fehler (z.B. falscher Spaltenname, falscher Typ) und schreibe korrigierten, lauffähigen Code.`
       : '';
 
-    // Fill mode opens the file by path, so the exact upload name must be stated
+    // Fill mode opens the file by path, and with several files `sheets` is
+    // addressed by file name (#7129), so the exact upload names must be stated
     // outside the (truncatable) table blob.
-    const fileNames = isFill ? tabularFileNames(state) : [];
-    const fileBlock = fileNames.length
-      ? `Dateiname(n) im Arbeitsverzeichnis (exakt so verwenden): ${fileNames.join(', ')}\n\n`
-      : '';
+    const fileNames = tabularFileNames(state);
+    const fileBlock =
+      fileNames.length > (isFill ? 0 : 1)
+        ? `Dateiname(n) im Arbeitsverzeichnis (exakt so verwenden): ${fileNames.join(', ')}\n\n`
+        : '';
 
     const userMessage = `${fileBlock}${isFill ? 'Datei-Kontext' : 'Tabellen-Kontext'} (Spaltennamen + Beispielzeilen):
 ${tableContext}
