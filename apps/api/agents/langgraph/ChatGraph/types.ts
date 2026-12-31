@@ -1571,6 +1571,11 @@ export interface ChatGraphState {
    *  this unset so a new follow-up computation can still emit code. */
   computedResultFresh?: boolean | undefined;
 
+  /** What the person answered on this turn's cards (question + answer, reason
+   *  for a declined approval). Not a user message, so tools that check what the
+   *  person said read it here. */
+  cardAnswers?: string[] | undefined;
+
   // Chart generation
   chartData: ChartData | null;
 

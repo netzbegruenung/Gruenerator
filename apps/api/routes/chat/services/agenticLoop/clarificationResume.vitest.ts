@@ -277,6 +277,10 @@ describe('runClarificationLoopResume — Erfolg', () => {
       toolCallId: 'call_ask',
       result: { answer: 'Anna Müller' },
     });
+    // Werkzeuge, die Angaben belegen müssen, lesen die Antwort im Zustand.
+    expect(call).toMatchObject({
+      finalState: { cardAnswers: ['Welche Anna meinst du?\nAnna Müller'] },
+    });
 
     // Karten-Kontinuität: die Vorschritte werden re-emittiert, die beantwortete
     // Frage NICHT (eine ergebnislose ask_human-Karte wäre wieder beantwortbar).

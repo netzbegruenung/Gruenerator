@@ -317,10 +317,7 @@ export async function runPythonCore(
     }
 
     py.globals.set('__user_code', code);
-    py.globals.set(
-      '__setup_code',
-      files.length ? buildFileSetup(files[0].name, files[0].mimeType) : ''
-    );
+    py.globals.set('__setup_code', buildFileSetup(files));
     // Staged fresh every run (mtime changes), so the harness excludes them
     // from the output-file collection by name.
     py.globals.set(

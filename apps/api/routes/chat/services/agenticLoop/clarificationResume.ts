@@ -83,6 +83,10 @@ export async function runClarificationLoopResume(params: {
 
   const { classifiedState, requestContext } = stored;
   restoreCardSupport(sse, requestContext);
+  classifiedState.cardAnswers = [
+    ...(classifiedState.cardAnswers ?? []),
+    `${stored.question}\n${answer}`,
+  ];
   const requestId = `clarification_resume_${Date.now()}`;
 
   try {

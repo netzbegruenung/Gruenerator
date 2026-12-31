@@ -525,6 +525,11 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): ThreadMes
         contentParts.push({ type: 'text' as const, text: textContent });
       }
 
+      // Ein entschiedener Aufruf ohne eigene Karte (z. B. abgelehnt) behält
+      // seine Pille trotzdem. Sie steht VOR einer offenen Rückfrage: die letzte
+      // Karte ist die Pause, die der Adapter beantwortet.
+      for (const pill of pills.values()) contentParts.push(pill);
+
       // Offene Werkzeug-Freigaben überleben den Reload: die Karte kommt zurück
       // und bleibt entscheidbar. Die vollen Übergabewerte bleiben hier stehen —
       // wer freigibt, muss sehen, was übergeben wird (die normalen Karten oben
@@ -545,10 +550,6 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): ThreadMes
           } as ToolCallMessagePart['args'],
         });
       }
-
-      // Ein entschiedener Aufruf ohne eigene Karte (z. B. abgelehnt) behält
-      // seine Pille trotzdem.
-      for (const pill of pills.values()) contentParts.push(pill);
 
       const pending = m.metadata?.pendingApproval;
       const pendingUnresolved = pending && pending.resolved !== true;

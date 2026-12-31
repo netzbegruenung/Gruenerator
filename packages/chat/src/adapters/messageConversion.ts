@@ -198,6 +198,11 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): Converted
         }
       }
 
+      // Ein entschiedener Aufruf ohne eigene Karte (z. B. abgelehnt) behält
+      // seine Pille trotzdem. Sie steht VOR einer offenen Rückfrage: die letzte
+      // Karte ist die Pause, die der Adapter beantwortet.
+      for (const pill of pills.values()) contentParts.push(pill);
+
       // Offene Loop-Rückfragen überleben den Reload: die ask_human-Karte kommt
       // ohne Ergebnis zurück und bleibt beantwortbar (Redis-Zustand: 24 h).
       const pendingClar = m.metadata?.pendingClarification;
@@ -213,10 +218,6 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): Converted
           },
         });
       }
-
-      // Ein entschiedener Aufruf ohne eigene Karte (z. B. abgelehnt) behält
-      // seine Pille trotzdem.
-      for (const pill of pills.values()) contentParts.push(pill);
 
       // Offene Werkzeug-Freigaben überleben den Reload: volle Argumente und
       // Dienstbeschriftung bleiben sichtbar, und assistant-ui erhält wieder

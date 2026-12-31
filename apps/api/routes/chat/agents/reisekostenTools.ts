@@ -69,9 +69,11 @@ import { deliverableContactOf } from '../../../services/user/accountContact.js';
 import { createLogger } from '../../../utils/logger.js';
 import { buildReisekostenPdf } from '../../reisekosten/pdfBuilder.js';
 import { buildReisekostenXlsx, type TatsaechlicheReise } from '../../reisekosten/xlsxBuilder.js';
+import { DENIED_PREFIX } from '../services/agenticLoop/types.js';
 import { getThreadAttachments } from '../services/attachmentPersistenceService.js';
 import { persistComputeAssets } from '../services/computeAssetStorage.js';
 import { extractTextContent } from '../services/messageHelpers.js';
+import { getRecentToolSteps } from '../services/threadPersistenceService.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { ReisekostenAbrechnungRow } from '../../../database/schema/reisekosten.js';
@@ -183,6 +185,31 @@ function deutschesDatum(wert: string): string {
 }
 
 /**
+ * What the person answered on question and approval cards. These answers are
+ * tool results, not user messages. The current turn's are in the state, earlier
+ * ones in the persisted steps. The question counts too: the answer to
+ * "Offiziell ab Freitag?" is just "Ja".
+ */
+async function kartenAntworten(state: ChatGraphState): Promise<string[]> {
+  const antworten = [...(state.cardAnswers ?? [])];
+  if (!state.threadId) return antworten;
+  try {
+    for (const step of await getRecentToolSteps(state.threadId, ALLE_SCHRITTE)) {
+      const { answer, error } = step.result;
+      if (step.toolName === 'ask_human' && typeof answer === 'string') {
+        antworten.push(`${String(step.args.question ?? '')}\n${answer}`);
+      } else if (typeof error === 'string' && error.startsWith(DENIED_PREFIX)) {
+        antworten.push(error);
+      }
+    }
+  } catch (err) {
+    log.warn('[reisekosten] Frühere Antworten des Threads nicht lesbar', err);
+  }
+  return antworten;
+}
+const ALLE_SCHRITTE = 100;
+
+/**
  * What the person typed or uploaded in this thread, lowercased; null without
  * user turns (MCP, tests). Uploads count: a train ticket names departure and
  * arrival, and live test 14.12.2026 asked for 09:58/23:20 that stood in it.
@@ -204,7 +231,7 @@ async function personText(state: ChatGraphState): Promise<string | null> {
     }
   }
   const belege = [state.attachmentContext ?? '', ...frueher.map((a) => a.extractedText ?? '')];
-  return [...turns, ...belege].join('\n').toLowerCase();
+  return [...turns, ...(await kartenAntworten(state)), ...belege].join('\n').toLowerCase();
 }
 const ALLE_ANHAENGE = 50;
 

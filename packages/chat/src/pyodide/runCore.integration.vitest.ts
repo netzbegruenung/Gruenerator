@@ -421,6 +421,27 @@ describe.skipIf(!ENABLED)('runPythonCore against the real Pyodide runtime', () =
     expect(result.stdout).toContain('Januar: 6142.5');
   }, 180_000);
 
+  it('loads several CSVs by file name into `sheets`', async () => {
+    const csv = (name: string, body: string): PythonFile => ({
+      name,
+      mimeType: 'text/csv',
+      bytes: new TextEncoder().encode(body).buffer as ArrayBuffer,
+    });
+    const result = await runPythonCore(
+      py,
+      'print(len(df), sheets["b.csv"]["Betrag"].sum(), sorted(sheets))',
+      [
+        csv('a.csv', 'Tag;Betrag\nFr;1,50\nSa;2,25\n'),
+        csv('leer.csv', ''),
+        csv('b.csv', 'Tag;Betrag\nFr;10,50\nSa;20,25\nSo;3,00\n'),
+      ],
+      opts
+    );
+    expect(result.error).toBeNull();
+    expect(result.stdout).toContain("2 33.75 ['a.csv', 'b.csv']");
+    expect(result.stdout).toContain("Tabelle 'leer.csv' konnte nicht geladen werden");
+  }, 180_000);
+
   it('reaches the Zeiterfassung sheet via explicit sheet_name (cross-sheet tasks)', async () => {
     // The df preload is sheet 1 only, but the whole workbook sits in the FS —
     // generated code CAN read further sheets. Ground truth from Lösungen:
