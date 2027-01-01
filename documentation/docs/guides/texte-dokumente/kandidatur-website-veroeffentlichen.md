@@ -12,16 +12,21 @@ Mit Sites baust du dir eine eigene **Website** für deine Kandidatur, dein Manda
 
 ## Wer Sites nutzen kann
 
-Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freigeschaltet haben, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support.
+Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freigeschaltet haben, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, frag den Vorabzugang unter [gruenerator.eu/next](https://gruenerator.eu/next) an.
 
 ## Website erstellen
 
-Eine neue Website beginnt im **Workplace** mit der Kachel **Website**. Du wählst, wie du startest:
+Du hast zwei Wege zur neuen Website:
+
+- **Im Chat:** Die Kachel **Website** im **Workplace** öffnet einen Chat. Du beschreibst dort, worum es geht, und der Grünerator baut nach einem kurzen Gespräch den Entwurf.
+- **Direkt:** Unter [gruenerator.eu/sites/erstellen](https://gruenerator.eu/sites/erstellen) wählst du selbst, wie du startest.
+
+Beim direkten Weg gibt es zwei Möglichkeiten:
 
 - **Aus einer kurzen Beschreibung:** Du schreibst, wer du bist und wofür du antrittst; die KI erstellt daraus die Website.
 - **Aus einem Flyer:** Du lädst deinen Flyer als PDF hoch (höchstens 20 MB und 100 Seiten); die KI liest ihn aus und übernimmt Inhalte und Themen.
 
-Beides setzt die **Einwilligung zur KI-Nutzung** voraus, weil dein Text oder Flyer an einen KI-Anbieter geht. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten.
+Alle Wege setzen die **Einwilligung zur KI-Nutzung** voraus, weil deine Angaben oder dein Flyer an einen KI-Anbieter gehen. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten.
 
 ## Websites wiederfinden
 

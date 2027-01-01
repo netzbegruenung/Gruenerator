@@ -1435,7 +1435,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nutze ich den Kalender im Grünerator?",
     "anchor": "",
     "category": "Guides",
-    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins."
+    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins und alle, die dafür freigeschaltet sind. Den Vorabzugang fragst du unter gruenerator.eu/next an."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
@@ -1515,7 +1515,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nehme ich ein Meeting auf und werte es aus?",
     "anchor": "",
     "category": "Guides",
-    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Meetings sehen derzeit nur Instanz-Admins. Das gilt auch für Meetings, die mit anderen geteilt sind."
+    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Meetings sehen derzeit nur Instanz-Admins und alle, die dafür freigeschaltet sind. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das gilt auch für Meetings, die mit anderen geteilt sind."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1603,7 +1603,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Termine fehlt in der Seitenleiste: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
+    "text": "Termine fehlt in der Seitenleiste: Die Funktion ist in der Testphase. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1883,7 +1883,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Cloud-Quellen verbinden (experimentell)",
     "anchor": "#cloud-quellen-verbinden-experimentell",
     "category": "Guides",
-    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Hole dafür über „Widgets anpassen“ das Widget Cloud auf die Seite, klicke dort auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab."
+    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Hole dafür über „Widgets anpassen“ das Widget Cloud auf die Seite, klicke dort auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „Hinzufügen“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1971,7 +1971,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt anlegen",
     "anchor": "#projekt-anlegen",
     "category": "Guides",
-    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe direkt zu gruenerator.eu/projekte. Klicke neben Deine Projekte auf das Plus (Neues Projekt). Du kannst auch im Feld oben einen Namen eingeben und „… als Projekt erstellen“ wählen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste oder gehe direkt zu gruenerator.eu/projekte. Klicke auf Neu → Projekt. Findet die Suche nichts, kannst du den Begriff auch mit „… als Projekt anlegen“ übernehmen. Es öffnet sich der Dialog „Neues Projekt“. Gib unter Name den Namen des Projekts ein. Er darf höchstens 100 Zeichen lang sein. Optional beschreibst du unter „Worum geht es in diesem Projekt?“ das Thema in ein bis zwei Sätzen. Optional hängst du über „Dateien auswählen“ gleich Dateien an. Optional gibst du E-Mail-Adressen ein, um Menschen einzuladen. Bestätige jede Adresse mit Enter oder einem Komma. Klicke auf „Projekt erstellen“. Hast du Adressen eingetragen, heißt der Knopf „Erstellen & einladen“. Das neue Projekt öffnet sich automatisch. Du bist Admin und kannst Mitglieder und Inhalte verwalten."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
