@@ -214,6 +214,8 @@ import {
   post,
   use,
   user,
+  userBehind,
+  userExcept,
   type Registrar,
 } from './routes.mount.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
@@ -517,8 +519,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   mount(user('/api/auth/admin/vorlagen'), mountAdminVorlagenContractRouter);
   // Rezepte and Agents visibility: the login runs ahead of authRouter's limiter,
   // the routes follow further down next to /api/skills and /api/agents.
-  gate(user('/api/auth/admin/skills'));
-  gate(user('/api/auth/admin/agents'));
+  const adminSkills = gate(user('/api/auth/admin/skills'));
+  const adminAgents = gate(user('/api/auth/admin/agents'));
   // BGST-instance admin overview (read-only).
   mount(user('/api/auth/admin/bgst'), mountInstanceAdminOverviewContractRouter);
   // Anonymous created-content statistics.
@@ -882,300 +884,292 @@ export async function setupRoutes(app: Application): Promise<void> {
   // The tool stays public — anonymous access is still allowed (anonymous = 20).
   mount(optional('/api/gruen-o-mat'), use('/api/gruen-o-mat', gruenOMatRouter));
 
-  app.use(
-    '/api/imagine_label_canvas',
-    standardMutationLimiter,
-    requireAuth,
-    imagineLabelCanvasRoute
+  // --- Studio ---
+
+  mount(
+    userBehind(standardMutationLimiter, '/api/imagine_label_canvas'),
+    use('/api/imagine_label_canvas', imagineLabelCanvasRoute)
   );
-
-  // Canvas documents (collaborative): /api/canvas CRUD via ts-rest contract.
-  // requireAuth + authenticatedReadLimiter run on the /api/canvas prefix BEFORE
-  // the contract endpoints (createExpressEndpoints registers handlers directly
-  // on the app, bypassing later prefix middleware).
-  app.use('/api/canvas', requireAuth, authenticatedReadLimiter);
-  // The vision check is a model call: consent + the generation limiter, like /api/sharepic-creator.
-  app.use('/api/canvas/ai-check', requireAiConsent, aiGenerationLimiter);
-  mountCanvasContractRouter(app);
-
+  // Canvas documents (collaborative).
+  mount(
+    [
+      user('/api/canvas', authenticatedReadLimiter),
+      // The vision check is a model call: consent + the generation limiter, like /api/sharepic-creator.
+      use('/api/canvas/ai-check', requireAiConsent, aiGenerationLimiter),
+    ],
+    mountCanvasContractRouter
+  );
   // Video editor projects (collaborative documents, subtype 'video').
-  app.use('/api/video-projects', requireAuth, authenticatedReadLimiter);
-  mountVideoProjectsContractRouter(app);
-
+  mount(user('/api/video-projects', authenticatedReadLimiter), mountVideoProjectsContractRouter);
   // Server render lane of the video editor: a render is minutes of CPU on the
   // render service, so starting one takes the mutation limiter, not the read one.
-  app.use('/api/video-render', requireAuth, standardMutationLimiter);
-  mountVideoRenderContractRouter(app);
+  mount(user('/api/video-render', standardMutationLimiter), mountVideoRenderContractRouter);
+  mount(
+    user('/api/campaign_canvas'),
+    mountCampaignCanvasContractRouter,
+    use('/api/campaign_canvas', standardMutationLimiter, campaignCanvasRoute)
+  );
+  mount(
+    userBehind(aiGenerationLimiter, '/api/background-removal'),
+    use('/api/background-removal', backgroundRemovalRoute)
+  );
 
-  // ts-rest contract router — mount before legacy campaignCanvasRoute.
-  // requireAuth läuft auf dem Prefix, weil createExpressEndpoints die Handler
-  // direkt auf `app` registriert und keine spätere Prefix-Middleware erbt.
-  app.use('/api/campaign_canvas', requireAuth);
-  mountCampaignCanvasContractRouter(app);
-  app.use('/api/campaign_canvas', standardMutationLimiter, campaignCanvasRoute);
-  app.use('/api/background-removal', aiGenerationLimiter, requireAuth, backgroundRemovalRoute);
+  // --- Agents, Rezepte, recurring tasks ---
 
-  // ts-rest contract router for user-created agents — replaces the legacy
-  // userAgentsRouter. requireAuth runs before the contract mount because
-  // createExpressEndpoints registers handlers directly on the app, bypassing
-  // any later prefix middleware.
-  app.use('/api/user-agents', requireAuth);
-  // `draft` synthesizes an agent spec through Mistral. The limiter hangs on the
-  // sub-path, not the prefix, so listing and reading the user's own agents do
-  // not spend the AI budget.
-  app.use('/api/user-agents/draft', aiGenerationLimiter, requireAiConsent);
-  meterAi('/api/user-agents/draft')(app);
   // Sharing router FIRST so the static `/api/user-agents/public` route resolves
   // before the CRUD `/api/user-agents/:identifier` param route.
-  mountUserAgentsSharingContractRouter(app);
-  mountUserAgentsContractRouter(app);
-  // Per-user learned writing styles ("Texte anlernen"). requireAuth at the prefix.
-  app.use('/api/text-forms', requireAuth);
-  // `analyze` runs mistral-large over up to 140k characters and `draft`
-  // synthesizes a recipe — same reasoning as /api/user-agents/draft above.
-  app.use('/api/text-forms/analyze', aiGenerationLimiter, requireAiConsent);
-  app.use('/api/text-forms/draft', aiGenerationLimiter, requireAiConsent);
-  meterAi('/api/text-forms/analyze')(app);
-  meterAi('/api/text-forms/draft')(app);
-  meterAi('/api/text-forms/describe')(app);
-  mountUserTextFormsContractRouter(app);
+  mount(
+    [
+      user('/api/user-agents'),
+      // `draft` synthesizes an agent spec through Mistral. The limiter hangs on the
+      // sub-path, not the prefix, so listing and reading the user's own agents do
+      // not spend the AI budget.
+      use('/api/user-agents/draft', aiGenerationLimiter, requireAiConsent),
+      meterAi('/api/user-agents/draft'),
+    ],
+    mountUserAgentsSharingContractRouter,
+    mountUserAgentsContractRouter
+  );
+  // Per-user learned writing styles ("Texte anlernen").
+  mount(
+    [
+      user('/api/text-forms'),
+      // `analyze` runs mistral-large over up to 140k characters and `draft`
+      // synthesizes a recipe — same reasoning as /api/user-agents/draft above.
+      use(
+        ['/api/text-forms/analyze', '/api/text-forms/draft'],
+        aiGenerationLimiter,
+        requireAiConsent
+      ),
+      meterAi('/api/text-forms/analyze'),
+      meterAi('/api/text-forms/draft'),
+      meterAi('/api/text-forms/describe'),
+    ],
+    mountUserTextFormsContractRouter
+  );
   // EXPERIMENTAL: recurring agent tasks. Scheduler worker lives in server.ts.
-  app.use('/api/recurring-tasks', requireAuth, authenticatedReadLimiter);
-  app.use('/api/recurring-tasks/:id/run', requireAiConsent);
-  mountRecurringTasksContractRouter(app);
-  // Auth + rate-limiting must run before the contract mount — createExpressEndpoints
-  // registers handlers directly on the app, bypassing the legacy prefix middleware.
-  //   - share routes: optionalAuth populates req.user so write handlers can
-  //     check it, without rejecting the public getShare/thumbnail/preview reads
-  //   - everything else requires auth. The reel UI is auth-gated on every
-  //     platform (only /subtitler/share/:shareToken is `public: true`), so an
-  //     anonymous process-auto is a bug, not a use case — and a guaranteed
-  //     req.user is what lets extractLocaleFromRequest read the profile locale
-  //     (fresh from the DB via tryResolveUser's localeCache overlay) instead of
-  //     falling through to the browser-derived X-User-Locale header. That
-  //     fall-through is why AT users got German subtitle styles in the auto
-  //     pipeline and German party names in generate-social.
-  //   - standardMutationLimiter guards writes across the whole prefix (it skips
-  //     GETs, so the 2s progress-polling endpoints are unaffected)
-  app.use('/api/subtitler/share', optionalAuth);
-  // Read limiter for the public share GETs (getShare / listMyShares) — the
-  // prefix-wide standardMutationLimiter below skips GETs, so without this the
-  // migrated share reads would be unthrottled. Writes get both limiters.
-  app.use('/api/subtitler/share', publicReadLimiter);
-  app.use('/api/subtitler', (req, res, next) => {
-    // req.path is relative to the mount point here.
-    if (req.path.startsWith('/share')) return next();
-    void requireAuth(req, res, next);
-  });
-  app.use('/api/subtitler', standardMutationLimiter);
-  // Art.-9-Einwilligung nur auf den KI-Eingängen des Reel-Werkzeugs:
-  // /process + /process-auto starten die Transkription, /generate-social
-  // textet daraus. Projektliste, Export und die Fortschritts-Polls bleiben
-  // offen — sie verarbeiten nichts neu, und wer die Einwilligung widerruft,
-  // muss an seine bereits erzeugten Untertitel weiter herankommen.
-  app.use('/api/subtitler', (req, res, next) => {
-    // req.path ist hier relativ zum Mount.
-    // /process-parteitag nutzt gespeicherte Wortzeiten, kein KI-Modell: keine Einwilligung nötig.
-    if (req.path.startsWith('/process-parteitag')) return next();
-    if (req.path.startsWith('/process') || req.path.startsWith('/generate-social')) {
-      return requireAiConsent(req, res, next);
-    }
-    return next();
-  });
-  mountSubtitlerContractRouter(app);
-  // Legacy routers — binary/streaming routes only (contract handles all JSON).
-  app.use('/api/subtitler', subtitlerRouter);
-  app.use('/api/subtitler/projects', subtitlerProjectRouter);
-  app.use('/api/subtitler/share', publicReadLimiter, subtitlerShareRouter);
-  // Populate req.user for /api/share without rejecting unauthenticated reads.
-  // The contract router below checks req.user.id per write handler; the legacy
-  // router keeps public preview/download/thumbnail endpoints reachable.
-  app.use('/api/share', optionalAuth);
-  // ts-rest contract routers — mount BEFORE the legacy file router so ts-rest
-  // matches the migrated routes first. Write endpoints (image/video/template/
-  // push) + read/management endpoints (my/recent/templates/devices/delete/
-  // publish) are contracted; only public info + file-streaming stay legacy.
-  mountShareContractRouter(app);
-  mountShareReadContractRouter(app);
-  app.use('/api/share', publicReadLimiter, shareFileRouter);
-  // Unified thumbnails. Deliberately WITHOUT requireAuth/optionalAuth: a native
-  // <Image> and a plain <img> cannot send a bearer token, so the permission
-  // travels in the URL as an HMAC minted by whichever list endpoint already
-  // checked access. Adding auth here breaks every preview in the mobile app —
-  // routes.mountGuard.vitest.ts asserts it stays open.
-  app.use('/api/thumbs', publicReadLimiter, thumbnailRouter);
+  mount(
+    [
+      user('/api/recurring-tasks', authenticatedReadLimiter),
+      use('/api/recurring-tasks/:id/run', requireAiConsent),
+    ],
+    mountRecurringTasksContractRouter
+  );
+
+  // --- Reels and shares ---
+
+  mount(
+    [
+      // Optional login on the share routes: the write handlers check req.user, the
+      // public getShare/thumbnail/preview reads stay open. The read limiter is for
+      // those, because standardMutationLimiter below skips GETs. Writes get both.
+      optional('/api/subtitler/share', publicReadLimiter),
+      // Everything else needs a login. The reel UI is auth-gated on every platform
+      // (only /subtitler/share/:shareToken is `public: true`), so an anonymous
+      // process-auto is a bug, not a use case — and a guaranteed req.user is what
+      // lets extractLocaleFromRequest read the profile locale (fresh from the DB via
+      // tryResolveUser's localeCache overlay) instead of falling through to the
+      // browser-derived X-User-Locale header. That fall-through is why AT users got
+      // German subtitle styles in the auto pipeline and German party names in
+      // generate-social. standardMutationLimiter guards writes across the whole
+      // prefix (it skips GETs, so the 2s progress-polling endpoints are unaffected).
+      userExcept('/api/subtitler', '/share', standardMutationLimiter),
+      // Art.-9-Einwilligung nur auf den KI-Eingängen des Reel-Werkzeugs:
+      // /process + /process-auto starten die Transkription, /generate-social
+      // textet daraus. Projektliste, Export und die Fortschritts-Polls bleiben
+      // offen — sie verarbeiten nichts neu, und wer die Einwilligung widerruft,
+      // muss an seine bereits erzeugten Untertitel weiter herankommen.
+      use('/api/subtitler', (req, res, next) => {
+        // req.path ist hier relativ zum Mount.
+        // /process-parteitag nutzt gespeicherte Wortzeiten, kein KI-Modell: keine Einwilligung nötig.
+        if (req.path.startsWith('/process-parteitag')) return next();
+        if (req.path.startsWith('/process') || req.path.startsWith('/generate-social')) {
+          return requireAiConsent(req, res, next);
+        }
+        return next();
+      }),
+    ],
+    mountSubtitlerContractRouter,
+    // Legacy routers — binary/streaming routes only (contract handles all JSON).
+    use('/api/subtitler', subtitlerRouter),
+    use('/api/subtitler/projects', subtitlerProjectRouter),
+    use('/api/subtitler/share', publicReadLimiter, subtitlerShareRouter)
+  );
+  // The contract routers check req.user.id per write handler; the legacy router
+  // keeps the public preview/download/thumbnail endpoints reachable. Write endpoints
+  // (image/video/template/push) + read/management endpoints (my/recent/templates/
+  // devices/delete/publish) are contracted; only public info + file-streaming stay
+  // legacy.
+  mount(
+    optional('/api/share'),
+    mountShareContractRouter,
+    mountShareReadContractRouter,
+    use('/api/share', publicReadLimiter, shareFileRouter)
+  );
+  // Unified thumbnails. Deliberately open: a native <Image> and a plain <img>
+  // cannot send a bearer token, so the permission travels in the URL as an HMAC
+  // minted by whichever list endpoint already checked access. A login here breaks
+  // every preview in the mobile app — routes.mountGuard.vitest.ts asserts it stays open.
+  mount(open('/api/thumbs', publicReadLimiter), use('/api/thumbs', thumbnailRouter));
   // /api/transfer wurde entfernt (Wolke ist nur noch lesend); bestehende
   // Transfer-Links laufen weiter über den öffentlichen Download in /api/share.
-  // ts-rest contract router for /api/email.
-  app.use('/api/email', requireAuth);
-  mountEmailContractRouter(app);
-  // In-app feedback widget → emails the operator. requireAuth at prefix so the
-  // handler can attribute feedback to the signed-in user; tight dedicated limiter.
-  app.use('/api/feedback', requireAuth, feedbackLimiter);
-  mountFeedbackContractRouter(app);
+
+  // --- Mail, support, reports ---
+
+  mount(user('/api/email'), mountEmailContractRouter);
+  // In-app feedback widget → emails the operator, attributed to the signed-in user.
+  mount(user('/api/feedback', feedbackLimiter), mountFeedbackContractRouter);
   // „Per Mail senden“: renders a sharepic and mails it to the person's own
   // address. Per-person limit in Redis, so it holds across cluster workers.
-  const sharepicMailLimiter = rateLimitMiddleware('sharepic_mail', { autoIncrement: true });
-  app.use('/api/sharepic-mail', requireAuth, sharepicMailLimiter);
-  mountSharepicMailContractRouter(app);
-  // Support-Chat, person side: own chat only; requireAuth at the prefix.
-  app.use('/api/support', requireAuth, supportWriteLimiter);
-  mountSupportContractRouter(app);
+  mount(
+    user('/api/sharepic-mail', rateLimitMiddleware('sharepic_mail', { autoIncrement: true })),
+    mountSharepicMailContractRouter
+  );
+  // Support-Chat, person side: own chat only.
+  mount(user('/api/support', supportWriteLimiter), mountSupportContractRouter);
   // One-click newsletter double opt-in for the signed-in person's address.
-  app.use('/api/newsletter', requireAuth, newsletterLimiter);
-  mountNewsletterContractRouter(app);
-
+  mount(user('/api/newsletter', newsletterLimiter), mountNewsletterContractRouter);
   // Content reports (UGC / AI output) → emails the operator, attributed to the user.
-  app.use('/api/content-reports', requireAuth, contentReportLimiter);
-  mountContentReportContractRouter(app);
-  app.use('/api/auth/init', publicReadLimiter, authInitRouter);
-  // ts-rest contract router for /api/recent-activity — mounts BEFORE the legacy
-  // router so the typed GET matches first; requireAuth at the prefix guarantees
-  // req.user for both the contract handler and the legacy fall-through.
-  app.use('/api/recent-activity', requireAuth);
-  mountRecentActivityContractRouter(app);
-  app.use('/api/recent-activity', publicReadLimiter, recentActivityRouter);
+  mount(user('/api/content-reports', contentReportLimiter), mountContentReportContractRouter);
 
+  // --- Workplace and settings ---
+
+  mount(own('/api/auth/init'), use('/api/auth/init', publicReadLimiter, authInitRouter));
+  mount(
+    user('/api/recent-activity'),
+    mountRecentActivityContractRouter,
+    use('/api/recent-activity', publicReadLimiter, recentActivityRouter)
+  );
   // The Workplace's sections and format tiles (web and app read the same answer).
-  app.use('/api/workplace', requireAuth, publicReadLimiter);
-  mountWorkplaceContractRouter(app);
-
-  // ts-rest contract router for /api/content — the typed read surface over the
-  // user's own content, filterable by kind before the limit and paginated by
-  // cursor. Additive: /api/recent-activity, /api/share/* and /api/media/* stay.
-  app.use('/api/content', requireAuth, publicReadLimiter);
-  mountContentContractRouter(app);
+  mount(user('/api/workplace', publicReadLimiter), mountWorkplaceContractRouter);
+  // The typed read surface over the user's own content, filterable by kind before
+  // the limit and paginated by cursor. Additive: /api/recent-activity,
+  // /api/share/* and /api/media/* stay.
+  mount(user('/api/content', publicReadLimiter), mountContentContractRouter);
   // Papierkorb: list, restore and purge what the resources' own DELETE routes
-  // moved here. requireAuth on the prefix, before the ts-rest mount.
-  app.use('/api/trash', requireAuth, standardMutationLimiter);
-  mountTrashContractRouter(app);
-  // ts-rest contract router for notifications — mounts BEFORE the legacy router
-  // so contract-modeled routes match first.
-  // requireAuth applied at prefix; notification-preferences also handled here.
+  // moved here.
+  mount(user('/api/trash', standardMutationLimiter), mountTrashContractRouter);
   // The SSE channel resolves the session itself and reports a refusal inside
   // the stream (an EventSource client cannot read status codes), so it must
-  // NOT sit behind the requireAuth prefix below — see stream.ts.
-  app.use('/api/notifications/stream', publicReadLimiter, notificationStreamRouter);
-  app.use('/api/notifications', requireAuth);
-  app.use('/api/auth/profile', requireAuth);
-  mountNotificationsContractRouter(app);
-  // The memory import preview calls a model: AI consent and its own limiter,
-  // mounted before the prefix so both run ahead of the general one.
-  app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter);
-  app.use(
-    '/api/memory/import/from-chats',
-    requireAuth,
-    requireAiConsent,
-    memoryImportPreviewLimiter
+  // NOT sit behind the login of /api/notifications below — see stream.ts.
+  mount(
+    own('/api/notifications/stream', { open: ['/'] }),
+    use('/api/notifications/stream', publicReadLimiter, notificationStreamRouter)
   );
-  // Explicit user memory — auth and limiter on the prefix, because
-  // createExpressEndpoints registers handlers straight on `app`.
-  app.use('/api/memory', requireAuth, standardMutationLimiter);
-  meterAi('/api/memory/import/preview')(app);
-  meterAi('/api/memory/import/from-chats')(app);
-  mountMemoryContractRouter(app);
+  // The notification preferences live under /api/auth/profile.
+  mount(user(['/api/notifications', '/api/auth/profile']), mountNotificationsContractRouter);
+  // Explicit user memory. The import previews call a model: AI consent and their
+  // own limiter, ahead of the general one.
+  mount(
+    [
+      user(
+        ['/api/memory/import/preview', '/api/memory/import/from-chats'],
+        requireAiConsent,
+        memoryImportPreviewLimiter
+      ),
+      user('/api/memory', standardMutationLimiter),
+      meterAi('/api/memory/import/preview'),
+      meterAi('/api/memory/import/from-chats'),
+    ],
+    mountMemoryContractRouter
+  );
   // "Deine Daten" in the Datenschutz settings. The export is a POST and gets
   // its own tight limiter on top; reads ride the authenticated read limiter.
-  app.use('/api/privacy/export', requireAuth, dataExportLimiter);
-  app.use('/api/privacy', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
-  mountPrivacyContractRouter(app);
+  mount(
+    [
+      user('/api/privacy/export', dataExportLimiter),
+      user('/api/privacy', authenticatedReadLimiter, standardMutationLimiter),
+    ],
+    mountPrivacyContractRouter
+  );
   // Tagesbriefing (alt) — `today` zählt nur noch als Besuch bei den Friends,
   // `opened` markiert alte Briefing-Threads.
-  app.use('/api/briefing', requireAuth, standardMutationLimiter);
-  mountBriefingContractRouter(app);
+  mount(user('/api/briefing', standardMutationLimiter), mountBriefingContractRouter);
   // App push devices — registration is rare (opt-in, token change, weekly heartbeat).
-  app.use('/api/push', requireAuth, standardMutationLimiter);
-  mountPushContractRouter(app);
-
+  mount(user('/api/push', standardMutationLimiter), mountPushContractRouter);
   // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
   // läuft im Hintergrund (services/startSuggestions/service.ts).
-  app.use('/api/start-suggestions', requireAuth, authenticatedReadLimiter);
-  mountStartSuggestionsContractRouter(app);
+  mount(
+    user('/api/start-suggestions', authenticatedReadLimiter),
+    mountStartSuggestionsContractRouter
+  );
   // Grünerator Friends (experimental): access per friend is checked in the
   // router (services/friends/friendAccess.ts). `run` is one model call, the
   // mutation limiter plus the per-day ledger bound it (`force` skips the ledger,
   // admins only).
-  app.use('/api/friends', requireAuth, standardMutationLimiter);
-  mountFriendsContractRouter(app);
-  mountModelPreferencesContractRouter(app);
-  mountImageModelPreferenceContractRouter(app);
-  // Skill prompt bodies. requireAuth at the prefix: the recipe catalogue is
-  // public (it ships in the bundle), the prompt text behind it is not.
-  app.use('/api/skills', requireAuth);
-  mountSkillPromptContractRouter(app);
-  // Rezepte visibility: getVisibility under /api/skills (guarded above),
-  // list/setHidden under /api/auth/admin/skills (guarded near admin Vorlagen).
-  // Both prefixes are set up before this single mount call.
-  mountSkillVisibilityContractRouter(app);
-  // Agenten-Sichtbarkeit, gleiche Bauform: `getVisibility` unter /api/agents,
-  // `list`/`setHidden` unter /api/auth/admin/agents (beide Präfixe oben
-  // abgesichert), ein einziger Mount-Aufruf.
-  app.use('/api/agents', requireAuth);
-  mountAgentVisibilityContractRouter(app);
-  // Chunk-Inspektor (#3123): admin-gesicherter Blick auf das, was der Abruf zu
-  // einem Dokument gespeichert hat. requireAuth am Präfix, requireInstanceAdmin
-  // pro Handler — dieselbe Bauform wie die Admin-Router oben.
-  app.use('/api/auth/admin/chunk-inspector', requireAuth);
-  mountChunkInspectorContractRouter(app);
-  // Tabellen-Reparatur: dieselbe Bauform, requireInstanceAdmin pro Handler.
-  app.use('/api/auth/admin/table-repair', requireAuth);
-  mountTableRepairContractRouter(app);
-  // Bundestag-Q&A: Anmeldung und KI-Einwilligung am Präfix, ein Tageslimit je
-  // Endpunkt (Antwort: Lesemodell; Plan: Planmodell und DIP-Fächer, eigenes,
-  // höheres Limit). Vor dem Router, denn Contract-Router erben keine später
-  // eingehängte Middleware.
-  app.use('/api/bundestag', requireAuth, requireAiConsent);
-  app.use('/api/bundestag/plan', rateLimitMiddleware('bundestag_plan', { autoIncrement: true }));
-  app.use('/api/bundestag/answer', rateLimitMiddleware('bundestag_qa', { autoIncrement: true }));
-  mountBundestagQaContractRouter(app);
+  mount(user('/api/friends', standardMutationLimiter), mountFriendsContractRouter);
+  mount(profile, mountModelPreferencesContractRouter, mountImageModelPreferenceContractRouter);
+  // Skill prompt bodies and the Rezepte visibility. The recipe catalogue is public
+  // (it ships in the bundle), the prompt text behind it is not.
+  mount(
+    [user('/api/skills'), adminSkills],
+    mountSkillPromptContractRouter,
+    mountSkillVisibilityContractRouter
+  );
+  // Agenten-Sichtbarkeit, gleiche Bauform.
+  mount([user('/api/agents'), adminAgents], mountAgentVisibilityContractRouter);
+
+  // --- Admin pages (requireInstanceAdmin per handler) ---
+
+  // Chunk-Inspektor (#3123): was der Abruf zu einem Dokument gespeichert hat.
+  mount(user('/api/auth/admin/chunk-inspector'), mountChunkInspectorContractRouter);
+  mount(user('/api/auth/admin/table-repair'), mountTableRepairContractRouter);
   // Konnektor-Testseite: Google/Microsoft über Nango vor der Freigabe prüfen.
-  // Gleiche Bauform: requireAuth am Präfix, requireInstanceAdmin pro Handler.
-  app.use('/api/auth/admin/connector-test', requireAuth);
-  mountConnectorTestContractRouter(app);
-  // Meldungen (content_reports) je Ziel, gleiche Bauform: requireAuth am
-  // Präfix, requireInstanceAdmin pro Handler.
-  app.use('/api/auth/admin/reports', requireAuth);
-  mountAdminReportsContractRouter(app);
-  app.use('/api/auth/admin/render-benchmark', requireAuth);
-  mountAdminRenderBenchmarkContractRouter(app);
-  app.use('/api/auth/admin/server-memory', requireAuth);
-  mountAdminServerMemoryContractRouter(app);
-  app.use('/api/auth/admin/sharepic-quality', requireAuth);
-  mountAdminSharepicQualityContractRouter(app);
-  // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
-  app.use('/api/auth/admin/support', requireAuth);
-  mountAdminSupportContractRouter(app);
-  app.use('/api/auth/admin/content-sync', requireAuth);
-  mountAdminContentSyncContractRouter(app);
+  mount(user('/api/auth/admin/connector-test'), mountConnectorTestContractRouter);
+  // Meldungen (content_reports) je Ziel.
+  mount(user('/api/auth/admin/reports'), mountAdminReportsContractRouter);
+  mount(user('/api/auth/admin/render-benchmark'), mountAdminRenderBenchmarkContractRouter);
+  mount(user('/api/auth/admin/server-memory'), mountAdminServerMemoryContractRouter);
+  mount(user('/api/auth/admin/sharepic-quality'), mountAdminSharepicQualityContractRouter);
+  // Support-Chat, admin side.
+  mount(user('/api/auth/admin/support'), mountAdminSupportContractRouter);
+  mount(user('/api/auth/admin/content-sync'), mountAdminContentSyncContractRouter);
   // Wrapped admin page: story status plus the dry/compute/publish run.
-  app.use('/api/auth/admin/wrapped', requireAuth);
-  mountAdminWrappedContractRouter(app);
-  // „Next“: own early-access requests, and the admin list (requireInstanceAdmin per handler).
-  app.use('/api/early-access', requireAuth, authenticatedReadLimiter);
-  app.use('/api/admin/early-access', requireAuth);
-  mountEarlyAccessContractRouter(app);
-  app.use('/api/auth/admin/offboarding', requireAuth);
-  mountAdminOffboardingContractRouter(app);
-  // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
-  // prefix — every route is user-scoped and handles user-entered credentials.
-  app.use('/api/mcp/servers', requireAuth);
-  mountMcpServersContractRouter(app);
-  // Dauerhafte Werkzeug-Freigaben im Chat („immer erlauben").
-  app.use('/api/chat/tool-approvals', requireAuth);
-  mountToolApprovalsContractRouter(app);
-  // OAuth callback without requireAuth: it answers with a popup page, never a
-  // 401. The router still resolves the session (optionalAuth) and stores tokens
-  // only for the user the one-time Redis state was issued to.
-  mountMcpOAuthCallbackRouter(app);
-  // Inbound MCP server (mcp.gruenerator.eu/v2) — auth resolved in the router.
+  mount(user('/api/auth/admin/wrapped'), mountAdminWrappedContractRouter);
+  // „Next“: own early-access requests, and the admin list.
+  mount(
+    [user('/api/early-access', authenticatedReadLimiter), user('/api/admin/early-access')],
+    mountEarlyAccessContractRouter
+  );
+  mount(user('/api/auth/admin/offboarding'), mountAdminOffboardingContractRouter);
+
+  // --- Bundestag, MCP ---
+
+  // Bundestag-Q&A: ein Tageslimit je Endpunkt (Antwort: Lesemodell; Plan:
+  // Planmodell und DIP-Fächer, eigenes, höheres Limit).
+  mount(
+    [
+      user('/api/bundestag', requireAiConsent),
+      use('/api/bundestag/plan', rateLimitMiddleware('bundestag_plan', { autoIncrement: true })),
+      use('/api/bundestag/answer', rateLimitMiddleware('bundestag_qa', { autoIncrement: true })),
+    ],
+    mountBundestagQaContractRouter
+  );
+  // Per-user external MCP server registry (EXPERIMENTAL): every route is
+  // user-scoped and handles user-entered credentials.
+  mount(user('/api/mcp/servers'), mountMcpServersContractRouter);
+  // Dauerhafte Werkzeug-Freigaben im Chat („immer erlauben“).
+  mount(user('/api/chat/tool-approvals'), mountToolApprovalsContractRouter);
+  // The OAuth callback answers with a popup page, never a 401. Its route still
+  // resolves the session (optionalAuth) and stores tokens only for the user the
+  // one-time Redis state was issued to.
+  mount(own('/api/mcp/auth', { open: ['/client-metadata.json'] }), mountMcpOAuthCallbackRouter);
+  // Inbound MCP server (mcp.gruenerator.eu/v2) — auth resolved in the handler.
   if (env.MCP_SERVER_ENABLED) {
-    app.use('/api/mcp-server', mcpServerRouter);
+    mount(own('/api/mcp-server', { open: ['/'] }), use('/api/mcp-server', mcpServerRouter));
   }
   // MCP-Apps widget bridge — SYSTEM sources only (the router 403s any
-  // non-system serverKey). requireAuth at the prefix; the sandboxed widget
-  // iframe drives its interactive window.openai bridge through here.
-  app.use('/api/mcp-apps', requireAuth, authenticatedReadLimiter, createMcpAppsRouter());
-  app.use('/api/notifications', requireAuth, publicReadLimiter, notificationsRouter);
+  // non-system serverKey). The sandboxed widget iframe drives its interactive
+  // window.openai bridge through here.
+  mount(
+    user('/api/mcp-apps', authenticatedReadLimiter),
+    use('/api/mcp-apps', createMcpAppsRouter())
+  );
+  mount(
+    user('/api/notifications', publicReadLimiter),
+    use('/api/notifications', notificationsRouter)
+  );
+
   // Finished resumable upload → Mediathek. Before mediaRouter so the prefix limiter
   // (not the generic one) applies; any logged-in person, no admin gate.
   app.use('/api/media/import-upload', requireAuth, mediaImportLimiter);
