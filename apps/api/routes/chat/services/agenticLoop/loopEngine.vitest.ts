@@ -1431,7 +1431,7 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     return runAgenticLoop(
       baseParams({
         maxSteps: 3,
-        ...(turnContext ? { turnContext } : {}),
+        ...(turnContext ? { turnContext, toolTurnContext: turnContext } : {}),
         calendarSheet,
       }),
       deps
@@ -1456,7 +1456,7 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     expect(sys[2].content).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
-  it('hängt den Rezeptkatalog an den Rückblick, nur in der Werkzeugphase', async () => {
+  it('schickt der Werkzeugphase ihre eigene zweite Nachricht (Notizen, Rezeptkatalog)', async () => {
     const seen: SysOpts[] = [];
     const deps: LoopDeps = {
       streamText: ((o: SysOpts) => {
@@ -1466,12 +1466,16 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
       generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
     };
     await runAgenticLoop(
-      baseParams({ maxSteps: 3, turnContext: RECALL, turnRecipeCatalog: '\n\nVERFÜGBARE REZEPTE' }),
+      baseParams({
+        maxSteps: 3,
+        turnContext: RECALL,
+        toolTurnContext: `NOTIZ\n\n${RECALL}\n\nVERFÜGBARE REZEPTE`,
+      }),
       deps
     );
     expect(seen[0].system).toEqual([
       { role: 'system', content: `TOOLSYS${LOOP_SUFFIX}` },
-      { role: 'system', content: `${RECALL}\n\nVERFÜGBARE REZEPTE` },
+      { role: 'system', content: `NOTIZ\n\n${RECALL}\n\nVERFÜGBARE REZEPTE` },
     ]);
   });
 
