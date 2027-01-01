@@ -67,8 +67,10 @@ Ein Image, drei Rollen. Ohne die Variable ist alles wie bisher.
 **Diese Hintergrundarbeit bleibt trotz Trennung in `web`, weil ein HTTP-Aufruf sie direkt startet:**
 
 - der **Content-Sync** (`routes/internal/contentSyncContractRouter.ts`): `jobs` stößt nur den GitHub-Workflow an, der ruft die API auf. Der Hauptverdächtige aus #6956 zieht also nicht mit um;
-- das **Einlesen von Dokumenten** direkt nach dem Hochladen (`kickIngestWorker`): `web` arbeitet dann die Warteschlange ab, `jobs` nimmt sich daneben, was übrig ist;
+- das **Einlesen innerhalb einer Anfrage**, deren Antwort das fertige Dokument braucht: `/documents/upload-manual`, `/add-text`, die `crawl-url`-Routen und Chat-Anhänge;
 - „Jetzt ausführen“ bei wiederkehrenden Aufgaben und das Tagesbriefing beim ersten Besuch.
+
+**Die Dokument-Warteschlange (`/documents/upload-only`, „Neu indexieren“) arbeitet nach der Trennung nur `jobs` ab.** In `all` stößt der Aufruf das Einlesen sofort an (`kickIngestWorker`), in `web` tut dieser Anstoß nichts. Das Dokument wartet dann auf den nächsten Takt von `jobs`, höchstens 15 Sekunden, wenn die Warteschlange leer ist. Läuft kein `jobs`-Container, bleibt es auf „uploaded“ stehen.
 
 **Umstellung in Salt** (anderes Repo). Der zweite Container ist eine Kopie des Dienstes `api` mit demselben Tag, derselben `.env` und denselben Volumes:
 
@@ -94,14 +96,14 @@ api-jobs:
 ```
 
 1. `PROCESS_ROLE` je Container setzen, **nicht in der gemeinsamen `.env`**.
-2. Beide Container im selben Deploy umstellen. `all` fragt die Sperre nicht ab: Läuft `all` neben `jobs`, laufen die Master-Jobs doppelt. Muss es nacheinander gehen, dann zuerst `api` auf `web`, danach `api-jobs` starten. Dazwischen bleibt Arbeit nur liegen.
+2. Beide Container im selben Deploy umstellen. `all` fragt die Sperre nicht ab: Läuft `all` neben `jobs`, laufen die Master-Jobs doppelt. Muss es nacheinander gehen, dann zuerst `api` auf `web`, danach `api-jobs` starten. Dazwischen bleibt Arbeit liegen, auch neue Uploads werden so lange nicht eingelesen.
 3. nginx zeigt weiter nur auf `api`. `api-jobs` bekommt keinen öffentlichen Weg.
 4. Prüfen: `docker logs` von `api-jobs` zeigt „This process runs the master jobs“ und „answers /health“; im Log von `api` startet kein Job mit „Started (interval“.
 5. Zurück: `api-jobs` stoppen, dann `PROCESS_ROLE` bei `api` entfernen.
 
 **Sperre für die Master-Jobs.** In der Rolle `jobs` starten sie erst mit einem Advisory Lock in Postgres (`masterJobLock.ts`, Schlüssel 42000002, `application_name` `gruenerator-master-jobs`). Ein zweiter `jobs`-Prozess arbeitet die Warteschlangen mit ab und fragt alle 30 s nach der Sperre. Verliert der Inhaber seine Verbindung, zum Beispiel bei einem Postgres-Neustart, beendet er sich, und Docker startet ihn neu. Die Sperre braucht eine direkte Verbindung; ein PgBouncer im Transaktionsmodus dazwischen hebt sie auf.
 
-**Herunterfahren.** `jobs` wartet bei SIGTERM nicht auf laufende Aufträge, sondern schreibt Nutzungs- und Latenzzahlen und endet. Den Auftrag nimmt der nächste Prozess wieder auf, sobald sein Claim verfällt (je nach Job 5 bis 20 Minuten). Ausnahmen: Eine laufende wiederkehrende Aufgabe wird als fehlgeschlagen markiert, ein Kalenderhinweis kann ausfallen (er gilt schon vor dem Versand als erledigt), ein KI-Schnitt-Rendering hat zwei Versuche, ein Dokument drei.
+**Herunterfahren.** `jobs` wartet bei SIGTERM nicht auf laufende Aufträge, sondern schreibt die Nutzungszahlen und endet. Die letzten Minuten der Latenzmessung können dabei verloren gehen (#7134). Den Auftrag nimmt der nächste Prozess wieder auf, sobald sein Claim verfällt (je nach Job 5 bis 20 Minuten). Ausnahmen: Eine laufende wiederkehrende Aufgabe wird als fehlgeschlagen markiert, ein Kalenderhinweis kann ausfallen (er gilt schon vor dem Versand als erledigt), ein KI-Schnitt-Rendering hat zwei Versuche, ein Dokument drei.
 
 **Was sich je Prozess vervielfacht:** bis zu 20 Postgres-Verbindungen (plus eine für die Sperre), eine eigene rembg-Warteschlange mit je einem Bild gleichzeitig (`services/image/rembgIntegration.ts`; rembg braucht rund 2 GB je Bild) und ein eigener Abstand zwischen Docling-Aufrufen bei GreenPT.
 
