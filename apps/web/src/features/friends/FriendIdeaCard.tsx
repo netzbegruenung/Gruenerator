@@ -9,7 +9,7 @@ import { cn } from '@gruenerator/ui';
 import { ThumbsDown, ThumbsUp } from 'lucide-react';
 import { Fragment } from 'react';
 
-import { CARD_FOOT, CARD_TITLE, MAIN_BUTTON, TEXT_BUTTON } from './friendStyles';
+import { CARD_FOOT, CARD_TITLE, MAIN_BUTTON } from './friendStyles';
 import { berlinHour, shortDay } from './friendTime';
 import { useRateFriendMessage } from './useFriendLatest';
 import { useOpenFriendChat } from './useOpenFriendChat';
@@ -19,8 +19,6 @@ import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import { FriendSharepicPreview } from '@/features/admin/components/FriendSharepicPreview';
 
 type Idea = NonNullable<FriendLatestResponse['latest']>;
-
-const POST_DRAFT = 'Mach mir aus deinem Vorschlag einen fertigen Post.';
 
 function Sources({ sources }: { sources: Idea['sources'] }) {
   return (
@@ -116,18 +114,22 @@ export function FriendIdeaCard({
         <p className={cn('m-0', DASH_MUTED)}>Die erste Idee steht dann hier.</p>
         {/* Soli schreibt nur in einen Chat, den die Person schon einmal geöffnet hat. */}
         {!hasChat && (
-          <p className="m-0">Öffne dafür einmal euren Chat, sonst kann Soli dir nicht schreiben.</p>
+          <>
+            <p className="m-0">
+              Öffne dafür einmal euren Chat, sonst kann Soli dir nicht schreiben.
+            </p>
+            <div className={CARD_FOOT}>
+              <button
+                type="button"
+                className={MAIN_BUTTON}
+                disabled={isPending}
+                onClick={() => open('social')}
+              >
+                Chat öffnen
+              </button>
+            </div>
+          </>
         )}
-        <div className={CARD_FOOT}>
-          <button
-            type="button"
-            className={MAIN_BUTTON}
-            disabled={isPending}
-            onClick={() => open('social')}
-          >
-            Chat öffnen
-          </button>
-        </div>
       </>
     );
   }
@@ -145,6 +147,9 @@ export function FriendIdeaCard({
             <Markdown fallback={<p>{latest.text}</p>}>{latest.text}</Markdown>
           </div>
           {latest.sources.length > 0 && <Sources sources={latest.sources} />}
+          <div className="-ml-3 mt-auto">
+            <Thumbs idea={latest} />
+          </div>
         </div>
         {fresh && latest.sharepic && (
           <div className="w-full max-w-[260px] shrink-0">
@@ -164,25 +169,6 @@ export function FriendIdeaCard({
             />
           </div>
         )}
-      </div>
-      <div className={CARD_FOOT}>
-        <button
-          type="button"
-          className={MAIN_BUTTON}
-          disabled={isPending}
-          onClick={() => open('social', POST_DRAFT)}
-        >
-          Mit Soli posten
-        </button>
-        <button
-          type="button"
-          className={TEXT_BUTTON}
-          disabled={isPending}
-          onClick={() => open('social')}
-        >
-          Im Chat ansehen
-        </button>
-        <Thumbs idea={latest} />
       </div>
     </>
   );

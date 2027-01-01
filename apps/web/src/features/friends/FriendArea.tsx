@@ -30,7 +30,7 @@ const CHEER_MS = 1_300;
 const TEXT: Record<FriendId, { role: string; main: string }> = {
   assistenz: {
     role: 'Stellt dir morgens zusammen, was auf deinen Boards und im Kalender ansteht und was in den Medien läuft.',
-    main: 'Tagesbriefing von Groala',
+    main: 'Groalas Übersicht',
   },
   social: {
     role: 'Schaut jeden Tag, was Grüne posten und welche Anlässe anstehen, und schlägt dir passende Posts vor.',
@@ -102,11 +102,14 @@ export function FriendArea({
   const layout = {
     on,
     big: latest.data ? fillsMain(friendId, latest.data, day) : !latest.isError,
+    tall: friendId === 'social' && !!latest.data?.latest?.sharepic,
     adjusting: open,
     cardCount,
     messages: !hidden,
   };
-  const besideMain = friendId === 'social' ? openCard !== null : openCard === 'themen';
+  const besideMain = layout.tall
+    ? openCard !== null
+    : openCard === 'themen' || openCard === 'keywords';
 
   return (
     <section aria-label={hidden ? undefined : title} className="@container/friend">
@@ -156,7 +159,7 @@ export function FriendArea({
         ref={figureRef}
         style={{
           gridTemplateAreas: friendAreas(friendId, layout),
-          gridTemplateRows: friendRows(friendId, layout) ?? undefined,
+          gridTemplateRows: friendRows(friendId, layout, besideMain) ?? undefined,
         }}
         className={cn(
           'relative flex flex-wrap gap-2.5 @min-[640px]/friend:gap-4 @min-[976px]/friend:grid @min-[976px]/friend:grid-cols-6',
@@ -220,7 +223,7 @@ export function FriendArea({
             <CardSkeleton area="main" className={cn(MAIN_SLOT, 'min-h-[300px]')} />
           ))}
 
-        {children(!on || !layout.big || open)}
+        {children(!on || !layout.big)}
       </div>
     </section>
   );

@@ -5,6 +5,8 @@ interface LayoutState {
   on: boolean;
   /** Die große Karte hat genug zu sagen für zwei Drittel der Breite. */
   big: boolean;
+  /** Sie ist mit Bild hoch genug für zwei Karten daneben, sonst steht dort eine. */
+  tall: boolean;
   /** Die Einstellungen sind offen: Die Nachrichten-Karte bekommt die erste Zeile. */
   adjusting: boolean;
   /** In Österreich fehlen Groala die Landesverbände. */
@@ -31,13 +33,13 @@ function pack(names: readonly string[]): string[][] {
 /** `grid-template-areas` des Bereichs auf sechs Spalten. Die Nachrichten stehen rechts oben. */
 export function friendAreas(
   friendId: FriendId,
-  { on, big, adjusting, cardCount, messages }: LayoutState
+  { on, big, tall, adjusting, cardCount, messages }: LayoutState
 ): string {
   const cards = CARDS[friendId].slice(0, cardCount);
   const top = adjusting ? [times(6, 'messages')] : [];
   let rows: string[][];
   if (on && big) {
-    const beside = friendId === 'social' ? cards : cards.slice(0, 1);
+    const beside = cards.slice(0, tall ? 2 : 1);
     rows = [
       ...[...(adjusting ? [] : ['messages']), ...beside].map((name) => [
         ...times(4, 'main'),
@@ -58,9 +60,17 @@ function withMessages(names: string[], messages: boolean): string[] {
   return [...names.slice(0, at), 'messages', ...names.slice(at)];
 }
 
-/** Neben der großen Karte nimmt die letzte Karte den Platz, der übrig bleibt. */
-export function friendRows(friendId: FriendId, { on, big, adjusting }: LayoutState): string | null {
+/**
+ * Neben der großen Karte teilen sich die Karten den Platz, der übrig bleibt. Ist
+ * dort eine offen, behält die andere ihre Höhe.
+ */
+export function friendRows(
+  friendId: FriendId,
+  { on, big, tall, adjusting }: LayoutState,
+  openBeside: boolean
+): string | null {
   if (!on || !big) return null;
-  if (friendId === 'social') return 'auto auto 1fr';
-  return adjusting ? null : 'auto 1fr';
+  if (friendId === 'assistenz') return adjusting ? null : 'auto 1fr';
+  if (!tall) return 'auto 1fr auto';
+  return openBeside ? 'auto auto 1fr' : 'auto 1fr 1fr';
 }

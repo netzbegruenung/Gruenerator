@@ -5,6 +5,7 @@ import {
   type TopicScore,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 import { TOPIC_CONFIG } from '../topicConfig';
@@ -27,35 +28,91 @@ const INLINE_LINK = cn(
 const WORDS =
   'm-0 grid list-none grid-cols-[repeat(auto-fill,minmax(min(100%,112px),1fr))] gap-x-4 gap-y-3 p-0';
 
+/**
+ * Mit `fit` gibt im breiten Raster die große Karte daneben die Höhe vor: Die Liste
+ * füllt, was übrig bleibt, und zeigt so viele Einträge, wie hineinpassen. Schmal
+ * bleibt es bei der festen Anzahl. `min` Einträge haben immer Platz (`min-h-*`).
+ */
+const FIT_BODY = '@min-[976px]/friend:relative @min-[976px]/friend:flex-1';
+const FIT_LIST =
+  '@min-[976px]/friend:absolute @min-[976px]/friend:inset-0 @min-[976px]/friend:content-start';
+const fitItem = (i: number, collapsed: number, min: number) =>
+  cn(
+    i >= collapsed && '@max-[976px]/friend:hidden',
+    // Bis gemessen ist, was passt.
+    i >= min && '@min-[976px]/friend:invisible'
+  );
+
+/**
+ * Blendet Zeilen aus, die nicht ganz in die Liste passen, auch für Tastatur und
+ * Vorlesen. Ausgeblendete behalten ihren Platz und kommen wieder, sobald er reicht.
+ */
+function useFittingRows(active: boolean, entries: readonly unknown[] | null) {
+  const ref = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = ref.current;
+    if (!active || !list || typeof IntersectionObserver === 'undefined') return;
+    const rows = [...list.children] as HTMLElement[];
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const { target, intersectionRatio } of entries) {
+          (target as HTMLElement).style.visibility =
+            intersectionRatio >= 0.95 ? 'visible' : 'hidden';
+        }
+      },
+      { root: list, threshold: 0.95 }
+    );
+    rows.forEach((row) => observer.observe(row));
+    return () => {
+      observer.disconnect();
+      rows.forEach((row) => row.style.removeProperty('visibility'));
+    };
+  }, [active, entries]);
+  return ref;
+}
+
 /** Themen nach Artikelanzahl, mit grauen Balken; offen alle und mit Zahl. */
 export function ThemenCard({
   state,
   topics,
   collapsed = 5,
+  fit = false,
   withLocale,
 }: {
   state: BriefingCardState;
   topics: TopicScore[] | null;
   collapsed?: number;
+  fit?: boolean;
   withLocale: (path: string) => string;
 }) {
   const sorted = [...(topics ?? [])].sort((a, b) => b.articleCount - a.articleCount);
-  const shown = state.open ? sorted : sorted.slice(0, collapsed);
+  const fitting = fit && !state.open;
+  const shown = state.open || fitting ? sorted : sorted.slice(0, collapsed);
+  const listRef = useFittingRows(fitting, topics);
   const max = sorted[0]?.articleCount || 1;
 
   return (
-    <BriefingCard state={state} title="Themen" busy={topics === null}>
+    <BriefingCard
+      state={state}
+      title="Themen"
+      busy={topics === null}
+      bodyClassName={cn(fitting && topics?.length && [FIT_BODY, '@min-[976px]/friend:min-h-24'])}
+    >
       {topics === null ? (
         <RowsSkeleton />
       ) : shown.length === 0 ? (
         <p className={cn('m-0', DASH_MUTED)}>Gerade keine Themen.</p>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {shown.map((t) => (
+        <ul
+          ref={listRef}
+          className={cn('m-0 flex list-none flex-col gap-3 p-0', fitting && FIT_LIST)}
+        >
+          {shown.map((t, i) => (
             <li
               key={t.topic}
               className={cn(
-                'grid items-center gap-3.5',
+                'grid shrink-0 items-center gap-3.5',
+                fitting && fitItem(i, collapsed, 3),
                 state.open
                   ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_auto]'
                   : 'grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]'
@@ -89,24 +146,36 @@ export function KeywordsCard({
   state,
   keywords,
   collapsed = 12,
+  fit = false,
 }: {
   state: BriefingCardState;
   keywords: MonitorKeywordEntry[] | null;
   collapsed?: number;
+  fit?: boolean;
 }) {
   const sorted = [...(keywords ?? [])].sort((a, b) => b.count - a.count);
-  const shown = sorted.slice(0, state.open ? 30 : collapsed);
+  const fitting = fit && !state.open;
+  const shown = sorted.slice(0, state.open || fitting ? 30 : collapsed);
+  const listRef = useFittingRows(fitting, keywords);
 
   return (
-    <BriefingCard state={state} title="Keywords" busy={keywords === null}>
+    <BriefingCard
+      state={state}
+      title="Keywords"
+      busy={keywords === null}
+      bodyClassName={cn(fitting && keywords?.length && [FIT_BODY, '@min-[976px]/friend:min-h-15'])}
+    >
       {keywords === null ? (
         <WordsSkeleton />
       ) : shown.length === 0 ? (
         <p className={cn('m-0', DASH_MUTED)}>Gerade keine Keywords.</p>
       ) : (
-        <ul className={WORDS}>
-          {shown.map((k) => (
-            <li key={k.keyword} className="[overflow-wrap:anywhere]">
+        <ul ref={listRef} className={cn(WORDS, fitting && FIT_LIST)}>
+          {shown.map((k, i) => (
+            <li
+              key={k.keyword}
+              className={cn('[overflow-wrap:anywhere]', fitting && fitItem(i, collapsed, 4))}
+            >
               {k.keyword}
             </li>
           ))}
@@ -121,18 +190,27 @@ export function XTrendsCard({
   state,
   trends,
   collapsed,
+  fit = false,
   locale,
 }: {
   state: BriefingCardState;
   trends: SocialTrend[] | null;
   collapsed: number;
+  fit?: boolean;
   locale: MonitorLocale;
 }) {
   const sorted = [...(trends ?? [])].sort((a, b) => a.rank - b.rank);
-  const shown = sorted.slice(0, state.open ? 30 : collapsed);
+  const fitting = fit && !state.open;
+  const shown = sorted.slice(0, state.open || fitting ? 30 : collapsed);
+  const listRef = useFittingRows(fitting, trends);
 
   return (
-    <BriefingCard state={state} title="X-Trends" busy={trends === null}>
+    <BriefingCard
+      state={state}
+      title="X-Trends"
+      busy={trends === null}
+      bodyClassName={cn(fitting && trends?.length && [FIT_BODY, '@min-[976px]/friend:min-h-15'])}
+    >
       {trends === null ? (
         <WordsSkeleton />
       ) : shown.length === 0 ? (
@@ -143,10 +221,11 @@ export function XTrendsCard({
       ) : (
         <ul
           aria-label={`Trends in ${locale === 'at' ? 'Österreich' : 'Deutschland'}`}
-          className={WORDS}
+          ref={listRef}
+          className={cn(WORDS, fitting && FIT_LIST)}
         >
-          {shown.map((t) => (
-            <li key={`${t.rank}-${t.name}`}>
+          {shown.map((t, i) => (
+            <li key={`${t.rank}-${t.name}`} className={cn(fitting && fitItem(i, collapsed, 4))}>
               <a
                 href={t.url}
                 target="_blank"

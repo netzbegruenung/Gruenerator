@@ -4,7 +4,6 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
@@ -131,9 +130,9 @@ const friendSettings = {
   pausedReason: null,
 };
 
-function serveFriends(ids = ['assistenz', 'social']) {
+function serveFriends() {
   server.use(
-    http.get(FRIENDS, () => HttpResponse.json({ friends: ids.map(friend) })),
+    http.get(FRIENDS, () => HttpResponse.json({ friends: ['assistenz', 'social'].map(friend) })),
     http.get(`${FRIENDS}/assistenz/settings`, () =>
       HttpResponse.json({
         ...friendSettings,
@@ -156,31 +155,12 @@ function serveFriends(ids = ['assistenz', 'social']) {
         account: null,
       })
     ),
-    http.get(`${FRIENDS}/:id/latest`, () => HttpResponse.json({ today: null, latest: null })),
-    http.post(`${FRIENDS}/:id/thread`, ({ params }) =>
-      HttpResponse.json({
-        threadId: `t-${String(params.id)}`,
-        slugSuffix: 'abc123',
-        threadTitle: String(params.id),
-      })
-    )
+    http.get(`${FRIENDS}/:id/latest`, () => HttpResponse.json({ today: null, latest: null }))
   );
 }
 
 beforeEach(() => serveFriends());
 
-/** Die aufgeklappte Karte und der Chat, in den ihr Knopf führt. */
-function ChatProbe() {
-  return <span data-testid="chat">{useLocation().pathname}</span>;
-}
-const renderWithChat = (route: string) =>
-  renderWithProviders(
-    <Routes>
-      <Route path="/friends" element={<MonitorBriefingContent />} />
-      <Route path="/chat/:slug" element={<ChatProbe />} />
-    </Routes>,
-    { route }
-  );
 const cardOf = async (name: string) =>
   within((await screen.findByRole('button', { name })).closest('section')!);
 
@@ -197,51 +177,6 @@ describe('MonitorBriefingPage', () => {
     expect(screen.getByRole('region', { name: 'Soli' })).toBeVisible();
     expect(screen.queryByText(/die Nachrichten\./)).not.toBeInTheDocument();
     expect(screen.queryByText(/^Stand /)).not.toBeInTheDocument();
-  });
-
-  it.each([
-    [
-      'Themen',
-      'Groala dazu fragen',
-      'assistenz',
-      'Was steckt hinter den Meldungen zu Europa/Außen und Sicherheit von heute?',
-    ],
-    [
-      'Keywords',
-      'Mit Soli posten',
-      'social',
-      'Mach mir einen Vorschlag für einen Post zu trump oder aigner.',
-    ],
-  ])(
-    '„%s“: die offene Karte führt mit einem Entwurf in den Chat',
-    async (title, label, who, draft) => {
-      serve();
-      const user = userEvent.setup();
-      renderWithChat('/friends');
-      const card = await cardOf(title);
-      await screen.findByRole('region', { name: 'Groala' });
-      expect(card.queryByRole('button', { name: label })).not.toBeInTheDocument();
-      await screen.findByText('trump');
-      await user.click(card.getByRole('button', { name: title }));
-      await user.click(card.getByRole('button', { name: label }));
-
-      expect(await screen.findByTestId('chat')).toHaveTextContent(`/chat/${who}-abc123`);
-      const saved = Object.keys(localStorage).find((key) => key.includes(`t-${who}`));
-      expect(localStorage.getItem(saved ?? '')).toContain(draft);
-    }
-  );
-
-  it('bietet den Knopf nicht an, wenn der Friend fehlt oder die Karte leer ist', async () => {
-    serve([]);
-    serveFriends(['assistenz']);
-    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?karte=keywords' });
-    await screen.findByRole('region', { name: 'Groala' });
-    await screen.findByText('trump');
-    expect(screen.queryByRole('button', { name: 'Mit Soli posten' })).not.toBeInTheDocument();
-
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Über die Grünen' }));
-    expect(screen.getByText(/Keine Berichte über die Grünen/)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Groala dazu fragen' })).not.toBeInTheDocument();
   });
 
   it('behält alle sechs Karten, wenn die Friends ausfallen', async () => {
@@ -335,17 +270,23 @@ describe('MonitorBriefingPage', () => {
     const cards = async (name: string) =>
       within(await screen.findByRole('region', { name }))
         .getAllByRole('button', { expanded: false })
-        .map((b) => b.textContent);
+        .map((b) => b.textContent || b.getAttribute('aria-label'));
     await screen.findByRole('region', { name: 'Nachrichten von Soli' });
     await screen.findByRole('region', { name: 'Nachrichten von Groala' });
     expect(await cards('Groala')).toEqual([
+      'Was sind Nachrichten von Groala?',
       'Anpassen',
       'Themen',
       'Heute wichtig',
       'Über die Grünen',
       'Landesverbände',
     ]);
-    expect(await cards('Soli')).toEqual(['Anpassen', 'Keywords', 'X-Trends']);
+    expect(await cards('Soli')).toEqual([
+      'Was sind Nachrichten von Soli?',
+      'Anpassen',
+      'Keywords',
+      'X-Trends',
+    ]);
   });
 
   it('zeigt die Zweige am Rand nur bundesweit, nicht in der Land-Ansicht', async () => {
@@ -437,7 +378,7 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
     expect(screen.getByText(/^Stand \d\d:\d\d · 70 Artikel aus 3 Quellen$/)).toBeInTheDocument();
   });
 
-  it('keeps three headlines and shows neither the Friends nor their buttons', async () => {
+  it('keeps three headlines and does not show the Friends', async () => {
     serveLand(landBriefing('nordrhein-westfalen'));
     renderWithProviders(<MonitorBriefingContent />, {
       route: '/friends?land=nordrhein-westfalen&karte=themen',
@@ -445,7 +386,6 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
     const important = await cardOf('Heute wichtig');
     expect(await important.findAllByRole('link')).toHaveLength(3);
     expect(screen.queryByRole('region', { name: 'Groala' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Groala dazu fragen' })).not.toBeInTheDocument();
   });
 
   it('shows the poll in place of the X trends, Greens first in the accent', async () => {

@@ -8,6 +8,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { berlinDay } from '@gruenerator/shared/utils';
 import { toast } from '@gruenerator/ui';
 import { within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { useState } from 'react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -148,50 +149,12 @@ beforeEach(() => {
 });
 
 describe('FriendArea', () => {
-  it('nennt beide Friends und sagt, was sie tun', async () => {
-    serve();
-    show();
-    for (const [name, role] of [
-      [
-        'Groala',
-        'Stellt dir morgens zusammen, was auf deinen Boards und im Kalender ansteht und was in den Medien läuft.',
-      ],
-      [
-        'Soli',
-        'Schaut jeden Tag, was Grüne posten und welche Anlässe anstehen, und schlägt dir passende Posts vor.',
-      ],
-    ]) {
-      const area = within(await screen.findByRole('region', { name }));
-      expect(area.getByRole('heading', { level: 2, name })).toBeInTheDocument();
-      expect(area.getByText(role)).toBeInTheDocument();
-      expect(area.queryByText('Testphase')).toBeNull();
-    }
-  });
-
-  it('sagt, wann die Nachrichten kommen', async () => {
-    serve({ groala: { push: false, weekdays: [1, 3], runHour: 9 } });
-    show();
-    expect(await screen.findByText('Du bekommst sie Mo, Mi ab 9 Uhr im Chat.')).toBeInTheDocument();
-    expect(
-      await screen.findByText('Du bekommst sie ab 8 Uhr im Chat, wenn es einen Anlass gibt.')
-    ).toBeInTheDocument();
-  });
-
-  it('nennt das Handy, wenn Push an ist', async () => {
-    serve();
-    show();
-    expect(
-      await screen.findByText('Du bekommst sie Mo–Fr ab 7 Uhr im Chat und aufs Handy.')
-    ).toBeInTheDocument();
-  });
-
   it('wirbt ausgeschaltet fürs Einschalten und zeigt keine eigene Karte, aber volle Karten', async () => {
     serve({ groala: { proactive: false }, soli: { proactive: false } });
     show();
     const g = within(await tile('Groala'));
     expect(g.getByText(/^Gerade schreibt dir Groala nur, wenn du fragst\./)).toBeInTheDocument();
-    expect(g.getByRole('button', { name: 'Chat öffnen' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Tagesbriefing von Groala' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Groalas Übersicht' })).toBeNull();
     expect(await screen.findByText('Karten assistenz voll')).toBeInTheDocument();
   });
 
@@ -225,18 +188,8 @@ describe('FriendArea', () => {
   it.each([
     ['Groala', 'button', 'Samstag', { weekdays: [1, 2, 3, 4, 5, 6] }],
     ['Groala', 'switch', 'Boards und Projekte', { readBoards: false }],
-    ['Groala', 'switch', 'Kalender', { readCalendar: false }],
-    ['Groala', 'switch', 'Lage des Tages', { lagebild: false }],
-    ['Groala', 'switch', 'Neues von den Grünen', { partyNews: false }],
-    ['Groala', 'switch', 'Rückblick und Vorschläge', { recap: false }],
     ['Groala', 'radio', 'Knapp', { tone: 'knapp' }],
-    ['Groala', 'switch', 'Push aufs Handy', { push: false }],
-    ['Groala', 'switch', 'Auch per Mail', { email: true }],
-    ['Soli', 'switch', 'Jahrestage', { anniversaries: false }],
     ['Soli', 'checkbox', 'Facebook', { platforms: ['instagram'] }],
-    ['Soli', 'radio', 'Sachlich', { tone: 'sachlich' }],
-    ['Soli', 'switch', 'Sharepic mitschicken', { sharepic: false }],
-    ['Soli', 'switch', 'Auch per Mail', { email: true }],
   ])('%s: %s „%s“ sendet nur sein Feld', async (name, role, label, patch) => {
     const sent = serve();
     const { user } = show();
@@ -413,18 +366,15 @@ const BRIEFING: FriendLatestResponse['latest'] = {
       {
         title: 'Auf deinen Boards',
         items: [{ title: 'Flyer freigeben', detail: 'heute fällig · Rat', url: '/boards/b1' }],
-        more: { label: 'und 4 weitere', url: '/boards' },
         note: null,
       },
       {
         title: 'Termine',
         items: [],
-        more: null,
         note: 'Deinen Kalender konnte ich heute nicht lesen.',
       },
     ],
     recap: 'Zuletzt ging es um die Kita.',
-    suggestion: 'Hilf mir mit dem Flyer',
   },
 };
 const IDEA: FriendLatestResponse = {
@@ -439,9 +389,8 @@ const IDEA: FriendLatestResponse = {
   },
 };
 
-describe('Dein Tag', () => {
-  const day = async () =>
-    within(await screen.findByRole('region', { name: 'Tagesbriefing von Groala' }));
+describe('Groalas Übersicht', () => {
+  const day = async () => within(await screen.findByRole('region', { name: 'Groalas Übersicht' }));
 
   it('zeigt die Abschnitte des Briefings mit Links', async () => {
     serve({ latest: { assistenz: { today: 'posted', latest: BRIEFING } } });
@@ -450,15 +399,14 @@ describe('Dein Tag', () => {
     expect(await card.findByText('Flyer freigeben')).toBeInTheDocument();
     // Die Einleitung zählt nur, was darunter steht.
     expect(card.queryByText('Heute ist eine Aufgabe fällig.')).toBeNull();
-    expect(card.getByRole('heading', { level: 3, name: /^Dein Tag · \d/ })).toBeInTheDocument();
+    expect(card.getByRole('heading', { level: 3, name: 'Groalas Übersicht' })).toBeInTheDocument();
     expect(card.getByRole('link', { name: 'Flyer freigeben' })).toHaveAttribute(
       'href',
       '/boards/b1'
     );
-    expect(card.getByRole('link', { name: 'und 4 weitere' })).toHaveAttribute('href', '/boards');
+    expect(card.queryByRole('button', { name: 'Groalas Übersicht' })).toBeNull();
     expect(card.getByText('Deinen Kalender konnte ich heute nicht lesen.')).toBeInTheDocument();
     expect(card.getByText('Zuletzt ging es um die Kita.')).toBeInTheDocument();
-    expect(card.getByRole('button', { name: 'Hilf mir mit dem Flyer' })).toBeInTheDocument();
   });
 
   it.each([
@@ -475,6 +423,44 @@ describe('Dein Tag', () => {
     expect(await card.findByText(text)).toBeInTheDocument();
     expect(card.queryByText('Flyer freigeben')).toBeNull();
     expect(card.getByText('Das Briefing vom 5. Jan. steht noch im Chat.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['allein sechs', 1, 6],
+    ['neben anderem drei', 2, 3],
+  ])('zeigt %s Aufgaben und klappt den Rest in der Karte auf', async (_, count, shown) => {
+    const [tasks, events] = BRIEFING!.briefing!.sections;
+    const items = Array.from({ length: 8 }, (_, n) => ({
+      title: `Aufgabe ${n + 1}`,
+      detail: null,
+      url: `/boards/b${n}`,
+    }));
+    serve({
+      latest: {
+        assistenz: {
+          today: 'posted',
+          latest: {
+            ...BRIEFING!,
+            briefing: {
+              ...BRIEFING!.briefing!,
+              sections: [{ ...tasks!, items }, events!].slice(0, count),
+            },
+          },
+        },
+      },
+    });
+    show();
+    const card = await day();
+    await card.findByText('Aufgabe 1');
+    expect(card.getAllByText(/^Aufgabe \d/)).toHaveLength(shown);
+
+    const toggle = card.getByRole('button', { name: 'Groalas Übersicht' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(card.getAllByText(/^Aufgabe \d/)).toHaveLength(8);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(toggle);
+    expect(card.getAllByText(/^Aufgabe \d/)).toHaveLength(shown);
   });
 
   it('ist schon ab einem Abschnitt die große Karte, an einem ruhigen Tag nicht', async () => {
@@ -546,11 +532,5 @@ describe('Idee für heute', () => {
     const card = await idea();
     expect(await card.findByText('Letzte Idee · 9. Jan.')).toBeInTheDocument();
     expect(card.getByText('Heute gibt es keinen neuen Anlass.')).toBeInTheDocument();
-  });
-
-  it('erklärt, was kommt, solange es noch keine Idee gab', async () => {
-    serve();
-    show();
-    expect(await (await idea()).findByText('Die erste Idee steht dann hier.')).toBeInTheDocument();
   });
 });

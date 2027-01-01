@@ -20,8 +20,6 @@ import type { BriefingLocale, LagebildItem } from '../../briefing/types.js';
 import type { BriefingEvent, BriefingInputs, BriefingNews, PersonalLines } from './types.js';
 
 export const MAX_TASK_LINES = 3;
-/** Auf der Karte von `/friends`, wenn die Aufgaben dort allein stehen. */
-const MAX_TASKS_ALONE = 6;
 export const MAX_EVENT_LINES = 3;
 export const MAX_PROJECT_LINES = 3;
 const MAX_NEWS_LINES = 4;
@@ -269,7 +267,7 @@ type Section = FriendBriefing['sections'][number];
 /** Die Abschnitte der Karte; einer ohne Einträge steht nur da, wenn er etwas zu sagen hat. */
 function cardSections(parts: Partial<Section>[]): Section[] {
   return parts
-    .map((part) => ({ title: '', items: [], more: null, note: null, ...part }))
+    .map((part) => ({ title: '', items: [], note: null, ...part }))
     .filter((section) => section.items.length > 0 || section.note);
 }
 
@@ -383,46 +381,39 @@ export function composeBriefing(
     ...(news.length > 0 ? ['Lagebild'] : []),
   ];
 
-  const otherSections = cardSections([
-    {
-      title: 'Termine',
-      items: shownEvents.map((e) => ({
-        title: oneLine(e.title),
-        detail: eventDetail(e, today),
-        url: null,
-      })),
-      note: eventsNote,
-    },
-    {
-      title: projectHeading(project),
-      items: project.map((n) => ({ title: oneLine(n.text), detail: null, url: n.url })),
-    },
-  ]);
-  const cardTasks = tasks.slice(0, otherSections.length > 0 ? MAX_TASK_LINES : MAX_TASKS_ALONE);
-  const cardRest = tasks.length - cardTasks.length;
-  const taskSection = cardSections([
-    {
-      title: 'Auf deinen Boards',
-      items: cardTasks.map((c) => ({
-        title: oneLine(c.title),
-        detail: [dueLabel(c.dueDate, today, locale), oneLine(c.boardTitle)]
-          .filter(Boolean)
-          .join(' · '),
-        url: cardUrl(c),
-      })),
-      more: cardRest > 0 ? { label: `und ${cardRest} weitere`, url: '/boards' } : null,
-      note: tasksNote,
-    },
-  ]);
-
   return {
     title: briefingTitle(today, locale),
     markdown: blocks.join('\n\n'),
     card: {
       intro,
-      sections: [...taskSection, ...otherSections],
+      sections: cardSections([
+        {
+          title: 'Auf deinen Boards',
+          // Alle: Die Karte kürzt selbst und klappt auf.
+          items: tasks.map((c) => ({
+            title: oneLine(c.title),
+            detail: [dueLabel(c.dueDate, today, locale), oneLine(c.boardTitle)]
+              .filter(Boolean)
+              .join(' · '),
+            url: cardUrl(c),
+          })),
+          note: tasksNote,
+        },
+        {
+          title: 'Termine',
+          items: shownEvents.map((e) => ({
+            title: oneLine(e.title),
+            detail: eventDetail(e, today),
+            url: null,
+          })),
+          note: eventsNote,
+        },
+        {
+          title: projectHeading(project),
+          items: project.map((n) => ({ title: oneLine(n.text), detail: null, url: n.url })),
+        },
+      ]),
       recap,
-      suggestion: suggestions[0] ?? null,
     },
     counts: counts.join(' · ') || (recap ? 'Dein Rückblick' : 'Nicht alles war lesbar'),
     followUpSuggestions: suggestions,
