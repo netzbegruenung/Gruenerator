@@ -5,11 +5,10 @@ import { BriefingCard, type BriefingCardState } from './BriefingCard';
 
 import { Bone } from '@/components/dashboard/Bone';
 import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
-import { NewsMeta } from '@/components/dashboard/NewsMeta';
 
-const LIST = 'm-0 flex list-none flex-col gap-[26px] p-0';
+const LIST = 'm-0 flex list-none flex-col gap-3.5 p-0';
 
-/** Nachrichtenkarte: Quelle · Zeit über der Schlagzeile, eingeklappt `collapsed`, offen bis zu zehn. */
+/** Nachrichtenkarte: Schlagzeile, darunter Quelle · Zeit, eingeklappt `collapsed`, offen bis zu zehn. */
 export function NewsCard({
   state,
   title,
@@ -26,24 +25,19 @@ export function NewsCard({
   const shown = state.open ? list.items : list.items.slice(0, collapsed);
 
   return (
-    <BriefingCard
-      state={state}
-      title={title}
-      busy={list.pending}
-      more={list.items.length > collapsed}
-    >
+    <BriefingCard state={state} title={title} busy={list.pending}>
       {list.pending ? (
         <ul className={LIST} aria-hidden>
           {Array.from({ length: collapsed }, (_, i) => (
             <li key={i} className="flex flex-col gap-2">
+              <Bone className="h-4 w-full" />
+              <Bone className="h-4 w-2/3" />
               <Bone className="h-3 w-40" />
-              <Bone className="h-5 w-full" />
-              <Bone className="h-5 w-2/3" />
             </li>
           ))}
         </ul>
       ) : shown.length === 0 ? (
-        <p className={cn('m-0 text-[15px]', DASH_MUTED)}>{emptyText}</p>
+        <p className={cn('m-0', DASH_MUTED)}>{emptyText}</p>
       ) : (
         <ul className={LIST}>
           {shown.map((item) => (
@@ -53,13 +47,13 @@ export function NewsCard({
                 target="_blank"
                 rel="noopener noreferrer"
                 className={cn(
-                  'flex flex-col gap-1.5 rounded-md text-inherit no-underline hover:text-(--dash-mg) hover:no-underline',
+                  'block rounded-md leading-[1.4] text-inherit no-underline hover:underline',
                   DASH_FOCUS
                 )}
               >
-                <NewsMeta source={item.source} time={item.time} />
-                <span className="text-[17px] font-bold leading-[1.35] text-pretty">
-                  {item.title}
+                {item.title}
+                <span className={cn('block text-sm', DASH_MUTED)}>
+                  {[item.source, item.time].filter(Boolean).join(' · ')}
                 </span>
               </a>
             </li>

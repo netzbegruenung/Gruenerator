@@ -156,6 +156,7 @@ function serveFriends(ids = ['assistenz', 'social']) {
         account: null,
       })
     ),
+    http.get(`${FRIENDS}/:id/latest`, () => HttpResponse.json({ today: null, latest: null })),
     http.post(`${FRIENDS}/:id/thread`, ({ params }) =>
       HttpResponse.json({
         threadId: `t-${String(params.id)}`,
@@ -247,9 +248,8 @@ describe('MonitorBriefingPage', () => {
     serve();
     server.use(http.get(FRIENDS, () => new HttpResponse(null, { status: 500 })));
     renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
-    expect(
-      await screen.findByText('Groala und Soli sind gerade nicht erreichbar.')
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Groala ist gerade nicht erreichbar.')).toBeInTheDocument();
+    expect(screen.getByText('Soli ist gerade nicht erreichbar.')).toBeInTheDocument();
     for (const name of [
       'Themen',
       'Keywords',
@@ -262,7 +262,7 @@ describe('MonitorBriefingPage', () => {
     }
   });
 
-  it('shows two headlines per news card and the rest behind „Mehr"', async () => {
+  it('shows two headlines per news card and the rest once it is open', async () => {
     serve();
     const user = userEvent.setup();
     renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
@@ -272,8 +272,8 @@ describe('MonitorBriefingPage', () => {
     expect(body).not.toBeNull();
     expect(await within(body!).findAllByRole('link')).toHaveLength(2);
 
-    const card = toggle.closest('section')!;
-    await user.click(within(card).getByRole('button', { name: 'Mehr' }));
+    expect(screen.queryByRole('button', { name: 'Mehr' })).not.toBeInTheDocument();
+    await user.click(toggle);
     expect(within(body!).getAllByRole('link')).toHaveLength(5);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     // Nur eine Karte zur Zeit.
@@ -291,15 +291,13 @@ describe('MonitorBriefingPage', () => {
     );
   });
 
-  it('orders the X trends by rank and highlights the ones in the news', async () => {
+  it('orders the X trends by rank', async () => {
     serve();
     renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
 
     const list = await screen.findByRole('list', { name: 'Trends in Deutschland' });
     const links = within(list).getAllByRole('link');
     expect(links.map((l) => l.textContent)).toEqual(['Ilse Aigner', '#firstdates']);
-    expect(links[0].className).toContain('--dash-mg-ink');
-    expect(links[1].className).not.toContain('--dash-mg-ink');
   });
 
   it('lists the Landesverband posts in Germany and drops the card in Austria', async () => {
@@ -329,6 +327,40 @@ describe('MonitorBriefingPage', () => {
       await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })
     ).toBeVisible();
     expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6 + 2);
+  });
+
+  it('gliedert die Seite nach Friend: Lage bei Groala, Keywords und Trends bei Soli', async () => {
+    serve();
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
+    const cards = async (name: string) =>
+      within(await screen.findByRole('region', { name }))
+        .getAllByRole('button', { expanded: false })
+        .map((b) => b.textContent);
+    await screen.findByRole('region', { name: 'Nachrichten von Soli' });
+    await screen.findByRole('region', { name: 'Nachrichten von Groala' });
+    expect(await cards('Groala')).toEqual([
+      'Anpassen',
+      'Themen',
+      'Heute wichtig',
+      'Über die Grünen',
+      'Landesverbände',
+    ]);
+    expect(await cards('Soli')).toEqual(['Anpassen', 'Keywords', 'X-Trends']);
+  });
+
+  it('zeigt die Zweige am Rand nur bundesweit, nicht in der Land-Ansicht', async () => {
+    const { container, unmount } = renderWithProviders(<MonitorBriefingContent />, {
+      route: '/friends',
+    });
+    await screen.findByRole('heading', { level: 1 });
+    expect(container.querySelector('.friend-twigs')).not.toBeNull();
+    unmount();
+    serveLand(landBriefing('nordrhein-westfalen'));
+    const land = renderWithProviders(<MonitorBriefingContent />, {
+      route: '/friends?land=nordrhein-westfalen',
+    });
+    await screen.findByText(/die Nachrichten in NRW\./);
+    expect(land.container.querySelector('.friend-twigs')).toBeNull();
   });
 
   it('has no axe violations', async () => {

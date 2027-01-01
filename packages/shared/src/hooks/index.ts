@@ -16,7 +16,6 @@ export {
 export {
   FRIEND_TONE_LABELS,
   FRIEND_WEEKDAYS,
-  friendGlance,
   friendStatus,
   friendWeekdaysLabel,
   toggleFriendWeekday,

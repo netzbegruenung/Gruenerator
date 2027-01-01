@@ -1,14 +1,16 @@
-import { Button, cn } from '@gruenerator/ui';
+import { cn } from '@gruenerator/ui';
+
+import { CARD_FOOT, FRIEND_CARD, MAIN_BUTTON } from './friendStyles';
 
 import { Bone } from '@/components/dashboard/Bone';
-import { DASH_CARD } from '@/components/dashboard/dashboardStyles';
 
-const TILE = cn('flex min-w-0 flex-col gap-3 rounded-[20px] px-5 py-5 min-[761px]:px-8', DASH_CARD);
+/** Der Platz einer Karte im Bereich, siehe `friendAreas`. */
+type Area = 'messages' | 'main';
 
-export function TileSkeleton() {
+export function CardSkeleton({ area, className }: { area: Area; className: string }) {
   return (
-    <section aria-busy className={cn(TILE, 'min-h-[142px]')}>
-      <Bone className="h-7 w-32" />
+    <section aria-busy style={{ gridArea: area }} className={cn(FRIEND_CARD, className)}>
+      <Bone className="h-6 w-48 max-w-full" />
       <Bone className="h-4 w-full" />
       <Bone className="h-4 w-4/5" />
     </section>
@@ -18,20 +20,24 @@ export function TileSkeleton() {
 export function FriendUnavailable({
   text,
   onRetry,
+  area,
   className,
 }: {
   text: string;
   onRetry: () => void;
-  className?: string;
+  area: Area;
+  className: string;
 }) {
   return (
-    <section className={cn(TILE, 'items-start', className)}>
-      <p role="status" className="m-0 text-base">
+    <section style={{ gridArea: area }} className={cn(FRIEND_CARD, className)}>
+      <p role="status" className="m-0">
         {text}
       </p>
-      <Button type="button" variant="brand-outline" size="brand" onClick={onRetry}>
-        Nochmal versuchen
-      </Button>
+      <div className={CARD_FOOT}>
+        <button type="button" className={MAIN_BUTTON} onClick={onRetry}>
+          Nochmal versuchen
+        </button>
+      </div>
     </section>
   );
 }

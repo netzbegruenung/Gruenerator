@@ -2,13 +2,8 @@ import { cn } from '@gruenerator/ui';
 import { ChevronDown } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 
-import {
-  DASH_ACCENT_TEXT,
-  DASH_CARD,
-  DASH_DISPLAY,
-  DASH_FOCUS,
-  DASH_HEADING,
-} from '@/components/dashboard/dashboardStyles';
+import { DASH_FOCUS } from '@/components/dashboard/dashboardStyles';
+import { CARD_TITLE, FRIEND_CARD, TEXT_BUTTON } from '@/features/friends/friendStyles';
 
 /**
  * Die Karten von /friends; die Id steht als `?karte=` in der URL. Die ersten
@@ -27,12 +22,6 @@ export const BRIEFING_CARDS = [
 ] as const;
 export type BriefingCardId = (typeof BRIEFING_CARDS)[number];
 
-const FOOT_BUTTON = cn(
-  'min-h-11 cursor-pointer rounded-md border-0 bg-transparent px-0 py-3 text-[15px] font-bold',
-  DASH_ACCENT_TEXT,
-  DASH_FOCUS
-);
-
 /** Was jede Karte von der Seite bekommt: ob sie offen ist und wie sie umschaltet. */
 export interface BriefingCardState {
   id: BriefingCardId;
@@ -40,6 +29,8 @@ export interface BriefingCardState {
   onToggle: () => void;
   /** Führt aus der offenen Karte in den Chat mit einem Friend. */
   ask?: BriefingAsk | null;
+  /** Unter dem Namen eines Friends ist der Kartentitel eine Ebene tiefer. */
+  heading?: 'h2' | 'h3';
 }
 
 export interface BriefingAsk {
@@ -48,7 +39,7 @@ export interface BriefingAsk {
 }
 
 /**
- * Eine Reihe Karten. Sie brechen um, sobald eine schmaler als 340 px würde.
+ * Eine Reihe Karten. Sie brechen um, sobald eine schmaler als 310 px würde.
  * Eingeklappt sind alle Karten einer Reihe gleich hoch; liegt die offene Karte
  * in der Reihe, behalten die Nachbarn ihre Höhe, statt mit leerer Fläche
  * mitzuwachsen (Abweichung vom Entwurf, 07.11.2026).
@@ -73,25 +64,24 @@ export function BriefingRow({
 
 /**
  * Hülle einer Briefing-Karte: Kopf als Aufklapp-Knopf (Akkordeon-Muster,
- * `h2 > button[aria-expanded]`), darunter der Inhalt der Karte. Die Karte
- * entscheidet selbst, was sie ein- und ausgeklappt zeigt. `more` setzt unten
- * zusätzlich „Mehr/Weniger" — nur, wenn es auch mehr gibt.
+ * `h3 > button[aria-expanded]`), darunter der Inhalt der Karte. Die Karte
+ * entscheidet selbst, was sie ein- und ausgeklappt zeigt. Am Handy bleibt
+ * im Bereich eines Friends eingeklappt nur der Titel stehen.
  */
 export function BriefingCard({
   state,
   title,
-  more = false,
   busy = false,
   children,
 }: {
   state: BriefingCardState;
   title: string;
-  more?: boolean;
   busy?: boolean;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
   const bodyId = `briefing-${state.id}`;
+  const Heading = state.heading ?? 'h2';
 
   const toggle = () => {
     // Eine lange offene Karte, deren Kopf schon oben aus dem Bild ist: nach dem
@@ -107,54 +97,46 @@ export function BriefingCard({
       ref={ref}
       aria-busy={busy}
       className={cn(
-        'relative flex min-w-0 flex-[1_1_340px] flex-col gap-[clamp(18px,2.5vw,24px)] rounded-[20px] px-[clamp(20px,3vw,32px)] py-[clamp(22px,3vw,30px)]',
-        DASH_CARD,
-        state.open && 'shadow-[inset_0_0_0_2px_var(--dash-mg)]!'
+        FRIEND_CARD,
+        'relative flex-[1_1_310px]',
+        state.open
+          ? '@max-[640px]/friend:pt-2 @max-[640px]/friend:pb-[18px]'
+          : '@max-[640px]/friend:py-2'
       )}
     >
-      <h2 className="m-0">
+      <Heading className="m-0 [font-family:inherit]">
         <button
           type="button"
           onClick={toggle}
           aria-expanded={state.open}
           aria-controls={bodyId}
           className={cn(
-            'flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 rounded-md border-0 bg-transparent p-0 text-left',
+            CARD_TITLE,
+            'w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent p-0 text-left',
             DASH_FOCUS
           )}
         >
-          <span
-            className={cn('text-[clamp(19px,2.2vw,22px)] font-bold', DASH_DISPLAY, DASH_HEADING)}
-          >
-            {title}
-          </span>
+          {title}
           <ChevronDown
             aria-hidden
             className={cn(
-              'size-[18px] shrink-0 text-muted-foreground transition-transform',
+              'size-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
               state.open && 'rotate-180'
             )}
           />
         </button>
-      </h2>
-      <div id={bodyId}>{children}</div>
-      {(more || state.ask) && (
-        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4">
-          <button
-            type="button"
-            onClick={toggle}
-            aria-expanded={state.open}
-            aria-controls={bodyId}
-            className={FOOT_BUTTON}
-          >
-            {state.open ? 'Weniger' : 'Mehr'}
-          </button>
-          {state.ask && (
-            <button type="button" onClick={state.ask.onClick} className={FOOT_BUTTON}>
-              {state.ask.label}
-            </button>
-          )}
-        </div>
+      </Heading>
+      <div id={bodyId} className={cn(!state.open && '@max-[640px]/friend:hidden')}>
+        {children}
+      </div>
+      {state.ask && (
+        <button
+          type="button"
+          onClick={state.ask.onClick}
+          className={cn(TEXT_BUTTON, 'mt-auto self-start')}
+        >
+          {state.ask.label}
+        </button>
       )}
     </section>
   );
