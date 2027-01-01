@@ -160,7 +160,9 @@ function buildToolCallResult(
     return { variants: sharepicVariants };
   }
   const base: SearchToolCallResult = {
-    results: finalState.searchResults?.slice(0, 10) || [],
+    // Same stripping as `metadata.searchResults`: the card reads title, url and
+    // the excerpt, and the crawl payload is as transient here as there.
+    results: finalState.searchResults?.slice(0, 10).map(forPersistence) || [],
   };
   // Per-kind rich list for the examples cards (PressemitteilungExamplesCard
   // reads result.examples with {title, body, lv, url}; generic ToolCallUI
