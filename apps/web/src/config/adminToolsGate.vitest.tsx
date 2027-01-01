@@ -17,7 +17,7 @@ const NOT_FOUND = 'Seite nicht gefunden';
 const signIn = (isAdmin: boolean) =>
   useAuthStore.setState({ user: { id: 'u', is_admin: isAdmin } as never });
 const withEntries = (entries: EarlyAccessEntry[]) =>
-  list.mockResolvedValue({ status: 200, body: { entries } });
+  list.mockResolvedValue({ status: 200, body: { entries, offered: [] } });
 
 function mount(...ids: [GatedToolId, ...GatedToolId[]]) {
   const Page = withAdminToolGate(() => <p>Inhalt von {useTerminePath() ?? 'nichts'}</p>, ...ids);
@@ -38,7 +38,7 @@ describe('admin tools gate', () => {
     expect(screen.queryByText(NOT_FOUND)).toBeNull();
     answer({
       status: 200,
-      body: { entries: [{ feature: 'kalender', status: 'requested' }] },
+      body: { entries: [{ feature: 'kalender', status: 'requested' }], offered: ['kalender'] },
     });
     expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
   });
@@ -56,6 +56,15 @@ describe('admin tools gate', () => {
     expect(await screen.findByText('Inhalt von /meetings/kalender')).toBeTruthy();
     unmount();
     mount('meetings');
+    expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
+  });
+
+  it('opens Parteitage and Grudels by the same answer', async () => {
+    withEntries([{ feature: 'terminumfragen', status: 'granted' }]);
+    const { unmount } = mount('terminumfragen');
+    expect(await screen.findByText('Inhalt von /meetings/termine')).toBeTruthy();
+    unmount();
+    mount('parteitage');
     expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
   });
 

@@ -372,7 +372,6 @@ export async function runForcedIntentStage({
         // Linkup answers about the sentence instead of the topic.
         const resolved = resolveReferentialQuery(userText, classifiedState.messages ?? []);
         classifiedState.searchQuery = resolved.query;
-        classifiedState.searchQueryInherited = resolved.inherited;
       }
     }
     log.info(
@@ -437,7 +436,6 @@ export async function runForcedIntentStage({
           // and Linkup answered about the sentence, not the topic.
           const resolved = resolveReferentialQuery(userText, classifiedState.messages ?? []);
           classifiedState.searchQuery = resolved.query;
-          classifiedState.searchQueryInherited = resolved.inherited;
           log.info(
             `[ChatGraph] searchQuery populated from last user message for forced ${forced}${
               resolved.inherited ? ' (topic inherited from prior turn)' : ''

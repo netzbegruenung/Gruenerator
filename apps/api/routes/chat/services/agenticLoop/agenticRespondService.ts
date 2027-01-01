@@ -91,7 +91,7 @@ import { createToolCostLedger } from './toolCostLedger.js';
 import { createToolImages } from './toolImages.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import { type ToolScope } from './toolScope.js';
-import { buildToolUsageBlock, NOTEBOOK_BARE_TOPIC_NOTE } from './toolUsageBlock.js';
+import { buildToolUsageBlock, buildTurnToolRules } from './toolUsageBlock.js';
 import { logTurnSummary } from './turnSummary.js';
 import {
   DENIED_PREFIX,
@@ -617,15 +617,38 @@ export async function streamAgenticResponse(
       pinnedTitle: recipeRegistry.pinnedTitle,
       projectRecipeIds: finalState.projectRecipeIds ?? [],
     });
-    // Mit Turn-Kontext steht der Rezeptkatalog an dessen Ende, nicht im Prompt:
-    // er trägt Turn-Zustand (angeheftetes Rezept, verbleibende Ladungen) und
-    // bräche sonst den Präfix-Cache der ersten Nachricht. So bleibt er, wie vor
-    // der Teilung, das Letzte vor dem Gespräch. Die Rezeptwahl blieb dabei
-    // gleich (Rezept-Eval 21.12.2026 mit festem Modell, Basis und Branch
-    // gleichzeitig: identische Werte in allen vier Kategorien).
+    const toolNames = Object.keys(wrapped);
+    const turnNotes = [
+      buildTurnToolRules({
+        toolNames,
+        researchBanned,
+        hasCarriedSources: sourceRegistry.carriedSize > 0,
+        notebook: promptNotebook,
+        notebookChosen: (finalState.notebookIds?.length ?? 0) > 0,
+      }),
+      pinnedNote,
+      mcpNote,
+      systemNote,
+      connectorCatalogNote,
+      preLoopEditNotes,
+    ].join('');
+    // Die erste Systemnachricht bleibt über die Turns eines Threads byteweise
+    // gleich: Der Anbieter rendert die Werkzeug-Schemata direkt dahinter, und ab
+    // dem ersten geänderten Zeichen ist der Präfix-Cache für beides verloren.
+    // Was vom Turn abhängt, gehört deshalb in `toolTurnContext`, auch der
+    // Rezeptkatalog (angeheftetes Rezept, verbleibende Ladungen). Bewusste
+    // Ausnahme ist der Recherche-Bann: ohne Suchwerkzeuge ist der Cache ohnehin
+    // weg, und der gewöhnliche Block würde eine Suche anordnen.
+    const fixedPrompt = `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, toolNames, !!agentConfig.inlineSourceLinks)}${glossaryNote}`;
     const toolSystem = withInstructionHierarchy(
-      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${turnContext ? '' : recipeCatalogBlock}`
+      turnContext ? fixedPrompt : `${fixedPrompt}${turnNotes}${carriedNote}${recipeCatalogBlock}`
     );
+    // Die mitgeführten Quellen stehen zuletzt, am nächsten am Gespräch: vor dem
+    // Turn-Kontext bekamen dieselben Folgefragen etwas schlechtere Noten
+    // (gepaarter Versuch 01.01.2027, 76 Kontexte: −0,11 gegen −0,02 am Ende).
+    const toolTurnContext = turnContext
+      ? `${turnNotes}\n\n${turnContext}${recipeCatalogBlock}${carriedNote}`.trim()
+      : null;
     const { abortSignal, toolBudgetSpent } = createTurnClocks(
       budget,
       reqSignal,
@@ -699,7 +722,7 @@ export async function streamAgenticResponse(
       toolActivity,
       toolImages,
       toolSystem,
-      ...(turnContext ? { turnContext, turnRecipeCatalog: recipeCatalogBlock } : {}),
+      ...(turnContext ? { turnContext, toolTurnContext } : {}),
       // Wer Termine anlegen oder abstimmen kann; allen anderen kostete es nur Platz.
       ...((finalState.calendarEntitled || finalState.schedulePollsEntitled) && {
         calendarSheet: dayTable(

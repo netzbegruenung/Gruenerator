@@ -12,8 +12,9 @@ vi.mock('@gruenerator/chat', () => ({
   useHiddenAgentIdentifiers: (enabled?: boolean) => useHiddenAgentIdentifiers(enabled),
 }));
 vi.mock('../agents/api', () => ({ useUserAgents: () => ({ data: [] }) }));
-vi.mock('../next/useEarlyAccess', () => ({
-  useEarlyAccess: () => ({ data: [], isLoading: false }),
+vi.mock('../next/useEarlyAccess', async (original) => ({
+  ...(await original<object>()),
+  useEarlyAccess: () => ({ data: undefined, isLoading: false }),
 }));
 vi.mock('../../hooks/useAuthBootstrapped', () => ({ useAuthBootstrap: () => authState }));
 

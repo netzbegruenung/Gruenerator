@@ -38,7 +38,6 @@ vi.mock('../../services/parteitage/parteitageViews.js', () => ({
   downloadBaseName: () => 'Muster-Max_KV-Essen',
 }));
 // These tests cover the open-policy logic; the admin-only gate has its own test.
-vi.mock('../../services/parteitage/adminOnlyGate.js', () => ({ PARTEITAGE_ADMIN_ONLY: false }));
 vi.mock('../../services/parteitage/access.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../services/parteitage/access.js')>()),
   viewerFromRequest: (...a: unknown[]) => viewerFromRequest(...a),
@@ -84,7 +83,12 @@ function call(speechId = 's1') {
 beforeEach(() => {
   vi.clearAllMocks();
   req = { user: { id: 'u1', locale: 'de-DE' }, headers: {} };
-  viewerFromRequest.mockResolvedValue({ userId: 'u1', isAdmin: false, audience: 'de-DE' });
+  viewerFromRequest.mockResolvedValue({
+    userId: 'u1',
+    isAdmin: false,
+    hasAccess: true,
+    audience: 'de-DE',
+  });
   getSpeech.mockResolvedValue(speech);
   getConventionById.mockResolvedValue(convention);
   hasGrant.mockResolvedValue(false);

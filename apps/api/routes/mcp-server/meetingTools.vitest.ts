@@ -61,6 +61,7 @@ vi.mock('../../config/nango.js', async (original) => ({
   ...(await original<typeof import('../../config/nango.js')>()),
   getNango: mocks.getNango,
 }));
+vi.mock('../../services/earlyAccess/earlyAccess.js', () => ({ hasEarlyAccess: async () => true }));
 // Which providers are admin-only is asked in the database.
 vi.mock('../../utils/adminAuthz.js', async (original) => ({
   ...(await original<typeof import('../../utils/adminAuthz.js')>()),

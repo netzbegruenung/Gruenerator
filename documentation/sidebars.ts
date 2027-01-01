@@ -21,6 +21,7 @@ const sidebars: SidebarsConfig = {
         'sonstiges/Kennzeichnungs-Guide',
       ],
     },
+    'sonstiges/was-ist-neu',
     {
       // These pages stay in docs/basics/ because the chat and the app link to
       // their addresses.

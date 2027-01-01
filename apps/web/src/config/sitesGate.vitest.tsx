@@ -17,7 +17,7 @@ const setUser = (user: Record<string, unknown> | null) =>
 
 const Answer = () => <p>{useCanSeeSites() ? 'ja' : 'nein'}</p>;
 const withEntries = (entries: unknown[]) =>
-  list.mockResolvedValue({ status: 200, body: { entries } });
+  list.mockResolvedValue({ status: 200, body: { entries, offered: [] } });
 
 beforeEach(() => {
   setUser(null);
@@ -60,6 +60,12 @@ describe('sites gate', () => {
     renderWithProviders(<Page />);
     expect(screen.queryByText('Seite nicht gefunden')).toBeNull();
     expect(await screen.findByText('Sites-Inhalt')).toBeTruthy();
+  });
+
+  it('closes when the server takes the access back, whatever the session says', async () => {
+    setUser({ id: 'u', sites_unlocked: true });
+    renderWithProviders(<Page />);
+    expect(await screen.findByText('Seite nicht gefunden')).toBeTruthy();
   });
 
   it('matches only the /sites path segment', () => {

@@ -257,11 +257,11 @@ export async function computeNode(state: ChatGraphState): Promise<Partial<ChatGr
     const timeMs = Date.now() - startTime;
     if (!result) {
       log.info(`[Compute] operation=${operation ?? 'none'} produced no result in ${timeMs}ms`);
-      return { computedResult: null, computedResultTimeMs: timeMs };
+      return { computedResult: null };
     }
 
     log.info(`[Compute] ${operation} → "${result.summary}" in ${timeMs}ms`);
-    return { computedResult: result, computedResultTimeMs: timeMs };
+    return { computedResult: result };
   } catch (error) {
     log.error(
       `[Compute] Error: ${error instanceof Error ? error.message : String(error)} — falling back to text metrics`
@@ -269,6 +269,6 @@ export async function computeNode(state: ChatGraphState): Promise<Partial<ChatGr
     // A pure text-metric fallback still beats a hallucinated number when the
     // user clearly pasted a block of text.
     const fallback = rawUserText.trim() ? computeTextMetrics(rawUserText) : null;
-    return { computedResult: fallback, computedResultTimeMs: Date.now() - startTime };
+    return { computedResult: fallback };
   }
 }

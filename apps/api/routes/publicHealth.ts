@@ -23,8 +23,15 @@ function passes(check: HealthCheck): Promise<boolean> {
  * dependency failed or why. `/health` has the details, but nginx does not pass
  * it on. The route is public, so all requests within RESULT_TTL_MS share one
  * check instead of each taking a database connection.
+ *
+ * `commit` is what this image was built from (build arg APP_COMMIT, null in
+ * development). The repo is public, so it reveals nothing; the changelog run
+ * (`changelog/`) reads it to know what is live.
  */
-export function createPublicHealthHandler(checks: HealthCheck[]): RequestHandler {
+export function createPublicHealthHandler(
+  checks: HealthCheck[],
+  commit: string | null = process.env.APP_COMMIT || null
+): RequestHandler {
   let result: Promise<boolean> | null = null;
   let startedAt = 0;
 
@@ -37,6 +44,6 @@ export function createPublicHealthHandler(checks: HealthCheck[]): RequestHandler
     res
       .status(healthy ? 200 : 503)
       .set('Cache-Control', 'no-store')
-      .json({ status: healthy ? 'ok' : 'unavailable' });
+      .json({ status: healthy ? 'ok' : 'unavailable', commit });
   };
 }

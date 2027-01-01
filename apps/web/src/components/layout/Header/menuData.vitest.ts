@@ -34,5 +34,8 @@ describe('getDirectMenuItems — Termine', () => {
     const onlyCalendar = getDirectMenuItems({ terminePath: '/meetings/kalender' }).meetings;
     expect(onlyCalendar?.path).toBe('/meetings/kalender');
     expect(onlyCalendar?.description).toBe('Kalender und Reisekosten');
+    expect(getDirectMenuItems({ terminePath: '/meetings/termine' }).meetings?.description).toBe(
+      'Grudels und Reisekosten'
+    );
   });
 });

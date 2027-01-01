@@ -340,7 +340,9 @@ function lageLand(k: Kontext, bereiche: Set<Bereich>, land: MonitorLand): Aufgab
         if (bereiche.has('landtag')) {
           if (b.landtag === null) {
             sammlung.hinweise.push(
-              `Landtags-Dokumente gibt es in der Landesansicht heute nur für ${LANDTAG_LAENDER}.`
+              landtagCollectionOf(land)
+                ? 'Die Landtags-Dokumente sind gerade nicht verfügbar.'
+                : `Landtags-Dokumente gibt es in der Landesansicht heute nur für ${LANDTAG_LAENDER}.`
             );
           } else {
             sammlung.zeilen.push(...b.landtag.slice(0, anzahl).map(ausLandtag));

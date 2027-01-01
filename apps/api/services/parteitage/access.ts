@@ -3,13 +3,14 @@ import { type Request } from 'express';
 import { type ConventionRow, type ConventionSpeechRow } from '../../database/schema/parteitage.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
+import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
 import { extractLocaleFromRequest } from '../localization/index.js';
-
-import { PARTEITAGE_ADMIN_ONLY } from './adminOnlyGate.js';
 
 export type ConventionViewer = {
   userId: string;
   isAdmin: boolean;
+  /** Parteitage are open to this person (`hasEarlyAccess`); without it they get 404 everywhere. */
+  hasAccess: boolean;
   audience: 'de-DE' | 'de-AT';
 };
 
@@ -22,9 +23,14 @@ type ConventionAccessFields = Pick<
 
 export async function viewerFromRequest(req: Request): Promise<ConventionViewer> {
   const user = getAuthedUser(req);
+  const [isAdmin, hasAccess] = await Promise.all([
+    isInstanceAdmin(user.id, user.email),
+    hasEarlyAccess(user.id, 'parteitage', user.email),
+  ]);
   return {
     userId: user.id,
-    isAdmin: await isInstanceAdmin(user.id, user.email),
+    isAdmin,
+    hasAccess,
     audience: extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE',
   };
 }
@@ -35,7 +41,7 @@ export function isConventionVisible(
   convention: Pick<ConventionRow, 'status' | 'audience'>
 ): boolean {
   if (viewer.isAdmin) return true;
-  if (PARTEITAGE_ADMIN_ONLY) return false;
+  if (!viewer.hasAccess) return false;
   if (convention.status !== 'published') return false;
   return convention.audience === 'all' || convention.audience === viewer.audience;
 }

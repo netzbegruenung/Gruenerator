@@ -1,13 +1,6 @@
 /**
- * Who may use Sites, the candidate-site builder.
- *
- * The one place that answers the question. In the test version only accounts an
- * instance admin has unlocked (`profiles.sites_unlocked`) and instance admins
- * (`profiles.is_admin`, the DB column only, as in the web gate and Hocuspocus)
- * may use it; without a decision the answer is no.
- *
- * Read fresh from the database, not from the session: the session snapshot of
- * the person an admin just switched lags behind by the cookie cache.
+ * Who may use Sites, the candidate-site builder: whoever „Next“ lets in
+ * (`hasEarlyAccess`, stage per country under `/admin/next`).
  *
  * `profiles.sites_enabled` is a different flag: an older, self-service switch
  * that defaults to `true` and therefore cannot express an unlock.
@@ -15,23 +8,12 @@
 
 import { type RequestHandler } from 'express';
 
-import { getProfileService } from './ProfileService.js';
+import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
 
-export function isSitesEntitled(decision: boolean | null | undefined): boolean {
-  return decision === true;
-}
+export const isUserSitesEntitled = (userId: string): Promise<boolean> =>
+  hasEarlyAccess(userId, 'sites');
 
-/** The same answer for a profile a caller has already loaded. */
-export function profileHasSites(
-  profile: Awaited<ReturnType<ReturnType<typeof getProfileService>['getProfileById']>>
-): boolean {
-  return isSitesEntitled(profile?.sites_unlocked) || profile?.is_admin === true;
-}
-
-export async function isUserSitesEntitled(userId: string): Promise<boolean> {
-  return profileHasSites(await getProfileService().getProfileById(userId));
-}
-
+/** `requireEarlyAccess('sites')` with the error body the Sites contract promises. */
 export const requireSitesAccess: RequestHandler = async (req, res, next) => {
   const userId = (req as { user?: { id?: string } }).user?.id;
   if (!userId) {

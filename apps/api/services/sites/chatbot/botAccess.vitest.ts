@@ -14,7 +14,7 @@ vi.mock('../../../config/env.js', () => ({ env: h.env }));
 vi.mock('../../user/ProfileService.js', () => ({
   getProfileService: () => ({ getProfileById: async () => h.profile }),
 }));
-vi.mock('../../user/sitesEntitlement.js', () => ({ profileHasSites: () => h.entitled }));
+vi.mock('../../user/sitesEntitlement.js', () => ({ isUserSitesEntitled: async () => h.entitled }));
 vi.mock('../../../database/services/NotebookQdrantHelper.js', () => ({
   NotebookQdrantHelper: class {
     getNotebookCollection(id: string) {
@@ -53,7 +53,7 @@ const ROW = {
 
 beforeEach(() => {
   h.env.SITE_CHATBOTS_ENABLED = true;
-  h.profile = { is_admin: true, ai_consent_at: '2026-12-01T00:00:00Z' };
+  h.profile = { id: 'owner-1', is_admin: true, ai_consent_at: '2026-12-01T00:00:00Z' };
   h.entitled = true;
   h.notebooks = new Map([['nb-1', { id: 'nb-1', user_id: 'owner-1', moderation: 'ok' }]]);
   h.published = true;
