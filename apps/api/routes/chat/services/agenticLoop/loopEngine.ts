@@ -617,17 +617,18 @@ export interface LoopEngineParams {
    * sie einen legitimen 90-Sekunden-Aufruf für einen Hänger.
    */
   toolActivity?: { inFlight: () => number };
-  /** System for the tool phase: base + tool-usage block (+ mcp note). */
+  /** System for the tool phase: base + tool-usage block, the same bytes every turn. */
   toolSystem: string;
-  /** Per-turn recall, sent as a second system message (see {@link withTurnContext}). */
+  /**
+   * What changes per turn, as the repair writer's second system message (see
+   * {@link withTurnContext}). It has no tools, so the tool notes and the recipe
+   * catalog in `toolTurnContext` would only be noise to it.
+   */
   turnContext?: string | null;
+  /** The tool phase's second system message: tool notes, `turnContext`, recipe catalog, carried sources. */
+  toolTurnContext?: string | null;
   /** Wochentage und Feiertage (`dayTable`), als eigene Nachricht hinter `turnContext`. */
   calendarSheet?: string | null;
-  /**
-   * Der Rezeptkatalog, angehängt an `turnContext` — nur in der Werkzeugphase:
-   * der Reparatur-Schreiber hat kein `rezept_laden`, ihm wäre er Lärm.
-   */
-  turnRecipeCatalog?: string;
   /** Builds the repair writer's system from the numbered sources block. */
   buildRepairSystem: (sourcesBlock: string) => string;
   getSourcesBlock: () => string;
@@ -910,10 +911,9 @@ async function streamWithTools(
   hasNextLane: boolean
 ): Promise<StreamWithToolsResult> {
   const unifiedSystem = `${p.toolSystem}${LOOP_SUFFIX}`;
-  const toolTurnContext = p.turnContext ? `${p.turnContext}${p.turnRecipeCatalog ?? ''}` : null;
   const prefillMs = prefillAllowanceForModel(
     model,
-    `${unifiedSystem}${toolTurnContext ?? ''}${p.calendarSheet ?? ''}`,
+    `${unifiedSystem}${p.toolTurnContext ?? ''}${p.calendarSheet ?? ''}`,
     p.messages,
     // Schritt 0; `prepareStep` fragt denselben Stand gleich noch einmal.
     await toolSchemaChars(p.tools, p.activeTools?.([]))
@@ -939,7 +939,7 @@ async function streamWithTools(
   );
   const prepareStepWithContext = withTurnContextOnSteps(
     prepareStep,
-    toolTurnContext,
+    p.toolTurnContext,
     p.calendarSheet
   );
   let wrappedUp = false as boolean;
@@ -951,7 +951,7 @@ async function streamWithTools(
   };
   const result = deps.streamText({
     model,
-    system: withTurnContext(unifiedSystem, toolTurnContext, p.calendarSheet),
+    system: withTurnContext(unifiedSystem, p.toolTurnContext, p.calendarSheet),
     messages: p.messages,
     tools: toolsForProvider(p.tools),
     stopWhen: [isStepCount(p.maxSteps), wrapUp],

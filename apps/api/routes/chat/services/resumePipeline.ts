@@ -59,6 +59,7 @@ import {
   streamWithFallback,
 } from './responseStreamingService.js';
 import { resolveResumeInput } from './resumeInput.js';
+import { applySinglePassOutputGuards } from './singlePassOutputGuards.js';
 import {
   type createSSEStream,
   getIntentMessage,
@@ -597,7 +598,7 @@ async function runChatGraphResumeUnlocked({
     // One trace per resumed turn — propagateAttributes sets trace-level
     // user/session (AI SDK telemetry carries no metadata of its own) and the
     // traceId feeds the feedback button.
-    const fullText: string | null = await withLangfuseTrace(
+    const streamedText: string | null = await withLangfuseTrace(
       {
         name: 'chat-turn',
         ...(requestContext.userId && { userId: requestContext.userId }),
@@ -635,10 +636,25 @@ async function runChatGraphResumeUnlocked({
       }
     );
 
-    if (fullText === null) {
+    if (streamedText === null) {
       await cleanupPending(true);
       return { status: 200 as const, body: undefined };
     }
+
+    // Same guards as the single-pass turn: this path streams one respond
+    // generation with no tool mounted. The deltas are already on the wire, so a
+    // changed text goes out as `completion` — while the writer still listens,
+    // or the placeholder row would keep the unguarded text.
+    const guarded = applySinglePassOutputGuards({
+      text: streamedText,
+      finalState,
+      producedArtifact: false,
+      logPrefix: '[ChatGraph:Resume]',
+    });
+    if (guarded.changed) {
+      sse.send('completion', { text: guarded.text, citations: finalState.citations });
+    }
+    const fullText = guarded.text;
 
     // === Persist & complete ===
     // Stop the writer BEFORE persist so its final throttle write can't race the

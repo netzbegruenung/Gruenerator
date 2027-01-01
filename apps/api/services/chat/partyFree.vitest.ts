@@ -38,7 +38,7 @@ const { assembleToolCatalog } =
 const { LOOP_SUFFIX } = await import('../../routes/chat/services/agenticLoop/loopEngine.js');
 const { createSourceRegistry } =
   await import('../../routes/chat/services/agenticLoop/sourceRegistry.js');
-const { buildToolUsageBlock } =
+const { buildToolUsageBlock, buildTurnToolRules } =
   await import('../../routes/chat/services/agenticLoop/toolUsageBlock.js');
 const { getInternalAgentPrompt, getInternalSkillPrompt } =
   await import('../skills/internalPrompts.js');
@@ -220,6 +220,15 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
   it('loop prompt', async () => {
     const tools = Object.keys(await mountedTools(locale));
     const usage = [false, true].map((banned) => buildToolUsageBlock(6, banned, tools));
+    usage.push(
+      buildTurnToolRules({
+        toolNames: [...tools, 'edit_sharepic', 'edit_sheet', 'edit_presentation'],
+        researchBanned: false,
+        hasCarriedSources: true,
+        notebook: { id: 'nb-1', name: 'Energie' },
+        notebookChosen: true,
+      })
+    );
     usage.push(buildGlossaryVocabularyNote(), buildGlossaryDefinitionsNote('Was ist Panda?'));
     expect(partyLines([LOOP_SUFFIX, ...usage].join('\n'))).toEqual([]);
   });

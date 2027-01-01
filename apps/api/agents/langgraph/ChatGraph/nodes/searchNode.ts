@@ -19,7 +19,6 @@ import { getChatNotebookProfile } from '../../../../config/notebookDepthProfiles
 import { vectorConfig } from '../../../../config/vectorConfig.js';
 import {
   executeDirectSearch,
-  // executeDirectPersonSearch, // DISABLED: Person search not production ready
   executeDirectExamplesSearch,
   executeDirectWebSearch,
 } from '../../../../routes/chat/agents/directSearch.js';
@@ -1911,44 +1910,6 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
         }
         break;
       }
-
-      // DISABLED: Person search not production ready (only searches 80 cached MPs)
-      // case 'person': {
-      //   // Person search (Green politicians, MdB)
-      //   const personResult = await executeDirectPersonSearch({
-      //     query: searchQuery || '',
-      //   });
-      //
-      //   if (personResult.isPersonQuery && personResult.person) {
-      //     // Add person info as first result
-      //     results.push({
-      //       source: 'person_info',
-      //       title: personResult.person.name,
-      //       content: [
-      //         personResult.person.fraktion && `Fraktion: ${personResult.person.fraktion}`,
-      //         personResult.person.wahlkreis && `Wahlkreis: ${personResult.person.wahlkreis}`,
-      //         personResult.person.biografie,
-      //       ]
-      //         .filter(Boolean)
-      //         .join('\n'),
-      //       relevance: 1.0,
-      //     });
-      //   }
-      //
-      //   // Add related content
-      //   results.push(
-      //     ...personResult.results?.map((r: any) => ({
-      //       source: 'person_content',
-      //       title: r.source || r.title,
-      //       content: r.excerpt || '',
-      //       url: r.url || undefined,
-      //       relevance: relevanceLabelToScore(r.relevance),
-      //     })) || []
-      //   );
-      //
-      //   citations = buildCitations(results);
-      //   break;
-      // }
 
       // `research` is no longer a separate engine — it is this path at a deeper
       // tier, so every [N] in a research answer is backed by our own source

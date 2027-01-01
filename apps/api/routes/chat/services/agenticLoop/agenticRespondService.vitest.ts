@@ -1171,8 +1171,126 @@ describe('streamAgenticResponse — turnContext', () => {
       deps
     );
     const params = seen as LoopEngineParams | null;
-    expect(params?.turnRecipeCatalog).toContain('Pressemitteilung');
+    expect(params?.toolTurnContext).toContain('Pressemitteilung');
     expect(params?.toolSystem).not.toContain('Pressemitteilung');
+  });
+
+  // Der Wächter über den Präfix-Cache: Melious rendert erste Systemnachricht →
+  // Werkzeuge → Rest. Ändert sich die erste Nachricht von Turn zu Turn, sind
+  // auch die Werkzeug-Schemata (~11.000 Tokens) jedes Mal neu zu lesen.
+  describe('die erste Systemnachricht über zwei Turns eines Threads', () => {
+    const SEARCH_TOOLS = {
+      gruenerator_search: {},
+      notebook_quellen: {},
+      product_knowledge: {},
+    };
+
+    async function run(turn: {
+      day: string;
+      turnContext: string | null;
+      state?: Partial<ChatGraphState>;
+      tools?: Record<string, object>;
+      mcpCatalog?: object;
+      carried?: string[];
+    }): Promise<LoopEngineParams> {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(turn.day) });
+      try {
+        const { sse } = fakeSse();
+        let seen: LoopEngineParams | null = null;
+        await streamAgenticResponse(
+          {
+            ...baseParams(
+              fakeState({ calendarEntitled: true, ...turn.state }),
+              'ROLLE',
+              'Und was sagen sie zum Netzausbau?'
+            ),
+            sse,
+            turnContext: turn.turnContext,
+          },
+          fakeDeps({
+            onLoop: (p) => (seen = p),
+            assemble: (async (p: { sourceRegistry: { seedCarried: (r: unknown[]) => void } }) => {
+              p.sourceRegistry.seedCarried(
+                (turn.carried ?? []).map((title) => ({
+                  source: 'web',
+                  title,
+                  content: `Inhalt ${title}`,
+                  url: `https://example.org/${title}`,
+                }))
+              );
+              return {
+                ...EMPTY_CATALOG,
+                tools: { ...SEARCH_TOOLS, ...turn.tools },
+                mcpCatalog: turn.mcpCatalog ?? null,
+              };
+            }) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+          })
+        );
+        if (seen == null) throw new Error('loop did not run');
+        return seen;
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
+    const FIRST = { day: '2027-01-01T10:00:00Z', turnContext: 'Heutiges Datum: 1. Januar 2027' };
+    const LATER = {
+      day: '2027-01-02T10:00:00Z',
+      turnContext: 'Heutiges Datum: 2. Januar 2027',
+      carried: ['Windkraft', 'Solar'],
+      state: {
+        notebookIds: ['berlin-notebook'],
+        mentionPinnedTool: 'edit_document_text',
+        mcpServerScope: 'srv',
+      } as Partial<ChatGraphState>,
+      tools: { edit_document_text: {}, edit_sharepic: {}, edit_sheet: {} },
+      mcpCatalog: {
+        tools: {},
+        labels: new Map([['mx__liste', { serverName: 'Brevo', toolName: 'liste' }]]),
+        catalogSummary: 'Brevo: liste()',
+        promptHints: ['Heute ist {{TODAY_ISO}}.'],
+        scopedServerMissing: false,
+        scopedServerUnreachable: false,
+        close: async () => {},
+      },
+    };
+
+    it('ist byteweise gleich, auch mit anderen Quellen, Notizen, Werkzeugen und Datum', async () => {
+      const first = await run(FIRST);
+      const later = await run(LATER);
+      const other = await run({ ...LATER, carried: ['Solar', 'Windkraft', 'Netze'] });
+      expect(later.toolSystem).toBe(first.toolSystem);
+      expect(other.toolSystem).toBe(first.toolSystem);
+    });
+
+    it('trägt alles Turnabhängige in der zweiten, die mitgeführten Quellen zuletzt', async () => {
+      const second = (await run(LATER)).toolTurnContext ?? '';
+      const order = [
+        'notebookId: berlin',
+        'DOKUMENT-REZEPT',
+        'Ein bloßes Thema',
+        '## ANGESPROCHENES WERKZEUG',
+        'den Dienst Brevo explizit angesprochen',
+        'Heute ist 2027-01-02.',
+        'Brevo: liste()',
+        'Heutiges Datum: 2. Januar 2027',
+        'QUELLEN AUS FRÜHEREN TURNS',
+      ].map((part) => [part, second.indexOf(part)] as const);
+      expect(order.filter(([, at]) => at === -1)).toEqual([]);
+      expect(order.map(([, at]) => at)).toEqual(order.map(([, at]) => at).sort((a, b) => a - b));
+    });
+
+    it('gibt dem Reparatur-Schreiber nur die Turn-Blöcke, nicht die Werkzeug-Notizen', async () => {
+      expect((await run(LATER)).turnContext).toBe(LATER.turnContext);
+    });
+
+    it('verliert ohne turnContext (Fortsetzung, Hintergrundlauf) keine Notiz', async () => {
+      const params = await run({ ...LATER, turnContext: null });
+      expect(params.toolTurnContext ?? null).toBeNull();
+      expect(params.toolSystem).toContain('QUELLEN AUS FRÜHEREN TURNS');
+      expect(params.toolSystem).toContain('DOKUMENT-REZEPT');
+      expect(params.toolSystem).toContain('Brevo: liste()');
+    });
   });
 });
 

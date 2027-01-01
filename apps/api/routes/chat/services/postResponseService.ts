@@ -160,7 +160,9 @@ function buildToolCallResult(
     return { variants: sharepicVariants };
   }
   const base: SearchToolCallResult = {
-    results: finalState.searchResults?.slice(0, 10) || [],
+    // Same stripping as `metadata.searchResults`: the card reads title, url and
+    // the excerpt, and the crawl payload is as transient here as there.
+    results: finalState.searchResults?.slice(0, 10).map(forPersistence) || [],
   };
   // Per-kind rich list for the examples cards (PressemitteilungExamplesCard
   // reads result.examples with {title, body, lv, url}; generic ToolCallUI
@@ -597,7 +599,12 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       );
     }
 
-    await touchThread(threadId);
+    // The turn is saved at this point. A failed timestamp bump costs the thread
+    // its place in the sidebar order, nothing else: thrown from here it would
+    // report the turn as lost and skip the attachments below.
+    await touchThread(threadId).catch((err) =>
+      log.warn('[ChatGraph] Failed to bump the thread timestamp:', err)
+    );
 
     await seedThreadTitleIfUnnamed({
       threadId,
@@ -857,7 +864,11 @@ export async function persistResumedResponse(params: {
         'createMessage:resume'
       );
     }
-    await touchThread(threadId);
+    // As on the non-resumed path: the turn is saved, a failed bump must not
+    // report it as lost or skip what follows.
+    await touchThread(threadId).catch((err) =>
+      log.warn('[ChatGraph:Resume] Failed to bump the thread timestamp:', err)
+    );
 
     // Same sticky pointer the non-resumed path writes — without it a resumed
     // artifact turn leaves the next turn's classifier looking at a stale one.
