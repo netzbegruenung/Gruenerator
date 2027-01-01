@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { isInstanceAdmin } = vi.hoisted(() => ({ isInstanceAdmin: vi.fn() }));
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
@@ -7,11 +7,22 @@ import { friendsListQuerySchema, parseKnownFriends } from '@gruenerator/contract
 
 import { accessibleFriends, canUseFriend, FRIEND_ACCESS } from './friendAccess.js';
 
-describe('friendAccess', () => {
-  beforeEach(() => isInstanceAdmin.mockReset());
+const shipped = { ...FRIEND_ACCESS };
 
-  it('hält Soli bei den Instanz-Admins', () => {
-    expect(FRIEND_ACCESS.social).toBe('admins');
+it('öffnet beide Friends für alle', async () => {
+  isInstanceAdmin.mockResolvedValue(false);
+  expect(await canUseFriend({ id: 'u1' }, 'social')).toBe(true);
+  expect(await canUseFriend({ id: 'u1' }, 'assistenz')).toBe(true);
+});
+
+/** Die Rücknahme: Ein Friend lässt sich jederzeit wieder auf die Admins beschränken. */
+describe('friendAccess, auf die Admins beschränkt', () => {
+  beforeEach(() => {
+    isInstanceAdmin.mockReset();
+    FRIEND_ACCESS.social = 'admins';
+  });
+  afterEach(() => {
+    Object.assign(FRIEND_ACCESS, shipped);
   });
 
   it('fragt für einen Admin-Friend nach Admin-Rechten', async () => {

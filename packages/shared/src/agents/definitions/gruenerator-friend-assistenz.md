@@ -1,6 +1,6 @@
 ---
 identifier: gruenerator-friend-assistenz
-# Grünerator Friends (experimentell, vorerst nur Instanz-Admins): der Agent
+# Grünerator Friends (Zugang: friendAccess.ts): der Agent
 # hinter Groala, dem allgemeinen Friend (`packages/shared/src/agents/friends.ts`).
 # Erreichbar nur über den eigenen Friend-Thread, nie über Listen oder Picker.
 # Ohne `enabledTools`: er hat die Werkzeuge eines normalen Chats.

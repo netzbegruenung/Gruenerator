@@ -13,7 +13,7 @@ import { TOPIC_CONFIG } from '../topicConfig';
 import { BriefingCard, type BriefingCardState } from './BriefingCard';
 
 import { Bone } from '@/components/dashboard/Bone';
-import { DASH_DISPLAY, DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
+import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 
 // Die drei Signal-Karten der oberen Reihe: Themen, Keywords, X-Trends. Alle
 // lesen aus dem Monitor-Snapshot; `null` heißt: der Snapshot lädt noch.
@@ -73,8 +73,8 @@ export function ThemenCard({
 }
 
 const TONE = {
-  accent: 'text-(--dash-mg)',
-  strong: 'text-foreground',
+  accent: 'font-bold text-(--dash-mg)',
+  strong: 'font-bold text-foreground',
   muted: 'text-muted-foreground',
 } as const;
 
@@ -88,7 +88,7 @@ export function KeywordsCard({
 }) {
   const sorted = [...(keywords ?? [])].sort((a, b) => b.count - a.count);
   const shown = sorted.slice(0, state.open ? 30 : 12);
-  const styles = keywordStyles(shown.length, 40, state.open ? 15 : 17);
+  const styles = keywordStyles(shown.length, 26, 16);
 
   return (
     <BriefingCard state={state} title="Keywords" busy={keywords === null}>
@@ -101,7 +101,7 @@ export function KeywordsCard({
           {shown.map((k, i) => (
             <li
               key={k.keyword}
-              className={cn('font-bold leading-[1.15]', DASH_DISPLAY, TONE[styles[i].tone])}
+              className={cn('leading-[1.25]', TONE[styles[i].tone])}
               style={{ fontSize: styles[i].fontSize }}
             >
               {k.keyword}

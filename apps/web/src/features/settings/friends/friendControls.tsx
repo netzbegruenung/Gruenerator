@@ -2,16 +2,27 @@
 import {
   FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_RUN_HOURS,
+  friendToneSchema,
   type FriendId,
+  type FriendPlatform,
   type FriendSettingsBody,
   type FriendSettingsResponse,
   type FriendTone,
 } from '@gruenerator/contracts';
-import { friendFolderKey } from '@gruenerator/shared/hooks';
+import {
+  FRIEND_TONE_LABELS,
+  FRIEND_WEEKDAYS,
+  friendFolderKey,
+  toggleFriendWeekday,
+} from '@gruenerator/shared/hooks';
 import {
   Button,
   cn,
+  Input,
+  pillActive,
+  pillBase,
   PillGroup,
+  pillInactive,
   Select,
   SelectContent,
   SelectItem,
@@ -20,15 +31,20 @@ import {
   Switch,
   toast,
 } from '@gruenerator/ui';
+import { useState } from 'react';
 
 import SegmentedControl from '../components/SegmentedControl';
 import { SettingsRowLayout } from '../components/SettingsRow';
 import { getSettingsEntry } from '../settingsCatalog';
 
-export const TONES: { value: FriendTone; label: string }[] = [
-  { value: 'locker', label: 'Locker' },
-  { value: 'sachlich', label: 'Sachlich' },
-  { value: 'knapp', label: 'Knapp' },
+const TONES = friendToneSchema.options.map((value) => ({
+  value,
+  label: FRIEND_TONE_LABELS[value],
+}));
+
+const PLATFORMS: { value: FriendPlatform; label: string }[] = [
+  { value: 'instagram', label: 'Instagram' },
+  { value: 'facebook', label: 'Facebook' },
 ];
 
 const NONE = '__none';
@@ -78,12 +94,14 @@ export function HourSelect({
   value,
   disabled,
   onChange,
+  className,
 }: {
   friendId: FriendId;
   label: string;
   value: number | null;
   disabled: boolean;
   onChange: (next: number | null) => void;
+  className?: string;
 }) {
   const { first, last, start } = FRIEND_RUN_HOURS[friendId];
   return (
@@ -96,7 +114,114 @@ export function HourSelect({
         label: `Ab ${first + i} Uhr`,
       }))}
       disabled={disabled}
+      className={className}
       onChange={(next) => onChange(next === null ? null : Number(next))}
+    />
+  );
+}
+
+export function WeekdayPicker({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: number[];
+  disabled: boolean;
+  onChange: (next: number[]) => void;
+}) {
+  return (
+    <div role="group" aria-label="Wochentage" className="flex flex-wrap gap-1.5">
+      {FRIEND_WEEKDAYS.map(({ day, short, name }) => {
+        const pressed = value.includes(day);
+        const next = toggleFriendWeekday(value, day);
+        return (
+          <button
+            key={day}
+            type="button"
+            aria-label={name}
+            aria-pressed={pressed}
+            // Mindestens ein Tag: der letzte lässt sich nicht abwählen.
+            aria-disabled={next === null || undefined}
+            disabled={disabled}
+            onClick={() => {
+              if (next) onChange(next);
+            }}
+            className={cn(
+              pillBase,
+              'min-w-9 justify-center disabled:cursor-not-allowed disabled:opacity-50',
+              pressed ? pillActive : pillInactive
+            )}
+          >
+            {short}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+export function PlatformPicker({
+  value,
+  ariaLabel,
+  onChange,
+}: {
+  value: FriendPlatform[];
+  ariaLabel: string;
+  onChange: (next: FriendPlatform[]) => void;
+}) {
+  return (
+    <PillGroup
+      config={{
+        key: 'platforms',
+        multiple: true,
+        options: PLATFORMS.map((p) => ({ id: p.value, label: p.label })),
+      }}
+      value={value}
+      ariaLabel={ariaLabel}
+      onChange={(next) => {
+        // Mindestens eine Plattform: die letzte lässt sich nicht abwählen.
+        if (Array.isArray(next) && next.length > 0) onChange(next as FriendPlatform[]);
+      }}
+    />
+  );
+}
+
+/**
+ * Ein Textfeld, das beim Verlassen speichert — nicht bei jedem Tastendruck.
+ * Ein neuer gespeicherter Wert setzt den Entwurf über den `key` am Aufrufer zurück.
+ */
+export function TextSetting({
+  value,
+  onSave,
+  label,
+  placeholder,
+  maxLength,
+  disabled,
+}: {
+  value: string | null;
+  onSave: (next: string) => void;
+  label: string;
+  placeholder?: string;
+  maxLength: number;
+  disabled: boolean;
+}) {
+  const [draft, setDraft] = useState(value ?? '');
+  return (
+    <Input
+      aria-label={label}
+      className="h-8 w-64 max-w-full text-sm"
+      value={draft}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      disabled={disabled}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        const next = draft.trim();
+        if (next !== (value ?? '')) onSave(next);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+      }}
     />
   );
 }

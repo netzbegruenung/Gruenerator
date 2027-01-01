@@ -30,12 +30,12 @@ import {
   DASH_MUTED,
 } from '@/components/dashboard/dashboardStyles';
 
-// Farben und Karten wie /briefing (Dashboard-Tokens, `.dashboard-surface` setzt
+// Farben und Karten wie /friends (Dashboard-Tokens, `.dashboard-surface` setzt
 // die Seite); Parteifarben bleiben die der Parteien.
 
 /** Weiße Karte mit dem Innenmaß der Briefing-Karten. */
 const CARD = cn('rounded-[20px] px-[clamp(20px,3vw,32px)] py-[clamp(22px,3vw,30px)]', DASH_CARD);
-/** Kartenüberschrift wie auf /briefing. */
+/** Kartenüberschrift wie auf /friends. */
 const CARD_TITLE = cn('m-0 text-[clamp(19px,2.2vw,22px)] font-bold', DASH_DISPLAY, DASH_HEADING);
 
 function GlanceHero({ parliament, regionLabel }: { parliament: string; regionLabel: string }) {

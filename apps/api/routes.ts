@@ -1112,7 +1112,7 @@ async function mountRoutes({ mount, gate }: Mounter): Promise<void> {
     user('/api/start-suggestions', authenticatedReadLimiter),
     mountStartSuggestionsContractRouter
   );
-  // Grünerator Friends (experimental): access per friend is checked in the
+  // Grünerator Friends: access per friend is checked in the
   // router (services/friends/friendAccess.ts). `run` is one model call, the
   // mutation limiter plus the per-day ledger bound it (`force` skips the ledger,
   // admins only).

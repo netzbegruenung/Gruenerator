@@ -39,7 +39,7 @@ export interface LandBriefingViewProps {
 }
 
 /**
- * /briefing?land= — dieselbe Seite wie bundesweit, auf ein Land zugeschnitten:
+ * /friends?land= — dieselbe Seite wie bundesweit, auf ein Land zugeschnitten:
  * die Umfrage steht an der Stelle der X-Trends, die zweite Reihe bekommt den
  * Landesverband und, wo es ein aktuelles Notebook gibt, den Landtag.
  *

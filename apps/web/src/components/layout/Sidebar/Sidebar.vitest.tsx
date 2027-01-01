@@ -94,7 +94,7 @@ describe('Sidebar of the desktop app', () => {
 
   it('lists every area directly, without „Mehr“ and without repeating a starred one', () => {
     renderWithProviders(<Sidebar isDesktop />);
-    for (const name of ['Workplace', 'Projekte', 'Marktplatz', 'Briefing']) {
+    for (const name of ['Workplace', 'Projekte', 'Marktplatz', 'Friends']) {
       expect(screen.getByRole('button', { name })).toBeInTheDocument();
     }
     expect(screen.queryByRole('button', { name: 'Mehr' })).not.toBeInTheDocument();

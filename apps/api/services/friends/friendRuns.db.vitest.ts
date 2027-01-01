@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type SharepicVariant } from '@gruenerator/contracts';
 import pg from 'pg';
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
 
@@ -55,6 +55,7 @@ vi.mock('../chat/threadRunLock.js', () => ({
 const { appendMessage } = await import('./proactiveRun.js');
 const { claim, MAX_ATTEMPTS } = await import('./friendLedger.js');
 const { logFriendSharepic } = await import('./friendSharepicLog.js');
+const { FRIEND_ACCESS } = await import('./friendAccess.js');
 const { dueOccasionRuns } = await import('./friendWorker.js');
 const { getFriendPrefs, updateFriendPrefs, FRIEND_PREF_DEFAULTS } =
   await import('./friendPrefs.js');
@@ -123,9 +124,17 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
 
   it('runs an admin-only friend for instance admins only', async () => {
+    const shipped = FRIEND_ACCESS.social;
     await pool.query(`UPDATE profiles SET is_admin = false WHERE id = $1`, [USER]);
-    expect(await isDue()).toBe(false);
-    await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
+    try {
+      FRIEND_ACCESS.social = 'admins';
+      expect(await isDue()).toBe(false);
+      FRIEND_ACCESS.social = 'alle';
+      expect(await isDue()).toBe(true);
+    } finally {
+      FRIEND_ACCESS.social = shipped;
+      await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
+    }
   });
 
   it('retries a failed run only after its wait, for claim and worker alike', async () => {
@@ -318,6 +327,40 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     await updateFriendPrefs(USER, 'social', { runHour: 14 });
     expect(await isDue(13)).toBe(false);
     expect(await isDue(14)).toBe(true);
+  });
+
+  describe('mit einem Chat von vor 30 Tagen', () => {
+    const createdAt = (ago: number) =>
+      pool.query(
+        `UPDATE chat_threads SET created_at = NOW() - $2::int * INTERVAL '1 day' WHERE id = $1`,
+        [threadId, ago]
+      );
+    /** Ein zugestellter Lauf, den die Person vor `ago` Tagen geöffnet hat. */
+    const openedRun = (ago: number) =>
+      pool.query(
+        `INSERT INTO friend_runs (user_id, friend_id, day, outcome, thread_id, opened_at)
+         VALUES ($1, 'social', '2026-11-01', 'posted', $2, NOW() - $3::int * INTERVAL '1 day')
+         ON CONFLICT (user_id, friend_id, day) DO UPDATE SET opened_at = EXCLUDED.opened_at`,
+        [USER, threadId, ago]
+      );
+    beforeEach(() => createdAt(30));
+    afterEach(() => createdAt(0));
+
+    it('lässt einen vergessenen Chat in Ruhe', async () => {
+      expect(await isDue()).toBe(false);
+    });
+
+    it('zählt das Öffnen einer Nachricht als Aktivität', async () => {
+      await openedRun(3);
+      expect(await isDue()).toBe(true);
+      await openedRun(15);
+      expect(await isDue()).toBe(false);
+    });
+
+    it('nimmt auf, wer nach langer Zeit wieder einschaltet', async () => {
+      await updateFriendPrefs(USER, 'social', { proactive: true });
+      expect(await isDue()).toBe(true);
+    });
   });
 });
 /** Wohin `appendMessage` schreibt: der Thread des Tests. */

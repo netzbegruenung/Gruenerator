@@ -3,7 +3,7 @@ import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
 import { FRIEND_SVG_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
-import { buildChatThreadSlug } from '@gruenerator/shared/utils';
+import { berlinDay } from '@gruenerator/shared/utils';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +20,8 @@ import { useLocation } from 'react-router-dom';
 import { NavTooltip } from './NavTooltip';
 import { menuLinkClass } from './sidebarStyles';
 
+import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
+import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
 
 /**
@@ -87,6 +89,13 @@ function FriendActivityDialog({
     },
   });
 
+  // Ein zweiter Lauf am Tag geht nur nach einem Fehlschlag oder als Admin (`force`).
+  const isInstanceAdmin = useAuthStore((state) => state.user?.is_admin === true);
+  const today = berlinDay(new Date());
+  const doneToday =
+    !isInstanceAdmin &&
+    !!activity.data?.some((entry) => entry.day === today && entry.outcome !== 'failed');
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-w-md">
@@ -114,14 +123,18 @@ function FriendActivityDialog({
             />
           </label>
           {toggle.isError && <p className="text-foreground-muted">{toggle.error.message}</p>}
-          <button
-            type="button"
-            onClick={() => run.mutate()}
-            disabled={run.isPending}
-            className="self-start rounded-md border border-border px-3 py-1.5 font-medium hover:bg-black/[0.04] disabled:opacity-60 dark:hover:bg-white/[0.06]"
-          >
-            {run.isPending ? 'Sieht nach …' : 'Jetzt nachsehen'}
-          </button>
+          {doneToday ? (
+            <p className="text-foreground-muted">{title} hat heute schon nachgesehen.</p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => run.mutate()}
+              disabled={run.isPending || activity.isPending}
+              className="self-start rounded-md border border-border px-3 py-1.5 font-medium hover:bg-black/[0.04] disabled:opacity-60 dark:hover:bg-white/[0.06]"
+            >
+              {run.isPending ? 'Sieht nach …' : 'Jetzt nachsehen'}
+            </button>
+          )}
           {run.isError && <p className="text-foreground-muted">{run.error.message}</p>}
           {activity.isPending && <p className="text-foreground-muted">Lädt …</p>}
           {activity.isError && (
@@ -177,20 +190,8 @@ export function FriendsSidebarSection({
 }: FriendsSidebarSectionProps) {
   const friends = useFriends();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const [activityFor, setActivityFor] = useState<FriendId | null>(null);
-
-  const open = useMutation({
-    mutationFn: async (friendId: FriendId) => {
-      const res = await getContractsClient().friends.thread({ params: { friendId } });
-      if (res.status !== 200) throw new Error('friend thread failed');
-      return res.body;
-    },
-    onSuccess: (thread) => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
-      onNavigate(`/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`);
-    },
-  });
+  const chat = useOpenFriendChat(onNavigate);
 
   const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
   const listed = FRIENDS.filter((f) => byId.has(f.id));
@@ -208,8 +209,8 @@ export function FriendsSidebarSection({
             <NavTooltip label={friend.title} collapsed={collapsed}>
               <button
                 type="button"
-                onClick={() => open.mutate(friend.id)}
-                disabled={open.isPending}
+                onClick={() => chat.open(friend.id)}
+                disabled={chat.isPending}
                 aria-current={active ? 'page' : undefined}
                 className={cn(menuLinkClass(active, false, collapsed), !collapsed && 'pr-10')}
               >

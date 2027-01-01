@@ -8,7 +8,7 @@ import { useMonitorLocaleParam } from '../hooks/useMonitorLocaleParam';
 import { DashboardPage, DASH_PAGE_TITLE } from '@/components/dashboard/DashboardPage';
 import { DASH_LINK } from '@/components/dashboard/dashboardStyles';
 
-/** /umfragen — eigene Seite im Dashboard-Stil wie /briefing: Sonntagsfrage + Ländertrends als Choropleth.
+/** /umfragen — eigene Seite im Dashboard-Stil wie /friends: Sonntagsfrage + Ländertrends als Choropleth.
  * Land richtet sich automatisch nach dem Profil-Locale (kein DE/AT-Umschalter).
  * /umfragen/:land zeigt dasselbe für ein einzelnes Parlament (Einstieg aus den
  * Landesverband-Notebooks). */

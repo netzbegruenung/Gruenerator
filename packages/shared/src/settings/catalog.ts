@@ -323,9 +323,9 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
     title: 'Was der Friend von dir lernt',
     description:
-      'Der Friend lernt aus dem, was du mit seinen Vorschlägen machst — antworten, bearbeiten, kopieren, herunterladen, posten. Ob du eine Nachricht gelesen hast, wird nicht erfasst. Andere sehen davon nur Summen ab fünf Personen. Die Sharepic-Entwürfe des Friends sehen Instanz-Admins ohne deinen Namen, um zu erkennen, was gut ankommt; deine eigenen Änderungen daran nicht.',
+      'Der Friend lernt aus dem, was du mit seinen Vorschlägen machst — antworten, bearbeiten, kopieren, herunterladen, posten. Wann du seinen Chat öffnest, wird gespeichert, damit er aufhört zu schreiben, wenn du länger nicht hineinschaust. Andere sehen davon nur Summen ab fünf Personen. Die Sharepic-Entwürfe des Friends sehen Instanz-Admins ohne Angabe, von wem sie stammen, um zu erkennen, was gut ankommt; deine eigenen Änderungen daran nicht.',
   },
-  // Grünerator Friends (experimentell, Zugang je Friend): die Einstellungen
+  // Grünerator Friends (Zugang je Friend): die Einstellungen
   // des Social-Media-Friends, in Web und App. Nur die Vorgaben für alle im
   // Projekt setzt man am Rechner.
   {

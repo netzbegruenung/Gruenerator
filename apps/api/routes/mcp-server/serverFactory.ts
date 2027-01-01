@@ -788,7 +788,7 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       {
         title: 'Briefing: Lage des Tages',
         description:
-          'Die Lage des Tages aus dem Nachrichten-Monitor des Grünerators (stündlich aktualisiert), wie auf der Seite /briefing: Themen nach Zahl der Meldungen, Schlagwörter, X-Trends, „Heute wichtig“, Presse über die Grünen und neue Beiträge der Landesverbände (nur Deutschland). Mit land die Landesansicht eines Bundeslands, mit thema oder suche die passenden Meldungen der letzten bis zu 7 Tage, mit landesverband nur dessen Beiträge. Region ohne Angabe: die der Person. Für Umfragewerte gibt es umfragen.',
+          'Die Lage des Tages aus dem Nachrichten-Monitor des Grünerators (stündlich aktualisiert), wie auf der Seite /friends: Themen nach Zahl der Meldungen, Schlagwörter, X-Trends, „Heute wichtig“, Presse über die Grünen und neue Beiträge der Landesverbände (nur Deutschland). Mit land die Landesansicht eines Bundeslands, mit thema oder suche die passenden Meldungen der letzten bis zu 7 Tage, mit landesverband nur dessen Beiträge. Region ohne Angabe: die der Person. Für Umfragewerte gibt es umfragen.',
         readOnly: true,
       }
     );

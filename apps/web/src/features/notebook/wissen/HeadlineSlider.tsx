@@ -18,19 +18,19 @@ export const SLIDE_INTERVAL_MS = 6000;
 interface HeadlineSliderProps {
   items: WissenArticle[];
   loading: boolean;
-  /** Überschrift der Karte und Name der Region; auf /wissen „Briefing", auf Arbeiten „Nachrichten". */
+  /** Überschrift der Karte und Name der Region; auf /wissen „Friends", auf Arbeiten „Nachrichten". */
   title?: string;
   /**
    * `false`: keine sichtbare Überschrift, wenn der Abschnitt darüber sie schon trägt.
    * Die Quellenzeile rückt dann auf die Höhe der Überschriften der Nachbarkarten.
    */
   showTitle?: boolean;
-  /** Ziel der Überschrift: die Seite mit allen Meldungen (/briefing). */
+  /** Ziel der Überschrift: die Seite mit allen Meldungen (/friends). */
   to: string;
 }
 
 /** Überschrift und Name der Region — wie „Trends" und „Umfragen" ein Link auf die volle Seite. */
-export const SLIDER_TITLE = 'Briefing';
+export const SLIDER_TITLE = 'Friends';
 
 // `memo`: die Überschrift ändert sich beim Folienwechsel nicht.
 const SliderTitle = memo(function SliderTitle({ to, title }: { to: string; title: string }) {

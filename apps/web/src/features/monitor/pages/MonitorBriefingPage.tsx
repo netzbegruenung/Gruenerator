@@ -49,15 +49,16 @@ function NationalBriefing({
 }) {
   const snapshot = useMonitorSnapshot(locale);
   const news = useBriefingNews(locale);
-  const cards = useOpenCard();
+  const { open, onToggle } = useOpenCard();
   return (
     <BriefingView
       locale={locale}
       snapshot={snapshot.data ?? null}
       snapshotPending={snapshot.isPending}
       news={news}
+      open={open}
+      onToggle={onToggle}
       withLocale={withLocale}
-      {...cards}
     />
   );
 }
@@ -83,8 +84,8 @@ function LandBriefing({
 }
 
 /**
- * /briefing — Feed, Watcher und Themen & Trends auf einer Seite (die drei alten
- * Pfade leiten hierher), bundesweit oder für ein Land (`?land=`, vorerst nur
+ * /friends — Groala und Soli, darunter die Lage des Tages (früher /briefing, davor
+ * Feed, Watcher und Themen & Trends), bundesweit oder für ein Land (`?land=`, vorerst nur
  * über die Adresse). Ein unbekanntes Land fällt auf bundesweit zurück.
  */
 function MonitorBriefingPage() {
@@ -102,4 +103,4 @@ function MonitorBriefingPage() {
 /** Unwrapped for component tests — the default export gates on auth. */
 export { MonitorBriefingPage as MonitorBriefingContent };
 
-export default withAuthRequired(MonitorBriefingPage, { title: 'Briefing' });
+export default withAuthRequired(MonitorBriefingPage, { title: 'Friends' });

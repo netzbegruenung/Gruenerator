@@ -21,6 +21,20 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  transaction: async <T>(callback: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await callback(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
@@ -29,7 +43,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 }));
 
 const { markFriendOpened, unopenedStreak } = await import('./friendLedger.js');
-const { listFriendSummaries } = await import('./friendThread.js');
+const { ensureFriendThread, listFriendSummaries } = await import('./friendThread.js');
 const { recordFriendTurnSignals } = await import('./friendSignals.js');
 
 const USER = randomUUID();
@@ -136,6 +150,18 @@ describe.skipIf(!url)('Geöffnet gegen Postgres', () => {
     expect(await unreadBells()).toEqual(['daily_briefing:assistenz', 'friend_attention:social']);
     await markFriendOpened(USER, 'assistenz');
     expect(await unreadBells()).toEqual(['friend_attention:social']);
+  });
+
+  it('nennt Soli erst mit Chat eingeschaltet', async () => {
+    const fresh = randomUUID();
+    await pool.query(`INSERT INTO profiles (id, email) VALUES ($1, $2)`, [
+      fresh,
+      `${fresh}@example.invalid`,
+    ]);
+    const on = async () => (await listFriendSummaries(fresh, ['social']))[0]!.proactive;
+    expect(await on()).toBe(false);
+    await ensureFriendThread(fresh, 'social');
+    expect(await on()).toBe(true);
   });
 
   it('setzt den Zeitpunkt nur einmal', async () => {

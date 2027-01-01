@@ -10,6 +10,7 @@ import {
   DRAFT_KEY_PREFIX,
   DRAFT_MAX_AGE_MS,
   loadDraft,
+  offerDraft,
   saveDraft,
 } from './composerDrafts';
 
@@ -18,6 +19,22 @@ beforeEach(() => {
 });
 
 describe('composerDrafts', () => {
+  it('offerDraft legt einen Entwurf nur in einen leeren Thread', () => {
+    expect(offerDraft('a', 'Vorschlag')).toBe(true);
+    expect(loadDraft('a')).toBe('Vorschlag');
+    saveDraft('b', 'Mein Text');
+    expect(offerDraft('b', 'Vorschlag')).toBe(false);
+    expect(loadDraft('b')).toBe('Mein Text');
+  });
+
+  it('offerDraft ersetzt ein unberührtes Angebot, aber kein überarbeitetes', () => {
+    offerDraft('a', 'Erster Vorschlag');
+    expect(offerDraft('a', 'Zweiter Vorschlag')).toBe(true);
+    expect(loadDraft('a')).toBe('Zweiter Vorschlag');
+    saveDraft('a', 'Zweiter Vorschlag, von mir ergänzt');
+    expect(offerDraft('a', 'Dritter Vorschlag')).toBe(false);
+  });
+
   it('saveDraft then loadDraft returns the text', () => {
     saveDraft('t1', 'Halbfertiger Gedanke');
     expect(loadDraft('t1')).toBe('Halbfertiger Gedanke');

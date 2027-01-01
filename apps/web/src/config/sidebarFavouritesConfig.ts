@@ -4,7 +4,7 @@ import { SYSTEM_NOTEBOOKS } from '../features/notebook/config/notebooksConfig';
 
 import { CURRENT_INSTANCE } from './instance';
 import { CURRENT_PRODUCT, servesPath } from './product';
-import { PiNewspaper, PiWrench } from './shellIcons.generated';
+import { PiHandHeart, PiWrench } from './shellIcons.generated';
 import {
   favouriteToolItems,
   gridFavouriteItems,
@@ -61,7 +61,8 @@ const MORE_ONLY_ITEMS: FavouriteItemConfig[] = [
     icon: grueneratoren.icon,
   },
   { id: sites.id, title: sites.title, path: sites.path ?? '/sites', icon: sites.icon },
-  { id: 'briefing', title: 'Briefing', path: '/briefing', icon: PiNewspaper },
+  // Die Id `briefing` ist älter als der Name: angeheftete Einträge hängen daran.
+  { id: 'briefing', title: 'Friends', path: '/friends', icon: PiHandHeart },
   { id: 'admin', title: 'Admin', path: '/admin', icon: PiWrench },
 ];
 

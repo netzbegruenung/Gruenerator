@@ -183,7 +183,7 @@ export function usePollParliaments() {
   });
 }
 
-/** One Land view of /briefing; `null` keeps the query idle. */
+/** One Land view of /friends; `null` keeps the query idle. */
 export function useLandBriefing(land: MonitorLand | null) {
   return useQuery({
     queryKey: ['monitor', 'land', land],

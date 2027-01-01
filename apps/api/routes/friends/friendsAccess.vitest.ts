@@ -1,5 +1,5 @@
 import { friendsContract } from '@gruenerator/contracts';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { isInstanceAdmin, listFriendSummaries, markFriendOpened, runFriendProactive, visitFriends } =
   vi.hoisted(() => ({
@@ -22,6 +22,8 @@ vi.mock('../../utils/getAuthedUser.js', () => ({
   getAuthedUser: () => ({ id: 'u1', email: 'a@b.de' }),
 }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
+
+import { FRIEND_ACCESS } from '../../services/friends/friendAccess.js';
 
 import { friendsContractRouter } from './friendsContractRouter.js';
 
@@ -52,8 +54,40 @@ const listedIds = async (query: object) => {
   return (res.body as { friends: { id: string }[] }).friends.map((f) => f.id);
 };
 
-describe('Zugang je Friend', () => {
+const shipped = { ...FRIEND_ACCESS };
+
+describe('Offen für alle, ohne Admin-Rechte', () => {
   beforeEach(() => {
+    isInstanceAdmin.mockReset().mockResolvedValue(false);
+    runFriendProactive.mockReset().mockResolvedValue({ outcome: 'silent', reason: null });
+    listFriendSummaries
+      .mockReset()
+      .mockImplementation(async (_userId: string, ids: string[]) => ids.map((id) => ({ id })));
+  });
+
+  it('nennt beide Friends', async () => {
+    expect(await listedIds({ known: 'social,assistenz' })).toEqual(['social', 'assistenz']);
+  });
+
+  it('hält das Tageslimit: `force` wirkt nur bei Admins', async () => {
+    const run = handler('run');
+    await run({ req: {}, params: { friendId: 'social' }, body: { force: true } });
+    expect(runFriendProactive).toHaveBeenCalledWith('u1', 'social', { force: false });
+  });
+
+  it('behält die Auswertungen bei den Admins', async () => {
+    for (const name of ['insights', 'sharepics', 'sharepicTrends']) {
+      expect([name, (await call(name)).status]).toEqual([name, 403]);
+    }
+  });
+});
+
+describe('Zugang je Friend, auf die Admins beschränkt', () => {
+  afterEach(() => {
+    Object.assign(FRIEND_ACCESS, shipped);
+  });
+  beforeEach(() => {
+    Object.assign(FRIEND_ACCESS, { social: 'admins', assistenz: 'admins' });
     isInstanceAdmin.mockReset().mockResolvedValue(false);
     listFriendSummaries
       .mockReset()

@@ -2,7 +2,7 @@ import { cn } from '@gruenerator/ui';
 
 import './dashboardTokens.css';
 
-// Wiederkehrende Klassen der Dashboard-Seiten (/wissen, /briefing). Farben nur
+// Wiederkehrende Klassen der Dashboard-Seiten (/wissen, /friends). Farben nur
 // über die `--dash-*`-Tokens aus dashboardTokens.css; die Klassen stehen literal, damit
 // Tailwind sie findet.
 

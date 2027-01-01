@@ -75,13 +75,19 @@
  * Erinnerungen und Meldungen an Projekte (`services/calendar/events/`), der
  * Abgleich beim Antworten auf einen Grudel (`services/schedulePolls/`) und die
  * Termine im Tagesbriefing (`services/friends/assistenz/`).
+ *
+ * Am 01.01.2027 um Groala und Soli ergänzt, die seitdem allen offenstehen. Was
+ * sie lesen, steht in `services/friends/assistenz/inputs.ts` und
+ * `services/friends/social/composeSocial.ts`; was gespeichert wird, in den
+ * Tabellen `friend_prefs`, `friend_runs`, `friend_signals`, `friend_sharepics`
+ * und `user_social_*`.
  */
 
 const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 27. Dezember 2026</p>
+      <p>Stand: 1. Januar 2027</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -433,6 +439,10 @@ const Datenschutz = () => {
               <td>bis zur Löschung durch die Nutzer*in, spätestens mit dem Konto</td>
             </tr>
             <tr>
+              <td>Groala und Soli: Einstellungen, tägliche Läufe, Reaktionen, eigene Posts</td>
+              <td>bis zur Löschung des Kontos; eigene Posts kannst Du vorher selbst löschen</td>
+            </tr>
+            <tr>
               <td>Eigene Termine und Kalender</td>
               <td>
                 bis zur Löschung durch die Nutzer*in (gelöschte Termine liegen zunächst im
@@ -570,6 +580,55 @@ const Datenschutz = () => {
         Deines Kontos werden alle Erinnerungen gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
         DSGVO; enthält eine Erinnerung besondere Kategorien personenbezogener Daten, stützt sich
         deren Verarbeitung auf Art. 9 Abs. 2 lit. a DSGVO (Deine ausdrückliche Einwilligung).
+      </p>
+
+      <h3 id="friends">Groala und Soli (Grünerator Friends)</h3>
+      <p>
+        Groala und Soli sind dauerhafte Chats, die sich auch von sich aus melden können. Groala
+        schreibt Dir nur dann ein Tagesbriefing, wenn Du es einschaltest. Soli schaut einmal am Tag
+        nach Anlässen für einen Post, sobald Du den Chat mit Soli geöffnet oder Soli eingeschaltet
+        hast; mit dem Schalter „Meldet sich von selbst“ stellst Du das ab. Ohne Deine Einwilligung
+        in die KI-Nutzung laufen beide nicht.
+      </p>
+      <p>
+        <strong>Was Groala liest:</strong> Deinen Vornamen und Deine Rollen, passende Erinnerungen
+        aus dem Gedächtnis, aktuelle Nachrichten und Neuigkeiten der Grünen sowie, je nach
+        Einstellung, Deine offenen Karten in Boards, neue Beiträge in Deinen Projekten, Deinen
+        Kalender (siehe „Kalender und eigene Termine“), Namen neuer Dateien in den Cloud-Ordnern,
+        die Du auswählst, und die Titel Deiner zuletzt bearbeiteten Inhalte und Chats.
+      </p>
+      <p>
+        <strong>Was Soli liest:</strong> öffentliche Posts grüner Accounts, Deinen Vornamen, Deine
+        Rollen und Deinen Landesverband, den Chat mit Soli, passende Erinnerungen, Deine Angaben
+        dazu, wofür und mit welchem Account Du postest, und, wenn der Chat mit Soli in einem Projekt
+        liegt, dessen Anweisungen und Vorgaben. Deine Karten, Projektbeiträge, Dateinamen und
+        Termine liest Soli nur, wenn Du das einschaltest. Importierst Du den Daten-Export Deines
+        Instagram-Kontos, liest ihn Dein Browser; der GRÜNERATOR speichert daraus nur Texte, Daten
+        und Kennzahlen Deiner Posts, keine Bilder und keine Nachrichten.
+      </p>
+      <p>
+        Die Texte schreibt ein KI-Modell, das dafür die genannten Angaben erhält (siehe{' '}
+        <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a>). Wir speichern Deine
+        Einstellungen und zu jedem Tag, ob ein Friend geschrieben hat, aus welchem Anlass und was er
+        Dir schon gezeigt hat, damit sich nichts wiederholt. Wir speichern auch, wann Du seine
+        Nachrichten geöffnet hast, damit er aufhört zu schreiben, wenn Du länger nicht
+        hineinschaust. Dazu speichern wir, wie Du auf einen Vorschlag reagierst: ob Du antwortest,
+        den Text kopierst, das Sharepic bearbeitest oder herunterlädst und wie Du ihn bewertest.
+        Hast Du Deinen Account angegeben, vergleicht Soli Vorschläge mit dessen öffentlichen Posts
+        und merkt sich, wenn Du einen umgesetzt hast.
+      </p>
+      <p>
+        Aus diesen Reaktionen berechnen wir, welche Art von Vorschlägen hilft. In die Vorschläge für
+        andere fließen nur zusammengefasste Werte ein, zu denen mindestens fünf Personen beigetragen
+        haben. Die Sharepic-Entwürfe von Soli können unsere Administrator*innen ansehen, um die
+        Qualität zu prüfen. Sie sehen nicht, für wen ein Entwurf entstanden ist; steht ein Name im
+        Sharepic selbst, etwa weil Du ihn als Absender angegeben hast, ist er aber zu lesen.
+        Entwürfe, für die Soli Deine Karten, Projektbeiträge, Dateinamen oder Termine gelesen hat,
+        gehören nicht dazu. Die Nachrichten kannst Du mit dem Chat löschen, alles Übrige wird mit
+        Deinem Konto gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Auswertung
+        der Reaktionen und der Entwürfe Art. 6 Abs. 1 lit. f DSGVO (Verbesserung der Vorschläge);
+        für besondere Kategorien personenbezogener Daten (z. B. politische Meinungen) gilt Deine
+        ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO.
       </p>
 
       <h3 id="temporaerer-chat">Temporärer Chat</h3>

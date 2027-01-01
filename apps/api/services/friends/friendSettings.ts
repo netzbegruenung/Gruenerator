@@ -14,7 +14,9 @@ import {
 import { canUseFriend, type FriendUser } from './friendAccess.js';
 import { updateFriendPrefs } from './friendPrefs.js';
 import { setFriendProject } from './friendProject.js';
+import { FRIEND_RHYTHM } from './friendRhythm.js';
 import { ownsConnector } from './friendSources.js';
+import { ensureFriendThread } from './friendThread.js';
 
 const PROJECT_REFUSED = {
   not_member: 'Du bist in diesem Projekt nicht (mehr) Mitglied.',
@@ -61,5 +63,10 @@ export async function saveFriendSettings(
   }
   // Das Zod-Teilobjekt erlaubt `undefined`, `Partial` nicht; `updateFriendPrefs` lässt solche Felder aus.
   await updateFriendPrefs(user.id, friendId, patch as Partial<FriendPrefsOf<FriendId>>);
+  // Ein Anlass-Friend schreibt nur in einen Chat, den es gibt: ohne ihn bliebe
+  // das Einschalten folgenlos. Ein Briefing-Friend legt ihn beim Lauf selbst an.
+  if (patch.proactive === true && FRIEND_RHYTHM[friendId] === 'occasion') {
+    await ensureFriendThread(user.id, friendId);
+  }
   return { ok: true };
 }

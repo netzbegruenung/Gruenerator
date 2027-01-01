@@ -16,7 +16,7 @@ import { act, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { clearAllDrafts, loadDraft, saveDraft } from '../lib/composerDrafts';
+import { clearAllDrafts, loadDraft, offerDraft, saveDraft } from '../lib/composerDrafts';
 
 import { useComposerDraftPersistence } from './useComposerDraftPersistence';
 
@@ -58,6 +58,9 @@ const modelAdapter: ChatModelAdapter = {
   },
 };
 
+let leave: () => void;
+let back: () => void;
+
 function useTestThreadRuntime() {
   return useLocalRuntime(modelAdapter);
 }
@@ -69,18 +72,21 @@ function DraftPersistence() {
 
 async function mount() {
   const box: { current: AssistantRuntime | null } = { current: null };
-  function Harness() {
+  function Harness({ view = true }: { view?: boolean }) {
     const runtime = useRemoteThreadListRuntime({ runtimeHook: useTestThreadRuntime, adapter });
     useEffect(() => {
       box.current = runtime;
     }, [runtime]);
     return (
       <AssistantRuntimeProvider runtime={runtime}>
-        <DraftPersistence />
+        {view && <DraftPersistence />}
       </AssistantRuntimeProvider>
     );
   }
-  render(<Harness />);
+  const { rerender } = render(<Harness />);
+  /** Die Chat-Ansicht verlassen; die Runtime lebt weiter. */
+  leave = () => rerender(<Harness view={false} />);
+  back = () => rerender(<Harness />);
   const runtime = box.current as AssistantRuntime | null;
   if (!runtime) throw new Error('runtime not mounted');
   await waitFor(() => expect(runtime.threads.getState().threadIds).toContain('thread-a'));
@@ -156,6 +162,21 @@ describe('useComposerDraftPersistence', () => {
     await open(runtime, 'thread-a');
     await new Promise((r) => setTimeout(r, 50));
     expect(runtime.thread.composer.getState().text).toBe('Schon da');
+  });
+
+  it('setzt ein Angebot beim erneuten Öffnen desselben Threads ein, ohne zu senden', async () => {
+    const runtime = await mount();
+    await open(runtime, 'thread-a');
+    leave();
+    offerDraft('thread-a', 'Erster Vorschlag');
+    back();
+    await waitFor(() => expect(runtime.thread.composer.getState().text).toBe('Erster Vorschlag'));
+
+    leave();
+    offerDraft('thread-a', 'Zweiter Vorschlag');
+    back();
+    await waitFor(() => expect(runtime.thread.composer.getState().text).toBe('Zweiter Vorschlag'));
+    expect(runtime.thread.getState().messages).toHaveLength(0);
   });
 
   it('does not persist programmatic (external) writes', async () => {

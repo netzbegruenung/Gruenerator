@@ -1,5 +1,5 @@
 /*
- * Farben der Dashboard-Seiten (/wissen, /briefing) — die einzige Stelle, an der
+ * Farben der Dashboard-Seiten (/wissen, /friends) — die einzige Stelle, an der
  * sie stehen. Gilt unter `.dashboard-surface`. Komponenten lesen sie über `var(--dash-…)` (Tailwind: `bg-(--dash-card)`),
  * nie als Hex-Literal. Werte aus den Entwürfen „Wissens-Dashboard Redesign"
  * und „Puls" (Claude Design, 06.11.2026). Rahmen, Text und Schatten kommen aus den
@@ -7,7 +7,10 @@
  */
 .dashboard-surface {
   --dash-mg: #b0005f; /* Akzent: Links, Linien, aktive Marken */
-  --dash-bar: linear-gradient(var(--dash-mg), var(--dash-mg)); /* Balken-Füllung (background-image), z. B. Trends */
+  --dash-bar: linear-gradient(
+    var(--dash-mg),
+    var(--dash-mg)
+  ); /* Balken-Füllung (background-image), z. B. Trends */
   --dash-mg-ink: #8a004a; /* Text auf der Tönung */
   --dash-on-mg: #ffffff; /* Text auf voller Akzentfläche */
   --dash-mg-tint: #fce4ef; /* Kachel- und Knopffläche */

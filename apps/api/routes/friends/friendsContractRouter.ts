@@ -24,6 +24,7 @@ import {
   readFriendProject,
   setFriendProjectDefaults,
 } from '../../services/friends/friendProject.js';
+import { friendIsOn } from '../../services/friends/friendRhythm.js';
 import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
 import { saveFriendSettings } from '../../services/friends/friendSettings.js';
 import {
@@ -32,7 +33,11 @@ import {
 } from '../../services/friends/friendSharepicLog.js';
 import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
 import { listFriendSources } from '../../services/friends/friendSources.js';
-import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
+import {
+  ensureFriendThread,
+  findFriendThread,
+  listFriendSummaries,
+} from '../../services/friends/friendThread.js';
 import { visitFriends } from '../../services/friends/friendVisit.js';
 import {
   deleteSocialImport,
@@ -57,14 +62,16 @@ const ACTIVITY_LIMIT = 14;
 
 /** Die Einstellungen samt Rollen-Vorschlägen und Projekt: die Antwort nach dem Speichern. */
 async function settingsBody(userId: string, friendId: FriendId): Promise<FriendSettingsResponse> {
-  const [prefs, roles, project, projectOptions] = await Promise.all([
+  const [prefs, thread, roles, project, projectOptions] = await Promise.all([
     getFriendPrefs(userId, friendId),
+    findFriendThread(userId, friendId),
     loadUserRoles(userId),
     readFriendProject(userId, friendId),
     listFriendProjectOptions(userId),
   ]);
   const full = {
     ...prefs,
+    proactive: friendIsOn(friendId, prefs.proactive, thread !== null),
     // Solis Antwort trägt keine `friendId` und bleibt, wie sie war.
     ...(friendId !== 'social' && { friendId }),
     suggestions: suggestionsFromRoles(roles),

@@ -47,6 +47,7 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/features/chat/TemporaryChat.tsx': [1, STATE],
   'apps/web/src/features/boards/components/WhiteboardView.tsx': [1, STATE],
   'apps/web/src/features/explainables/ExplainablePage.tsx': [1, STATE],
+  'apps/web/src/features/friends/FriendTileStates.tsx': [1, STATE],
   'apps/web/src/features/greendesk/GreendeskAuthPages.tsx': [1, STATE],
   'apps/web/src/features/greendesk/GreendeskDocsPage.tsx': [2, STATE],
   'apps/web/src/features/greendesk/GreendeskNotebooksPage.tsx': [2, STATE],

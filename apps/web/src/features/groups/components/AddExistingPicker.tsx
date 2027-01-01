@@ -61,7 +61,6 @@ function changedAtOf(row: object): string | null {
   return typeof value === 'string' ? value : null;
 }
 
-const thisYear = new Date().getFullYear();
 const shortDate = new Intl.DateTimeFormat('de-DE', { day: 'numeric', month: 'short' });
 const longDate = new Intl.DateTimeFormat('de-DE', {
   day: 'numeric',
@@ -75,6 +74,7 @@ function formatChanged(value: string | null, showTime = false): string | null {
   if (!value) return null;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
+  const thisYear = new Date().getFullYear();
   const day = (date.getFullYear() === thisYear ? shortDate : longDate).format(date);
   return showTime ? `${day}, ${withTime.format(date)}` : day;
 }

@@ -22,4 +22,4 @@ export {
 } from './chatConfigStore';
 export { usePythonFileStore } from './pythonFileStore';
 // Ungesendete Chat-Entwürfe: beim Abmelden leert die Auth-Schicht sie (kein Komponenten-Import).
-export { clearAllDrafts } from '../lib/composerDrafts';
+export { clearAllDrafts, offerDraft } from '../lib/composerDrafts';

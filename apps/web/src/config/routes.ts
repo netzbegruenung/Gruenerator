@@ -179,7 +179,7 @@ const LegacyMonitorTopicRedirect = lazy(() =>
   Promise.resolve({ default: LegacyMonitorTopicRedirectComponent })
 );
 
-// Alte Monitor-Pfade → /briefing mit der Karte, die die alte Seite ersetzt.
+// Alte Monitor-Pfade → /friends mit der Karte, die die alte Seite ersetzt.
 // Die übrige Query (?locale=at) bleibt erhalten.
 const briefingRedirect = (card: BriefingCardId) =>
   lazy(() =>
@@ -188,7 +188,7 @@ const briefingRedirect = (card: BriefingCardId) =>
         const params = new URLSearchParams(useLocation().search);
         params.set('karte', card);
         return createElement(Navigate, {
-          to: { pathname: '/briefing', search: `?${params}` },
+          to: { pathname: '/friends', search: `?${params}` },
           replace: true,
         });
       }) as FC<Record<string, unknown>>,
@@ -693,11 +693,17 @@ const standardRoutes: RouteConfig[] = [
   // Before the slug route: the first matching entry wins.
   { path: '/reisekosten/neu', component: ReisekostenEventPage },
   { path: '/reisekosten/:slug', component: ReisekostenAbrechnungPage },
-  // Feed, Watcher und Themen & Trends sind seit 07.11.2026 eine Seite: /briefing.
+  // Feed, Watcher und Themen & Trends sind seit 07.11.2026 eine Seite: erst
+  // /briefing, seit 01/2027 /friends.
   // Ihre Pfade (und die älteren /monitor*- und /experiments/monitor*-Pfade)
   // leiten für immer dorthin weiter und öffnen die Karte, die sie ersetzt.
   {
     path: '/briefing',
+    component: lazy(() => Promise.resolve({ default: createRedirect('/friends') })),
+  },
+  {
+    path: '/friends',
+    title: 'Friends',
     component: MonitorBriefingPage,
     layoutMode: 'sidebarOnly',
     fallback: createElement(BriefingSkeleton),

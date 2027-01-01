@@ -3,8 +3,7 @@
  * Ist es aus, bleiben nur Ton und Konnektor bedienbar, die auch im Chat gelten.
  */
 import { type FriendSettingsBody, type FriendSettingsResponse } from '@gruenerator/contracts';
-import { FRIEND_WEEKDAYS, toggleFriendWeekday } from '@gruenerator/shared/hooks';
-import { cn, pillActive, pillBase, pillInactive, Switch } from '@gruenerator/ui';
+import { Switch } from '@gruenerator/ui';
 
 import SettingsRow from '../components/SettingsRow';
 import { useSettingsDialogStore } from '../settingsDialogStore';
@@ -15,6 +14,7 @@ import {
   FolderPicker,
   HourSelect,
   ToneControl,
+  WeekdayPicker,
 } from './friendControls';
 
 type AssistenzSettingsResponse = Extract<FriendSettingsResponse, { friendId: 'assistenz' }>;
@@ -62,33 +62,11 @@ export default function AssistenzSettings({
       </SettingsRow>
 
       <SettingsRow id="friends.assistenz.wochentage">
-        <div role="group" aria-label="Wochentage" className="flex flex-wrap gap-1.5">
-          {FRIEND_WEEKDAYS.map(({ day, short, name }) => {
-            const pressed = settings.weekdays.includes(day);
-            const next = toggleFriendWeekday(settings.weekdays, day);
-            return (
-              <button
-                key={day}
-                type="button"
-                aria-label={name}
-                aria-pressed={pressed}
-                // Mindestens ein Tag: der letzte lässt sich nicht abwählen.
-                aria-disabled={next === null || undefined}
-                disabled={off}
-                onClick={() => {
-                  if (next) set({ weekdays: next });
-                }}
-                className={cn(
-                  pillBase,
-                  'min-w-9 justify-center disabled:cursor-not-allowed disabled:opacity-50',
-                  pressed ? pillActive : pillInactive
-                )}
-              >
-                {short}
-              </button>
-            );
-          })}
-        </div>
+        <WeekdayPicker
+          value={settings.weekdays}
+          disabled={off}
+          onChange={(weekdays) => set({ weekdays })}
+        />
       </SettingsRow>
 
       {switchRow('push', 'push', 'Push aufs Handy')}

@@ -13,6 +13,12 @@ export const DRAFT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 interface StoredDraft {
   text: string;
   savedAt: number;
+  /**
+   * Nur an Texten aus `offerDraft`: die früheren, unberührten Angebote, die
+   * dieses ersetzt. Steht eines davon noch im Eingabefeld, weicht es. Tippt die
+   * Person, schreibt `saveDraft` ohne das Feld, und der Text gehört ihr.
+   */
+  offeredOver?: string[];
 }
 
 function storage(): Storage | null {
@@ -35,7 +41,10 @@ export function saveDraft(remoteId: string, text: string, now: number = Date.now
     store.removeItem(keyOf(remoteId));
     return;
   }
-  const value: StoredDraft = { text, savedAt: now };
+  write(store, remoteId, { text, savedAt: now });
+}
+
+function write(store: Storage, remoteId: string, value: StoredDraft): void {
   try {
     store.setItem(keyOf(remoteId), JSON.stringify(value));
   } catch {
@@ -47,14 +56,21 @@ function parseDraft(raw: string): StoredDraft | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { text, savedAt } = value as Record<string, unknown>;
-    return typeof text === 'string' && typeof savedAt === 'number' ? { text, savedAt } : null;
+    const { text, savedAt, offeredOver } = value as Record<string, unknown>;
+    if (typeof text !== 'string' || typeof savedAt !== 'number') return null;
+    return {
+      text,
+      savedAt,
+      ...(Array.isArray(offeredOver) && {
+        offeredOver: offeredOver.filter((t): t is string => typeof t === 'string'),
+      }),
+    };
   } catch {
     return null;
   }
 }
 
-export function loadDraft(remoteId: string, now: number = Date.now()): string | null {
+function read(remoteId: string, now: number): StoredDraft | null {
   const store = storage();
   const raw = store?.getItem(keyOf(remoteId));
   if (!store || raw == null) return null;
@@ -63,7 +79,38 @@ export function loadDraft(remoteId: string, now: number = Date.now()): string | 
     store.removeItem(keyOf(remoteId));
     return null;
   }
-  return draft.text;
+  return draft;
+}
+
+export function loadDraft(remoteId: string, now: number = Date.now()): string | null {
+  return read(remoteId, now)?.text ?? null;
+}
+
+/**
+ * Legt einer Person einen Text ins Eingabefeld eines bestehenden Chats, der
+ * beim Öffnen erscheint. Was sie selbst angefangen hat, bleibt stehen: dann
+ * ändert sich nichts und die Antwort ist `false`.
+ */
+export function offerDraft(remoteId: string, text: string, now: number = Date.now()): boolean {
+  const current = read(remoteId, now);
+  if (current && !current.offeredOver) return false;
+  const store = storage();
+  if (store) {
+    const offeredOver = current ? [...(current.offeredOver ?? []), current.text] : [];
+    write(store, remoteId, { text, savedAt: now, offeredOver });
+  }
+  return true;
+}
+
+/** Was beim Öffnen ins Eingabefeld gehört, in dem gerade `current` steht; `null` = so lassen. */
+export function draftToRestore(
+  remoteId: string,
+  current: string,
+  now: number = Date.now()
+): string | null {
+  const draft = read(remoteId, now);
+  if (!draft) return null;
+  return current === '' || draft.offeredOver?.includes(current) ? draft.text : null;
 }
 
 export function clearDraft(remoteId: string): void {

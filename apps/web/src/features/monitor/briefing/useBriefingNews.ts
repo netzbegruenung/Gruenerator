@@ -8,7 +8,7 @@ import {
 import { useEntityResults, useKeywordArticles, useWhatHappened } from '../hooks/useMonitor';
 
 /**
- * Die drei Nachrichtenströme von /briefing — dieselben Abfragen (und Query-Keys)
+ * Die drei Nachrichtenströme von /friends — dieselben Abfragen (und Query-Keys)
  * wie /wissen, ein Wechsel zwischen beiden Seiten ist also schon geladen:
  *
  * - „Heute wichtig": die Artikel, in denen die meisten Top-Keywords zusammenkommen.

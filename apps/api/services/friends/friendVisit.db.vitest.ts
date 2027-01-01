@@ -80,6 +80,7 @@ const posted = async ({ thread }: { thread: { threadId: string } }) => {
   };
 };
 
+const { FRIEND_ACCESS } = await import('./friendAccess.js');
 const { visitFriends } = await import('./friendVisit.js');
 const { dueDailyRuns, runFriendTick } = await import('./friendWorker.js');
 const { claim, deferRun } = await import('./friendLedger.js');
@@ -212,10 +213,16 @@ describe.skipIf(!url)('Besuch und Vorausrechnen gegen Postgres', () => {
   it('meldet none ohne Zugang, auch vor 5 Uhr', async () => {
     await on();
     await pool.query(`UPDATE profiles SET is_admin = false WHERE id = $1`, [USER]);
-    expect(await visit('00:30')).toBe('none');
-    expect(await visit('09:00')).toBe('none');
-    expect(await due()).toBe(false);
-    expect(await runs()).toEqual([]);
+    const shipped = FRIEND_ACCESS.assistenz;
+    FRIEND_ACCESS.assistenz = 'admins';
+    try {
+      expect(await visit('00:30')).toBe('none');
+      expect(await visit('09:00')).toBe('none');
+      expect(await due()).toBe(false);
+      expect(await runs()).toEqual([]);
+    } finally {
+      FRIEND_ACCESS.assistenz = shipped;
+    }
   });
 
   it('wirft beim Besuch nicht', async () => {

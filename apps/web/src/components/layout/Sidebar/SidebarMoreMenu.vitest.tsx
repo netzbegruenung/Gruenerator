@@ -24,7 +24,7 @@ describe('SidebarMoreMenu', () => {
     const { user } = renderMenu();
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
     expect(screen.getByRole('menuitem', { name: /^Workplace$/ })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: /^Briefing$/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /^Friends$/ })).toBeInTheDocument();
   });
 
   it('offers neither Notebooks nor Grüneratoren, and Admin only to admins', async () => {
