@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { db, isInstanceAdmin } = vi.hoisted(() => ({
   db: { query: vi.fn(), transaction: vi.fn() },
@@ -8,9 +8,11 @@ const { db, isInstanceAdmin } = vi.hoisted(() => ({
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => db }));
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
 
+import { FRIEND_ACCESS } from './friendAccess.js';
 import { ensureFriendThread, resolveFriendTurn } from './friendThread.js';
 
 const user = { id: 'u1', email: 'a@b.de' };
+const shippedAccess = FRIEND_ACCESS.assistenz;
 
 /** Die Zeilen, die `db.query` je nach Abfrage liefert. */
 function answer(rows: { threadFriend?: string; briefing?: boolean }): void {
@@ -46,6 +48,10 @@ beforeEach(() => {
   isInstanceAdmin.mockReset().mockResolvedValue(true);
 });
 
+afterEach(() => {
+  FRIEND_ACCESS.assistenz = shippedAccess;
+});
+
 describe('Groalas Begrüßung', () => {
   it('bietet das Tagesbriefing in der Begrüßung nur an, wenn es aus ist', async () => {
     answer({ briefing: false });
@@ -74,6 +80,7 @@ describe('resolveFriendTurn', () => {
   });
 
   it('gibt ohne Zugang weder Friend noch Friend-Agent', async () => {
+    FRIEND_ACCESS.assistenz = 'admins';
     isInstanceAdmin.mockResolvedValue(false);
     const universal = { friend: null, agentId: 'gruenerator-universal' };
     answer({ threadFriend: 'assistenz' });

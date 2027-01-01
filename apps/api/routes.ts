@@ -1070,7 +1070,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // läuft im Hintergrund (services/startSuggestions/service.ts).
   app.use('/api/start-suggestions', requireAuth, authenticatedReadLimiter);
   mountStartSuggestionsContractRouter(app);
-  // Grünerator Friends (experimental): access per friend is checked in the
+  // Grünerator Friends: access per friend is checked in the
   // router (services/friends/friendAccess.ts). `run` is one model call, the
   // mutation limiter plus the per-day ledger bound it (`force` skips the ledger,
   // admins only).
