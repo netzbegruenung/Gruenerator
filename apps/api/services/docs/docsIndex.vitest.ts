@@ -31,6 +31,13 @@ describe('docs index (generated)', () => {
     }
   });
 
+  it('knows the changelog page but none of its entries', () => {
+    // Edited by hand in the workflow's PR; the live index carries the entries.
+    const url = '/docs/sonstiges/was-ist-neu';
+    expect(DOCS_PAGES.some((page) => page.url === url)).toBe(true);
+    expect(DOCS_SECTIONS.filter((s) => s.url === url).map((s) => s.anchor)).toEqual(['']);
+  });
+
   it('keeps markdown and MDX syntax out of titles and leads', () => {
     for (const page of DOCS_PAGES) {
       expect(page.title).not.toMatch(/[\\{}<>]/);

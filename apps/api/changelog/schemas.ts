@@ -6,13 +6,23 @@ export const shaSchema = z.string().regex(/^[0-9a-f]{40}$/);
 export const deployedSchema = z.object({ web: shaSchema, api: shaSchema });
 export type Deployed = z.infer<typeof deployedSchema>;
 
+export const audienceSchema = z.enum(['all', 'de-DE', 'de-AT']);
+
 /** A feature that is live but closed to ordinary users, with the PRs that built it. */
 export const heldFeatureSchema = z.object({
   feature: z.string().min(1),
   /** File and symbol of the gate, e.g. `apps/web/src/config/adminToolsGate.tsx GATED_TOOLS`. */
   gate: z.string().min(1),
   reason: z.string().min(1),
-  prs: z.array(z.object({ number: z.number().int(), summary: z.string().min(1) })).min(1),
+  prs: z
+    .array(
+      z.object({
+        number: z.number().int(),
+        summary: z.string().min(1),
+        audience: audienceSchema,
+      })
+    )
+    .min(1),
 });
 export type HeldFeature = z.infer<typeof heldFeatureSchema>;
 
@@ -29,8 +39,6 @@ export const mergedPrSchema = z.object({
 });
 export type MergedPr = z.infer<typeof mergedPrSchema>;
 
-export const audienceSchema = z.enum(['all', 'de-DE', 'de-AT']);
-
 const numberSchema = z.number().int();
 const textSchema = z.string().trim().min(1);
 
@@ -46,6 +54,7 @@ export const verdictSchema = z.discriminatedUnion('visibility', [
     visibility: z.literal('held'),
     number: numberSchema,
     summary: textSchema,
+    audience: audienceSchema,
     feature: textSchema,
     gate: textSchema,
     reason: textSchema,

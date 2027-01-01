@@ -35,6 +35,8 @@ concurrency:
 
 env:
   BRANCH: changelog/auto
+  PAGE: documentation/docs/sonstiges/was-ist-neu.mdx
+  STATE: documentation/changelog/state.json
   HUSKY: '0'
 
 jobs:
@@ -49,23 +51,20 @@ jobs:
           persist-credentials: false
 
       # An entry that waits for its merge is continued, including edits made by hand.
-      - name: Switch to the branch of the open PR, or start it from master
+      # Everything else comes from master. Master is not merged into the branch: this
+      # token must not push commits that change workflows.
+      - name: Take the page and the state from the open PR, if there is one
         id: branch
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # A fork can have a branch of the same name.
           PR=$(gh pr list --head "$BRANCH" --base master --state open --json number,isCrossRepository \
             --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           echo "pr=$PR" >> "$GITHUB_OUTPUT"
           if [ -n "$PR" ]; then
-            git checkout -B "$BRANCH" "origin/$BRANCH"
-            git merge --no-edit origin/master
-          else
-            git checkout -B "$BRANCH" origin/master
+            git restore --source="origin/$BRANCH" -- "$PAGE" "$STATE"
           fi
 
       - uses: pnpm/action-setup@v6
@@ -120,22 +119,21 @@ jobs:
           if [ -n "$HEADING" ]; then ARGS+=(--heading "$HEADING"); fi
           pnpm --filter @gruenerator/api run changelog write "${ARGS[@]}"
           if [ ! -f "$RUNNER_TEMP/changelog/pr-body.md" ]; then exit 0; fi
-          pnpm exec prettier --write documentation/docs/sonstiges/was-ist-neu.mdx documentation/changelog/state.json
-          pnpm docs:index
+          pnpm exec prettier --write "$PAGE" "$STATE"
           {
             cat "$RUNNER_TEMP/changelog/summary.md"
             printf '\n\n## Diff of the page\n\n````diff\n'
-            git diff -- documentation/docs/sonstiges/was-ist-neu.mdx
+            git diff -- "$PAGE"
             printf '````\n'
           } >> "$GITHUB_STEP_SUMMARY"
           echo "proposed=true" >> "$GITHUB_OUTPUT"
 
       # A PR opened with the workflow token starts no CI run, so the checks are here.
-      - name: Check the docs index and build the docs
+      - name: Check the chat's docs index and build the docs
         if: steps.write.outputs.proposed == 'true'
         run: |
           set -euo pipefail
-          pnpm --filter @gruenerator/api exec vitest run services/docs/docsIndex.vitest.ts
+          pnpm --filter @gruenerator/documentation docs:index:check
           pnpm --filter @gruenerator/documentation build
 
       - name: Push and open the PR
@@ -145,8 +143,14 @@ jobs:
           PR: ${{ steps.branch.outputs.pr }}
         run: |
           set -euo pipefail
-          git add documentation/docs/sonstiges/was-ist-neu.mdx documentation/changelog/state.json \
-            apps/api/services/docs/docsIndex.generated.ts
+          START=HEAD
+          if [ -n "$PR" ]; then START="origin/$BRANCH"; fi
+          git worktree add --detach "$RUNNER_TEMP/branch" "$START"
+          for file in "$PAGE" "$STATE"; do cp "$file" "$RUNNER_TEMP/branch/$file"; done
+          cd "$RUNNER_TEMP/branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$PAGE" "$STATE"
           git commit -m "docs(changelog): add entries for the latest deploy"
           REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           BODY="$RUNNER_TEMP/changelog/pr-body.md"
@@ -156,9 +160,12 @@ jobs:
             # A comment, because the description explains the entries already there.
             gh pr comment "$PR" --body-file "$BODY"
           else
-            # A branch left over from a closed PR is replaced, one that moved since is not.
+            # A branch left over from an earlier PR goes, unless it moved since the checkout.
             OLD=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || true)
-            git push --force-with-lease="refs/heads/$BRANCH:$OLD" "$REMOTE" "HEAD:refs/heads/$BRANCH"
+            if [ -n "$OLD" ]; then
+              git push --force-with-lease="refs/heads/$BRANCH:$OLD" "$REMOTE" ":refs/heads/$BRANCH"
+            fi
+            git push "$REMOTE" "HEAD:refs/heads/$BRANCH"
             gh pr create --base master --head "$BRANCH" \
               --title "docs(changelog): add entries for the latest deploy" --body-file "$BODY"
           fi

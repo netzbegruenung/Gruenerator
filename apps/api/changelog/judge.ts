@@ -106,7 +106,7 @@ Ordne jeden PR genau einer Gruppe zu:
 
 Felder:
 - summary (visible, held): ein deutscher Satz über den Nutzen für die Person, ohne technische Begriffe und ohne PR-Nummer.
-- audience (visible): "de-AT" nur für Österreich, "de-DE" nur für Deutschland, sonst "all".
+- audience (visible, held): "de-AT" nur für Österreich, "de-DE" nur für Deutschland, sonst "all".
 - feature (held): kurzer Name der gesperrten Funktion, z. B. "Kalender". Gehört der PR zu einer schon zurückgehaltenen Funktion, verwende genau deren Namen.
 - gate (held): Datei und Symbol der Sperre.
 - reason (held, dropped): kurze Begründung auf Englisch.
@@ -118,7 +118,7 @@ Arbeite zielgerichtet: Ein Sperrencheck gilt für alle PRs derselben Funktion. O
 ${JSON_RULES}
 {"verdicts": [
   {"visibility": "visible", "number": 1, "summary": "…", "audience": "all"},
-  {"visibility": "held", "number": 2, "summary": "…", "feature": "…", "gate": "pfad/datei.ts SYMBOL", "reason": "…"},
+  {"visibility": "held", "number": 2, "summary": "…", "audience": "all", "feature": "…", "gate": "pfad/datei.ts SYMBOL", "reason": "…"},
   {"visibility": "dropped", "number": 3, "reason": "…"}
 ]}`;
 
@@ -138,7 +138,7 @@ Regeln:
 - "neu": höchstens sechs Punkte, die wichtigsten zuerst. Ein kurzer Titel ohne Punkt am Ende, dazu ein bis zwei Sätze.
 - "verbessert": kleinere Dinge, höchstens zwölf Punkte mit je einem Satz. Verwandtes bündeln.
 - "leftOut": was für einen Eintrag zu klein ist, mit kurzer Begründung auf Englisch. Lieber weglassen als aufzählen.
-- Zusammengehörende PRs werden ein Punkt. Eine frisch geöffnete Funktion stellst du als Ganzes vor, nicht als Liste ihrer PRs.
+- Zusammengehörende PRs werden ein Punkt. Eine frisch geöffnete Funktion stellst du als Ganzes vor, nicht als Liste ihrer PRs. Sie gehört immer nach "neu" oder "verbessert", höchstens einzelne ihrer PRs nach "leftOut".
 - Behaupte nichts, was nicht in den Sätzen der Liste steht.
 - Produktnamen wie in docs/CLAUDE-naming.md. Sieh dort nach, wenn du eine Funktion benennst.
 - "doc": die passende Anleitung aus der mitgegebenen Seitenliste (genau deren url) oder null. Nur, wenn die Seite wirklich diese Funktion erklärt.
@@ -260,6 +260,12 @@ export async function composeEntry(
         ...entry.leftOut.map((pr) => pr.number),
       ]);
       if (problem) issues.addIssue({ code: 'custom', message: problem });
+      const announced = new Set(points.flatMap((point) => point.prs));
+      for (const { feature, prs } of opened) {
+        if (!prs.some((pr) => announced.has(pr.number))) {
+          issues.addIssue({ code: 'custom', message: `opened but not announced: ${feature}` });
+        }
+      }
       for (const { doc } of points) {
         if (doc !== null && !urls.has(doc)) {
           issues.addIssue({ code: 'custom', message: `no such docs page: ${doc}` });
@@ -284,7 +290,8 @@ export function nextHeld(
   );
   for (const verdict of verdicts) {
     if (verdict.visibility !== 'held') continue;
-    const pr = { number: verdict.number, summary: verdict.summary };
+    const { number, summary, audience } = verdict;
+    const pr = { number, summary, audience };
     const known = next.get(verdict.feature);
     if (known) known.prs.push(pr);
     else {

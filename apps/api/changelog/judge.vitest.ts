@@ -31,7 +31,7 @@ const held = (feature: string, numbers: number[]): HeldFeature => ({
   feature,
   gate: 'adminToolsGate.tsx GATED_TOOLS',
   reason: 'admins only',
-  prs: numbers.map((number) => ({ number, summary: `Nutzen ${number}` })),
+  prs: numbers.map((number) => ({ number, summary: `Nutzen ${number}`, audience: 'all' })),
 });
 
 /** Answers like the real agent: whatever it says has to pass the schema of the request. */
@@ -137,6 +137,17 @@ describe('composeEntry', () => {
     expect(result.neu[0].prs).toEqual([7, 1, 2]);
   });
 
+  it('does not let an opened feature disappear under "left out"', async () => {
+    const { ctx } = agent(() => ({
+      neu: [{ title: 'Neu', text: 'Text.', doc: null, audience: 'all', prs: [7] }],
+      verbessert: [],
+      leftOut: [1, 2].map((number) => ({ number, reason: 'too small' })),
+    }));
+    await expect(composeEntry([visiblePr], [held('Wrapped', [1, 2])], DOCS, ctx)).rejects.toThrow(
+      /Wrapped/
+    );
+  });
+
   it('links only to docs pages that exist', async () => {
     const good = agent(() => entry([7], '/docs/guides/chat'));
     await expect(composeEntry([visiblePr], [], DOCS, good.ctx)).resolves.toBeTruthy();
@@ -167,6 +178,7 @@ describe('nextHeld', () => {
     visibility: 'held',
     number,
     summary: `Nutzen ${number}`,
+    audience: 'de-AT',
     feature,
     gate: 'g',
     reason: 'r',
@@ -176,6 +188,7 @@ describe('nextHeld', () => {
     const next = nextHeld([held('Kalender', [3])], [], [heldVerdict(4, 'Kalender'), visible(5)]);
     expect(next).toHaveLength(1);
     expect(next[0].prs.map((p) => p.number)).toEqual([3, 4]);
+    expect(next[0].prs[1].audience).toBe('de-AT');
   });
 
   it('opens a new group for a new feature', () => {

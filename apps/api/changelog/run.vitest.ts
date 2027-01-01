@@ -67,7 +67,7 @@ describe('propose', () => {
       feature: 'Kalender',
       gate: 'adminToolsGate.tsx GATED_TOOLS',
       reason: 'test phase',
-      prs: [{ number: 8, summary: 'Nutzen' }],
+      prs: [{ number: 8, summary: 'Nutzen', audience: 'all' as const }],
     },
   ];
   const result: Result = {
