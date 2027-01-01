@@ -26,6 +26,20 @@ const adapter = {
     (await pool.query<Record<string, unknown>>(text, params)).rows,
   queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
+  transaction: async <T>(callback: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await callback(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
@@ -67,6 +81,7 @@ describe.skipIf(!url)('friend_prefs gegen Postgres', () => {
   });
   beforeEach(async () => {
     await pool.query(`DELETE FROM friend_prefs WHERE user_id = $1`, [USER]);
+    await pool.query(`DELETE FROM chat_threads WHERE user_id = $1`, [USER]);
   });
 
   it('liest Solis kopierte Einstellungen unverändert', async () => {
@@ -230,6 +245,27 @@ describe.skipIf(!url)('friend_prefs gegen Postgres', () => {
         status: 400,
       });
     }
+  });
+
+  const threadCount = async (friendId: string) =>
+    (
+      await pool.query(`SELECT 1 FROM chat_threads WHERE user_id = $1 AND friend_id = $2`, [
+        USER,
+        friendId,
+      ])
+    ).rows.length;
+
+  it('legt Solis Chat beim Einschalten an, genau einen', async () => {
+    await saveFriendSettings({ id: USER }, 'social', { proactive: true });
+    await saveFriendSettings({ id: USER }, 'social', { proactive: true });
+    expect(await threadCount('social')).toBe(1);
+  });
+
+  it('legt ohne Einschalten keinen Chat an, für Groala auch beim Einschalten nicht', async () => {
+    await saveFriendSettings({ id: USER }, 'social', { tone: 'knapp' });
+    await saveFriendSettings({ id: USER }, 'assistenz', { proactive: true });
+    expect(await threadCount('social')).toBe(0);
+    expect(await threadCount('assistenz')).toBe(0);
   });
 
   it('nimmt den Body der ausgelieferten App', async () => {

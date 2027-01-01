@@ -6,8 +6,9 @@
  *
  * Anlass (`dueOccasionRuns`, Soli): alle zehn Minuten, von 08:00 bis 20:00
  * Europe/Berlin (`FRIEND_RUN_HOURS`), nach dem nächtlichen Social-Sync (03:00
- * UTC). Kandidat ist, wer den Friend-Thread in den letzten 14 Tagen angefasst
- * hat (eigene Nachricht oder angelegt) — wer den Friend vergessen hat, bekommt
+ * UTC). Kandidat ist, wer den Friend in den letzten 14 Tagen angefasst hat
+ * (geschrieben, eine Nachricht geöffnet, eine Einstellung geändert oder den
+ * Chat angelegt) — wer den Friend vergessen hat, bekommt
  * keine Nachrichten in einen Thread, den niemand mehr liest.
  *
  * Täglich (`dueDailyRuns`, Groala): jede Minute. Vorausgerechnet wird nur, wo es
@@ -79,6 +80,16 @@ export async function dueOccasionRuns(
            SELECT 1 FROM chat_messages m
            WHERE m.thread_id = t.id AND m.role = 'user'
              AND m.created_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
+         )
+         OR EXISTS (
+           SELECT 1 FROM friend_runs o
+           WHERE o.user_id = t.user_id AND o.friend_id = t.friend_id
+             AND o.opened_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
+         )
+         OR EXISTS (
+           SELECT 1 FROM friend_prefs fa
+           WHERE fa.user_id = t.user_id AND fa.friend_id = t.friend_id
+             AND fa.updated_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
          )
        )
        AND NOT EXISTS (

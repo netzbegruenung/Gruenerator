@@ -25,6 +25,10 @@ vi.mock('../../../services/friends/friendLedger.js', async (orig) => ({
   ...(await orig<object>()),
   hasRun: ledger.hasRun,
 }));
+vi.mock('../../../services/friends/friendThread.js', async (orig) => ({
+  ...(await orig<object>()),
+  ensureFriendThread: vi.fn(),
+}));
 vi.mock('../../../services/friends/friendProject.js', () => ({ setFriendProject: vi.fn() }));
 const store = vi.hoisted(() => ({ store: vi.fn(), delete: vi.fn() }));
 vi.mock('../services/pendingActionStore.js', () => ({ pendingActionStore: store }));

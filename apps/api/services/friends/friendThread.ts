@@ -26,6 +26,7 @@ import { createLogger } from '../../utils/logger.js';
 
 import { canUseFriend, type FriendUser } from './friendAccess.js';
 import { getFriendPrefs } from './friendPrefs.js';
+import { friendIsOn } from './friendRhythm.js';
 
 export { FRIEND_PROACTIVE_INTENT };
 
@@ -161,7 +162,7 @@ export async function listFriendSummaries(
       // the chat nor answered since.
       unread: row?.last_intent === FRIEND_PROACTIVE_INTENT && !row.opened,
       lastMessageAt: lastAt,
-      proactive: prefs.get(id)?.proactive ?? true,
+      proactive: friendIsOn(id, prefs.get(id)?.proactive ?? true, row !== undefined),
       pausedReason: prefs.get(id)?.pausedReason ?? null,
     };
   });

@@ -2,21 +2,17 @@
 import { type FriendId } from '@gruenerator/contracts';
 
 import { composeAssistenz } from './assistenz/composeAssistenz.js';
+import { FRIEND_RHYTHM, type FriendRhythm } from './friendRhythm.js';
 import { composeSocial } from './social/composeSocial.js';
 
 import type { FriendCompose } from './friendRun.types.js';
 
 interface FriendRuntime {
   compose: FriendCompose;
-  /**
-   * `occasion`: schreibt nur bei Anlass, in einen Chat, den die Person geöffnet
-   * hat. `daily`: ein Briefing je Tag — der Rahmen legt den Chat an, ersetzt die
-   * unbeantwortete Nachricht und wartet einen laufenden Turn ab.
-   */
-  rhythm: 'occasion' | 'daily';
+  rhythm: FriendRhythm;
 }
 
 export const FRIEND_RUNTIMES: Record<FriendId, FriendRuntime> = {
-  social: { compose: composeSocial, rhythm: 'occasion' },
-  assistenz: { compose: composeAssistenz, rhythm: 'daily' },
+  social: { compose: composeSocial, rhythm: FRIEND_RHYTHM.social },
+  assistenz: { compose: composeAssistenz, rhythm: FRIEND_RHYTHM.assistenz },
 };
