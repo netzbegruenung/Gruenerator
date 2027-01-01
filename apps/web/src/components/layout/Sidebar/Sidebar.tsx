@@ -42,8 +42,7 @@ import {
 
 import { FriendsSidebarSection } from './FriendsSidebarSection';
 import { NavTooltip } from './NavTooltip';
-import { buildRoleShortcuts } from './roleShortcuts';
-import { RoleShortcutsSidebarSection } from './RoleShortcutsSidebarSection';
+import { buildRoleShortcuts, rolePagePath } from './roleShortcuts';
 import SidebarAccount from './SidebarAccount';
 import { getAgentIcon } from './sidebarAgentConfig';
 import { SidebarMoreMenu } from './SidebarMoreMenu';
@@ -111,16 +110,24 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
   const [searchOpen, setSearchOpen] = useState(false);
 
-  // Schnellauswahl je Rolle: Landesverbände (Landesgeschäftsstelle /
+  // Eine Seite je Rolle: Landesverbände (Landesgeschäftsstelle /
   // Landesorganisation) und Grüne Jugend, abschaltbar je Rolle in den
   // Einstellungen. Vor der Hydratation bleibt der Eintrag weg statt aufzublitzen.
   const profileRoles = useUserProfileStore((s) => s.roles);
   const profileLocale = useUserProfileStore((s) => s.locale);
   const profileHydrated = useUserProfileStore((s) => s.isHydrated);
-  const roleShortcuts = useMemo(
+  const roleItems = useMemo<MenuItemType[]>(
     () =>
       profileHydrated && CURRENT_PRODUCT.partyMembership
-        ? buildRoleShortcuts(profileRoles, profileLocale, CURRENT_INSTANCE)
+        ? buildRoleShortcuts(profileRoles, profileLocale, CURRENT_INSTANCE).map(
+            ({ key, name, Icon }) => ({
+              id: `rolle-${key}`,
+              path: rolePagePath(key),
+              title: name,
+              description: name,
+              icon: Icon,
+            })
+          )
         : [],
     [profileHydrated, profileRoles, profileLocale]
   );
@@ -462,15 +469,9 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
             <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
           )}
 
-          {/* Role quick-select (Landesverband, Grüne Jugend) — also in the collapsed rail */}
-          {roleShortcuts.length > 0 && (
-            <RoleShortcutsSidebarSection
-              shortcuts={roleShortcuts}
-              titleClass={titleClass}
-              collapsed={!sidebarExpanded}
-              onNavigate={handleLinkClick}
-              onClose={close}
-            />
+          {/* The page of each role (Landesverband, Grüne Jugend …) */}
+          {roleItems.length > 0 && (
+            <div className="flex flex-col gap-0 p-0">{roleItems.map(renderNavItem)}</div>
           )}
 
           {/* Soli and Groala */}
