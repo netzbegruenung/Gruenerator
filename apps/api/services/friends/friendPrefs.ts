@@ -57,6 +57,7 @@ export const FRIEND_PREF_DEFAULTS: { [F in FriendId]: FriendPrefsOf<F> } = {
     lagebild: true,
     partyNews: true,
     recap: true,
+    hints: true,
   },
 };
 

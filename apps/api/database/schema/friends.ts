@@ -1,6 +1,7 @@
 import {
   type FriendCloudFolder,
   type FriendFeedback,
+  type FriendHintKind,
   type FriendLandesverband,
   type FriendPausedReason,
   type FriendPlatform,
@@ -58,6 +59,26 @@ export const friendRuns = pgTable(
   (t) => [primaryKey({ columns: [t.user_id, t.friend_id, t.day] })]
 );
 export type FriendRunRow = InferSelectModel<typeof friendRuns>;
+
+/**
+ * Ledger der Hinweise: eine Zeile je vorgelegtem Fund, geschrieben oder verschwiegen.
+ * DDL: `migrations/zz_20270102a_friend_hints.sql`.
+ */
+export const friendHints = pgTable('friend_hints', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  user_id: uuid('user_id').notNull(),
+  friend_id: text('friend_id').notNull(),
+  key: text('key').notNull(),
+  kind: text('kind').$type<FriendHintKind>().notNull(),
+  day: date('day', { mode: 'string' }).notNull(),
+  outcome: text('outcome').$type<'posted' | 'silent'>().notNull(),
+  reason: text('reason'),
+  message_id: uuid('message_id'),
+  feedback: text('feedback').$type<FriendFeedback>(),
+  opened_at: timestamp('opened_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+export type FriendHintRow = InferSelectModel<typeof friendHints>;
 
 /**
  * Ob und wie sich ein Friend von selbst meldet. Fehlt die Zeile, meldet er sich

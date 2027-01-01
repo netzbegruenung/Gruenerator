@@ -58,13 +58,25 @@ describe('validatePersonalLines', () => {
     expect(result.ok && result.value.suggestions).toEqual(good.suggestions);
   });
 
+  it('nimmt als intro genau einen Satz mit höchstens 160 Zeichen', () => {
+    const long = (length: number) => `${'a'.repeat(length - 1)}.`;
+    expect(intro(long(160))).toBe(true);
+    expect(intro(long(161))).toBe(false);
+    const one = { events: 1, eventsToday: 1 };
+    expect(intro('Heute zwei Aufgaben. Dazu ein Termin.', one)).toBe(false);
+    expect(intro('Los geht es! Zwei Aufgaben warten.', one)).toBe(false);
+    // Punkte in Daten und Abkürzungen beenden keinen Satz.
+    const input = { inputText: '13 18:00' };
+    expect(intro('Die Kita-Frist am 13. November drängt.', input)).toBe(true);
+    expect(intro('Heute drängt z. B. die Kita-Frist.', input)).toBe(true);
+    expect(intro('Es geht los um 18:00. Dann Pause.', { ...input, clocks: ['18:00'] })).toBe(false);
+  });
+
   it('verwirft Links in der Prosa', () => {
     expect(intro('Schau mal [hier](/x), das drängt heute.')).toBe(false);
     expect(intro('Mehr steht auf https://example.org für dich.')).toBe(false);
     expect(intro('Mehr steht auf www.example.org für dich.')).toBe(false);
-    for (const key of ['tasksLead', 'eventsLead', 'projectLead', 'newsLead', 'recap']) {
-      expect(validatePersonalLines({ ...good, [key]: 'Kita: http://x.y' }, ctx).ok).toBe(false);
-    }
+    expect(validatePersonalLines({ ...good, recap: 'Kita: http://x.y' }, ctx).ok).toBe(false);
     expect(validatePersonalLines({ ...good, suggestions: ['Öffne www.x.de'] }, ctx).ok).toBe(false);
   });
 
@@ -123,9 +135,9 @@ describe('validatePersonalLines', () => {
   });
 
   it('verwirft Floskeln und Bürosprache in jedem Feld', () => {
-    expect(validatePersonalLines({ ...good, newsLead: 'Im Fokus steht der Gipfel:' }, ctx).ok).toBe(
-      false
-    );
+    expect(
+      validatePersonalLines({ ...good, recap: 'Im Fokus stand der Kita-Antrag.' }, ctx).ok
+    ).toBe(false);
     expect(intro('Ich hoffe, dein Tag wird gut.')).toBe(false);
   });
 

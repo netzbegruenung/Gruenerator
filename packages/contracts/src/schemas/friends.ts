@@ -139,6 +139,8 @@ export type FriendBriefing = z.infer<typeof friendBriefingSchema>;
 export const friendLatestResponseSchema = z.object({
   /** `null`: no run yet today. */
   today: z.enum(['pending', ...friendRunOutcomeSchema.options]).nullable(),
+  /** Today's run left hints in the chat, also on a day without a briefing. */
+  hinted: z.boolean().optional(),
   latest: z
     .object({
       messageId: z.string(),
@@ -162,6 +164,8 @@ export const friendRunBodySchema = z.object({ force: z.boolean().optional() });
 export const friendRunResponseSchema = z.object({
   outcome: friendRunOutcomeSchema,
   reason: z.string().nullable(),
+  /** No briefing, but new hints in the chat. */
+  hinted: z.boolean().optional(),
 });
 export type FriendRunResponse = z.infer<typeof friendRunResponseSchema>;
 
@@ -286,7 +290,17 @@ export const socialOwnSettingsSchema = z.object({
   account: z.string().trim().max(60).nullable(),
 });
 
-/** What only the general assistant has: the parts of its daily briefing. */
+/** What a hint of the general assistant is about. Stored in `friend_hints.kind`. */
+export const friendHintKindSchema = z.enum([
+  'ueberschneidung',
+  'zwei_zeiten',
+  'karte_liegt',
+  'erwaehnung',
+  'umfrage',
+]);
+export type FriendHintKind = z.infer<typeof friendHintKindSchema>;
+
+/** What only the general assistant has: the parts of its daily briefing and its hints. */
 export const assistenzOwnSettingsSchema = z.object({
   /** The day's situation. */
   lagebild: z.boolean(),
@@ -294,6 +308,8 @@ export const assistenzOwnSettingsSchema = z.object({
   partyNews: z.boolean(),
   /** A look back at the person's own work, with suggestions. */
   recap: z.boolean(),
+  /** Single messages about something noticed in appointments, boards or projects. */
+  hints: z.boolean(),
 });
 
 /** Each friend's own settings. */

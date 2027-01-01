@@ -130,7 +130,10 @@ export async function listFriendSummaries(
             m.tool_results->>'intent' AS last_intent, m.created_at AS last_at,
             EXISTS (SELECT 1 FROM friend_runs r
                     WHERE r.user_id = t.user_id AND r.friend_id = t.friend_id
-                      AND r.message_id = m.id AND r.opened_at IS NOT NULL) AS opened
+                      AND r.message_id = m.id AND r.opened_at IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM friend_hints h
+                    WHERE h.user_id = t.user_id AND h.friend_id = t.friend_id
+                      AND h.message_id = m.id AND h.opened_at IS NOT NULL) AS opened
      FROM chat_threads t
      LEFT JOIN LATERAL (
        SELECT id, tool_results, created_at FROM chat_messages

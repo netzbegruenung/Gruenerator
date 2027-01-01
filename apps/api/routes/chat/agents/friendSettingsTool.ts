@@ -47,9 +47,12 @@ const SETTINGS_ONLY = {
   projectId: `Das Projekt wählt die Person selbst unter ${FRIENDS_LINK}.`,
 } as const;
 
+/** Steuern nur noch die Schlagzeilen, die das Briefing nicht mehr schreibt; bleiben im Vertrag. */
+const RETIRED = ['lagebild', 'partyNews'] as const;
+
 type SettableKey<F extends FriendId> = Exclude<
   keyof (typeof friendSettableSchemas)[F]['shape'],
-  keyof typeof SETTINGS_ONLY
+  keyof typeof SETTINGS_ONLY | (typeof RETIRED)[number]
 >;
 
 /** Setzbares Feld → Eintrag im Einstellungs-Katalog; dessen Titel steht auf der Karte. */
@@ -76,8 +79,7 @@ const CATALOG_IDS: { [F in FriendId]: Record<SettableKey<F>, string> } = {
     email: 'mail',
     readBoards: 'boards',
     readCalendar: 'kalender',
-    lagebild: 'lage',
-    partyNews: 'parteinews',
+    hints: 'hinweise',
     recap: 'rueckblick',
     tone: 'ton',
   },
@@ -165,7 +167,7 @@ export function describeSettingsChange(
 function changeSchema(friendId: FriendId) {
   const { first, last } = FRIEND_RUN_HOURS[friendId];
   const settable = Object.entries(friendSettableSchemas[friendId].shape).filter(
-    ([key]) => !(key in SETTINGS_ONLY)
+    ([key]) => !(key in SETTINGS_ONLY) && !(RETIRED as readonly string[]).includes(key)
   );
   const shape: Record<string, z.ZodType> = Object.fromEntries(
     settable.map(([key, schema]) => [

@@ -108,16 +108,10 @@ function groalaSections(settings: AssistenzSettings, set: SetPatch): Section[] {
             onChange={(readCalendar) => set({ readCalendar })}
           />
           <SwitchRow
-            label="Lage des Tages"
-            checked={settings.lagebild}
+            label="Hinweise"
+            checked={settings.hints}
             disabled={off}
-            onChange={(lagebild) => set({ lagebild })}
-          />
-          <SwitchRow
-            label="Neues von den Grünen"
-            checked={settings.partyNews}
-            disabled={off}
-            onChange={(partyNews) => set({ partyNews })}
+            onChange={(hints) => set({ hints })}
           />
           <SwitchRow
             label="Rückblick und Vorschläge"

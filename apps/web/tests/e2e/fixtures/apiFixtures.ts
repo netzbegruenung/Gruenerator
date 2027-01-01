@@ -324,6 +324,7 @@ const friendGroala = {
   lagebild: true,
   partyNews: true,
   recap: true,
+  hints: true,
 } satisfies FriendSettingsResponse;
 const friendSoli = {
   ...friendGrundlage,
