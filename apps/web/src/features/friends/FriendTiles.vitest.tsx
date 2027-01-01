@@ -123,6 +123,14 @@ beforeEach(() => {
 });
 
 describe('FriendTiles', () => {
+  it('kennzeichnet beide Friends als Testphase', async () => {
+    serve();
+    show();
+    for (const name of ['Groala', 'Soli']) {
+      expect(within(await tile(name)).getByText('Testphase')).toBeInTheDocument();
+    }
+  });
+
   it('stellt beide Friends vor, Groala zuerst', async () => {
     serve();
     show();

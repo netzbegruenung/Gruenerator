@@ -282,7 +282,7 @@ export function FriendTileSections({
         const bodyId = `${baseId}-${id}`;
         return (
           <div key={id}>
-            <h3 className="m-0 text-[17px] font-normal leading-normal">
+            <h3 className="m-0 [font-family:inherit] text-[17px] font-normal leading-normal">
               <button
                 type="button"
                 aria-expanded={open}

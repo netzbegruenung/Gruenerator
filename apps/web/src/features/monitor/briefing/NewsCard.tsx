@@ -4,7 +4,7 @@ import { cn } from '@gruenerator/ui';
 import { BriefingCard, type BriefingCardState } from './BriefingCard';
 
 import { Bone } from '@/components/dashboard/Bone';
-import { DASH_DISPLAY, DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
+import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import { NewsMeta } from '@/components/dashboard/NewsMeta';
 
 const LIST = 'm-0 flex list-none flex-col gap-[26px] p-0';
@@ -58,12 +58,7 @@ export function NewsCard({
                 )}
               >
                 <NewsMeta source={item.source} time={item.time} />
-                <span
-                  className={cn(
-                    'text-[clamp(17px,1.7vw,19px)] font-bold leading-[1.3] text-pretty',
-                    DASH_DISPLAY
-                  )}
-                >
+                <span className="text-[17px] font-bold leading-[1.35] text-pretty">
                   {item.title}
                 </span>
               </a>

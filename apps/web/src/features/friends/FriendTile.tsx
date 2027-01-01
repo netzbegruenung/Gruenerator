@@ -1,7 +1,7 @@
 import { type FriendId } from '@gruenerator/contracts';
 import { getFriend } from '@gruenerator/shared/agents';
 import { berlinDay } from '@gruenerator/shared/utils';
-import { Button, cn, Switch } from '@gruenerator/ui';
+import { Badge, Button, cn, Switch } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 
 import { FriendFigure } from './FriendFigure';
@@ -117,15 +117,12 @@ export function FriendTile({
       </div>
 
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <h2
-          className={cn(
-            'm-0 flex-1 text-[22px] font-bold leading-tight',
-            DASH_DISPLAY,
-            DASH_HEADING
-          )}
-        >
+        <h2 className={cn('m-0 text-[22px] font-bold leading-tight', DASH_DISPLAY, DASH_HEADING)}>
           {title}
         </h2>
+        <Badge variant="outline" className="mr-auto shrink-0">
+          Testphase
+        </Badge>
         <button
           type="button"
           aria-expanded={open}
