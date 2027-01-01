@@ -1077,8 +1077,8 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     tools.briefing_lesen = makeBriefingLesenTool({ sourceRegistry, state });
     // Grünerator Friends: die Posts der Grünen nach Datum. Nur im Thread des
     // Social-Media-Friends — dort ist es das Kernwerkzeug, überall sonst kostete
-    // es nur ein Schema. Die Routen des Friends sind admin-gegated; wer den
-    // Agent per `agentId` anderswo erzwingt, liest öffentliche Posts, mehr nicht.
+    // es nur ein Schema. Wer den Agent per `agentId` anderswo erzwingt, liest
+    // öffentliche Posts, mehr nicht.
     if (friendForAgent(state.agentConfig?.identifier)?.id === 'social') {
       tools.social_posts_lesen = makeSocialPostsTool({ sourceRegistry, state });
     }

@@ -216,7 +216,8 @@ export function TextSetting({
       disabled={disabled}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
-        if (draft.trim() !== (value ?? '')) onSave(draft);
+        const next = draft.trim();
+        if (next !== (value ?? '')) onSave(next);
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur();
