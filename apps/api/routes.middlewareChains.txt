@@ -1,0 +1,1576 @@
+# gruenerator
+GET /api/auth/profile: requireAuth > <anonymous> > handler
+PUT /api/auth/profile: requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/avatar: requireAuth > <anonymous> > handler
+GET /api/auth/profile/beta-features: requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/beta-features: requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/message-color: requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/chat-background: requireAuth > <anonymous> > handler
+PUT /api/auth/locale: requireAuth > <anonymous> > handler
+GET /api/auth/profile/user-defaults: requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/user-defaults: requireAuth > <anonymous> > handler
+DELETE /api/auth/delete-account: requireAuth > <anonymous> > handler
+GET /api/auth/admin/vorlagen: requireAuth > <anonymous> > handler
+GET /api/auth/admin/vorlagen/stats: requireAuth > <anonymous> > handler
+POST /api/auth/admin/vorlagen/:id/approve: requireAuth > <anonymous> > handler
+POST /api/auth/admin/vorlagen/:id/reject: requireAuth > <anonymous> > handler
+GET /api/auth/admin/bgst/users: requireAuth > <anonymous> > handler
+PATCH /api/auth/admin/bgst/users/:userId/panda: requireAuth > <anonymous> > handler
+PATCH /api/auth/admin/bgst/users/:userId/sites: requireAuth > <anonymous> > handler
+PATCH /api/auth/admin/bgst/users/:userId/admin: requireAuth > <anonymous> > handler
+GET /api/auth/admin/bgst/roles: requireAuth > <anonymous> > handler
+GET /api/auth/admin/bgst/app-bundles: requireAuth > <anonymous> > handler
+GET /api/auth/admin/bgst/sherpa-id-coverage: requireAuth > <anonymous> > handler
+GET /api/auth/admin/statistics: requireAuth > <anonymous> > handler
+GET /api/auth/admin/statistics/vorlagen: requireAuth > <anonymous> > handler
+GET /api/auth/admin/statistics/energie: requireAuth > <anonymous> > handler
+GET /api/app/ios-store-release: <anonymous> > handler
+GET /api/auth/admin/landesverbaende/:landesverbandId/roles: requireAuth > <anonymous> > handler
+POST /api/auth/admin/landesverbaende/:landesverbandId/roles: requireAuth > <anonymous> > handler
+DELETE /api/auth/admin/landesverbaende/:landesverbandId/roles/:assignmentId: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverbaende: requireAuth > <anonymous> > handler
+PATCH /api/auth/admin/landesverbaende/:landesverbandId: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverbaende/:landesverbandId/admins: requireAuth > <anonymous> > handler
+POST /api/auth/admin/landesverbaende/:landesverbandId/admins: requireAuth > <anonymous> > handler
+DELETE /api/auth/admin/landesverbaende/:landesverbandId/admins/:userId: requireAuth > <anonymous> > handler
+GET /api/auth/admin/users: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/mine: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId/skills: requireAuth > <anonymous> > handler
+PATCH /api/auth/admin/landesverband/:landesverbandId/skills/:mention: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId/users: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId/content: requireAuth > <anonymous> > handler
+PUT /api/auth/admin/landesverband/:landesverbandId/situation: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId/category-priorities: requireAuth > <anonymous> > handler
+PUT /api/auth/admin/landesverband/:landesverbandId/category-priorities/:contentType: requireAuth > <anonymous> > handler
+PUT /api/auth/admin/landesverband/:landesverbandId/spokespeople: requireAuth > <anonymous> > handler
+PUT /api/auth/admin/landesverband/:landesverbandId/skills/:mention/note: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections: requireAuth > <anonymous> > handler
+PUT /api/auth/admin/landesverband/:landesverbandId/skills/:mention/sections/:sectionKey: requireAuth > <anonymous> > handler
+GET /api/auth/admin/landesverband/:landesverbandId/recipe-shares: requireAuth > <anonymous> > handler
+POST /api/auth/admin/landesverband/:landesverbandId/recipe-shares: requireAuth > <anonymous> > handler
+DELETE /api/auth/admin/landesverband/:landesverbandId/recipe-shares/:textFormId: requireAuth > <anonymous> > handler
+POST /api/auth/user-templates/from-url: requireAuth > <anonymous> > handler
+POST /api/auth/user-templates/from-canvas: requireAuth > <anonymous> > handler
+GET /api/auth/user-templates: requireAuth > <anonymous> > handler
+POST /api/auth/user-templates: requireAuth > <anonymous> > handler
+DELETE /api/auth/user-templates/bulk: requireAuth > <anonymous> > handler
+PUT /api/auth/user-templates/:id: requireAuth > <anonymous> > handler
+DELETE /api/auth/user-templates/:id: requireAuth > <anonymous> > handler
+POST /api/auth/user-templates/:id/metadata: requireAuth > <anonymous> > handler
+POST /api/auth/user-templates/describe-image: requireAuth > requireAiConsent > <anonymous> > handler
+POST /api/auth/user-templates/:id/instantiate: requireAuth > <anonymous> > handler
+GET /api/auth/templates/likes: requireAuth > <anonymous> > handler
+GET /api/auth/templates/favorites: requireAuth > <anonymous> > handler
+GET /api/auth/templates/engagement: requireAuth > <anonymous> > handler
+GET /api/auth/templates/popular: requireAuth > <anonymous> > handler
+POST /api/auth/templates/:id/like: requireAuth > <anonymous> > handler
+DELETE /api/auth/templates/:id/like: requireAuth > <anonymous> > handler
+POST /api/auth/templates/:id/favorite: requireAuth > <anonymous> > handler
+DELETE /api/auth/templates/:id/favorite: requireAuth > <anonymous> > handler
+PUT /api/auth/reactions/:entityType/:entityId/:emoji: requireAuth > <anonymous> > handler
+DELETE /api/auth/reactions/:entityType/:entityId/:emoji: requireAuth > <anonymous> > handler
+GET /api/auth/agent-comments/:agentId: requireAuth > <anonymous> > handler
+POST /api/auth/agent-comments/:agentId: requireAuth > <anonymous> > handler
+DELETE /api/auth/agent-comments/:agentId/:commentId: requireAuth > <anonymous> > handler
+GET /api/auth/template-comments/:templateId: requireAuth > <anonymous> > handler
+POST /api/auth/template-comments/:templateId: requireAuth > <anonymous> > handler
+DELETE /api/auth/template-comments/:templateId/:commentId: requireAuth > <anonymous> > handler
+GET /api/comments/:entityType/:entityId: requireAuth > <anonymous> > handler
+POST /api/comments/:entityType/:entityId: requireAuth > <anonymous> > handler
+DELETE /api/comments/:entityType/:entityId/:commentId: requireAuth > <anonymous> > handler
+GET /api/auth/custom_prompts: requireAuth > <anonymous> > handler
+POST /api/auth/custom_prompts: requireAuth > <anonymous> > handler
+PUT /api/auth/custom_prompts/:id: requireAuth > <anonymous> > handler
+DELETE /api/auth/custom_prompts/:id: requireAuth > <anonymous> > handler
+GET /api/auth/saved_prompts: requireAuth > <anonymous> > handler
+POST /api/auth/saved_prompts/:promptId: requireAuth > <anonymous> > handler
+DELETE /api/auth/saved_prompts/:promptId: requireAuth > <anonymous> > handler
+GET /api/auth/login: limit(10000/15min 9d8f) > limit(30/15min f0c5) > handler
+GET /api/auth/app-callback: limit(10000/15min 9d8f) > handler
+POST /api/auth/mobile/logout: limit(10000/15min 9d8f) > handler
+POST /api/auth/mobile/register-push-token: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/health: limit(10000/15min 9d8f) > handler
+GET /api/auth/test: limit(10000/15min 9d8f) > handler
+GET /api/auth/error: limit(10000/15min 9d8f) > handler
+GET /api/auth/logout: limit(10000/15min 9d8f) > handler
+POST /api/auth/logout: limit(10000/15min 9d8f) > handler
+GET /api/auth/locale: requireAuth > limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/custom_prompts/search: requireAuth > limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/public_prompts: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/public_prompts/search: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/anweisungen-wissen: limit(10000/15min 9d8f) > requireAuth > handler
+PUT /api/auth/anweisungen-wissen: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/anweisungen-wissen/:id: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/save-to-library: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/saved-texts: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/saved-texts/:id: limit(10000/15min 9d8f) > requireAuth > handler
+DELETE /api/auth/saved-texts/bulk: limit(10000/15min 9d8f) > requireAuth > handler
+DELETE /api/auth/saved-texts/:id: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/saved-texts/:id/metadata: limit(10000/15min 9d8f) > requireAuth > handler
+PUT /api/auth/saved-texts/:id/content: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/search-saved-texts: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/database: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/antraege: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/pr-texts: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/saved-texts/:id/convert-to-doc: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/examples: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/examples/similar: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/vorlagen-categories: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/vorlagen: limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/admin/vorlagen (2): requireAuth > <anonymous> > [GET /api/auth/admin/vorlagen] > limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/auth/admin/vorlagen/stats (2): requireAuth > <anonymous> > [GET /api/auth/admin/vorlagen/stats] > limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/admin/vorlagen/:id/approve (2): requireAuth > <anonymous> > [POST /api/auth/admin/vorlagen/:id/approve] > limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/admin/vorlagen/:id/reject (2): requireAuth > <anonymous> > [POST /api/auth/admin/vorlagen/:id/reject] > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/avatar: limit(10000/15min 9d8f) > requireAuth > multerMiddleware > handler
+GET /api/auth/groups/:groupId/avatar: limit(10000/15min 9d8f) > requireAuth > handler
+DELETE /api/auth/groups/:groupId/avatar: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/groups/:groupId/posts: limit(10000/15min 9d8f) > requireAuth > receiveFiles > handler
+GET /api/auth/groups/:groupId/posts/:postId/files/:fileId: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/auth/notebook-wordpress/discover: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-wordpress/import: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/user-websites: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/user-websites: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/user-websites/:id/refresh: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/user-websites/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/antragsgruen-sites: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/antragsgruen-sites: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/antragsgruen-sites/access: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/antragsgruen-sites/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/nuudel-polls: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/nuudel-polls/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/letterheads: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/letterheads: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PATCH /api/auth/letterheads/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/letterheads/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/letterheads/:id/stationery: limit(10000/15min 9d8f) > requireAuth > requireAuth > multerMiddleware > handler
+GET /api/auth/letterheads/:id/stationery: limit(10000/15min 9d8f) > requireAuth > requireAuth > handler
+DELETE /api/auth/letterheads/:id/stationery: limit(10000/15min 9d8f) > requireAuth > requireAuth > handler
+GET /api/auth/groups/discover: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/visibility: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/join-requests: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/join-requests: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/join-requests/:requestId/approve: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/join-requests/:requestId/deny: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/resolve/:slugOrId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/details: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/info: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/instructions: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/instructions: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/name: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/verify-token/:joinToken: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/join: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/join-token: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/invite: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/members/self: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/mute: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/email-notifications: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/seen: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/view-prefs: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/members: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/members/:memberId/role: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/archive: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/members/:memberId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/links: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/links/:linkId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/links/:linkId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/share: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/share: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/content: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/content/:contentId/permissions: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/content/:contentId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/vorlagen: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PATCH /api/auth/groups/:groupId/shares/:shareId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PATCH /api/auth/groups/:groupId/posts/:postId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/posts/:postId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/shares/:shareId/comments: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/shares/:shareId/comments: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/shares/:shareId/comments/:commentId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/cloud-sources: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/cloud-sources/wolke: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/cloud-sources/google-drive: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/groups/:groupId/cloud-sources/:sourceId/sync: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/groups/:groupId/cloud-sources/:sourceId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/:groupId/task-board: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/groups/:groupId/task-board: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/groups/me: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/:id/share: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/notebook-collections/:id/share/mode: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/notebook-collections/:id/share/is-public: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/notebook-collections/:id/share/edit-policy: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/notebook-collections/:id/share/audience: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/:id/groups: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/groups: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/notebook-collections/:id/groups/:groupId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/:id/pending-files: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/pending-files/:pendingId/add: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/pending-files/:pendingId/dismiss: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/auto-sync: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/resolve/:slugOrId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/public: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/shared: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/notebook-collections/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/sync: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/:id/search: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/notebook-collections/bulk: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/notebook-collections/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/notebook-collections/:id/documents/:documentId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/notebook-collections/:id/documents/:documentId/priority: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/documents: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/wolke: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/documents/:documentId/reindex: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/likes: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/notebook-collections/:id/like: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/notebook-collections/:id/like: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook-collections/:slugOrId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/notebook/collections/:id/filters: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+POST /api/auth/notebook/:id/research-search: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+GET /api/auth/notebook/collections/:id/recent: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+GET /api/auth/notebook/recent: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+GET /api/auth/notebook/collections/:id/stats: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+GET /api/auth/notebook/stats: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+GET /api/auth/notebook/collections/:id/overview: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+GET /api/auth/notebook/public/:token: limit(10000/15min 9d8f) > optionalAuth > <anonymous> > handler
+POST /api/auth/notebook/public/:token/ask: limit(10000/15min 9d8f) > optionalAuth > requireAiConsent > <anonymous> > handler
+GET /api/v1/notebooks: requireApiKey > <anonymous> > handler
+GET /api/v1/notebooks/filters: requireApiKey > <anonymous> > handler
+POST /api/v1/notebooks/ask: requireApiKey > <anonymous> > requireApiKeyAiConsent > <anonymous> > handler
+POST /api/v1/notebooks/search: requireApiKey > <anonymous> > <anonymous> > handler
+POST /api/v1/chat/completions: requireAddinAuth > <anonymous> > requireApiKeyAiConsent > <anonymous> > handler
+GET /api/v1/models: requireAddinAuth > <anonymous> > handler
+POST /api/browser-agent/llm/v1/chat/completions: limit(120/1min e4ed) > requireRunToken > requireRunBudget > jsonBody(20mb) > <anonymous> > handler
+GET /api/v1/collections: limit(2000/60min 58ad) > handler
+GET /api/documents/system-full-text: requireAuth > <anonymous> > handler
+GET /api/documents/stats: requireAuth > <anonymous> > handler
+GET /api/documents/:id/content: requireAuth > <anonymous> > handler
+GET /api/documents/:id/reader: requireAuth > <anonymous> > handler
+GET /api/documents/:id/status: requireAuth > <anonymous> > handler
+POST /api/documents/statuses: requireAuth > <anonymous> > handler
+GET /api/documents/mode: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/mode: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/upload-only: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth > multerMiddleware > handleUploadRejection > handler
+POST /api/documents/upload-manual: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth > multerMiddleware > handler
+POST /api/documents/add-text: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/crawl-url-manual: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/upload-default: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth > multerMiddleware > handler
+POST /api/documents/crawl-url-default: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/wolke/browse/:shareLinkId: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/wolke/import: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth > <anonymous> > handler
+POST /api/documents/search: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/search/content: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/search/stats: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/search/hybrid-test: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/qdrant/system-full-text: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/qdrant/:documentId/full-text: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/documents/qdrant/bulk/full-text: requireAuth > limit(2000/60min 58ad) > requireAuth > <anonymous> > handler
+GET /api/documents/qdrant/list: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/qdrant/:documentId/chunk-context: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/qdrant/stats: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/user: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/combined-content: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/combined-content/shared: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/by-source/:sourceType: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/stats (2): requireAuth > <anonymous> > [GET /api/documents/stats] > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/:id/content (2): requireAuth > <anonymous> > [GET /api/documents/:id/content] > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/chunks: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/:id/chunks: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/documents/:id/original: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+DELETE /api/documents/bulk: requireAuth > limit(2000/60min 58ad) > requireAuth > <anonymous> > handler
+DELETE /api/documents/:id: requireAuth > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/crawl-url: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/recent-values: requireAuth > <anonymous> > handler
+GET /api/recent-values/:fieldType: requireAuth > <anonymous> > handler
+POST /api/recent-values: requireAuth > <anonymous> > handler
+DELETE /api/recent-values/:fieldType: requireAuth > <anonymous> > handler
+POST /api/recent-values (2): requireAuth > <anonymous> > [POST /api/recent-values] > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/recent-values/:fieldType (2): requireAuth > <anonymous> > [GET /api/recent-values/:fieldType] > limit(2000/60min 58ad) > requireAuth > handler
+DELETE /api/recent-values/:fieldType (2): requireAuth > <anonymous> > [DELETE /api/recent-values/:fieldType] > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/recent-values (2): requireAuth > <anonymous> > [GET /api/recent-values] > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/reisekosten/vorgaben/:ebene/datei: requireAuth > limit(2000/15min 128d) > handler
+POST /api/reisekosten/extract-beleg: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+GET /api/reisekosten/formular: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/reisekosten/abrechnungen: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/reisekosten/abrechnungen/:idOrSlug: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/reisekosten/abrechnungen: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PATCH /api/reisekosten/abrechnungen/:idOrSlug: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/reisekosten/profil: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/reisekosten/profil: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/reisekosten/vorgaben: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/reisekosten/vorgaben/:ebene/formular: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+PUT /api/reisekosten/vorgaben/:ebene/saetze: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/reisekosten/vorgaben/:ebene/felder: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/reisekosten/vorgaben/:ebene: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/reisekosten/abrechnungen/:idOrSlug: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/studio-assets: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+POST /api/studio-assets: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+PATCH /api/studio-assets/:id: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+PUT /api/studio-assets/:id/official: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+DELETE /api/studio-assets/:id: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+PUT /api/studio-assets/:id/like: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+DELETE /api/studio-assets/:id/like: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+PUT /api/studio-assets/:id/favorite: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+DELETE /api/studio-assets/:id/favorite: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
+GET /api/parteitage/reden/:speechId/untertitel.vtt: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > handler
+GET /api/parteitage/media/:mediaId: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > handler
+GET /api/parteitage: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
+GET /api/parteitage/:slug: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
+POST /api/parteitage/:slug/entsperren: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
+GET /api/parteitage/reden/:speechId: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
+GET /api/parteitage/reden/:speechId/editor: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
+POST /api/admin/parteitage/import: requireAuth > requireInstanceAdminMiddleware > handler
+GET /api/admin/parteitage: requireAuth > <anonymous> > handler
+GET /api/admin/parteitage/by-key/:key/files: requireAuth > <anonymous> > handler
+POST /api/admin/parteitage/import (2): requireAuth > requireInstanceAdminMiddleware > [POST /api/admin/parteitage/import] > <anonymous> > handler
+PATCH /api/admin/parteitage/:id: requireAuth > <anonymous> > handler
+PATCH /api/admin/parteitage/reden/:speechId: requireAuth > <anonymous> > handler
+DELETE /api/admin/parteitage/reden/:speechId: requireAuth > <anonymous> > handler
+DELETE /api/admin/parteitage/:id: requireAuth > <anonymous> > handler
+GET /api/marketplace: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/marketplace/frontpage: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/marketplace/:kind/:ref: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/marketplace/:kind/:ref/like: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/marketplace/:kind/:ref/like: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/marketplace/:kind/:ref/save: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/marketplace/:kind/:ref/save: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/marketplace/subscriptions: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/marketplace/collections/:collectionId/subscription: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/marketplace/collections/:collectionId/subscription: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/explainables/shared/:token/images/:n: optionalAuth > limit(2000/60min 58c4) > handler
+GET /api/explainables/shared/:token/pdf: optionalAuth > limit(2000/60min 58c4) > handler
+GET /api/explainables/shared/:token: optionalAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/fonts/:file: limit(2000/60min 58ad) > handler
+POST /api/explainables: requireAuth > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/explainables (2): requireAuth > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+GET /api/explainables/:ref: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/explainables/:id/share: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/explainables/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/explainables/:id/images/:n: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/explainables/:id/pdf: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/pdf-documents/public/:id: limit(2000/60min 58ad) > loadPublicPdf > handler
+GET /api/pdf-documents/public/:id/export: limit(2000/60min 58ad) > loadPublicPdf > handler
+GET /api/pdf-documents/:id: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/pdf-documents/:id/comments: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/pdf-documents/:id/comments: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PATCH /api/pdf-documents/:id/comments/:commentId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/pdf-documents: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/pdf-documents/from-chat-attachment: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+POST /api/pdf-documents/from-document: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+POST /api/pdf-documents/:id/sources: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > <anonymous> > handler
+GET /api/pdf-documents/:id/sources/:sourceId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/pdf-documents/:id/images: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > <anonymous> > handler
+GET /api/pdf-documents/:id/images/:imageId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/pdf-documents/:id/export: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/podcasts: requireAuth > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/podcasts/:id/retry: requireAuth > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/podcasts (2): requireAuth > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+GET /api/podcasts/:ref: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/podcasts/:id/retry (2): requireAuth > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+DELETE /api/podcasts/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/meetings/:id/retry: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/meetings/:id/protokoll: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/meetings/:id/chat/stream: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+GET /api/meetings: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings (2): requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+GET /api/meetings/:ref: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/meetings/:id: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings/:id/retry (2): requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+PATCH /api/meetings/:id/review: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings/:id/accept: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/meetings/:id: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/meetings/:id/shares: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings/:id/shares: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/meetings/:id/shares/:kind/:targetId: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/meetings/:id/boards: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings/:id/exports: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/meetings/:id/chat: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/meetings/:id/protokoll (2): requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+GET /api/meetings/:id/audio: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > handler
+POST /api/meetings/:id/chat/stream (2): requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+GET /api/meetings/:id/pdf: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f) > handler
+POST /api/calendar/subscriptions: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > limit(20/15min c703)
+POST /api/calendar/feed: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/calendar/events/:eventId: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/calendar/events: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/calendar/events/:eventId: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/calendar/events/:eventId: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/calendar/events/:eventId/reminder: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/calendar/calendars: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/calendar/calendars: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/calendar/calendars/:calendarId: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/calendar/calendars/:calendarId: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/calendar/settings: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/calendar/settings: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/calendar: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/calendar/subscriptions (2): requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > limit(20/15min c703) > <anonymous> > handler
+PATCH /api/calendar/subscriptions/:id: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/calendar/subscriptions/:id: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/calendar/file.ics: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/calendar/feed: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/calendar/feed (2): limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/calendar/feed: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/calendar/projects/:groupId: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/schedule-polls/shared/:token: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
+PUT /api/schedule-polls/shared/:token/answer: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
+DELETE /api/schedule-polls/shared/:token/answer: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
+GET /api/schedule-polls: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/schedule-polls/match/:token: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/schedule-polls: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PATCH /api/schedule-polls/:id: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/schedule-polls/:id/decision: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/schedule-polls/:id: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/schedule-polls/:id/answers/:answerId: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/video-ai/projects: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/video-ai/projects/:id/revise: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+POST /api/video-ai/projects/:id/renders: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
+GET /api/video-ai/projects/:id/renders/:renderId/zip: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > handler
+GET /api/video-ai/projects/:id/highlights/:highlightId/still: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > handler
+GET /api/video-ai/projects/:id/stills/:ref: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > handler
+GET /api/video-ai/projects/:id/highlights/:highlightId/preview: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > handler
+POST /api/video-ai/projects (2): requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+POST /api/video-ai/uploads: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/video-ai/projects: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/video-ai/projects/:ref: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/cancel: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/retry: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/material: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/themes: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/video-ai/projects/:id: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/highlights/:highlightId/cut: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/highlights/:highlightId/dismiss: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/ops: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/revise (2): requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+POST /api/video-ai/projects/:id/changes/:changeId: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/versions/:version/select: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/hand-off: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/video-ai/projects/:id/timeline: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-ai/projects/:id/renders (2): requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+PATCH /api/video-ai/projects/:id/renders/:renderId: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/video-ai/projects/:id: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/item-usage: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/item-usage: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/user-library: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/user-library/:kind/:ref: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/user-library/:kind/:ref: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/usage/me: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/usage/me/activity: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/trees/me: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/transparency/usage: limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/scanner/extract: limit(2000/60min 58ad) > requireAuth > requireAiConsent > multerMiddleware > <anonymous> > handler
+POST /api/texte/alttext: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/texte/alttext/slides: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+GET /api/translation/languages: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/translation/text: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/translation/document/:jobId/status: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/translation/glossary: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/translation/glossary/dictionary: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/translation/glossary/dictionary: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/translation/document: requireAuth > requireAiConsent > limit(2000/15min 128d) > multerMiddleware > handleUploadRejection > handler
+GET /api/translation/document/:jobId/result: requireAuth > requireAiConsent > limit(2000/15min 128d) > handler
+GET /api/chat-service/threads: requireAuth > <anonymous> > handler
+POST /api/chat-service/threads: requireAuth > <anonymous> > handler
+PATCH /api/chat-service/threads: requireAuth > <anonymous> > handler
+DELETE /api/chat-service/threads: requireAuth > <anonymous> > handler
+GET /api/chat-service/threads/:threadId/settings: requireAuth > <anonymous> > handler
+PATCH /api/chat-service/threads/:threadId/settings: requireAuth > <anonymous> > handler
+POST /api/chat-service/threads/:threadId/generate-title: requireAuth > requireAiConsent > <anonymous> > handler
+POST /api/chat-service/threads/:threadId/keep: requireAuth > <anonymous> > handler
+GET /api/chat-service/threads/:threadId/tabular-files: requireAuth > <anonymous> > handler
+PUT /api/chat-service/threads/:threadId/sharepic-variants/:variantId/reviewed-spec: requireAuth > <anonymous> > handler
+PUT /api/chat-service/threads/:threadId/sharepic-variants/:variantId/alt-text: requireAuth > <anonymous> > handler
+POST /api/chat-service/threads/:threadId/sharepic-variants/:variantId/quick-edit: requireAuth > <anonymous> > handler
+GET /api/chat-service/threads/shared/resolve/:slugOrId: requireAuth > <anonymous> > handler
+GET /api/chat-service/threads/sharing/user-groups: requireAuth > <anonymous> > handler
+GET /api/chat-service/threads/:threadId/group-shares: requireAuth > <anonymous> > handler
+POST /api/chat-service/threads/:threadId/group-shares: requireAuth > <anonymous> > handler
+DELETE /api/chat-service/threads/:threadId/group-shares/:groupId: requireAuth > <anonymous> > handler
+PUT /api/chat-service/threads/:threadId/share-mode: requireAuth > <anonymous> > handler
+POST /api/chat-service/threads/:threadId/fork: requireAuth > <anonymous> > handler
+POST /api/chat-graph/stream: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/chat-graph/resume: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac) > <anonymous> > handler
+GET /api/chat-service/streams/:streamId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/chat-service/streams/:streamId/cancel: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/chat-service/streams/:streamId/wrap-up: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/chat-service/elicitations/:elicitationId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/chat-service/messages: limit(10000/15min 9d8f) > requireAuth > handler
+DELETE /api/chat-service/messages: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/chat-service/notebook/stream: limit(10000/15min 9d8f) > requireAuth > requireAiConsent > <anonymous> > handler
+GET /api/chat-service/summarize: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/chat-service/summarize: limit(10000/15min 9d8f) > requireAuth > requireAiConsent > <anonymous> > handler
+POST /api/chat-service/generate-system-prompt: limit(10000/15min 9d8f) > requireAuth > requireAiConsent > handler
+POST /api/chat-service/confirm: limit(10000/15min 9d8f) > requireAuth > jsonBody() > handler
+GET /api/chat-service/compute-assets/:fileName: requireAuth > limit(10000/15min 9d8f) > handler
+POST /api/chat-service/feedback: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/chat-service/agents: limit(10000/15min 9d8f) > handler
+GET /api/chat-service/agents/:identifier: limit(10000/15min 9d8f) > handler
+GET /api/chat-service/health: limit(10000/15min 9d8f) > handler
+GET /api/chat-service/threads/:id/groups: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/chat-service/threads/:id/groups: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/chat-service/threads/:id/groups/:groupId: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth > handler
+GET /api/chat-service/threads/user-groups: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/gruen-o-mat/stream: optionalAuth > rateLimitMiddleware(gruen_o_mat {}) > handler
+GET /api/gruen-o-mat/status: optionalAuth > <anonymous> > handler
+GET /api/gruen-o-mat/health: optionalAuth > handler
+POST /api/imagine_label_canvas: limit(2000/15min 128d) > requireAuth > multerMiddleware > handler
+GET /api/canvas: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas/from-variant: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas/generate-deck: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas/ai-check: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/canvas/:id/resize: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas/:id/clone: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/canvas/:id/state: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/canvas/:id/versions: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/canvas/:id/versions/:version: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas/:id/versions/:version/restore: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/canvas/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/canvas/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/canvas/:id/pages: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/canvas/:id/sharepic-ops: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/canvas/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/video-projects: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-projects: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/video-projects/:ref: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/video-projects/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/video-projects/:id/duplicate: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/video-projects/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/video-render/availability: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/video-render: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/video-render/:id: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/video-render/:id/file: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/campaign_canvas: requireAuth > <anonymous> > handler
+POST /api/campaign_canvas (2): requireAuth > <anonymous> > [POST /api/campaign_canvas] > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/background-removal: limit(200/15min e6ac) > requireAuth > multerMiddleware > handler
+GET /api/user-agents/public: requireAuth > <anonymous> > handler
+GET /api/user-agents/link/:slug: requireAuth > <anonymous> > handler
+GET /api/user-agents/:identifier/share: requireAuth > <anonymous> > handler
+PUT /api/user-agents/:identifier/share/mode: requireAuth > <anonymous> > handler
+PUT /api/user-agents/:identifier/share/audience: requireAuth > <anonymous> > handler
+PUT /api/user-agents/:identifier/share/is-public: requireAuth > <anonymous> > handler
+GET /api/user-agents/:identifier/groups: requireAuth > <anonymous> > handler
+POST /api/user-agents/:identifier/groups: requireAuth > <anonymous> > handler
+DELETE /api/user-agents/:identifier/groups/:groupId: requireAuth > <anonymous> > handler
+GET /api/user-agents: requireAuth > <anonymous> > handler
+POST /api/user-agents: requireAuth > <anonymous> > handler
+POST /api/user-agents/draft: requireAuth > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+GET /api/user-agents/mentionable: requireAuth > <anonymous> > handler
+GET /api/user-agents/:identifier: requireAuth > <anonymous> > handler
+PATCH /api/user-agents/:identifier: requireAuth > <anonymous> > handler
+DELETE /api/user-agents/:identifier: requireAuth > <anonymous> > handler
+POST /api/user-agents/:identifier/convert: requireAuth > <anonymous> > handler
+GET /api/text-forms: requireAuth > <anonymous> > handler
+POST /api/text-forms/analyze: requireAuth > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+POST /api/text-forms/draft: requireAuth > limit(200/15min e6ac) > requireAiConsent > <anonymous> > handler
+POST /api/text-forms/describe: requireAuth > <anonymous> > handler
+GET /api/text-forms/public: requireAuth > <anonymous> > handler
+GET /api/text-forms/mentionable: requireAuth > <anonymous> > handler
+GET /api/text-forms/link/:slug: requireAuth > <anonymous> > handler
+PUT /api/text-forms/:mention: requireAuth > <anonymous> > handler
+DELETE /api/text-forms/:mention: requireAuth > <anonymous> > handler
+GET /api/text-forms/:mention/share: requireAuth > <anonymous> > handler
+PUT /api/text-forms/:mention/share/mode: requireAuth > <anonymous> > handler
+PUT /api/text-forms/:mention/share/is-public: requireAuth > <anonymous> > handler
+PUT /api/text-forms/:mention/share: requireAuth > <anonymous> > handler
+DELETE /api/text-forms/:mention/share: requireAuth > <anonymous> > handler
+GET /api/recurring-tasks: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/recurring-tasks: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/recurring-tasks/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/recurring-tasks/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/recurring-tasks/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/recurring-tasks/:id/run: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+GET /api/recurring-tasks/:id/runs: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/subtitler/cleanup/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/subtitler/cleanup/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/export-token: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/process: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+GET /api/subtitler/result/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/compression-status/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/export: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/export-segments: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/export-progress/:exportToken: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/process-auto: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+POST /api/subtitler/process-parteitag: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/auto-progress/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/generate-social: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+POST /api/subtitler/share: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/share/from-project: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/share/my: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/subtitler/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/projects: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/projects/:projectId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects/:projectId/duplicate: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/subtitler/projects/:projectId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/subtitler/projects/:projectId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects/:projectId/editor-seed: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects/:projectId/export: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/download/:token: requireAuth > limit(2000/15min 128d) > handler
+GET /api/subtitler/download-chunk/:uploadId/:chunkIndex: requireAuth > limit(2000/15min 128d) > handler
+GET /api/subtitler/export-download/:exportToken: requireAuth > limit(2000/15min 128d) > handler
+GET /api/subtitler/internal-video/:uploadId: requireAuth > limit(2000/15min 128d) > handler
+GET /api/subtitler/auto-download/:uploadId: requireAuth > limit(2000/15min 128d) > handler
+GET /api/subtitler/projects/:projectId/video: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+GET /api/subtitler/projects/:projectId/subtitled-video: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+GET /api/subtitler/projects/:projectId/thumbnail: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+GET /api/subtitler/share/:shareToken/thumbnail: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad) > handler
+GET /api/subtitler/share/:shareToken/preview: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad) > handler
+GET /api/subtitler/share/:shareToken/download: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/share/image: optionalAuth > <anonymous> > handler
+POST /api/share/video: optionalAuth > <anonymous> > handler
+POST /api/share/video/from-project: optionalAuth > <anonymous> > handler
+PUT /api/share/:shareToken/image: optionalAuth > <anonymous> > handler
+PUT /api/share/:shareToken/publish: optionalAuth > <anonymous> > handler
+GET /api/share/my: optionalAuth > <anonymous> > handler
+GET /api/share/recent: optionalAuth > <anonymous> > handler
+GET /api/share/my/images: optionalAuth > <anonymous> > handler
+GET /api/share/my/:shareToken: optionalAuth > <anonymous> > handler
+GET /api/share/my/videos: optionalAuth > <anonymous> > [GET /api/share/my/:shareToken] > <anonymous> > handler
+DELETE /api/share/:shareToken: optionalAuth > <anonymous> > handler
+PATCH /api/share/:shareToken: optionalAuth > <anonymous> > handler
+GET /api/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > handler
+GET /api/share/:shareToken/thumbnail: optionalAuth > limit(2000/60min 58ad) > handler
+GET /api/share/:shareToken/original: optionalAuth > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/share/:shareToken/stream: optionalAuth > limit(2000/60min 58ad) > handler
+GET /api/share/:shareToken/preview: optionalAuth > limit(2000/60min 58ad) > handler
+GET /api/share/:shareToken/download: optionalAuth > limit(2000/60min 58ad) > <anonymous> > requireAuth > handler
+GET /api/thumbs/:kind/:id/:v: limit(2000/60min 58ad) > handler
+GET /api/thumbs/sharepic-frei/:id: limit(2000/60min 58ad) > handler
+POST /api/email/test: requireAuth > <anonymous> > handler
+POST /api/feedback: requireAuth > limit(30/15min dd79) > <anonymous> > handler
+POST /api/sharepic-mail: requireAuth > rateLimitMiddleware(sharepic_mail {"autoIncrement":true}) > <anonymous> > handler
+GET /api/support/threads: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+POST /api/support/threads: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+GET /api/support/threads/:id: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+POST /api/support/threads/:id/messages: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+POST /api/support/threads/:id/status: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+GET /api/support/unread: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+GET /api/support/attachments/:id: requireAuth > limit(60/15min efe5) > <anonymous> > handler
+POST /api/newsletter/subscribe: requireAuth > limit(5/60min 3e52) > <anonymous> > handler
+POST /api/content-reports: requireAuth > limit(20/15min 8a82) > <anonymous> > handler
+GET /api/auth/init: limit(10000/15min 9d8f) > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/recent-activity: requireAuth > <anonymous> > handler
+GET /api/recent-activity (2): requireAuth > <anonymous> > [GET /api/recent-activity] > limit(2000/60min 58ad) > requireAuth > handler
+GET /api/workplace: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/content: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/content/office: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/content/mediathek: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/content/recents: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/trash: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/trash/:kind/:id/restore: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/trash/:kind/:id: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/trash: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/notifications/stream: limit(2000/60min 58ad) > handler
+GET /api/notifications: requireAuth > <anonymous> > handler
+GET /api/notifications/unread-count: requireAuth > <anonymous> > handler
+PATCH /api/notifications/:id/read: requireAuth > <anonymous> > handler
+PATCH /api/notifications/read-all: requireAuth > <anonymous> > handler
+DELETE /api/notifications/:id: requireAuth > <anonymous> > handler
+DELETE /api/notifications: requireAuth > <anonymous> > handler
+GET /api/auth/profile/notification-preferences: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/notification-preferences: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/profile/notification-preferences/level: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/memory: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/memory/export: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/memory: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/memory/import/preview: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/memory/import/from-chats: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/memory/import: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PATCH /api/memory/:id: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/memory/:id: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/memory: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/privacy/shares: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/privacy/attachments: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/privacy/attachments/:id: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/privacy/export: requireAuth > limit(5/60min f118) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/briefing/today: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/briefing/:threadId/opened: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/push/devices: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/push/devices/:id: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/push/devices/:id/test: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/start-suggestions: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/friends: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/visit: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/:friendId/thread: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/:friendId/opened: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/:friendId/activity: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/:friendId/run: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/:friendId/settings: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/friends/:friendId/settings: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/friends/:friendId/project-defaults: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/feedback: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/signal: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/insights: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/social-import: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/sharepics: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/friends/social-import/:platform: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/sharepics/trends: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/friends/social-import/:platform: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/auth/profile/model-preferences: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/profile/model-sites: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/model-preferences: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/profile/image-model-preference: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PATCH /api/auth/profile/image-model-preference: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/skills/:mention/prompt: requireAuth > <anonymous> > handler
+GET /api/skills/visibility: requireAuth > <anonymous> > handler
+GET /api/auth/admin/skills: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/auth/admin/skills/:mention: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/agents/visibility: requireAuth > <anonymous> > handler
+GET /api/auth/admin/agents: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/auth/admin/agents/:identifier: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/auth/admin/chunk-inspector/:documentId: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/chunk-inspector/:documentId/search: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/table-repair/scan: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/table-repair/repair: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/bundestag/plan: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true}) > <anonymous> > handler
+POST /api/bundestag/answer: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true}) > <anonymous> > handler
+GET /api/auth/admin/connector-test: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/connector-test/:provider/connect: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/connector-test/:provider/probe: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/connector-test/google/picker: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/connector-test/:provider/read: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+DELETE /api/auth/admin/connector-test/:provider: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/reports: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/reports/resolve: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/reports/stats: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/render-benchmark: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/render-benchmark: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/render-benchmark/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/server-memory: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/sharepic-quality: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/support/threads: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/support/threads/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/support/threads/:id/messages: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/support/threads/:id/status: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/support/stats: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/support/attachments/:id: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/content-sync/health: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/content-sync/runs: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/content-sync/settings: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+PUT /api/auth/admin/content-sync/settings: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/wrapped: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/wrapped/run: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/early-access: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/early-access: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/admin/early-access: requireAuth > <anonymous> > handler
+PUT /api/admin/early-access/:userId/:feature: requireAuth > <anonymous> > handler
+GET /api/auth/admin/offboarding/status: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/offboarding/preview: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/auth/admin/offboarding/runs: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/auth/admin/offboarding/runs: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/mcp/servers: requireAuth > <anonymous> > handler
+GET /api/mcp/servers/registry: requireAuth > <anonymous> > handler
+POST /api/mcp/servers: requireAuth > <anonymous> > handler
+POST /api/mcp/servers/connect/:registryKey: requireAuth > <anonymous> > handler
+PATCH /api/mcp/servers/:id: requireAuth > <anonymous> > handler
+DELETE /api/mcp/servers/:id: requireAuth > <anonymous> > handler
+POST /api/mcp/servers/:id/test: requireAuth > <anonymous> > handler
+POST /api/mcp/servers/:id/approve-tools: requireAuth > <anonymous> > handler
+POST /api/mcp/servers/:id/tool-grant: requireAuth > <anonymous> > handler
+POST /api/mcp/servers/detect-auth: requireAuth > <anonymous> > handler
+POST /api/mcp/servers/:id/oauth/start: requireAuth > <anonymous> > handler
+GET /api/chat/tool-approvals: requireAuth > <anonymous> > handler
+DELETE /api/chat/tool-approvals: requireAuth > <anonymous> > handler
+PUT /api/chat/tool-approvals: requireAuth > <anonymous> > handler
+GET /api/mcp/auth/callback: optionalAuth > handler
+GET /api/mcp/auth/client-metadata.json: handler
+POST /api/mcp-server: limit(60/1min a092) > handler
+GET /api/mcp-server: limit(60/1min a092) > handler
+DELETE /api/mcp-server: limit(60/1min a092) > handler
+POST /api/mcp-apps: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/notifications (2): requireAuth > <anonymous> > [GET /api/notifications] > requireAuth > limit(2000/60min 58ad) > handler
+GET /api/notifications/unread-count (2): requireAuth > <anonymous> > [GET /api/notifications/unread-count] > requireAuth > limit(2000/60min 58ad) > handler
+PATCH /api/notifications/:id/read (2): requireAuth > <anonymous> > [PATCH /api/notifications/:id/read] > requireAuth > limit(2000/60min 58ad) > handler
+PATCH /api/notifications/read-all (2): requireAuth > <anonymous> > [PATCH /api/notifications/read-all] > requireAuth > limit(2000/60min 58ad) > handler
+DELETE /api/notifications/:id (2): requireAuth > <anonymous> > [DELETE /api/notifications/:id] > requireAuth > limit(2000/60min 58ad) > handler
+DELETE /api/notifications (2): requireAuth > <anonymous> > [DELETE /api/notifications] > requireAuth > limit(2000/60min 58ad) > handler
+POST /api/media/import-upload: requireAuth > limit(30/15min 0f8b) > <anonymous> > handler
+GET /api/media: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/media/search: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/media/:id: requireAuth > limit(10000/15min 9d8f) > handler
+POST /api/media/:id/editor-seed: requireAuth > limit(10000/15min 9d8f) > handler
+POST /api/media/upload: requireAuth > limit(10000/15min 9d8f) > receiveFile > <anonymous> > handler
+PUT /api/media/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/media/:id: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/og/docs/:id: limit(2000/60min 58ad) > handler
+GET /api/preview/page/*pagePath: limit(2000/60min 58ad) > handler
+GET /api/docs/resolve/:id: optionalAuth > limit(2000/60min 58ad) > handler
+GET /api/docs/public/:id: limit(2000/60min 58ad) > handler
+GET /api/docs/public/:id/og: limit(2000/60min 58ad) > handler
+GET /api/docs/:id: requireAuth > <anonymous> > handler
+PUT /api/docs/:id: requireAuth > <anonymous> > handler
+DELETE /api/docs/:id: requireAuth > <anonymous> > handler
+GET /api/docs/groups/me: requireAuth > <anonymous> > handler
+GET /api/docs/:id/groups: requireAuth > <anonymous> > handler
+DELETE /api/docs/:id/groups/:groupId: requireAuth > <anonymous> > handler
+GET /api/docs/:id/permissions: requireAuth > <anonymous> > handler
+POST /api/docs/:id/share/disable: requireAuth > <anonymous> > handler
+POST /api/docs/:id/groups: requireAuth > <anonymous> > handler
+PUT /api/docs/:id/groups/:groupId: requireAuth > <anonymous> > handler
+GET /api/docs/:id/chat-thread: requireAuth > <anonymous> > handler
+POST /api/docs: requireAuth > <anonymous> > handler
+POST /api/docs/generate: requireAuth > requireAiConsent > <anonymous> > handler
+GET /api/docs: requireAuth > <anonymous> > handler
+GET /api/docs/:id/share: requireAuth > <anonymous> > handler
+POST /api/docs/:id/share/enable: requireAuth > <anonymous> > handler
+PUT /api/docs/:id/share/permission: requireAuth > <anonymous> > handler
+PUT /api/docs/:id/share/mode: requireAuth > <anonymous> > handler
+GET /api/docs/:id/snapshots: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/docs/:id/snapshots: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/docs/:id/snapshots/:version/content: requireAuth > <anonymous> > handler
+GET /api/docs/:id/snapshots/:version/preview: requireAuth > <anonymous> > handler
+PUT /api/docs/:id/snapshots/:version: requireAuth > <anonymous> > handler
+POST /api/docs/:id/snapshots/:version/restore: requireAuth > <anonymous> > handler
+GET /api/docs/:id/permissions (2): requireAuth > <anonymous> > [GET /api/docs/:id/permissions] > limit(10000/15min 9d8f) > handler
+POST /api/docs/:id/permissions: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/docs/:id/permissions/:targetUserId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/docs/:id/permissions/:targetUserId: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/docs/:id/export/html: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/docs/:id/export/markdown: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/docs/:id/export/text: requireAuth > limit(10000/15min 9d8f) > handler
+POST /api/docs/from-export: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/docs/from-import: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth > multerMiddleware > handler
+POST /api/docs/from-wolke: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/docs/ai: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth > rateLimitMiddleware(docs_ai {}) > <anonymous> > handler
+POST /api/docs/:id/duplicate: requireAuth > limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/docs/:id/save-as-template: requireAuth > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+GET /api/boards/public/:id: limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/boards: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/boards/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/boards/:id/state: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/boards/:id/assignable-members: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/boards/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/boards/generate: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+POST /api/boards: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/boards/:id/chat-thread: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/boards/:id/duplicate: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/boards/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-comments/:boardId/cards/:cardId/comments: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-comments/:boardId/cards/:cardId/comments: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PUT /api/board-comments/:boardId/comments/:commentId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-comments/:boardId/comments/:commentId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-comments/:boardId/comments/:commentId/reactions: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-comments/:boardId/comments/:commentId/reactions/:emoji: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-comments/:boardId/cards/:cardId/comment-count: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-comments/:boardId/comment-counts: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/boards/:boardId/cards/:cardId/agent-run: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+GET /api/boards/:boardId/agent-run/:taskId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-activity/:boardId/cards/:cardId/activity: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-activity/:boardId/activity: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-activity/:boardId/activity: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-activity/:boardId/cards/:cardId/activity: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-activity/:boardId/cards/:cardId/activity: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-subscriptions/:boardId/cards/:cardId/subscription: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-subscriptions/:boardId/cards/:cardId/subscription: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-subscriptions/:boardId/cards/:cardId/subscription: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-subscriptions/:boardId/board/subscription: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-subscriptions/:boardId/board/subscription: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-subscriptions/:boardId/board/subscription: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-schedules/:boardId/schedules: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-schedules/:boardId/cards/:cardId/schedules: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+PATCH /api/board-schedules/:boardId/schedules/:scheduleId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-schedules/:boardId/schedules/:scheduleId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-schedules/:boardId/schedules/:scheduleId/run: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+POST /api/board-schedules/:boardId/runs/:taskId/accept: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-schedules/:boardId/runs/:taskId/redo: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+GET /api/board-schedules/:boardId/runs: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-attachments/:boardId/cards/:cardId/upload: requireAuth > limit(10000/15min 9d8f) > multerMiddleware > handler
+GET /api/board-attachments/:boardId/attachments/:attachmentId/download: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/board-attachments/:boardId/cards/:cardId/attachments: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-attachments/:boardId/attachments/:attachmentId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/board-attachments/:boardId/attachments/:attachmentId/cover: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/board-card-documents/:boardId/cards/:cardId/documents: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+DELETE /api/board-card-documents/:boardId/documents/:linkId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/sheets/:id/content: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/sheets/:id/ai: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+POST /api/sheets/:id/pending-ops/claim: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/presentations/:id/content: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/presentations/:id/ai: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
+POST /api/presentations/:id/export/pptx: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/users/:userId/avatar: limit(2000/60min 58ad) > handler
+POST /api/users/me/avatar: limit(2000/60min 58ad) > requireAuth > limit(2000/60min 58ad) > handler
+DELETE /api/users/me/avatar: limit(2000/60min 58ad) > requireAuth > limit(2000/60min 58ad) > handler
+GET /api/users/search: limit(2000/60min 58ad) > requireAuth > limit(2000/60min 58ad) > handler
+POST /api/users/batch: limit(2000/60min 58ad) > requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/voice/protokoll: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/todo-list: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/speech/generate: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/speech/script: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/transcribe: requireAuth > requireAiConsent > limit(2000/15min 128d) > receiveAudio > handler
+POST /api/voice/transcribe-upload/stream: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/tts/generate: requireAuth > requireAiConsent > limit(2000/15min 128d) > handler
+POST /api/voice/tts/stream: requireAuth > requireAiConsent > limit(2000/15min 128d) > handler
+GET /api/voice/tts/voices: requireAuth > requireAiConsent > limit(2000/15min 128d) > handler
+GET /api/voice/tts/models: requireAuth > requireAiConsent > limit(2000/15min 128d) > handler
+GET /api/voice/agent-session/notebooks: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/agent-session: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/agent-session/tools/:name: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/voice/agent-session/messages: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/voice/agent-session/:id: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/global-search/office: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/global-search: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/search-graph/stream: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/image-picker/select: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/image-picker/stats: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/image-picker/catalog: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/image-picker/clear-cache: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/image-picker/validate: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/image-picker/stock-catalog: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/image-picker/download-track: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/image-picker/select (2): requireAuth > limit(2000/60min 58ad) > <anonymous> > [POST /api/image-picker/select] > <anonymous> > handler
+GET /api/image-picker/stats (2): requireAuth > limit(2000/60min 58ad) > <anonymous> > [GET /api/image-picker/stats] > handler
+GET /api/image-picker/catalog (2): requireAuth > limit(2000/60min 58ad) > <anonymous> > [GET /api/image-picker/catalog] > handler
+POST /api/image-picker/clear-cache (2): requireAuth > limit(2000/60min 58ad) > <anonymous> > [POST /api/image-picker/clear-cache] > handler
+POST /api/image-picker/validate (2): requireAuth > limit(2000/60min 58ad) > <anonymous> > [POST /api/image-picker/validate] > <anonymous> > handler
+GET /api/image-picker/stock-catalog (2): requireAuth > limit(2000/60min 58ad) > <anonymous> > [GET /api/image-picker/stock-catalog] > handler
+GET /api/image-picker/stock-image/:filename: requireAuth > limit(2000/60min 58ad) > handler
+GET /api/unsplash/search: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/unsplash/track-download: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/unsplash/photos/:photoId/use: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/unsplash/credits: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/search-image: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/research/collections: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/research/filters: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/research/search: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/research/similar: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/research/document: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/rate-limit/:resourceType: limit(2000/60min 58ad) > handler
+POST /api/rate-limit/bulk: limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/rate-limit/reset/:resourceType: limit(2000/60min 58ad) > handler
+GET /api/releases/latest: limit(2000/60min 58ad) > handler
+GET /api/releases: limit(2000/60min 58ad) > handler
+GET /api/releases/stable: limit(2000/60min 58ad) > handler
+GET /api/releases/stable/download/:platform: limit(2000/60min 58ad) > handler
+GET /api/releases/beta: limit(2000/60min 58ad) > handler
+GET /api/releases/beta/download/:platform: limit(2000/60min 58ad) > handler
+GET /api/releases/updater/latest.json: limit(2000/60min 58ad) > handler
+GET /api/releases/info: limit(2000/60min 58ad) > handler
+POST /api/exports/docx: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/exports/pdf: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/exports/pdf (2): requireAuth > limit(10000/15min 9d8f) > <anonymous> > [POST /api/exports/pdf] > handler
+POST /api/exports/docx (2): requireAuth > limit(10000/15min 9d8f) > <anonymous> > [POST /api/exports/docx] > <anonymous> > handler
+POST /api/exports/chat-message: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/markdown/to-html: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/markdown/to-plain-text: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/markdown/for-export: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/markdown/check: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/database/test: requireAdminToken > limit(2000/60min 58ad) > handler
+POST /api/database/sync-schema: requireAdminToken > limit(2000/60min 58ad) > handler
+POST /api/internal/wolke-watch/run: requireAdminToken > requireAdmin > handler
+GET /api/internal/gruene-api/test: requireAdminToken > handler
+GET /api/internal/gruene-api/divisions: requireAdminToken > handler
+POST /api/internal/notebook/enrich: requireAdminToken > requireAdminToken > handler
+POST /api/internal/content-sync/source/:sourceId: requireAdminToken > requireAdminToken > <anonymous> > handler
+GET /api/internal/content-sync/jobs/:jobId: requireAdminToken > requireAdminToken > <anonymous> > handler
+GET /api/internal/content-sync/sources: requireAdminToken > requireAdminToken > <anonymous> > handler
+GET /api/internal/content-sync/stats: requireAdminToken > requireAdminToken > <anonymous> > handler
+GET /api/monitor/latest: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/history: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/topic/:topic: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/search: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/keyword-articles: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls/parliaments: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls/overview: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls/eu-greens/history: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls/eu-greens/profile: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls/eu-greens: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls/history: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/polls: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/meinungsbild: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/elections: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/what-happened: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/bluesky: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/land/:land: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/entities: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/entities/:id/summary: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/monitor/entities/:id: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/monitor/refresh: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+POST /api/internal/monitor/refresh: requireAdminToken > requireAdminToken > <anonymous> > handler
+POST /api/internal/monitor/sync-events: requireAdminToken > requireAdminToken > <anonymous> > handler
+POST /api/internal/monitor/refresh-instagram: requireAdminToken > requireAdminToken > <anonymous> > handler
+GET /api/wrapped: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/wrapped/me: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/wrapped/lv/:lvId: requireAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/internal/route-stats: requireAdminToken > limit(2000/60min 58ad) > handler
+POST /api/video/transcribe: requireAuth > requireAiConsent > requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/video/transcribe/file: requireAuth > requireAiConsent > requireAuth > limit(2000/15min 128d) > receiveFile > handler
+GET /api/nextcloud/status: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+GET /api/nextcloud/share-links: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+GET /api/nextcloud/share-links/shared-with-me: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+GET /api/nextcloud/share-links/:id/groups: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+POST /api/nextcloud/share-links: requireAuth > limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/nextcloud/share-links/:id: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+POST /api/nextcloud/share-links/:id/restore: requireAuth > limit(2000/15min 128d) > requireAuth > handler
+POST /api/nextcloud/share-links/:id/renew: requireAuth > limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/nextcloud/test-connection: requireAuth > limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/nextcloud/share-links/:id: requireAuth > limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/connections/:provider/calendar: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/connections/:provider/browse: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/connections/:provider/connect-link: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/connections/:provider/upload: limit(2000/15min 128d) > requireAuth > <anonymous> > cloudUpload > handler
+GET /api/connections/:provider/targets: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/connections/:provider/send: limit(2000/15min 128d) > requireAuth > <anonymous> > cloudUpload > handler
+GET /api/connections/google/picker: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/connections/status: limit(2000/15min 128d) > requireAuth > handler
+POST /api/connections/session-token: limit(2000/15min 128d) > requireAuth > handler
+DELETE /api/connections/:providerKey: limit(2000/15min 128d) > requireAuth > handler
+GET /api/connections/:providerKey/files: limit(2000/15min 128d) > requireAuth > handler
+GET /api/connections/:providerKey/files/:fileId: limit(2000/15min 128d) > requireAuth > handler
+POST /api/connections/:providerKey/test: limit(2000/15min 128d) > requireAuth > handler
+GET /api/vorlagen/geteilt/:id: optionalAuth > limit(2000/60min 58ad) > <anonymous> > handler
+GET /api/vorlagen/search: limit(10000/15min 9d8f) > requireAuth > handler
+POST /api/sites/create: limit(2000/15min 128d) > requireAuth > handler
+POST /api/sites/:id/duplicate: limit(2000/15min 128d) > requireAuth > handler
+POST /api/sites/generate: limit(2000/15min 128d) > requireAuth > requireSitesAccess > limit(200/15min e6ac) > requireAiConsent > <anonymous> > flyerUpload > handler
+GET /api/sites: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/by-handle/:handle: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/my-site: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/create (2): limit(2000/15min 128d) > requireAuth > [POST /api/sites/create] > <anonymous> > handler
+PUT /api/sites/:id: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/publish: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/rename: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/duplicate (2): limit(2000/15min 128d) > requireAuth > [POST /api/sites/:id/duplicate] > <anonymous> > handler
+GET /api/sites/:id/draft-status: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/draft: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/ai-undo: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/chat-thread: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/check-subdomain: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/members: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/members/:userId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/members/:userId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/groups: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/groups/:groupId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/groups/:groupId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/languages: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PATCH /api/sites/:id/languages: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/languages/:language: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/languages/:language: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/languages/:language/texts: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/languages/:language/texts: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/easy-language: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/easy-language: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/domain: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/domain: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/domain/check: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/domain: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/chatbot: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/chatbot: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/chatbot: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/domain/purchase: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/domain/offers: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/domain/order: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/domain/renew: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/domain/auth-code: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/posts: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/by-document/:documentId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/posts/:postId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/posts/:postId/preview: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/posts: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/posts/:postId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/posts/:postId/publish: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/posts/:postId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/sites/:id/terms: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/sites/:id/terms: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/sites/:id/terms/:termId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/sites/:id/terms/:termId: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/chatbots: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/chatbots: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+GET /api/chatbots/:id: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+PUT /api/chatbots/:id: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/chatbots/:id/try: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+DELETE /api/chatbots/:id: limit(2000/15min 128d) > requireAuth > <anonymous> > handler
+POST /api/payments/mollie/site-domains: limit(2000/60min 58ad) > handler
+POST /api/flux/green-edit/prompt: limit(200/15min e6ac) > requireAuth > requireAiConsent > multerMiddleware > <anonymous> > handler
+POST /api/flux/green-edit/generate: limit(200/15min e6ac) > requireAuth > requireAiConsent > multerMiddleware > <anonymous> > handler
+POST /api/image-edit: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/image-edit/elements: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/sharepic-creator/draft: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/sharepic-creator/next-seite: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/sharepic-creator/review: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+POST /api/sharepic-creator/analyze-photo: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
+GET /api/sharepic-vorlagen/assets/:file: requireAuth > handler
+GET /api/sharepic-vorlagen/:id/thumb: requireAuth > handler
+GET /api/sharepic-vorlagen/seiten/:id/thumb: requireAuth > handler
+GET /api/sharepic-vorlagen/canvas/:id/thumb: requireAuth > handler
+GET /api/sharepic-vorlagen/print/:id/thumb: requireAuth > handler
+GET /api/sharepic-vorlagen/bloecke/:id/thumb: requireAuth > handler
+GET /api/sharepic-vorlagen: requireAuth > <anonymous> > handler
+GET /api/sharepic-vorlagen/seiten: requireAuth > <anonymous> > handler
+GET /api/sharepic-vorlagen/folien: requireAuth > <anonymous> > handler
+GET /api/sharepic-vorlagen/canvas: requireAuth > <anonymous> > handler
+GET /api/sharepic-vorlagen/print: requireAuth > <anonymous> > handler
+GET /api/sharepic-vorlagen/bloecke: requireAuth > <anonymous> > handler
+GET /api/sharepic-vorlagen/:id: requireAuth > <anonymous> > handler
+POST /api/sharepic-vorlagen/nutzung: requireAuth > <anonymous> > handler
+POST /api/imagine/pure: limit(200/15min e6ac) > requireAuth > requireAiConsent > <anonymous> > handler
+POST /api/imagine/outpaint: limit(200/15min e6ac) > requireAuth > requireAiConsent > multerMiddleware > handler
+GET /web: (no request context) > handler
+GET /api/*splat/unrouted/path/below/it: (nothing)
+POST /api/*splat/unrouted/path/below/it: (nothing)
+GET /api/auth/profile/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/profile/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/delete-account/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/delete-account/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/locale/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/locale/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/vorlagen/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/vorlagen/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/skills/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/skills/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/agents/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/agents/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/bgst/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/bgst/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/statistics/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/statistics/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/landesverbaende/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/landesverbaende/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/users/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/users/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/admin/landesverband/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/admin/landesverband/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/user-templates/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/user-templates/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/user-templates/describe-image/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f)
+POST /api/auth/user-templates/describe-image/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f)
+GET /api/auth/templates/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/templates/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/reactions/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/reactions/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/agent-comments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/agent-comments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/template-comments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/template-comments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/comments/unrouted/path/below/it: requireAuth
+POST /api/comments/unrouted/path/below/it: requireAuth
+GET /api/auth/custom_prompts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/custom_prompts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/saved_prompts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/auth/saved_prompts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/auth/unrouted/path/below/it: limit(10000/15min 9d8f)
+POST /api/auth/unrouted/path/below/it: limit(10000/15min 9d8f)
+GET /api/auth/notebook-collections/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/notebook-collections/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/notebook-wordpress/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/notebook-wordpress/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/user-websites/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/user-websites/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/antragsgruen-sites/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/antragsgruen-sites/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/nuudel-polls/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/nuudel-polls/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/letterheads/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/letterheads/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/groups/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/groups/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/notebook/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth
+POST /api/auth/notebook/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth
+GET /api/auth/notebook/public/:token/ask/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth > requireAiConsent
+POST /api/auth/notebook/public/:token/ask/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth > requireAiConsent
+GET /api/v1/notebooks/unrouted/path/below/it: requireApiKey > <anonymous>
+POST /api/v1/notebooks/unrouted/path/below/it: requireApiKey > <anonymous>
+GET /api/v1/chat/completions/unrouted/path/below/it: requireAddinAuth > <anonymous> > requireApiKeyAiConsent
+POST /api/v1/chat/completions/unrouted/path/below/it: requireAddinAuth > <anonymous> > requireApiKeyAiConsent
+GET /api/v1/models/unrouted/path/below/it: requireAddinAuth > <anonymous>
+POST /api/v1/models/unrouted/path/below/it: requireAddinAuth > <anonymous>
+GET /api/browser-agent/llm/unrouted/path/below/it: (nothing)
+POST /api/browser-agent/llm/unrouted/path/below/it: (nothing)
+GET /api/v1/collections/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/v1/collections/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/documents/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad) > requireAuth
+POST /api/documents/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad) > requireAuth
+GET /api/documents/upload-manual/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+POST /api/documents/upload-manual/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+GET /api/documents/upload-default/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+POST /api/documents/upload-default/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+GET /api/documents/upload-only/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+POST /api/documents/upload-only/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+GET /api/documents/wolke/import/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+POST /api/documents/wolke/import/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/60min 58ad) > requireAuth
+GET /api/crawl-url/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/crawl-url/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/recent-values/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/recent-values/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/reisekosten/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/reisekosten/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/reisekosten/extract-beleg/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+POST /api/reisekosten/extract-beleg/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+GET /api/reisekosten/vorgaben/:ebene/formular/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+POST /api/reisekosten/vorgaben/:ebene/formular/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+GET /api/studio-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102)
+POST /api/studio-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102)
+GET /api/parteitage/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6)
+POST /api/parteitage/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6)
+GET /api/admin/parteitage/unrouted/path/below/it: requireAuth
+POST /api/admin/parteitage/unrouted/path/below/it: requireAuth
+GET /api/marketplace/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/marketplace/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/explainables/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f)
+POST /api/explainables/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f)
+GET /api/fonts/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/fonts/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/explainables/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/explainables/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/pdf-documents/public/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/pdf-documents/public/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/pdf-documents/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/pdf-documents/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/podcasts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/podcasts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/meetings/unrouted/path/below/it: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f)
+POST /api/meetings/unrouted/path/below/it: requireAuth > requireEarlyAccess(meetings) > limit(10000/15min 9d8f)
+GET /api/calendar/feed/unrouted/path/below/it: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
+POST /api/calendar/feed/unrouted/path/below/it: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
+GET /api/calendar/unrouted/path/below/it: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
+POST /api/calendar/unrouted/path/below/it: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
+GET /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/schedule-polls/unrouted/path/below/it: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/schedule-polls/unrouted/path/below/it: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/video-ai/unrouted/path/below/it: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f)
+POST /api/video-ai/unrouted/path/below/it: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f)
+GET /api/item-usage/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/item-usage/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/user-library/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/user-library/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/usage/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/usage/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/trees/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/trees/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/transparency/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/transparency/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/scanner/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/scanner/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/texte/alttext/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
+POST /api/texte/alttext/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
+GET /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+POST /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+GET /api/chat-service/threads/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
+POST /api/chat-service/threads/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
+GET /api/chat-service/compute-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/chat-service/compute-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/chat-graph/unrouted/path/below/it: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac)
+POST /api/chat-graph/unrouted/path/below/it: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac)
+GET /api/chat-service/streams/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
+POST /api/chat-service/streams/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
+GET /api/chat-service/elicitations/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
+POST /api/chat-service/elicitations/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
+GET /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
+POST /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
+GET /api/chat-service/unrouted/path/below/it: limit(10000/15min 9d8f)
+POST /api/chat-service/unrouted/path/below/it: limit(10000/15min 9d8f)
+GET /api/gruen-o-mat/unrouted/path/below/it: optionalAuth
+POST /api/gruen-o-mat/unrouted/path/below/it: optionalAuth
+GET /api/imagine_label_canvas/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+POST /api/imagine_label_canvas/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+GET /api/canvas/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/canvas/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/canvas/ai-check/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > limit(200/15min e6ac)
+POST /api/canvas/ai-check/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > limit(200/15min e6ac)
+GET /api/video-projects/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/video-projects/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/video-render/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/video-render/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/campaign_canvas/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/campaign_canvas/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/background-removal/unrouted/path/below/it: limit(200/15min e6ac) > requireAuth
+POST /api/background-removal/unrouted/path/below/it: limit(200/15min e6ac) > requireAuth
+GET /api/user-agents/unrouted/path/below/it: requireAuth
+POST /api/user-agents/unrouted/path/below/it: requireAuth
+GET /api/user-agents/draft/unrouted/path/below/it: requireAuth > limit(200/15min e6ac) > requireAiConsent
+POST /api/user-agents/draft/unrouted/path/below/it: requireAuth > limit(200/15min e6ac) > requireAiConsent
+GET /api/text-forms/unrouted/path/below/it: requireAuth
+POST /api/text-forms/unrouted/path/below/it: requireAuth
+GET /api/text-forms/analyze/unrouted/path/below/it: requireAuth > limit(200/15min e6ac) > requireAiConsent
+POST /api/text-forms/analyze/unrouted/path/below/it: requireAuth > limit(200/15min e6ac) > requireAiConsent
+GET /api/text-forms/draft/unrouted/path/below/it: requireAuth > limit(200/15min e6ac) > requireAiConsent
+POST /api/text-forms/draft/unrouted/path/below/it: requireAuth > limit(200/15min e6ac) > requireAiConsent
+GET /api/recurring-tasks/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/recurring-tasks/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/recurring-tasks/:id/run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/recurring-tasks/:id/run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad)
+POST /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad)
+GET /api/subtitler/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/subtitler/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad)
+POST /api/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad)
+GET /api/thumbs/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/thumbs/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/email/unrouted/path/below/it: requireAuth
+POST /api/email/unrouted/path/below/it: requireAuth
+GET /api/feedback/unrouted/path/below/it: requireAuth > limit(30/15min dd79)
+POST /api/feedback/unrouted/path/below/it: requireAuth > limit(30/15min dd79)
+GET /api/sharepic-mail/unrouted/path/below/it: requireAuth > rateLimitMiddleware(sharepic_mail {"autoIncrement":true})
+POST /api/sharepic-mail/unrouted/path/below/it: requireAuth > rateLimitMiddleware(sharepic_mail {"autoIncrement":true})
+GET /api/support/unrouted/path/below/it: requireAuth > limit(60/15min efe5)
+POST /api/support/unrouted/path/below/it: requireAuth > limit(60/15min efe5)
+GET /api/newsletter/unrouted/path/below/it: requireAuth > limit(5/60min 3e52)
+POST /api/newsletter/unrouted/path/below/it: requireAuth > limit(5/60min 3e52)
+GET /api/content-reports/unrouted/path/below/it: requireAuth > limit(20/15min 8a82)
+POST /api/content-reports/unrouted/path/below/it: requireAuth > limit(20/15min 8a82)
+GET /api/auth/init/unrouted/path/below/it: limit(10000/15min 9d8f) > limit(2000/60min 58ad)
+POST /api/auth/init/unrouted/path/below/it: limit(10000/15min 9d8f) > limit(2000/60min 58ad)
+GET /api/recent-activity/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/recent-activity/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/workplace/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/workplace/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/content/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/content/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/trash/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/trash/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/notifications/stream/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > requireAuth > limit(2000/60min 58ad)
+POST /api/notifications/stream/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > requireAuth > limit(2000/60min 58ad)
+GET /api/notifications/unrouted/path/below/it: requireAuth > requireAuth > limit(2000/60min 58ad)
+POST /api/notifications/unrouted/path/below/it: requireAuth > requireAuth > limit(2000/60min 58ad)
+GET /api/memory/import/preview/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d)
+POST /api/memory/import/preview/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d)
+GET /api/memory/import/from-chats/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d)
+POST /api/memory/import/from-chats/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d)
+GET /api/memory/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/memory/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/privacy/export/unrouted/path/below/it: requireAuth > limit(5/60min f118) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/privacy/export/unrouted/path/below/it: requireAuth > limit(5/60min f118) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/privacy/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/privacy/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/briefing/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/briefing/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/push/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/push/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/start-suggestions/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/start-suggestions/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/friends/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/friends/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/skills/unrouted/path/below/it: requireAuth
+POST /api/skills/unrouted/path/below/it: requireAuth
+GET /api/agents/unrouted/path/below/it: requireAuth
+POST /api/agents/unrouted/path/below/it: requireAuth
+GET /api/auth/admin/chunk-inspector/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/chunk-inspector/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/table-repair/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/table-repair/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/bundestag/unrouted/path/below/it: requireAuth > requireAiConsent
+POST /api/bundestag/unrouted/path/below/it: requireAuth > requireAiConsent
+GET /api/bundestag/plan/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true})
+POST /api/bundestag/plan/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true})
+GET /api/bundestag/answer/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true})
+POST /api/bundestag/answer/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true})
+GET /api/auth/admin/connector-test/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/connector-test/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/reports/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/reports/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/render-benchmark/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/render-benchmark/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/server-memory/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/server-memory/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/sharepic-quality/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/sharepic-quality/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/support/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/support/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/content-sync/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/content-sync/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/admin/wrapped/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/wrapped/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/early-access/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/early-access/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/admin/early-access/unrouted/path/below/it: requireAuth
+POST /api/admin/early-access/unrouted/path/below/it: requireAuth
+GET /api/auth/admin/offboarding/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/admin/offboarding/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/mcp/servers/unrouted/path/below/it: requireAuth
+POST /api/mcp/servers/unrouted/path/below/it: requireAuth
+GET /api/chat/tool-approvals/unrouted/path/below/it: requireAuth
+POST /api/chat/tool-approvals/unrouted/path/below/it: requireAuth
+GET /api/mcp/auth/unrouted/path/below/it: (nothing)
+POST /api/mcp/auth/unrouted/path/below/it: (nothing)
+GET /api/mcp-server/unrouted/path/below/it: limit(60/1min a092)
+POST /api/mcp-server/unrouted/path/below/it: limit(60/1min a092)
+GET /api/mcp-apps/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/mcp-apps/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/media/import-upload/unrouted/path/below/it: requireAuth > limit(30/15min 0f8b) > requireAuth > limit(10000/15min 9d8f)
+POST /api/media/import-upload/unrouted/path/below/it: requireAuth > limit(30/15min 0f8b) > requireAuth > limit(10000/15min 9d8f)
+GET /api/media/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/media/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/og/docs/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/og/docs/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/preview/page/unrouted/path/below/it: limit(2000/60min 58ad) > [GET /*pagePath]
+POST /api/preview/page/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/docs/resolve/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/resolve/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f) > requireAuth
+GET /api/docs/public/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/public/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f) > requireAuth
+GET /api/docs/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAuth
+GET /api/docs/generate/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/generate/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+GET /api/docs/ai/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/ai/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+GET /api/docs/from-import/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/from-import/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+GET /api/docs/from-wolke/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+POST /api/docs/from-wolke/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > requireAuth
+GET /api/boards/public/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f)
+POST /api/boards/public/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(10000/15min 9d8f)
+GET /api/boards/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/boards/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/board-comments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/board-comments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/board-activity/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/board-activity/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/board-subscriptions/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/board-subscriptions/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/board-schedules/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/board-schedules/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/board-attachments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/board-attachments/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/board-card-documents/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/board-card-documents/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/boards/generate/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/boards/generate/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/boards/:boardId/cards/:cardId/agent-run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/boards/:boardId/cards/:cardId/agent-run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/board-schedules/:boardId/schedules/:scheduleId/run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/board-schedules/:boardId/schedules/:scheduleId/run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/board-schedules/:boardId/runs/:taskId/redo/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/board-schedules/:boardId/runs/:taskId/redo/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/sheets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/sheets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/sheets/:id/ai/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/sheets/:id/ai/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/presentations/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/presentations/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/presentations/:id/ai/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+POST /api/presentations/:id/ai/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
+GET /api/users/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(2000/60min 58ad)
+POST /api/users/unrouted/path/below/it: limit(2000/60min 58ad) > requireAuth > limit(2000/60min 58ad)
+GET /api/voice/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+POST /api/voice/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+GET /api/voice/tts/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+POST /api/voice/tts/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+GET /api/voice/agent-session/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous>
+POST /api/voice/agent-session/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous>
+GET /api/global-search/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/global-search/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/search-graph/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+POST /api/search-graph/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+GET /api/image-picker/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/image-picker/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/unsplash/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/unsplash/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/search-image/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/search-image/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/research/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+POST /api/research/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/rate-limit/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/rate-limit/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/releases/unrouted/path/below/it: limit(2000/60min 58ad)
+POST /api/releases/unrouted/path/below/it: limit(2000/60min 58ad)
+GET /api/exports/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/exports/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/markdown/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/markdown/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/database/unrouted/path/below/it: requireAdminToken > limit(2000/60min 58ad)
+POST /api/database/unrouted/path/below/it: requireAdminToken > limit(2000/60min 58ad)
+GET /api/internal/unrouted/path/below/it: requireAdminToken
+POST /api/internal/unrouted/path/below/it: requireAdminToken
+GET /api/internal/wolke-watch/unrouted/path/below/it: requireAdminToken
+POST /api/internal/wolke-watch/unrouted/path/below/it: requireAdminToken
+GET /api/internal/gruene-api/unrouted/path/below/it: requireAdminToken
+POST /api/internal/gruene-api/unrouted/path/below/it: requireAdminToken
+GET /api/internal/notebook/unrouted/path/below/it: requireAdminToken
+POST /api/internal/notebook/unrouted/path/below/it: requireAdminToken
+GET /api/internal/content-sync/unrouted/path/below/it: requireAdminToken > requireAdminToken
+POST /api/internal/content-sync/unrouted/path/below/it: requireAdminToken > requireAdminToken
+GET /api/internal/monitor/unrouted/path/below/it: requireAdminToken > requireAdminToken
+POST /api/internal/monitor/unrouted/path/below/it: requireAdminToken > requireAdminToken
+GET /api/monitor/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/monitor/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/wrapped/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+POST /api/wrapped/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
+GET /api/video/unrouted/path/below/it: requireAuth > requireAuth > limit(2000/15min 128d)
+POST /api/video/unrouted/path/below/it: requireAuth > requireAuth > limit(2000/15min 128d)
+GET /api/video/transcribe/unrouted/path/below/it: requireAuth > requireAiConsent > requireAuth > limit(2000/15min 128d)
+POST /api/video/transcribe/unrouted/path/below/it: requireAuth > requireAiConsent > requireAuth > limit(2000/15min 128d)
+GET /api/nextcloud/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAuth
+POST /api/nextcloud/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAuth
+GET /api/connections/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+POST /api/connections/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+GET /api/vorlagen/geteilt/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f)
+POST /api/vorlagen/geteilt/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f)
+GET /api/vorlagen/unrouted/path/below/it: limit(10000/15min 9d8f)
+POST /api/vorlagen/unrouted/path/below/it: limit(10000/15min 9d8f)
+GET /api/sites/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+POST /api/sites/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+GET /api/sites/generate/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth > requireSitesAccess > limit(200/15min e6ac) > requireAiConsent
+POST /api/sites/generate/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth > requireSitesAccess > limit(200/15min e6ac) > requireAiConsent
+GET /api/chatbots/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+POST /api/chatbots/unrouted/path/below/it: limit(2000/15min 128d) > requireAuth
+GET /api/flux/green-edit/unrouted/path/below/it: limit(200/15min e6ac)
+POST /api/flux/green-edit/unrouted/path/below/it: limit(200/15min e6ac)
+GET /api/image-edit/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
+POST /api/image-edit/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
+GET /api/sharepic-creator/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
+POST /api/sharepic-creator/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
+GET /api/sharepic-vorlagen/unrouted/path/below/it: requireAuth
+POST /api/sharepic-vorlagen/unrouted/path/below/it: requireAuth
+GET /api/imagine/pure/unrouted/path/below/it: limit(200/15min e6ac)
+POST /api/imagine/pure/unrouted/path/below/it: limit(200/15min e6ac)
+GET /api/imagine/outpaint/unrouted/path/below/it: limit(200/15min e6ac)
+POST /api/imagine/outpaint/unrouted/path/below/it: limit(200/15min e6ac)
+
+# greendesk
+POST /api/auth/notebook/public/:token/ask: limit(10000/15min 9d8f) > optionalAuth > requireAiConsent > handler
+GET /api/schedule-polls: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/schedule-polls/match/:token: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/schedule-polls: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PATCH /api/schedule-polls/:id: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/schedule-polls/:id/decision: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/schedule-polls/:id: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/schedule-polls/:id/answers/:answerId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/chat-graph/stream: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac) > handler
+POST /api/chat-service/notebook/stream: requireAuth > requireAiConsent > handler
+POST /api/chat-service/summarize: requireAuth > requireAiConsent > handler
+POST /api/chat-service/generate-system-prompt: requireAuth > requireAiConsent > handler
+POST /api/user-agents/draft: requireAuth > limit(200/15min e6ac) > requireAiConsent > handler
+POST /api/text-forms/analyze: requireAuth > limit(200/15min e6ac) > requireAiConsent > handler
+POST /api/text-forms/draft: requireAuth > limit(200/15min e6ac) > requireAiConsent > handler
+POST /api/text-forms/describe: requireAuth > handler
+POST /api/memory/import/preview: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d) > handler
+POST /api/memory/import/from-chats: requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d) > handler
+POST /api/docs/generate: requireAuth > requireAiConsent > handler
+POST /api/docs/ai: requireAuth > requireAiConsent > handler
+POST /api/boards/generate: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > handler
+POST /api/boards/:boardId/cards/:cardId/agent-run: (not mounted)
+GET /api/boards/:boardId/agent-run/:taskId: (not mounted)
+POST /api/sheets/:id/ai: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > handler
+POST /api/presentations/:id/ai: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > handler
+GET /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/schedule-polls/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/schedule-polls/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/auth/notebook/public/:token/ask (2): limit(10000/15min 9d8f) > optionalAuth > requireAiConsent > [POST /api/auth/notebook/public/:token/ask] > <anonymous> > handler
+POST /api/chat-graph/stream (2): requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac) > [POST /api/chat-graph/stream] > <anonymous> > handler
+POST /api/chat-service/notebook/stream (2): requireAuth > requireAiConsent > [POST /api/chat-service/notebook/stream] > limit(10000/15min 9d8f) > requireAuth > requireAiConsent > <anonymous> > handler
+POST /api/chat-service/summarize (2): requireAuth > requireAiConsent > [POST /api/chat-service/summarize] > limit(10000/15min 9d8f) > requireAuth > requireAiConsent > <anonymous> > handler
+POST /api/chat-service/generate-system-prompt (2): requireAuth > requireAiConsent > [POST /api/chat-service/generate-system-prompt] > limit(10000/15min 9d8f) > requireAuth > requireAiConsent > handler
+POST /api/user-agents/draft (2): requireAuth > limit(200/15min e6ac) > requireAiConsent > [POST /api/user-agents/draft] > <anonymous> > handler
+POST /api/text-forms/analyze (2): requireAuth > limit(200/15min e6ac) > requireAiConsent > [POST /api/text-forms/analyze] > <anonymous> > handler
+POST /api/text-forms/draft (2): requireAuth > limit(200/15min e6ac) > requireAiConsent > [POST /api/text-forms/draft] > <anonymous> > handler
+POST /api/text-forms/describe (2): requireAuth > [POST /api/text-forms/describe] > <anonymous> > handler
+POST /api/memory/import/preview (2): requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d) > [POST /api/memory/import/preview] > <anonymous> > handler
+POST /api/memory/import/from-chats (2): requireAuth > requireAiConsent > limit(10/15min e82b) > requireAuth > limit(2000/15min 128d) > [POST /api/memory/import/from-chats] > <anonymous> > handler
+POST /api/docs/generate (2): requireAuth > requireAiConsent > [POST /api/docs/generate] > <anonymous> > handler
+POST /api/docs/ai (2): requireAuth > requireAiConsent > [POST /api/docs/ai] > limit(10000/15min 9d8f) > requireAuth > rateLimitMiddleware(docs_ai {}) > <anonymous> > handler
+POST /api/boards/generate (2): requireAuth > limit(10000/15min 9d8f) > requireAiConsent > [POST /api/boards/generate] > <anonymous> > handler
+POST /api/sheets/:id/ai (2): requireAuth > limit(10000/15min 9d8f) > requireAiConsent > [POST /api/sheets/:id/ai] > <anonymous> > handler
+POST /api/presentations/:id/ai (2): requireAuth > limit(10000/15min 9d8f) > requireAiConsent > [POST /api/presentations/:id/ai] > <anonymous> > handler
+POST /api/voice/tts/generate (2): requireAuth > requireAiConsent > limit(2000/15min 128d) > [POST /api/voice/tts/generate] > handler
+POST /api/voice/tts/stream (2): requireAuth > requireAiConsent > limit(2000/15min 128d) > [POST /api/voice/tts/stream] > handler
