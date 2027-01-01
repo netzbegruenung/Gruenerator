@@ -52,6 +52,61 @@ A push that touches **only** `.github/**` or files outside the `web:` filter lis
 
 Production deployment is owned outside this repo (no `deploy-prod.yml` here). Coordinate with infrastructure when promoting `master`.
 
+### Prozessrollen (`PROCESS_ROLE`)
+
+Ein Image, drei Rollen. Ohne die Variable ist alles wie bisher.
+
+| Rolle  | HTTP und Streams | Hintergrund-Jobs | Master-Jobs (Aufräumen, Domain-Bestellungen) |
+| ------ | ---------------- | ---------------- | -------------------------------------------- |
+| `all`  | ja               | ja               | ja                                           |
+| `web`  | ja               | nein             | nein                                         |
+| `jobs` | nur `/health`    | ja               | ja, in genau einem Prozess                   |
+
+**Welcher Job wohin gehört, steht nur in `apps/api/config/backgroundJobs.ts`.** Ein neuer Job braucht dort einen Eintrag, sonst kompiliert `startJob` in `server.ts` nicht. In beiden Rollen laufen `memoryRecorder`, `modelLatencyRollup` und `docsIndexRefresh`, weil jeder Prozess seinen eigenen Speicher misst bzw. füllt; nur in `web` laufen `customHostRefresh` und `researchFilterCache`.
+
+**Diese Hintergrundarbeit bleibt trotz Trennung in `web`, weil ein HTTP-Aufruf sie direkt startet:**
+
+- der **Content-Sync** (`routes/internal/contentSyncContractRouter.ts`): `jobs` stößt nur den GitHub-Workflow an, der ruft die API auf. Der Hauptverdächtige aus #6956 zieht also nicht mit um;
+- das **Einlesen von Dokumenten** direkt nach dem Hochladen (`kickIngestWorker`): `web` arbeitet dann die Warteschlange ab, `jobs` nimmt sich daneben, was übrig ist;
+- „Jetzt ausführen“ bei wiederkehrenden Aufgaben und das Tagesbriefing beim ersten Besuch.
+
+**Umstellung in Salt** (anderes Repo). Der zweite Container ist eine Kopie des Dienstes `api` mit demselben Tag, derselben `.env` und denselben Volumes:
+
+```yaml
+api:
+  environment:
+    - PROCESS_ROLE=web
+    # Rest unverändert
+
+api-jobs:
+  image: ghcr.io/netzbegruenung/gruenerator-api:${TAG:-latest}
+  restart: unless-stopped # nötig: siehe Sperre
+  env_file: .env
+  environment:
+    - PROCESS_ROLE=jobs
+    - WORKER_COUNT=0 # ein Prozess; 2 = zwei Aufträge je Warteschlange gleichzeitig wie bisher
+    # PORT, NODE_ENV, WEB_BASE_URL, HOCUSPOCUS_INTERNAL_URL wie bei api
+  volumes: # dieselben drei wie bei api, sonst fehlen den Jobs die Uploads
+    - api-uploads:/app/apps/api/uploads
+    - system-media:/app/apps/api/uploads/system-media
+    - api-logs:/app/apps/api/logs
+  # networks, extra_hosts, healthcheck, INTERN_CONTENT_DIR-Mount wie bei api; eigenes mem_limit
+```
+
+1. `PROCESS_ROLE` je Container setzen, **nicht in der gemeinsamen `.env`**.
+2. Beide Container im selben Deploy umstellen. `all` fragt die Sperre nicht ab: Läuft `all` neben `jobs`, laufen die Master-Jobs doppelt. Muss es nacheinander gehen, dann zuerst `api` auf `web`, danach `api-jobs` starten. Dazwischen bleibt Arbeit nur liegen.
+3. nginx zeigt weiter nur auf `api`. `api-jobs` bekommt keinen öffentlichen Weg.
+4. Prüfen: `docker logs` von `api-jobs` zeigt „This process runs the master jobs“ und „answers /health“; im Log von `api` startet kein Job mit „Started (interval“.
+5. Zurück: `api-jobs` stoppen, dann `PROCESS_ROLE` bei `api` entfernen.
+
+**Sperre für die Master-Jobs.** In der Rolle `jobs` starten sie erst mit einem Advisory Lock in Postgres (`masterJobLock.ts`, Schlüssel 42000002, `application_name` `gruenerator-master-jobs`). Ein zweiter `jobs`-Prozess arbeitet die Warteschlangen mit ab und fragt alle 30 s nach der Sperre. Verliert der Inhaber seine Verbindung, zum Beispiel bei einem Postgres-Neustart, beendet er sich, und Docker startet ihn neu. Die Sperre braucht eine direkte Verbindung; ein PgBouncer im Transaktionsmodus dazwischen hebt sie auf.
+
+**Herunterfahren.** `jobs` wartet bei SIGTERM nicht auf laufende Aufträge, sondern schreibt Nutzungs- und Latenzzahlen und endet. Den Auftrag nimmt der nächste Prozess wieder auf, sobald sein Claim verfällt (je nach Job 5 bis 20 Minuten). Ausnahmen: Eine laufende wiederkehrende Aufgabe wird als fehlgeschlagen markiert, ein Kalenderhinweis kann ausfallen (er gilt schon vor dem Versand als erledigt), ein KI-Schnitt-Rendering hat zwei Versuche, ein Dokument drei.
+
+**Was sich je Prozess vervielfacht:** bis zu 20 Postgres-Verbindungen (plus eine für die Sperre), eine eigene rembg-Warteschlange mit je einem Bild gleichzeitig (`services/image/rembgIntegration.ts`; rembg braucht rund 2 GB je Bild) und ein eigener Abstand zwischen Docling-Aufrufen bei GreenPT.
+
+**`/admin/speicher`** zeigt jeden Prozess als eigenen „Worker“. Die Rolle steht dort nicht dabei.
+
 ### Party-internal prompts (`INTERN_CONTENT_DIR`)
 
 This repo is public, and `packages/shared` is bundled into the web app and into every shipped mobile binary. So both prompt registries are split: `agents/skills/*.md` (recipes) and `agents/definitions/*.md` (system agents) carry **frontmatter only**, and the prompt text lives in the private repo **`netzbegruenung/gruenerator-intern`**:
