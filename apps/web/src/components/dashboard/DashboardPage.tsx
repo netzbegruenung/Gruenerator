@@ -11,21 +11,27 @@ export const DASH_PAGE_TITLE = cn(
 );
 
 /**
- * Seitenfläche der eigenständigen Dashboard-Seiten (/briefing, /umfragen):
+ * Seitenfläche der eigenständigen Dashboard-Seiten (/friends, /umfragen):
  * getönter Grund, 1440 px breit, Abstände aus dem Entwurf „Puls".
  * `shrink-0`: als Flex-Kind eines scrollenden Containers stauchte `min-h-dvh`
  * die Fläche sonst auf Fensterhöhe.
  */
 export function DashboardPage({
   children,
+  neutral = false,
   'aria-busy': busy,
 }: {
   children: ReactNode;
+  /** Eukalyptus statt Magenta, Karten mit Rahmen und Schatten. */
+  neutral?: boolean;
   'aria-busy'?: boolean;
 }) {
   return (
     <div
-      className="dashboard-surface page-surface min-h-dvh shrink-0 bg-(--dash-page) text-foreground"
+      className={cn(
+        'dashboard-surface page-surface min-h-dvh shrink-0 bg-(--dash-page) text-foreground',
+        neutral && 'dashboard-neutral'
+      )}
       aria-busy={busy}
     >
       <div className="mx-auto flex max-w-[1440px] flex-col gap-[clamp(20px,3vw,28px)] px-[clamp(16px,4vw,40px)] pb-16 pt-[clamp(20px,5vw,44px)]">

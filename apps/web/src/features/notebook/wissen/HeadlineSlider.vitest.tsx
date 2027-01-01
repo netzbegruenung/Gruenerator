@@ -21,7 +21,7 @@ const renderSlider = (props: Partial<Parameters<typeof HeadlineSlider>[0]> = {})
       <HeadlineSlider
         items={[article]}
         loading={false}
-        to="/briefing"
+        to="/friends"
         title="Nachrichten"
         {...props}
       />
@@ -32,7 +32,7 @@ describe('HeadlineSlider showTitle', () => {
   it('shows the heading link by default', () => {
     renderSlider();
     const link = screen.getByRole('link', { name: 'Nachrichten' });
-    expect(link.getAttribute('href')).toBe('/briefing');
+    expect(link.getAttribute('href')).toBe('/friends');
     expect(screen.getByRole('heading', { level: 2, name: 'Nachrichten' })).toBeTruthy();
   });
 

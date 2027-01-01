@@ -58,14 +58,14 @@ export function ArbeitenSection({
 export function BriefingSection() {
   const { locale, withLocale } = useMonitorLocaleParam();
   const news = useWissenNews(locale);
-  const briefingPath = withLocale('/briefing');
+  const friendsPath = withLocale('/friends');
 
   return (
     <ArbeitenSection
       title="Bleib informiert"
       action={
-        <Link to={briefingPath} className={SECTION_LINK}>
-          Ganzes Briefing
+        <Link to={friendsPath} className={SECTION_LINK}>
+          Zu den Friends
         </Link>
       }
     >
@@ -76,11 +76,11 @@ export function BriefingSection() {
             showTitle={false}
             items={news.headlines}
             loading={news.headlinesPending}
-            to={briefingPath}
+            to={friendsPath}
           />
         </div>
         <div className={ASIDE_SLOT}>
-          <TrendsCard locale={locale} to={withLocale('/briefing?karte=keywords')} />
+          <TrendsCard locale={locale} to={withLocale('/friends?karte=keywords')} />
         </div>
         <div className={ASIDE_SLOT}>
           <PollCard locale={locale} to={withLocale('/umfragen')} />

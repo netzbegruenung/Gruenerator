@@ -149,7 +149,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/papierkorb', url: '/papierkorb' },
 
   // Lage, Monitor, Transparenz.
-  { muster: '/briefing', url: '/briefing' },
+  { muster: '/friends', url: '/friends', inhalt: 'Tagesbriefing' },
   {
     muster: '/themen/:topic',
     url: '/themen/mobilitaet',
@@ -349,6 +349,7 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/research': weiter('/research'),
   '/experiments/reisekosten': weiter('/experiments/reisekosten'),
   '/themen': weiter('/themen'),
+  '/briefing': weiter('/briefing'),
   '/trends': weiter('/trends'),
   '/watcher': weiter('/watcher'),
   '/feed': weiter('/feed'),

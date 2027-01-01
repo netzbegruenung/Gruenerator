@@ -23,6 +23,8 @@ import {
   type ConventionDetail,
   type EntityResult,
   type ExplainableDto,
+  type FriendSettingsResponse,
+  type FriendsListResponse,
   type GetUserActivityResponseDto,
   type GetUserUsageResponseDto,
   type KeywordArticlesResult,
@@ -41,10 +43,10 @@ import {
   type TrashListResponse,
   type UserProfile,
   type VideoAiProjectDto,
+  type WhatHappenedResult,
   type WrappedIndexResponse,
   type WrappedLv,
   type WrappedMe,
-  type WhatHappenedResult,
 } from '@gruenerator/contracts';
 import { type Page, type Route } from '@playwright/test';
 
@@ -289,7 +291,50 @@ const trashResponse = {
   nextCursor: null,
 } satisfies TrashListResponse;
 
-/** `/briefing`: Artikel-Grundform (`monitorArticleSchema`). */
+/** `/friends`: die Kacheln von Groala und Soli. */
+const friends = {
+  friends: (['social', 'assistenz'] as const).map((id) => ({
+    id,
+    threadId: null,
+    slugSuffix: null,
+    threadTitle: null,
+    unread: false,
+    lastMessageAt: null,
+    proactive: true,
+    pausedReason: null,
+  })),
+} satisfies FriendsListResponse;
+const friendGrundlage = {
+  proactive: true,
+  email: false,
+  runHour: null,
+  tone: 'locker' as const,
+  readBoards: true,
+  readCalendar: false,
+  cloudFolders: [],
+  connectorId: null,
+  pausedReason: null,
+};
+const friendGroala = {
+  ...friendGrundlage,
+  friendId: 'assistenz',
+  push: true,
+  weekdays: [1, 2, 3, 4, 5],
+  lagebild: true,
+  partyNews: true,
+  recap: true,
+} satisfies FriendSettingsResponse;
+const friendSoli = {
+  ...friendGrundlage,
+  sharepic: false,
+  anniversaries: true,
+  landesverband: null,
+  platforms: ['instagram'],
+  postsFor: null,
+  account: null,
+} satisfies FriendSettingsResponse;
+
+/** `/friends`: Artikel-Grundform (`monitorArticleSchema`). */
 const MONITOR_ARTIKEL = [
   {
     url: 'https://example.org/verkehrswende',
@@ -313,7 +358,7 @@ const MONITOR_ARTIKEL = [
   },
 ];
 
-/** `/briefing`: `GET /api/monitor/latest` — Themen, Keywords, X-Trends. */
+/** `/friends`: `GET /api/monitor/latest` — Themen, Keywords, X-Trends. */
 const monitorSnapshot = {
   id: 'snapshot-1',
   createdAt: ZEITPUNKT,
@@ -331,13 +376,13 @@ const monitorSnapshot = {
   articlesByLocale: { de: 21, at: 0 },
 } satisfies MonitorSnapshot;
 
-/** `/briefing`: „Heute wichtig" (`keywordArticlesResponseSchema`). */
+/** `/friends`: „Heute wichtig" (`keywordArticlesResponseSchema`). */
 const keywordArticles = {
   keywords: ['Nahverkehr', 'Windkraft'],
   articles: MONITOR_ARTIKEL.map((a) => ({ ...a, matchedKeywords: ['Nahverkehr'] })),
 } satisfies KeywordArticlesResult;
 
-/** `/briefing`: „Über die Grünen" (`entityResultsResponseSchema`). */
+/** `/friends`: „Über die Grünen" (`entityResultsResponseSchema`). */
 const entityGruene = {
   entity: { id: 'gruene', label: 'Die Grünen' },
   count: MONITOR_ARTIKEL.length,
@@ -345,7 +390,7 @@ const entityGruene = {
   articles: MONITOR_ARTIKEL,
 } satisfies EntityResult;
 
-/** `/briefing`: „Landesverbände" (`whatHappenedResponseSchema`). */
+/** `/friends`: „Landesverbände" (`whatHappenedResponseSchema`). */
 const whatHappened = {
   days: [
     {
@@ -1662,6 +1707,9 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/content/office': officeResponse,
     '/api/content/mediathek': mediathekResponse,
     '/api/trash': trashResponse,
+    '/api/friends': friends,
+    '/api/friends/assistenz/settings': friendGroala,
+    '/api/friends/social/settings': friendSoli,
     '/api/monitor/latest': monitorSnapshot,
     '/api/monitor/keyword-articles': keywordArticles,
     '/api/monitor/entities/gruene': entityGruene,

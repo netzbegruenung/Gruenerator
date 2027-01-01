@@ -11,7 +11,7 @@ import {
 } from '@/components/dashboard/dashboardStyles';
 
 /**
- * Die Karten von /briefing; die Id steht als `?karte=` in der URL. Die ersten
+ * Die Karten von /friends; die Id steht als `?karte=` in der URL. Die ersten
  * sechs zeigt die bundesweite Ansicht, `umfrage` und `landtag` nur die
  * Land-Ansicht (`?land=`).
  */
@@ -27,11 +27,24 @@ export const BRIEFING_CARDS = [
 ] as const;
 export type BriefingCardId = (typeof BRIEFING_CARDS)[number];
 
+const FOOT_BUTTON = cn(
+  'min-h-11 cursor-pointer rounded-md border-0 bg-transparent px-0 py-3 text-[15px] font-bold',
+  DASH_ACCENT_TEXT,
+  DASH_FOCUS
+);
+
 /** Was jede Karte von der Seite bekommt: ob sie offen ist und wie sie umschaltet. */
 export interface BriefingCardState {
   id: BriefingCardId;
   open: boolean;
   onToggle: () => void;
+  /** Führt aus der offenen Karte in den Chat mit einem Friend. */
+  ask?: BriefingAsk | null;
+}
+
+export interface BriefingAsk {
+  label: string;
+  onClick: () => void;
 }
 
 /**
@@ -40,9 +53,19 @@ export interface BriefingCardState {
  * in der Reihe, behalten die Nachbarn ihre Höhe, statt mit leerer Fläche
  * mitzuwachsen (Abweichung vom Entwurf, 07.11.2026).
  */
-export function BriefingRow({ hasOpen, children }: { hasOpen: boolean; children: ReactNode }) {
+export function BriefingRow({
+  hasOpen,
+  className,
+  children,
+}: {
+  hasOpen: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
-    <div className={cn('flex flex-wrap gap-4', hasOpen ? 'items-start' : 'items-stretch')}>
+    <div
+      className={cn('flex flex-wrap gap-4', hasOpen ? 'items-start' : 'items-stretch', className)}
+    >
       {children}
     </div>
   );
@@ -84,9 +107,9 @@ export function BriefingCard({
       ref={ref}
       aria-busy={busy}
       className={cn(
-        'flex min-w-0 flex-[1_1_340px] flex-col gap-[clamp(18px,2.5vw,24px)] rounded-[20px] px-[clamp(20px,3vw,32px)] py-[clamp(22px,3vw,30px)]',
+        'relative flex min-w-0 flex-[1_1_340px] flex-col gap-[clamp(18px,2.5vw,24px)] rounded-[20px] px-[clamp(20px,3vw,32px)] py-[clamp(22px,3vw,30px)]',
         DASH_CARD,
-        state.open && 'shadow-[inset_0_0_0_2px_var(--dash-mg)]'
+        state.open && 'shadow-[inset_0_0_0_2px_var(--dash-mg)]!'
       )}
     >
       <h2 className="m-0">
@@ -115,20 +138,23 @@ export function BriefingCard({
         </button>
       </h2>
       <div id={bodyId}>{children}</div>
-      {more && (
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={state.open}
-          aria-controls={bodyId}
-          className={cn(
-            'mt-auto min-h-11 cursor-pointer self-start rounded-md border-0 bg-transparent px-0 py-3 text-[15px] font-bold',
-            DASH_ACCENT_TEXT,
-            DASH_FOCUS
+      {(more || state.ask) && (
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4">
+          <button
+            type="button"
+            onClick={toggle}
+            aria-expanded={state.open}
+            aria-controls={bodyId}
+            className={FOOT_BUTTON}
+          >
+            {state.open ? 'Weniger' : 'Mehr'}
+          </button>
+          {state.ask && (
+            <button type="button" onClick={state.ask.onClick} className={FOOT_BUTTON}>
+              {state.ask.label}
+            </button>
           )}
-        >
-          {state.open ? 'Weniger' : 'Mehr'}
-        </button>
+        </div>
       )}
     </section>
   );

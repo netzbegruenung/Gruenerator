@@ -1,8 +1,11 @@
+import { readFileSync } from 'node:fs';
+
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders } from '../../../test-utils';
@@ -10,6 +13,7 @@ import { axe, renderWithProviders } from '../../../test-utils';
 import { MonitorBriefingContent } from './MonitorBriefingPage';
 
 const API = 'http://localhost/api/monitor';
+const FRIENDS = 'http://localhost/api/friends';
 
 const article = (i: number, title: string, primaryTopic: string | null = null) => ({
   url: `https://example.org/${i}`,
@@ -105,48 +109,180 @@ afterEach(() => {
   localStorage.clear();
 });
 
+const friend = (id: string) => ({
+  id,
+  threadId: null,
+  slugSuffix: null,
+  threadTitle: null,
+  unread: false,
+  lastMessageAt: null,
+  proactive: true,
+  pausedReason: null,
+});
+const friendSettings = {
+  proactive: true,
+  email: false,
+  runHour: null,
+  tone: 'locker',
+  readBoards: true,
+  readCalendar: false,
+  cloudFolders: [],
+  connectorId: null,
+  pausedReason: null,
+};
+
+function serveFriends(ids = ['assistenz', 'social']) {
+  server.use(
+    http.get(FRIENDS, () => HttpResponse.json({ friends: ids.map(friend) })),
+    http.get(`${FRIENDS}/assistenz/settings`, () =>
+      HttpResponse.json({
+        ...friendSettings,
+        friendId: 'assistenz',
+        push: true,
+        weekdays: [1, 2, 3, 4, 5],
+        lagebild: true,
+        partyNews: true,
+        recap: true,
+      })
+    ),
+    http.get(`${FRIENDS}/social/settings`, () =>
+      HttpResponse.json({
+        ...friendSettings,
+        sharepic: false,
+        anniversaries: true,
+        landesverband: null,
+        platforms: ['instagram'],
+        postsFor: null,
+        account: null,
+      })
+    ),
+    http.post(`${FRIENDS}/:id/thread`, ({ params }) =>
+      HttpResponse.json({
+        threadId: `t-${String(params.id)}`,
+        slugSuffix: 'abc123',
+        threadTitle: String(params.id),
+      })
+    )
+  );
+}
+
+beforeEach(() => serveFriends());
+
+/** Die aufgeklappte Karte und der Chat, in den ihr Knopf führt. */
+function ChatProbe() {
+  return <span data-testid="chat">{useLocation().pathname}</span>;
+}
+const renderWithChat = (route: string) =>
+  renderWithProviders(
+    <Routes>
+      <Route path="/friends" element={<MonitorBriefingContent />} />
+      <Route path="/chat/:slug" element={<ChatProbe />} />
+    </Routes>,
+    { route }
+  );
+const cardOf = async (name: string) =>
+  within((await screen.findByRole('button', { name })).closest('section')!);
+
 describe('MonitorBriefingPage', () => {
-  it('leads with the biggest topic of the day and of the Greens coverage', async () => {
+  it('heißt „Grünerator Friends“ und zeigt weder Leitsatz noch Stand', async () => {
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
 
-    const lead = await screen.findByText(/die Nachrichten\./);
-    expect(lead).toHaveTextContent(
-      'Heute bestimmt Europa/Außen die Nachrichten. Über die Grünen wird vor allem zu Justiz/Recht berichtet.'
-    );
     expect(
-      screen.getByText(/^Stand \d\d:\d\d · 1.179 Artikel aus 46 Quellen$/)
+      await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })
+    ).toBeVisible();
+    await screen.findByRole('list', { name: 'Trends in Deutschland' });
+    expect(await screen.findByRole('region', { name: 'Groala' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Soli' })).toBeVisible();
+    expect(screen.queryByText(/die Nachrichten\./)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Stand /)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'Themen',
+      'Groala dazu fragen',
+      'assistenz',
+      'Was steckt hinter den Meldungen zu Europa/Außen und Sicherheit von heute?',
+    ],
+    [
+      'Keywords',
+      'Mit Soli posten',
+      'social',
+      'Mach mir einen Vorschlag für einen Post zu trump oder aigner.',
+    ],
+  ])(
+    '„%s“: die offene Karte führt mit einem Entwurf in den Chat',
+    async (title, label, who, draft) => {
+      serve();
+      const user = userEvent.setup();
+      renderWithChat('/friends');
+      const card = await cardOf(title);
+      await screen.findByRole('region', { name: 'Groala' });
+      expect(card.queryByRole('button', { name: label })).not.toBeInTheDocument();
+      await screen.findByText('trump');
+      await user.click(card.getByRole('button', { name: title }));
+      await user.click(card.getByRole('button', { name: label }));
+
+      expect(await screen.findByTestId('chat')).toHaveTextContent(`/chat/${who}-abc123`);
+      const saved = Object.keys(localStorage).find((key) => key.includes(`t-${who}`));
+      expect(localStorage.getItem(saved ?? '')).toContain(draft);
+    }
+  );
+
+  it('bietet den Knopf nicht an, wenn der Friend fehlt oder die Karte leer ist', async () => {
+    serve([]);
+    serveFriends(['assistenz']);
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?karte=keywords' });
+    await screen.findByRole('region', { name: 'Groala' });
+    await screen.findByText('trump');
+    expect(screen.queryByRole('button', { name: 'Mit Soli posten' })).not.toBeInTheDocument();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Über die Grünen' }));
+    expect(screen.getByText(/Keine Berichte über die Grünen/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Groala dazu fragen' })).not.toBeInTheDocument();
+  });
+
+  it('behält alle sechs Karten, wenn die Friends ausfallen', async () => {
+    serve();
+    server.use(http.get(FRIENDS, () => new HttpResponse(null, { status: 500 })));
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
+    expect(
+      await screen.findByText('Groala und Soli sind gerade nicht erreichbar.')
     ).toBeInTheDocument();
+    for (const name of [
+      'Themen',
+      'Keywords',
+      'X-Trends',
+      'Heute wichtig',
+      'Über die Grünen',
+      'Landesverbände',
+    ]) {
+      expect(screen.getByRole('button', { name })).toBeInTheDocument();
+    }
   });
 
-  it('only counts the Greens reports when no topic carries three of them', async () => {
-    serve(greens.filter((a) => a.primaryTopic !== 'justiz' || a.url.endsWith('/1')));
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
-
-    expect(await screen.findByText(/die Nachrichten\./)).toHaveTextContent(
-      'Über die Grünen gibt es heute 3 Berichte.'
-    );
-  });
-
-  it('opens the card a lead topic points to', async () => {
+  it('wechselt zwischen Hell und Dunkel', async () => {
     serve();
     const user = userEvent.setup();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
-
-    await user.click(await screen.findByRole('button', { name: 'Justiz/Recht' }));
-    expect(screen.getByRole('button', { name: 'Über die Grünen', expanded: true })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Themen', expanded: false })).toBeVisible();
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
+    const toggle = await screen.findByRole('switch', { name: 'Dunkelmodus' });
+    const before = toggle.getAttribute('aria-checked');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-checked', before);
   });
 
-  it('shows three headlines per news card and the rest behind „Mehr"', async () => {
+  it('shows two headlines per news card and the rest behind „Mehr"', async () => {
     serve();
     const user = userEvent.setup();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
 
     const toggle = await screen.findByRole('button', { name: 'Heute wichtig' });
     const body = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
     expect(body).not.toBeNull();
-    expect(await within(body!).findAllByRole('link')).toHaveLength(3);
+    expect(await within(body!).findAllByRole('link')).toHaveLength(2);
 
     const card = toggle.closest('section')!;
     await user.click(within(card).getByRole('button', { name: 'Mehr' }));
@@ -159,7 +295,7 @@ describe('MonitorBriefingPage', () => {
 
   it('opens the card named in the URL — /wissen links straight into the keywords', async () => {
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing?karte=keywords' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?karte=keywords' });
 
     expect(await screen.findByRole('button', { name: 'Keywords' })).toHaveAttribute(
       'aria-expanded',
@@ -169,7 +305,7 @@ describe('MonitorBriefingPage', () => {
 
   it('orders the X trends by rank and highlights the ones in the news', async () => {
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
 
     const list = await screen.findByRole('list', { name: 'Trends in Deutschland' });
     const links = within(list).getAllByRole('link');
@@ -180,35 +316,39 @@ describe('MonitorBriefingPage', () => {
 
   it('lists the Landesverband posts in Germany and drops the card in Austria', async () => {
     serve();
-    const { unmount } = renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
+    const { unmount } = renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
     expect(await screen.findByText('Bündnisgrüne für Rechenzentrumseuro')).toBeInTheDocument();
     unmount();
 
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing?locale=at' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?locale=at' });
     expect(await screen.findByRole('list', { name: 'Trends in Österreich' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Landesverbände' })).not.toBeInTheDocument();
   });
 
-  it('holds lead and cards with skeletons while loading', async () => {
+  it('holds the cards with skeletons while loading', async () => {
     const never = () => new Promise<never>(() => {});
     server.use(
+      http.get(FRIENDS, never),
       http.get(`${API}/latest`, never),
       http.get(`${API}/entities/:id`, never),
       http.get(`${API}/keyword-articles`, never),
       http.get(`${API}/what-happened`, never)
     );
-    const { container } = renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
+    const { container } = renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
 
-    expect(await screen.findByRole('heading', { name: 'Briefing', level: 1 })).toBeVisible();
-    expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6);
-    expect(screen.queryByText(/die Nachrichten/)).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })
+    ).toBeVisible();
+    expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6 + 2);
   });
 
   it('has no axe violations', async () => {
     serve();
-    const { container } = renderWithProviders(<MonitorBriefingContent />, { route: '/briefing' });
-    await screen.findByText(/die Nachrichten\./);
+    const { container } = renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
+    await screen.findByRole('region', { name: 'Groala' });
+    await screen.findByRole('region', { name: 'Soli' });
+    await screen.findByText('trump');
     expect(await axe(container)).toHaveNoViolations();
   });
 });
@@ -265,7 +405,7 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
   it('names the Land in title and lead, and only counts topics with three articles', async () => {
     serveLand(landBriefing('nordrhein-westfalen'));
     renderWithProviders(<MonitorBriefingContent />, {
-      route: '/briefing?land=nordrhein-westfalen',
+      route: '/friends?land=nordrhein-westfalen',
     });
 
     expect(
@@ -277,10 +417,21 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
     expect(screen.getByText(/^Stand \d\d:\d\d · 70 Artikel aus 3 Quellen$/)).toBeInTheDocument();
   });
 
+  it('keeps three headlines and shows neither the Friends nor their buttons', async () => {
+    serveLand(landBriefing('nordrhein-westfalen'));
+    renderWithProviders(<MonitorBriefingContent />, {
+      route: '/friends?land=nordrhein-westfalen&karte=themen',
+    });
+    const important = await cardOf('Heute wichtig');
+    expect(await important.findAllByRole('link')).toHaveLength(3);
+    expect(screen.queryByRole('region', { name: 'Groala' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Groala dazu fragen' })).not.toBeInTheDocument();
+  });
+
   it('shows the poll in place of the X trends, Greens first in the accent', async () => {
     serveLand(landBriefing('nordrhein-westfalen'));
     renderWithProviders(<MonitorBriefingContent />, {
-      route: '/briefing?land=nordrhein-westfalen',
+      route: '/friends?land=nordrhein-westfalen',
     });
 
     const toggle = await screen.findByRole('button', { name: 'Umfrage' });
@@ -294,7 +445,7 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
   it('adds Landesverband and Landtag where the Land has them', async () => {
     serveLand(landBriefing('nordrhein-westfalen'));
     renderWithProviders(<MonitorBriefingContent />, {
-      route: '/briefing?land=nordrhein-westfalen',
+      route: '/friends?land=nordrhein-westfalen',
     });
 
     expect(await screen.findByText('Neubaur ist Spitzenkandidatin')).toBeInTheDocument();
@@ -304,7 +455,7 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
 
   it('drops the cards a Land has no source for', async () => {
     serveLand(landBriefing('steiermark', { landesverband: null, landtag: null }));
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing?land=steiermark' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?land=steiermark' });
 
     expect(
       await screen.findByRole('heading', { name: 'Briefing Steiermark', level: 1 })
@@ -316,18 +467,27 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
 
   it('falls back to the national view for an unknown Land', async () => {
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing?land=bayern' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?land=bayern' });
 
-    expect(await screen.findByRole('heading', { name: 'Briefing', level: 1 })).toBeVisible();
-    expect(await screen.findByText(/die Nachrichten\./)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })
+    ).toBeVisible();
   });
 
   it('has no axe violations', async () => {
     serveLand(landBriefing('nordrhein-westfalen'));
     const { container } = renderWithProviders(<MonitorBriefingContent />, {
-      route: '/briefing?land=nordrhein-westfalen',
+      route: '/friends?land=nordrhein-westfalen',
     });
     await screen.findByText(/die Nachrichten in NRW\./);
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+it('hält den Routen-Fallback leicht: keine Figuren und keine Einstellungen im Entry', () => {
+  const source = readFileSync('src/features/monitor/briefing/BriefingSkeleton.tsx', 'utf8');
+  const imports = [...source.matchAll(/from '([^']+)'/g)].map(([, from]) => from);
+  expect(imports.filter((from) => /friends|settings/.test(from))).toEqual([
+    '@/features/friends/FriendsTitle',
+  ]);
 });

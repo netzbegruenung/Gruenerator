@@ -15,7 +15,7 @@ import { test, expect } from '@playwright/test';
  * lazy chunks that share modules with it (canvas editor, boards, charts):
  *   - /imagine        → canvas editor (lazy)
  *   - /boards         → collab, mermaid (lazy)
- *   - /briefing       → recharts (lazy)
+ *   - /friends        → recharts (lazy)
  *   - /chat, /start, /workplace, /settings → boot chunks only
  *
  * Besides the chunk-init fingerprints, each route must mount React into #root
@@ -51,7 +51,7 @@ const ROUTES = [
   '/login',
   '/imagine',
   '/boards',
-  '/briefing',
+  '/friends',
   '/chat',
   '/start',
   '/start/chat',

@@ -8,14 +8,14 @@ import { TOPIC_CONFIG, type TopicCategory } from '../topicConfig';
 
 /**
  * /themen/:topic — alle Artikel eines Themas der letzten 24 Stunden. Die
- * Übersicht dazu ist die Themen-Karte auf /briefing; /themen selbst leitet
+ * Übersicht dazu ist die Themen-Karte auf /friends; /themen selbst leitet
  * dorthin weiter.
  */
 function MonitorTopicPage() {
   const { topic } = useParams<{ topic: string }>();
   const navigate = useNavigate();
   const { locale, withLocale } = useMonitorLocaleParam();
-  const overview = withLocale('/briefing?karte=themen');
+  const overview = withLocale('/friends?karte=themen');
 
   if (!topic || !(topic in TOPIC_CONFIG)) return <Navigate to={overview} replace />;
 

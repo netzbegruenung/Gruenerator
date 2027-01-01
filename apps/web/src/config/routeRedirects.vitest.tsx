@@ -189,3 +189,36 @@ describe('LegacyRecipeEditorRedirect', () => {
     expect(screen.getByTestId('path')).toHaveTextContent('/projekte/rezept/pm%2Fkurz/bearbeiten');
   });
 });
+
+describe('Alte Briefing-Pfade', () => {
+  it.each([
+    ['/briefing?karte=keywords&locale=at', '?karte=keywords&locale=at'],
+    ['/briefing?land=hessen', '?land=hessen'],
+    ['/trends', '?karte=trends'],
+    ['/watcher', '?karte=gruene'],
+    ['/feed', '?karte=landesverbaende'],
+    ['/experiments/monitor/themen', '?karte=themen'],
+  ])('%s → /friends%s', async (entry, search) => {
+    const path = entry.split('?')[0];
+    const Redirect = routes.find((r) => r.path === path)!.component as ComponentType;
+    render(
+      <MemoryRouter initialEntries={[entry]}>
+        <Suspense fallback={null}>
+          <Routes>
+            <Route path={path} element={<Redirect />} />
+            <Route path="/friends" element={<LandingProbe />} />
+          </Routes>
+        </Suspense>
+      </MemoryRouter>
+    );
+    expect(await screen.findByTestId('path')).toHaveTextContent('/friends');
+    expect(screen.getByTestId('search').textContent).toBe(search);
+  });
+
+  it('führt /friends als eigene Seite', () => {
+    expect(routes.find((r) => r.path === '/friends')).toMatchObject({
+      title: 'Friends',
+      layoutMode: 'sidebarOnly',
+    });
+  });
+});

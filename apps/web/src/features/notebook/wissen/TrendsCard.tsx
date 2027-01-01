@@ -21,7 +21,7 @@ const X_TREND_COUNT = 6;
  * „Trends" in zwei Folien zum Wischen (oder über die Punkte), ohne Durchwechseln:
  * die meistgenannten Schlagwörter der letzten 24 Stunden mit Balken
  * (Smartphone: drei), dann die X-Trends des Landes — beides aus dem
- * Monitor-Snapshot, den auch /briefing zeigt.
+ * Monitor-Snapshot, den auch /friends zeigt.
  */
 export function TrendsCard({ locale, to }: { locale: MonitorLocale; to: string }) {
   const { data, isPending } = useMonitorSnapshot(locale);
