@@ -18,6 +18,7 @@ import {
   ownCalendarsAre,
   project,
   projectApi,
+  PROJECTS_API,
   projectsAre,
   projectView,
   signInAsAdmin,
@@ -251,6 +252,39 @@ describe('the month of a phone', () => {
 
     expect(await screen.findByText('Wird geladen …')).toBeVisible();
     expect(screen.queryByText('Nichts geplant')).not.toBeInTheDocument();
+  });
+
+  it('stays when the project of an address by id becomes known after its entries', async () => {
+    let answerProjects = () => {};
+    const isAsked = new Promise<void>((resolve) => (answerProjects = resolve));
+    server.use(
+      http.get(PROJECTS_API, async () => {
+        await isAsked;
+        return HttpResponse.json({ success: true, groups: [project('klimaschutz')] });
+      }),
+      calendarGet(projectApi('id-klimaschutz'), () => HttpResponse.json(projectView(ENTRIES)))
+    );
+    await mount('/meetings/kalender/id-klimaschutz?ansicht=monat&datum=2027-01-12');
+    await screen.findByRole('link', { name: /Vorstandssitzung/ });
+
+    // Its calendars get other ids now, so FullCalendar drops the sources of the listed entries.
+    answerProjects();
+
+    await screen.findByRole('heading', { level: 1, name: 'klimaschutz, Januar 2027' });
+    expect(await screen.findByRole('link', { name: /Vorstandssitzung/ })).toBeVisible();
+  });
+
+  it('drops only the entries of a calendar that is unticked', async () => {
+    respond(view());
+    const { user } = await mount(MONTH);
+    await screen.findByRole('link', { name: /Vorstandssitzung/ });
+
+    await user.click(screen.getByRole('button', { name: 'Kalender auswählen' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Google' }));
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByText('Fraktion')).not.toBeInTheDocument());
+    expect(await screen.findByRole('link', { name: /Vorstandssitzung/ })).toBeVisible();
   });
 
   it('has no accessibility violations', async () => {
