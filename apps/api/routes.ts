@@ -206,7 +206,16 @@ import { mountRecentActivityContractRouter } from './routes/workplace/recentActi
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
 import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContractRouter.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
-import { createMounter, open, optional, own, use, user, type Registrar } from './routes.mount.js';
+import {
+  createMounter,
+  open,
+  optional,
+  own,
+  post,
+  use,
+  user,
+  type Registrar,
+} from './routes.mount.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
@@ -595,255 +604,284 @@ export async function setupRoutes(app: Application): Promise<void> {
     mountNotebookContractRouter
   );
 
-  // External API for partner integrations (MCP / programmatic access).
+  // --- External API ---
+
+  // For partner integrations (MCP / programmatic access).
   // Auth: per-route Bearer API key middleware (requireApiKey). Rate-limited
   // per-key via apiKeyRateLimit. LV scope enforced inside each handler.
-  app.use('/api/v1/notebooks', v1NotebooksRouter);
+  mount(own('/api/v1/notebooks'), use('/api/v1/notebooks', v1NotebooksRouter));
   // OpenAI-compatible model access for headless clients with their own agent
   // loop (Excel add-in). Same Bearer-API-key auth, plus a 'chat:completions'
   // scope check and a model allowlist inside the router.
-  app.use('/api/v1/chat/completions', v1ChatCompletionsRouter);
+  mount(own('/api/v1/chat/completions'), use('/api/v1/chat/completions', v1ChatCompletionsRouter));
   // Modell-Discovery: OpenAI-kompatible Clients fragen ${baseUrl}/models ab.
-  app.use('/api/v1/models', v1ModelsRouter);
+  mount(own('/api/v1/models'), use('/api/v1/models', v1ModelsRouter));
   // Modell-Endpunkt des Browser-Dienstes (browser-use, OpenAI-kompatibel).
   // Einzige Auth ist das Run-Token als Bearer, im Router geprüft — keine
   // Sitzung, deshalb nicht unter /api/internal (requireAdminToken). Der Präfix
   // steht in CUSTOM_BODY_PARSER_PATHS; der Router parst selbst (20 MB für
   // Screenshots), und zwar erst NACH der Token-Prüfung.
-  app.use('/api/browser-agent/llm', browserAgentLlmRouter);
-  // Public MCP collection catalog (unauthenticated, rate-limited).
-  app.use('/api/v1/collections', publicReadLimiter, v1CollectionsRouter);
-  // ts-rest contract router for /api/documents — mounts BEFORE the legacy documentsRouter
-  // so ts-rest matches its own routes first; unmatched paths fall through.
-  // requireAuth is applied at the prefix because all 3 contract routes require auth.
-  app.use('/api/documents', requireAuth);
-  // Nur die Datei-Uploads (OCR); reine Text-/URL-Aufnahme bettet bloß ein.
-  // `upload-only` verarbeitet im Ingest-Worker, der selbst noch einmal prüft.
-  app.use(
-    [
-      '/api/documents/upload-manual',
-      '/api/documents/upload-default',
-      '/api/documents/upload-only',
-      '/api/documents/wolke/import',
-    ],
-    requireAiConsent
+  mount(own('/api/browser-agent/llm'), use('/api/browser-agent/llm', browserAgentLlmRouter));
+  // MCP collection catalog.
+  mount(
+    open('/api/v1/collections', publicReadLimiter),
+    use('/api/v1/collections', v1CollectionsRouter)
   );
-  mountDocumentsContractRouter(app);
-  // Public read endpoints — soft limiter prevents scraping
-  app.use('/api/documents', publicReadLimiter, documentsRouter);
-  app.use('/api/crawl-url', requireAuth, standardMutationLimiter, crawlUrlRouter);
-  // ts-rest contract router for /api/recent-values (Phase 4.1 pilot)
-  // Mounted BEFORE the legacy router so ts-rest matches its own routes first;
-  // unmatched paths fall through to the Express fallback below. `requireAuth`
-  // is applied at the prefix because all routes return user-specific data.
-  app.use('/api/recent-values', requireAuth);
-  mountRecentValuesContractRouter(app);
-  app.use('/api/recent-values', publicReadLimiter, recentValuesRouter);
-  // ts-rest contract router for /api/reisekosten (Fahrtkosten-Grünerator).
-  // requireAuth at the prefix — all routes handle user-entered expense data.
-  app.use('/api/reisekosten', requireAuth, standardMutationLimiter);
-  app.use('/api/reisekosten/extract-beleg', requireAiConsent);
-  // Uploading a Gliederung's form matches its fields with a model.
-  app.use('/api/reisekosten/vorgaben/:ebene/formular', requireAiConsent);
-  mountReisekostenContractRouter(app);
+
+  // --- Content ---
+
+  mount(
+    [
+      user('/api/documents'),
+      // Nur die Datei-Uploads (OCR); reine Text-/URL-Aufnahme bettet bloß ein.
+      // `upload-only` verarbeitet im Ingest-Worker, der selbst noch einmal prüft.
+      use(
+        [
+          '/api/documents/upload-manual',
+          '/api/documents/upload-default',
+          '/api/documents/upload-only',
+          '/api/documents/wolke/import',
+        ],
+        requireAiConsent
+      ),
+    ],
+    mountDocumentsContractRouter,
+    // Soft limiter prevents scraping.
+    use('/api/documents', publicReadLimiter, documentsRouter)
+  );
+  mount(user('/api/crawl-url', standardMutationLimiter), use('/api/crawl-url', crawlUrlRouter));
+  mount(
+    user('/api/recent-values'),
+    mountRecentValuesContractRouter,
+    use('/api/recent-values', publicReadLimiter, recentValuesRouter)
+  );
+  // Fahrtkosten-Grünerator.
+  mount(
+    [
+      user('/api/reisekosten', standardMutationLimiter),
+      use('/api/reisekosten/extract-beleg', requireAiConsent),
+      // Uploading a Gliederung's form matches its fields with a model.
+      use('/api/reisekosten/vorgaben/:ebene/formular', requireAiConsent),
+    ],
+    mountReisekostenContractRouter
+  );
   // Studio shop: user Sticker and Hintergründe.
-  app.use('/api/studio-assets', requireAuth, authenticatedReadLimiter, studioAssetWriteLimiter);
-  mountStudioAssetsContractRouter(app);
+  mount(
+    user('/api/studio-assets', authenticatedReadLimiter, studioAssetWriteLimiter),
+    mountStudioAssetsContractRouter
+  );
   // Parteitage archive: media first (own Express route), then the contract routers.
   // The unlock limiter skips everything but POST .../entsperren.
-  app.use('/api/parteitage', requireAuth, authenticatedReadLimiter, parteitageUnlockLimiter);
-  app.use(parteitageMediaRouter);
-  mountParteitageContractRouter(app);
-  app.use('/api/admin/parteitage', requireAuth);
-  app.post(PARTEITAGE_IMPORT_PATH, ...parteitageImportBodyParser);
-  mountParteitageAdminContractRouter(app);
+  mount(
+    user('/api/parteitage', authenticatedReadLimiter, parteitageUnlockLimiter),
+    use('/', parteitageMediaRouter),
+    mountParteitageContractRouter
+  );
+  mount(
+    [user('/api/admin/parteitage'), post(PARTEITAGE_IMPORT_PATH, ...parteitageImportBodyParser)],
+    mountParteitageAdminContractRouter
+  );
   // Marktplatz: Agents, Rezepte, Vorlagen, Sticker und Hintergründe in einer Liste.
   // Likes and saves are PUT/DELETE, which the studio-asset write cap skips, so
   // they take the general write ceiling.
-  app.use('/api/marketplace', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
-  mountMarketplaceContractRouter(app);
-  // Explainables. The shared routes come first and terminate before the
-  // requireAuth gate on the prefix below; `/shared/:token` would otherwise be
-  // read as the owner's `/:ref`.
-  app.use('/api/explainables/shared', optionalAuth, explainableSharedFilesRouter);
-  app.use('/api/explainables/shared', publicReadLimiter);
-  mountPublicExplainablesContractRouter(app);
-  app.use('/api/fonts', publicReadLimiter);
-  mountBrandFontsRouter(app);
-  app.use('/api/explainables', requireAuth, authenticatedReadLimiter);
-  app.post('/api/explainables', aiGenerationLimiter, requireAiConsent, (_req, _res, next) =>
-    next()
+  mount(
+    user('/api/marketplace', authenticatedReadLimiter, standardMutationLimiter),
+    mountMarketplaceContractRouter
   );
-  mountExplainablesContractRouter(app);
-  app.use('/api/explainables', explainableOwnerFilesRouter);
+  // Explainables. The shared routes come first; `/shared/:token` would otherwise
+  // be read as the owner's `/:ref`.
+  mount(
+    optional('/api/explainables/shared'),
+    use('/api/explainables/shared', explainableSharedFilesRouter),
+    use('/api/explainables/shared', publicReadLimiter),
+    mountPublicExplainablesContractRouter
+  );
+  mount(open('/api/fonts', publicReadLimiter), mountBrandFontsRouter);
+  mount(
+    [
+      user('/api/explainables', authenticatedReadLimiter),
+      post('/api/explainables', aiGenerationLimiter, requireAiConsent),
+    ],
+    mountExplainablesContractRouter,
+    use('/api/explainables', explainableOwnerFilesRouter)
+  );
   // PDF-Editor: JSON via ts-rest, upload/streams/export via pdfEditorFilesRouter.
-  // Guests of a public link: GET-only, no auth. MUST precede the requireAuth gate below.
-  app.use('/api/pdf-documents/public', publicReadLimiter, pdfEditorPublicRouter);
-  app.use('/api/pdf-documents', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
-  mountPdfEditorContractRouter(app);
-  app.use('/api/pdf-documents', pdfEditorFilesRouter);
+  // Guests of a public link (GET only) come before the login of the prefix.
+  mount(
+    open('/api/pdf-documents/public', publicReadLimiter),
+    use('/api/pdf-documents/public', pdfEditorPublicRouter)
+  );
+  mount(
+    user('/api/pdf-documents', authenticatedReadLimiter, standardMutationLimiter),
+    mountPdfEditorContractRouter,
+    use('/api/pdf-documents', pdfEditorFilesRouter)
+  );
   // Podcasts: queued here, written and voiced by services/podcasts/podcastWorker.ts.
-  app.use('/api/podcasts', requireAuth, authenticatedReadLimiter);
-  app.post('/api/podcasts', aiGenerationLimiter, requireAiConsent, (_req, _res, next) => next());
   // Retry can write the script anew (a podcast that failed before it had one),
   // so it needs the same consent gate as create.
-  app.post('/api/podcasts/:id/retry', aiGenerationLimiter, requireAiConsent, (_req, _res, next) =>
-    next()
+  mount(
+    [
+      user('/api/podcasts', authenticatedReadLimiter),
+      post('/api/podcasts', aiGenerationLimiter, requireAiConsent),
+      post('/api/podcasts/:id/retry', aiGenerationLimiter, requireAiConsent),
+    ],
+    mountPodcastsContractRouter
   );
-  mountPodcastsContractRouter(app);
   // Meetings: evaluated by services/meetings/meetingWorker.ts. Test phase:
   // instance admins and whoever was unlocked; the web hides it via adminToolsGate.
-  app.use('/api/meetings', requireAuth, requireEarlyAccess('meetings'), authenticatedReadLimiter);
-  app.post(
+  mount(
     [
-      '/api/meetings',
-      '/api/meetings/:id/retry',
-      '/api/meetings/:id/protokoll',
-      '/api/meetings/:id/chat/stream',
+      user('/api/meetings', requireEarlyAccess('meetings'), authenticatedReadLimiter),
+      post(
+        [
+          '/api/meetings',
+          '/api/meetings/:id/retry',
+          '/api/meetings/:id/protokoll',
+          '/api/meetings/:id/chat/stream',
+        ],
+        aiGenerationLimiter,
+        requireAiConsent
+      ),
     ],
-    aiGenerationLimiter,
-    requireAiConsent,
-    (_req, _res, next) => next()
+    mountMeetingsContractRouter,
+    use('/api/meetings', meetingAudioRouter, meetingChatRouter, meetingPdfRouter)
   );
-  mountMeetingsContractRouter(app);
-  app.use('/api/meetings', meetingAudioRouter);
-  app.use('/api/meetings', meetingChatRouter);
-  app.use('/api/meetings', meetingPdfRouter);
   // The subscription link of a calendar is fetched without a login; the token in
-  // it is checked, with the access behind it, on every request. Before the auth.
-  app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
-  // Calendar of the „Termine“ area. Test phase: instance admins and whoever was unlocked.
-  app.use('/api/calendar', requireAuth, requireEarlyAccess('kalender'), authenticatedReadLimiter);
-  // Adding a calendar fetches an address of the person's choosing.
-  app.post('/api/calendar/subscriptions', subscriptionAddLimiter);
-  app.post('/api/calendar/feed', standardMutationLimiter);
-  mountCalendarContractRouter(app);
-  // Terminumfragen. The shared routes come first: opening and answering works for
-  // everybody with the link (guests too, if the poll allows it). Managing sits
-  // behind requireAuth and the feature switch.
-  app.use('/api/schedule-polls/shared', optionalAuth, publicReadLimiter, pollAnswerLimiter);
-  mountPublicSchedulePollsContractRouter(app);
-  app.use(
-    '/api/schedule-polls',
-    requireAuth,
-    ...(SCHEDULE_POLLS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    authenticatedReadLimiter,
-    standardMutationLimiter
+  // it is checked, with the access behind it, on every request.
+  mount(
+    open('/api/calendar/feed', publicReadLimiter),
+    use('/api/calendar/feed', calendarFeedRouter)
   );
-  mountSchedulePollsContractRouter(app);
+  // Calendar of the „Termine“ area. Test phase: instance admins and whoever was unlocked.
+  mount(
+    [
+      user('/api/calendar', requireEarlyAccess('kalender'), authenticatedReadLimiter),
+      // Adding a calendar fetches an address of the person's choosing.
+      post('/api/calendar/subscriptions', subscriptionAddLimiter),
+      post('/api/calendar/feed', standardMutationLimiter),
+    ],
+    mountCalendarContractRouter
+  );
+  // Terminumfragen. The shared routes come first: opening and answering works for
+  // everybody with the link (guests too, if the poll allows it). Managing needs a
+  // login and the feature switch.
+  mount(
+    optional('/api/schedule-polls/shared', publicReadLimiter, pollAnswerLimiter),
+    mountPublicSchedulePollsContractRouter
+  );
+  mount(
+    user(
+      '/api/schedule-polls',
+      ...(SCHEDULE_POLLS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+      authenticatedReadLimiter,
+      standardMutationLimiter
+    ),
+    mountSchedulePollsContractRouter
+  );
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
   // Test phase: instance admins and whoever was unlocked; the web hides it via adminToolsGate.
-  app.use('/api/video-ai', requireAuth, requireEarlyAccess('studio-ki-schnitt'));
-  app.use('/api/video-ai', authenticatedReadLimiter);
-  app.post('/api/video-ai/projects', aiGenerationLimiter, requireAiConsent, (_req, _res, next) =>
-    next()
+  mount(
+    [
+      user('/api/video-ai', requireEarlyAccess('studio-ki-schnitt'), authenticatedReadLimiter),
+      post('/api/video-ai/projects', aiGenerationLimiter, requireAiConsent),
+      // A correction round can call Gemma (free-text request).
+      post('/api/video-ai/projects/:id/revise', aiGenerationLimiter, requireAiConsent),
+      // A render only runs ffmpeg and a few text calls, but it queues a worker
+      // job and writes post texts.
+      post('/api/video-ai/projects/:id/renders', aiGenerationLimiter, requireAiConsent),
+    ],
+    mountVideoAiContractRouter
   );
-  // A correction round can call Gemma (free-text request), so the same gate as create.
-  app.post(
-    '/api/video-ai/projects/:id/revise',
-    aiGenerationLimiter,
-    requireAiConsent,
-    (_req, _res, next) => next()
-  );
-  // A render only runs ffmpeg and a few text calls, but it queues a worker job and
-  // writes post texts, so it carries the same gate.
-  app.post(
-    '/api/video-ai/projects/:id/renders',
-    aiGenerationLimiter,
-    requireAiConsent,
-    (_req, _res, next) => next()
-  );
-  mountVideoAiContractRouter(app);
-  // ts-rest contract router for /api/item-usage (usage-based "favourites first"
-  // ordering). requireAuth at the prefix — returns user-specific data.
-  app.use('/api/item-usage', requireAuth, publicReadLimiter);
-  mountItemUsageContractRouter(app);
-  // ts-rest contract router for /api/user-library („Zu meinen Grüneratoren").
-  // requireAuth at the prefix — strictly the caller's own list.
-  app.use('/api/user-library', requireAuth, standardMutationLimiter);
-  mountUserLibraryContractRouter(app);
-  // ts-rest contract router for /api/usage (personal consumption statistics).
-  // requireAuth at the prefix — strictly the caller's own data.
-  app.use('/api/usage', requireAuth, publicReadLimiter);
-  mountUserUsageContractRouter(app);
-  // ts-rest contract router for /api/trees (the daily "Bäume" budget).
-  // requireAuth at the prefix — strictly the caller's own allowance.
-  app.use('/api/trees', requireAuth, publicReadLimiter);
-  mountTreesContractRouter(app);
-  // ts-rest contract router for /api/transparency (platform-wide footprint).
-  // NO requireAuth, and that is the point: the response is an aggregate over
-  // every user with small cells suppressed, and a transparency figure hidden
-  // behind a login is not one. The limiter and the 15-minute redis cache in
-  // platformUsageStats are what keep the aggregate scans from being a free
-  // denial-of-service lever.
-  app.use('/api/transparency', publicReadLimiter);
-  mountTransparencyContractRouter(app);
-  app.use('/api/scanner', publicReadLimiter, scannerRouter);
+  // Usage-based "favourites first" ordering.
+  mount(user('/api/item-usage', publicReadLimiter), mountItemUsageContractRouter);
+  // „Zu meinen Grüneratoren“.
+  mount(user('/api/user-library', standardMutationLimiter), mountUserLibraryContractRouter);
+  // Personal consumption statistics.
+  mount(user('/api/usage', publicReadLimiter), mountUserUsageContractRouter);
+  // The daily "Bäume" budget.
+  mount(user('/api/trees', publicReadLimiter), mountTreesContractRouter);
+  // Platform-wide footprint. Open, and that is the point: the response is an
+  // aggregate over every user with small cells suppressed, and a transparency
+  // figure hidden behind a login is not one. The limiter and the 15-minute redis
+  // cache in platformUsageStats are what keep the aggregate scans from being a
+  // free denial-of-service lever.
+  mount(open('/api/transparency', publicReadLimiter), mountTransparencyContractRouter);
+  mount(own('/api/scanner'), use('/api/scanner', publicReadLimiter, scannerRouter));
 
-  // Alttext ist ein KI-Eingang: Anmeldung plus Art.-9-Einwilligung. Die
-  // Vertragsroute braucht die Middleware auf ihrem eigenen Pfad, weil
-  // createExpressEndpoints direkt auf der App registriert und die Middleware
-  // eines späteren `app.use`-Mounts nie sieht.
-  app.use('/api/texte/alttext', requireAuth, requireAiConsent, aiGenerationLimiter);
-  mountTexteContractRouter(app);
-  // DeepL-Übersetzer (Seite + Admin-Glossar). Anmeldung und Art.-9-Einwilligung
-  // am Präfix, VOR dem Vertrags-Mount (createExpressEndpoints registriert auf
-  // der App). Kein aiGenerationLimiter: der Dokument-Status wird alle 3 s
-  // gepollt, die eigentliche Kostenbremse ist das Tagesbudget je Nutzer*in
-  // (services/trees/). Der rohe Router danach trägt
+  // Alttext ist ein KI-Eingang: Anmeldung plus Art.-9-Einwilligung.
+  mount(
+    user('/api/texte/alttext', requireAiConsent, aiGenerationLimiter),
+    mountTexteContractRouter
+  );
+  // DeepL-Übersetzer (Seite + Admin-Glossar). Kein aiGenerationLimiter: der
+  // Dokument-Status wird alle 3 s gepollt, die eigentliche Kostenbremse ist das
+  // Tagesbudget je Nutzer*in (services/trees/). Der rohe Router trägt
   // Upload (multipart) und Download (binär), die ts-rest nicht abbildet.
-  app.use('/api/translation', requireAuth, requireAiConsent, standardMutationLimiter);
-  mountTranslationContractRouter(app);
-  app.use('/api/translation', translationUploadRouter);
-  // ts-rest contract routers — mount before legacy routers.
-  // Apply requireAuth on the path prefixes BEFORE the mount calls so
-  // unauthenticated requests get a 401 instead of crashing the handlers
-  // with `Cannot read properties of undefined (reading 'id')`.
-  app.use('/api/chat-service/threads', requireAuth);
-  // compute-assets serves session-scoped files (generated PDFs, run_python
-  // figures/exports) and derives the path from req.user.id — but the
-  // /api/chat-service prefix below carries no auth middleware, so req.user was
-  // never populated and every download 401'd. Gate the prefix like /threads.
-  app.use('/api/chat-service/compute-assets', requireAuth);
-  app.use('/api/chat-graph', requireAuth);
-  // Resumable chat streams (reattach / cancel): auth, but no AI consent gate
-  // and no generation limiter — a reconnect starts no new generation.
-  app.use('/api/chat-service/streams', requireAuth, authenticatedReadLimiter);
-  app.use('/api/chat-service/elicitations', requireAuth, authenticatedReadLimiter);
-  // Art.-9-Einwilligung, direkt hinter requireAuth: die Middleware liest
-  // req.user und lässt anonyme Aufrufe durch (die 401 gehört requireAuth).
-  app.use('/api/chat-graph', requireAiConsent);
-  // /api/chat-graph/stream is in CUSTOM_BODY_PARSER_PATHS (bodyParserConfig.ts)
-  // so the global 10mb body parser is skipped. Install a 50mb parser scoped
-  // to /api/chat-graph here so the contract router receives a parsed body
-  // (large payloads: base64 image attachments).
-  app.use('/api/chat-graph', jsonBody('50mb'));
-  app.use('/api/chat-graph', aiGenerationLimiter);
-  meterAi('/api/chat-graph/stream')(app);
-  // This prefix has no auth of its own; the router checks it, but too late.
-  meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent)(app);
-  meterAi('/api/chat-service/summarize', requireAuth, requireAiConsent)(app);
-  meterAi('/api/chat-service/generate-system-prompt', requireAuth, requireAiConsent)(app);
+  mount(
+    user('/api/translation', requireAiConsent, standardMutationLimiter),
+    mountTranslationContractRouter,
+    use('/api/translation', translationUploadRouter)
+  );
+
+  // --- Chat ---
+
+  const chatThreads = gate(user('/api/chat-service/threads'));
+  mount(
+    [
+      chatThreads,
+      // Nur der Titel-Generator: der Verlauf muss nach einem Widerruf lesbar bleiben.
+      use('/api/chat-service/threads/:threadId/generate-title', requireAiConsent),
+    ],
+    mountThreadsContractRouter,
+    mountChatThreadSharingContractRouter
+  );
   // Dev-only: bind a decision journal per turn and dump it to CHAT_DECISION_LOG_DIR
   // so the live eval lane can render a decision map. Returns null — and mounts
   // nothing — unless NODE_ENV is development AND the directory is configured.
   const decisionLog = decisionLogMiddleware();
-  if (decisionLog) app.use('/api/chat-graph', decisionLog);
-  // Nur der Titel-Generator: der Verlauf muss nach einem Widerruf lesbar bleiben.
-  app.use('/api/chat-service/threads/:threadId/generate-title', requireAiConsent);
-  mountThreadsContractRouter(app);
-  mountChatThreadSharingContractRouter(app);
-  mountChatGraphContractRouter(app);
-  app.use('/api/chat-service', authenticatedReadLimiter, chatServiceRouter);
+  mount(
+    [
+      // /api/chat-graph/stream is in CUSTOM_BODY_PARSER_PATHS (bodyParserConfig.ts)
+      // so the global 10mb body parser is skipped. The 50mb parser here gives the
+      // contract router a parsed body (large payloads: base64 image attachments).
+      user('/api/chat-graph', requireAiConsent, jsonBody('50mb'), aiGenerationLimiter),
+      meterAi('/api/chat-graph/stream'),
+      ...(decisionLog ? [use('/api/chat-graph', decisionLog)] : []),
+      // Resumable chat streams (reattach / cancel): auth, but no AI consent gate
+      // and no generation limiter — a reconnect starts no new generation.
+      user(
+        ['/api/chat-service/streams', '/api/chat-service/elicitations'],
+        authenticatedReadLimiter
+      ),
+    ],
+    mountChatGraphContractRouter
+  );
+  mount(
+    [
+      // Serves session-scoped files (generated PDFs, run_python figures/exports)
+      // and derives the path from req.user.id; its route has no login of its own.
+      user('/api/chat-service/compute-assets'),
+      own('/api/chat-service', { open: ['/agents', '/agents/:identifier', '/health'] }),
+      // The router checks the login itself, but too late for the quota.
+      meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent),
+      meterAi('/api/chat-service/summarize', requireAuth, requireAiConsent),
+      meterAi('/api/chat-service/generate-system-prompt', requireAuth, requireAiConsent),
+    ],
+    use('/api/chat-service', authenticatedReadLimiter, chatServiceRouter)
+  );
   // DEPRECATED: superseded by chatThreadSharingContract (group-shares,
   // sharing/user-groups). Kept on its old paths for shipped mobile binaries
   // that still call /:id/groups and /user-groups — remove after mobile
   // adoption. The path sets are disjoint, so both can stay mounted.
-  app.use('/api/chat-service/threads', authenticatedReadLimiter, threadSharingRouter);
-  // optionalAuth so the gruen_o_mat limiter can bucket logged-in users as
+  mount(
+    chatThreads,
+    use('/api/chat-service/threads', authenticatedReadLimiter, threadSharingRouter)
+  );
+  // Optional login so the gruen_o_mat limiter can bucket logged-in users as
   // 'authenticated' (50/day) instead of the 'anonymous' 20/day fallback.
   // The tool stays public — anonymous access is still allowed (anonymous = 20).
-  app.use('/api/gruen-o-mat', optionalAuth, gruenOMatRouter);
+  mount(optional('/api/gruen-o-mat'), use('/api/gruen-o-mat', gruenOMatRouter));
+
   app.use(
     '/api/imagine_label_canvas',
     standardMutationLimiter,
