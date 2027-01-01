@@ -9,22 +9,31 @@
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { jsonrepair } from 'jsonrepair';
-import { type z } from 'zod';
+import { z } from 'zod';
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
 
-const retryNote = (problem: string): string =>
-  `\n\nIMPORTANT: your previous answer to this task was rejected: ${problem}\n` +
-  'Re-do the task and pay close attention to the JSON output rules: no backticks or code fences inside ' +
-  'string values, no unescaped quotes, no literal newlines inside a string.';
+const MAX_CORRECTIONS = 2;
+
+const correctionPrompt = (problem: string): string =>
+  `Your answer was rejected:\n${problem}\n\n` +
+  'Send the complete corrected answer again as one ```json block, not only the changed part. ' +
+  'No backticks or code fences inside string values, no unescaped quotes, no literal newlines ' +
+  'inside a string.';
 
 /**
  * Thrown only when the agent DID finish but its answer didn't parse as the expected
- * JSON — the one failure mode a retry can plausibly fix. Agent-level failures (max
- * turns, timeouts, ...) get a plain Error and no retry: the retry note would be wrong
- * for those, and a task that can't finish in its turns won't finish in as many again.
+ * JSON, which it can correct in the same session. Agent-level failures (max turns,
+ * timeouts, ...) get a plain Error and no second try.
  */
-class JsonAnswerError extends Error {}
+class JsonAnswerError extends Error {
+  constructor(
+    message: string,
+    readonly sessionId: string
+  ) {
+    super(message);
+  }
+}
 
 /** The last ```json block of an answer, or the outermost braces if it has none. */
 export function parseAgentJson<T>(text: string, schema: z.ZodType<T>): T {
@@ -60,12 +69,16 @@ function envWithoutGithubToken(): NodeJS.ProcessEnv {
   return env;
 }
 
-async function runOnce<T>(request: ReadOnlyAgentRequest<T>, note = ''): Promise<T> {
+async function runOnce<T>(
+  request: ReadOnlyAgentRequest<T>,
+  rejected?: JsonAnswerError
+): Promise<T> {
+  let sessionId = '';
   let finalText = '';
   let endedBadly: string | null = null;
 
   for await (const message of query({
-    prompt: request.prompt + note,
+    prompt: rejected ? correctionPrompt(rejected.message) : request.prompt,
     options: {
       model: request.model,
       cwd: request.cwd,
@@ -82,9 +95,11 @@ async function runOnce<T>(request: ReadOnlyAgentRequest<T>, note = ''): Promise<
       allowDangerouslySkipPermissions: true,
       settingSources: [],
       env: envWithoutGithubToken(),
+      ...(rejected && { resume: rejected.sessionId }),
     },
   })) {
     if (message.type === 'result') {
+      sessionId = message.session_id;
       if (message.subtype === 'success') {
         finalText = message.result;
       } else {
@@ -99,27 +114,29 @@ async function runOnce<T>(request: ReadOnlyAgentRequest<T>, note = ''): Promise<
   try {
     return parseAgentJson(finalText, request.schema);
   } catch (err) {
-    throw new JsonAnswerError(err instanceof Error ? err.message : String(err));
+    const problem =
+      err instanceof z.ZodError
+        ? z.prettifyError(err)
+        : err instanceof Error
+          ? err.message
+          : String(err);
+    throw new JsonAnswerError(problem, sessionId);
   }
 }
 
 /**
- * An answer that misses the schema is usually a slip, not a substantive failure: one
- * retry that names the problem recovers most of them.
+ * An answer that misses the schema is usually a slip, not a substantive failure. The
+ * agent corrects it with everything it has read still in view; starting over repeated
+ * both the work and the mistake.
  */
 export async function askReadOnlyAgent<T>(request: ReadOnlyAgentRequest<T>): Promise<T> {
-  let problem: string;
-  try {
-    return await runOnce(request);
-  } catch (err) {
-    if (!(err instanceof JsonAnswerError)) throw err;
-    problem = err.message;
-  }
-  try {
-    return await runOnce(request, retryNote(problem));
-  } catch (err) {
-    throw new Error(`${err instanceof Error ? err.message : String(err)} (after retry)`, {
-      cause: err,
-    });
+  let rejected: JsonAnswerError | undefined;
+  for (let corrections = 0; ; corrections++) {
+    try {
+      return await runOnce(request, rejected);
+    } catch (err) {
+      if (!(err instanceof JsonAnswerError) || corrections === MAX_CORRECTIONS) throw err;
+      rejected = err;
+    }
   }
 }
