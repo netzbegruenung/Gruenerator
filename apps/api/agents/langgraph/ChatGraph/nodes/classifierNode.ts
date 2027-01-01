@@ -35,7 +35,6 @@ import { recommendedToolsFor } from '../../../../routes/chat/agents/recipeCatalo
 import { collectionsForLocale } from '../../../../routes/chat/agents/searchTools.js';
 import { isAgenticLoopEnabled } from '../../../../routes/chat/services/agenticLoop/flags.js';
 import {
-  compoundGenerationKind,
   isReferentialFollowup,
   looksLikeToolableQuestion,
   looksLikeUnsourcedWritingOrder,
@@ -63,7 +62,6 @@ import {
   namesSharepicTarget,
   sharepicEditAddressed,
 } from '../../../../routes/chat/services/sharepicEditHeuristics.js';
-import { isWolkePhoto } from '../../../../routes/chat/services/wolkePhoto.js';
 import { containsInstructionMarkers } from '../../../../services/ai/untrustedContent.js';
 import { escapeRegExp } from '../../../../services/BaseSearchService/textUtils.js';
 import {
@@ -71,7 +69,7 @@ import {
   type McpClassifierServer,
 } from '../../../../services/mcp/McpServerRegistry.js';
 import { isExplicitDeepRequest } from '../../../../services/search/searchDepth.js';
-import { type BranchOf, recordDecision } from '../../../../utils/decisionJournal.js';
+import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
 
 import {
@@ -79,7 +77,7 @@ import {
   hasCompareVerbs,
   pickSynthesisMode,
 } from './buildDocumentSources.js';
-import { forcedSearchFilters, heuristicExtractFilters } from './classifierFilters.js';
+import { heuristicExtractFilters } from './classifierFilters.js';
 import {
   ANSWER_REPEAT_PATTERN,
   heuristicClassify,
@@ -90,7 +88,6 @@ import {
   hasImageEditVerb,
   isImageRegenRequest,
   isImageEditInstruction,
-  mentionsImageNoun,
   DOC_MODIFY_PATTERN,
   HEURISTIC_CONFIDENCE_THRESHOLD,
   nounNearCreateVerb,
@@ -115,6 +112,12 @@ import {
   asksOwnNotebookContents,
   ownContentFirstTool,
 } from './classifierSignals.js';
+import { classifyWithForcedSearch } from './classifierTiers/forcedSearch.js';
+import {
+  classifyCreationOrderOverAttachment,
+  threadHasStoredPhoto,
+  editThreadPhotoInLoop,
+} from './classifierTiers/materialTiers.js';
 import { CLASSIFIER_TIERS } from './classifierTiers/tierTable.js';
 import { buildTurnFacts, type EditTargetPick } from './classifierTiers/turnFacts.js';
 import {
@@ -129,7 +132,6 @@ import {
   stripQuotedSpans,
 } from './fastPathGuards.js';
 import { GENERATION_SIGNAL } from './generationResolver.js';
-import { refineSearchQuery } from './queryRefineResolver.js';
 import { parseRelativeDateRange } from './relativeDates.js';
 
 import type { ChatGraphState, GatherSource, SearchIntent } from '../types.js';
@@ -759,12 +761,6 @@ async function classifierNodeImpl(
       temporal,
       complexity,
       hasNotebooks,
-      hasDocuments,
-      documentChatToSearch,
-      hasDocumentChat,
-      hasWolkeFiles,
-      hasConnectFiles,
-      hasNotebookSources,
       hasBoards,
       hasCurrentBoard,
       hasCurrentDocument,
@@ -782,273 +778,6 @@ async function classifierNodeImpl(
     }
 
     const docModifyPattern = DOC_MODIFY_PATTERN;
-
-    // Gemeinsam für Datei- und Bild-Anhang: ein Erstell-Auftrag über dem Anhang
-    // ist ein Erstell-Turn. `null` = kein Auftrag, der Aufrufer fällt weiter.
-    const classifyCreationOrderOverAttachment = (
-      decision: BranchOf<'classifier.tier'>
-    ): Partial<ChatGraphState> | null => {
-      const orderedKind = compoundGenerationKind(
-        'produktion',
-        state.lastUserTextNoMentions ?? userContent
-      );
-      const orderedIntent = orderedKind ? artifactKind(orderedKind).intent : null;
-      if (!orderedKind || !orderedIntent) return null;
-      log.info(`[Classifier] Creation order over an attachment → ${orderedIntent}`);
-      recordDecision('classifier.tier', decision, { inputs: { kind: orderedKind } });
-      return {
-        intent: orderedIntent,
-        searchSources: [],
-        searchQuery: null,
-        detectedFilters: null,
-        reasoning: `Erstell-Auftrag über dem Anhang: ${artifactKind(orderedKind).label}`,
-        hasTemporal: temporal.hasTemporal,
-        complexity,
-        classificationTimeMs: Date.now() - startTime,
-      };
-    };
-
-    // ── TIER 2: Context intents (resource presence, no mutation keywords) ──
-    // Summary detection: when documents/attachments are present AND user asks for summary,
-    // force summary intent. Without documents, "fasse zusammen" goes to LLM for disambiguation
-    // (could mean web search + summarize, or conversation summary).
-    const summaryPattern =
-      /\b(fass[e]?\s+(das\s+|die\s+|den\s+)?(dokument\s+|datei\s+)?zusammen|zusammenfass|zusammenfassung|kurzfassung)\b/i;
-    if (hasAnyDocuments && summaryPattern.test(userContent)) {
-      const classificationTimeMs = Date.now() - startTime;
-      log.info(`[Classifier] Summary request with documents detected, forcing summary intent`);
-      return {
-        intent: 'summary',
-        searchSources: [],
-        searchQuery: null,
-        detectedFilters: null,
-        reasoning: 'Summary request with documents attached',
-        hasTemporal: false,
-        complexity: 'simple' as const,
-        classificationTimeMs,
-      };
-    }
-
-    // Ein Erstell-Auftrag über gewähltem Material (Wolke, Connect, @Dokument,
-    // Dokument-Chat, Notebook-Quelle) ist ein Erstell-Turn — VOR den
-    // Zwangssuchen darunter. Die erzwingen `search`, weil der Einzeldurchlauf
-    // diese Arten nur über die Suche liest; `search` hat aber keine Erstell-Art,
-    // und „erstelle ein Sharepic mit diesem Bild" + Wolke-Foto kam live als
-    // „ich bin ein textbasiertes Modell" zurück (Prod 05.11.2026, `steps=0`).
-    // Wer das Material lesen kann, bekommt den Turn: Wolke-Fotos liest der
-    // Sharepic-Creator selbst (`photosForTurn`), also Einzeldurchlauf; alles
-    // andere liest nur die Schleife (`resolveTurnMaterial`), die die bestellte
-    // Art aus dem Auftrag ableitet und über `forceCompoundGeneration` zusichert.
-    // Eine Frage zum Material ohne Auftrag fällt weiter in die Zwangssuche.
-    const freshCloudFiles = !state.cloudFilesCarriedOnly && (hasWolkeFiles || hasConnectFiles);
-    const freshNotebookSources = hasNotebookSources && !state.notebookSourcesCarriedOnly;
-    if (
-      (hasDocumentChat || hasDocuments || freshNotebookSources || freshCloudFiles) &&
-      userContent.length > 0
-    ) {
-      const orderedKind = compoundGenerationKind(
-        'produktion',
-        state.lastUserTextNoMentions ?? userContent
-      );
-      if (orderedKind) {
-        const onlyWolkePhotos =
-          !hasDocumentChat &&
-          !hasDocuments &&
-          !freshNotebookSources &&
-          !hasConnectFiles &&
-          state.wolkeFiles.every(isWolkePhoto);
-        if (orderedKind === 'sharepic' && onlyWolkePhotos) {
-          const orderedTurn = classifyCreationOrderOverAttachment('tier2_cloud_photo_create_order');
-          if (orderedTurn) return orderedTurn;
-        }
-        log.info(`[Classifier] Creation order over picked material → loop (${orderedKind})`);
-        recordDecision('classifier.tier', 'tier2_material_create_order', {
-          inputs: { kind: orderedKind },
-        });
-        return {
-          intent: 'agentic',
-          searchSources: [],
-          searchQuery: userContent.slice(0, 500),
-          detectedFilters: null,
-          reasoning: `Erstell-Auftrag über gewähltem Material: ${artifactKind(orderedKind).label} → Schleife`,
-          hasTemporal: temporal.hasTemporal,
-          complexity,
-          classificationTimeMs: Date.now() - startTime,
-        };
-      }
-    }
-
-    // @dokumentchat multi-select: material for the loop (see the Wolke branch below).
-    if (hasDocumentChat && userContent.length > 0) {
-      return classifyPickedMaterial({
-        reason: 'DocumentChat',
-        docCount: documentChatToSearch.length,
-        userContent,
-        conversationContext,
-        topicalContext,
-        temporal,
-        complexity,
-        startTime,
-      });
-    }
-
-    // Image edit detection — generation intent, exclusive. Must beat the
-    // search-capable branches below so "bearbeite das Bild + @berlin" still
-    // routes to imageEditNode rather than RAG.
-    //
-    // Two trigger patterns:
-    //  1. Image attached + edit verb → image_edit (the natural-attach flow).
-    //  2. No attachment but verb + image noun ("bearbeite das Foto") →
-    //     image_edit anyway; the node returns the German "please attach an
-    //     image" error from imageEditNode.ts:64-72.
-    //
-    // Das Verbots-Gitter fehlte hier, obwohl Tier 2.7 es eine Stufe tiefer
-    // längst trägt: „Ändere das Bild nicht, sag mir nur was drauf ist" hat Verb
-    // UND Nomen und wurde deshalb zur Bearbeitung — die Verneinung stand
-    // dahinter und hat nie jemand gelesen. Dieselbe Bauform wie bei den anderen
-    // Artefaktarten, nur an der frühesten Stufe, wo sie am meisten kostet: was
-    // Tier 1 beansprucht, sieht keine spätere Prüfung mehr.
-    const editVerb = userContent.length > 0 && hasImageEditVerb(userContent);
-    // Liegt im Thread ein früher hochgeladenes Foto (mit Bytes), hat ein
-    // Bearbeitungsauftrag ohne Anhang mehr als ein mögliches Ziel: das zuletzt
-    // erzeugte Bild und die Fotos. Der Einzeldurchlauf kennt nur das erzeugte —
-    // „mach aus meinem ursprünglichen Foto eine Sommer-Variante" bearbeitete das
-    // Winterbild, und ohne erzeugtes Bild kam „Bitte hänge ein Bild an" (#5879).
-    // Der Loop listet beide (`listTurnImageRefs`), und `edit_image` wählt per
-    // `bild`. Entschieden wird am Zustand, nicht am Wortlaut.
-    const threadHasStoredPhoto = (state.threadAttachments ?? []).some(
-      (a) => a.isImage && a.hasFileData
-    );
-    const editInLoop = (from: 'verb' | 'follow_up'): Partial<ChatGraphState> => {
-      log.info(`[Classifier] Image edit with a stored thread photo → loop (${from})`);
-      recordDecision('classifier.tier', 'tier2_image_edit_thread_photo_loop', {
-        inputs: { from },
-      });
-      return {
-        intent: 'agentic',
-        searchSources: [],
-        searchQuery: null,
-        detectedFilters: null,
-        reasoning:
-          'Bildbearbeitung mit gespeichertem Thread-Foto → Loop (edit_image wählt das Bild)',
-        hasTemporal: temporal.hasTemporal,
-        complexity,
-        classificationTimeMs: Date.now() - startTime,
-      };
-    };
-    if (
-      editVerb &&
-      (hasImageAttachments || mentionsImageNoun(userContent)) &&
-      !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.image)
-    ) {
-      // Nach einem Website-Turn ohne Bild ist das Foto oder das Design „Bild“ der Seite gemeint.
-      // Der Bild-Knoten hätte nichts zu bearbeiten, und die Antwort meldete trotzdem Erfolg
-      // (live 28.12.2026). Die Website-Werkzeuge hängen im Loop.
-      if (
-        !hasImageAttachments &&
-        state.lastTurnEditables?.includes('site') === true &&
-        !state.lastTurnEditables.includes('image')
-      ) {
-        log.info('[Classifier] Image wording after a site turn → loop');
-        return {
-          intent: 'agentic',
-          searchSources: [],
-          searchQuery: null,
-          detectedFilters: null,
-          reasoning: 'Bildwort nach einem Website-Turn → Loop (site_bearbeiten)',
-          hasTemporal: temporal.hasTemporal,
-          complexity,
-          classificationTimeMs: Date.now() - startTime,
-        };
-      }
-      if (!hasImageAttachments && threadHasStoredPhoto) return editInLoop('verb');
-      log.info(
-        `[Classifier] Image edit detected (attached=${hasImageAttachments}, noun=${mentionsImageNoun(userContent)}), forcing image_edit intent`
-      );
-      return {
-        intent: 'image_edit',
-        searchSources: [],
-        searchQuery: null,
-        detectedFilters: null,
-        reasoning: hasImageAttachments
-          ? 'Image attachment + edit verb → image_edit'
-          : 'Edit verb + image noun without attachment → image_edit (node will ask for attachment)',
-        hasTemporal: temporal.hasTemporal,
-        complexity,
-        classificationTimeMs: Date.now() - startTime,
-      };
-    }
-
-    // Search-capable mentions take precedence over context-only branches.
-    // Co-present anchors (boards / doc-mentions / files / images) still inject
-    // into the system prompt via respondNode regardless of intent.
-
-    if (hasDocuments && userContent.length > 0) {
-      return classifyPickedMaterial({
-        reason: 'Document',
-        docCount: state.documentIds.length,
-        userContent,
-        conversationContext,
-        topicalContext,
-        temporal,
-        complexity,
-        startTime,
-      });
-    }
-
-    // Gewählte Wolke-/Connect-Dateien sind Material, kein Intent: die Schleife
-    // liest sie selbst (`resolveTurnMaterial`, Vorab-Abruf, `cloud_files`) und
-    // der Planer entscheidet, was der Turn will. Bis 06.11.2026 erzwangen sie
-    // `search`, und `search` montiert kein Erstell-Werkzeug — „erstelle ein bild
-    // von mir …", „nimm das bild im anhang für das sharepic" und „ja" bekamen
-    // live erfundene Ausreden statt eines Werkzeugs. Mitgeführte Dateien (#4112)
-    // beanspruchen den Turn gar nicht mehr: ihn entscheiden die Stufen darunter.
-    if (hasWolkeFiles && !state.cloudFilesCarriedOnly && userContent.length > 0) {
-      return classifyPickedMaterial({
-        reason: 'Wolke',
-        hasText: !state.wolkeFiles.every(isWolkePhoto),
-        docCount: state.wolkeFiles.length,
-        userContent,
-        conversationContext,
-        topicalContext,
-        temporal,
-        complexity,
-        startTime,
-      });
-    }
-
-    if (hasConnectFiles && !state.cloudFilesCarriedOnly && userContent.length > 0) {
-      return classifyPickedMaterial({
-        reason: 'Connect',
-        hasText: !state.connectFiles.every(isWolkePhoto),
-        docCount: state.connectFiles.length,
-        userContent,
-        conversationContext,
-        topicalContext,
-        temporal,
-        complexity,
-        startTime,
-      });
-    }
-
-    // Notebook documents handed over from the reader — same reason as @wolke:
-    // their content only reaches respondNode through the search path's fan-out.
-    // Only on the turn they were picked: carried from earlier turns they stay
-    // material (summary, loop seed, search fan-out) but must not claim every
-    // later turn — „Erstelle ein Sharepic …" after a pick would never build
-    // one, and small talk would run a search (#4861).
-    if (hasNotebookSources && !state.notebookSourcesCarriedOnly && userContent.length > 0) {
-      return classifyPickedMaterial({
-        reason: 'NotebookSource',
-        docCount: state.notebookSources.length,
-        userContent,
-        conversationContext,
-        topicalContext,
-        temporal,
-        complexity,
-        startTime,
-      });
-    }
 
     // If notebooks are mentioned, force search intent with LLM query optimization.
     // Also detect compound queries: notebook + non-default agent = gather-then-apply pipeline.
@@ -1319,7 +1048,10 @@ async function classifierNodeImpl(
       // nie ein Artefakt (`search` hat keine Erstell-Art), ein Notebook-Agent
       // beantwortete „mach daraus eine Präsentation" also mit Text. Der bestellte
       // Gegenstand und sein Stoff im Anhang gehen der Notebook-Erdung vor.
-      const orderedTurn = classifyCreationOrderOverAttachment('tier2_attachment_create_order');
+      const orderedTurn = classifyCreationOrderOverAttachment(
+        facts,
+        'tier2_attachment_create_order'
+      );
       if (orderedTurn) return orderedTurn;
 
       // Agent-bound default notebooks (or a deliberate composer pick): the
@@ -1401,6 +1133,7 @@ async function classifierNodeImpl(
       // Derselbe Erstell-Auftrag wie beim Datei-Anhang: „erstelle ein Sharepic …"
       // mit Foto darf nicht im Vision-Text enden (live 05.11.2026).
       const orderedTurn = classifyCreationOrderOverAttachment(
+        facts,
         'tier2_image_attachment_create_order'
       );
       if (orderedTurn) return orderedTurn;
@@ -1804,7 +1537,7 @@ async function classifierNodeImpl(
           isImageEditInstruction(userContent)) &&
         !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.image)
       ) {
-        if (threadHasStoredPhoto) return editInLoop('follow_up');
+        if (threadHasStoredPhoto(state)) return editThreadPhotoInLoop(facts, 'follow_up');
         log.info('[Classifier] Follow-up image edit via lastToolContext → image_edit');
         return {
           intent: 'image_edit',
@@ -2455,119 +2188,6 @@ async function classifierNodeImpl(
  */
 function extractAttachmentTopicHint(attachmentContext: string): string {
   return attachmentContext.replace(/\s+/g, ' ').trim().slice(0, 300);
-}
-
-/**
- * Helper for the "refine the query, then search" blocks: @notebook and the
- * attachment + default-notebook path, and — through `classifyPickedMaterial`,
- * which hands the turn to the loop — @dokumentchat, @document, @wolke, @connect
- * and notebook sources.
- *
- * Everything that must hold for ALL forced-search turns belongs in HERE, not at
- * the call sites — a field set at one of the six is a field missing from five,
- * and the header used to count three, so the omission reads as complete.
- */
-async function classifyWithForcedSearch(opts: {
-  reason: string;
-  docCount: number;
-  userContent: string;
-  conversationContext: string | null;
-  topicalContext: string | null;
-  temporal: { hasTemporal: boolean };
-  complexity: 'simple' | 'moderate' | 'complex';
-  startTime: number;
-  gatherSources?: GatherSource[];
-}): Promise<Partial<ChatGraphState>> {
-  const {
-    reason,
-    docCount,
-    userContent,
-    conversationContext,
-    topicalContext,
-    temporal,
-    complexity,
-    startTime,
-    gatherSources,
-  } = opts;
-
-  log.info(
-    `[Classifier] ${reason} detected (${docCount} item(s)), refining the query with the LLM${topicalContext ? ' + topical context' : ''}`
-  );
-
-  // The intent is already decided (forced to `search` below); the only open
-  // question is WHAT to search for. That used to go through CLASSIFIER_PROMPT —
-  // 27.6k characters of tool taxonomy to produce a search string, whose intent
-  // verdict was then discarded by the hardcoded `intent: 'search'`.
-  //
-  // Of the six fields the old call kept, two are load-bearing here and both
-  // survive: `searchQuery` and `subQueries` come from the resolver,
-  // `detectedFilters` from the deterministic heuristic the catch branch already
-  // used — except the content type, which the resolver names when it sees one
-  // (`forcedSearchFilters`). `documentSubtype` and `targetGroupName` are read only by document-
-  // CREATION and share paths, which a forced-search turn never reaches.
-  //
-  // `documentSubtype` was briefly set here, so that a search turn could tell
-  // respondNode which Textsorte it owed. It is gone again because the noun it
-  // detects answers "did the user SAY this word", not "did the user ORDER it" —
-  // and on these six paths the retrieval phrasing is the common one: "was steht
-  // in der Pressemitteilung", "fasse den Antrag zusammen". A note built on that
-  // tells the model to WRITE the thing it was asked to FIND. The ordered form
-  // now hangs on the recipe instead (`getOrderedTextFormNote` in respondNode),
-  // which carries its own negation/meta/transformation guards.
-  //
-  // `secondaryIntent` is the one real behaviour change: it is now always null
-  // here, so these turns stop being kicked out of the agentic loop by
-  // `decideRunAgentic`'s secondary kill-switch. A document/notebook turn now
-  // reaches the loop, where the model can actually call the retrieval tools.
-  const refined = await refineSearchQuery({ userContent, conversationContext, topicalContext });
-  const optimizedQuery = refined?.query || extractSearchTopic(userContent) || userContent;
-
-  log.info(
-    `[Classifier] ${reason}: query "${userContent.slice(0, 50)}" → "${optimizedQuery}"${
-      refined ? '' : ' (heuristic fallback)'
-    }`
-  );
-
-  return {
-    intent: 'search',
-    searchSources: [],
-    searchQuery: optimizedQuery,
-    subQueries: refined?.subQueries ?? null,
-    detectedFilters: forcedSearchFilters(userContent, refined?.contentType ?? null),
-    reasoning: refined
-      ? `${reason} forces search intent; query refined`
-      : `${reason} forces search intent (refine unavailable, heuristic fallback)`,
-    hasTemporal: temporal.hasTemporal,
-    complexity,
-    classificationTimeMs: Date.now() - startTime,
-    ...(gatherSources ? { gatherSources } : {}),
-  };
-}
-
-/**
- * Material the person picked (@dokumentchat, @document, Wolke, Connect, a
- * notebook source from the reader) is not an intent. The unified loop reads it
- * itself (`resolveTurnMaterial`: up-front seed plus reader tools) and the model
- * decides what the turn wants, with every tool the turn would have without the
- * pick. Until 06.11.2026 these picks forced `search`, which mounts no creation
- * tool. The refined query stays: it is what the up-front seed searches with.
- * With the loop off, `agentic` has no single pass, so the pick keeps `search`.
- */
-async function classifyPickedMaterial(
-  opts: Parameters<typeof classifyWithForcedSearch>[0] & {
-    /** False for a pick of photos only: there is no text to read up front. */
-    hasText?: boolean;
-  }
-): Promise<Partial<ChatGraphState>> {
-  const { hasText = true, ...forced } = opts;
-  const routed = await classifyWithForcedSearch(forced);
-  if (!isAgenticLoopEnabled()) return routed;
-  return {
-    ...routed,
-    intent: 'agentic',
-    readsPickedMaterial: hasText,
-    reasoning: `${opts.reason}: picked material → loop (${routed.reasoning ?? ''})`,
-  };
 }
 
 // Re-export all test-facing symbols for backward compatibility
