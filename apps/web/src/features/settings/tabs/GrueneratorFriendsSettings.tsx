@@ -9,7 +9,6 @@
  * der Wert dann kommt, steht unter dem Feld. Admins des Projekts setzen dessen
  * Vorgaben über `PUT /api/friends/:id/project-defaults`.
  */
-import { requestFriendVisitNow } from '@gruenerator/chat';
 import {
   FRIEND_LANDESVERBAND_LABELS,
   type FriendLandesverband,
@@ -18,8 +17,8 @@ import {
   type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { type FRIENDS } from '@gruenerator/shared/agents';
-import { friendFallbacks, friendStatus, useFriendSettings } from '@gruenerator/shared/hooks';
-import { Badge, Button, Input, PillGroup, Switch, toast } from '@gruenerator/ui';
+import { friendFallbacks, friendStatus } from '@gruenerator/shared/hooks';
+import { Badge, Button, Input, PillGroup, Switch } from '@gruenerator/ui';
 import { useState } from 'react';
 
 import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
@@ -37,6 +36,7 @@ import {
   withHint,
 } from '../friends/friendControls';
 import InstagramImportRow from '../friends/InstagramImportRow';
+import { useEditFriendSettings } from '../friends/useEditFriendSettings';
 import { getSettingsEntry } from '../settingsCatalog';
 
 const LANDESVERBAND_OPTIONS = (
@@ -50,18 +50,13 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
     settings: { data: settings, isError },
     save,
     saveDefaults,
-  } = useFriendSettings(friendId, { onError: (message) => toast.error(message) });
+    set,
+  } = useEditFriendSettings(friendId);
 
   // Groalas Zeilen baut eine eigene Ansicht; die folgenden hier sind Solis.
   const social = settings && settings.friendId !== 'assistenz' ? settings : null;
   const assistenz = settings?.friendId === 'assistenz' ? settings : null;
   const project = social?.project ?? null;
-  const set = (patch: FriendSettingsBody) => {
-    // Erst nach dem Speichern: der Besuch kennt sonst die neue Einstellung nicht.
-    if (friendId === 'assistenz' && (patch.proactive || patch.weekdays))
-      void save.mutateAsync(patch).then(requestFriendVisitNow, () => {});
-    else save.mutate(patch);
-  };
   const description = isError
     ? 'Einstellungen konnten nicht geladen werden'
     : settings?.pausedReason === 'failures'

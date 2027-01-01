@@ -50,6 +50,35 @@
   font-size: 14px;
 }
 
+/* Auf der Kachel: Die Figur steht auf der Oberkante; was darunter läge, schneidet die Kante ab. */
+.friend-stand {
+  position: absolute;
+  right: 14px;
+  bottom: 100%;
+  width: 104px;
+  height: 106px;
+  clip-path: inset(-70px -60px 0 -30px);
+  cursor: pointer;
+}
+.friend-stand[data-friend='social'] {
+  width: 98px;
+}
+.friend-stand .friend-figure {
+  position: absolute;
+  bottom: -3px;
+  transform-origin: 50% 100%;
+}
+@media (min-width: 761px) {
+  .friend-stand {
+    right: 26px;
+    width: 158px;
+    height: 160px;
+  }
+  .friend-stand[data-friend='social'] {
+    width: 146px;
+  }
+}
+
 /* Hervorlugen: Die Figur liegt hinter der Karte und kommt nur ein Stück hervor.
    `--peek-h` ist, wie weit nach oben, `--peek-x`, wie weit zur Seite. */
 .friend-peek {
@@ -137,6 +166,12 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .friend-stand .friend-figure {
+    animation: friend-rise 0.7s cubic-bezier(0.2, 1.2, 0.4, 1) 0.1s backwards;
+  }
+  .friend-unfold {
+    animation: friend-unfold 0.3s cubic-bezier(0.2, 0.9, 0.3, 1);
+  }
   .friend-figure[data-spring='0'] .friend-figure-poses {
     animation: friend-spring-0 0.42s cubic-bezier(0.3, 1.4, 0.5, 1);
   }
@@ -179,6 +214,17 @@
   }
 }
 
+@keyframes friend-rise {
+  from {
+    transform: translateY(120px) scale(0.9);
+  }
+}
+@keyframes friend-unfold {
+  from {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
 /* Zweimal dasselbe: Der Wechsel des Namens startet das Federn neu. */
 @keyframes friend-spring-0 {
   0% {
