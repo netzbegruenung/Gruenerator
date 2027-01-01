@@ -50,6 +50,11 @@ const RETIRED_WEB_SEARCH_PROVIDERS = ['linkup', 'searxng'];
 
 export type WebSearchProviderId = (typeof WEB_SEARCH_PROVIDERS)[number];
 
+/** What this process does; which job belongs to which role: `config/backgroundJobs.ts`. */
+export const PROCESS_ROLES = ['all', 'web', 'jobs'] as const;
+
+export type ProcessRole = (typeof PROCESS_ROLES)[number];
+
 // ---------------------------------------------------------------------------
 // Schema
 // ---------------------------------------------------------------------------
@@ -60,6 +65,12 @@ const envSchema = z.object({
   PORT: numStr(3001),
   HOST: z.string().default('127.0.0.1'),
   WORKER_COUNT: numStr(2),
+  /**
+   * `all` does everything in one container. `web` serves HTTP and streams without
+   * draining queues, `jobs` runs the background jobs and answers only `/health`.
+   * Independent of WORKER_COUNT: each role can run clustered or as one process.
+   */
+  PROCESS_ROLE: z.enum(PROCESS_ROLES).default('all'),
 
   // ── Session / Auth core ────────────────────────────────────────────────
   /**

@@ -2,17 +2,18 @@ import { type ComponentType } from 'react';
 
 import withAuthRequired from '../components/common/LoginRequired/withAuthRequired';
 import NotFound from '../components/pages/NotFound';
-import { useEarlyAccess } from '../features/next/useEarlyAccess';
+import { isGranted, useEarlyAccess } from '../features/next/useEarlyAccess';
 import { useAuthStore } from '../stores/authStore';
 
 import { servesPath } from './product';
 
 /**
  * Web visibility gate for Sites. Authority stays on the server
- * (`requireSitesAccess`, `sitesEntitlement.ts`); this only hides entry points.
- * Unlocked accounts and instance admins (`is_admin`) may see it. Strict
- * `=== true`: a missing field on a stale persisted user means "no". A product
- * without the Sites pages shows no entry point to anyone, admins included.
+ * (`requireSitesAccess`); this only hides entry points. Who may see them is the
+ * server's answer (`useEarlyAccess`), for instance admins without asking. Until
+ * it is there, the unlock in the session counts, so the menu does not jump.
+ * A product without the Sites pages shows no entry point to anyone, admins
+ * included.
  */
 export const SITES_PATH_PREFIX = '/sites';
 
@@ -20,14 +21,11 @@ export const isSitesPath = (path: string): boolean =>
   path === SITES_PATH_PREFIX || path.startsWith(`${SITES_PATH_PREFIX}/`);
 
 function useSitesAccess(): { allowed: boolean; isLoading: boolean } {
-  const isUnlocked = useAuthStore(
-    (s) => s.user?.sites_unlocked === true || s.user?.is_admin === true
-  );
-  // The session lags behind an unlock by minutes; „Next“ knows at once.
-  const { data: entries, isLoading } = useEarlyAccess(!isUnlocked);
-  const isGranted =
-    entries?.some(({ feature, status }) => feature === 'sites' && status === 'granted') ?? false;
-  return { allowed: servesPath(SITES_PATH_PREFIX) && (isUnlocked || isGranted), isLoading };
+  const isAdmin = useAuthStore((s) => s.user?.is_admin === true);
+  const isUnlocked = useAuthStore((s) => s.user?.sites_unlocked === true);
+  const { data, isLoading } = useEarlyAccess(!isAdmin);
+  const mayUse = isAdmin || (data ? isGranted(data, 'sites') : isUnlocked);
+  return { allowed: servesPath(SITES_PATH_PREFIX) && mayUse, isLoading };
 }
 
 export const useCanSeeSites = (): boolean => useSitesAccess().allowed;

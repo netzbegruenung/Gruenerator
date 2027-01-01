@@ -419,13 +419,13 @@ GET /api/calendar/projects/:groupId: requireAuth > requireEarlyAccess(kalender) 
 GET /api/schedule-polls/shared/:token: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
 PUT /api/schedule-polls/shared/:token/answer: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
 DELETE /api/schedule-polls/shared/:token/answer: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
-GET /api/schedule-polls: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/schedule-polls/match/:token: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/schedule-polls: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-PATCH /api/schedule-polls/:id: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-PUT /api/schedule-polls/:id/decision: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/schedule-polls/:id: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/schedule-polls/:id/answers/:answerId: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/schedule-polls: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/schedule-polls/match/:token: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/schedule-polls: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PATCH /api/schedule-polls/:id: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/schedule-polls/:id/decision: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/schedule-polls/:id: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/schedule-polls/:id/answers/:answerId: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
 POST /api/video-ai/projects: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
 POST /api/video-ai/projects/:id/revise: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
 POST /api/video-ai/projects/:id/renders: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f) > limit(200/15min e6ac) > requireAiConsent
@@ -728,8 +728,6 @@ GET /api/auth/admin/chunk-inspector/:documentId: limit(10000/15min 9d8f) > requi
 GET /api/auth/admin/chunk-inspector/:documentId/search: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 POST /api/auth/admin/table-repair/scan: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 POST /api/auth/admin/table-repair/repair: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
-POST /api/bundestag/plan: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true}) > <anonymous> > handler
-POST /api/bundestag/answer: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true}) > <anonymous> > handler
 GET /api/auth/admin/connector-test: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 POST /api/auth/admin/connector-test/:provider/connect: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 POST /api/auth/admin/connector-test/:provider/probe: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
@@ -759,11 +757,14 @@ POST /api/auth/admin/wrapped/run: limit(10000/15min 9d8f) > requireAuth > <anony
 GET /api/early-access: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
 PUT /api/early-access: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
 GET /api/admin/early-access: requireAuth > <anonymous> > handler
+PATCH /api/admin/early-access/stages/:feature: requireAuth > <anonymous> > handler
 PUT /api/admin/early-access/:userId/:feature: requireAuth > <anonymous> > handler
 GET /api/auth/admin/offboarding/status: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 GET /api/auth/admin/offboarding/preview: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 GET /api/auth/admin/offboarding/runs: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 POST /api/auth/admin/offboarding/runs: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
+POST /api/bundestag/plan: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true}) > <anonymous> > handler
+POST /api/bundestag/answer: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true}) > <anonymous> > handler
 GET /api/mcp/servers: requireAuth > <anonymous> > handler
 GET /api/mcp/servers/registry: requireAuth > <anonymous> > handler
 POST /api/mcp/servers: requireAuth > <anonymous> > handler
@@ -1156,8 +1157,6 @@ GET /api/auth/saved_prompts/unrouted/path/below/it: requireAuth > limit(10000/15
 POST /api/auth/saved_prompts/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
 GET /api/auth/unrouted/path/below/it: limit(10000/15min 9d8f)
 POST /api/auth/unrouted/path/below/it: limit(10000/15min 9d8f)
-GET /api/auth/notebook-collections/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
-POST /api/auth/notebook-collections/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 GET /api/auth/notebook-wordpress/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 POST /api/auth/notebook-wordpress/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 GET /api/auth/user-websites/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
@@ -1170,6 +1169,8 @@ GET /api/auth/letterheads/unrouted/path/below/it: limit(10000/15min 9d8f) > requ
 POST /api/auth/letterheads/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 GET /api/auth/groups/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 POST /api/auth/groups/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/auth/notebook-collections/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+POST /api/auth/notebook-collections/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 GET /api/auth/notebook/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth
 POST /api/auth/notebook/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth
 GET /api/auth/notebook/public/:token/ask/unrouted/path/below/it: limit(10000/15min 9d8f) > optionalAuth > requireAiConsent
@@ -1230,10 +1231,10 @@ GET /api/calendar/feed/unrouted/path/below/it: limit(2000/60min 58ad) > calendar
 POST /api/calendar/feed/unrouted/path/below/it: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
 GET /api/calendar/unrouted/path/below/it: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
 POST /api/calendar/unrouted/path/below/it: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
-GET /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
-POST /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
-GET /api/schedule-polls/unrouted/path/below/it: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
-POST /api/schedule-polls/unrouted/path/below/it: requireAuth > requireInstanceAdminMiddleware > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/schedule-polls/unrouted/path/below/it: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/schedule-polls/unrouted/path/below/it: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 GET /api/video-ai/unrouted/path/below/it: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f)
 POST /api/video-ai/unrouted/path/below/it: requireAuth > requireEarlyAccess(studio-ki-schnitt) > limit(10000/15min 9d8f)
 GET /api/item-usage/unrouted/path/below/it: requireAuth > limit(2000/60min 58ad)
@@ -1254,16 +1255,16 @@ GET /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > li
 POST /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
 GET /api/chat-service/threads/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
 POST /api/chat-service/threads/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
-GET /api/chat-service/compute-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
-POST /api/chat-service/compute-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+GET /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
+POST /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
 GET /api/chat-graph/unrouted/path/below/it: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac)
 POST /api/chat-graph/unrouted/path/below/it: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac)
 GET /api/chat-service/streams/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
 POST /api/chat-service/streams/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
 GET /api/chat-service/elicitations/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
 POST /api/chat-service/elicitations/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f)
-GET /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
-POST /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
+GET /api/chat-service/compute-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/chat-service/compute-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
 GET /api/chat-service/unrouted/path/below/it: limit(10000/15min 9d8f)
 POST /api/chat-service/unrouted/path/below/it: limit(10000/15min 9d8f)
 GET /api/gruen-o-mat/unrouted/path/below/it: optionalAuth
@@ -1364,12 +1365,6 @@ GET /api/auth/admin/chunk-inspector/unrouted/path/below/it: limit(10000/15min 9d
 POST /api/auth/admin/chunk-inspector/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 GET /api/auth/admin/table-repair/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 POST /api/auth/admin/table-repair/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
-GET /api/bundestag/unrouted/path/below/it: requireAuth > requireAiConsent
-POST /api/bundestag/unrouted/path/below/it: requireAuth > requireAiConsent
-GET /api/bundestag/plan/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true})
-POST /api/bundestag/plan/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true})
-GET /api/bundestag/answer/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true})
-POST /api/bundestag/answer/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true})
 GET /api/auth/admin/connector-test/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 POST /api/auth/admin/connector-test/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 GET /api/auth/admin/reports/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
@@ -1392,6 +1387,12 @@ GET /api/admin/early-access/unrouted/path/below/it: requireAuth
 POST /api/admin/early-access/unrouted/path/below/it: requireAuth
 GET /api/auth/admin/offboarding/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
 POST /api/auth/admin/offboarding/unrouted/path/below/it: limit(10000/15min 9d8f) > requireAuth
+GET /api/bundestag/unrouted/path/below/it: requireAuth > requireAiConsent
+POST /api/bundestag/unrouted/path/below/it: requireAuth > requireAiConsent
+GET /api/bundestag/plan/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true})
+POST /api/bundestag/plan/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_plan {"autoIncrement":true})
+GET /api/bundestag/answer/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true})
+POST /api/bundestag/answer/unrouted/path/below/it: requireAuth > requireAiConsent > rateLimitMiddleware(bundestag_qa {"autoIncrement":true})
 GET /api/mcp/servers/unrouted/path/below/it: requireAuth
 POST /api/mcp/servers/unrouted/path/below/it: requireAuth
 GET /api/chat/tool-approvals/unrouted/path/below/it: requireAuth
@@ -1535,13 +1536,6 @@ POST /api/imagine/outpaint/unrouted/path/below/it: limit(200/15min e6ac)
 
 # greendesk
 POST /api/auth/notebook/public/:token/ask: limit(10000/15min 9d8f) > optionalAuth > requireAiConsent > handler
-GET /api/schedule-polls: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/schedule-polls/match/:token: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/schedule-polls: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-PATCH /api/schedule-polls/:id: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-PUT /api/schedule-polls/:id/decision: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/schedule-polls/:id: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/schedule-polls/:id/answers/:answerId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
 POST /api/chat-graph/stream: requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac) > handler
 POST /api/chat-service/notebook/stream: requireAuth > requireAiConsent > handler
 POST /api/chat-service/summarize: requireAuth > requireAiConsent > handler
@@ -1559,10 +1553,6 @@ POST /api/boards/:boardId/cards/:cardId/agent-run: (not mounted)
 GET /api/boards/:boardId/agent-run/:taskId: (not mounted)
 POST /api/sheets/:id/ai: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > handler
 POST /api/presentations/:id/ai: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > handler
-GET /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
-POST /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
-GET /api/schedule-polls/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
-POST /api/schedule-polls/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 POST /api/auth/notebook/public/:token/ask (2): limit(10000/15min 9d8f) > optionalAuth > requireAiConsent > [POST /api/auth/notebook/public/:token/ask] > <anonymous> > handler
 POST /api/chat-graph/stream (2): requireAuth > requireAiConsent > jsonBody(50mb) > limit(200/15min e6ac) > [POST /api/chat-graph/stream] > <anonymous> > handler
 POST /api/chat-service/notebook/stream (2): requireAuth > requireAiConsent > [POST /api/chat-service/notebook/stream] > limit(10000/15min 9d8f) > requireAuth > requireAiConsent > <anonymous> > handler

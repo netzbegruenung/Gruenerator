@@ -13,7 +13,7 @@ import { server } from '../../test/msw-server';
 
 import PodcastPage from './PodcastPage';
 
-import { axe, renderWithProviders, screen } from '@/test-utils';
+import { axe, renderWithProviders, screen, within } from '@/test-utils';
 
 const ID = '11111111-1111-4111-8111-111111111111';
 const ENDPOINT = 'http://localhost/api/podcasts/:ref';
@@ -144,16 +144,13 @@ describe('PodcastPage', () => {
         return HttpResponse.json({ success: true });
       })
     );
-    const { user, queryClient } = renderPage(base);
-    // The page redirects to the canonical slug and refetches under it. With the
-    // test client's gcTime 0 the handed-over cache entry is collected first, so
-    // the page remounts from its loading state when that refetch lands — a click
-    // before then opens a dialog that is gone a moment later.
-    await vi.waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent('kxq7pm'));
-    await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    // Straight to the canonical address: from any other one the page redirects and
+    // refetches, which can remount it and take the open dialog with it.
+    const { user } = renderPage(base, '/podcast/schwammstadt-kurz-erklaert-kxq7pm');
 
-    await user.click(await screen.findByRole('button', { name: /Löschen/ }));
     await user.click(await screen.findByRole('button', { name: 'Löschen' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
     await vi.waitFor(() => expect(deleted).toBe(true));
   });
 

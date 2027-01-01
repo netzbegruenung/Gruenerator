@@ -258,6 +258,9 @@ ENV PORT=3001
 # configured at runtime belongs to another one.
 ARG PRODUCT=gruenerator
 ENV PRODUCT=$PRODUCT
+# The commit this image was built from, shown by GET /api/health.
+ARG APP_COMMIT=
+ENV APP_COMMIT=$APP_COMMIT
 
 # glibc keeps freed native memory (sharp, buffers) at its peak; jemalloc gives it
 # back (#6956). background_thread lets an idle worker do so too. sharp takes one

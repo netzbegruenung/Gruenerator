@@ -7,56 +7,56 @@ description: Aktuelle Statistiken über die indexierten Inhalte im Grünerator
 
 # Inhaltsdatenbank
 
-> Zuletzt aktualisiert: **02.12.2026, 08:14**
+> Zuletzt aktualisiert: **01.01.2027, 18:42**
 
 ## Übersicht
 
 Der Grünerator durchsucht und indexiert Inhalte aus verschiedenen Quellen der Grünen Partei.
-Insgesamt sind **1.627.585 Vektoren** in der Datenbank gespeichert.
+Insgesamt sind **834.180 Vektoren** in der Datenbank gespeichert.
 
 ## Sammlungen
 
-| Sammlung                |      Vektoren |
-| ----------------------- | ------------: |
-| Abgeordnetenhaus Berlin |       841.323 |
-| Landtag NRW             |       705.141 |
-| Landesverbände          |        37.590 |
-| Abgeordnetenwatch       |        21.368 |
-| KommunalWiki            |         6.833 |
-| Bundestag               |         3.417 |
-| Social-Media-Beispiele  |         3.291 |
-| Böll-Stiftung           |         2.939 |
-| gruene.de               |         1.692 |
-| gruene.at               |         1.666 |
-| Grundsatzprogramm       |           968 |
-| Grünblog                |           712 |
-| Grüne Österreich        |           645 |
-| **Gesamt**              | **1.627.585** |
+| Sammlung               |    Vektoren |
+| ---------------------- | ----------: |
+| Landtag NRW            |     750.485 |
+| Landesverbände         |      38.657 |
+| Abgeordnetenwatch      |      21.512 |
+| KommunalWiki           |       6.792 |
+| Social-Media-Beispiele |       4.431 |
+| Bundestag              |       3.486 |
+| Böll-Stiftung          |       3.094 |
+| gruene.de              |       1.697 |
+| gruene.at              |       1.666 |
+| Grundsatzprogramm      |         968 |
+| Grünblog               |         747 |
+| Grüne Österreich       |         645 |
+| **Gesamt**             | **834.180** |
 
 ## Landesverbände
 
-Die Landesverbände-Sammlung enthält **37.590 Vektoren** aus 17 Quellen.
+Die Landesverbände-Sammlung enthält **38.619 Vektoren** aus 18 Quellen.
 
 | Landesverband                   | Kürzel |   Vektoren |
 | ------------------------------- | ------ | ---------: |
-| Nordrhein-Westfalen             | NRW    |      5.400 |
-| Berlin                          | BE     |      4.910 |
-| Hessen Fraktion                 | HE-F   |      3.402 |
-| Bayern Fraktion                 | BY-F   |      2.721 |
-| Nordrhein-Westfalen Fraktion    | NRW-F  |      2.660 |
-| Thüringen                       | TH     |      2.506 |
-| Mecklenburg-Vorpommern Fraktion | MV-F   |      2.429 |
-| Brandenburg                     | BB     |      2.428 |
-| Berlin Fraktion                 | BE-F   |      2.351 |
-| Saarland                        | SL     |      2.261 |
-| Sachsen                         | SN     |      1.734 |
-| Sachsen-Anhalt Fraktion         | LSA-F  |      1.386 |
-| Mecklenburg-Vorpommern          | MV     |      1.195 |
-| Bayern                          | BY     |      1.120 |
-| Sachsen-Anhalt                  | LSA    |        620 |
-| Hessen                          | HE     |        423 |
-| Hamburg                         | HH     |         44 |
-| **Gesamt**                      |        | **37.590** |
+| Nordrhein-Westfalen             | NRW    |      5.839 |
+| Berlin                          | BE     |      4.915 |
+| Hessen Fraktion                 | HE-F   |      3.469 |
+| Bayern Fraktion                 | BY-F   |      2.783 |
+| Nordrhein-Westfalen Fraktion    | NRW-F  |      2.724 |
+| Brandenburg                     | BB     |      2.540 |
+| Thüringen                       | TH     |      2.528 |
+| Mecklenburg-Vorpommern Fraktion | MV-F   |      2.443 |
+| Berlin Fraktion                 | BE-F   |      2.348 |
+| Saarland                        | SL     |      2.294 |
+| Sachsen                         | SN     |      1.794 |
+| Sachsen-Anhalt Fraktion         | LSA-F  |      1.411 |
+| Mecklenburg-Vorpommern          | MV     |      1.220 |
+| Bayern                          | BY     |      1.157 |
+| Sachsen-Anhalt                  | LSA    |        632 |
+| Hessen                          | HE     |        445 |
+| Hamburg                         | HH     |         62 |
+| Schleswig-Holstein              | SH     |         15 |
+| **Gesamt**                      |        | **38.619** |
 
 ## Aktualisierung
 

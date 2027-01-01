@@ -455,7 +455,7 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
 
   it('falls back to the national view for an unknown Land', async () => {
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?land=bayern' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends?land=atlantis' });
 
     expect(
       await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })

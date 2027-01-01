@@ -23,7 +23,7 @@ export type MonitorLocale = z.infer<typeof monitorLocaleSchema>;
  * `profiles.landesverband_id` share them. F0: stored in
  * `monitor_articles.lands` — add, never rename.
  */
-export const monitorLandSchema = z.enum(['hessen', 'nordrhein-westfalen', 'steiermark']);
+export const monitorLandSchema = z.enum(['hessen', 'nordrhein-westfalen', 'bayern', 'steiermark']);
 export type MonitorLand = z.infer<typeof monitorLandSchema>;
 
 /**
@@ -498,8 +498,9 @@ export type LandtagDocument = z.infer<typeof landtagDocumentSchema>;
 /**
  * Everything one Land view of /briefing shows, in one response. Articles are
  * the monitor's last 25 hours that carry the Land (`monitor_articles.lands`),
- * sport excluded. `landesverband` / `landtag` are null where no source exists,
- * which hides the card instead of showing it empty.
+ * sport excluded. `landesverband` / `landtag` are null where no source exists
+ * (`landtag` also when its notebook cannot answer), which hides the card
+ * instead of showing it empty.
  */
 export const landBriefingResponseSchema = z.object({
   land: monitorLandSchema,

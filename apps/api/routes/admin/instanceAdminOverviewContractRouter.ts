@@ -15,7 +15,6 @@ import { getAppBundleUsage } from '../../services/appBundles/appBundleUsage.js';
 import { closeSiteRoomsOf } from '../../services/sites/userSiteTrash.js';
 import { isPandaEntitled } from '../../services/user/pandaEntitlement.js';
 import { getSherpaIdCoverage } from '../../services/user/sherpaIdCoverage.js';
-import { isSitesEntitled } from '../../services/user/sitesEntitlement.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { refreshSessionUserSnapshot } from '../../utils/betterAuthSessionUser.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -59,7 +58,7 @@ function toUserSummary(row: ProfileRow): InstanceAdminUserSummary {
     createdAt: row.created_at,
     pandaEnabled: row.panda_enabled,
     pandaEffective: isPandaEntitled(row.panda_enabled),
-    sitesUnlocked: isSitesEntitled(row.sites_unlocked),
+    sitesUnlocked: row.sites_unlocked === true,
   };
 }
 
