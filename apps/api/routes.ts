@@ -952,15 +952,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // textet daraus. Projektliste, Export und die Fortschritts-Polls bleiben
   // offen — sie verarbeiten nichts neu, und wer die Einwilligung widerruft,
   // muss an seine bereits erzeugten Untertitel weiter herankommen.
-  app.use('/api/subtitler', (req, res, next) => {
-    // req.path ist hier relativ zum Mount.
-    // /process-parteitag nutzt gespeicherte Wortzeiten, kein KI-Modell: keine Einwilligung nötig.
-    if (req.path.startsWith('/process-parteitag')) return next();
-    if (req.path.startsWith('/process') || req.path.startsWith('/generate-social')) {
-      return requireAiConsent(req, res, next);
-    }
-    return next();
-  });
+  // /process-parteitag fehlt hier: Es nutzt gespeicherte Wortzeiten, kein KI-Modell.
+  app.use(
+    ['/api/subtitler/process', '/api/subtitler/process-auto', '/api/subtitler/generate-social'],
+    requireAiConsent
+  );
   mountSubtitlerContractRouter(app);
   // Legacy routers — binary/streaming routes only (contract handles all JSON).
   app.use('/api/subtitler', subtitlerRouter);
