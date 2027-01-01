@@ -28,3 +28,50 @@ export const mergedPrSchema = z.object({
   files: z.array(z.string()),
 });
 export type MergedPr = z.infer<typeof mergedPrSchema>;
+
+export const audienceSchema = z.enum(['all', 'de-DE', 'de-AT']);
+
+const numberSchema = z.number().int();
+const textSchema = z.string().trim().min(1);
+
+/** What the AI says about one PR after reading the code at the deployed commit. */
+export const verdictSchema = z.discriminatedUnion('visibility', [
+  z.object({
+    visibility: z.literal('visible'),
+    number: numberSchema,
+    summary: textSchema,
+    audience: audienceSchema,
+  }),
+  z.object({
+    visibility: z.literal('held'),
+    number: numberSchema,
+    summary: textSchema,
+    feature: textSchema,
+    gate: textSchema,
+    reason: textSchema,
+  }),
+  z.object({ visibility: z.literal('dropped'), number: numberSchema, reason: textSchema }),
+]);
+export type Verdict = z.infer<typeof verdictSchema>;
+export type VisiblePr = Pick<
+  Extract<Verdict, { visibility: 'visible' }>,
+  'number' | 'summary' | 'audience'
+>;
+
+export const leftOutSchema = z.object({ number: numberSchema, reason: textSchema });
+export type LeftOut = z.infer<typeof leftOutSchema>;
+
+const pointSchema = z.object({
+  text: textSchema,
+  /** Site-relative page of the docs, e.g. `/docs/guides/chat/texte-im-chat-schreiben`. */
+  doc: z.string().nullable(),
+  audience: audienceSchema,
+  prs: z.array(numberSchema).min(1),
+});
+
+export const entrySchema = z.object({
+  neu: z.array(pointSchema.extend({ title: textSchema })).max(6),
+  verbessert: z.array(pointSchema),
+  leftOut: z.array(leftOutSchema),
+});
+export type Entry = z.infer<typeof entrySchema>;

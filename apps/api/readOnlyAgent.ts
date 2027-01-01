@@ -13,8 +13,8 @@ import { type z } from 'zod';
 
 const READ_ONLY_TOOLS = ['Read', 'Grep', 'Glob'];
 
-const STRICT_JSON_RETRY_NOTE =
-  '\n\nIMPORTANT: your previous attempt at this task produced invalid JSON and had to be discarded. ' +
+const retryNote = (problem: string): string =>
+  `\n\nIMPORTANT: your previous answer to this task was rejected: ${problem}\n` +
   'Re-do the task and pay close attention to the JSON output rules: no backticks or code fences inside ' +
   'string values, no unescaped quotes, no literal newlines inside a string.';
 
@@ -60,12 +60,12 @@ function envWithoutGithubToken(): NodeJS.ProcessEnv {
   return env;
 }
 
-async function runOnce<T>(request: ReadOnlyAgentRequest<T>, retry: boolean): Promise<T> {
+async function runOnce<T>(request: ReadOnlyAgentRequest<T>, note = ''): Promise<T> {
   let finalText = '';
   let endedBadly: string | null = null;
 
   for await (const message of query({
-    prompt: request.prompt + (retry ? STRICT_JSON_RETRY_NOTE : ''),
+    prompt: request.prompt + note,
     options: {
       model: request.model,
       cwd: request.cwd,
@@ -104,17 +104,19 @@ async function runOnce<T>(request: ReadOnlyAgentRequest<T>, retry: boolean): Pro
 }
 
 /**
- * Malformed JSON is a formatting slip, not a substantive failure: one retry with a
- * stricter reminder recovers most of them.
+ * An answer that misses the schema is usually a slip, not a substantive failure: one
+ * retry that names the problem recovers most of them.
  */
 export async function askReadOnlyAgent<T>(request: ReadOnlyAgentRequest<T>): Promise<T> {
+  let problem: string;
   try {
-    return await runOnce(request, false);
+    return await runOnce(request);
   } catch (err) {
     if (!(err instanceof JsonAnswerError)) throw err;
+    problem = err.message;
   }
   try {
-    return await runOnce(request, true);
+    return await runOnce(request, retryNote(problem));
   } catch (err) {
     throw new Error(`${err instanceof Error ? err.message : String(err)} (after retry)`, {
       cause: err,
