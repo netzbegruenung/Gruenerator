@@ -1,0 +1,89 @@
+/* Eukalyptuszweige an den Rändern der Friends-Seite. Sie liegen hinter allem
+   (`isolate` an der Seitenfläche) und werden nur am Seitenrand beschnitten. Die
+   seitlichen haben ihren Ansatz hinter den Karten eines Bereichs, nie unter Text. */
+.friend-twigs {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.friend-twigs-side {
+  overflow: visible;
+}
+/* Ein Platz ist ein Punkt am Rand, aus dem seine Zweige wachsen. */
+.friend-twigs > div {
+  position: absolute;
+}
+.friend-twigs svg {
+  position: absolute;
+  bottom: 0;
+  left: -80px; /* halbe Breite: der Ansatz sitzt auf dem Punkt */
+  overflow: visible;
+  transform: rotate(var(--turn));
+  transform-origin: 50% 100%;
+  fill: color-mix(in srgb, var(--dash-mg) 30%, var(--dash-page));
+}
+.friend-twigs path:nth-child(3n) {
+  fill: color-mix(in srgb, var(--dash-mg) 42%, var(--dash-page));
+}
+.friend-twigs .friend-twig-stem {
+  fill: none;
+  stroke: color-mix(in srgb, var(--dash-mg) 52%, var(--dash-page));
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.friend-twigs > [data-place='oben'] {
+  top: -12px;
+  right: -8px;
+}
+.friend-twigs > [data-place='links'] {
+  bottom: 24px;
+  left: 12px;
+}
+.friend-twigs > [data-place='rechts'] {
+  right: 12px;
+  bottom: 24px;
+}
+.friend-twigs > [data-place='unten-links'] {
+  bottom: -10px;
+  left: 30px;
+}
+
+/* Am Handy reicht der Rand nur für Blattreste, unten stehen dort die Friends, und oben
+   rechts beginnt früher der Titel. */
+@media (max-width: 760px) {
+  .friend-twigs > [data-place='links'],
+  .friend-twigs > [data-place='rechts'],
+  .friend-twigs > [data-place='unten-links'] {
+    display: none;
+  }
+  .friend-twigs > [data-place='oben'] {
+    transform: scale(0.55);
+  }
+}
+
+/* Beim Öffnen wachsen die an den Seitenrändern einmal herein; danach bleiben sie still.
+   Die hinter den Karten stehen von Anfang an: Dort sieht man das Wachsen nicht. */
+@media (prefers-reduced-motion: no-preference) {
+  .friend-twigs:not(.friend-twigs-side) svg {
+    animation: friend-twig-in 2.4s cubic-bezier(0.2, 0.8, 0.3, 1) backwards;
+  }
+  .friend-twigs svg:nth-child(2) {
+    animation-delay: 0.15s;
+  }
+  .friend-twigs svg:nth-child(3) {
+    animation-delay: 0.3s;
+  }
+}
+@keyframes friend-twig-in {
+  0% {
+    transform: rotate(calc(var(--turn) + 16deg)) scale(0.3);
+  }
+  45% {
+    transform: rotate(calc(var(--turn) - 4deg)) scale(1);
+  }
+  72% {
+    transform: rotate(calc(var(--turn) + 2deg));
+  }
+}

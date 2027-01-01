@@ -1,26 +1,25 @@
-import { type MonitorLocale, type MonitorSnapshot } from '@gruenerator/contracts';
+import { type FriendId, type MonitorLocale, type MonitorSnapshot } from '@gruenerator/contracts';
 import { useFriends } from '@gruenerator/shared/hooks';
 import { type ReactNode, useRef, useState } from 'react';
 
 import { TOPIC_CONFIG } from '../topicConfig';
 
-import { type BriefingAsk, BriefingRow, type BriefingCardId } from './BriefingCard';
+import { type BriefingAsk, type BriefingCardId } from './BriefingCard';
 import { NewsCard } from './NewsCard';
 import { KeywordsCard, ThemenCard, XTrendsCard } from './SignalCards';
 import { type BriefingNews } from './useBriefingNews';
 
 import { DashboardPage } from '@/components/dashboard/DashboardPage';
 import { cardDraft } from '@/features/friends/cardDrafts';
+import { FriendArea } from '@/features/friends/FriendArea';
+import { FriendMeadow } from '@/features/friends/FriendMeadow';
 import { FriendsTitle } from '@/features/friends/FriendsTitle';
-import { FriendTiles } from '@/features/friends/FriendTiles';
+import { FriendTwigs } from '@/features/friends/FriendTwigs';
 import { PeekSlot } from '@/features/friends/PeekSlot';
 import { CARD_FRIEND, useFriendMotion } from '@/features/friends/useFriendMotion';
 import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
 
-const SIGNAL_CARDS = ['themen', 'keywords', 'trends'] as const;
-const NEWS_CARDS = ['wichtig', 'gruene', 'landesverbaende'] as const;
-
-/** Eingeklappt zwei Meldungen: So passen Kacheln und beide Reihen auf einen Blick. */
+/** Eingeklappt zwei Meldungen je Karte. */
 const COLLAPSED_NEWS = 2;
 
 export interface BriefingViewProps {
@@ -36,8 +35,9 @@ export interface BriefingViewProps {
 }
 
 /**
- * /friends: oben die Kacheln von Groala und Soli, darunter die Lage des Tages in
- * zwei Reihen Karten. Eine offene Karte führt zu dem Friend, der dazu etwas weiß.
+ * /friends: je Friend ein Bereich. Bei Groala steht, was ansteht und was in den
+ * Nachrichten läuft, bei Soli die Idee für heute mit Keywords und X-Trends. Eine
+ * offene Karte führt in den Chat mit ihrem Friend.
  */
 export function BriefingView({
   locale,
@@ -50,14 +50,15 @@ export function BriefingView({
 }: BriefingViewProps) {
   const { data: friends } = useFriends();
   const { open: openChat } = useOpenFriendChat();
-  const [adjusting, setAdjusting] = useState(false);
-  const tilesRef = useRef<HTMLDivElement>(null);
+  const [adjusting, setAdjusting] = useState<readonly FriendId[]>([]);
+  const figureRefs = useRef<Partial<Record<FriendId, HTMLElement | null>>>({});
   const cardRefs = useRef<Partial<Record<BriefingCardId, HTMLElement | null>>>({});
-  const awake = (id: string) => friends?.some((f) => f.id === id && f.proactive) ?? false;
+  const awake = (id: FriendId) => friends?.some((f) => f.id === id && f.proactive) ?? false;
+  const on = { assistenz: awake('assistenz'), social: awake('social') };
   const { gesture, peek, dismissPeek, greet } = useFriendMotion({
-    on: { assistenz: awake('assistenz'), social: awake('social') },
-    paused: adjusting,
-    tilesRef,
+    on,
+    paused: adjusting.length > 0,
+    figureRefs,
     cardRefs,
   });
 
@@ -104,6 +105,7 @@ export function BriefingView({
 
   const state = (id: BriefingCardId) => ({
     id,
+    heading: 'h3' as const,
     open: open === id,
     onToggle: () => {
       if (open !== id) greet(id);
@@ -125,79 +127,102 @@ export function BriefingView({
     </PeekSlot>
   );
 
-  const inRow = (ids: readonly BriefingCardId[]) => open !== null && ids.includes(open);
+  const area = (friendId: FriendId, cardCount: number, cards: (roomy: boolean) => ReactNode) => (
+    <FriendArea
+      friendId={friendId}
+      locale={locale}
+      cardCount={cardCount}
+      adjusting={adjusting.includes(friendId)}
+      onAdjust={(next) =>
+        setAdjusting((ids) =>
+          next ? [...ids, friendId] : ids.filter((other) => other !== friendId)
+        )
+      }
+      gesture={gesture}
+      openCard={open && CARD_FRIEND[open] === friendId ? open : null}
+      figureRef={(el) => {
+        figureRefs.current[friendId] = el;
+      }}
+    >
+      {cards}
+    </FriendArea>
+  );
 
   return (
-    <DashboardPage neutral aria-busy={snapshotPending}>
+    <DashboardPage
+      neutral
+      backdrop={<FriendTwigs />}
+      footer={<FriendMeadow on={on} />}
+      aria-busy={snapshotPending}
+    >
       <FriendsTitle />
 
-      <FriendTiles ref={tilesRef} gesture={gesture} onOpenChange={setAdjusting} />
-
-      <div className="flex flex-col gap-4">
-        <BriefingRow
-          hasOpen={inRow(SIGNAL_CARDS)}
-          className="min-[1101px]:[&_.dash-card]:min-h-[322px]"
-        >
-          {slot(
-            'themen',
-            <ThemenCard
-              state={state('themen')}
-              topics={pick((s) => s.topics, [])}
-              withLocale={withLocale}
-            />
-          )}
-          {slot(
-            'keywords',
-            <KeywordsCard state={state('keywords')} keywords={pick((s) => s.keywords, [])} />
-          )}
-          {slot(
-            'trends',
-            <XTrendsCard
-              state={state('trends')}
-              trends={pick((s) => s.socialTrends, [])}
-              keywords={snapshot?.keywords ?? []}
-              greensTitles={news.greensArticles.map((a) => a.title)}
-              locale={locale}
-            />
-          )}
-        </BriefingRow>
-
-        <BriefingRow
-          hasOpen={inRow(NEWS_CARDS)}
-          className="min-[1101px]:[&_.dash-card]:min-h-[405px]"
-        >
-          {slot(
-            'wichtig',
-            <NewsCard
-              state={state('wichtig')}
-              title="Heute wichtig"
-              list={news.important}
-              collapsed={COLLAPSED_NEWS}
-              emptyText="Gerade keine Meldungen."
-            />
-          )}
-          {slot(
-            'gruene',
-            <NewsCard
-              state={state('gruene')}
-              title="Über die Grünen"
-              list={news.greens}
-              collapsed={COLLAPSED_NEWS}
-              emptyText="Keine Berichte über die Grünen in den letzten 24 Stunden."
-            />
-          )}
-          {news.landesverbaende &&
-            slot(
-              'landesverbaende',
-              <NewsCard
-                state={state('landesverbaende')}
-                title="Landesverbände"
-                list={news.landesverbaende}
-                collapsed={COLLAPSED_NEWS}
-                emptyText="Die Landesverbände haben in den letzten sieben Tagen nichts veröffentlicht."
+      <div className="flex flex-col gap-[clamp(56px,6vw,84px)]">
+        {area('assistenz', news.landesverbaende ? 4 : 3, (roomy) => (
+          <>
+            {slot(
+              'themen',
+              <ThemenCard
+                state={state('themen')}
+                topics={pick((s) => s.topics, [])}
+                collapsed={roomy ? 9 : 5}
+                withLocale={withLocale}
               />
             )}
-        </BriefingRow>
+            {slot(
+              'wichtig',
+              <NewsCard
+                state={state('wichtig')}
+                title="Heute wichtig"
+                list={news.important}
+                collapsed={COLLAPSED_NEWS}
+                emptyText="Gerade keine Meldungen."
+              />
+            )}
+            {slot(
+              'gruene',
+              <NewsCard
+                state={state('gruene')}
+                title="Über die Grünen"
+                list={news.greens}
+                collapsed={COLLAPSED_NEWS}
+                emptyText="Keine Berichte über die Grünen in den letzten 24 Stunden."
+              />
+            )}
+            {news.landesverbaende &&
+              slot(
+                'landesverbaende',
+                <NewsCard
+                  state={state('landesverbaende')}
+                  title="Landesverbände"
+                  list={news.landesverbaende}
+                  collapsed={COLLAPSED_NEWS}
+                  emptyText="Die Landesverbände haben in den letzten sieben Tagen nichts veröffentlicht."
+                />
+              )}
+          </>
+        ))}
+        {area('social', 2, (roomy) => (
+          <>
+            {slot(
+              'keywords',
+              <KeywordsCard
+                state={state('keywords')}
+                keywords={pick((s) => s.keywords, [])}
+                collapsed={roomy ? 12 : 6}
+              />
+            )}
+            {slot(
+              'trends',
+              <XTrendsCard
+                state={state('trends')}
+                trends={pick((s) => s.socialTrends, [])}
+                collapsed={roomy ? 12 : 6}
+                locale={locale}
+              />
+            )}
+          </>
+        ))}
       </div>
     </DashboardPage>
   );

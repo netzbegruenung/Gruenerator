@@ -22,19 +22,15 @@ export function useBriefingNews(locale: MonitorLocale) {
   const lvAvailable = locale !== 'at';
   const lv = useWhatHappened(locale, { days: 7 });
 
-  const greensArticles = greens.data?.articles ?? [];
   return {
     important: {
       items: monitorNewsItems(important.data?.articles ?? []),
       pending: important.isPending,
     } satisfies BriefingNewsList,
     greens: {
-      items: monitorNewsItems(greensArticles),
+      items: monitorNewsItems(greens.data?.articles ?? []),
       pending: greens.isPending,
     } satisfies BriefingNewsList,
-    /** Die vollen Grünen-Treffer, für den Leitsatz und die Trend-Hervorhebung. */
-    greensArticles,
-    greensPending: greens.isPending,
     landesverbaende: lvAvailable
       ? ({
           items: landesverbandNewsItems(lv.data?.days ?? []),

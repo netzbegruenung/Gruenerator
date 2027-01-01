@@ -31,7 +31,7 @@ export function PollCard({
   const latest = poll?.polls[0];
 
   return (
-    <BriefingCard state={state} title="Umfrage" busy={pending} more={parties.length > COLLAPSED}>
+    <BriefingCard state={state} title="Umfrage" busy={pending}>
       {pending ? (
         <div aria-hidden className="flex flex-col gap-4">
           {['w-full', 'w-4/5', 'w-3/5', 'w-1/2', 'w-1/4'].map((w) => (

@@ -19,24 +19,33 @@ export const DASH_PAGE_TITLE = cn(
 export function DashboardPage({
   children,
   neutral = false,
+  backdrop,
+  footer,
   'aria-busy': busy,
 }: {
   children: ReactNode;
   /** Eukalyptus statt Magenta, Karten mit Rahmen und Schatten. */
   neutral?: boolean;
+  /** Schmuck hinter dem Inhalt, auf der ganzen Seitenfläche. */
+  backdrop?: ReactNode;
+  /** Abschluss über die ganze Seitenbreite. */
+  footer?: ReactNode;
   'aria-busy'?: boolean;
 }) {
   return (
     <div
       className={cn(
         'dashboard-surface page-surface min-h-dvh shrink-0 bg-(--dash-page) text-foreground',
-        neutral && 'dashboard-neutral'
+        neutral && 'dashboard-neutral',
+        backdrop && 'relative isolate overflow-x-clip'
       )}
       aria-busy={busy}
     >
+      {backdrop}
       <div className="mx-auto flex max-w-[1440px] flex-col gap-[clamp(20px,3vw,28px)] px-[clamp(16px,4vw,40px)] pb-16 pt-[clamp(20px,5vw,44px)] max-md:pt-14">
         {children}
       </div>
+      {footer}
     </div>
   );
 }

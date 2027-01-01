@@ -50,8 +50,9 @@ const pick = <T>(items: readonly T[]): T | undefined =>
 
 const isTyping = () => !!document.activeElement?.matches('input, textarea, select');
 
-/** Die Figuren stehen auf den Kacheln: Ist deren Oberkante aus dem Bild, sind sie es auch. */
-const tilesGone = (tiles: HTMLElement | null) => !!tiles && tiles.getBoundingClientRect().top <= 0;
+/** Die Figur steht auf der Oberkante ihrer Karten: Ist die aus dem Bild, ist sie es auch. */
+const figureGone = (cards: HTMLElement | null | undefined) =>
+  !!cards && cards.getBoundingClientRect().top <= 0;
 
 /** Merkt sich die Begrüßung des Tages; `false`, wenn es sie schon gab. */
 function claimGreeting(): boolean {
@@ -74,12 +75,13 @@ function claimGreeting(): boolean {
 export function useFriendMotion({
   on,
   paused,
-  tilesRef,
+  figureRefs,
   cardRefs,
 }: {
   on: Record<FriendId, boolean>;
   paused: boolean;
-  tilesRef: RefObject<HTMLElement | null>;
+  /** Je Friend das Element, auf dessen Oberkante die Figur steht. */
+  figureRefs: RefObject<Partial<Record<FriendId, HTMLElement | null>>>;
   cardRefs: RefObject<Partial<Record<BriefingCardId, HTMLElement | null>>>;
 }) {
   const reduced = useReducedMotion();
@@ -123,7 +125,8 @@ export function useFriendMotion({
 
     const visibleCards = () =>
       (Object.entries(CARD_FRIEND) as [BriefingCardId, FriendId][]).filter(([card, friendId]) => {
-        const top = awake[friendId] && cardRefs.current[card]?.getBoundingClientRect().top;
+        const gone = awake[friendId] && figureGone(figureRefs.current[friendId]);
+        const top = gone && cardRefs.current[card]?.getBoundingClientRect().top;
         return typeof top === 'number' && top > 50 && top < window.innerHeight - 60;
       });
 
@@ -133,7 +136,7 @@ export function useFriendMotion({
     const act = () => {
       if (document.hidden || isTyping() || Date.now() - busyAt < QUIET_MS) return plan(RETRY_MS);
 
-      if (Date.now() >= (peekFrom.current ?? 0) && tilesGone(tilesRef.current)) {
+      if (Date.now() >= (peekFrom.current ?? 0)) {
         const spot = pick(visibleCards());
         if (spot) {
           peekFrom.current = Date.now() + NEXT_PEEK_MS;
@@ -163,12 +166,12 @@ export function useFriendMotion({
       window.clearTimeout(timer);
       for (const type of events) window.removeEventListener(type, onBusy);
     };
-  }, [active, social, assistenz, tilesRef, cardRefs, dismissPeek]);
+  }, [active, social, assistenz, figureRefs, cardRefs, dismissPeek]);
 
   /** Beim ersten Aufklappen des Tages schaut der zuständige Friend kurz vorbei. */
   const greet = (card: BriefingCardId) => {
     const friendId = CARD_FRIEND[card];
-    if (!active || !friendId || !on[friendId] || !tilesGone(tilesRef.current)) return;
+    if (!active || !friendId || !on[friendId] || !figureGone(figureRefs.current[friendId])) return;
     if (claimGreeting()) setPeek({ card, friendId, leaving: false });
   };
 

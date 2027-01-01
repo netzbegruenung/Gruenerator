@@ -1,0 +1,150 @@
+import {
+  FRIEND_RUN_HOURS,
+  type FriendBriefing,
+  type FriendLatestResponse,
+  type FriendSettingsResponse,
+  type MonitorLocale,
+} from '@gruenerator/contracts';
+import { cn } from '@gruenerator/ui';
+import { Link } from 'react-router-dom';
+
+import { CARD_FOOT, CARD_SUBTITLE, CARD_TITLE, MAIN_BUTTON, TEXT_BUTTON } from './friendStyles';
+import { berlinHour, shortDay } from './friendTime';
+import { useOpenFriendChat } from './useOpenFriendChat';
+
+import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
+
+type AssistenzSettings = Extract<FriendSettingsResponse, { friendId: 'assistenz' }>;
+
+const ITEM_LINK = cn('rounded-sm text-inherit no-underline hover:underline', DASH_FOCUS);
+
+function Section({ section }: { section: FriendBriefing['sections'][number] }) {
+  return (
+    <div className="min-w-0">
+      <h4 className={CARD_SUBTITLE}>{section.title}</h4>
+      {section.items.length > 0 && (
+        <ul className="m-0 grid list-none gap-3.5 p-0">
+          {section.items.map((item) => (
+            <li
+              key={`${item.title}-${item.detail ?? ''}-${item.url ?? ''}`}
+              className="leading-[1.4] [overflow-wrap:anywhere]"
+            >
+              {item.url ? (
+                <Link to={item.url} className={ITEM_LINK}>
+                  {item.title}
+                </Link>
+              ) : (
+                item.title
+              )}
+              {item.detail && (
+                <span className={cn('block text-sm', DASH_MUTED)}>{item.detail}</span>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      {section.more && (
+        <Link
+          to={section.more.url}
+          className={cn(TEXT_BUTTON, 'inline-flex items-center no-underline')}
+        >
+          {section.more.label}
+        </Link>
+      )}
+      {section.note && <p className={cn('m-0 mt-2', DASH_MUTED)}>{section.note}</p>}
+    </div>
+  );
+}
+
+/** Warum heute (noch) kein Briefing da ist. */
+function waitingText(
+  today: FriendLatestResponse['today'],
+  settings: AssistenzSettings,
+  day: string
+): string {
+  switch (today) {
+    case 'posted':
+      return 'Das Briefing von heute ist nicht mehr da.';
+    case 'silent':
+      return 'Heute gibt es nichts Neues für dich.';
+    case 'failed':
+      return 'Das hat heute noch nicht geklappt. Groala versucht es später noch einmal.';
+    case 'pending':
+      return 'Groala schreibt gerade dein Briefing.';
+    case null: {
+      const hour = settings.runHour ?? FRIEND_RUN_HOURS.assistenz.start;
+      if (!settings.weekdays.includes(new Date(day).getUTCDay()))
+        return 'Für heute hast du kein Briefing eingestellt.';
+      return berlinHour(new Date()) < hour
+        ? `Groala meldet sich heute ab ${hour} Uhr.`
+        : 'Dein Briefing für heute ist noch nicht da.';
+    }
+  }
+}
+
+/** „Dein Tag“: das Briefing von heute, oder warum es noch keins gibt. */
+export function FriendDayCard({
+  data: { today, latest },
+  settings,
+  day,
+  locale,
+}: {
+  data: FriendLatestResponse;
+  settings: AssistenzSettings;
+  day: string;
+  locale: MonitorLocale;
+}) {
+  const { open, isPending } = useOpenFriendChat();
+  const fresh = latest?.day === day ? latest : null;
+  const briefing = fresh?.briefing ?? null;
+
+  return (
+    <>
+      <h3 className={CARD_TITLE}>Dein Tag · {shortDay(day, locale)}</h3>
+      {briefing ? (
+        <>
+          <p className="m-0 max-w-[62ch]">{briefing.intro}</p>
+          {briefing.sections.length > 0 && (
+            <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,225px),1fr))] gap-x-8 gap-y-6">
+              {briefing.sections.map((section) => (
+                <Section key={section.title} section={section} />
+              ))}
+            </div>
+          )}
+          {briefing.recap && <p className="m-0 max-w-[62ch]">{briefing.recap}</p>}
+        </>
+      ) : fresh ? (
+        <p className="m-0">Dein Briefing für heute steht im Chat.</p>
+      ) : (
+        <>
+          <p className="m-0">{waitingText(today, settings, day)}</p>
+          {latest && (
+            <p className={cn('m-0', DASH_MUTED)}>
+              {`Das Briefing vom ${shortDay(latest.day, locale)} steht noch im Chat.`}
+            </p>
+          )}
+        </>
+      )}
+      <div className={CARD_FOOT}>
+        <button
+          type="button"
+          className={MAIN_BUTTON}
+          disabled={isPending}
+          onClick={() => open('assistenz')}
+        >
+          Chat öffnen
+        </button>
+        {briefing?.suggestion && (
+          <button
+            type="button"
+            className={TEXT_BUTTON}
+            disabled={isPending}
+            onClick={() => open('assistenz', briefing.suggestion ?? '')}
+          >
+            {briefing.suggestion}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}

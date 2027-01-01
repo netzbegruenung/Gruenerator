@@ -3,12 +3,13 @@ import {
   type FriendSettingsResponse,
   type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
-import { friendFallbacks, friendGlance } from '@gruenerator/shared/hooks';
+import { friendFallbacks } from '@gruenerator/shared/hooks';
 import { cn, Switch } from '@gruenerator/ui';
-import { ChevronDown } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode } from 'react';
 
-import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
+import { CARD_SUBTITLE } from './friendStyles';
+
+import { DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import {
   HourSelect,
   PlatformPicker,
@@ -21,11 +22,7 @@ type AssistenzSettings = Extract<FriendSettingsResponse, { friendId: 'assistenz'
 type SetPatch = (patch: FriendSettingsBody) => void;
 
 interface Section {
-  id: 'when' | 'what' | 'delivery';
   title: string;
-  glance: string;
-  /** Ohne Nachricht bewirkt der Bereich nichts. */
-  locked?: boolean;
   content: ReactNode;
 }
 
@@ -56,8 +53,10 @@ function SwitchRow({
 
 function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 pt-1 pb-2 text-base [&_button]:min-h-10 [&_input]:h-10 [&_input]:w-full [&_input]:text-base">
-      <span aria-hidden="true">{label}</span>
+    <div className="flex flex-col gap-1 pb-2.5 text-base [&_button]:min-h-11 [&_input]:h-11 [&_input]:w-full [&_input]:text-base">
+      <span aria-hidden="true" className={cn('text-sm', DASH_MUTED)}>
+        {label}
+      </span>
       {children}
     </div>
   );
@@ -65,38 +64,33 @@ function FieldRow({ label, children }: { label: string; children: ReactNode }) {
 
 function groalaSections(settings: AssistenzSettings, set: SetPatch): Section[] {
   const off = !settings.proactive;
-  const glance = friendGlance(settings);
   // Ältere Server nennen die Verbindungen nicht; dann bleibt der Schalter frei.
   const connected = settings.sources?.calendarConnected ?? true;
   return [
     {
-      id: 'when',
       title: 'Wann',
-      glance: glance.when,
-      locked: off,
       content: (
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 [&_[role=group]_button]:min-h-10">
+        <div className="flex flex-col gap-2.5 [&_[role=group]_button]:min-h-11">
           <WeekdayPicker
             value={settings.weekdays}
             disabled={off}
             onChange={(weekdays) => set({ weekdays })}
           />
-          <HourSelect
-            friendId="assistenz"
-            label="Uhrzeit Groala"
-            value={settings.runHour}
-            disabled={off}
-            className="w-52"
-            onChange={(runHour) => set({ runHour })}
-          />
+          <FieldRow label="Uhrzeit">
+            <HourSelect
+              friendId="assistenz"
+              label="Uhrzeit Groala"
+              value={settings.runHour}
+              disabled={off}
+              className="w-full"
+              onChange={(runHour) => set({ runHour })}
+            />
+          </FieldRow>
         </div>
       ),
     },
     {
-      id: 'what',
       title: 'Was drin steht',
-      glance: glance.what,
-      locked: off,
       content: (
         <>
           <SwitchRow
@@ -135,9 +129,7 @@ function groalaSections(settings: AssistenzSettings, set: SetPatch): Section[] {
       ),
     },
     {
-      id: 'delivery',
       title: 'Ton und Zustellung',
-      glance: glance.delivery,
       content: (
         <>
           <ToneControl
@@ -165,27 +157,22 @@ function groalaSections(settings: AssistenzSettings, set: SetPatch): Section[] {
 
 function soliSections(settings: SocialFriendSettingsResponse, set: SetPatch): Section[] {
   const off = !settings.proactive;
-  const glance = friendGlance(settings);
   const fallback = friendFallbacks(settings);
   return [
     {
-      id: 'when',
       title: 'Wann',
-      glance: glance.when,
-      locked: off,
       content: (
         <>
-          <div className="flex min-h-11 items-center justify-between gap-3.5 text-base">
-            <span aria-hidden="true">Uhrzeit</span>
+          <FieldRow label="Uhrzeit">
             <HourSelect
               friendId="social"
               label="Uhrzeit Soli"
               value={settings.runHour}
               disabled={off}
-              className="w-52"
+              className="w-full"
               onChange={(runHour) => set({ runHour })}
             />
-          </div>
+          </FieldRow>
           <SwitchRow
             label="Jahrestage"
             checked={settings.anniversaries}
@@ -196,9 +183,7 @@ function soliSections(settings: SocialFriendSettingsResponse, set: SetPatch): Se
       ),
     },
     {
-      id: 'what',
       title: 'Worum es geht',
-      glance: glance.what,
       content: (
         <>
           <FieldRow label="Wofür postest du?">
@@ -234,9 +219,7 @@ function soliSections(settings: SocialFriendSettingsResponse, set: SetPatch): Se
       ),
     },
     {
-      id: 'delivery',
       title: 'Ton und Zustellung',
-      glance: glance.delivery,
       content: (
         <>
           <ToneControl
@@ -245,7 +228,7 @@ function soliSections(settings: SocialFriendSettingsResponse, set: SetPatch): Se
             onChange={(tone) => set({ tone })}
           />
           <SwitchRow
-            label="Sharepic-Entwurf mitschicken"
+            label="Sharepic mitschicken"
             checked={settings.sharepic}
             disabled={off}
             onChange={(sharepic) => set({ sharepic })}
@@ -262,67 +245,24 @@ function soliSections(settings: SocialFriendSettingsResponse, set: SetPatch): Se
   ];
 }
 
-/** Die drei Bereiche einer Kachel als Akkordeon; offen ist höchstens einer. */
-export function FriendTileSections({
+/** Die Einstellungen eines Friends in drei Spalten, schmal untereinander. */
+export function FriendSettingsColumns({
   settings,
   set,
 }: {
   settings: FriendSettingsResponse;
   set: SetPatch;
 }) {
-  const [openId, setOpenId] = useState<Section['id'] | null>(null);
-  const baseId = useId();
   const sections =
     settings.friendId === 'assistenz' ? groalaSections(settings, set) : soliSections(settings, set);
-
   return (
-    <div>
-      {sections.map(({ id, title, glance, locked = false, content }) => {
-        const open = openId === id && !locked;
-        const bodyId = `${baseId}-${id}`;
-        return (
-          <div key={id}>
-            <h3 className="m-0 [font-family:inherit] text-[17px] font-normal leading-normal">
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-controls={open ? bodyId : undefined}
-                disabled={locked}
-                onClick={() => setOpenId(open ? null : id)}
-                className={cn(
-                  'flex min-h-[50px] w-full cursor-pointer items-center gap-3 rounded-md border-0 bg-transparent p-0 text-left disabled:cursor-not-allowed',
-                  open && 'font-bold',
-                  locked && DASH_MUTED,
-                  DASH_FOCUS
-                )}
-              >
-                <span className="shrink-0">{title}</span>{' '}
-                <span
-                  className={cn(
-                    'min-w-0 flex-1 truncate text-right text-base',
-                    DASH_MUTED,
-                    open && 'invisible'
-                  )}
-                >
-                  {glance}
-                </span>
-                <ChevronDown
-                  aria-hidden
-                  className={cn(
-                    'size-[18px] shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
-                    open && 'rotate-180'
-                  )}
-                />
-              </button>
-            </h3>
-            {open && (
-              <div id={bodyId} className="friend-unfold pt-1 pb-3.5">
-                {content}
-              </div>
-            )}
-          </div>
-        );
-      })}
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] gap-x-[clamp(32px,5vw,72px)] gap-y-5">
+      {sections.map(({ title, content }) => (
+        <div key={title} className="min-w-0">
+          <h4 className={CARD_SUBTITLE}>{title}</h4>
+          {content}
+        </div>
+      ))}
     </div>
   );
 }

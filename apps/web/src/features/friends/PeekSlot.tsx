@@ -21,7 +21,11 @@ export function PeekSlot({
 }) {
   const here = peek?.card === card ? peek : null;
   return (
-    <div ref={ref} className="relative flex min-w-0 flex-[1_1_340px]">
+    <div
+      ref={ref}
+      style={{ gridArea: card }}
+      className="relative flex min-w-0 flex-[1_1_310px] @max-[640px]/friend:basis-full"
+    >
       {here && (
         <div
           aria-hidden="true"
