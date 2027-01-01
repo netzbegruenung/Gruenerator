@@ -107,8 +107,9 @@ export function FriendArea({
     cardCount,
     messages: !hidden,
   };
+  // Die LV-Posts stehen unter der großen Karte, nie daneben.
   const besideMain = layout.tall
-    ? openCard !== null
+    ? openCard === 'keywords' || openCard === 'trends'
     : openCard === 'themen' || openCard === 'keywords';
 
   return (

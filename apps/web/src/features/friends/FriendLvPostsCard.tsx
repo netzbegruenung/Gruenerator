@@ -20,7 +20,7 @@ function PostRow({ post, open, locale }: { post: Post; open: boolean; locale: Mo
     .filter(Boolean)
     .join(' · ');
   return (
-    <li>
+    <li className="min-w-0 flex-[1_1_260px]">
       <a
         href={post.url}
         target="_blank"
@@ -55,20 +55,19 @@ function PostRow({ post, open, locale }: { post: Post; open: boolean; locale: Mo
 export function FriendLvPostsCard({
   state,
   data,
-  failed,
   onRetry,
   locale,
 }: {
   state: BriefingCardState;
-  data: FriendLvPostsResponse;
-  failed: boolean;
+  /** `null`: Die Posts ließen sich nicht laden. */
+  data: FriendLvPostsResponse | null;
   onRetry: () => void;
   locale: MonitorLocale;
 }) {
   const openSettings = useSettingsDialogStore((s) => s.openSettings);
   return (
     <BriefingCard state={state} title="Zuletzt aus deinem Landesverband">
-      {failed ? (
+      {!data ? (
         <p className="m-0">
           Die Posts ließen sich gerade nicht laden.{' '}
           <button type="button" className={TEXT_BUTTON} onClick={onRetry}>
@@ -85,7 +84,7 @@ export function FriendLvPostsCard({
           </button>
         </div>
       ) : (
-        <ul className="m-0 flex list-none flex-col gap-3.5 p-0">
+        <ul className="m-0 flex list-none flex-wrap gap-x-6 gap-y-3.5 p-0">
           {data.posts.map((post) => (
             <PostRow key={post.id} post={post} open={state.open} locale={locale} />
           ))}

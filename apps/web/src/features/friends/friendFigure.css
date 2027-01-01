@@ -118,6 +118,7 @@
 }
 .friend-peek[data-card='gruene'],
 .friend-peek[data-card='trends'],
+.friend-peek[data-card='lvposts'],
 .friend-peek[data-card='landesverbaende'] {
   right: 84px;
 }
@@ -150,6 +151,7 @@
 }
 @container friend (min-width: 976px) {
   .friend-peek[data-card='trends'],
+  .friend-peek[data-card='lvposts'],
   .friend-peek[data-card='landesverbaende'] {
     --peek-w: 66px;
     --peek-x: 49px;
@@ -212,10 +214,12 @@
 @media (prefers-reduced-motion: no-preference) {
   @container friend (min-width: 976px) {
     .friend-peek[data-card='trends'],
+    .friend-peek[data-card='lvposts'],
     .friend-peek[data-card='landesverbaende'] {
       animation: friend-peek-side 1.3s cubic-bezier(0.3, 1.35, 0.5, 1);
     }
     .friend-peek[data-card='trends'][data-leaving='true'],
+    .friend-peek[data-card='lvposts'][data-leaving='true'],
     .friend-peek[data-card='landesverbaende'][data-leaving='true'] {
       animation: friend-peek-side-out 0.26s ease-in forwards;
     }

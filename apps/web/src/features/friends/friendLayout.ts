@@ -17,7 +17,7 @@ interface LayoutState {
 
 const CARDS: Record<FriendId, readonly string[]> = {
   assistenz: ['themen', 'wichtig', 'gruene', 'landesverbaende'],
-  social: ['keywords', 'trends'],
+  social: ['keywords', 'trends', 'lvposts'],
 };
 
 const times = (n: number, name: string): string[] => Array<string>(n).fill(name);

@@ -26,7 +26,6 @@ const render = (data: FriendLvPostsResponse) =>
     <FriendLvPostsCard
       state={{ id: 'lvposts', open: false, onToggle: () => {}, heading: 'h3' }}
       data={data}
-      failed={false}
       onRetry={() => {}}
       locale="de"
     />
