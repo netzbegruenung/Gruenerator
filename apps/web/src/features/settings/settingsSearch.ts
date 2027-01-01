@@ -5,6 +5,7 @@ import { settingsForPlatform } from './settingsCatalog';
 import { type SettingsTab } from './settingsDialogStore';
 import { REDIRECT_ONLY_ALIASES, TAB_ALIASES } from './settingsTabAliases';
 
+import { useAuthStore } from '@/stores/authStore';
 import { isDesktopApp } from '@/utils/platform';
 
 export interface SettingsSearchHit {
@@ -78,6 +79,12 @@ export function searchSettings(
     if (tabLabel === undefined || (row.friend && !friends.includes(row.friend))) continue;
     // PrivacyTab hides this row in the desktop app.
     if (row.id === 'datenschutz.reichweitenmessung' && isDesktopApp()) continue;
+    // PrivacyTab shows the older consent only where it still holds.
+    if (
+      row.id === 'datenschutz.sharepic-qualitaet' &&
+      useAuthStore.getState().user?.sharepic_quality_consent !== true
+    )
+      continue;
     const title = normalize(row.title);
     const full = normalize(`${row.title} ${row.description ?? ''} ${tabLabel}`);
     if (!words.every((w) => includesWord(full, w))) continue;

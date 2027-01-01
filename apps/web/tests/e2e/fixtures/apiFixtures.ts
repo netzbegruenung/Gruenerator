@@ -74,6 +74,7 @@ const eigenesProfil = {
     show_page_elements: false,
     ai_consent_at: '2026-01-01T00:00:00.000Z',
     sharepic_quality_consent: false,
+    friends_share_consent: false,
     groups_enabled: true,
     custom_generators: true,
     database_access: true,

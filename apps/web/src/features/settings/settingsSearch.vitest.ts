@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { searchSettings } from './settingsSearch';
 
+import { useAuthStore } from '@/stores/authStore';
+
 const NAV = [
   { value: 'allgemein', label: 'Allgemein' },
   { value: 'hintergrund', label: 'Hintergrund' },
@@ -97,5 +99,18 @@ describe('searchSettings', () => {
     });
     expect(searchSettings('Tagesbriefing', nav, { friends: ['social'] })).toEqual([]);
     expect(searchSettings('Tagesbriefing', nav)).toEqual([]);
+  });
+
+  it('führt die ältere Sharepic-Einwilligung nur, wo sie noch gilt', () => {
+    const nav = [...NAV, { value: 'datenschutz', label: 'Datenschutz' }] as const;
+    const found = () =>
+      searchSettings('Qualitätskontrolle', nav).some(
+        (h) => h.rowId === 'datenschutz.sharepic-qualitaet'
+      );
+    useAuthStore.setState({ user: { sharepic_quality_consent: false } as never });
+    expect(found()).toBe(false);
+    useAuthStore.setState({ user: { sharepic_quality_consent: true } as never });
+    expect(found()).toBe(true);
+    useAuthStore.setState({ user: null });
   });
 });

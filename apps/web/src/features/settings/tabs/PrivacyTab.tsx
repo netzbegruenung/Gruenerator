@@ -184,17 +184,20 @@ const PrivacyTab = () => {
           </p>
         </div>
 
-        <SettingsRow id="datenschutz.sharepic-qualitaet">
-          <Switch
-            checked={sharepicQualityConsent}
-            onCheckedChange={(checked) =>
-              void setSharepicQualityConsent(checked).then((ok) => {
-                if (ok && !checked) toast.success('Alle gespeicherten Kopien sind gelöscht.');
-              })
-            }
-            aria-label="Sharepics zur Qualitätskontrolle speichern"
-          />
-        </SettingsRow>
+        {/* Die ältere Einwilligung: nur noch zum Widerrufen, neu gilt `friends.community`. */}
+        {sharepicQualityConsent && (
+          <SettingsRow id="datenschutz.sharepic-qualitaet">
+            <Switch
+              checked={sharepicQualityConsent}
+              onCheckedChange={(checked) =>
+                void setSharepicQualityConsent(checked).then((ok) => {
+                  if (ok && !checked) toast.success('Alle gespeicherten Kopien sind gelöscht.');
+                })
+              }
+              aria-label="Sharepics zur Qualitätskontrolle speichern"
+            />
+          </SettingsRow>
+        )}
       </SettingsSection>
 
       <SettingsSection title="Deine Daten">

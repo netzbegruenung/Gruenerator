@@ -29,6 +29,7 @@ vi.mock('./MessageTTSButton', () => ({ MessageTTSButton: () => null }));
 vi.mock('./MessageTimestamp', () => ({ MessageTime: () => null }));
 
 const { MessageActions } = await import('./MessageActions');
+const { useChatConfigStore } = await import('../../stores/chatConfigStore');
 const { ForkFromMessageProvider } = await import('../../context/ForkFromMessageContext');
 
 const fork = vi.fn(async (_id: string) => undefined);
@@ -73,5 +74,38 @@ describe('MessageActions — „Ab hier neuer Chat"', () => {
     h.readOnly = true;
     inHost(<MessageActions content="Fertig." />);
     expect(button()).toBeNull();
+  });
+});
+
+describe('MessageActions — Kopieren', () => {
+  const writeText = vi.fn(async (_text: string) => undefined);
+  const onAnswerCopied = vi.fn();
+  const copy = async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Kopieren' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalled());
+  };
+
+  beforeEach(() => {
+    writeText.mockClear();
+    onAnswerCopied.mockReset();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    useChatConfigStore.setState({ onAnswerCopied });
+  });
+
+  it('tells the host which stored answer was copied and with which recipes', async () => {
+    const recipesUsed = [{ mention: 'instagram', title: 'Instagram' }];
+    h.custom = { persistedMessageId: 'row-1', streamMetadata: { traceId: 't', recipesUsed } };
+    inHost(<MessageActions content="Ein Post." />);
+    await copy();
+    await waitFor(() =>
+      expect(onAnswerCopied).toHaveBeenCalledWith({ messageId: 'row-1', recipes: recipesUsed })
+    );
+  });
+
+  it('copies without telling anyone when the answer has no stored row', async () => {
+    h.custom = {};
+    inHost(<MessageActions content="Ein Post." />);
+    await copy();
+    expect(onAnswerCopied).not.toHaveBeenCalled();
   });
 });

@@ -190,8 +190,8 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
-    // Web-only for now: the question comes up in the web chat, so the place to
-    // change it is there too. The app neither asks nor changes it.
+    // Die ältere Einwilligung: gezeigt nur, wo sie noch gilt, damit man sie
+    // widerrufen kann. Neu gefragt wird nach `friends.community`.
     id: 'datenschutz.sharepic-qualitaet',
     tab: 'datenschutz',
     title: 'Sharepics zur Qualitätskontrolle',
@@ -315,6 +315,15 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description:
       'Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild.',
     platforms: BOTH,
+  },
+  {
+    // Web-only for now: the question comes up in the web chat, so the place to
+    // change it is there too. The app neither asks nor changes it.
+    id: 'friends.community',
+    tab: 'friends',
+    title: 'Mit der Friends-Community teilen',
+    description:
+      'Sharepics, die du im Chat erstellst, und Social-Media-Texte, die du kopierst. Soli soll daraus allgemein lernen und Trends erkennen, gibt deine Texte und Details aber nicht an andere weiter. Admins können die Inhalte ohne deinen Namen sehen. Nach 90 Tagen wird alles gelöscht, beim Ausschalten sofort',
   },
   {
     id: 'friends.lernen',

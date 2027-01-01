@@ -119,6 +119,8 @@ export interface AuthStore {
   setAiConsent: (granted: boolean) => Promise<boolean>;
   /** Sharepics zur Qualitätskontrolle; `false` deletes every stored copy on the server. */
   setSharepicQualityConsent: (granted: boolean) => Promise<boolean>;
+  /** Mit der Friends-Community teilen; `false` deletes everything shared on the server. */
+  setFriendsShareConsent: (granted: boolean) => Promise<boolean>;
 }
 
 // Detect browser locale for unauthenticated default. Zeitzone vor Sprache, wie
@@ -946,6 +948,36 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[AuthStore] Error updating sharepic quality consent:', errorMessage);
+      toast.error('Die Einstellung konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
+
+  setFriendsShareConsent: async (granted: boolean): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { friends_share_consent: granted },
+      });
+      if (result.status !== 200) {
+        throw new ApiError(result.status, `HTTP ${result.status}`);
+      }
+      const profile = result.body.profile;
+      set((state) => ({
+        user: state.user
+          ? {
+              ...state.user,
+              friends_share_consent: profile?.friends_share_consent ?? granted,
+              friends_share_consent_at: profile?.friends_share_consent_at ?? null,
+              // „Ja“ löst die ältere Einwilligung ab (ProfileService).
+              sharepic_quality_consent:
+                profile?.sharepic_quality_consent ?? state.user.sharepic_quality_consent ?? null,
+            }
+          : null,
+      }));
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating friends share consent:', errorMessage);
       toast.error('Die Einstellung konnte nicht gespeichert werden.');
       return false;
     }

@@ -6,7 +6,7 @@ import {
   type StarterElement,
 } from '@gruenerator/shared/avatar';
 import { useFriends } from '@gruenerator/shared/hooks';
-import { Button, toast } from '@gruenerator/ui';
+import { Button, Switch, toast } from '@gruenerator/ui';
 import { fetchShareLinks, useShareLinks, wolkeKeys } from '@gruenerator/wolke';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Check, Lock } from 'lucide-react';
@@ -14,7 +14,7 @@ import { lazy, Suspense, useState } from 'react';
 
 import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
-import { getSettingsEntry } from '../settingsCatalog';
+import { getSettingsEntry, isSettingsRowOffered } from '../settingsCatalog';
 
 import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
@@ -80,6 +80,8 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const queryClient = useQueryClient();
   const updateAvatarOptimistic = useProfileStore((s) => s.updateAvatarOptimistic);
+  const sharesWithCommunity = useAuthStore((s) => s.user?.friends_share_consent === true);
+  const setFriendsShareConsent = useAuthStore((s) => s.setFriendsShareConsent);
   const { data: profileData } = useProfile(userId);
   const profile = profileData as Profile | undefined;
   // Wolki stays locked until the user has connected their Wolke.
@@ -215,6 +217,28 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
           </div>
         )}
       </SettingsSection>
+      {isSettingsRowOffered('friends.community') && (
+        <SettingsSection title="Friends-Community">
+          <SettingsRow id="friends.community">
+            <Switch
+              checked={sharesWithCommunity}
+              onCheckedChange={(checked) =>
+                void setFriendsShareConsent(checked).then((ok) => {
+                  if (ok && !checked) toast.success('Alles Geteilte ist gelöscht.');
+                })
+              }
+              aria-label="Mit der Friends-Community teilen"
+            />
+          </SettingsRow>
+          <p className="m-0 py-4 text-xs text-grey-500 dark:text-grey-400">
+            Was wir speichern und was nicht, steht in der{' '}
+            <a href="/datenschutz#friends-community" className="underline">
+              Datenschutzerklärung
+            </a>
+            .
+          </p>
+        </SettingsSection>
+      )}
       {grueneratorFriends.some((f) => f.id === getSettingsEntry('friends.lernen').friend) && (
         <SettingsSection title="Transparenz">
           <SettingsRowLayout {...getSettingsEntry('friends.lernen')}>{null}</SettingsRowLayout>

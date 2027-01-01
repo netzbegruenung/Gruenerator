@@ -1024,32 +1024,49 @@ const Datenschutz = () => {
         Qualitätssicherung).
       </p>
 
-      <h3 id="sharepic-qualitaet">Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</h3>
+      <h3 id="friends-community">
+        <span id="sharepic-qualitaet">Friends-Community</span> (nur nach Einwilligung)
+      </h3>
       <p>
-        Wenn Du es erlaubst, legen wir von Sharepics, die Du im Chat erstellst, eine Kopie ab, damit
-        unsere Administrator*innen die Qualität der Entwürfe prüfen und die Sharepic-Erstellung
-        verbessern können. Gespeichert wird nur der Aufbau des Sharepics (Texte, Layout, Farben und
-        Verweise auf die verwendeten Hintergrundbilder), kein Bild. Die Ansicht in der
-        Administration zeigt nicht, wer ein Sharepic erstellt hat; die Zuordnung zu Deinem Konto
-        speichern wir nur, damit wir die Kopien bei einem Widerruf löschen können.
+        Wenn Du es erlaubst, legen wir Kopien der Sharepics ab, die Du im Chat erstellst, und der
+        Social-Media-Texte, die Du mit dem Knopf „Kopieren“ aus dem Chat übernimmst. Wir nutzen sie,
+        um die Qualität zu prüfen und zu verbessern und damit Soli daraus allgemein lernt, was gute
+        Posts ausmacht, und Trends erkennt. Deine Texte und Details daraus gibt Soli nicht an andere
+        Personen weiter.
       </p>
       <p>
-        Nicht gespeichert werden Sharepics mit eigenen Fotos, Fotos aus Vorlagen, freigestellten
-        Personen und Steckbriefen sowie Sharepics aus einem temporären Chat. Stock- und KI-Bilder
+        Von einem Sharepic speichern wir nur den Aufbau (Texte, Layout, Farben und Verweise auf die
+        verwendeten Hintergrundbilder), kein Bild. Von einem Social-Media-Text speichern wir die
+        kopierte Chat-Antwort, das verwendete Rezept und Dein Land (Deutschland oder Österreich).
+        Ansehen können die Kopien nur unsere Administrator*innen. Die Ansicht zeigt nicht, von wem
+        ein Inhalt stammt; steht ein Name im Inhalt selbst, ist er aber zu lesen. Die Zuordnung zu
+        Deinem Konto speichern wir, damit wir die Kopien bei einem Widerruf löschen können.
+      </p>
+      <p>
+        Nicht gespeichert werden Inhalte aus einem temporären Chat und aus den Chats mit Groala und
+        Soli, Texte mit E-Mail-Adressen oder erkennbaren Telefonnummern sowie Sharepics mit eigenen
+        Fotos, Fotos aus Vorlagen, freigestellten Personen und Steckbriefen. Stock- und KI-Bilder
         prüfen wir vor dem Speichern auf unseren eigenen Servern mit einem Gesichtserkennungsmodell
         (YuNet); ist darauf ein Gesicht zu sehen oder lässt sich ein Bild nicht prüfen, legen wir
         keine Kopie an. Dabei werden keine biometrischen Merkmale gespeichert und keine Personen
-        identifiziert; das Bild verlässt unsere Server nicht. Eine Weitergabe an Dritte oder eine
-        Nutzung zum KI-Training findet nicht statt.
+        identifiziert; das Bild verlässt unsere Server nicht. Eine Nutzung zum KI-Training findet
+        nicht statt.
       </p>
       <p>
-        Weil Sharepics politische Meinungen erkennen lassen können, beruht die Verarbeitung auf
-        Deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO). Wir
-        fragen Dich danach beim ersten Sharepic im Chat; ohne Antwort speichern wir nichts. Du
-        kannst die Einwilligung jederzeit unter Einstellungen → Datenschutz widerrufen; dann löschen
-        wir sofort alle Kopien. Liegt ein Sharepic im Papierkorb, ist seine Kopie für die
+        Weil Sharepics und Posts politische Meinungen erkennen lassen können, beruht die
+        Verarbeitung auf Deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2
+        lit. a DSGVO). Wir fragen Dich danach beim ersten Sharepic im Chat oder wenn Du zum ersten
+        Mal einen Social-Media-Text kopierst; ohne Antwort speichern wir nichts. Du kannst die
+        Einwilligung jederzeit unter Einstellungen → Friends widerrufen; dann löschen wir sofort
+        alle Kopien. Liegt ein Sharepic oder Chat im Papierkorb, ist die Kopie für die
         Administration nicht mehr sichtbar; gelöscht wird sie mit dem endgültigen Löschen des
-        Sharepics oder Deines Kontos, spätestens aber nach 90 Tagen.
+        Inhalts oder Deines Kontos, spätestens aber nach 90 Tagen.
+      </p>
+      <p>
+        Hast Du früher nur „Sharepics zur Qualitätskontrolle“ erlaubt, gilt das unverändert weiter,
+        bis Du neu entscheidest: Wir speichern dann nur Sharepics, und sie dienen allein der Prüfung
+        durch unsere Administrator*innen. Widerrufen kannst Du das unter Einstellungen →
+        Datenschutz.
       </p>
 
       <h3>Interne Nutzungsstatistik</h3>
