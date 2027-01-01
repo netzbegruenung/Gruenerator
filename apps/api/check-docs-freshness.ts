@@ -71,6 +71,8 @@ const DOCUSAURUS_CONFIG_PATH = path.join(REPO_ROOT, 'documentation', 'docusaurus
 const TOURS_ROOT = path.join(REPO_ROOT, 'apps', 'web', 'src', 'features', 'tours');
 const README_DOC = `${README_FOLDER}/README.md`;
 const README_PATH = path.join(REPO_ROOT, 'README.md');
+// An entry describes the app as it was that day, old names included.
+const CHANGELOG_DOC = 'sonstiges/was-ist-neu.mdx';
 
 // SCOPE_FOLDERS and AREA_HINTS: see docsFreshnessAreas.ts.
 
@@ -202,7 +204,9 @@ function docsInFolders(folders: readonly string[]): string[] {
     collectMarkdown(path.join(DOCS_ROOT, folder), abs);
   }
   const isUnpublished = unpublishedDocMatcher(readFileSync(DOCUSAURUS_CONFIG_PATH, 'utf-8'));
-  const published = abs.map((f) => path.relative(DOCS_ROOT, f)).filter((f) => !isUnpublished(f));
+  const published = abs
+    .map((f) => path.relative(DOCS_ROOT, f))
+    .filter((f) => !isUnpublished(f) && f !== CHANGELOG_DOC);
   return [...published, ...rel].sort();
 }
 

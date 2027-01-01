@@ -371,6 +371,12 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Sprachmodelle helfen beim Entwerfen, Zusammenfassen und Recherchieren. Auch ein flüssig geschriebener Text kann falsche Zahlen, verzerrte Darstellungen oder erfundene Quellen enthalten. Für die polit…"
   },
   {
+    "url": "/docs/sonstiges/was-ist-neu",
+    "title": "Was ist neu",
+    "category": "Sonstiges",
+    "lead": "Hier steht, was im Grünerator neu ist und was sich verbessert hat. Die Einträge entstehen nach jeder Aktualisierung mit Hilfe einer KI und werden vor der Veröffentlichung von einem Menschen geprüft.…"
+  },
+  {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
     "title": "Wie diese Doku entsteht",
     "category": "Sonstiges",
@@ -4080,6 +4086,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Modelle können Ungleichheiten aus Trainingsdaten reproduzieren. Beispielsweise können sie verschiedene sprachliche oder gesellschaftliche Perspektiven unterschiedlich gut abbilden. Achte beim Prüfen darauf, welche Betroffenen vorkommen, welche fehlen und ob der Text einer Gruppe pauschal Eigenschaften zuschreibt."
   },
   {
+    "url": "/docs/sonstiges/was-ist-neu",
+    "pageTitle": "Was ist neu",
+    "heading": "Was ist neu",
+    "anchor": "",
+    "category": "Sonstiges",
+    "text": "Hier steht, was im Grünerator neu ist und was sich verbessert hat. Die Einträge entstehen nach jeder Aktualisierung mit Hilfe einer KI und werden vor der Veröffentlichung von einem Menschen geprüft. Neues in der App für iOS und Android steht hier nicht."
+  },
+  {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
     "pageTitle": "Wie diese Doku entsteht",
     "heading": "Wie diese Doku entsteht",
@@ -4101,7 +4115,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Drei Schichten, drei Verfahren",
     "anchor": "#drei-schichten-drei-verfahren",
     "category": "Sonstiges",
-    "text": "Beim Schreiben arbeitet die KI in einer beauftragten Sitzung: Ein Mensch gibt vor, was dokumentiert werden soll, die KI liest den zugehörigen Code und formuliert; veröffentlicht wird erst, wenn ein Mensch die Änderung geprüft und übernommen hat. Nichts davon geht ungelesen online. Die Prüf-KI dagegen läuft unbeaufsichtigt nach Zeitplan — und darf deshalb ausschließlich lesen. Sie hat kein Schreibrecht auf die Dateien und kann nichts veröffentlichen; was sie findet, wird zu einer Aufgabe für einen Menschen."
+    "text": "Beim Schreiben arbeitet die KI in einer beauftragten Sitzung: Ein Mensch gibt vor, was dokumentiert werden soll, die KI liest den zugehörigen Code und formuliert; veröffentlicht wird erst, wenn ein Mensch die Änderung geprüft und übernommen hat. Nichts davon geht ungelesen online. Die Prüf-KI dagegen läuft unbeaufsichtigt nach Zeitplan — und darf deshalb ausschließlich lesen. Sie hat kein Schreibrecht auf die Dateien und kann nichts veröffentlichen; was sie findet, wird zu einer Aufgabe für einen Menschen. Genauso eingeschränkt arbeitet die KI hinter Was ist neu: Nach einer Aktualisierung des Grünerators liest sie die Änderungen und den Code, sortiert aus, was noch nicht für alle offen ist, und schlägt einen Eintrag vor. Online geht er erst, wenn ein Mensch ihn geprüft und übernommen hat."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",
@@ -4141,7 +4155,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was die KI prüft",
     "anchor": "#was-die-ki-prüft",
     "category": "Sonstiges",
-    "text": "Nicht geprüft werden Bereiche, denen kein Code gegenübersteht: das Newsletter-Archiv, die Grundlagenartikel über KI im Allgemeinen und interne Ablagen."
+    "text": "Nicht geprüft werden Bereiche, denen kein Code gegenübersteht: das Newsletter-Archiv, die Grundlagenartikel über KI im Allgemeinen und interne Ablagen. Auch „Was ist neu“ bleibt außen vor: Ein Eintrag beschreibt den Stand seines Tages."
   },
   {
     "url": "/docs/sonstiges/wie-diese-doku-entsteht",

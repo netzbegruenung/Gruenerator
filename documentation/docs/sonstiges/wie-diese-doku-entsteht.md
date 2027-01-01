@@ -28,6 +28,8 @@ Die zweite und die dritte Zeile sind bewusst getrennt. Beim Schreiben arbeitet d
 
 Die Prüf-KI dagegen läuft unbeaufsichtigt nach Zeitplan — und darf deshalb ausschließlich lesen. Sie hat kein Schreibrecht auf die Dateien und kann nichts veröffentlichen; was sie findet, wird zu einer Aufgabe für einen Menschen.
 
+Genauso eingeschränkt arbeitet die KI hinter [Was ist neu](/docs/sonstiges/was-ist-neu): Nach einer Aktualisierung des Grünerators liest sie die Änderungen und den Code, sortiert aus, was noch nicht für alle offen ist, und schlägt einen Eintrag vor. Online geht er erst, wenn ein Mensch ihn geprüft und übernommen hat.
+
 ## Was direkt aus dem Code kommt
 
 Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet:
@@ -56,7 +58,7 @@ Ein Knopfname lässt sich maschinell abgleichen, ein Erklärabsatz nicht — er 
 
 Der Agent arbeitet mit einem Sprachmodell der Claude-Familie und ist auf Lesewerkzeuge beschränkt: Dateien lesen, Text suchen, Dateien finden. Schreiben, Befehle ausführen und ins Internet gehen kann er nicht.
 
-Nicht geprüft werden Bereiche, denen kein Code gegenübersteht: das Newsletter-Archiv, die Grundlagenartikel über KI im Allgemeinen und interne Ablagen.
+Nicht geprüft werden Bereiche, denen kein Code gegenübersteht: das Newsletter-Archiv, die Grundlagenartikel über KI im Allgemeinen und interne Ablagen. Auch „Was ist neu“ bleibt außen vor: Ein Eintrag beschreibt den Stand seines Tages.
 
 ## Was blockiert und was nur meldet
 
