@@ -36,7 +36,7 @@ function sourcesOf(content: string): Latest['sources'] {
     .map((line) => {
       const linked = LINKED.exec(line);
       const label = (linked?.[1] ?? line.slice(2)).replace(/\\(.)/g, '$1');
-      return { label: label.replace(/, \d[^“,]*$/, ''), url: linked?.[2] ?? null };
+      return { label: label.replace(/, (?:fällig )?\d[^“,]*$/, ''), url: linked?.[2] ?? null };
     });
 }
 
