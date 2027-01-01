@@ -25,6 +25,7 @@ export const BRIEFING_LAENDER = [
     place: 'in NRW',
     locale: 'de',
   },
+  { id: 'bayern', name: 'Bayern', place: 'in Bayern', locale: 'de' },
   { id: 'steiermark', name: 'Steiermark', place: 'in der Steiermark', locale: 'at' },
 ] as const satisfies readonly BriefingLand[];
 
