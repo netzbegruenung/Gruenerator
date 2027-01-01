@@ -6,6 +6,13 @@
  */
 
 import {
+  callNamedConnector,
+  followBundestagAgent,
+  followSharepicAgent,
+  groundInExamples,
+  writeSocialPost,
+} from './agentTiers.js';
+import {
   answerWithBoard,
   answerWithDocument,
   readAttachedImage,
@@ -68,6 +75,11 @@ export const CLASSIFIER_TIERS = [
   { id: 'tier2_image_attachment', decide: readAttachedImage },
   { id: 'tier2_board_mention', decide: answerWithBoard },
   { id: 'tier2_doc_mention', decide: answerWithDocument },
+  { id: 'tier2_examples_agent', decide: groundInExamples },
+  { id: 'tier2_sharepic_agent', decide: followSharepicAgent },
+  { id: 'tier2_bundestag_agent', decide: followBundestagAgent },
+  { id: 'tier2_named_connector', decide: callNamedConnector },
+  { id: 'tier2_social_post', decide: writeSocialPost },
 ] as const satisfies readonly ClassifierTier[];
 
 export type ClassifierTierId = (typeof CLASSIFIER_TIERS)[number]['id'];
