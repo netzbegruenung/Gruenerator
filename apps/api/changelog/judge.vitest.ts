@@ -7,10 +7,12 @@ import {
   classifyPrs,
   composeEntry,
   findOpenedFeatures,
+  findGatedPoints,
   type JudgeContext,
   nextHeld,
+  withdraw,
 } from './judge.js';
-import { type HeldFeature, type MergedPr, type Verdict } from './schemas.js';
+import { type Entry, type HeldFeature, type MergedPr, type Verdict } from './schemas.js';
 
 const pr = (number: number, body = ''): MergedPr => ({
   number,
@@ -170,6 +172,58 @@ describe('composeEntry', () => {
     }));
     const prs = [1, 2, 3, 4, 5, 6, 7].map((number) => ({ ...visiblePr, number }));
     await expect(composeEntry(prs, [], DOCS, ctx)).rejects.toThrow();
+  });
+});
+
+describe('entrySchema', () => {
+  it('rejects a point that bundles a whole list into one sentence', async () => {
+    const { ctx } = agent(() => ({
+      neu: [],
+      verbessert: [{ text: 'und noch etwas, '.repeat(20), doc: null, audience: 'all', prs: [7] }],
+      leftOut: [],
+    }));
+    await expect(
+      composeEntry([{ number: 7, summary: 'Nutzen 7', audience: 'all' }], [], DOCS, ctx)
+    ).rejects.toThrow(/too_big/);
+  });
+});
+
+describe('the second look at a finished entry', () => {
+  const point = (text: string, prs: number[]) => ({
+    text,
+    doc: null,
+    audience: 'all' as const,
+    prs,
+  });
+  const finished: Entry = {
+    neu: [{ ...point('Grudels anlegen.', [1, 2]), title: 'Grudel' }],
+    verbessert: [point('Schneller.', [3]), point('Schöner.', [4])],
+    leftOut: [],
+  };
+  const gate = { feature: 'Terminumfragen', gate: 'adminOnlyGate.ts', reason: 'admins only' };
+
+  it('numbers the points across both lists', async () => {
+    const { ctx, prompts } = agent(() => ({ gated: [{ point: 1, ...gate }] }));
+    expect(await findGatedPoints(finished, ctx)).toEqual([{ point: 1, ...gate }]);
+    expect(prompts[0]).toMatch(/1\. .*Grudel[\s\S]*2\. .*Schneller[\s\S]*3\. .*Schöner/);
+  });
+
+  it('fails on a point that does not exist', async () => {
+    const { ctx } = agent(() => ({ gated: [{ point: 4, ...gate }] }));
+    await expect(findGatedPoints(finished, ctx)).rejects.toThrow();
+  });
+
+  it('takes a gated point out of the entry and holds its PRs', () => {
+    const summaries = [1, 2, 3, 4].map((number) => ({
+      number,
+      summary: `Nutzen ${number}`,
+      audience: 'de-AT' as const,
+    }));
+    const { entry: rest, verdicts } = withdraw(finished, [{ point: 1, ...gate }], summaries);
+
+    expect(rest.neu).toEqual([]);
+    expect(rest.verbessert).toEqual(finished.verbessert);
+    expect(nextHeld([], [], verdicts)).toEqual([{ ...gate, prs: summaries.slice(0, 2) }]);
   });
 });
 

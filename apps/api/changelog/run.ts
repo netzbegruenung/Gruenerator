@@ -36,7 +36,14 @@ import {
   readDeployed,
   REPO_ROOT,
 } from './deployedPrs.js';
-import { classifyPrs, composeEntry, findOpenedFeatures, nextHeld } from './judge.js';
+import {
+  classifyPrs,
+  composeEntry,
+  findGatedPoints,
+  findOpenedFeatures,
+  nextHeld,
+  withdraw,
+} from './judge.js';
 import { germanDate, insertEntry, renderEntry } from './page.js';
 import {
   type Deployed,
@@ -106,19 +113,21 @@ async function judge(input: Input, state: State, cwd: string, model: string): Pr
     classifyPrs(input.prs, state.held, ctx),
     findOpenedFeatures(state.held, ctx),
   ]);
-  const visible = verdicts.filter((v) => v.visibility === 'visible');
+  const visible = verdicts
+    .filter((v) => v.visibility === 'visible')
+    .map(({ number, summary, audience }) => ({ number, summary, audience }));
   const docPages = DOCS_PAGES.filter((page) => page.url !== PAGE_URL);
+  const draft =
+    visible.length + opened.length > 0
+      ? await composeEntry(visible, opened, docPages, ctx)
+      : { neu: [], verbessert: [], leftOut: [] };
+  const checked = withdraw(draft, await findGatedPoints(draft, ctx), [
+    ...visible,
+    ...opened.flatMap((feature) => feature.prs),
+  ]);
   return {
-    entry:
-      visible.length + opened.length > 0
-        ? await composeEntry(
-            visible.map(({ number, summary, audience }) => ({ number, summary, audience })),
-            opened,
-            docPages,
-            ctx
-          )
-        : { neu: [], verbessert: [], leftOut: [] },
-    held: nextHeld(state.held, opened, verdicts),
+    entry: checked.entry,
+    held: nextHeld(state.held, opened, [...verdicts, ...checked.verdicts]),
     dropped: verdicts
       .filter((v) => v.visibility === 'dropped')
       .map(({ number, reason }) => ({ number, reason })),

@@ -71,7 +71,7 @@ export const leftOutSchema = z.object({ number: numberSchema, reason: textSchema
 export type LeftOut = z.infer<typeof leftOutSchema>;
 
 const pointSchema = z.object({
-  text: textSchema,
+  text: textSchema.max(220),
   /** Site-relative page of the docs, e.g. `/docs/guides/chat/texte-im-chat-schreiben`. */
   doc: z.string().nullable(),
   audience: audienceSchema,
@@ -79,11 +79,20 @@ const pointSchema = z.object({
 });
 
 export const entrySchema = z.object({
-  neu: z.array(pointSchema.extend({ title: textSchema })).max(6),
-  verbessert: z.array(pointSchema),
+  neu: z.array(pointSchema.extend({ title: textSchema.max(60), text: textSchema.max(320) })).max(6),
+  verbessert: z.array(pointSchema).max(12),
   leftOut: z.array(leftOutSchema),
 });
 export type Entry = z.infer<typeof entrySchema>;
+
+/** A finished point that describes a gated feature after all; counted from 1. */
+export const gatedPointSchema = z.object({
+  point: numberSchema,
+  feature: textSchema,
+  gate: textSchema,
+  reason: textSchema,
+});
+export type GatedPoint = z.infer<typeof gatedPointSchema>;
 
 /** What `collect` hands to `judge`. */
 export const inputSchema = z.object({
