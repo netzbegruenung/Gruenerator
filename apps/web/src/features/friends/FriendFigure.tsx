@@ -1,9 +1,9 @@
 import { type FriendId } from '@gruenerator/contracts';
-import { useMediaQuery } from '@gruenerator/shared/hooks';
 import { cn } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 
 import { FRIEND_POSES, type FriendPose } from './friendPoses';
+import { useReducedMotion } from './useReducedMotion';
 
 import { whenIdle } from '@/utils/whenIdle';
 
@@ -25,7 +25,7 @@ export function FriendFigure({
   pose: FriendPose;
   className?: string;
 }) {
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const reduced = useReducedMotion();
   const [allLoaded, setAllLoaded] = useState(false);
   const [blinking, setBlinking] = useState(false);
   // Zählt die Wechsel: Zwei gleiche Keyframes im Wechsel starten das Federn neu.

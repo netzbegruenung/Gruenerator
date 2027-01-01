@@ -598,31 +598,36 @@ const Datenschutz = () => {
         die Du auswählst, und die Titel Deiner zuletzt bearbeiteten Inhalte und Chats.
       </p>
       <p>
-        <strong>Was Soli liest:</strong> öffentliche Posts grüner Accounts, Deinen Vornamen, Deinen
-        Landesverband, den Chat mit Soli, passende Erinnerungen und Deine Angaben dazu, wofür und
-        mit welchem Account Du postest. Deine Karten, Projektbeiträge, Dateinamen und Termine liest
-        Soli nur, wenn Du das einschaltest. Importierst Du den Daten-Export Deines Instagram-Kontos,
-        liest ihn Dein Browser; der GRÜNERATOR speichert daraus nur Texte, Daten und Kennzahlen
-        Deiner Posts, keine Bilder und keine Nachrichten.
+        <strong>Was Soli liest:</strong> öffentliche Posts grüner Accounts, Deinen Vornamen, Deine
+        Rollen und Deinen Landesverband, den Chat mit Soli, passende Erinnerungen, Deine Angaben
+        dazu, wofür und mit welchem Account Du postest, und, wenn der Chat mit Soli in einem Projekt
+        liegt, dessen Anweisungen und Vorgaben. Deine Karten, Projektbeiträge, Dateinamen und
+        Termine liest Soli nur, wenn Du das einschaltest. Importierst Du den Daten-Export Deines
+        Instagram-Kontos, liest ihn Dein Browser; der GRÜNERATOR speichert daraus nur Texte, Daten
+        und Kennzahlen Deiner Posts, keine Bilder und keine Nachrichten.
       </p>
       <p>
         Die Texte schreibt ein KI-Modell, das dafür die genannten Angaben erhält (siehe{' '}
         <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a>). Wir speichern Deine
         Einstellungen und zu jedem Tag, ob ein Friend geschrieben hat, aus welchem Anlass und was er
-        Dir schon gezeigt hat, damit sich nichts wiederholt. Dazu speichern wir, wie Du auf einen
-        Vorschlag reagierst: ob Du antwortest, den Text kopierst, das Sharepic bearbeitest oder
-        herunterlädst und wie Du ihn bewertest. Hast Du Deinen Account angegeben, vergleicht Soli
-        Vorschläge mit dessen öffentlichen Posts und merkt sich, wenn Du einen umgesetzt hast.
+        Dir schon gezeigt hat, damit sich nichts wiederholt. Wir speichern auch, wann Du seine
+        Nachrichten geöffnet hast, damit er aufhört zu schreiben, wenn Du länger nicht
+        hineinschaust. Dazu speichern wir, wie Du auf einen Vorschlag reagierst: ob Du antwortest,
+        den Text kopierst, das Sharepic bearbeitest oder herunterlädst und wie Du ihn bewertest.
+        Hast Du Deinen Account angegeben, vergleicht Soli Vorschläge mit dessen öffentlichen Posts
+        und merkt sich, wenn Du einen umgesetzt hast.
       </p>
       <p>
         Aus diesen Reaktionen berechnen wir, welche Art von Vorschlägen hilft. In die Vorschläge für
         andere fließen nur zusammengefasste Werte ein, zu denen mindestens fünf Personen beigetragen
-        haben. Die Sharepic-Entwürfe von Soli können unsere Administrator*innen ohne Namen ansehen,
-        um die Qualität zu prüfen; Entwürfe, für die Soli Deine eigenen Inhalte gelesen hat, gehören
-        nicht dazu. Die Nachrichten kannst Du mit dem Chat löschen, alles Übrige wird mit Deinem
-        Konto gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Auswertung der
-        Reaktionen und der Entwürfe Art. 6 Abs. 1 lit. f DSGVO (Verbesserung der Vorschläge); für
-        besondere Kategorien personenbezogener Daten (z. B. politische Meinungen) gilt Deine
+        haben. Die Sharepic-Entwürfe von Soli können unsere Administrator*innen ansehen, um die
+        Qualität zu prüfen. Sie sehen nicht, für wen ein Entwurf entstanden ist; steht ein Name im
+        Sharepic selbst, etwa weil Du ihn als Absender angegeben hast, ist er aber zu lesen.
+        Entwürfe, für die Soli Deine Karten, Projektbeiträge, Dateinamen oder Termine gelesen hat,
+        gehören nicht dazu. Die Nachrichten kannst Du mit dem Chat löschen, alles Übrige wird mit
+        Deinem Konto gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für die Auswertung
+        der Reaktionen und der Entwürfe Art. 6 Abs. 1 lit. f DSGVO (Verbesserung der Vorschläge);
+        für besondere Kategorien personenbezogener Daten (z. B. politische Meinungen) gilt Deine
         ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO.
       </p>
 

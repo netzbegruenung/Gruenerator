@@ -3,11 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FriendFigure } from './FriendFigure';
 
+import { useAuthStore } from '@/stores/authStore';
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.spyOn(Math, 'random').mockReturnValue(0);
 });
 afterEach(() => {
+  useAuthStore.setState({ user: null });
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -39,5 +42,12 @@ describe('FriendFigure', () => {
     rerender(<FriendFigure friendId="assistenz" pose="winkt" />);
     act(() => void vi.advanceTimersByTime(8_050));
     expect(shown(container)).toContain('groala-winkt');
+  });
+
+  it('blinzelt nicht, wenn die Person „Animationen reduzieren“ eingeschaltet hat', () => {
+    useAuthStore.setState({ user: { id: 'u1', reduce_motion: true } as never });
+    const { container } = render(<FriendFigure friendId="assistenz" pose="ruhe" />);
+    act(() => void vi.advanceTimersByTime(8_050));
+    expect(shown(container)).toContain('groala-ruhe');
   });
 });

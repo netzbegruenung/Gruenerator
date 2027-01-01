@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useFriendMotion } from './useFriendMotion';
 
+import { useAuthStore } from '@/stores/authStore';
+
 const both = { social: true, assistenz: true };
 
 /** Ein Element, dessen obere Kante bei `top` steht. */
@@ -34,6 +36,7 @@ beforeEach(() => {
   localStorage.clear();
 });
 afterEach(() => {
+  useAuthStore.setState({ user: null });
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -86,6 +89,16 @@ describe('useFriendMotion', () => {
     vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden);
     const { result } = start();
     for (let i = 0; i < 600; i++) {
+      pass(1_000);
+      expect(result.current.gesture).toBeNull();
+      expect(result.current.peek).toBeNull();
+    }
+  });
+
+  it('bleibt ruhig, wenn die Person „Animationen reduzieren“ eingeschaltet hat', () => {
+    useAuthStore.setState({ user: { id: 'u1', reduce_motion: true } as never });
+    const { result } = setup({ tilesTop: -200 });
+    for (let i = 0; i < 300; i++) {
       pass(1_000);
       expect(result.current.gesture).toBeNull();
       expect(result.current.peek).toBeNull();

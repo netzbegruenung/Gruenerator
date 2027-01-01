@@ -1,9 +1,9 @@
 import { type FriendId } from '@gruenerator/contracts';
-import { useMediaQuery } from '@gruenerator/shared/hooks';
 import { berlinDay } from '@gruenerator/shared/utils';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 
 import { type FriendPose } from './friendPoses';
+import { useReducedMotion } from './useReducedMotion';
 
 import { type BriefingCardId } from '@/features/monitor/briefing/BriefingCard';
 
@@ -82,7 +82,7 @@ export function useFriendMotion({
   tilesRef: RefObject<HTMLElement | null>;
   cardRefs: RefObject<Partial<Record<BriefingCardId, HTMLElement | null>>>;
 }) {
-  const reduced = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const reduced = useReducedMotion();
   const [gesture, setGesture] = useState<FriendGesture | null>(null);
   const [peek, setPeek] = useState<FriendPeek | null>(null);
   const peekFrom = useRef<number | null>(null);
