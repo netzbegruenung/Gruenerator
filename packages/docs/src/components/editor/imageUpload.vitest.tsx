@@ -158,6 +158,7 @@ describe('images in docs', () => {
     const uploadImage = vi.fn(async (): Promise<{ url: string }> => {
       throw new Error('Network Error');
     });
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     const { editor, ydoc } = await open({ uploadImage });
     const blockId = await openFilePanel(editor);
     fireEvent.change(document.querySelector('input[type="file"]')!, {
@@ -167,6 +168,13 @@ describe('images in docs', () => {
     expect(editor.getExtension(FilePanelExtension)!.store.state).toBe(blockId);
     expect(images(editor)[0]?.props).toMatchObject({ url: '', name: '' });
     expect(inDoc(ydoc)).not.toContain('IMG_2041');
+
+    // BlockNote hides its upload error after 3 s and keeps that timer on unmount. It would
+    // set state after jsdom is gone ("window is not defined"), so stop it here (#7167).
+    const errorTimer = () => setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 3000);
+    await waitFor(() => expect(errorTimer()).toBeGreaterThanOrEqual(0));
+    clearTimeout(setTimeoutSpy.mock.results[errorTimer()]!.value as NodeJS.Timeout);
+    setTimeoutSpy.mockRestore();
   });
 
   it('eine andere Datei als ein Bild wird nicht hochgeladen und ändert das Dokument nicht', async () => {

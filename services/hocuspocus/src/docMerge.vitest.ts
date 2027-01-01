@@ -367,8 +367,9 @@ describe('random edits', () => {
   };
 
   // Where HTML can say everything, the merge must give what a replacement gives.
-  it('ends with the text of the edit', () => {
-    for (let run = 0; run < 400; run++) {
+  // Split into batches: all 400 runs in one test came close to the 5 s timeout in CI.
+  it.each([0, 100, 200, 300])('ends with the text of the edit (100 runs from %i)', (first) => {
+    for (let run = first; run < first + 100; run++) {
       const next = random(run + 1);
       const blocks = Array.from({ length: 1 + next(7) }, () => block(next));
       const before = blockNoteToHtml(seed(blocks.join('')));
