@@ -73,7 +73,7 @@ export function matchPostedSuggestion(
 }
 
 /** So beginnt jede Zeile der Belegliste (`composeMessage`); ohne Link nur Dateien und Termine. */
-const EVIDENCE_LINE = /^- (\[|Datei „|Termin „)/;
+export const EVIDENCE_LINE = /^- (\[|Datei „|Termin „)/;
 
 /**
  * Nur der Vorschlag selbst: `composeMessage` hängt an die Nachricht den Hinweis
