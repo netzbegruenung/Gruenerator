@@ -18,12 +18,24 @@ type AssistenzSettings = Extract<FriendSettingsResponse, { friendId: 'assistenz'
 
 const ITEM_LINK = cn('rounded-sm text-inherit no-underline hover:underline', DASH_FOCUS);
 
-function Section({ section }: { section: FriendBriefing['sections'][number] }) {
+function Section({
+  section,
+  alone,
+}: {
+  section: FriendBriefing['sections'][number];
+  /** Der einzige Abschnitt teilt seine Einträge auf zwei Spalten auf. */
+  alone: boolean;
+}) {
   return (
     <div className="min-w-0">
       <h4 className={CARD_SUBTITLE}>{section.title}</h4>
       {section.items.length > 0 && (
-        <ul className="m-0 grid list-none gap-3.5 p-0">
+        <ul
+          className={cn(
+            'm-0 grid list-none gap-x-8 gap-y-3.5 p-0',
+            alone && '@min-[640px]/friend:grid-cols-2'
+          )}
+        >
           {section.items.map((item) => (
             <li
               key={`${item.title}-${item.detail ?? ''}-${item.url ?? ''}`}
@@ -103,11 +115,17 @@ export function FriendDayCard({
       <h3 className={CARD_TITLE}>Dein Tag · {shortDay(day, locale)}</h3>
       {briefing ? (
         <>
-          <p className="m-0 max-w-[62ch]">{briefing.intro}</p>
-          {briefing.sections.length > 0 && (
-            <div className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(min(100%,225px),1fr))] gap-x-8 gap-y-6">
+          {/* Die Einleitung zählt nur, was darunter steht; allein steht sie an einem ruhigen Tag. */}
+          {briefing.sections.length === 0 ? (
+            <p className="m-0 max-w-[62ch]">{briefing.intro}</p>
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,225px),1fr))] gap-x-8 gap-y-6">
               {briefing.sections.map((section) => (
-                <Section key={section.title} section={section} />
+                <Section
+                  key={section.title}
+                  section={section}
+                  alone={briefing.sections.length === 1}
+                />
               ))}
             </div>
           )}
