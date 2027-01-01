@@ -1,7 +1,8 @@
 /** Der Aktivitäts-Dialog spricht mit den Worten des Friends und stößt Groalas Briefing an. */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { berlinDay } from '@gruenerator/shared/utils';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 
@@ -9,6 +10,7 @@ import { FriendsSidebarSection } from './FriendsSidebarSection';
 
 import type * as ChatModule from '@gruenerator/chat';
 
+import { type User, useAuthStore } from '@/stores/authStore';
 import { renderWithProviders, screen, waitFor } from '@/test-utils';
 
 const { requestFriendVisitNow } = vi.hoisted(() => ({ requestFriendVisitNow: vi.fn() }));
@@ -73,5 +75,75 @@ describe('FriendsSidebarSection: Aktivität von Groala', () => {
     await user.click(screen.getByRole('switch', { name: 'Groala meldet sich von selbst' }));
 
     await waitFor(() => expect(requestFriendVisitNow).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('FriendsSidebarSection: Jetzt nachsehen', () => {
+  const signIn = (is_admin: boolean) =>
+    useAuthStore.setState({ user: { id: 'u1', is_admin } as unknown as User });
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  const DAY = 24 * 60 * 60 * 1000;
+  async function openActivity(outcome: 'posted' | 'silent' | 'failed', daysAgo = 0) {
+    const at = new Date(Date.now() - daysAgo * DAY);
+    server.use(
+      http.get(API, () =>
+        HttpResponse.json({
+          friends: [
+            {
+              id: 'social',
+              threadId: null,
+              slugSuffix: null,
+              threadTitle: null,
+              unread: false,
+              lastMessageAt: null,
+              proactive: true,
+              pausedReason: null,
+            },
+          ],
+        })
+      ),
+      http.get(`${API}/social/activity`, () =>
+        HttpResponse.json({
+          entries: [
+            { day: berlinDay(at), outcome, reason: 'Grund', refs: [], at: at.toISOString() },
+          ],
+        })
+      )
+    );
+    const { user } = renderWithProviders(
+      <FriendsSidebarSection titleClass="" collapsed={false} onNavigate={() => {}} />
+    );
+    await user.click(await screen.findByRole('button', { name: 'Aktivität von Soli' }));
+    await screen.findByText('Grund');
+  }
+  const button = () => screen.queryByRole('button', { name: 'Jetzt nachsehen' });
+
+  it.each(['posted', 'silent'] as const)(
+    'sagt nach dem Tageslauf (%s), dass heute schon nachgesehen wurde',
+    async (outcome) => {
+      signIn(false);
+      await openActivity(outcome);
+      expect(button()).not.toBeInTheDocument();
+      expect(screen.getByText('Soli hat heute schon nachgesehen.')).toBeInTheDocument();
+    }
+  );
+
+  it('bietet den Knopf nach einem Lauf von gestern an', async () => {
+    signIn(false);
+    await openActivity('silent', 1);
+    expect(button()).toBeEnabled();
+  });
+
+  it('bietet den Knopf nach einem Fehlschlag wieder an', async () => {
+    signIn(false);
+    await openActivity('failed');
+    expect(button()).toBeEnabled();
+  });
+
+  it('lässt Admins am selben Tag noch einmal nachsehen', async () => {
+    signIn(true);
+    await openActivity('posted');
+    expect(button()).toBeEnabled();
   });
 });
