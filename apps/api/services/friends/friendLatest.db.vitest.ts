@@ -115,7 +115,7 @@ describe.skipIf(!url)('loadFriendLatest', () => {
     const id = await message(
       t,
       '2027-01-05',
-      'Schöner Anlass.\n\n- [@gruene auf Instagram, 4. Januar 2027](https://i.example/p/1/): „Hallo“\n- Termin „Rat“, 2027-01-08',
+      'Schöner Anlass.\n\n- [@gruene auf Instagram, 4. Januar 2027](https://i.example/p/1/): „Hallo“\n- Termin „Rat“, 2027-01-08\n- [Karte „Infostand“, fällig 2027-01-09](/boards/b1)',
       {
         tool: {
           toolCalls: [
@@ -140,6 +140,7 @@ describe.skipIf(!url)('loadFriendLatest', () => {
       sources: [
         { label: '@gruene auf Instagram', url: 'https://i.example/p/1/' },
         { label: 'Termin „Rat“', url: null },
+        { label: 'Karte „Infostand“', url: '/boards/b1' },
       ],
       sharepic: { id: 'v1' },
       briefing: null,
@@ -157,7 +158,7 @@ describe.skipIf(!url)('loadFriendLatest', () => {
 
   it('liest das Briefing in Teilen und verwirft eine fremde Form', async () => {
     const t = await thread();
-    const briefing = { intro: 'Hallo', sections: [], recap: null, suggestion: null };
+    const briefing = { intro: 'Hallo', sections: [], recap: null };
     await message(t, '2027-01-05', 'a', { tool: { briefing: { intro: 1 } } });
     expect((await loadFriendLatest(USER, 'social', TODAY)).latest?.briefing).toBeNull();
     await message(t, '2027-01-06', 'b', { tool: { briefing } });
