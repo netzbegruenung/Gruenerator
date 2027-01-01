@@ -2,22 +2,18 @@ import { type FriendId, type MonitorLocale, type MonitorSnapshot } from '@gruene
 import { useFriends } from '@gruenerator/shared/hooks';
 import { type ReactNode, useRef, useState } from 'react';
 
-import { TOPIC_CONFIG } from '../topicConfig';
-
-import { type BriefingAsk, type BriefingCardId } from './BriefingCard';
+import { type BriefingCardId } from './BriefingCard';
 import { NewsCard } from './NewsCard';
 import { KeywordsCard, ThemenCard, XTrendsCard } from './SignalCards';
 import { type BriefingNews } from './useBriefingNews';
 
 import { DashboardPage } from '@/components/dashboard/DashboardPage';
-import { cardDraft } from '@/features/friends/cardDrafts';
 import { FriendArea } from '@/features/friends/FriendArea';
 import { FriendMeadow } from '@/features/friends/FriendMeadow';
 import { FriendsTitle } from '@/features/friends/FriendsTitle';
 import { FriendTwigs } from '@/features/friends/FriendTwigs';
 import { PeekSlot } from '@/features/friends/PeekSlot';
 import { CARD_FRIEND, useFriendMotion } from '@/features/friends/useFriendMotion';
-import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
 
 /** Eingeklappt zwei Meldungen je Karte. */
 const COLLAPSED_NEWS = 2;
@@ -36,8 +32,8 @@ export interface BriefingViewProps {
 
 /**
  * /friends: je Friend ein Bereich. Bei Groala steht, was ansteht und was in den
- * Nachrichten läuft, bei Soli die Idee für heute mit Keywords und X-Trends. Eine
- * offene Karte führt in den Chat mit ihrem Friend.
+ * Nachrichten läuft, bei Soli die Idee für heute mit Keywords und X-Trends. Die
+ * Seite informiert nur; in die Chats führt die Seitenleiste.
  */
 export function BriefingView({
   locale,
@@ -49,7 +45,6 @@ export function BriefingView({
   withLocale,
 }: BriefingViewProps) {
   const { data: friends } = useFriends();
-  const { open: openChat } = useOpenFriendChat();
   const [adjusting, setAdjusting] = useState<readonly FriendId[]>([]);
   const figureRefs = useRef<Partial<Record<FriendId, HTMLElement | null>>>({});
   const cardRefs = useRef<Partial<Record<BriefingCardId, HTMLElement | null>>>({});
@@ -66,43 +61,6 @@ export function BriefingView({
   const pick = <T,>(value: (s: MonitorSnapshot) => T, empty: T): T | null =>
     snapshotPending ? null : snapshot ? value(snapshot) : empty;
 
-  /** Was in der Karte steht, in der Reihenfolge, in der sie es zeigt. */
-  const entries = (id: BriefingCardId): string[] => {
-    switch (id) {
-      case 'themen':
-        return [...(snapshot?.topics ?? [])]
-          .sort((a, b) => b.articleCount - a.articleCount)
-          .map((t) => TOPIC_CONFIG[t.topic].name);
-      case 'keywords':
-        return [...(snapshot?.keywords ?? [])]
-          .sort((a, b) => b.count - a.count)
-          .map((k) => k.keyword);
-      case 'trends':
-        return [...(snapshot?.socialTrends ?? [])]
-          .sort((a, b) => a.rank - b.rank)
-          .map((t) => t.name);
-      case 'wichtig':
-        return news.important.items.map((item) => item.title);
-      case 'gruene':
-        return news.greens.items.map((item) => item.title);
-      case 'landesverbaende':
-        return news.landesverbaende?.items.map((item) => item.title) ?? [];
-      default:
-        return [];
-    }
-  };
-
-  const ask = (id: BriefingCardId): BriefingAsk | null => {
-    const friendId = CARD_FRIEND[id];
-    if (open !== id || !friendId || !friends?.some((f) => f.id === friendId)) return null;
-    const items = entries(id);
-    if (items.length === 0) return null;
-    return {
-      label: friendId === 'social' ? 'Mit Soli posten' : 'Groala dazu fragen',
-      onClick: () => openChat(friendId, cardDraft(id, items)),
-    };
-  };
-
   const state = (id: BriefingCardId) => ({
     id,
     heading: 'h3' as const,
@@ -111,15 +69,15 @@ export function BriefingView({
       if (open !== id) greet(id);
       onToggle(id);
     },
-    ask: ask(id),
   });
 
-  const slot = (id: BriefingCardId, card: ReactNode) => (
+  const slot = (id: BriefingCardId, card: ReactNode, stretch = false) => (
     <PeekSlot
       ref={(el) => {
         cardRefs.current[id] = el;
       }}
       card={id}
+      stretch={stretch}
       peek={peek}
       onDismiss={dismissPeek}
     >
@@ -166,8 +124,10 @@ export function BriefingView({
                 state={state('themen')}
                 topics={pick((s) => s.topics, [])}
                 collapsed={roomy ? 9 : 5}
+                fit={!roomy}
                 withLocale={withLocale}
-              />
+              />,
+              !roomy
             )}
             {slot(
               'wichtig',
@@ -210,7 +170,9 @@ export function BriefingView({
                 state={state('keywords')}
                 keywords={pick((s) => s.keywords, [])}
                 collapsed={roomy ? 12 : 6}
-              />
+                fit={!roomy && open !== 'keywords' && open !== 'trends'}
+              />,
+              !roomy
             )}
             {slot(
               'trends',
@@ -218,8 +180,10 @@ export function BriefingView({
                 state={state('trends')}
                 trends={pick((s) => s.socialTrends, [])}
                 collapsed={roomy ? 12 : 6}
+                fit={!roomy && open !== 'keywords' && open !== 'trends'}
                 locale={locale}
-              />
+              />,
+              !roomy
             )}
           </>
         ))}

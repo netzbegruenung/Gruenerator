@@ -5,11 +5,14 @@ import { DASH_PAGE_TITLE } from '@/components/dashboard/DashboardPage';
 /** „Grünerator Friends" mit dem gemalten Zweig unter „Friends". Auch im Routen-Fallback. */
 export function FriendsTitle() {
   return (
-    <div className="flex flex-wrap items-end gap-x-5 gap-y-3 min-[761px]:items-center">
-      <h1 className={cn(DASH_PAGE_TITLE, 'text-[clamp(42px,5.4vw,66px)] leading-[1.08]')}>
-        Grünerator{' '}
-        {/* Schmal steht Groala rechts neben der zweiten Zeile, sonst stünde er auf „Friends“. */}
-        <br className="min-[761px]:hidden" />
+    <div className="flex flex-col items-center gap-x-5 gap-y-4 min-[761px]:grid min-[761px]:grid-cols-[1fr_auto_1fr]">
+      <h1
+        className={cn(
+          DASH_PAGE_TITLE,
+          'text-center min-[761px]:col-start-2 text-[clamp(42px,5.4vw,66px)] leading-[1.08]'
+        )}
+      >
+        Grünerator <br className="min-[761px]:hidden" />
         <span className="relative inline-block text-(--dash-mg)">
           Friends
           <svg
@@ -30,7 +33,8 @@ export function FriendsTitle() {
           </svg>
         </span>
       </h1>
-      <Badge variant="outline" className="text-sm">
+      {/* In der dritten Spalte, damit der Name allein in der Mitte steht. */}
+      <Badge variant="outline" className="text-sm min-[761px]:justify-self-start">
         Testphase
       </Badge>
     </div>

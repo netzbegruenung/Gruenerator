@@ -126,12 +126,11 @@ describe('composeBriefing', () => {
       sections: [
         {
           title: 'Auf deinen Boards',
-          items: [1, 2, 3].map((n) => ({
+          items: [1, 2, 3, 4].map((n) => ({
             title: `Karte *${n}*`,
             detail: 'heute fällig · Ratsarbeit',
             url: `/boards/b1?card=${encodeURIComponent(`Karte *${n}*`)}`,
           })),
-          more: { label: 'und 1 weitere', url: '/boards' },
           note: null,
         },
         {
@@ -141,7 +140,6 @@ describe('composeBriefing', () => {
             { title: 'Klausur', detail: 'morgen, ganztägig', url: null },
             { title: 'Messe', detail: 'läuft noch', url: null },
           ],
-          more: null,
           note: null,
         },
         {
@@ -153,28 +151,19 @@ describe('composeBriefing', () => {
               url: '/projekte/g1?beitrag=1',
             },
           ],
-          more: null,
           note: null,
         },
       ],
       recap: PERSONAL.recap,
-      suggestion: PERSONAL.suggestions[0],
     });
   });
 
-  it('zeigt auf der Karte bis zu sechs Aufgaben, wenn sonst nichts ansteht', () => {
+  it('gibt der Karte alle Aufgaben, sie klappt selbst auf; im Chat bleibt es kurz', () => {
     const cards = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => card(`Karte ${n}`, '2027-01-07'));
     const { card: parts, markdown } = compose({ cards });
-    expect(parts.sections).toHaveLength(1);
-    expect(parts.sections[0]?.items).toHaveLength(6);
-    expect(parts.sections[0]?.more?.label).toBe('und 2 weitere');
-    // Im Chat bleibt es kurz.
+    expect(parts.sections[0]?.items).toHaveLength(8);
     expect(markdown).not.toContain('Karte 4');
     expect(markdown).toContain('[und 5 weitere](/boards)');
-
-    const busy = compose({ cards, unreadable: ['kalender'] }).card;
-    expect(busy.sections[0]?.items).toHaveLength(3);
-    expect(busy.sections[0]?.more?.label).toBe('und 5 weitere');
   });
 
   it('sagt auch auf der Karte, was nicht lesbar war', () => {
@@ -183,13 +172,11 @@ describe('composeBriefing', () => {
       {
         title: 'Auf deinen Boards',
         items: [],
-        more: null,
         note: 'Deine Boards konnte ich heute nicht lesen.',
       },
       {
         title: 'Termine',
         items: [],
-        more: null,
         note: 'Deinen Kalender konnte ich heute nicht lesen.',
       },
     ]);

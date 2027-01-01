@@ -127,13 +127,11 @@ export const friendBriefingSchema = z.object({
     z.object({
       title: z.string(),
       items: z.array(friendBriefingItemSchema),
-      more: z.object({ label: z.string(), url: z.string() }).nullable(),
       /** Says that something could not be read. */
       note: z.string().nullable(),
     })
   ),
   recap: z.string().nullable(),
-  suggestion: z.string().nullable(),
 });
 export type FriendBriefing = z.infer<typeof friendBriefingSchema>;
 

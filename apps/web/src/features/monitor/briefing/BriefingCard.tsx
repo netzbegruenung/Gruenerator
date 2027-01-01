@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react';
 import { useRef, type ReactNode } from 'react';
 
 import { DASH_FOCUS } from '@/components/dashboard/dashboardStyles';
-import { CARD_TITLE, FRIEND_CARD, TEXT_BUTTON } from '@/features/friends/friendStyles';
+import { CARD_TITLE, FRIEND_CARD } from '@/features/friends/friendStyles';
 
 /**
  * Die Karten von /friends; die Id steht als `?karte=` in der URL. Die ersten
@@ -27,15 +27,8 @@ export interface BriefingCardState {
   id: BriefingCardId;
   open: boolean;
   onToggle: () => void;
-  /** Führt aus der offenen Karte in den Chat mit einem Friend. */
-  ask?: BriefingAsk | null;
   /** Unter dem Namen eines Friends ist der Kartentitel eine Ebene tiefer. */
   heading?: 'h2' | 'h3';
-}
-
-export interface BriefingAsk {
-  label: string;
-  onClick: () => void;
 }
 
 /**
@@ -62,6 +55,42 @@ export function BriefingRow({
   );
 }
 
+/** Der Titel einer Karte als Knopf mit Pfeil, der sie auf- und zuklappt. */
+export function CardToggle({
+  open,
+  onToggle,
+  bodyId,
+  children,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  bodyId: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-controls={bodyId}
+      className={cn(
+        CARD_TITLE,
+        'w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent p-0 text-left',
+        DASH_FOCUS
+      )}
+    >
+      {children}
+      <ChevronDown
+        aria-hidden
+        className={cn(
+          'size-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
+          open && 'rotate-180'
+        )}
+      />
+    </button>
+  );
+}
+
 /**
  * Hülle einer Briefing-Karte: Kopf als Aufklapp-Knopf (Akkordeon-Muster,
  * `h3 > button[aria-expanded]`), darunter der Inhalt der Karte. Die Karte
@@ -72,11 +101,13 @@ export function BriefingCard({
   state,
   title,
   busy = false,
+  bodyClassName,
   children,
 }: {
   state: BriefingCardState;
   title: string;
   busy?: boolean;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -105,39 +136,13 @@ export function BriefingCard({
       )}
     >
       <Heading className="m-0 [font-family:inherit]">
-        <button
-          type="button"
-          onClick={toggle}
-          aria-expanded={state.open}
-          aria-controls={bodyId}
-          className={cn(
-            CARD_TITLE,
-            'w-full cursor-pointer justify-between gap-3 rounded-md border-0 bg-transparent p-0 text-left',
-            DASH_FOCUS
-          )}
-        >
+        <CardToggle open={state.open} onToggle={toggle} bodyId={bodyId}>
           {title}
-          <ChevronDown
-            aria-hidden
-            className={cn(
-              'size-5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none',
-              state.open && 'rotate-180'
-            )}
-          />
-        </button>
+        </CardToggle>
       </Heading>
-      <div id={bodyId} className={cn(!state.open && '@max-[640px]/friend:hidden')}>
+      <div id={bodyId} className={cn(bodyClassName, !state.open && '@max-[640px]/friend:hidden')}>
         {children}
       </div>
-      {state.ask && (
-        <button
-          type="button"
-          onClick={state.ask.onClick}
-          className={cn(TEXT_BUTTON, 'mt-auto self-start')}
-        >
-          {state.ask.label}
-        </button>
-      )}
     </section>
   );
 }

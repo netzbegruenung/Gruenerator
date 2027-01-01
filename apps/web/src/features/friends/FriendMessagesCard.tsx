@@ -1,18 +1,17 @@
 import {
-  FRIEND_RUN_HOURS,
   type FriendId,
   type FriendSettingsBody,
   type FriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { getFriend } from '@gruenerator/shared/agents';
-import { friendWeekdaysLabel } from '@gruenerator/shared/hooks';
-import { cn, Switch } from '@gruenerator/ui';
+import { cn, Popover, PopoverContent, PopoverTrigger, Switch } from '@gruenerator/ui';
+import { CircleQuestionMark } from 'lucide-react';
 import { useId } from 'react';
 
 import { FriendSettingsColumns } from './FriendSettingsColumns';
 import { CARD_FOOT, CARD_TITLE, FRIEND_CARD, MAIN_BUTTON, TEXT_BUTTON } from './friendStyles';
-import { useOpenFriendChat } from './useOpenFriendChat';
 
+import { DASH_FOCUS } from '@/components/dashboard/dashboardStyles';
 import { useSettingsDialogStore } from '@/features/settings/settingsDialogStore';
 
 const INVITE: Record<FriendId, string> = {
@@ -22,15 +21,13 @@ const INVITE: Record<FriendId, string> = {
     'Gerade schreibt dir Soli nur, wenn du fragst. Schalte die Nachrichten ein, dann meldet sich Soli, sobald es einen Anlass zum Posten gibt.',
 };
 
-function whenText(settings: FriendSettingsResponse): string {
-  if (settings.friendId !== 'assistenz') {
-    const hour = settings.runHour ?? FRIEND_RUN_HOURS.social.start;
-    return `Du bekommst sie ab ${hour} Uhr im Chat, wenn es einen Anlass gibt.`;
-  }
-  const hour = settings.runHour ?? FRIEND_RUN_HOURS.assistenz.start;
-  const where = settings.push ? 'im Chat und aufs Handy' : 'im Chat';
-  return `Du bekommst sie ${friendWeekdaysLabel(settings.weekdays)} ab ${hour} Uhr ${where}.`;
-}
+/** Was der Schalter bewirkt, hinter dem Fragezeichen neben dem Titel. */
+const HELP: Record<FriendId, string> = {
+  assistenz:
+    'Ist der Schalter an, schreibt dir Groala von sich aus ein Tagesbriefing in euren Chat: was bei dir ansteht und was in den Medien läuft. Ist er aus, antwortet Groala nur, wenn du schreibst.',
+  social:
+    'Ist der Schalter an, schreibt dir Soli von sich aus in euren Chat, sobald es einen Anlass zum Posten gibt. Ist er aus, antwortet Soli nur, wenn du schreibst.',
+};
 
 /** Der Schalter für die Nachrichten eines Friends und, aufgeklappt, seine Einstellungen. */
 export function FriendMessagesCard({
@@ -50,7 +47,6 @@ export function FriendMessagesCard({
 }) {
   const label = `Nachrichten von ${getFriend(friendId).title}`;
   const bodyId = useId();
-  const { open, isPending } = useOpenFriendChat();
   const openSettings = useSettingsDialogStore((s) => s.openSettings);
   const paused = settings.pausedReason === 'failures';
 
@@ -58,10 +54,26 @@ export function FriendMessagesCard({
     <section
       aria-label={label}
       style={{ gridArea: 'messages' }}
-      className={cn(FRIEND_CARD, className)}
+      className={cn(FRIEND_CARD, settings.proactive && !adjusting && 'py-3', className)}
     >
       <div className="flex min-h-11 items-center gap-3">
-        <h3 className={cn(CARD_TITLE, 'min-w-0 flex-1')}>{label}</h3>
+        <div className="flex min-w-0 flex-1 items-center gap-1">
+          <h3 className={cn(CARD_TITLE, 'min-w-0')}>{label}</h3>
+          <Popover>
+            <PopoverTrigger
+              aria-label={`Was sind ${label}?`}
+              className={cn(
+                'inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-muted-foreground hover:text-foreground',
+                DASH_FOCUS
+              )}
+            >
+              <CircleQuestionMark aria-hidden className="size-[18px]" />
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 text-sm leading-normal">
+              {HELP[friendId]}
+            </PopoverContent>
+          </Popover>
+        </div>
         <button
           type="button"
           aria-expanded={adjusting}
@@ -79,31 +91,18 @@ export function FriendMessagesCard({
         />
       </div>
 
-      {settings.proactive ? (
-        <p className="m-0 max-w-[62ch]">{whenText(settings)}</p>
-      ) : paused ? (
+      {settings.proactive ? null : paused ? (
         <p className="m-0 max-w-[62ch]">
           <strong>Pausiert.</strong> <span>Das Nachsehen ist mehrmals fehlgeschlagen.</span>
         </p>
       ) : (
         <p className="m-0 max-w-[62ch]">{INVITE[friendId]}</p>
       )}
-      {!settings.proactive && (
+      {paused && !settings.proactive && (
         <div className={CARD_FOOT}>
-          {paused ? (
-            <button type="button" className={MAIN_BUTTON} onClick={() => set({ proactive: true })}>
-              Nachrichten wieder einschalten
-            </button>
-          ) : (
-            <button
-              type="button"
-              className={MAIN_BUTTON}
-              disabled={isPending}
-              onClick={() => open(friendId)}
-            >
-              Chat öffnen
-            </button>
-          )}
+          <button type="button" className={MAIN_BUTTON} onClick={() => set({ proactive: true })}>
+            Nachrichten wieder einschalten
+          </button>
         </div>
       )}
 
