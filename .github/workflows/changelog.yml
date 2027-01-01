@@ -1,0 +1,171 @@
+name: Changelog
+
+# Proposes an entry for „Was ist neu“ (documentation/docs/sonstiges/was-ist-neu.mdx)
+# after a deploy. It asks production which commits run there, finds the PRs that went
+# live since the last entry, and lets a read-only Claude agent judge which of them an
+# ordinary user can see. The result is a PR from `changelog/auto`; merging it is the
+# act of publishing. Nothing here writes to master.
+#
+# PR texts are written by others and reach the agent, so the steps are split by token:
+# the agent's step has no GitHub token, and only the last step can push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'Commit to start from instead of the last entry (full SHA)'
+        required: false
+        type: string
+      heading:
+        description: 'Heading of the entry instead of the date of today'
+        required: false
+        type: string
+      dry_run:
+        description: 'Show the proposal in the summary without opening a PR'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: changelog
+  cancel-in-progress: false
+
+env:
+  BRANCH: changelog/auto
+  PAGE: documentation/docs/sonstiges/was-ist-neu.mdx
+  STATE: documentation/changelog/state.json
+  HUSKY: '0'
+
+jobs:
+  propose:
+    name: Propose an entry
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # An entry that waits for its merge is continued, including edits made by hand.
+      # Everything else comes from master. Master is not merged into the branch: this
+      # token must not push commits that change workflows.
+      - name: Take the page and the state from the open PR, if there is one
+        id: branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # A fork can have a branch of the same name.
+          PR=$(gh pr list --head "$BRANCH" --base master --state open --json number,isCrossRepository \
+            --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          echo "pr=$PR" >> "$GITHUB_OUTPUT"
+          if [ -n "$PR" ]; then
+            git restore --source="origin/$BRANCH" -- "$PAGE" "$STATE"
+          fi
+
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+      # The root package brings Prettier.
+      - run: >-
+          pnpm install --frozen-lockfile --filter gruenerator
+          --filter @gruenerator/api... --filter @gruenerator/documentation...
+
+      - name: Collect the PRs that went live
+        id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FROM: ${{ inputs.from }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/changelog"
+          ARGS=(--dir "$RUNNER_TEMP/changelog")
+          if [ -n "$FROM" ]; then ARGS+=(--from "$FROM"); fi
+          pnpm --filter @gruenerator/api run changelog collect "${ARGS[@]}"
+          if [ -f "$RUNNER_TEMP/changelog/input.json" ]; then echo "found=true" >> "$GITHUB_OUTPUT"; fi
+
+      # Web and API are deployed separately, so production can run two commits.
+      - name: Check out the code production runs
+        if: steps.collect.outputs.found == 'true'
+        run: |
+          set -euo pipefail
+          WEB=$(jq -er .now.web "$RUNNER_TEMP/changelog/input.json")
+          API=$(jq -er .now.api "$RUNNER_TEMP/changelog/input.json")
+          git worktree add --detach "$RUNNER_TEMP/live" "$WEB"
+          git -C "$RUNNER_TEMP/live" restore --source="$API" --staged --worktree -- apps/api
+
+      - name: Judge the PRs and compose the entry
+        if: steps.collect.outputs.found == 'true'
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: >-
+          pnpm --filter @gruenerator/api run changelog judge
+          --dir "$RUNNER_TEMP/changelog" --live "$RUNNER_TEMP/live"
+
+      - name: Write the entry
+        id: write
+        if: steps.collect.outputs.found == 'true'
+        env:
+          HEADING: ${{ inputs.heading }}
+        run: |
+          set -euo pipefail
+          ARGS=(--dir "$RUNNER_TEMP/changelog")
+          if [ -n "$HEADING" ]; then ARGS+=(--heading "$HEADING"); fi
+          pnpm --filter @gruenerator/api run changelog write "${ARGS[@]}"
+          if [ ! -f "$RUNNER_TEMP/changelog/pr-body.md" ]; then exit 0; fi
+          pnpm exec prettier --write "$PAGE" "$STATE"
+          {
+            cat "$RUNNER_TEMP/changelog/summary.md"
+            printf '\n\n## Diff of the page\n\n````diff\n'
+            git diff -- "$PAGE"
+            printf '````\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "proposed=true" >> "$GITHUB_OUTPUT"
+
+      # A PR opened with the workflow token starts no CI run, so the checks are here.
+      - name: Check the chat's docs index and build the docs
+        if: steps.write.outputs.proposed == 'true'
+        run: |
+          set -euo pipefail
+          pnpm --filter @gruenerator/documentation docs:index:check
+          pnpm --filter @gruenerator/documentation build
+
+      - name: Push and open the PR
+        if: steps.write.outputs.proposed == 'true' && !inputs.dry_run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ steps.branch.outputs.pr }}
+        run: |
+          set -euo pipefail
+          START=HEAD
+          if [ -n "$PR" ]; then START="origin/$BRANCH"; fi
+          git worktree add --detach "$RUNNER_TEMP/branch" "$START"
+          for file in "$PAGE" "$STATE"; do cp "$file" "$RUNNER_TEMP/branch/$file"; done
+          cd "$RUNNER_TEMP/branch"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$PAGE" "$STATE"
+          git commit -m "docs(changelog): add entries for the latest deploy"
+          REMOTE="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          BODY="$RUNNER_TEMP/changelog/pr-body.md"
+          if [ -n "$PR" ]; then
+            # Without force: an edit made in the meantime must not be lost.
+            git push "$REMOTE" "HEAD:refs/heads/$BRANCH"
+            # A comment, because the description explains the entries already there.
+            gh pr comment "$PR" --body-file "$BODY"
+          else
+            # A branch left over from an earlier PR goes, unless it moved since the checkout.
+            OLD=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" || true)
+            if [ -n "$OLD" ]; then
+              git push --force-with-lease="refs/heads/$BRANCH:$OLD" "$REMOTE" ":refs/heads/$BRANCH"
+            fi
+            git push "$REMOTE" "HEAD:refs/heads/$BRANCH"
+            gh pr create --base master --head "$BRANCH" \
+              --title "docs(changelog): add entries for the latest deploy" --body-file "$BODY"
+          fi

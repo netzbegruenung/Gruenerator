@@ -10,6 +10,8 @@ import { AddExistingPicker } from './AddExistingPicker';
 
 const GROUP = 'g1';
 const ME = 'user-me';
+/** The picker shows the year only for dates outside the current one. */
+const YEAR = new Date().getFullYear();
 
 const doc = (id: string, title: string, updatedAt: string, createdBy = ME) => ({
   id,
@@ -34,10 +36,10 @@ beforeEach(() => {
     ),
     http.get('*/api/docs', () =>
       HttpResponse.json([
-        doc('d-old', 'Antrag Radweg', '2026-10-03T10:00:00.000Z'),
-        doc('d-new', 'Antrag Radweg', '2026-11-19T10:00:00.000Z'),
-        doc('d-in', 'Schon drin', '2026-11-18T10:00:00.000Z'),
-        doc('d-foreign', 'Von Lena', '2026-11-19T11:00:00.000Z', 'user-lena'),
+        doc('d-old', 'Antrag Radweg', `${YEAR}-10-03T10:00:00.000Z`),
+        doc('d-new', 'Antrag Radweg', `${YEAR}-11-19T10:00:00.000Z`),
+        doc('d-in', 'Schon drin', `${YEAR}-11-18T10:00:00.000Z`),
+        doc('d-foreign', 'Von Lena', `${YEAR}-11-19T11:00:00.000Z`, 'user-lena'),
       ])
     )
   );
@@ -76,9 +78,9 @@ describe('AddExistingPicker', () => {
     server.use(
       http.get('*/api/docs', () =>
         HttpResponse.json([
-          doc('d-a', 'Gastbeitrag', '2026-11-19T09:00:00.000Z'),
-          doc('d-b', 'Gastbeitrag', '2026-11-19T13:30:00.000Z'),
-          doc('d-c', 'Anderes', '2026-11-19T12:00:00.000Z'),
+          doc('d-a', 'Gastbeitrag', `${YEAR}-11-19T09:00:00.000Z`),
+          doc('d-b', 'Gastbeitrag', `${YEAR}-11-19T13:30:00.000Z`),
+          doc('d-c', 'Anderes', `${YEAR}-11-19T12:00:00.000Z`),
         ])
       )
     );
