@@ -75,3 +75,19 @@ export const entrySchema = z.object({
   leftOut: z.array(leftOutSchema),
 });
 export type Entry = z.infer<typeof entrySchema>;
+
+/** What `collect` hands to `judge`. */
+export const inputSchema = z.object({
+  before: deployedSchema,
+  now: deployedSchema,
+  prs: z.array(mergedPrSchema).min(1),
+});
+export type Input = z.infer<typeof inputSchema>;
+
+/** What `judge` hands to `write`. */
+export const resultSchema = z.object({
+  entry: entrySchema,
+  held: z.array(heldFeatureSchema),
+  dropped: z.array(leftOutSchema),
+});
+export type Result = z.infer<typeof resultSchema>;
