@@ -1,34 +1,24 @@
+import { type EarlyAccessFeature } from '@gruenerator/contracts';
 import { type ComponentType, useMemo } from 'react';
 
 import withAuthRequired from '../components/common/LoginRequired/withAuthRequired';
 import NotFound from '../components/pages/NotFound';
-import { useEarlyAccess } from '../features/next/useEarlyAccess';
+import { isGranted, useEarlyAccess } from '../features/next/useEarlyAccess';
 import { useAuthStore } from '../stores/authStore';
 
 import { CURRENT_PRODUCT, servesPath } from './product';
 import { type ToolId } from './toolRegistry';
 
 /**
- * The one web gate for tools that are not open to everybody yet: tile, search
- * entry, menu entry and routes. The server holds the real gate where the tool
- * has an API. To open a tool up, drop its row here and unwrap its routes.
+ * The one web gate for tools that are not open to everybody: tile, search
+ * entry, menu entry and routes. Who may use one is the server's answer
+ * (`hasEarlyAccess`): an instance admin sets per country under `/admin/next`
+ * whether only admins, the people unlocked on „Next“ or everybody may. To open a
+ * tool, set its stage there; a row leaves here only when its gate is removed for
+ * good, together with the one in the API.
  *
- * Instance admins see every row. With `earlyAccess`, so does whoever was
- * unlocked for it on „Next“ (`/next`, `hasEarlyAccess` in the API); the id is
- * the feature's id there. Set it only once the API asks `requireEarlyAccess`.
- *
- * - `parteitage`: until the system-media volume is live (Salt #5527); API gate
- *   `PARTEITAGE_ADMIN_ONLY` in `services/parteitage/adminOnlyGate.ts`.
- * - `studio-ki-schnitt`: test phase; API gate on `/api/video-ai` in `routes.ts`.
- * - `meetings`: test phase; API gate on `/api/meetings` in `routes.ts`, plus chat
- *   and MCP.
- * - `kalender`: test phase; API gate on `/api/calendar` in `routes.ts`, plus
- *   chat, MCP and the subscription link. Recordings show in it only with `meetings`.
- * - `terminumfragen`: test phase; API gate `SCHEDULE_POLLS_ADMIN_ONLY` in
- *   `services/schedulePolls/adminOnlyGate.ts`. `/termine/:token`, where people
- *   answer, is open to everybody with the link.
- *   Reisekosten are open to everybody too: once „Termine“ opens, `/reisekosten`
- *   can redirect for all (`ReisekostenListPage`) and its Experimente tile can go.
+ * Instance admins see every row without asking. `/termine/:token`, where people
+ * answer a poll, and Reisekosten are open to everybody.
  *
  * A product with a path list of its own is not gated: naming the path there is
  * its decision to serve the page to everybody, and what it does not name is there
@@ -38,11 +28,11 @@ const HAS_GATE = CURRENT_PRODUCT.webPaths === null;
 
 const GATED_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
-  { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt', earlyAccess: true },
-  { id: 'meetings', path: '/meetings', earlyAccess: true },
-  { id: 'kalender', path: '/meetings/kalender', earlyAccess: true },
+  { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt' },
+  { id: 'meetings', path: '/meetings' },
+  { id: 'kalender', path: '/meetings/kalender' },
   { id: 'terminumfragen', path: '/meetings/termine' },
-] as const satisfies readonly { id: ToolId; path: string; earlyAccess?: true }[];
+] as const satisfies readonly { id: ToolId & EarlyAccessFeature; path: string }[];
 
 export type GatedToolId = (typeof GATED_TOOLS)[number]['id'];
 
@@ -63,27 +53,27 @@ export const useCanSeeAdminTools = (): boolean => useAuthStore((s) => s.user?.is
 /** The gated tools this person may use. While that is loading, none. */
 export function useAllowedTools(): { tools: ReadonlySet<GatedToolId>; isLoading: boolean } {
   const isAdmin = useCanSeeAdminTools();
-  const { data: entries, isLoading } = useEarlyAccess(!isAdmin);
+  const { data, isLoading } = useEarlyAccess(!isAdmin);
   const tools = useMemo<ReadonlySet<GatedToolId>>(() => {
     if (!HAS_GATE) return SERVED_TOOLS;
     if (isAdmin) return ALL_TOOLS;
-    const granted = new Set<string>(
-      (entries ?? []).filter(({ status }) => status === 'granted').map(({ feature }) => feature)
-    );
-    return new Set(
-      GATED_TOOLS.filter((t) => 'earlyAccess' in t && granted.has(t.id)).map(({ id }) => id)
-    );
-  }, [isAdmin, entries]);
+    return new Set(GATED_TOOLS.map(({ id }) => id).filter((id) => isGranted(data, id)));
+  }, [isAdmin, data]);
   return { tools, isLoading };
 }
 
 export const useMayUseTool = (id: GatedToolId): boolean => useAllowedTools().tools.has(id);
 
+export type TerminePath = '/meetings' | '/meetings/kalender' | '/meetings/termine';
+
 /** Where „Termine“ starts for this person; null without a tool in it. */
-export function useTerminePath(): '/meetings' | '/meetings/kalender' | null {
+export function useTerminePath(): TerminePath | null {
   const { tools } = useAllowedTools();
+  // Another product has an entry of its own for what it serves of „Termine“.
+  if (!HAS_GATE) return null;
   if (tools.has('meetings')) return '/meetings';
-  return tools.has('kalender') ? '/meetings/kalender' : null;
+  if (tools.has('kalender')) return '/meetings/kalender';
+  return tools.has('terminumfragen') ? '/meetings/termine' : null;
 }
 
 /** Wraps a page of the given tools (one is enough): everyone else gets the normal not-found page. */

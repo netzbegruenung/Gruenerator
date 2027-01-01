@@ -2,13 +2,12 @@ import { CALENDAR_MAX_DAYS, type CalendarView } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useUserGroups } from '@gruenerator/shared/groups';
 import { useAuth } from '@gruenerator/shared/hooks';
-import { useAuthStore } from '@gruenerator/shared/stores';
 import { addDays, berlinDay, upcomingEntries } from '@gruenerator/shared/utils';
 import { useQueries, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { DEV_AUTH_BYPASS } from '../../services/devAuth';
+import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
 import { useCalendarChoiceStore } from '../../stores/calendarChoiceStore';
 
 import { calendarGroups, shownEntries } from './calendarChoice';
@@ -18,10 +17,10 @@ import { useReload } from './OverviewList';
 
 export const PROJECT_NOT_FOUND = 'Projekt nicht gefunden.';
 
-/** The calendar is for instance admins so far, and the system project has none. */
+/** Whoever may use the calendar has it in every project, but the system project has none. */
 export function useHasProjectCalendar(isSystem: boolean): boolean {
-  const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
-  return isAdmin && !isSystem;
+  const { allowed } = useAllowedFeatures();
+  return allowed.has('kalender') && !isSystem;
 }
 
 /** One range of the own calendar (`null`) or of a project; null: there is no such project. */

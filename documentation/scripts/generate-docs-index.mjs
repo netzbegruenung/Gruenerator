@@ -55,6 +55,13 @@ const EXCLUDED_FILES = new Set([
   'guides/texte-dokumente/kandidatur-website-veroeffentlichen',
 ]);
 
+/**
+ * The changelog. Its entries are edited on GitHub, in the PR of the changelog
+ * workflow, where nobody regenerates the committed index. So that fallback carries
+ * the intro only; the live index has the entries.
+ */
+const CHANGELOG_URL = '/docs/sonstiges/was-ist-neu';
+
 /** Human labels per top-level folder — becomes the page-map grouping. */
 const CATEGORY_LABELS = {
   basics: 'Basics',
@@ -530,7 +537,10 @@ export const DOCS_SECTIONS: readonly DocSection[] = ${JSON.stringify(index.secti
 
 assertUrlsResolve();
 const index = build();
-const output = emit(index);
+const output = emit({
+  ...index,
+  sections: index.sections.filter((s) => s.url !== CHANGELOG_URL || s.anchor === ''),
+});
 const mapChars = index.pages.reduce((n, p) => n + p.title.length + p.url.length + p.lead.length, 0);
 const summary =
   `${index.pages.length} pages, ${index.sections.length} sections ` +

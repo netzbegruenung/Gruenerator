@@ -78,6 +78,7 @@ jest.mock('../components/projekte/shareInvite', () => ({}));
 
 const resolveGroup = jest.fn<(request: unknown) => Promise<unknown>>();
 const project = jest.fn<(request: unknown) => Promise<unknown>>();
+const earlyAccess = jest.fn<() => Promise<unknown>>();
 const refetch = jest.fn(async () => {});
 
 const loaded = {
@@ -123,7 +124,9 @@ beforeEach(() => {
   (getContractsClient as jest.Mock).mockReturnValue({
     groups: { resolveGroup },
     calendar: { project },
+    earlyAccess: { list: earlyAccess },
   });
+  earlyAccess.mockResolvedValue({ status: 200, body: { entries: [], offered: [] } });
 });
 
 afterEach(async () => {
@@ -191,7 +194,18 @@ describe('the calendar area of a project', () => {
     mockId = UUID;
     mockAdmin = false;
     await mount();
-    expect(screen.getByText('Zur Übersicht')).toBeTruthy();
+    expect(await screen.findByText('Zur Übersicht')).toBeTruthy();
     expect(project).not.toHaveBeenCalled();
+  });
+
+  it('shows it to someone it was unlocked for', async () => {
+    mockId = UUID;
+    mockAdmin = false;
+    earlyAccess.mockResolvedValue({
+      status: 200,
+      body: { entries: [{ feature: 'kalender', status: 'granted' }], offered: [] },
+    });
+    await mount();
+    expect(await screen.findByText(EMPTY)).toBeTruthy();
   });
 });

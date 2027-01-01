@@ -42,6 +42,9 @@ import { threadRoute } from '../utils/threadRoute';
 // Hoisted above the imports by babel-jest.
 jest.unmock('expo-router');
 // The tab bar's Start icon; its module pulls in the whole chat package.
+jest.mock('../hooks/useEarlyAccess', () => ({
+  useAllowedFeatures: () => ({ allowed: new Set(), isLoading: false }),
+}));
 jest.mock('../components/chat/GrueneratorLoadingIcon', () => ({
   GrueneratorLoadingIcon: () => null,
 }));

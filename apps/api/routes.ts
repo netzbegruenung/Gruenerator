@@ -222,7 +222,6 @@ import {
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
-import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -798,7 +797,7 @@ async function mountRoutes({ mount, gate }: Mounter): Promise<void> {
   mount(
     user(
       '/api/schedule-polls',
-      ...(SCHEDULE_POLLS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+      requireEarlyAccess('terminumfragen'),
       authenticatedReadLimiter,
       standardMutationLimiter
     ),

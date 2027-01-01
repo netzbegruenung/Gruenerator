@@ -1,3 +1,4 @@
+import { type EarlyAccessCountry, type EarlyAccessStage } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import { pgTable, primaryKey, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
@@ -16,3 +17,18 @@ export const earlyAccessRequests = pgTable(
 );
 
 export type EarlyAccessRow = InferSelectModel<typeof earlyAccessRequests>;
+
+/** Only what differs from `DEFAULT_STAGES` (services/earlyAccess/earlyAccess.ts). */
+export const earlyAccessStages = pgTable(
+  'early_access_stages',
+  {
+    feature: text('feature').notNull(),
+    country: text('country').$type<EarlyAccessCountry>().notNull(),
+    stage: text('stage').$type<EarlyAccessStage>().notNull(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+    updated_by: uuid('updated_by'),
+  },
+  (table) => [primaryKey({ columns: [table.feature, table.country] })]
+);
+
+export type EarlyAccessStageRow = InferSelectModel<typeof earlyAccessStages>;

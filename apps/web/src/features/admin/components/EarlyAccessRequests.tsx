@@ -1,11 +1,10 @@
 import {
   EARLY_ACCESS_FEATURES,
   type EarlyAccessAdminEntry,
+  type EarlyAccessAdminList,
   type EarlyAccessFeature,
-  earlyAccessFeatureSchema,
 } from '@gruenerator/contracts';
 import {
-  Skeleton,
   Switch,
   Table,
   TableBody,
@@ -19,8 +18,9 @@ import {
 } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import { AdminEmptyState, AdminPanel, AdminStat, AdminStatGrid } from '../components/adminUi';
-import { useAdminEarlyAccess, useSetEarlyAccessGranted } from '../hooks/useAdminEarlyAccess';
+import { useSetEarlyAccessGranted } from '../hooks/useAdminEarlyAccess';
+
+import { AdminEmptyState, AdminPanel, AdminStat, AdminStatGrid } from './adminUi';
 
 type Filter = EarlyAccessFeature | 'alle';
 
@@ -51,23 +51,24 @@ const isSameEntry = (a: EarlyAccessAdminEntry, b: { userId: string; feature: str
   a.userId === b.userId && a.feature === b.feature;
 
 /** Who wants to test what on /next, in numbers and person by person. Unlocking tells the person. */
-export default function EarlyAccessTab() {
+export function EarlyAccessRequests({ entries, features }: EarlyAccessAdminList) {
   const [filter, setFilter] = useState<Filter>('alle');
-  const { data, isError } = useAdminEarlyAccess();
   const { mutate, isPending, variables } = useSetEarlyAccessGranted();
 
-  if (isError && !data) {
-    return <AdminEmptyState>Die Anfragen konnten nicht geladen werden.</AdminEmptyState>;
-  }
-  if (!data) return <Skeleton className="h-64 w-full rounded-xl" />;
-
-  const people = groupByPerson(data);
-  const open = data.filter((entry) => entry.status === 'requested');
+  // What is not in „Next“ anywhere and was never asked for only takes up room.
+  const listed = features
+    .filter(
+      ({ feature, stages }) =>
+        Object.values(stages).includes('next') || entries.some((entry) => entry.feature === feature)
+    )
+    .map(({ feature }) => feature);
+  const people = groupByPerson(entries);
+  const open = entries.filter((entry) => entry.status === 'requested');
   const openOf = (feature: EarlyAccessFeature) =>
     open.filter((entry) => entry.feature === feature).length;
   const totalOf = (feature: EarlyAccessFeature) =>
-    data.filter((entry) => entry.feature === feature).length;
-  const shownFeatures = filter === 'alle' ? earlyAccessFeatureSchema.options : [filter];
+    entries.filter((entry) => entry.feature === feature).length;
+  const shownFeatures = filter === 'alle' ? listed : [filter];
   const shownPeople = people.filter((person) => shownFeatures.some((f) => person.byFeature[f]));
 
   const setGranted = (entry: EarlyAccessAdminEntry, granted: boolean) => {
@@ -94,10 +95,10 @@ export default function EarlyAccessTab() {
           value={open.length}
           hint={open[0] && `älteste vom ${formatDate(open[0].requestedAt)}`}
         />
-        <AdminStat label="Freischaltungen" value={data.length - open.length} />
+        <AdminStat label="Freischaltungen" value={entries.length - open.length} />
       </AdminStatGrid>
       <AdminStatGrid className="grid-cols-2 xl:grid-cols-4">
-        {earlyAccessFeatureSchema.options.map((feature) => (
+        {listed.map((feature) => (
           <AdminStat
             key={feature}
             label={EARLY_ACCESS_FEATURES[feature].title}
@@ -116,7 +117,7 @@ export default function EarlyAccessTab() {
         className="flex-wrap"
       >
         <ToggleGroupItem value="alle">Alle</ToggleGroupItem>
-        {earlyAccessFeatureSchema.options.map((feature) => (
+        {listed.map((feature) => (
           <ToggleGroupItem key={feature} value={feature}>
             {EARLY_ACCESS_FEATURES[feature].title}
           </ToggleGroupItem>

@@ -12,7 +12,7 @@ import { announce, cn, Input } from '@gruenerator/ui';
 import { memo, useId, useRef, useState } from 'react';
 import { PiCheckBold, PiPlusBold, PiTildeBold } from 'react-icons/pi';
 
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
+import { useMayUseTool } from '../../../config/adminToolsGate';
 import { HAS_CALENDAR } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { plainButton, primaryButton } from '../components/buttons';
@@ -253,7 +253,7 @@ export function AnswerView({
   const onVoteAll = (options: SchedulePollOption[], vote: SchedulePollVote) =>
     change(Object.fromEntries(options.map((option) => [option.id, vote] as const)));
 
-  const canSeeCalendar = useCanSeeAdminTools();
+  const canSeeCalendar = useMayUseTool('terminumfragen');
   const calendar = useCalendarMatch(token, HAS_CALENDAR && !isGuest && canSeeCalendar).data;
   const hints: Hints = new Map(calendar?.options.map((option) => [option.optionId, option]));
 

@@ -5,7 +5,7 @@
  * ewig 'processing'). Beides hängt am Claim — deshalb prüfen diese Tests die
  * Auswahlbedingung selbst, nicht nur, dass irgendetwas verarbeitet wird.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const pgQuery = vi.fn();
 const processUploadedDocument = vi.fn();
@@ -27,7 +27,8 @@ vi.mock('../../../utils/reportBackgroundError.js', () => ({
   reportBackgroundError: (...args: unknown[]) => reportBackgroundError(...args),
 }));
 
-const { drainIngestQueue } = await import('./documentIngestWorker.js');
+const { env } = await import('../../../config/env.js');
+const { drainIngestQueue, kickIngestWorker } = await import('./documentIngestWorker.js');
 
 /** Trennt die Aufräum-Query von den Claim-Queries. */
 const claimCalls = () =>
@@ -188,5 +189,32 @@ describe('Aufgeben nach zu vielen Versuchen', () => {
     for (const key of ['reindex_origin', 'queued_at', 'reindex_prev_searchable']) {
       expect(sql).toContain(`'${key}'`);
     }
+  });
+});
+
+describe('Anstoß nach einem Upload', () => {
+  const role = env.PROCESS_ROLE;
+  afterEach(() => {
+    env.PROCESS_ROLE = role;
+  });
+
+  it.each(['all', 'jobs'] as const)('liest in der Rolle %s sofort ein', async (next) => {
+    env.PROCESS_ROLE = next;
+    queueContains({ id: 'doc-1', user_id: 'u-1' });
+
+    kickIngestWorker();
+
+    await vi.waitFor(() => expect(processUploadedDocument).toHaveBeenCalledTimes(1));
+  });
+
+  it('überlässt die Warteschlange in der Rolle web dem jobs-Prozess', async () => {
+    env.PROCESS_ROLE = 'web';
+    queueContains({ id: 'doc-1', user_id: 'u-1' });
+
+    kickIngestWorker();
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(pgQuery).not.toHaveBeenCalled();
+    expect(processUploadedDocument).not.toHaveBeenCalled();
   });
 });
