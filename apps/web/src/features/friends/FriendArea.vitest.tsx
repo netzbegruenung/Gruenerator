@@ -447,7 +447,9 @@ describe('Dein Tag', () => {
     serve({ latest: { assistenz: { today: 'posted', latest: BRIEFING } } });
     show();
     const card = await day();
-    expect(await card.findByText('Heute ist eine Aufgabe fällig.')).toBeInTheDocument();
+    expect(await card.findByText('Flyer freigeben')).toBeInTheDocument();
+    // Die Einleitung zählt nur, was darunter steht.
+    expect(card.queryByText('Heute ist eine Aufgabe fällig.')).toBeNull();
     expect(card.getByRole('heading', { level: 3, name: /^Dein Tag · \d/ })).toBeInTheDocument();
     expect(card.getByRole('link', { name: 'Flyer freigeben' })).toHaveAttribute(
       'href',

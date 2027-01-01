@@ -162,6 +162,21 @@ describe('composeBriefing', () => {
     });
   });
 
+  it('zeigt auf der Karte bis zu sechs Aufgaben, wenn sonst nichts ansteht', () => {
+    const cards = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => card(`Karte ${n}`, '2027-01-07'));
+    const { card: parts, markdown } = compose({ cards });
+    expect(parts.sections).toHaveLength(1);
+    expect(parts.sections[0]?.items).toHaveLength(6);
+    expect(parts.sections[0]?.more?.label).toBe('und 2 weitere');
+    // Im Chat bleibt es kurz.
+    expect(markdown).not.toContain('Karte 4');
+    expect(markdown).toContain('[und 5 weitere](/boards)');
+
+    const busy = compose({ cards, unreadable: ['kalender'] }).card;
+    expect(busy.sections[0]?.items).toHaveLength(3);
+    expect(busy.sections[0]?.more?.label).toBe('und 5 weitere');
+  });
+
   it('sagt auch auf der Karte, was nicht lesbar war', () => {
     const { card: parts } = compose({ cards: null, unreadable: ['boards', 'kalender'] });
     expect(parts.sections).toEqual([
