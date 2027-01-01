@@ -117,12 +117,12 @@ export function FriendTile({
       </div>
 
       <div className="flex min-h-11 items-center justify-between gap-4">
-        <h2 className={cn('m-0 text-[22px] font-bold leading-tight', DASH_DISPLAY, DASH_HEADING)}>
-          {title}
-        </h2>
-        <Badge variant="outline" className="mr-auto shrink-0">
-          Testphase
-        </Badge>
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+          <h2 className={cn('m-0 text-[22px] font-bold leading-tight', DASH_DISPLAY, DASH_HEADING)}>
+            {title}
+          </h2>
+          <Badge variant="outline">Testphase</Badge>
+        </div>
         <button
           type="button"
           aria-expanded={open}
