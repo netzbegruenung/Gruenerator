@@ -142,6 +142,7 @@ describe('hintPrompt', () => {
       'Nicht gelesen: Absagen und Zusagen zu den Terminen',
       'Ton: sachlich',
       'Land: Deutschland',
+      'Wochentage und Uhrzeit der Person sind schon geprüft',
       'Mag kurze Sätze',
       'Person: Danke',
       '- Terminüberschneidung, 03.01., 👎',

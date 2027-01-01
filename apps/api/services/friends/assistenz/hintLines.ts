@@ -78,6 +78,8 @@ export function hintPrompt(input: HintPromptInput, today: string): string {
   const lines: string[] = [
     // Nur der Wochentag: eine Zahl von hier stünde in keinem Faktenblatt.
     `Heute: ${WEEKDAYS[weekdayOf(today)]}`,
+    // Sonst schweigt das Modell an einem abgewählten Tag, den der Rahmen längst geprüft hat.
+    'Dieser Lauf ist erwünscht: Wochentage und Uhrzeit der Person sind schon geprüft und kein Grund zu schweigen.',
     `Land: ${input.locale === 'de-AT' ? 'Österreich' : 'Deutschland'}`,
     `Vorname: ${input.firstName ?? '(unbekannt)'}`,
     `Ton: ${input.tone}`,
