@@ -1,7 +1,7 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { renderWithProviders } from '../../../test-utils';
@@ -24,6 +24,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  // Die Liste nennt das Jahr, sobald es nicht das laufende ist.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-01T12:00:00Z') });
   server.use(
     http.get('*/api/user-agents', () => HttpResponse.json({ agents: [] })),
     http.get('*/api/text-forms', () => HttpResponse.json({ forms: [] })),
@@ -42,6 +44,8 @@ beforeEach(() => {
     )
   );
 });
+
+afterEach(() => vi.useRealTimers());
 
 function setup(onPick?: (items: unknown[]) => void) {
   const onAdded = vi.fn();
