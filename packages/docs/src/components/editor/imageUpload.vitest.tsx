@@ -3,7 +3,7 @@ import { type BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
 import { FilePanelExtension } from '@blocknote/core/extensions';
 import { useImagePickerStore } from '@gruenerator/shared/media-library/ui/imagePickerStore';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { DocsProvider, type DocsAdapter } from '../../context/DocsContext';
@@ -158,9 +158,10 @@ describe('images in docs', () => {
     const uploadImage = vi.fn(async (): Promise<{ url: string }> => {
       throw new Error('Network Error');
     });
-    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
     const { editor, ydoc } = await open({ uploadImage });
     const blockId = await openFilePanel(editor);
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    onTestFinished(() => setTimeoutSpy.mockRestore());
     fireEvent.change(document.querySelector('input[type="file"]')!, {
       target: { files: [png()] },
     });
@@ -174,7 +175,6 @@ describe('images in docs', () => {
     const errorTimer = () => setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 3000);
     await waitFor(() => expect(errorTimer()).toBeGreaterThanOrEqual(0));
     clearTimeout(setTimeoutSpy.mock.results[errorTimer()]!.value as NodeJS.Timeout);
-    setTimeoutSpy.mockRestore();
   });
 
   it('eine andere Datei als ein Bild wird nicht hochgeladen und ändert das Dokument nicht', async () => {
