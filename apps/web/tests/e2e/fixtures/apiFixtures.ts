@@ -23,6 +23,7 @@ import {
   type ConventionDetail,
   type EntityResult,
   type ExplainableDto,
+  type FriendLatestResponse,
   type FriendSettingsResponse,
   type FriendsListResponse,
   type GetUserActivityResponseDto,
@@ -334,6 +335,47 @@ const friendSoli = {
   postsFor: null,
   account: null,
 } satisfies FriendSettingsResponse;
+/** Groalas Karte zeigt nur das Briefing von heute (Berlin). */
+const friendBeitrag = {
+  messageId: '00000000-0000-4000-a000-0000000000f1',
+  day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()),
+  text: 'Der Nahverkehr ist gerade überall Thema. Soll ich dir dazu einen Post bauen?',
+  sources: [],
+  sharepic: null,
+  briefing: null,
+  feedback: null,
+};
+const friendLatestGroala = {
+  today: 'posted',
+  latest: {
+    ...friendBeitrag,
+    briefing: {
+      intro: 'Heute sind vier Aufgaben fällig.',
+      sections: [
+        {
+          title: 'Auf deinen Boards',
+          items: ['Flyer freigeben', 'Infostand anmelden', 'Plakate kleben', 'Rede kürzen'].map(
+            (title, i) => ({ title, detail: 'heute fällig · Wahlkampf KV', url: `/boards/b${i}` })
+          ),
+          note: null,
+        },
+        {
+          title: 'In deinem Kalender',
+          items: [],
+          note: 'Deinen Kalender konnte ich heute nicht lesen.',
+        },
+      ],
+      recap: null,
+    },
+  },
+} satisfies FriendLatestResponse;
+const friendLatestSoli = {
+  today: 'posted',
+  latest: {
+    ...friendBeitrag,
+    sources: [{ label: '@gruene auf Instagram', url: 'https://example.org/p/1' }],
+  },
+} satisfies FriendLatestResponse;
 
 /** `/friends`: Artikel-Grundform (`monitorArticleSchema`). */
 const MONITOR_ARTIKEL = [
@@ -1535,7 +1577,10 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
   '/api/calendar': pruefKalender,
   [`/api/calendar/projects/${PROJEKT_ID}`]: pruefKalender,
   '/api/calendar/calendars': { calendars: [] },
-  '/api/early-access': { entries: [{ feature: 'sites', status: 'requested' }] },
+  '/api/early-access': {
+    entries: [{ feature: 'sites', status: 'requested' }],
+    offered: ['studio-ki-schnitt', 'sites', 'meetings', 'kalender', 'parteitage', 'terminumfragen'],
+  },
   '/api/schedule-polls': {
     polls: [
       {
@@ -1711,6 +1756,8 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/friends': friends,
     '/api/friends/assistenz/settings': friendGroala,
     '/api/friends/social/settings': friendSoli,
+    '/api/friends/assistenz/latest': friendLatestGroala,
+    '/api/friends/social/latest': friendLatestSoli,
     '/api/monitor/latest': monitorSnapshot,
     '/api/monitor/keyword-articles': keywordArticles,
     '/api/monitor/entities/gruene': entityGruene,

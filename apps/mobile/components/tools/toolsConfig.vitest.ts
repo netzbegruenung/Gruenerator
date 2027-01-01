@@ -1,3 +1,4 @@
+import { type EarlyAccessFeature } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { isLinkTool, TOOL_TILES, toolTiles, WORKPLACE_TOOLS } from './toolsConfig';
@@ -25,26 +26,24 @@ describe('TOOL_TILES', () => {
 });
 
 describe('toolTiles', () => {
-  it('shows Meetings to instance admins only', () => {
-    expect(toolTiles({ isAdmin: true }).map((t) => t.id)).toContain('meetings');
-    expect(toolTiles({ isAdmin: false }).map((t) => t.id)).not.toContain('meetings');
-  });
+  const ids = (...features: EarlyAccessFeature[]) => toolTiles(new Set(features)).map((t) => t.id);
 
-  it('shows Sites to instance admins only', () => {
-    expect(toolTiles({ isAdmin: true }).map((t) => t.id)).toContain('sites');
-    expect(toolTiles({ isAdmin: false }).map((t) => t.id)).not.toContain('sites');
+  it('shows Termine with any of its parts', () => {
+    expect(ids('terminumfragen')).toContain('meetings');
+    expect(ids('kalender')).toContain('meetings');
+    expect(ids('sites')).not.toContain('meetings');
   });
 
   it('opens Sites through its fullscreen route, right before the Doku', () => {
-    const tiles = toolTiles({ isAdmin: true });
-    const sites = tiles.find((t) => t.id === 'sites');
+    const sites = toolTiles(new Set(['sites'])).find((t) => t.id === 'sites');
     expect(sites && !isLinkTool(sites) ? sites.route : null).toBe('/(focused)/sites');
-    const ids = tiles.map((t) => t.id);
-    expect(ids.indexOf('sites')).toBe(ids.indexOf('doku') - 1);
+    const all = ids('meetings', 'sites');
+    expect(all.indexOf('sites')).toBe(all.indexOf('doku') - 1);
+    expect(ids('meetings')).not.toContain('sites');
   });
 
-  it('leaves the tiles unchanged for everyone else', () => {
-    expect(toolTiles({ isAdmin: false })).toEqual(TOOL_TILES);
+  it('leaves the tiles unchanged without access', () => {
+    expect(toolTiles(new Set())).toEqual(TOOL_TILES);
   });
 });
 

@@ -170,6 +170,8 @@ describe.skipIf(!url)('monitor_articles readers', () => {
     });
 
     expect(articles.map((a) => a.url)).toEqual(['strong', 'weak']);
+    // pg returns timestamptz as Date; briefing_lesen slices the ISO string.
+    expect(articles[0]!.publishedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
   });
 
   it('findArticles reaches back as far as asked, never past the retention', async () => {

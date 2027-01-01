@@ -1,10 +1,9 @@
 import { toolIconKey } from '@gruenerator/shared/icons';
-import { useAuthStore } from '@gruenerator/shared/stores';
 import { BottomTabBarHeightCallbackContext, type BottomTabBarProps } from 'expo-router/tabs';
 import { useContext } from 'react';
 import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
-import { DEV_AUTH_BYPASS } from '../../services/devAuth';
+import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
 import { pinnableTab, useTabBarStore } from '../../stores/tabBarStore';
 import { colors, darkTheme, lightTheme, spacing } from '../../theme';
 import { findToolTheme } from '../../theme/toolTheme';
@@ -47,10 +46,10 @@ function TabIcon({ id, color, active }: { id: string; color: string; active: boo
 /** Start, the person's pinned places (Projekte and the Workplace by default), Tools. */
 export function useBarTabs(): BarTab[] {
   const slots = useTabBarStore((s) => s.slots);
-  const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
+  const { allowed } = useAllowedFeatures();
   const pinned = slots
     .map(pinnableTab)
-    .filter((t) => isAdmin || !t.adminOnly)
+    .filter((t) => t.feature === null || allowed.has(t.feature))
     .map((t) => ({ id: t.id, name: t.route, label: t.label }));
   return [START, ...pinned, TOOLS];
 }

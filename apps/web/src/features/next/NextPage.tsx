@@ -7,10 +7,10 @@ import NextView, { NextScene } from './NextView';
 import { useEarlyAccess, useRequestEarlyAccess } from './useEarlyAccess';
 
 function NextPage() {
-  const { data: entries, isError, refetch } = useEarlyAccess();
+  const { data: own, isError, refetch } = useEarlyAccess();
   const { mutateAsync } = useRequestEarlyAccess();
 
-  if (!entries) {
+  if (!own) {
     return (
       <NextScene>
         {isError && (
@@ -33,10 +33,10 @@ function NextPage() {
   }
 
   const withStatus = (status: 'requested' | 'granted') =>
-    entries.filter((entry) => entry.status === status).map(({ feature }) => feature);
+    own.entries.filter((entry) => entry.status === status).map(({ feature }) => feature);
   return (
     <NextView
-      features={NEXT_FEATURES}
+      features={NEXT_FEATURES.filter(({ id }) => own.offered.includes(id))}
       requested={withStatus('requested')}
       granted={withStatus('granted')}
       onRequest={async (features) => void (await mutateAsync(features))}

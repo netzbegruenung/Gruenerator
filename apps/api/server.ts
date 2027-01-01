@@ -24,6 +24,7 @@ import { isHttpError } from 'http-errors';
 import morgan from 'morgan';
 import multer from 'multer';
 
+import { runsJob, type JobName } from './config/backgroundJobs.js';
 import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
@@ -32,6 +33,7 @@ import { assertProductConfig, CURRENT_PRODUCT } from './config/product.js';
 import { getServerConfig } from './config/serverConfig.js';
 import { siteOrigin } from './config/sitesOrigin.js';
 import { uploadsPath } from './config/uploadsRoot.js';
+import { holdMasterJobLock } from './database/services/PostgresService/masterJobLock.js';
 import { Sentry } from './lib/sentry.js';
 import { requireAuth } from './middleware/authMiddleware.js';
 import { shouldSkipBodyParser } from './middleware/bodyParserConfig.js';
@@ -61,6 +63,7 @@ import { setupRoutes } from './routes.js';
 import {
   startModelLatencyCleanup,
   startModelLatencyRollup,
+  stopModelLatencyRollup,
 } from './services/ai/modelLatencyStore.js';
 import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
@@ -116,10 +119,12 @@ import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.j
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
 import { unsplashCredits } from './services/unsplash/unsplashPhotos.js';
+import { stopUsageTracking } from './services/usage/UsageTrackingService.js';
 import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
+import { createHealthServer, readProcessHealth } from './utils/processHealth.js';
 import { redactLinkTokens } from './utils/redactLinkTokens.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
@@ -144,17 +149,51 @@ assertProductConfig({
   primaryDomain: process.env.PRIMARY_DOMAIN,
 });
 
-/** Runs a background job only where the product lists it. */
-function startJob(name: string, start: () => void): void {
-  if (isAllowed(CURRENT_PRODUCT.jobs, name)) start();
+/** Runs a background job only where the product lists it and this role is its place. */
+function startJob(name: JobName, start: () => void): void {
+  if (runsJob(env.PROCESS_ROLE, CURRENT_PRODUCT, name)) start();
 }
+
+/** Once per deployment: the cluster master runs them, or the single process. */
+const MASTER_JOBS: ReadonlyArray<[JobName, () => void]> = [
+  ['exportCleanup', startExportCleanup],
+  ['uploadsCleanup', startUploadsCleanup],
+  ['notebookLinkCleanup', startNotebookLinkCleanup],
+  ['trashPurge', startTrashPurge],
+  ['temporaryThreadSweeper', startTemporaryThreadSweeper],
+  ['schedulePollSweeper', startSchedulePollSweeper],
+  ['supportThreadSweeper', startSupportThreadSweeper],
+  ['sharepicQualitySweeper', startSharepicQualitySweeper],
+  ['pushDeviceSweeper', startPushDeviceSweeper],
+  ['customDomainCheck', startCustomDomainCheck],
+  ['domainOrderSync', startDomainOrderSync],
+  ['notificationCleanup', startNotificationCleanup],
+  ['deepResearchCleanup', startDeepResearchCleanup],
+  ['modelLatencyCleanup', startModelLatencyCleanup],
+];
+
+function launchMasterJobs(): void {
+  const launch = () => MASTER_JOBS.forEach(([name, start]) => startJob(name, start));
+  if (env.PROCESS_ROLE !== 'jobs') {
+    launch();
+    return;
+  }
+  // A second `jobs` process, be it a replica or the old one of a deploy, must not repeat them.
+  void holdMasterJobLock({
+    onAcquired: launch,
+    onLost: () => process.kill(process.pid, 'SIGTERM'),
+  });
+}
+
+/** The collaboration server belongs to the process that serves people. */
+const runsHocuspocus = env.HOCUSPOCUS_ENABLED && env.PROCESS_ROLE !== 'jobs';
 
 if (skipCluster) {
   // Dev mode or WORKER_COUNT=0: run directly without clustering (tsx can't fork workers)
   log.info(`Running in single-process mode (pid: ${process.pid})`);
 
   // Start Hocuspocus if enabled
-  if (env.HOCUSPOCUS_ENABLED) {
+  if (runsHocuspocus) {
     log.info('Starting Hocuspocus WebSocket server...');
     const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/main.ts')];
     const hocuspocusProcess = spawn('npx', hocuspocusArgs, {
@@ -170,21 +209,7 @@ if (skipCluster) {
     });
   }
 
-  // Start cleanup schedulers
-  startJob('exportCleanup', startExportCleanup);
-  startJob('uploadsCleanup', startUploadsCleanup);
-  startJob('notebookLinkCleanup', startNotebookLinkCleanup);
-  startJob('trashPurge', startTrashPurge);
-  startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
-  startJob('schedulePollSweeper', startSchedulePollSweeper);
-  startJob('supportThreadSweeper', startSupportThreadSweeper);
-  startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
-  startJob('pushDeviceSweeper', startPushDeviceSweeper);
-  startJob('customDomainCheck', startCustomDomainCheck);
-  startJob('domainOrderSync', startDomainOrderSync);
-  startJob('notificationCleanup', startNotificationCleanup);
-  startJob('deepResearchCleanup', startDeepResearchCleanup);
-  startJob('modelLatencyCleanup', startModelLatencyCleanup);
+  launchMasterJobs();
 
   await startWorker();
 } else if (cluster.isPrimary) {
@@ -229,7 +254,7 @@ if (skipCluster) {
   process.on('exit', killHocuspocus);
   process.on('beforeExit', killHocuspocus);
 
-  if (env.HOCUSPOCUS_ENABLED) {
+  if (runsHocuspocus) {
     log.info('Starting Hocuspocus WebSocket server...');
     const hocuspocusCmd = 'npx';
     const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/main.ts')];
@@ -261,21 +286,7 @@ if (skipCluster) {
     });
   }
 
-  // Start cleanup schedulers (runs in master process only)
-  startJob('exportCleanup', startExportCleanup);
-  startJob('uploadsCleanup', startUploadsCleanup);
-  startJob('notebookLinkCleanup', startNotebookLinkCleanup);
-  startJob('trashPurge', startTrashPurge);
-  startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
-  startJob('schedulePollSweeper', startSchedulePollSweeper);
-  startJob('supportThreadSweeper', startSupportThreadSweeper);
-  startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
-  startJob('pushDeviceSweeper', startPushDeviceSweeper);
-  startJob('customDomainCheck', startCustomDomainCheck);
-  startJob('domainOrderSync', startDomainOrderSync);
-  startJob('notificationCleanup', startNotificationCleanup);
-  startJob('deepResearchCleanup', startDeepResearchCleanup);
-  startJob('modelLatencyCleanup', startModelLatencyCleanup);
+  launchMasterJobs();
 
   const { shutdown: _shutdown, registerSignalHandlers } = createMasterShutdownHandler({
     workerTimeout: 10000,
@@ -300,8 +311,127 @@ if (skipCluster) {
   await startWorker();
 }
 
+async function initDatabase(): Promise<void> {
+  // Initialize PostgreSQL
+  try {
+    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+    const postgresService = getPostgresInstance();
+    await postgresService.init();
+    log.info('PostgreSQL connected and schema synchronized');
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    log.error(`PostgreSQL initialization failed: ${err.message}`);
+  }
+
+  // Initialize Profile Service
+  try {
+    const { getProfileService } = await import('./services/user/ProfileService.js');
+    const profileService = getProfileService();
+    await profileService.init();
+    log.debug('ProfileService initialized');
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    log.warn(`ProfileService init failed: ${err.message}`);
+  }
+}
+
+/** Jobs every worker runs: the ones that take work from a queue claim it there. */
+function launchWorkerJobs(): void {
+  // Misst mit, wie schnell jedes Modell antwortet, und wärmt die Basislinie aus
+  // den letzten 24 h vor. Braucht die Postgres-Init oben.
+  startJob('modelLatencyRollup', startModelLatencyRollup);
+
+  // The chat's docs index follows the live docs site, not the copy bundled
+  // with this image — the two are rolled out separately (#5013).
+  startJob('docsIndexRefresh', startDocsIndexRefresh);
+
+  // Async board agent: drains the agent_tasks queue (@gruenerator delegations).
+  // Safe to run in every cluster worker — claiming uses FOR UPDATE SKIP LOCKED.
+  startJob('boardAgent', startBoardAgentWorker);
+
+  // Reminds card watchers about cards due today/tomorrow (idempotent via reminded_at).
+  startJob('cardDueReminder', startCardDueReminderWorker);
+
+  // Reminds of appointments and tells projects about new and moved ones.
+  // Cluster-safe: whoever claims a row sends it.
+  startJob('calendarNotice', startCalendarNoticeWorker);
+
+  // Fires due board schedules (recurring KI-Spalte runs) → enqueues agent tasks.
+  // Cluster-safe: the claim advances next_run_at under FOR UPDATE SKIP LOCKED.
+  startJob('boardSchedule', startBoardScheduleWorker);
+
+  // EXPERIMENTAL: fires due standalone recurring tasks (recurring_tasks) → runs the
+  // agent + delivers inline. Same cluster-safe claim pattern.
+  startJob('recurringTask', startRecurringTaskWorker);
+
+  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
+  // friend and day, claimed in the friend_runs ledger → cluster-safe.
+  startJob('friend', startFriendWorker);
+
+  // Turns uploaded documents into vectors. Same cluster-safe claim; also
+  // reclaims rows whose processing died with a previous process, which used to
+  // strand them on 'processing' forever.
+  startJob('documentIngest', startDocumentIngestWorker);
+  // Keeps project-shared Docs/Sheets/Decks searchable in Qdrant after a quiet period
+  // (per-document Redis claim; idempotent via the content hash).
+  startJob('collabSearchIndex', startCollabSearchIndexWorker);
+  startJob('documentMeta', startDocumentMetaWorker);
+  // Draws the illustrations of new explainables. Same cluster-safe claim.
+  startJob('explainableImage', startExplainableImageWorker);
+  // Writes and voices queued podcasts. Same cluster-safe claim.
+  startJob('podcast', startPodcastWorker);
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startJob('meetings', startMeetingWorker);
+  // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
+  startJob('videoAi', startVideoAiWorker);
+  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
+  startJob('videoAiRender', startVideoAiRenderWorker);
+
+  // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
+  // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
+  startJob('contentSync', startContentSyncDispatcher);
+}
+
+/** `PROCESS_ROLE=jobs`: the queues and `/health`, no other route. */
+async function runJobsWorker(): Promise<void> {
+  const config = getServerConfig();
+  const server = createHealthServer();
+
+  // Before the first job: a running one is not waited for. Its claim goes stale and the
+  // next process picks it up, so the container stops well within Docker's ten seconds.
+  const shutdownHandler = createWorkerShutdownHandler({
+    resources: [
+      { shutdown: stopUsageTracking },
+      { shutdown: stopModelLatencyRollup },
+      redisClient,
+      { shutdown: () => shutdownLangfuseTelemetry() },
+    ],
+    server,
+    logger: log,
+  });
+  shutdownHandler.registerSignalHandlers();
+  // The cluster master disconnects its workers before it sends them `shutdown`, so that
+  // message never arrives and the master would kill them after its ten seconds.
+  process.once('disconnect', () => void shutdownHandler.shutdown('disconnect'));
+
+  await initDatabase();
+  try {
+    await ensureConnected();
+  } catch (error) {
+    log.error(`Redis connection failed: ${(error as Error).message}`);
+  }
+  launchWorkerJobs();
+
+  server.listen(config.port, config.host, () => {
+    log.info(
+      `Jobs worker ${process.pid} answers /health on http://${config.host}:${config.port} (instance: ${CURRENT_INSTANCE})`
+    );
+  });
+}
+
 async function startWorker(): Promise<void> {
   startJob('memoryRecorder', startMemoryRecorder);
+  if (env.PROCESS_ROLE === 'jobs') return runJobsWorker();
 
   const app: Express = express();
   const config = getServerConfig();
@@ -430,81 +560,8 @@ async function startWorker(): Promise<void> {
     next();
   });
 
-  // Initialize PostgreSQL
-  try {
-    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
-    const postgresService = getPostgresInstance();
-    await postgresService.init();
-    log.info('PostgreSQL connected and schema synchronized');
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.error(`PostgreSQL initialization failed: ${err.message}`);
-  }
-
-  // Initialize Profile Service
-  try {
-    const { getProfileService } = await import('./services/user/ProfileService.js');
-    const profileService = getProfileService();
-    await profileService.init();
-    log.debug('ProfileService initialized');
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.warn(`ProfileService init failed: ${err.message}`);
-  }
-
-  // Misst mit, wie schnell jedes Modell antwortet, und wärmt die Basislinie aus
-  // den letzten 24 h vor. Braucht die Postgres-Init oben.
-  startJob('modelLatencyRollup', startModelLatencyRollup);
-
-  // The chat's docs index follows the live docs site, not the copy bundled
-  // with this image — the two are rolled out separately (#5013).
-  startJob('docsIndexRefresh', startDocsIndexRefresh);
-
-  // Async board agent: drains the agent_tasks queue (@gruenerator delegations).
-  // Safe to run in every cluster worker — claiming uses FOR UPDATE SKIP LOCKED.
-  startJob('boardAgent', startBoardAgentWorker);
-
-  // Reminds card watchers about cards due today/tomorrow (idempotent via reminded_at).
-  startJob('cardDueReminder', startCardDueReminderWorker);
-
-  // Reminds of appointments and tells projects about new and moved ones.
-  // Cluster-safe: whoever claims a row sends it.
-  startJob('calendarNotice', startCalendarNoticeWorker);
-
-  // Fires due board schedules (recurring KI-Spalte runs) → enqueues agent tasks.
-  // Cluster-safe: the claim advances next_run_at under FOR UPDATE SKIP LOCKED.
-  startJob('boardSchedule', startBoardScheduleWorker);
-
-  // EXPERIMENTAL: fires due standalone recurring tasks (recurring_tasks) → runs the
-  // agent + delivers inline. Same cluster-safe claim pattern.
-  startJob('recurringTask', startRecurringTaskWorker);
-
-  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
-  // friend and day, claimed in the friend_runs ledger → cluster-safe.
-  startJob('friend', startFriendWorker);
-
-  // Turns uploaded documents into vectors. Same cluster-safe claim; also
-  // reclaims rows whose processing died with a previous process, which used to
-  // strand them on 'processing' forever.
-  startJob('documentIngest', startDocumentIngestWorker);
-  // Keeps project-shared Docs/Sheets/Decks searchable in Qdrant after a quiet period
-  // (per-document Redis claim; idempotent via the content hash).
-  startJob('collabSearchIndex', startCollabSearchIndexWorker);
-  startJob('documentMeta', startDocumentMetaWorker);
-  // Draws the illustrations of new explainables. Same cluster-safe claim.
-  startJob('explainableImage', startExplainableImageWorker);
-  // Writes and voices queued podcasts. Same cluster-safe claim.
-  startJob('podcast', startPodcastWorker);
-  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
-  startJob('meetings', startMeetingWorker);
-  // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
-  startJob('videoAi', startVideoAiWorker);
-  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
-  startJob('videoAiRender', startVideoAiRenderWorker);
-
-  // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
-  // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
-  startJob('contentSync', startContentSyncDispatcher);
+  await initDatabase();
+  launchWorkerJobs();
 
   // Upload endpoints — registered before compression and the body parsers, so
   // `req` stays the raw byte stream and writes straight to disk. All of them
@@ -783,24 +840,9 @@ async function startWorker(): Promise<void> {
   app.use(cacheMiddleware);
 
   // Health check endpoint
-  app.get('/health', async (req: Request, res: Response) => {
-    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
-    const [redisHealth, postgresHealth] = await Promise.all([
-      checkRedisHealth(),
-      getPostgresInstance().checkHealth(),
-    ]);
-    const healthy = redisHealth.connected && postgresHealth.connected;
-
-    res.status(healthy ? 200 : 503).json({
-      status: healthy ? 'healthy' : 'degraded',
-      timestamp: new Date().toISOString(),
-      worker: process.pid,
-      uptime: process.uptime(),
-      services: {
-        redis: redisHealth,
-        postgres: postgresHealth,
-      },
-    });
+  app.get('/health', async (_req: Request, res: Response) => {
+    const { status, body } = await readProcessHealth();
+    res.status(status).json(body);
   });
 
   // The same question for the uptime monitor, reachable from outside.

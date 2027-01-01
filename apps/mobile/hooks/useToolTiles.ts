@@ -1,11 +1,11 @@
-import { useAuthStore } from '@gruenerator/shared/stores';
 import { useMemo } from 'react';
 
 import { toolTiles, type WorkplaceTool } from '../components/tools/toolsConfig';
-import { DEV_AUTH_BYPASS } from '../services/devAuth';
 
-/** The Tools tab's tiles this person sees: Meetings and Sites only for instance admins. */
+import { useAllowedFeatures } from './useEarlyAccess';
+
+/** The Tools tab's tiles this person sees. */
 export function useToolTiles(): WorkplaceTool[] {
-  const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
-  return useMemo(() => toolTiles({ isAdmin }), [isAdmin]);
+  const { allowed } = useAllowedFeatures();
+  return useMemo(() => toolTiles(allowed), [allowed]);
 }

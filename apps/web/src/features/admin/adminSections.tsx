@@ -135,8 +135,8 @@ export const ADMIN_SECTIONS = [
     icon: FiStar,
     title: 'Next',
     description:
-      'Wer welche Funktion vorab testen will. Beim Freischalten bekommt die Person eine Benachrichtigung und eine E-Mail.',
-    ...lazySection(() => import('./tabs/EarlyAccessTab')),
+      'Wer eine Funktion nutzen darf: nur Admins, Freigeschaltete in „Next“ oder alle, je Land. Wer freigeschaltet wird, bekommt eine Benachrichtigung und eine E-Mail.',
+    ...lazySection(() => import('./tabs/NextTab')),
   },
   {
     id: 'rollen',

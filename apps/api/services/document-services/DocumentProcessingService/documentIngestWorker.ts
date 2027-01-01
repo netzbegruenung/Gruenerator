@@ -15,6 +15,9 @@
  * abandoned left it on `uploaded` forever. Both are now reclaimed by the stale
  * sweep below.
  */
+import { runsJob } from '../../../config/backgroundJobs.js';
+import { env } from '../../../config/env.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { createIntervalWorker } from '../../../utils/intervalWorker.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -204,8 +207,12 @@ export async function drainIngestQueue(): Promise<number> {
  * Nudge the worker after an upload so the user does not wait for the next tick.
  * Fire-and-forget on purpose: the caller is an HTTP handler that must return
  * immediately, and a missed kick only costs one interval of latency.
+ *
+ * In role `web` the kick does nothing: OCR and embedding belong to the `jobs`
+ * process, whose next tick finds the row.
  */
 export function kickIngestWorker(): void {
+  if (!runsJob(env.PROCESS_ROLE, CURRENT_PRODUCT, 'documentIngest')) return;
   void drainIngestQueue().catch((err) => {
     reportBackgroundError(err, { job: 'document-ingest-kick' });
   });

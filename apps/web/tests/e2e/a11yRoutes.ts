@@ -149,7 +149,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/papierkorb', url: '/papierkorb' },
 
   // Lage, Monitor, Transparenz.
-  { muster: '/friends', url: '/friends', inhalt: 'Tagesbriefing' },
+  { muster: '/friends', url: '/friends', inhalt: 'Flyer freigeben' },
   {
     muster: '/themen/:topic',
     url: '/themen/mobilitaet',

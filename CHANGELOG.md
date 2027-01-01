@@ -1,5 +1,7 @@
 # Changelog
 
+User-facing changes since December 2026: https://doku.gruenerator.eu/docs/sonstiges/was-ist-neu
+
 All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
