@@ -105,7 +105,7 @@ export const friendsContract = c.router(
       responses: { 200: friendLatestResponseSchema, ...errors },
       summary: 'Last proactive message',
     },
-    /** The newest Instagram posts of the person's Landesverband. */
+    /** The newest Instagram post of every Landesverband. */
     lvPosts: {
       method: 'GET',
       path: '/api/friends/social/lv-posts',

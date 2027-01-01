@@ -9,12 +9,10 @@ import { type BriefingNews } from './useBriefingNews';
 
 import { DashboardPage } from '@/components/dashboard/DashboardPage';
 import { FriendArea } from '@/features/friends/FriendArea';
-import { FriendLvPostsCard } from '@/features/friends/FriendLvPostsCard';
 import { FriendMeadow } from '@/features/friends/FriendMeadow';
 import { FriendsTitle } from '@/features/friends/FriendsTitle';
 import { FriendTwigs } from '@/features/friends/FriendTwigs';
 import { PeekSlot } from '@/features/friends/PeekSlot';
-import { useFriendLvPosts } from '@/features/friends/useFriendLatest';
 import { CARD_FRIEND, useFriendMotion } from '@/features/friends/useFriendMotion';
 
 /** Eingeklappt zwei Meldungen je Karte. */
@@ -34,7 +32,7 @@ export interface BriefingViewProps {
 
 /**
  * /friends: je Friend ein Bereich. Bei Groala steht, was ansteht und was in den
- * Nachrichten läuft, bei Soli die Idee für heute mit Keywords und X-Trends. Die
+ * Nachrichten läuft, bei Soli die neuesten Posts der Landesverbände mit Keywords und X-Trends. Die
  * Seite informiert nur; in die Chats führt die Seitenleiste.
  */
 export function BriefingView({
@@ -58,11 +56,6 @@ export function BriefingView({
     figureRefs,
     cardRefs,
   });
-
-  // In Österreich gibt es keine Landesverbände mit Instagram-Bestand.
-  const lv = useFriendLvPosts(locale !== 'at' && !!friends?.some((f) => f.id === 'social'));
-  // Ohne etwas zu zeigen keine Karte: abgewählt, oder der LV hat keine Posts.
-  const showLvPosts = lv.data ? lv.data.status === 'unset' || lv.data.posts.length > 0 : lv.isError;
 
   // Noch ladend → Platzhalter; geladen, aber ohne Snapshot → leere Karten.
   const pick = <T,>(value: (s: MonitorSnapshot) => T, empty: T): T | null =>
@@ -169,7 +162,7 @@ export function BriefingView({
               )}
           </>
         ))}
-        {area('social', showLvPosts ? 3 : 2, (roomy) => (
+        {area('social', 2, (roomy) => (
           <>
             {slot(
               'keywords',
@@ -192,16 +185,6 @@ export function BriefingView({
               />,
               !roomy
             )}
-            {showLvPosts &&
-              slot(
-                'lvposts',
-                <FriendLvPostsCard
-                  state={state('lvposts')}
-                  data={lv.data ?? null}
-                  onRetry={() => void lv.refetch()}
-                  locale={locale}
-                />
-              )}
           </>
         ))}
       </div>

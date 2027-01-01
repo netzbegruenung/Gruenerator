@@ -1,8 +1,4 @@
-import {
-  type FriendId,
-  type FriendLatestResponse,
-  type MonitorLocale,
-} from '@gruenerator/contracts';
+import { type FriendId, type MonitorLocale } from '@gruenerator/contracts';
 import { getFriend } from '@gruenerator/shared/agents';
 import { useFriends } from '@gruenerator/shared/hooks';
 import { berlinDay } from '@gruenerator/shared/utils';
@@ -11,14 +7,14 @@ import { type ReactNode, type Ref, useEffect, useState } from 'react';
 
 import { FriendDayCard } from './FriendDayCard';
 import { FriendFigure } from './FriendFigure';
-import { FriendIdeaCard } from './FriendIdeaCard';
 import { friendAreas, friendRows } from './friendLayout';
+import { FriendLvPostsCard, LV_POSTS_TITLE } from './FriendLvPostsCard';
 import { FriendMessagesCard } from './FriendMessagesCard';
 import { friendPose } from './friendPoses';
 import { FRIEND_CARD } from './friendStyles';
 import { CardSkeleton, FriendUnavailable } from './FriendTileStates';
 import { FriendSideTwig } from './FriendTwigs';
-import { useFriendLatest } from './useFriendLatest';
+import { useFriendLatest, useFriendLvPosts } from './useFriendLatest';
 import { type FriendGesture } from './useFriendMotion';
 
 import { DASH_DISPLAY, DASH_HEADING, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
@@ -34,7 +30,7 @@ const TEXT: Record<FriendId, { role: string; main: string }> = {
   },
   social: {
     role: 'Schaut jeden Tag, was Grüne posten und welche Anlässe anstehen, und schlägt dir passende Posts vor.',
-    main: 'Vorschlag von Soli',
+    main: LV_POSTS_TITLE,
   },
 };
 
@@ -42,15 +38,10 @@ const TEXT: Record<FriendId, { role: string; main: string }> = {
 const MESSAGES_SLOT = '-order-2 flex-[1_1_100%]';
 const MAIN_SLOT = '-order-1 flex-[1_1_100%]';
 
-/** Genug für zwei Drittel der Breite? Ein ruhiger Tag kommt mit einem Drittel aus. */
-function fillsMain(friendId: FriendId, { latest }: FriendLatestResponse, day: string): boolean {
-  if (latest?.day !== day) return false;
-  return friendId === 'social' || !!latest.briefing?.sections.length;
-}
-
 /**
  * Der Bereich eines Friends: Name und Figur, rechts oben die Nachrichten-Karte,
- * daneben, was der Friend zuletzt geschrieben hat, und die Karten, die zu ihm gehören.
+ * daneben seine eigene Karte (Groalas Übersicht, bei Soli die neuesten Posts der
+ * Landesverbände) und die Karten, die zu ihm gehören.
  */
 export function FriendArea({
   friendId,
@@ -83,6 +74,7 @@ export function FriendArea({
   const [day] = useState(() => berlinDay(new Date()));
   const [hover, setHover] = useState(false);
   const [cheering, setCheering] = useState(false);
+  const [mainOpen, setMainOpen] = useState(false);
 
   useEffect(() => {
     if (!cheering) return;
@@ -95,22 +87,48 @@ export function FriendArea({
   const failed = !settings && (friends.isError || (!!summary && query.isError));
   // Solange die Einstellungen laden, sagt die Liste, ob die große Karte kommt.
   const on = !failed && (settings?.proactive ?? summary?.proactive ?? false);
-  const latest = useFriendLatest(friendId, on);
   const hidden = !!friends.data && !summary;
   const open = adjusting && !!settings;
 
+  const isGroala = friendId === 'assistenz';
+  const latest = useFriendLatest(friendId, isGroala && on);
+  // In Österreich gibt es keine Landesverbände mit Instagram-Bestand.
+  const wantsPosts = !isGroala && locale !== 'at';
+  const posts = useFriendLvPosts(wantsPosts && !!summary);
+  const mainQuery = isGroala ? latest : posts;
+
+  const briefing = latest.data?.latest?.day === day ? latest.data.latest.briefing : null;
+  const postCount = posts.data?.posts.length;
   const layout = {
-    on,
-    big: latest.data ? fillsMain(friendId, latest.data, day) : !latest.isError,
-    tall: friendId === 'social' && !!latest.data?.latest?.sharepic,
+    main: isGroala ? on : wantsPosts && (summary ? postCount !== 0 : friends.isPending),
+    // Genug für zwei Drittel der Breite? Ein ruhiger Tag kommt mit einem Drittel aus.
+    big: mainQuery.data
+      ? isGroala
+        ? !!briefing?.sections.length
+        : !!postCount
+      : !mainQuery.isError,
+    tall: !isGroala && (postCount ?? 3) >= 3,
     adjusting: open,
     cardCount,
     messages: !hidden,
   };
-  // Die LV-Posts stehen unter der großen Karte, nie daneben.
   const besideMain = layout.tall
     ? openCard === 'keywords' || openCard === 'trends'
     : openCard === 'themen' || openCard === 'keywords';
+  const mainState = { open: mainOpen, onToggle: () => setMainOpen(!mainOpen) };
+
+  const mainCard =
+    settings?.friendId === 'assistenz'
+      ? latest.data && (
+          <FriendDayCard
+            data={latest.data}
+            settings={settings}
+            day={day}
+            locale={locale}
+            {...mainState}
+          />
+        )
+      : posts.data && <FriendLvPostsCard data={posts.data} locale={locale} {...mainState} />;
 
   return (
     <section aria-label={hidden ? undefined : title} className="@container/friend">
@@ -160,11 +178,11 @@ export function FriendArea({
         ref={figureRef}
         style={{
           gridTemplateAreas: friendAreas(friendId, layout),
-          gridTemplateRows: friendRows(friendId, layout, besideMain) ?? undefined,
+          gridTemplateRows: friendRows(friendId, layout, besideMain || mainOpen) ?? undefined,
         }}
         className={cn(
           'relative flex flex-wrap gap-2.5 @min-[640px]/friend:gap-4 @min-[976px]/friend:grid @min-[976px]/friend:grid-cols-6',
-          openCard && 'items-start'
+          (openCard || mainOpen) && 'items-start'
         )}
       >
         {!hidden && <FriendSideTwig side={friendId === 'social' ? 'rechts' : 'links'} />}
@@ -182,6 +200,7 @@ export function FriendArea({
           <FriendMessagesCard
             friendId={friendId}
             settings={settings}
+            hasChat={!!summary?.threadId}
             set={(patch) => {
               if (patch.proactive) setCheering(true);
               set(patch);
@@ -194,37 +213,28 @@ export function FriendArea({
           !hidden && <CardSkeleton area="messages" className={MESSAGES_SLOT} />
         )}
 
-        {on &&
-          (latest.isError && !latest.data ? (
+        {layout.main &&
+          (mainQuery.isError && !mainQuery.data ? (
             <FriendUnavailable
               text="Das ließ sich gerade nicht laden."
-              onRetry={() => void latest.refetch()}
+              onRetry={() => void mainQuery.refetch()}
               area="main"
               className={MAIN_SLOT}
             />
-          ) : settings && latest.data ? (
+          ) : mainCard ? (
             <section
               aria-label={main}
               style={{ gridArea: 'main' }}
               className={cn(FRIEND_CARD, MAIN_SLOT, !besideMain && 'self-stretch')}
             >
-              {settings.friendId === 'assistenz' ? (
-                <FriendDayCard data={latest.data} settings={settings} day={day} locale={locale} />
-              ) : (
-                <FriendIdeaCard
-                  data={latest.data}
-                  settings={settings}
-                  hasChat={!!summary?.threadId}
-                  day={day}
-                  locale={locale}
-                />
-              )}
+              {mainCard}
             </section>
           ) : (
             <CardSkeleton area="main" className={cn(MAIN_SLOT, 'min-h-[300px]')} />
           ))}
 
-        {children(!on || !layout.big)}
+        {/* Neben der aufgeklappten großen Karte behalten sie ihre Höhe. */}
+        {children(!layout.main || !layout.big || mainOpen)}
       </div>
     </section>
   );

@@ -192,7 +192,7 @@ export const friendsContractRouter = s.router(friendsContract, {
     try {
       const user = getAuthedUser(args.req);
       if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
-      return { status: 200 as const, body: await loadLvPosts(user.id) };
+      return { status: 200 as const, body: await loadLvPosts() };
     } catch (error) {
       log.error('[friends.lvPosts] Error:', error);
       return { status: 500 as const, body: INTERNAL };

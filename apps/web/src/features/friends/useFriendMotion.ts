@@ -23,7 +23,6 @@ export const CARD_FRIEND: Partial<Record<BriefingCardId, FriendId>> = {
   themen: 'assistenz',
   keywords: 'social',
   trends: 'social',
-  lvposts: 'social',
   wichtig: 'assistenz',
   gruene: 'assistenz',
   landesverbaende: 'assistenz',

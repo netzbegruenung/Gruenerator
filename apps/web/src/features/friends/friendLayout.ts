@@ -1,11 +1,11 @@
 import { type FriendId } from '@gruenerator/contracts';
 
 interface LayoutState {
-  /** Der Friend schreibt von sich aus: Seine große Karte ist da. */
-  on: boolean;
+  /** Die eigene Karte des Friends ist da: Groalas Übersicht, bei Soli die LV-Posts. */
+  main: boolean;
   /** Die große Karte hat genug zu sagen für zwei Drittel der Breite. */
   big: boolean;
-  /** Sie ist mit Bild hoch genug für zwei Karten daneben, sonst steht dort eine. */
+  /** Sie ist mit drei Posts hoch genug für zwei Karten daneben, sonst steht dort eine. */
   tall: boolean;
   /** Die Einstellungen sind offen: Die Nachrichten-Karte bekommt die erste Zeile. */
   adjusting: boolean;
@@ -17,7 +17,7 @@ interface LayoutState {
 
 const CARDS: Record<FriendId, readonly string[]> = {
   assistenz: ['themen', 'wichtig', 'gruene', 'landesverbaende'],
-  social: ['keywords', 'trends', 'lvposts'],
+  social: ['keywords', 'trends'],
 };
 
 const times = (n: number, name: string): string[] => Array<string>(n).fill(name);
@@ -33,12 +33,12 @@ function pack(names: readonly string[]): string[][] {
 /** `grid-template-areas` des Bereichs auf sechs Spalten. Die Nachrichten stehen rechts oben. */
 export function friendAreas(
   friendId: FriendId,
-  { on, big, tall, adjusting, cardCount, messages }: LayoutState
+  { main, big, tall, adjusting, cardCount, messages }: LayoutState
 ): string {
   const cards = CARDS[friendId].slice(0, cardCount);
   const top = adjusting ? [times(6, 'messages')] : [];
   let rows: string[][];
-  if (on && big) {
+  if (main && big) {
     const beside = cards.slice(0, tall ? 2 : 1);
     rows = [
       ...[...(adjusting ? [] : ['messages']), ...beside].map((name) => [
@@ -48,7 +48,7 @@ export function friendAreas(
       ...pack(cards.slice(beside.length)),
     ];
   } else {
-    rows = pack(withMessages([...(on ? ['main'] : []), ...cards], messages && !adjusting));
+    rows = pack(withMessages([...(main ? ['main'] : []), ...cards], messages && !adjusting));
   }
   return [...top, ...rows].map((row) => `"${row.join(' ')}"`).join(' ');
 }
@@ -66,10 +66,10 @@ function withMessages(names: string[], messages: boolean): string[] {
  */
 export function friendRows(
   friendId: FriendId,
-  { on, big, tall, adjusting }: LayoutState,
+  { main, big, tall, adjusting }: LayoutState,
   openBeside: boolean
 ): string | null {
-  if (!on || !big) return null;
+  if (!main || !big) return null;
   if (friendId === 'assistenz') return adjusting ? null : 'auto 1fr';
   if (!tall) return 'auto 1fr auto';
   return openBeside ? 'auto auto 1fr' : 'auto 1fr 1fr';

@@ -156,9 +156,7 @@ function serveFriends() {
       })
     ),
     http.get(`${FRIENDS}/:id/latest`, () => HttpResponse.json({ today: null, latest: null })),
-    http.get(`${FRIENDS}/social/lv-posts`, () =>
-      HttpResponse.json({ status: 'off', landesverband: null, posts: [] })
-    )
+    http.get(`${FRIENDS}/social/lv-posts`, () => HttpResponse.json({ posts: [] }))
   );
 }
 
@@ -264,16 +262,14 @@ describe('MonitorBriefingPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })
     ).toBeVisible();
-    expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6 + 2);
+    expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6 + 3);
   });
 
-  it('zeigt bei Soli die neuesten Posts des eigenen Landesverbands', async () => {
+  it('zeigt bei Soli die neuesten Posts der Landesverbände', async () => {
     serve();
     server.use(
       http.get(`${FRIENDS}/social/lv-posts`, () =>
         HttpResponse.json({
-          status: 'ok',
-          landesverband: 'Bayern',
           posts: [
             {
               id: '1',
@@ -282,6 +278,7 @@ describe('MonitorBriefingPage', () => {
               publishedAt: '2026-12-31T08:00:00Z',
               imagePath: null,
               account: 'gruene_by',
+              landesverband: 'Bayern',
             },
           ],
         })
@@ -291,7 +288,7 @@ describe('MonitorBriefingPage', () => {
 
     const soli = within(await screen.findByRole('region', { name: 'Soli' }));
     expect(
-      await soli.findByRole('button', { name: 'Zuletzt aus deinem Landesverband' })
+      await soli.findByRole('region', { name: 'Zuletzt aus den Landesverbänden' })
     ).toBeVisible();
     expect(soli.getByRole('link', { name: /Mehr Züge für die Fläche/ })).toBeInTheDocument();
   });

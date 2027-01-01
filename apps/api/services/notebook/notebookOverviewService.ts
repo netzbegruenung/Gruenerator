@@ -56,11 +56,11 @@ const SIGNATURE_MIN_DOCS = 5;
 const SIGNATURE_MIN_LIFT = 2;
 /** Thousands of words are tested per notebook — 1.96 would let dozens through by chance. */
 const SIGNATURE_Z = 3;
-const LV_COLLECTION = 'landesverbaende_documents';
-const INSTAGRAM_TYPE = 'instagram';
+export const LV_COLLECTION = 'landesverbaende_documents';
+export const INSTAGRAM_TYPE = 'instagram';
 const INSTAGRAM_POSTS = 6;
 const CAPTION_MAX = 280;
-const INSTAGRAM_FIELDS = [
+export const INSTAGRAM_FIELDS = [
   'source_url',
   'full_text',
   'chunk_text',
@@ -662,7 +662,7 @@ export function headFilter(
   };
 }
 
-function toInstagramPost(
+export function toInstagramPost(
   id: string | number,
   payload: Record<string, unknown>
 ): NotebookInstagramPost | null {
@@ -693,10 +693,11 @@ export function pickInstagramPosts(
 }
 
 /** A few hundred posts per LV at most, sorted in Node like the head scroll. */
-async function scrollInstagram(
+async function loadInstagram(
   client: QdrantClient,
-  base: NonNullable<ReturnType<typeof applyDefaultFilter>>
+  collectionId: string
 ): Promise<NotebookInstagramPost[]> {
+  const base = applyDefaultFilter(collectionId, undefined) ?? {};
   const filter = {
     ...base,
     must: [
@@ -720,26 +721,6 @@ async function scrollInstagram(
     offset = typeof next === 'string' || typeof next === 'number' ? next : null;
   } while (offset !== null);
   return pickInstagramPosts(points);
-}
-
-function loadInstagram(
-  client: QdrantClient,
-  collectionId: string
-): Promise<NotebookInstagramPost[]> {
-  return scrollInstagram(client, applyDefaultFilter(collectionId, undefined) ?? {});
-}
-
-/** The same posts outside a notebook page, by Landesverband code. */
-export async function readLvInstagramPosts(
-  codes: string[],
-  limit: number
-): Promise<NotebookInstagramPost[]> {
-  const qdrant = getQdrantInstance();
-  await qdrant.init();
-  const posts = await scrollInstagram(qdrant.readClient(LV_COLLECTION), {
-    must: [{ key: 'landesverband', match: { any: codes } }],
-  });
-  return posts.slice(0, limit);
 }
 
 /** Topic shares over every Landesverband — the yardstick for one LV's profile. */

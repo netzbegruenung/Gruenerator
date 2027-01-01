@@ -336,19 +336,10 @@ const friendSoli = {
   account: null,
 } satisfies FriendSettingsResponse;
 /** Groalas Karte zeigt nur das Briefing von heute (Berlin). */
-const friendBeitrag = {
-  messageId: '00000000-0000-4000-a000-0000000000f1',
-  day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()),
-  text: 'Der Nahverkehr ist gerade überall Thema. Soll ich dir dazu einen Post bauen?',
-  sources: [],
-  sharepic: null,
-  briefing: null,
-  feedback: null,
-};
 const friendLatestGroala = {
   today: 'posted',
   latest: {
-    ...friendBeitrag,
+    day: new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date()),
     briefing: {
       intro: 'Heute sind vier Aufgaben fällig.',
       sections: [
@@ -369,16 +360,7 @@ const friendLatestGroala = {
     },
   },
 } satisfies FriendLatestResponse;
-const friendLatestSoli = {
-  today: 'posted',
-  latest: {
-    ...friendBeitrag,
-    sources: [{ label: '@gruene auf Instagram', url: 'https://example.org/p/1' }],
-  },
-} satisfies FriendLatestResponse;
 const friendLvPosts = {
-  status: 'ok',
-  landesverband: 'Bayern',
   posts: [
     {
       id: 'lv-1',
@@ -387,6 +369,7 @@ const friendLvPosts = {
       publishedAt: '2026-12-31T08:00:00Z',
       imagePath: null,
       account: 'gruenebayern',
+      landesverband: 'Bayern',
     },
   ],
 } satisfies FriendLvPostsResponse;
@@ -1771,7 +1754,6 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/friends/assistenz/settings': friendGroala,
     '/api/friends/social/settings': friendSoli,
     '/api/friends/assistenz/latest': friendLatestGroala,
-    '/api/friends/social/latest': friendLatestSoli,
     '/api/friends/social/lv-posts': friendLvPosts,
     '/api/monitor/latest': monitorSnapshot,
     '/api/monitor/keyword-articles': keywordArticles,

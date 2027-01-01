@@ -7,24 +7,24 @@ const rows = (areas: string) => areas.split(/"\s*"/).map((r) => r.replaceAll('"'
 describe('friendAreas', () => {
   it('kennt jede Karte genau einmal als Rechteck, in jedem Zustand', () => {
     for (const friendId of ['assistenz', 'social'] as const)
-      for (const cardCount of friendId === 'social' ? [2, 3] : [3, 4])
-        for (const on of [true, false])
+      for (const cardCount of friendId === 'social' ? [2] : [3, 4])
+        for (const main of [true, false])
           for (const big of [true, false])
             for (const tall of friendId === 'social' ? [true, false] : [false])
               for (const adjusting of [true, false])
                 for (const messages of [true, false]) {
-                  if (!messages && (on || adjusting)) continue;
+                  if (!messages && (main || adjusting)) continue;
                   const grid = rows(
-                    friendAreas(friendId, { on, big, tall, adjusting, cardCount, messages })
+                    friendAreas(friendId, { main, big, tall, adjusting, cardCount, messages })
                   );
                   expect(grid.every((r) => r.length === 6)).toBe(true);
                   const names = [...new Set(grid.flat())].sort();
                   const cards =
                     friendId === 'social'
-                      ? ['keywords', 'trends', 'lvposts'].slice(0, cardCount)
+                      ? ['keywords', 'trends']
                       : ['themen', 'wichtig', 'gruene', 'landesverbaende'].slice(0, cardCount);
                   expect(names).toEqual(
-                    [...cards, ...(on ? ['main'] : []), ...(messages ? ['messages'] : [])].sort()
+                    [...cards, ...(main ? ['main'] : []), ...(messages ? ['messages'] : [])].sort()
                   );
                   for (const name of names) {
                     const hit = grid.flatMap((r, y) =>

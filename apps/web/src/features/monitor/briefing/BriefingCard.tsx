@@ -14,7 +14,6 @@ export const BRIEFING_CARDS = [
   'themen',
   'keywords',
   'trends',
-  'lvposts',
   'wichtig',
   'gruene',
   'landesverbaende',

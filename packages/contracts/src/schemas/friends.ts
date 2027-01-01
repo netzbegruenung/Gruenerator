@@ -142,28 +142,21 @@ export const friendLatestResponseSchema = z.object({
   today: z.enum(['pending', ...friendRunOutcomeSchema.options]).nullable(),
   latest: z
     .object({
-      messageId: z.string(),
       /** Berlin day (`YYYY-MM-DD`) the message was written for. */
       day: z.string(),
-      /** The suggestion without its references. */
-      text: z.string(),
-      sources: z.array(z.object({ label: z.string(), url: z.string().nullable() })),
-      sharepic: sharepicVariantSchema.nullable(),
       /** `null` for Soli and for messages older than this field. */
       briefing: friendBriefingSchema.nullable(),
-      feedback: friendFeedbackSchema.nullable(),
     })
     .nullable(),
 });
 export type FriendLatestResponse = z.infer<typeof friendLatestResponseSchema>;
 
-/** The card „Zuletzt aus deinem Landesverband“ in Soli's area. */
+/** The card „Zuletzt aus den Landesverbänden“: the newest post of each, newest first. */
 export const friendLvPostsResponseSchema = z.object({
-  /** `unset`: neither settings nor roles name a Landesverband; `off`: the person chose none. */
-  status: z.enum(['ok', 'unset', 'off']),
-  /** Display name of the Landesverband when `ok`. */
-  landesverband: z.string().nullable(),
-  posts: z.array(notebookInstagramPostSchema),
+  posts: z.array(
+    /** `landesverband`: display name. */
+    notebookInstagramPostSchema.extend({ landesverband: z.string() })
+  ),
 });
 export type FriendLvPostsResponse = z.infer<typeof friendLvPostsResponseSchema>;
 

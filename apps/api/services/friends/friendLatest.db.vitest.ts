@@ -53,7 +53,7 @@ const TODAY = '2027-01-07';
 async function thread(userId = USER): Promise<string> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix, friend_id, created_via)
-     VALUES ($1, 'a', 'Soli', 'chat', $2, 'social', 'job') RETURNING id`,
+     VALUES ($1, 'a', 'Groala', 'chat', $2, 'assistenz', 'job') RETURNING id`,
     [userId, randomUUID().slice(0, 6)]
   );
   return rows[0]!.id;
@@ -62,20 +62,18 @@ async function thread(userId = USER): Promise<string> {
 async function message(
   threadId: string,
   day: string,
-  content: string,
   { userId = USER, tool = {} }: { userId?: string; tool?: object } = {}
-): Promise<string> {
+): Promise<void> {
   const { rows } = await pool.query<{ id: string }>(
     `INSERT INTO chat_messages (thread_id, role, content, tool_results)
-     VALUES ($1, 'assistant', $2, $3) RETURNING id`,
-    [threadId, content, JSON.stringify({ intent: 'friend_proactive', ...tool })]
+     VALUES ($1, 'assistant', 'Text', $2) RETURNING id`,
+    [threadId, JSON.stringify({ intent: 'friend_proactive', ...tool })]
   );
   await pool.query(
     `INSERT INTO friend_runs (user_id, friend_id, day, outcome, thread_id, message_id)
-     VALUES ($1, 'social', $2, 'posted', $3, $4)`,
+     VALUES ($1, 'assistenz', $2, 'posted', $3, $4)`,
     [userId, day, threadId, rows[0]!.id]
   );
-  return rows[0]!.id;
 }
 
 describe.skipIf(!url)('loadFriendLatest', () => {
@@ -106,62 +104,37 @@ describe.skipIf(!url)('loadFriendLatest', () => {
   });
 
   it('gibt ohne Lauf nichts zurück', async () => {
-    expect(await loadFriendLatest(USER, 'social', TODAY)).toEqual({ today: null, latest: null });
+    expect(await loadFriendLatest(USER, 'assistenz', TODAY)).toEqual({ today: null, latest: null });
   });
 
-  it('nimmt die jüngste Nachricht und trennt den Vorschlag von seinen Belegen', async () => {
+  it('nimmt die jüngste Nachricht und den Ausgang von heute', async () => {
     const t = await thread();
-    await message(t, '2027-01-02', 'Alt');
-    const id = await message(
-      t,
-      '2027-01-05',
-      'Schöner Anlass.\n\n- [@gruene auf Instagram, 4. Januar 2027](https://i.example/p/1/): „Hallo“\n- Termin „Rat“, 2027-01-08\n- [Karte „Infostand“, fällig 2027-01-09](/boards/b1)',
-      {
-        tool: {
-          toolCalls: [
-            {
-              toolName: 'sharepic',
-              result: { variants: [{ id: 'v1', canvasType: 'freeform', initialProps: {} }] },
-            },
-          ],
-        },
-      }
-    );
+    await message(t, '2027-01-02');
+    await message(t, '2027-01-05');
     await pool.query(
-      `INSERT INTO friend_runs (user_id, friend_id, day, outcome) VALUES ($1, 'social', $2, 'silent')`,
+      `INSERT INTO friend_runs (user_id, friend_id, day, outcome) VALUES ($1, 'assistenz', $2, 'silent')`,
       [USER, TODAY]
     );
-    const { today, latest } = await loadFriendLatest(USER, 'social', TODAY);
-    expect(today).toBe('silent');
-    expect(latest).toMatchObject({
-      messageId: id,
-      day: '2027-01-05',
-      text: 'Schöner Anlass.',
-      sources: [
-        { label: '@gruene auf Instagram', url: 'https://i.example/p/1/' },
-        { label: 'Termin „Rat“', url: null },
-        { label: 'Karte „Infostand“', url: '/boards/b1' },
-      ],
-      sharepic: { id: 'v1' },
-      briefing: null,
-      feedback: null,
+    expect(await loadFriendLatest(USER, 'assistenz', TODAY)).toEqual({
+      today: 'silent',
+      latest: { day: '2027-01-05', briefing: null },
     });
   });
 
   it('zeigt weder Chats aus dem Papierkorb noch die anderer Personen', async () => {
     const t = await thread();
-    await message(t, '2027-01-05', 'Meins');
+    await message(t, '2027-01-05');
     await pool.query(`UPDATE chat_threads SET deleted_at = NOW() WHERE id = $1`, [t]);
-    await message(await thread(OTHER), '2027-01-06', 'Fremd', { userId: OTHER });
-    expect((await loadFriendLatest(USER, 'social', TODAY)).latest).toBeNull();
+    await message(await thread(OTHER), '2027-01-06', { userId: OTHER });
+    expect((await loadFriendLatest(USER, 'assistenz', TODAY)).latest).toBeNull();
   });
 
   it('liest das Briefing in Teilen und verwirft eine fremde Form', async () => {
     const t = await thread();
     const briefing = { intro: 'Hallo', sections: [], recap: null };
-    await message(t, '2027-01-05', 'a', { tool: { briefing: { intro: 1 } } });
-    expect((await loadFriendLatest(USER, 'social', TODAY)).latest?.briefing).toBeNull();
-    await message(t, '2027-01-06', 'b', { tool: { briefing } });
-    expect((await loadFriendLatest(USER, 'social', TODAY)).latest?.briefing).toEqual(briefing);
+    await message(t, '2027-01-05', { tool: { briefing: { intro: 1 } } });
+    expect((await loadFriendLatest(USER, 'assistenz', TODAY)).latest?.briefing).toBeNull();
+    await message(t, '2027-01-06', { tool: { briefing } });
+    expect((await loadFriendLatest(USER, 'assistenz', TODAY)).latest?.briefing).toEqual(briefing);
   });
 });
