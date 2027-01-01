@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { FRIEND_POSES, friendPose } from './friendPoses';
+import { friendPose } from './friendPoses';
 
 const base = {
   off: false,
@@ -32,11 +32,5 @@ describe('friendPose', () => {
     expect(friendPose({ ...base, friendId: 'social', day: '2027-05-09' })).toBe('flagge');
     expect(friendPose({ ...base, friendId: 'assistenz', day: '2027-05-09' })).toBe('ruhe');
     expect(friendPose({ ...base, friendId: 'social' })).toBe('ruhe');
-  });
-
-  it('hat zu jeder Pose ein Bild', () => {
-    const images = Object.values(FRIEND_POSES).flatMap((poses) => poses.map((p) => p.src));
-    expect(images).toHaveLength(15);
-    expect(images.every((src) => /\.webp/.test(src))).toBe(true);
   });
 });

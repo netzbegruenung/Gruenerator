@@ -1,0 +1,29 @@
+/* Die Wiese am Seitenende: ein Hügel über die ganze Breite, in der Mitte die Friends. */
+.friend-meadow {
+  --u: clamp(104px, 12vw, 150px);
+  position: relative;
+  height: calc(var(--u) * 1.5);
+  overflow: hidden;
+  pointer-events: none;
+}
+.friend-meadow img {
+  position: absolute;
+  bottom: calc(var(--u) * 0.178);
+  left: 50%;
+  width: var(--u);
+  height: auto;
+  max-width: none;
+  transform: translateX(-50%);
+}
+.friend-meadow img[data-pair='true'] {
+  width: calc(var(--u) * 1.96);
+}
+.friend-meadow svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: block;
+  width: 100%;
+  height: calc(var(--u) * 0.3);
+  fill: color-mix(in srgb, var(--dash-mg) 15%, var(--dash-page));
+}

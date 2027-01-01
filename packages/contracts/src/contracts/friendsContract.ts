@@ -14,6 +14,7 @@ import {
   friendFeedbackResponseSchema,
   friendInsightsQuerySchema,
   friendInsightsResponseSchema,
+  friendLatestResponseSchema,
   friendOpenedResponseSchema,
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
@@ -94,6 +95,14 @@ export const friendsContract = c.router(
       pathParams: friendParamsSchema,
       responses: { 200: friendActivityResponseSchema, ...errors },
       summary: 'Proactive run log',
+    },
+    /** The last message the friend wrote on its own, for the cards on `/friends`. */
+    latest: {
+      method: 'GET',
+      path: '/api/friends/:friendId/latest',
+      pathParams: friendParamsSchema,
+      responses: { 200: friendLatestResponseSchema, ...errors },
+      summary: 'Last proactive message',
     },
     /** Run the proactive check now ("Jetzt nachsehen"). */
     run: {

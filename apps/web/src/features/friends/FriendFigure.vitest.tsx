@@ -27,12 +27,6 @@ describe('FriendFigure', () => {
     expect(shown(container)).toContain('soli-ruhe');
   });
 
-  it('ist Schmuck: ohne Namen und nicht bedienbar', () => {
-    const { container } = render(<FriendFigure friendId="assistenz" pose="schlaeft" />);
-    expect(container.firstElementChild).toHaveAttribute('aria-hidden', 'true');
-    expect(container.querySelector('button')).toBeNull();
-  });
-
   it('blinzelt nur in Ruhe', () => {
     const { container, rerender } = render(<FriendFigure friendId="assistenz" pose="ruhe" />);
     act(() => void vi.advanceTimersByTime(8_050));

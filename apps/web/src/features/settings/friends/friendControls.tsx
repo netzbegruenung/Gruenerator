@@ -138,7 +138,6 @@ export function WeekdayPicker({
           <button
             key={day}
             type="button"
-            aria-label={name}
             aria-pressed={pressed}
             // Mindestens ein Tag: der letzte lässt sich nicht abwählen.
             aria-disabled={next === null || undefined}
@@ -152,7 +151,8 @@ export function WeekdayPicker({
               pressed ? pillActive : pillInactive
             )}
           >
-            {short}
+            <span aria-hidden>{short}</span>
+            <span className="sr-only">{name}</span>
           </button>
         );
       })}

@@ -7,6 +7,7 @@
  * Rückblick und Vorschläge bei (`PersonalLines`); fehlen die, greifen feste
  * Sätze. Titel aus Karten, Terminen, Beiträgen und Dateien sind fremder Text.
  */
+import { type FriendBriefing } from '@gruenerator/contracts';
 import { getGreeting } from '@gruenerator/shared/utils';
 
 import { berlinDay, berlinHour, daysBetween, weekdayOf } from '../../briefing/time.js';
@@ -125,9 +126,12 @@ export function dueLabel(due: string | null, today: string, locale: BriefingLoca
 
 const safeText = (text: string) => escapeMarkdown(oneLine(text));
 
+const cardUrl = (card: MyOpenCard) =>
+  `/boards/${card.boardId}?card=${encodeURIComponent(card.cardId)}`;
+
 function taskLine(card: MyOpenCard, today: string, locale: BriefingLocale): string {
   const label = dueLabel(card.dueDate, today, locale);
-  const link = `[${safeText(card.boardTitle)}](/boards/${card.boardId}?card=${encodeURIComponent(card.cardId)})`;
+  const link = `[${safeText(card.boardTitle)}](${cardUrl(card)})`;
   return `- **${safeText(card.title)}**${label ? `: ${label}` : ''} · ${link}`;
 }
 
@@ -139,6 +143,12 @@ function eventLine(event: BriefingEvent, today: string): string {
     : `- ${prefix}ganztägig: ${safeText(event.title)}`;
 }
 
+/** „heute, 18:00 Uhr“, „morgen, ganztägig“ oder „läuft noch“. */
+function eventDetail(event: BriefingEvent, today: string): string {
+  if (event.running) return 'läuft noch';
+  return `${event.day === today ? 'heute' : 'morgen'}, ${event.clock ? `${event.clock} Uhr` : 'ganztägig'}`;
+}
+
 function projectLine(item: BriefingNews): string {
   const text = safeText(item.text);
   return item.url ? `- [${text}](${safeUrl(item.url)})` : `- ${text}`;
@@ -146,8 +156,8 @@ function projectLine(item: BriefingNews): string {
 
 function projectHeading(shown: readonly BriefingNews[]): string {
   const files = shown.filter((n) => n.key.startsWith('file:')).length;
-  if (files === 0) return 'Neu in deinen Projekten:';
-  return files === shown.length ? 'Neu in deinen Ordnern:' : 'Neu in deinen Projekten und Ordnern:';
+  if (files === 0) return 'Neu in deinen Projekten';
+  return files === shown.length ? 'Neu in deinen Ordnern' : 'Neu in deinen Projekten und Ordnern';
 }
 
 function orderLagebild(items: readonly LagebildItem[], ebene: string | null): LagebildItem[] {
@@ -243,11 +253,22 @@ export function fallbackIntro(inputs: BriefingInputs, today: string): string {
 export interface ComposedBriefing {
   title: string;
   markdown: string;
+  /** Dieselben Fakten in Teilen, für die Karte auf `/friends`. */
+  card: FriendBriefing;
   /** Nur Anzahlen, für Push, Mail und Ledger. */
   counts: string;
   followUpSuggestions: string[];
   seen: string[];
   refs: string[];
+}
+
+type Section = FriendBriefing['sections'][number];
+
+/** Die Abschnitte der Karte; einer ohne Einträge steht nur da, wenn er etwas zu sagen hat. */
+function cardSections(parts: Partial<Section>[]): Section[] {
+  return parts
+    .map((part) => ({ title: '', items: [], note: null, ...part }))
+    .filter((section) => section.items.length > 0 || section.note);
 }
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -288,9 +309,16 @@ export function composeBriefing(
       `Die letzten ${countWord(streak)} Briefings hast du nicht geöffnet. Soll ich seltener schreiben?`
     );
   }
-  blocks.push(prose(personal?.intro) ?? fallbackIntro(inputs, today));
+  const intro = personal?.intro || fallbackIntro(inputs, today);
+  blocks.push(escapeMarkdown(intro));
 
   const ask = cardToAskAbout(shownTasks, inputs.cardHistory, today);
+  const rest = tasks.length - shownTasks.length;
+  const tasksNote = !unreadable.includes('boards')
+    ? null
+    : tasks.length > 0
+      ? 'Nicht alle deine Boards konnte ich heute lesen.'
+      : 'Deine Boards konnte ich heute nicht lesen.';
   const taskBlock: string[] = [];
   if (shownTasks.length > 0) {
     taskBlock.push(prose(personal?.tasksLead) ?? FALLBACK_TASKS_LEAD);
@@ -300,41 +328,35 @@ export function composeBriefing(
         taskBlock.push('  Die Karte liegt schon länger. Verschieben, abgeben oder streichen?');
       }
     }
-    const rest = tasks.length - shownTasks.length;
     // Leerzeile davor, sonst gehört die Zeile zum letzten Listenpunkt.
     if (rest > 0) taskBlock.push('', `[und ${rest} weitere](/boards)`);
   }
-  if (unreadable.includes('boards')) {
-    taskBlock.push(
-      ...(tasks.length > 0
-        ? ['', 'Nicht alle deine Boards konnte ich heute lesen.']
-        : ['Deine Boards konnte ich heute nicht lesen.'])
-    );
-  }
+  if (tasksNote) taskBlock.push(...(tasks.length > 0 ? [''] : []), tasksNote);
   if (taskBlock.length > 0) blocks.push(taskBlock.join('\n'));
 
+  const shownEvents = events.slice(0, MAX_EVENT_LINES);
+  const eventsNote = !unreadable.includes('kalender')
+    ? null
+    : // `events !== null`: etwas war lesbar, auch wenn darin nichts ansteht.
+      inputs.events !== null
+      ? 'Nicht alle deine Kalender konnte ich heute lesen.'
+      : 'Deinen Kalender konnte ich heute nicht lesen.';
   const eventBlock: string[] = [];
   if (events.length > 0) {
     eventBlock.push(
       prose(personal?.eventsLead) ?? FALLBACK_EVENTS_LEAD,
-      ...events.slice(0, MAX_EVENT_LINES).map((e) => eventLine(e, today))
+      ...shownEvents.map((e) => eventLine(e, today))
     );
   }
-  if (unreadable.includes('kalender')) {
-    eventBlock.push(
-      // `events !== null`: etwas war lesbar, auch wenn darin nichts ansteht.
-      ...(inputs.events !== null
-        ? [...(events.length > 0 ? [''] : []), 'Nicht alle deine Kalender konnte ich heute lesen.']
-        : ['Deinen Kalender konnte ich heute nicht lesen.'])
-    );
-  }
+  if (eventsNote) eventBlock.push(...(events.length > 0 ? [''] : []), eventsNote);
   if (eventBlock.length > 0) blocks.push(eventBlock.join('\n'));
 
   if (project.length > 0) {
     blocks.push(
-      [prose(personal?.projectLead) ?? projectHeading(project), ...project.map(projectLine)].join(
-        '\n'
-      )
+      [
+        prose(personal?.projectLead) ?? `${projectHeading(project)}:`,
+        ...project.map(projectLine),
+      ].join('\n')
     );
   }
   if (news.length > 0) {
@@ -362,6 +384,37 @@ export function composeBriefing(
   return {
     title: briefingTitle(today, locale),
     markdown: blocks.join('\n\n'),
+    card: {
+      intro,
+      sections: cardSections([
+        {
+          title: 'Auf deinen Boards',
+          // Alle: Die Karte kürzt selbst und klappt auf.
+          items: tasks.map((c) => ({
+            title: oneLine(c.title),
+            detail: [dueLabel(c.dueDate, today, locale), oneLine(c.boardTitle)]
+              .filter(Boolean)
+              .join(' · '),
+            url: cardUrl(c),
+          })),
+          note: tasksNote,
+        },
+        {
+          title: 'Termine',
+          items: shownEvents.map((e) => ({
+            title: oneLine(e.title),
+            detail: eventDetail(e, today),
+            url: null,
+          })),
+          note: eventsNote,
+        },
+        {
+          title: projectHeading(project),
+          items: project.map((n) => ({ title: oneLine(n.text), detail: null, url: n.url })),
+        },
+      ]),
+      recap,
+    },
     counts: counts.join(' · ') || (recap ? 'Dein Rückblick' : 'Nicht alles war lesbar'),
     followUpSuggestions: suggestions,
     seen: [

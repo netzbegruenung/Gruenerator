@@ -107,6 +107,81 @@ describe('composeBriefing', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it('legt dieselben Fakten in Teilen für die Karte ab, ohne Lage und ohne Markdown', () => {
+    const { card: parts } = compose(
+      {
+        cards: [1, 2, 3, 4].map((n) => card(`Karte *${n}*`, '2027-01-07')),
+        events: [
+          event('Fraktionssitzung', '18:00'),
+          event('Klausur', null, '2027-01-08'),
+          { ...event('Messe', null), running: true },
+        ],
+        projectNews: [post(1)],
+        lagebild: LAGEBILD,
+      },
+      PERSONAL
+    );
+    expect(parts).toEqual({
+      intro: PERSONAL.intro,
+      sections: [
+        {
+          title: 'Auf deinen Boards',
+          items: [1, 2, 3, 4].map((n) => ({
+            title: `Karte *${n}*`,
+            detail: 'heute fällig · Ratsarbeit',
+            url: `/boards/b1?card=${encodeURIComponent(`Karte *${n}*`)}`,
+          })),
+          note: null,
+        },
+        {
+          title: 'Termine',
+          items: [
+            { title: 'Fraktionssitzung', detail: 'heute, 18:00 Uhr', url: null },
+            { title: 'Klausur', detail: 'morgen, ganztägig', url: null },
+            { title: 'Messe', detail: 'läuft noch', url: null },
+          ],
+          note: null,
+        },
+        {
+          title: 'Neu in deinen Projekten',
+          items: [
+            {
+              title: 'Beitrag von Alex in „Haushalt 1“',
+              detail: null,
+              url: '/projekte/g1?beitrag=1',
+            },
+          ],
+          note: null,
+        },
+      ],
+      recap: PERSONAL.recap,
+    });
+  });
+
+  it('gibt der Karte alle Aufgaben, sie klappt selbst auf; im Chat bleibt es kurz', () => {
+    const cards = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => card(`Karte ${n}`, '2027-01-07'));
+    const { card: parts, markdown } = compose({ cards });
+    expect(parts.sections[0]?.items).toHaveLength(8);
+    expect(markdown).not.toContain('Karte 4');
+    expect(markdown).toContain('[und 5 weitere](/boards)');
+  });
+
+  it('sagt auch auf der Karte, was nicht lesbar war', () => {
+    const { card: parts } = compose({ cards: null, unreadable: ['boards', 'kalender'] });
+    expect(parts.sections).toEqual([
+      {
+        title: 'Auf deinen Boards',
+        items: [],
+        note: 'Deine Boards konnte ich heute nicht lesen.',
+      },
+      {
+        title: 'Termine',
+        items: [],
+        note: 'Deinen Kalender konnte ich heute nicht lesen.',
+      },
+    ]);
+  });
+
   it('kürzt auf 3 Aufgaben, 3 Termine, 3 Neuigkeiten, 4 Lage-Zeilen, 2 Vorschläge', () => {
     const result = compose(
       {

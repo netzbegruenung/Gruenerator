@@ -14,12 +14,19 @@ function elementAt(top: number) {
   return el;
 }
 
-function setup({ on = both, paused = false, tilesTop = 100 } = {}) {
-  const tilesRef = { current: elementAt(tilesTop) };
+function setup({
+  on = both,
+  paused = false,
+  tilesTop = 100,
+  groalaTop = tilesTop,
+}: { on?: typeof both; paused?: boolean; tilesTop?: number; groalaTop?: number } = {}) {
+  const figureRefs = {
+    current: { assistenz: elementAt(groalaTop), social: elementAt(tilesTop) },
+  };
   const cardRefs = { current: { keywords: elementAt(300) } };
   return renderHook(
     (props: { on: typeof both; paused: boolean }) =>
-      useFriendMotion({ ...props, tilesRef, cardRefs }),
+      useFriendMotion({ ...props, figureRefs, cardRefs }),
     { initialProps: { on, paused } }
   );
 }
@@ -135,6 +142,12 @@ describe('useFriendMotion', () => {
     expect(result.current.peek).toBeNull();
     pass(18_000);
     expect(result.current.peek).not.toBeNull();
+  });
+
+  it('lugt nicht hervor, solange die eigene Figur noch zu sehen ist', () => {
+    const { result } = setup({ tilesTop: 100, groalaTop: -400 });
+    pass(600_000);
+    expect(result.current.peek).toBeNull();
   });
 
   it('geht beim Tippen sofort wieder weg', () => {
