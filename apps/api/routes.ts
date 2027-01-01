@@ -667,8 +667,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/studio-assets', requireAuth, authenticatedReadLimiter, studioAssetWriteLimiter);
   mountStudioAssetsContractRouter(app);
   // Parteitage archive: media first (own Express route), then the contract routers.
-  // The unlock limiter skips everything but POST .../entsperren.
-  app.use('/api/parteitage', requireAuth, authenticatedReadLimiter, parteitageUnlockLimiter);
+  app.use('/api/parteitage', requireAuth, authenticatedReadLimiter);
+  app.post('/api/parteitage/:slug/entsperren', parteitageUnlockLimiter);
   app.use(parteitageMediaRouter);
   mountParteitageContractRouter(app);
   app.use('/api/admin/parteitage', requireAuth);
