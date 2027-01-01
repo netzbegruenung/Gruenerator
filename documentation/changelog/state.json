@@ -1,0 +1,529 @@
+{
+  "web": "693074c8e056bb8de4816e3f192b1f4342d548d8",
+  "api": "17c82ec94e11adc9c6f20ebde58058ab7c020195",
+  "held": [
+    {
+      "feature": "Websites",
+      "gate": "apps/api/services/user/sitesEntitlement.ts profileHasSites",
+      "reason": "Sites (and its blog feature) requires the individually granted sites_unlocked entitlement.",
+      "prs": [
+        {
+          "number": 7120,
+          "summary": "Blogartikel einer Website lassen sich jetzt direkt im Dokument bearbeiten, gemeinsam mit anderen, statt in einem eigenen Artikel-Editor.",
+          "audience": "all"
+        },
+        {
+          "number": 7114,
+          "summary": "Beim Erstellen einer Website über den Chat werden Name und Anrede von Initiativen oder Gruppen jetzt richtig übernommen, und Texte werden nicht mehr fälschlich wegen eines Zählfehlers abgelehnt.",
+          "audience": "all"
+        },
+        {
+          "number": 7109,
+          "summary": "Websites, Linkseiten und digitale Visitenkarten lassen sich jetzt auch direkt im normalen Chat erstellen.",
+          "audience": "all"
+        },
+        {
+          "number": 7100,
+          "summary": "Neben Websites lassen sich jetzt auch Linkseiten und digitale Visitenkarten mit QR-Code und herunterladbarer Kontaktdatei erstellen.",
+          "audience": "all"
+        },
+        {
+          "number": 7088,
+          "summary": "Der Website-Editor ist übersichtlicher aufgeräumt, mit einem Baustein-Menü mit Vorschaubildern, und Änderungen lassen sich jetzt auch aus der App heraus veröffentlichen.",
+          "audience": "all"
+        },
+        {
+          "number": 7061,
+          "summary": "Den eigenen Webseiten-Baukasten kann man künftig auch einzeln freigeschaltet bekommen, nicht nur als Administrator*in.",
+          "audience": "all"
+        },
+        {
+          "number": 7039,
+          "summary": "Die eigenen Webseiten liegen jetzt zusammen mit Dokumenten, Designs und Boards in einer gemeinsamen Arbeitsmappen-Bibliothek statt auf einer eigenen Übersicht.",
+          "audience": "all"
+        },
+        {
+          "number": 7002,
+          "summary": "Veröffentlichte eigene Webseiten können jetzt automatisch in mehrere Sprachen übersetzt und zusätzlich als Seite in Leichter Sprache angeboten werden.",
+          "audience": "all"
+        },
+        {
+          "number": 6715,
+          "summary": "Wer eine eigene Website anlegt, bekäme dafür einen einzigen geführten Ablauf von der ersten Eingabe bis zur fertigen Seite, auf dem Handy wie am Rechner gleich.",
+          "audience": "all"
+        },
+        {
+          "number": 6716,
+          "summary": "Die Übersicht der eigenen Websites würde statt einer verkleinerten Live-Ansicht ein ruhigeres Vorschaubild mit dem Kopfbereich der Seite zeigen.",
+          "audience": "all"
+        },
+        {
+          "number": 6713,
+          "summary": "Der Kopfbereich einer eigenen Website ließe sich direkt an Ort und Stelle bearbeiten, und sein Aussehen wäre einfacher auszuwählen.",
+          "audience": "all"
+        },
+        {
+          "number": 6712,
+          "summary": "Der Editor für eigene Websites bekäme ein überarbeitetes, übersichtlicheres Layout mit einfacherer Bedienung.",
+          "audience": "all"
+        },
+        {
+          "number": 6673,
+          "summary": "Ein eigener Text aus Docs lässt sich mit einem Klick als Blogartikel-Entwurf auf der eigenen Website übernehmen.",
+          "audience": "all"
+        },
+        {
+          "number": 6671,
+          "summary": "Die Vorschau der eigenen Website zeigt jetzt die echte Startseite statt eines groben Farbmusters.",
+          "audience": "all"
+        },
+        {
+          "number": 6670,
+          "summary": "Der Artikel-Editor der eigenen Website ist aufgeräumter: Einstellungen wie Kategorie oder Vorschaubild öffnen sich direkt am Textblock statt in einer vollen Seitenleiste.",
+          "audience": "all"
+        },
+        {
+          "number": 6663,
+          "summary": "Beim Einfügen von Bildern auf der eigenen Website kann jetzt zusätzlich in einer großen, kostenlosen Bilddatenbank gesucht werden, mit automatischer Quellenangabe.",
+          "audience": "all"
+        },
+        {
+          "number": 6664,
+          "summary": "Der Blogartikel-Editor der eigenen Website arbeitet jetzt mit einzelnen Bausteinen und einem Chat, der Textabschnitte direkt im Artikel anpasst.",
+          "audience": "all"
+        },
+        {
+          "number": 6661,
+          "summary": "Eine eigene Website lässt sich direkt in der Übersicht umbenennen oder als Kopie anlegen.",
+          "audience": "all"
+        },
+        {
+          "number": 6659,
+          "summary": "Auf der Übersicht der eigenen Websites lässt sich jede Seite – auch noch nicht veröffentlichte – direkt über ein Menü teilen, von der Veröffentlichung zurückziehen oder löschen, ohne sie erst zu öffnen.",
+          "audience": "all"
+        },
+        {
+          "number": 6654,
+          "summary": "Ein im Chat gewünschter Blogartikel für die eigene Website wird sofort als Entwurf mit Titel, Text, Kurzbeschreibung und Kategorie angelegt, ohne doppelten Titel im Fließtext.",
+          "audience": "all"
+        },
+        {
+          "number": 6651,
+          "summary": "Der Artikel-Editor der eigenen Website lässt sich jetzt bequem am Handy bedienen, mit einer Werkzeugleiste, die beim Tippen über der Tastatur bleibt.",
+          "audience": "all"
+        },
+        {
+          "number": 6650,
+          "summary": "Blogartikel der eigenen Website lassen sich in Bausteinen wie Zitaten, Infokästen und Bildern gestalten, und der eingebaute Chat kennt den gerade geöffneten Artikel und kann Textstellen direkt darin ersetzen.",
+          "audience": "all"
+        },
+        {
+          "number": 6646,
+          "summary": "Eine neue Website lässt sich im Gespräch mit dem Chat erstellen, während nebenan ein Handy-Vorschaubild zeigt, wie die Seite gerade entsteht.",
+          "audience": "all"
+        },
+        {
+          "number": 6645,
+          "summary": "Jede eigene Website kann jetzt einen Blog mit Artikeln, Kategorien und Schlagwörtern bekommen, mit Übersichts- und Archivseiten, bearbeitbar im Editor und im Chat.",
+          "audience": "all"
+        },
+        {
+          "number": 6640,
+          "summary": "Der Kontaktbereich und das große Titelbild der eigenen Website lassen sich wahlweise mit einem abgedunkelten Foto oder einer Farbfläche gestalten, beides gut lesbar.",
+          "audience": "all"
+        },
+        {
+          "number": 6615,
+          "summary": "Der große Spruch auf der Startseite der eigenen Website lässt sich jetzt direkt auf der Seite selbst bearbeiten, statt nur über ein separates Einstellungsfenster.",
+          "audience": "all"
+        },
+        {
+          "number": 6556,
+          "summary": "Im Editor der eigenen Website sind Adresse, Impressum und Domain-Einstellungen jetzt in einem gemeinsamen Einstellungsbereich zusammengefasst.",
+          "audience": "all"
+        },
+        {
+          "number": 6563,
+          "summary": "Die eigene Website lässt sich jetzt auch per Chat mit einer KI aufbauen und ändern, inklusive der Möglichkeit, einen Schritt wieder rückgängig zu machen.",
+          "audience": "all"
+        },
+        {
+          "number": 6562,
+          "summary": "Auf der Übersicht der eigenen Websites zeigt die Vorschau-Kachel jetzt wirklich die eigene Startseite statt immer desselben Platzhalterbilds.",
+          "audience": "all"
+        },
+        {
+          "number": 6507,
+          "summary": "Man könnte im Chat eigene Webseiten lesen, anlegen, bearbeiten und veröffentlichen lassen.",
+          "audience": "all"
+        },
+        {
+          "number": 6559,
+          "summary": "Auf der eigenen Webseite lassen sich Inhaltsbausteine künftig per Ziehen an jede Stelle verschieben, und für Text, Kernpunkte und Aktionen gibt es neue Bild- und Spalten-Layouts.",
+          "audience": "all"
+        },
+        {
+          "number": 6527,
+          "summary": "Die eigene Webseite kann künftig unter einer selbst gewählten Internetadresse statt nur unter der Grünerator-Adresse erreichbar sein.",
+          "audience": "all"
+        },
+        {
+          "number": 6521,
+          "summary": "Die eigene Webseite kann künftig aus mehreren Unterseiten bestehen, zum Beispiel einer eigenen Seite „Über mich”.",
+          "audience": "all"
+        },
+        {
+          "number": 6531,
+          "summary": "Auf der eigenen Webseite lässt sich über dem Titelbild künftig ein kurzer Leitspruch mit einem hervorgehobenen Wort anzeigen.",
+          "audience": "all"
+        },
+        {
+          "number": 6518,
+          "summary": "In die Texte der eigenen Webseite lassen sich künftig Links einfügen.",
+          "audience": "all"
+        },
+        {
+          "number": 6511,
+          "summary": "Die eigene Webseite kann künftig zusätzliche Bausteine wie Zitate, Aufruf-Banner, Kernpunkte, Erfolge und eine Fragen-und-Antworten-Liste enthalten.",
+          "audience": "all"
+        },
+        {
+          "number": 6188,
+          "summary": "Beim Erstellen einer eigenen Website sind Name und Datenschutzerklärung jetzt weiter vorausgefüllt.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Meetings",
+      "gate": "apps/web/src/config/adminToolsGate.tsx GATED_TOOLS (meetings, earlyAccess)",
+      "reason": "The meetings area is behind an individually granted early-access unlock on gruenerator.eu.",
+      "prs": [
+        {
+          "number": 7087,
+          "summary": "Die Ergebnisse eines Meetings lassen sich jetzt als kurzes PDF mit Zusammenfassung, Themen, Beschlüssen und Aufgaben herunterladen.",
+          "audience": "all"
+        },
+        {
+          "number": 7079,
+          "summary": "Meeting-Mitschnitte erkennen jetzt auch parteitypische Begriffe besser, erinnern nach einem beendeten Telefonanruf ans Beenden der Aufnahme und warnen, wenn das Mikrofon keinen Ton aufzeichnet.",
+          "audience": "all"
+        },
+        {
+          "number": 7053,
+          "summary": "Aufzeichnungen und der Bereich Meetings lassen sich künftig auch für einzelne Personen statt nur für Admins freischalten.",
+          "audience": "all"
+        },
+        {
+          "number": 6971,
+          "summary": "Wer ein Besprechungsmitschnitt aufnimmt, bekommt eigene Seiten zum Aufnehmen, Auswerten und Prüfen, auf denen Titel, Zusammenfassung, Beschlüsse und Aufgaben bearbeitet und Sprecherinnen benannt werden können.",
+          "audience": "all"
+        },
+        {
+          "number": 6965,
+          "summary": "Ein eigener Bereich für Besprechungen erlaubt das Aufnehmen oder Hochladen, liefert automatisch Zusammenfassung, Beschlüsse und Aufgaben, und bietet eine Volltextsuche, Export in ein Aufgaben-Board, Teilen und einen Chat dazu.",
+          "audience": "all"
+        },
+        {
+          "number": 6952,
+          "summary": "In der Mac-App lassen sich Besprechungen mit Mikrofon und Systemton direkt aufnehmen und danach automatisch zu Protokoll und Aufgaben verarbeiten.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "KI-Schnitt",
+      "gate": "apps/api/services/earlyAccess/earlyAccess.ts requireEarlyAccess('studio-ki-schnitt')",
+      "reason": "/api/video-ai stays behind requireEarlyAccess('studio-ki-schnitt'); needs an individual grant.",
+      "prs": [
+        {
+          "number": 7052,
+          "summary": "Der automatische KI-Videoschnitt lässt sich künftig auch für einzelne Personen statt nur für Admins freischalten.",
+          "audience": "all"
+        },
+        {
+          "number": 7066,
+          "summary": "Im KI-Videoschnitt rutscht ein Titel in der Mitte des Videos jetzt zuverlässig vom Gesicht der sprechenden Person weg.",
+          "audience": "all"
+        },
+        {
+          "number": 7065,
+          "summary": "Der KI-Videoschnitt behält jetzt zuverlässiger jede sprechende Person im fertigen Video und zeigt unsichere Wörter in der Abschrift an.",
+          "audience": "all"
+        },
+        {
+          "number": 7046,
+          "summary": "Bevor man den KI-Videoschnitt abbricht, fragt jetzt eine Nachfrage, ob man wirklich abbrechen will, und sagt dazu, ob die bezahlten Bäume zurückkommen.",
+          "audience": "all"
+        },
+        {
+          "number": 7041,
+          "summary": "Wenn beim KI-Videoschnitt ein Teil eines hochgeladenen Videos fehlschlägt, wird der bezahlte Preis nur noch zurückerstattet, wenn wirklich nichts davon fertig wurde, und ein erneuter Versuch bleibt dann einmal kostenlos.",
+          "audience": "all"
+        },
+        {
+          "number": 7038,
+          "summary": "Der KI-Videoschnitt ist jetzt in benannte Szenen unterteilt, die sich einzeln öffnen und per Wunsch ändern lassen, samt Drag-and-drop, Bildtext-Bearbeitung und Download als Zip.",
+          "audience": "all"
+        },
+        {
+          "number": 7029,
+          "summary": "Der automatische Videoschnitt liefert zuverlässigere erste Schnittfassungen und lässt Korrekturen wie Untertitel direkt auf der Seite in Sekunden zu, ohne dass dafür etwas bezahlt werden muss.",
+          "audience": "all"
+        },
+        {
+          "number": 6355,
+          "summary": "Bei den automatisch vorgeschlagenen Video-Ausschnitten wird jetzt zusätzlich angezeigt, wie stark Einstieg, Kernaussage und Verständlichkeit jeweils ausfallen.",
+          "audience": "all"
+        },
+        {
+          "number": 6354,
+          "summary": "Die Seite zum automatischen Video-Zuschnitt wurde überarbeitet: Vorschau beim Darüberfahren, ein bearbeitbarer Hook-Titel mit Vorschlägen und eine Blätterfunktion zwischen mehreren Ausschnitten aus demselben Video.",
+          "audience": "all"
+        },
+        {
+          "number": 6352,
+          "summary": "Die vom KI-Videoschnitt erzeugten Clips wirken jetzt flüssiger mit weniger harten Schnitten, und die Liste der vorgeschlagenen Ausschnitte merkt sich, welche man schon abgelehnt hat, und zeigt zu jedem ein Bild.",
+          "audience": "all"
+        },
+        {
+          "number": 6351,
+          "summary": "Das vom KI-Videoschnitt erzeugte Video klingt natürlicher, und Bild und Ton laufen an den Schnittstellen nicht mehr auseinander.",
+          "audience": "all"
+        },
+        {
+          "number": 6344,
+          "summary": "Man kann ein langes Video hochladen und sich daraus automatisch mehrere kurze Clip-Vorschläge heraussuchen lassen, von denen man einzelne weiterbearbeiten kann.",
+          "audience": "all"
+        },
+        {
+          "number": 6343,
+          "summary": "Der KI-Videoschnitt kann jetzt ein fertiges Video mit Untertiteln, Musik und Logo erzeugen, zusammen mit passenden Beitragstexten für Instagram, TikTok und YouTube Shorts.",
+          "audience": "all"
+        },
+        {
+          "number": 6342,
+          "summary": "Der KI-Videoschnitt schlägt mehrere Titel-Varianten zur Auswahl vor und platziert Text- und Bild-Einblendungen so, dass sie das Gesicht der sprechenden Person nicht verdecken.",
+          "audience": "all"
+        },
+        {
+          "number": 6340,
+          "summary": "Beim automatischen Zuschneiden ins Hochformat folgt der Ausschnitt jetzt der sprechenden Person im Bild, statt immer nur die Mitte zu zeigen.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Kalender",
+      "gate": "apps/web/src/config/adminToolsGate.tsx GATED_TOOLS",
+      "reason": "The Termine sidebar entry and its search/feed entries only render for instance admins or people individually unlocked for kalender/meetings, so ordinary accounts never see these icons.",
+      "prs": [
+        {
+          "number": 7072,
+          "summary": "Der Bereich „Termine“ bekommt eigene, besser passende Symbole und steht in der Seitenleiste unter „Projekte“.",
+          "audience": "all"
+        },
+        {
+          "number": 7068,
+          "summary": "Der Kalender bekommt eine eigene, einfachere Ansicht für Handy und Tablet.",
+          "audience": "all"
+        },
+        {
+          "number": 7067,
+          "summary": "Man kann sich künftig an Termine erinnern lassen, andere Projektmitglieder erfahren von Terminänderungen, und bei Terminumfragen sieht man direkt, ob man zu einem Vorschlag schon verplant ist.",
+          "audience": "all"
+        },
+        {
+          "number": 7060,
+          "summary": "Der Kalender wirkt aufgeräumter, und eine entschiedene Terminumfrage verlinkt direkt auf den eingetragenen Termin im Kalender; für Österreich heißt der erste Monat jetzt „Jänner“.",
+          "audience": "all"
+        },
+        {
+          "number": 7059,
+          "summary": "Ein Kalender für Termine und Meetings kommt dazu, auch über den Chat ansprechbar, samt Abo-Links und Export.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Website-Chatbot",
+      "gate": "apps/api/services/sites/chatbot/botAccess.ts SITE_CHATBOT_ADMIN_ONLY",
+      "reason": "The site chatbot is gated to SITE_CHATBOT_ADMIN_ONLY on top of the general Sites entitlement.",
+      "prs": [
+        {
+          "number": 7025,
+          "summary": "Der Chatbot, den man auf der eigenen Webseite einbinden kann, beantwortet Anschlussfragen, knappe Treffer und Fragen nach dem Datum jetzt deutlich zuverlässiger.",
+          "audience": "all"
+        },
+        {
+          "number": 6853,
+          "summary": "Der Chat-Assistent auf Webseiten weist klar auf seine KI-Nutzung und den Datenschutz hin, ist für Screenreader nutzbar, bietet bei Bedarf eine einfachere Erklärung der Antwort an und bleibt auch bei vielen gleichzeitigen Fragen zuverlässig.",
+          "audience": "all"
+        },
+        {
+          "number": 6852,
+          "summary": "Der Chat-Assistent auf Webseiten lässt sich in Farbe, Position und Begrüßungstext anpassen und kann als Chat-Knopf auf einer beliebigen eigenen Website eingebunden werden.",
+          "audience": "all"
+        },
+        {
+          "number": 6849,
+          "summary": "Eigentümer*innen einer Webseite können ihren Chat-Assistenten vorab ausprobieren, sehen seine Nutzung der letzten Woche mit Hinweisen bei Problemen, und er lässt sich als eigener Baustein auf der Seite einfügen.",
+          "audience": "all"
+        },
+        {
+          "number": 6843,
+          "summary": "Der Chat-Assistent auf Webseiten kann aus den eigenen Website-Inhalten und aus selbst festgelegten Antworten lernen.",
+          "audience": "all"
+        },
+        {
+          "number": 6840,
+          "summary": "Der Chat-Assistent auf Webseiten antwortet schneller mit kurzen Fortschrittshinweisen, schlägt passende Folgefragen vor, merkt sich das Gespräch beim Navigieren und bietet bei fehlender Antwort eine Kontaktmöglichkeit an.",
+          "audience": "all"
+        },
+        {
+          "number": 6818,
+          "summary": "Der Website-Chatbot kann zusätzlich aus freigegebenen Partei- und Fraktionsunterlagen antworten und frühere Fragen im selben Gespräch berücksichtigen.",
+          "audience": "all"
+        },
+        {
+          "number": 6817,
+          "summary": "Unter den Antworten des Website-Chatbots lässt sich per Daumen hoch oder runter eine Rückmeldung geben.",
+          "audience": "all"
+        },
+        {
+          "number": 6794,
+          "summary": "Man kann auf der eigenen Website einen Chatbot einrichten, der Besucher*innen Fragen anhand ausgewählter eigener Notizbücher mit Quellenangaben beantwortet.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Terminumfragen",
+      "gate": "apps/api/services/schedulePolls/adminOnlyGate.ts SCHEDULE_POLLS_ADMIN_ONLY",
+      "reason": "The chat tools for answering and matching schedule polls are only mounted when schedulePollsEntitled is true, which requires instance-admin status.",
+      "prs": [
+        {
+          "number": 7012,
+          "summary": "Im Chat lässt sich ein Terminvorschlag automatisch mit dem eigenen Kalender abgleichen, und eine diktierte Antwort wird erst nach ausdrücklicher Bestätigung abgeschickt.",
+          "audience": "all"
+        },
+        {
+          "number": 6990,
+          "summary": "Terminumfragen anlegen, um gemeinsam einen passenden Termin zu finden; eingeladene Personen antworten auch ohne Konto.",
+          "audience": "all"
+        },
+        {
+          "number": 7011,
+          "summary": "Auf Terminumfragen mit vielen Terminen mit einem Fingertipp je Tag antworten.",
+          "audience": "all"
+        },
+        {
+          "number": 7031,
+          "summary": "Terminumfragen heißen jetzt Grudel.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Domainkauf",
+      "gate": "apps/api/services/sites/domainOrders.ts DOMAIN_PURCHASE_ADMIN_ONLY",
+      "reason": "Domain purchase is explicitly restricted to instance admins via DOMAIN_PURCHASE_ADMIN_ONLY, on top of the general Sites entitlement.",
+      "prs": [
+        {
+          "number": 6629,
+          "summary": "Für die eigene Webseite lässt sich künftig direkt eine passende Internetadresse kaufen und automatisch einrichten, ohne das bei einem externen Anbieter selbst erledigen zu müssen.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Friends",
+      "gate": "apps/api/services/friends/friendAccess.ts FRIEND_ACCESS",
+      "reason": "Every friend is limited to instance admins.",
+      "prs": [
+        {
+          "number": 6970,
+          "summary": "Ein zweiter Grünerator Friend schreibt morgens ein persönliches Tagesbriefing mit fälligen Aufgaben, Terminen und Neuigkeiten aus Projekten.",
+          "audience": "all"
+        },
+        {
+          "number": 6937,
+          "summary": "Der Grünerator Friend Soli kann jetzt auf eigene Aufgaben, das verknüpfte Projekt, ausgewählte Ordner und einen festgelegten Konnektor zugreifen und meldet sich dazu täglich mit passenden Vorschlägen.",
+          "audience": "all"
+        },
+        {
+          "number": 6870,
+          "summary": "Der Social-Media-Assistent unter den Grünerator Friends bekommt einen neuen Namen, Soli, mit eigener Figur und eigener Ladeanimation im Chat.",
+          "audience": "all"
+        },
+        {
+          "number": 6580,
+          "summary": "Der Social-Media-Assistent lernt jetzt aus den Reaktionen auf seine Vorschläge, um mit der Zeit passendere Vorschläge zu machen.",
+          "audience": "all"
+        },
+        {
+          "number": 6579,
+          "summary": "Für den Social-Media-Assistenten lässt sich der eigene Instagram-Datenexport hochladen, damit er die eigenen bisherigen Beiträge kennt und bei Vorschlägen einbezieht.",
+          "audience": "all"
+        },
+        {
+          "number": 6488,
+          "summary": "Der Friend im Chat könnte sich fest einem Projekt zuordnen und dessen Einstellungen übernehmen.",
+          "audience": "all"
+        },
+        {
+          "number": 6481,
+          "summary": "Der Friend im Chat könnte selbst einen Bild-Entwurf zu seinem Beitrag mitschicken und sich über eigene Einstellungen wie Plattform und eine E-Mail-Kopie steuern lassen.",
+          "audience": "all"
+        },
+        {
+          "number": 6339,
+          "summary": "Der Freund meldet sich nur noch, wenn es wirklich etwas Neues gibt, statt denselben Beitrag mehrfach zu prüfen.",
+          "audience": "all"
+        },
+        {
+          "number": 6338,
+          "summary": "Im Glockenmenü gibt es jetzt einen eigenen Bereich „Braucht dich“ für Hinweise, bei denen man selbst etwas tun muss, getrennt von normalen Nachrichten des Freundes.",
+          "audience": "all"
+        },
+        {
+          "number": 6337,
+          "summary": "Man kann dem Freund per Daumen hoch oder runter Feedback zu seinen Nachrichten geben, ihn über einen Schalter stummschalten, und er merkt sich, welche Beiträge er schon gesehen hat.",
+          "audience": "all"
+        },
+        {
+          "number": 6334,
+          "summary": "Es gibt jetzt einen Chat-Freund für Soziale Medien, der sich von selbst meldet, wenn es etwas zu früheren Beiträgen zu sagen gibt.",
+          "audience": "all"
+        },
+        {
+          "number": 6762,
+          "summary": "Der gesellige Assistent im Chat meldet sich künftig auch an Gedenk- und Aktionstagen von sich aus mit einem passenden Beitragsvorschlag.",
+          "audience": "all"
+        },
+        {
+          "number": 6377,
+          "summary": "Ein Ausfall bei einem gemeinsamen Dienst pausiert die persönliche Friend-Funktion nicht mehr für alle gleichzeitig, und ein liegen gebliebener Lauf wird zuverlässiger nachgeholt.",
+          "audience": "all"
+        },
+        {
+          "number": 6361,
+          "summary": "Für die Friends-Funktion werden jetzt auch die offiziellen Social-Media-Konten der Landesverbände Niedersachsen und Rheinland-Pfalz automatisch mitverfolgt.",
+          "audience": "all"
+        }
+      ]
+    },
+    {
+      "feature": "Parteitage",
+      "gate": "apps/api/services/parteitage/adminOnlyGate.ts PARTEITAGE_ADMIN_ONLY",
+      "reason": "Parteitage speeches remain behind PARTEITAGE_ADMIN_ONLY, open only to instance admins, until the system-media volume is live.",
+      "prs": [
+        {
+          "number": 6308,
+          "summary": "Die Reden-Seite der Parteitage zeigt jetzt Gesichter nach dem gewählten Listenplatz sortiert und ein Wort-für-Wort-Transkript, das mit dem Video mitläuft.",
+          "audience": "all"
+        }
+      ]
+    }
+  ]
+}

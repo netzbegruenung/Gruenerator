@@ -464,6 +464,11 @@ RUN case "$VITE_INSTANCE_ID" in greendesk*) exit 0 ;; esac; \
             || { echo "index.html lost the sub_filter target: $needle"; exit 1; }; \
     done
 
+# The commit this image was built from, served at /version.json. Kept last: the
+# value changes with every build and would invalidate every layer after it.
+ARG APP_COMMIT=
+RUN printf '{"commit":"%s"}\n' "$APP_COMMIT" > /usr/share/nginx/html/version.json
+
 EXPOSE 80
 
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
