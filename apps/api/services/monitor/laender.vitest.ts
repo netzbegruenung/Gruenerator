@@ -1,3 +1,4 @@
+import { monitorLandSchema } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { isSport, landesverbandCodesOf, landsOf, MONITOR_LAENDER } from './laender.js';
@@ -17,6 +18,16 @@ describe('landsOf — headlines', () => {
     ['FDP will Hessenfonds schließen und Sozialticket abschaffen', []],
     ['Misstrauensantrag gegen steirische Landesregierung geht ins Leere', ['steiermark']],
     ['Kampfmesser im Schulrucksack: Mutmaßliche IS-Fans in Leoben vor Gericht', ['steiermark']],
+    // Live feeds, 01.01.2027.
+    ['Silvester in Bayern: Verletzte und Brände durch Böller', ['bayern']],
+    ['Neujahrsansprache: Söders Aufruf zur Verteidigung der Demokratie', ['bayern']],
+    [
+      'Feuerwerk an Silvester: Bayerns Ärzte und Kliniken fordern weitreichendes Verbot',
+      ['bayern'],
+    ],
+    ['Längenau: Verdacht auf Wolf: Damwild in Oberfranken gerissen', ['bayern']],
+    ['FC Bayern: Hoeneß verteidigt Aussagen über Musiala', []],
+    ['1.000 Schweizer Franken Strafe für Raser', []],
   ])('%s', (title, lands) => {
     expect(tag(title)).toEqual(lands);
   });
@@ -71,6 +82,9 @@ describe('landsOf — excerpt and source', () => {
       'wdr.de',
       'ksta.de',
       'rp-online.de',
+      'merkur.de/bayern',
+      'sueddeutsche.de/bayern',
+      'augsburger-allgemeine.de/bayern',
       'kleinezeitung.at/steiermark',
     ]) {
       expect(feeds.has(key), key).toBe(true);
@@ -83,6 +97,7 @@ describe('isSport', () => {
   it('flags sport headlines that carry a Land', () => {
     expect(isSport('Eintracht Frankfurt: Hohe Strafen nach Ausschreitungen')).toBe(true);
     expect(isSport('Dortmund ringt Arsenal ein 1:1 ab')).toBe(true);
+    expect(isSport('FC Bayern: Hoeneß verteidigt Aussagen über Musiala')).toBe(true);
     expect(isSport('Haushaltswoche in NRW')).toBe(false);
   });
 });
@@ -91,6 +106,7 @@ describe('landesverbandCodesOf', () => {
   it('takes party and faction codes from LANDESVERBAENDE', () => {
     expect(landesverbandCodesOf('hessen')).toEqual(['HE', 'HE-F']);
     expect(landesverbandCodesOf('nordrhein-westfalen')).toEqual(['NRW', 'NRW-F']);
+    expect(landesverbandCodesOf('bayern')).toEqual(['BY', 'BY-F']);
   });
 
   it('has none for Austrian Länder', () => {
@@ -98,6 +114,6 @@ describe('landesverbandCodesOf', () => {
   });
 
   it('covers every Land of the contract enum', () => {
-    expect(MONITOR_LAENDER).toEqual(['hessen', 'nordrhein-westfalen', 'steiermark']);
+    expect(MONITOR_LAENDER).toEqual([...monitorLandSchema.options]);
   });
 });

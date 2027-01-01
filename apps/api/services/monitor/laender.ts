@@ -50,6 +50,11 @@ interface LandConfig {
   rubriken: readonly string[];
   /** Nouns that name the Land itself; dropped from its keyword cloud. */
   selfNouns: readonly string[];
+  /**
+   * Leading Greens of the Land, lowercase (party and faction chairs, ministers,
+   * mayors of the big cities): a headline often names only the person.
+   */
+  greens: readonly string[];
   /** Qdrant collection of the Landtag notebook, where one is kept current. */
   landtagCollection: string | null;
 }
@@ -95,6 +100,7 @@ const LAENDER = {
     wordLike: ['Gießen', 'Langen'],
     rubriken: ['hessenschau.de', 'hna.de/hessen', 'fr.de/rhein-main'],
     selfNouns: ['hessen', 'frankfurt'],
+    greens: ['mathias wagner', 'julia frank'],
     landtagCollection: null,
   },
   'nordrhein-westfalen': {
@@ -148,7 +154,84 @@ const LAENDER = {
     wordLike: ['Essen', 'Siegen', 'Hamm', 'Münster', 'Hagen'],
     rubriken: ['wdr.de', 'ksta.de', 'rp-online.de'],
     selfNouns: ['nrw', 'nordrhein-westfalen', 'köln', 'düsseldorf'],
+    greens: [
+      'neubaur',
+      'yazgülü zeybek',
+      'achtermeyer',
+      'wibke brems',
+      'mostofizadeh',
+      'oliver krischer',
+      'benjamin limbach',
+      'verena schäffer',
+    ],
     landtagCollection: 'landtag_nrw_documents',
+  },
+  bayern: {
+    locale: 'de',
+    // „FC Bayern" and „Bayern München" are the club, not the Land.
+    core: ['(?<!FC )Bayerns?(?! München)', 'bayerisch\\w*', 'Bayerische\\w*'],
+    places: [
+      'München',
+      'Münchner\\w*',
+      'Nürnberg',
+      'Nürnberger\\w*',
+      'Augsburg',
+      'Augsburger\\w*',
+      'Regensburg',
+      'Regensburger\\w*',
+      'Ingolstadt',
+      'Ingolstädter\\w*',
+      'Würzburg',
+      'Würzburger\\w*',
+      'Fürther\\w*',
+      'Erlangen',
+      'Erlanger\\w*',
+      'Bamberg',
+      'Bamberger\\w*',
+      'Bayreuth',
+      'Bayreuther\\w*',
+      'Aschaffenburg',
+      'Landshut',
+      'Landshuter\\w*',
+      'Kempten',
+      'Rosenheim',
+      'Rosenheimer\\w*',
+      'Neu-Ulm',
+      'Schweinfurt',
+      'Passau',
+      'Passauer\\w*',
+      'Freising',
+      'Straubing',
+      'Dachau',
+      'Coburg',
+      'Ansbach',
+      'Memmingen',
+      'Kaufbeuren',
+      'Garmisch-Partenkirchen',
+      'Berchtesgaden\\w*',
+      'Allgäu\\w*',
+      'Oberbayern',
+      'Niederbayern',
+      'Oberpfalz',
+      'Oberfranken',
+      'Mittelfranken',
+      'Unterfranken',
+      'Söders?',
+      'Aiwangers?',
+    ],
+    wordLike: ['Hof', 'Fürth', 'Weiden'],
+    rubriken: ['merkur.de/bayern', 'sueddeutsche.de/bayern', 'augsburger-allgemeine.de/bayern'],
+    selfNouns: ['bayern', 'münchen', 'freistaat'],
+    greens: [
+      'katharina schulze',
+      'johannes becher',
+      'gisela sengl',
+      'lettenbauer',
+      'ludwig hartmann',
+      'dominik krause',
+      'ob krause',
+    ],
+    landtagCollection: 'landtag_bayern_documents',
   },
   steiermark: {
     locale: 'at',
@@ -181,6 +264,7 @@ const LAENDER = {
     wordLike: [],
     rubriken: ['kleinezeitung.at/steiermark'],
     selfNouns: ['steiermark', 'graz'],
+    greens: ['krautwaschl', 'judith schwentner'],
     landtagCollection: null,
   },
 } as const satisfies Record<MonitorLand, LandConfig>;
@@ -214,7 +298,7 @@ export function landsOf(
 }
 
 const SPORT =
-  /Bundesliga|Champions League|Europa League|Conference League|Eintracht|BVB|Borussia|Schalke|1\. FC|FC Köln|Fortuna|VfL|VfB|Bayer 04|Sturm Graz|GAK|Kapfenberger SV|Trainer|Torwart|Handball|Eishockey|Basketball|Volleyball|Skispringen|Weltcup|Slalom|Formel 1|Tennis|Liveticker|\b\d+:\d+\b|Derby|Spieltag|Stürmer/;
+  /FC Bayern|Bayern München|FC Augsburg|Bundesliga|Champions League|Europa League|Conference League|Eintracht|BVB|Borussia|Schalke|1\. FC|FC Köln|Fortuna|VfL|VfB|Bayer 04|Sturm Graz|GAK|Kapfenberger SV|Trainer|Torwart|Handball|Eishockey|Basketball|Volleyball|Skispringen|Weltcup|Slalom|Formel 1|Tennis|Liveticker|\b\d+:\d+\b|Derby|Spieltag|Stürmer/;
 
 /** Sport headlines are tagged but left out of the Land briefing. */
 export function isSport(title: string): boolean {
@@ -227,6 +311,11 @@ export function landLocale(land: MonitorLand): MonitorLocale {
 
 export function landSelfNouns(land: MonitorLand): readonly string[] {
   return LAENDER[land].selfNouns;
+}
+
+/** Names that mark an article as being about the Greens of the Land. */
+export function landGreens(land: MonitorLand): readonly string[] {
+  return LAENDER[land].greens;
 }
 
 export function landtagCollectionOf(land: MonitorLand): string | null {
