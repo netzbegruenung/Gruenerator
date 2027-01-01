@@ -421,6 +421,113 @@ describe.skipIf(!ENABLED)('runPythonCore against the real Pyodide runtime', () =
     expect(result.stdout).toContain('Januar: 6142.5');
   }, 180_000);
 
+  it('loads several CSVs by file name into `sheets`', async () => {
+    const csv = (name: string, body: string): PythonFile => ({
+      name,
+      mimeType: 'text/csv',
+      bytes: new TextEncoder().encode(body).buffer as ArrayBuffer,
+    });
+    const result = await runPythonCore(
+      py,
+      'print(len(df), sheets["b.csv"]["Betrag"].sum(), sorted(sheets))',
+      [
+        csv('a.csv', 'Tag;Betrag\nFr;1,50\nSa;2,25\n'),
+        csv('leer.csv', ''),
+        csv('b.csv', 'Tag;Betrag\nFr;10,50\nSa;20,25\nSo;3,00\n'),
+      ],
+      opts
+    );
+    expect(result.error).toBeNull();
+    expect(result.stdout).toContain("2 33.75 ['a.csv', 'b.csv']");
+    expect(result.stdout).toContain("Tabelle 'leer.csv' konnte nicht geladen werden");
+  }, 180_000);
+
+  // #7129: only the first workbook was loaded; sheet names also collide across
+  // workbooks ("Tabelle1"), which must never pick the wrong table silently.
+  describe('several workbooks', () => {
+    const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    const files: PythonFile[] = [];
+
+    beforeAll(async () => {
+      const result = await runPythonCore(
+        py,
+        [
+          'import openpyxl',
+          'def book(name, tables):',
+          '    wb = openpyxl.Workbook()',
+          '    wb.remove(wb.active)',
+          '    for title, values in tables.items():',
+          '        ws = wb.create_sheet(title)',
+          '        ws.append(["Ort", "Betrag"])',
+          '        for i, v in enumerate(values):',
+          '            ws.append(["O" + str(i), v])',
+          '    wb.save(name)',
+          'book("2025.xlsx", {"Tabelle1": [1, 2]})',
+          'book("2026.xlsx", {"Tabelle1": [10, 20], "Notizen": [5, 7]})',
+        ].join('\n'),
+        [],
+        opts
+      );
+      expect(result.error).toBeNull();
+      for (const f of result.files) {
+        const bytes = Uint8Array.from(Buffer.from(f.base64, 'base64'));
+        files.push({ name: f.name, mimeType: XLSX_MIME, bytes: bytes.buffer });
+      }
+      expect(files.map((f) => f.name)).toEqual(['2025.xlsx', '2026.xlsx']);
+    }, 180_000);
+
+    it('offers each table once, clashing names with their file', async () => {
+      const result = await runPythonCore(
+        py,
+        'print(list(sheets), sum(t["Betrag"].sum() for t in sheets.values()), df["Betrag"].sum())',
+        files,
+        opts
+      );
+      expect(result.error).toBeNull();
+      expect(result.stdout).toContain(
+        "['2025.xlsx/Tabelle1', '2026.xlsx/Tabelle1', 'Notizen'] 45 3"
+      );
+    }, 180_000);
+
+    it('finds a workbook by file name and any sheet by file and sheet name', async () => {
+      const code =
+        'print([int(sheets[k]["Betrag"].sum()) for k in ("2025.xlsx", "2026.xlsx", "2026.xlsx/Notizen", "Notizen")])';
+      for (const order of [files, [...files].reverse()]) {
+        const result = await runPythonCore(py, code, order, opts);
+        expect(result.error).toBeNull();
+        expect(result.stdout).toContain('[3, 30, 12, 12]');
+      }
+    }, 180_000);
+
+    it('refuses an ambiguous sheet name and lists the valid keys', async () => {
+      const result = await runPythonCore(py, 'print(sheets["Tabelle1"])', files, opts);
+      expect(result.ok).toBe(false);
+      expect(result.error).toContain('KeyError');
+      expect(result.error).toContain('2026.xlsx/Tabelle1');
+    }, 180_000);
+
+    it('loads a workbook that follows a CSV, and survives an unreadable one', async () => {
+      const text = (name: string, mimeType: string, body: string): PythonFile => ({
+        name,
+        mimeType,
+        bytes: new TextEncoder().encode(body).buffer as ArrayBuffer,
+      });
+      const result = await runPythonCore(
+        py,
+        'print(list(sheets), len(df))',
+        [
+          text('a.csv', 'text/csv', 'Tag;Betrag\nFr;1,50\n'),
+          text('kaputt.xlsx', XLSX_MIME, 'kein zip'),
+          ...files.slice(1),
+        ],
+        opts
+      );
+      expect(result.error).toBeNull();
+      expect(result.stdout).toContain("['a.csv', 'Tabelle1', 'Notizen'] 1");
+      expect(result.stdout).toContain("Tabelle 'kaputt.xlsx' konnte nicht geladen werden");
+    }, 180_000);
+  });
+
   it('reaches the Zeiterfassung sheet via explicit sheet_name (cross-sheet tasks)', async () => {
     // The df preload is sheet 1 only, but the whole workbook sits in the FS —
     // generated code CAN read further sheets. Ground truth from Lösungen:

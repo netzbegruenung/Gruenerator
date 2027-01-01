@@ -391,7 +391,18 @@ export function createGrueneratorModelAdapter(
           (p) => p.approval?.approved === undefined && p.approval?.resolution === undefined
         );
         const decided = approvalParts.filter((p) => p.approval?.approved !== undefined);
-        if (decided.length > 0 && !undecided) {
+        // Ein Zug kann mehrmals pausieren, und alle Karten stehen in derselben
+        // Nachricht. Beantwortet wird nur die neueste Pause, also die letzte
+        // Karte. Sonst ging die erste Antwort bei jeder weiteren Frage erneut
+        // raus, und eine Antwort nach einer Freigabe als diese Freigabe.
+        const newestPause = (currentAssistant.content ?? [])
+          .filter(
+            (p): p is Extract<typeof p, { type: 'tool-call' }> =>
+              p.type === 'tool-call' &&
+              (p.toolName === 'ask_human' || ('approval' in p && p.approval != null))
+          )
+          .at(-1);
+        if (newestPause?.approval?.approved !== undefined && !undecided) {
           interruptedThreadId = null;
           const approvalTurnId = pendingApprovalTurnId;
           pendingApprovalTurnId = null;
@@ -461,16 +472,9 @@ export function createGrueneratorModelAdapter(
           throw new DOMException('Aborted', 'AbortError');
         }
 
-        const askHumanResult = currentAssistant.content?.find(
-          (p) =>
-            p.type === 'tool-call' &&
-            p.toolName === 'ask_human' &&
-            'result' in p &&
-            typeof p.result === 'string' &&
-            (p.result as string).length > 0
-        );
-        if (askHumanResult && askHumanResult.type === 'tool-call') {
-          const answer = String(askHumanResult.result);
+        const askHuman = newestPause?.toolName === 'ask_human' ? newestPause : null;
+        if (askHuman && typeof askHuman.result === 'string' && askHuman.result.length > 0) {
+          const answer = askHuman.result;
           interruptedThreadId = null;
           lastInterruptedResult = null;
           const { fetch: configFetch, endpoints } = useChatConfigStore.getState();
@@ -523,11 +527,7 @@ export function createGrueneratorModelAdapter(
         }
 
         // Current assistant has pending ask_human without result — spurious re-invocation.
-        const pendingAskHuman = currentAssistant.content?.find(
-          (p) =>
-            p.type === 'tool-call' && p.toolName === 'ask_human' && !('result' in p && p.result)
-        );
-        if (pendingAskHuman) {
+        if (askHuman && !askHuman.result) {
           console.warn('[ModelAdapter] BLOCKED — pending ask_human without answer');
           throw new DOMException('Aborted', 'AbortError');
         }

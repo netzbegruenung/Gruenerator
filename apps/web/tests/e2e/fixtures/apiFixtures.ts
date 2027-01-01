@@ -1489,7 +1489,10 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
   '/api/calendar': pruefKalender,
   [`/api/calendar/projects/${PROJEKT_ID}`]: pruefKalender,
   '/api/calendar/calendars': { calendars: [] },
-  '/api/early-access': { entries: [{ feature: 'sites', status: 'requested' }] },
+  '/api/early-access': {
+    entries: [{ feature: 'sites', status: 'requested' }],
+    offered: ['studio-ki-schnitt', 'sites', 'meetings', 'kalender', 'parteitage', 'terminumfragen'],
+  },
   '/api/schedule-polls': {
     polls: [
       {

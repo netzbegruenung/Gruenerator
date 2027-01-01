@@ -4,6 +4,7 @@ import { getIcon, getIconById as getIconFromRegistry } from '../../../config/ico
 import { IS_GRUENERATOR, servesPath } from '../../../config/product';
 import { START_PATH, startTabPath } from '../../../utils/startpage';
 
+import type { TerminePath } from '../../../config/adminToolsGate';
 import type { BadgeType } from '../../common/StatusBadge';
 import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
@@ -13,7 +14,7 @@ import { RiSpyLine } from '@/config/shellIcons.generated';
 export interface MenuFlags {
   isAustrian?: boolean;
   /** Where „Termine“ starts for this person (`useTerminePath`); null hides the entry. */
-  terminePath?: '/meetings' | '/meetings/kalender' | null;
+  terminePath?: TerminePath | null;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
   /** The one-page start layout: Start takes the Grünerator mark, Chat has no entry. */
@@ -47,6 +48,12 @@ export type DirectMenuItemsResult = Record<string, MenuItemType>;
 
 /** The sidebar entry that opens the global search palette rather than a route. */
 export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
+
+const TERMINE_DESCRIPTIONS: Record<TerminePath, string> = {
+  '/meetings': 'Aufnahmen, Grudels und Reisekosten',
+  '/meetings/kalender': 'Kalender und Reisekosten',
+  '/meetings/termine': 'Grudels und Reisekosten',
+};
 
 // Direkte Menüpunkte ohne Dropdown
 export const getDirectMenuItems = ({
@@ -103,10 +110,7 @@ export const getDirectMenuItems = ({
       id: 'meetings',
       path: terminePath,
       title: 'Termine',
-      description:
-        terminePath === '/meetings'
-          ? 'Aufnahmen, Grudels und Reisekosten'
-          : 'Kalender und Reisekosten',
+      description: TERMINE_DESCRIPTIONS[terminePath],
       icon: getIcon('navigation', 'meetings'),
       activePaths: ['/meetings'],
     };

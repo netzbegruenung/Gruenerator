@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { greensArticles, importantArticles, landKeywords } from './landBriefing.js';
+import {
+  greensArticles,
+  importantArticles,
+  landKeywords,
+  uniqueHeadlines,
+} from './landBriefing.js';
 
 import type { MonitorArticle } from './types.js';
 
@@ -94,5 +99,47 @@ describe('greensArticles', () => {
       'Grüne in NRW schicken Sönke Wortmann zur Bundesversammlung',
       'Schwerte: Acht Verletzte',
     ]);
+  });
+
+  it('reads the capitalised party noun in any phrase, but not the adjective', () => {
+    const hits = greensArticles('bayern', [
+      article('Augsburger Landtagsabgeordneter Bozoğlu verlässt Grüne mit großem Knall'),
+      article('Grünen-Vize kritisiert Polizei in München'),
+      article('Grüne Woche: Bayern zeigt Käse und Bier'),
+      article('Wohnen im Grünen wird in München teurer'),
+      article('Bayern gibt grünes Licht für Windräder'),
+    ]);
+    expect(hits.map((a) => a.title)).toEqual([
+      'Augsburger Landtagsabgeordneter Bozoğlu verlässt Grüne mit großem Knall',
+      'Grünen-Vize kritisiert Polizei in München',
+    ]);
+  });
+
+  it('knows the leading Greens of the Land, and only there', () => {
+    const headline = article('Katharina Schulze wirft Söder Stillstand vor');
+    expect(greensArticles('bayern', [headline])).toHaveLength(1);
+    expect(greensArticles('hessen', [headline])).toHaveLength(0);
+  });
+});
+
+describe('uniqueHeadlines', () => {
+  const copy = (url: string, title: string, excerpt = ''): MonitorArticle => ({
+    ...article(title, [], excerpt),
+    url,
+  });
+
+  it('keeps one article per headline, whatever the outlet, address or punctuation', () => {
+    const list = [
+      copy('hna-1', 'Was ändert sich 2027 in Hessen? Neue Regeln'),
+      copy('fr-1', 'Was ändert sich 2027 in Hessen? Neue Regeln'),
+      copy('fr-2', 'Was ändert sich 2027 in Hessen – neue Regeln'),
+      copy('faz-1', 'Silvester in Frankfurt'),
+    ];
+    expect(uniqueHeadlines(list).map((a) => a.url)).toEqual(['hna-1', 'faz-1']);
+  });
+
+  it('prefers the copy with an excerpt, at the place of the newest', () => {
+    const list = [copy('bare', 'A'), copy('other', 'B'), copy('body', 'A', 'Text')];
+    expect(uniqueHeadlines(list).map((a) => a.url)).toEqual(['body', 'other']);
   });
 });

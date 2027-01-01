@@ -16,7 +16,6 @@ const m = vi.hoisted(() => ({
 }));
 
 // These tests cover the open-policy logic; the admin-only gate has its own test.
-vi.mock('../../services/parteitage/adminOnlyGate.js', () => ({ PARTEITAGE_ADMIN_ONLY: false }));
 vi.mock('../../services/parteitage/access.js', async (importActual) => ({
   ...(await importActual<typeof import('../../services/parteitage/access.js')>()),
   viewerFromRequest: m.viewerFromRequest,
@@ -86,7 +85,12 @@ const run = async (query: Record<string, string> = {}) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  m.viewerFromRequest.mockResolvedValue({ userId: 'u', isAdmin: false, audience: 'de-DE' });
+  m.viewerFromRequest.mockResolvedValue({
+    userId: 'u',
+    isAdmin: false,
+    hasAccess: true,
+    audience: 'de-DE',
+  });
   m.findOwnerOfMedia.mockResolvedValue({ convention: convention(), speech: speech() });
   m.hasGrant.mockResolvedValue(false);
   m.getMedia.mockResolvedValue({ storage_key: 'k/abc.mp4', mime_type: 'video/mp4' });

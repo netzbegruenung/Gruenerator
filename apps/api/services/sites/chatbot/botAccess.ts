@@ -12,7 +12,7 @@ import { getDrizzleInstance } from '../../../database/services/DrizzleService.js
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { notTrashed } from '../../../database/trash.js';
 import { getProfileService } from '../../user/ProfileService.js';
-import { profileHasSites } from '../../user/sitesEntitlement.js';
+import { isUserSitesEntitled } from '../../user/sitesEntitlement.js';
 import { owningProjectNotTrashed } from '../publishedSite.js';
 import { getSiteRole, hasRole } from '../siteAccess.js';
 
@@ -31,16 +31,17 @@ import {
  */
 export const SITE_CHATBOT_ADMIN_ONLY = true;
 
-type Profile = Parameters<typeof profileHasSites>[0];
+type Profile = Awaited<ReturnType<ReturnType<typeof getProfileService>['getProfileById']>>;
 
 /**
  * Darf diese Person Chatbots einrichten? Sites-Freischaltung, Instanz-Schalter und (solange das
  * Gate steht) Instanz-Admin. Eine Antwort für alle Türen: Einstellungen, Chat-Werkzeuge, MCP.
  * Die Website-Rolle (Admin) prüft jede Tür zusätzlich je Website.
  */
-export function profileMayUseChatbots(profile: Profile): boolean {
-  if (!env.SITE_CHATBOTS_ENABLED || !profileHasSites(profile)) return false;
-  return !SITE_CHATBOT_ADMIN_ONLY || profile?.is_admin === true;
+export async function profileMayUseChatbots(profile: Profile): Promise<boolean> {
+  if (!env.SITE_CHATBOTS_ENABLED || !profile) return false;
+  if (SITE_CHATBOT_ADMIN_ONLY && profile.is_admin !== true) return false;
+  return isUserSitesEntitled(profile.id);
 }
 
 export async function mayUseChatbots(userId: string): Promise<boolean> {
@@ -121,7 +122,7 @@ async function judge(row: ChatbotRow, opts: { trial?: boolean } = {}): Promise<V
   const ownerId = row.owner_user_id;
   if (!ownerId) return { ok: false, problem: 'not_entitled' };
   const profile = await getProfileService().getProfileById(ownerId);
-  if (!profileMayUseChatbots(profile)) return { ok: false, problem: 'not_entitled' };
+  if (!(await profileMayUseChatbots(profile))) return { ok: false, problem: 'not_entitled' };
   if (profile?.ai_consent_at == null) return { ok: false, problem: 'no_ai_consent' };
   const [{ own, system: systemNotebookIds }, sources] = await Promise.all([
     usableNotebooks(ownerId, row.notebook_ids, audienceOfLocale(profile?.locale)),

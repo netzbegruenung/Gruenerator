@@ -804,13 +804,6 @@ export interface SiteScope {
 
 export interface ChatGraphState {
   /**
-   * The search query was inherited from a prior turn because this turn's ask was
-   * referential ("recherchiere das jetzt im Web"). Caps the research confidence:
-   * an inherited subject is an inference, not the user's literal question.
-   */
-  searchQueryInherited?: boolean | undefined;
-
-  /**
    * The material of this turn (pasted text, attachment, open document) contains
    * instruction-shaped markers. Set by the classifier, consumed by the answer
    * prompts to warn the model BEFORE it acts — the classifier already noticed
@@ -1204,7 +1197,7 @@ export interface ChatGraphState {
   scheduledTasksEnabled: boolean;
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
-  /** May create Terminumfragen (`profileMayUseSchedulePolls`), read fresh per turn. */
+  /** May create Terminumfragen (`hasEarlyAccess`), read fresh per turn. */
   schedulePollsEntitled?: boolean;
   /** Calendar tools (`meetingToolsEntitled`): unlocked, and nobody else reads the chat. */
   calendarEntitled?: boolean;
@@ -1564,19 +1557,19 @@ export interface ChatGraphState {
 
   // Deterministic computation (set by computeNode; null when nothing computable)
   computedResult: ComputeData | null;
-  computedResultTimeMs: number;
   /** True when computedResult answers THIS turn's question (run_python resume /
    *  computeNode) — respondNode then suppresses code-emission guidance. A
    *  computedResult forwarded from the previous turn (lastComputeStore) leaves
    *  this unset so a new follow-up computation can still emit code. */
   computedResultFresh?: boolean | undefined;
 
-  // Chart generation
-  chartData: ChartData | null;
+  /** What the person answered on this turn's cards (question + answer, reason
+   *  for a declined approval). Not a user message, so tools that check what the
+   *  person said read it here. */
+  cardAnswers?: string[] | undefined;
 
   // Response generation
   responseText: string;
-  streamingStarted: boolean;
 
   // Context window awareness (from model registry)
   contextWindowTokens: number;
@@ -1587,7 +1580,6 @@ export interface ChatGraphState {
   searchTimeMs: number;
   rerankTimeMs: number;
   searchedCollections: string[];
-  responseTimeMs: number;
   error: string | null;
 }
 

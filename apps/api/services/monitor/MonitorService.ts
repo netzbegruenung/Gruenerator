@@ -708,14 +708,20 @@ export async function searchArticlesByKeywords(
 
 // ─── Helpers ─────────────────────────────────────────────────────────
 
-function rowToArticle(row: Record<string, unknown>): MonitorArticle {
+/**
+ * A `monitor_articles` row as the contract's article. `pg` hands `timestamptz`
+ * over as a `Date`; every reader in-process expects the ISO string.
+ */
+export function rowToArticle(row: Record<string, unknown>): MonitorArticle {
   return {
     url: row.url as string,
     title: row.title as string,
     excerpt: (row.excerpt as string) || '',
     source: row.source as string,
     locale: row.locale as MonitorLocale,
-    publishedAt: row.published_at ? (row.published_at as string) : null,
+    publishedAt: row.published_at
+      ? new Date(row.published_at as Date | string).toISOString()
+      : null,
     primaryTopic: (row.primary_topic as TopicCategory) || null,
     topics: (row.topic_scores as Record<string, number>) || {},
   };

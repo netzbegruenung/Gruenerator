@@ -1,4 +1,4 @@
-/** While PARTEITAGE_ADMIN_ONLY is on, non-admins get 404 on every door; admins pass. */
+/** Without access (`hasEarlyAccess`), every door of Parteitage answers 404. */
 import { PassThrough } from 'node:stream';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -81,8 +81,13 @@ const runMedia = async () => {
   return res;
 };
 
-const asViewer = (isAdmin: boolean) =>
-  m.viewerFromRequest.mockResolvedValue({ userId: 'u1', isAdmin, audience: 'de-DE' });
+const asViewer = (hasAccess: boolean) =>
+  m.viewerFromRequest.mockResolvedValue({
+    userId: 'u1',
+    isAdmin: false,
+    hasAccess,
+    audience: 'de-DE',
+  });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -94,8 +99,8 @@ beforeEach(() => {
   m.stat.mockResolvedValue({ size: 3 });
 });
 
-describe('parteitage admin-only gate', () => {
-  it('non-admin: list is empty, get/unlock/media are 404', async () => {
+describe('parteitage access gate', () => {
+  it('without access: list is empty, get/unlock/media are 404', async () => {
     asViewer(false);
     const list = (await call('list')) as unknown as { body: { conventions: unknown[] } };
     expect(list.body.conventions).toEqual([]);
@@ -106,7 +111,7 @@ describe('parteitage admin-only gate', () => {
     expect((await runMedia()).status).toHaveBeenCalledWith(404);
   });
 
-  it('admin: list shows the convention; get and media pass the access check', async () => {
+  it('with access: list shows the convention; get and media pass the access check', async () => {
     asViewer(true);
     const list = (await call('list')) as unknown as { body: { conventions: unknown[] } };
     expect(list.body.conventions).toHaveLength(1);

@@ -8,10 +8,12 @@ import { earlyAccessContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import {
+  getOwnEarlyAccess,
   listAllEarlyAccess,
-  listOwnEarlyAccess,
+  listFeatureStages,
   replaceEarlyAccessRequests,
   setEarlyAccessGranted,
+  setFeatureStage,
 } from '../../services/earlyAccess/earlyAccess.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -35,8 +37,7 @@ async function adminId(req: Request): Promise<string | null> {
 export const earlyAccessContractRouter = s.router(earlyAccessContract, {
   list: async ({ req }) => {
     try {
-      const entries = await listOwnEarlyAccess(getAuthedUser(req).id);
-      return { status: 200 as const, body: { entries } };
+      return { status: 200 as const, body: await getOwnEarlyAccess(getAuthedUser(req).id) };
     } catch (error) {
       log.error('[earlyAccess.list] failed:', error);
       return failed('Deine Auswahl konnte nicht geladen werden.');
@@ -45,8 +46,8 @@ export const earlyAccessContractRouter = s.router(earlyAccessContract, {
 
   update: async ({ req, body }) => {
     try {
-      const entries = await replaceEarlyAccessRequests(getAuthedUser(req).id, body.features);
-      return { status: 200 as const, body: { entries } };
+      const own = await replaceEarlyAccessRequests(getAuthedUser(req).id, body.features);
+      return { status: 200 as const, body: own };
     } catch (error) {
       log.error('[earlyAccess.update] failed:', error);
       return failed('Deine Auswahl konnte nicht gespeichert werden.');
@@ -56,10 +57,26 @@ export const earlyAccessContractRouter = s.router(earlyAccessContract, {
   adminList: async ({ req }) => {
     try {
       if (!(await adminId(req))) return FORBIDDEN;
-      return { status: 200 as const, body: { entries: await listAllEarlyAccess() } };
+      const [entries, features] = await Promise.all([listAllEarlyAccess(), listFeatureStages()]);
+      return { status: 200 as const, body: { entries, features } };
     } catch (error) {
       log.error('[earlyAccess.adminList] failed:', error);
       return failed('Die Anfragen konnten nicht geladen werden.');
+    }
+  },
+
+  adminSetStage: async ({ req, params, body }) => {
+    try {
+      const admin = await adminId(req);
+      if (!admin) return FORBIDDEN;
+      const unlocked = await setFeatureStage(params.feature, body.country, body.stage, admin);
+      log.info(
+        `admin ${admin} set ${params.feature} to ${body.stage} in ${body.country}, ${unlocked} unlocked`
+      );
+      return { status: 200 as const, body: { unlocked } };
+    } catch (error) {
+      log.error('[earlyAccess.adminSetStage] failed:', error);
+      return failed('Die Stufe konnte nicht gespeichert werden.');
     }
   },
 

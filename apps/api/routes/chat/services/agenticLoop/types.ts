@@ -397,6 +397,9 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   // Ein korrigierter Wiederholungsauftrag ähnelt dem gescheiterten naturgemäss;
   // die Wiederholungen begrenzt MAX_FAILED_RUNS im Werkzeug selbst.
   'tabelle_auswerten',
+  // Die korrigierte Abrechnung und das fertige Formular unterscheiden sich von der
+  // Vorschau nur in einem Feld — live 31.12.2026 dreimal blockiert.
+  'reisekosten_abrechnung',
   // Strukturierte Filter: eine Verfeinerung („Wasserstoff" + Typ Antrag) enthält
   // alle Wörter der ersten Suche und galt als Duplikat — live fünfmal blockiert,
   // der Turn endete ohne Lesen. Das Rezept verlangt genau dieses Eingrenzen.

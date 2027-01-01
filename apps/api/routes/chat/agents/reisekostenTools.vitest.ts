@@ -117,6 +117,11 @@ vi.mock('../../../services/reisekosten/formularFuellen.js', () => ({
   fuelleVorgabe: (...args: unknown[]) => fuelleVorgabe(...(args as [])),
 }));
 
+let steps: unknown[] = [];
+vi.mock('../services/threadPersistenceService.js', () => ({
+  getRecentToolSteps: () => Promise.resolve(steps),
+}));
+
 vi.mock('../services/computeAssetStorage.js', () => ({
   persistComputeAssets: (...args: unknown[]) => persistComputeAssets(...args),
 }));
@@ -451,6 +456,56 @@ describe('privately extended trip', () => {
     expect(a.uebernachtung).toBe(206);
     expect(a.gesamt).toBe(345.4);
     expect((out.hinweise as string[]).join(' ')).toMatch(/Hotel anteilig: 2 von 4 Nächten/);
+  });
+
+  // Live 31.12.2026: the official start was given on a question card and in the
+  // reason for declining an approval; the tool asked for it again every time.
+  it('accepts an official start given on a card of this turn', async () => {
+    const { ctx } = said('mittwoch angereist um 7:30', 'zurück sonntag 19:45');
+    ctx.state.cardAnswers = ['Ab wann war die Reise offiziell?\nAb Freitag'];
+    const out = await run(makeReisekostenTool(ctx), bdk);
+    expect(out.reise).toHaveProperty('abgerechnet', 'Freitag, 04.12.2026 – Sonntag, 06.12.2026');
+  });
+
+  it.each([
+    [
+      'an answered question',
+      {
+        toolName: 'ask_human',
+        args: { question: 'Offiziell ab Freitag?' },
+        result: { answer: 'Ja' },
+      },
+    ],
+    [
+      'a declined approval',
+      {
+        toolName: 'reisekosten_abrechnung',
+        args: {},
+        result: { error: 'Vom Nutzer abgelehnt (Begründung: offiziell ab Freitag).' },
+      },
+    ],
+  ])('accepts an official start from %s of an earlier turn', async (_name, step) => {
+    steps = [step];
+    const { ctx } = said('mittwoch angereist um 7:30', 'zurück sonntag 19:45');
+    ctx.state.threadId = 'thread-9';
+    const out = await run(makeReisekostenTool(ctx), bdk);
+    steps = [];
+    expect(out.reise).toHaveProperty('abgerechnet');
+  });
+
+  it('ignores a date that only the model wrote into a tool call', async () => {
+    steps = [
+      {
+        toolName: 'reisekosten_abrechnung',
+        args: { reise: { offiziellAb: 'Freitag' } },
+        result: { error: 'Offiziell ab Freitag hat die Person nicht genannt' },
+      },
+    ];
+    const { ctx } = said('mittwoch angereist um 7:30', 'zurück sonntag 19:45');
+    ctx.state.threadId = 'thread-9';
+    const out = await run(makeReisekostenTool(ctx), bdk);
+    steps = [];
+    expect(out.reise).not.toHaveProperty('abgerechnet');
   });
 
   it('ignores an official start the person never named', async () => {

@@ -14,6 +14,8 @@ import {
   earlyAccessGrantBodySchema,
   earlyAccessGrantResponseSchema,
   earlyAccessResponseSchema,
+  earlyAccessStageBodySchema,
+  earlyAccessStageResponseSchema,
   earlyAccessUpdateBodySchema,
 } from '../schemas/earlyAccess.js';
 
@@ -40,7 +42,20 @@ export const earlyAccessContract = c.router(
       method: 'GET',
       path: '/api/admin/early-access',
       responses: { 200: earlyAccessAdminListSchema, 403: earlyAccessErrorSchema, ...ERRORS },
-      summary: 'All requests with person, feature, date and status (admin)',
+      summary: 'Stages of all features, and all requests with person, date and status (admin)',
+    },
+    adminSetStage: {
+      method: 'PATCH',
+      path: '/api/admin/early-access/stages/:feature',
+      pathParams: z.object({ feature: earlyAccessFeatureSchema }),
+      body: earlyAccessStageBodySchema,
+      responses: {
+        200: earlyAccessStageResponseSchema,
+        400: earlyAccessErrorSchema,
+        403: earlyAccessErrorSchema,
+        ...ERRORS,
+      },
+      summary: 'Set who may use a feature in one country (admin)',
     },
     adminSetGranted: {
       method: 'PUT',

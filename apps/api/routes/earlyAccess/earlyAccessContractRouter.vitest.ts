@@ -1,10 +1,12 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const service = {
-  listOwnEarlyAccess: vi.fn(),
+  getOwnEarlyAccess: vi.fn(),
   replaceEarlyAccessRequests: vi.fn(),
   listAllEarlyAccess: vi.fn(),
   setEarlyAccessGranted: vi.fn(),
+  listFeatureStages: vi.fn(),
+  setFeatureStage: vi.fn(),
 };
 const requireInstanceAdmin = vi.fn();
 vi.mock('../../services/earlyAccess/earlyAccess.js', () => service);
@@ -23,11 +25,14 @@ beforeEach(() => {
 
 describe('earlyAccessContractRouter', () => {
   it('replaces the selection of the signed-in person', async () => {
-    const entries = [{ feature: 'kalender', status: 'requested' }];
-    service.replaceEarlyAccessRequests.mockResolvedValue(entries);
+    const own = {
+      entries: [{ feature: 'kalender', status: 'requested' }],
+      offered: ['kalender', 'meetings'],
+    };
+    service.replaceEarlyAccessRequests.mockResolvedValue(own);
     const router = await loadRouter();
     const res = await router.update({ req, body: { features: ['kalender'] } } as never);
-    expect(res).toEqual({ status: 200, body: { entries } });
+    expect(res).toEqual({ status: 200, body: own });
     expect(service.replaceEarlyAccessRequests).toHaveBeenCalledWith('me', ['kalender']);
   });
 
@@ -37,8 +42,22 @@ describe('earlyAccessContractRouter', () => {
     expect((await router.adminList({ req } as never)).status).toBe(403);
     const res = await router.adminSetGranted({ req, params, body: { granted: true } } as never);
     expect(res.status).toBe(403);
+    const stage = { country: 'de-AT', stage: 'all' };
+    expect((await router.adminSetStage({ req, params, body: stage } as never)).status).toBe(403);
+    expect(service.setFeatureStage).not.toHaveBeenCalled();
     expect(service.listAllEarlyAccess).not.toHaveBeenCalled();
     expect(service.setEarlyAccessGranted).not.toHaveBeenCalled();
+  });
+
+  it('sets a stage for one country and says who that let in', async () => {
+    service.setFeatureStage.mockResolvedValue(3);
+    const router = await loadRouter();
+    const body = { country: 'de-AT', stage: 'all' };
+    expect(await router.adminSetStage({ req, params, body } as never)).toEqual({
+      status: 200,
+      body: { unlocked: 3 },
+    });
+    expect(service.setFeatureStage).toHaveBeenCalledWith('kalender', 'de-AT', 'all', 'me');
   });
 
   it('grants as the admin, and answers 404 without a request', async () => {

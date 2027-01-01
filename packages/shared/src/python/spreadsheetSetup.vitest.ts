@@ -26,19 +26,20 @@ describe('isXlsx', () => {
 
 describe('buildFileSetup', () => {
   it('reads .xlsx with ALL sheets, cleaned, df = first sheet', () => {
-    const setup = buildFileSetup('umsatz.xlsx', XLSX_MIME);
-    expect(setup).toContain('pd.read_excel("umsatz.xlsx", sheet_name=None)');
+    const setup = buildFileSetup([{ name: 'umsatz.xlsx', mimeType: XLSX_MIME }]);
+    expect(setup).toContain('[("umsatz.xlsx", True)]');
+    expect(setup).toContain('pd.read_excel(_gruen_f, sheet_name=None)');
     // Every sheet runs through the aggregate-row guard.
     expect(setup).toContain('def _gruen_clean(');
-    expect(setup).toContain('sheets[_gruen_n] = _gruen_clean(');
+    expect(setup).toContain('_gruen_clean(_gruen_all[_gruen_n])');
     // Backward compatible: df stays the first (workbook-order) sheet.
-    expect(setup).toContain('df = sheets[next(iter(sheets))]');
+    expect(setup).toContain('df = _gruen_tables[0][2]');
     // Multi-sheet workbooks announce their sheet map into stdout → card.
     expect(setup).toContain('Arbeitsmappe mit');
   });
 
   it('reads CSV with separator sniffing, encoding fallback and German-number normalization', () => {
-    const setup = buildFileSetup('data.csv', 'text/csv');
+    const setup = buildFileSetup([{ name: 'data.csv', mimeType: 'text/csv' }]);
     // Separator sniffing for German `;`-CSVs.
     expect(setup).toContain("sep=None, engine='python'");
     // Encoding fallback chain: BOM-tolerant UTF-8 first, then cp1252 (Excel).
@@ -46,15 +47,16 @@ describe('buildFileSetup', () => {
     // Decimal-comma columns ("1.234,56") get converted to floats.
     expect(setup).toContain('pd.to_numeric');
     // Loaded df goes through the trailing-aggregate-row guard (GESAMT rows).
-    expect(setup).toContain('_gruen_clean(_gruen_load_csv("data.csv"))');
+    expect(setup).toContain('[("data.csv", False)]');
+    expect(setup).toContain('_gruen_clean(_gruen_load_csv(_gruen_f))');
     // The exact runtime behavior is covered by the Pyodide integration suite
     // (runCore.integration.vitest.ts) against real pandas.
   });
 
   it('reads legacy .xls via the same multi-sheet path', () => {
-    const setup = buildFileSetup('alt.xls', XLS_MIME);
-    expect(setup).toContain('pd.read_excel("alt.xls", sheet_name=None)');
-    expect(setup).toContain('df = sheets[next(iter(sheets))]');
+    const setup = buildFileSetup([{ name: 'alt.xls', mimeType: XLS_MIME }]);
+    expect(setup).toContain('[("alt.xls", True)]');
+    expect(setup).toContain('df = _gruen_tables[0][2]');
   });
 
   it('keeps the guard snippet free of typographic characters (sanitizer gotcha)', () => {
@@ -65,12 +67,31 @@ describe('buildFileSetup', () => {
     const typographic = new RegExp(
       `[${String.fromCharCode(0x00a0, 0x202f, 0x200b, 0x201c, 0x201d, 0x201e, 0x2018, 0x2019)}]`
     );
-    const setup = buildFileSetup('umsatz.xlsx', XLSX_MIME);
+    const setup = buildFileSetup([{ name: 'umsatz.xlsx', mimeType: XLSX_MIME }]);
     expect(setup).not.toMatch(typographic);
   });
 
+  // Live 31.12.2026: five tables from one PDF, and the generated code failed with
+  // "name 'sheets' is not defined". #7129: workbooks after the first were dropped.
+  // Runtime behavior: the Pyodide integration suite in packages/chat.
+  it('loads every file, whatever its position and format', () => {
+    const setup = buildFileSetup([
+      { name: 'a.csv', mimeType: 'text/csv' },
+      { name: 'b.xlsx', mimeType: XLSX_MIME },
+      { name: 'c.xls', mimeType: XLS_MIME },
+      { name: 'd.csv', mimeType: 'text/csv' },
+    ]);
+    expect(setup).toContain(
+      '[("a.csv", False), ("b.xlsx", True), ("c.xls", True), ("d.csv", False)]'
+    );
+  });
+
+  it('is empty without files', () => {
+    expect(buildFileSetup([])).toBe('');
+  });
+
   it('escapes odd file names safely into the Python literal', () => {
-    expect(buildFileSetup('a"b.csv', 'text/csv')).toContain('"a\\"b.csv"');
+    expect(buildFileSetup([{ name: 'a"b.csv', mimeType: 'text/csv' }])).toContain('"a\\"b.csv"');
   });
 });
 

@@ -49,6 +49,7 @@ import { ProjectTasksCard } from '../../../../components/projekte/ProjectTasksCa
 import { RecipeSettings } from '../../../../components/projekte/settings/RecipeSettings';
 import { canShareInviteLink } from '../../../../components/projekte/settingsRules';
 import { shareProjectInvite } from '../../../../components/projekte/shareInvite';
+import { useAllowedFeatures } from '../../../../hooks/useEarlyAccess';
 import { useBearerToken } from '../../../../hooks/useGroupContent';
 import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
@@ -83,6 +84,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
   const project = useProjectPage(id);
   const { group } = project;
   const hasCalendar = useHasProjectCalendar(project.isSystem);
+  const { isLoading: isAccessLoading } = useAllowedFeatures();
   const refresh = usePullToRefresh(() =>
     Promise.all([project.feed.refetch(), project.membersQuery.refetch()])
   );
@@ -197,7 +199,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
 
   // A list of its own, outside the scroll view; a link can name it where there is none.
   if (area === 'kalender') {
-    if (group && !hasCalendar) {
+    if (group && !hasCalendar && !isAccessLoading) {
       return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
     }
     const { isError, error, refetch } = project.details;
@@ -205,7 +207,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
     const isMissing = isApiErrorWithStatus(error, 403) || isApiErrorWithStatus(error, 404);
     return (
       <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
-        {group ? (
+        {group && hasCalendar ? (
           <CalendarList groupId={id} />
         ) : isError ? (
           <ProjectUnavailable onRetry={isMissing ? null : () => void refetch()} />

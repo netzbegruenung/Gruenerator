@@ -254,6 +254,40 @@ describe('applyCompaction – concurrency guard & cooldown', () => {
 
     expect(mockGenerateCompactionSummary).toHaveBeenCalledTimes(2);
   });
+
+  it('releases the in-progress guard when reading the thread fails', async () => {
+    const id = tid();
+
+    setupMocks({ needsCompaction: true });
+    mockGetThreadMessages.mockRejectedValueOnce(new Error('connection reset'));
+
+    await applyCompaction(id, [], 'system msg');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mockGenerateCompactionSummary).not.toHaveBeenCalled();
+
+    // A failed read used to leave the thread in the guard for the life of the
+    // worker: no later turn could compact it again.
+    await applyCompaction(id, [], 'system msg');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(mockGenerateCompactionSummary).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the existing summary for this turn when that read fails', async () => {
+    setupMocks({ needsCompaction: true, summary: 'Earlier summary' });
+    mockPrepareMessagesWithCompaction.mockReturnValue({
+      systemMessage: 'system msg with summary',
+      messages: [],
+    });
+    mockGetThreadMessages.mockRejectedValueOnce(new Error('connection reset'));
+
+    const result = await applyCompaction(tid(), [{ role: 'user', content: 'x' }], 'system msg');
+    await vi.advanceTimersByTimeAsync(0);
+
+    // The read only feeds the NEXT summary; it must not cost this turn the one it has.
+    expect(result.systemMessage).toBe('system msg with summary');
+  });
 });
 
 describe('applyCompaction – what the trigger measures', () => {

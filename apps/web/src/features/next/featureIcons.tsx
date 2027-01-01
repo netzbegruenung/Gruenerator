@@ -75,3 +75,43 @@ export function CalendarIcon() {
     </svg>
   );
 }
+
+export function LecternIcon() {
+  return (
+    <svg
+      className="next-art"
+      viewBox="0 0 64 64"
+      fill="none"
+      stroke="#F5F1E9"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M10 27H54L48 57H16z" />
+      <rect className="next-acc" x="24" y="35" width="16" height="12" rx="4" />
+      <path d="M32 27V17" />
+      <rect x="27" y="6" width="10" height="13" rx="5" fill="#131418" />
+    </svg>
+  );
+}
+
+export function PollIcon() {
+  return (
+    <svg
+      className="next-art"
+      viewBox="0 0 64 64"
+      fill="none"
+      stroke="#F5F1E9"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="6" y="9" width="52" height="46" rx="8" />
+      <path d="M6 25H58M24 9V55M14 17h2M14 33h2M14 45h2" />
+      <rect className="next-acc" x="31" y="33" width="20" height="14" rx="5" />
+      <path d="M37 40l3 3l6 -6" stroke="#131418" />
+    </svg>
+  );
+}

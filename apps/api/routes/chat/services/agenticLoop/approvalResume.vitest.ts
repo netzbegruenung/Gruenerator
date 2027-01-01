@@ -123,6 +123,31 @@ describe('runToolApprovalResume — endet wie ein normaler Zug (#4369)', () => {
     });
   });
 
+  // Live 31.12.2026: „wurden von mir erst ab Freitag beauftragt" stand nur in der
+  // Begründung, und das Werkzeug fragte erneut danach.
+  it('legt die Begründung einer Ablehnung in den Zustand', async () => {
+    streamAgenticResponse.mockResolvedValue({
+      fullText: 'Gut.',
+      steps: [],
+      citations: [],
+      sources: [],
+      modelName: 'm',
+    });
+    await runToolApprovalResume({
+      req: {} as never,
+      sse: { send: vi.fn(), end: vi.fn() } as never,
+      threadId: 't1',
+      userId: 'u1',
+      decisions: [{ toolCallId: 'c1', approved: false, reason: 'Offiziell ab Freitag' }],
+      fail: vi.fn() as never,
+    });
+    expect(streamAgenticResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        finalState: expect.objectContaining({ cardAnswers: ['Offiziell ab Freitag'] }),
+      })
+    );
+  });
+
   it('persistiert Rezept, Angebot und aufgelöste Freigabe und sendet das Artefakt', async () => {
     streamAgenticResponse.mockImplementation(
       async (params: { finalState: Record<string, unknown> }) => {

@@ -103,16 +103,13 @@ function buildState(userMessage: string): ChatGraphState {
     imageTimeMs: 0,
     summaryContext: null,
     summaryTimeMs: 0,
-    chartData: null,
     responseText: '',
-    streamingStarted: false,
     contextWindowTokens: 128000,
     startTime: Date.now(),
     classificationTimeMs: 0,
     searchTimeMs: 0,
     rerankTimeMs: 0,
     searchedCollections: [],
-    responseTimeMs: 0,
     error: null,
   } as unknown as ChatGraphState;
 }
