@@ -361,17 +361,12 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     summaryContext: null,
     summaryTimeMs: 0,
 
-    // Chart generation (will be set by chart node)
-    chartData: null,
-
     // Deterministic computation: seeded from a client-side spreadsheet result
     // when present (follow-up turns), otherwise set by computeNode.
     computedResult: input.computedResult ?? null,
-    computedResultTimeMs: 0,
 
     // Response (will be set by respond node)
     responseText: '',
-    streamingStarted: false,
 
     // Context window awareness
     contextWindowTokens: input.contextWindowTokens || 128000,
@@ -382,7 +377,6 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     searchTimeMs: 0,
     rerankTimeMs: 0,
     searchedCollections: [],
-    responseTimeMs: 0,
     error: null,
   };
 }
