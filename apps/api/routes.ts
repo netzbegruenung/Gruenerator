@@ -667,8 +667,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/studio-assets', requireAuth, authenticatedReadLimiter, studioAssetWriteLimiter);
   mountStudioAssetsContractRouter(app);
   // Parteitage archive: media first (own Express route), then the contract routers.
-  // The unlock limiter skips everything but POST .../entsperren.
-  app.use('/api/parteitage', requireAuth, authenticatedReadLimiter, parteitageUnlockLimiter);
+  app.use('/api/parteitage', requireAuth, authenticatedReadLimiter);
+  app.post('/api/parteitage/:slug/entsperren', parteitageUnlockLimiter);
   app.use(parteitageMediaRouter);
   mountParteitageContractRouter(app);
   app.use('/api/admin/parteitage', requireAuth);
@@ -952,15 +952,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // textet daraus. Projektliste, Export und die Fortschritts-Polls bleiben
   // offen — sie verarbeiten nichts neu, und wer die Einwilligung widerruft,
   // muss an seine bereits erzeugten Untertitel weiter herankommen.
-  app.use('/api/subtitler', (req, res, next) => {
-    // req.path ist hier relativ zum Mount.
-    // /process-parteitag nutzt gespeicherte Wortzeiten, kein KI-Modell: keine Einwilligung nötig.
-    if (req.path.startsWith('/process-parteitag')) return next();
-    if (req.path.startsWith('/process') || req.path.startsWith('/generate-social')) {
-      return requireAiConsent(req, res, next);
-    }
-    return next();
-  });
+  // /process-parteitag fehlt hier: Es nutzt gespeicherte Wortzeiten, kein KI-Modell.
+  app.use(
+    ['/api/subtitler/process', '/api/subtitler/process-auto', '/api/subtitler/generate-social'],
+    requireAiConsent
+  );
   mountSubtitlerContractRouter(app);
   // Legacy routers — binary/streaming routes only (contract handles all JSON).
   app.use('/api/subtitler', subtitlerRouter);

@@ -1,3 +1,4 @@
+import { shareLinkKey } from '@gruenerator/shared/utils';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { env } from '../../config/env.js';
@@ -10,14 +11,19 @@ const isRateLimitDisabled = env.DISABLE_RATE_LIMITS;
 const perUserOrIpKey = (req: Request): string =>
   req.user?.id ?? (req.ip ? ipKeyGenerator(req.ip) : 'anonymous');
 
-// `/<slug>/entsperren` relative to the prefix: the bucket is user AND convention.
-const perUserAndSlugKey = (req: Request): string =>
-  `${perUserOrIpKey(req)}:${req.path.split('/')[1] ?? ''}`;
+// The bucket is user AND convention. Only the key part of the slug names the
+// convention (see getConventionBySlug), the rest of it can be any text.
+const perUserAndConventionKey = (req: Request): string => {
+  const key = shareLinkKey(String(req.params['slug']));
+  // Without a key no convention is found, so one bucket is enough for all of them.
+  const convention = key && ('id' in key ? key.id.toLowerCase() : key.slugSuffix);
+  return `${perUserOrIpKey(req)}:${convention ?? ''}`;
+};
 
 /**
  * Password guesses on `POST /api/parteitage/:slug/entsperren`: 10 failed attempts per
  * 15 min and user per Parteitag (successful unlocks do not count).
- * Mounted at the /api/parteitage prefix, so every other request is skipped.
+ * Mounted on exactly that route.
  */
 export const parteitageUnlockLimiter = isRateLimitDisabled
   ? (_req: Request, _res: Response, next: NextFunction) => next()
@@ -26,9 +32,8 @@ export const parteitageUnlockLimiter = isRateLimitDisabled
       max: 10,
       standardHeaders: true,
       legacyHeaders: false,
-      keyGenerator: perUserAndSlugKey,
+      keyGenerator: perUserAndConventionKey,
       skipSuccessfulRequests: true,
-      skip: (req) => req.method !== 'POST' || !req.path.endsWith('/entsperren'),
       message: {
         success: false,
         code: 'RATE_LIMITED',
