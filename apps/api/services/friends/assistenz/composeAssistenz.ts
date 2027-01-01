@@ -45,7 +45,10 @@ export const composeAssistenz: FriendCompose = async ({ userId, day, now, profil
     seen: briefing.seen,
     expectedLast: tail.lastMessageId,
     traits: { locale: profile.locale },
-    toolResults: { followUpSuggestions: briefing.followUpSuggestions },
+    toolResults: {
+      followUpSuggestions: briefing.followUpSuggestions,
+      briefing: briefing.card,
+    },
     notice: {
       type: 'daily_briefing',
       title,

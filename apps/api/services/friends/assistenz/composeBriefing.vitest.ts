@@ -107,6 +107,79 @@ describe('composeBriefing', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
+  it('legt dieselben Fakten in Teilen für die Karte ab, ohne Lage und ohne Markdown', () => {
+    const { card: parts } = compose(
+      {
+        cards: [1, 2, 3, 4].map((n) => card(`Karte *${n}*`, '2027-01-07')),
+        events: [
+          event('Fraktionssitzung', '18:00'),
+          event('Klausur', null, '2027-01-08'),
+          { ...event('Messe', null), running: true },
+        ],
+        projectNews: [post(1)],
+        lagebild: LAGEBILD,
+      },
+      PERSONAL
+    );
+    expect(parts).toEqual({
+      intro: PERSONAL.intro,
+      sections: [
+        {
+          title: 'Auf deinen Boards',
+          items: [1, 2, 3].map((n) => ({
+            title: `Karte *${n}*`,
+            detail: 'heute fällig · Ratsarbeit',
+            url: `/boards/b1?card=${encodeURIComponent(`Karte *${n}*`)}`,
+          })),
+          more: { label: 'und 1 weitere', url: '/boards' },
+          note: null,
+        },
+        {
+          title: 'Termine',
+          items: [
+            { title: 'Fraktionssitzung', detail: 'heute, 18:00 Uhr', url: null },
+            { title: 'Klausur', detail: 'morgen, ganztägig', url: null },
+            { title: 'Messe', detail: 'läuft noch', url: null },
+          ],
+          more: null,
+          note: null,
+        },
+        {
+          title: 'Neu in deinen Projekten',
+          items: [
+            {
+              title: 'Beitrag von Alex in „Haushalt 1“',
+              detail: null,
+              url: '/projekte/g1?beitrag=1',
+            },
+          ],
+          more: null,
+          note: null,
+        },
+      ],
+      recap: PERSONAL.recap,
+      suggestion: PERSONAL.suggestions[0],
+    });
+  });
+
+  it('sagt auch auf der Karte, was nicht lesbar war', () => {
+    const { card: parts } = compose({ cards: null, unreadable: ['boards', 'kalender'] });
+    expect(parts.sections).toEqual([
+      {
+        title: 'Auf deinen Boards',
+        items: [],
+        more: null,
+        note: 'Deine Boards konnte ich heute nicht lesen.',
+      },
+      {
+        title: 'Termine',
+        items: [],
+        more: null,
+        note: 'Deinen Kalender konnte ich heute nicht lesen.',
+      },
+    ]);
+  });
+
   it('kürzt auf 3 Aufgaben, 3 Termine, 3 Neuigkeiten, 4 Lage-Zeilen, 2 Vorschläge', () => {
     const result = compose(
       {

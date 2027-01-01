@@ -108,6 +108,56 @@ export const friendActivityResponseSchema = z.object({
 });
 export type FriendActivityResponse = z.infer<typeof friendActivityResponseSchema>;
 
+/** One line of a briefing section; `detail` is when and where. */
+const friendBriefingItemSchema = z.object({
+  title: z.string(),
+  detail: z.string().nullable(),
+  /** An app path or an external address. */
+  url: z.string().nullable(),
+});
+
+/**
+ * Groala's briefing in parts, for the card on `/friends`. Stored next to the
+ * message as `tool_results.briefing`; the message itself stays Markdown. News
+ * are left out, the page has its own cards for them.
+ */
+export const friendBriefingSchema = z.object({
+  intro: z.string(),
+  sections: z.array(
+    z.object({
+      title: z.string(),
+      items: z.array(friendBriefingItemSchema),
+      more: z.object({ label: z.string(), url: z.string() }).nullable(),
+      /** Says that something could not be read. */
+      note: z.string().nullable(),
+    })
+  ),
+  recap: z.string().nullable(),
+  suggestion: z.string().nullable(),
+});
+export type FriendBriefing = z.infer<typeof friendBriefingSchema>;
+
+/** What a friend last wrote on its own, and how today's run went. */
+export const friendLatestResponseSchema = z.object({
+  /** `null`: no run yet today. */
+  today: z.enum(['pending', ...friendRunOutcomeSchema.options]).nullable(),
+  latest: z
+    .object({
+      messageId: z.string(),
+      /** Berlin day (`YYYY-MM-DD`) the message was written for. */
+      day: z.string(),
+      /** The suggestion without its references. */
+      text: z.string(),
+      sources: z.array(z.object({ label: z.string(), url: z.string().nullable() })),
+      sharepic: sharepicVariantSchema.nullable(),
+      /** `null` for Soli and for messages older than this field. */
+      briefing: friendBriefingSchema.nullable(),
+      feedback: friendFeedbackSchema.nullable(),
+    })
+    .nullable(),
+});
+export type FriendLatestResponse = z.infer<typeof friendLatestResponseSchema>;
+
 /** `force` runs again even if today's run already happened. */
 export const friendRunBodySchema = z.object({ force: z.boolean().optional() });
 
