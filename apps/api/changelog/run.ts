@@ -269,7 +269,7 @@ async function main(): Promise<void> {
         readJson(file('input.json'), inputSchema),
         readJson(file('result.json'), resultSchema),
         readFileSync(PAGE_PATH, 'utf-8'),
-        values.heading || germanDate(new Date())
+        values.heading ?? germanDate(new Date())
       );
       if (!proposal) {
         console.log('No change is visible to users. Nothing to propose.');

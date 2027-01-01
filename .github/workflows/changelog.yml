@@ -116,7 +116,9 @@ jobs:
           HEADING: ${{ inputs.heading }}
         run: |
           set -euo pipefail
-          pnpm --filter @gruenerator/api run changelog write --dir "$RUNNER_TEMP/changelog" --heading "$HEADING"
+          ARGS=(--dir "$RUNNER_TEMP/changelog")
+          if [ -n "$HEADING" ]; then ARGS+=(--heading "$HEADING"); fi
+          pnpm --filter @gruenerator/api run changelog write "${ARGS[@]}"
           if [ ! -f "$RUNNER_TEMP/changelog/pr-body.md" ]; then exit 0; fi
           pnpm exec prettier --write documentation/docs/sonstiges/was-ist-neu.mdx documentation/changelog/state.json
           pnpm docs:index
