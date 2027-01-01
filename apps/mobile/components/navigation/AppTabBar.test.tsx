@@ -1,4 +1,3 @@
-import { useAuthStore } from '@gruenerator/shared/stores';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
@@ -9,6 +8,10 @@ import { AppTabBar } from './AppTabBar';
 
 import type { BottomTabBarProps } from 'expo-router/tabs';
 
+let mockAllowed = new Set<string>();
+jest.mock('../../hooks/useEarlyAccess', () => ({
+  useAllowedFeatures: () => ({ allowed: mockAllowed, isLoading: false }),
+}));
 jest.mock('expo-haptics', () => ({ selectionAsync: jest.fn() }));
 // Its module pulls in the whole chat package; the bar only needs it drawn.
 jest.mock('../chat/GrueneratorLoadingIcon', () => ({ GrueneratorLoadingIcon: () => null }));
@@ -45,7 +48,7 @@ const labels = () => screen.getAllByRole('tab').map((t) => t.props.accessibility
 
 beforeEach(() => {
   useTabBarStore.setState({ slots: ['projekte', 'studio'] });
-  useAuthStore.setState({ user: null });
+  mockAllowed = new Set();
 });
 
 describe('AppTabBar', () => {
@@ -105,15 +108,15 @@ describe('AppTabBar', () => {
     expect(labels()).toEqual(['Start', 'Tools']);
   });
 
-  it('leaves out an admin tool for someone who is no admin', async () => {
+  it('leaves out a tool the person may not use', async () => {
     useTabBarStore.setState({ slots: ['parteitage', 'studio'] });
     await renderBar(0).view;
     expect(labels()).toEqual(['Start', 'Workplace', 'Tools']);
   });
 
-  it('shows the admin tool to an admin', async () => {
+  it('shows it once they may', async () => {
     useTabBarStore.setState({ slots: ['parteitage', 'sites'] });
-    useAuthStore.setState({ user: { id: 'a', is_admin: true } as never });
+    mockAllowed = new Set(['parteitage', 'sites']);
     await renderBar(0).view;
     expect(labels()).toEqual(['Start', 'Parteitage', 'Websites', 'Tools']);
   });
