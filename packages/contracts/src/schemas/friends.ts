@@ -139,6 +139,8 @@ export type FriendBriefing = z.infer<typeof friendBriefingSchema>;
 export const friendLatestResponseSchema = z.object({
   /** `null`: no run yet today. */
   today: z.enum(['pending', ...friendRunOutcomeSchema.options]).nullable(),
+  /** Today's run left hints in the chat, also on a day without a briefing. */
+  hinted: z.boolean().optional(),
   latest: z
     .object({
       messageId: z.string(),
@@ -162,6 +164,8 @@ export const friendRunBodySchema = z.object({ force: z.boolean().optional() });
 export const friendRunResponseSchema = z.object({
   outcome: friendRunOutcomeSchema,
   reason: z.string().nullable(),
+  /** No briefing, but new hints in the chat. */
+  hinted: z.boolean().optional(),
 });
 export type FriendRunResponse = z.infer<typeof friendRunResponseSchema>;
 

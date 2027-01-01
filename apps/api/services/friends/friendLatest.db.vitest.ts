@@ -109,6 +109,28 @@ describe.skipIf(!url)('loadFriendLatest', () => {
     expect(await loadFriendLatest(USER, 'social', TODAY)).toEqual({ today: null, latest: null });
   });
 
+  it('sagt an einem Tag ohne Briefing, dass ein Hinweis im Chat steht', async () => {
+    const t = await thread();
+    const { rows } = await pool.query<{ id: string }>(
+      `INSERT INTO chat_messages (thread_id, role, content) VALUES ($1, 'assistant', 'Hinweis') RETURNING id`,
+      [t]
+    );
+    await pool.query(
+      `INSERT INTO friend_runs (user_id, friend_id, day, outcome) VALUES ($1, 'assistenz', $2, 'silent')`,
+      [USER, TODAY]
+    );
+    await pool.query(
+      `INSERT INTO friend_hints (user_id, friend_id, key, kind, day, outcome, message_id)
+       VALUES ($1, 'assistenz', 'k', 'erwaehnung', $2, 'posted', $3)`,
+      [USER, TODAY, rows[0]!.id]
+    );
+    expect(await loadFriendLatest(USER, 'assistenz', TODAY)).toEqual({
+      today: 'silent',
+      hinted: true,
+      latest: null,
+    });
+  });
+
   it('nimmt die jüngste Nachricht und trennt den Vorschlag von seinen Belegen', async () => {
     const t = await thread();
     await message(t, '2027-01-02', 'Alt');

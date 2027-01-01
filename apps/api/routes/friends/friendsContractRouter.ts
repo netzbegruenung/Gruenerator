@@ -210,7 +210,14 @@ export const friendsContractRouter = s.router(friendsContract, {
           },
         };
       }
-      return { status: 200 as const, body: { outcome: result.outcome, reason: result.reason } };
+      return {
+        status: 200 as const,
+        body: {
+          outcome: result.outcome,
+          reason: result.reason,
+          ...(result.hinted && { hinted: true }),
+        },
+      };
     } catch (error) {
       log.error('[friends.run] Error:', error);
       return { status: 500 as const, body: INTERNAL };

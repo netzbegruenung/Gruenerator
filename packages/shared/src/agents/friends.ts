@@ -46,7 +46,8 @@ export const FRIENDS = [
     description:
       'Dein Friend für den Alltag: behält im Blick, was bei dir ansteht, hilft beim Erledigen und schreibt dir auf Wunsch morgens ein Tagesbriefing.',
     iconKey: 'sparkle',
-    proactiveLabel: 'Schreibt dir morgens dein Tagesbriefing.',
+    proactiveLabel:
+      'Schreibt dir morgens ein kurzes Briefing und meldet sich, wenn ihm etwas auffällt.',
     activityNote:
       'Morgens stellt der Friend zusammen, was bei dir ansteht. Ist nichts da, schweigt er. Mit 👍/👎 unter seinen Nachrichten sagst du ihm, was du sehen willst.',
   },

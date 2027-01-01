@@ -1,4 +1,4 @@
-import { requestFriendVisitNow } from '@gruenerator/chat';
+import { requestFriendVisitNow, requestThreadListReload } from '@gruenerator/chat';
 import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
 import { FRIEND_SVG_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
@@ -41,10 +41,12 @@ function FriendActivityDialog({
   friendId,
   summary,
   onClose,
+  onOpenChat,
 }: {
   friendId: FriendId;
   summary: FriendSummary | null;
   onClose: () => void;
+  onOpenChat: () => void;
 }) {
   const queryClient = useQueryClient();
   const { title, proactiveLabel, activityNote } = getFriend(friendId);
@@ -83,6 +85,9 @@ function FriendActivityDialog({
       });
       if (res.status === 200) return res.body;
       throw new Error(res.status === 409 ? res.body.message : 'Nachsehen ist fehlgeschlagen.');
+    },
+    onSuccess: (result) => {
+      if (result.outcome === 'posted' || result.hinted) requestThreadListReload();
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
@@ -136,6 +141,15 @@ function FriendActivityDialog({
             </button>
           )}
           {run.isError && <p className="text-foreground-muted">{run.error.message}</p>}
+          {/* Ohne Briefing steht unten „Geschwiegen“, im Chat liegt trotzdem etwas. */}
+          {run.data?.hinted && (
+            <p className="flex flex-wrap items-center gap-x-2">
+              <span role="status">{title} hat dir gerade geschrieben.</span>
+              <button type="button" onClick={onOpenChat} className="font-medium underline">
+                Chat öffnen
+              </button>
+            </p>
+          )}
           {activity.isPending && <p className="text-foreground-muted">Lädt …</p>}
           {activity.isError && (
             <p className="text-foreground-muted">Die Aktivität ist gerade nicht lesbar.</p>
@@ -257,6 +271,10 @@ export function FriendsSidebarSection({
           friendId={activityFriend.id}
           summary={byId.get(activityFriend.id) ?? null}
           onClose={() => setActivityFor(null)}
+          onOpenChat={() => {
+            setActivityFor(null);
+            chat.open(activityFriend.id);
+          }}
         />
       )}
     </div>

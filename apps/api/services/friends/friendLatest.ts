@@ -53,7 +53,11 @@ export async function loadFriendLatest(
   const db = getPostgresInstance();
   const [runs, messages] = await Promise.all([
     db.query(
-      `SELECT outcome AS today FROM friend_runs WHERE user_id = $1 AND friend_id = $2 AND day = $3`,
+      `SELECT outcome AS today,
+              EXISTS(SELECT 1 FROM friend_hints h
+                     WHERE h.user_id = r.user_id AND h.friend_id = r.friend_id AND h.day = r.day
+                       AND h.outcome = 'posted' AND h.message_id IS NOT NULL) AS hinted
+       FROM friend_runs r WHERE r.user_id = $1 AND r.friend_id = $2 AND r.day = $3`,
       [userId, friendId, today]
     ),
     db.query(
@@ -66,10 +70,11 @@ export async function loadFriendLatest(
       [userId, friendId]
     ),
   ]);
-  const run = runs[0] as Pick<FriendLatestResponse, 'today'> | undefined;
+  const run = runs[0] as Pick<FriendLatestResponse, 'today' | 'hinted'> | undefined;
   const row = messages[0] as unknown as LatestRow | undefined;
   return {
     today: run?.today ?? null,
+    ...(run?.hinted && { hinted: true }),
     latest: row
       ? {
           messageId: row.message_id,
