@@ -85,7 +85,7 @@ async function loadLandArticles(land: MonitorLand): Promise<MonitorArticle[]> {
       ...rowToArticle(row),
       topNouns: (row.top_nouns as NounCount[]) || [],
     }))
-    .filter((a) => !isSport(a.title));
+    .filter((a) => !isSport(a));
   return uniqueHeadlines(articles);
 }
 

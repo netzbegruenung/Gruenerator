@@ -94,11 +94,24 @@ describe('landsOf — excerpt and source', () => {
 });
 
 describe('isSport', () => {
+  const headline = (title: string, url = 'https://example.org/a') => ({ title, url });
+
   it('flags sport headlines that carry a Land', () => {
-    expect(isSport('Eintracht Frankfurt: Hohe Strafen nach Ausschreitungen')).toBe(true);
-    expect(isSport('Dortmund ringt Arsenal ein 1:1 ab')).toBe(true);
-    expect(isSport('FC Bayern: Hoeneß verteidigt Aussagen über Musiala')).toBe(true);
-    expect(isSport('Haushaltswoche in NRW')).toBe(false);
+    expect(isSport(headline('Eintracht Frankfurt: Hohe Strafen nach Ausschreitungen'))).toBe(true);
+    expect(isSport(headline('Dortmund ringt Arsenal ein 1:1 ab'))).toBe(true);
+    expect(isSport(headline('FC Bayern: Hoeneß verteidigt Aussagen über Musiala'))).toBe(true);
+    expect(isSport(headline('Haushaltswoche in NRW'))).toBe(false);
+  });
+
+  it('recognises sport by its section when the headline only says „Bayern"', () => {
+    const title = '15 Spiele in 54 Tagen - Bayern startet 2027 mit zwei Marathon-Monaten';
+    expect(isSport(headline(title, 'https://www.bild.de/sport/fussball/fc-bayern-1'))).toBe(true);
+    expect(
+      isSport(headline('Bayern ohne Kane', 'https://www.br.de/nachrichten/sport/bayern,V1'))
+    ).toBe(true);
+    expect(
+      isSport(headline('Bayern fördert Vereine', 'https://example.org/bayern/sportfoerderung/1'))
+    ).toBe(false);
   });
 });
 

@@ -300,9 +300,16 @@ export function landsOf(
 const SPORT =
   /FC Bayern|Bayern München|FC Augsburg|Bundesliga|Champions League|Europa League|Conference League|Eintracht|BVB|Borussia|Schalke|1\. FC|FC Köln|Fortuna|VfL|VfB|Bayer 04|Sturm Graz|GAK|Kapfenberger SV|Trainer|Torwart|Handball|Eishockey|Basketball|Volleyball|Skispringen|Weltcup|Slalom|Formel 1|Tennis|Liveticker|\b\d+:\d+\b|Derby|Spieltag|Stürmer/;
 
-/** Sport headlines are tagged but left out of the Land briefing. */
-export function isSport(title: string): boolean {
-  return SPORT.test(title);
+/** A `sport` section in the address: `…/sport/…`, as nearly every outlet files it. */
+const SPORT_SECTION = /^https?:\/\/[^?#]*\/sport\//i;
+
+/**
+ * Sport articles are tagged but left out of the Land briefing. The section in
+ * the address decides first: a headline often calls the club just „Bayern" or
+ * „Nürnberg". The words catch outlets whose addresses carry no section.
+ */
+export function isSport(article: { title: string; url: string }): boolean {
+  return SPORT_SECTION.test(article.url) || SPORT.test(article.title);
 }
 
 export function landLocale(land: MonitorLand): MonitorLocale {
