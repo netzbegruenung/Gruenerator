@@ -198,8 +198,8 @@ export async function appendMessage({
       await client.query(
         FINISH_SQL,
         finishParams(userId, friendId, day, outcome.outcome, outcome.reason, {
-          refs: outcome.refs,
-          seen: outcome.seen,
+          refs: outcome.refs ?? [],
+          seen: outcome.seen ?? [],
           threadId,
           ...(outcome.outcome === 'posted' && { messageId: briefingId, ...outcome.traits }),
         })
@@ -293,10 +293,11 @@ export async function runFriendProactive(
         day,
         'silent',
         'Die Person schrieb gerade im Thread — nicht dazwischen gefunkt.',
-        { refs: writing.refs }
+        { refs: writing.refs ?? [] }
       );
     }
 
+    const { threadId } = thread;
     const actionUrl = `/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`;
     const notify = async (
       notice: { type: FriendPost['notice']['type']; title: string; body: string; push: boolean },
@@ -311,7 +312,7 @@ export async function runFriendProactive(
         groupKey: `friend-${friendId}-${day}`,
         // Über `messageId` geht die Glocke mit, wenn die Nachricht ersetzt wird.
         metadata: {
-          threadId: thread.threadId,
+          threadId,
           friendId,
           day,
           ...(daily && messageId && { messageId }),

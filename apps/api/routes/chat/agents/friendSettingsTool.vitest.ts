@@ -196,7 +196,7 @@ describe('friend_einstellungen', () => {
     await run({ aktion: 'aendern', aenderung: { hints: false } });
 
     expect(pending().payload).toEqual({ friendId: 'assistenz', patch: { hints: false } });
-    await executeAction(pending(), 'u1');
+    await executeAction(pending());
     expect(prefs.update).toHaveBeenCalledWith('u1', 'assistenz', { hints: false });
   });
 
