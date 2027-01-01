@@ -15,6 +15,7 @@ import {
   friendInsightsQuerySchema,
   friendInsightsResponseSchema,
   friendLatestResponseSchema,
+  friendLvPostsResponseSchema,
   friendOpenedResponseSchema,
   friendParamsSchema,
   friendProjectDefaultsBodySchema,
@@ -103,6 +104,13 @@ export const friendsContract = c.router(
       pathParams: friendParamsSchema,
       responses: { 200: friendLatestResponseSchema, ...errors },
       summary: 'Last proactive message',
+    },
+    /** The newest Instagram posts of the person's Landesverband. */
+    lvPosts: {
+      method: 'GET',
+      path: '/api/friends/social/lv-posts',
+      responses: { 200: friendLvPostsResponseSchema, ...errors },
+      summary: 'Latest Landesverband posts',
     },
     /** Run the proactive check now ("Jetzt nachsehen"). */
     run: {

@@ -2,6 +2,7 @@ import {
   type FriendFeedback,
   type FriendId,
   type FriendLatestResponse,
+  type FriendLvPostsResponse,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
@@ -23,6 +24,20 @@ export function useFriendLatest(friendId: FriendId, enabled: boolean) {
     queryFn: async (): Promise<FriendLatestResponse> => {
       const res = await getContractsClient().friends.latest({ params: { friendId } });
       if (res.status !== 200) throw new ApiError(res.status, 'Friend-Nachricht nicht geladen');
+      return res.body;
+    },
+  });
+}
+
+/** Die neuesten Posts des eigenen Landesverbands. */
+export function useFriendLvPosts(enabled: boolean) {
+  return useQuery({
+    queryKey: [...latestKey('social'), 'lv-posts'],
+    enabled,
+    staleTime: 5 * 60_000,
+    queryFn: async (): Promise<FriendLvPostsResponse> => {
+      const res = await getContractsClient().friends.lvPosts();
+      if (res.status !== 200) throw new ApiError(res.status, 'LV-Posts nicht geladen');
       return res.body;
     },
   });

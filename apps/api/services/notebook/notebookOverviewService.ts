@@ -693,11 +693,10 @@ export function pickInstagramPosts(
 }
 
 /** A few hundred posts per LV at most, sorted in Node like the head scroll. */
-async function loadInstagram(
+async function scrollInstagram(
   client: QdrantClient,
-  collectionId: string
+  base: NonNullable<ReturnType<typeof applyDefaultFilter>>
 ): Promise<NotebookInstagramPost[]> {
-  const base = applyDefaultFilter(collectionId, undefined) ?? {};
   const filter = {
     ...base,
     must: [
@@ -721,6 +720,26 @@ async function loadInstagram(
     offset = typeof next === 'string' || typeof next === 'number' ? next : null;
   } while (offset !== null);
   return pickInstagramPosts(points);
+}
+
+function loadInstagram(
+  client: QdrantClient,
+  collectionId: string
+): Promise<NotebookInstagramPost[]> {
+  return scrollInstagram(client, applyDefaultFilter(collectionId, undefined) ?? {});
+}
+
+/** The same posts outside a notebook page, by Landesverband code. */
+export async function readLvInstagramPosts(
+  codes: string[],
+  limit: number
+): Promise<NotebookInstagramPost[]> {
+  const qdrant = getQdrantInstance();
+  await qdrant.init();
+  const posts = await scrollInstagram(qdrant.readClient(LV_COLLECTION), {
+    must: [{ key: 'landesverband', match: { any: codes } }],
+  });
+  return posts.slice(0, limit);
 }
 
 /** Topic shares over every Landesverband — the yardstick for one LV's profile. */

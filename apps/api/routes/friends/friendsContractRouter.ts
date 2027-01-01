@@ -40,6 +40,7 @@ import {
   listFriendSummaries,
 } from '../../services/friends/friendThread.js';
 import { visitFriends } from '../../services/friends/friendVisit.js';
+import { loadLvPosts } from '../../services/friends/lvPosts.js';
 import {
   deleteSocialImport,
   importSocialPosts,
@@ -183,6 +184,17 @@ export const friendsContractRouter = s.router(friendsContract, {
       return { status: 200 as const, body };
     } catch (error) {
       log.error('[friends.latest] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  lvPosts: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
+      return { status: 200 as const, body: await loadLvPosts(user.id) };
+    } catch (error) {
+      log.error('[friends.lvPosts] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

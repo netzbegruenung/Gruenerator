@@ -607,6 +607,13 @@ const Datenschutz = () => {
         und Kennzahlen Deiner Posts, keine Bilder und keine Nachrichten.
       </p>
       <p>
+        <strong>Posts der Landesverbände:</strong> Auf der Friends-Seite und in den Notebooks der
+        Landesverbände zeigen wir deren neueste öffentliche Instagram-Posts mit Text, Datum, Konto
+        und Link. Dafür speichern wir auch eine verkleinerte Kopie des Vorschaubilds, höchstens 90
+        Tage lang, damit Dein Browser beim Ansehen nichts von Instagram lädt. Rechtsgrundlage ist
+        Art. 6 Abs. 1 lit. f DSGVO (Information über die öffentliche Arbeit der Landesverbände).
+      </p>
+      <p>
         Die Texte schreibt ein KI-Modell, das dafür die genannten Angaben erhält (siehe{' '}
         <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a>). Wir speichern Deine
         Einstellungen und zu jedem Tag, ob ein Friend geschrieben hat, aus welchem Anlass und was er

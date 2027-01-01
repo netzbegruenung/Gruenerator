@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { sharepicVariantSchema } from './chatStreamEvents.js';
 import { topicCategorySchema } from './monitor.js';
+import { notebookInstagramPostSchema } from './notebook.js';
 
 /** F0: stored in `chat_threads.friend_id` and `friend_runs.friend_id`. Additive only. */
 export const friendIdSchema = z.enum(['social', 'assistenz']);
@@ -155,6 +156,16 @@ export const friendLatestResponseSchema = z.object({
     .nullable(),
 });
 export type FriendLatestResponse = z.infer<typeof friendLatestResponseSchema>;
+
+/** The card „Zuletzt aus deinem Landesverband“ in Soli's area. */
+export const friendLvPostsResponseSchema = z.object({
+  /** `unset`: neither settings nor roles name a Landesverband; `off`: the person chose none. */
+  status: z.enum(['ok', 'unset', 'off']),
+  /** Display name of the Landesverband when `ok`. */
+  landesverband: z.string().nullable(),
+  posts: z.array(notebookInstagramPostSchema),
+});
+export type FriendLvPostsResponse = z.infer<typeof friendLvPostsResponseSchema>;
 
 /** `force` runs again even if today's run already happened. */
 export const friendRunBodySchema = z.object({ force: z.boolean().optional() });
