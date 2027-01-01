@@ -1219,7 +1219,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht's",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Alternativ öffnest du direkt /settings/personalisierung. Zu Anweisungen wechseln. Wähle links in der Gruppe Dein Grünerator den Bereich Anweisungen. Dort steht das Feld für deine dauerhaften Hinweise. Dauerhafte Anweisungen formulieren. Schreibe kurz, was der Grünerator immer beachten soll. Gute Anweisungen sind konkret und gelten für viele deiner Aufgaben, etwa: Namen, Fristen oder einmalige Aufträge gehören dagegen in den jeweiligen Chat. Speichern. Sobald du das Feld änderst, erscheint der Button Speichern. Klicke darauf. Die Anweisung gilt anschließend auf allen Geräten, auf denen du mit deinem Konto angemeldet bist. Rolle ergänzen (optional). Wechsle links zu Rollen (direkt: /settings/rollen). Über Erste Rolle hinzufügen legst du fest, aus welchem Arbeitskontext du schreibst — etwa für einen Kreisverband, eine Fraktion oder einen Landesverband. Der Grünerator kann seine Vorschläge dadurch besser auf deine Perspektive zuschneiden. Starte mit einer oder zwei Anweisungen. Wenn Antworten trotzdem nicht passen, ergänze eine konkrete Regel oder formuliere eine bestehende klarer."
+    "text": "Einstellungen öffnen. Klicke unten in der Seitenleiste auf dein Profilbild und wähle Einstellungen. Alternativ öffnest du direkt /settings/personalisierung. Zu Anweisungen wechseln. Wähle links in der Gruppe Dein Grünerator den Bereich Anweisungen. Dort steht das Feld für deine dauerhaften Hinweise. Dauerhafte Anweisungen formulieren. Schreibe kurz, was der Grünerator immer beachten soll. Gute Anweisungen sind konkret und gelten für viele deiner Aufgaben, etwa: Namen, Fristen oder einmalige Aufträge gehören dagegen in den jeweiligen Chat. Speichern. Sobald du das Feld änderst, wird der Button Speichern aktiv. Klicke darauf. Die Anweisung gilt anschließend auf allen Geräten, auf denen du mit deinem Konto angemeldet bist. Rolle ergänzen (optional). Wechsle links zu Rollen (direkt: /settings/rollen). Über Erste Rolle hinzufügen legst du fest, aus welchem Arbeitskontext du schreibst — etwa für einen Kreisverband, eine Fraktion oder einen Landesverband. Der Grünerator kann seine Vorschläge dadurch besser auf deine Perspektive zuschneiden. Starte mit einer oder zwei Anweisungen. Wenn Antworten trotzdem nicht passen, ergänze eine konkrete Regel oder formuliere eine bestehende klarer."
   },
   {
     "url": "/docs/guides/einrichten/gruenerator-personalisieren",
@@ -1443,7 +1443,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "An Termine erinnert werden",
     "anchor": "#an-termine-erinnert-werden",
     "category": "Guides",
-    "text": "Neue eigene Termine erinnern dich 30 Minuten vorher. Am Termin selbst wählst du etwas anderes: 10 oder 30 Minuten, 1 Stunde, 1 Tag oder keine Erinnerung. An ganztägige Termine erinnert dich der Grünerator am Vortag um 18 Uhr. Voreinstellung ändern: Öffne im Kalender die drei Punkte oben und dann Erinnerungen. Termine in Projekten: Hier bekommst du zuerst keine Erinnerung. Öffne den Termin und schalte sie für dich ein. Die anderen merken davon nichts. Die Erinnerung erscheint an der Glocke. Hast du Push-Mitteilungen in der App eingeschaltet, kommt sie auch aufs Handy. Für Termine aus Google, Outlook und abonnierten Kalendern erinnert dich das jeweilige Programm. Kommt ein Termin in ein Projekt, wird er verschoben oder fällt er aus, benachrichtigt der Grünerator die anderen Mitglieder. Welche Meldungen du bekommst, stellst du unter Einstellungen → Benachrichtigungen ein."
+    "text": "Neue eigene Termine erinnern dich 30 Minuten vorher. Am Termin selbst wählst du etwas anderes: 10 oder 30 Minuten, 1 Stunde, 1 Tag oder keine Erinnerung. An ganztägige Termine erinnert dich der Grünerator am Vortag um 18 Uhr. Voreinstellung ändern: Öffne im Kalender die drei Punkte oben und dann Erinnerungen. Termine in Projekten: Hier bekommst du zuerst keine Erinnerung. Öffne den Termin und schalte sie für dich ein. Die anderen merken davon nichts. Die Erinnerung erscheint an der Glocke. Aufs Handy kommt sie auch, wenn du in der App unter Einstellungen → Benachrichtigungen den Schalter Push auf diesem Gerät einschaltest. Für Termine aus Google, Outlook und abonnierten Kalendern erinnert dich das jeweilige Programm. Kommt ein Termin in ein Projekt, wird er verschoben oder fällt er aus, benachrichtigt der Grünerator die anderen Mitglieder. Welche Meldungen du bekommst, stellst du unter Einstellungen → Benachrichtigungen ein."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
@@ -1547,7 +1547,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein Meeting aufnehmen",
     "anchor": "#ein-meeting-aufnehmen",
     "category": "Guides",
-    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Aufnehmen. Setze das Häkchen bei „Alle Anwesenden wissen von der Aufnahme und der Auswertung durch KI, auch im Chat und in verbundenen Programmen, und sind einverstanden.“ und klicke auf Starten. Während der Aufnahme kannst du pausieren und weiter aufnehmen. Du kannst auch andere Seiten im Grünerator öffnen, die Aufnahme läuft weiter. Ein Hinweis führt dich zurück. Klicke am Ende auf Beenden. Die Auswertung startet von selbst. Im Browser nimmt der Grünerator nur dein Mikrofon auf. Lass das Gerät entsperrt, solange die Aufnahme läuft. Mit Verwerfen löschst du die laufende Aufnahme, das lässt sich nicht rückgängig machen."
+    "text": "Öffne in der Seitenleiste Termine und klicke auf Neu → Aufnehmen. Setze das Häkchen bei „Alle Anwesenden wissen von der Aufnahme und der Auswertung durch KI, auch im Chat und in verbundenen Programmen, und sind einverstanden.“ und klicke auf Starten. Während der Aufnahme kannst du pausieren und weiter aufnehmen. Du kannst auch andere Seiten im Grünerator öffnen, die Aufnahme läuft weiter. Ein Hinweis führt dich zurück. Klicke am Ende auf Beenden. Die Auswertung startet von selbst. Im Browser nimmt der Grünerator nur dein Mikrofon auf. Lass das Gerät entsperrt, solange die Aufnahme läuft. Mit Verwerfen löschst du die laufende Aufnahme, das lässt sich nicht rückgängig machen."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1563,7 +1563,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Eine Aufnahme hochladen",
     "anchor": "#eine-aufnahme-hochladen",
     "category": "Guides",
-    "text": "Klicke unter Meetings auf Neu → Hochladen. Wähle deine Datei aus: Audio bis 500 MB oder Video bis 3 GB. Bestätige das Einverständnis und klicke auf Auswerten. In der App auf dem Handy kannst du Aufnahmen hochladen, aber nicht direkt aufnehmen. Lass die App offen, bis die Datei hochgeladen ist."
+    "text": "Klicke unter Termine auf Neu → Hochladen. Wähle deine Datei aus: Audio bis 500 MB oder Video bis 3 GB. Bestätige das Einverständnis und klicke auf Auswerten. In der App auf dem Handy kannst du Aufnahmen hochladen, aber nicht direkt aufnehmen. Lass die App offen, bis die Datei hochgeladen ist."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1595,7 +1595,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was mit der Tonaufnahme passiert",
     "anchor": "#was-mit-der-tonaufnahme-passiert",
     "category": "Guides",
-    "text": "Auf dem Server bleibt der Ton, bis du auf Übernehmen klickst, höchstens aber 7 Tage. Danach kannst du Stellen nicht mehr anhören. Transkript und Auswertung bleiben. Anhören kannst nur du die Aufnahme, auch bei geteilten Meetings. Eine Aufnahme, die noch nicht ausgewertet ist, liegt auf deinem Gerät. Unter Meetings kannst du sie auswerten oder löschen. Nach 7 Tagen oder beim Abmelden wird sie gelöscht."
+    "text": "Auf dem Server bleibt der Ton, bis du auf Übernehmen klickst, höchstens aber 7 Tage. Danach kannst du Stellen nicht mehr anhören. Transkript und Auswertung bleiben. Anhören kannst nur du die Aufnahme, auch bei geteilten Meetings. Eine Aufnahme, die noch nicht ausgewertet ist, liegt auf deinem Gerät. Unter Termine kannst du sie auswerten oder löschen. Nach 7 Tagen oder beim Abmelden wird sie gelöscht."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1603,7 +1603,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Meetings fehlt in der Seitenleiste: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
+    "text": "Termine fehlt in der Seitenleiste: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1651,7 +1651,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einen Grudel erstellen",
     "anchor": "#einen-grudel-erstellen",
     "category": "Guides",
-    "text": "Öffne in der Seitenleiste Meetings und klicke auf Neu → Grudel. Gib einen Titel ein. Bei Bedarf ergänzt du Beschreibung und Ort, zum Beispiel den Link zur Videokonferenz. Lege fest, wie lange neue Termine dauern, und klicke im Kalender auf alle Tage, die infrage kommen. Rechts änderst du die Uhrzeiten. Für alle Tage übernehmen überträgt sie auf die anderen Tage, Weitere Uhrzeit ergänzt einen zweiten Termin am selben Tag. Setze bei Bedarf unter Antworten bis eine Frist. Klicke auf Grudel erstellen. Lieber in der Wochenansicht? Schalte oben rechts auf Woche um und klicke auf freie Zeiten. Ein zweiter Klick entfernt den Termin wieder. Ein Grudel kann bis zu 50 Termine enthalten, höchstens zwei Jahre im Voraus."
+    "text": "Öffne in der Seitenleiste Termine und klicke auf Neu → Grudel. Gib einen Titel ein. Bei Bedarf ergänzt du Beschreibung und Ort, zum Beispiel den Link zur Videokonferenz. Lege fest, wie lange neue Termine dauern, und klicke im Kalender auf alle Tage, die infrage kommen. Rechts änderst du die Uhrzeiten. Für alle Tage übernehmen überträgt sie auf die anderen Tage, Weitere Uhrzeit ergänzt einen zweiten Termin am selben Tag. Setze bei Bedarf unter Antworten bis eine Frist. Klicke auf Grudel erstellen. Lieber in der Wochenansicht? Schalte oben rechts auf Woche um und klicke auf freie Zeiten. Ein zweiter Klick entfernt den Termin wieder. Ein Grudel kann bis zu 50 Termine enthalten, höchstens zwei Jahre im Voraus."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1691,7 +1691,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Öffne Projekte und klicke neben Notebooks auf das Plus (Neues Notebook). Der Editor öffnet ein unbenanntes Notebook. Vergib einen Namen. Optional kannst du eine Beschreibung und Labels hinzufügen. Ziehe deine Dateien in das Feld Noch keine Dateien oder klicke auf Dateien auswählen (PDF, DOCX, ODT, PPTX, TXT, MD, CSV, XLSX, XLS, ODS, PNG, JPG oder AVIF). Dein Notebook ist zunächst privat. Die Indexierung läuft im Hintergrund. Sobald ein Dokument den Status Bereit hat, ist es durchsuchbar. Pro Notebook sind bis zu 1.000 Dokumente mit jeweils bis zu 50 MB möglich."
+    "text": "Öffne Projekte und klicke auf Neu → Notebook. Der Editor öffnet ein unbenanntes Notebook. Vergib einen Namen. Optional kannst du eine Beschreibung und Labels hinzufügen. Ziehe deine Dateien in das Feld Noch keine Dateien oder klicke auf Dateien auswählen (PDF, DOCX, ODT, PPTX, TXT, MD, CSV, XLSX, XLS, ODS, PNG, JPG oder AVIF). Dein Notebook ist zunächst privat. Die Indexierung läuft im Hintergrund. Sobald ein Dokument den Status Bereit hat, ist es durchsuchbar. Pro Notebook sind bis zu 1.000 Dokumente mit jeweils bis zu 50 MB möglich."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -2003,7 +2003,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Widgets anpassen",
     "anchor": "#widgets-anpassen",
     "category": "Guides",
-    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Nur die Karte mit Mitglieder, Anweisungen, Kontext und Rezepte bleibt immer auf der Seite. Zur Auswahl stehen auch Cloud und Mitglieder. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
+    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Nur die Karte mit Mitglieder, Anweisungen, Kontext und Rezepte bleibt immer auf der Seite. Zur Auswahl steht auch Cloud. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
