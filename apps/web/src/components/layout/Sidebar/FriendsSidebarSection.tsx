@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   Switch,
+  announce,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, ThumbsDown, ThumbsUp } from 'lucide-react';
@@ -88,6 +89,7 @@ function FriendActivityDialog({
     },
     onSuccess: (result) => {
       if (result.outcome === 'posted' || result.hinted) requestThreadListReload();
+      if (result.hinted) announce(`${title} hat dir gerade geschrieben.`);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
@@ -144,7 +146,7 @@ function FriendActivityDialog({
           {/* Ohne Briefing steht unten „Geschwiegen“, im Chat liegt trotzdem etwas. */}
           {run.data?.hinted && (
             <p className="flex flex-wrap items-center gap-x-2">
-              <span role="status">{title} hat dir gerade geschrieben.</span>
+              <span>{title} hat dir gerade geschrieben.</span>
               <button type="button" onClick={onOpenChat} className="font-medium underline">
                 Chat öffnen
               </button>
