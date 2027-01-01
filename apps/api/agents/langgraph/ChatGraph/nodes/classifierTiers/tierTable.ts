@@ -3,6 +3,18 @@
  * returns a decision claims the turn.
  *
  * The order is behaviour: a tier may rely on everything above it having passed.
+ *
+ * Every tier is deterministic or answers ONE closed question; there is no tier
+ * that re-derives the tool catalogue:
+ *   Tier 1/2:   Mutation and context intents (open surfaces, @-mentions, files)
+ *   Tier 2.7:   Follow-up on one of the thread's artifacts
+ *   Tier 2.9x:  Docs help; "Grafik" disambiguation; orders to an existing artifact
+ *   Tier 3:     Heuristic rule table (high confidence decides outright)
+ *   Tier 3.4:   Gated specials (chat recall, recurring order, own notebooks)
+ *   Tier 3.5:   Loop demotion — the DEFAULT for anything retrieval-shaped
+ *   Tier 3.8:   Small resolver, one question (generation)
+ *   Residual:   The rule table's own verdict, named for what it is. Not in the
+ *               table: it always answers, so it can only come last.
  */
 
 import {
@@ -18,6 +30,15 @@ import {
   readAttachedImage,
   workOnAttachment,
 } from './contextFallbackTiers.js';
+import {
+  applyRuleTable,
+  askOwnNotebooks,
+  classifyShortMessage,
+  createRecurringOrder,
+  demoteToLoop,
+  recallChat,
+  resolveGeneration,
+} from './heuristicTiers.js';
 import {
   createFromMaterial,
   editImage,
@@ -36,6 +57,7 @@ import {
   modifyMentionedDocument,
 } from './mutationTiers.js';
 import { askSelectedNotebook, askThreadNotebook } from './notebookTiers.js';
+import { answerDocsHelp, askWhichGraphic, orderExistingArtifact } from './preHeuristicTiers.js';
 import {
   acceptArtifactQuestion,
   acceptOffer,
@@ -92,6 +114,16 @@ export const CLASSIFIER_TIERS = [
   { id: 'tier2.7_image', decide: editThreadImage },
   { id: 'tier2.7_sharepic', decide: editThreadSharepic },
   { id: 'tier2.7_connector', decide: continueConnectorTask },
+  { id: 'tier2.9_docs_help', decide: answerDocsHelp },
+  { id: 'tier2.95_ambiguous_graphic', decide: askWhichGraphic },
+  { id: 'tier2.97_existing_artifact_order', decide: orderExistingArtifact },
+  { id: 'tier3_short_message', decide: classifyShortMessage },
+  { id: 'tier3_heuristic', decide: applyRuleTable },
+  { id: 'tier3.4_chat_recall', decide: recallChat },
+  { id: 'tier3.4_recurring_order', decide: createRecurringOrder },
+  { id: 'tier3.4_own_notebook', decide: askOwnNotebooks },
+  { id: 'tier3.5_loop_demotion', decide: demoteToLoop },
+  { id: 'tier3.8_generation_scope', decide: resolveGeneration },
 ] as const satisfies readonly ClassifierTier[];
 
 export type ClassifierTierId = (typeof CLASSIFIER_TIERS)[number]['id'];
