@@ -3,7 +3,7 @@ import { type BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
 import { FilePanelExtension } from '@blocknote/core/extensions';
 import { useImagePickerStore } from '@gruenerator/shared/media-library/ui/imagePickerStore';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { DocsProvider, type DocsAdapter } from '../../context/DocsContext';
@@ -160,6 +160,8 @@ describe('images in docs', () => {
     });
     const { editor, ydoc } = await open({ uploadImage });
     const blockId = await openFilePanel(editor);
+    const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout');
+    onTestFinished(() => setTimeoutSpy.mockRestore());
     fireEvent.change(document.querySelector('input[type="file"]')!, {
       target: { files: [png()] },
     });
@@ -167,6 +169,12 @@ describe('images in docs', () => {
     expect(editor.getExtension(FilePanelExtension)!.store.state).toBe(blockId);
     expect(images(editor)[0]?.props).toMatchObject({ url: '', name: '' });
     expect(inDoc(ydoc)).not.toContain('IMG_2041');
+
+    // BlockNote hides its upload error after 3 s and keeps that timer on unmount. It would
+    // set state after jsdom is gone ("window is not defined"), so stop it here (#7167).
+    const errorTimer = () => setTimeoutSpy.mock.calls.findIndex(([, delay]) => delay === 3000);
+    await waitFor(() => expect(errorTimer()).toBeGreaterThanOrEqual(0));
+    clearTimeout(setTimeoutSpy.mock.results[errorTimer()]!.value as NodeJS.Timeout);
   });
 
   it('eine andere Datei als ein Bild wird nicht hochgeladen und ändert das Dokument nicht', async () => {
