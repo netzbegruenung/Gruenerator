@@ -42,6 +42,13 @@ import {
   continueNotebookTurn,
   retryFailedToolTurn,
 } from './previousTurnTiers.js';
+import {
+  continueConnectorTask,
+  editThreadDocument,
+  editThreadImage,
+  editThreadSharepic,
+  editThreadSheet,
+} from './threadArtifactTiers.js';
 
 import type { TierDecision, TurnFacts } from './turnFacts.js';
 
@@ -80,6 +87,11 @@ export const CLASSIFIER_TIERS = [
   { id: 'tier2_bundestag_agent', decide: followBundestagAgent },
   { id: 'tier2_named_connector', decide: callNamedConnector },
   { id: 'tier2_social_post', decide: writeSocialPost },
+  { id: 'tier2.7_document', decide: editThreadDocument },
+  { id: 'tier2.7_sheet', decide: editThreadSheet },
+  { id: 'tier2.7_image', decide: editThreadImage },
+  { id: 'tier2.7_sharepic', decide: editThreadSharepic },
+  { id: 'tier2.7_connector', decide: continueConnectorTask },
 ] as const satisfies readonly ClassifierTier[];
 
 export type ClassifierTierId = (typeof CLASSIFIER_TIERS)[number]['id'];
