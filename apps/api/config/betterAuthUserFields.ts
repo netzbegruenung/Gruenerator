@@ -50,6 +50,8 @@ export const USER_ADDITIONAL_FIELDS = {
   // Kein defaultValue: NULL heißt „noch nicht gefragt" (Dialog beim ersten Sharepic).
   sharepic_quality_consent: { type: 'boolean', required: false, input: false },
   sharepic_quality_consent_at: { type: 'date', required: false, input: false },
+  friends_share_consent: { type: 'boolean', required: false, input: false },
+  friends_share_consent_at: { type: 'date', required: false, input: false },
   avatar_robot_id: { type: 'number', required: false, input: false, defaultValue: 1 },
   profile_image: { type: 'number', required: false, input: false, defaultValue: 1 },
   is_admin: { type: 'boolean', required: false, input: false, defaultValue: false },

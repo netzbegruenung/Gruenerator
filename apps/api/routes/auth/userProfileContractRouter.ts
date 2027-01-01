@@ -132,6 +132,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         memory_auto_enabled,
         ai_consent,
         sharepic_quality_consent,
+        friends_share_consent,
       } = args.body;
 
       const updateData: Record<string, string | number | boolean | null | undefined> = {};
@@ -163,9 +164,11 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       // Dialog beim nächsten Aufruf wieder erscheint.
       if (ai_consent !== undefined)
         updateData.ai_consent_at = ai_consent ? new Date().toISOString() : null;
-      // The timestamp is set in ProfileService, next to the value.
+      // The timestamps are set in ProfileService, next to the values.
       if (sharepic_quality_consent !== undefined)
         updateData.sharepic_quality_consent = sharepic_quality_consent;
+      if (friends_share_consent !== undefined)
+        updateData.friends_share_consent = friends_share_consent;
 
       log.debug(
         `[Profile Contract PUT /profile] Updating profile for user ${user.id}:`,
@@ -179,17 +182,22 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       }
       // Widerruf löscht die gespeicherten Kopien sofort (Art. 7 Abs. 3, Art. 17 DSGVO).
       // The revocation is already stored: a failed delete must not report it as
-      // unsaved. The admin list hides copies without consent from now on, and the
+      // unsaved. The admin lists hide copies without consent from now on, and the
       // sweep deletes them.
-      if (sharepic_quality_consent === false) {
-        const { deleteSharepicSamplesOf } =
-          await import('../../services/sharepicQuality/sharepicQuality.js');
-        await deleteSharepicSamplesOf(user.id).catch((error: unknown) => {
+      if (friends_share_consent === false || sharepic_quality_consent === false) {
+        const [{ deleteSharepicSamplesOf }, { deleteCommunityPostsOf }] = await Promise.all([
+          import('../../services/sharepicQuality/sharepicQuality.js'),
+          import('../../services/friendsCommunity/communityPosts.js'),
+        ]);
+        const logFailed = (error: unknown) =>
           log.error(
-            `[Profile Contract PUT /profile] Deleting sharepic samples of ${user.id} failed; the sweep removes them:`,
+            `[Profile Contract PUT /profile] Deleting shared copies of ${user.id} failed; the sweep removes them:`,
             error
           );
-        });
+        await Promise.all([
+          deleteSharepicSamplesOf(user.id).catch(logFailed),
+          deleteCommunityPostsOf(user.id).catch(logFailed),
+        ]);
       }
 
       const sessionUser = args.req.user as UserProfile | undefined;

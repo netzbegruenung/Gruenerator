@@ -135,6 +135,9 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ai_consent_at TIMESTAMPTZ;
 -- Sharepics zur Qualitätskontrolle (zz_20261221b): NULL = noch nicht gefragt.
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sharepic_quality_consent BOOLEAN;
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sharepic_quality_consent_at TIMESTAMPTZ;
+-- Mit der Friends-Community teilen (zz_20270103): NULL = noch nicht gefragt.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS friends_share_consent BOOLEAN;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS friends_share_consent_at TIMESTAMPTZ;
 
 -- zz_20261117_parteitage.sql
 CREATE TABLE IF NOT EXISTS system_media (

@@ -54,6 +54,7 @@ export { isAdminVisibleSkill } from './skillVisibility.js';
 
 export {
   SKILLS,
+  isSocialRecipe,
   resolveSkillMention,
   canonicalSkillMention,
   hasSystemRecipe,

@@ -52,6 +52,10 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
     sharepic_quality_consent_at: row.sharepic_quality_consent_at
       ? row.sharepic_quality_consent_at.toISOString()
       : null,
+    friends_share_consent: row.friends_share_consent,
+    friends_share_consent_at: row.friends_share_consent_at
+      ? row.friends_share_consent_at.toISOString()
+      : null,
     ...(row.custom_prompt != null && { custom_prompt: row.custom_prompt }),
 
     // Feature flags — all have DB defaults so they are non-null

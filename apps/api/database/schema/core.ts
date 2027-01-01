@@ -101,6 +101,9 @@ export const profiles = pgTable(
     /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. See services/sharepicQuality/. */
     sharepic_quality_consent: boolean('sharepic_quality_consent'),
     sharepic_quality_consent_at: timestamp('sharepic_quality_consent_at', { withTimezone: true }),
+    /** Mit der Friends-Community teilen: null = noch nicht gefragt. See services/friendsCommunity/. */
+    friends_share_consent: boolean('friends_share_consent'),
+    friends_share_consent_at: timestamp('friends_share_consent_at', { withTimezone: true }),
   },
   (table) => ({
     emailIdx: index('idx_profiles_email').on(table.email),

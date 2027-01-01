@@ -96,6 +96,14 @@ export function systemRecipeMentionsOf(agentIdentifiers: Iterable<string>): stri
     .map((skill) => skill.mention);
 }
 
+/** Whether a mention names a shipped recipe for social media posts. */
+export function isSocialRecipe(mention: string | null | undefined): boolean {
+  if (!mention) return false;
+  return SKILLS.some(
+    (s) => s.mention.toLowerCase() === mention.toLowerCase() && s.skillCategory === 'social'
+  );
+}
+
 /**
  * Gibt es zu dieser Mention ein MITGELIEFERTES Rezept?
  *

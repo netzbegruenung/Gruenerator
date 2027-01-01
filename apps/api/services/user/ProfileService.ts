@@ -212,6 +212,16 @@ class ProfileService {
         setValues.sharepic_quality_consent = updateData.sharepic_quality_consent as boolean | null;
         setValues.sharepic_quality_consent_at = new Date();
       }
+      if (updateData.friends_share_consent !== undefined) {
+        const now = new Date();
+        setValues.friends_share_consent = updateData.friends_share_consent as boolean | null;
+        setValues.friends_share_consent_at = now;
+        // The new consent replaces the old one: switching it off must stop everything.
+        if (updateData.friends_share_consent === true) {
+          setValues.sharepic_quality_consent = false;
+          setValues.sharepic_quality_consent_at = now;
+        }
+      }
 
       const rows = await db
         .update(profiles)

@@ -9,6 +9,7 @@ import { initContract } from '@ts-rest/core';
 
 import {
   friendActivityResponseSchema,
+  friendCommunityShareBodySchema,
   friendErrorResponseSchema,
   friendFeedbackBodySchema,
   friendFeedbackResponseSchema,
@@ -144,6 +145,14 @@ export const friendsContract = c.router(
       body: friendSignalBodySchema,
       responses: { 204: c.noBody(), 400: friendErrorResponseSchema, ...errors },
       summary: 'Record a reaction signal on a proactive suggestion',
+    },
+    /** The person copied a social post; 204 whether it is kept or not. */
+    shareToCommunity: {
+      method: 'POST',
+      path: '/api/friends/community',
+      body: friendCommunityShareBodySchema,
+      responses: { 204: c.noBody(), 400: friendErrorResponseSchema, ...errors },
+      summary: 'Share a copied social post with the Friends community',
     },
     /** Instance admins: reaction rates by kind and topic (floors applied server-side). */
     insights: {
