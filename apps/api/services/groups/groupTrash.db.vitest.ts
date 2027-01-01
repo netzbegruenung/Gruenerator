@@ -370,7 +370,7 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
         .map((r) => r.id)
         .sort();
 
-    const report = await purgeExpiredTrash();
+    const report = await purgeExpiredTrash(false);
     expect(report.find((r) => r.kind === 'group')).toMatchObject({ found: 1, purged: 0 });
     expect(await left()).toHaveLength(5);
 
