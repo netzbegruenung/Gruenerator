@@ -124,13 +124,18 @@ export async function applyCompaction<T extends { role: string; content: string 
       log.info(
         `[Context] Thread ${threadId}: ~${tailTokens} verbatim tokens, triggering background compaction`
       );
-      const threadMessages = await getThreadMessages(threadId);
-      generateCompactionSummary(
-        threadId,
-        threadMessages,
-        contextWindowTokens,
-        keptCount === null ? null : compactionState
-      )
+      // The read belongs to the background chain: awaited here, a failure left
+      // the thread in `compactionInProgress` for the life of the worker and
+      // cost this turn the summary it already had.
+      getThreadMessages(threadId)
+        .then((threadMessages) =>
+          generateCompactionSummary(
+            threadId,
+            threadMessages,
+            contextWindowTokens,
+            keptCount === null ? null : compactionState
+          )
+        )
         .then(() => lastCompactionTime.set(threadId, Date.now()))
         .catch((err) => reportBackgroundError(err, { job: 'context-compaction', threadId }))
         .finally(() => compactionInProgress.delete(threadId));

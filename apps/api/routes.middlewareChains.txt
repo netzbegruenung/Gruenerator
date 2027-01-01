@@ -315,13 +315,14 @@ PUT /api/studio-assets/:id/like: requireAuth > limit(10000/15min 9d8f) > limit(3
 DELETE /api/studio-assets/:id/like: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
 PUT /api/studio-assets/:id/favorite: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
 DELETE /api/studio-assets/:id/favorite: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102) > <anonymous> > handler
-GET /api/parteitage/reden/:speechId/untertitel.vtt: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > handler
-GET /api/parteitage/media/:mediaId: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > handler
-GET /api/parteitage: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
-GET /api/parteitage/:slug: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
-POST /api/parteitage/:slug/entsperren: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
-GET /api/parteitage/reden/:speechId: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
-GET /api/parteitage/reden/:speechId/editor: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6) > <anonymous> > handler
+POST /api/parteitage/:slug/entsperren: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 6e9b)
+GET /api/parteitage/reden/:speechId/untertitel.vtt: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/parteitage/media/:mediaId: requireAuth > limit(10000/15min 9d8f) > handler
+GET /api/parteitage: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/parteitage/:slug: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+POST /api/parteitage/:slug/entsperren (2): requireAuth > limit(10000/15min 9d8f) > limit(10/15min 6e9b) > <anonymous> > handler
+GET /api/parteitage/reden/:speechId: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
+GET /api/parteitage/reden/:speechId/editor: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
 POST /api/admin/parteitage/import: requireAuth > requireInstanceAdminMiddleware > handler
 GET /api/admin/parteitage: requireAuth > <anonymous> > handler
 GET /api/admin/parteitage/by-key/:key/files: requireAuth > <anonymous> > handler
@@ -1205,8 +1206,8 @@ GET /api/reisekosten/vorgaben/:ebene/formular/unrouted/path/below/it: requireAut
 POST /api/reisekosten/vorgaben/:ebene/formular/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
 GET /api/studio-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102)
 POST /api/studio-assets/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(30/15min 0102)
-GET /api/parteitage/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6)
-POST /api/parteitage/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10/15min 56a6)
+GET /api/parteitage/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
+POST /api/parteitage/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
 GET /api/admin/parteitage/unrouted/path/below/it: requireAuth
 POST /api/admin/parteitage/unrouted/path/below/it: requireAuth
 GET /api/marketplace/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
@@ -1299,6 +1300,12 @@ GET /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min
 POST /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad)
 GET /api/subtitler/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
 POST /api/subtitler/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/subtitler/process/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+POST /api/subtitler/process/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+GET /api/subtitler/process-auto/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+POST /api/subtitler/process-auto/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+GET /api/subtitler/generate-social/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
+POST /api/subtitler/generate-social/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
 GET /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
 POST /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
 GET /api/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad)

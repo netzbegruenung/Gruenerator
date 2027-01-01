@@ -130,13 +130,11 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     summaryContext: null,
     summaryTimeMs: 0,
     responseText: '',
-    streamingStarted: false,
     startTime: Date.now(),
     classificationTimeMs: 0,
     searchTimeMs: 0,
     rerankTimeMs: 0,
     searchedCollections: [],
-    responseTimeMs: 0,
     error: null,
     ...overrides,
   } as ChatGraphState;
