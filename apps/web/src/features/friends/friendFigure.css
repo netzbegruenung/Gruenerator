@@ -1,0 +1,275 @@
+/* Die 3D-Friends: Posenbilder, die übereinander liegen, und ihr Hervorlugen hinter einer Karte. */
+.friend-figure {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.friend-figure-hop,
+.friend-figure-poses {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+.friend-figure-poses img {
+  position: absolute;
+  bottom: 0;
+  height: auto;
+  max-width: none;
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+.friend-figure-poses img[data-shown='true'] {
+  opacity: 1;
+}
+.friend-figure-zzz {
+  position: absolute;
+  top: 6%;
+  right: 2%;
+  color: var(--dash-mg-sub);
+  font:
+    700 19px Raleway,
+    'PT Sans',
+    sans-serif;
+  pointer-events: none;
+}
+.friend-figure-zzz b {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.friend-figure-zzz b:nth-child(2) {
+  top: -15px;
+  right: -14px;
+  font-size: 24px;
+}
+.friend-figure-zzz b:nth-child(3) {
+  top: -13px;
+  right: 15px;
+  font-size: 14px;
+}
+
+/* Hervorlugen: Die Figur liegt hinter der Karte und kommt nur ein Stück hervor.
+   `--peek-h` ist, wie weit nach oben, `--peek-x`, wie weit zur Seite. */
+.friend-peek {
+  --peek-w: 70px;
+  --peek-h: 50px;
+  position: absolute;
+  top: 0;
+  width: var(--peek-w);
+  transform: translateY(calc(var(--peek-h) * -1));
+}
+/* Nur der Kopf ist zu sehen, deshalb größer als das Feld. */
+.friend-peek .friend-figure-hop {
+  inset: 0 auto auto -17.5%;
+  width: 135%;
+  aspect-ratio: 1;
+}
+.friend-peek[data-card='themen'] {
+  --peek-w: 58px;
+  --peek-h: 41px;
+  right: 46px;
+}
+.friend-peek[data-card='keywords'] {
+  --peek-w: 58px;
+  --peek-h: 41px;
+  left: 120px;
+}
+.friend-peek[data-card='wichtig'] {
+  --peek-w: 92px;
+  --peek-h: 33px;
+  left: 52px;
+}
+.friend-peek[data-card='gruene'],
+.friend-peek[data-card='trends'],
+.friend-peek[data-card='landesverbaende'] {
+  right: 84px;
+}
+.friend-paws {
+  position: absolute;
+  z-index: 2;
+  top: -6px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.friend-paws i {
+  width: 15px;
+  height: 15px;
+  border-radius: 50% 50% 46% 46%;
+  /* Groalas Fell, wie im Bild */
+  background: radial-gradient(circle at 45% 35%, #7a6d67, #4d443f);
+}
+.friend-paws[data-card='themen'] {
+  right: 49px;
+  width: 52px;
+}
+.friend-paws[data-card='themen'] i {
+  width: 13px;
+  height: 13px;
+}
+.friend-paws[data-card='gruene'] {
+  right: 89px;
+  width: 62px;
+}
+@media (min-width: 1101px) {
+  .friend-peek[data-card='trends'],
+  .friend-peek[data-card='landesverbaende'] {
+    --peek-w: 66px;
+    --peek-x: 49px;
+    top: 92px;
+    right: 0;
+    transform: translateX(var(--peek-x)) rotate(80deg);
+  }
+}
+@media (max-width: 760px) {
+  .friend-peek[data-card='themen'] {
+    right: 40px;
+  }
+  .friend-paws[data-card='themen'] {
+    right: 43px;
+  }
+  .friend-peek[data-card='keywords'] {
+    --peek-w: 70px;
+    --peek-h: 50px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .friend-figure[data-spring='0'] .friend-figure-poses {
+    animation: friend-spring-0 0.42s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .friend-figure[data-spring='1'] .friend-figure-poses {
+    animation: friend-spring-1 0.42s cubic-bezier(0.3, 1.4, 0.5, 1);
+  }
+  .friend-figure[data-pose='jubelt'] .friend-figure-hop {
+    animation: friend-hop 0.85s;
+  }
+  .friend-figure-zzz b {
+    animation: friend-zzz 3.4s ease-out backwards;
+  }
+  .friend-figure-zzz b:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+  .friend-figure-zzz b:nth-child(3) {
+    animation-delay: 1s;
+  }
+  .friend-peek {
+    animation: friend-peek-up 1.5s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .friend-peek[data-leaving='true'] {
+    animation: friend-peek-down 0.26s ease-in forwards;
+  }
+  .friend-paws {
+    animation: friend-paws-in 0.3s cubic-bezier(0.3, 1.6, 0.5, 1) 0.35s backwards;
+  }
+  .friend-paws[data-leaving='true'] {
+    animation: friend-paws-out 0.16s ease-in forwards;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (min-width: 1101px) {
+  .friend-peek[data-card='trends'],
+  .friend-peek[data-card='landesverbaende'] {
+    animation: friend-peek-side 1.3s cubic-bezier(0.3, 1.35, 0.5, 1);
+  }
+  .friend-peek[data-card='trends'][data-leaving='true'],
+  .friend-peek[data-card='landesverbaende'][data-leaving='true'] {
+    animation: friend-peek-side-out 0.26s ease-in forwards;
+  }
+}
+
+/* Zweimal dasselbe: Der Wechsel des Namens startet das Federn neu. */
+@keyframes friend-spring-0 {
+  0% {
+    transform: scale(1.045, 0.93);
+  }
+}
+@keyframes friend-spring-1 {
+  0% {
+    transform: scale(1.045, 0.93);
+  }
+}
+@keyframes friend-hop {
+  0%,
+  100% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  42% {
+    transform: translateY(-24px);
+    animation-timing-function: cubic-bezier(0.5, 0, 0.75, 0);
+  }
+  78% {
+    transform: scale(1.04, 0.95);
+  }
+}
+/* Die „z" steigen einmal auf und bleiben dann ruhig über der schlafenden Figur stehen. */
+@keyframes friend-zzz {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.6);
+  }
+  18% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0;
+    transform: translateY(-44px) scale(1);
+  }
+  86% {
+    opacity: 0;
+    transform: none;
+  }
+}
+@keyframes friend-peek-up {
+  0% {
+    transform: translateY(8px);
+  }
+  28%,
+  52% {
+    transform: translateY(calc(var(--peek-h) * -0.42));
+  }
+  78%,
+  100% {
+    transform: translateY(calc(var(--peek-h) * -1));
+  }
+}
+@keyframes friend-peek-down {
+  to {
+    transform: translateY(8px);
+  }
+}
+@keyframes friend-peek-side {
+  0% {
+    transform: translateX(-6px) rotate(80deg);
+  }
+  30%,
+  52% {
+    transform: translateX(calc(var(--peek-x) * 0.4)) rotate(80deg);
+  }
+  80%,
+  100% {
+    transform: translateX(var(--peek-x)) rotate(80deg);
+  }
+}
+@keyframes friend-peek-side-out {
+  to {
+    transform: translateX(-6px) rotate(80deg);
+  }
+}
+@keyframes friend-paws-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes friend-paws-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
