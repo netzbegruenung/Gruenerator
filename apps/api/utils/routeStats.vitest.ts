@@ -90,7 +90,7 @@ describe('route statistics', () => {
       .flatMap((file) => [
         ...fs
           .readFileSync(path.join(root, file), 'utf8')
-          .matchAll(/\.use\(\s*['"`]([^'"`]*[:*][^'"`]*)['"`]\s*,\s*(\w+)/g),
+          .matchAll(/\buse\(\s*['"`]([^'"`]*[:*][^'"`]*)['"`]\s*,\s*(\w+)/g),
       ])
       .filter(([, mounted]) => mounted !== '/api/*splat')
       .map(([, , handler]) => handler);

@@ -206,6 +206,7 @@ import { mountRecentActivityContractRouter } from './routes/workplace/recentActi
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
 import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContractRouter.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
+import { createMounter, open, optional, own, use, user, type Registrar } from './routes.mount.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
@@ -221,7 +222,7 @@ import redisClient from './utils/redis/client.js';
 import { RouteStatsTracker, trackRoutes } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
 
-import type { Application, Request, Response, NextFunction } from 'express';
+import type { Application, Request, RequestHandler, Response, NextFunction } from 'express';
 
 /**
  * IP-based rate limiters for abuse prevention.
@@ -406,6 +407,18 @@ const { tusServer: _tusServer } = tusServiceModule;
 // Route usage tracking
 const routeTracker = new RouteStatsTracker();
 
+// Daily quota of metered products: one counter for every AI entry point such a
+// product serves. Mounts nothing otherwise. Each one is a gate after auth and
+// consent, so a rejected request costs no slot.
+const meterAi =
+  (path: string, ...guards: RequestHandler[]): Registrar =>
+  (app) =>
+    createAiMeter(app, CURRENT_PRODUCT, {
+      redis: redisClient,
+      limit: env.DAILY_AI_REQUESTS,
+      now: () => new Date(),
+    })(path, ...guards);
+
 export async function setupRoutes(app: Application): Promise<void> {
   // Debug: Log ALL API requests at the start
   app.use('/api/*splat', (req: Request, res: Response, next: NextFunction) => {
@@ -479,139 +492,109 @@ export async function setupRoutes(app: Application): Promise<void> {
     await import('./routes/users/userAvatar.js');
   const { default: videoRouter } = await import('./routes/video/index.js');
 
-  // Auth routes — authLimiter applied inside authCore.ts to login/callback only
-  // ts-rest contract router — sole owner of /api/auth/profile/* and
-  // /api/auth/delete-account (the legacy userProfile router was removed).
-  // Mounts before authRouter so its routes register first; `requireAuth` is
-  // applied at the prefixes here because the contract router does not inherit
-  // middleware from the later `app.use('/api/auth', ...)` mount (Express
-  // middleware ordering), and every profile route requires authentication.
-  app.use('/api/auth/profile', requireAuth);
-  app.use('/api/auth/delete-account', requireAuth);
-  app.use('/api/auth/locale', requireAuth);
-  mountUserProfileContractRouter(app);
-  // ts-rest contract router for admin Vorlagen — mounts BEFORE the legacy authRouter
-  // so contract-modeled routes match first; unmatched paths fall through.
-  // `requireAuth` is applied at the prefix here because the contract router
-  // does not inherit middleware from the later `app.use('/api/auth', ...)`
-  // mount (Express middleware ordering), and every admin-vorlagen route
-  // requires both authentication and an is_admin check (the latter is
-  // enforced per-handler via `checkIsAdmin` inside the contract).
-  app.use('/api/auth/admin/vorlagen', requireAuth);
-  mountAdminVorlagenContractRouter(app);
-  // Admin-curated Rezepte visibility — same requireAuth-at-prefix +
-  // per-handler is_admin check as admin Vorlagen above.
-  app.use('/api/auth/admin/skills', requireAuth);
-  // Admin-kuratierte Agenten-Sichtbarkeit — dieselbe Bauform.
-  app.use('/api/auth/admin/agents', requireAuth);
-  // BGST-instance admin overview (read-only) — same requireAuth-at-prefix +
-  // per-handler requireInstanceAdmin check.
-  app.use('/api/auth/admin/bgst', requireAuth);
-  mountInstanceAdminOverviewContractRouter(app);
-  // Anonymous created-content statistics — same requireAuth-at-prefix +
-  // per-handler requireInstanceAdmin check.
-  app.use('/api/auth/admin/statistics', requireAuth);
-  mountAdminStatsContractRouter(app);
-  // Store version of the mobile app — public, the answer is the same for all.
-  mountAppReleaseContractRouter(app);
+  const { mount, gate } = createMounter(app);
+
+  // --- Auth and account ---
+
+  // The profile routes sit before authRouter and need their own login: authRouter
+  // has none on its prefix. Further mounts below add routes to the profile.
+  const profile = gate(user('/api/auth/profile'));
+  mount(
+    [profile, user(['/api/auth/delete-account', '/api/auth/locale'])],
+    mountUserProfileContractRouter
+  );
+  // The admin routers check the role in each handler (`checkIsAdmin`,
+  // `requireInstanceAdmin`, `requireLandesverbandAdmin`).
+  mount(user('/api/auth/admin/vorlagen'), mountAdminVorlagenContractRouter);
+  // Rezepte and Agents visibility: the login runs ahead of authRouter's limiter,
+  // the routes follow further down next to /api/skills and /api/agents.
+  gate(user('/api/auth/admin/skills'));
+  gate(user('/api/auth/admin/agents'));
+  // BGST-instance admin overview (read-only).
+  mount(user('/api/auth/admin/bgst'), mountInstanceAdminOverviewContractRouter);
+  // Anonymous created-content statistics.
+  mount(user('/api/auth/admin/statistics'), mountAdminStatsContractRouter);
+  // Store version of the mobile app: the answer is the same for all.
+  mount(open('/api/app/ios-store-release'), mountAppReleaseContractRouter);
   // Hauptgrünerator-Super-Admin: Landesverband master data + who
   // administers which Landesverband, plus the assignment user picker.
-  app.use('/api/auth/admin/landesverbaende', requireAuth);
-  app.use('/api/auth/admin/users', requireAuth);
-  mountLvAdminAssignmentContractRouter(app);
+  mount(
+    user(['/api/auth/admin/landesverbaende', '/api/auth/admin/users']),
+    mountLvAdminAssignmentContractRouter
+  );
   // Landesverband-Admin self-service (greeting text, LV-scoped Rezepte
-  // visibility, own member list) — requireAuth at the prefix, per-handler
-  // requireLandesverbandAdmin re-verification for every non-`mine` route.
-  app.use('/api/auth/admin/landesverband', requireAuth);
-  mountLandesverbandAdminContractRouter(app);
-  // ts-rest contract router for user templates (Vorlagen CRUD) — replaces the
-  // legacy userTemplatesRouter. Mounts BEFORE authRouter so contract routes
-  // match first. requireAuth is applied at the prefix because every route
-  // requires authentication and the contract router does not inherit the
-  // later `app.use('/api/auth', ...)` middleware.
-  app.use('/api/auth/user-templates', requireAuth);
-  app.use('/api/auth/user-templates/describe-image', requireAiConsent);
-  mountUserTemplatesContractRouter(app);
-  // ts-rest contract router for template likes & favorites — mounts BEFORE the
-  // legacy authRouter so contract routes match first. requireAuth is applied at
-  // the prefix because every route requires authentication.
-  app.use('/api/auth/templates', requireAuth);
-  mountTemplateInteractionsContractRouter(app);
-  // Emoji reactions on group posts/comments and board comments — requireAuth
-  // at the prefix; per-entity permission checks in reactionTargets.ts.
-  app.use('/api/auth/reactions', requireAuth);
-  mountEntityReactionsContractRouter(app);
-  app.use('/api/auth/agent-comments', requireAuth);
-  mountAgentCommentsContractRouter(app);
-  app.use('/api/auth/template-comments', requireAuth);
-  mountTemplateCommentsContractRouter(app);
+  // visibility, own member list).
+  mount(user('/api/auth/admin/landesverband'), mountLandesverbandAdminContractRouter);
+  mount(
+    [
+      user('/api/auth/user-templates'),
+      use('/api/auth/user-templates/describe-image', requireAiConsent),
+    ],
+    mountUserTemplatesContractRouter
+  );
+  // Template likes & favorites.
+  mount(user('/api/auth/templates'), mountTemplateInteractionsContractRouter);
+  // Emoji reactions on group posts/comments and board comments; per-entity
+  // permission checks in reactionTargets.ts.
+  mount(user('/api/auth/reactions'), mountEntityReactionsContractRouter);
+  mount(user('/api/auth/agent-comments'), mountAgentCommentsContractRouter);
+  mount(user('/api/auth/template-comments'), mountTemplateCommentsContractRouter);
   // Comments on every marketplace item; the two above are its legacy surfaces.
-  app.use('/api/comments', requireAuth);
-  mountEntityCommentsContractRouter(app);
-  // ts-rest contract router for user prompts (custom_prompts + saved_prompts
-  // CRUD) — mounts BEFORE authRouter so contract routes match first; the
-  // legacy userCustomPrompts router keeps the semantic-search / discovery
-  // endpoints. requireAuth at the prefixes because every route requires auth.
-  app.use('/api/auth/custom_prompts', requireAuth);
-  app.use('/api/auth/saved_prompts', requireAuth);
-  mountPromptsContractRouter(app);
-  app.use('/api/auth', authenticatedReadLimiter, authRouter);
-  // ts-rest contract router for notebook collections. requireAuth is
-  // applied at the prefix because all routes require authentication.
-  app.use('/api/auth/notebook-collections', requireAuth);
-  // WordPress-source endpoints (discover/import) — own prefix, user-scoped.
-  app.use('/api/auth/notebook-wordpress', requireAuth);
-  mountNotebookWordpressContractRouter(app);
+  mount(user('/api/comments'), mountEntityCommentsContractRouter);
+  // custom_prompts + saved_prompts CRUD; the legacy userCustomPrompts router in
+  // authRouter keeps the semantic-search / discovery endpoints.
+  mount(user(['/api/auth/custom_prompts', '/api/auth/saved_prompts']), mountPromptsContractRouter);
+  // authLimiter is applied inside authCore.ts to login/callback only.
+  mount(
+    own('/api/auth', {
+      open: ['/login', '/app-callback', '/mobile/logout', '/logout', '/health', '/test', '/error'],
+    }),
+    use('/api/auth', authenticatedReadLimiter, authRouter)
+  );
+  // WordPress-source endpoints (discover/import).
+  mount(user('/api/auth/notebook-wordpress'), mountNotebookWordpressContractRouter);
+  mount(user('/api/auth/user-websites'), mountUserWebsitesContractRouter);
+  mount(user('/api/auth/antragsgruen-sites'), mountAntragsgruenSitesContractRouter);
+  mount(user('/api/auth/nuudel-polls'), mountNuudelPollsContractRouter);
+  // Letterheads (Absender for the PDF export).
+  mount(
+    user('/api/auth/letterheads'),
+    mountLetterheadsContractRouter,
+    // Eigenes Briefpapier: multipart, deshalb ein normaler Express-Router neben
+    // dem Contract statt durch ihn hindurch. Pfade kollidieren nicht — der
+    // Contract kennt kein /:id/stationery.
+    use('/api/auth', letterheadStationeryRouter)
+  );
+  // Groups, including the "my groups" endpoint of the share dialogs. The literal
+  // paths (/discover, /:id/visibility, /:id/join-requests) don't collide with the
+  // legacy group routes in authRouter.
+  const groups = gate(user('/api/auth/groups'));
+  mount(groups, mountGroupsContractRouter);
 
-  app.use('/api/auth/user-websites', requireAuth);
-  mountUserWebsitesContractRouter(app);
-  app.use('/api/auth/antragsgruen-sites', requireAuth);
-  mountAntragsgruenSitesContractRouter(app);
-  app.use('/api/auth/nuudel-polls', requireAuth);
-  mountNuudelPollsContractRouter(app);
-  // Letterheads (Absender for the PDF export). requireAuth at the prefix for
-  // the same reason as its siblings: a contract router does not inherit the
-  // later `app.use('/api/auth', ...)` middleware, and every route here reads or
-  // writes user-scoped data.
-  app.use('/api/auth/letterheads', requireAuth);
-  mountLetterheadsContractRouter(app);
-  // Eigenes Briefpapier: multipart, deshalb ein normaler Express-Router neben
-  // dem Contract statt durch ihn hindurch. Pfade kollidieren nicht — der
-  // Contract kennt kein /:id/stationery.
-  app.use('/api/auth', letterheadStationeryRouter);
-  // Neutral "my groups" endpoint used by share dialogs across features. Must
-  // be `.use`'d before the contract router mounts the GET /api/auth/groups/me
-  // handler so the middleware actually runs.
-  app.use('/api/auth/groups', requireAuth);
-  // Public-group discovery + join-request endpoints (additive to the legacy
-  // group routes). Mounted under the shared `/api/auth/groups` prefix; its
-  // literal paths (/discover, /:id/visibility, /:id/join-requests) don't
-  // collide with any legacy group route.
-  mountGroupsContractRouter(app);
-  // Sharing endpoints (share mode, edit policy, group shares) — mounted BEFORE
-  // the CRUD router so :id/share matches before the :id CRUD routes.
-  mountNotebookSharingContractRouter(app);
-  // Wolke pending-files endpoints (:id/pending-files/...) — mounted BEFORE the
-  // CRUD router so they match before the :id CRUD routes.
-  mountWolkePendingContractRouter(app);
-  mountNotebookCollectionsContractRouter(app);
-  // Daily quota of metered products: one counter for every AI entry point
-  // such a product serves. Mounts nothing otherwise. Each call sits after auth
-  // and consent, so a rejected request costs no slot, and before the contract.
-  const meterAi = createAiMeter(app, CURRENT_PRODUCT, {
-    redis: redisClient,
-    limit: env.DAILY_AI_REQUESTS,
-    now: () => new Date(),
-  });
-  // Mixed-auth contract: `optionalAuth` populates req.user without rejecting,
-  // so per-handler `requireAuthUser()` gates the writes and the public/:token
-  // routes still work.
-  app.use('/api/auth/notebook', optionalAuth);
-  // Öffentliche Notebooks fragen oft anonym — die lässt requireAiConsent
-  // durch, angemeldete Aufrufe nicht.
-  app.use('/api/auth/notebook/public/:token/ask', requireAiConsent);
-  meterAi('/api/auth/notebook/public/:token/ask');
-  mountNotebookContractRouter(app);
+  // --- Notebooks ---
+
+  // Sharing (:id/share) and the Wolke pending files (:id/pending-files/...) come
+  // before the CRUD router, so they match before its :id routes. The sharing
+  // contract also serves GET /api/auth/groups/me.
+  mount(
+    [user('/api/auth/notebook-collections'), groups],
+    mountNotebookSharingContractRouter,
+    mountWolkePendingContractRouter,
+    mountNotebookCollectionsContractRouter
+  );
+  // Mixed: per-handler `requireAuthUser()` gates the writes, the public/:token
+  // routes work without a login.
+  mount(
+    [
+      optional('/api/auth/notebook'),
+      // Öffentliche Notebooks fragen oft anonym — die lässt requireAiConsent
+      // durch, angemeldete Aufrufe nicht.
+      use('/api/auth/notebook/public/:token/ask', requireAiConsent),
+      meterAi('/api/auth/notebook/public/:token/ask'),
+    ],
+    mountNotebookContractRouter
+  );
+
   // External API for partner integrations (MCP / programmatic access).
   // Auth: per-route Bearer API key middleware (requireApiKey). Rate-limited
   // per-key via apiKeyRateLimit. LV scope enforced inside each handler.
@@ -836,11 +819,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // (large payloads: base64 image attachments).
   app.use('/api/chat-graph', jsonBody('50mb'));
   app.use('/api/chat-graph', aiGenerationLimiter);
-  meterAi('/api/chat-graph/stream');
+  meterAi('/api/chat-graph/stream')(app);
   // This prefix has no auth of its own; the router checks it, but too late.
-  meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent);
-  meterAi('/api/chat-service/summarize', requireAuth, requireAiConsent);
-  meterAi('/api/chat-service/generate-system-prompt', requireAuth, requireAiConsent);
+  meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent)(app);
+  meterAi('/api/chat-service/summarize', requireAuth, requireAiConsent)(app);
+  meterAi('/api/chat-service/generate-system-prompt', requireAuth, requireAiConsent)(app);
   // Dev-only: bind a decision journal per turn and dump it to CHAT_DECISION_LOG_DIR
   // so the live eval lane can render a decision map. Returns null — and mounts
   // nothing — unless NODE_ENV is development AND the directory is configured.
@@ -903,7 +886,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // sub-path, not the prefix, so listing and reading the user's own agents do
   // not spend the AI budget.
   app.use('/api/user-agents/draft', aiGenerationLimiter, requireAiConsent);
-  meterAi('/api/user-agents/draft');
+  meterAi('/api/user-agents/draft')(app);
   // Sharing router FIRST so the static `/api/user-agents/public` route resolves
   // before the CRUD `/api/user-agents/:identifier` param route.
   mountUserAgentsSharingContractRouter(app);
@@ -914,9 +897,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // synthesizes a recipe — same reasoning as /api/user-agents/draft above.
   app.use('/api/text-forms/analyze', aiGenerationLimiter, requireAiConsent);
   app.use('/api/text-forms/draft', aiGenerationLimiter, requireAiConsent);
-  meterAi('/api/text-forms/analyze');
-  meterAi('/api/text-forms/draft');
-  meterAi('/api/text-forms/describe');
+  meterAi('/api/text-forms/analyze')(app);
+  meterAi('/api/text-forms/draft')(app);
+  meterAi('/api/text-forms/describe')(app);
   mountUserTextFormsContractRouter(app);
   // EXPERIMENTAL: recurring agent tasks. Scheduler worker lives in server.ts.
   app.use('/api/recurring-tasks', requireAuth, authenticatedReadLimiter);
@@ -1050,8 +1033,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Explicit user memory — auth and limiter on the prefix, because
   // createExpressEndpoints registers handlers straight on `app`.
   app.use('/api/memory', requireAuth, standardMutationLimiter);
-  meterAi('/api/memory/import/preview');
-  meterAi('/api/memory/import/from-chats');
+  meterAi('/api/memory/import/preview')(app);
+  meterAi('/api/memory/import/from-chats')(app);
   mountMemoryContractRouter(app);
   // "Deine Daten" in the Datenschutz settings. The export is a POST and gets
   // its own tight limiter on top; reads ride the authenticated read limiter.
@@ -1175,8 +1158,8 @@ export async function setupRoutes(app: Application): Promise<void> {
     ['/api/docs/generate', '/api/docs/ai', '/api/docs/from-import', '/api/docs/from-wolke'],
     requireAiConsent
   );
-  meterAi('/api/docs/ai');
-  meterAi('/api/docs/generate');
+  meterAi('/api/docs/ai')(app);
+  meterAi('/api/docs/generate')(app);
   mountDocsContractRouter(app);
   // The version history used to live in docsRouter and inherited its limiter;
   // the contract mount registers on `app`, so it gets the same limiter here.
@@ -1207,7 +1190,7 @@ export async function setupRoutes(app: Application): Promise<void> {
     ],
     requireAiConsent
   );
-  meterAi('/api/boards/generate');
+  meterAi('/api/boards/generate')(app);
   mountBoardsContractRouter(app);
   mountBoardCommentsContractRouter(app);
   if (isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent')) mountBoardAgentContractRouter(app);
@@ -1222,12 +1205,12 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Sheets (Univer): only the AI planning route — CRUD/share run via /api/docs/*.
   app.use('/api/sheets', requireAuth, authenticatedReadLimiter);
   app.use('/api/sheets/:id/ai', requireAiConsent);
-  meterAi('/api/sheets/:id/ai');
+  meterAi('/api/sheets/:id/ai')(app);
   mountSheetsContractRouter(app);
   // Presentations (reveal.js): AI planning route + PPTX export — CRUD/share via /api/docs/*.
   app.use('/api/presentations', requireAuth, authenticatedReadLimiter);
   app.use('/api/presentations/:id/ai', requireAiConsent);
-  meterAi('/api/presentations/:id/ai');
+  meterAi('/api/presentations/:id/ai')(app);
   mountPresentationsContractRouter(app);
   app.use('/api/presentations', presentationExportRouter);
   // Before the authenticated mount: the profile picture is public by profile id.
@@ -1244,8 +1227,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // nachziehen.
   app.use('/api/voice', requireAuth, requireAiConsent, standardMutationLimiter);
   // Dictation counts in realtimeHandler.ts, for the same reason.
-  meterAi('/api/voice/tts/generate');
-  meterAi('/api/voice/tts/stream');
+  meterAi('/api/voice/tts/generate')(app);
+  meterAi('/api/voice/tts/stream')(app);
   // ts-rest contract router — mount before legacy voiceController router
   mountVoiceContractRouter(app);
   // Grünerator Voice — same prefix guard, registered before the legacy router.
