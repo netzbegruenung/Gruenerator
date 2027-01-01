@@ -12,6 +12,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { Alert, Platform } from 'react-native';
 
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
 import { DEV_AUTH_BYPASS } from '../../services/devAuth';
 import { isVideoEditorSupported } from '../../services/videoEditorSupport';
 import { pushOfficeItem } from '../office/officeItem';
@@ -73,10 +74,12 @@ export function appWorkplaceTiles(
 
 export function useAppWorkplace() {
   const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
+  const { allowed } = useAllowedFeatures();
   const manifest = useWorkplaceManifest({
     instance: CURRENT_INSTANCE,
     isAdmin,
-    hasSites: isAdmin,
+    hasSites: allowed.has('sites'),
+    hasKiSchnitt: allowed.has('studio-ki-schnitt'),
   });
   const tiles = useMemo(
     () =>

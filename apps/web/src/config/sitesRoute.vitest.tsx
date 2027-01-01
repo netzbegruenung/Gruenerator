@@ -7,8 +7,9 @@ import { renderWithProviders, screen } from '../test-utils';
 
 import { routes } from './routes';
 
-vi.mock('../features/next/useEarlyAccess', () => ({
-  useEarlyAccess: () => ({ data: [], isLoading: false }),
+vi.mock('../features/next/useEarlyAccess', async (original) => ({
+  ...(await original<object>()),
+  useEarlyAccess: () => ({ data: undefined, isLoading: false }),
 }));
 
 const setUser = (user: Record<string, unknown> | null) =>

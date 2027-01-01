@@ -1,3 +1,4 @@
+import { type EarlyAccessFeature } from '@gruenerator/contracts';
 import { toolIconKey, type ToolIconKey } from '@gruenerator/shared/icons';
 import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
 
@@ -39,7 +40,7 @@ const MARKTPLATZ: ToolDef = {
  * The Studio tool that is not a format: the Workplace lists it after its
  * format strip (Sticker & Hintergründe). Reel (Auto-Untertitel), the Video-Editor
  * and Profilbild are format tiles there. Tools keeps only what the Workplace
- * does not start: Parteitage, for admins.
+ * does not start: Parteitage, for those who may use it.
  */
 export const WORKPLACE_TOOLS: ToolDef[] = [
   {
@@ -52,8 +53,8 @@ export const WORKPLACE_TOOLS: ToolDef[] = [
 ];
 
 /**
- * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
- * so it is not in the static list: `useStudioTools` adds it.
+ * Speeches of a party convention (web: `parteitage`). Not open to
+ * everybody, so it is not in the static list: `useStudioTools` adds it.
  */
 /**
  * Projekte and the Workplace as Tools tiles: they are tabs by default, and a
@@ -129,7 +130,7 @@ const SITES_TILE: ToolDef = {
   route: '/(focused)/sites',
 };
 
-/** „Termine“: calendar, recordings and Terminumfragen, the tabs of web (`/meetings`), admin-only like there. */
+/** „Termine“: calendar, recordings and Terminumfragen, the tabs of web (`/meetings`). */
 const MEETINGS_TILE: ToolDef = {
   id: 'meetings',
   title: 'Termine',
@@ -138,13 +139,15 @@ const MEETINGS_TILE: ToolDef = {
   route: '/(focused)/meetings',
 };
 
-/**
- * The tool tiles this person sees. Meetings and Sites only for instance admins,
- * like KI-Schnitt; the server decides access.
- */
-export function toolTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
-  if (!options.isAdmin) return TOOL_TILES;
-  return TOOL_TILES.flatMap((tile) =>
-    tile.id === 'doku' ? [MEETINGS_TILE, SITES_TILE, tile] : [tile]
-  );
+/** What „Termine“ consists of; one of them is enough for its tile. */
+export const MEETINGS_FEATURES = ['kalender', 'meetings', 'terminumfragen'] as const;
+
+/** The tool tiles this person sees: „Termine“ and Websites only with access (`useAllowedFeatures`). */
+export function toolTiles(allowed: ReadonlySet<EarlyAccessFeature>): WorkplaceTool[] {
+  const gated = [
+    ...(MEETINGS_FEATURES.some((feature) => allowed.has(feature)) ? [MEETINGS_TILE] : []),
+    ...(allowed.has('sites') ? [SITES_TILE] : []),
+  ];
+  if (gated.length === 0) return TOOL_TILES;
+  return TOOL_TILES.flatMap((tile) => (tile.id === 'doku' ? [...gated, tile] : [tile]));
 }

@@ -22,7 +22,6 @@ const adapter = {
 };
 
 // The admin-only gate would hide every convention from the non-admin test viewer.
-vi.mock('./adminOnlyGate.js', () => ({ PARTEITAGE_ADMIN_ONLY: false }));
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -31,7 +30,12 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 
 const repo = await import('./parteitageRepository.js');
 
-const viewer = { userId: randomUUID(), isAdmin: false, audience: 'de-DE' as const };
+const viewer = {
+  userId: randomUUID(),
+  isAdmin: false,
+  hasAccess: true,
+  audience: 'de-DE' as const,
+};
 
 async function insertMedia(): Promise<string> {
   const r = await pool.query<{ id: string }>(

@@ -5,15 +5,15 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 /**
  * What can sit in the two free places of the tab bar, between Start and Tools.
  * Ids are the tool ids of `components/tools/toolsConfig` (F1: persisted here).
- * `route` is the tab's file in `app/(tabs)`.
+ * `route` is the tab's file in `app/(tabs)`; `feature` is what the person needs access to.
  */
 export const PINNABLE_TABS = [
-  { id: 'projekte', label: 'Projekte', route: 'projekte', adminOnly: false },
-  { id: 'studio', label: 'Workplace', route: 'studio', adminOnly: false },
-  { id: 'marktplatz', label: 'Marktplatz', route: 'tab-marktplatz', adminOnly: false },
-  { id: 'uebersetzer', label: 'Übersetzer', route: 'tab-uebersetzer', adminOnly: false },
-  { id: 'parteitage', label: 'Parteitage', route: 'tab-parteitage', adminOnly: true },
-  { id: 'sites', label: 'Websites', route: 'tab-sites', adminOnly: true },
+  { id: 'projekte', label: 'Projekte', route: 'projekte', feature: null },
+  { id: 'studio', label: 'Workplace', route: 'studio', feature: null },
+  { id: 'marktplatz', label: 'Marktplatz', route: 'tab-marktplatz', feature: null },
+  { id: 'uebersetzer', label: 'Übersetzer', route: 'tab-uebersetzer', feature: null },
+  { id: 'parteitage', label: 'Parteitage', route: 'tab-parteitage', feature: 'parteitage' },
+  { id: 'sites', label: 'Websites', route: 'tab-sites', feature: 'sites' },
 ] as const;
 
 export type PinnableTab = (typeof PINNABLE_TABS)[number];

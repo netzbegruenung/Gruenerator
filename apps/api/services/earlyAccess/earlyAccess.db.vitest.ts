@@ -1,7 +1,7 @@
 /**
  * Vorabzugang gegen ein echtes PostgreSQL: Freigeschaltetes übersteht jede neue
- * Auswahl, und genau der Schritt von der Anfrage zur Freischaltung schreibt der
- * Person.
+ * Auswahl, genau der Schritt von der Anfrage zur Freischaltung schreibt der
+ * Person, und die Stufe einer Funktion gilt je Land.
  *
  * Läuft nur mit `MIGRATIONS_TEST_DATABASE_URL` (CI-Job „Tests") und legt sich
  * wie `supportService.db.vitest.ts` eine eigene Datenbank an.
@@ -39,19 +39,24 @@ const closeSiteRoomsOf = vi.hoisted(() => vi.fn(async (_userId: string) => {}));
 vi.mock('../sites/userSiteTrash.js', () => ({ closeSiteRoomsOf }));
 
 const person = randomUUID();
+const austrian = randomUUID();
 const admin = randomUUID();
 
 const {
   hasEarlyAccess,
   whoHasEarlyAccess,
+  getOwnEarlyAccess,
   listAllEarlyAccess,
-  listOwnEarlyAccess,
+  listFeatureStages,
   replaceEarlyAccessRequests,
   setEarlyAccessGranted,
+  setFeatureStage,
 } = await import('./earlyAccess.js');
 
 const byFeature = (a: { feature: string }, b: { feature: string }) =>
   a.feature.localeCompare(b.feature);
+
+const ownEntries = async (id: string) => (await getOwnEarlyAccess(id)).entries;
 
 describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
   const dbName = `early_access_${randomUUID().replace(/-/g, '')}`;
@@ -64,9 +69,11 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
     pool = new pg.Pool({ connectionString: dbUrl.toString() });
     await runMigrations(pool);
     await pool.query(
-      `INSERT INTO profiles (id, email, display_name, is_admin)
-       VALUES ($1, 'eva@example.org', 'Eva', FALSE), ($2, 'ada@example.org', 'Ada', TRUE)`,
-      [person, admin]
+      `INSERT INTO profiles (id, email, display_name, is_admin, locale)
+       VALUES ($1, 'eva@example.org', 'Eva', FALSE, NULL),
+              ($2, 'ada@example.org', 'Ada', TRUE, 'de-DE'),
+              ($3, 'mia@example.org', 'Mia', FALSE, 'de-AT')`,
+      [person, admin, austrian]
     );
   }, 180_000);
 
@@ -80,6 +87,7 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
     createNotification.mockClear();
     closeSiteRoomsOf.mockClear();
     await pool.query('DELETE FROM early_access_requests');
+    await pool.query('DELETE FROM early_access_stages');
     await pool.query('UPDATE profiles SET sites_unlocked = NULL');
   });
 
@@ -87,11 +95,11 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
     await replaceEarlyAccessRequests(person, ['kalender', 'meetings']);
     await setEarlyAccessGranted(person, 'kalender', true, admin);
     const changed = await replaceEarlyAccessRequests(person, ['studio-ki-schnitt']);
-    expect(changed.sort(byFeature)).toEqual([
+    expect(changed.entries.sort(byFeature)).toEqual([
       { feature: 'kalender', status: 'granted' },
       { feature: 'studio-ki-schnitt', status: 'requested' },
     ]);
-    expect(await replaceEarlyAccessRequests(person, [])).toEqual([
+    expect((await replaceEarlyAccessRequests(person, [])).entries).toEqual([
       { feature: 'kalender', status: 'granted' },
     ]);
   });
@@ -148,7 +156,7 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
         body: { enabled },
       } as never);
     expect((await setSites(true)).status).toBe(200);
-    expect(await listOwnEarlyAccess(person)).toEqual([{ feature: 'sites', status: 'granted' }]);
+    expect(await ownEntries(person)).toEqual([{ feature: 'sites', status: 'granted' }]);
     expect((await setSites(false)).status).toBe(200);
     expect(await hasEarlyAccess(person, 'sites')).toBe(false);
   });
@@ -164,6 +172,91 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
       ['kalender', 'granted'],
     ]);
     expect(all[0]).toMatchObject({ userId: person, name: 'Eva', email: 'eva@example.org' });
-    expect(await listOwnEarlyAccess(admin)).toEqual([]);
+  });
+
+  it('gilt ohne Eintrag wie bisher: vier in Next, der Rest nur für Admins', async () => {
+    const stages = Object.fromEntries(
+      (await listFeatureStages()).map(({ feature, stages }) => [feature, stages['de-AT']])
+    );
+    expect(stages).toEqual({
+      'studio-ki-schnitt': 'next',
+      sites: 'next',
+      meetings: 'next',
+      kalender: 'next',
+      parteitage: 'admins',
+      terminumfragen: 'admins',
+    });
+    expect(await getOwnEarlyAccess(person)).toEqual({
+      entries: [],
+      offered: ['studio-ki-schnitt', 'sites', 'meetings', 'kalender'],
+    });
+    expect(await hasEarlyAccess(person, 'terminumfragen')).toBe(false);
+    expect((await ownEntries(admin)).map(({ feature }) => feature)).toContain('parteitage');
+  });
+
+  it('öffnet für ein Land, ohne Angabe zählt ein Konto zu Deutschland', async () => {
+    await setFeatureStage('kalender', 'de-DE', 'all', admin);
+    expect(await hasEarlyAccess(person, 'kalender')).toBe(true);
+    expect(await hasEarlyAccess(austrian, 'kalender')).toBe(false);
+    expect((await getOwnEarlyAccess(person)).offered).not.toContain('kalender');
+    expect((await getOwnEarlyAccess(austrian)).offered).toContain('kalender');
+    expect((await listFeatureStages()).find(({ feature }) => feature === 'kalender')).toEqual({
+      feature: 'kalender',
+      stages: { 'de-DE': 'all', 'de-AT': 'next' },
+    });
+  });
+
+  it('schreibt beim Öffnen den Wartenden des Landes, und nur einmal', async () => {
+    await replaceEarlyAccessRequests(person, ['kalender', 'meetings']);
+    await replaceEarlyAccessRequests(austrian, ['kalender']);
+    expect(await setFeatureStage('kalender', 'de-AT', 'all', admin)).toBe(1);
+    expect(await setFeatureStage('kalender', 'de-AT', 'all', admin)).toBe(0);
+    expect(createNotification).toHaveBeenCalledOnce();
+    expect(createNotification.mock.calls[0][0]).toMatchObject({ userId: austrian });
+    expect(await ownEntries(person)).toHaveLength(2);
+    expect(await hasEarlyAccess(person, 'kalender')).toBe(false);
+  });
+
+  it('lässt Freischaltungen ruhen, solange nur Admins hineindürfen', async () => {
+    await replaceEarlyAccessRequests(person, ['kalender', 'meetings']);
+    await setEarlyAccessGranted(person, 'kalender', true, admin);
+    await setFeatureStage('kalender', 'de-DE', 'admins', admin);
+    await setFeatureStage('meetings', 'de-DE', 'admins', admin);
+    expect(await hasEarlyAccess(person, 'kalender')).toBe(false);
+    expect(await hasEarlyAccess(admin, 'kalender')).toBe(true);
+    // Was nicht angeboten wird, lässt sich weder anfragen noch versehentlich löschen.
+    await replaceEarlyAccessRequests(person, ['sites', 'parteitage']);
+    expect(await ownEntries(person)).toEqual([{ feature: 'sites', status: 'requested' }]);
+    await setFeatureStage('kalender', 'de-DE', 'next', admin);
+    await setFeatureStage('meetings', 'de-DE', 'next', admin);
+    expect((await ownEntries(person)).sort(byFeature)).toEqual([
+      { feature: 'kalender', status: 'granted' },
+      { feature: 'meetings', status: 'requested' },
+      { feature: 'sites', status: 'requested' },
+    ]);
+  });
+
+  it('meldet eine Freischaltung nicht, solange sie ruht', async () => {
+    await replaceEarlyAccessRequests(person, ['kalender']);
+    await setFeatureStage('kalender', 'de-DE', 'admins', admin);
+    expect(await setEarlyAccessGranted(person, 'kalender', true, admin)).toBe(true);
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('schließt offene Websites nur bei denen, die den Zugang verlieren', async () => {
+    await replaceEarlyAccessRequests(person, ['sites']);
+    await setFeatureStage('sites', 'de-DE', 'all', admin);
+    await setFeatureStage('sites', 'de-AT', 'all', admin);
+    for (const owner of [person, austrian, admin]) {
+      await pool.query(
+        `INSERT INTO user_sites (user_id, subdomain, site_title) VALUES ($1, $2, 'Seite')`,
+        [owner, `s-${owner.slice(0, 8)}`]
+      );
+    }
+    await setFeatureStage('sites', 'de-AT', 'next', admin);
+    expect(closeSiteRoomsOf.mock.calls).toEqual([[austrian]]);
+    // Wer beim Öffnen wartete, ist freigeschaltet und bleibt es in „Next“.
+    await setFeatureStage('sites', 'de-DE', 'next', admin);
+    expect(await hasEarlyAccess(person, 'sites')).toBe(true);
   });
 });

@@ -2,17 +2,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Platform } from 'react-native';
+import { Platform, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Fab } from '../../components/common/Fab';
 import { SegmentedControl } from '../../components/common/SegmentedControl';
 import { CalendarList } from '../../components/meetings/CalendarList';
 import { MeetingList } from '../../components/meetings/MeetingList';
+import { overviewStyles } from '../../components/meetings/OverviewList';
 import { PollList } from '../../components/meetings/PollList';
 import { UploadSheet } from '../../components/meetings/UploadSheet';
-import { useHasProjectCalendar } from '../../components/meetings/useCalendar';
 import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
+import { useTheme } from '../../hooks/useTheme';
 import {
   discardRecording,
   type PickedRecording,
@@ -21,11 +23,19 @@ import {
 import { sendMeetingUpload } from '../../stores/meetingUploadStore';
 import { spacing } from '../../theme';
 
-const TABS = ['Kalender', 'Aufnahmen', 'Grudels'].map((label) => ({
+/** Each tab is open to whoever may use its feature. */
+const TABS = (
+  [
+    ['Kalender', 'kalender'],
+    ['Aufnahmen', 'meetings'],
+    ['Grudels', 'terminumfragen'],
+  ] as const
+).map(([label, feature]) => ({
   value: label,
   label,
   short: label,
   disabled: false,
+  feature,
 }));
 
 /**
@@ -40,9 +50,13 @@ export default function MeetingsScreen() {
   // A link to `/meetings/kalender` or `/meetings/termine` names its tab.
   const { tab: linkedTab } = useLocalSearchParams<{ tab?: string }>();
   const [chosen, setTab] = useState(linkedTab ?? 'Aufnahmen');
-  // Same gate as a project's calendar; a link there lands on the default tab.
-  const hasCalendar = useHasProjectCalendar(false);
-  const tab = chosen === 'Kalender' && !hasCalendar ? 'Aufnahmen' : chosen;
+  const theme = useTheme();
+  const { allowed, isLoading } = useAllowedFeatures();
+  const shown = TABS.filter(({ feature }) => allowed.has(feature));
+  // A link to a tab the person lacks lands on the recordings, or on what there is.
+  const tab = [chosen, 'Aufnahmen', shown[0]?.value].find((value) =>
+    shown.some((t) => t.value === value)
+  );
   const [term, setTerm] = useState('');
   const isMeetings = tab === 'Aufnahmen';
   const queryClient = useQueryClient();
@@ -75,9 +89,21 @@ export default function MeetingsScreen() {
         ? { label: 'Aufnahme hochladen', run: () => void pickRecording().then(setRecording) }
         : { label: 'Neuer Grudel', run: handleNewPoll };
 
+  if (!tab) {
+    return (
+      <SubpageScreen title="Termine">
+        {!isLoading && (
+          <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
+            „Termine“ ist für dein Konto nicht freigeschaltet.
+          </Text>
+        )}
+      </SubpageScreen>
+    );
+  }
+
   const tabs = (
     <SegmentedControl
-      options={hasCalendar ? TABS : TABS.filter((t) => t.value !== 'Kalender')}
+      options={shown}
       value={tab}
       onChange={handleTab}
       accessibilityLabel="Bereich"
