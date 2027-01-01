@@ -1,6 +1,6 @@
 import { requestFriendVisitNow } from '@gruenerator/chat';
 import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
-import { FRIEND_SVG_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
+import { FRIEND_LINE_ICON_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
 import { berlinDay } from '@gruenerator/shared/utils';
@@ -18,7 +18,7 @@ import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { NavTooltip } from './NavTooltip';
-import { menuLinkClass } from './sidebarStyles';
+import { iconClass, menuLinkClass } from './sidebarStyles';
 
 import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
 import { useAuthStore } from '@/stores/authStore';
@@ -214,12 +214,15 @@ export function FriendsSidebarSection({
                 aria-current={active ? 'page' : undefined}
                 className={cn(menuLinkClass(active, false, collapsed), !collapsed && 'pr-10')}
               >
-                {/* Larger than the 20 px icon column and centred in it, so the names line up. */}
                 <svg
                   aria-hidden="true"
-                  viewBox="8 2 104 116"
-                  className="-m-[3px] size-[26px] shrink-0"
-                  dangerouslySetInnerHTML={{ __html: FRIEND_SVG_INNER[friend.id] }}
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className={cn(iconClass, 'h-5')}
+                  dangerouslySetInnerHTML={{ __html: FRIEND_LINE_ICON_INNER[friend.id] }}
                 />
                 <span className={titleClass}>{friend.title}</span>
                 {summary.proactive === false && !collapsed && (
