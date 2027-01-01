@@ -1,7 +1,7 @@
 import { useAui, useAuiEvent, useAuiState } from '@assistant-ui/react';
 import { useEffect, useRef } from 'react';
 
-import { clearDraft, draftGeneration, loadDraft, saveDraft } from '../lib/composerDrafts';
+import { clearDraft, draftGeneration, draftToRestore, saveDraft } from '../lib/composerDrafts';
 import { isThreadTemporary } from '../runtime/GrueneratorThreadListAdapter';
 
 const SAVE_DEBOUNCE_MS = 300;
@@ -72,10 +72,9 @@ export function useComposerDraftPersistence(): void {
 
   useEffect(() => {
     if (remoteId == null || isThreadTemporary(remoteId)) return;
-    const draft = loadDraft(remoteId);
-    if (draft == null) return;
     const composer = aui.composer();
-    if (composer.getState().text !== '') return;
+    const draft = draftToRestore(remoteId, composer.getState().text);
+    if (draft == null) return;
     composer.setText(draft, { origin: 'external' });
   }, [aui, remoteId]);
 }

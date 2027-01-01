@@ -3,7 +3,6 @@ import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
 import { FRIEND_SVG_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
-import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 import {
   Dialog,
   DialogContent,
@@ -20,6 +19,7 @@ import { useLocation } from 'react-router-dom';
 import { NavTooltip } from './NavTooltip';
 import { menuLinkClass } from './sidebarStyles';
 
+import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
 import { cn } from '@/utils/cn';
 
 /**
@@ -177,20 +177,8 @@ export function FriendsSidebarSection({
 }: FriendsSidebarSectionProps) {
   const friends = useFriends();
   const location = useLocation();
-  const queryClient = useQueryClient();
   const [activityFor, setActivityFor] = useState<FriendId | null>(null);
-
-  const open = useMutation({
-    mutationFn: async (friendId: FriendId) => {
-      const res = await getContractsClient().friends.thread({ params: { friendId } });
-      if (res.status !== 200) throw new Error('friend thread failed');
-      return res.body;
-    },
-    onSuccess: (thread) => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
-      onNavigate(`/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`);
-    },
-  });
+  const chat = useOpenFriendChat(onNavigate);
 
   const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
   const listed = FRIENDS.filter((f) => byId.has(f.id));
@@ -208,8 +196,8 @@ export function FriendsSidebarSection({
             <NavTooltip label={friend.title} collapsed={collapsed}>
               <button
                 type="button"
-                onClick={() => open.mutate(friend.id)}
-                disabled={open.isPending}
+                onClick={() => chat.open(friend.id)}
+                disabled={chat.isPending}
                 aria-current={active ? 'page' : undefined}
                 className={cn(menuLinkClass(active, false, collapsed), !collapsed && 'pr-10')}
               >
