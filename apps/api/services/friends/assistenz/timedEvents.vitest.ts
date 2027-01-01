@@ -34,6 +34,17 @@ describe('mergeTimedEvents', () => {
     ]);
   });
 
+  it('hält zwei Enden desselben Beginns auseinander', () => {
+    expect(
+      merge(raw(), raw({ source: 'microsoft-calendar', end: '2027-01-07T20:00:00.000Z' })).map(
+        (e) => [e.end, e.sources]
+      )
+    ).toEqual([
+      ['2027-01-07T19:00:00.000Z', ['google-calendar']],
+      ['2027-01-07T20:00:00.000Z', ['microsoft-calendar']],
+    ]);
+  });
+
   it('lässt ganztägige, freie, titellose, vergangene und spätere Termine weg', () => {
     expect(
       merge(
