@@ -28,7 +28,7 @@ Die zweite und die dritte Zeile sind bewusst getrennt. Beim Schreiben arbeitet d
 
 Die Prüf-KI dagegen läuft unbeaufsichtigt nach Zeitplan — und darf deshalb ausschließlich lesen. Sie hat kein Schreibrecht auf die Dateien und kann nichts veröffentlichen; was sie findet, wird zu einer Aufgabe für einen Menschen.
 
-Genauso eingeschränkt arbeitet die KI hinter [Was ist neu](/docs/sonstiges/was-ist-neu): Nach einer Aktualisierung des Grünerators liest sie die Änderungen und den Code, sortiert aus, was noch nicht für alle offen ist, und schlägt einen Eintrag vor. Online geht er erst, wenn ein Mensch ihn geprüft und übernommen hat.
+Genauso eingeschränkt arbeitet die KI hinter [Was ist neu](/docs/sonstiges/was-ist-neu): Nach einer Aktualisierung des Grünerators liest sie die Änderungen und den Code, sortiert aus, was noch nicht für alle offen ist, und schlägt einen Eintrag vor. Online geht er erst, wenn ein Mensch ihn freigibt.
 
 ## Was direkt aus dem Code kommt
 
