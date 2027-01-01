@@ -1,7 +1,7 @@
 /**
  * Groalas Tageslauf (Friend `assistenz`): das Tagesbriefing aus der eigenen
  * Arbeit der Person. Fakten setzt der Code (`composeBriefing`), EIN
- * Modellaufruf schreibt die Sätze dazwischen; fällt er aus, geht das Briefing
+ * Modellaufruf schreibt die Sätze um die Fakten; fällt er aus, geht das Briefing
  * mit festen Sätzen raus. Push, Mail und Ledger bekommen nur Anzahlen.
  */
 import { runWithUsageContext } from '../../../utils/usageContext.js';
@@ -9,7 +9,7 @@ import { loadThreadTail } from '../friendInputs.js';
 import { unopenedStreak } from '../friendLedger.js';
 import { getFriendPrefs } from '../friendPrefs.js';
 
-import { composeBriefing, recapAllowed } from './composeBriefing.js';
+import { composeBriefing } from './composeBriefing.js';
 import { collectBriefingInputs } from './inputs.js';
 import { generatePersonalLines } from './personalLines.js';
 
@@ -25,21 +25,21 @@ export const composeAssistenz: FriendCompose = async ({ userId, day, now, profil
     unopenedStreak(userId, 'assistenz', day),
   ]);
   const inputs = { ...collected, unopenedStreak: streak };
-  // Ohne Fakten und ohne Rückblick gibt es nichts zu schreiben — kein Modell.
-  if (!composeBriefing(inputs, null, now) && !recapAllowed(inputs)) return NOTHING;
+  // Ohne Fakten gibt es nichts zu schreiben — kein Modell.
+  if (!composeBriefing(inputs, null, now)) return NOTHING;
   const personal = await runWithUsageContext(
     { req: { user: { id: userId } }, feature: 'briefing' },
     () => generatePersonalLines(inputs, now)
   );
-  const briefing = composeBriefing(inputs, personal, now);
-  if (!briefing) return NOTHING;
+  // Ob es ein Briefing gibt, hängt nur an den Fakten, nicht an der Prosa.
+  const briefing = composeBriefing(inputs, personal, now)!;
 
   const { title, counts } = briefing;
   return {
     outcome: 'posted',
     reason: counts,
     content: briefing.markdown,
-    refs: briefing.refs,
+    refs: [],
     // Termine aus verbundenen Kalendern: wie markTaskThreadPrivate bei Aufgaben.
     ...(!!inputs.events?.length && { privateContent: true }),
     seen: briefing.seen,

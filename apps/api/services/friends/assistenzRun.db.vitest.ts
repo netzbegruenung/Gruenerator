@@ -77,8 +77,6 @@ vi.mock('./personalOccasions.js', async (importOriginal) => ({
   loadProjectPosts,
   loadUpcomingEvents,
 }));
-vi.mock('../briefing/lagebild.js', () => ({ getLagebild: vi.fn(async () => null) }));
-vi.mock('../briefing/partyNews.js', () => ({ getRecentPartyNews: vi.fn(async () => []) }));
 vi.mock('./friendInputs.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadMemoryLines: vi.fn(async () => ''),

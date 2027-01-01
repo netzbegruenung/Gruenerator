@@ -47,9 +47,6 @@ vi.mock('../../connections/ConnectionService.js', () => ({
 }));
 const readCalendar = vi.fn();
 vi.mock('../../connections/calendar.js', () => ({ readCalendar }));
-const getLagebild = vi.fn();
-vi.mock('../../briefing/lagebild.js', () => ({ getLagebild }));
-vi.mock('../../briefing/partyNews.js', () => ({ getRecentPartyNews: vi.fn(async () => []) }));
 vi.mock('../friendInputs.js', () => ({ loadMemoryLines: vi.fn(async () => '') }));
 const loadSubscriptions = vi.fn();
 vi.mock('../../calendar/ics/subscriptions.js', () => ({ loadSubscriptions }));
@@ -167,7 +164,6 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     listConnections.mockResolvedValue([{ provider: 'google-calendar', connected: true }]);
     getConnection.mockResolvedValue({ accessToken: 't' });
     readCalendar.mockResolvedValue({ events: [], free: [] });
-    getLagebild.mockResolvedValue(null);
   });
 
   it('liest Beiträge aus allen aktiven Projekten außer dem System-Projekt', async () => {
@@ -215,22 +211,10 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
 
   it('legt schon Gezeigtes nicht noch einmal vor und zählt die Karten mit', async () => {
     const shown = await post(PROJECT, ALEX, 1);
-    getLagebild.mockResolvedValue({
-      locale: 'de',
-      generatedAt: NOW.toISOString(),
-      items: ['https://a.example/1', 'https://a.example/2'].map((u) => ({
-        kind: 'welt',
-        topic: null,
-        text: 'x',
-        url: u,
-        source: 'x',
-      })),
-    });
-    await run('2027-01-05', [shown, 'news:https://a.example/1', 'stand:karte:b1:k1']);
+    await run('2027-01-05', [shown, 'stand:karte:b1:k1']);
     await run('2027-01-06', ['stand:karte:b1:k1', 'frage:karte:b1:k1']);
     const inputs = await collect();
     expect(inputs.projectNews).toEqual([]);
-    expect(inputs.lagebild?.items.map((i) => i.url)).toEqual(['https://a.example/2']);
     expect(inputs.cardHistory.get('b1:k1')).toEqual({ shown: 2, lastAsked: '2027-01-06' });
   });
 
@@ -239,8 +223,6 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     const off = await collect({
       readBoards: false,
       readCalendar: false,
-      lagebild: false,
-      partyNews: false,
       recap: false,
     });
     expect(off).toMatchObject({
@@ -248,14 +230,11 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
       events: null,
       unreadable: [],
       projectNews: [],
-      lagebild: null,
-      partyNews: [],
       recent: [],
       recapOn: false,
     });
     expect(listMyOpenCards).not.toHaveBeenCalled();
     expect(listConnections).not.toHaveBeenCalled();
-    expect(getLagebild).not.toHaveBeenCalled();
   });
 
   it('meldet Boards und Kalender, die eingeschaltet, aber nicht lesbar sind', async () => {

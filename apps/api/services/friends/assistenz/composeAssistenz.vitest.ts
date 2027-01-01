@@ -33,10 +33,6 @@ const inputs = (over: Record<string, unknown> = {}) => ({
   projectNews: [],
   cardHistory: new Map(),
   unopenedStreak: 0,
-  lagebild: null,
-  lvName: null,
-  lvNews: [],
-  partyNews: [],
   recapOn: true,
   recent: [],
   ...over,
@@ -110,6 +106,19 @@ describe('composeAssistenz', () => {
 
   it('schweigt ohne Fakten, ohne ein Modell zu fragen', async () => {
     collectBriefingInputs.mockResolvedValue(inputs({ cards: [] }));
+    expect(await run()).toMatchObject({ outcome: 'silent' });
+    expect(aiObject).not.toHaveBeenCalled();
+  });
+
+  it('schweigt, wenn es nur einen Rückblick gäbe', async () => {
+    const recent = ['c1', 'c2'].map((ref) => ({
+      ref,
+      kind: 'chat',
+      title: 'Antrag Kita',
+      detail: null,
+      day: '2027-01-06',
+    }));
+    collectBriefingInputs.mockResolvedValue(inputs({ cards: [], recent }));
     expect(await run()).toMatchObject({ outcome: 'silent' });
     expect(aiObject).not.toHaveBeenCalled();
   });

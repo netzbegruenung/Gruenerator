@@ -2,7 +2,7 @@
 import { type FriendTone } from '@gruenerator/contracts';
 
 import type { MyOpenCard } from '../../boards/myOpenCards.js';
-import type { BriefingLocale, Lagebild, LvNewsItem } from '../../briefing/types.js';
+import type { BriefingLocale } from '../../briefing/types.js';
 
 /** Eigene Arbeit der letzten Tage — Grundlage für den Rückblick. */
 export interface RecentWorkItem {
@@ -45,8 +45,6 @@ export interface BriefingInputs {
   locale: BriefingLocale;
   /** „Dein Kontext"-Zeile aus der ersten Rolle, oder null. */
   roleLine: string | null;
-  /** Ebene der ersten Rolle (`bund`, `land`, `kreisverband` …), oder null. */
-  ebene: string | null;
   tone: FriendTone;
   memoryLines: string;
   /** null = ausgeschaltet oder nicht lesbar. */
@@ -59,24 +57,14 @@ export interface BriefingInputs {
   cardHistory: Map<string, CardHistory>;
   /** So viele Briefings in Folge blieben ungeöffnet. */
   unopenedStreak: number;
-  lagebild: Lagebild | null;
-  /** Anzeigename des LV (z. B. „Bayern"), nur bei LGS-Rolle. */
-  lvName: string | null;
-  lvNews: LvNewsItem[];
-  /** Neueste Artikel der Bundespartei (gruene.de bzw. gruene.at), für alle. */
-  partyNews: LvNewsItem[];
   /** Schalter „Rückblick und Vorschläge“. */
   recapOn: boolean;
   recent: RecentWorkItem[];
 }
 
-/** Was das Modell persönlich beisteuert: nur die Sätze zwischen den Fakten. */
+/** Was das Modell persönlich beisteuert: nur die Sätze um die Fakten. */
 export interface PersonalLines {
   intro: string;
-  tasksLead: string | null;
-  eventsLead: string | null;
-  projectLead: string | null;
-  newsLead: string | null;
   /** Rückblick auf die eigene Arbeit, oder null. */
   recap: string | null;
   basedOn: string | null;
