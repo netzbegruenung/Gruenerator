@@ -48,7 +48,8 @@ export const FRIEND_QUEUES: Record<
   FriendId,
   { intervalMs: number; batch: number; concurrency: number }
 > = {
-  // Soli zieht mit Sharepic lange: nacheinander.
+  // Gemessen 01.01.2027: im Schnitt 6 s je Lauf, mit Sharepic bis 17 s. 25 Läufe
+  // passen damit nacheinander in die zehn Minuten.
   social: { intervalMs: 10 * MINUTE_MS, batch: 25, concurrency: 1 },
   // Zielzahl: 1.000 Briefings in 30 Minuten (`evals/friends/measureBriefingThroughput.ts`).
   assistenz: { intervalMs: MINUTE_MS, batch: 200, concurrency: 8 },

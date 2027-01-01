@@ -1070,7 +1070,7 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     if (state.enabledTools?.['meinungsbild'] !== false) {
       tools.umfragen = makeUmfragenTool({ sourceRegistry, state });
     }
-    // Das Briefing (/briefing): Lage des Tages aus dem Monitor. Nicht LOCALE-gated —
+    // Das Briefing (/friends): Lage des Tages aus dem Monitor. Nicht LOCALE-gated —
     // der Monitor führt beide Regionen, das Werkzeug liest `state.userLocale` selbst.
     // Keine Gruppe in `toolScope.ts`: „Was ist heute los?" trägt kein Stichwort,
     // an dem ein Tor sicher öffnen könnte.

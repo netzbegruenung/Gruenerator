@@ -55,6 +55,7 @@ vi.mock('../chat/threadRunLock.js', () => ({
 const { appendMessage } = await import('./proactiveRun.js');
 const { claim, MAX_ATTEMPTS } = await import('./friendLedger.js');
 const { logFriendSharepic } = await import('./friendSharepicLog.js');
+const { FRIEND_ACCESS } = await import('./friendAccess.js');
 const { dueOccasionRuns } = await import('./friendWorker.js');
 const { getFriendPrefs, updateFriendPrefs, FRIEND_PREF_DEFAULTS } =
   await import('./friendPrefs.js');
@@ -123,9 +124,17 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
 
   it('runs an admin-only friend for instance admins only', async () => {
+    const shipped = FRIEND_ACCESS.social;
     await pool.query(`UPDATE profiles SET is_admin = false WHERE id = $1`, [USER]);
-    expect(await isDue()).toBe(false);
-    await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
+    try {
+      FRIEND_ACCESS.social = 'admins';
+      expect(await isDue()).toBe(false);
+      FRIEND_ACCESS.social = 'alle';
+      expect(await isDue()).toBe(true);
+    } finally {
+      FRIEND_ACCESS.social = shipped;
+      await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
+    }
   });
 
   it('retries a failed run only after its wait, for claim and worker alike', async () => {

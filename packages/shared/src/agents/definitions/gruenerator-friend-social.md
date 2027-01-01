@@ -1,6 +1,6 @@
 ---
 identifier: gruenerator-friend-social
-# Grünerator Friends (experimentell, vorerst nur Instanz-Admins): der Agent
+# Grünerator Friends (Zugang: friendAccess.ts): der Agent
 # hinter Soli, dem Social-Media-Friend (`packages/shared/src/agents/friends.ts`).
 # Erreichbar nur über den eigenen Friend-Thread, nie über Listen oder Picker.
 hiddenFromInventory: true
