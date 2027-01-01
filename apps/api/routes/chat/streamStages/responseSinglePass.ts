@@ -7,13 +7,10 @@
  * respond lane leaves no text to persist — so it reports `MaybeHandled`.
  */
 
-import { dispositionOf, isGroundableProse } from '@gruenerator/shared/chat-intents';
-
 import {
   buildTurnPrompt,
   restoreAttachmentsDroppedWithHistory,
 } from '../../../agents/langgraph/ChatGraph/index.js';
-import { knownArtifactRefs } from '../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
 import { promptCacheKeyForThread } from '../../../services/ai/promptCacheKey.js';
 import {
   BOTH_LANES_FAILED,
@@ -21,11 +18,6 @@ import {
   withLangfuseTrace,
 } from '../../../services/telemetry/langfuseTelemetry.js';
 import { createLogger } from '../../../utils/logger.js';
-import { stripOutOfRangeCitations } from '../services/agenticLoop/citationStrip.js';
-import {
-  editedArtifactKinds,
-  guardedArtifactKinds,
-} from '../services/agenticLoop/editedArtifacts.js';
 import { MAX_SOURCES } from '../services/agenticLoop/loopGuards.js';
 import { sharepicTurnText } from '../services/artifactConfirmations.js';
 import { injectImageAttachments } from '../services/attachmentProcessingService.js';
@@ -34,20 +26,12 @@ import { imageVisibility } from '../services/imageVisibility.js';
 import { executeIntentPipeline } from '../services/intentExecutionService.js';
 import { withTurnPaste } from '../services/materialItems.js';
 import {
-  announcesPendingWork,
-  stripFabricatedArtifactDelivery,
-  stripFabricatedSystemClaims,
-  stripPhantomMemoryClaim,
-  stripPhantomToolFailure,
-  stripPhantomArtifactCreation,
-  stripPhantomArtifactEdit,
-} from '../services/outputSanity.js';
-import {
   buildMessagesForAI,
   resolveModel,
   streamForResolution,
   streamWithFallback,
 } from '../services/responseStreamingService.js';
+import { applySinglePassOutputGuards } from '../services/singlePassOutputGuards.js';
 import { PROGRESS_MESSAGES, type SSEWriter } from '../services/sseHelpers.js';
 import { persistSourcesOnFailure } from '../services/threadPersistenceService.js';
 import { turnMaterialChars } from '../services/turnMaterial.js';
@@ -349,103 +333,18 @@ export async function runSinglePassAnswer({
       return { handled: true, result: { status: 200 as const, body: undefined } };
     }
 
-    // The single-pass synth model cites numbers the registry can't back —
-    // out-of-range ("[5]" with 3 sources) or, worst, [N] placeholders when
-    // there are NO sources at all (observed on at-gruene-position). The
-    // agentic loop already clamps; this is its single-pass equivalent. When
-    // anything changes, push the corrected text via `completion` so the
-    // frontend replaces the streamed deltas (same channel as the notebook flow).
-    const sanity = stripFabricatedSystemClaims(fullText, [
-      // The user's own message grounds a filename too — see the parameter
-      // doc. Without it, "fass Internetkonzept.pdf zusammen" had its
-      // answer deleted and replaced with a denial of file access.
-      finalState.lastUserTextNoMentions ?? '',
-      finalState.attachmentContext ?? '',
-      finalState.currentDocument?.title ?? '',
-      ...finalState.searchResults.map((r) => `${r.title ?? ''} ${r.content ?? ''}`),
-    ]);
-    if (sanity.fabricated.length > 0) {
-      log.warn(
-        `[ChatGraph] Removed fabricated internal file claim(s): ${sanity.fabricated.join(', ')}`
-      );
-      fullText = sanity.text;
-    }
-    // A file the model typed out, or an artefact path it made up. This is
-    // the path that produced the base64 „.pptx" and the 404'ing
-    // /office/<uuid> on 02.08.2026 — single-pass, no artefact tool.
-    const delivery = stripFabricatedArtifactDelivery(fullText, knownArtifactRefs(finalState));
-    if (delivery.removed.length > 0) {
-      log.warn(`[ChatGraph] Removed fabricated artefact delivery: ${delivery.removed.join(', ')}`);
-      fullText = delivery.text;
-    }
-    // Kein Werkzeug gemountet: „Ich habe mir das notiert" ist hier nie wahr (#3914).
-    const phantomNote = stripPhantomMemoryClaim(fullText, { memoryRan: false, stepCount: 0 });
-    if (phantomNote.removed.length > 0) {
-      log.warn(
-        `[ChatGraph] Removed memory claim without memory step: ${phantomNote.removed.join(' | ')}`
-      );
-      fullText = phantomNote.text;
-    }
-    // Kein Werkzeug gemountet: „Ich habe die Tabelle sortiert" ist hier nie wahr
-    // (#4458) — außer dem Bild, das `image`/`image_edit` vor der Antwort erzeugt hat.
-    const phantomEdit = stripPhantomArtifactEdit(fullText, {
-      edited: editedArtifactKinds([], finalState),
-      guarded: guardedArtifactKinds(finalState),
+    // Out-of-range citations, fabricated files and deliveries, claims about
+    // steps that never ran. When anything changes, push the corrected text via
+    // `completion` so the frontend replaces the streamed deltas (same channel
+    // as the notebook flow).
+    const guarded = applySinglePassOutputGuards({
+      text: fullText,
+      finalState,
+      producedArtifact: (sharepicVariants?.length ?? 0) > 0 || generatedImage != null,
+      logPrefix: '[ChatGraph]',
     });
-    if (phantomEdit.removed.length > 0) {
-      log.warn(
-        `[ChatGraph] Removed artifact edit claim without a writing step: ${phantomEdit.removed.join(' | ')}`
-      );
-      fullText = phantomEdit.text;
-    }
-    // Ein Prosa-Turn (auch der Gruss) ruft kein Werkzeug: „der Aufruf ist
-    // fehlgeschlagen" ist hier nie wahr. Nicht auf Erzeuger-Turns (Bild, Sharepic …)
-    // — deren Fehlschlag ist echt.
-    let phantomFailureRemoved = false;
-    if (dispositionOf(finalState.intent ?? '') === 'prose') {
-      const phantomFailure = stripPhantomToolFailure(fullText, { stepCount: 0 });
-      phantomFailureRemoved = phantomFailure.removed.length > 0;
-      if (phantomFailureRemoved) {
-        log.warn(
-          `[ChatGraph] Removed tool failure claim without a tool step: ${phantomFailure.removed.join(' | ')}`
-        );
-        fullText = phantomFailure.text;
-      }
-    }
-    // „Ich erstelle dir jetzt die Sharepics …" ohne Artefakt im Turn: nach dem
-    // Turn läuft nichts mehr, die Erstellung findet nie statt (#4611).
-    // Nur auf Prosa-Turns: ein Bearbeitungs- oder Erstell-Intent hat seinen
-    // eigenen Ausgang, und eine Ankündigung kann dort wahr sein.
-    const phantomCreation = stripPhantomArtifactCreation(fullText, {
-      createdArtifact:
-        !isGroundableProse(finalState.intent ?? '') ||
-        (sharepicVariants?.length ?? 0) > 0 ||
-        generatedImage != null ||
-        finalState.createdDocument != null,
-    });
-    if (phantomCreation.removed.length > 0) {
-      log.warn(
-        `[ChatGraph] Removed creation announcement without an artifact: ${phantomCreation.removed.join(' | ')}`
-      );
-      fullText = phantomCreation.text;
-    }
-    // Telemetry only — the text is already on the wire; the prompt rules are the fix.
-    if (announcesPendingWork(fullText)) {
-      log.warn(
-        `[ChatGraph] answer asks the user to wait for work that will not happen (intent=${finalState.intent ?? 'null'}): ${JSON.stringify(fullText.trim().slice(0, 100))}`
-      );
-    }
-    const citeClamp = stripOutOfRangeCitations(fullText, finalState.citations.length);
-    if (
-      citeClamp.changed ||
-      sanity.fabricated.length > 0 ||
-      delivery.removed.length > 0 ||
-      phantomNote.removed.length > 0 ||
-      phantomEdit.removed.length > 0 ||
-      phantomCreation.removed.length > 0 ||
-      phantomFailureRemoved
-    ) {
-      fullText = citeClamp.text;
+    if (guarded.changed) {
+      fullText = guarded.text;
       sse.send('completion', { text: fullText, citations: finalState.citations });
     }
   }

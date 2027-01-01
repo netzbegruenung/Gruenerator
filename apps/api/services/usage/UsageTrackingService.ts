@@ -9,7 +9,8 @@
  * its own buffer and Postgres sums them.
  *
  * Worst case a hard crash drops up to one flush interval of counters. That is
- * an acceptable trade for a consumption display.
+ * an acceptable trade for a consumption display. A flush that fails is not a
+ * crash: its batch goes back into the buffer and the timer writes it again.
  */
 
 import { sql } from 'drizzle-orm';
@@ -25,6 +26,12 @@ const log = createLogger('usageTracking');
 
 const FLUSH_INTERVAL_MS = 15_000;
 const FLUSH_THRESHOLD = 200;
+/**
+ * Failed flushes in a row before the buffered batch is dropped (one minute at
+ * the timer's pace). A row Postgres rejects would otherwise fail every later
+ * flush and take all counters after it down with it.
+ */
+const MAX_FAILED_FLUSHES = 4;
 
 /**
  * What is being counted — decides how the usage tab renders a row.
@@ -60,14 +67,15 @@ interface UsageDelta {
 const buffer = new Map<string, UsageDelta>();
 let flushTimer: NodeJS.Timeout | null = null;
 let flushing: Promise<void> | null = null;
+let failedFlushes = 0;
 
 function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function add(entry: Omit<UsageDelta, 'day'>): void {
-  const day = today();
-  const key = `${entry.userId}|${day}|${entry.feature}|${entry.provider}|${entry.model}|${entry.unit}`;
+/** Sum an entry into the buffer under its own day — a re-queued row keeps the day it was counted on. */
+function merge(entry: UsageDelta): void {
+  const key = `${entry.userId}|${entry.day}|${entry.feature}|${entry.provider}|${entry.model}|${entry.unit}`;
   const existing = buffer.get(key);
   if (existing) {
     existing.requests += entry.requests;
@@ -81,11 +89,17 @@ function add(entry: Omit<UsageDelta, 'day'>): void {
     existing.measuredInputTokens += entry.measuredInputTokens;
     existing.measuredOutputTokens += entry.measuredOutputTokens;
   } else {
-    buffer.set(key, { ...entry, day });
+    buffer.set(key, { ...entry });
   }
+}
+
+function add(entry: Omit<UsageDelta, 'day'>): void {
+  merge({ ...entry, day: today() });
 
   ensureTimer();
-  if (buffer.size >= FLUSH_THRESHOLD) void flushUsageBuffer();
+  // While flushes fail the buffer stays over the threshold; the retry is the
+  // timer's, not one write per recorded call.
+  if (buffer.size >= FLUSH_THRESHOLD && failedFlushes === 0) void flushUsageBuffer();
 }
 
 function ensureTimer(): void {
@@ -247,8 +261,19 @@ export async function flushUsageBuffer(): Promise<void> {
             updatedAt: new Date(),
           },
         });
+      failedFlushes = 0;
     } catch (error) {
-      log.warn(`[UsageTracking] Flush of ${batch.length} entries failed:`, error);
+      failedFlushes += 1;
+      if (failedFlushes >= MAX_FAILED_FLUSHES) {
+        failedFlushes = 0;
+        log.error(
+          `[UsageTracking] Flush failed ${MAX_FAILED_FLUSHES} times in a row, dropping ${batch.length} entries:`,
+          error
+        );
+      } else {
+        for (const entry of batch) merge(entry);
+        log.warn(`[UsageTracking] Flush of ${batch.length} entries failed, retrying:`, error);
+      }
     } finally {
       flushing = null;
     }

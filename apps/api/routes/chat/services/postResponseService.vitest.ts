@@ -538,3 +538,115 @@ describe('persistAssistantResponse — team chat notification', () => {
     expect(notifyTeamChatTurn).not.toHaveBeenCalled();
   });
 });
+
+/**
+ * A crawled page travels with its full text under `fullContent`.
+ * `metadata.searchResults` dropped it before the write; the tool call built
+ * from the same results kept it, so the row still carried every crawled page
+ * in full — and the next turn read all of it back.
+ */
+describe('persisted search results carry no crawl payload', () => {
+  const crawled = {
+    source: 'web',
+    title: 'Radverkehr in Köln',
+    content: 'Auszug',
+    url: 'https://example.org/rad',
+    fullContent: 'x'.repeat(5_000),
+  };
+  const webState = {
+    ...finalState,
+    intent: 'web',
+    searchResults: [crawled],
+  } as unknown as typeof finalState;
+
+  type StoredMetadata = { toolCalls?: { result: { results: { content: string }[] } }[] };
+
+  it('drops it from the tool call of a fresh turn', async () => {
+    await persistAssistantResponse({
+      threadId: 'thread-1',
+      userId: 'user-1',
+      fullText: 'Die Antwort.',
+      finalState: webState,
+      classifiedState: webState,
+      generatedImage: null,
+      sharepicVariants: [],
+      isNewThread: false,
+      lastUserMessage: { role: 'user', content: 'x' },
+      processedMeta: [],
+      requestId: 'r1',
+      pendingMessageId: 'pending-1',
+    });
+
+    const metadata = finalizeAssistantMessage.mock.calls[0]![2] as StoredMetadata;
+    // The card still gets its results — only the transient copy is gone.
+    expect(metadata.toolCalls?.[0]?.result.results[0]?.content).toBe('Auszug');
+    expect(JSON.stringify(metadata)).not.toContain('fullContent');
+  });
+
+  it('drops it from the tool call of a resumed turn', async () => {
+    await persistResumedResponse({
+      ...base,
+      finalState: webState,
+      classifiedState: webState,
+      pendingMessageId: 'pending-1',
+    });
+
+    const metadata = finalizeAssistantMessage.mock.calls[0]![2] as StoredMetadata;
+    expect(metadata.toolCalls?.[0]?.result.results[0]?.content).toBe('Auszug');
+    expect(JSON.stringify(metadata)).not.toContain('fullContent');
+  });
+});
+
+/**
+ * Once the message row is written, the turn is saved. Bumping the thread's
+ * timestamp afterwards is bookkeeping: when it failed, the whole persist
+ * reported `ok: false` — the client warned about a lost turn that was there
+ * on reload — and the turn's attachments were never stored.
+ */
+describe('a failed timestamp bump does not report a saved turn as lost', () => {
+  const attachment = {
+    name: 'notiz.txt',
+    mimeType: 'text/plain',
+    sizeBytes: 12,
+    isImage: false,
+    extractedText: 'kurzer Text',
+  };
+
+  it('keeps ok:true and stores the attachments of a fresh turn', async () => {
+    touchThread.mockRejectedValueOnce(new Error('connection reset'));
+
+    const outcome = await persistAssistantResponse({
+      threadId: 'thread-1',
+      userId: 'user-1',
+      fullText: 'Die Antwort.',
+      finalState,
+      classifiedState: finalState,
+      generatedImage: null,
+      sharepicVariants: [],
+      isNewThread: false,
+      lastUserMessage: { role: 'user', content: 'x' },
+      processedMeta: [attachment] as never,
+      requestId: 'r1',
+      pendingMessageId: 'pending-1',
+      userMessageId: 'um-1',
+    });
+
+    expect(outcome).toEqual({ ok: true, messageId: 'pending-1' });
+    expect(saveThreadAttachment).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps ok:true and stores the attachments of a resumed turn', async () => {
+    touchThread.mockRejectedValueOnce(new Error('connection reset'));
+
+    const outcome = await persistResumedResponse({
+      ...base,
+      userId: 'user-1',
+      processedMeta: [attachment] as never,
+      pendingMessageId: 'pending-1',
+      userMessageId: 'um-1',
+    });
+
+    expect(outcome).toEqual({ ok: true });
+    expect(saveThreadAttachment).toHaveBeenCalledTimes(1);
+  });
+});

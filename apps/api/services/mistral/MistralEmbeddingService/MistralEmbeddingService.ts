@@ -26,6 +26,8 @@ export class MistralEmbeddingService {
   private client: MistralEmbeddingClient;
   private modelInfo: ModelInfo;
   private isInitialized: boolean;
+  /** Query embeddings being requested right now, by query text. */
+  private pendingQueries = new Map<string, Promise<number[]>>();
 
   constructor() {
     // Mistral is the sole embedding backend (1024-dim)
@@ -83,6 +85,18 @@ export class MistralEmbeddingService {
   async generateQueryEmbedding(query: string): Promise<number[]> {
     validateText(query);
 
+    // One turn searches several collections with the same query at once, and
+    // every search asks before the first answer is cached. They share the
+    // request instead of each paying for its own.
+    const pending = this.pendingQueries.get(query);
+    if (pending) return pending;
+
+    const request = this.embedQuery(query).finally(() => this.pendingQueries.delete(query));
+    this.pendingQueries.set(query, request);
+    return request;
+  }
+
+  private async embedQuery(query: string): Promise<number[]> {
     // Check cache first
     const cachedEmbedding = await embeddingCache.getCachedEmbedding(query);
     if (cachedEmbedding) {
