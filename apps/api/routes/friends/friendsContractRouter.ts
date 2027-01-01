@@ -279,14 +279,20 @@ export const friendsContractRouter = s.router(friendsContract, {
         `WITH run AS (
            UPDATE friend_runs SET feedback = $3
            WHERE user_id = $1 AND message_id = $2
-           RETURNING day, message_id
+           RETURNING message_id
+         ), hint AS (
+           UPDATE friend_hints SET feedback = $3
+           WHERE user_id = $1 AND message_id = $2
+           RETURNING message_id
+         ), found AS (
+           SELECT message_id FROM run UNION SELECT message_id FROM hint
          ), message AS (
            UPDATE chat_messages m
            SET tool_results = CASE WHEN $3::text IS NULL THEN m.tool_results - 'rated'
                  ELSE m.tool_results || '{"rated": true}'::jsonb END
-           FROM run WHERE m.id = run.message_id
+           FROM found WHERE m.id = found.message_id
          )
-         SELECT day FROM run`,
+         SELECT message_id FROM found`,
         [getAuthedUser(args.req).id, args.body.messageId, args.body.value]
       );
       if (rows.length === 0) {

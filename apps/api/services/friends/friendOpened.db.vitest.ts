@@ -44,6 +44,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 
 const { markFriendOpened, unopenedStreak } = await import('./friendLedger.js');
 const { ensureFriendThread, listFriendSummaries } = await import('./friendThread.js');
+const { dueDailyRuns, dueOccasionRuns } = await import('./friendWorker.js');
 const { recordFriendTurnSignals } = await import('./friendSignals.js');
 
 const USER = randomUUID();
@@ -124,6 +125,8 @@ describe.skipIf(!url)('Geöffnet gegen Postgres', () => {
   beforeEach(async () => {
     await pool.query(`DELETE FROM friend_runs WHERE user_id = $1`, [USER]);
     await pool.query(`DELETE FROM notifications WHERE user_id = $1`, [USER]);
+    await pool.query(`DELETE FROM friend_hints WHERE user_id = $1`, [USER]);
+    await pool.query(`DELETE FROM friend_prefs WHERE user_id = $1`, [USER]);
     await pool.query(`DELETE FROM chat_messages WHERE thread_id = ANY($1)`, [
       Object.values(threads),
     ]);
@@ -162,6 +165,48 @@ describe.skipIf(!url)('Geöffnet gegen Postgres', () => {
     expect(await on()).toBe(false);
     await ensureFriendThread(fresh, 'social');
     expect(await on()).toBe(true);
+  });
+
+  it('zählt einen Hinweis am Ende des Chats als ungelesen und geöffnet als Aktivität', async () => {
+    const message = await pool.query<{ id: string }>(
+      `INSERT INTO chat_messages (thread_id, role, content, tool_results)
+       VALUES ($1, 'assistant', 'x', '{"intent":"friend_proactive","hint":{"kind":"umfrage"}}')
+       RETURNING id`,
+      [threads.assistenz]
+    );
+    await pool.query(
+      `INSERT INTO friend_hints (user_id, friend_id, key, kind, day, outcome, message_id)
+       VALUES ($1, 'assistenz', 'k', 'umfrage', CURRENT_DATE, 'posted', $2)`,
+      [USER, message.rows[0]!.id]
+    );
+    // Sonst zählte schon der frische Chat als Aktivität.
+    await pool.query(
+      `UPDATE chat_threads SET created_at = NOW() - INTERVAL '30 days' WHERE id = $1`,
+      [threads.assistenz]
+    );
+    await pool.query(
+      `INSERT INTO friend_prefs (user_id, friend_id, proactive, email, weekdays, updated_at)
+       VALUES ($1, 'assistenz', true, true, '{0,1,2,3,4,5,6}', NOW() - INTERVAL '30 days')`,
+      [USER]
+    );
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    tomorrow.setUTCHours(10, 0, 0, 0);
+    const day = tomorrow.toISOString().slice(0, 10);
+
+    expect((await dots()).assistenz).toBe(true);
+    expect(await dueDailyRuns('assistenz', tomorrow, 10)).toEqual([]);
+    expect(await dueOccasionRuns('assistenz', day, 11, 10)).toEqual([]);
+
+    await markFriendOpened(USER, 'assistenz');
+
+    expect((await dots()).assistenz).toBe(false);
+    const opened = await pool.query(
+      `SELECT 1 FROM friend_hints WHERE user_id = $1 AND opened_at IS NOT NULL`,
+      [USER]
+    );
+    expect(opened.rowCount).toBe(1);
+    expect(await dueDailyRuns('assistenz', tomorrow, 10)).toEqual([USER]);
+    expect(await dueOccasionRuns('assistenz', day, 11, 10)).toEqual([USER]);
   });
 
   it('setzt den Zeitpunkt nur einmal', async () => {
