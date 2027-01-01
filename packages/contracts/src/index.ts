@@ -147,6 +147,7 @@ export {
   siteBlogContract,
   chatbotsContract,
   texteContract,
+  pushIngestContract,
   reisekostenContract,
   promptsContract,
 } from './contracts/index.js';
@@ -313,6 +314,7 @@ export * from './schemas/siteHead.js';
 export * from './schemas/siteSocialLink.js';
 export * from './schemas/texte.js';
 export * from './schemas/richtext.js';
+export * from './schemas/pushIngest.js';
 export * from './schemas/reisekosten.js';
 
 // Sheets (Univer) collab schema + pure formatting helpers — Univer-free, shared

@@ -51,6 +51,7 @@ export * from './wrapped.js';
 export * from './contentSync.js';
 export * from './offboarding.js';
 export * from './unsplashPhotos.js';
+export * from './lvPushHeartbeat.js';
 export * from './userWebsites.js';
 export * from './userLetterheads.js';
 export * from './adminHiddenAgents.js';
