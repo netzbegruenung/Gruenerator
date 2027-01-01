@@ -1,4 +1,3 @@
-import { useAuthStore } from '@gruenerator/shared/stores';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -22,6 +21,9 @@ jest.mock('@expo/react-native-action-sheet', () => ({
 }));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
 jest.mock('../wissen/WissenHeadlines', () => ({ WissenHeadlines: () => null }));
+jest.mock('../../hooks/useEarlyAccess', () => ({
+  useAllowedFeatures: () => ({ allowed: new Set(), isLoading: false }),
+}));
 jest.mock('../../hooks/monitor/monitorLocale', () => ({ useMonitorLocale: () => 'de-DE' }));
 jest.mock('../navigation/ScreenScaffold', () => ({
   ScreenScaffold: ({ children }: { children: ReactNode }) => children,
@@ -46,7 +48,6 @@ beforeEach(() => {
   jest.clearAllMocks();
   useTabBarStore.setState({ slots: ['projekte', 'studio'] });
   useToolFavoritesStore.setState({ favorites: [] });
-  useAuthStore.setState({ user: null });
 });
 
 describe('ToolsScreen', () => {

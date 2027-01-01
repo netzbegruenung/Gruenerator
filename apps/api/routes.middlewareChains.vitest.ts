@@ -31,13 +31,6 @@ vi.mock('./config/product.js', async (importOriginal) => ({
   },
 }));
 
-vi.mock('./services/schedulePolls/adminOnlyGate.js', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  get SCHEDULE_POLLS_ADMIN_ONLY() {
-    return getProduct(state.product).apiPrefixes === null;
-  },
-}));
-
 // The gates a condition or a factory in routes.ts reaches. Every other handler is
 // swapped by traceApp, under its own name.
 vi.mock('express-rate-limit', async (importOriginal) => {

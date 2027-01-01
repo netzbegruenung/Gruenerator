@@ -1197,7 +1197,7 @@ export interface ChatGraphState {
   scheduledTasksEnabled: boolean;
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
-  /** May create Terminumfragen (`profileMayUseSchedulePolls`), read fresh per turn. */
+  /** May create Terminumfragen (`hasEarlyAccess`), read fresh per turn. */
   schedulePollsEntitled?: boolean;
   /** Calendar tools (`meetingToolsEntitled`): unlocked, and nobody else reads the chat. */
   calendarEntitled?: boolean;

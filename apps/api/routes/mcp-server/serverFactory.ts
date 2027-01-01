@@ -425,12 +425,12 @@ export interface McpServerBuildOptions {
   /** Aus dem Profil — steuert, welche System-Notebooks die Tools freigeben. */
   userLocale: UserLocale;
   /**
-   * Aus dem Profil (`profileHasSites`): ohne Sites-Freischaltung stehen die
-   * Sites-Werkzeuge nicht in der Liste. Der Server lebt eine Anfrage lang, das
-   * Profil ist also so frisch wie bei einer Prüfung je Aufruf.
+   * Zugang zu Websites (`hasEarlyAccess`): ohne ihn stehen die Sites-Werkzeuge
+   * nicht in der Liste. Der Server lebt eine Anfrage lang, die Antwort ist also
+   * so frisch wie bei einer Prüfung je Aufruf.
    */
   sitesEntitled?: boolean;
-  /** May create Terminumfragen (`profileMayUseSchedulePolls`). */
+  /** May create Terminumfragen (`hasEarlyAccess`). */
   schedulePollsEntitled?: boolean;
   /** May use the calendar and meetings (`hasEarlyAccess`), each on its own. */
   calendarEntitled?: boolean;

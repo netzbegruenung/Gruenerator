@@ -26,7 +26,7 @@ describe('GET /api/health', () => {
     const res = await get(createPublicHealthHandler([up, up]));
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: 'ok', commit: null });
     expect(res.headers['Cache-Control']).toBe('no-store');
   });
 
@@ -38,7 +38,13 @@ describe('GET /api/health', () => {
     const res = await get(createPublicHealthHandler([up, down]));
 
     expect(res.status).toBe(503);
-    expect(res.body).toEqual({ status: 'unavailable' });
+    expect(res.body).toEqual({ status: 'unavailable', commit: null });
+  });
+
+  it('names the commit the image was built from', async () => {
+    const res = await get(createPublicHealthHandler([up], 'a'.repeat(40)));
+
+    expect(res.body).toEqual({ status: 'ok', commit: 'a'.repeat(40) });
   });
 
   it('answers 503 when a check throws', async () => {
