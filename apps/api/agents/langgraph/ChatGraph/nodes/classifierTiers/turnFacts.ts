@@ -36,6 +36,9 @@ import {
 
 import type { ChatGraphState, ThreadToolContext } from '../../types.js';
 
+/** What a tier that claims the turn writes into the graph state. */
+export type TierDecision = Partial<ChatGraphState>;
+
 /**
  * What the edit-target resolver picked this turn. A holder instead of a return
  * field: the pick happens in Tier 2.7, but the turn often returns from a later
