@@ -24,6 +24,7 @@ import {
   type EntityResult,
   type ExplainableDto,
   type FriendLatestResponse,
+  type FriendLvPostsResponse,
   type FriendSettingsResponse,
   type FriendsListResponse,
   type GetUserActivityResponseDto,
@@ -375,6 +376,20 @@ const friendLatestSoli = {
     sources: [{ label: '@gruene auf Instagram', url: 'https://example.org/p/1' }],
   },
 } satisfies FriendLatestResponse;
+const friendLvPosts = {
+  status: 'ok',
+  landesverband: 'Bayern',
+  posts: [
+    {
+      id: 'lv-1',
+      url: 'https://example.org/p/lv-1',
+      caption: 'Mehr Züge für die Fläche: Wir wollen, dass jeder Ort stündlich erreichbar ist.',
+      publishedAt: '2026-12-31T08:00:00Z',
+      imagePath: null,
+      account: 'gruenebayern',
+    },
+  ],
+} satisfies FriendLvPostsResponse;
 
 /** `/friends`: Artikel-Grundform (`monitorArticleSchema`). */
 const MONITOR_ARTIKEL = [
@@ -1757,6 +1772,7 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/friends/social/settings': friendSoli,
     '/api/friends/assistenz/latest': friendLatestGroala,
     '/api/friends/social/latest': friendLatestSoli,
+    '/api/friends/social/lv-posts': friendLvPosts,
     '/api/monitor/latest': monitorSnapshot,
     '/api/monitor/keyword-articles': keywordArticles,
     '/api/monitor/entities/gruene': entityGruene,
