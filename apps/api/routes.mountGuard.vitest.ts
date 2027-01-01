@@ -5,7 +5,7 @@ import { traceApp, type TracedApp, type TracedRoute } from './routes.chainTrace.
 import { use, type Access, type AccessKind, type Mounter, type Step } from './routes.mount.js';
 
 /**
- * The routes of the built app against the access their mount declares in routes.ts.
+ * Every route of the built app against the access its mount declares in routes.ts.
  * There is no list of routes here: a new mount is checked from its first day.
  *
  * Two failures this stands for, both of which have been in production:
@@ -167,6 +167,14 @@ describe('the routes of the API', () => {
     const { setupRoutes } = await import('./routes.js');
     traced = await traceApp(setupRoutes);
   }, 240_000);
+
+  it('are all put there by a mount', () => {
+    expect(mounts.length).toBeGreaterThan(100);
+    const around = traced.routes.filter(
+      ({ topLevelIndex }) => !mounts.some((m) => topLevelIndex >= m.from && topLevelIndex < m.to)
+    );
+    expect(around.map(({ key }) => key)).toEqual([]);
+  });
 
   it('let in whom their mount declares', () => {
     const broken = mounts.flatMap((mount) =>
