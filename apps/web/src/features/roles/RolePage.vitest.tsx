@@ -13,6 +13,11 @@ vi.mock('../../components/common/LoginRequired/withAuthRequired', () => ({
 }));
 const query = vi.hoisted(() => ({ isError: false, refetch: vi.fn() }));
 vi.mock('../user-defaults/userDefaultsQueries', () => ({ useUserDefaultsQuery: () => query }));
+const groups = vi.hoisted(() => ({ data: null as Record<string, unknown>[] | null }));
+vi.mock('@gruenerator/shared/groups', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useUserGroups: () => groups,
+}));
 
 const lgsBerlin = {
   ebene: 'land',
@@ -41,6 +46,7 @@ function renderPage(key = 'gruene-berlin') {
 
 beforeEach(() => {
   query.isError = false;
+  groups.data = null;
   useUserProfileStore.getState().reset();
   useUserProfileStore.getState().hydrate({
     roles: [{ ebene: 'kreisverband', rolle: 'Vorstand' }, lgsBerlin],
@@ -67,7 +73,27 @@ describe('RolePage', () => {
         .getAllByRole('link')
         .map((a) => a.getAttribute('href'))
     ).toEqual(['/notebooks/berlin', '/marktplatz/landesverband/gruene-berlin']);
+    // Looking things up comes before writing.
+    expect(places.compareDocumentPosition(recipes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows the project of the Landesverband, also when it was renamed', async () => {
+    const project = { role: 'member', isAdmin: false, slug_suffix: 'abc123' };
+    groups.data = [
+      { ...project, id: 'p1', name: 'Grüne Berlin' },
+      { ...project, id: 'p2', name: 'LGS intern', auto_landesverband: 'berlin' },
+      { ...project, id: 'p3', name: 'Grüne Bayern', auto_landesverband: 'bayern' },
+    ];
+    const { container } = renderPage();
+    const places = screen.getByRole('region', { name: 'Nachschlagen' });
+    const links = within(places).getAllByRole('link');
+    expect(links).toHaveLength(3);
+    expect(links[0]).toHaveAccessibleName(/LGS intern/);
+    expect(links[0]).toHaveAttribute('href', expect.stringContaining('abc123'));
+    expect(await axe(container)).toHaveNoViolations();
+    await userEvent.type(screen.getByRole('searchbox'), 'intern');
+    await waitFor(() => expect(screen.getAllByRole('link')).toHaveLength(1));
   });
 
   it('starts a new chat with the role of the page', async () => {

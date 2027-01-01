@@ -1,5 +1,6 @@
 import { useAgentStore, useUserProfileStore, type UserRole } from '@gruenerator/chat/stores';
 import { SKILLS } from '@gruenerator/shared/agents';
+import { useUserGroups } from '@gruenerator/shared/groups';
 import {
   Button,
   EntryList,
@@ -21,6 +22,7 @@ import PageContainer from '../../components/common/PageContainer';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { allRoleShortcuts, type RoleShortcut } from '../../components/layout/Sidebar/roleShortcuts';
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { ProjektRow } from '../groups/components/ProjektRow';
 import { useUserDefaultsQuery } from '../user-defaults/userDefaultsQueries';
 
 const KIND = {
@@ -51,7 +53,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 function RoleOverview({ shortcut }: { shortcut: RoleShortcut }) {
-  const { name, role } = shortcut;
+  const { name, role, landesverbandId } = shortcut;
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   useDocumentTitle(name);
@@ -60,7 +62,12 @@ function RoleOverview({ shortcut }: { shortcut: RoleShortcut }) {
   const matches = ({ label }: { label: string }) => label.toLocaleLowerCase('de').includes(term);
   const recipes = shortcut.recipes.filter(matches);
   const links = shortcut.links.filter(matches);
-  const count = recipes.length + links.length;
+  // Nur eigene Mitgliedschaften: wer nicht im Projekt ist, sieht keine Zeile.
+  const { data: projects } = useUserGroups({ enabled: !!landesverbandId });
+  const project = landesverbandId
+    ? projects?.find((p) => p.auto_landesverband === landesverbandId && matches({ label: p.name }))
+    : null;
+  const count = recipes.length + links.length + (project ? 1 : 0);
   useAnnouncement(search ? `${count} Treffer` : '');
 
   const startRoleChat = ({ ebene, rolle }: UserRole) => {
@@ -91,6 +98,20 @@ function RoleOverview({ shortcut }: { shortcut: RoleShortcut }) {
           )
         }
       />
+      {(project || links.length > 0) && (
+        <Section title="Nachschlagen">
+          {project && <ProjektRow projekt={project} kind="Projekt" />}
+          {links.map(({ key, kind, label, description, path }) => (
+            <EntryRow
+              key={key}
+              href={path}
+              title={label}
+              thumb={KIND[kind].thumb}
+              detail={[KIND[kind].label, description]}
+            />
+          ))}
+        </Section>
+      )}
       {recipes.length > 0 && (
         <Section title="Neuer Chat mit Rezept">
           {recipes.map(({ key, label, path }) => (
@@ -104,19 +125,6 @@ function RoleOverview({ shortcut }: { shortcut: RoleShortcut }) {
           ))}
         </Section>
       )}
-      {links.length > 0 && (
-        <Section title="Nachschlagen">
-          {links.map(({ key, kind, label, description, path }) => (
-            <EntryRow
-              key={key}
-              href={path}
-              title={label}
-              thumb={KIND[kind].thumb}
-              detail={[KIND[kind].label, description]}
-            />
-          ))}
-        </Section>
-      )}
       {count === 0 && (
         <WidgetNote>Nichts gefunden. Versuch es mit einem anderen Begriff.</WidgetNote>
       )}
@@ -126,7 +134,8 @@ function RoleOverview({ shortcut }: { shortcut: RoleShortcut }) {
 
 /**
  * `/rolle/<key>` — die Seite einer Rolle (Landesverband, Bundesgeschäftsstelle,
- * MdB-Büro, GRÜNE JUGEND): ein Chat mit der Rolle, ihre Rezepte und Notebooks.
+ * MdB-Büro, GRÜNE JUGEND): ein Chat mit der Rolle, ihre Notebooks,
+ * beim Landesverband dessen Projekt, und ihre Rezepte.
  * Aufgelöst aus den eigenen Rollen, auch aus denen, die in der Seitenleiste
  * ausgeblendet sind.
  */

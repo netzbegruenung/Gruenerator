@@ -45,6 +45,8 @@ export interface RoleShortcut {
   Icon: IconType;
   /** Die Rolle, mit der ein neuer Chat startet; `null` = kein Knopf. */
   role: UserRole | null;
+  /** Nur beim Landesverband: dessen Projekt zeigt die Seite, wenn die Person darin ist. */
+  landesverbandId?: string;
   /** Der Schlüssel ist die Mention des Rezepts. */
   recipes: RoleShortcutLink[];
   links: RoleShortcutPlace[];
@@ -87,6 +89,7 @@ export function landesverbandShortcut(
     key: hub.slug,
     name: hub.name,
     Icon: NOTEBOOK_ICONS[hub.notebookId],
+    landesverbandId: hub.lvId,
     role: roles.find((r) => landesverbandIdsForRoles([r], userLocale).includes(hub.lvId)) ?? null,
     recipes: recipes.map((recipe) => ({
       key: recipe.mention,
