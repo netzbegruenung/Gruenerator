@@ -262,18 +262,6 @@ describe('MonitorBriefingPage', () => {
     }
   });
 
-  it('wechselt zwischen Hell und Dunkel', async () => {
-    serve();
-    const user = userEvent.setup();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
-    const toggle = await screen.findByRole('switch', { name: 'Dunkelmodus' });
-    const before = toggle.getAttribute('aria-checked');
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-checked', before === 'true' ? 'false' : 'true');
-    await user.click(toggle);
-    expect(toggle).toHaveAttribute('aria-checked', before);
-  });
-
   it('shows two headlines per news card and the rest behind „Mehr"', async () => {
     serve();
     const user = userEvent.setup();

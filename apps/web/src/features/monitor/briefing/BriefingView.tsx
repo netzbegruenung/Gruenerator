@@ -14,7 +14,6 @@ import { cardDraft } from '@/features/friends/cardDrafts';
 import { FriendsTitle } from '@/features/friends/FriendsTitle';
 import { FriendTiles } from '@/features/friends/FriendTiles';
 import { PeekSlot } from '@/features/friends/PeekSlot';
-import { ThemeSwitch } from '@/features/friends/ThemeSwitch';
 import { CARD_FRIEND, useFriendMotion } from '@/features/friends/useFriendMotion';
 import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
 
@@ -130,10 +129,7 @@ export function BriefingView({
 
   return (
     <DashboardPage neutral aria-busy={snapshotPending}>
-      <header className="flex items-start justify-between gap-5">
-        <FriendsTitle />
-        <ThemeSwitch className="shrink-0 min-[761px]:mt-3" />
-      </header>
+      <FriendsTitle />
 
       <FriendTiles ref={tilesRef} gesture={gesture} onOpenChange={setAdjusting} />
 
