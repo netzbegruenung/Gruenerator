@@ -208,14 +208,23 @@ describe('composeBriefing', () => {
     expect(result.followUpSuggestions).toHaveLength(2);
   });
 
-  it('merkt sich nur, was in der Liste steht, und fragt nach keiner Karte mehr', () => {
+  it('merkt sich die Karten der Liste und alle Neuigkeiten der Karte, fragt nach keiner Karte mehr', () => {
     const result = compose({
       cards: [card('a', '2027-01-07'), card('alt', '2026-12-02'), card('b', null)],
       events: [event('Vorstand', '18:00')],
       projectNews: [post(1)],
     });
-    expect(result.seen).toEqual(['stand:karte:b1:a', 'stand:karte:b1:alt', 'stand:karte:b1:b']);
+    expect(result.seen).toEqual([
+      'stand:karte:b1:a',
+      'stand:karte:b1:alt',
+      'stand:karte:b1:b',
+      'post:1',
+    ]);
     expect(result.markdown).not.toContain('liegt schon länger');
+    // Die Karte auf /friends zeigt alle drei, im Chat steht nur eine.
+    expect(
+      compose({ cards: [], events: [], projectNews: [post(1), post(2), post(3)] }).seen
+    ).toEqual(['post:1', 'post:2', 'post:3']);
     expect(compose({ cards: [card('a', null)], projectNews: [post(1)] }).seen).toEqual([
       'stand:karte:b1:a',
       'post:1',

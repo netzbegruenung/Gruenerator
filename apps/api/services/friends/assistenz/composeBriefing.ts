@@ -320,7 +320,8 @@ export function composeBriefing(
     followUpSuggestions: suggestions,
     seen: [
       ...points.tasks.map((c) => `stand:karte:${cardKey(c)}`),
-      ...points.news.map((n) => n.key),
+      // Alles, was die Karte auf `/friends` zeigt, nicht nur der eine Punkt im Chat.
+      ...project.map((n) => n.key),
     ],
   };
 }
