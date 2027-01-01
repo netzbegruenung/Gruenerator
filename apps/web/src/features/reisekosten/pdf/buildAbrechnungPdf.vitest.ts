@@ -1,6 +1,6 @@
 import { FORM_FIELD_KEYS, type BelegMeta, type ReisekostenFormMap } from '@gruenerator/contracts';
 import { emptyReisekostenState } from '@gruenerator/shared/reisekosten';
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName } from '@cantoo/pdf-lib';
 import { describe, expect, it } from 'vitest';
 
 import { buildAbrechnungPdf, type AnhangDatei } from './buildAbrechnungPdf';
@@ -92,7 +92,49 @@ const meta = (id: string): BelegMeta => ({
   quelle: 'lokal',
 });
 
+type StructNode = { role?: string; alt?: string; children?: StructNode[] };
+
+/** The structure tree as pdfjs (what a reader sees) reports it, per page. */
+async function structTrees(bytes: Uint8Array): Promise<Array<StructNode | null>> {
+  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
+  const out: Array<StructNode | null> = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    out.push((await (await doc.getPage(i)).getStructTree()) as StructNode | null);
+  }
+  return out;
+}
+
+const roles = (node: StructNode | null | undefined): string[] =>
+  node ? [node.role ?? '', ...(node.children ?? []).flatMap(roles)] : [];
+
 describe('buildAbrechnungPdf', () => {
+  // #6269: the download is a tagged document with a reading order, not flat drawing.
+  it('tags every page: drawn pages as paragraphs, a beleg as a figure with alt text', async () => {
+    const beleg = await PDFDocument.create();
+    beleg.addPage([300, 300]);
+    const bytes = await buildAbrechnungPdf({
+      template: await template(),
+      map: fixtureMap(),
+      state: claim(),
+      optionen: { formular: true, hinweise: false, tagesaufstellung: false, anmerkungen: false },
+      anhaenge: [{ meta: meta('ticket'), bytes: await beleg.save(), format: 'pdf' }],
+      heute: new Date(),
+    });
+
+    const doc = await PDFDocument.load(bytes);
+    expect(doc.catalog.has(PDFName.of('StructTreeRoot'))).toBe(true);
+    expect(doc.catalog.lookup(PDFName.of('MarkInfo'))?.toString()).toContain('/Marked true');
+
+    const trees = await structTrees(bytes);
+    expect(roles(trees[0])).toContain('P');
+    const figure = JSON.stringify(trees[1]);
+    expect(figure).toContain('Figure');
+    expect(figure).toContain('Beleg 1 · 1.1 Bahn · DB-Ticket');
+    // Tagging must not cost the text layer.
+    expect((await pageTexts(bytes))[0]).toContain('Alex Beispiel');
+  });
+
   it('draws the claim, incl. the browser-only bank details, onto the form page', async () => {
     const bytes = await buildAbrechnungPdf({
       template: await template(),

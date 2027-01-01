@@ -1,5 +1,5 @@
 import { researchDocumentQueryKey } from '@gruenerator/shared/api';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode, useId } from 'react';
 
 import { ResearchDocumentReader } from './ResearchDocumentReader';
@@ -62,6 +62,7 @@ export function ResearchResultsList({
   const settled = !isPending && !isError;
   const headingId = useId();
   const count = metadata?.totalResults ?? results.length;
+  useAnnouncement(!isPending && metadata ? `${count} Ergebnisse` : '', 'polite');
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby={headingId}>
@@ -70,13 +71,11 @@ export function ResearchResultsList({
         Treffer
       </h2>
       <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
-        {/* Announces the count as it changes while the person types. */}
         <p
           className={cn(
             'm-0 mr-1 font-semibold text-foreground',
             compact ? 'text-xs' : 'text-[0.9375rem]'
           )}
-          aria-live="polite"
         >
           {isPending ? 'Suche läuft …' : metadata ? `${count} Ergebnisse` : ''}
         </p>

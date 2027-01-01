@@ -232,9 +232,12 @@ describe('resolveTier', () => {
     expect(resolveTier(undefined)).toEqual(resolveTier('standard'));
   });
 
-  it('promises a longer wait only where there is one', () => {
+  // No seconds promised: the 15–20 s figure was Linkup's, and a wait nobody
+  // measured on the current engine is worse than none.
+  it('promises no wait in seconds and tells the deep tier apart', () => {
     expect(resolveTier('standard').progress).not.toMatch(/\d+s/);
-    expect(resolveTier('tiefenrecherche').progress).toMatch(/\d+/);
+    expect(resolveTier('tiefenrecherche').progress).not.toMatch(/\d+s/);
+    expect(resolveTier('tiefenrecherche').progress).toContain('ganze Seiten');
   });
 });
 

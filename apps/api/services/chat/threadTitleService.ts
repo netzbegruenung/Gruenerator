@@ -18,6 +18,8 @@ import { notTrashed } from '../../database/trash.js';
 import { createLogger } from '../../utils/logger.js';
 import { aiText } from '../ai/generate.js';
 
+import { parseTags, saveTagsIfEmpty } from './threadTagService.js';
+
 const log = createLogger('ThreadTitle');
 
 /**
@@ -34,6 +36,27 @@ function unnamedCondition() {
     eq(chatThreads.title, ''),
     ...PLACEHOLDER_TITLES.map((t) => eq(chatThreads.title, t))
   );
+}
+
+/**
+ * A Drizzle error carries the query's parameters, here the title or the tags,
+ * and callers log and report what they catch. So only the operation, the thread
+ * id and the error's name and SQLSTATE travel on: no message, no `cause`.
+ */
+async function threadWrite<T>(
+  operation: 'title' | 'tags',
+  threadId: string,
+  write: () => Promise<T>
+): Promise<T> {
+  try {
+    return await write();
+  } catch (error) {
+    const { name, code, cause } = error as Error & { code?: string; cause?: { code?: string } };
+    const state = cause?.code ?? code;
+    throw new Error(
+      `thread ${operation} write failed for thread ${threadId}: ${name}${state ? ` ${state}` : ''}`
+    );
+  }
 }
 
 /**
@@ -72,11 +95,13 @@ export async function updateThreadTitleInDB(
   const claim = replacing
     ? or(unnamedCondition(), eq(chatThreads.title, replacing))
     : unnamedCondition();
-  const rows = await db
-    .update(chatThreads)
-    .set({ title, updated_at: new Date() })
-    .where(and(eq(chatThreads.id, threadId), claim))
-    .returning({ id: chatThreads.id });
+  const rows = await threadWrite('title', threadId, () =>
+    db
+      .update(chatThreads)
+      .set({ title, updated_at: new Date() })
+      .where(and(eq(chatThreads.id, threadId), claim))
+      .returning({ id: chatThreads.id })
+  );
   return rows.length > 0 ? title : null;
 }
 
@@ -212,22 +237,33 @@ export function normalizeAiTitle(raw: string | null | undefined): string | null 
 }
 
 const TITLE_PROMPT = `Du benennst einen Chat-Thread für eine schmale Seitenleiste.
-Gib eine deutsche Nominalphrase aus 2-4 Wörtern aus, die das Thema benennt — wie eine Überschrift, kein Satz.
-Regeln:
+Gib in der ERSTEN Zeile eine deutsche Nominalphrase aus 2-4 Wörtern aus, die das Thema benennt — wie eine Überschrift, kein Satz.
+In der ZWEITEN Zeile 2 bis 4 kurze deutsche Schlagwörter (Themen) als JSON-Array, kleingeschrieben, je höchstens 2 Wörter.
+Regeln für den Titel:
 - Kein Verb im Imperativ ("Recherchiere …" → "Recherche …"), keine Anrede, keine Füllwörter.
 - Höchstens ${MAX_THREAD_TITLE_CHARS} Zeichen, kein Punkt am Ende, keine Anführungszeichen.
 - Deutsche Komposita sind lang: lieber ein Wort weniger als über das Limit.
-Antworte NUR mit dem Titel.
+Antworte NUR mit diesen zwei Zeilen.
 
-Beispiele:
-Nutzerfrage: "Kannst du mir bitte den Stand der E-Auto-Förderung recherchieren?" → E-Auto-Förderung Stand
-Nutzerfrage: "Fasse die Protokolle vom 30. Juni und 1. Juli zusammen" → Protokolle Juni/Juli
-Nutzerfrage: "Setz mir einen Timer auf 10 Minuten" → Timer setzen
-Nutzerfrage: "erstelle eine stellenanzeige als sharepic. stellenanzeige ist wahlkampfmanagement" → Sharepic Stellenanzeige`;
+Beispiele (Nutzerfrage, dann deine Antwort):
+"Kannst du mir bitte den Stand der E-Auto-Förderung recherchieren?"
+E-Auto-Förderung Stand
+["e-auto","förderung"]
+
+"Fasse die Protokolle vom 30. Juni und 1. Juli zusammen"
+Protokolle Juni/Juli
+["protokoll","sitzung"]
+
+"erstelle eine stellenanzeige als sharepic. stellenanzeige ist wahlkampfmanagement"
+Sharepic Stellenanzeige
+["stellenanzeige","wahlkampf","sharepic"]`;
+
+const nameOf = (err: unknown) => (err instanceof Error ? err.name : typeof err);
 
 /**
  * Generate a thread title: writes fallback immediately, then fires off an AI call
- * to generate a better title asynchronously.
+ * to generate a better title asynchronously. The same call returns the thread's
+ * tags (second line), so a new thread costs one model call, not two.
  *
  * Returns the fallback that reached the database, so a caller answering a
  * request can hand the client the title the sidebar will actually show. Null
@@ -237,7 +273,17 @@ export async function generateThreadTitle(
   threadId: string,
   userMessage: string,
   assistantResponse: string,
-  options?: { imageGenerated?: boolean }
+  options?: {
+    imageGenerated?: boolean;
+    /** Resolve only after the AI title and tags are stored. The post-response
+     *  path embeds the thread for recall afterwards and wants both in it; a
+     *  route answering a request leaves this off and returns after the
+     *  fallback. */
+    waitForAi?: boolean;
+    /** Runs once the AI title and tags are stored (or were given up), without
+     *  making the caller wait. Not called when null is returned. */
+    onAiSettled?: () => void;
+  }
 ): Promise<string | null> {
   log.info(`[ThreadTitle] generateThreadTitle called`, {
     threadId,
@@ -251,10 +297,11 @@ export async function generateThreadTitle(
   const fallback =
     extractFallbackTitle(userMessage, options?.imageGenerated) ??
     extractFallbackTitle(assistantText, options?.imageGenerated);
-  log.info(`[ThreadTitle] extractFallbackTitle result: ${JSON.stringify(fallback)}`);
+  // Neither the message, the answer nor the title derived from them is logged.
+  log.info(`[ThreadTitle] extractFallbackTitle result: length ${fallback?.length ?? 0}`);
 
   if (!fallback || fallback.length <= 3) {
-    log.warn(`[ThreadTitle] Skipping — fallback is null/too short (${JSON.stringify(fallback)})`);
+    log.warn(`[ThreadTitle] Skipping — fallback is null/too short (threadId=${threadId})`);
     return null;
   }
 
@@ -264,7 +311,7 @@ export async function generateThreadTitle(
     log.info(`[ThreadTitle] Thread ${threadId} was already named — leaving it alone`);
     return null;
   }
-  log.info(`[ThreadTitle] Fallback title written to DB for ${threadId}: "${fallback}"`);
+  log.info(`[ThreadTitle] Fallback title written to DB for ${threadId} (${fallback.length} chars)`);
 
   // Fire-and-forget AI title generation
   const userSnippet = userMessage.slice(0, 300);
@@ -275,7 +322,7 @@ export async function generateThreadTitle(
     assistantSnippetLen: assistantSnippet.length,
   });
 
-  aiText({
+  const refinement = aiText({
     lane: 'chat_thread_title',
     pinned: 'trivial',
     system: TITLE_PROMPT,
@@ -287,25 +334,36 @@ export async function generateThreadTitle(
   })
     .then(async (content: string) => {
       log.info(`[ThreadTitle] AI worker response for ${threadId}:`, {
-        rawContent: content,
-        type: typeof content,
+        length: content.length,
       });
+      // Tags are stored apart from the title: a failed tag write must not
+      // cost the thread its AI title, as it could not when they were two calls.
+      const tags = parseTags(content);
+      const tagsSaved =
+        tags.length > 0
+          ? threadWrite('tags', threadId, () => saveTagsIfEmpty(threadId, tags)).catch(
+              (err: Error) => log.warn(`[ThreadTitle] ${err.message}`)
+            )
+          : null;
       const aiTitle = normalizeAiTitle(content);
 
       if (aiTitle) {
         // `fallback` as `replacing`: this is the one overwrite that is allowed
         // — our own fallback from a moment ago, never a manual rename.
         await updateThreadTitleInDB(threadId, aiTitle, fallback);
-        log.info(`[ThreadTitle] AI title written to DB for ${threadId}: "${aiTitle}"`);
+        log.info(`[ThreadTitle] AI title written to DB for ${threadId} (${aiTitle.length} chars)`);
       } else {
-        log.warn(
-          `[ThreadTitle] AI title rejected (value=${JSON.stringify(content)}), keeping fallback`
-        );
+        log.warn(`[ThreadTitle] AI title rejected for ${threadId}, keeping fallback`);
       }
+      await tagsSaved;
     })
     .catch((err: unknown) => {
-      log.warn(`[ThreadTitle] AI worker FAILED for ${threadId}, keeping fallback:`, err);
+      // Only the name: a provider error may quote the prompt.
+      log.warn(`[ThreadTitle] AI worker FAILED for ${threadId}, keeping fallback: ${nameOf(err)}`);
     });
+  const { onAiSettled } = options ?? {};
+  if (onAiSettled) void refinement.then(onAiSettled);
+  if (options?.waitForAi) await refinement;
 
   return fallback;
 }

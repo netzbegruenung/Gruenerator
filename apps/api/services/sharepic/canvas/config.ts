@@ -3,8 +3,6 @@ import { fileURLToPath } from 'url';
 
 import { brandFontPath } from '../../fonts/brandFonts.js';
 
-import type { CanvasColors } from './types.js';
-
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
@@ -32,14 +30,3 @@ export const VOLLKORN_ITALIC_PATH: string = path.resolve(
 );
 
 export const SUNFLOWER_PATH: string = path.resolve(__dirname, '../../../public/Sonnenblume.png');
-export const TESTBILD_PATH: string = path.resolve(__dirname, '../../../public/testbild.jpg');
-export const TEMP_UPLOAD_DIR: string = path.resolve(__dirname, '../../../temp_uploads');
-
-export const COLORS: CanvasColors = {
-  TANNE: '#005538',
-  KLEE: '#008939',
-  GRASHALM: '#8ABD24',
-  SAND: '#F5F1E9',
-  HIMMEL: '#009EE3',
-  ZITAT_BG: '#6ccd87',
-};

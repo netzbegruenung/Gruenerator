@@ -1,6 +1,6 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -75,17 +75,13 @@ describe('PrintVorlageInstantiatePage', () => {
     expect(await screen.findByText('/studio/canvas/canvas-9')).toBeInTheDocument();
   });
 
-  it('unknown id shows „Diese Vorlage gibt es nicht (mehr).“ with a link to /vorlagen', async () => {
+  it('unknown id shows „Diese Vorlage gibt es nicht (mehr).“ and leads back to /vorlagen', async () => {
     server.use(
       http.get(`${API}/sharepic-vorlagen/print`, () => HttpResponse.json({ vorlagen: [vorlage] }))
     );
     renderAt('gibt-es-nicht');
     expect(await screen.findByText('Diese Vorlage gibt es nicht (mehr).')).toBeInTheDocument();
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Zu den Vorlagen' })).toHaveAttribute(
-        'href',
-        '/vorlagen'
-      )
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Zu den Vorlagen' }));
+    await waitFor(() => expect(screen.getByText('/vorlagen')).toBeInTheDocument());
   });
 });

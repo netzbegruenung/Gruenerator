@@ -1,262 +1,154 @@
-import { LoginProviders } from '@gruenerator/shared/auth';
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
+import { PiDesktop, PiMoon, PiSun } from 'react-icons/pi';
 
+import useDarkMode, { type ThemePreference } from '../../../components/hooks/useDarkMode';
+import DesktopTitlebar from '../../../components/layout/DesktopTitlebar/DesktopTitlebar';
+import { getIcon } from '../../../config/icons';
 import { cn } from '../../../utils/cn';
-import { type AuthSource } from '../../../utils/desktopAuth';
+
+import type { IconType } from 'react-icons';
+
+// The wizard is the first screen before /login and shares its look.
+import '../../auth/pages/login-page-sunrise.css';
 
 interface FirstRunWizardProps {
-  requireLogin: boolean;
   onComplete: () => void;
-  onLogin?: (source?: AuthSource) => void;
 }
 
-type ThemeOption = 'light' | 'dark' | 'auto';
+const STEPS = [
+  { id: 'welcome', headline: 'Willkommen beim Grünerator' },
+  { id: 'features', headline: 'Das kannst du mit dem Grünerator machen' },
+  { id: 'theme', headline: 'Wähle dein Design' },
+] as const;
 
-const STEPS = ['welcome', 'features', 'theme', 'login', 'ready'] as const;
+// Same promises as the public start page (Startseite/Home.tsx).
+const FEATURES = [
+  {
+    icon: getIcon('navigation', 'texte'),
+    title: 'Erstelle Grüne Texte',
+    description: 'Pressemitteilungen, Social Media Posts und mehr: Beschreibe, was du brauchst.',
+  },
+  {
+    icon: getIcon('navigation', 'docs'),
+    title: 'Schreibe Dokumente gemeinsam',
+    description: 'Anträge und Protokolle im gemeinsamen Editor, mit KI-Unterstützung.',
+  },
+  {
+    icon: getIcon('navigation', 'notebooks'),
+    title: 'Recherchiere in Grünen Quellen',
+    description: 'Antworten aus Programmen und Anträgen, mit Quellenangaben.',
+  },
+  {
+    icon: getIcon('ui', 'video'),
+    title: 'Generiere Untertitel für Reels',
+    description: 'Automatische Untertitel machen deine Videos zugänglicher.',
+  },
+];
 
-export function FirstRunWizard({ onComplete, onLogin }: FirstRunWizardProps) {
-  const [currentStep, setCurrentStep] = useState(0);
-  const [selectedTheme, setSelectedTheme] = useState<ThemeOption>('auto');
-  const [isExiting, setIsExiting] = useState(false);
+const THEMES: { value: ThemePreference; label: string; icon: IconType }[] = [
+  { value: 'light', label: 'Hell', icon: PiSun },
+  { value: 'dark', label: 'Dunkel', icon: PiMoon },
+  { value: 'system', label: 'System', icon: PiDesktop },
+];
 
-  const handleNext = useCallback(() => {
-    if (currentStep === STEPS.length - 1) {
-      onComplete();
-      return;
-    }
+/** Introduces the desktop app on its first start; the login page follows it. */
+export function FirstRunWizard({ onComplete }: FirstRunWizardProps) {
+  const [step, setStep] = useState(0);
+  const [, , theme, , setTheme] = useDarkMode();
+  const { id, headline } = STEPS[step];
+  const isLast = step === STEPS.length - 1;
 
-    setIsExiting(true);
-    setTimeout(() => {
-      setCurrentStep((prev) => prev + 1);
-      setIsExiting(false);
-    }, 300);
-  }, [currentStep, onComplete]);
+  return (
+    <>
+      <div className="lp-page-sunrise" aria-hidden="true" />
+      <DesktopTitlebar />
 
-  const handleBack = useCallback(() => {
-    if (currentStep === 0) return;
+      <main className="lp-hero">
+        <div className="lp-topbar">
+          <img
+            src="/images/gruenerator_logo_gruen.svg"
+            alt="Grünerator"
+            className="lp-logo lp-logo-light"
+          />
+          <img
+            src="/images/gruenerator_logo_weiss.svg"
+            alt="Grünerator"
+            aria-hidden="true"
+            className="lp-logo lp-logo-dark"
+          />
+        </div>
 
-    setIsExiting(true);
-    setTimeout(() => {
-      setCurrentStep((prev) => prev - 1);
-      setIsExiting(false);
-    }, 300);
-  }, [currentStep]);
+        <h1 className="lp-headline">{headline}</h1>
 
-  const handleThemeSelect = useCallback((theme: ThemeOption) => {
-    setSelectedTheme(theme);
-
-    if (theme === 'auto') {
-      document.documentElement.removeAttribute('data-theme');
-      localStorage.removeItem('theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', theme);
-      localStorage.setItem('theme', theme);
-    }
-  }, []);
-
-  const stepClass = cn(
-    'w-full max-w-[800px] animate-[wizardFadeIn_0.4s_ease-out] max-[1280px]:max-w-[700px] max-[1024px]:max-w-[600px] max-md:max-w-full',
-    isExiting && 'animate-[wizardFadeOut_0.3s_ease-in_forwards]'
-  );
-
-  const renderStep = () => {
-    switch (STEPS[currentStep]) {
-      case 'welcome':
-        return (
-          <div
-            className={cn(
-              'text-center py-[40px] px-[20px] max-md:py-[20px] max-md:px-[15px]',
-              stepClass
-            )}
-          >
-            <img
-              className="w-[clamp(180px,25vw,300px)] max-w-[80%] mb-[clamp(20px,3vw,30px)] animate-[logoFloat_3s_ease-in-out_infinite]"
-              src="/images/Logo_Grün.svg"
-              alt="Grünerator"
-            />
-            <h1 className="text-[clamp(1.8rem,4vw,2.5rem)] text-foreground-heading mb-[16px] bg-gradient-to-r from-[var(--klee)] to-[var(--font-color-h)] bg-clip-text [-webkit-background-clip:text] [-webkit-text-fill-color:transparent]">
-              Willkommen beim Grünerator
-            </h1>
-            <p className="text-[1.2rem] text-foreground opacity-80 max-w-[500px] mx-auto leading-relaxed">
-              KI-gestützte Textgenerierung für Grüne. Erstelle professionelle Texte, Sharepics und
-              mehr – schnell und einfach.
-            </p>
+        {id === 'welcome' && (
+          <div className="mb-xl">
+            <p className="lp-hint">Die Grüne KI, exklusiv für Grüne Mitglieder.</p>
           </div>
-        );
+        )}
 
-      case 'features':
-        return (
-          <div className={stepClass}>
-            <h2 className="text-center text-[clamp(1.4rem,3vw,1.8rem)] text-foreground-heading mb-[clamp(20px,4vw,40px)]">
-              Was du mit dem Grünerator machen kannst
-            </h2>
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,45%),1fr))] gap-[clamp(12px,2vw,20px)] px-[clamp(12px,2vw,20px)] max-[1280px]:grid-cols-2 max-[900px]:grid-cols-2 max-md:grid-cols-1">
-              {[
-                {
-                  icon: '\u270D\uFE0F',
-                  title: 'Textgenerierung',
-                  desc: 'Erstelle Pressemitteilungen, Social Media Posts und mehr mit KI-Unterstützung.',
-                },
-                {
-                  icon: '\uD83D\uDDBC\uFE0F',
-                  title: 'Sharepics',
-                  desc: 'Generiere ansprechende Grafiken für Social Media mit deinen Texten.',
-                },
-                {
-                  icon: '\uD83D\uDC65',
-                  title: 'Kollaboration',
-                  desc: 'Arbeite gemeinsam mit anderen an Texten in Echtzeit.',
-                },
-                {
-                  icon: '\uD83D\uDCBE',
-                  title: 'Offline-Modus',
-                  desc: 'Nutze die Desktop-App auch ohne Internetverbindung.',
-                },
-              ].map((f) => (
-                <div
-                  key={f.title}
-                  className="bg-gradient-to-br from-background to-background-alt border border-grey-200 dark:border-grey-700 rounded-2xl p-[24px] text-center transition-all duration-300 hover:-translate-y-1 hover:border-[var(--klee)] hover:shadow-lg max-[900px]:p-[18px]"
-                >
-                  <div className="text-[2.5rem] mb-[16px] max-[900px]:text-[2rem]">{f.icon}</div>
-                  <h3 className="text-[1.1rem] text-foreground-heading mb-[8px] max-[480px]:text-base">
-                    {f.title}
-                  </h3>
-                  <p className="text-[0.9rem] text-foreground opacity-80 leading-normal max-[480px]:text-[0.85rem]">
-                    {f.desc}
-                  </p>
+        {id === 'features' && (
+          <ul className="m-0 mb-xl grid w-full max-w-[760px] list-none grid-cols-2 gap-md p-0 text-left">
+            {FEATURES.map(({ icon: Icon, title, description }) => (
+              <li
+                key={title}
+                className="flex gap-md rounded-2xl bg-background p-md shadow-[0_6px_20px_rgba(0,0,0,0.08)] dark:bg-background-alt"
+              >
+                {Icon && (
+                  <Icon
+                    className="mt-0.5 size-6 shrink-0 text-primary-600 dark:text-primary-400"
+                    aria-hidden="true"
+                  />
+                )}
+                <div>
+                  <h2 className="m-0 mb-1 text-base font-bold text-foreground-heading">{title}</h2>
+                  <p className="lp-hint">{description}</p>
                 </div>
-              ))}
-            </div>
-          </div>
-        );
+              </li>
+            ))}
+          </ul>
+        )}
 
-      case 'theme':
-        return (
-          <div className={cn('text-center p-[20px]', stepClass)}>
-            <h2 className="text-[1.8rem] text-foreground-heading mb-[16px]">Wähle dein Design</h2>
-            <p className="text-foreground opacity-80 mb-[40px]">
-              Du kannst dies später in den Einstellungen ändern.
-            </p>
-            <div className="flex justify-center gap-[clamp(12px,2vw,20px)] flex-wrap max-md:flex-col max-md:items-center">
-              {(['light', 'dark', 'auto'] as const).map((theme) => (
+        {id === 'theme' && (
+          <div className="mb-xl flex flex-col items-center gap-md">
+            <div className="lp-cta-row" role="group" aria-label="Design">
+              {THEMES.map(({ value, label, icon: Icon }) => (
                 <button
-                  key={theme}
+                  key={value}
+                  type="button"
                   className={cn(
-                    'w-[clamp(130px,15vw,160px)] p-[clamp(14px,2vw,20px)] rounded-2xl border-2 border-grey-300 bg-background cursor-pointer transition-all duration-300 hover:border-[var(--klee)] max-md:w-full max-md:max-w-[200px]',
-                    selectedTheme === theme &&
-                      'border-[var(--klee)] bg-background-alt shadow-[0_4px_16px_rgba(82,144,122,0.2)]'
+                    'lp-provider',
+                    theme === value && 'outline-2 outline-offset-2 outline-primary-500'
                   )}
-                  onClick={() => handleThemeSelect(theme)}
+                  aria-pressed={theme === value}
+                  onClick={() => setTheme(value)}
                 >
-                  <div
-                    className={cn(
-                      'w-full h-[80px] rounded-lg mb-[12px] flex items-center justify-center text-[1.5rem]',
-                      theme === 'light' &&
-                        'bg-gradient-to-br from-white to-[#F5F1E9] border border-[#dcdcdc]',
-                      theme === 'dark' &&
-                        'bg-gradient-to-br from-[#3d3d3d] to-[#262626] text-[#F5F1E9]',
-                      theme === 'auto' && 'bg-gradient-to-br from-white to-[#262626]'
-                    )}
-                  >
-                    {theme === 'light'
-                      ? '\u2600\uFE0F'
-                      : theme === 'dark'
-                        ? '\uD83C\uDF19'
-                        : '\uD83C\uDF13'}
-                  </div>
-                  <span className="font-semibold text-foreground">
-                    {theme === 'light' ? 'Hell' : theme === 'dark' ? 'Dunkel' : 'Automatisch'}
-                  </span>
+                  <Icon aria-hidden="true" /> {label}
                 </button>
               ))}
             </div>
+            <p className="lp-hint">Du kannst das später in den Einstellungen ändern.</p>
           </div>
-        );
+        )}
 
-      case 'login':
-        return (
-          <div className={cn('text-center p-[20px]', stepClass)}>
-            <h2 className="text-[1.8rem] text-foreground-heading mb-[16px]">Anmelden</h2>
-            <p className="text-foreground opacity-80 mb-[30px]">
-              Melde dich an, um den Grünerator zu nutzen.
-            </p>
-            <div className="flex flex-col items-center gap-[16px]">
-              <div className="w-full max-w-[400px] text-left">
-                <LoginProviders onLogin={(provider) => onLogin?.(provider.source as AuthSource)} />
-              </div>
-            </div>
-          </div>
-        );
-
-      case 'ready':
-        return (
-          <div className={cn('text-center py-[40px] px-[20px]', stepClass)}>
-            <div className="w-[100px] h-[100px] mx-auto mb-[30px] bg-gradient-to-br from-[var(--klee)] to-[var(--primary)] rounded-full flex items-center justify-center animate-[checkmarkPop_0.5s_ease-out] max-[1024px]:w-[80px] max-[1024px]:h-[80px] max-md:w-[70px] max-md:h-[70px]">
-              <svg
-                viewBox="0 0 24 24"
-                className="w-[50px] h-[50px] stroke-white stroke-[3] fill-none [stroke-dasharray:100] [stroke-dashoffset:100] animate-[checkmarkDraw_0.5s_ease-out_0.3s_forwards] max-[1024px]:w-[40px] max-[1024px]:h-[40px] max-md:w-[35px] max-md:h-[35px]"
-              >
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            </div>
-            <h2 className="text-[2rem] text-foreground-heading mb-[16px]">
-              Grünerator ist bereit!
-            </h2>
-            <p className="text-foreground opacity-80 text-[1.1rem] mb-[30px]">
-              Du kannst jetzt loslegen und deine ersten Texte erstellen.
-            </p>
-            <button
-              className="py-[16px] px-[48px] rounded-[30px] text-[1.2rem] font-bold cursor-pointer transition-all duration-300 border-none bg-gradient-to-br from-[var(--klee)] to-[var(--primary)] text-white shadow-[0_6px_20px_rgba(82,144,122,0.35)] hover:-translate-y-[3px] hover:scale-[1.02] hover:shadow-[0_8px_25px_rgba(82,144,122,0.45)] max-md:py-[14px] max-md:px-[36px] max-md:text-[1.1rem]"
-              onClick={onComplete}
-            >
-              Starten
+        <div className="lp-cta">
+          <button
+            type="button"
+            className="lp-login"
+            onClick={() => (isLast ? onComplete() : setStep(step + 1))}
+          >
+            {isLast ? 'Zur Anmeldung' : 'Weiter'}
+          </button>
+          {step > 0 && (
+            <button type="button" className="lp-provider-toggle" onClick={() => setStep(step - 1)}>
+              Zurück
             </button>
-          </div>
-        );
-
-      default:
-        return null;
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 z-[10000] flex flex-col bg-background bg-[radial-gradient(circle_at_5%_10%,rgba(82,144,122,0.1)_0%,transparent_15%),radial-gradient(circle_at_95%_90%,rgba(49,96,73,0.08)_0%,transparent_12%),radial-gradient(circle_at_90%_5%,rgba(95,133,117,0.06)_0%,transparent_8%)] overflow-hidden">
-      <div className="flex-1 flex flex-col items-center justify-center p-[clamp(20px,4vw,40px)] overflow-y-auto">
-        {renderStep()}
-      </div>
-
-      <div className="flex justify-center gap-[8px] p-[20px] bg-background-alt border-t border-grey-200 dark:border-grey-700">
-        {STEPS.map((_, index) => (
-          <div
-            key={index}
-            className={cn(
-              'w-[10px] h-[10px] rounded-full bg-grey-300 transition-all duration-300',
-              index === currentStep &&
-                'bg-gradient-to-br from-[var(--klee)] to-[var(--primary)] scale-[1.2]',
-              index < currentStep && 'bg-[var(--klee)]'
-            )}
-          />
-        ))}
-      </div>
-
-      {currentStep < STEPS.length - 1 && STEPS[currentStep] !== 'login' && (
-        <div className="flex justify-between p-[clamp(15px,3vw,20px)_clamp(20px,4vw,40px)] bg-background-alt border-t border-grey-200 dark:border-grey-700">
-          <button
-            className="py-[12px] px-[32px] rounded-[25px] text-base font-semibold cursor-pointer transition-all duration-300 border border-grey-300 bg-transparent text-foreground hover:bg-background hover:border-[var(--klee)] disabled:opacity-0 disabled:pointer-events-none max-[480px]:py-[10px] max-[480px]:px-[20px] max-[480px]:text-[0.9rem]"
-            onClick={handleBack}
-            disabled={currentStep === 0}
-          >
-            Zurück
-          </button>
-          <button
-            className="py-[12px] px-[32px] rounded-[25px] text-base font-semibold cursor-pointer transition-all duration-300 border-none bg-gradient-to-br from-[var(--klee)] to-[var(--primary)] text-white shadow-[0_4px_12px_rgba(82,144,122,0.3)] hover:-translate-y-[2px] hover:shadow-[0_6px_16px_rgba(82,144,122,0.4)] max-[480px]:py-[10px] max-[480px]:px-[20px] max-[480px]:text-[0.9rem]"
-            onClick={handleNext}
-          >
-            {currentStep === STEPS.length - 2 ? 'Fertig' : 'Weiter'}
-          </button>
+          )}
+          <p className="lp-hint">
+            Schritt {step + 1} von {STEPS.length}
+          </p>
         </div>
-      )}
-    </div>
+      </main>
+    </>
   );
 }
 

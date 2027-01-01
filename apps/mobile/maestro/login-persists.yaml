@@ -23,7 +23,8 @@ appId: de.gruenerator.app
 # launch (~10s), and the splash only hands over once fonts and the rehydrated
 # onboarding flag both settle.
 - extendedWaitUntil:
-    visible: 'Chat'
+    visible:
+      id: 'tab-start'
     timeout: 60000
 - assertNotVisible:
     id: 'login-open'
@@ -33,6 +34,7 @@ appId: de.gruenerator.app
 - launchApp:
     clearState: false
 
-- assertVisible: 'Chat'
+- assertVisible:
+    id: 'tab-start'
 - assertNotVisible:
     id: 'login-open'

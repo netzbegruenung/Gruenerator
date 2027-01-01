@@ -29,6 +29,7 @@
  * läge UNTER dem gemessenen Maximum und würde legitime lange Züge abschneiden.
  */
 
+import { startWorkTimer, type PersonWait } from '../../../services/chat/personWait.js';
 import { createLogger } from '../../../utils/logger.js';
 
 const log = createLogger('TurnDeadline');
@@ -54,20 +55,19 @@ export interface TurnDeadline {
  * Decke, steht das ab jetzt im Log — mit Anfrage-Kennung, damit der Zug
  * zuzuordnen ist.
  */
-export function createTurnDeadline(requestId: string): TurnDeadline {
+export function createTurnDeadline(requestId: string, wait?: PersonWait): TurnDeadline {
   const controller = new AbortController();
   const startedAt = Date.now();
-  const timer = setTimeout(() => {
+  // Hält den Prozess nicht am Leben (`unref`), und steht, solange ein Konnektor
+  // auf die Antwort der Person wartet.
+  const timer = startWorkTimer(TURN_CEILING_MS, wait, () => {
     log.warn(
       `[ChatGraph] turn ceiling of ${TURN_CEILING_MS}ms reached after ${Date.now() - startedAt}ms — aborting request_id=${requestId}`
     );
     controller.abort(new Error(`Turn ceiling of ${TURN_CEILING_MS}ms exceeded`));
-  }, TURN_CEILING_MS);
-  // Der Zug soll den Prozess nicht am Leben halten, nur weil die Decke noch
-  // läuft — dieselbe Wahl trifft `AbortSignal.timeout` intern.
-  timer.unref?.();
+  });
   return {
     signal: controller.signal,
-    clear: () => clearTimeout(timer),
+    clear: timer.clear,
   };
 }

@@ -1,5 +1,6 @@
 import { type SharepicItemType } from './items.js';
 import { type SharepicSlide } from './slide.js';
+import { type SharepicSpec } from './spec.js';
 
 const ORDINALS = ['erst', 'zweit', 'dritt', 'viert', 'fünft', 'sechst', 'siebt', 'acht'];
 const SLIDE_NOUN = '(?:slide|folie)';
@@ -85,4 +86,14 @@ function canonical(value: unknown): unknown {
 /** Same content for the person looking at it: equal up to key order. */
 export function sameSharepicContent(a: unknown, b: unknown): boolean {
   return JSON.stringify(canonical(a)) === JSON.stringify(canonical(b));
+}
+
+/**
+ * Whether a revision left the sharepic as it was. A spec that spells out the
+ * default format is the same picture as one without the field: a model asked
+ * for a size it cannot name writes the default down, and that is no change.
+ */
+export function sameSharepicSpec(a: SharepicSpec, b: SharepicSpec): boolean {
+  const sized = (spec: SharepicSpec) => ({ ...spec, format: spec.format ?? 'post-portrait' });
+  return sameSharepicContent(sized(a), sized(b));
 }

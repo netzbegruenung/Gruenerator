@@ -6,13 +6,12 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 import { toJobErrorStatus } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -27,14 +26,12 @@ import {
   type Segment,
 } from './segmentFilterBuilders.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
+import { type VideoMetadata } from './types.js';
 import { probeVideoMetadata } from './videoMetadata.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const log = createLogger('segment-export');
 
-const EXPORTS_DIR = path.join(__dirname, '../../uploads/exports');
+const EXPORTS_DIR = uploadsPath('exports');
 
 interface SubtitleConfig {
   segments: SubtitleSegment[];
@@ -205,8 +202,6 @@ export async function exportWithSegments(
           ...(hasAudio ? ['-c:a', 'aac', '-b:a', qualitySettings.audioBitrate] : ['-an']),
           '-movflags',
           '+faststart',
-          '-avoid_negative_ts',
-          'make_zero',
         ];
 
         if (videoCodec === 'libx264') {
@@ -366,7 +361,8 @@ export async function exportWithSegmentsAndSubtitles(
       styleOptions,
       'manual',
       subtitleConfig.stylePreference || 'standard',
-      subtitleConfig.locale || 'de-DE'
+      subtitleConfig.locale || 'de-DE',
+      subtitleConfig.heightPreference || 'standard'
     );
 
     const assFilePath = await assService.createTempAssFile(assResult.content, exportToken);
@@ -434,8 +430,6 @@ export async function exportWithSegmentsAndSubtitles(
           ...(hasAudio ? ['-c:a', 'aac', '-b:a', qualitySettings.audioBitrate] : ['-an']),
           '-movflags',
           '+faststart',
-          '-avoid_negative_ts',
-          'make_zero',
         ];
 
         if (videoCodec === 'libx264') {

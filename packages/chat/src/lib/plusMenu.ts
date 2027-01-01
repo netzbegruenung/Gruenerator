@@ -2,7 +2,7 @@
  * What the composer's "+" menu offers, independent of how a platform draws it.
  *
  * Web renders these as dropdown submenus (`thread/PlusMenu`), mobile as rows
- * that open a detail list (`ComposerActionSheet`). Both need the SAME set — the
+ * that open a detail list (`ComposerPlusMenu`). Both need the SAME set — the
  * menu is the only place several of these mentionables are browsable at all —
  * so the assembly lives here rather than in either renderer. A section added on
  * one platform is a section the other silently lacks; that is exactly how mobile
@@ -10,15 +10,13 @@
  */
 
 import {
-  boardToolMentionables,
-  docToolMentionables,
   getAgentMentionables,
   getCustomAgentMentionables,
   getMcpServerMentionables,
   getTextformMentionables,
-  presentationToolMentionables,
-  sheetToolMentionables,
+  surfaceCreationMentionables,
   visibleToolMentionables,
+  type ConnectorStatus,
   type Mentionable,
 } from './mentionables';
 
@@ -103,12 +101,42 @@ export function creationMentionables(): Mentionable[] {
     ...visibleToolMentionables().filter(
       (m) => m.intentCategory != null && CREATION_INTENT_CATEGORIES.includes(m.intentCategory)
     ),
-    ...docToolMentionables.filter((m) => m.identifier === 'dokument-erstellen'),
-    ...sheetToolMentionables,
-    ...presentationToolMentionables,
-    ...boardToolMentionables,
+    ...surfaceCreationMentionables(),
   ];
 }
+
+/**
+ * The creation entries shown flat at the menu's top level instead of behind
+ * „Erstellen ▸" — the visual products a chat is least likely to be asked for
+ * by typing. Entries missing on this surface (Sharepic is web-only) are skipped.
+ */
+const FEATURED_CREATION_MENTIONS: readonly string[] = ['sharepic', 'bildgenerieren'];
+
+export function featuredCreationMentionables(): Mentionable[] {
+  const all = creationMentionables();
+  return FEATURED_CREATION_MENTIONS.flatMap((m) => all.find((x) => x.mention === m) ?? []);
+}
+
+/**
+ * The rest of „Erstellen", in two groups: things that make something new, and
+ * `processing` intents (Zusammenfassung, Rechnen) that work over what is
+ * already there — they used to sit unsorted between Sharepic and PDF.
+ */
+export function moreCreationGroups(): { create: Mentionable[]; analyse: Mentionable[] } {
+  const rest = creationMentionables().filter(
+    (m) => !FEATURED_CREATION_MENTIONS.includes(m.mention)
+  );
+  return {
+    create: rest.filter((m) => m.intentCategory !== 'processing'),
+    analyse: rest.filter((m) => m.intentCategory === 'processing'),
+  };
+}
+
+/** What a connector row says when the server needs something first. */
+export const CONNECTOR_STATUS_LABEL: Record<ConnectorStatus, string> = {
+  needs_approval: 'Freigabe nötig',
+  needs_login: 'Anmeldung nötig',
+};
 
 /** Connected MCP servers, pinnable to hold their scope across follow-ups. */
 export function connectorMentionables(): Mentionable[] {

@@ -23,6 +23,7 @@ export function BottomComposerBar({
   onSend,
   onSettings,
   showActionSheet,
+  onPlusMenuTop,
   onAttach,
   keyboardVerticalOffset = 0,
   autoFocus = false,
@@ -39,12 +40,15 @@ export function BottomComposerBar({
   minHeight,
   toolbarTone,
   submitOnEnter,
+  surface,
+  footer,
 }: {
   placeholder?: string;
   /** Return `false` to keep the text in the field (a search, not a send). */
   onSend: (text: string) => void | false;
   onSettings?: () => void;
   showActionSheet?: boolean;
+  onPlusMenuTop?: ComposerProps['onPlusMenuTop'];
   onAttach?: ComposerProps['onAttach'];
   keyboardVerticalOffset?: number;
   autoFocus?: boolean;
@@ -56,13 +60,17 @@ export function BottomComposerBar({
   accessory?: ComposerProps['accessory'];
   accessoryBesideAction?: ComposerProps['accessoryBesideAction'];
   accentColor?: ComposerProps['accentColor'];
-  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill. */
+  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill;
+   *  `adaptive` is a pill that grows into two rows while someone writes. */
   variant?: ComposerProps['variant'];
   minHeight?: ComposerProps['minHeight'];
   toolbarTone?: ComposerProps['toolbarTone'];
   submitOnEnter?: ComposerProps['submitOnEnter'];
   /** Rides on top of the composer, up with the keyboard (filter chips, a hint). */
   header?: ReactNode;
+  surface?: ComposerProps['surface'];
+  /** Between the composer and the keyboard (settings of what is being typed). */
+  footer?: ReactNode;
 }) {
   const edge = useComposerEdge();
 
@@ -103,11 +111,13 @@ export function BottomComposerBar({
           minHeight={minHeight}
           toolbarTone={toolbarTone}
           submitOnEnter={submitOnEnter}
+          {...(surface && { surface })}
           testIDPrefix="tab-composer"
           placeholder={placeholder}
           onSubmit={onSend}
           onSettings={onSettings}
           showActionSheet={showActionSheet}
+          onPlusMenuTop={onPlusMenuTop}
           onAttach={onAttach}
           autoFocus={autoFocus}
           onDismissEmpty={onDismissEmpty}
@@ -119,6 +129,7 @@ export function BottomComposerBar({
           accessoryBesideAction={accessoryBesideAction}
           accentColor={accentColor}
         />
+        {footer}
       </Animated.View>
     </KeyboardAvoidingView>
   );

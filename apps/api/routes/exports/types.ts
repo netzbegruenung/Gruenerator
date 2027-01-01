@@ -34,13 +34,6 @@ export type FormattedBlock =
   | { kind: 'divider' }
   | { kind: 'image'; src: string; alt: string };
 
-export interface ParsedElement {
-  content: string;
-  isHeader: boolean;
-  headerLevel: number | null;
-  tag: string;
-}
-
 export interface CitationSegment {
   text: string;
   isCitation: boolean;

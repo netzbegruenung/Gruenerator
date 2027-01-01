@@ -15,6 +15,7 @@ import { userAgentsSharingContract } from '@gruenerator/contracts';
 import { shareLinkKey } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import {
   addGroupShare,
@@ -22,6 +23,7 @@ import {
   removeGroupShare,
 } from '../../services/groups/groupShareWriter.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
+import { PUBLIC_CONTENT_DISABLED } from '../../services/user/personVisibility.js';
 import {
   getAccessibleUserAgentById,
   getAccessibleUserAgentBySlugSuffix,
@@ -151,6 +153,9 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
         return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
       const { is_public, public_ownership } = args.body;
+      if (is_public && !CURRENT_PRODUCT.publicContent) {
+        return { status: 403 as const, body: { error: PUBLIC_CONTENT_DISABLED } };
+      }
       if (is_public && sharing.moderation === 'removed') {
         return {
           status: 403 as const,

@@ -15,7 +15,7 @@ vi.mock('../../../services/sheets/SheetGenerationService.js', () => ({
 vi.mock('../../../services/sheets/sheetOpsQueueService.js', () => ({
   queueSheetOps: (...a: unknown[]) => mocks.queueSheetOps(...a),
 }));
-vi.mock('../../docs/documentAccess.js', () => ({
+vi.mock('../../../services/docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: (...a: unknown[]) => mocks.checkDocumentWriteAccess(...a),
 }));
 vi.mock('../../sheets/sheetAiService.js', () => ({

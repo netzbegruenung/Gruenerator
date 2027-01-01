@@ -18,8 +18,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Skeleton,
+  useAnnouncement,
+  useMeasuredCornerReservation,
 } from '@gruenerator/ui';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   PiArrowLeft,
   PiCalendarBlank,
@@ -39,6 +41,7 @@ import { ExportDialog } from './components/ExportDialog';
 import { Pruefliste } from './components/Pruefliste';
 import { SendMailDialog } from './components/SendMailDialog';
 import { useAbrechnungEditor, type SaveStatus } from './hooks/useAbrechnungEditor';
+import { useReisekostenProfil } from './profil';
 import { AnmerkungenSection } from './sections/AnmerkungenSection';
 import { AntragstellerSection } from './sections/AntragstellerSection';
 import { FahrtkostenSection } from './sections/FahrtkostenSection';
@@ -47,7 +50,7 @@ import { SummeSection, UebernachtungSection } from './sections/UebernachtungSect
 import { VerpflegungSection } from './sections/VerpflegungSection';
 import { eur, ortVon, zeitraumMitOrt } from './utils/format';
 
-import type { Abrechnung } from '@gruenerator/contracts';
+import type { Abrechnung, ReisekostenProfil } from '@gruenerator/contracts';
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
   gespeichert: 'Automatisch gespeichert',
@@ -55,12 +58,29 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   fehler: 'Nicht gespeichert – Verbindung prüfen',
 };
 
-function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
-  const editor = useAbrechnungEditor(abrechnung);
+function Editor({
+  abrechnung,
+  profil,
+}: {
+  abrechnung: Abrechnung;
+  profil: ReisekostenProfil | null;
+}) {
+  const editor = useAbrechnungEditor(abrechnung, profil);
   const { state, update, belege } = editor;
   const formular = useFormular(state.rateKey);
   const [exportOpen, setExportOpen] = useState(false);
+  useAnnouncement(
+    `${editor.status === 'eingereicht' ? 'Eingereicht · ' : ''}${SAVE_LABEL[editor.saveStatus]}`,
+    'polite'
+  );
   const [mailOpen, setMailOpen] = useState(false);
+  // Die Leiste klebt unten über die ganze Breite; der Support-Knopf rückt
+  // darüber, statt „Exportieren" zu verdecken (#6068).
+  const bottomBarRef = useRef<HTMLDivElement>(null);
+  useMeasuredCornerReservation(bottomBarRef, {
+    corner: ['bottom-left', 'bottom-right'],
+    axis: 'vertical',
+  });
 
   const computed = useMemo(() => computeReisekosten(state), [state]);
   const findings = useMemo(
@@ -88,14 +108,11 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
             >
               <PiArrowLeft aria-hidden className="size-[18px]" />
             </Link>
-            <h1 className="m-0 text-[clamp(28px,3.4vw,36px)] leading-[1.15] font-extrabold tracking-[-0.02em] text-foreground-heading">
+            <h1 className="m-0 min-w-0 text-[clamp(28px,3.4vw,36px)] leading-[1.15] font-extrabold break-words hyphens-auto tracking-[-0.02em] text-foreground-heading">
               Reisekostenabrechnung
             </h1>
           </div>
-          <span
-            role="status"
-            className="flex items-center gap-1.5 text-[13px] text-muted-foreground"
-          >
+          <span className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
             <span
               aria-hidden
               className={
@@ -183,7 +200,10 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
         <ExperimentHinweis />
       </div>
 
-      <div className="sticky bottom-0 z-10 w-full bg-background-pure px-[clamp(1rem,4vw,2rem)] py-3.5 shadow-[0_-1px_0_rgba(20,40,30,.06),0_-8px_24px_rgba(20,40,30,.06)] dark:shadow-[0_-1px_0_var(--color-grey-700)]">
+      <div
+        ref={bottomBarRef}
+        className="sticky bottom-0 z-10 w-full bg-background-pure px-[clamp(1rem,4vw,2rem)] py-3.5 shadow-[0_-1px_0_rgba(20,40,30,.06),0_-8px_24px_rgba(20,40,30,.06)] dark:shadow-[0_-1px_0_var(--color-grey-700)]"
+      >
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center gap-5">
           <div className="flex min-w-0 flex-[1_1_280px] items-center gap-3">
             <DatumKachel
@@ -274,8 +294,9 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
 function AbrechnungPageInner() {
   const { slug = '' } = useParams();
   const { data, isLoading, isError } = useAbrechnung(slug);
+  const profil = useReisekostenProfil();
 
-  if (isLoading) {
+  if (isLoading || profil.isPending) {
     return (
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-md p-lg">
         <Skeleton className="h-8 w-80" />
@@ -295,7 +316,7 @@ function AbrechnungPageInner() {
     );
   }
   // Keyed by id: a different Abrechnung gets a fresh editor state.
-  return <Editor key={data.id} abrechnung={data} />;
+  return <Editor key={data.id} abrechnung={data} profil={profil.data ?? null} />;
 }
 
 export default withAuthRequired(AbrechnungPageInner, { title: 'Reisekostenabrechnung' });

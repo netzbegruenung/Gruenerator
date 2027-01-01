@@ -20,6 +20,7 @@
  */
 
 import { SKILLS } from '@gruenerator/shared/agents';
+import { isAllowed } from '@gruenerator/shared/products';
 
 import {
   creationOrderPattern,
@@ -27,6 +28,7 @@ import {
   hasExplicitSharepicWord,
   SHAREPIC_NOUN_SRC,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { vorlagenOfferNote } from '../agents/vorlagenTools.js';
 
 import { compoundGenerationKind } from './agenticLoop/routing.js';
@@ -109,7 +111,9 @@ export function offerNote(
   const kind = offerKindForRecipes(recipeMentions);
   if (!kind) return '';
   if (kind === 'sharepic' && state.vorlagenShown?.length) return '';
-  if (state.enabledTools?.[artifactKind(kind).loopToolName] === false) return '';
+  const toolName = artifactKind(kind).loopToolName;
+  if (state.enabledTools?.[toolName] === false) return '';
+  if (!isAllowed(CURRENT_PRODUCT.chatTools, toolName)) return '';
   if (state.threadArtifacts?.some((artifact) => artifact.kind === kind)) return '';
   const label = artifactKind(kind).label;
   return `\n\nABSCHLUSS (freiwillig): Passt es zum fertigen Text, darfst du zum Schluss ein Angebot machen, etwa: „${OFFER_EXAMPLE[kind]}" Wie du es formulierst, ist dir überlassen — als Frage oder als kurzer Satz in Ich-Form. Nenne dabei „${label}", sonst kann ein „ja" darauf nichts bauen. Biete es nur einmal an, und lass es weg, wenn in diesem Turn schon etwas daraus erstellt wurde oder du erst etwas klären musst.`;

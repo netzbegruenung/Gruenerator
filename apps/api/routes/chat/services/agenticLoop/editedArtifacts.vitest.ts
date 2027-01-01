@@ -50,6 +50,33 @@ describe('editedArtifactKinds', () => {
     expect([
       ...editedArtifactKinds([step('boards_tasks', { args: { action: 'move_card' } })], {}),
     ]).toEqual(['board']);
+    expect([
+      ...editedArtifactKinds([step('boards_tasks', { args: { action: 'add_column' } })], {}),
+    ]).toEqual(['board']);
+    for (const action of [
+      'update_column',
+      'move_column',
+      'set_done_column',
+      'delete_column',
+      'archive_card',
+      'restore_card',
+      'delete_card',
+      'set_labels',
+      'add_checklist_item',
+      'set_checklist_item',
+      'link_document',
+      'unlink_document',
+      'comment_card',
+      'add_field',
+      'add_view',
+      'rename_board',
+      'delete_board',
+      'add_note',
+    ]) {
+      expect([...editedArtifactKinds([step('boards_tasks', { args: { action } })], {})]).toEqual([
+        'board',
+      ]);
+    }
     expect([...editedArtifactKinds([step('edit_document')], { editToolSurface: 'sheet' })]).toEqual(
       ['sheet']
     );

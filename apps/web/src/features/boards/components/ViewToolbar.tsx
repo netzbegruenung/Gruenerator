@@ -73,7 +73,7 @@ export const ViewToolbar = memo(function ViewToolbar({
   const hasFiltersOrSorts = filters.length > 0 || sorts.length > 0;
 
   return (
-    <div className="flex items-center gap-1 px-md sm:px-lg pb-xs overflow-x-auto scrollbar-none">
+    <div className="flex flex-wrap items-center gap-1">
       <FilterButton
         fields={fields}
         filters={filters}

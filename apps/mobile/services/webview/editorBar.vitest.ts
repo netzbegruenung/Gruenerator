@@ -11,7 +11,14 @@ const canvas: EditorBarState = { title: 'Plakat', canEdit: true, canUndo: true, 
 
 describe('buildEditorBar', () => {
   it('draws title and close only for a plain page', () => {
-    expect(buildEditorBar('plain', canvas)).toEqual({ canRename: false, buttons: [], menu: [] });
+    expect(buildEditorBar('plain', canvas)).toEqual({
+      canRename: false,
+      buttons: [],
+      menu: [],
+      primary: null,
+      dictation: false,
+      search: false,
+    });
   });
 
   it('holds all three buttons disabled until the page reports', () => {
@@ -20,6 +27,19 @@ describe('buildEditorBar', () => {
     expect(model.buttons.every((button) => button.disabled)).toBe(true);
     expect(model.canRename).toBe(false);
     expect(model.menu).toEqual([]);
+  });
+
+  it('shows nothing for a reporting page until it reports, then only what it has', () => {
+    const shown = (state: EditorBarState | null) =>
+      buildEditorBar('page', state)
+        .buttons.filter((button) => !button.hidden)
+        .map((button) => button.command);
+    expect(shown(null)).toEqual([]);
+    const meeting = { title: 'Sitzung', canEdit: false, canUndo: false, canRedo: false };
+    expect(shown({ ...meeting, canShare: false })).toEqual([]);
+    expect(shown({ ...meeting, canShare: true })).toEqual(['share']);
+    expect(buildEditorBar('page', { ...meeting, canSearch: true }).search).toBe(true);
+    expect(buildEditorBar('page', meeting).search).toBe(false);
   });
 
   it('reads a canvas page that predates history, canShare and actions', () => {
@@ -38,6 +58,13 @@ describe('buildEditorBar', () => {
     expect(visible({ ...canvas, canShare: false })).toEqual(['undo', 'redo']);
   });
 
+  it('passes a labelled primary action through, and none for a plain page', () => {
+    const primaryAction = { id: 'publish', label: 'Veröffentlichen' };
+    expect(buildEditorBar('editor', { ...canvas, primaryAction }).primary).toEqual(primaryAction);
+    expect(buildEditorBar('editor', canvas).primary).toBeNull();
+    expect(buildEditorBar('plain', { ...canvas, primaryAction }).primary).toBeNull();
+  });
+
   it('passes the page menu through', () => {
     const actions = [{ id: 'chat', label: 'Chat', checked: true }];
     expect(buildEditorBar('editor', { ...canvas, actions }).menu).toEqual(actions);
@@ -51,7 +78,24 @@ describe('titleMaxWidth', () => {
     expect(titleMaxWidth(390, withMenu)).toBe(106);
   });
 
+  it('leaves room for the primary button', () => {
+    const withPrimary = buildEditorBar('editor', {
+      ...canvas,
+      primaryAction: { id: 'publish', label: 'Veröffentlichen' },
+    });
+    expect(titleMaxWidth(430, withPrimary)).toBeLessThan(
+      titleMaxWidth(430, buildEditorBar('editor', canvas))
+    );
+  });
+
   it('never squeezes the title to nothing', () => {
     expect(titleMaxWidth(200, buildEditorBar('editor', canvas))).toBe(96);
+  });
+
+  it('shows the dictation button only when the page says it can take text', () => {
+    expect(buildEditorBar('editor', canvas).dictation).toBe(false);
+    expect(buildEditorBar('editor', { ...canvas, canDictate: true }).dictation).toBe(true);
+    expect(buildEditorBar('editor', { ...canvas, canDictate: false }).dictation).toBe(false);
+    expect(buildEditorBar('editor', null).dictation).toBe(false);
   });
 });

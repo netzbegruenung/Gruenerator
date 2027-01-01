@@ -38,7 +38,7 @@ export default function JoinGroupScreen() {
         if (result.group?.id) {
           router.replace(`/(focused)/projekte/${result.group.id}`);
         } else {
-          router.replace('/(focused)/projekte');
+          router.dismissTo('/projekte');
         }
       },
       onError: (err) => {
@@ -71,14 +71,14 @@ export default function JoinGroupScreen() {
                 : 'Der Link ist nicht mehr gültig.'}
             </Text>
             <Pressable
-              onPress={() => router.replace('/(focused)/projekte')}
+              onPress={() => router.dismissTo('/projekte')}
               style={({ pressed }) => [
                 styles.primaryButton,
                 { backgroundColor: pressed ? colors.primary[700] : colors.primary[600] },
               ]}
               accessibilityRole="button"
             >
-              <Text style={styles.primaryButtonText}>Zu meinen Gruppen</Text>
+              <Text style={styles.primaryButtonText}>Zu meinen Projekten</Text>
             </Pressable>
           </>
         ) : (
@@ -88,7 +88,7 @@ export default function JoinGroupScreen() {
             </View>
             <Text style={[styles.heading, { color: theme.text }]}>{verify.data?.group.name}</Text>
             <Text style={[styles.text, { color: theme.textSecondary }]}>
-              Möchtest du dieser Gruppe beitreten?
+              Möchtest du diesem Projekt beitreten?
             </Text>
             <Pressable
               onPress={confirm}
@@ -109,7 +109,7 @@ export default function JoinGroupScreen() {
             <Pressable
               onPress={() => {
                 if (router.canGoBack()) router.back();
-                else router.replace('/(focused)/projekte');
+                else router.dismissTo('/projekte');
               }}
               hitSlop={10}
               accessibilityRole="button"

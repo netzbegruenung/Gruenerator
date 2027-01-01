@@ -14,7 +14,7 @@ import { withLangfuseTrace } from '../../telemetry/langfuseTelemetry.js';
 export const RESEARCH_TRACE_TAG = 'deep-research';
 
 export function withResearchTrace<T>(
-  options: { userId?: string; threadId: string },
+  options: { userId?: string; threadId: string; hideContent?: boolean },
   fn: () => Promise<T>
 ): Promise<T> {
   return withLangfuseTrace(
@@ -22,6 +22,7 @@ export function withResearchTrace<T>(
       name: 'deep-research',
       tags: [RESEARCH_TRACE_TAG],
       metadata: { threadId: options.threadId },
+      ...(options.hideContent && { hideContent: true }),
       ...(options.userId ? { userId: options.userId } : {}),
     },
     fn

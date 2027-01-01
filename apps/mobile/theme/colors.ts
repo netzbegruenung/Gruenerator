@@ -127,7 +127,9 @@ export const lightTheme = {
   textGreen: colors.primary[600],
   link: colors.primary[600],
   border: 'rgba(0, 0, 0, 0.1)',
-  buttonBackground: colors.grey[200],
+  // Eingabefelder füllen sich damit, ihr Platzhalter ist textSecondary: auf grey[200]
+  // (#dcdcdc) erreichte er 4,25:1, auf grey[100] (#efefef) 5,07:1 (#6271).
+  buttonBackground: colors.grey[100],
   buttonText: colors.black,
   card: colors.white,
   cardBorder: colors.grey[200],
@@ -147,8 +149,10 @@ export const darkTheme = {
   // heller genuegt: 8,05:1 bzw. 5,78:1. Mobile braucht dafuer eine andere
   // Stufe als das Web, weil grey[900] hier #3d3d3d ist und dort #2e2e2e.
   textSecondary: colors.grey[300],
-  textGreen: colors.primary[400],
-  link: colors.primary[400],
+  // primary[400] erreichte auf surface/card (#3d3d3d) 4,03:1 und auf
+  // buttonBackground/backgroundSand (#464646) 3,50:1. primary[300]: 5,72:1 bzw. 4,97:1.
+  textGreen: colors.primary[300],
+  link: colors.primary[300],
   border: 'rgba(255, 255, 255, 0.1)',
   buttonBackground: colors.grey[800],
   buttonText: colors.white,

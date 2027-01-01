@@ -9,7 +9,7 @@ import {
   FiEdit3,
   FiGrid,
 } from 'react-icons/fi';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { useSlides } from '../collab/useSlides.js';
 import { buildBlankDeckSlides } from '../lib/blankDeck.js';
@@ -47,9 +47,9 @@ export interface PresentationEditorProps {
   /** Suspends the editor's global keyboard shortcuts while another surface
    * (present mode) is layered on top and owns the keys. */
   shortcutsDisabled?: boolean;
-  /** Profile locale of the current user ('de-DE' | 'de-AT'); writes the deck's
-   * country brand once on first editable open. Pass null for guests. */
-  userLocale?: string | null;
+  /** Written into the deck once on first editable open: the profile locale of
+   * the current user, or 'neutral' without a party. Pass null for guests. */
+  brand?: string | null;
 }
 
 /**
@@ -77,7 +77,7 @@ export function PresentationEditor({
   onReady,
   seedSlides,
   shortcutsDisabled,
-  userLocale,
+  brand,
 }: PresentationEditorProps) {
   const {
     slides,
@@ -112,8 +112,8 @@ export function PresentationEditor({
     if (!editable) return;
     seedIfNeeded(seedSlidesRef.current ?? buildBlankDeckSlides());
     // Country brand: written on first editable open (fresh AND legacy decks).
-    ensureBrand(userLocale);
-  }, [editable, seedIfNeeded, ensureBrand, userLocale]);
+    ensureBrand(brand);
+  }, [editable, seedIfNeeded, ensureBrand, brand]);
 
   useEffect(() => {
     if (activeIndex >= slides.length && slides.length > 0) setActiveIndex(slides.length - 1);
@@ -207,7 +207,7 @@ export function PresentationEditor({
           <>
             {/* Slide-position nav header */}
             <div className="flex w-full max-w-[1400px] flex-none items-center gap-2.5 pb-3">
-              <div className="text-[13px] font-bold text-[#6E7E74] dark:text-grey-400">
+              <div className="text-[13px] font-bold text-muted-foreground">
                 Folie {activeIndex + 1} von {slides.length}
               </div>
               <div className="flex-1" />
@@ -280,7 +280,7 @@ export function PresentationEditor({
                     <span className="font-bold text-[#2F4238] dark:text-grey-200">
                       Sprechernotizen
                     </span>
-                    <span className="flex-1 text-xs text-[#6E7E74] dark:text-grey-400 max-md:hidden">
+                    <span className="flex-1 text-xs text-muted-foreground max-md:hidden">
                       Nur für dich sichtbar – erscheint in der Referent*innenansicht
                     </span>
                     <FiChevronUp size={14} className="text-[#6E7E74]" />
@@ -298,7 +298,7 @@ export function PresentationEditor({
                 <button
                   type="button"
                   onClick={() => setNotesOpen(true)}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] border border-[#E2E8E4] dark:border-grey-700 bg-white dark:bg-grey-900 px-4 py-[11px] max-md:py-3 text-left text-[13.5px] text-[#6E7E74] dark:text-grey-400 hover:bg-[#F4F7F5] dark:hover:bg-grey-800"
+                  className="flex w-full items-center gap-2.5 rounded-[10px] border border-[#E2E8E4] dark:border-grey-700 bg-white dark:bg-grey-900 px-4 py-[11px] max-md:py-3 text-left text-[13.5px] text-muted-foreground hover:bg-[#F4F7F5] dark:hover:bg-grey-800"
                 >
                   <FiEdit3 size={15} className="text-primary-500" />
                   <span className="font-bold text-[#2F4238] dark:text-grey-200">
@@ -362,7 +362,7 @@ export function PresentationEditor({
 
       {compact && gridOpen && (
         <MobileSheet title="Alle Folien" size="full" onClose={() => setGridOpen(false)}>
-          <p className="pb-3 text-xs text-[#6E7E74] dark:text-grey-400">
+          <p className="pb-3 text-xs text-muted-foreground">
             Tippen zum Öffnen, gedrückt halten zum Umsortieren.
           </p>
           <SlideThumbnailList

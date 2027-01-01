@@ -15,7 +15,7 @@ interface RerankCall {
 type RerankScore = { originalIndex: number; relevanceScore: number };
 
 const rerank = vi.fn<(req: RerankCall) => Promise<RerankScore[]>>();
-vi.mock('./GreenPTRerankService.js', () => ({
+vi.mock('./greenpt/rerank.js', () => ({
   greenptRerankService: { isAvailable: () => true, rerank: (req: RerankCall) => rerank(req) },
   GreenPTRerankError: class GreenPTRerankError extends Error {},
 }));

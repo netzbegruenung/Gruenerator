@@ -2,9 +2,8 @@
  * The three content rules every generator that writes PUBLISHABLE party text
  * has to state, in one place.
  *
- * Why it had to be extracted: the rules existed, but only inside
- * `SHAREPIC_SAFETY_RULES` (routes/sharepic/sharepic_text/unifiedHandler.ts),
- * i.e. on exactly one path — sharepic TEXT generation. Everything else that
+ * Why it had to be extracted: the rules once existed only inside the
+ * sharepic TEXT generator's prompt (since removed), i.e. on exactly one path. Everything else that
  * ships text under the party's name was covered partially or not at all:
  *
  *   - the social-post composer said "Erfinde keine Fakten oder Zitate" and
@@ -23,7 +22,7 @@
  * Note the shape of the last bullet in each variant. Integrity is enforced by
  * DECLINING; a layout limitation is enforced by OMITTING. Collapsing the two is
  * what once turned "erstelle einen Post mit Quellenangabe" into a refusal about
- * fabricated quotes — see the comment on SHAREPIC_SAFETY_RULES.
+ * fabricated quotes.
  */
 
 /** The rules themselves, without any enforcement clause. */

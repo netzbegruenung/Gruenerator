@@ -3,13 +3,13 @@
  * `edit_presentation` — derselbe Planer wie im Editor, angewendet serverseitig
  * auf das Live-Deck (presentationOpsService).
  */
+import { checkDocumentWriteAccess } from '../../../services/docs/documentAccess.js';
 import {
   formatPresentationAsContext,
   loadPresentationState,
 } from '../../../services/presentations/PresentationGenerationService.js';
 import { applyPresentationOpsLive } from '../../../services/presentations/presentationOpsService.js';
 import { createLogger } from '../../../utils/logger.js';
-import { checkDocumentWriteAccess } from '../../docs/documentAccess.js';
 import { generatePresentationOperations } from '../../presentations/presentationAiService.js';
 
 import { describeEditorOpsForPeople, planEditorOps } from './editorOpsCore.js';

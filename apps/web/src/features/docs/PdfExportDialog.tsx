@@ -163,10 +163,7 @@ export function PdfExportDialog({
           Brief nach DIN 5008. Dein Name wird automatisch ergänzt.
         </p>
 
-        <div
-          className="mb-4 flex items-center gap-3 rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.03]"
-          aria-live="polite"
-        >
+        <div className="mb-4 flex items-center gap-3 rounded-xl border border-black/10 bg-black/[0.02] p-3 dark:border-white/10 dark:bg-white/[0.03]">
           <PagePreview isLetter={isLetter} />
           <div>
             <p className="text-[0.8125rem] font-medium text-foreground">
@@ -219,7 +216,7 @@ export function PdfExportDialog({
           </button>
           <button
             type="button"
-            className="rounded-full bg-primary px-4 py-2 text-sm text-white hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-full bg-primary-600 px-4 py-2 text-sm text-white hover:bg-primary-600/90 disabled:opacity-50"
             disabled={!canSubmit}
             onClick={() =>
               onSubmit({

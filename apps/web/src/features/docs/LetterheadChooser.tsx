@@ -9,6 +9,7 @@
 
 import { useState } from 'react';
 
+import { HAS_LETTERHEADS } from '../../config/product';
 import { type Letterhead } from '../settings/letterheadApi';
 
 const FIELD =
@@ -137,18 +138,20 @@ export function LetterheadChooser({
               Dein Anzeigename wird automatisch ergänzt.
             </p>
           </div>
-          <label className="flex items-start gap-2 text-[0.8125rem] text-foreground">
-            <input
-              type="checkbox"
-              className="mt-0.5"
-              checked={save}
-              onChange={(e) => {
-                setSave(e.target.checked);
-                emit({ save: e.target.checked });
-              }}
-            />
-            <span>Für später speichern</span>
-          </label>
+          {HAS_LETTERHEADS && (
+            <label className="flex items-start gap-2 text-[0.8125rem] text-foreground">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={save}
+                onChange={(e) => {
+                  setSave(e.target.checked);
+                  emit({ save: e.target.checked });
+                }}
+              />
+              <span>Für später speichern</span>
+            </label>
+          )}
           {save && (
             <div>
               <label className={LABEL} htmlFor="lh-inline-label">

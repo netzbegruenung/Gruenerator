@@ -16,7 +16,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 vi.mock('./seedYjsState.js', () => ({ writeYjsInitState }));
 vi.mock('@gruenerator/hocuspocus', () => ({
-  blockNoteXmlToHtml: (xml: string) => xml,
+  blockNoteToHtml: (fragment: Y.XmlFragment) => fragment.toString(),
   PostgresPersistence: class {
     loadDocument = loadDocument;
   },
@@ -26,7 +26,9 @@ const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);
 process.env.HOCUSPOCUS_INTERNAL_TOKEN = 'test-token';
 
-const { getDocumentHtml, replaceDocumentHtml } = await import('./docContentService.js');
+const { getDocumentHtml, readLiveDocument, replaceDocumentHtml, DocumentWriteConflict } =
+  await import('./docContentService.js');
+const { HocuspocusInternalError } = await import('../collab/hocuspocusInternal.js');
 
 const ok = (body: unknown): Response =>
   ({ ok: true, status: 200, json: async () => body }) as Response;
@@ -98,6 +100,57 @@ describe('replaceDocumentHtml', () => {
     );
   });
 
+  it.each(['TEXT_CHANGED', 'OPEN_SUGGESTIONS'] as const)(
+    'turns a 409 %s on a never-opened doc into a conflict and writes nothing',
+    async (code) => {
+      noYjsRows();
+      fetchMock.mockResolvedValueOnce({
+        ok: false,
+        status: 409,
+        text: async () => JSON.stringify({ error: 'no', code }),
+      } as Response);
+
+      const error = await replaceDocumentHtml('doc-6', '<p>Neu</p>', {
+        userId: 'u1',
+        expectedHash: 'abc',
+      }).catch((e: unknown) => e);
+
+      expect(error).toBeInstanceOf(DocumentWriteConflict);
+      expect(error).toMatchObject({ code });
+      expect(writeYjsInitState).not.toHaveBeenCalled();
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
+
+  it('sends the conditions to the collab service', async () => {
+    noYjsRows();
+    fetchMock.mockResolvedValueOnce(ok({ ok: true, html: '<p>Neu</p>', hash: 'h' }));
+    await replaceDocumentHtml('doc-1', '<p>Neu</p>', {
+      userId: 'u1',
+      expectedHash: 'abc',
+      refuseOpenSuggestions: true,
+    });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({
+      html: '<p>Neu</p>',
+      expectedHash: 'abc',
+      refuseOpenSuggestions: true,
+    });
+  });
+
+  it.each([{ expectedHash: 'abc' }, { refuseOpenSuggestions: true }])(
+    'never falls back to init_data for a conditional write (%o)',
+    async (condition) => {
+      noYjsRows();
+      fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+      await expect(
+        replaceDocumentHtml('doc-7', '<p>Neu</p>', { userId: 'u1', ...condition })
+      ).rejects.toThrow(/ECONNREFUSED/);
+      expect(writeYjsInitState).not.toHaveBeenCalled();
+      expect(query).not.toHaveBeenCalled();
+    }
+  );
+
   it('refuses an empty new version outright', async () => {
     await expect(replaceDocumentHtml('doc-5', '   ', { userId: 'u1' })).rejects.toThrow(/Leerer/);
     expect(fetchMock).not.toHaveBeenCalled();
@@ -116,7 +169,7 @@ describe('getDocumentHtml', () => {
 
   it('decodes the persisted state in-process when the endpoint is unavailable', async () => {
     fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-    // The stubbed blockNoteXmlToHtml is identity, so the fragment's XML string
+    // The stubbed blockNoteToHtml only prints the fragment, so its XML string
     // reaching the caller proves the persistence tiers were consulted.
     const stored = new Y.Doc();
     stored.getXmlFragment('document-store').insert(0, [new Y.XmlElement('paragraph')]);
@@ -134,5 +187,38 @@ describe('getDocumentHtml', () => {
       source: 'none',
       live: true,
     });
+  });
+});
+
+describe('readLiveDocument', () => {
+  const signals = {
+    openSuggestions: false,
+    colors: false,
+    lists: true,
+    media: false,
+    mentions: false,
+    openComments: false,
+  };
+
+  it('returns html, hash and signals as the collab service reads them', async () => {
+    fetchMock.mockResolvedValueOnce(ok({ html: '<p>Live</p>', hash: 'h', signals, live: true }));
+    await expect(readLiveDocument('doc-1')).resolves.toEqual({
+      html: '<p>Live</p>',
+      hash: 'h',
+      signals,
+    });
+  });
+
+  it.each([
+    ['is unreachable', () => fetchMock.mockRejectedValueOnce(new Error('ECONNREFUSED'))],
+    ['answers an error', () => fetchMock.mockResolvedValueOnce(fail(500))],
+    [
+      'is too old to send a hash',
+      () => fetchMock.mockResolvedValueOnce(ok({ html: '<p>Alt</p>', live: true })),
+    ],
+  ])('throws without a local fallback when Hocuspocus %s', async (_name, arrange) => {
+    arrange();
+    await expect(readLiveDocument('doc-1')).rejects.toBeInstanceOf(HocuspocusInternalError);
+    expect(loadDocument).not.toHaveBeenCalled();
   });
 });

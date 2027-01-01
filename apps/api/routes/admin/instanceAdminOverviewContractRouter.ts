@@ -1,6 +1,6 @@
 /**
  * ts-rest contract router for the Bundesgeschäftsstelle-instance admin
- * overview. Read-only except for the „Panda" unlock and the admin grant, `requireInstanceAdmin`-gated per-handler like
+ * overview. Read-only except for the „Panda" and Sites unlocks and the admin grant, `requireInstanceAdmin`-gated per-handler like
  * skillVisibilityContractRouter/adminTemplates — `requireAuth` at the mount
  * prefix in routes.ts covers authentication only.
  */
@@ -12,7 +12,9 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getAppBundleUsage } from '../../services/appBundles/appBundleUsage.js';
+import { closeSiteRoomsOf } from '../../services/sites/userSiteTrash.js';
 import { isPandaEntitled } from '../../services/user/pandaEntitlement.js';
+import { getSherpaIdCoverage } from '../../services/user/sherpaIdCoverage.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { refreshSessionUserSnapshot } from '../../utils/betterAuthSessionUser.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -40,9 +42,11 @@ interface ProfileRow {
   last_login: string | null;
   created_at: string | null;
   panda_enabled: boolean | null;
+  sites_unlocked: boolean | null;
 }
 
-const PROFILE_COLUMNS = 'id, email, display_name, is_admin, last_login, created_at, panda_enabled';
+const PROFILE_COLUMNS =
+  'id, email, display_name, is_admin, last_login, created_at, panda_enabled, sites_unlocked';
 
 function toUserSummary(row: ProfileRow): InstanceAdminUserSummary {
   return {
@@ -54,6 +58,7 @@ function toUserSummary(row: ProfileRow): InstanceAdminUserSummary {
     createdAt: row.created_at,
     pandaEnabled: row.panda_enabled,
     pandaEffective: isPandaEntitled(row.panda_enabled),
+    sitesUnlocked: row.sites_unlocked === true,
   };
 }
 
@@ -132,6 +137,52 @@ export const instanceAdminOverviewContractRouter = s.router(instanceAdminOvervie
       return { status: 200 as const, body: { success: true, data: toUserSummary(row) } };
     } catch (error) {
       log.error('[instanceAdminOverviewContract.setUserPanda] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false, message: 'Fehler beim Speichern der Freischaltung.' },
+      };
+    }
+  },
+
+  setUserSites: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      if (!(await requireInstanceAdmin(authedUser.id, authedUser.email))) return FORBIDDEN;
+
+      const { userId } = args.params;
+      const { enabled } = args.body;
+      const postgres = getPostgresInstance();
+      const rows = await postgres.query<ProfileRow>(
+        // Its entry on „Next“ says the same (services/earlyAccess/earlyAccess.ts).
+        `WITH granted AS (
+           INSERT INTO early_access_requests (user_id, feature, granted_at, granted_by)
+           SELECT id, 'sites', NOW(), $3::uuid FROM profiles WHERE id = $2::uuid AND $1::boolean
+           ON CONFLICT (user_id, feature) DO UPDATE
+              SET granted_at = EXCLUDED.granted_at, granted_by = EXCLUDED.granted_by
+            WHERE early_access_requests.granted_at IS NULL
+         ), revoked AS (
+           UPDATE early_access_requests SET granted_at = NULL, granted_by = NULL
+            WHERE user_id = $2::uuid AND feature = 'sites' AND NOT $1::boolean
+         )
+         UPDATE profiles SET sites_unlocked = $1 WHERE id = $2::uuid RETURNING ${PROFILE_COLUMNS}`,
+        [enabled, userId, authedUser.id]
+      );
+      const row = rows[0];
+      if (!row) {
+        return {
+          status: 404 as const,
+          body: { success: false, message: 'Nutzer:in nicht gefunden.' },
+        };
+      }
+
+      if (!enabled) await closeSiteRoomsOf(userId);
+
+      log.info(
+        `[instanceAdminOverviewContract.setUserSites] ${authedUser.id} set sites_unlocked=${enabled} for ${userId}`
+      );
+      return { status: 200 as const, body: { success: true, data: toUserSummary(row) } };
+    } catch (error) {
+      log.error('[instanceAdminOverviewContract.setUserSites] Error:', error);
       return {
         status: 500 as const,
         body: { success: false, message: 'Fehler beim Speichern der Freischaltung.' },
@@ -231,6 +282,21 @@ export const instanceAdminOverviewContractRouter = s.router(instanceAdminOvervie
       return {
         status: 500 as const,
         body: { success: false, message: 'Fehler beim Laden der App-Updates.' },
+      };
+    }
+  },
+
+  getSherpaIdCoverage: async (args) => {
+    try {
+      const authedUser = getAuthedUser(args.req);
+      if (!(await requireInstanceAdmin(authedUser.id, authedUser.email))) return FORBIDDEN;
+
+      return { status: 200 as const, body: { success: true, data: await getSherpaIdCoverage() } };
+    } catch (error) {
+      log.error('[instanceAdminOverviewContract.getSherpaIdCoverage] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false, message: 'Fehler beim Laden der Sherpa-ID-Abdeckung.' },
       };
     }
   },

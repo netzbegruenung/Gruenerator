@@ -126,6 +126,68 @@ describe('tabelle_auswerten', () => {
   });
 });
 
+describe('nuudel_umfrage_anlegen', () => {
+  it('fragt wie ein Konnektor-Werkzeug, das Lesen nicht', () => {
+    expect(evaluateApproval({ toolName: 'nuudel_umfrage_anlegen', allowlist: new Set() })).toEqual({
+      required: true,
+      scopeKey: 'internal/nuudel_umfrage_anlegen',
+    });
+    for (const toolName of ['nuudel_umfrage_bearbeiten', 'nuudel_umfrage_loeschen']) {
+      expect(evaluateApproval({ toolName, allowlist: new Set() })).toEqual({
+        required: true,
+        scopeKey: `internal/${toolName}`,
+      });
+    }
+    expect(evaluateApproval({ toolName: 'nuudel_umfrage_lesen', allowlist: new Set() })).toEqual({
+      required: false,
+      reason: 'internal',
+    });
+  });
+});
+
+describe('Terminumfragen', () => {
+  it('fragt, wo andere etwas merken oder Antworten verloren gehen', () => {
+    const asks = (toolName: string) =>
+      evaluateApproval({ toolName, allowlist: new Set() }).required;
+    for (const name of ['antworten', 'teilen', 'festlegen', 'loeschen']) {
+      expect(asks(`terminumfrage_${name}`), name).toBe(true);
+    }
+    for (const name of ['anlegen', 'bearbeiten', 'kalender_abgleichen']) {
+      expect(asks(`terminumfrage_${name}`), name).toBe(false);
+    }
+    expect(asks('terminumfragen_lesen')).toBe(false);
+  });
+});
+
+describe('Meetings', () => {
+  it('fragt vor dem Schreiben, nicht vor dem Lesen', () => {
+    const asks = (toolName: string) =>
+      evaluateApproval({ toolName, allowlist: new Set() }).required;
+    expect(asks('meeting_aufgaben_uebernehmen')).toBe(true);
+    expect(asks('meeting_teilen')).toBe(true);
+    for (const name of ['anlegen', 'bearbeiten', 'loeschen']) {
+      expect(asks(`termin_${name}`), name).toBe(true);
+    }
+    expect(asks('meetings_lesen')).toBe(false);
+    expect(asks('kalender_lesen')).toBe(false);
+  });
+});
+
+describe('site_veroeffentlichen', () => {
+  it('fragt vor dem Veröffentlichen, Lesen und Entwurf ändern nicht', () => {
+    expect(evaluateApproval({ toolName: 'site_veroeffentlichen', allowlist: new Set() })).toEqual({
+      required: true,
+      scopeKey: 'internal/site_veroeffentlichen',
+    });
+    for (const toolName of ['sites_lesen', 'site_anlegen', 'site_bearbeiten']) {
+      expect(evaluateApproval({ toolName, allowlist: new Set() })).toEqual({
+        required: false,
+        reason: 'internal',
+      });
+    }
+  });
+});
+
 describe('approvalGateEnabled', () => {
   it('an, wenn Konnektoren laufen und jemand angemeldet ist', () => {
     expect(approvalGateEnabled({ disableMcp: false, userId: 'u1', toolNames: [] })).toBe(true);
@@ -186,9 +248,108 @@ describe('createToolApprovalGate', () => {
     expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(true);
   });
 
+  it('weist ein gerade abgelehntes Werkzeug ab, statt erneut zu fragen', () => {
+    const gate = gateFor({ deniedOnce: new Set([approvalScopeKey('x', mcpOrigin)]) });
+    expect(gate.refusal('x')).toMatch(/gerade abgelehnt/);
+    // Andere Werkzeuge desselben Zugs fragen weiter.
+    const other = gateFor({
+      deniedOnce: new Set([approvalScopeKey('x', mcpOrigin)]),
+      originFor: (name) => (name === 'x' ? mcpOrigin : managedOrigin),
+    });
+    expect(other.refusal('bahn__timetable')).toBeNull();
+    expect(gateFor().refusal('x')).toBeNull();
+  });
+
   it('hält gar nichts zurück, solange der Schalter aus ist', () => {
     const gate = gateFor({ enabled: false });
     expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
     expect(gate.hasPending()).toBe(false);
+  });
+
+  // #7057: Zwei Karten desselben Werkzeugs, eine freigegeben, eine abgelehnt.
+  it('lässt den freigegebenen Aufruf durch, wenn eine Schwester-Karte desselben Werkzeugs abgelehnt wurde', () => {
+    const scopeKey = approvalScopeKey('x', mcpOrigin);
+    const gate = gateFor({
+      grantedOnce: new Map([[scopeKey, 1]]),
+      deniedOnce: new Set([scopeKey]),
+      approvedCallIds: new Set(['c1']),
+      deniedCallIds: new Set(['c2']),
+    });
+    // Der abgelehnte Aufruf wird abgewiesen …
+    expect(gate.refusal('x', 'c2')).toMatch(/gerade abgelehnt/);
+    // … der freigegebene läuft durch, ohne das Gate zu passiert.
+    expect(gate.refusal('x', 'c1')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+  });
+
+  it('weist den abgelehnten Aufruf ab, auch wenn eine Scope-Freigabe noch übrig ist', () => {
+    const scopeKey = approvalScopeKey('x', mcpOrigin);
+    const gate = gateFor({
+      grantedOnce: new Map([[scopeKey, 1]]),
+      deniedOnce: new Set([scopeKey]),
+      approvedCallIds: new Set(['c1']),
+      deniedCallIds: new Set(['c2']),
+    });
+    // Die Scope-Freigabe darf nicht den abgelehnten Aufruf durchlassen:
+    // `refusal` fängt ihn ab, bevor `hold` überhaupt daran kommt.
+    expect(gate.refusal('x', 'c2')).toMatch(/gerade abgelehnt/);
+    // Der freigegebene Schwester-Aufruf läuft trotzdem durch.
+    expect(gate.refusal('x', 'c1')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+  });
+
+  it('fällt ohne toolCallId auf die Scope-Ebene zurück (Abwärtskompatibilität)', () => {
+    const scopeKey = approvalScopeKey('x', mcpOrigin);
+    const gate = gateFor({ deniedOnce: new Set([scopeKey]) });
+    expect(gate.refusal('x')).toMatch(/gerade abgelehnt/);
+    expect(gate.refusal('x', 'unbekannt')).toMatch(/gerade abgelehnt/);
+  });
+
+  it('lässt einen aufruf-genau freigegebenen Aufruf durch, auch ohne Scope-Freigabe', () => {
+    const gate = gateFor({ approvedCallIds: new Set(['c1']) });
+    expect(gate.refusal('x', 'c1')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+    // Ein anderer Aufruf desselben Werkzeugs wird weiterhin zurückgehalten.
+    expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(true);
+  });
+
+  it('verbraucht je freigegebenem Aufruf eine Scope-Freigabe, ein dritter Aufruf fragt neu', () => {
+    const gate = gateFor({
+      grantedOnce: new Map([[approvalScopeKey('x', mcpOrigin), 2]]),
+      approvedCallIds: new Set(['c1', 'c2']),
+    });
+    expect(gate.hold({ toolName: 'x', stepId: 'c1', args: {} })).toBe(false);
+    expect(gate.hold({ toolName: 'x', stepId: 'c2', args: {} })).toBe(false);
+    expect(gate.refusal('x', 'c3')).toBeNull();
+    expect(gate.hold({ toolName: 'x', stepId: 'c3', args: {} })).toBe(true);
+  });
+});
+
+describe('a gate that waits for a preview', () => {
+  const gate = (enabled = true) =>
+    createToolApprovalGate({ enabled, allowlist: new Set(), originFor: () => null });
+
+  it('tells whether it would hold, without using up a grant', () => {
+    const granted = createToolApprovalGate({
+      enabled: true,
+      allowlist: new Set(),
+      originFor: () => null,
+      grantedOnce: new Map([['internal/termin_loeschen', 1]]),
+    });
+    expect(granted.wouldHold('termin_loeschen')).toBe(false);
+    expect(granted.hold({ toolName: 'termin_loeschen', stepId: 'c1', args: {} })).toBe(false);
+    expect(granted.wouldHold('termin_loeschen')).toBe(true);
+    expect(gate(false).wouldHold('termin_loeschen')).toBe(false);
+  });
+
+  it('aborts only once every preview is done, so no sibling drops out', () => {
+    const held = gate();
+    const release = held.defer();
+    held.hold({ toolName: 'meeting_teilen', stepId: 'c1', args: {} });
+    expect(held.signal.aborted).toBe(false);
+    held.hold({ toolName: 'termin_loeschen', stepId: 'c2', args: {} });
+    release();
+    expect(held.signal.aborted).toBe(true);
+    expect(held.pending()).toHaveLength(2);
   });
 });

@@ -36,7 +36,7 @@ export function CopyLinkRow({ value, copyLabel, copiedLabel, className }: CopyLi
         aria-label="Link"
         value={value}
         onFocus={(e) => e.currentTarget.select()}
-        className="flex-1 rounded-md border border-grey-200 bg-grey-50 px-sm py-xs text-xs text-grey-600 outline-none dark:border-grey-700 dark:bg-grey-800 dark:text-grey-300"
+        className="min-w-0 flex-1 rounded-md border border-grey-200 bg-grey-50 px-sm py-xs text-xs text-grey-600 outline-none dark:border-grey-700 dark:bg-grey-800 dark:text-grey-300"
       />
       <Button
         size="sm"

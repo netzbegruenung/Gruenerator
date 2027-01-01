@@ -9,7 +9,7 @@ import { CanvasClipboard } from '@ggraphic/editor/internal/utils/canvasClipboard
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Konva from 'konva';
-import React from 'react';
+import type React from 'react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { axe } from '../../../test-utils';

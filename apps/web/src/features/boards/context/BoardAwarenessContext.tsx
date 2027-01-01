@@ -6,10 +6,6 @@ const BoardAwarenessContext = createContext<RemoteActivity[]>([]);
 
 export const BoardAwarenessProvider = BoardAwarenessContext.Provider;
 
-export function useRemoteActivities(): RemoteActivity[] {
-  return useContext(BoardAwarenessContext);
-}
-
 export function useCardActivity(cardId: string) {
   const activities = useContext(BoardAwarenessContext);
   return activities.filter((a) => a.selectedCardId === cardId || a.draggedCardId === cardId);

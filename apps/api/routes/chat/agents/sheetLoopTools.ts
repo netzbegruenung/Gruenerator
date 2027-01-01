@@ -8,6 +8,7 @@
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { type FileTable } from '../../../services/sheets/sheetFromFile.js';
 import {
   formatSheetAsContext,
   loadSheetState,
@@ -15,6 +16,7 @@ import {
 import { planAndQueueSheetEdit, queuedSheetEditText } from '../services/sheetEditCore.js';
 
 import { confirmedArgs, confirmGate, recordArtifactEdit } from './confirmGate.js';
+import { DATEI_FIELD_DESCRIPTION, describeFileTable, loadSheetFile } from './sheetFileSource.js';
 import { resolveThreadArtifactId, threadHasArtifact } from './threadArtifactTarget.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -60,9 +62,10 @@ export function makeEditSheetTool(ctx: SheetToolCtx): Tool {
   return tool({
     description: `Ändert eine Tabelle dieses Gesprächs: Werte, Formeln, Formatierung, Zeilen/Spalten einfügen, sortieren, filtern, Diagramme.
 
-NUTZE bei JEDER Änderung an einer vorhandenen Tabelle. "anweisung" ist der Wortlaut der Person. Löscht die Änderung Zeilen, Spalten, Blätter oder Bereiche, fragt das Werkzeug zurück — dann die Person fragen und erst nach ihrer Zustimmung mit confirm=true erneut aufrufen. NICHT für eine neue Tabelle.`,
+NUTZE bei JEDER Änderung an einer vorhandenen Tabelle. "anweisung" ist der Wortlaut der Person. Soll der Inhalt durch eine angehängte Excel-/CSV-Datei ersetzt werden („überschreibe die Tabelle mit dieser Datei"), setze "datei" — dann werden die Zellen direkt aus der Datei übernommen; tippe die Daten nie selbst in "anweisung" ab. Löscht die Änderung Zeilen, Spalten, Blätter oder Bereiche (auch das Ersetzen durch eine Datei), fragt das Werkzeug zurück — dann die Person fragen und erst nach ihrer Zustimmung mit confirm=true erneut aufrufen. NICHT für eine neue Tabelle.`,
     inputSchema: z.object({
       anweisung: z.string().min(1).describe('Was geändert werden soll — im Wortlaut der Person'),
+      datei: z.string().optional().describe(DATEI_FIELD_DESCRIPTION),
       sheetId: sheetIdField,
       confirm: z
         .boolean()
@@ -70,7 +73,7 @@ NUTZE bei JEDER Änderung an einer vorhandenen Tabelle. "anweisung" ist der Wort
         .describe('true erst, nachdem die Person dem Löschen zugestimmt hat'),
     }),
     execute: async (input) => {
-      const { anweisung, sheetId, confirm } = confirmedArgs(
+      const { anweisung, datei, sheetId, confirm } = confirmedArgs(
         ctx.state,
         'edit_sheet',
         input.confirm,
@@ -90,11 +93,19 @@ NUTZE bei JEDER Änderung an einer vorhandenen Tabelle. "anweisung" ist der Wort
         if (refused) return refused;
       }
 
+      let file: { name: string; table: FileTable } | null = null;
+      if (datei) {
+        const loaded = await loadSheetFile(ctx.state, ctx.threadId, datei);
+        if (!loaded.ok) return { error: loaded.error };
+        file = { name: loaded.name, table: loaded.table };
+      }
+
       const outcome = await planAndQueueSheetEdit({
         sheetId: id,
         userId,
         instruction: anweisung,
         destructiveAllowed: confirm,
+        file,
       });
       if (outcome.status === 'failed') return { error: outcome.message };
       if (outcome.status === 'needs_confirmation') {
@@ -102,10 +113,17 @@ NUTZE bei JEDER Änderung an einer vorhandenen Tabelle. "anweisung" ist der Wort
           state: ctx.state,
           threadId: ctx.threadId,
           confirm: false,
-          question: `Dabei würde in „${outcome.title}" Inhalt gelöscht (${outcome.summary}). Soll das so passieren?`,
+          question: file
+            ? `Der bisherige Inhalt von „${outcome.title}" wird durch „${file.name}" ersetzt. Soll das so passieren?`
+            : `Dabei würde in „${outcome.title}" Inhalt gelöscht (${outcome.summary}). Soll das so passieren?`,
         });
       }
-      const note = queuedSheetEditText(outcome);
+      const untouched = outcome.untouched?.length
+        ? ` Diese Blätter der Tabelle hat die Datei nicht, sie sind unverändert: ${outcome.untouched.join(', ')}.`
+        : '';
+      const note = file
+        ? `${queuedSheetEditText(outcome)} ${describeFileTable(file.name, file.table)}${untouched}`
+        : queuedSheetEditText(outcome);
       recordArtifactEdit(ctx.state, note);
       return {
         ok: true,

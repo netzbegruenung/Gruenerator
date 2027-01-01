@@ -1,6 +1,5 @@
-import * as Haptics from 'expo-haptics';
-import { type ReactNode, useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { View, Modal, Pressable, StyleSheet, useColorScheme } from 'react-native';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { View, Modal, Platform, Pressable, StyleSheet, useColorScheme } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -16,6 +15,15 @@ import { shouldDismissSheet } from './sheetDismiss';
 interface BottomSheetProps {
   visible: boolean;
   onClose: () => void;
+  /**
+   * Called once the sheet is gone. On iOS that is the Modal's `onDismiss`,
+   * after the slide-out: a native picker (files, photos, camera) presented
+   * while the Modal is still dismissing never appears, and expo-document-picker
+   * then rejects every later call with "Different document picking in
+   * progress". Android's Modal has no `onDismiss` and an Intent is not blocked
+   * by a closing dialog, so there it fires as soon as `visible` turns false.
+   */
+  onDismissed?: () => void;
   children: ReactNode;
   maxHeight?: `${number}%` | number;
   keyboardAvoiding?: boolean;
@@ -31,6 +39,12 @@ interface BottomSheetProps {
    * raised against the sheet rather than melting into it.
    */
   backgroundColor?: string;
+  /**
+   * The system sheet of the redesigned site screens: on iOS 26 it floats 8 px
+   * off the edges with a 38 px radius, on Android it sits flush with 28 px
+   * upper corners.
+   */
+  floating?: boolean;
 }
 
 /**
@@ -48,11 +62,13 @@ export function BottomSheet(props: BottomSheetProps) {
 function SheetModal({
   visible,
   onClose,
+  onDismissed,
   children,
   maxHeight = '85%',
   keyboardAvoiding,
   padded,
   backgroundColor,
+  floating,
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
@@ -79,8 +95,13 @@ function SheetModal({
     shown.set(visible);
   }, [visible, shown]);
 
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (Platform.OS !== 'ios' && wasVisible.current && !visible) onDismissed?.();
+    wasVisible.current = visible;
+  }, [visible, onDismissed]);
+
   const dragToDismiss = useMemo(() => {
-    const commitHaptic = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     return Gesture.Pan()
       .activeOffsetY([-8, 8])
       .onStart(() => {
@@ -97,8 +118,6 @@ function SheetModal({
         // would leave that strip of them on screen.
         const offScreen = height + spacing.medium;
         if (shouldDismissSheet(translateY.get(), e.velocityY, height)) {
-          // The haptic marks the decision, so it fires now, not when the sheet lands.
-          scheduleOnRN(commitHaptic);
           translateY.set(
             withSpring(
               offScreen,
@@ -136,10 +155,15 @@ function SheetModal({
           // screen. Capped it needs a bottom edge of its own — the two upper
           // corners were enough while the lower ones ran off the display.
           isTablet && styles.sheetWide,
+          floating &&
+            (Platform.OS === 'ios' ? styles.sheetFloatingIos : styles.sheetFloatingAndroid),
           {
             // Always keep a comfortable gap below the last element — the safe-area
             // inset (often 0 inside a RN Modal) plus a fixed cushion.
-            paddingBottom: Math.max(insets.bottom, spacing.medium) + spacing.medium,
+            paddingBottom:
+              floating && Platform.OS === 'ios'
+                ? Math.max(insets.bottom - 8, spacing.medium)
+                : Math.max(insets.bottom, spacing.medium) + spacing.medium,
             paddingHorizontal: padded ? spacing.medium : undefined,
             backgroundColor: backgroundColor ?? theme.background,
             borderColor: theme.border,
@@ -148,7 +172,10 @@ function SheetModal({
           dragStyle,
         ]}
         onPress={() => {}}
-        accessibilityRole="none"
+        // Swallows taps, but must not be an accessibility element: on iOS an accessible
+        // element hides everything inside it, and VoiceOver read the settings sheet as one
+        // element, „Schließen, Einstellungen, Dein Friend, Rollen, …" (#6271).
+        accessible={false}
       >
         <GestureDetector gesture={dragToDismiss}>
           <View style={styles.handleRow}>
@@ -171,6 +198,7 @@ function SheetModal({
       animationType="slide"
       transparent
       onRequestClose={onClose}
+      onDismiss={onDismissed}
       accessibilityViewIsModal={true}
     >
       {/* A Modal is a separate native root: gestures inside it need their own
@@ -220,6 +248,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.medium,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  sheetFloatingIos: {
+    margin: 8,
+    borderRadius: 38,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  sheetFloatingAndroid: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 0,
   },
   handleRow: {
     alignItems: 'center',

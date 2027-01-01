@@ -77,35 +77,6 @@ export function getErrorMessage(error: unknown): string {
 }
 
 /**
- * Create an ApiError from a fetch Response
- */
-export async function createApiErrorFromResponse(
-  response: Response,
-  fallbackMessage?: string
-): Promise<ApiError> {
-  let message = fallbackMessage || `Request failed with status ${response.status}`;
-
-  try {
-    const contentType = response.headers.get('content-type');
-    if (contentType?.includes('application/json')) {
-      const data = (await response.json()) as { message?: string; error?: string };
-      if (data.message) message = data.message;
-      if (data.error) message = data.error;
-    } else {
-      const text = await response.text();
-      if (text) message = text;
-    }
-  } catch {
-    // Use fallback message if parsing fails
-  }
-
-  return new ApiError(message, {
-    statusCode: response.status,
-    code: response.status >= 500 ? 'SERVER_ERROR' : 'CLIENT_ERROR',
-  });
-}
-
-/**
  * Wrap an async function with standardized error handling
  * Returns [result, error] tuple for easy destructuring
  */

@@ -4,10 +4,9 @@
  * template sharepic (no `creatorSpec`) becomes a fresh draft on its old text.
  */
 
-import { isDeepStrictEqual } from 'node:util';
-
 import {
   parseSharepicChatProps,
+  sameSharepicSpec,
   sharepicAlternativeForm,
   type SharepicChatReview,
   type SharepicVorlage,
@@ -18,6 +17,7 @@ import { requestedBrand } from '../../../../services/sharepicCreator/brandWords.
 import { DraftFailedError } from '../../../../services/sharepicCreator/draftAgent.js';
 import { draftFailedText } from '../../../../services/sharepicCreator/draftFailure.js';
 import { getSharepicVorlage } from '../../../../services/sharepicVorlagen/catalog.js';
+import { recordVorlageNutzung } from '../../../../services/sharepicVorlagen/vorlagenNutzung.js';
 import { toUserFacingMessage } from '../../../../utils/errors/index.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { renderSourceLines, withResearchedSources } from '../agenticLoop/sourceRegistry.js';
@@ -36,6 +36,7 @@ import {
   reviewHint,
   reviseCreatorSharepic,
 } from '../sharepicCreatorVariant.js';
+import { allowedSharepicSizes, priorSizeRefusal } from '../sharepicSizes.js';
 import { photosForTurn } from '../sharepicTurnPhotos.js';
 import {
   getLastSharepicVariant,
@@ -173,6 +174,7 @@ export async function runSharepicGeneration(opts: {
     const rawText = lastMsg ? extractTextContent(lastMsg.content) : '';
     const locale = state.userLocale === 'de-AT' ? 'de-AT' : 'de-DE';
     const vorlage = resolveVorlage(state.sharepicVorlageId, locale);
+    if (vorlage) void recordVorlageNutzung('sharepic', vorlage.id);
     // The history carries the Vorlage's token as "@Titel" — a label, not topic.
     const messageText = (vorlage ? rawText.split(`@${vorlage.titel}`).join(' ') : rawText)
       .replace(/@sharepic\b/gi, '')
@@ -215,6 +217,16 @@ export async function runSharepicGeneration(opts: {
     let review: SharepicChatReview;
     if (refinement && priorCreatorSpec && !asksForAlternative(refinement.instruction)) {
       review = { brief: refinement.instruction, mode: 'edit' };
+      // A redraft keeps the sharepic's size; one this client cannot show is refused, not resized.
+      const refusal = priorSizeRefusal(priorCreatorSpec.format, allowedSharepicSizes(state));
+      if (refusal) {
+        sse.send('sharepic_complete', {
+          message: refusal,
+          variants: [],
+          error: 'Sharepic unchanged',
+        });
+        return failed('unchanged');
+      }
       const { photos, bericht } = await safePhotosForTurn(state, refinement.prior.props);
       variant = await reviseCreatorSharepic({
         instruction: refinement.instruction,
@@ -223,9 +235,10 @@ export async function runSharepicGeneration(opts: {
         userId: state.agentConfig?.userId ?? null,
         photos,
         photoBericht: bericht,
+        sizes: allowedSharepicSizes(state),
       });
       const revised = parseSharepicChatProps(variant.initialProps)?.creatorSpec;
-      if (revised && isDeepStrictEqual(revised, priorCreatorSpec)) {
+      if (revised && sameSharepicSpec(revised, priorCreatorSpec)) {
         sse.send('sharepic_complete', {
           message: ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged,
           variants: [],
@@ -278,6 +291,7 @@ export async function runSharepicGeneration(opts: {
         vorlage,
         photos,
         photoBericht: bericht,
+        sizes: allowedSharepicSizes(state),
       });
     }
     sse.send('sharepic_complete', {

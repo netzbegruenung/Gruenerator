@@ -45,7 +45,7 @@ const Footer = () => {
                 <FaLinkedin aria-hidden="true" />
               </a>
             </div>
-            <p className="m-0 text-[0.85em] text-foreground opacity-70 text-right max-sm:text-center max-[575px]:text-[0.8em] [&_a]:text-link [&_a]:underline [&_a]:transition-colors [&_a]:duration-300 [&_a:hover]:text-primary-500">
+            <p className="m-0 text-[0.85em] text-muted-foreground text-right max-sm:text-center max-[575px]:text-[0.8em] [&_a]:text-link [&_a]:underline [&_a]:transition-colors [&_a]:duration-300 [&_a:hover]:text-primary-500">
               © 2026. Eine Website von Moritz Wächter. Alle Rechte vorbehalten.{' '}
               <Link to="/impressum">Impressum</Link> · <Link to="/datenschutz">Datenschutz</Link> ·{' '}
               <Link to="/ki-transparenz">KI-Transparenz</Link>

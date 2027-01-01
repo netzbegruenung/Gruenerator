@@ -1,3 +1,5 @@
+import { type UserProfile } from '@gruenerator/contracts';
+
 /**
  * User profile from backend
  */
@@ -8,6 +10,7 @@ export interface User {
   /** Mirrors the Grüner Login; read-only in both apps. */
   username?: string;
   avatar_robot_id?: string;
+  avatar_image?: UserProfile['avatar_image'];
   locale?: 'de-DE' | 'de-AT';
   /**
    * Accessibility overrides. Each one sits *on top of* the OS setting rather

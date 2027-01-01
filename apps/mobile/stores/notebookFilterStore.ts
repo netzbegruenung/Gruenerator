@@ -69,21 +69,3 @@ export const useNotebookFilterStore = create<NotebookFilterState>((set, get) => 
 
   reset: () => set({ keywordFilters: {}, collectionIds: null }),
 }));
-
-/**
- * The filters to send for `notebookId` — empty unless the stored selection
- * belongs to that notebook, so a stale selection can't leak into another one.
- */
-export function notebookFiltersFor(notebookId: string | undefined): {
-  keywordFilters: Record<string, string[]>;
-  collectionIds: string[] | null;
-} {
-  const state = useNotebookFilterStore.getState();
-  if (!notebookId || state.notebookId !== notebookId) {
-    return { keywordFilters: {}, collectionIds: null };
-  }
-  return {
-    keywordFilters: state.keywordFilters,
-    collectionIds: state.collectionIds,
-  };
-}

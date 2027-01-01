@@ -6,34 +6,70 @@ import {
   useAuiState,
 } from '@assistant-ui/react-native';
 import {
+  buildRecentEntries,
   getDefaultAgent,
   getNotebookCollectionIds,
   getThreadAgentId,
   getThreadType,
+  subscribeThreadTags,
+  threadHasSharepic,
+  useRecentsFilterStore,
+  type RecentEntry,
 } from '@gruenerator/chat';
-import { useAuth } from '@gruenerator/shared/hooks';
+import { type RecentItem } from '@gruenerator/contracts';
+import {
+  RECENT_KIND_LABELS,
+  RECENTS_FILTERS,
+  RECENTS_QUERY_KEY,
+  useRecents,
+} from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigationContainerRef, useRouter, type Href } from 'expo-router';
-import { type ReactElement, memo, useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, View, Text, Pressable, StyleSheet, Alert } from 'react-native';
+import {
+  type ReactElement,
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import {
+  ActivityIndicator,
+  View,
+  Text,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Alert,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawerStore } from '../../hooks/useDrawerStore';
+import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTheme } from '../../hooks/useTheme';
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
+import { useToolTiles } from '../../hooks/useToolTiles';
+import { useDrawerRecentsStore } from '../../stores/drawerRecentsStore';
 import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { DRAWER_MESH } from '../../theme/chatBackgrounds';
 import { route, routeWithParams, type AppRoute } from '../../types/routes';
 import { goHome } from '../../utils/navigation';
+import { recentRoute } from '../../utils/recentRoute';
 import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/threadRoute';
-import { ProfileAvatar } from '../common';
+import { GlassSurface } from '../common/GlassSurface';
 import { MeshSurface } from '../common/MeshSurface';
 import { MenuIcon } from '../icons/WebMirrorIcons';
-import { STUDIO_TOOLS, type ToolDef } from '../tools/toolsConfig';
+import { openSettings } from '../settings/openSettings';
+import { isLinkTool, type ToolDef } from '../tools/toolsConfig';
 
+import { DRAWER_ICON, DrawerNavRow, ROW_HEIGHT } from './DrawerNavRow';
+import { FriendsSection, type FriendTarget } from './FriendsSection';
 import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
 import { MenuActionSheet } from './MenuActionSheet';
+import { RecentKindIcon, RecentRow } from './RecentRow';
+import { RecentsHeader } from './RecentsHeader';
 import { ThreadRenameSheet } from './ThreadRenameSheet';
 import { ThreadShareSheet } from './ThreadShareSheet';
 
@@ -78,6 +114,11 @@ const ThreadItemBody = memo(function ThreadItemBody({
   const aui = useAui();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
+
+  const remoteId = useAuiState((s) => s.threadListItem.remoteId) ?? '';
+  const hasSharepic = useSyncExternalStore(subscribeThreadTags, () => threadHasSharepic(remoteId));
+
+  const title = useAuiState((s) => s.threadListItem.title) || 'Neue Unterhaltung';
 
   const [actionsOpen, setActionsOpen] = useState(false);
 
@@ -141,13 +182,16 @@ const ThreadItemBody = memo(function ThreadItemBody({
         delayLongPress={350}
         style={({ pressed }) => [
           styles.itemTrigger,
+          !hasSharepic && styles.itemWithoutIcon,
           { backgroundColor: pressed ? theme.surface : 'transparent' },
         ]}
+        accessibilityLabel={hasSharepic ? `${title}, ${RECENT_KIND_LABELS.chat}` : title}
         accessibilityRole="button"
       >
         <Text style={[styles.itemTitle, { color: theme.text }]} numberOfLines={1}>
           <ThreadListItemPrimitive.Title fallback="Neue Unterhaltung" />
         </Text>
+        {hasSharepic && <RecentKindIcon kind="chat" theme={theme} />}
       </Pressable>
       {isActive && <View style={[styles.activeDot, { backgroundColor: colors.primary[500] }]} />}
       <MenuActionSheet
@@ -304,29 +348,25 @@ function DrawerSections({
   theme,
   tools,
   onSelectTool,
+  onOpenFriend,
 }: {
   theme: Theme;
   tools: ToolDef[];
   onSelectTool: (route: AppRoute) => void;
+  onOpenFriend: (target: FriendTarget) => void;
 }) {
   return (
     <View>
       {tools.map((tool) => (
-        <Pressable
+        <DrawerNavRow
           key={tool.id}
+          theme={theme}
+          title={tool.title}
+          icon={<MenuIcon name={tool.icon} size={DRAWER_ICON} color={theme.text} />}
           onPress={() => onSelectTool(tool.route)}
-          style={({ pressed }) => [
-            styles.navRow,
-            { backgroundColor: pressed ? theme.surface : 'transparent' },
-          ]}
-          accessibilityRole="button"
-        >
-          <MenuIcon name={tool.icon} size={DRAWER_ICON} color={theme.text} />
-          <Text style={[styles.navLabel, { color: theme.text }]} numberOfLines={1}>
-            {tool.title}
-          </Text>
-        </Pressable>
+        />
       ))}
+      <FriendsSection theme={theme} onOpen={onOpenFriend} />
       <View style={[styles.sectionDivider, { backgroundColor: theme.border }]} />
     </View>
   );
@@ -352,65 +392,93 @@ function EmptyThreads({ theme, onNewChat }: { theme: Theme; onNewChat: () => voi
   );
 }
 
-function ProfileFooter({
+/**
+ * The drawer's foot, laid out as ChatGPT's app does it: a new chat on the left,
+ * search and settings together on the right. Search lives here rather than on
+ * the tab bar, where it would take a fifth of the width for something used now
+ * and then. The buttons float over the list in Liquid Glass; the drawer's own
+ * surface stays opaque (docs/CLAUDE-expo.md › iOS 26).
+ */
+function DrawerFooter({
   theme,
   insetBottom,
-  onPress,
+  onNewChat,
+  onSearch,
+  onSettings,
 }: {
   theme: Theme;
   insetBottom: number;
-  onPress: () => void;
+  onNewChat: () => void;
+  onSearch: () => void;
+  onSettings: () => void;
 }) {
-  const { user } = useAuth();
-  const name = user?.display_name || user?.email || 'Profil';
-
   return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.footer,
-        {
-          paddingBottom: insetBottom + spacing.small,
-          borderTopColor: theme.border,
-          backgroundColor: pressed ? theme.surface : 'transparent',
-        },
-      ]}
-      accessibilityRole="button"
-    >
-      <ProfileAvatar
-        avatarRobotId={user?.avatar_robot_id}
-        displayName={user?.display_name}
-        email={user?.email}
-        size="small"
-      />
-      <Text style={[styles.footerName, { color: theme.text }]} numberOfLines={1}>
-        {name}
-      </Text>
-      <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-    </Pressable>
+    <View style={[styles.footer, { paddingBottom: insetBottom + spacing.small }]}>
+      {/* Not ThreadListPrimitive.New: that calls switchToNewThread() on the
+          drawer's own ambient runtime, which is not the one the focused
+          conversation creates — so it changed nothing and never navigated.
+          Measured on device: the button was dead. Same path as the empty
+          state's button, which is the one that worked. */}
+      <Pressable
+        onPress={onNewChat}
+        accessibilityRole="button"
+        accessibilityLabel="Neue Unterhaltung"
+        style={({ pressed }) => pressed && styles.pressed}
+      >
+        <GlassSurface style={styles.newChat} tintColor={colors.primary[600]}>
+          <Ionicons name="create-outline" size={20} color={colors.white} />
+          <Text style={styles.newChatText}>Neu</Text>
+        </GlassSurface>
+      </Pressable>
+      <GlassSurface style={styles.footerPill}>
+        <Pressable
+          onPress={onSearch}
+          accessibilityRole="button"
+          accessibilityLabel="Suche"
+          style={({ pressed }) => [styles.footerIcon, pressed && styles.pressed]}
+        >
+          <Ionicons name="search" size={22} color={theme.text} />
+        </Pressable>
+        <Pressable
+          onPress={onSettings}
+          accessibilityRole="button"
+          accessibilityLabel="Einstellungen"
+          style={({ pressed }) => [styles.footerIcon, pressed && styles.pressed]}
+        >
+          <Ionicons name="settings-outline" size={22} color={theme.text} />
+        </Pressable>
+      </GlassSurface>
+    </View>
   );
 }
+
+const NO_ENTRIES: RecentEntry[] = [];
+const entryKey = (entry: RecentEntry) => entry.key;
 
 export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themeProp }: Props) {
   const resolvedTheme = useTheme();
   const theme = themeProp ?? resolvedTheme;
   const insets = useSafeAreaInsets();
+  const aui = useAui();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
   const closeDrawer = useDrawerStore((s) => s.closeDrawer);
-  const openSettings = useSettingsSheetStore((s) => s.open);
   const activeThreadId = useAuiState((s) => s.threadListItem.id);
   const isLoadingThreads = useAuiState((s) => s.threads.isLoading);
   const favouriteIds = useToolFavoritesStore((s) => s.favorites);
-  // The starred Studio tools, in the order they were starred. The top-level
-  // tools are tiles on Arbeiten, not entries here.
+  const studioTools = useStudioTools();
+  const toolTiles = useToolTiles();
+  // The tools pinned on the Tools tab, in the order they were pinned. Links (Doku,
+  // newsletter) cannot be pinned. A pin on `sharepic` or `ki-bildgenerierung` finds
+  // no tool any more: both are made in the chat now.
   const tools = useMemo(() => {
-    // Sharepic merged into the Bild-Editor's tool; a star given to it before
-    // carries over instead of vanishing.
-    const ids = favouriteIds.map((id) => (id === 'sharepic' ? 'ki-bildgenerierung' : id));
-    const rank = (t: ToolDef) => ids.indexOf(t.id);
-    return STUDIO_TOOLS.filter((t) => ids.includes(t.id)).sort((a, b) => rank(a) - rank(b));
-  }, [favouriteIds]);
+    const rank = (t: ToolDef) => favouriteIds.indexOf(t.id);
+    const pinnable: ToolDef[] = [
+      ...studioTools,
+      ...toolTiles.filter((t): t is ToolDef => !isLinkTool(t)),
+    ];
+    return pinnable.filter((t) => favouriteIds.includes(t.id)).sort((a, b) => rank(a) - rank(b));
+  }, [favouriteIds, studioTools, toolTiles]);
 
   const handleNavigate = useCallback(
     (path: AppRoute) => {
@@ -439,28 +507,154 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const [selected, setSelected] = useState<SelectedThread | null>(null);
   const closeSheet = useCallback(() => setSelected(null), []);
 
+  const handleOpenRecent = useCallback(
+    (item: RecentItem) => {
+      const href = recentRoute(item);
+      if (!href) return;
+      if (item.kind === 'chat') {
+        openConversation(router, navigationRef.getCurrentRoute(), {
+          href,
+          threadId: item.id,
+          withAnchor: false,
+        });
+      } else {
+        router.push(href);
+      }
+      closeDrawer();
+    },
+    [closeDrawer, router, navigationRef]
+  );
+
+  const expanded = useDrawerRecentsStore((s) => s.expanded);
+  const filter = useRecentsFilterStore((s) => s.filter);
+  const drawerOpen = useDrawerStore((s) => s.open);
+  const queryClient = useQueryClient();
+  const threadIds = useAuiState((s) => s.threads.threadIds);
+  const threadItems = useAuiState((s) => s.threads.threadItems);
+  const hasMoreThreads = useAuiState((s) => s.threads.hasMore);
+  const recents = useRecents(filter);
+
+  // Documents and sharepics change on screens the drawer never hears about.
+  useEffect(() => {
+    if (!drawerOpen) return;
+    void queryClient.refetchQueries({ queryKey: RECENTS_QUERY_KEY, type: 'active', stale: true });
+  }, [drawerOpen, queryClient]);
+
+  const { entries, loadNext } = useMemo(() => {
+    const byId = new Map(threadItems.map((item) => [item.id, item]));
+    return buildRecentEntries({
+      filter,
+      threads: threadIds.map((id) => byId.get(id) ?? { id }),
+      hasMoreThreads,
+      rows: recents.data?.items ?? [],
+      hasMoreRows: recents.hasNextPage && !recents.isError,
+    });
+  }, [
+    filter,
+    threadIds,
+    threadItems,
+    hasMoreThreads,
+    recents.data,
+    recents.hasNextPage,
+    recents.isError,
+  ]);
+
+  const { fetchNextPage } = recents;
+  const loadMore = useCallback(() => {
+    if (!expanded) return;
+    if (loadNext === 'chat') void aui.threads.loadMore();
+    else if (loadNext === 'row') void fetchNextPage();
+  }, [aui, expanded, loadNext, fetchNextPage]);
+
   const renderItem = useCallback(
-    ({ threadId, index }: { threadId: string; index: number }): ReactElement => (
-      <ThreadItem
-        index={index}
-        theme={theme}
-        onSelect={closeDrawer}
-        onOpenSheet={setSelected}
-        isActive={threadId === activeThreadId}
-      />
-    ),
-    [theme, closeDrawer, activeThreadId]
+    ({ item }: { item: RecentEntry }): ReactElement =>
+      item.type === 'thread' ? (
+        <ThreadItem
+          index={item.index}
+          theme={theme}
+          onSelect={closeDrawer}
+          onOpenSheet={setSelected}
+          isActive={item.key === activeThreadId}
+        />
+      ) : (
+        <RecentRow item={item.item} theme={theme} onOpen={handleOpenRecent} />
+      ),
+    [theme, closeDrawer, activeThreadId, handleOpenRecent]
+  );
+
+  const usesRows = filter !== 'chat';
+  const usesThreads = filter === 'all' || filter === 'chat';
+  const isLoading = (usesThreads && isLoadingThreads) || (usesRows && recents.isPending);
+  const failed = usesRows && recents.isError;
+
+  // A Friend's thread is excluded from the thread list server-side, so it opens by id.
+  const handleOpenFriend = useCallback(
+    ({ threadId, agentId }: FriendTarget) => {
+      openConversation(router, navigationRef.getCurrentRoute(), {
+        href: routeWithParams('/(focused)/chat-conversation', { threadId, agentId }),
+        threadId,
+        withAnchor: false,
+      });
+      closeDrawer();
+    },
+    [closeDrawer, router, navigationRef]
   );
 
   const listHeader = useMemo(
-    () => <DrawerSections theme={theme} tools={tools} onSelectTool={handleNavigate} />,
-    [theme, tools, handleNavigate]
+    () => (
+      <>
+        <DrawerSections
+          theme={theme}
+          tools={tools}
+          onSelectTool={handleNavigate}
+          onOpenFriend={handleOpenFriend}
+        />
+        <RecentsHeader theme={theme} />
+      </>
+    ),
+    [theme, tools, handleNavigate, handleOpenFriend]
   );
 
-  const listFooter = useMemo(
-    () => <ArchivedSection theme={theme} onSelect={closeDrawer} onOpenSheet={setSelected} />,
-    [theme, closeDrawer]
-  );
+  const listFooter = expanded ? (
+    <>
+      {failed && (
+        <Pressable
+          onPress={() => void recents.refetch()}
+          accessibilityRole="button"
+          style={styles.note}
+        >
+          <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+            Nicht alles konnte geladen werden. Erneut versuchen
+          </Text>
+        </Pressable>
+      )}
+      {usesRows && recents.data?.notebooksMissing && (
+        <View style={styles.note}>
+          <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+            Notebooks sind gerade nicht erreichbar.
+          </Text>
+        </View>
+      )}
+      {usesThreads && (
+        <ArchivedSection theme={theme} onSelect={closeDrawer} onOpenSheet={setSelected} />
+      )}
+    </>
+  ) : null;
+
+  // An empty list while it loads is not "no conversations" — the first load
+  // after a cold start can take many seconds.
+  const listEmpty =
+    !expanded || failed || recents.data?.notebooksMissing ? null : isLoading || loadNext ? (
+      <ActivityIndicator style={styles.empty} color={theme.textSecondary} />
+    ) : usesThreads ? (
+      <EmptyThreads theme={theme} onNewChat={handleNewChat} />
+    ) : (
+      <View style={styles.note}>
+        <Text style={[styles.noteText, { color: theme.textSecondary }]}>
+          {RECENTS_FILTERS.find(({ id }) => id === filter)?.empty}
+        </Text>
+      </View>
+    );
 
   return (
     <ThreadListPrimitive.Root style={styles.container}>
@@ -485,37 +679,22 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
         >
           <Text style={[styles.headerTitle, { color: theme.text }]}>Grünerator</Text>
         </Pressable>
-        {/* Not ThreadListPrimitive.New: that calls switchToNewThread() on the
-            drawer's own ambient runtime, which is not the one the focused
-            conversation creates — so it changed nothing and never navigated.
-            Measured on device: the button was dead. Same path as the empty
-            state's button, which is the one that worked. */}
-        <Pressable
-          onPress={handleNewChat}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Neue Unterhaltung"
-          style={({ pressed }) => [styles.newButton, pressed && styles.pressed]}
-        >
-          <Ionicons name="add" size={26} color={colors.primary[600]} />
-        </Pressable>
       </View>
 
-      <ThreadListPrimitive.Items
+      <FlatList
+        data={expanded ? entries : NO_ENTRIES}
+        keyExtractor={entryKey}
         renderItem={renderItem}
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.5}
         style={styles.list}
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={[
+          styles.listContent,
+          { paddingBottom: FOOTER_HEIGHT + insets.bottom + spacing.small },
+        ]}
         ListHeaderComponent={listHeader}
-        ListFooterComponent={listFooter}
-        ListEmptyComponent={
-          // An empty list while list() runs is not "no conversations" — the
-          // first load after a cold start can take many seconds.
-          isLoadingThreads ? (
-            <ActivityIndicator style={styles.empty} color={theme.textSecondary} />
-          ) : (
-            <EmptyThreads theme={theme} onNewChat={handleNewChat} />
-          )
-        }
+        ListFooterComponent={<>{listFooter}</>}
+        ListEmptyComponent={<>{listEmpty}</>}
       />
 
       {selected && (
@@ -524,10 +703,12 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
         </ThreadListItemByIndexProvider>
       )}
 
-      <ProfileFooter
+      <DrawerFooter
         theme={theme}
         insetBottom={insets.bottom}
-        onPress={() => {
+        onNewChat={handleNewChat}
+        onSearch={() => handleNavigate('/(focused)/suche')}
+        onSettings={() => {
           closeDrawer();
           openSettings();
         }}
@@ -536,14 +717,11 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   );
 });
 
+/** Height of the floating foot's buttons; the list leaves room for them. */
+const FOOTER_HEIGHT = 48;
+
 /** The drawer's single text edge, measured from the panel's left border. */
 const DRAWER_EDGE = 20;
-
-/** One row height for both lists — navigation and conversations. */
-const ROW_HEIGHT = 52;
-
-/** Paired with the row text: a 20dp glyph read undersized beside 17pt. */
-const DRAWER_ICON = 22;
 
 const styles = StyleSheet.create({
   container: {
@@ -569,35 +747,10 @@ const styles = StyleSheet.create({
     fontSize: 24,
     fontWeight: '700',
   },
-  newButton: {
-    width: 40,
-    height: 40,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   pressed: {
     opacity: 0.6,
   },
-  navRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.medium,
-    marginHorizontal: spacing.xsmall,
-    // 8 (list) + 8 (margin) + 4 = 20: the icon sits on the same edge as the text
-    // of every row without one.
-    paddingHorizontal: spacing.xxsmall,
-    minHeight: ROW_HEIGHT,
-    borderRadius: borderRadius.medium,
-  },
-  // chatBody, not chatTitle: in the drawer these rows ARE the content, not the
-  // heading of a card sitting inside it. At chatTitle's 15 they read as captions
-  // next to a 24pt wordmark in a 52dp row — the reference sits at ~17.
-  navLabel: {
-    ...chatType.chatBody,
-    fontWeight: '500',
-  },
-  // The turn from navigation to the conversations, without a heading: a line
-  // says "change of subject" in less height than the old „Letzte" label.
+  // The turn from navigation to „Zuletzt".
   sectionDivider: {
     height: StyleSheet.hairlineWidth,
     marginHorizontal: spacing.small,
@@ -635,12 +788,17 @@ const styles = StyleSheet.create({
   },
   itemTrigger: {
     flex: 1,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.small,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
+    paddingLeft: spacing.small,
     // Same height as a nav row: the two lists used 45 and 49dp, which is not a
     // distinction anybody can see — only one they can feel as unevenness.
     minHeight: ROW_HEIGHT,
     borderRadius: borderRadius.medium,
+  },
+  itemWithoutIcon: {
+    paddingRight: spacing.small,
   },
   activeDot: {
     width: 8,
@@ -652,6 +810,14 @@ const styles = StyleSheet.create({
     ...chatType.chatBody,
     flex: 1,
     fontFamily: BODY_FONT,
+  },
+  note: {
+    justifyContent: 'center',
+    minHeight: 44,
+    paddingHorizontal: spacing.small,
+  },
+  noteText: {
+    ...chatType.chatLabel,
   },
   empty: {
     alignItems: 'center',
@@ -685,17 +851,40 @@ const styles = StyleSheet.create({
     color: colors.white,
   },
   footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.small,
+    justifyContent: 'space-between',
     paddingHorizontal: DRAWER_EDGE,
-    paddingTop: spacing.small,
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
-  footerName: {
-    ...chatType.chatTitle,
-    flex: 1,
+  newChat: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xsmall,
+    height: FOOTER_HEIGHT,
+    paddingHorizontal: spacing.large,
+    borderRadius: borderRadius.full,
+  },
+  newChatText: {
     fontFamily: BODY_FONT,
-    fontWeight: '500',
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.white,
+  },
+  footerPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: FOOTER_HEIGHT,
+    paddingHorizontal: spacing.xsmall,
+    borderRadius: borderRadius.full,
+  },
+  footerIcon: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });

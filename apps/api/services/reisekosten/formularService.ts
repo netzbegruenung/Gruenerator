@@ -72,7 +72,28 @@ export async function getFormular(rateKey: RateKey): Promise<FormularResponse | 
   return result;
 }
 
+const xlsxCache = new Map<RateKey, Buffer>();
+
+/**
+ * The LV's own Excel edition of the same form (`<base>.xlsx`), filled by the
+ * chat; null when the content checkout does not carry it. Cached like the PDF.
+ */
+export async function getFormularXlsx(rateKey: RateKey): Promise<Buffer | null> {
+  const cached = xlsxCache.get(rateKey);
+  if (cached) return cached;
+  const path = `${resolve(internContentRoot(), 'reisekosten', FORM_FILES[rateKey])}.xlsx`;
+  try {
+    const bytes = await readFile(path);
+    xlsxCache.set(rateKey, bytes);
+    return bytes;
+  } catch (error) {
+    log.warn(`Reisekosten Excel form missing at ${path}: ${toError(error).message}`);
+    return null;
+  }
+}
+
 /** Tests only. */
 export function clearFormularCache(): void {
   cache.clear();
+  xlsxCache.clear();
 }

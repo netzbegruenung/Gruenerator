@@ -13,6 +13,7 @@ export function TextInput({
   inputMode,
   autoComplete,
   maxLength,
+  ariaLabel,
 }: {
   id?: string;
   value: string;
@@ -22,10 +23,13 @@ export function TextInput({
   inputMode?: 'numeric' | 'text' | 'tel' | 'email';
   autoComplete?: string;
   maxLength?: number;
+  /** Für ein zweites Feld in einer Zeile, deren `FormRow`-Label nur das erste trägt. */
+  ariaLabel?: string;
 }) {
   return (
     <input
       id={id}
+      aria-label={ariaLabel}
       maxLength={maxLength}
       autoComplete={autoComplete}
       type={type}
@@ -112,14 +116,23 @@ export function Select({
   value,
   onChange,
   options,
+  ariaLabel,
 }: {
   id?: string;
   value: string;
   onChange: (v: string) => void;
   options: Array<{ value: string; label: string }>;
+  /** Für ein Auswahlfeld neben dem Feld, das das `FormRow`-Label trägt. */
+  ariaLabel?: string;
 }) {
   return (
-    <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className={fieldCls}>
+    <select
+      id={id}
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={fieldCls}
+    >
       {options.map((o) => (
         <option key={o.value} value={o.value}>
           {o.label}

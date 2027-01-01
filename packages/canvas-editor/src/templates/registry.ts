@@ -29,6 +29,8 @@ import {
   type TemplatePickerInfo as CoreTemplatePickerInfo,
 } from '@ggraphic/editor/host';
 
+import { carryPhotoAlt, type PhotoAltState } from '../configs/photoAlt';
+
 import type { BrandLocale } from '../brand/theme';
 import type { AnyCanvasConfig } from '@ggraphic/editor/config';
 import type { StockImageAttribution } from '@ggraphic/editor/elements';
@@ -83,7 +85,7 @@ function defineBuiltin<const TId extends string>(
  * zoom, opacity and Unsplash credit all survive a reload — not just the URL.
  * Optional because legacy saves and non-image layouts omit them.
  */
-interface BackgroundImageProps {
+interface BackgroundImageProps extends PhotoAltState {
   imageOffset?: { x: number; y: number };
   imageScale?: number;
   backgroundImageOpacity?: number;
@@ -174,6 +176,7 @@ const bgImageProps = (state: State): BackgroundImageProps => ({
   imageScale: state.imageScale as number | undefined,
   backgroundImageOpacity: state.backgroundImageOpacity as number | undefined,
   imageAttribution: (state.imageAttribution as StockImageAttribution | null | undefined) ?? null,
+  ...carryPhotoAlt(state),
 });
 
 const seedQuoteOnImage = (s: State, imageSrc?: string) =>

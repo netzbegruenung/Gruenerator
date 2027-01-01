@@ -13,7 +13,6 @@ export { summarizeNode } from './summarizeNode.js';
 export { computeNode } from './computeNode.js';
 export { pandasComputeNode } from './pandasComputeNode.js';
 export {
-  respondNode,
   buildSystemMessage,
   buildTurnPrompt,
   restoreAttachmentsDroppedWithHistory,

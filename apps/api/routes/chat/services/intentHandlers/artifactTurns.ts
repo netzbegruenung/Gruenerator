@@ -120,7 +120,9 @@ export async function contributeDocumentToOpenTurn(opts: {
     if (!doc) return null;
 
     emitArtifactResult(sse, spec, doc);
-    log.info(`[ChatGraph] Document created (${spec.intent}): "${doc.title}" (${doc.documentId})`);
+    log.info(
+      `[ChatGraph] Document created (${spec.intent}): ${doc.documentId} (title: ${doc.title.length} chars)`
+    );
     return doc;
   } catch (err) {
     log.error(

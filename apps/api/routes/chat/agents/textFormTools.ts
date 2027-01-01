@@ -72,6 +72,7 @@ import {
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { findGroups } from '../../../services/groups/groupQueries.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
 import {
@@ -92,6 +93,7 @@ import {
 } from '../../../services/user/textFormRepository.js';
 import { isShareableTextForm } from '../../../services/user/textFormVisibility.js';
 import { collectTakenMentions } from '../../userTextForms/textFormRouterHelpers.js';
+import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
 import {
@@ -146,7 +148,10 @@ const TYPE_SYSTEM = 'Rezept';
 const TYPE_USER = 'Eigenes Rezept';
 const TYPE_LIBRARY = 'Gespeichertes Rezept';
 
-export const RECIPES_SETTINGS_URL = '/grueneratoren';
+const RECIPES_PAGE = CURRENT_PRODUCT.partyMembership ? 'Grüneratoren' : 'Projekte';
+export const RECIPES_SETTINGS_URL = CURRENT_PRODUCT.partyMembership
+  ? '/grueneratoren'
+  : '/projekte';
 
 /** Wie viel Beispieltext und Stilblock die Antwort zeigt. */
 const EXAMPLE_PREVIEW_CHARS = 200;
@@ -229,7 +234,7 @@ export function makeRecipesTool(ctx: RecipeToolCtx): Tool {
 
 NUTZE FÜR: alle verfügbaren und eigenen Rezepte auflisten (list), Details ansehen — bei einem eigenen Rezept Beispiele, Stilblock und Textsorte, bei einem mitgelieferten Rezept nur Titel und Beschreibung (get mit mention), ein neues Rezept aus einer Beschreibung anlegen — „erstell mir ein Rezept für OV-Einladungen", „bau ein Rezept, das Pressemitteilungen kürzer macht" (create mit brief; optional title, mention, description, iconKey), aus Beispieltexten ein eigenes Rezept anlernen — „lern meinen Schreibstil", „so schreibe ich Instagram-Posts" (create mit title, examples; optional mention, textType), Titel, Beschreibung, Icon oder Anweisungen eines eigenen Rezepts ändern (update mit mention und den neuen Feldern; die mention selbst bleibt), Beispiele zu einem eigenen Rezept nachschieben (add_examples mit mention, examples), ein eigenes Rezept mit einem Projekt teilen (share_to_group mit mention und groupName; wird der Person als Karte zur Bestätigung angezeigt — kündige es nicht als geteilt an), ein eigenes Rezept löschen (delete mit mention und confirm=true nach Zustimmung).
 
-NICHT für: ein Rezept ANWENDEN, also einen Text in einer Form schreiben (dafür 'rezept_laden'), einen Grünerator-Agenten anlegen oder ändern (dafür 'user_agents'), den Text eines mitgelieferten Rezepts lesen (nicht einsehbar).
+NICHT für: ein Rezept ANWENDEN, also einen Text in einer Form schreiben (dafür 'rezept_laden'), einen bestehenden Grünerator-Agenten ändern (dafür 'user_agents'; neue Agents gibt es nicht mehr, wer einen möchte, bekommt ein Rezept), den Text eines mitgelieferten Rezepts lesen (nicht einsehbar).
 
 brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, Anlass, Ton, Aufbau —, möglichst in ihren eigenen Worten und vollständig. Die Beispiele für create und add_examples sind die Texte der Person selbst — aus der Nachricht oder aus angehängten Dokumenten; übergib sie wörtlich, je Beispiel ein Eintrag. Ein eigenes Rezept mit der Mention eines mitgelieferten Rezepts (presse, instagram, facebook oder ein Landesverbands-Rezept) ersetzt dessen Stilvorgaben; ohne solche Mention entsteht ein zusätzliches Rezept, das im Chat als @mention nutzbar ist. Anlegen dauert einige Sekunden (Entwurf bzw. Stilanalyse); zeig der Person danach die Anweisungen und den Link zum Bearbeiten.`,
     inputSchema: z.object({
@@ -383,7 +388,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
       );
     });
     if (results.length === 0) {
-      const note = `Es sind keine Rezepte verfügbar. Eigene Rezepte lassen sich hier mit create oder unter Grüneratoren (${RECIPES_SETTINGS_URL}) anlernen.`;
+      const note = `Es sind keine Rezepte verfügbar. Eigene Rezepte lassen sich hier mit create oder unter ${RECIPES_PAGE} (${RECIPES_SETTINGS_URL}) anlernen.`;
       groundNote(sourceRegistry, 'Rezepte', note);
       return { resultCount: 0, results: [], note };
     }
@@ -644,7 +649,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
     const note =
       kind === 'custom'
         ? `Rezept „${form.title}" ${origin} — im Chat als @${form.mention} nutzbar, ändern unter ${recipeEditUrl(form.mention)}.`
-        : `Eigener Stil für @${form.mention} ${origin} — er ersetzt ab jetzt die mitgelieferten Vorgaben dieses Rezepts. Ändern unter Grüneratoren (${RECIPES_SETTINGS_URL}).`;
+        : `Eigener Stil für @${form.mention} ${origin} — er ersetzt ab jetzt die mitgelieferten Vorgaben dieses Rezepts. Ändern unter ${RECIPES_PAGE} (${RECIPES_SETTINGS_URL}).`;
     groundNote(sourceRegistry, 'Rezept angelegt', note);
     return {
       ok: true,
@@ -783,7 +788,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
     ]);
     const note = `Bestätigung zum Teilen von „${form.title}" mit „${group.name}" angefordert.`;
     groundNote(sourceRegistry, 'Teilen', note);
-    return { ok: true, needsConfirmation: true, note };
+    return awaitingConfirmation(note);
   }
 
   /**
@@ -803,7 +808,7 @@ brief ist die Beschreibung der Person, was das Rezept tun soll — Textsorte, An
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       return {
-        error: `Die Stilanalyse ist fehlgeschlagen (${reason}). Es wurde nichts gespeichert — später erneut versuchen oder unter Grüneratoren (${RECIPES_SETTINGS_URL}) anlernen.`,
+        error: `Die Stilanalyse ist fehlgeschlagen (${reason}). Es wurde nichts gespeichert — später erneut versuchen oder unter ${RECIPES_PAGE} (${RECIPES_SETTINGS_URL}) anlernen.`,
       };
     }
   }

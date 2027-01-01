@@ -33,12 +33,6 @@ describe('isSkillOfferedIn — positive scoping', () => {
 });
 
 describe('isSkillOfferedIn — instance deny', () => {
-  it('drops a recipe the instance names', () => {
-    const reel = generic({ mention: 'reel', skillCategory: 'social' });
-    expect(isSkillOfferedIn(reel, 'bgst')).toBe(false);
-    expect(isSkillOfferedIn(reel, 'production')).toBe(true);
-  });
-
   it('keeps the rest of the same category', () => {
     const insta = generic({ mention: 'instagram', skillCategory: 'social' });
     expect(isSkillOfferedIn(insta, 'bgst')).toBe(true);
@@ -138,11 +132,10 @@ describe('die BGSt-Rezepte in der Registry', () => {
     }
   });
 
-  // Das versteckte Reel-Rezept ist die Gegenprobe für die zweite Regel: es
-  // trägt keine `instances`, fällt auf bgst also nur über `hide`.
-  it('lässt das ausgeblendete reel-Rezept auf bgst fallen, anderswo nicht', () => {
+  // Bis #6642 blendete bgst das Reel-Rezept aus; jetzt gilt es überall.
+  it('bietet das reel-Rezept auf bgst wie anderswo an', () => {
     const reel = SKILLS.find((s) => s.mention === 'reel')!;
-    expect(isSkillOfferedIn(reel, 'bgst')).toBe(false);
+    expect(isSkillOfferedIn(reel, 'bgst')).toBe(true);
     expect(isSkillOfferedIn(reel, 'production')).toBe(true);
   });
 });

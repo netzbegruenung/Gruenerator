@@ -24,11 +24,12 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 # before it installs anything, so the patch files have to be in the image
 # even when the patched package is outside this filter's closure.
 COPY patches ./patches
-COPY tsconfig.base.json tsconfig.strict-migration.json ./
+COPY tsconfig.base.json ./
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/query/package.json ./packages/query/
 COPY packages/core/package.json ./packages/core/
 COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/sites-design/package.json ./packages/sites-design/
 COPY services/hocuspocus/package.json ./services/hocuspocus/
 COPY apps/api/package.json ./apps/api/
 
@@ -49,6 +50,7 @@ COPY packages/shared ./packages/shared
 COPY packages/query ./packages/query
 COPY packages/core ./packages/core
 COPY packages/contracts ./packages/contracts
+COPY packages/sites-design ./packages/sites-design
 COPY services/hocuspocus ./services/hocuspocus
 COPY apps/api ./apps/api
 
@@ -67,6 +69,10 @@ RUN pnpm exec tsc --project tsconfig.server.json
 # Compile contracts package (API imports @gruenerator/contracts at runtime)
 WORKDIR /app/packages/contracts
 RUN pnpm exec tsc --project tsconfig.build.json
+
+# Build sites-design (API renders public candidate sites from its dist + fonts; needs contracts built)
+WORKDIR /app/packages/sites-design
+RUN pnpm run build
 
 # Compile hocuspocus (API imports @gruenerator/hocuspocus at runtime)
 WORKDIR /app/services/hocuspocus
@@ -88,6 +94,55 @@ RUN rm -rf dist/prompts dist/public dist/assets && \
     cp -r public dist/public && \
     cp -r assets dist/assets
 
+# Greendesk's own prompts (content/greendesk), read relative to dist/. The
+# mkdir keeps the COPY below valid while the directory does not exist.
+RUN mkdir -p content
+
+# =============================================================================
+# Stage 1b: The Chatbot app on grsites (`/bot/<slug>`, `<Website>/chat?embed=1`)
+# =============================================================================
+# The Grün-O-Mat's chat as a static bundle (apps/gruen-o-mat, vite.bot.config.ts). A stage of
+# its own so the API's install stays free of React and the chat packages; only the built files
+# reach the production image.
+FROM node:22-slim AS botapp
+
+RUN corepack enable
+
+WORKDIR /app
+
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches ./patches
+COPY tsconfig.base.json ./
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/query/package.json ./packages/query/
+COPY packages/core/package.json ./packages/core/
+COPY packages/contracts/package.json ./packages/contracts/
+COPY packages/chat/package.json ./packages/chat/
+COPY packages/voice/package.json ./packages/voice/
+COPY packages/ui/package.json ./packages/ui/
+COPY packages/collab/package.json ./packages/collab/
+COPY apps/gruen-o-mat/package.json ./apps/gruen-o-mat/
+
+# Same linker flags as the builder above (#2924).
+RUN --mount=type=cache,id=pnpm,target=/root/.local/share/pnpm/store \
+    pnpm install --frozen-lockfile --node-linker=isolated --shamefully-hoist \
+        --filter @gruenerator/gruen-o-mat...
+
+COPY packages/shared ./packages/shared
+COPY packages/query ./packages/query
+COPY packages/core ./packages/core
+COPY packages/contracts ./packages/contracts
+COPY packages/chat ./packages/chat
+COPY packages/voice ./packages/voice
+COPY packages/ui ./packages/ui
+COPY packages/collab ./packages/collab
+# The app's stylesheet loads PT Sans and Raleway from the web app's font folder.
+COPY apps/web/src/assets/fonts ./apps/web/src/assets/fonts
+COPY apps/gruen-o-mat ./apps/gruen-o-mat
+
+WORKDIR /app/apps/gruen-o-mat
+RUN pnpm run build:bot
+
 # =============================================================================
 # Stage 2: Production - Fresh install with production deps only
 # =============================================================================
@@ -102,6 +157,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     fontconfig \
     fonts-dejavu-core \
+    libjemalloc2 \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
@@ -130,6 +186,7 @@ COPY --from=builder --chown=gruenerator:gruenerator /app/packages/shared/package
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/query/package.json ./packages/query/
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/core/package.json ./packages/core/
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/contracts/package.json ./packages/contracts/
+COPY --from=builder --chown=gruenerator:gruenerator /app/packages/sites-design/package.json ./packages/sites-design/
 COPY --from=builder --chown=gruenerator:gruenerator /app/services/hocuspocus/package.json ./services/hocuspocus/
 COPY --from=builder --chown=gruenerator:gruenerator /app/apps/api/package.json ./apps/api/
 
@@ -168,10 +225,15 @@ COPY --from=builder --chown=gruenerator:gruenerator /app/packages/shared/dist ./
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/query/dist ./packages/query/dist
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/core/dist ./packages/core/dist
 COPY --from=builder --chown=gruenerator:gruenerator /app/packages/contracts/dist ./packages/contracts/dist
+COPY --from=builder --chown=gruenerator:gruenerator /app/packages/sites-design/dist ./packages/sites-design/dist
+COPY --from=builder --chown=gruenerator:gruenerator /app/packages/sites-design/assets ./packages/sites-design/assets
+# Served from here by routes/sites/public/siteAssets.ts (`../gruen-o-mat/dist/bot` from apps/api).
+COPY --from=botapp --chown=gruenerator:gruenerator /app/apps/gruen-o-mat/dist/bot ./apps/gruen-o-mat/dist/bot
 COPY --from=builder --chown=gruenerator:gruenerator /app/services/hocuspocus/dist ./services/hocuspocus/dist
 
 # Copy compiled API with bundled assets
 COPY --from=builder --chown=gruenerator:gruenerator /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=gruenerator:gruenerator /app/apps/api/content ./apps/api/dist/content
 
 # Set working directory to API
 WORKDIR /app/apps/api
@@ -180,8 +242,10 @@ WORKDIR /app/apps/api
 RUN ln -s dist/config config && \
     ln -s dist/public public
 
-# Create runtime directories owned by app user
-RUN mkdir -p uploads logs
+# Create runtime directories owned by app user. uploads/system-media must exist in the image:
+# a separate volume mounted there only inherits the app user's ownership from an existing path
+# (otherwise it is created root-owned and the Parteitage import dies with EACCES).
+RUN mkdir -p uploads logs uploads/system-media
 
 # Symlink uploads/logs inside dist/ for code using __dirname-relative paths
 # (compiled JS runs from dist/, so __dirname resolves inside dist/)
@@ -190,6 +254,20 @@ RUN ln -s /app/apps/api/uploads dist/uploads && \
 
 ENV NODE_ENV=production
 ENV PORT=3001
+# Which product this image is. The server refuses to start when the instance
+# configured at runtime belongs to another one.
+ARG PRODUCT=gruenerator
+ENV PRODUCT=$PRODUCT
+# The commit this image was built from, shown by GET /api/health.
+ARG APP_COMMIT=
+ENV APP_COMMIT=$APP_COMMIT
+
+# glibc keeps freed native memory (sharp, buffers) at its peak; jemalloc gives it
+# back (#6956). background_thread lets an idle worker do so too. sharp takes one
+# thread per CPU core as soon as it sees jemalloc, so its glibc default of 1 is pinned.
+ENV LD_PRELOAD=libjemalloc.so.2
+ENV MALLOC_CONF=background_thread:true
+ENV VIPS_CONCURRENCY=1
 
 EXPOSE 3001
 

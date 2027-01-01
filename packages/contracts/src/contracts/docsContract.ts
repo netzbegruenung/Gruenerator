@@ -80,7 +80,8 @@ export const docsContract = c.router(
 
     /**
      * DELETE /api/docs/:id
-     * Soft-delete a collaborative document. Owner only. Scoped server-side to
+     * Soft-delete a collaborative document. Owner only; refused (409) while a blog
+     * article is backed by it. Scoped server-side to
      * document subtypes (NOT boards/canvas — those delete via their own routes).
      */
     deleteDocument: {
@@ -93,6 +94,8 @@ export const docsContract = c.router(
         401: docsErrorSchema,
         403: docsErrorSchema,
         404: docsErrorSchema,
+        /** The document backs a blog article. */
+        409: docsErrorSchema,
         500: docsErrorWithDetailsSchema,
       },
       summary: 'Soft-delete a document',
@@ -260,6 +263,7 @@ export const docsContract = c.router(
       responses: {
         201: collaborativeDocumentSchema,
         401: docsErrorSchema,
+        403: docsErrorSchema,
         500: docsErrorWithDetailsSchema,
       },
       summary: 'Create a new collaborative document',

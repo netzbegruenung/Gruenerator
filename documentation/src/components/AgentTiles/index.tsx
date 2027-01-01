@@ -3,6 +3,7 @@ import {
   PiAnchor,
   PiBuildings,
   PiCastleTurret,
+  PiFactory,
   PiFlowerLight,
   PiLeaf,
   PiMountains,
@@ -70,8 +71,10 @@ const TILES: LvTile[] = [
     mention: '@sachsen-anhalt',
     recipeSlug: 'sachsen-anhalt',
   },
+  { id: 'sachsen', Icon: PiTree, mention: '@sachsen', recipeSlug: 'sachsen' },
   { id: 'hessen', Icon: PiLeaf, mention: '@hessen', recipeSlug: 'hessen' },
   { id: 'saarland', Icon: PiPlant, mention: '@saar', recipeSlug: 'saarland' },
+  { id: 'nordrhein-westfalen', Icon: PiFactory, mention: '@nrw', recipeSlug: 'nrw' },
 ];
 
 /**
@@ -108,7 +111,7 @@ if (unclaimed.length > 0) {
   throw new Error(
     `AgentTiles: no tile claims the recipe(s) ${unclaimed.join(', ')}. ` +
       `Add the Landesverband (or its recipeSlug) to TILES, and keep the table in ` +
-      `documentation/docs/features/landesverbaende.md in step.`
+      `documentation/docs/guides/einrichten/landesverband-einrichten.mdx in step.`
   );
 }
 

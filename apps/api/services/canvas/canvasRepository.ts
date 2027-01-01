@@ -19,21 +19,19 @@ import { type PoolClient } from 'pg';
 import { type canvasDocuments } from '../../database/schema/canvas.js';
 import { type collaborative_documents } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { crossesFormatCategory } from '../../routes/exports/pageConstants.js';
+import { likeContainsPattern } from '../../utils/sqlLike.js';
+import { trashCollaborativeDocument } from '../docs/CollaborativeDocumentService.js';
 import {
   autoGrantSharePermission,
   canWriteDocument,
   checkDocumentAccess,
   type DocumentAccessSubject,
   type DocumentWriteSubject,
-} from '../../routes/docs/documentAccess.js';
-import { type DocumentPermissions } from '../../routes/docs/types.js';
-import { crossesFormatCategory } from '../../routes/exports/pageConstants.js';
-import { likeContainsPattern } from '../../utils/sqlLike.js';
-import {
-  trashCollaborativeDocument,
-  type QueryRunner,
-} from '../docs/CollaborativeDocumentService.js';
-import { buildCanvasThumbnailUrl } from '../media/thumbnailUrl.js';
+} from '../docs/documentAccess.js';
+import { type DocumentPermissions } from '../docs/types.js';
+import { type TxQuery } from '../groups/createInGroup.js';
+import { canvasThumbnailForClient } from '../media/thumbnailUrl.js';
 import { type UploadSource } from '../sharedMediaService.js';
 
 export const CANVAS_SUBTYPE = 'canvas';
@@ -44,8 +42,6 @@ export const slideCanvasExists = (alias: string): string =>
 const DEFAULT_CANVAS_FORMAT = 'post-portrait';
 
 const db = getPostgresInstance();
-const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
-  db.query(sql, params) as Promise<T[]>;
 
 type CollabRow = InferSelectModel<typeof collaborative_documents>;
 type SidecarRow = InferSelectModel<typeof canvasDocuments>;
@@ -93,18 +89,27 @@ const CANVAS_LIST_SELECT_COLUMNS = `
 const CANVAS_SELECT_COLUMNS = `${CANVAS_LIST_SELECT_COLUMNS}, cdoc.initial_state`;
 
 /**
+ * Hides the frozen "… (Vorlage)" snapshots that `fromCanvas` creates behind
+ * every Grünerator-Vorlage: they are owned by the creator but are an
+ * implementation detail of the template, not a document anyone edits. Every
+ * list that can contain canvases (aliased `cd`) needs it. Matched via
+ * `content_data->>'canvasId'` (the snapshot) and NOT
+ * `metadata.source_canvas_id`, which points at the still-live original the
+ * user very much does want to see. Single reads (`getCanvas`, `cloneCanvas`)
+ * use their own queries, so using a template stays unaffected.
+ */
+export const NOT_VORLAGE_SNAPSHOT = `NOT EXISTS (
+    SELECT 1 FROM user_templates ut
+    WHERE ut.type = 'template'
+      AND ut.template_type = 'gruenerator'
+      AND ut.content_data->>'canvasId' = cd.id::text
+  )`;
+
+/**
  * Canonical ACL predicate for canvas documents: owned, directly shared, or
  * group-shared. Parameter slots: $1 = document_subtype, $2/$3 = userId.
  * Shared with the workplace recent-activity feed so the two surfaces can't
  * drift on who sees which canvases.
- *
- * The `NOT EXISTS` tail hides the frozen "… (Vorlage)" snapshots that
- * `fromCanvas` creates behind every Grünerator-Vorlage: they are owned by the
- * creator but are an implementation detail of the template, not a document
- * anyone edits. Matched via `content_data->>'canvasId'` (the snapshot) and
- * NOT `metadata.source_canvas_id`, which points at the still-live original the
- * user very much does want to see. Single reads (`getCanvas`, `cloneCanvas`)
- * use their own queries, so using a template stays unaffected.
  */
 export const CANVAS_ACCESS_WHERE = `
   cd.document_subtype = $1
@@ -121,12 +126,7 @@ export const CANVAS_ACCESS_WHERE = `
       WHERE gcs.content_type = 'collaborative_documents'
     )
   )
-  AND NOT EXISTS (
-    SELECT 1 FROM user_templates ut
-    WHERE ut.type = 'template'
-      AND ut.template_type = 'gruenerator'
-      AND ut.content_data->>'canvasId' = cd.id::text
-  )
+  AND ${NOT_VORLAGE_SNAPSHOT}
 `;
 
 /** node-postgres returns `Date` for timestamptz; the contract serializes ISO strings. */
@@ -181,7 +181,7 @@ function rowToCanvasListItem(row: Omit<CanvasJoinedRow, 'initial_state'>): Canva
     //
     // Full size rather than a tile, because the mobile canvas viewer downloads
     // exactly this URL into the photo gallery.
-    thumbnail_url: buildCanvasThumbnailUrl(row.id, row.thumbnail_url, {}) ?? row.thumbnail_url,
+    thumbnail_url: canvasThumbnailForClient(row.id, row.thumbnail_url, {}),
     page_count: row.page_count,
     format: row.format,
     ...(row.share_mode ? { share_mode: row.share_mode as CanvasDocument['share_mode'] } : {}),
@@ -321,7 +321,9 @@ export interface CreateCanvasInput {
 
 export async function createCanvas(
   userId: string,
-  input: CreateCanvasInput
+  input: CreateCanvasInput,
+  /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
+  query: TxQuery = (text, params) => db.query(text, params)
 ): Promise<CanvasDocument> {
   const {
     title = 'Neuer Canvas',
@@ -332,7 +334,7 @@ export async function createCanvas(
     format = DEFAULT_CANVAS_FORMAT,
   } = input;
 
-  const docRows = (await db.query(
+  const docRows = (await query(
     `INSERT INTO collaborative_documents
        (title, content, created_by, last_edited_by, document_subtype, is_public)
      VALUES ($1, $2, $3, $3, $4, false)
@@ -353,7 +355,7 @@ export async function createCanvas(
   >;
   const doc = docRows[0];
 
-  const sidecarRows = (await db.query(
+  const sidecarRows = (await query(
     `INSERT INTO canvas_documents
        (document_id, template_type, base_template_id, page_count, initial_state, format)
      VALUES ($1, $2, $3, $4, $5, $6)
@@ -520,15 +522,16 @@ export async function deleteReplacedThumbnailShare(url: string): Promise<void> {
   const token = shareTokenFromDownloadUrl(url);
   if (!token) return;
 
-  const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
+  const { getSharedMediaService } = await import('../share/shareServices.js');
   const service = await getSharedMediaService();
   await service.purgeInternalShare(token, null, CANVAS_THUMBNAIL_SOURCES);
 }
 
 /** Moves the canvas to the Papierkorb; the purge removes it for good. */
 export async function deleteCanvas(id: string, userId: string): Promise<MutationResult> {
-  const result = await trashCollaborativeDocument(runQuery, id, userId, [CANVAS_SUBTYPE]);
-  return { kind: result.status };
+  const result = await trashCollaborativeDocument(id, userId, [CANVAS_SUBTYPE]);
+  // `linked_article` cannot happen: only prose documents back an article.
+  return { kind: result.status === 'linked_article' ? 'forbidden' : result.status };
 }
 
 // ── Resize (duplicate-with-format) ───────────────────────────────────────────
@@ -633,7 +636,14 @@ export async function markCanvasAsGalleryTemplate(id: string): Promise<void> {
 // ── Clone ─────────────────────────────────────────────────────────────────────
 
 type CloneResult =
-  | { kind: 'ok'; newCanvasId: string; accessMethod?: string }
+  | {
+      kind: 'ok';
+      newCanvasId: string;
+      accessMethod?: string;
+      templateType: string;
+      /** What the copy was built from (live state plus clone metadata), for seeding its Yjs doc. */
+      seededState: Record<string, unknown>;
+    }
   | { kind: 'not_found' }
   | { kind: 'forbidden' };
 
@@ -641,16 +651,26 @@ type CanvasCloneSourceRow = Pick<
   CollabRow,
   'id' | 'title' | 'created_by' | 'permissions' | 'is_public' | 'share_mode'
 > &
-  Pick<
-    SidecarRow,
-    'template_type' | 'base_template_id' | 'page_count' | 'initial_state' | 'format'
-  >;
+  Pick<SidecarRow, 'template_type' | 'base_template_id' | 'page_count' | 'format'>;
 
-export async function cloneCanvas(id: string, userId: string): Promise<CloneResult> {
+/** Reads a canvas's live state (`getCanvasSnapshotState`); injected so the repository stays DB-only. */
+type CanvasLiveStateReader = (
+  canvasId: string
+) => Promise<{ state: Record<string, unknown>; pageCount: number | null }>;
+
+/**
+ * Copies a canvas. The copy carries what the editor holds, read through `readLiveState` once
+ * access is confirmed; the `initial_state` mirror is only what that reader falls back to when no
+ * Yjs document exists. A refusal it throws (document newer than the server) reaches the caller.
+ */
+export async function cloneCanvas(
+  id: string,
+  userId: string,
+  readLiveState: CanvasLiveStateReader
+): Promise<CloneResult> {
   const sourceRows = (await db.query(
     `SELECT cd.id, cd.title, cd.created_by, cd.permissions, cd.is_public, cd.share_mode,
-            cdoc.template_type, cdoc.base_template_id, cdoc.page_count,
-            cdoc.initial_state, cdoc.format
+            cdoc.template_type, cdoc.base_template_id, cdoc.page_count, cdoc.format
      FROM collaborative_documents cd
      INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
      WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false`,
@@ -663,11 +683,12 @@ export async function cloneCanvas(id: string, userId: string): Promise<CloneResu
   const access = await checkDocumentAccess(toAccessSubject(source), userId);
   if (!access.hasAccess) return { kind: 'forbidden' };
 
-  const sourceInitialState = source.initial_state ?? {};
+  const live = await readLiveState(id);
+  const sourceState = live.state;
   const seededState: Record<string, unknown> = {
-    ...sourceInitialState,
+    ...sourceState,
     metadata: {
-      ...((sourceInitialState.metadata as Record<string, unknown>) ?? {}),
+      ...((sourceState.metadata as Record<string, unknown>) ?? {}),
       cloned_from_template_id: source.id,
       cloned_at: new Date().toISOString(),
     },
@@ -691,7 +712,7 @@ export async function cloneCanvas(id: string, userId: string): Promise<CloneResu
         newDocumentId,
         source.template_type,
         source.base_template_id,
-        source.page_count,
+        live.pageCount ?? source.page_count,
         JSON.stringify(seededState),
         source.format,
       ]
@@ -700,5 +721,11 @@ export async function cloneCanvas(id: string, userId: string): Promise<CloneResu
     return newDocumentId;
   });
 
-  return { kind: 'ok', newCanvasId, accessMethod: access.accessMethod };
+  return {
+    kind: 'ok',
+    newCanvasId,
+    accessMethod: access.accessMethod,
+    templateType: source.template_type,
+    seededState,
+  };
 }

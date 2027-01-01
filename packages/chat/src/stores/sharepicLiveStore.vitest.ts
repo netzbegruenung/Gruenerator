@@ -52,3 +52,21 @@ describe('sharepicLiveStore.followRevision', () => {
     expect(useSharepicLiveStore.getState().activeVariant).toBeNull();
   });
 });
+
+describe('sharepicLiveStore.markedRegion', () => {
+  const region = { page: 0, x: 0.1, y: 0.1, w: 0.4, h: 0.4 };
+
+  beforeEach(() => {
+    useSharepicLiveStore.setState({ entries: {}, activeVariant: null, markedRegion: null });
+  });
+
+  it('wird beim Wechsel auf eine andere Variante geleert, nicht bei derselben', () => {
+    const s = useSharepicLiveStore.getState();
+    s.setActiveVariant(ORIGINAL);
+    s.setMarkedRegion(region);
+    s.setActiveVariant({ ...ORIGINAL });
+    expect(useSharepicLiveStore.getState().markedRegion).toEqual(region);
+    s.setActiveVariant({ ...ORIGINAL, variantId: 'v2' });
+    expect(useSharepicLiveStore.getState().markedRegion).toBeNull();
+  });
+});

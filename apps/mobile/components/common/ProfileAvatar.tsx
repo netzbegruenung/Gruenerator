@@ -1,57 +1,64 @@
 import {
-  getAvatarDisplayProps,
   getRobotAvatarUrl,
+  getUserAvatarApiPath,
+  shouldShowRobotAvatar,
   validateRobotId,
 } from '@gruenerator/shared/avatar';
+import { personInitials } from '@gruenerator/shared/groups';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import { Image } from 'expo-image';
-import React from 'react';
+import { useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 
+import { resolveChatUrl } from '../../services/chatApiUrl';
 import { colors, BODY_FONT } from '../../theme';
 
 interface ProfileAvatarProps {
-  avatarRobotId?: string | number;
-  displayName?: string;
+  userId?: string | null;
+  displayName?: string | null;
   email?: string;
-  size?: 'small' | 'medium' | 'large';
+  size?: 'small' | 'medium' | 'large' | number;
+  tone?: { soft: string; accent: string };
 }
 
-const SIZE_MAP = {
-  small: 32,
-  medium: 40,
-  large: 80,
-};
+const SIZE_MAP = { small: 32, medium: 40, large: 80 };
 
-export const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
-  avatarRobotId,
+export function ProfileAvatar({
+  userId,
   displayName,
   email,
   size = 'medium',
-}) => {
-  const avatarProps = getAvatarDisplayProps({
-    avatar_robot_id: avatarRobotId,
-    display_name: displayName,
-    email,
-  });
+  tone,
+}: ProfileAvatarProps) {
+  const own = useAuthStore((s) => (userId && s.user?.id === userId ? s.user : null));
+  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
+  const [failedFriend, setFailedFriend] = useState<string | null>(null);
+  const dimension = typeof size === 'number' ? size : SIZE_MAP[size];
+  const circle = { width: dimension, height: dimension, borderRadius: dimension / 2 };
+  // Only an explicit null confirms there's no upload. Other users and older
+  // cached profiles rely on the endpoint's redirect to the selected friend.
+  const photo =
+    userId && own?.avatar_image !== null
+      ? resolveChatUrl(getUserAvatarApiPath(userId, own?.avatar_image))
+      : null;
+  const friend = shouldShowRobotAvatar(own?.avatar_robot_id)
+    ? getRobotAvatarUrl(validateRobotId(own?.avatar_robot_id))
+    : null;
+  const uri = photo && photo !== failedPhoto ? photo : friend !== failedFriend ? friend : null;
+  const name = displayName || email;
 
-  const dimension = SIZE_MAP[size];
-
-  if (avatarProps.type === 'robot' && avatarProps.robotId) {
-    const robotId = validateRobotId(avatarProps.robotId);
-    const imageUrl = getRobotAvatarUrl(robotId);
-
+  if (uri) {
     return (
-      <View style={[styles.container, { width: dimension, height: dimension }]}>
-        <Image
-          source={{ uri: imageUrl }}
-          style={{ width: dimension, height: dimension, borderRadius: dimension / 2 }}
-          contentFit="cover"
-          cachePolicy="memory-disk"
-          transition={150}
-          recyclingKey={String(robotId)}
-          accessibilityLabel={avatarProps.alt}
-        />
-      </View>
+      <Image
+        source={{ uri }}
+        style={circle}
+        contentFit="cover"
+        cachePolicy={uri === photo && !own?.avatar_image ? 'none' : 'memory-disk'}
+        transition={150}
+        recyclingKey={uri}
+        onError={() => (uri === photo ? setFailedPhoto(uri) : setFailedFriend(uri))}
+        accessibilityLabel={name ? `Profilbild von ${name}` : 'Profilbild'}
+      />
     );
   }
 
@@ -59,41 +66,25 @@ export const ProfileAvatar: React.FC<ProfileAvatarProps> = ({
     <View
       style={[
         styles.initialsContainer,
-        {
-          width: dimension,
-          height: dimension,
-          borderRadius: dimension / 2,
-          backgroundColor: colors.primary[100],
-        },
+        circle,
+        { backgroundColor: tone?.soft ?? colors.primary[100] },
       ]}
     >
       <Text
         style={[
           styles.initialsText,
-          {
-            fontSize: dimension * 0.4,
-            color: colors.primary[700],
-          },
+          { fontSize: dimension * 0.36, color: tone?.accent ?? colors.primary[700] },
         ]}
       >
-        {avatarProps.initials}
+        {personInitials(name)}
       </Text>
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    overflow: 'hidden',
-  },
-  initialsContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  initialsText: {
-    fontFamily: BODY_FONT,
-    fontWeight: '600',
-  },
+  initialsContainer: { alignItems: 'center', justifyContent: 'center' },
+  initialsText: { fontFamily: BODY_FONT, fontWeight: '600' },
 });
 
 export default ProfileAvatar;

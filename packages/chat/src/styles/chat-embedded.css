@@ -36,60 +36,60 @@
 /* Dark mode overrides */
 [data-theme='dark'] {
   --color-background-secondary: #242424;
-  --color-foreground-muted: #999999;
-  --color-muted-foreground: #999999;
+  --color-foreground-muted: #a8a8a8;
+  --color-muted-foreground: #a8a8a8;
   --color-border: #374151;
   --color-card: #242424;
   --color-card-foreground: #e5e5e5;
-  --color-surface: rgba(255,255,255,0.05);
-  --color-surface-hover: rgba(255,255,255,0.1);
-  --color-hover-overlay: rgba(255,255,255,0.05);
-  --color-user-bubble: rgba(255,255,255,0.1);
+  --color-surface: rgba(255, 255, 255, 0.05);
+  --color-surface-hover: rgba(255, 255, 255, 0.1);
+  --color-hover-overlay: rgba(255, 255, 255, 0.05);
+  --color-user-bubble: rgba(255, 255, 255, 0.1);
   --color-code-block-bg: #111827;
   --color-code-block-fg: #e5e7eb;
   --color-code-inline-bg: #1f2937;
-  --color-error-bg: rgba(153,27,27,0.2);
-  --color-badge-platform: #A0BBB0;
-  --color-badge-platform-bg: rgba(95,133,117,0.3);
-  --color-badge-citation: #85A899;
-  --color-badge-citation-bg: rgba(68,95,84,0.4);
-  --color-badge-citation-hover: rgba(68,95,84,0.5);
+  --color-error-bg: rgba(153, 27, 27, 0.2);
+  --color-badge-platform: #a0bbb0;
+  --color-badge-platform-bg: rgba(95, 133, 117, 0.3);
+  --color-badge-citation: #85a899;
+  --color-badge-citation-bg: rgba(68, 95, 84, 0.4);
+  --color-badge-citation-hover: rgba(68, 95, 84, 0.5);
   --color-status-green: #4ade80;
   --color-status-yellow: #facc15;
   --color-status-red: #f87171;
   --color-muted-disabled: #6b7280;
-  --color-tool-research: #85A899;
-  --color-tool-research-bg: rgba(68,95,84,0.3);
-  --color-tool-documents: #8AC9B0;
-  --color-tool-documents-bg: rgba(82,144,122,0.3);
-  --color-tool-web: #B1E0C9;
-  --color-tool-web-bg: rgba(107,170,145,0.3);
-  --color-tool-examples: #A0BBB0;
-  --color-tool-examples-bg: rgba(95,133,117,0.3);
+  --color-tool-research: #85a899;
+  --color-tool-research-bg: rgba(68, 95, 84, 0.3);
+  --color-tool-documents: #8ac9b0;
+  --color-tool-documents-bg: rgba(82, 144, 122, 0.3);
+  --color-tool-web: #b1e0c9;
+  --color-tool-web-bg: rgba(107, 170, 145, 0.3);
+  --color-tool-examples: #a0bbb0;
+  --color-tool-examples-bg: rgba(95, 133, 117, 0.3);
   --color-section-border: #374151;
   --color-toggle-track: #4b5563;
-  --color-collection-grundsatzprogramm: #8AC9B0;
-  --color-collection-grundsatzprogramm-bg: rgba(82,144,122,0.25);
-  --color-collection-bundestagsfraktion: #A0BBB0;
-  --color-collection-bundestagsfraktion-bg: rgba(95,133,117,0.25);
-  --color-collection-bundestag: #94A3B8;
-  --color-collection-bundestag-bg: rgba(148,163,184,0.22);
-  --color-collection-gruene-de: #8AC9B0;
-  --color-collection-gruene-de-bg: rgba(82,144,122,0.25);
-  --color-collection-kommunalwiki: #B1E0C9;
-  --color-collection-kommunalwiki-bg: rgba(107,170,145,0.25);
-  --color-collection-web: #85A899;
-  --color-collection-web-bg: rgba(68,95,84,0.25);
-  --color-collection-research: #85A899;
-  --color-collection-research-bg: rgba(68,95,84,0.25);
-  --color-collection-landesverband: #8AC9B0;
-  --color-collection-landesverband-bg: rgba(82,144,122,0.25);
-  --color-collection-boell: #A0BBB0;
-  --color-collection-boell-bg: rgba(95,133,117,0.25);
-  --color-collection-examples: #B1E0C9;
-  --color-collection-examples-bg: rgba(107,170,145,0.25);
-  --color-collection-oesterreich: #B1E0C9;
-  --color-collection-oesterreich-bg: rgba(107,170,145,0.25);
+  --color-collection-grundsatzprogramm: #8ac9b0;
+  --color-collection-grundsatzprogramm-bg: rgba(82, 144, 122, 0.25);
+  --color-collection-bundestagsfraktion: #a0bbb0;
+  --color-collection-bundestagsfraktion-bg: rgba(95, 133, 117, 0.25);
+  --color-collection-bundestag: #94a3b8;
+  --color-collection-bundestag-bg: rgba(148, 163, 184, 0.22);
+  --color-collection-gruene-de: #8ac9b0;
+  --color-collection-gruene-de-bg: rgba(82, 144, 122, 0.25);
+  --color-collection-kommunalwiki: #b1e0c9;
+  --color-collection-kommunalwiki-bg: rgba(107, 170, 145, 0.25);
+  --color-collection-web: #85a899;
+  --color-collection-web-bg: rgba(68, 95, 84, 0.25);
+  --color-collection-research: #85a899;
+  --color-collection-research-bg: rgba(68, 95, 84, 0.25);
+  --color-collection-landesverband: #8ac9b0;
+  --color-collection-landesverband-bg: rgba(82, 144, 122, 0.25);
+  --color-collection-boell: #a0bbb0;
+  --color-collection-boell-bg: rgba(95, 133, 117, 0.25);
+  --color-collection-examples: #b1e0c9;
+  --color-collection-examples-bg: rgba(107, 170, 145, 0.25);
+  --color-collection-oesterreich: #b1e0c9;
+  --color-collection-oesterreich-bg: rgba(107, 170, 145, 0.25);
   --color-relevance-high: #4ade80;
   --color-relevance-medium: #facc15;
   --color-relevance-low: #f87171;
@@ -99,7 +99,7 @@
   --color-secondary-foreground: #ffffff;
   --color-accent-foreground: #e5e5e5;
   --color-muted: #2a2a2a;
-  --color-muted-foreground: #999999;
+  --color-muted-foreground: #a8a8a8;
   --color-destructive: #f87171;
   --color-destructive-foreground: #ffffff;
   --color-input: #374151;
@@ -107,13 +107,21 @@
 }
 
 @keyframes slide-in {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(0); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
 @keyframes fade-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 /* Scrollbar styling */
@@ -268,7 +276,9 @@
   height: 2.25rem;
   border-radius: 0.5rem;
   color: var(--color-foreground-muted);
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .sidebar-icon-button:hover {
@@ -341,7 +351,9 @@
   border-radius: 0.75rem;
   background-color: var(--color-background);
   border: 1px solid var(--color-border);
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1);
   z-index: 50;
 }
 
@@ -354,7 +366,9 @@
   border-radius: 0.5rem;
   font-size: 0.875rem;
   color: var(--color-foreground-muted);
-  transition: background-color 0.15s, color 0.15s;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
   text-align: left;
 }
 
@@ -380,7 +394,9 @@
   border-radius: 0.75rem;
   background-color: var(--color-background);
   border: 1px solid var(--color-border);
-  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  box-shadow:
+    0 4px 6px -1px rgb(0 0 0 / 0.1),
+    0 2px 4px -2px rgb(0 0 0 / 0.1);
   z-index: 50;
 }
 
@@ -404,13 +420,19 @@
 
 /* Composer focus glow */
 .composer-root {
-  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+  transition:
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
 }
 
 /* Skeleton loading */
 @keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
 }
 
 .skeleton-item {
@@ -424,7 +446,12 @@
 .skeleton-line {
   height: 0.75rem;
   border-radius: 0.25rem;
-  background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-hover) 50%, var(--color-surface) 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    var(--color-surface-hover) 50%,
+    var(--color-surface) 75%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
 }
@@ -434,14 +461,23 @@
   height: 1rem;
   border-radius: 9999px;
   flex-shrink: 0;
-  background: linear-gradient(90deg, var(--color-surface) 25%, var(--color-surface-hover) 50%, var(--color-surface) 75%);
+  background: linear-gradient(
+    90deg,
+    var(--color-surface) 25%,
+    var(--color-surface-hover) 50%,
+    var(--color-surface) 75%
+  );
   background-size: 200% 100%;
   animation: shimmer 1.5s ease-in-out infinite;
 }
 
 @keyframes shimmer-text {
-  from { background-position: 100% 0; }
-  to   { background-position: 0% 0; }
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0% 0;
+  }
 }
 
 .shimmer-text {
@@ -458,7 +494,9 @@
       transparent calc(50% + var(--shimmer-spread) / 2)
     ),
     linear-gradient(var(--shimmer-base), var(--shimmer-base));
-  background-size: 300% 100%, 100% 100%;
+  background-size:
+    300% 100%,
+    100% 100%;
   background-repeat: no-repeat;
   background-clip: text;
   -webkit-background-clip: text;
@@ -478,13 +516,25 @@
 /* Status-line pacing (crossfade in, graceful fade out) + persistent tool
    narration — mirrors chat.css so embedded surfaces match. */
 @keyframes status-line-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to   { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @keyframes status-line-out {
-  from { opacity: 1; transform: none; }
-  to   { opacity: 0; transform: translateY(-4px); }
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 .status-line-swap {
@@ -514,9 +564,83 @@
   }
 }
 
+/* Sharepic in the making: the launch-video sunflower, drawn stroke by stroke
+   (SharepicBloom.tsx). Colours are Tanne/Klee on Sand, lifted for dark mode. */
+.sharepic-bloom {
+  --bloom-ground: #f5f1e9;
+  --bloom-t: #005538;
+  --bloom-k: #008939;
+  background: var(--bloom-ground);
+}
+[data-theme='dark'] .sharepic-bloom {
+  --bloom-ground: #14201a;
+  --bloom-t: #cfe8c4;
+  --bloom-k: #8abd24;
+}
+.sharepic-bloom .bloom-flower {
+  animation-name: bloom-wilt;
+  animation-timing-function: ease-in;
+  animation-fill-mode: forwards;
+}
+.sharepic-bloom .bloom-stroke {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation-name: bloom-draw;
+  animation-timing-function: cubic-bezier(0.45, 0.05, 0.3, 1);
+  animation-fill-mode: forwards;
+}
+.sharepic-bloom .bloom-t {
+  stroke: var(--bloom-t);
+}
+.sharepic-bloom .bloom-k {
+  stroke: var(--bloom-k);
+}
+.sharepic-bloom .bloom-tint {
+  fill: var(--bloom-k);
+  opacity: 0;
+  animation: bloom-tint 0.8s 4.8s ease forwards;
+}
+@keyframes bloom-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes bloom-wilt {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes bloom-tint {
+  to {
+    opacity: 0.14;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sharepic-bloom .bloom-flower {
+    animation: none;
+  }
+  .sharepic-bloom .bloom-stroke {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .sharepic-bloom .bloom-tint {
+    animation: none;
+    opacity: 0.14;
+  }
+}
+
 @keyframes thread-item-in {
-  from { opacity: 0; transform: translateX(-8px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 .animate-thread-item {
@@ -542,8 +666,16 @@
 
 /* Typing indicator dots */
 @keyframes typing-dot {
-  0%, 60%, 100% { opacity: 0.3; transform: scale(0.8); }
-  30% { opacity: 1; transform: scale(1); }
+  0%,
+  60%,
+  100% {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .typing-indicator {

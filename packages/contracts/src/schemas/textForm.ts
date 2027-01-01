@@ -291,6 +291,8 @@ export const mentionableTextFormSchema = z.object({
   description: z.string().nullable(),
   iconKey: z.string().nullable(),
   category: skillCategorySchema.nullable().default(null),
+  /** Additiv (F0): die Textsorte der Zeile — ein Projekt-Rezept verdrängt gleichartige im Chat-Katalog. */
+  textType: textFormTypeSchema.nullable().default(null),
   kind: textFormKindSchema,
   sharedFromGroup: z.string().nullable(),
   ownerName: z.string().nullable(),
@@ -359,6 +361,24 @@ export type DraftedRecipeSpec = z.infer<typeof draftedRecipeSpecSchema>;
 export const textFormDraftResponseSchema = z.object({
   success: z.boolean(),
   spec: draftedRecipeSpecSchema,
+});
+
+// ── Describe ─────────────────────────────────────────────────────────────────
+
+/**
+ * POST /api/text-forms/describe — „Mit KI erstellen" unter der Beschreibung:
+ * aus Name und Anleitung den Satz, an dem der Grünerator erkennt, wann das
+ * Rezept passt.
+ */
+export const describeRecipeBodySchema = z.object({
+  title: z.string().trim().min(1).max(MAX_TEXT_FORM_TITLE_CHARS),
+  styleBlock: z.string().trim().min(1).max(MAX_TEXT_FORM_STYLE_CHARS),
+});
+export type DescribeRecipeBody = z.infer<typeof describeRecipeBodySchema>;
+
+export const textFormDescribeResponseSchema = z.object({
+  success: z.boolean(),
+  description: z.string(),
 });
 
 /**

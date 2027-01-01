@@ -1,3 +1,5 @@
+import { Skeleton } from '@gruenerator/ui';
+
 import type { JSX, ReactNode } from 'react';
 
 import { cn } from '@/utils/cn';
@@ -34,11 +36,7 @@ export function GallerySkeleton({
   return (
     <>
       {Array.from({ length: count }).map((_, i) => (
-        <div
-          key={i}
-          aria-hidden
-          className={cn('animate-pulse rounded-lg bg-background-alt', className)}
-        />
+        <Skeleton key={i} aria-hidden className={cn('rounded-lg bg-background-alt', className)} />
       ))}
     </>
   );

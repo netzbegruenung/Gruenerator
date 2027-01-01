@@ -19,12 +19,9 @@ const CONTENT_COLLECTIONS = [
   { name: 'kommunalwiki_documents', label: 'KommunalWiki' },
   { name: 'boell_stiftung_documents', label: 'Böll-Stiftung' },
   { name: 'landtag_nrw_documents', label: 'Landtag NRW' },
-  { name: 'landtag_berlin_documents', label: 'Abgeordnetenhaus Berlin' },
   { name: 'landtag_bayern_documents', label: 'Bayerischer Landtag' },
   { name: 'satzungen_documents', label: 'Satzungen' },
   { name: 'abgeordnetenwatch_documents', label: 'Abgeordnetenwatch' },
-  { name: 'bundestag_dip_documents', label: 'Bundestag (DIP)' },
-  { name: 'bundesrat_documents', label: 'Bundesrat (DIP)' },
   { name: 'social_media_examples', label: 'Social-Media-Beispiele' },
   { name: 'hamburg_documents', label: 'Hamburg (alt)' },
 ];
@@ -46,6 +43,7 @@ const LV_SHORT_NAMES: { code: string; label: string }[] = [
   { code: 'NRW-F', label: 'Nordrhein-Westfalen Fraktion' },
   { code: 'SH', label: 'Schleswig-Holstein' },
   { code: 'SL', label: 'Saarland' },
+  { code: 'SN', label: 'Sachsen' },
   { code: 'TH', label: 'Thüringen' },
   { code: 'TH-F', label: 'Thüringen Fraktion' },
 ];
@@ -122,6 +120,7 @@ export async function getContentStatsMarkdown(): Promise<ContentStats> {
     .join('\n');
 
   const markdown = `---
+displayed_sidebar: docsSidebar
 sidebar_position: 99
 title: Inhaltsdatenbank
 description: Aktuelle Statistiken über die indexierten Inhalte im Grünerator

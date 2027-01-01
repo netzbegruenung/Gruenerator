@@ -175,6 +175,66 @@ export async function translateWithGlossary(
   };
 }
 
+/** DeepL takes up to 50 texts per request. */
+const BATCH_TEXTS = 50;
+const BATCH_CHARS = 30_000;
+
+function batches(texts: readonly string[]): string[][] {
+  const out: string[][] = [];
+  let chars = 0;
+  for (const text of texts) {
+    const last = out.at(-1);
+    if (last && last.length < BATCH_TEXTS && chars + text.length <= BATCH_CHARS) {
+      last.push(text);
+      chars += text.length;
+    } else {
+      out.push([text]);
+      chars = text.length;
+    }
+  }
+  return out;
+}
+
+/** Many German XML snippets at once (see `translationXml.ts`), in the order given. */
+export async function translateGermanXml(
+  params: { userId: string; texts: readonly string[]; targetLang: string },
+  deps: TranslateDeps = {}
+): Promise<string[]> {
+  if (params.texts.length === 0) return [];
+  const service = deps.service === undefined ? getDeepLService() : deps.service;
+  if (!service) throw new TranslationUnavailableError();
+
+  const budget = deps.budget ?? getTreeBudget();
+  const chars = params.texts.reduce((sum, text) => sum + text.length, 0);
+  const reserved = treeCostForChars(chars);
+  const { day } = await budget.reserveOrThrow(params.userId, reserved);
+
+  const translated: string[] = [];
+  let billed = 0;
+  try {
+    const glossary = await glossaryOrNull(service, deps.glossary ?? resolveGlossary);
+    for (const text of batches(params.texts)) {
+      const results = await service.translateText({
+        text,
+        targetLang: params.targetLang,
+        sourceLang: 'DE',
+        glossaryId: glossaryIdFor(glossary, 'DE', params.targetLang),
+        inlineXml: true,
+      });
+      if (results.length !== text.length) throw new Error('DeepL returned fewer texts than sent');
+      for (const result of results) {
+        translated.push(result.text);
+        billed += result.billedCharacters;
+      }
+    }
+  } catch (error) {
+    await budget.release(params.userId, reserved, day);
+    throw error;
+  }
+  await budget.adjust(params.userId, treeCostForChars(billed || chars) - reserved, day);
+  return translated;
+}
+
 /** German, user-facing sentence for whatever the translation path threw. */
 export function translationErrorMessage(error: unknown): string {
   if (error instanceof TreeBudgetExceededError) return error.message;

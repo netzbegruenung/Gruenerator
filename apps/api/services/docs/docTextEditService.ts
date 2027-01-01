@@ -4,27 +4,21 @@
  * `alt` must occur exactly once, so a replacement can never land on the wrong
  * passage. The write goes through `replaceDocumentHtml` (live doc first).
  */
-import TurndownService from 'turndown';
-
 import { aiObject } from '../ai/generate.js';
 
-import { ensureHtml } from './contentNormalization.js';
-import { getDocumentHtml, replaceDocumentHtml } from './docContentService.js';
+import { markdownToDocHtml, promoteLeadingBoldToHeading } from './contentNormalization.js';
+import { getDocumentHtml, replaceDocumentHtml, type ReplaceResult } from './docContentService.js';
+import { docHtmlToMarkdown } from './docHtml.js';
+import { keepWhatMarkdownLoses } from './imageDetails.js';
 
 export interface TextReplacement {
   alt: string;
   neu: string;
 }
 
-const turndown = new TurndownService({ headingStyle: 'atx', bulletListMarker: '-' });
-// Plain Turndown has no table rule and flattens a table into run-on text —
-// written back, an edit elsewhere in the document would destroy it. Kept as
-// raw HTML, it survives the markdown round trip (marked passes HTML blocks).
-turndown.keep(['table']);
-
 export async function readDocumentMarkdown(docId: string): Promise<string> {
   const { html } = await getDocumentHtml(docId);
-  return html.trim() ? turndown.turndown(html) : '';
+  return docHtmlToMarkdown(html);
 }
 
 function occurrences(text: string, needle: string): number {
@@ -69,12 +63,23 @@ export function describeReplacements(replacements: readonly TextReplacement[]): 
     .join('\n');
 }
 
+/**
+ * Write the edited Markdown of a document. The unedited text goes along after the
+ * same conversions, so what they lose does not count as an edit: only the blocks
+ * the edit changed are written.
+ */
 export async function writeDocumentMarkdown(
   docId: string,
   markdown: string,
   userId: string
-): Promise<void> {
-  await replaceDocumentHtml(docId, ensureHtml(markdown), { userId });
+): Promise<ReplaceResult> {
+  const { html } = await getDocumentHtml(docId);
+  const toHtml = (text: string): string =>
+    keepWhatMarkdownLoses(html, promoteLeadingBoldToHeading(markdownToDocHtml(text)));
+  return replaceDocumentHtml(docId, toHtml(markdown), {
+    userId,
+    baseHtml: toHtml(docHtmlToMarkdown(html)),
+  });
 }
 
 const REPLACEMENTS_SCHEMA = {

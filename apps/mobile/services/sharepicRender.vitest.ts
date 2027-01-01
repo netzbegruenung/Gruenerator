@@ -16,12 +16,14 @@ import {
   __sharepicRenderState,
   handleRenderHostMessage,
   hostUnavailable,
+  pauseRenderDeadlines,
   registerRenderHost,
   composeForMint,
   CreatorRenderError,
   CreatorUnsupportedError,
   renderCreator,
   renderSharepic,
+  resumeRenderDeadlines,
   unregisterRenderHost,
 } from './sharepicRender';
 
@@ -135,6 +137,34 @@ describe('renderSharepic', () => {
       reason: 'again',
       request: 'RENDER_REQUEST',
     });
+  });
+
+  it('reports a card that keeps failing only once', async () => {
+    connectHost();
+    const failTwice = async (key: string): Promise<void> => {
+      const pending = renderSharepic(key, 'zitat', {});
+      handleRenderHostMessage({
+        type: 'RENDER_ERROR',
+        requestId: posted.at(-1)!.requestId,
+        reason: 'capture returned no image',
+      });
+      handleRenderHostMessage({
+        type: 'RENDER_ERROR',
+        requestId: posted.at(-1)!.requestId,
+        reason: 'capture returned no image',
+      });
+      await expect(pending).resolves.toBeNull();
+    };
+
+    // A remounting card asks for the same picture again.
+    await failTwice('a:v0');
+    await failTwice('a:v0');
+    expect(posted).toHaveLength(4);
+    expect(reportFailure).toHaveBeenCalledOnce();
+
+    // Another card is its own report.
+    await failTwice('b:v0');
+    expect(reportFailure).toHaveBeenCalledTimes(2);
   });
 
   it('treats a stalled render as a failure', async () => {
@@ -285,6 +315,54 @@ describe('host demand', () => {
     expect(posted).toHaveLength(1);
     reply(posted[0]!.requestId, 'drawn by the new page');
     await expect(second).resolves.toBe('drawn by the new page');
+  });
+});
+
+describe('while the app is in the background', () => {
+  it('does not count background time against a booting host', async () => {
+    const pending = renderSharepic('a:v0', 'zitat', {});
+    pauseRenderDeadlines();
+    await vi.advanceTimersByTimeAsync(400_000);
+    expect(reportFailure).not.toHaveBeenCalled();
+    expect(__sharepicRenderState().queued).toBe(1);
+
+    // The page never came up, and its handoff has expired: boot a new one.
+    expect(resumeRenderDeadlines()).toBe('reboot');
+    connectHost();
+    reply(posted[0]!.requestId, 'after return');
+    await expect(pending).resolves.toBe('after return');
+  });
+
+  it('starts no deadline for work queued in the background', async () => {
+    pauseRenderDeadlines();
+    const pending = renderSharepic('a:v0', 'zitat', {});
+    await vi.advanceTimersByTimeAsync(400_000);
+    expect(reportFailure).not.toHaveBeenCalled();
+
+    // Back in front the host gets its full boot time, and only that.
+    expect(resumeRenderDeadlines()).toBe('reboot');
+    await vi.advanceTimersByTimeAsync(44_999);
+    expect(__sharepicRenderState().queued).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(pending).resolves.toBeNull();
+  });
+
+  it('gives a running render its full time again instead of a retry', async () => {
+    connectHost();
+    const pending = renderSharepic('a:v0', 'zitat', {});
+    pauseRenderDeadlines();
+    await vi.advanceTimersByTimeAsync(400_000);
+
+    expect(resumeRenderDeadlines()).toBe('keep');
+    await vi.advanceTimersByTimeAsync(29_999);
+    expect(posted).toHaveLength(1);
+    reply(posted[0]!.requestId, 'same page');
+    await expect(pending).resolves.toBe('same page');
+  });
+
+  it('leaves an idle host alone', () => {
+    pauseRenderDeadlines();
+    expect(resumeRenderDeadlines()).toBe('keep');
   });
 });
 

@@ -17,12 +17,19 @@ export const instanceAdminUserSummarySchema = z.object({
   pandaEnabled: z.boolean().nullable(),
   /** What applies right now: the decision, else the instance default. */
   pandaEffective: z.boolean(),
+  /** Whether an admin has unlocked Sites for this account. */
+  sitesUnlocked: z.boolean(),
 });
 
 export type InstanceAdminUserSummary = z.infer<typeof instanceAdminUserSummarySchema>;
 
 /** Unlock or lock the „Panda" lane for one account (after training). */
 export const instanceAdminSetPandaBodySchema = z.object({
+  enabled: z.boolean(),
+});
+
+/** Unlock or lock Sites for one account. */
+export const instanceAdminSetSitesBodySchema = z.object({
   enabled: z.boolean(),
 });
 
@@ -86,6 +93,25 @@ export type InstanceAdminAppBundle = z.infer<typeof instanceAdminAppBundleSchema
 export const instanceAdminAppBundlesResponseSchema = z.object({
   success: z.boolean(),
   data: z.array(instanceAdminAppBundleSchema),
+});
+
+/** Wie weit das Sammeln der Sherpa-IDs aus dem Grünen Netz ist (Admin-Seite „Sherpa-ID"). */
+export const instanceAdminSherpaIdCoverageSchema = z.object({
+  /** Profile mit einer Grünes-Netz-Verknüpfung. */
+  accounts: z.number().int(),
+  withSherpaId: z.number().int(),
+  /** Davon in den letzten 365 Tagen angemeldet. */
+  active: z.number().int(),
+  activeWithSherpaId: z.number().int(),
+  /** Sherpa-IDs, die an mehr als einem Profil stehen. */
+  duplicateSherpaIds: z.number().int(),
+});
+
+export type InstanceAdminSherpaIdCoverage = z.infer<typeof instanceAdminSherpaIdCoverageSchema>;
+
+export const instanceAdminSherpaIdCoverageResponseSchema = z.object({
+  success: z.boolean(),
+  data: instanceAdminSherpaIdCoverageSchema,
 });
 
 export const instanceAdminOverviewErrorResponseSchema = z.object({

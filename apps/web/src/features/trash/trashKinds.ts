@@ -1,14 +1,20 @@
 import { type TrashItem, type TrashKind } from '@gruenerator/contracts';
 import { type IconType } from 'react-icons';
+
 import {
+  LuFolderCog,
   PiBrain,
+  PiCalendarBlank,
+  PiCalendarDots,
   PiChatCircle,
   PiCookingPot,
   PiEnvelope,
   PiFile,
   PiFileText,
+  PiFilmSlate,
   PiFilmStrip,
   PiFloppyDisk,
+  PiArticle,
   PiGlobe,
   PiImage,
   PiKanban,
@@ -24,9 +30,9 @@ import {
   PiSpeakerHigh,
   PiSticker,
   PiTable,
-  PiUsersThree,
   PiVideo,
-} from 'react-icons/pi';
+  PiWaveform,
+} from '@/config/shellIcons.generated';
 
 /** Label per storage kind; the Select offers these, a row refines two of them by `subtype`. */
 export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
@@ -41,6 +47,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   user_text_form: 'Rezept',
   custom_prompt: 'Prompt',
   user_site: 'Website',
+  site_post: 'Artikel',
   recurring_task: 'Wiederkehrende Aufgabe',
   user_letterhead: 'Briefkopf',
   user_document: 'Gespeicherter Text',
@@ -50,6 +57,10 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   explainable: 'Explainable',
   podcast: 'Podcast',
   studio_asset: 'Sticker & Hintergründe',
+  video_ai_project: 'KI-Schnitt',
+  meeting: 'Meeting',
+  schedule_poll: 'Grudel',
+  calendar_event: 'Termin',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -64,15 +75,20 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   user_text_form: PiCookingPot,
   custom_prompt: PiLightning,
   user_site: PiGlobe,
+  site_post: PiArticle,
   recurring_task: PiRepeat,
   user_letterhead: PiEnvelope,
   user_document: PiFloppyDisk,
   user_knowledge: PiBrain,
-  group: PiUsersThree,
+  group: LuFolderCog,
   reisekosten_abrechnung: PiReceipt,
   explainable: PiLightbulb,
   podcast: PiHeadphones,
   studio_asset: PiSticker,
+  video_ai_project: PiFilmSlate,
+  meeting: PiWaveform,
+  schedule_poll: PiCalendarDots,
+  calendar_event: PiCalendarBlank,
 };
 
 interface SubtypeDisplay {
@@ -90,6 +106,8 @@ const COLLAB_SUBTYPES: Record<string, SubtypeDisplay> = {
   presentations: { label: 'Präsentation', icon: PiPresentation },
   boards: { label: 'Board', icon: PiKanban },
   canvas: { label: 'Sharepic', icon: PiImage },
+  video: { label: 'Videoprojekt', icon: PiFilmSlate },
+  pdf: { label: 'PDF', icon: PiFile },
 };
 
 /** `media_type` of a shared media row. */

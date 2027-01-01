@@ -209,3 +209,44 @@ describe('UserMCPClient.listTools tolerance', () => {
     expect(tools).toHaveLength(10);
   });
 });
+
+describe('UserMCPClient.callTool — binary content (#6906)', () => {
+  const callWith = (content: unknown[]) => {
+    const client = withResponses({}, []);
+    (client as unknown as { client: unknown }).client = {
+      callTool: () => Promise.resolve({ content }),
+    };
+    return client.callTool('karte', {});
+  };
+  const base64 = 'A'.repeat(50_000);
+
+  it('hands images over separately and keeps the text behind them', async () => {
+    const result = await callWith([
+      { type: 'text', text: 'Karte Köln' },
+      { type: 'image', data: base64, mimeType: 'image/png' },
+      { type: 'text', text: 'Stand: heute' },
+    ]);
+    expect(result.content).toBe(
+      'Karte Köln\n[Bild, image/png, nur sichtbar, wenn angehängt]\nStand: heute'
+    );
+    expect(result.images).toEqual([{ data: base64, mimeType: 'image/png' }]);
+  });
+
+  it('replaces audio and binary resources with a placeholder', async () => {
+    const result = await callWith([
+      { type: 'audio', data: base64, mimeType: 'audio/wav' },
+      {
+        type: 'resource',
+        resource: { uri: 'file:///a.pdf', mimeType: 'application/pdf', blob: base64 },
+      },
+    ]);
+    expect(result.content).toBe('[Audio, audio/wav]\n[Datei file:///a.pdf, application/pdf]');
+    expect(result.images).toBeUndefined();
+    expect(result.resources).toHaveLength(1);
+  });
+
+  it('leaves text resources as they were', async () => {
+    const block = { type: 'resource', resource: { uri: 'ui://x', text: 'Inhalt' } };
+    expect((await callWith([block])).content).toBe(JSON.stringify(block));
+  });
+});

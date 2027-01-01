@@ -15,13 +15,12 @@ import { sharesReadContract, type ShareListItem } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { buildThumbnailTileUrl, versionFromShareRow } from '../../services/media/thumbnailUrl.js';
+import { getSharedMediaService } from '../../services/share/shareServices.js';
 import { USER_SHARES_MAX_LIMIT } from '../../services/sharedMediaFilters.js';
 import { STUDIO_ASSET_SHARE_DELETE_MESSAGE } from '../../services/studioAssets/studioAssetShare.js';
 import { toCamelCase } from '../../utils/case.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { getSharedMediaService } from './shareServices.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { SharedMediaRow } from '../../types/media.js';

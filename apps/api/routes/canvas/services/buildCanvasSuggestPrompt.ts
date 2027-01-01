@@ -7,7 +7,7 @@
  * operations can be research-grounded.
  */
 import { CONTENT_INTEGRITY_EDIT_RULES } from '../../../services/contentPolicy.js';
-import { SHAREPIC_MARKUP_RULES } from '../../sharepic/sharepic_text/unifiedHandler.js';
+import { SHAREPIC_MARKUP_RULES } from '../../../services/sharepic/markupRules.js';
 
 import type { Citation } from '../../../agents/langgraph/ChatGraph/types.js';
 import type {

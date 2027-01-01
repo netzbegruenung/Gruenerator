@@ -97,6 +97,9 @@ export const DECISION_POINTS = {
       // benannter Erstell-Intent, vor dem Anhang-Rückfall auf `produktion`.
       'tier2_attachment_create_order',
       'tier2_image_attachment_create_order',
+      // Bildbearbeitung ohne Anhang, im Thread liegt ein gespeichertes Foto →
+      // Loop, `edit_image` wählt zwischen erzeugtem Bild und Foto (#5879).
+      'tier2_image_edit_thread_photo_loop',
       // Erstell-Auftrag über gewähltem Material (Wolke, Connect, @Dokument,
       // Notebook-Quelle) statt Zwangssuche: Wolke-Fotos → Sharepic, sonst Loop.
       'tier2_cloud_photo_create_order',
@@ -199,22 +202,6 @@ export const DECISION_POINTS = {
   'loop.unified_repair': {
     branches: ['empty', 'invalid', 'plan_leak', 'degenerate', 'abnormal_finish'],
   },
-
-  /** Antwortmodus der Notebook-Seite. Das Wire-Event `answer_mode` zeigt nur
-   *  Modus und Grund; ob ein `explicit` Chat oder Präzision war und welches
-   *  Wächter-Verdikt fiel, steht nur hier. */
-  'notebook.answer_mode': {
-    branches: [
-      'explicit_chat',
-      'explicit_praezision',
-      'pregate',
-      'guard_chat',
-      'guard_praezision',
-      'guard_fallback',
-      'ineligible',
-      'default',
-    ],
-  },
 } as const satisfies Record<string, { readonly branches: readonly string[] }>;
 
 export type DecisionPointId = keyof typeof DECISION_POINTS;
@@ -257,16 +244,6 @@ export function createDecisionJournal(): DecisionJournal {
 
 export function runWithDecisionJournal<T>(journal: DecisionJournal, fn: () => T): T {
   return store.run(journal, fn);
-}
-
-export function getDecisionJournal(): DecisionJournal | null {
-  return store.getStore() ?? null;
-}
-
-/** True only while a recorder is bound — for the rare site where building
- *  `inputs` would itself cost work. Most sites need no guard. */
-export function isRecordingDecisions(): boolean {
-  return store.getStore() !== undefined;
 }
 
 export function recordDecision<P extends DecisionPointId>(

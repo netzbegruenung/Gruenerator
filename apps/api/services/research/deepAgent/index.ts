@@ -238,7 +238,11 @@ export async function runDeepAgentResearch(
   };
 
   await withResearchTrace(
-    { threadId, ...(params.userId ? { userId: params.userId } : {}) },
+    {
+      threadId,
+      ...(params.userId ? { userId: params.userId } : {}),
+      ...(params.hideContent && { hideContent: true }),
+    },
     async () => {
       // A dead leg is resumed from the history instead of being written off:
       // transient runtime errors get RESUME_LIMIT fresh attempts, and both

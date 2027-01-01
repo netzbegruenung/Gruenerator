@@ -49,6 +49,13 @@ export interface AnalyzedMessage {
   isLongPaste: boolean;
   /** Eine Tabelle hängt am Turn (Voraussetzung der beiden compute-Regeln). */
   hasTabularAttachment: boolean;
+  /** Eine eigene Tabellendatei, keine aus einem PDF gezogene (Ausfüll-Regel). */
+  hasSheetFile: boolean;
+  /**
+   * Die Person hat Sites freigeschaltet: eine Website-Bestellung ist dann kein
+   * HTML-Artefakt per Wortregel, der Loop wählt zwischen HTML und `site_anlegen`.
+   */
+  sitesEntitled: boolean;
   /**
    * Dieselbe Sicht, nur über den AUFTRAG (`orderText`) — ohne mitgebrachten
    * Stoff ist das die Nachricht selbst. Die 500-Zeichen-Grenze fängt kurzen
@@ -58,9 +65,15 @@ export interface AnalyzedMessage {
   order: Pick<AnalyzedMessage, 'raw' | 'lower' | 'stripped'>;
 }
 
+export interface MessageAnalysisOptions {
+  hasTabularAttachment?: boolean;
+  hasSheetFile?: boolean;
+  sitesEntitled?: boolean;
+}
+
 export function analyzeMessage(
   userContent: string,
-  opts?: { hasTabularAttachment?: boolean }
+  opts?: MessageAnalysisOptions
 ): AnalyzedMessage {
   const lower = userContent.toLowerCase();
   const stripped = stripQuotedSpans(lower);
@@ -72,6 +85,8 @@ export function analyzeMessage(
     stripped,
     isLongPaste: userContent.length > NOUN_TRIGGER_MAX_LENGTH,
     hasTabularAttachment: opts?.hasTabularAttachment === true,
+    hasSheetFile: opts?.hasSheetFile === true,
+    sitesEntitled: opts?.sitesEntitled === true,
     order:
       orderRaw === userContent.trim()
         ? { raw: userContent, lower, stripped }
@@ -111,6 +126,8 @@ export interface ClassifierRule<TResult> {
   longPaste: LongPasteStance;
   /** Die Regel feuert nur mit Tabellen-Anhang. */
   requiresTabularAttachment?: boolean;
+  /** Die Regel feuert nur mit einer eigenen Tabellendatei der Person. */
+  requiresSheetFile?: boolean;
   guard: RuleGuard;
   /**
    * Die Nomen-Familie, gegen die der Wächter läuft. Pflicht, sobald `guard`
@@ -140,6 +157,7 @@ export function runRules<TResult>(
     if (rule.longPaste === 'skip' && m.isLongPaste) continue;
     if (rule.longPaste === 'require' && !m.isLongPaste) continue;
     if (rule.requiresTabularAttachment && !m.hasTabularAttachment) continue;
+    if (rule.requiresSheetFile && !m.hasSheetFile) continue;
     // Nomen-getriebene Regeln fragen nur den Auftrag: ein Reizwort im
     // mitgebrachten Stoff ist keiner. Das Ergebnis baut weiter auf der ganzen
     // Nachricht auf.

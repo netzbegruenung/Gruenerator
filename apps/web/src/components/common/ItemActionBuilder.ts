@@ -7,6 +7,8 @@ import {
   HiExternalLink,
 } from 'react-icons/hi';
 
+import { productText } from '../../config/product';
+
 interface WolkeShareLink {
   id: string;
   share_link: string;
@@ -117,7 +119,7 @@ export const getActionItems = (item: ItemBase, ctx?: ActionContext): ActionItem[
     },
     {
       icon: HiExternalLink,
-      label: 'In Wolke anzeigen',
+      label: productText('In Wolke anzeigen'),
       onClick: () => {
         if (wolkeUrl) window.open(wolkeUrl, '_blank', 'noopener,noreferrer');
       },

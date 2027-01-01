@@ -43,21 +43,44 @@ const RECHERCHE_TURN = 'Was steht im Wahlprogramm zu Windkraft?';
 // gesetzt, damit die `website`-Gruppe mitgemessen wird wie in Produktion.
 const browserAgentUrl = env.BROWSER_AGENT_URL;
 const browserAgentTokenSecret = env.BROWSER_AGENT_TOKEN_SECRET;
+// Ebenso `antragsgruen_seite_anlegen`: nur mit Zugangsdaten des Grünerator-Kontos.
+const agBotEmail = env.ANTRAGSGRUEN_BOT_EMAIL;
+const agBotPassword = env.ANTRAGSGRUEN_BOT_PASSWORD;
 beforeAll(() => {
   env.BROWSER_AGENT_URL = 'http://browser-agent.test';
   env.BROWSER_AGENT_TOKEN_SECRET = 'token-secret-for-the-budget-test';
+  env.ANTRAGSGRUEN_BOT_EMAIL = 'bot@antragsgruen.test';
+  env.ANTRAGSGRUEN_BOT_PASSWORD = 'password-for-the-budget-test';
 });
 afterAll(() => {
   env.BROWSER_AGENT_URL = browserAgentUrl;
   env.BROWSER_AGENT_TOKEN_SECRET = browserAgentTokenSecret;
+  env.ANTRAGSGRUEN_BOT_EMAIL = agBotEmail;
+  env.ANTRAGSGRUEN_BOT_PASSWORD = agBotPassword;
 });
 
-function buildFor(userText: string): ToolSet {
+function buildFor(
+  userText: string,
+  {
+    sitesEntitled = false,
+    schedulePollsEntitled = false,
+    calendarEntitled = false,
+    meetingsEntitled = false,
+  } = {}
+): ToolSet {
   const state = {
     userLocale: 'de-DE',
     intent: 'agentic',
     messages: [],
     lastUserTextNoMentions: userText,
+    // Die Sites-Gruppe montiert nur mit Freischaltung (wenige Konten). Die Budgets messen
+    // ein gewöhnliches Konto; Vollständigkeit und Lader-Deckel laufen mit Freischaltung.
+    sitesEntitled,
+    // Die `chatbot_*`-Werkzeuge der Gruppe kommen mit der Chatbot-Freischaltung dazu.
+    chatbotsEntitled: sitesEntitled,
+    schedulePollsEntitled,
+    calendarEntitled,
+    meetingsEntitled,
   } as unknown as ChatGraphState;
   const { tools } = buildChatToolCatalog({
     agentConfig,
@@ -87,7 +110,12 @@ function tokensOf(tools: ToolSet, names: readonly string[]): number {
 
 describe('Werkzeugkatalog — Budget je Aufruf', () => {
   it('montiert jedes Werkzeug, das die zurückgestellte Gruppe nennt', () => {
-    const tools = buildFor(RECHERCHE_TURN);
+    const tools = buildFor(RECHERCHE_TURN, {
+      sitesEntitled: true,
+      schedulePollsEntitled: true,
+      calendarEntitled: true,
+      meetingsEntitled: true,
+    });
     for (const group of DEFERRABLE_GROUPS) {
       for (const name of group.tools) {
         // Schlägt fehl, sobald ein Werkzeug umbenannt oder ausgebaut wurde —
@@ -135,7 +163,12 @@ describe('Werkzeugkatalog — Budget je Aufruf', () => {
   });
 
   it('kostet jeder Lader weniger als 250 Tokens', () => {
-    const tools = buildFor(RECHERCHE_TURN);
+    const tools = buildFor(RECHERCHE_TURN, {
+      sitesEntitled: true,
+      schedulePollsEntitled: true,
+      calendarEntitled: true,
+      meetingsEntitled: true,
+    });
     const loaders = createToolScope({
       toolNames: Object.keys(tools),
       userText: RECHERCHE_TURN,

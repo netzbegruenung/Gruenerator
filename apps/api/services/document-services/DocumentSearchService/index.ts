@@ -10,69 +10,37 @@ export { DocumentSearchService, getQdrantDocumentService } from './DocumentSearc
 
 // Re-export all type definitions
 export type {
-  // Qdrant filter types
   QdrantFilter,
-
-  // Document search parameters
   DocumentSearchFilters,
   DocumentSearchOptions,
   DocumentSearchParams,
   HybridConfig,
-
-  // Vector storage types
   ChunkWithMetadata,
   VectorMetadata,
   VectorStoreResult,
   QdrantPoint,
-
-  // Search user documents types
   SearchUserDocumentsOptions,
   UserDocumentSearchResult,
-
-  // Delete operations types
   DeleteResult,
-
-  // Statistics types
   UserVectorStats,
-
-  // Document text retrieval types
   DocumentFullTextResult,
   BulkDocumentData,
   BulkDocumentError,
   BulkDocumentResult,
   FirstChunksResult,
-
-  // Bundestag search types
   BundestagSearchOptions,
   BundestagChunk,
   BundestagResultGroup,
   BundestagSearchResult,
-
-  // Extended chunk types
   DocumentRawChunk,
   DocumentChunkData,
   DocumentTransformedChunk,
-
-  // Scoring types
-  BaseScore,
   DocumentEnhancedScore,
-
-  // Find chunks params
   FindSimilarChunksParams,
   FindHybridChunksParams,
-
-  // Qdrant payload types
   QdrantResultPayload,
   QdrantSearchResult,
   QdrantDocument,
-
-  // Hybrid search result types
-  HybridSearchResult,
-
-  // Service state types
-  ServiceState,
-
-  // Re-exported BaseSearchService types
   SearchParams,
   SearchResponse,
   ChunkData,

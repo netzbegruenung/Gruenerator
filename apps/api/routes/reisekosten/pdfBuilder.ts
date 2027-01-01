@@ -22,6 +22,12 @@ const log = createLogger('reisekostenPdf');
 const EUR = (n: number) =>
   `${n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`;
 
+/** `2026-12-04T…` → `04.12.2026`, read off the string (no time zone shift). */
+function fmtDate(iso: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : iso;
+}
+
 function fmtDateTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -49,7 +55,14 @@ function localeFromRateKey(rateKey: string): PdfLocale {
   return rateKey.startsWith('de-AT') ? 'de-AT' : 'de-DE';
 }
 
-export async function buildReisekostenPdf(state: ReisekostenState): Promise<Buffer> {
+/**
+ * `tatsaechlich`: the real departure and return when `state` claims only the
+ * official part of a privately extended trip; the summary shows both.
+ */
+export async function buildReisekostenPdf(
+  state: ReisekostenState,
+  tatsaechlich: { reisebeginn: string; rueckkehr: string } | null = null
+): Promise<Buffer> {
   const c = computeReisekosten(state);
   const { stammdaten, reise } = state;
 
@@ -79,8 +92,16 @@ export async function buildReisekostenPdf(state: ReisekostenState): Promise<Buff
     entries: [
       { label: 'Anlass', value: reise.anlass || '—' },
       { label: 'Ziel', value: reise.ziel || '—' },
-      { label: 'Reisebeginn', value: fmtDateTime(reise.reisebeginn) },
-      { label: 'Rückkehr', value: fmtDateTime(reise.rueckkehr) },
+      { label: 'Reisebeginn', value: fmtDateTime((tatsaechlich ?? reise).reisebeginn) },
+      { label: 'Rückkehr', value: fmtDateTime((tatsaechlich ?? reise).rueckkehr) },
+      ...(tatsaechlich
+        ? [
+            {
+              label: 'Abgerechnet',
+              value: `${fmtDate(reise.reisebeginn)} – ${fmtDate(reise.rueckkehr)} (offizieller Teil; davor/danach privat)`,
+            },
+          ]
+        : []),
     ],
   });
 

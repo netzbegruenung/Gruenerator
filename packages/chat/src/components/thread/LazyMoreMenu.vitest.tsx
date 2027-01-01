@@ -59,7 +59,7 @@ function configureFetch(count: number) {
         method: init?.method ?? 'GET',
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
       });
-      if (url === '/api/chat-service/threads') return json(threads);
+      if (url.split('?')[0] === '/api/chat-service/threads') return json(threads);
       return json({});
     },
     onUnauthorized: () => {},
@@ -208,5 +208,19 @@ describe('Thread-Zeilen-Menü — Einträge', () => {
     expect(await screen.findByText('Generierter Titel')).toBeInTheDocument();
 
     expect(input).toHaveValue('Mein Titel');
+  });
+});
+
+describe('Temporärer Chat in der Seitenleiste', () => {
+  it('zeichnet keine Zeile für einen temporären Thread', async () => {
+    configureFetch(2);
+    // The server never lists one; the single-thread lookup (reload, deep link)
+    // does return it, flagged — and the runtime keeps the open one as an item.
+    threads[0] = Object.assign(threads[0], { title: 'Temporärer Chat', temporary: true });
+    render(<Sidebar />);
+    const sidebar = await screen.findByTestId('sidebar');
+    await within(sidebar).findByText('Unterhaltung 2');
+    expect(within(sidebar).queryByText('Temporärer Chat')).toBeNull();
+    cleanup();
   });
 });

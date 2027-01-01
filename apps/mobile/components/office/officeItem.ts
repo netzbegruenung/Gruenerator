@@ -1,6 +1,6 @@
 import { type BoardPreview } from '@gruenerator/contracts';
 import { type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { type useRouter } from 'expo-router';
+import { type Href, type useRouter } from 'expo-router';
 
 type AppRouter = ReturnType<typeof useRouter>;
 
@@ -9,10 +9,11 @@ type AppRouter = ReturnType<typeof useRouter>;
  * `/docs` (docs + sheets + presentations, distinguished by document_subtype),
  * `/api/boards`, and `/api/canvas`. Every kind opens the embedded web editor
  * through `web-viewer`, which is why their screens are one-line redirects.
+ * PDFs (`/docs?include=pdf`) open the same way, in the web PDF-Editor.
  * (`doc` and `presentation` ran natively before, see `doc-editor.tsx` and
  * `slide-viewer.tsx`.)
  */
-export type OfficeKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas';
+export type OfficeKind = 'doc' | 'sheet' | 'presentation' | 'pdf' | 'board' | 'canvas';
 
 export interface OfficeItem {
   id: string;
@@ -32,14 +33,10 @@ export interface OfficeItem {
   boardPreview?: BoardPreview;
 }
 
-/** Doc-family kinds live in `/docs` and support the share/delete actions menu. */
-export function isDocFamily(kind: OfficeKind): boolean {
-  return kind === 'doc' || kind === 'sheet' || kind === 'presentation';
-}
-
 export function kindFromSubtype(subtype?: string): OfficeKind {
   if (subtype === 'sheets') return 'sheet';
   if (subtype === 'presentations') return 'presentation';
+  if (subtype === 'pdf') return 'pdf';
   return 'doc';
 }
 
@@ -49,6 +46,8 @@ export function officeIconFor(kind: OfficeKind): IoniconsIconName {
       return 'grid';
     case 'presentation':
       return 'easel';
+    case 'pdf':
+      return 'document';
     case 'board':
       return 'albums';
     case 'canvas':
@@ -59,23 +58,30 @@ export function officeIconFor(kind: OfficeKind): IoniconsIconName {
 }
 
 export function pushOfficeItem(router: AppRouter, item: OfficeItem): void {
+  router.push(officeRoute(item));
+}
+
+/** The screen an office item opens in. */
+export function officeRoute(item: Pick<OfficeItem, 'id' | 'title' | 'kind'>): Href {
   // The viewers show the title while the editor loads.
   // Literal pathnames (not a variable) so expo-router's typed routes accept them.
   const params = { id: item.id, title: item.title || 'Unbenannt' };
   switch (item.kind) {
     case 'sheet':
-      router.push({ pathname: '/(fullscreen)/sheet-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/sheet-viewer', params };
     case 'presentation':
-      router.push({ pathname: '/(fullscreen)/slide-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/slide-viewer', params };
+    case 'pdf':
+      // No native screen: straight into the web editor, as `doc-editor` redirects.
+      return {
+        pathname: '/(fullscreen)/web-viewer',
+        params: { path: `/office/${item.id}`, title: item.title || 'PDF' },
+      };
     case 'board':
-      router.push({ pathname: '/(fullscreen)/board-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/board-viewer', params };
     case 'canvas':
-      router.push({ pathname: '/(fullscreen)/canvas-viewer', params });
-      break;
+      return { pathname: '/(fullscreen)/canvas-viewer', params };
     default:
-      router.push({ pathname: '/(fullscreen)/doc-editor', params });
+      return { pathname: '/(fullscreen)/doc-editor', params };
   }
 }

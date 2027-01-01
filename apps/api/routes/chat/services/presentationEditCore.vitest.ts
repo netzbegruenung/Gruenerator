@@ -15,7 +15,7 @@ vi.mock('../../../services/presentations/PresentationGenerationService.js', () =
 vi.mock('../../../services/presentations/presentationOpsService.js', () => ({
   applyPresentationOpsLive: (...a: unknown[]) => mocks.applyPresentationOpsLive(...a),
 }));
-vi.mock('../../docs/documentAccess.js', () => ({
+vi.mock('../../../services/docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: (...a: unknown[]) => mocks.checkDocumentWriteAccess(...a),
 }));
 vi.mock('../../presentations/presentationAiService.js', () => ({

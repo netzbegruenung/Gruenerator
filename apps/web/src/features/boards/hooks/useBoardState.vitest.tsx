@@ -71,3 +71,23 @@ describe('useBoardState – Erledigt', () => {
     expect(change).toBeNull();
   });
 });
+
+describe('useBoardState – gleichzeitiges Ersetzen derselben Karte (#6681)', () => {
+  it('zeigt eine Karte je Id und heilt das Board beim nächsten Schreiben', () => {
+    const { result, ydoc } = setup();
+    const yRows = ydoc.getArray<Row>('rows');
+    const original = (yRows.toJSON() as Row[]).find((r) => r.id === IN_PROGRESS) as Row;
+    // So sieht das Board nach zwei gleichzeitigen delete+insert derselben Karte aus.
+    act(() => {
+      yRows.push([{ ...original, cells: { ...original.cells, [FIELD_IDS.TITLE]: 'Kopie' } }]);
+    });
+    expect(result.current.rows.filter((r) => r.id === IN_PROGRESS)).toHaveLength(1);
+
+    act(() => {
+      result.current.updateRowCell(IN_PROGRESS, FIELD_IDS.TITLE, 'Neu');
+    });
+    const copies = (yRows.toJSON() as Row[]).filter((r) => r.id === IN_PROGRESS);
+    expect(copies).toHaveLength(1);
+    expect(copies[0]?.cells[FIELD_IDS.TITLE]).toBe('Neu');
+  });
+});

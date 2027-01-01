@@ -1,7 +1,5 @@
 import { describe, it, expect } from 'vitest';
 
-import { SHAREPIC_SAFETY_RULES } from '../routes/sharepic/sharepic_text/unifiedHandler.js';
-
 import {
   CONTENT_INTEGRITY_ANSWER_RULE,
   CONTENT_INTEGRITY_BULLETS,
@@ -34,14 +32,6 @@ describe('content policy reaches every generator of publishable text', () => {
     const promised = /`(ABLEHNUNG: [^`]+)`/.exec(CONTENT_INTEGRITY_POST_EDIT_RULES)?.[1];
     expect(promised).toBeDefined();
     expect(CONTENT_REFUSAL_MARKER_RE.test(promised as string)).toBe(true);
-  });
-
-  it('the sharepic rules still carry the ABLEHNUNG channel and the layout carve-out', () => {
-    expect(SHAREPIC_SAFETY_RULES).toContain(CONTENT_INTEGRITY_BULLETS);
-    // Two classes, two mechanisms — integrity declines, layout omits. Merging
-    // them once turned "Post mit Quellenangabe" into a fabrication refusal.
-    expect(SHAREPIC_SAFETY_RULES).toContain('ABLEHNUNG:');
-    expect(SHAREPIC_SAFETY_RULES).toContain('LAYOUT (niemals ein Ablehnungsgrund)');
   });
 
   // Hier stand ein Fall über `buildSocialMediaSystemPrompt` — den Systemtext des

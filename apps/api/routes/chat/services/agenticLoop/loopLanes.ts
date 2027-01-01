@@ -3,12 +3,8 @@
  * Lane, dahinter die Ausweichstufen) und den werkzeuglosen Reparatur-Schreiber
  * samt Geschwister — plus die Haken, die eine kranke Stufe vermerken.
  */
-import { type LanguageModel, type ModelMessage, type ToolSet } from 'ai';
+import { type LanguageModel, type ModelMessage } from 'ai';
 
-import {
-  MELIOUS_WIDE_MODEL,
-  meliousGoesWide,
-} from '../../../../services/ai/meliousThinkingFetch.js';
 import { recordSlowVerdict } from '../../../../services/ai/modelHealth.js';
 import { createLogger } from '../../../../utils/logger.js';
 import {
@@ -22,29 +18,6 @@ import { messagesForLane } from '../responseStreamingService.js';
 import { type LaneUnhealthyReason } from './loopEngine.js';
 
 const log = createLogger('AgenticRespond');
-
-/** Je Werkzeug-Definition neben der Beschreibung: Name, Schema, JSON-Hülle
- *  (06.11.2026: 15 Werkzeuge ≈ 20,8k Zeichen im Request). */
-const TOOL_DEFINITION_OVERHEAD_CHARS = 600;
-
-/**
- * Wie gross der Request an das Modell ungefähr wird — in der Einheit, in der
- * `meliousWireModel` entscheidet (Zeichen des JSON-Bodys). Nur eine Schätzung:
- * an der Grenze kann sie danebenliegen.
- */
-export function estimatedRequestChars(
-  system: string,
-  messages: readonly ModelMessage[],
-  tools: ToolSet
-): number {
-  let chars = system.length + JSON.stringify(messages).length;
-  for (const t of Object.values(tools)) {
-    chars +=
-      (typeof t.description === 'string' ? t.description.length : 0) +
-      TOOL_DEFINITION_OVERHEAD_CHARS;
-  }
-  return chars;
-}
 
 export interface LoopLanes {
   model: LanguageModel;
@@ -68,9 +41,7 @@ export function resolveLoopLanes(input: {
     fromAutoPolicy: boolean;
   };
   modelId: string | undefined;
-  toolSystem: string;
   messages: ModelMessage[];
-  tools: ToolSet;
 }): LoopLanes {
   const { resolution, messages } = input;
   // `undecided` used to mean "the user sent auto" — but the auto policy now
@@ -86,22 +57,10 @@ export function resolveLoopLanes(input: {
     undecided
   );
   const repairFallback = getRepairWriterFallback(repair);
-  // Was ein Melious-Body dieser Grösse auf dem Draht wird: ein grosser
-  // `:balanced`-Request geht als `:speed` raus (`meliousWireModel`), und eine
-  // `:speed`-Stufe dahinter wiederholte nur dieselbe Anfrage.
-  const wireModelFor = (modelName: string): string | null =>
-    meliousGoesWide(modelName, estimatedRequestChars(input.toolSystem, messages, input.tools))
-      ? MELIOUS_WIDE_MODEL
-      : null;
   // Unified Gemma: die ganze Kette, gewählte Stufe zuerst — ist sie als zäh
-  // vermerkt, rückt sie ans Ende und der Zug startet auf `:speed`. Leer für
+  // vermerkt, rückt sie ans Ende und der Zug startet auf der nächsten. Leer für
   // jede andere Lane; dann fährt die eine Instanz aus `resolution`.
-  const chain = resolveLoopLaneChain(
-    resolution.provider,
-    resolution.modelName,
-    wireModelFor(resolution.modelName),
-    resolution.model
-  );
+  const chain = resolveLoopLaneChain(resolution.provider, resolution.modelName, resolution.model);
   let laneName = resolution.modelName;
   if (chain[0] && chain[0].model !== resolution.modelName) {
     log.warn(

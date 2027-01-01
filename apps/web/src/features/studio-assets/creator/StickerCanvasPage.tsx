@@ -1,3 +1,4 @@
+import '../../image-studio/canvasHost';
 import { MasterCanvasEditor, type CanvasEditorExportApi } from '@gruenerator/canvas-editor';
 import { type StudioAssetItem } from '@gruenerator/contracts';
 import {
@@ -14,7 +15,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
 import { WebCanvasEditorProvider } from '../../image-studio/WebCanvasEditorProvider';
 import { profilbildAssetHref } from '../../studio-tools/utils/galleryAsset';
-import { ExportCanvasVorlageButton } from '../../vorlagen/components/ExportCanvasVorlageButton';
 
 import { SwatchPicker, SwitchRow, useObjectUrl, type StickerDraft } from './creatorParts';
 import { StickerDoneCard } from './StickerDoneCard';
@@ -41,6 +41,7 @@ const StickerCanvasPage = (): JSX.Element => {
   const [params] = useSearchParams();
   const returnTo = params.get('return');
   const locale = useAuthStore((s) => s.locale);
+  const showPageElements = useAuthStore((s) => s.user?.show_page_elements ?? false);
   const outlineSwatches = stickerSwatches(locale);
   const exportApi = useRef<CanvasEditorExportApi>(null);
 
@@ -103,6 +104,7 @@ const StickerCanvasPage = (): JSX.Element => {
       <div className="relative flex h-[var(--editor-height)] flex-col bg-[var(--editor-bg)]">
         <MasterCanvasEditor
           type="sticker"
+          showPageElements={showPageElements}
           formatId="profile-square"
           documentTitle="Sticker"
           initialState={{}}
@@ -117,6 +119,7 @@ const StickerCanvasPage = (): JSX.Element => {
               onClick={leave}
               aria-label="Zurück"
               title="Zurück"
+              // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
               className="flex size-[34px] cursor-pointer items-center justify-center rounded-[10px] border-none bg-transparent text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white max-canvas-mobile:size-8"
             >
               <PiArrowLeft size={20} />
@@ -125,11 +128,6 @@ const StickerCanvasPage = (): JSX.Element => {
           chromeCenter={<span className="text-sm font-semibold text-white">Sticker gestalten</span>}
           chromeRight={
             <div className="flex items-center gap-2">
-              <ExportCanvasVorlageButton
-                exportApi={exportApi}
-                formatId="profile-square"
-                transparent
-              />
               <Button
                 type="button"
                 size="sm"

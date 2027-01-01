@@ -20,6 +20,8 @@ import {
   canvasMessageResponseSchema,
   canvasResizeResponseSchema,
   canvasRestoreResponseSchema,
+  canvasSharepicOpsBodySchema,
+  canvasStateQuerySchema,
   canvasStateResponseSchema,
   canvasFromVariantBodySchema,
   canvasFromVariantResponseSchema,
@@ -32,6 +34,7 @@ import {
   updateCanvasBodySchema,
 } from '../schemas/canvas.js';
 import { canvasAiCheckBodySchema, canvasAiCheckResponseSchema } from '../schemas/canvasAi.js';
+import { sharepicOpsResponseSchema } from '../schemas/chatStreamEvents.js';
 
 const c = initContract();
 
@@ -58,6 +61,7 @@ export const canvasContract = c.router(
         201: canvasDocumentSchema,
         400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Create a canvas',
@@ -134,6 +138,7 @@ export const canvasContract = c.router(
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Clone a canvas',
@@ -144,11 +149,13 @@ export const canvasContract = c.router(
       method: 'GET',
       path: '/api/canvas/:id/state',
       pathParams: z.object({ id: z.string() }),
+      query: canvasStateQuerySchema,
       responses: {
         200: canvasStateResponseSchema,
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Get the current canvas state (live Yjs or initial_state fallback)',
@@ -192,9 +199,11 @@ export const canvasContract = c.router(
       body: z.object({}).optional(),
       responses: {
         200: canvasRestoreResponseSchema,
+        400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Restore a canvas state version (applied as a new version)',
@@ -244,9 +253,29 @@ export const canvasContract = c.router(
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Replace the pages of a canvas',
+    },
+
+    /** POST /api/canvas/:id/sharepic-ops — quick edit: chat-edit operations applied as a new version. */
+    sharepicOps: {
+      method: 'POST',
+      path: '/api/canvas/:id/sharepic-ops',
+      pathParams: z.object({ id: z.string() }),
+      body: canvasSharepicOpsBodySchema,
+      responses: {
+        200: sharepicOpsResponseSchema,
+        400: canvasErrorResponseSchema,
+        401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
+        404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
+        422: canvasErrorResponseSchema,
+        500: canvasErrorResponseSchema,
+      },
+      summary: 'Apply sharepic edit operations to a canvas (writes a version)',
     },
 
     /** DELETE /api/canvas/:id — soft-delete (owners only). */

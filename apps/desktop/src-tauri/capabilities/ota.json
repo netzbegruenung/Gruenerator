@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "identifier": "ota",
+  "description": "Frontend updates, main window only. Without `configure`: no page may point the app at another update server.",
+  "windows": ["main"],
+  "permissions": [
+    "hotswap:allow-hotswap-check",
+    "hotswap:allow-hotswap-download",
+    "hotswap:allow-hotswap-activate",
+    "hotswap:allow-hotswap-notify-ready"
+  ]
+}

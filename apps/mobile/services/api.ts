@@ -117,7 +117,6 @@ export { getGlobalApiClient, apiRequest };
 
 /**
  * API endpoints used by the mobile app (auth only).
- * Generator endpoints are imported from @gruenerator/shared/generators.
  */
 export const API_ENDPOINTS = {
   AUTH_LOGIN: '/auth/login',

@@ -52,7 +52,7 @@
  */
 
 import { getTransparencyStatsResponseSchema, usageFeatureSchema } from '@gruenerator/contracts';
-import { and, eq, gte, inArray, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, lt, sql } from 'drizzle-orm';
 
 import { profiles, userUsageDaily } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
@@ -320,13 +320,19 @@ async function publishableAreaCells(
 
 /**
  * Compute the aggregate. Prefer `getPlatformUsageStats`, which caches this.
+ *
+ * `range` (UTC days, `to` exclusive) replaces the rolling window ending today
+ * with a fixed one — Grünerator Wrapped freezes an edition with it. `days` is
+ * then ignored; the group threshold applies unchanged.
  */
 export async function computePlatformUsageStats(
   days: number,
   locale: TransparencyLocale | null,
-  feature: TransparencyFeature | null = null
+  feature: TransparencyFeature | null = null,
+  range: { from: string; to: string } | null = null
 ): Promise<GetTransparencyStatsResponseDto> {
-  const sinceDay = startOfWindow(days);
+  if (range) days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000);
+  const sinceDay = range ? range.from : startOfWindow(days);
   const db = getDrizzleInstance();
 
   // A subquery rather than a join: `user_id` must stay collapsed in every
@@ -345,7 +351,13 @@ export async function computePlatformUsageStats(
       activeUsers: sql<number>`count(distinct ${userUsageDaily.userId})::int`,
     })
     .from(userUsageDaily)
-    .where(and(gte(userUsageDaily.day, sinceDay), localeScope))
+    .where(
+      and(
+        gte(userUsageDaily.day, sinceDay),
+        range ? lt(userUsageDaily.day, range.to) : undefined,
+        localeScope
+      )
+    )
     .groupBy(userUsageDaily.day);
 
   const eligibleDays = new Map<string, number>();

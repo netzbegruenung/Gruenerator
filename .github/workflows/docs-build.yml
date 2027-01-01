@@ -10,7 +10,7 @@ name: Docs Build
 #      stale vs. documentation/docs (a page added, renamed or restructured
 #      without regenerating), which would make the chat cite dead deep links or
 #      miss the page entirely.
-#   4. tools / office / agentura / agent-tools / reference / models :check fail
+#   4. tools / office / agentura / reference / models :check fail
 #      if a manifest under src/generated/ is stale vs. the configs, contracts,
 #      catalogs and routing code it derives from.
 # Every staleness check also runs unfiltered in ci.yml ("Generated artifacts in
@@ -70,12 +70,6 @@ jobs:
       # Upload limits, MCP collections and the connector directory — plain facts
       # the articles used to restate in prose. No audit either: nothing to pair
       # them with, so staleness is the only failure mode.
-      # Same shape as agentura.json: the catalog carries the German label and
-      # description the picker itself shows, so staleness is the only failure
-      # mode and there is nothing to audit.
-      - name: Check agent-tools.json is in sync with the builder's tool catalog
-        run: pnpm --filter @gruenerator/documentation agent-tools:check
-
       - name: Check reference.json is in sync with its sources
         run: pnpm --filter @gruenerator/documentation reference:check
 

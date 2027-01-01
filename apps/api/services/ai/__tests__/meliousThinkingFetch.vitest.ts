@@ -1,12 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { captureMeliousImpact } from '../meliousImpact.js';
-import {
-  MELIOUS_WIDE_MODEL,
-  meliousFetch,
-  meliousGoesWide,
-  meliousWireModel,
-} from '../meliousThinkingFetch.js';
+import { meliousFetch } from '../meliousThinkingFetch.js';
 
 vi.mock('../meliousImpact.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../meliousImpact.js')>()),
@@ -58,43 +53,6 @@ describe('meliousFetch — thinking off by default', () => {
   });
 });
 
-describe('meliousWireModel — Flavor nach Grösse', () => {
-  const chat = (chars: number, extra: Record<string, unknown> = {}) => ({
-    model: 'gemma-4-31b:balanced',
-    messages: [{ role: 'user', content: 'x'.repeat(chars) }],
-    ...extra,
-  });
-
-  it('bleibt bei einem kurzen Zug auf :balanced', () => {
-    expect(meliousWireModel(chat(10_000, { max_tokens: 2_000 }))).toBeNull();
-  });
-
-  // ~45k Tokens nimmt der FI-Knoten hinter `:balanced` — 120k Zeichen sind
-  // bei 3 Zeichen/Token 40k, plus Ausgabe darüber.
-  it('tauscht einen grossen Zug auf :speed', () => {
-    expect(meliousWireModel(chat(120_000, { max_tokens: 2_000 }))).toBe(MELIOUS_WIDE_MODEL);
-  });
-
-  it('zählt die Ausgabe mit, weil das Limit Prompt + Ausgabe ist', () => {
-    expect(meliousWireModel(chat(100_000, { max_tokens: 1_000 }))).toBeNull();
-    expect(meliousWireModel(chat(100_000, { max_tokens: 8_000 }))).toBe(MELIOUS_WIDE_MODEL);
-  });
-
-  // `:eco` liegt auf demselben FI-Knoten — ein MELIOUS_DEFAULT_MODEL-Override
-  // darauf muss genauso ausweichen, sonst stimmt das 128k-Fenster der Lane nicht.
-  it('tauscht auch die anderen FI-Flavors', () => {
-    expect(meliousWireModel({ ...chat(200_000), model: 'gemma-4-31b:eco' })).toBe(
-      MELIOUS_WIDE_MODEL
-    );
-    expect(meliousWireModel({ ...chat(200_000), model: 'gemma-4-31b' })).toBe(MELIOUS_WIDE_MODEL);
-  });
-
-  it('fasst ein ausdrückliches :speed und fremde Modelle nicht an', () => {
-    expect(meliousWireModel({ ...chat(200_000), model: MELIOUS_WIDE_MODEL })).toBeNull();
-    expect(meliousWireModel({ ...chat(200_000), model: 'gemma-3-27b-it' })).toBeNull();
-  });
-});
-
 describe('meliousFetch — Flavor auf dem Draht', () => {
   let originalFetch: typeof fetch;
 
@@ -107,35 +65,30 @@ describe('meliousFetch — Flavor auf dem Draht', () => {
     globalThis.fetch = originalFetch;
   });
 
-  it('schickt einen grossen Zug an :speed', async () => {
-    const body = await sentBody(
-      JSON.stringify({
-        model: 'gemma-4-31b:balanced',
-        messages: [{ role: 'user', content: 'x'.repeat(150_000) }],
-      })
-    );
-    expect(body.model).toBe(MELIOUS_WIDE_MODEL);
-    expect(body.reasoning_effort).toBe('none');
-  });
+  // Bis 28.12.2026 ging ein Body ab ~108k Zeichen als `:speed` raus, und das
+  // lehnt Melious seit 22.12.2026 immer ab (#6876).
+  it.each(['gemma-4-31b:balanced', 'gemma-4-31b:eco', 'gemma-4-31b'])(
+    'lässt %s auch bei einem grossen Zug mit Werkzeugen stehen',
+    async (model) => {
+      const tools = [{ type: 'function', function: { name: 'web_search', parameters: {} } }];
+      const body = await sentBody(
+        JSON.stringify({
+          model,
+          messages: [{ role: 'user', content: 'x'.repeat(400_000) }],
+          tools,
+          tool_choice: 'auto',
+        })
+      );
+      expect(body.model).toBe(model);
+      expect(body.tools).toEqual(tools);
+      expect(body.tool_choice).toBe('auto');
+      expect(body.reasoning_effort).toBe('none');
+    }
+  );
 
-  it('keeps tools when a unified step crosses the balanced limit', async () => {
-    const tools = [{ type: 'function', function: { name: 'web_search', parameters: {} } }];
-    const body = await sentBody(
-      JSON.stringify({
-        model: 'gemma-4-31b:balanced',
-        messages: [{ role: 'user', content: 'x'.repeat(150_000) }],
-        tools,
-        tool_choice: 'auto',
-      })
-    );
-    expect(body.model).toBe(MELIOUS_WIDE_MODEL);
-    expect(body.tools).toEqual(tools);
-    expect(body.tool_choice).toBe('auto');
-  });
-
-  // Die Token-Zeile schreibt das SDK unter dem logischen Namen; bucht die
-  // Messung unter dem Draht-Namen, liegen Tokens und Energie in zwei Zeilen.
-  it('bucht die Messung unter dem logischen Namen, nicht unter :speed', async () => {
+  // Die Token-Zeile schreibt das SDK unter demselben Namen; sonst lägen Tokens
+  // und Energie in zwei Zeilen.
+  it('bucht die Messung eines grossen Zugs unter dem Namen der Anfrage', async () => {
     await sentBody(
       JSON.stringify({
         model: 'gemma-4-31b:balanced',
@@ -201,16 +154,6 @@ describe('meliousFetch — gemma-4-26b-a4b ohne Werkzeugaufrufe', () => {
     two.tools.push({ type: 'function', function: { name: 'b', parameters: schema } });
     const body = await sentBody(JSON.stringify(two));
     expect(body.tool_choice).toBe('required');
-  });
-
-  // Die >40k-Umleitung gilt nur den FI-Flavors von gemma-4-31b.
-  it('wird auch bei grossem Prompt nicht auf :speed umgeschrieben', () => {
-    expect(
-      meliousWireModel({
-        model: 'gemma-4-26b-a4b',
-        messages: [{ role: 'user', content: 'x'.repeat(500_000) }],
-      })
-    ).toBeNull();
   });
 });
 
@@ -313,24 +256,5 @@ describe('meliousFetch — gemma-4-26b-a4b: was der Umbau NICHT anfasst', () => 
     );
     expect(body.tool_choice).toBe('auto');
     expect(body).not.toHaveProperty('response_format');
-  });
-});
-
-describe('meliousGoesWide — dieselbe Grenze wie meliousWireModel', () => {
-  it('stimmt für einen FI-Flavor mit meliousWireModel überein', () => {
-    for (const chars of [10_000, 100_000, 150_000]) {
-      const body = {
-        model: 'gemma-4-31b:balanced',
-        messages: [{ role: 'user', content: 'x'.repeat(chars) }],
-      };
-      expect(meliousGoesWide('gemma-4-31b:balanced', JSON.stringify(body).length)).toBe(
-        meliousWireModel(body) === MELIOUS_WIDE_MODEL
-      );
-    }
-  });
-
-  it('schreibt :speed und fremde Modelle nie um', () => {
-    expect(meliousGoesWide('gemma-4-31b:speed', 500_000)).toBe(false);
-    expect(meliousGoesWide('mistral-large-4', 500_000)).toBe(false);
   });
 });

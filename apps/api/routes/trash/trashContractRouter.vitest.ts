@@ -116,8 +116,33 @@ describe('restore', () => {
     handler.restore.mockResolvedValueOnce('conflict');
     const res = await call('POST', '/api/trash/user_site/s1/restore');
     expect(res.status).toBe(409);
-    expect(JSON.stringify(res.body)).toContain('andere Website');
+    expect(JSON.stringify(res.body)).toContain('Höchstzahl an Websites');
     expect(JSON.stringify(res.body)).not.toContain('umbenennen');
+  });
+
+  it.each([
+    ['document_trashed', 'Stelle zuerst das Dokument wieder her.'],
+    ['document_taken', 'Aus diesem Dokument ist inzwischen ein anderer Artikel geworden.'],
+    [
+      'owner_left',
+      'Das Dokument gehört einer Person, die nicht mehr zum Team gehört. Erst wenn sie wieder dabei ist, lässt sich der Artikel wiederherstellen.',
+    ],
+  ] as const)('409 with its own sentence for %s', async (result, error) => {
+    handler.getTrashed.mockResolvedValue(item('p1', '2026-09-01T00:00:00.000Z'));
+    handler.restore.mockResolvedValueOnce(result);
+    expect(await call('POST', '/api/trash/site_post/p1/restore')).toEqual({
+      status: 409,
+      body: { error },
+    });
+  });
+
+  it('a taken address of an article names the address', async () => {
+    handler.getTrashed.mockResolvedValue(item('p1', '2026-09-01T00:00:00.000Z'));
+    handler.restore.mockResolvedValueOnce('conflict');
+    expect(await call('POST', '/api/trash/site_post/p1/restore')).toMatchObject({
+      status: 409,
+      body: { error: expect.stringContaining('Adresse') },
+    });
   });
 
   it('200 with the item it restored', async () => {

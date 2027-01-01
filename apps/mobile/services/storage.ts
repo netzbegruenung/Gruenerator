@@ -7,6 +7,7 @@ const STORAGE_KEYS = {
   AUTH_USER: 'auth_user',
   AUTH_EXPIRES_AT: 'auth_expires_at',
   AUTH_PROFILE_SYNCED_AT: 'auth_profile_synced_at',
+  AUTH_LOGIN_VERIFIER: 'auth_login_verifier',
 } as const;
 
 /**
@@ -117,6 +118,34 @@ export const secureStorage = {
     }
   },
 
+  async getLoginVerifier(): Promise<string | null> {
+    try {
+      return await SecureStore.getItemAsync(STORAGE_KEYS.AUTH_LOGIN_VERIFIER);
+    } catch (error: unknown) {
+      console.error('[SecureStorage] Failed to get loginVerifier:', getErrorMessage(error));
+      return null;
+    }
+  },
+
+  async setLoginVerifier(verifier: string): Promise<void> {
+    try {
+      await SecureStore.setItemAsync(STORAGE_KEYS.AUTH_LOGIN_VERIFIER, verifier);
+    } catch (error: unknown) {
+      console.error('[SecureStorage] Failed to set loginVerifier:', getErrorMessage(error));
+      throw error;
+    }
+  },
+
+  async removeLoginVerifier(): Promise<void> {
+    try {
+      await SecureStore.deleteItemAsync(STORAGE_KEYS.AUTH_LOGIN_VERIFIER);
+    } catch (error: unknown) {
+      console.error('[SecureStorage] Failed to remove loginVerifier:', getErrorMessage(error));
+    }
+  },
+
+  // Leaves the login verifier: a session expiring at launch must not break a
+  // login that is waiting for its callback.
   async clearAll(): Promise<void> {
     await Promise.all([
       this.removeToken(),

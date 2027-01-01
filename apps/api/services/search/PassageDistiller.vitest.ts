@@ -18,7 +18,7 @@ vi.mock('./rerankPipeline.js', () => ({
 }));
 
 let rerankAvailable = true;
-vi.mock('./GreenPTRerankService.js', () => ({
+vi.mock('./greenpt/rerank.js', () => ({
   greenptRerankService: { isAvailable: () => rerankAvailable },
 }));
 

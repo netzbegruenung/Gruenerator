@@ -22,6 +22,12 @@ vi.mock('../threadPersistenceService.js', () => ({
   discardPendingAssistantIfEmpty: vi.fn(async () => undefined),
 }));
 
+const updateTrace = vi.fn();
+const traceId = 'a'.repeat(32);
+vi.mock('../../../../services/telemetry/langfuseTelemetry.js', () => ({
+  withLangfuseTrace: vi.fn((_options, run) => run({ traceId, update: updateTrace })),
+}));
+
 const streamAgenticResponse = vi.fn();
 vi.mock('./agenticRespondService.js', () => ({ streamAgenticResponse }));
 vi.mock('../../../../agents/langgraph/ChatGraph/index.js', () => ({
@@ -40,9 +46,6 @@ vi.mock('./toolApprovalRepo.js', () => ({ grantApproval: vi.fn(async () => undef
 vi.mock('../../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle: vi.fn(async () => false),
   generateThreadTitle: vi.fn(async () => undefined),
-}));
-vi.mock('../../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags: vi.fn(async () => undefined),
 }));
 vi.mock('../../../../services/chat/threadRecallEmbeddingService.js', () => ({
   upsertThreadRecallPoint: vi.fn(async () => undefined),
@@ -120,6 +123,31 @@ describe('runToolApprovalResume — endet wie ein normaler Zug (#4369)', () => {
     });
   });
 
+  // Live 31.12.2026: „wurden von mir erst ab Freitag beauftragt" stand nur in der
+  // Begründung, und das Werkzeug fragte erneut danach.
+  it('legt die Begründung einer Ablehnung in den Zustand', async () => {
+    streamAgenticResponse.mockResolvedValue({
+      fullText: 'Gut.',
+      steps: [],
+      citations: [],
+      sources: [],
+      modelName: 'm',
+    });
+    await runToolApprovalResume({
+      req: {} as never,
+      sse: { send: vi.fn(), end: vi.fn() } as never,
+      threadId: 't1',
+      userId: 'u1',
+      decisions: [{ toolCallId: 'c1', approved: false, reason: 'Offiziell ab Freitag' }],
+      fail: vi.fn() as never,
+    });
+    expect(streamAgenticResponse).toHaveBeenCalledWith(
+      expect.objectContaining({
+        finalState: expect.objectContaining({ cardAnswers: ['Offiziell ab Freitag'] }),
+      })
+    );
+  });
+
   it('persistiert Rezept, Angebot und aufgelöste Freigabe und sendet das Artefakt', async () => {
     streamAgenticResponse.mockImplementation(
       async (params: { finalState: Record<string, unknown> }) => {
@@ -157,7 +185,9 @@ describe('runToolApprovalResume — endet wie ein normaler Zug (#4369)', () => {
     ];
     expect(id).toBe('msg-1');
     expect(text.startsWith('Ich frage kurz nach.\n\n')).toBe(true);
+    expect(updateTrace).toHaveBeenCalledWith({ input: 'Frage', output: text });
     expect(metadata).toMatchObject({
+      traceId,
       recipesUsed: [expect.objectContaining({ mention: 'instagram' })],
       offer: { kind: 'sharepic' },
       pendingApproval: expect.objectContaining({ approvalTurnId: 'turn-1', resolved: true }),
@@ -166,7 +196,7 @@ describe('runToolApprovalResume — endet wie ein normaler Zug (#4369)', () => {
       'textOffset'
     );
     expect(sent.find((e) => e.event === 'done')?.payload).toMatchObject({
-      metadata: expect.objectContaining({ recipesUsed: expect.any(Array) }),
+      metadata: expect.objectContaining({ traceId, recipesUsed: expect.any(Array) }),
     });
   });
 });

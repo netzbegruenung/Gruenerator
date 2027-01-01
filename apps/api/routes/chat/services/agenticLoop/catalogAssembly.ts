@@ -14,26 +14,41 @@
  * Netz und ohne echte MCP-Server prüfbar ist.
  */
 import { skillRole } from '@gruenerator/shared/agents';
+import { isAllowed } from '@gruenerator/shared/products';
 
+import {
+  agentNotebookDocIds,
+  searchScopedDocuments,
+} from '../../../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js';
+import { contentTypesOf } from '../../../../agents/langgraph/ChatGraph/nodes/classifierFilters.js';
 import { lastUserText } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 import { executeMultiDocFanout } from '../../../../agents/langgraph/ChatGraph/nodes/searchNode.js';
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { namedProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
 import { McpServerRegistry } from '../../../../services/mcp/McpServerRegistry.js';
+import { SITE_RECIPE_TOOL } from '../../../../services/skills/siteRecipes.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { makeAskHumanTool } from '../../agents/askHumanTool.js';
 import { preferredLvRecipeMention } from '../../agents/lvRecipePreference.js';
 import { loadMcpCatalog as loadMcpCatalogReal, type McpCatalog } from '../../agents/mcpCatalog.js';
-import { CRAWL_SNIPPET_CHARS, readNamedPages } from '../../agents/namedPages.js';
-import { boundSystemNotebook } from '../../agents/notebookSourceTools.js';
+import { MCP_TOOL_SEARCH } from '../../agents/mcpToolSearch.js';
+import { CRAWL_SNIPPET_CHARS, pageLabel, readNamedPages } from '../../agents/namedPages.js';
+import { boundSystemNotebook, boundUserNotebook } from '../../agents/notebookSourceTools.js';
+import { ARTIFACT_READ_CHARS } from '../../agents/personalDataTools.js';
 import {
   buildRecipeCatalog as buildRecipeCatalogReal,
   catalogDescription,
+  isUserRecipeRef,
   recommendedToolsFor,
   resolveRecipe as resolveRecipeReal,
   type RecipeCatalogEntry,
 } from '../../agents/recipeCatalog.js';
 import { makeRecipeTool } from '../../agents/recipeTools.js';
 import { buildChatToolCatalog as buildChatToolCatalogReal } from '../../agents/toolCatalog.js';
+import { readArtifactContent } from '../artifactReader.js';
 import { isTabularAttachment } from '../attachmentProcessingService.js';
+import { extractTextContent } from '../messageHelpers.js';
+import { isPdfWithTableCsv, withoutTableRows } from '../pdfTableCsv.js';
 import { sendChatWarning, type SSEWriter } from '../sseHelpers.js';
 import {
   getRecentThreadSources,
@@ -44,7 +59,7 @@ import {
 } from '../threadPersistenceService.js';
 import { isWolkePhoto } from '../wolkePhoto.js';
 
-import { loopAgentDefaultRecipe } from './agentDefaultRecipe.js';
+import { carriedProjectRecipes, loopAgentDefaultRecipe } from './agentDefaultRecipe.js';
 import { type AskHumanGate } from './askHumanGate.js';
 import {
   ATTACHED_DOC_SNIPPET_CHARS,
@@ -54,12 +69,15 @@ import {
   retrieveAttachedDocuments,
 } from './attachedDocuments.js';
 import { type ClientToolGate } from './clientToolGate.js';
+import { withCurrentCardState } from './confirmCardReplay.js';
 import { isLoopAskHumanEnabled, isMcpReplayEnabled, isToolScopeEnforced } from './flags.js';
 import { createToolLoopGuards } from './loopGuards.js';
 import { ACTION_DIGEST_TOOLS, buildToolObservationReplay } from './mcpReplay.js';
 import { createRecipeRegistry, recipeKey, type RecipeRegistry } from './recipeRegistry.js';
 import { type SourceRegistry } from './sourceRegistry.js';
 import { type ToolApprovalGate } from './toolApprovalGate.js';
+import { toolCallTimeoutMs } from './toolCallTimeouts.js';
+import { orderToolRecord } from './toolOrder.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import {
   createToolScope,
@@ -67,16 +85,16 @@ import {
   METHOD_RECIPE_TOOL,
   type ToolScope,
 } from './toolScope.js';
-import {
-  NEAR_DUPLICATE_EXEMPT_TOOLS,
-  TOOL_TIMEOUT_OVERRIDES_MS,
-  type PersistedStep,
-  type ToolLabel,
-} from './types.js';
+import { NEAR_DUPLICATE_EXEMPT_TOOLS, type PersistedStep, type ToolLabel } from './types.js';
 import { wrapToolsForLoop, type ToolHooks } from './wrapTools.js';
 
+import type {
+  ChatGraphState,
+  PriorLookup,
+  SearchResult,
+} from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { ToolActivity } from './toolActivity.js';
-import type { ChatGraphState, PriorLookup } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type { ToolImages } from './toolImages.js';
 import type { ModelMessage, ToolSet } from 'ai';
 import type { Request } from 'express';
 
@@ -194,15 +212,14 @@ export async function assembleToolCatalog(
     sourceRegistry: SourceRegistry;
     sse: SSEWriter;
     req?: Request;
+    /** Ends a connector's open question together with the turn. */
+    turnSignal?: AbortSignal;
     /** Headless-Läufe (#3221): keinen Konnektor montieren, auch nicht den
      *  des Scopes. */
     disableMcp?: boolean;
     /** Suchfamilie auf die Picker-Auswahl eines gebundenen Agenten beschränken
      *  (siehe `buildChatToolCatalog.searchToolKeys`). */
     searchToolKeys?: readonly string[];
-    /** Nur diese Werkzeuge montieren (siehe `buildChatToolCatalog.toolAllowlist`),
-     *  auch unter MCP, `rezept_laden` und `ask_human`. */
-    toolAllowlist?: readonly string[];
     threadId: string | null;
     /** Frühere Werkzeugschritte des Threads: eine Gruppe, die dort schon
      *  gebraucht wurde, bleibt offen (siehe `createToolScope`). */
@@ -218,14 +235,13 @@ export async function assembleToolCatalog(
     sourceRegistry,
     sse,
     req,
+    turnSignal,
     disableMcp,
     searchToolKeys,
-    toolAllowlist,
     threadId,
     toolHistory,
     resumedSteps,
   } = params;
-  const allowed = (name: string): boolean => !toolAllowlist || toolAllowlist.includes(name);
   const agentConfig = state.agentConfig;
 
   // Vor dem Werkzeugkatalog angelegt, obwohl `rezept_laden` erst weiter unten
@@ -241,7 +257,6 @@ export async function assembleToolCatalog(
     recipeRegistry,
     loop: { sse, state, ...(req && { req }), threadId },
     ...(searchToolKeys?.length ? { searchToolKeys } : {}),
-    ...(toolAllowlist ? { toolAllowlist } : {}),
   });
 
   // A connector mounts only when the turn is SCOPED to one: an @mention, its
@@ -265,11 +280,20 @@ export async function assembleToolCatalog(
   let staleConnectorName: string | null = null;
   if (!disableMcp && userId && (state.intent === 'mcp' || state.intent === 'agentic')) {
     const explicitScope = state.mcpServerScope ?? null;
-    let scope = explicitScope ?? (threadId ? await getThreadLastMcpServer(threadId) : null);
-    // The sticky slot is one per thread, written by whoever used a connector
-    // last. In a team chat that may be another member: their server is neither
+    // The chat with a friend has one fixed connector from its settings; only a
+    // mention comes before it. The sticky server does not: a friend has ONE
+    // permanent thread, so a single mention would otherwise replace the setting
+    // for good. It is the person's own by construction (`ownsConnector` on save).
+    const friendConnector = !explicitScope ? (state.friendContext?.connectorId ?? null) : null;
+    let scope =
+      explicitScope ??
+      friendConnector ??
+      (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
+    // The sticky slot is per person (#5675), so it normally holds the sender's
+    // own server. A slot written before that — one per thread, by whoever used
+    // a connector last — may still name another member's: it is neither
     // mounted nor reported as "gone" on this sender's turn.
-    if (!explicitScope && scope) {
+    if (!explicitScope && !friendConnector && scope) {
       try {
         if (await deps.isForeignMcpServer(userId, scope)) {
           log.info('[StickyRefs] skipped foreign ref', { kind: 'mcp' });
@@ -284,14 +308,26 @@ export async function assembleToolCatalog(
     if (scope) {
       // One loader for every connector — a known one (Bahn, Wetter, …) is a
       // row like any other, and a legacy `system-<key>` scope resolves to it.
-      mcpCatalog = await deps.loadMcpCatalog({ userId, scope, threadId, sse, sourceRegistry });
+      mcpCatalog = await deps.loadMcpCatalog({
+        userId,
+        scope,
+        threadId,
+        sse,
+        sourceRegistry,
+        ...(turnSignal && { turnSignal }),
+      });
       // A STALE sticky scope (server since deleted) must NOT fake the
       // "mentioned service is disconnected" notice — that honesty signal is
       // only for an EXPLICIT mention; a thread that used a connector long ago
       // would otherwise announce a disconnect on an unrelated question. Only
       // when the turn right before this one used it does the prompt learn it
       // is gone (`staleConnectorName`).
-      if (!explicitScope && mcpCatalog.scopedServerMissing) {
+      // The friend's fixed connector mounts on every turn, so an outage counts
+      // the same: nobody mentioned it.
+      if (
+        !explicitScope &&
+        (mcpCatalog.scopedServerMissing || (friendConnector && mcpCatalog.scopedServerUnreachable))
+      ) {
         await mcpCatalog.close();
         mcpCatalog = null;
         staleConnectorName = lastTurnConnectorName(toolHistory);
@@ -303,13 +339,20 @@ export async function assembleToolCatalog(
       // A server waiting on a grant counts too: the card promises its tools
       // "ab der nächsten Nachricht", and a fully withheld server mounts no
       // labels this turn.
-      if (threadId && scope && (mcpCatalog.labels.size > 0 || grants.length > 0)) {
+      // The friend's fixed connector is a setting, not a use: made sticky, it
+      // would outlive a change of that setting.
+      if (
+        threadId &&
+        scope &&
+        !friendConnector &&
+        (mcpCatalog.labels.size > 0 || grants.length > 0)
+      ) {
         // Fire-and-forget must not reject: an unhandled rejection here ends the
         // API process, not just this turn.
         // The resolved row id, not the scope: a pinned connector still sends
         // the legacy alias, and the thread should not keep carrying it.
         const sticky = mcpCatalog.resolvedServerId ?? scope;
-        void setThreadLastMcpServer(threadId, sticky).catch((err: unknown) => {
+        void setThreadLastMcpServer(threadId, userId, sticky).catch((err: unknown) => {
           log.warn(`[catalogAssembly] could not persist sticky MCP scope: ${err}`);
         });
       }
@@ -331,6 +374,11 @@ export async function assembleToolCatalog(
   // `loopAgentDefaultRecipe`). Wählt das Modell über `rezept_laden` ein anderes
   // Rezept, ersetzt es das vorgeladene (`preloaded`), statt sich danebenzulegen.
   const isMounted = (tool: string): boolean => tool in tools;
+  // A site recipe without its tool is a promise without means (`SITE_RECIPE_TOOL`).
+  const lacksSiteTool = (mention: string): boolean => {
+    const needed = SITE_RECIPE_TOOL[mention];
+    return needed !== undefined && !isMounted(needed);
+  };
 
   // Das ausdrücklich gewählte Rezept (@-Erwähnung, gepinnte Zeile) trägt die
   // Registry wie jedes andere — EIN Injektionsweg, nicht mehr nebenher im
@@ -338,6 +386,9 @@ export async function assembleToolCatalog(
   // auslässt und die Kappe seinen Platz kennt. Gilt auch im Rollen-Chat: eine
   // Bestellung überstimmt keine Persona (`resolveEffectiveRecipeMention`).
   let pinnedKey: string | null = null;
+  // What the recipes the person chose work with: visible from the start, or a
+  // chosen recipe names tools that wait behind a loader (`keepVisible` below).
+  const chosenRecipeTools: string[] = [];
   if (state.activeSkillMention || state.activeRecipeId) {
     const resolved = await deps.resolveRecipe({
       mention: state.activeSkillMention ?? null,
@@ -345,15 +396,17 @@ export async function assembleToolCatalog(
       userId: userId ?? null,
       visualBlocks: state.visualBlocks ?? [],
     });
-    if (resolved) {
+    if (resolved && !lacksSiteTool(resolved.mention)) {
       const mention = resolved.mention;
       const pinned = { mention, id: resolved.id };
+      const recommendedTools = recommendedToolsFor(mention, isMounted);
+      chosenRecipeTools.push(...recommendedTools);
       recipeRegistry.register({
         ...pinned,
         title: catalogDescription(resolved.title, 120),
         body: resolved.body,
         source: resolved.source,
-        recommendedTools: recommendedToolsFor(mention, isMounted),
+        recommendedTools,
         rolle: skillRole(mention),
         pinned: true,
       });
@@ -395,6 +448,32 @@ export async function assembleToolCatalog(
     }
   }
 
+  // Folgeauftrag im Projekt: das Projekt-Rezept des vorigen Turns vorab, wie
+  // ein Agent-Default (`preloaded`) — wählt das Modell eine andere Textsorte,
+  // weicht es. Ein Agent-Default geht vor.
+  if (!agentDefault) {
+    for (const ref of carriedProjectRecipes(state, toolHistory?.lastTurnRecipes() ?? [])) {
+      const byId = isUserRecipeRef(ref);
+      const resolved = await deps.resolveRecipe({
+        mention: byId ? null : ref,
+        recipeId: byId ? ref : null,
+        userId: userId ?? null,
+        visualBlocks: state.visualBlocks ?? [],
+      });
+      if (!resolved || (byId ? resolved.id !== ref : resolved.mention !== ref)) continue;
+      recipeRegistry.register({
+        id: resolved.id,
+        mention: resolved.mention,
+        title: catalogDescription(resolved.title, 120),
+        body: resolved.body,
+        source: resolved.source,
+        recommendedTools: recommendedToolsFor(resolved.mention, isMounted),
+        preloaded: true,
+      });
+      log.info(`[Rezept] vorab geladen=${resolved.mention} (Projekt, voriger Turn)`);
+    }
+  }
+
   // Methoden-Rezepte des Turns (`@bundestag` → Bundestag-Recherche, oder
   // ausdrücklich gewählt): vorab in die Registry, als `methode`. Sie belegen den
   // Textsorten-Platz nicht — `rezept_laden` unten bleibt deshalb montiert, und
@@ -408,17 +487,19 @@ export async function assembleToolCatalog(
       userId: userId ?? null,
       visualBlocks: state.visualBlocks ?? [],
     });
-    if (!resolved) {
+    if (!resolved || lacksSiteTool(mention)) {
       log.warn(`[Rezept] Methode nicht verfügbar: ${mention}`);
       continue;
     }
+    const recommendedTools = recommendedToolsFor(mention, isMounted);
+    chosenRecipeTools.push(...recommendedTools);
     const outcome = recipeRegistry.register({
       id: resolved.id,
       mention,
       title: resolved.title,
       body: resolved.body,
       source: resolved.source,
-      recommendedTools: recommendedToolsFor(mention, isMounted),
+      recommendedTools,
       preloaded: true,
       rolle: 'methode',
     });
@@ -484,22 +565,33 @@ export async function assembleToolCatalog(
   let recipeCatalog: RecipeCatalogEntry[] = [];
   if (
     (!state.customSystemPrompt || state.roleBausteinActive) &&
-    state.enabledTools?.['rezept_laden'] !== false &&
-    allowed('rezept_laden')
+    state.enabledTools?.['rezept_laden'] !== false
   ) {
     recipeCatalog = await deps.buildRecipeCatalog({
       userLocale: state.userLocale,
       userId: userId ?? null,
       roles: state.userRoles,
       visualBlocks: state.visualBlocks ?? [],
+      projectRecipeRefs: state.projectRecipeIds ?? [],
+      projectRecipesExclusive: state.projectRecipesExclusive ?? false,
     });
     recipeCatalog = recipeCatalog
       .filter((entry) => pinnedKey === null || recipeKey(entry) !== pinnedKey)
-      .map((entry) =>
-        entry.recommendedTools
-          ? { ...entry, recommendedTools: entry.recommendedTools.filter(isMounted) }
-          : entry
-      );
+      // Das Rezept wirbt für jede Terminfindung; mit eigenen Terminumfragen gehört die
+      // nicht mehr zu nuudel. Wer `@nuudel` wählt, bekommt es weiter (gepinnt).
+      .filter((entry) => !(state.schedulePollsEntitled && entry.mention === 'nuudel'))
+      .filter((entry) => !lacksSiteTool(entry.mention))
+      .flatMap((entry) => {
+        if (!entry.recommendedTools) return [entry];
+        const recommendedTools = entry.recommendedTools.filter(isMounted);
+        // Ein Methoden-Rezept, das nur über seine Werkzeuge wirkt (Antragsgrün-
+        // Seite, nuudel-Umfrage), ist ohne eines davon ein Versprechen ohne
+        // Mittel: das Modell lud `antragsgruen-seite` und meldete „Seite
+        // angelegt", ohne dass `antragsgruen_seite_anlegen` montiert war (#5804).
+        if (recommendedTools.length === 0 && skillRole(entry.mention) === 'methode') return [];
+        return [{ ...entry, recommendedTools }];
+      });
+    const projectRecipeRefs = new Set(state.projectRecipeIds ?? []);
     if (recipeCatalog.length > 0) {
       tools.rezept_laden = makeRecipeTool({
         isMounted,
@@ -512,13 +604,21 @@ export async function assembleToolCatalog(
         // Landesgeschäftsstelle schreibt (aktive Rolle), lädt das Tool deterministisch dessen
         // Variante — die kleinen Loop-Modelle greifen sonst zuverlässig zur
         // generischen Vorlage, obwohl die LV-Zeile im Katalog steht.
-        preferLv: (mention) =>
-          preferredLvRecipeMention({
+        // Im Projekt nie weg von einem Projekt-Rezept, und mit „Nur Projekt-
+        // Rezepte" nur hin zu einem (`prioritizeProjectRecipes`).
+        preferLv: (mention) => {
+          if (projectRecipeRefs.has(mention)) return null;
+          const variant = preferredLvRecipeMention({
             mention,
             agentIdentifier: agentConfig.identifier ?? null,
             activeRole: state.activeRole ?? null,
+            projectLandesverband: state.projectLandesverband ?? null,
             userLocale: state.userLocale ?? null,
-          }),
+          });
+          return variant && state.projectRecipesExclusive && !projectRecipeRefs.has(variant)
+            ? null
+            : variant;
+        },
       });
     }
   }
@@ -527,40 +627,82 @@ export async function assembleToolCatalog(
   // Klärung, die der Client nicht fortsetzen kann, ist schlechter als keine
   // (dasselbe Gate wie `clarificationStage`). Der Aufruf wird in `wrapTools`
   // abgefangen, nie ausgeführt.
-  if (threadId != null && isLoopAskHumanEnabled() && allowed('ask_human')) {
+  if (threadId != null && isLoopAskHumanEnabled()) {
     tools.ask_human = makeAskHumanTool();
   }
 
-  // MCP- und verwaltete Werkzeuge kamen nach dem Katalog dazu; die Liste gilt
-  // auch für sie. Der Präzisionsmodus lädt sie gar nicht erst (`disableMcp`).
-  if (toolAllowlist) {
-    for (const name of Object.keys(tools)) if (!allowed(name)) delete tools[name];
+  // Nach allem Montieren: was das Produkt nicht führt, gibt es in diesem Turn
+  // nicht. Ausgenommen sind die Werkzeuge des Konnektors, den die Person selbst
+  // verbunden und angesprochen hat, und die Lader unten.
+  if (CURRENT_PRODUCT.chatTools !== null) {
+    for (const name of Object.keys(tools)) {
+      if (mcpCatalog && Object.hasOwn(mcpCatalog.tools, name)) continue;
+      if (!isAllowed(CURRENT_PRODUCT.chatTools, name)) delete tools[name];
+    }
   }
 
-  // NACH allem Montieren und nach der Allowlist: der Umfang schneidet gegen die
+  // NACH allem Montieren: der Umfang schneidet gegen die
   // Namen, die dieser Turn wirklich hat. Die Lader werden anschliessend als
   // ganz normale Werkzeuge montiert — wie `rezept_laden`, damit sie Karten,
   // Wächter und Zeitgrenzen aus `wrapToolsForLoop` genauso bekommen. Im
-  // Schattenbetrieb gibt es keine Lader. Eine Allowlist ist schon der
-  // Zuschnitt, den der Agent will — ihn noch einmal hinter Lader zu stellen,
-  // versteckte das einzige Werkzeug eines Notebook-Agenten.
+  // Schattenbetrieb gibt es keine Lader.
   const toolScope = createToolScope({
     toolNames: Object.keys(tools),
     userText: state.lastUserTextNoMentions ?? lastUserText(state),
     pinnedTool: state.mentionPinnedTool ?? null,
     priorToolNames: priorToolNames(toolHistory),
+    previousUserText: previousUserText(state.messages ?? []),
     // Ein Agent mit eigenem Notebook liest es mit `notebook_quellen` — der
     // Prompt sagt ihm das (`buildToolUsageBlock`), also darf das Werkzeug nicht
     // hinter „meine Inhalte" warten.
-    ...(boundSystemNotebook(state) != null && { keepVisible: ['notebook_quellen'] }),
-    enforce: isToolScopeEnforced() && !toolAllowlist,
+    keepVisible: [
+      ...chosenRecipeTools,
+      ...((boundSystemNotebook(state) ?? boundUserNotebook(state)) != null
+        ? ['notebook_quellen']
+        : []),
+      // Im Projekt-Chat nennt der Prompt die Docs des Projekts und verweist auf
+      // `read_artifact`; `groups` sucht gezielt im Projekt und legt Texte an.
+      // Beide dürfen nicht hinter „meine Inhalte" warten — „Fasse das Protokoll
+      // zusammen" trifft dessen Hinweis nicht.
+      ...(state.project ? ['read_artifact', 'groups'] : []),
+      // Führt das Projekt ein Aufgaben-Board, nennt der Prompt dessen Karten und
+      // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
+      // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
+      ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
+      // Der Chat mit einem Friend soll aus den Inhalten der Person schöpfen; sein
+      // Prompt nennt ihre Karten. „Was könnte ich posten?" trifft den Hinweis von
+      // „meine Inhalte" nicht.
+      ...(state.friendContext ? ['boards_tasks', 'groups', 'find_content', 'read_artifact'] : []),
+      // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
+      // die Website-Werkzeuge warten dort nicht hinter dem Lader.
+      ...(state.siteScope
+        ? [
+            'sites_lesen',
+            'site_bearbeiten',
+            'site_neu_aufbauen',
+            'site_veroeffentlichen',
+            'blog_lesen',
+            'blog_artikel_schreiben',
+            'blog_artikel_veroeffentlichen',
+            'blog_artikel_loeschen',
+            'chatbot_lesen',
+            'chatbot_einrichten',
+            'chatbot_entfernen',
+          ]
+        : []),
+    ],
+    enforce: isToolScopeEnforced(),
   });
   Object.assign(tools, toolScope.loaderTools());
+
+  // Stable provider-prefix order: see toolOrder.ts. Last, so every mounting
+  // step above (conditional, MCP, loaders) is already in the record.
+  const orderedTools = orderToolRecord(tools, new Set(Object.keys(mcpCatalog?.tools ?? {})));
 
   const toolLabels = new Map(mcpCatalog?.labels ?? []);
 
   return {
-    tools,
+    tools: orderedTools,
     mcpCatalog,
     staleConnectorName,
     recipeCatalog,
@@ -578,6 +720,16 @@ function lastTurnConnectorName(toolHistory: ThreadToolHistory | null | undefined
   } catch {
     return null;
   }
+}
+
+/** Die Nachricht der Person im Turn vor dem aktuellen (für `createToolScope`). */
+function previousUserText(messages: readonly ModelMessage[]): string | null {
+  let seen = 0;
+  for (let i = messages.length - 1; i >= 0; i--) {
+    if (messages[i]?.role !== 'user') continue;
+    if (++seen === 2) return extractTextContent(messages[i].content);
+  }
+  return null;
 }
 
 /** Die vorhandene Projektion lesen, nie werfen. */
@@ -642,7 +794,10 @@ export async function buildToolReplay(params: {
         !ONE_SHOT_SCAFFOLD_TOOLS.has(s.toolName) &&
         (s.serverName ? isMcpReplayEnabled() : true)
     );
-    return buildToolObservationReplay(replayable, catalogNames);
+    return buildToolObservationReplay(
+      await withCurrentCardState(replayable, params.threadId),
+      catalogNames
+    );
   } catch (err) {
     params.onError(`[Agentic] tool replay skipped: ${err instanceof Error ? err.message : err}`);
     return [];
@@ -660,6 +815,7 @@ const NOT_A_LOOKUP: ReadonlySet<string> = new Set([
   METHOD_RECIPE_TOOL,
   'ask_human',
   ...DEFERRABLE_GROUPS.map((g) => g.loaderTool),
+  MCP_TOOL_SEARCH,
 ]);
 
 /**
@@ -718,6 +874,32 @@ export function priorLookups(steps: PersistedStep[]): PriorLookup[] {
 }
 
 /**
+ * Was von einem Treffer bleibt, wenn `tabelle_auswerten` die Tabellen rechnet:
+ * eine Tabellendatei fällt ganz weg, ein PDF mit abgeleiteter CSV (#6174) nur
+ * mit seinen Tabellenzeilen. Sein Fließtext bleibt Quelle — vorher fiel das
+ * ganze PDF weg, und das Modell sah von einem angehängten Dokument nichts.
+ */
+function withoutComputedTables(
+  results: readonly SearchResult[],
+  attachmentNames: readonly string[]
+): SearchResult[] {
+  return results.flatMap((r) => {
+    if (isTabularAttachment(r.title, '')) return [];
+    if (!isPdfWithTableCsv(r.title, attachmentNames)) return [r];
+    const content = withoutTableRows(r.content);
+    return content ? [{ ...r, content }] : [];
+  });
+}
+
+/** Die Anhangsnamen dieses Turns und des Threads, für `withoutComputedTables`. */
+export function attachmentNamesOf(state: ChatGraphState): string[] {
+  return [
+    ...(state.turnTabularTexts ?? []).map((t) => t.name),
+    ...(state.threadAttachments ?? []).map((a) => a.name),
+  ];
+}
+
+/**
  * Cross-turn source rehydration: seed the registry with the sources gathered in
  * the last research turn so a follow-up grounds against research that ran turns
  * ago — "trag die recherchierten Zahlen ein" (edit surfaces) and "erstelle ein
@@ -753,6 +935,8 @@ export async function rehydrateCarriedSources(params: {
   toolHistory?: ThreadToolHistory | null;
   /** Wie bei `seedAttachedDocuments`: eine gerechnete Tabelle wird nicht zitiert. */
   skipTables?: boolean;
+  /** Anhangsnamen des Threads — erkennt ein PDF, dessen Tabelle als CSV vorliegt. */
+  attachmentNames?: readonly string[];
   onInfo: (message: string) => void;
   onError: (message: string) => void;
 }): Promise<void> {
@@ -761,7 +945,7 @@ export async function rehydrateCarriedSources(params: {
       ? params.toolHistory.sources()
       : await getRecentThreadSources(params.threadId);
     const carried = params.skipTables
-      ? prior.filter((r) => !isTabularAttachment(r.title, ''))
+      ? withoutComputedTables(prior, params.attachmentNames ?? [])
       : prior;
     if (carried.length > 0) {
       params.sourceRegistry.seedCarried(carried);
@@ -833,6 +1017,19 @@ export interface SeededTurnMaterial extends SeededAttachedDocuments {
   writerNote: string;
 }
 
+/** Was der Schreiber von einer angehängten Datei zu sehen bekommt. */
+interface AttachedVisibility {
+  label: string;
+  /** Passagen aus dem Vorab-Abruf liegen als Quelle vor. */
+  shown: boolean;
+  /** Ihre Tabellen rechnet `tabelle_auswerten`, sie stehen nicht als Text da. */
+  tablesComputed: boolean;
+}
+
+interface SeededDocuments extends SeededAttachedDocuments {
+  writerNote: string;
+}
+
 export async function seedAttachedDocuments(params: {
   state: ChatGraphState;
   sourceRegistry: SourceRegistry;
@@ -845,41 +1042,55 @@ export async function seedAttachedDocuments(params: {
   skipTables?: boolean;
   onInfo: (message: string) => void;
   onError: (message: string) => void;
-}): Promise<SeededAttachedDocuments> {
+}): Promise<SeededDocuments> {
+  const material = resolveTurnMaterial(params.state);
+  const names = attachmentNamesOf(params.state);
+  const noteFor = (results: readonly SearchResult[]) =>
+    attachedVisibilityNote(
+      material.qdrantDocs.map((doc) => ({
+        label: doc.label,
+        shown: results.some((r) => r.documentSourceId === doc.id || r.title === doc.label),
+        tablesComputed: params.skipTables === true && isPdfWithTableCsv(doc.label, names),
+      })),
+      params.isMounted ? params.toolName : null
+    );
   try {
-    const material = resolveTurnMaterial(params.state);
     // Ein gewähltes Notebook kommt über denselben Fan-out wie in `searchNode`:
     // der Turn läuft im Loop (seit Phase 7, gemessen 08.11.2026), und ohne den
     // Vorab-Abruf würde die Frage am Notebook vorbei beantwortet.
     const sources = [...material.qdrantDocs, ...material.notebooks];
-    if (sources.length === 0) return NOTHING_SEEDED;
+    if (sources.length === 0) return { ...NOTHING_SEEDED, writerNote: '' };
 
     const query = attachedDocsQuery(params.state);
-    if (!query) return NOTHING_SEEDED;
+    if (!query) return { ...NOTHING_SEEDED, writerNote: noteFor([]) };
 
-    const retrieved = await retrieveAttachedDocuments(params.state, query, { sources });
+    const contentType = contentTypesOf(params.state.detectedFilters);
+    const retrieved = await retrieveAttachedDocuments(params.state, query, {
+      sources,
+      ...(contentType && { contentType }),
+    });
     // Ein Tabellenauszug als Quelle [N] stach das berechnete Ergebnis aus: der
     // Schreiber hatte es zweimal im Prompt und zitierte trotzdem die grösste
     // Buchung aus dem Auszug (live 27.10.2026, B-0142 statt B-0060).
-    const results = params.skipTables
-      ? retrieved.filter((r) => !isTabularAttachment(r.title, ''))
-      : retrieved;
+    const results = params.skipTables ? withoutComputedTables(retrieved, names) : retrieved;
+    const writerNote = noteFor(results);
     if (results.length === 0) {
       params.onInfo(
         `[Agentic] Vorab-Abruf über ${sources.length} angehängte(s) Dokument(e) ohne Treffer`
       );
-      return NOTHING_SEEDED;
+      return { ...NOTHING_SEEDED, writerNote };
     }
 
     const block = params.sourceRegistry.seedAttached(results, ATTACHED_DOC_SNIPPET_CHARS);
     params.onInfo(
       `[Agentic] ${results.length} Passage(n) aus ${sources.length} angehängten Dokument(en) vorab abgerufen`
     );
-    if (!params.isMounted) return { replay: [], delivered: true };
+    if (!params.isMounted) return { replay: [], delivered: true, writerNote };
 
     const toolCallId = `seed-attached-${params.state.agentConfig.userId ?? 'anon'}`;
     return {
       delivered: true,
+      writerNote,
       replay: [
         {
           role: 'assistant',
@@ -899,7 +1110,16 @@ export async function seedAttachedDocuments(params: {
               type: 'tool-result' as const,
               toolCallId,
               toolName: params.toolName,
-              output: { type: 'text' as const, value: block },
+              // Mit der Art, sonst sieht der Planer nicht, dass schon gefiltert
+              // wurde, und sucht dieselbe Frage mit Filter noch einmal (live
+              // 25.11.2026). Im Ergebnis und nicht im Aufruf: `dokumente_lesen`
+              // hat kein solches Argument.
+              output: {
+                type: 'text' as const,
+                value: contentType
+                  ? `Gefiltert auf Inhaltstyp ${contentType.join('/')}.\n\n${block}`
+                  : block,
+              },
             },
           ],
         },
@@ -909,7 +1129,7 @@ export async function seedAttachedDocuments(params: {
     params.onError(
       `[Agentic] Vorab-Abruf der Anhänge übersprungen: ${err instanceof Error ? err.message : err}`
     );
-    return NOTHING_SEEDED;
+    return { ...NOTHING_SEEDED, writerNote: noteFor([]) };
   }
 }
 
@@ -1051,10 +1271,18 @@ export async function seedAttachedPages(params: {
   onError: (message: string) => void;
 }): Promise<SeededAttachedDocuments> {
   if (!params.isMounted) return NOTHING_SEEDED;
-  const urls = resolveTurnMaterial(params.state).pageUrls;
+  // Eine Seite, die als Dokument des Threads vorliegt (`namedPageDocuments`,
+  // dieser oder ein früherer Turn), liest der Dokument-Seed — hier nicht noch
+  // einmal als gekürzte Quelle.
+  const documentLabels = new Set(params.state.documentSources.map((s) => s.label));
+  const urls = resolveTurnMaterial(params.state).pageUrls.filter(
+    (url) => !documentLabels.has(pageLabel(url))
+  );
   if (urls.length === 0) return NOTHING_SEEDED;
   try {
-    const { results } = await readNamedPages(urls);
+    // Schon gelesen, wenn `ingestNamedPages` vor der Montage lief — die langen
+    // Seiten sind dort Dokumente geworden, die kurzen liegen hier.
+    const results = params.state.prefetchedPages ?? (await readNamedPages(urls)).results;
     if (results.length === 0) {
       params.onInfo(
         `[Agentic] Vorab-Abruf über ${urls.length} @link-Seite(n) ohne lesbaren Inhalt`
@@ -1097,6 +1325,175 @@ export async function seedAttachedPages(params: {
     );
     return NOTHING_SEEDED;
   }
+}
+
+/**
+ * Die eigenen Notebooks des Agenten (`defaultNotebookIds` mit Nutzer-UUIDs),
+ * vorab gelesen wie im Einzeldurchlauf: eine Suche über ihre Dokumente, nur
+ * wenn der Turn selbst nichts gewählt hat (`agentNotebookDocIds`).
+ *
+ * Ohne den Abruf sah der Loop die Notebooks nie — `gruenerator_search` kennt
+ * nur System-Sammlungen, und der Prompt nannte sie nicht. Live 19.11.2026:
+ * ein Bürgermail-Agent mit drei eigenen Notebooks schrieb einmal aus dem
+ * System-Notebook Berlin und einmal „kein Zugriff auf interne Dokumente".
+ *
+ * Der Replay läuft unter `notebook_quellen` (`find`), wenn es montiert ist —
+ * das Werkzeug, mit dem der Planer in denselben Notebooks weiterlesen kann.
+ */
+export async function seedAgentNotebooks(params: {
+  state: ChatGraphState;
+  sourceRegistry: SourceRegistry;
+  isMounted: boolean;
+  onInfo: (message: string) => void;
+  onError: (message: string) => void;
+}): Promise<SeededAttachedDocuments> {
+  const { state } = params;
+  const documentIds = agentNotebookDocIds(state);
+  if (documentIds.length === 0) return NOTHING_SEEDED;
+  const query = attachedDocsQuery(state);
+  if (!query) return NOTHING_SEEDED;
+  try {
+    const results = await searchScopedDocuments({
+      query,
+      userId: state.agentConfig.userId,
+      documentIds,
+      documentNotebookIds: state.documentNotebookIds,
+    });
+    if (results.length === 0) {
+      params.onInfo(
+        `[Agentic] Vorab-Abruf über ${documentIds.length} Dokument(e) der Agent-Notebooks ohne Treffer`
+      );
+      return NOTHING_SEEDED;
+    }
+    const block = params.sourceRegistry.seedAttached(results, ATTACHED_DOC_SNIPPET_CHARS);
+    params.onInfo(
+      `[Agentic] ${results.length} Passage(n) aus den Notebooks des Agenten vorab abgerufen`
+    );
+    if (!params.isMounted) return { replay: [], delivered: true };
+
+    const toolCallId = `seed-agent-notebooks-${state.agentConfig.userId ?? 'anon'}`;
+    return {
+      delivered: true,
+      replay: [
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool-call' as const,
+              toolCallId,
+              toolName: 'notebook_quellen',
+              input: { action: 'find', query },
+            },
+          ],
+        },
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result' as const,
+              toolCallId,
+              toolName: 'notebook_quellen',
+              output: { type: 'text' as const, value: block },
+            },
+          ],
+        },
+      ],
+    };
+  } catch (err) {
+    params.onError(
+      `[Agentic] Vorab-Abruf der Agent-Notebooks übersprungen: ${err instanceof Error ? err.message : err}`
+    );
+    return NOTHING_SEEDED;
+  }
+}
+
+/**
+ * Projekt-Dateien und -Docs, die die Nachricht beim Titel nennt („Lies
+ * 06_protokoll_buergerbus.md ganz“), vorab ganz gelesen — wie eine @datei.
+ *
+ * Gemessen 22.11.2026 (#5952, 18 Turns): mit den Auszügen der Vorab-Suche im
+ * Kontext riefen Gemma und „Klein“ `read_artifact` nie, Mistral Large in 2 von
+ * 6 Fällen; „letzter Satz“, „wie oft“ und Vergleiche wurden aus Auszügen
+ * geraten. Der Replay läuft unter `read_artifact` mit derselben Seitengröße
+ * und demselben `weiter`, damit der Planer bei langen Dateien selbst
+ * weiterliest. Erkannt wird nur ein Titel aus der Prompt-Liste
+ * (`namedProjectDocs`), keine Wortliste; Zugriff prüft der Leser.
+ */
+export async function seedNamedProjectDocs(params: {
+  state: ChatGraphState;
+  sourceRegistry: SourceRegistry;
+  isMounted: boolean;
+  onInfo: (message: string) => void;
+  onError: (message: string) => void;
+}): Promise<SeededAttachedDocuments> {
+  const { state } = params;
+  const userId = state.agentConfig.userId;
+  if (!state.project || !userId) return NOTHING_SEEDED;
+  const named = namedProjectDocs(
+    state.lastUserTextNoMentions ?? lastUserText(state),
+    state.projectDocs
+  );
+  if (named.length === 0) return NOTHING_SEEDED;
+
+  const replay: ModelMessage[] = [];
+  let delivered = false;
+  for (const doc of named) {
+    try {
+      const content = await readArtifactContent({ id: doc.id, kind: doc.kind, userId });
+      if (!content?.trim()) continue;
+      const truncated = content.length > ARTIFACT_READ_CHARS;
+      const excerpt = `${content.slice(0, ARTIFACT_READ_CHARS)}${truncated ? '\n…[gekürzt]' : ''}`;
+      const block = params.sourceRegistry.seedAttached(
+        [{ source: 'eigene-inhalte', title: doc.title, content: excerpt, documentId: doc.id }],
+        ARTIFACT_READ_CHARS
+      );
+      delivered = true;
+      if (!params.isMounted) continue;
+      const toolCallId = `seed-project-doc-${doc.id}`;
+      const output = {
+        kind: doc.kind,
+        title: doc.title,
+        content: block,
+        truncated,
+        gesamtZeichen: content.length,
+        ...(truncated ? { weiter: { ab: ARTIFACT_READ_CHARS } } : {}),
+      };
+      replay.push(
+        {
+          role: 'assistant',
+          content: [
+            {
+              type: 'tool-call' as const,
+              toolCallId,
+              toolName: 'read_artifact',
+              input: { kind: doc.kind, id: doc.id },
+            },
+          ],
+        },
+        {
+          role: 'tool',
+          content: [
+            {
+              type: 'tool-result' as const,
+              toolCallId,
+              toolName: 'read_artifact',
+              output: { type: 'json' as const, value: output },
+            },
+          ],
+        }
+      );
+    } catch (err) {
+      // Nicht lesbar (wird eingelesen, Ausfall): kein Seed — der Planer kann
+      // `read_artifact` selbst rufen und bekommt dann den eigenen Satz.
+      params.onError(
+        `[Agentic] Vorab-Lesen von „${doc.title}" übersprungen: ${err instanceof Error ? err.message : err}`
+      );
+    }
+  }
+  if (delivered) {
+    params.onInfo(`[Agentic] ${named.length} beim Namen genannte Projekt-Datei(en) vorab gelesen`);
+  }
+  return { replay, delivered };
 }
 
 /**
@@ -1143,11 +1540,64 @@ export async function seedTurnMaterial(params: {
     onInfo,
     onError,
   });
+  const agentNotebooks = await seedAgentNotebooks({
+    state,
+    sourceRegistry,
+    isMounted: isMounted('notebook_quellen'),
+    onInfo,
+    onError,
+  });
+  const projectDocs = await seedNamedProjectDocs({
+    state,
+    sourceRegistry,
+    isMounted: isMounted('read_artifact'),
+    onInfo,
+    onError,
+  });
   return {
-    replay: [...docs.replay, ...cloud.replay, ...pages.replay],
-    delivered: docs.delivered || cloud.delivered || pages.delivered,
-    writerNote: unreadableCloudFilesNote(cloud.unreadable),
+    replay: [
+      ...docs.replay,
+      ...cloud.replay,
+      ...pages.replay,
+      ...agentNotebooks.replay,
+      ...projectDocs.replay,
+    ],
+    delivered:
+      docs.delivered ||
+      cloud.delivered ||
+      pages.delivered ||
+      agentNotebooks.delivered ||
+      projectDocs.delivered,
+    writerNote: docs.writerNote + unreadableCloudFilesNote(cloud.unreadable),
   };
+}
+
+/**
+ * Sagt dem Schreiber für jede angehängte Datei, was er davon sieht — und dass
+ * sie angehängt IST. Ein großer Anhang steht nicht im Prompt (vektorisiert), der
+ * Schreiber kennt ihn nur über die Passagen des Vorab-Abrufs. Blieb der leer,
+ * hatte er keine Spur der Datei und antwortete „du hast kein Dokument
+ * angehängt" (Support 12/2026, PDF mit Tabelle). Gleiches Muster wie
+ * `unreadableCloudFilesNote`: keine Quelle, damit niemand sie mit [N] belegt.
+ */
+export function attachedVisibilityNote(
+  docs: readonly AttachedVisibility[],
+  readTool: string | null
+): string {
+  if (docs.length === 0) return '';
+  const lines = docs.map((d) => {
+    const seen = d.shown
+      ? 'du siehst nur die Passagen in den Quellen unten, nicht das ganze Dokument'
+      : 'zu dieser Frage wurde darin keine passende Passage gefunden, du siehst ihren Inhalt also nicht';
+    const tables = d.tablesComputed
+      ? '; ihre Tabellen siehst du nicht als Text, sie werden mit tabelle_auswerten gerechnet'
+      : '';
+    return `- „${d.label}": ${seen}${tables}.`;
+  });
+  const reread = readTool
+    ? ` Wenn dir etwas fehlt, lies mit ${readTool} nach (z. B. abschnitt von 0 für den Anfang).`
+    : '';
+  return `\n\nANGEHÄNGTE DATEIEN DIESES TURNS (sie sind angehängt — behaupte NIE, es sei keine Datei angehängt oder hochgeladen):\n${lines.join('\n')}\nSag offen, was du davon gesehen hast und was nicht, statt Inhalte zu raten oder zu erfinden.${reread}`;
 }
 
 /**
@@ -1174,9 +1624,10 @@ export function unreadableCloudFilesNote(files: readonly UnreadableFile[]): stri
  * cross-cutting the loop gets from `wrapToolsForLoop`, configured in one place
  * so no call site can mount a catalog without them.
  *
- * `TOOL_TIMEOUT_OVERRIDES_MS` is what keeps the generation tools (`create_*`)
- * alive: the generic 20s per-call budget was never reachable for a structured
- * LLM call over a long brief plus its repair attempt (see types.ts).
+ * `toolCallTimeoutMs` is what keeps the generation tools (`create_*`) alive —
+ * the generic 20s per-call budget was never reachable for a structured LLM call
+ * over a long brief plus its repair attempt (see types.ts) — and what lets a
+ * connector call run as long as the MCP client itself waits (#6456).
  */
 export function wrapAssembledTools(
   tools: ToolSet,
@@ -1191,6 +1642,8 @@ export function wrapAssembledTools(
     /** Rückfrage-Gate für `ask_human`. Nicht gesetzt ⇒ das Tool tut nichts. */
     askGate?: Pick<AskHumanGate, 'hold'>;
     clientToolGate?: Pick<ClientToolGate, 'hold'>;
+    /** Shared with the loop engine, which hands the images to the model. */
+    toolImages: ToolImages;
     /** Length of the answer streamed so far — the per-tool offset. */
     getTextOffset: () => number;
     /** Beobachtungspunkt um die Werkzeugausführung — heute die Kostenrechnung
@@ -1215,7 +1668,8 @@ export function wrapAssembledTools(
     recordStep: ctx.recordStep,
     perCallTimeoutMs: ctx.perCallTimeoutMs,
     toolActivity: ctx.toolActivity,
-    perCallTimeoutOverridesMs: TOOL_TIMEOUT_OVERRIDES_MS,
+    toolImages: ctx.toolImages,
+    perCallTimeoutFor: (name: string) => toolCallTimeoutMs(name, ctx.toolLabels),
     nearDuplicateExemptTools: NEAR_DUPLICATE_EXEMPT_TOOLS,
     getTextOffset: ctx.getTextOffset,
     ...(ctx.hooks ? { hooks: ctx.hooks } : {}),

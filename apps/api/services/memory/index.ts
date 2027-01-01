@@ -1,6 +1,7 @@
 export {
   memoryService,
   createMemoryService,
+  forgetProjectMemories,
   MemoryRejectedError,
   MAX_MEMORIES_PER_USER,
   MAX_TOTAL_CHARS,
@@ -19,6 +20,7 @@ export {
   USER_MEMORIES_COLLECTION,
   normalizeMemoryText,
   type MemoryDb,
+  type MemoryScope,
   type MemoryVectors,
   type NewMemory,
 } from './memoryStore.js';

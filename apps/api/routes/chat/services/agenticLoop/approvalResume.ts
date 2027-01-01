@@ -7,22 +7,20 @@
  * Schritte von vorher als Beobachtung einspielen, die freigegebenen Aufrufe
  * ausführen, die abgelehnten als Fehler einspeisen, weiterschreiben.
  */
-import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { suspendForLoopClarification } from '../../streamStages/clarificationLoopSuspend.js';
 import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspend.js';
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
+import { restoreCardSupport, type SSEWriter } from '../sseHelpers.js';
 import { expirePendingApproval } from '../threadPersistenceService.js';
 import { toolApprovalStateStore } from '../toolApprovalStateStore.js';
 
-import { streamAgenticResponse } from './agenticRespondService.js';
+import { streamResumedLoop } from './streamResumedLoop.js';
 import { grantApproval } from './toolApprovalRepo.js';
 
-import type { PendingToolCall } from './types.js';
 import type { ToolApprovalDecision } from '../resumeInput.js';
-import type { SSEWriter } from '../sseHelpers.js';
-import type { ModelMessage } from 'ai';
+import type { PendingToolCall } from './types.js';
 import type { Request } from 'express';
 
 const log = createLogger('ApprovalResume');
@@ -111,19 +109,19 @@ export async function runToolApprovalResume(params: {
   );
 
   const { classifiedState, requestContext } = stored;
+  restoreCardSupport(sse, requestContext);
+  classifiedState.cardAnswers = [
+    ...(classifiedState.cardAnswers ?? []),
+    ...denied.flatMap((d) => (d.reason?.trim() ? [d.reason] : [])),
+  ];
   const requestId = `approval_resume_${Date.now()}`;
 
   try {
-    const outcome = await streamAgenticResponse({
+    const { outcome, mergedText, langfuseTraceId } = await streamResumedLoop({
       finalState: classifiedState,
-      // Neu gebaut statt aus Redis geholt: derselbe Weg wie im Erst-Zug, und
-      // die Nachricht hängt an Zustandsfeldern, die sich geändert haben können.
-      ...(await buildTurnPrompt(classifiedState, {
-        retrievalExpected: true,
-        loop: true,
-      })),
-      messages: requestContext.validMessages as ModelMessage[],
-      ...(requestContext.modelId != null && { modelId: requestContext.modelId }),
+      requestContext,
+      partialText: stored.partialText,
+      reason: 'approval',
       requestId,
       sse,
       req,
@@ -138,7 +136,6 @@ export async function runToolApprovalResume(params: {
     });
 
     // Eine Blase: die pausierte Zeile wird fortgeschrieben, nicht ergänzt.
-    const mergedText = [stored.partialText, outcome.fullText].filter((t) => t.trim()).join('\n\n');
     // Die Versätze zeigen in die Fortsetzung, nicht in die zusammengeführte Blase
     // (#5442) — wie in loopResumeEnd fallen lassen, dann lädt sie karten-zuerst.
     if (stored.partialText.trim()) for (const step of outcome.steps) delete step.textOffset;
@@ -223,6 +220,7 @@ export async function runToolApprovalResume(params: {
 
     // Ab hier derselbe Weg wie ein ungebrochener Zug (#4369).
     const result = await finishResumedLoopTurn({
+      langfuseTraceId,
       sse,
       req,
       threadId,

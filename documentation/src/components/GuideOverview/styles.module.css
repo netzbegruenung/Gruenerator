@@ -1,0 +1,176 @@
+/* The overview is a markdown page but not prose: it uses the whole column and
+   its own type. The :has() rules reach the theme's elements around it. */
+
+.overview {
+  --karte-rand: #e5e5e5;
+  --karte-text: #656565;
+  --karte-akzent: var(--secondary-600);
+  --karte-akzent-kraeftig: var(--secondary-700);
+  --bild-grund: #eaf0ed;
+  margin-bottom: 40px;
+  font-family: 'PT Sans', var(--ifm-font-family-base);
+}
+
+/* Dark paper on a slightly lighter ground, so no white areas glare. */
+:global([data-theme='dark']) .overview {
+  --karte-rand: #30383f;
+  --karte-text: #a3adb5;
+  --karte-akzent: var(--secondary-400);
+  --karte-akzent-kraeftig: var(--secondary-300);
+  --bild-grund: #26312c;
+  --bild-flaeche: #151b18;
+  --bild-spalte: #1f2824;
+  --bild-linie: #3d4a44;
+  --bild-hell: #3a4e45;
+  --bild-mittel: #587c6d;
+  --bild-akzent: var(--secondary-400);
+}
+
+:global(main):has(.overview) {
+  container: uebersicht / inline-size;
+  --rand: clamp(20px, 3.4vw, 48px);
+}
+
+:global(main):has(.overview) > :global(.container) {
+  padding-inline: var(--rand);
+}
+
+/* Previous and next page are off here; the theme still draws their line. */
+:global(main):has(.overview) :global(.pagination-nav) {
+  display: none;
+}
+
+:global(.theme-doc-markdown):has(.overview) {
+  max-width: none;
+}
+
+:global(.theme-doc-markdown):has(.overview) h1 {
+  /* On top of the 1rem the theme gives every page. */
+  margin: calc(clamp(32px, 4vw, 56px) - 1rem) 0 28px;
+  padding: 0;
+  font-size: 44px;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+@media (max-width: 640px) {
+  :global(.theme-doc-markdown):has(.overview) h1 {
+    font-size: 32px;
+  }
+}
+
+/* .overview in front of each class beats the prose rules (.markdown h2, a). */
+.overview .heading {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 44px;
+  letter-spacing: -0.015em;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin: 12px 0 44px;
+}
+
+.overview .tile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--karte-rand);
+  border-radius: 16px;
+  background: var(--surface-card);
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+
+.overview .tile:hover {
+  border-color: var(--karte-akzent);
+}
+
+.overview .tile:focus-visible {
+  outline: 3px solid var(--karte-akzent);
+  outline-offset: 3px;
+}
+
+.stage {
+  aspect-ratio: 16 / 9;
+  background: var(--bild-grund);
+}
+
+.stage svg {
+  display: block;
+}
+
+.words {
+  padding: 16px 20px 20px;
+}
+
+.title,
+.text {
+  display: block;
+}
+
+.title {
+  font-family: var(--ifm-heading-font-family);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.text {
+  margin-top: 4px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--karte-text);
+}
+
+/* By the column, not the window: the sidebar takes its share of the width. */
+@container uebersicht (max-width: 640px) {
+  .tiles {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .stage {
+    aspect-ratio: auto;
+    height: 160px;
+  }
+}
+
+.lead {
+  max-width: 44rem;
+  margin: -12px 0 28px;
+  font-family: 'PT Sans', var(--ifm-font-family-base);
+}
+
+.lead p {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.texts {
+  max-width: 44rem;
+  margin-bottom: 56px;
+}
+
+.overview .texts h2 {
+  margin: 28px 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.overview .texts h2:first-child {
+  margin-top: 0;
+}
+
+.texts p {
+  margin: 0 0 14px;
+  font-size: 18px;
+  line-height: 1.6;
+}

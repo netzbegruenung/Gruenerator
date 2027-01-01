@@ -3,7 +3,8 @@
  * reaches any of it: `collaborative_documents.created_by` is SET NULL,
  * notebooks live in Qdrant, `entity_likes` and `entity_comments` have no FK to
  * the item at all, `user_agents` and `user_text_forms` have no FK to the
- * profile (#4723), and the OAuth
+ * profile (#4723), the memory and chat-recall vectors live in Qdrant (their
+ * Postgres rows cascade, the points do not), the Yjs draft of a Website is keyed by the bare site id, and the OAuth
  * tokens of connected accounts (Microsoft, Google, …) live in Nango. Account
  * deletion stays hard — nothing here goes through the Papierkorb.
  *
@@ -15,8 +16,12 @@ import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelp
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
+import { deleteThreadRecallPointsForUser } from '../chat/threadRecallEmbeddingService.js';
+import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import { ConnectionService } from '../connections/ConnectionService.js';
 import { purgeSoleOwnedCollaborativeDocuments } from '../docs/CollaborativeDocumentService.js';
+import { removeCollabIndex } from '../docs/collabSearchIndex.js';
+import { removeUserOriginals } from '../document-services/documentOriginals.js';
 import {
   deleteCommentsForEntity,
   deleteCommentsOnItemsOfDeletedUser,
@@ -29,9 +34,19 @@ import {
   deleteLikesForEntity,
   deleteLikesOfDeletedUser,
 } from '../entityLikes/EntityLikesService.js';
+import { deleteAudioOfUser } from '../meetings/meetingAudio.js';
+import { qdrantMemoryVectors } from '../memory/memoryStore.js';
+import { purgeSchedulePoll, SCHEDULE_POLL_TRASH } from '../schedulePolls/pollRepository.js';
+import {
+  handOverArticleDocuments,
+  purgeSiteChatThreads,
+  reassignSitesBeforeAccountDeletion,
+} from '../sites/userSiteTrash.js';
+import { forgetStartSuggestions } from '../startSuggestions/cache.js';
 import { type OwnedTrashTable, trashAllOwnedRowsOfDeletedUser } from '../trash/ownedRowTrash.js';
 import { purgeUserAgent, USER_AGENT_TRASH } from '../userAgents/userAgentsRepository.js';
 
+import { removeProfileAvatarImage } from './profileAvatarImage.js';
 import { purgeTextForm, TEXT_FORM_TRASH } from './textFormRepository.js';
 
 const log = createLogger('accountDeletion');
@@ -62,6 +77,36 @@ async function purgeAllOwnedRows(
 
 export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> {
   const postgres = getPostgresInstance();
+
+  // First, and not best-effort: the profile DELETE cascades `user_sites.user_id`, and the purge
+  // below would take the documents behind a team's articles. A failed handover stops the
+  // deletion before anything is removed.
+  const { purged, handedOver } = await postgres.transaction(async (tx) => ({
+    purged: await reassignSitesBeforeAccountDeletion(userId, tx),
+    handedOver: await handOverArticleDocuments(userId, tx),
+  }));
+  await closeCollabRooms(purged.rooms);
+  try {
+    await purgeSiteChatThreads(purged.siteIds);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'site_chat_threads' });
+  }
+  const sites = purged.siteIds.length;
+  // Open editors keep the rights they connected with: the leaver's on every handed document,
+  // and those of link guests where no owner is left.
+  const handedIds = handedOver.map((doc) => doc.id);
+  const ownerless = handedOver.filter((doc) => !doc.heir).map((doc) => doc.id);
+  await closeCollabRooms(handedIds, userId);
+  await closeCollabRooms(ownerless);
+  // A failure leaves the marked index row, so the index worker retries.
+  for (const id of handedIds) {
+    try {
+      await removeCollabIndex(id);
+    } catch (error) {
+      reportBackgroundError(error, { job: 'account-deletion', store: 'collab_search_points', id });
+    }
+  }
+
   const docs = await purgeSoleOwnedCollaborativeDocuments(
     (sql, params) => postgres.query(sql, params),
     userId
@@ -86,8 +131,51 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     reportBackgroundError(error, { job: 'account-deletion', store: 'notebook_collections' });
   }
 
+  // The `documents` FK cascade removes the rows, never their kept files.
+  try {
+    await removeUserOriginals(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'document_originals' });
+  }
+
+  // The `meetings` rows cascade, their audio does not.
+  try {
+    await deleteAudioOfUser(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'meeting_audio' });
+  }
+
+  // The profile row goes, the uploaded picture file would stay.
+  try {
+    await removeProfileAvatarImage(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'profile_avatars' });
+  }
+
+  // Redis has no cascade: the start suggestions quote the person's chats.
+  try {
+    await forgetStartSuggestions(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'start_suggestions' });
+  }
+
+  // The `user_memories` and `chat_threads` rows cascade; their Qdrant points do not.
+  try {
+    await qdrantMemoryVectors.removeAll(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'user_memories' });
+  }
+
+  try {
+    await deleteThreadRecallPointsForUser(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'chat_thread_recall' });
+  }
+
   const agents = await purgeAllOwnedRows(USER_AGENT_TRASH, userId, purgeUserAgent);
   const recipes = await purgeAllOwnedRows(TEXT_FORM_TRASH, userId, purgeTextForm);
+  // The rows would cascade, their shares into projects would not.
+  const polls = await purgeAllOwnedRows(SCHEDULE_POLL_TRASH, userId, purgeSchedulePoll);
 
   try {
     await deleteLikesOfDeletedUser(userId);
@@ -117,6 +205,6 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
   }
 
   log.info(
-    `Removed ${docs} sole-owned documents, ${notebooks} notebooks, ${agents} agents, ${recipes} recipes and ${connections} connections of ${userId}`
+    `Removed ${docs} sole-owned documents, ${notebooks} notebooks, ${agents} agents, ${recipes} recipes, ${polls} polls, ${sites} websites (sole-admin, no one left), handed over ${handedOver.length} article documents and ${connections} connections of ${userId}`
   );
 }

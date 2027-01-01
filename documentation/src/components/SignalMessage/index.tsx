@@ -144,7 +144,7 @@ export default function SignalMessage({ children }: SignalMessageProps): React.J
               href={attachment.url}
               download={attachment.filename}
               className={styles.downloadLink}
-              aria-label={`Bild ${attachment.filename} herunterladen`}
+              aria-label={`Bild herunterladen: ${attachment.filename}`}
             >
               Bild herunterladen
             </a>

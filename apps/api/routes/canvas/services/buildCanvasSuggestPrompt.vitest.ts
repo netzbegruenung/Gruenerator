@@ -51,7 +51,7 @@ describe('sharepic edit reply guard', () => {
     expect(prompt).toContain('"operations": [] zurück und erkläre in "reply"');
   });
 
-  // Creation is guarded by SHAREPIC_SAFETY_RULES; without the same rules here a
+  // Without the content rules here a
   // benign quote card could be edited into an attribution to a real politician.
   it('carries the content rules the creation path has', () => {
     expect(prompt).toContain('real existierenden Person');

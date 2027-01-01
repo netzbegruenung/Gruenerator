@@ -54,6 +54,14 @@
   --deck-on-dark-soft: #a4d78f;
 }
 
+/* No party: free fonts, blue instead of green. */
+.gruene-slide.brand-neutral {
+  --deck-green: #1f5f8b;
+  --deck-klee: #1f5f8b;
+  --deck-heading-font: 'Raleway', 'PT Sans', system-ui, sans-serif;
+  --deck-on-dark-soft: #a9cbe3;
+}
+
 .gruene-slide h1,
 .gruene-slide h2,
 .gruene-slide .gruene-slide__title {
@@ -278,6 +286,32 @@
   border-left-color: var(--deck-on-dark-soft);
 }
 .gruene-slide.layout-quote.variant-1 .gruene-slide__body {
+  border-left: none;
+  padding-left: 0;
+}
+
+/* Explicit text alignment (slide.textAlign, title + quote only). Same
+ * specificity as the variant rules above and declared after them, so it wins;
+ * without the class the variant default stands. */
+.gruene-slide.layout-title.text-align-left,
+.gruene-slide.layout-quote.text-align-left {
+  align-items: flex-start;
+  text-align: left;
+}
+.gruene-slide.layout-title.text-align-center,
+.gruene-slide.layout-quote.text-align-center {
+  align-items: center;
+  text-align: center;
+}
+.gruene-slide.layout-title.text-align-right,
+.gruene-slide.layout-quote.text-align-right {
+  align-items: flex-end;
+  text-align: right;
+}
+/* The accent rule marks the left edge of a left-set quote; centred or right-set
+ * text would leave it hanging on its own. */
+.gruene-slide.layout-quote.text-align-center .gruene-slide__body,
+.gruene-slide.layout-quote.text-align-right .gruene-slide__body {
   border-left: none;
   padding-left: 0;
 }

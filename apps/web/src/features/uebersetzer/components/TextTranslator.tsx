@@ -14,7 +14,7 @@ import {
   sourceOptions,
   targetOptions,
 } from '@gruenerator/shared/translation';
-import { IconSwap, Alert, AlertDescription, Button } from '@gruenerator/ui';
+import { IconSwap, Alert, AlertDescription, Button, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PiCheck, PiCopy, PiX } from 'react-icons/pi';
 
@@ -207,6 +207,10 @@ export function TextTranslator({ data, text, onTextChange }: TextTranslatorProps
           .join(' · ')
       : '';
 
+  // The empty message while pending makes every new result a change, so each one is announced.
+  useAnnouncement(!translate.isPending && result ? 'Übersetzung fertig.' : '', 'polite');
+  useAnnouncement(translate.error ? translate.error.message : '', 'assertive');
+
   return (
     <div className="flex flex-col gap-md">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,300px),1fr))] items-start gap-x-xl gap-y-lg">
@@ -272,12 +276,10 @@ export function TextTranslator({ data, text, onTextChange }: TextTranslatorProps
           </LanguageBar>
           <div className="mt-sm flex min-h-[262px] flex-col rounded-[14px] bg-primary-50 dark:bg-primary-950">
             {/* The translation now arrives without anyone pressing anything, so
-                it has to announce itself. The status line below therefore stays
-                silent — two live regions would double every message. */}
+                a new result is announced centrally ("Übersetzung fertig."). */}
             <div
               role="region"
               aria-label="Übersetzung"
-              aria-live="polite"
               className={cn(
                 'flex-1 px-md py-md text-lg leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] md:text-[22px]',
                 result ? 'text-foreground-heading' : 'text-grey-500 dark:text-grey-300'
@@ -323,7 +325,7 @@ export function TextTranslator({ data, text, onTextChange }: TextTranslatorProps
       </div>
 
       {translate.error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{translate.error.message}</AlertDescription>
         </Alert>
       ) : null}

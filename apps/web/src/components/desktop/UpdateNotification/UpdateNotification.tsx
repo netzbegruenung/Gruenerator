@@ -1,15 +1,16 @@
+import { useAnnouncement } from '@gruenerator/ui';
 import { useEffect } from 'react';
 
-import { cn } from '../../../utils/cn';
 import {
   useDesktopUpdateStore,
   useUpdateStatus,
   useDownloadProgress,
   useUpdateInfo,
 } from '../../../stores/desktopUpdateStore';
+import { cn } from '../../../utils/cn';
+import { loadNewFrontend } from '../../../utils/desktopFrontendUpdater';
 import {
   initAutoUpdater,
-  cleanupAutoUpdater,
   downloadUpdate,
   installUpdate,
   checkForUpdates,
@@ -26,15 +27,12 @@ export function UpdateNotification({ onDismiss }: UpdateNotificationProps) {
   const updateInfo = useUpdateInfo();
   const dismissUpdate = useDesktopUpdateStore((state) => state.dismissUpdate);
   const isUpdateDismissed = useDesktopUpdateStore((state) => state.isUpdateDismissed);
+  const isBackgroundUpdate = useDesktopUpdateStore((state) => state.isBackgroundUpdate);
+  const isNewFrontendReady = useDesktopUpdateStore((state) => state.isNewFrontendReady);
+  const setNewFrontendReady = useDesktopUpdateStore((state) => state.setNewFrontendReady);
 
   useEffect(() => {
-    if (!isDesktopApp()) return;
-
-    void initAutoUpdater();
-
-    return () => {
-      cleanupAutoUpdater();
-    };
+    initAutoUpdater();
   }, []);
 
   const handleDismiss = () => {
@@ -55,12 +53,43 @@ export function UpdateNotification({ onDismiss }: UpdateNotificationProps) {
     await checkForUpdates();
   };
 
-  if (!isDesktopApp() || isUpdateDismissed) {
+  // An app update brings its own frontend, so its banner goes first.
+  const noAppUpdate =
+    isUpdateDismissed ||
+    status === 'idle' ||
+    status === 'checking' ||
+    status === 'up-to-date' ||
+    (isBackgroundUpdate && (status === 'available' || status === 'downloading'));
+  const offersNewFrontend = isDesktopApp() && noAppUpdate && isNewFrontendReady;
+  useAnnouncement(offersNewFrontend ? 'Neue Version verfügbar' : '');
+
+  if (!isDesktopApp()) {
     return null;
   }
 
-  if (status === 'idle' || status === 'checking' || status === 'up-to-date') {
-    return null;
+  if (noAppUpdate) {
+    if (!isNewFrontendReady) return null;
+    return (
+      <div className="fixed top-8 left-1/2 -translate-x-1/2 z-[9999] min-w-[320px] max-w-[520px] bg-background border border-grey-200 dark:border-grey-700 rounded-xl shadow-lg p-md animate-[slideDown_0.3s_ease-out]">
+        <div className="flex items-center gap-sm">
+          <span className="flex-1 min-w-0 text-sm font-semibold text-foreground leading-[1.4]">
+            Neue Version verfügbar
+          </span>
+          <button
+            className="px-sm py-xs border-none rounded-md text-[13px] font-medium cursor-pointer transition-all duration-200 whitespace-nowrap bg-primary-600 text-white hover:bg-primary-700 dark:bg-secondary-600 dark:hover:bg-secondary-700"
+            onClick={() => void loadNewFrontend()}
+          >
+            Neu laden
+          </button>
+          <button
+            className="px-sm py-xs border-none rounded-md text-[13px] font-medium cursor-pointer transition-all duration-200 whitespace-nowrap bg-transparent text-foreground hover:bg-hover-alt"
+            onClick={() => setNewFrontendReady(false)}
+          >
+            Später
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -20,6 +20,7 @@ vi.mock('@gruenerator/shared/stores', () => ({
 }));
 vi.mock('@gruenerator/chat/stores', () => ({ useUserProfileStore: {} }));
 vi.mock('expo-auth-session', () => ({ makeRedirectUri: () => 'gruenerator://auth/callback' }));
+vi.mock('expo-crypto', () => ({}));
 vi.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock('./api', () => ({
   getGlobalApiClient: () => ({ post }),

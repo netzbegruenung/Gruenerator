@@ -56,7 +56,8 @@ export interface SuggestionMeta {
 export interface DocSuggestion {
   id: number;
   kinds: SuggestionKind[];
-  excerpt: string;
+  /** Marked text per kind, so a replacement keeps old and new text apart. */
+  excerpts: Partial<Record<SuggestionKind, string>>;
   from: number;
   meta: SuggestionMeta | null;
 }
@@ -128,6 +129,33 @@ export function collectNewSuggestionIds(ydoc: Y.Doc, trackedTr: Transaction): nu
 }
 
 /**
+ * The suggestions other people would not see: y-prosemirror stores marks on text
+ * only, so a mark on a block never leaves this editor, nor does one that has
+ * nothing but a mention or line break to sit on.
+ */
+function localOnlySuggestionIds(doc: PMNode): Set<number> {
+  const onBlocks = new Set<number>();
+  const onInlineNodes = new Set<number>();
+  const onText = new Set<number>();
+  doc.descendants((node) => {
+    const ids = node.isText ? onText : node.isInline ? onInlineNodes : onBlocks;
+    for (const mark of node.marks) {
+      const id = readSuggestionMarkId(mark);
+      if (id != null) ids.add(id);
+    }
+    return true;
+  });
+  for (const id of onInlineNodes) if (!onText.has(id)) onBlocks.add(id);
+  return onBlocks;
+}
+
+/** Whether `trackedTr` suggests something that cannot be shared as a suggestion. */
+export function addsLocalOnlySuggestion(trackedTr: Transaction): boolean {
+  const before = localOnlySuggestionIds(trackedTr.before);
+  return [...localOnlySuggestionIds(trackedTr.doc)].some((id) => !before.has(id));
+}
+
+/**
  * Write author/timestamp for the given suggestion ids (first-writer-wins). Skips
  * ids already attributed — safe to call repeatedly, e.g. when flushing a queue
  * of ids whose author only resolved after the edit.
@@ -169,7 +197,7 @@ export function collectSuggestions(doc: PMNode, ydoc: Y.Doc): DocSuggestion[] {
         entry = {
           id,
           kinds: [],
-          excerpt: '',
+          excerpts: {},
           from: pos,
           meta: suggestionsMap.get(String(id)) ?? null,
         };
@@ -178,13 +206,30 @@ export function collectSuggestions(doc: PMNode, ydoc: Y.Doc): DocSuggestion[] {
       if (!entry.kinds.includes(kind)) entry.kinds.push(kind);
       entry.from = Math.min(entry.from, pos);
       if (node.isText && node.text) {
-        entry.excerpt = (entry.excerpt + node.text).slice(0, 120);
+        entry.excerpts[kind] = ((entry.excerpts[kind] ?? '') + node.text).slice(0, 120);
       }
     }
     return true;
   });
 
   return [...byId.values()].sort((a, b) => a.from - b.from);
+}
+
+/**
+ * How a suggestion is presented: deleted and inserted text under one id is a
+ * replacement. The library marks paragraph splits and joins with zero-width
+ * spaces, so only visible text counts; without any, the mark kinds decide.
+ */
+export function suggestionDisplayKind({
+  kinds,
+  excerpts,
+}: Pick<DocSuggestion, 'kinds' | 'excerpts'>): SuggestionKind | 'replacement' {
+  const visible = kinds.filter((kind) => excerpts[kind]?.replaceAll('\u200B', '').trim());
+  if (visible.includes('deletion') && visible.includes('insertion')) return 'replacement';
+  const candidates = visible.length > 0 ? visible : kinds;
+  if (candidates.includes('deletion')) return 'deletion';
+  if (candidates.includes('insertion')) return 'insertion';
+  return 'modification';
 }
 
 export function hasPendingSuggestions(doc: PMNode): boolean {

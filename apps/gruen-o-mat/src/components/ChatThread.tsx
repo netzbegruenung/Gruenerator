@@ -23,7 +23,7 @@ export function ChatThread() {
         </div>
 
         <div className="sticky bottom-0 w-full max-w-[48rem] px-4 pb-4">
-          <NotebookComposer placeholder="Stell deine Frage zu grüner Politik..." />
+          <NotebookComposer publicSurface placeholder="Stell deine Frage zu grüner Politik..." />
         </div>
       </ThreadPrimitive.Viewport>
     </ThreadPrimitive.Root>

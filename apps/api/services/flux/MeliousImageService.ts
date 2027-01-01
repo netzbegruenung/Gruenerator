@@ -15,6 +15,8 @@
 import fs from 'fs';
 import path from 'path';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
+import { embedAiContentCredentials } from '../media/aiContentCredentials.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
 import type {
@@ -102,36 +104,51 @@ class MeliousImageService {
 
   async generateFromImage(
     prompt: string,
-    _imageBuffer: Buffer,
+    imageBuffer: Buffer,
     _mimeType = 'image/jpeg',
     options: GenerateFromImageOptions = {}
   ): Promise<GenerateResult> {
+    // Melious ist reine Text-zu-Bild-Implementierung: Referenzbilder werden
+    // GRUNDSÄTZLICH abgelehnt — sie stillschweigend zu verwerfen, würde ein
+    // völlig neues Bild malen und dafür Bäume abrechnen. Aufrufer mit
+    // Referenzbildern müssen ein BFL-Modell wählen (zentrale Wahl:
+    // `resolveImageEditModel` routet Melious + Referenzen auf Flux Klein).
+    if (imageBuffer?.length) {
+      throw new Error(
+        'Melious unterstützt nur Text-zu-Bild: Referenzbilder werden abgelehnt. Bitte ein BFL-Modell (z. B. Flux Klein) verwenden.'
+      );
+    }
     return this.generateFromPrompt(prompt, options);
   }
 
   async generateFromImages(
     prompt: string,
-    _images: ReferenceImage[],
+    images: ReferenceImage[],
     options: GenerateFromImageOptions = {}
   ): Promise<GenerateResult> {
+    if (images.length > 0) {
+      throw new Error(
+        `Melious unterstützt nur Text-zu-Bild: ${images.length} Referenzbild(er) abgelehnt. Bitte ein BFL-Modell (z. B. Flux Klein) verwenden.`
+      );
+    }
     return this.generateFromPrompt(prompt, options);
   }
 
   private async storeImage(base64: string, extension: string): Promise<DownloadResult> {
     const now = new Date();
     const today = now.toISOString().split('T')[0]!;
-    const baseDir = path.join(process.cwd(), 'uploads', 'flux', 'results', today);
+    const baseDir = uploadsPath('flux', 'results', today);
     const filename = `melious_image_${now.toISOString().replace(/[:.]/g, '-')}.${extension}`;
     const filePath = path.join(baseDir, filename);
     fs.mkdirSync(baseDir, { recursive: true });
-    const buffer = Buffer.from(base64, 'base64');
+    const buffer = await embedAiContentCredentials(Buffer.from(base64, 'base64'));
     fs.writeFileSync(filePath, buffer);
     return {
       filePath,
       relativePath: path.join('uploads', 'flux', 'results', today, filename),
       filename,
       size: buffer.length,
-      base64,
+      base64: buffer.toString('base64'),
     };
   }
 }

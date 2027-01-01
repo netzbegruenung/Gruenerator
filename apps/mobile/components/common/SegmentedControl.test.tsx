@@ -1,5 +1,6 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import * as Haptics from 'expo-haptics';
 
 import { SegmentedControl, type SegmentedOption } from './SegmentedControl';
 
@@ -47,6 +48,7 @@ describe('SegmentedControl', () => {
     const onChange = await renderControl('oben');
     await fireEvent.press(screen.getByText('Mitte'));
     expect(onChange).toHaveBeenCalledWith('mitte');
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
   });
 
   it('does not press a disabled option', async () => {
@@ -55,5 +57,19 @@ describe('SegmentedControl', () => {
     expect(disabled).toBeDisabled();
     await fireEvent.press(disabled);
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('announces the joined switch like the pills', async () => {
+    await render(
+      <SegmentedControl
+        options={OPTIONS}
+        value="oben"
+        onChange={jest.fn()}
+        accessibilityLabel="Position"
+        variant="track"
+      />
+    );
+    expect(screen.getByRole('radio', { name: 'Text oben' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Text in der Mitte' })).not.toBeChecked();
   });
 });

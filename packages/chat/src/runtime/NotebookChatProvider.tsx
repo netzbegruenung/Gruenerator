@@ -12,6 +12,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { createNotebookHistoryAdapter } from '../adapters/notebookHistoryAdapter';
 import { ExplainableActionProvider } from '../context/ExplainableActionContext';
 import { handleDictationError } from '../lib/dictationErrorHandler';
+import { hasVoiceApi } from '../lib/instanceState';
 
 import { GrueneratorAttachmentAdapter } from './GrueneratorAttachmentAdapter';
 import { MESSAGE_QUEUE_ENABLED } from './messageQueueFlag';
@@ -32,6 +33,8 @@ export interface NotebookChatProviderProps extends NotebookChatAdapterOptions {
   initialMessages?: readonly ThreadMessageLike[];
   /** Offer "Einfach erklären" under persisted answers (the notebook page, not embedded chats). */
   offerExplainable?: boolean;
+  /** Dictation needs a signed-in session; a public page turns it off. */
+  dictation?: boolean;
 }
 
 /**
@@ -48,6 +51,7 @@ function NotebookChatProviderInner({
   initialMessages,
   threadId: initialThreadId,
   offerExplainable = false,
+  dictation = true,
   ...adapterOptions
 }: NotebookChatProviderProps) {
   const adapter = useNotebookChatAdapter({ ...adapterOptions, threadId: initialThreadId });
@@ -72,7 +76,7 @@ function NotebookChatProviderInner({
     initialMessages,
     unstable_enableMessageQueue: MESSAGE_QUEUE_ENABLED,
     adapters: {
-      dictation: dictationAdapter,
+      ...(dictation && hasVoiceApi() ? { dictation: dictationAdapter } : {}),
       attachments: attachmentAdapter,
       feedback: feedbackAdapter,
       ...(historyAdapter ? { history: historyAdapter } : {}),

@@ -20,12 +20,15 @@ export async function shareDocumentToGroup(opts: {
   const pg = getPostgresInstance();
 
   const doc = (await pg.query(
-    'SELECT created_by FROM collaborative_documents WHERE id = $1 AND is_deleted = false',
+    'SELECT created_by, document_subtype FROM collaborative_documents WHERE id = $1 AND is_deleted = false',
     [docId]
-  )) as { created_by: string }[];
+  )) as { created_by: string; document_subtype: string | null }[];
 
+  // Boards share through the same card (`share_doc`); only wording and link differ.
+  const isBoard = doc[0]?.document_subtype === 'boards';
+  const noun = isBoard ? 'Board' : 'Dokument';
   if (!doc.length || doc[0].created_by !== userId) {
-    throw new Error('Nur die erstellende Person kann Dokumente teilen.');
+    throw new Error(`Nur die erstellende Person kann ${isBoard ? 'Boards' : 'Dokumente'} teilen.`);
   }
 
   // Throws the gate's sentence when the user may not share there; own
@@ -39,7 +42,9 @@ export async function shareDocumentToGroup(opts: {
     notify: false,
   });
   if (!created) {
-    throw new Error(`Das Dokument ist bereits mit „${groupName}" geteilt.`);
+    throw new Error(
+      `${isBoard ? 'Das Board' : 'Das Dokument'} ist bereits mit „${groupName}" geteilt.`
+    );
   }
 
   import('../notifications/index.js')
@@ -48,16 +53,16 @@ export async function shareDocumentToGroup(opts: {
         groupId,
         excludeUserId: userId,
         type: 'group_content_shared',
-        title: 'Dokument geteilt',
-        body: `Ein Dokument „${docTitle}" wurde mit der Gruppe geteilt`,
-        actionUrl: `/office/${docId}`,
+        title: `${noun} geteilt`,
+        body: `${isBoard ? 'Ein Board' : 'Ein Dokument'} „${docTitle}" wurde mit dem Projekt geteilt`,
+        actionUrl: isBoard ? `/boards/${docId}` : `/office/${docId}`,
         metadata: { documentId: docId, groupId },
       })
     )
     .catch((err) => log.warn('Failed to notify group members:', err));
 
   return {
-    message: `Dokument **„${docTitle}"** wurde mit **${groupName}** geteilt (${permissionLevel === 'editor' ? 'Bearbeiten' : 'Nur lesen'}).`,
-    url: `/document/${docId}`,
+    message: `${noun} **„${docTitle}"** wurde mit **${groupName}** geteilt (${permissionLevel === 'editor' ? 'Bearbeiten' : 'Nur lesen'}).`,
+    url: isBoard ? `/boards/${docId}` : `/document/${docId}`,
   };
 }

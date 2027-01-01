@@ -22,6 +22,10 @@
   /* Defaults = the `sunrise` preset; the modifier classes below override them. */
   --wp-bg-base: #fefcf5;
   --wp-bg-tint: 233 214 150;
+  /* Dunkel braucht einen eigenen Ton: helles Gelb auf Grau mischt sich zu Oliv.
+     Ein fast graues Warm bleibt ein Schimmer, ohne zu leuchten. Die Ein-Ton-Presets
+     setzen ihn auf ihren eigenen Ton zurück. */
+  --wp-bg-tint-dark: 180 160 140;
   /* Dunkelmodus fällt auf die Theme-Fläche durch. Nur die Nebel-Familie setzt
      hier einen eigenen Grund — ihr Schleier verlangt einen, siehe dort. */
   --wp-bg-base-dark: transparent;
@@ -56,6 +60,7 @@
 .workplace-chat-bg--tanne {
   --wp-bg-base: #f5faf7;
   --wp-bg-tint: 122 176 143;
+  --wp-bg-tint-dark: 122 176 143;
   --wp-accent: #2f7d4f;
   --wp-accent-hover: #286b43;
 }
@@ -63,6 +68,7 @@
 .workplace-chat-bg--himmel {
   --wp-bg-base: #f5f9fd;
   --wp-bg-tint: 137 186 231;
+  --wp-bg-tint-dark: 137 186 231;
   --wp-accent: #1667b8;
   --wp-accent-hover: #12589e;
 }
@@ -70,6 +76,7 @@
 .workplace-chat-bg--sand {
   --wp-bg-base: #fbf8f3;
   --wp-bg-tint: 214 190 158;
+  --wp-bg-tint-dark: 214 190 158;
   --wp-accent: #8f6534;
   --wp-accent-hover: #7a562c;
 }
@@ -77,6 +84,7 @@
 .workplace-chat-bg--magenta {
   --wp-bg-base: #fdf5f9;
   --wp-bg-tint: 228 152 190;
+  --wp-bg-tint-dark: 228 152 190;
   --wp-accent: #c2185b;
   --wp-accent-hover: #a6144e;
 }
@@ -419,8 +427,8 @@
   background-color: var(--wp-bg-base-dark);
   background-image: radial-gradient(
     88% 58% at 50% 52%,
-    rgb(var(--wp-bg-tint) / 0.1) 0%,
-    rgb(var(--wp-bg-tint) / 0.035) 42%,
+    rgb(var(--wp-bg-tint-dark) / 0.1) 0%,
+    rgb(var(--wp-bg-tint-dark) / 0.035) 42%,
     rgb(0 0 0 / 0) 74%
   );
   animation: none;

@@ -1,7 +1,12 @@
 import { type StudioAssetItem } from '@gruenerator/contracts';
+import {
+  HOST_CAPABILITIES_GLOBAL,
+  HOST_CAPABILITY_EDITOR_CHROME,
+  HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+} from '@gruenerator/shared';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { type ReactNode, type Ref, useImperativeHandle } from 'react';
+import { act, type ReactNode, type Ref, useImperativeHandle } from 'react';
 import { useLocation } from 'react-router-dom';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,14 +17,20 @@ import { axe, renderWithProviders, screen, waitFor, within } from '../../../test
 import StickerCreatorPage from './StickerCreatorPage';
 
 import type * as StickerEffects from './stickerEffects';
+import type * as Platform from '@/utils/platform';
 
-const { uploadShare, removeBackground, rendered, transparent } = vi.hoisted(() => ({
+const { uploadShare, removeBackground, rendered, transparent, embedded } = vi.hoisted(() => ({
+  embedded: { value: false },
   uploadShare: vi.fn(),
   removeBackground: vi.fn(),
   rendered: new Blob(['png'], { type: 'image/png' }),
   transparent: vi.fn(),
 }));
 
+vi.mock('@/utils/platform', async (importOriginal) => ({
+  ...(await importOriginal<typeof Platform>()),
+  isEmbedded: () => embedded.value,
+}));
 vi.mock('../../image-studio/services/mediaUploadService', () => ({
   uploadBlobToMediaShare: uploadShare,
 }));
@@ -281,9 +292,7 @@ describe('StickerCreatorPage', () => {
     await designUpload(user);
     const dialog = await save(user);
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Das Hochladen hat nicht geklappt'
-    );
+    expect(await within(dialog).findByText(/Das Hochladen hat nicht geklappt/)).toBeInTheDocument();
     expect(body).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Speichern' })).toBeEnabled();
   });
@@ -341,7 +350,7 @@ describe('StickerCreatorPage', () => {
     const { user } = renderWithProviders(<StickerCreatorPage />);
     await designCutout(user);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Freistellen ist gerade nicht');
+    expect(await screen.findByText(/Freistellen ist gerade nicht/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sticker speichern' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Erneut versuchen' }));
 
@@ -372,6 +381,19 @@ describe('StickerCreatorPage', () => {
     expect(within(dialog).getByLabelText('Titel')).toHaveValue('Jetzt Grün wählen!');
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
     await waitFor(() => expect(body).toMatchObject({ source: 'badge' }));
+  });
+
+  // WCAG 2.5.7: der Text lässt sich ohne Ziehen verschieben.
+  it('moves the badge text with the position buttons', async () => {
+    const { user } = renderWithProviders(<StickerCreatorPage />);
+    await user.click(screen.getByRole('radio', { name: 'Text-Badge' }));
+    const reset = screen.getByRole('button', { name: 'Text zurücksetzen' });
+    expect(reset).toBeDisabled();
+
+    const pad = screen.getByRole('group', { name: 'Text verschieben' });
+    await user.click(within(pad).getByRole('button', { name: 'Nach rechts' }));
+
+    expect(reset).toBeEnabled();
   });
 
   it('keeps the badge controls in tabs: outline colour and a picture background', async () => {
@@ -414,7 +436,81 @@ describe('StickerCreatorPage', () => {
     expect(
       screen.getByRole('application', { name: new RegExp(`, ${label}$`) })
     ).toBeInTheDocument();
+    // Ohne Ziehen: verschieben, Größe und Drehung über Knöpfe.
+    const pad = screen.getByRole('group', { name: `${label} verschieben` });
+    for (const name of ['Nach links', 'Größer', 'Nach rechts drehen']) {
+      expect(within(pad).getByRole('button', { name })).toBeInTheDocument();
+    }
     await user.click(screen.getByRole('button', { name: 'Entfernen' }));
     expect(screen.getByRole('application', { name: /Grün wählen!“$/ })).toBeInTheDocument();
+  });
+});
+
+describe('StickerCreatorPage in the app', () => {
+  const win = window as unknown as Record<string, unknown>;
+  type Posted = { type: string; title?: string; primaryAction?: unknown; actions?: unknown };
+  let posted: Posted[];
+
+  beforeEach(() => {
+    embedded.value = true;
+    posted = [];
+    win.ReactNativeWebView = { postMessage: (m: string) => posted.push(JSON.parse(m) as Posted) };
+  });
+
+  afterEach(() => {
+    embedded.value = false;
+    delete win.ReactNativeWebView;
+    delete win[HOST_CAPABILITIES_GLOBAL];
+  });
+
+  const lastState = () => posted.filter((m) => m.type === 'EDITOR_STATE').at(-1);
+
+  it('hands title and save to the native bar and opens the save dialog from it', async () => {
+    win[HOST_CAPABILITIES_GLOBAL] = [
+      HOST_CAPABILITY_EDITOR_CHROME,
+      HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
+    ];
+    const { user } = renderWithProviders(<StickerCreatorPage />, { route: '/studio/sticker/neu' });
+
+    expect(lastState()).toMatchObject({
+      title: 'Sticker erstellen',
+      primaryAction: { id: 'save-sticker', label: 'Speichern', disabled: true },
+    });
+    expect(screen.queryByRole('button', { name: 'Sticker speichern' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Schließen' })).toBeNull();
+    // The kind toggle has no place in the bar and stays in the page.
+    expect(screen.getByRole('radio', { name: 'Text-Badge' })).toBeInTheDocument();
+
+    await designUpload(user);
+    await waitFor(() => expect(lastState()).toMatchObject({ primaryAction: { disabled: false } }));
+    act(() => {
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: JSON.stringify({ type: 'EDITOR_ACTION', id: 'save-sticker' }),
+        })
+      );
+    });
+    expect(await screen.findByRole('dialog', { name: 'Sticker speichern' })).toBeInTheDocument();
+  });
+
+  it('puts save in the menu for a host without the labelled button', async () => {
+    win[HOST_CAPABILITIES_GLOBAL] = [HOST_CAPABILITY_EDITOR_CHROME];
+    const { user } = renderWithProviders(<StickerCreatorPage />, { route: '/studio/sticker/neu' });
+    expect(lastState()).toMatchObject({ actions: [] });
+    expect(lastState()).not.toHaveProperty('primaryAction');
+
+    await designUpload(user);
+    await waitFor(() =>
+      expect(lastState()).toMatchObject({
+        actions: [{ id: 'save-sticker', label: 'Sticker speichern' }],
+      })
+    );
+  });
+
+  it('keeps its own way out where the app draws no editor bar', () => {
+    renderWithProviders(<StickerCreatorPage />, { route: '/studio/sticker/neu' });
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Zurück zur Galerie' })).toBeNull();
+    expect(posted.filter((m) => m.type === 'EDITOR_STATE')).toEqual([]);
   });
 });

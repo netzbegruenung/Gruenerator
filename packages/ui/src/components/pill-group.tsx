@@ -28,7 +28,7 @@ export const pillInactive = cn(
 );
 
 export const pillActive = cn(
-  'border-primary-500 bg-primary-500/10 text-primary-700',
+  'border-primary-500 bg-primary-500/10 text-primary-700 dark:text-primary-400',
   'dark:border-primary-400 dark:bg-primary-400/10 dark:text-primary-300',
   'hover:bg-primary-500/15 dark:hover:bg-primary-400/15'
 );
@@ -52,10 +52,13 @@ export function PillGroup({
   config,
   value,
   onChange,
+  ariaLabel,
 }: {
   config: SettingConfig;
   value: string | string[];
   onChange: (value: string | string[]) => void;
+  /** Accessible name of the group; defaults to `config.label ?? config.key`. */
+  ariaLabel?: string;
 }) {
   const selectedSet = new Set(Array.isArray(value) ? value : [value]);
 
@@ -69,7 +72,11 @@ export function PillGroup({
       {config.label && (
         <span className="text-xs text-grey-500 dark:text-grey-400">{config.label}</span>
       )}
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label={config.label ?? config.key}>
+      <div
+        className="flex flex-wrap gap-1.5"
+        role="group"
+        aria-label={ariaLabel ?? config.label ?? config.key}
+      >
         {config.options.map((option) => {
           const isActive = selectedSet.has(option.id);
           return (

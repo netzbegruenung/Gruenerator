@@ -241,6 +241,7 @@ const ZeichenzaehlerPage = () => {
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
+            aria-label="Text zum Zählen"
             placeholder="Schreibe oder füge deinen Text ein …"
             spellCheck={false}
             style={{

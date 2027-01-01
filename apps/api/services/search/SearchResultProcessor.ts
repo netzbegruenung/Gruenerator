@@ -12,6 +12,8 @@ import { citationReferenceRegex, SOURCE_LINK_SCHEME } from '@gruenerator/shared/
 import { vectorConfig } from '../../config/vectorConfig.js';
 import { PROMPT_SOURCE_MAX_CHARS } from '../document-services/TextChunker/chunkBudget.js';
 
+import { claimsByCitation, supportingSentence } from './citationQuote.js';
+import { priorityBoost } from './priority.js';
 import { recencyBoost, resolveSourceDate } from './recency.js';
 import { selectRelevantExcerpt } from './relevantExcerpt.js';
 
@@ -47,6 +49,9 @@ export function expandResultsToChunks(
     const publishedAt = r.published_at ?? null;
     const datePrecision = publishedAt ? (r.date_precision ?? null) : null;
     const createdAt = r.created_at;
+    // Die Dokumentart steht an jedem Chunk gleich; `applySourceTier` liest sie
+    // aus derselben Stelle.
+    const contentType = r.top_chunks?.[0]?.content_type ?? null;
 
     if (topChunks.length > 0) {
       for (const chunk of topChunks) {
@@ -65,6 +70,7 @@ export function expandResultsToChunks(
           chunk_index: chunk.chunk_index,
           page_number: chunk.page_number ?? null,
           chunk_type: chunk.chunk_type ?? null,
+          content_type: contentType,
           published_at: publishedAt,
           date_precision: datePrecision,
           ...(createdAt && { created_at: createdAt }),
@@ -88,6 +94,7 @@ export function expandResultsToChunks(
         chunk_index: r.chunk_index || 0,
         page_number: null,
         chunk_type: null,
+        content_type: contentType,
         published_at: publishedAt,
         date_precision: datePrecision,
         ...(createdAt && { created_at: createdAt }),
@@ -186,6 +193,7 @@ export function buildReferencesMap(
       chunk_type: r.chunk_type ?? null,
       ...(r.collection_id && { collection_id: r.collection_id }),
       ...(r.collection_name && { collection_name: r.collection_name }),
+      ...(r.priority && { priority: r.priority }),
     };
   }
 
@@ -308,6 +316,7 @@ export function validateAndInjectCitations(
   // kostet zweimal — einmal in der Karte und einmal im nächsten Zug, denn
   // `notebookHistoryService` trägt `cited_text` als `chunk_text` weiter.
   const citedTextMaxChars = vectorConfig.get('content').maxExcerptLength;
+  const claims = claimsByCitation(content);
   const citations: Citation[] = [...usedIds].map((id) => {
     const ref = referencesMap[id];
     const head = ref.snippets[0]?.[0] || '';
@@ -321,9 +330,15 @@ export function validateAndInjectCitations(
     const citedText =
       excerpt?.text ??
       (options.question && ref.chunk_text ? ref.chunk_text.slice(0, citedTextMaxChars) : head);
+    const quote = supportingSentence(
+      ref.chunk_text ?? citedText,
+      claims.get(id) ?? [],
+      options.question
+    );
     return {
       index: id,
       cited_text: citedText,
+      ...(quote && { quote }),
       document_title: ref.title,
       document_id: ref.document_id,
       source_url: ref.source_url || null,
@@ -487,7 +502,9 @@ export function filterAndSortResults(
   const { threshold = 0.35, limit = 40, now = new Date(), allowCreatedAt } = options;
 
   const effective = (r: ExpandedChunkResult): number =>
-    r.similarity + recencyBoost(resolveSourceDate(r, { allowCreatedAt }), now);
+    r.similarity +
+    recencyBoost(resolveSourceDate(r, { allowCreatedAt }), now) +
+    priorityBoost(r.priority);
 
   return results
     .filter((r) => (r.dense_similarity ?? r.similarity) >= threshold)

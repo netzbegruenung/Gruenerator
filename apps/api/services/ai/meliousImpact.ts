@@ -2,7 +2,7 @@
  * Book Melious' per-request usage and `environment_impact` before the AI SDK strips them.
  *
  * Melious is a router: `environment_impact.provider_id` names the upstream that
- * served the request (berget/SE, infercom/DE, its own FI nodes …). Both rows —
+ * served the request (berget/SE, infercom/DE, its own nodes, FI until 11/2026 and FR since …). Both rows —
  * tokens and the live measurement — are booked under that upstream, and BOTH
  * here: the token row has to sit under the same provider as the measurement, or
  * the usage stats see an unmeasured token row next to an unrelated measured one

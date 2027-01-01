@@ -1,9 +1,3 @@
-import type { AIRequestData, AiResult } from '../types.js';
-
-export interface ProviderAdapter {
-  execute(requestId: string, data: AIRequestData): Promise<AiResult>;
-}
-
 export interface ResponseMetadata {
   provider: string;
   model?: string | undefined;
@@ -20,6 +14,5 @@ export interface ResponseMetadata {
 }
 
 export interface RequestMetadata {
-  platforms?: string[] | undefined;
   [key: string]: unknown;
 }

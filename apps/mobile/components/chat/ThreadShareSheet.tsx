@@ -1,7 +1,15 @@
-import { useThreadSharing } from '@gruenerator/chat';
+import { PRIVATE_CONTENT_SHARE_NOTICE, useThreadSharing } from '@gruenerator/chat';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { memo, useCallback, useMemo, useState } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
+import { memo, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  AccessibilityInfo,
+  View,
+  Text,
+  Pressable,
+  Platform,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
 
 import { colors, spacing, borderRadius, chatType } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
@@ -65,8 +73,16 @@ export const ThreadShareSheet = memo(function ThreadShareSheet({
   theme: Theme;
   onClose: () => void;
 }) {
-  const { sharedGroups, userGroups, loading, shareWithGroup, unshare } = useThreadSharing(threadId);
+  const { sharedGroups, userGroups, loading, shareWithGroup, unshare, holdsPrivateContent } =
+    useThreadSharing(threadId);
   const [pendingId, setPendingId] = useState<string | null>(null);
+
+  // `accessibilityLiveRegion` is Android only; VoiceOver has to be told.
+  useEffect(() => {
+    if (holdsPrivateContent && Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(PRIVATE_CONTENT_SHARE_NOTICE);
+    }
+  }, [holdsPrivateContent]);
 
   const groups = useMemo(
     () => buildShareableGroups(userGroups, sharedGroups),
@@ -86,13 +102,22 @@ export const ThreadShareSheet = memo(function ThreadShareSheet({
 
   return (
     <BottomSheet visible={visible} onClose={onClose} maxHeight="70%">
-      <Text style={[styles.title, { color: theme.text }]}>Mit Projekt oder Gruppe teilen</Text>
+      <Text style={[styles.title, { color: theme.text }]}>Mit Projekt teilen</Text>
+
+      {holdsPrivateContent && (
+        <View style={styles.notice} accessible accessibilityLiveRegion="polite">
+          <Ionicons name="warning-outline" size={18} color={colors.semantic.warning} />
+          <Text style={[styles.noticeText, { color: theme.text }]}>
+            {PRIVATE_CONTENT_SHARE_NOTICE}
+          </Text>
+        </View>
+      )}
 
       {loading ? (
         <SkeletonRows count={4} leading={36} meta={false} />
       ) : groups.length === 0 ? (
         <Text style={[styles.empty, { color: theme.textSecondary }]}>
-          Du bist in keinem Projekt und keiner Gruppe. Beides findest du unter „Arbeiten“.
+          Du bist in keinem Projekt. Beides findest du unter „Arbeiten“.
         </Text>
       ) : (
         <ScrollView>
@@ -118,6 +143,20 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     paddingHorizontal: spacing.medium,
     paddingBottom: spacing.small,
+  },
+  notice: {
+    flexDirection: 'row',
+    gap: spacing.small,
+    marginHorizontal: spacing.medium,
+    marginBottom: spacing.small,
+    padding: spacing.small,
+    borderWidth: 1,
+    borderColor: colors.semantic.warning,
+    borderRadius: borderRadius.medium,
+  },
+  noticeText: {
+    ...chatType.chatSecondary,
+    flex: 1,
   },
   empty: {
     ...chatType.chatSecondary,

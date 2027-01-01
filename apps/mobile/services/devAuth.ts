@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 import type { User } from '@gruenerator/shared';
@@ -23,12 +24,16 @@ const ANDROID_EMULATOR = /generic|sdk_gphone|emulator|goldfish|ranchu|vbox|emu\d
  * "a simulator asks you to log in" and never "a real phone silently runs as a
  * fake user".
  *
- * iOS is therefore always false: React Native exposes no simulator marker, and
- * `expo-device` (`Device.isDevice`) is not a dependency here. Installing it is
- * the one-line fix should the iOS simulator ever need the bypass — deliberately
- * left undone rather than papered over with a guess.
+ * iOS: React Native exposes no simulator marker, so this asks `expo-device`'s
+ * native module, which reports `isDevice: false` only in the simulator. It is
+ * read optionally, never imported: binaries built before `expo-device` existed
+ * (≤ 1.7.6) would crash on an import pulled in by an OTA update, while the
+ * optional lookup gives null there — and null counts as real hardware.
  */
 export function isEmulator(): boolean {
+  if (Platform.OS === 'ios') {
+    return requireOptionalNativeModule<{ isDevice?: boolean }>('ExpoDevice')?.isDevice === false;
+  }
   if (Platform.OS !== 'android') return false;
   const constants = Platform.constants as
     { Fingerprint?: string; Model?: string; Brand?: string } | undefined;

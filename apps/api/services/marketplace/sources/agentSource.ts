@@ -9,6 +9,7 @@ import {
   agentRef,
   getAgentSlug,
   landesverbandRegion,
+  ownsSystemRecipe,
   type Agent,
 } from '@gruenerator/shared/agents';
 
@@ -96,12 +97,21 @@ async function candidates(
     landesverbandRegion(a.identifier).localeCompare(landesverbandRegion(b.identifier))
   );
   return [
-    ...catalog.generalAgents.map((a, rank) => ({
+    // An agent that owns a system recipe is not listed either: the recipe
+    // stands in front and runs with the agent's scoping (`initializeChatState`;
+    // the transfer recipes even take the whole agent over). #6122.
+    ...(forList
+      ? catalog.generalAgents.filter((a) => !ownsSystemRecipe(a.identifier))
+      : catalog.generalAgents
+    ).map((a, rank) => ({
       item: officialItem(a, 'offiziell'),
       rank,
       searchText: [a.identifier],
     })),
-    ...lvAgents.map((a, rank) => ({
+    // Lists carry no LV agents since 11/2026: every one of them owns a full
+    // recipe, and the recipes stand in front (`recipeSource`). Resolution keeps
+    // them, so a shared link, a like or a library entry still opens.
+    ...(forList ? [] : lvAgents).map((a, rank) => ({
       item: officialItem(a, 'landesverband'),
       rank,
       searchText: [a.identifier],

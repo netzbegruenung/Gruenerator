@@ -19,13 +19,22 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { type Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import {
+  ElicitRequestSchema,
+  UrlElicitationRequiredError,
+  type ElicitRequestParams,
+  type ElicitResult,
+} from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { createLogger } from '../../utils/logger.js';
-import { validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
+import { guardedFetch } from '../../utils/validation/urlSecurity.js';
+import { startWorkTimer, type PersonWait } from '../chat/personWait.js';
 
 import { type SystemMcpKey } from './connectorAdapters.js';
 import { seedConnectionHints } from './McpRegistryService.js';
+import { validateMcpServerUrl } from './mcpServerPolicy.js';
 
 const log = createLogger('user-mcp-client');
 
@@ -120,9 +129,47 @@ function extractResultResources(blocks: unknown[]): McpResultResource[] {
 }
 
 const CONNECT_TIMEOUT_MS = 15_000;
-const CALL_TIMEOUT_MS = 30_000;
+/** Wie lange ein MCP-Aufruf dauern darf. Die Chat-Schleife leitet ihre Frist
+ *  für Konnektor-Werkzeuge davon ab (`toolCallTimeoutMs`), damit nicht sie
+ *  einen Aufruf verwirft, auf den der Client noch wartet (#6456). */
+export const CALL_TIMEOUT_MS = 30_000;
+/** Never the one that fires: `callTool` ends a call at `CALL_TIMEOUT_MS` of work. */
+const SDK_TIMEOUT_MS = 30 * 60_000;
 /** Untrusted servers can return huge blobs; cap what we feed back to the model. */
 export const MAX_TOOL_RESULT_CHARS = 20_000;
+
+/**
+ * One content block as text for the model. Binary data becomes a placeholder:
+ * base64 is unreadable for a model and pushed the blocks behind it out of the
+ * cap (#6906). Images travel separately in `McpCallResult.images`.
+ */
+function blockToText(block: unknown): string {
+  const b = block as {
+    type?: string;
+    text?: string;
+    mimeType?: string;
+    resource?: { uri?: string; mimeType?: string; blob?: string };
+  };
+  if (b.type === 'text' && typeof b.text === 'string') return b.text;
+  if (b.type === 'image') {
+    // Says so itself: after a suspended turn the result is replayed without the image.
+    return `[Bild, ${b.mimeType ?? 'unbekanntes Format'}, nur sichtbar, wenn angehängt]`;
+  }
+  if (b.type === 'audio') return `[Audio, ${b.mimeType ?? 'unbekanntes Format'}]`;
+  if (b.type === 'resource' && b.resource?.blob != null) {
+    return `[Datei ${b.resource.uri ?? ''}, ${b.resource.mimeType ?? 'unbekanntes Format'}]`;
+  }
+  return JSON.stringify(block);
+}
+
+function extractResultImages(blocks: unknown[]): McpResultImage[] {
+  return blocks.flatMap((block) => {
+    const b = block as { type?: string; data?: unknown; mimeType?: string };
+    return b.type === 'image' && typeof b.data === 'string'
+      ? [{ data: b.data, mimeType: b.mimeType ?? 'image/png' }]
+      : [];
+  });
+}
 
 export interface McpConnectionConfig {
   /** Registry row id — used to namespace tools as `${id}__${toolName}`. */
@@ -185,6 +232,12 @@ export interface McpResultResource {
   blob?: string;
 }
 
+/** An `image` block of a tool result, base64 as the server sent it. */
+export interface McpResultImage {
+  data: string;
+  mimeType: string;
+}
+
 export interface McpCallResult {
   ok: boolean;
   /** Stringified tool output (text blocks joined), capped. */
@@ -196,6 +249,8 @@ export interface McpCallResult {
   meta?: Record<string, unknown>;
   /** Embedded / linked resources from the result (`ui://…` widget refs). */
   resources?: McpResultResource[];
+  /** Image blocks. `content` only carries a placeholder for each. */
+  images?: McpResultImage[];
 }
 
 /** A resource listed by / read from an MCP server (`resources/list`, `resources/read`). */
@@ -210,6 +265,16 @@ export interface McpResource {
   meta?: Record<string, unknown>;
 }
 
+/** Asks the person on behalf of a server (mcpElicitationBroker.ts). */
+export interface McpElicitationHandler {
+  ask: (
+    params: ElicitRequestParams,
+    ctx: { serverName: string; signal: AbortSignal | null }
+  ) => Promise<ElicitResult>;
+  /** Stops the call timeout while a question is open. */
+  wait: PersonWait;
+}
+
 export class UserMCPClient {
   private client: Client | null = null;
   private transport: StreamableHTTPClientTransport | SSEClientTransport | null = null;
@@ -218,7 +283,11 @@ export class UserMCPClient {
   private lastSkippedTools = 0;
   private lastTruncatedTools = 0;
 
-  constructor(private readonly config: McpConnectionConfig) {}
+  constructor(
+    private readonly config: McpConnectionConfig,
+    /** Null = nobody can be asked, and the server is told so at the handshake. */
+    readonly elicitation: McpElicitationHandler | null = null
+  ) {}
 
   get id(): string {
     return this.config.id;
@@ -276,24 +345,13 @@ export class UserMCPClient {
   private buildTransport(
     kind: McpTransportKind
   ): StreamableHTTPClientTransport | SSEClientTransport {
-    const headers = this.authHeaders();
     const url = new URL(this.config.url);
-    // For SSE the auth header must ride both the POST (requestInit) and the GET
-    // event stream (eventSourceInit.fetch), since EventSource can't set headers
-    // itself.
-    if (kind === 'sse') {
-      return new SSEClientTransport(url, {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (input: string | URL | Request, init?: RequestInit) =>
-            fetch(input, {
-              ...init,
-              headers: { ...(init?.headers as Record<string, string>), ...headers },
-            }),
-        },
-      });
-    }
-    return new StreamableHTTPClientTransport(url, { requestInit: { headers } });
+    // The SDK puts `requestInit.headers` on the SSE event stream as well, and
+    // uses `fetch` for both of its directions.
+    const options = { requestInit: { headers: this.authHeaders() }, fetch: guardedFetch };
+    return kind === 'sse'
+      ? new SSEClientTransport(url, options)
+      : new StreamableHTTPClientTransport(url, options);
   }
 
   /**
@@ -321,9 +379,10 @@ export class UserMCPClient {
       );
     }
     // SSRF guard at the connect chokepoint: the server URL is user-provided, so
-    // re-validate on every connect (not just at create time — DNS can rebind to
-    // an internal address between). Blocks localhost/private IPs/metadata hosts.
-    const urlCheck = await validateUrlForFetch(this.config.url);
+    // re-validate on every connect. Blocks localhost/private IPs/metadata hosts
+    // with a readable reason; the transports' `guardedFetch` checks again on
+    // each request, at the socket, where DNS can no longer change the answer.
+    const urlCheck = await validateMcpServerUrl(this.config.url);
     if (!urlCheck.isValid) {
       throw new Error(
         `Unsichere MCP-Server-URL (${this.config.name}): ${urlCheck.error ?? 'blockiert'}`
@@ -339,9 +398,16 @@ export class UserMCPClient {
       // A fresh Client per attempt — a half-completed handshake leaves the
       // previous one unusable.
       const client = new Client(
-        { name: 'gruenerator-chat', version: '1.0.0' },
-        { capabilities: {} }
+        { name: `${CURRENT_PRODUCT.id}-chat`, version: '1.0.0' },
+        // Both modes by name: an empty `elicitation` object means form only.
+        { capabilities: this.elicitation ? { elicitation: { form: {}, url: {} } } : {} }
       );
+      const { elicitation } = this;
+      if (elicitation) {
+        client.setRequestHandler(ElicitRequestSchema, (request, extra) =>
+          elicitation.ask(request.params, { serverName: this.config.name, signal: extra.signal })
+        );
+      }
       const transport = this.buildTransport(kind);
       try {
         // The SDK's concrete transport types `sessionId` as `string | undefined`,
@@ -460,17 +526,20 @@ export class UserMCPClient {
     opts?: { maxChars?: number }
   ): Promise<McpCallResult> {
     if (!this.client) return { ok: false, content: 'MCP-Client nicht verbunden.' };
+    // The SDK's own timer cannot pause while the person answers a question of
+    // this very call, so ours decides and the SDK's only has to be out of reach.
+    const timedOut = new AbortController();
+    const timer = startWorkTimer(CALL_TIMEOUT_MS, this.elicitation?.wait, () =>
+      timedOut.abort('Request timed out')
+    );
     try {
       const result = await this.client.callTool({ name: toolName, arguments: args }, undefined, {
-        timeout: CALL_TIMEOUT_MS,
+        timeout: SDK_TIMEOUT_MS,
+        signal: timedOut.signal,
       });
       const blocks = Array.isArray(result.content) ? result.content : [];
       const text = blocks
-        .map((b) => {
-          const block = b as { type?: string; text?: string };
-          if (block.type === 'text' && typeof block.text === 'string') return block.text;
-          return JSON.stringify(b);
-        })
+        .map(blockToText)
         .join('\n')
         .slice(0, opts?.maxChars ?? MAX_TOOL_RESULT_CHARS);
       const isError = (result as { isError?: boolean }).isError === true;
@@ -489,6 +558,7 @@ export class UserMCPClient {
       // MCP-Apps widgets render from `structuredContent` and locate their HTML
       // via result `_meta` / embedded `ui://` resource blocks.
       const resources = extractResultResources(blocks);
+      const images = extractResultImages(blocks);
       const structuredContent = (result as { structuredContent?: Record<string, unknown> })
         .structuredContent;
       const meta = (result as { _meta?: Record<string, unknown> })._meta;
@@ -498,12 +568,45 @@ export class UserMCPClient {
         ...(structuredContent ? { structuredContent } : {}),
         ...(meta ? { meta } : {}),
         ...(resources.length > 0 ? { resources } : {}),
+        ...(images.length > 0 ? { images } : {}),
       };
     } catch (err) {
+      if (err instanceof UrlElicitationRequiredError && this.elicitation) {
+        return this.askForUrls(err, this.elicitation);
+      }
       const message = err instanceof Error ? err.message : String(err);
       log.warn('MCP tool call failed', { server: this.config.name, tool: toolName, message });
       return { ok: false, content: `Fehler beim Aufruf von ${toolName}: ${message}` };
+    } finally {
+      timer.clear();
     }
+  }
+
+  /**
+   * The server refused the call until the person has done something on a page of
+   * its own (sign in, pay). We only learn that they opened it, not that they
+   * finished, so the call is not repeated here: the model asks them.
+   */
+  private async askForUrls(
+    err: UrlElicitationRequiredError,
+    elicitation: McpElicitationHandler
+  ): Promise<McpCallResult> {
+    for (const request of err.elicitations) {
+      const { action } = await elicitation.ask(request, {
+        serverName: this.config.name,
+        signal: null,
+      });
+      if (action !== 'accept') {
+        return {
+          ok: false,
+          content: `${this.config.name} braucht dafür einen Schritt auf einer eigenen Seite. Die Person hat sie nicht geöffnet. Nicht erneut aufrufen, sondern das der Person sagen.`,
+        };
+      }
+    }
+    return {
+      ok: false,
+      content: `${this.config.name} braucht dafür einen Schritt auf einer eigenen Seite. Die Person hat sie gerade geöffnet. Bitte sie, sich zu melden, sobald sie dort fertig ist, und rufe das Werkzeug erst dann erneut auf.`,
+    };
   }
 
   /** List the server's resources (`resources/list`). Empty on failure. */

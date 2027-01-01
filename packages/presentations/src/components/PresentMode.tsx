@@ -7,7 +7,7 @@ import Reveal from 'reveal.js';
 import RevealHighlight from 'reveal.js/plugin/highlight';
 import RevealMath from 'reveal.js/plugin/math';
 import RevealNotes from 'reveal.js/plugin/notes';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { useSlides } from '../collab/useSlides.js';
 import { SLIDE_REFIT_EVENT } from '../lib/useAutoFitScale.js';

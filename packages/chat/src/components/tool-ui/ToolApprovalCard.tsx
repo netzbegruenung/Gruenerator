@@ -3,16 +3,20 @@
 import { ShieldQuestion, Check, X, Clock } from 'lucide-react';
 import { memo, useState } from 'react';
 
+import { useReadonlyMode } from '../../context/ReadonlyModeContext';
+import { getProductPhrase } from '../../lib/instanceState';
 import {
   REJECT_REASON_MAX_LENGTH,
   REJECT_REASON_PLACEHOLDER,
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
+  approvalDetailLines,
   internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalState,
 } from '../../lib/toolApproval';
 import { formatNamespacedToolLabel } from '../../lib/toolMappings';
+import { useUserProfileStore } from '../../stores/userProfileStore';
 import { field, inkButton, mono, paper } from '../assistant-ui/elements/surfaces';
 
 export { type ToolApprovalState };
@@ -46,6 +50,9 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
   respondToApproval,
 }: ToolApprovalCardProps) {
   const [busy, setBusy] = useState(false);
+  // Im geteilten Chat entscheidet nur, wer den Chat führt (der Server antwortet sonst 403).
+  const readonly = useReadonlyMode();
+  const locale = useUserProfileStore((s) => (s.locale === 'de-AT' ? 'de-AT' : 'de-DE'));
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const internal = internalApprovalDisplay(toolName);
@@ -82,6 +89,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
   };
 
   const argEntries = Object.entries(args ?? {});
+  const details = serverName ? [] : approvalDetailLines(toolName, args ?? {}, locale);
 
   return (
     <div className={`my-5 rounded-[20px] px-4 py-3.5 ${paper}`}>
@@ -93,15 +101,25 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
           <p className="text-[13.5px] font-medium text-foreground">{label} ausführen?</p>
           <p className="mt-0.5 text-xs text-foreground-muted">
             {serverName
-              ? `${serverName} ist ein verbundener Dienst — der Aufruf verlässt den Grünerator.`
+              ? `${serverName} ist ein verbundener Dienst — der Aufruf verlässt ${getProductPhrase()}.`
               : (internal?.description ?? 'Dieses Werkzeug wirkt über die Antwort hinaus.')}
           </p>
         </div>
       </div>
 
+      {details.length > 0 && (
+        <ul className="m-0 mb-3 ms-[38px] max-h-60 list-none overflow-auto p-0 text-sm text-foreground">
+          {details.map((line) => (
+            <li key={line} className="py-0.5">
+              {line}
+            </li>
+          ))}
+        </ul>
+      )}
+
       {argEntries.length > 0 && (
         <details className="mb-3 ms-[38px]">
-          <summary className={`cursor-pointer ${mono} text-foreground/40 hover:text-foreground/70`}>
+          <summary className={`cursor-pointer ${mono} text-muted-foreground hover:text-foreground`}>
             Übergabewerte anzeigen
           </summary>
           <pre
@@ -112,7 +130,9 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
         </details>
       )}
 
-      {rejecting ? (
+      {readonly ? (
+        <p className="ms-[38px] text-xs text-foreground-muted">Wartet auf Bestätigung</p>
+      ) : rejecting ? (
         <div className="ms-[38px] flex flex-col gap-2">
           <textarea
             aria-label="Begründung für die Ablehnung"
@@ -137,7 +157,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
               type="button"
               onClick={() => setRejecting(false)}
               disabled={busy}
-              className="text-foreground/55 hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60"
+              className="text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Abbrechen
             </button>
@@ -159,7 +179,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
                 className={
                   isPrimary
                     ? `inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60 ${inkButton}`
-                    : 'text-foreground/55 hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60'
+                    : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60'
                 }
               >
                 {isPrimary && <Check className="h-3.5 w-3.5" />}

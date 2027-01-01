@@ -1,4 +1,5 @@
 import { PRIDE_STRIPES, type SavedProfilbild } from '@gruenerator/shared/profilbild';
+import { Announcer } from '@gruenerator/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { forwardRef, useImperativeHandle } from 'react';
@@ -146,6 +147,7 @@ const CUTOUT = 'data:image/png;base64,CUT';
 const renderPage = (state: unknown = null, search = '') =>
   render(
     <QueryClientProvider client={new QueryClient()}>
+      <Announcer />
       <MemoryRouter initialEntries={[{ pathname: '/studio/profilbild', search, state }]}>
         <Routes>
           <Route path="/studio/profilbild" element={<ProfilbildPage />} />
@@ -166,7 +168,7 @@ const stickersOnStage = (count: number) =>
   waitFor(() => expect(screen.queryAllByTestId('konva-sticker')).toHaveLength(count));
 
 /** What the stage last announced to screen readers. */
-const live = () => document.querySelector('.sr-only[aria-live="polite"]')?.textContent;
+const live = () => document.querySelector('[data-announcer="polite"]')?.textContent;
 
 const downloadAndGetCompose = async () => {
   const button = await screen.findByRole('button', { name: 'Herunterladen' });
@@ -458,7 +460,7 @@ describe('ProfilbildPage', () => {
     renderPage(null, '?share=tok9');
     // The shop sticker that failed to load is kept in the saved state, not drawn.
     await stickersOnStage(1);
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(await screen.findByText(/503|nicht vollständig geladen/)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Tanne' }));
     const opts = await downloadAndGetCompose();
@@ -632,6 +634,33 @@ describe('ProfilbildPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Zentrieren' }));
     expect((await downloadAndGetCompose())?.position).toEqual({ x: 196, y: 162 });
+  });
+
+  // WCAG 2.5.7: Verschieben, Drehen und Größe gehen auch mit einzelnen Klicks.
+  it('moves the person with the position buttons instead of dragging', async () => {
+    renderHandoff();
+    await screen.findByTestId('konva-stage');
+    const pad = await screen.findByRole('group', { name: 'Person verschieben' });
+    fireEvent.click(within(pad).getByRole('button', { name: 'Nach links' }));
+    expect((await downloadAndGetCompose())?.position).toEqual({ x: 186, y: 162 });
+  });
+
+  it('rotates and grows the selected sticker with buttons', async () => {
+    vi.mocked(mintProfilbildCanvas).mockResolvedValue({ id: 'c4' } as never);
+    renderHandoff();
+    await screen.findByTestId('konva-stage');
+    fireEvent.click(await screen.findByRole('button', { name: 'Sticker Vielfalt hinzufügen' }));
+    await stickersOnStage(1);
+    const pad = await screen.findByRole('group', { name: 'Sticker Vielfalt verschieben' });
+    fireEvent.click(within(pad).getByRole('button', { name: 'Nach rechts drehen' }));
+    fireEvent.click(within(pad).getByRole('button', { name: 'Größer' }));
+    fireEvent.click(screen.getByRole('button', { name: 'In Canvas bearbeiten' }));
+    expect(await screen.findByText('canvas page')).toBeTruthy();
+    const [, , , , assets] = vi.mocked(mintProfilbildCanvas).mock.calls[0] ?? [];
+    expect(assets).toEqual([expect.objectContaining({ assetId: 'vielfalt', rotation: 15 })]);
+    const width = 1080 * 0.25 * 1.1;
+    const [asset] = (assets ?? []) as { scale: number }[];
+    expect(asset?.scale).toBeGreaterThan((width * 800) / 600 / 150);
   });
 
   it('hands the chosen colour to the canvas', async () => {
@@ -925,7 +954,7 @@ describe('ProfilbildPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Sticker Vielfalt hinzufügen' }));
     await screen.findByRole('button', { name: 'Sticker entfernen' });
     fireEvent.keyDown(mover, { key: 'ArrowRight' });
-    expect(live()).toBe('Vielfalt nach rechts verschoben');
+    await waitFor(() => expect(live()).toBe('Vielfalt nach rechts verschoben'));
   });
 
   it('works with a bottom bar, sheets and a long-press preview on the phone', async () => {

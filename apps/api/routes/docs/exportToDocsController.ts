@@ -9,14 +9,13 @@ import { type z } from 'zod';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { COLLAB_SUBTYPES } from '../../services/docs/constants.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
 import { seedYjsStateSafe } from '../../services/docs/seedYjsState.js';
 import {
   validateAndSanitizeHtml,
   extractTitleFromHtml,
 } from '../../services/tiptap/contentConverter.js';
-
-import { COLLAB_SUBTYPES } from './constants.js';
 
 const router = Router();
 const db = getPostgresInstance();

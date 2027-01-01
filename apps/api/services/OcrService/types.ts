@@ -36,6 +36,10 @@ export interface ExtractionResult {
   };
   /** 1-basiert; nur mit `pageMarkers` und nur aus pdfjs — siehe `tableDetection.ts`. */
   tablePages?: number[];
+  /** 1-basiert; Seiten ohne Textschicht (Scans, Bilder), nur mit `pageMarkers` und nur aus pdfjs. */
+  textlessPages?: number[];
+  /** 1-basiert; Seiten ohne Textschicht, die auch die OCR nicht lesen konnte. Fehlt, wenn es keine gibt. */
+  unreadPages?: number[];
 }
 
 export interface DocumentExtractionResult extends ExtractionResult {
@@ -59,20 +63,6 @@ export interface PDFInfo {
 export interface EmbeddingGenerationResult {
   chunksProcessed: number;
   embeddings: number;
-}
-
-export interface MistralOCRResponse {
-  pages?: Array<{
-    markdown?: string | undefined;
-    text?: string | undefined;
-  }>;
-  confidence?: number | undefined;
-}
-
-export interface MistralFileUploadResult {
-  id?: string | undefined;
-  file?: { id?: string };
-  data?: { id?: string };
 }
 
 export interface ProcessingMetadata {

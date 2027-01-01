@@ -1,3 +1,5 @@
+import { PDF_YDOC_KEYS } from '@gruenerator/contracts/pdf-editor-ydoc';
+import { hasWhiteboardPage, whiteboardTexts } from '@gruenerator/shared/boards/whiteboardDoc';
 import { escapeHtml } from '@gruenerator/shared/utils';
 import * as Y from 'yjs';
 
@@ -6,20 +8,26 @@ import * as Y from 'yjs';
  * extractor reads the live Y.Doc and produces a compact preview the list
  * cards can render: sheets → a small HTML <table> (the frontend's
  * parseTablePreview already understands it), presentations → an <ol> of slide
- * titles, boards → a JSON fragment merged into the board's `content` metadata
+ * titles, boards (kanban columns, whiteboard texts) → a JSON fragment merged into the board's `content` metadata
  * (that column stores `{ board_type }` JSON, not HTML).
  *
  * Y.Doc key names are duplicated from @gruenerator/contracts
  * (sheetsYdoc.ts / presentationsYdoc.ts) and the boards feature — per
  * CLAUDE.md the Hocuspocus service keeps zero cross-package deps beyond
- * @gruenerator/shared.
+ * @gruenerator/shared. Whiteboard texts come from `@gruenerator/shared`
+ * (`whiteboardTexts`, `hasWhiteboardPage`); only a page with configId
+ * 'whiteboard' makes a ggraphic doc a board — other canvas docs stay as before.
  */
+// Duplicated from @gruenerator/contracts `SITE_YDOC_KEYS.meta` (siteYdoc.ts).
+const SITE_META = 'siteMeta';
+// Duplicated from the video editor's Y.Doc root types (videoMeta, videoOverlays).
+const VIDEO_META = 'videoMeta';
+const VIDEO_OVERLAYS = 'videoOverlays';
 const SHEET_META = 'sheetMeta';
 const SHEET_SNAPSHOT = 'snapshot';
 const PRESENTATION_SLIDES = 'slides';
 const BOARD_FIELDS = 'fields';
 const BOARD_ROWS = 'rows';
-const BOARD_ELEMENTS = 'elements';
 const BOARD_STATUS_FIELD_ID = 'field-status';
 
 const MAX_TABLE_ROWS = 5;
@@ -28,7 +36,8 @@ const MAX_SLIDE_TITLES = 8;
 const MAX_BOARD_COLUMNS = 4;
 const MAX_WHITEBOARD_NOTES = 6;
 
-export type PreviewKind = 'sheets' | 'presentations' | 'board' | 'blocknote';
+export type PreviewKind =
+  'site' | 'sheets' | 'presentations' | 'board' | 'video' | 'pdf' | 'blocknote';
 
 /**
  * Detect the document flavor from the Y.Doc's root types. Checked via
@@ -36,9 +45,14 @@ export type PreviewKind = 'sheets' | 'presentations' | 'board' | 'blocknote';
  * document.
  */
 export function detectPreviewKind(ydoc: Y.Doc): PreviewKind {
+  if (ydoc.share.has(SITE_META)) return 'site';
   if (ydoc.share.has(SHEET_META)) return 'sheets';
   if (ydoc.share.has(PRESENTATION_SLIDES)) return 'presentations';
-  if (ydoc.share.has(BOARD_ROWS) || ydoc.share.has(BOARD_ELEMENTS)) return 'board';
+  if (ydoc.share.has(BOARD_ROWS) || hasWhiteboardPage(ydoc)) {
+    return 'board';
+  }
+  if (ydoc.share.has(VIDEO_META)) return 'video';
+  if (ydoc.share.has(PDF_YDOC_KEYS.meta)) return 'pdf';
   return 'blocknote';
 }
 
@@ -147,20 +161,40 @@ export function boardPreview(ydoc: Y.Doc): BoardPreview | null {
     }
   }
 
-  if (ydoc.share.has(BOARD_ELEMENTS)) {
-    const elements = ydoc.getArray<unknown>(BOARD_ELEMENTS).toJSON() as Array<{
-      el?: { text?: string; isDeleted?: boolean } | null;
-    }>;
-    const notes: string[] = [];
-    for (const item of elements) {
-      const el = item?.el;
-      if (el && !el.isDeleted && typeof el.text === 'string' && el.text.trim()) {
-        notes.push(el.text.trim());
-        if (notes.length >= MAX_WHITEBOARD_NOTES) break;
-      }
-    }
-    if (notes.length > 0) preview.notes = notes;
-  }
+  const notes = whiteboardTexts(ydoc, MAX_WHITEBOARD_NOTES);
+  if (notes.length > 0) preview.notes = notes;
 
   return preview.columns || preview.notes ? preview : null;
+}
+
+/** The editor plays clips and images from `/api/share/<token>/preview|stream|download`. */
+const SHARE_SRC = /^\/api\/share\/([A-Za-z0-9_-]+)\//;
+
+interface VideoOverlayLike {
+  type?: unknown;
+  src?: unknown;
+  from?: unknown;
+  row?: unknown;
+}
+
+/**
+ * The share token of the clip or image a video project opens on — the earliest
+ * on the timeline, the top track on a tie. The Studio shows that file's poster
+ * as the project's tile; null when the project holds no Mediathek media.
+ */
+export function videoPosterShareToken(ydoc: Y.Doc): string | null {
+  if (!ydoc.share.has(VIDEO_OVERLAYS)) return null;
+  let best: { token: string; from: number; row: number } | null = null;
+  for (const raw of ydoc.getMap<unknown>(VIDEO_OVERLAYS).values()) {
+    const overlay = raw as VideoOverlayLike | null;
+    if (overlay?.type !== 'video' && overlay?.type !== 'image') continue;
+    const match = typeof overlay.src === 'string' ? SHARE_SRC.exec(overlay.src) : null;
+    if (!match) continue;
+    const from = typeof overlay.from === 'number' ? overlay.from : Infinity;
+    const row = typeof overlay.row === 'number' ? overlay.row : Infinity;
+    if (!best || from < best.from || (from === best.from && row < best.row)) {
+      best = { token: match[1]!, from, row };
+    }
+  }
+  return best?.token ?? null;
 }

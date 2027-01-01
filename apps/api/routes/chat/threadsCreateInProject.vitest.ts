@@ -1,12 +1,13 @@
 /**
  * `create` with a `groupId`: the thread is filed in the Projekt AT creation, so
  * its first turn already reads the Projekt context. The gate is the one the
- * PATCH uses (`assertCanShareToGroup`).
+ * PATCH uses (`assertCanUseProjectChats`); a team chat also needs share rights.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Request } from 'express';
 
+const assertCanUse = vi.fn();
 const assertCanShare = vi.fn();
 const insertThread = vi.fn();
 
@@ -14,6 +15,8 @@ vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: vi.fn() }),
 }));
 vi.mock('../../services/groups/groupMembership.js', () => ({
+  SHARE_ADMINS_ONLY_MESSAGE: 'In diesem Projekt teilen nur Admins.',
+  assertCanUseProjectChats: (groupId: string, userId: string) => assertCanUse(groupId, userId),
   assertCanShareToGroup: (groupId: string, userId: string) => assertCanShare(groupId, userId),
 }));
 vi.mock('../../services/chat/threadRecallEmbeddingService.js', () => ({}));
@@ -46,6 +49,7 @@ function createdRow() {
 
 describe('threads create with groupId', () => {
   beforeEach(() => {
+    assertCanUse.mockReset().mockResolvedValue({});
     assertCanShare.mockReset().mockResolvedValue({});
     insertThread.mockReset().mockImplementation(async (run: (slug: string) => unknown) => {
       await run('abc123');
@@ -60,12 +64,39 @@ describe('threads create with groupId', () => {
     } as never);
 
     expect(res.status).toBe(201);
-    expect(assertCanShare).toHaveBeenCalledWith(GROUP, 'user-1');
+    expect(assertCanUse).toHaveBeenCalledWith(GROUP, 'user-1');
+    // An own chat is not sharing: the share policy does not apply.
+    expect(assertCanShare).not.toHaveBeenCalled();
     expect(insertThread).toHaveBeenCalledTimes(1);
   });
 
-  it('refuses a Projekt the person may not share into, and creates nothing', async () => {
-    assertCanShare.mockRejectedValue(new Error('Du bist nicht Mitglied dieser Gruppe.'));
+  it('a team chat needs share rights and says why when only admins may share', async () => {
+    assertCanShare.mockRejectedValue(new Error('In diesem Projekt teilen nur Admins.'));
+
+    const res = await threadsContractRouter.create({
+      req,
+      body: { groupId: GROUP, teamShared: true },
+    } as never);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'In diesem Projekt teilen nur Admins.' });
+    expect(insertThread).not.toHaveBeenCalled();
+  });
+
+  it('never passes a raw error text through', async () => {
+    assertCanShare.mockRejectedValue(new Error('connection refused at 10.0.0.3'));
+
+    const res = await threadsContractRouter.create({
+      req,
+      body: { groupId: GROUP, teamShared: true },
+    } as never);
+
+    expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'Kein Zugriff auf dieses Projekt.' });
+  });
+
+  it('refuses a Projekt the person may not use, and creates nothing', async () => {
+    assertCanUse.mockRejectedValue(new Error('Du bist nicht Mitglied dieser Gruppe.'));
 
     const res = await threadsContractRouter.create({ req, body: { groupId: GROUP } } as never);
 
@@ -77,6 +108,6 @@ describe('threads create with groupId', () => {
     const res = await threadsContractRouter.create({ req, body: {} } as never);
 
     expect(res.status).toBe(201);
-    expect(assertCanShare).not.toHaveBeenCalled();
+    expect(assertCanUse).not.toHaveBeenCalled();
   });
 });

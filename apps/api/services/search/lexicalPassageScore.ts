@@ -7,9 +7,8 @@
  * silently degrade to "take the first K" — the head-cut this whole change set
  * is trying to get rid of, reported as a success.
  *
- * `extractKeyParagraphs` moved here unchanged from
- * `WebSearchGraph/utilities/contentExtractor.ts`; its two callers keep their
- * exact previous behaviour.
+ * `extractKeyParagraphs` serves the `/suche` answer prompt, which picks the
+ * passages of a whole page the deep search brought.
  */
 
 /**
@@ -187,7 +186,7 @@ export function scoreTextsLexically(texts: readonly string[], query: string): nu
 /**
  * Extract key paragraphs from content based on query relevance.
  *
- * Moved verbatim from WebSearchGraph/utilities/contentExtractor.ts — behaviour
+ * Moved verbatim from the former WebSearchGraph/utilities/contentExtractor.ts — behaviour
  * is deliberately unchanged, including the unnormalized scoring, so its
  * existing callers are unaffected by this move.
  */

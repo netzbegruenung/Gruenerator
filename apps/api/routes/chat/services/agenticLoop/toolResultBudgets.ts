@@ -18,8 +18,10 @@
  * `toolResultBudgets.vitest.ts` liest die Quelltexte und wird sonst rot.
  */
 import { MAX_TOOL_RESULT_CHARS as USER_MCP_RESULT_CHARS } from '../../../../services/mcp/UserMCPClient.js';
+import { ANTRAGSGRUEN_READ_CHARS } from '../../agents/antragsgruenSiteTools.js';
 import { READ_CAP } from '../../agents/documentLoopTools.js';
 import { MODEL_RESULT_MAX_CHARS } from '../../agents/managedMcpCatalog.js';
+import { TRANSCRIPT_CHARS } from '../../agents/meetingTools.js';
 import { ARTIFACT_READ_CHARS } from '../../agents/personalDataTools.js';
 
 import { type ToolLabel } from './types.js';
@@ -54,11 +56,15 @@ export const UNCAPPED_READ_BUDGET = 20_000;
 export const OWN_CAP_TOOLS: Readonly<Record<string, number>> = {
   read_document: READ_CAP,
   read_artifact: ARTIFACT_READ_CHARS,
+  antragsgruen_seite_lesen: ANTRAGSGRUEN_READ_CHARS,
+  meetings_lesen: TRANSCRIPT_CHARS,
 };
 
 /** Lesewerkzeuge ohne Zeichenkappe, siehe {@link UNCAPPED_READ_BUDGET}. */
 export const UNCAPPED_READ_TOOLS: readonly string[] = [
   'read_sheet',
+  // Höchstens 42 Tage, nicht in Zeichen begrenzt.
+  'kalender_lesen',
   'read_presentation',
   'read_explainable',
   'read_sharepic',
@@ -68,6 +74,11 @@ export const UNCAPPED_READ_TOOLS: readonly string[] = [
   // Produktwissen: gemessen 29.10.2026 15.453 Zeichen (de-DE), 10.622 (de-AT); wächst mit
   // Agents, Glossar und verbundenen MCP-Servern.
   'product_knowledge',
+  // Briefing: begrenzt in Meldungen (höchstens 8 je Bereich), nicht in Zeichen; der
+  // Quellenblock ist von der Kürzung ausgenommen und liesse sonst den Wortlisten keinen Platz.
+  'briefing_lesen',
+  // Seite in der Desktop-App: höchstens 50 Elemente mit zusammen 8 KiB.
+  'browser_action',
 ];
 
 /** Konnektor-Ergebnisse: die Kappe des Katalogs, der sie liefert. */

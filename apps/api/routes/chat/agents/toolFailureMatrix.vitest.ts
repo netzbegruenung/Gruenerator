@@ -411,10 +411,10 @@ describe('web_search', () => {
   });
 
   it('Wurf ⇒ anbieter_ausfall mit Originalmeldung', async () => {
-    executeDirectWebSearch.mockRejectedValue(new Error('linkup 500'));
+    executeDirectWebSearch.mockRejectedValue(new Error('staan 500'));
     const out = await exec(tool(), { query: 'q', searchType: 'general', tiefe: 'standard' });
     expect(out.fehlerArt).toBe('anbieter_ausfall');
-    expect(out.error).toMatch(/linkup 500/);
+    expect(out.error).toMatch(/staan 500/);
   });
 
   it('leer mit Zeitraum und genannter Seite ⇒ nennt beide und rät zum Lockern', async () => {

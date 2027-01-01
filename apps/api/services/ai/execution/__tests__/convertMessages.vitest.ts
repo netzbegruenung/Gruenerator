@@ -120,8 +120,8 @@ describe('what the old converters dropped', () => {
   });
 
   it('runs a PDF through OCR — three of four providers saw nothing at all', async () => {
-    // promptAssemblyGraph builds these blocks and PromptProcessor hands them
-    // straight on; most routeTypes land on litellm, which dropped them.
+    // Callers hand document blocks straight on; most routeTypes used to land
+    // on litellm, which dropped them.
     const { messages } = await convertMessages([
       {
         role: 'user',

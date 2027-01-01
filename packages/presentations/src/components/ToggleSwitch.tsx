@@ -15,7 +15,7 @@ export function ToggleSwitch({ checked, onChange, label, hint, ariaLabel }: Togg
     <div className="flex items-center gap-2.5">
       <div className="flex min-w-0 flex-1 flex-col gap-px">
         <span className="text-[13.5px] font-bold text-[#1B2A22] dark:text-grey-100">{label}</span>
-        {hint && <span className="text-xs text-[#6E7E74] dark:text-grey-400">{hint}</span>}
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       </div>
       <button
         type="button"

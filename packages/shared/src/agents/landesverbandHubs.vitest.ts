@@ -24,8 +24,8 @@ describe('hasLandesverbandContentIn', () => {
     expect(hasLandesverbandContentIn('bgst')).toBe(false);
   });
 
-  // Drei Landesverbände stehen global auf `enabled: false` (Hamburg,
-  // Schleswig-Holstein, Sachsen). Die Aggregatfrage darf davon nicht kippen,
+  // Zwei Landesverbände stehen global auf `enabled: false` (Hamburg,
+  // Schleswig-Holstein). Die Aggregatfrage darf davon nicht kippen,
   // sonst hinge der Reiter am Schaltzustand eines einzelnen LV.
   it('bleibt wahr, solange irgendein Landesverband angeboten wird', () => {
     expect(LV_HUBS.length).toBeGreaterThan(3);

@@ -15,12 +15,26 @@
  *                          verband). Der AT-Account ist die Korpusquelle des
  *                          österreichischen Rezepts — Österreich hat keine
  *                          Landesverbands-Gliederung im Sinne dieses Rosters.
- *   --max-posts <N>        Max posts per account (default 50).
+ *   --max-posts <N>        Max posts per account (default 10).
+ *   --since <YYYY-MM-DD>   Only posts newer than this date (default: 2 days ago).
+ *   --max-results <N>      Hard cap on fetched posts across all accounts per
+ *                          run (default MAX_RESULTS_PER_RUN = 190).
  *   --platform <name>      Restrict to one platform: instagram | facebook.
  *                          Omit to scrape both. Use when a registered FB
  *                          handle is non-public (Apify returns
  *                          "not_available") and you don't want to keep
  *                          paying for empty fetches.
+ *
+ * One-time backfill (for the "exactly one year ago" feature). Cost: Instagram
+ * 2.30 USD, Facebook 4.03 USD per 1000 results (measured 2026-12). The Apify
+ * account is capped at 30 USD/month and the daily sync takes up to ~23 USD of
+ * it, so a backfill only fits in slices, after checking the month's usage.
+ * Point id = hash of the post URL, so this OVERWRITES existing points and gives
+ * them their real `published_at`:
+ *   ... apps/api/scrape-social-media.ts --all-lvs --since <today minus 13 months> \
+ *       --max-posts 300 --max-results <what the month still allows>
+ *   (same with --federal for the roster accounts; `--federal` covers
+ *   everything outside the LV roster, i.e. Fraktion, Jugend, persons, AT.)
  *
  * Federal accounts (die_gruenen, B90DieGruenen, diegruenen, diegruenen.at)
  * laufen nicht in --lv/--all-lvs mit, sondern nur unter --federal: sie haben
@@ -43,6 +57,8 @@ interface CliArgs {
   mode: Mode;
   lv?: string;
   maxPosts?: number;
+  since?: string;
+  maxResults?: number;
   platform?: Platform;
 }
 
@@ -58,6 +74,8 @@ function parseArgs(): CliArgs {
   let mode: Mode | null = null;
   let lv: string | undefined;
   let maxPosts: number | undefined;
+  let since: string | undefined;
+  let maxResults: number | undefined;
   let platform: Platform | undefined;
 
   for (let i = 0; i < args.length; i++) {
@@ -75,6 +93,20 @@ function parseArgs(): CliArgs {
       case '--max-posts': {
         const n = parseInt(args[++i] ?? '', 10);
         if (Number.isFinite(n) && n > 0) maxPosts = n;
+        break;
+      }
+      case '--since': {
+        const value = args[++i] ?? '';
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number.isNaN(Date.parse(value))) {
+          console.error('--since must be a date like YYYY-MM-DD');
+          process.exit(1);
+        }
+        since = value;
+        break;
+      }
+      case '--max-results': {
+        const n = parseInt(args[++i] ?? '', 10);
+        if (Number.isFinite(n) && n > 0) maxResults = n;
         break;
       }
       case '--platform':
@@ -102,6 +134,8 @@ function parseArgs(): CliArgs {
     mode,
     ...(lv && { lv }),
     ...(maxPosts != null && { maxPosts }),
+    ...(since !== undefined && { since }),
+    ...(maxResults != null && { maxResults }),
     ...(platform != null && { platform }),
   };
 }
@@ -111,7 +145,9 @@ async function runOne(
   lvCode?: string,
   maxPosts?: number,
   platform?: Platform,
-  federalOnly?: boolean
+  federalOnly?: boolean,
+  since?: string,
+  maxResults?: number
 ) {
   console.log(`\n--- [START] ${label} ---`);
   const start = Date.now();
@@ -119,6 +155,8 @@ async function runOne(
     ...(lvCode != null && { landesverband: lvCode }),
     ...(federalOnly === true && { federalOnly: true }),
     ...(maxPosts != null && { maxPostsPerAccount: maxPosts }),
+    ...(since !== undefined && { since }),
+    ...(maxResults != null && { maxResultsPerRun: maxResults }),
     ...(platform != null && { platforms: [platform] }),
   });
   const sec = Math.round((Date.now() - start) / 1000);
@@ -133,15 +171,41 @@ async function main() {
   console.log('=== Social Media Scraping Runner ===');
   console.log(`Mode: ${args.mode}${args.lv ? ` (lv=${args.lv})` : ''}`);
   if (args.maxPosts != null) console.log(`Max posts per account: ${args.maxPosts}`);
+  if (args.since !== undefined) console.log(`Since: ${args.since}`);
+  if (args.maxResults != null) console.log(`Max results per run: ${args.maxResults}`);
   if (args.platform != null) console.log(`Platform: ${args.platform}`);
 
   if (args.mode === 'single-lv') {
-    await runOne(`LV ${args.lv}`, args.lv, args.maxPosts, args.platform);
+    await runOne(
+      `LV ${args.lv}`,
+      args.lv,
+      args.maxPosts,
+      args.platform,
+      false,
+      args.since,
+      args.maxResults
+    );
   } else if (args.mode === 'federal') {
-    await runOne('Bundesverbände (DE + AT)', undefined, args.maxPosts, args.platform, true);
+    await runOne(
+      'Roster (Bund, Fraktion, Jugend, Personen, AT)',
+      undefined,
+      args.maxPosts,
+      args.platform,
+      true,
+      args.since,
+      args.maxResults
+    );
   } else {
     for (const lv of VALID_LVS) {
-      await runOne(`LV ${lv}`, lv, args.maxPosts, args.platform);
+      await runOne(
+        `LV ${lv}`,
+        lv,
+        args.maxPosts,
+        args.platform,
+        false,
+        args.since,
+        args.maxResults
+      );
     }
   }
 

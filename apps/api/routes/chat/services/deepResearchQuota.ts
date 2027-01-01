@@ -1,15 +1,7 @@
 /**
  * What `@deepresearch` costs, in one place: one Baum out of the shared daily
- * budget per run.
- *
- * Two engines answer that mention — the research agent first, Linkup's one-shot
- * dossier behind it — and a run costs the same whichever one delivers. So the
- * caller books ONCE before either starts and gives the booking back when
- * neither delivered. Each engine used to charge for itself against a shared
- * key with its own limit (agent 3, dossier 1), which made the verdict depend on
- * which engine happened to run: one successful agent run locked the dossier out
- * for the rest of the day, so the fallback that exists precisely for a failing
- * agent could not fire.
+ * budget per run. The caller books before the research agent starts and gives
+ * the booking back when the agent delivered nothing.
  */
 
 import { getTreeBudget } from '../../../services/trees/index.js';
@@ -39,7 +31,11 @@ export async function releaseDeepResearch(userId: string, day: string): Promise<
   }
 }
 
-/** The one refusal message, so neither engine can name a different number. */
+/** The answer when the agent could not deliver: no quick web answer in place of a report. */
+export const DEEP_RESEARCH_UNAVAILABLE_ANSWER =
+  'Die Tiefenrecherche konnte diesmal keinen Bericht liefern. Dein Kontingent bleibt erhalten — versuch es bitte später noch einmal.';
+
+/** The one refusal message, so no path can name a different number. */
 export function deepResearchQuotaSpentMessage(
   reservation: Exclude<TreeReservation, { ok: true }>
 ): string {

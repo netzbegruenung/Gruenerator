@@ -6,5 +6,11 @@
   // tsc passes, but dist/media-library/ui is not built here and the container
   // would fail at runtime with MODULE_NOT_FOUND.
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "dist", "src/tiptap-editor/**/*", "src/media-library/ui/**/*"]
+  "exclude": [
+    "node_modules",
+    "dist",
+    "src/tiptap-editor/**/*",
+    "src/media-library/ui/**/*",
+    "src/components/EditorChrome/**/*"
+  ]
 }

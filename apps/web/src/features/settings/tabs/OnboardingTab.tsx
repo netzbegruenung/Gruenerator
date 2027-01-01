@@ -55,8 +55,8 @@ const ALL_STEPS: OnboardingStep[] = [
   },
   {
     id: 'friend',
-    title: 'Wer vertritt dich?',
-    description: 'Dein Friend wird dein Profilbild in Chats, Projekten und Kommentaren.',
+    title: 'Wer begleitet dich?',
+    description: 'Dein Friend ist auch dein Profilbild, bis du unter Konto ein eigenes hochlädst.',
     Body: () => <FriendsTab starterOnly />,
   },
   {

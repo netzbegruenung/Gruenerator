@@ -1,6 +1,5 @@
 import {
   DEFAULT_NOTEBOOK_DEPTH,
-  composerModeRunsLiveSearch,
   composerSubmitAction,
   notebookDepthDef,
   useFetchFullText,
@@ -172,9 +171,9 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
   const enabledModelIds = useEnabledModelIds();
   const depth = notebookDepthDef(storedDepth, enabledModelIds).depth;
   const setDepth = usePreferencesStore((st) => st.setNotebookDepth);
-  const answerMode = usePreferencesStore((st) => st.notebookAnswerMode);
+  const answerMode = usePreferencesStore((st) => st.notebookComposerMode);
   const openAnswerModeSheet = useCallback(() => setAnswerModeSheetVisible(true), []);
-  const answerModeAccessory = useAnswerModeAccessory(openAnswerModeSheet, { withManual: true });
+  const answerModeAccessory = useAnswerModeAccessory(openAnswerModeSheet);
   const availableCollections = getResearchCollectionIds(notebookId);
 
   useEffect(() => {
@@ -190,7 +189,6 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
 
   // Web's start page: Magic and Manuell search the sources while the person
   // types; Magic then sends a question to the chat and keeps keywords a search.
-  const runsLiveSearch = composerModeRunsLiveSearch(answerMode);
   const submitAction = composerSubmitAction(answerMode, text);
   // What the options sheet shows: the answer settings wherever a chat can
   // start, search mode and sort wherever the sources are searched.
@@ -249,7 +247,7 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
         }),
     // Without the vocabulary the query reads differently; searching before it
     // arrives would be replaced by a second search right after.
-    enabled: runsLiveSearch && !facetsLoading,
+    enabled: !facetsLoading,
   });
   // The emulator's dev login has no session on the production API; made-up
   // hits stand in so the list and the folding greeting can be looked at.
@@ -258,18 +256,17 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
       ? { ...liveResearch, ...devResearchFixture(query), isError: false }
       : liveResearch;
   const searchPending = live.isPending || facetsLoading;
-  const showsResults = runsLiveSearch && query.length >= LIVE_SEARCH_MIN_LENGTH;
+  const showsResults = query.length >= LIVE_SEARCH_MIN_LENGTH;
   // Web's start page: the greeting folds away once the first hits are on
   // screen, not with the first keystroke, and stays away when the field is
-  // cleared — the page never jumps back and forth. Only leaving the
-  // live-search modes brings it back.
+  // cleared — the page never jumps back and forth.
   const [raised, setRaised] = useState(false);
-  if (raised && !runsLiveSearch) setRaised(false);
   if (!raised && showsResults && live.metadata) setRaised(true);
 
   // Eine Zahl über alles, was im aktuellen Modus tatsächlich etwas ändert.
   const activeCount =
-    (runsLiveSearch ? (mode !== 'hybrid' ? 1 : 0) + (sortBy !== 'relevance' ? 1 : 0) : 0) +
+    (mode !== 'hybrid' ? 1 : 0) +
+    (sortBy !== 'relevance' ? 1 : 0) +
     (asksModel && depth !== DEFAULT_NOTEBOOK_DEPTH ? 1 : 0) +
     (collectionIds ? 1 : 0) +
     keywordFilterCount;
@@ -332,10 +329,8 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
     // Zählen hier in `activeCount`, also muss "Zurücksetzen" sie mitnehmen —
     // obwohl sie als Einstellung das Sheet überlebt.
     if (asksModel) void setDepth(DEFAULT_NOTEBOOK_DEPTH);
-    if (runsLiveSearch) {
-      setMode('hybrid');
-      setSortBy('relevance');
-    }
+    setMode('hybrid');
+    setSortBy('relevance');
   };
 
   return (
@@ -445,7 +440,7 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
       >
         <View style={styles.sheetHeader}>
           <Text style={[styles.sheetTitle, { color: theme.text }]}>
-            {asksModel ? (runsLiveSearch ? 'Einstellungen' : 'KI-Antwort') : 'Filter & Sortierung'}
+            {asksModel ? 'Einstellungen' : 'Filter & Sortierung'}
           </Text>
           {activeCount > 0 && (
             <Pressable
@@ -514,45 +509,41 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
             </View>
           )}
 
-          {/* Nur wo Quellen durchsucht werden: beide gehen als `mode`/`sortBy`
+          {/* Beide gehen als `mode`/`sortBy`
               in die Suchanfrage und sagen der KI-Antwort nichts. */}
-          {runsLiveSearch && (
-            <>
-              <View style={styles.filterSection}>
-                <Text style={[styles.filterSectionTitle, { color: theme.text }]}>Suchmodus</Text>
-                <View style={styles.filterValues}>
-                  {MODE_CYCLE.map((m) => (
-                    <OptionChip
-                      key={m}
-                      label={MODE_LABELS[m]}
-                      active={mode === m}
-                      onPress={() => setMode(m)}
-                      theme={theme}
-                      accent={accent}
-                      onAccent={onAccent}
-                    />
-                  ))}
-                </View>
-              </View>
+          <View style={styles.filterSection}>
+            <Text style={[styles.filterSectionTitle, { color: theme.text }]}>Suchmodus</Text>
+            <View style={styles.filterValues}>
+              {MODE_CYCLE.map((m) => (
+                <OptionChip
+                  key={m}
+                  label={MODE_LABELS[m]}
+                  active={mode === m}
+                  onPress={() => setMode(m)}
+                  theme={theme}
+                  accent={accent}
+                  onAccent={onAccent}
+                />
+              ))}
+            </View>
+          </View>
 
-              <View style={styles.filterSection}>
-                <Text style={[styles.filterSectionTitle, { color: theme.text }]}>Sortierung</Text>
-                <View style={styles.filterValues}>
-                  {SORT_CYCLE.map((s) => (
-                    <OptionChip
-                      key={s}
-                      label={SORT_LABELS[s]}
-                      active={sortBy === s}
-                      onPress={() => setSortBy(s)}
-                      theme={theme}
-                      accent={accent}
-                      onAccent={onAccent}
-                    />
-                  ))}
-                </View>
-              </View>
-            </>
-          )}
+          <View style={styles.filterSection}>
+            <Text style={[styles.filterSectionTitle, { color: theme.text }]}>Sortierung</Text>
+            <View style={styles.filterValues}>
+              {SORT_CYCLE.map((s) => (
+                <OptionChip
+                  key={s}
+                  label={SORT_LABELS[s]}
+                  active={sortBy === s}
+                  onPress={() => setSortBy(s)}
+                  theme={theme}
+                  accent={accent}
+                  onAccent={onAccent}
+                />
+              ))}
+            </View>
+          </View>
 
           {shownFields.map((field) => (
             <View key={field.field} style={styles.filterSection}>
@@ -630,7 +621,6 @@ export function NotebookResearchPanel({ notebookId, kind, theme, notebookTitle }
         visible={answerModeSheetVisible}
         onClose={() => setAnswerModeSheetVisible(false)}
         theme={theme}
-        withManual
       />
 
       <CitationDetailSheet

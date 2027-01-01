@@ -23,6 +23,12 @@ const fake = vi.hoisted(() => {
         }
         return Promise.resolve(0);
       }
+      if (o.arguments.length === 2) {
+        // extend: [holder, ttl]
+        if (e?.value !== o.arguments[0]) return Promise.resolve(0);
+        store.set(key, { ...e, expiresAt: state.now + Number(o.arguments[1]) });
+        return Promise.resolve(1);
+      }
       // acquire: [holder, userId, ttl]
       const [holder, userId, ttl] = o.arguments;
       if (!e || e.value.startsWith(userId + ':')) {
@@ -89,6 +95,20 @@ describe('acquireThreadRun', () => {
     expect(await acquireThreadRun('t1', 'u-b', 'b')).toBeNull();
     fake.state.now = 420_000;
     expect(await acquireThreadRun('t1', 'u-b', 'b')).not.toBeNull();
+  });
+
+  it('outlives the TTL while a person is asked, for its own holder only', async () => {
+    const lease = await acquireThreadRun('t1', 'a', '1');
+    await lease?.extend(180_000);
+    fake.state.now = 500_000;
+    expect(await acquireThreadRun('t1', 'b', '2')).toBeNull();
+
+    fake.state.now = 600_000;
+    const other = await acquireThreadRun('t1', 'b', '2');
+    expect(other).not.toBeNull();
+    await lease?.extend(900_000);
+    fake.state.now = 1_100_000;
+    expect(await acquireThreadRun('t1', 'c', '3')).not.toBeNull();
   });
 
   it('fails open when Redis throws', async () => {

@@ -22,7 +22,13 @@
  * {{gliederung}}", wenn keine Gliederung angegeben ist) — also eine
  * Template-Sprache. Prosa plus angehängter Kontext kommt ohne aus.
  */
-import { AT_EBENEN, DE_EBENEN, type UserRole, roleBausteinKey } from '@gruenerator/shared/roles';
+import {
+  AT_EBENEN,
+  DE_EBENEN,
+  type UserRole,
+  mdbOfficeContext,
+  roleBausteinKey,
+} from '@gruenerator/shared/roles';
 
 import { createLogger } from '../../utils/logger.js';
 import { localizePlaceholders } from '../localization/index.js';
@@ -40,13 +46,23 @@ export interface RoleRef {
 /** Schlusszeile: Register für die Pfade, die keinen Tool-Block anhängen. */
 const REGISTER_LINE = 'Schreibe auf Deutsch, in der Du-Form, mit Genderstern.';
 
+/**
+ * Der Kontext sagt, für wen geschrieben wird — er grenzt keine Themen ein.
+ * Ohne diesen Satz las Gemma „Dein Kontext: Land Berlin" als Widerspruch zu
+ * einem Auftrag über Freiburg und fragte per `ask_human` nach, statt zu
+ * schreiben (#6653).
+ */
+const CONTEXT_SCOPE_NOTE =
+  'Er bestimmt Absender und Blickwinkel, nicht die Themen: Aufträge zu anderen Orten, Regionen oder Ebenen sind normal und kein Grund für eine Rückfrage.';
+
 function buildContextLine(role: UserRole, ebeneLabel: string): string {
   const parts: string[] = [];
   if (role.gliederung) parts.push(`${ebeneLabel} ${role.gliederung}`);
   else if (ebeneLabel) parts.push(`Ebene ${ebeneLabel}`);
   if (role.bundesland) parts.push(role.bundesland);
-  if (role.abgeordnete) parts.push(`Büro von ${role.abgeordnete}`);
-  return parts.length > 0 ? `Dein Kontext: ${parts.join(', ')}.` : '';
+  const office = mdbOfficeContext(role);
+  if (office) parts.push(office);
+  return parts.length > 0 ? `Dein Kontext: ${parts.join(', ')}. ${CONTEXT_SCOPE_NOTE}` : '';
 }
 
 /**

@@ -1,5 +1,5 @@
 import { type JobErrorCode } from '@gruenerator/contracts';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { MdErrorOutline } from 'react-icons/md';
 
 import { cn } from '../../utils/cn';
@@ -41,6 +41,7 @@ export function JobErrorNotice({
   onDismiss,
   className,
 }: JobErrorNoticeProps): React.ReactElement | null {
+  useAnnouncement(message ?? '', 'assertive');
   if (!message) return null;
 
   const hint = code ? HINTS[code] : null;
@@ -52,23 +53,18 @@ export function JobErrorNotice({
         'flex flex-col gap-sm rounded-lg border border-red-600 bg-red-50 p-md text-red-700 dark:bg-grey-800 dark:text-red-400',
         className
       )}
-      role="alert"
     >
       <div className="flex items-start gap-sm">
         <MdErrorOutline className="mt-0.5 size-5 shrink-0" aria-hidden />
         <div className="min-w-0 flex-1">
           <p className="text-sm">{message}</p>
-          {hint && <p className="mt-xs text-xs opacity-80">{hint}</p>}
+          {hint && <p className="mt-xs text-xs">{hint}</p>}
         </div>
       </div>
 
       {(showRetry || onDismiss || errorId) && (
         <div className="flex flex-wrap items-center justify-between gap-sm">
-          {errorId ? (
-            <span className="font-mono text-xs opacity-70">Fehler-ID: {errorId}</span>
-          ) : (
-            <span />
-          )}
+          {errorId ? <span className="font-mono text-xs">Fehler-ID: {errorId}</span> : <span />}
           <div className="flex shrink-0 gap-xs">
             {showRetry && onRetry && (
               <Button size="sm" onClick={onRetry}>

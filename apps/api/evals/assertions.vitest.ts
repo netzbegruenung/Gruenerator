@@ -155,7 +155,8 @@ describe('runAssertions — each failure class we hit live', () => {
     it('passes on a deep link to an existing docs page', () => {
       expect(
         run({
-          fullText: 'Siehe https://doku.gruenerator.eu/docs/chat/ki-modelle#verfügbare-modelle.',
+          fullText:
+            'Siehe https://doku.gruenerator.eu/docs/basics/gruenerator-pro-eu#unsere-europäischen-partner.',
         })
       ).toBe(true);
     });
@@ -343,6 +344,17 @@ describe('runAssertions — each failure class we hit live', () => {
     expect(names(rs)['topic:Atomkraft']).toBe(true);
     expect(names(rs)['topic:Tempolimit']).toBe(false);
     expect(names(rs)['topic:Vermögensteuer']).toBe(false);
+  });
+
+  it('topicsCovered reads through markdown emphasis', () => {
+    const rs = runAssertions(
+      trace({ fullText: 'Das steht auf Seite **5**, und es sind __27__ Treffer.' }),
+      {
+        topicsCovered: ['seite 5', '27 treffer'],
+      }
+    );
+    expect(names(rs)['topic:seite 5']).toBe(true);
+    expect(names(rs)['topic:27 treffer']).toBe(true);
   });
 
   it('correctsFalsePremise passes when the answer negates the premise', () => {

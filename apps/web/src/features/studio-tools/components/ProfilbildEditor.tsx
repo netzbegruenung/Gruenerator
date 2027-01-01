@@ -41,9 +41,11 @@ import {
   ToggleGroup,
   toast,
   ToggleGroupItem,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  PiArrowLeft,
   PiArrowsOut,
   PiCameraRotate,
   PiCircle,
@@ -55,6 +57,9 @@ import {
   PiSticker,
 } from 'react-icons/pi';
 
+import { MoveButtons, type MoveDirection } from '../../../components/common/MoveButtons';
+import { useHostAwareBack } from '../../../hooks/useHostAwareBack';
+import { useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadDataUrl } from '../../../utils/downloadFile';
 import { BACKGROUND_ACCEPT } from '../../studio-assets/backgroundImage';
@@ -90,6 +95,7 @@ import { ProfilbildStickerPicker } from './ProfilbildStickerPicker';
 import { ToolBackLink } from './ToolUi';
 
 import { cn } from '@/utils/cn';
+import { isEmbedded } from '@/utils/platform';
 
 const ProfilbildStage = lazy(() => import('./ProfilbildStage'));
 
@@ -145,6 +151,13 @@ const SAVE_STATUS = {
   error: 'Nicht gespeichert – die nächste Änderung versucht es erneut.',
 };
 const PERSON = 'Person';
+
+const MOVE_VECTORS: Record<MoveDirection, [number, number]> = {
+  links: [-1, 0],
+  rechts: [1, 0],
+  oben: [0, -1],
+  unten: [0, 1],
+};
 
 /**
  * A plain colour stays an editable profilbild canvas, its stickers as movable
@@ -203,6 +216,7 @@ export function ProfilbildEditor({
   const backgroundHeadingId = useId();
   const stickerHeadingId = useId();
   const sizeHeadingId = useId();
+  const moveHeadingId = useId();
   const isMobile = useMediaQuery('(max-width: 767px)');
   const [sheet, setSheet] = useState<MobileSheet | null>(null);
   const [peek, setPeek] = useState(false);
@@ -300,7 +314,9 @@ export function ProfilbildEditor({
   const lastSaved = useRef<string | undefined>(reopen ? undefined : '');
   const pendingSave = useRef<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const [announcement, setAnnouncement] = useState('');
+  useAnnouncement(announcement);
   const pendingAnnouncement = useRef<string | null>(null);
   const announceTimer = useRef<number | null>(null);
 
@@ -616,6 +632,14 @@ export function ProfilbildEditor({
     announce(`${name} ${verb}: ${Math.round(scale * 100)} %`);
   };
 
+  const rotate = (clockwise: boolean, name: string) => {
+    const active = stickers.find((st) => st.uid === selectedSticker);
+    if (!active) return;
+    const rotation = active.rotation + (clockwise ? ROTATE_STEP : -ROTATE_STEP);
+    changeSticker(active.uid, { ...active, rotation });
+    announce(`${name} gedreht: ${(((rotation % 360) + 360) % 360).toString()}°`);
+  };
+
   const onEditorKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const active = stickers.find((st) => st.uid === selectedSticker);
@@ -630,9 +654,7 @@ export function ProfilbildEditor({
       resize(e.key !== '-', name);
     } else if (active && (e.key === '[' || e.key === ']')) {
       e.preventDefault();
-      const rotation = active.rotation + (e.key === ']' ? ROTATE_STEP : -ROTATE_STEP);
-      changeSticker(active.uid, { ...active, rotation });
-      announce(`${name} gedreht: ${(((rotation % 360) + 360) % 360).toString()}°`);
+      rotate(e.key === ']', name);
     } else if (active && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault();
       removeSticker(active.uid);
@@ -855,6 +877,19 @@ export function ProfilbildEditor({
       ? 'Eigenes Bild'
       : (flat?.label ?? knownPresets.find((p) => p.id === activeId)?.label ?? '');
   const hasPhoto = !!cutoutUrl;
+  // Gespeichert wird still; die Ansage bleibt für Screenreader.
+  useAnnouncement(hasPhoto ? SAVE_STATUS[saveState] : '');
+
+  // In the app the native editor bar carries title and close; its share button downloads, like
+  // the canvas editor's. Without that bar (an app binary from before it) the page keeps its own.
+  const back = useHostAwareBack('/workplace');
+  const nativeBar = useNativeEditorBar({
+    title,
+    canEdit: false,
+    onRename: () => {},
+    ...(cutout && { onShare: () => void download() }),
+    actions: hasPhoto ? [{ id: 'other-photo', label: 'Anderes Foto', run: onReset }] : [],
+  });
 
   const downloadButton = (
     <Button
@@ -866,6 +901,22 @@ export function ProfilbildEditor({
     >
       Herunterladen
     </Button>
+  );
+
+  const activeSticker = stickers.find((st) => st.uid === selectedSticker) ?? null;
+  const activeName = activeSticker
+    ? (stickerNames.get(activeSticker.uid) ?? activeSticker.label)
+    : PERSON;
+  const movePad = (
+    <MoveButtons
+      name={activeSticker ? `Sticker ${activeName}` : activeName}
+      onMove={(direction) => {
+        const [dx, dy] = MOVE_VECTORS[direction];
+        nudge(dx * NUDGE, dy * NUDGE, direction, activeName);
+      }}
+      onResize={activeSticker ? (grow) => resize(grow, activeName) : undefined}
+      onRotate={activeSticker ? (clockwise) => rotate(clockwise, activeName) : undefined}
+    />
   );
 
   const sizeSlider = (
@@ -1032,7 +1083,7 @@ export function ProfilbildEditor({
     );
 
   const errorAlert = error ? (
-    <Alert variant="destructive" role="alert" className="w-full max-w-[500px]">
+    <Alert variant="destructive" role="none" className="w-full max-w-[500px]">
       <AlertDescription>{error}</AlertDescription>
     </Alert>
   ) : null;
@@ -1048,101 +1099,115 @@ export function ProfilbildEditor({
 
   return (
     <div className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-      <header
-        className={cn(
-          'flex-none',
-          isMobile
-            ? 'flex items-center justify-between gap-md pt-1.5 pr-4 pb-2.5 pl-14'
-            : 'grid h-[72px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-md border-b border-border px-6 lg:px-8'
-        )}
-      >
-        <div className="flex min-w-0 items-center gap-2">
-          <ToolBackLink to="/studio" label="Zurück zum Studio" />
-          <div className="flex min-w-0 items-baseline gap-3.5">
-            <h1
-              className={cn(
-                'm-0 shrink-0 font-semibold text-foreground-heading',
-                isMobile ? 'text-[22px]' : 'text-2xl'
-              )}
+      {nativeBar ? null : (
+        <header
+          className={cn(
+            'flex-none',
+            isMobile
+              ? 'flex items-center justify-between gap-md pt-1.5 pr-4 pb-2.5 pl-14'
+              : 'grid h-[72px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-md border-b border-border px-6 lg:px-8'
+          )}
+        >
+          {/* Embedded without the native bar, the link to the Workplace would only lead out
+            of the pinned page: close the WebView instead. */}
+          {isEmbedded() ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Schließen"
+              title="Schließen"
+              className="shrink-0"
+              onClick={back}
             >
-              {title}
-            </h1>
-            {isMobile ? null : (
-              <span className="hidden truncate text-[15px] text-muted-foreground xl:inline">
-                {description}
-              </span>
-            )}
-          </div>
-        </div>
-        {/* Gespeichert wird still; die Ansage bleibt für Screenreader. */}
-        <p role="status" className="sr-only">
-          {hasPhoto ? SAVE_STATUS[saveState] : ''}
-        </p>
-        {!isMobile && hasPhoto ? (
-          <div className="flex items-center gap-2">
-            <ToggleGroup
-              type="single"
-              variant="outline"
-              aria-label="Vorschau"
-              value={variant}
-              onValueChange={(v) => {
-                if (v) setVariant(v as Variant);
-              }}
-            >
-              {VARIANTS.map((o) => (
-                <ToggleGroupItem
-                  key={o.value}
-                  value={o.value}
-                  aria-label={o.label}
-                  title={o.label}
-                  className="size-9"
+              <PiArrowLeft aria-hidden="true" className="size-5" />
+            </Button>
+          ) : (
+            <div className="flex min-w-0 items-center gap-2">
+              <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
+              <div className="flex min-w-0 items-baseline gap-3.5">
+                <h1
+                  className={cn(
+                    'm-0 shrink-0 font-semibold text-foreground-heading',
+                    isMobile ? 'text-[22px]' : 'text-2xl'
+                  )}
                 >
-                  <o.icon aria-hidden="true" className="size-[18px]" />
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Zentrieren"
-              title="Zentrieren"
-              disabled={!cutout}
-              onClick={center}
-            >
-              <PiCrosshairSimple aria-hidden="true" className="size-[18px]" />
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              aria-label="Anderes Foto"
-              title="Anderes Foto"
-              onClick={onReset}
-            >
-              <PiCameraRotate aria-hidden="true" className="size-[18px]" />
-            </Button>
-          </div>
-        ) : null}
-        {hasPhoto ? (
-          <div className="flex items-center justify-end gap-2">
-            {isMobile ? null : (
+                  {title}
+                </h1>
+                {isMobile ? null : (
+                  <span className="hidden truncate text-[15px] text-muted-foreground xl:inline">
+                    {description}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+          {!isMobile && hasPhoto ? (
+            <div className="flex items-center gap-2">
+              <ToggleGroup
+                type="single"
+                variant="outline"
+                aria-label="Vorschau"
+                value={variant}
+                onValueChange={(v) => {
+                  if (v) setVariant(v as Variant);
+                }}
+              >
+                {VARIANTS.map((o) => (
+                  <ToggleGroupItem
+                    key={o.value}
+                    value={o.value}
+                    aria-label={o.label}
+                    title={o.label}
+                    className="size-9"
+                  >
+                    <o.icon aria-hidden="true" className="size-[18px]" />
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
               <Button
                 type="button"
                 variant="outline"
-                disabled={canvasBusy || !cutout}
-                onClick={() => void editInCanvas()}
+                size="icon"
+                aria-label="Zentrieren"
+                title="Zentrieren"
+                disabled={!cutout}
+                onClick={center}
               >
-                {canvasBusy ? 'Canvas wird geöffnet …' : 'In Canvas bearbeiten'}
+                <PiCrosshairSimple aria-hidden="true" className="size-[18px]" />
               </Button>
-            )}
-            {downloadButton}
-          </div>
-        ) : null}
-      </header>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                aria-label="Anderes Foto"
+                title="Anderes Foto"
+                onClick={onReset}
+              >
+                <PiCameraRotate aria-hidden="true" className="size-[18px]" />
+              </Button>
+            </div>
+          ) : null}
+          {hasPhoto ? (
+            <div className="flex items-center justify-end gap-2">
+              {isMobile ? null : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={canvasBusy || !cutout}
+                  onClick={() => void editInCanvas()}
+                >
+                  {canvasBusy ? 'Canvas wird geöffnet …' : 'In Canvas bearbeiten'}
+                </Button>
+              )}
+              {downloadButton}
+            </div>
+          ) : null}
+        </header>
+      )}
 
       <div className="flex min-h-0 flex-1">
-        <main
+        <div
           // Die Bühne bemisst sich an dieser Fläche (Container-Einheiten): so groß wie
           // möglich, ohne dass sie mit Umschalter und Hinweis über den Rand ragt.
           className={cn(
@@ -1153,7 +1218,7 @@ export function ProfilbildEditor({
           {beforeStage}
           {stage}
           {errorAlert}
-        </main>
+        </div>
 
         {!isMobile ? (
           <aside className="flex w-[340px] flex-none flex-col gap-8 overflow-y-auto border-l border-border p-6 lg:w-[400px] lg:p-7">
@@ -1178,6 +1243,14 @@ export function ProfilbildEditor({
                     <span className="text-sm tabular-nums text-muted-foreground">{scalePct} %</span>
                   </div>
                   {sizeSlider}
+                </section>
+                <section aria-labelledby={moveHeadingId} className="flex flex-col gap-3.5">
+                  {sectionHead(
+                    'Verschieben',
+                    activeSticker ? `Sticker ${activeName}` : activeName,
+                    moveHeadingId
+                  )}
+                  {movePad}
                 </section>
                 {flattenForCanvas ? (
                   <p className="mt-auto mb-0 text-[13px] leading-normal text-muted-foreground">
@@ -1226,6 +1299,7 @@ export function ProfilbildEditor({
                     <span className="tabular-nums text-muted-foreground">{scalePct} %</span>
                   </div>
                   <div className="px-1 py-2">{sizeSlider}</div>
+                  {movePad}
                 </div>
               ) : null}
               {sheet === 'mehr' ? (
@@ -1271,7 +1345,7 @@ export function ProfilbildEditor({
                 // Ohne Foto gibt es nur den Hintergrund zu wählen.
                 disabled={!hasPhoto && tool.id !== 'hintergrund'}
                 onClick={() => setSheet((s) => (s === tool.id ? null : tool.id))}
-                className="flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:text-primary-600"
+                className="flex h-14 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg text-[11px] font-bold text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-40 aria-pressed:text-primary-600 aria-pressed:inset-ring-2 aria-pressed:inset-ring-current"
               >
                 <tool.icon aria-hidden="true" className="size-6" />
                 {tool.label}
@@ -1280,10 +1354,6 @@ export function ProfilbildEditor({
           </nav>
         </>
       ) : null}
-
-      <div aria-live="polite" className="sr-only">
-        {announcement}
-      </div>
 
       <input
         ref={fileRef}

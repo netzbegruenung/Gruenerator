@@ -7,20 +7,17 @@
 import { randomBytes } from 'crypto';
 import { createWriteStream } from 'fs';
 import fs from 'fs/promises';
-import path, { dirname } from 'path';
+import path from 'path';
 import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-import { fileURLToPath } from 'url';
 
 import { MAX_AUDIO_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@gruenerator/contracts';
 import { FileStore } from '@tus/file-store';
-import { Server } from '@tus/server';
+import { ERRORS, Server } from '@tus/server';
 import { type Request, type Response } from 'express';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('TusService');
 
@@ -28,7 +25,7 @@ let isInitialized = false;
 let cleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 let emergencyCleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 
-const TUS_UPLOAD_PATH = path.join(__dirname, '../../uploads/tus-temp');
+const TUS_UPLOAD_PATH = uploadsPath('tus-temp');
 
 const TUS_CLEANUP_CONFIG = {
   INCOMPLETE_UPLOAD_TTL: 30 * 60 * 1000,
@@ -75,6 +72,69 @@ void (async () => {
 })();
 
 const AUDIO_UPLOAD_PATH = '/api/audio/upload';
+// Generic resumable upload for any client (Mediathek, video editor, KI-Schnitt);
+// same size rule as the audio mount, finished by POST /api/media/import-upload.
+const GENERIC_UPLOAD_PATH = '/api/uploads';
+
+/**
+ * Who created an upload. The tus server hands its hooks a web Request whose
+ * `runtime.node.req` is the Express request requireAuth already filled, so the
+ * uploader comes from the session, never from a header or metadata pair the
+ * client sent (a client-sent `uploader` pair is overwritten). `onUploadCreate`
+ * writes it into the upload metadata, i.e. the `.json` sidecar.
+ */
+const UPLOADER_METADATA_KEY = 'uploader';
+
+function authenticatedUserId(req: Request | { runtime?: unknown }): string | null {
+  const node = (req as { runtime?: { node?: { req?: { user?: { id?: unknown } } } } }).runtime
+    ?.node;
+  const id = node?.req?.user?.id;
+  return typeof id === 'string' && id.length > 0 ? id : null;
+}
+
+/** The person who created the upload; null for uploads made before the uploader was recorded. */
+function getUploadOwner(status: UploadStatus): string | null {
+  const owner = status.metadata?.metadata?.[UPLOADER_METADATA_KEY];
+  return typeof owner === 'string' && owner.length > 0 ? owner : null;
+}
+
+const jobOwnerKey = (uploadId: string): string => `upload-owner:${uploadId}`;
+// As long as the longest-lived job state (`job:<uploadId>:…`).
+const JOB_OWNER_TTL_SECONDS = 24 * 60 * 60;
+
+// Imported on use: the Redis client connects on import.
+async function getRedis() {
+  return (await import('../../utils/redis/index.js')).redisClient;
+}
+
+/**
+ * Remembers whose job runs under an uploadId, for the status and result routes
+ * that outlive the upload file. Call only after `isUploadOwnedBy`, or for an id
+ * the server made itself.
+ */
+async function recordJobOwner(uploadId: string, userId: string): Promise<void> {
+  const redis = await getRedis();
+  await redis.set(jobOwnerKey(uploadId), userId, { EX: JOB_OWNER_TTL_SECONDS });
+}
+
+/**
+ * Does this upload belong to this person? The one answer for every request that
+ * names an uploadId. While the upload is on disk its recorded uploader decides
+ * (none recorded = nobody's); once it is gone, the owner of its job does.
+ */
+async function isUploadOwnedBy(
+  uploadId: string,
+  userId: string | null | undefined
+): Promise<boolean> {
+  if (!userId || !/^[a-zA-Z0-9_-]+$/.test(uploadId)) return false;
+  const status = await getUploadStatus(uploadId);
+  if (status.error) return false;
+  if (status.exists) return getUploadOwner(status) === userId;
+  const redis = await getRedis();
+  return (await redis.get(jobOwnerKey(uploadId))) === userId;
+}
+// Admin-only Parteitage import (reels up to MAX_VIDEO_UPLOAD_BYTES, any filetype).
+const PARTEITAGE_UPLOAD_PATH = '/api/admin/parteitage/upload';
 
 /**
  * `filetype` from the client-supplied Upload-Metadata creation header
@@ -116,13 +176,48 @@ const tusServer = new Server({
     // req.url is an absolute URL here (@tus/server v2 hands the callback a
     // fetch Request), so match on the parsed pathname.
     const pathname = new URL(req.url, 'http://internal').pathname;
-    if (!pathname.startsWith(AUDIO_UPLOAD_PATH)) return MAX_AUDIO_BYTES;
+    if (pathname.startsWith(PARTEITAGE_UPLOAD_PATH)) return MAX_VIDEO_UPLOAD_BYTES;
+    if (!pathname.startsWith(AUDIO_UPLOAD_PATH) && !pathname.startsWith(GENERIC_UPLOAD_PATH)) {
+      return MAX_AUDIO_BYTES;
+    }
     // The ceiling matters at creation, where Upload-Metadata is present; PATCH
     // requests carry no metadata but validate against the size fixed at
     // creation, so falling back to the audio cap there is harmless.
     return declaresVideoFiletype(req) ? MAX_VIDEO_UPLOAD_BYTES : MAX_AUDIO_BYTES;
   },
+  onUploadCreate: async (req, upload) => {
+    const uploader = authenticatedUserId(req);
+    const metadata = { ...upload.metadata };
+    // Drop a client-supplied pair first: an upload without a session user must
+    // not keep a forged owner.
+    delete metadata[UPLOADER_METADATA_KEY];
+    if (uploader) metadata[UPLOADER_METADATA_KEY] = uploader;
+    return { metadata };
+  },
+  // GET, HEAD, PATCH and DELETE on an existing upload are for its uploader only.
+  // POST creates the upload, so there is nothing to own yet.
+  onIncomingRequest: async (req, uploadId) => {
+    if (req.method === 'POST') return;
+    if (!(await isUploadOwnedBy(uploadId, authenticatedUserId(req)))) throw ERRORS.FILE_NOT_FOUND;
+  },
   respectForwardedHeaders: true,
+  // `/api/subtitler/upload/<id>` instead of an absolute URL. tus-js-client
+  // resolves it against its endpoint, so a web page keeps talking to its own
+  // origin and the desktop shell (absolute endpoint) to the API host. Absolute,
+  // a local dev server's proxy was bypassed: the browser PATCHed the API port
+  // cross-origin, and this server's `Access-Control-Allow-Origin: *` is refused
+  // together with the session cookie — every resumed chunk failed, 0 bytes
+  // landed (10.11.2026, KI-Schnitt on :3003).
+  relativeLocation: true,
+  // The server's `path` option is the subtitler mount, so every upload's
+  // Location would name it whichever mount created the upload. The generic mount
+  // answers with its own path so a new client talks to one URL family; the older
+  // mounts keep the Location shipped clients already follow.
+  generateUrl: (req, { path: defaultPath, id }) => {
+    const created = new URL(req.url, 'http://internal').pathname;
+    const mount = created.startsWith(GENERIC_UPLOAD_PATH) ? GENERIC_UPLOAD_PATH : defaultPath;
+    return `${mount}/${id}`;
+  },
 });
 
 async function getUploadStatus(uploadId: string): Promise<UploadStatus> {
@@ -469,11 +564,16 @@ async function handleBinaryUpload(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  const uploader = (req.user as { id?: string } | undefined)?.id;
   const sidecar = {
     id: uploadId,
     size: bytesWritten,
     offset: bytesWritten,
-    metadata: { filename, filetype: 'video/mp4' },
+    metadata: {
+      filename,
+      filetype: 'video/mp4',
+      ...(uploader && { [UPLOADER_METADATA_KEY]: uploader }),
+    },
     creation_date: new Date().toISOString(),
     storage: { type: 'file', path: uploadId },
   };
@@ -512,6 +612,9 @@ if (!isInitialized) {
 
 export {
   tusServer,
+  getUploadOwner,
+  isUploadOwnedBy,
+  recordJobOwner,
   handleBinaryUpload,
   getFilePathFromUploadId,
   checkFileExists,

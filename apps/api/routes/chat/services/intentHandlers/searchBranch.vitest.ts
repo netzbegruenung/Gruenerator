@@ -3,20 +3,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { type ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 
 /**
- * The deep-research cascade is the most expensive path in the single-pass
- * branch: two engines, one booking out of the shared budget, and each of them
- * replaces BOTH halves of the turn. What is asserted here is the ORDER and the skipping —
- * a regression makes the turn either pay twice or rerank a finished answer's
- * citations into the wrong order.
+ * The deep-research turn is the most expensive path in the single-pass branch:
+ * one booking out of the shared budget, and the agent replaces BOTH halves of
+ * the turn. What is asserted here is the booking and the skipping — a
+ * regression makes the turn either charge for nothing or answer a commissioned
+ * report with a quick web search.
  */
 
 const runDeepAgentTurn = vi.fn<(o: unknown) => Promise<unknown>>();
-const runDeepResearchTurn = vi.fn<(o: unknown) => Promise<unknown>>();
 vi.mock('../deepAgentTurn.js', () => ({
   runDeepAgentTurn: (o: unknown): Promise<unknown> => runDeepAgentTurn(o),
-}));
-vi.mock('../deepResearchTurn.js', () => ({
-  runDeepResearchTurn: (o: unknown): Promise<unknown> => runDeepResearchTurn(o),
 }));
 
 const RESERVED_DAY = '2026-09-18';
@@ -31,6 +27,7 @@ vi.mock('../deepResearchQuota.js', () => ({
   reserveDeepResearch: (userId: string) => reserveDeepResearch(userId),
   releaseDeepResearch: (userId: string, day: string) => releaseDeepResearch(userId, day),
   deepResearchQuotaSpentMessage: (r: { reason: string }) => `Budget (${r.reason}) aufgebraucht`,
+  DEEP_RESEARCH_UNAVAILABLE_ANSWER: 'Tiefenrecherche nicht verfügbar',
 }));
 
 const searchNode = vi.fn(async (_state: ChatGraphState) => ({
@@ -99,7 +96,6 @@ const run = (over: Partial<ChatGraphState> = {}, enabledTools?: Record<string, b
 
 beforeEach(() => {
   runDeepAgentTurn.mockReset();
-  runDeepResearchTurn.mockReset();
   reserveDeepResearch.mockReset().mockResolvedValue({ ok: true, status: { day: RESERVED_DAY } });
   releaseDeepResearch.mockReset().mockResolvedValue(undefined);
   searchNode.mockClear();
@@ -110,36 +106,19 @@ beforeEach(() => {
   sse.send.mockClear();
 });
 
-describe('runSearchBranch — deep-research cascade', () => {
-  it('takes the agent first and skips both the dossier and the search when it serves', async () => {
+describe('runSearchBranch — deep-research turn', () => {
+  it('skips the search when the agent serves', async () => {
     runDeepAgentTurn.mockResolvedValue({ deepResearchAnswer: 'Kurzfassung' });
 
     const result = await run({ deepResearchRequested: true });
 
-    expect(runDeepResearchTurn).not.toHaveBeenCalled();
     expect(searchNode).not.toHaveBeenCalled();
     expect(result.servedWholeTurn).toBe(true);
     expect(result.state.deepResearchAnswer).toBe('Kurzfassung');
   });
 
-  it('falls through to the dossier when the agent did not serve', async () => {
-    runDeepAgentTurn.mockResolvedValue(null);
-    runDeepResearchTurn.mockResolvedValue({
-      searchResults: [{ source: 'web', title: 'Dossier-Quelle', content: 'y', url: 'https://d/1' }],
-    });
-
-    const result = await run({ deepResearchRequested: true });
-
-    expect(runDeepAgentTurn).toHaveBeenCalledTimes(1);
-    expect(runDeepResearchTurn).toHaveBeenCalledTimes(1);
-    expect(searchNode).not.toHaveBeenCalled();
-    expect(result.servedWholeTurn).toBe(true);
-    expect(sse.send.mock.calls.some(([type]) => type === 'search_complete')).toBe(true);
-  });
-
-  it('keeps the booking when an engine delivered', async () => {
-    runDeepAgentTurn.mockResolvedValue(null);
-    runDeepResearchTurn.mockResolvedValue({ searchResults: [] });
+  it('keeps the booking when the agent delivered', async () => {
+    runDeepAgentTurn.mockResolvedValue({ deepResearchAnswer: 'Kurzfassung' });
 
     await run({ deepResearchRequested: true });
 
@@ -148,34 +127,32 @@ describe('runSearchBranch — deep-research cascade', () => {
   });
 
   /**
-   * The booking is made before either engine runs, so a turn where neither
-   * delivered would otherwise charge a Baum for the ordinary search the user
-   * ends up with.
+   * A quick web answer in place of a commissioned report would read as the
+   * report. The turn says it could not deliver, and the booking goes back.
    */
-  it('hands the booking back when both engines return null', async () => {
+  it('ends the turn with a notice and hands the booking back when the agent did not serve', async () => {
     runDeepAgentTurn.mockResolvedValue(null);
-    runDeepResearchTurn.mockResolvedValue(null);
 
-    await run({ deepResearchRequested: true });
+    const result = await run({ deepResearchRequested: true });
 
     // The give-back carries the reservation's day, not the clock at release.
     expect(releaseDeepResearch).toHaveBeenCalledWith('u1', RESERVED_DAY);
-    expect(searchNode).toHaveBeenCalledTimes(1);
+    expect(searchNode).not.toHaveBeenCalled();
+    expect(result.servedWholeTurn).toBe(true);
+    expect(result.state.deepResearchAnswer).toBe('Tiefenrecherche nicht verfügbar');
   });
 
   /**
-   * Both engines cost the same one Baum. A refused booking is therefore
-   * refused for both — calling the second would buy a doomed request and a
-   * second warning naming a different number.
+   * A refused booking means no agent run; the turn falls back to an ordinary
+   * research, and the warning says so.
    */
-  it('books once and skips BOTH engines when the budget refuses', async () => {
+  it('books once and skips the agent when the budget refuses', async () => {
     reserveDeepResearch.mockResolvedValue({ ok: false, reason: 'exceeded' });
 
     const result = await run({ deepResearchRequested: true });
 
     expect(reserveDeepResearch).toHaveBeenCalledTimes(1);
     expect(runDeepAgentTurn).not.toHaveBeenCalled();
-    expect(runDeepResearchTurn).not.toHaveBeenCalled();
     expect(releaseDeepResearch).not.toHaveBeenCalled();
     expect(searchNode).toHaveBeenCalledTimes(1);
     expect(result.servedWholeTurn).toBe(false);
@@ -187,7 +164,6 @@ describe('runSearchBranch — deep-research cascade', () => {
    */
   it('does not book without a userId', async () => {
     runDeepAgentTurn.mockResolvedValue(null);
-    runDeepResearchTurn.mockResolvedValue(null);
 
     await run({ deepResearchRequested: true, agentConfig: { identifier: 'x' } } as never);
 
@@ -196,13 +172,12 @@ describe('runSearchBranch — deep-research cascade', () => {
     expect(runDeepAgentTurn).toHaveBeenCalledTimes(1);
   });
 
-  it('leaves both engines and the budget alone when the turn never asked for deep research', async () => {
+  it('leaves the agent and the budget alone when the turn never asked for deep research', async () => {
     const result = await run();
 
     expect(reserveDeepResearch).not.toHaveBeenCalled();
 
     expect(runDeepAgentTurn).not.toHaveBeenCalled();
-    expect(runDeepResearchTurn).not.toHaveBeenCalled();
     expect(searchNode).toHaveBeenCalledTimes(1);
     expect(result.servedWholeTurn).toBe(false);
   });

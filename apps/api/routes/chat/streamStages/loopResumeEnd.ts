@@ -13,12 +13,12 @@
 import { runArtifactEmitStage } from './artifactEmitStage.js';
 import { runPersistStage } from './persistStage.js';
 
-import type { StreamHandlerResult } from './types.js';
 import type { ChatGraphState, CreatedDocument } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { AgenticResponseOutcome } from '../services/agenticLoop/agenticRespondService.js';
 import type { StoredRequestContext } from '../services/pipelineStateStore.js';
 import type { SharepicVariant } from '../services/sharepicVariantHelpers.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
+import type { StreamHandlerResult } from './types.js';
 import type { ModelMessage } from 'ai';
 import type { Request } from 'express';
 
@@ -67,6 +67,7 @@ export async function finishResumedLoopTurn(params: {
   fullText: string;
   pausedMessageId: string | null;
   requestId: string;
+  langfuseTraceId: string | undefined;
   /** Die aufgelöste Pause (`pendingClarification`/`pendingApproval` mit
    *  `resolved`) — der Client rendert daraus die entschiedene Karte. */
   resolvedPause: Record<string, unknown>;
@@ -109,7 +110,7 @@ export async function finishResumedLoopTurn(params: {
     createdDocument: lifted.createdDocument,
     createdBoard: lifted.createdBoard,
     agenticSteps: outcome.steps,
-    langfuseTraceId: undefined,
+    langfuseTraceId: params.langfuseTraceId,
     pendingId: params.pausedMessageId,
     userMessageId: requestContext.userMessageId ?? null,
     agentId: requestContext.agentId,

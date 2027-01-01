@@ -6,7 +6,7 @@ const draftSharepic = vi.hoisted(() => vi.fn());
 const listSharepicSeiten = vi.hoisted(() => vi.fn());
 
 vi.mock('../ai/generate.js', () => ({ aiObject }));
-vi.mock('./draftAgent.js', () => ({ draftSharepic, PINNED: { provider: 'melious', model: 'x' } }));
+vi.mock('./draftAgent.js', () => ({ draftSharepic }));
 vi.mock('../sharepicVorlagen/catalog.js', () => ({ listSharepicSeiten }));
 
 import { draftNextSeite, knownCandidates, NoFittingSeiteError } from './nextSeite.js';
@@ -90,7 +90,7 @@ describe('draftNextSeite', () => {
       prompt: string;
       validate: (input: unknown) => { ok: boolean };
     };
-    expect(call.pinned).toEqual({ provider: 'melious', model: 'x' });
+    expect(call.pinned).toEqual({ provider: 'mistral', model: 'mistral-5-flash' });
     expect(call.prompt).toContain(DECK);
     expect(call.prompt).toContain('zitat · zitat · Inhaltsseite, zitat');
     expect(call.validate({ seite: 'zitat', grund: 'x' }).ok).toBe(true);

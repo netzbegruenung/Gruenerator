@@ -2,65 +2,46 @@
  * Maschinenlesbare KI-Kennzeichnung für erzeugte und bearbeitete Bilder
  * (Art. 50 Abs. 2 KI-VO).
  *
- * Das sichtbare Wasserzeichen „KI-Generiert" darf die Nutzer*in abschalten —
- * die maschinenlesbare Kennzeichnung darf sie nicht verlieren. Deshalb wird
- * dieser XMP-Block in JEDEM Ausgabepfad geschrieben, auch bei
- * `kiLabel: 'none'`.
+ * Geschrieben wird dort, wo ein Bildmodell ein Bild abliefert
+ * (`FluxImageService.download`, `MeliousImageService.storeImage`), damit jeder
+ * Weg dahinter — Chat, Studio, Sharepic-Creator, Mediathek — die Kennzeichnung
+ * erbt. Wer das Bild danach durch `sharp` oder einen Canvas schickt, verliert
+ * die Metadaten und muss erneut einbetten (`applyKiLabel`, Infografik-
+ * Illustrationen). Freisteller und andere Standardbearbeitung eigener Fotos
+ * bekommen keine Kennzeichnung.
  *
  * Wir schreiben `Iptc4xmpExt:DigitalSourceType = trainedAlgorithmicMedia` —
  * dieselbe IPTC-NewsCode-Vokabel, die auch die C2PA-Spezifikation in ihrer
- * `c2pa.actions`-Assertion für KI-erzeugte Inhalte verwendet, und die Google,
- * LinkedIn und die gängigen Bildredaktionen bereits auslesen. Ein voll
+ * `c2pa.actions`-Assertion für KI-erzeugte Inhalte verwendet, und die Meta,
+ * Google, LinkedIn und die gängigen Bildredaktionen auslesen. Ein voll
  * signierter C2PA-Manifest-Block setzt ein Signaturzertifikat einer in der
- * C2PA-Trust-List geführten CA voraus; solange das nicht vorliegt, wäre ein
- * selbstsigniertes Manifest zwar vorhanden, aber unvertrauenswürdig — die
- * IPTC-Angabe ist ohne Zertifikat sofort wirksam und C2PA-kompatibel.
- * Follow-up: siehe `docs/CLAUDE-ki-vo.md`.
+ * C2PA-Trust-List geführten CA voraus; solange das nicht vorliegt, ist die
+ * IPTC-Angabe die wirksame Kennzeichnung. Regeln: `docs/CLAUDE-ki-vo.md`.
  */
 
+import { aiMarkerXmp, AI_SOURCE_TYPES, injectAiMarker } from '@gruenerator/contracts';
 import sharp from 'sharp';
 
 import { createLogger } from '../../utils/logger.js';
 
 const log = createLogger('aiContentCredentials');
 
-/** IPTC NewsCode für „vollständig von einem trainierten Modell erzeugt". */
-const DIGITAL_SOURCE_TYPE =
-  'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
-
-const CREDIT = 'KI-Generiert mit dem Grünerator';
-
-/**
- * Ein XMP-Paket ohne Zeitstempel — der Puffer soll für dieselbe Eingabe
- * reproduzierbar sein, damit Caches und Tests nicht bei jedem Lauf abweichen.
- */
-const XMP_PACKET = [
-  '<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>',
-  '<x:xmpmeta xmlns:x="adobe:ns:meta/">',
-  '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">',
-  '<rdf:Description rdf:about=""',
-  ' xmlns:Iptc4xmpExt="http://iptc.org/std/Iptc4xmpExt/2008-02-29/"',
-  ' xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"',
-  ' xmlns:dc="http://purl.org/dc/elements/1.1/"',
-  ` Iptc4xmpExt:DigitalSourceType="${DIGITAL_SOURCE_TYPE}"`,
-  ` photoshop:Credit="${CREDIT}">`,
-  `<dc:rights><rdf:Alt><rdf:li xml:lang="x-default">${CREDIT}</rdf:li></rdf:Alt></dc:rights>`,
-  '</rdf:Description>',
-  '</rdf:RDF>',
-  '</x:xmpmeta>',
-  '<?xpacket end="w"?>',
-].join('');
+/** „Vollständig von einem trainierten Modell erzeugt"; Verbundwerke kennzeichnet der Canvas-Export. */
+const SOURCE_TYPE = 'trainedAlgorithmicMedia';
 
 /**
  * Schreibt die maschinenlesbare KI-Kennzeichnung in die Metadaten.
  *
+ * PNG, JPEG und WebP bekommen das Paket byteweise eingesetzt (`injectAiMarker`)
+ * — kein Neukodieren, die Bilddaten bleiben bitgleich. Andere Formate gehen über `sharp`.
  * Schlägt das fehl (unbekanntes Format, defekter Puffer), geben wir das Bild
- * unverändert zurück: ein Bild ohne Metadaten ist besser als gar keins, und
- * das sichtbare Wasserzeichen ist in aller Regel ohnehin noch drauf.
+ * unverändert zurück: ein Bild ohne Metadaten ist besser als gar keins.
  */
 export async function embedAiContentCredentials(imageBuffer: Buffer): Promise<Buffer> {
   try {
-    return await sharp(imageBuffer).withXmp(XMP_PACKET).toBuffer();
+    const direct = injectAiMarker(imageBuffer, SOURCE_TYPE);
+    if (direct) return Buffer.from(direct.buffer);
+    return await sharp(imageBuffer).withXmp(aiMarkerXmp(SOURCE_TYPE)).toBuffer();
   } catch (error) {
     log.warn('[aiContentCredentials] XMP konnte nicht geschrieben werden:', error);
     return imageBuffer;
@@ -68,6 +49,6 @@ export async function embedAiContentCredentials(imageBuffer: Buffer): Promise<Bu
 }
 
 export const AI_CONTENT_CREDENTIALS = {
-  digitalSourceType: DIGITAL_SOURCE_TYPE,
-  credit: CREDIT,
+  digitalSourceType: AI_SOURCE_TYPES[SOURCE_TYPE].uri,
+  credit: AI_SOURCE_TYPES[SOURCE_TYPE].credit,
 } as const;

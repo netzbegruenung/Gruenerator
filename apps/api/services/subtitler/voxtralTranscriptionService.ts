@@ -18,7 +18,7 @@ import { buildContextBias } from '../transcription/transcriptionBias.js';
 
 const log = createLogger('voxtral-transcription');
 
-const VOXTRAL_MODEL = 'voxtral-mini-transcribe-3';
+const VOXTRAL_MODEL = 'voxtral-mini-transcribe-3-1';
 
 interface WordTimestamp {
   word: string;

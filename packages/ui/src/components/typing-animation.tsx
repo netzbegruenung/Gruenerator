@@ -17,7 +17,12 @@ import {
 
 import { cn } from '../lib/cn';
 
-const motionElements = {
+type MotionElementType =
+  'article' | 'div' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'li' | 'p' | 'section' | 'span';
+
+// Explicit annotation: motion 15 keeps MotionProps in an internal module, and the
+// inferred type of this object cannot be named in the emitted declarations (TS4023).
+const motionElements: { [K in MotionElementType]: DOMMotionComponents[K] } = {
   article: motion.article,
   div: motion.div,
   h1: motion.h1,
@@ -30,9 +35,8 @@ const motionElements = {
   p: motion.p,
   section: motion.section,
   span: motion.span,
-} as const;
+};
 
-type MotionElementType = Extract<keyof DOMMotionComponents, keyof typeof motionElements>;
 type TypingAnimationMotionComponent = ComponentType<
   Omit<HTMLMotionProps<'span'>, 'ref'> & RefAttributes<HTMLElement>
 >;

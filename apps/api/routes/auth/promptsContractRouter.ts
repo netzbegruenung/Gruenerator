@@ -13,6 +13,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { generateText } from 'ai';
 import { and, eq } from 'drizzle-orm';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { customPrompts, savedPrompts } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -22,6 +23,7 @@ import { getIntermediateModel } from '../../services/ai/providers.js';
 import { CUSTOM_PROMPT_TRASH } from '../../services/prompts/customPromptTrash.js';
 import { getPromptVectorService } from '../../services/prompts/index.js';
 import { trashOwnedRow } from '../../services/trash/ownedRowTrash.js';
+import { PUBLIC_CONTENT_DISABLED, visiblePersonIds } from '../../services/user/personVisibility.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -145,6 +147,12 @@ export const promptsContractRouter = s.router(promptsContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const { prompt, is_public } = args.body;
+      if (is_public && !CURRENT_PRODUCT.publicContent) {
+        return {
+          status: 403 as const,
+          body: { success: false as const, message: PUBLIC_CONTENT_DISABLED },
+        };
+      }
 
       if (!prompt?.trim()) {
         return {
@@ -212,6 +220,12 @@ export const promptsContractRouter = s.router(promptsContract, {
       const userId = getAuthedUser(args.req).id;
       const { id } = args.params;
       const { prompt, is_public } = args.body;
+      if (is_public && !CURRENT_PRODUCT.publicContent) {
+        return {
+          status: 403 as const,
+          body: { success: false as const, message: PUBLIC_CONTENT_DISABLED },
+        };
+      }
 
       const db = getDrizzleInstance();
       const existing = await db
@@ -417,6 +431,19 @@ export const promptsContractRouter = s.router(promptsContract, {
             success: false as const,
             message: 'Du kannst deinen eigenen Prompt nicht speichern.',
           },
+        };
+      }
+
+      // Without public content a prompt id is no invitation: the saved list
+      // returns the full text and the owner's name.
+      if (
+        !CURRENT_PRODUCT.publicContent &&
+        promptData.user_id &&
+        !(await visiblePersonIds(userId, [promptData.user_id])).has(promptData.user_id)
+      ) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Prompt nicht gefunden.' },
         };
       }
 

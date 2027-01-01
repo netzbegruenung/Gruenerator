@@ -30,7 +30,7 @@ import {
   startActiveObservation,
 } from '@langfuse/tracing';
 import { LangfuseVercelAiSdkIntegration } from '@langfuse/vercel-ai-sdk';
-import { context } from '@opentelemetry/api';
+import { context, createContextKey } from '@opentelemetry/api';
 import { AsyncLocalStorageContextManager } from '@opentelemetry/context-async-hooks';
 import { NodeTracerProvider } from '@opentelemetry/sdk-trace-node';
 
@@ -67,19 +67,13 @@ const PHONE_RE = /(?<![\w.])(?:\+\d{1,3}|0)[\d\s/-]{7,18}\d(?![\w.])/g;
  * Redacts contact and payment identifiers from trace payloads. Chat content
  * itself is deliberately NOT masked — quality assurance on prompts and answers
  * is the declared purpose of the tracing; a blanket filter would empty it out.
- *
- * The SDK applies this to Langfuse-namespaced attributes only — trace and
- * observation input/output/metadata. That covers everything we emit, because
- * the Langfuse AI SDK integration writes generations in the Langfuse shape
- * rather than as raw `gen_ai.*` attributes.
  */
+function maskText(data: string): string {
+  return data.replace(EMAIL_RE, '[email]').replace(IBAN_RE, '[iban]').replace(PHONE_RE, '[phone]');
+}
+
 export function maskSensitive(data: unknown): unknown {
-  if (typeof data === 'string') {
-    return data
-      .replace(EMAIL_RE, '[email]')
-      .replace(IBAN_RE, '[iban]')
-      .replace(PHONE_RE, '[phone]');
-  }
+  if (typeof data === 'string') return maskText(data);
   if (Array.isArray(data)) return data.map(maskSensitive);
   if (data !== null && typeof data === 'object') {
     return Object.fromEntries(
@@ -87,6 +81,83 @@ export function maskSensitive(data: unknown): unknown {
     );
   }
   return data;
+}
+
+/**
+ * Whether one turn's spans must reach Langfuse without any content. Travels in
+ * the OTel context, not under the trace id: with a foreign parent span (Sentry)
+ * several turns share one trace.
+ */
+interface TraceContentMark {
+  hidden: boolean;
+}
+const CONTENT_MARK = createContextKey('langfuse-content-mark');
+/** Read again when the span ends, which may be after its turn (aborted streams). */
+const spanMarks = new WeakMap<object, TraceContentMark>();
+
+function activeMark(): TraceContentMark | null {
+  return (context.active().getValue(CONTENT_MARK) as TraceContentMark | undefined) ?? null;
+}
+
+/** Model, duration and token counts — nothing else under `gen_ai.` survives a hidden trace. */
+const KEPT_GEN_AI_RE =
+  /^gen_ai\.(usage\.|request\.|response\.|operation\.name$|provider\.name$|tool\.name$)/;
+const CONTENT_ATTRIBUTES: ReadonlySet<string> = new Set([
+  'langfuse.observation.input',
+  'langfuse.observation.output',
+  'langfuse.observation.status_message',
+  'langfuse.trace.input',
+  'langfuse.trace.output',
+]);
+
+/** From here on the running turn carries no content (calendar, meetings). */
+export function hideTraceContent(): void {
+  const mark = activeMark();
+  if (mark) mark.hidden = true;
+}
+
+function dropContent(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void {
+  for (const key of Object.keys(span.attributes)) {
+    if (CONTENT_ATTRIBUTES.has(key) || (key.startsWith('gen_ai.') && !KEPT_GEN_AI_RE.test(key))) {
+      delete span.attributes[key];
+    }
+  }
+  span.events.length = 0;
+  delete span.status.message;
+}
+
+// @langfuse/vercel-ai-sdk 6.2 delegates to @ai-sdk/otel. Its message and
+// tool payloads bypass the SDK mask, which only sees Langfuse attributes.
+// This provider is private to Langfuse, so redact before batching and media handling.
+class ChatSpanProcessor extends LangfuseSpanProcessor {
+  override onStart(...args: Parameters<LangfuseSpanProcessor['onStart']>): void {
+    const [span, parentContext] = args;
+    const mark = parentContext.getValue(CONTENT_MARK) as TraceContentMark | undefined;
+    if (mark) spanMarks.set(span, mark);
+    super.onStart(...args);
+  }
+
+  override onEnd(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void {
+    for (const [key, value] of Object.entries(span.attributes)) {
+      if (!key.startsWith('gen_ai.') && key !== 'langfuse.observation.status_message') continue;
+      if (typeof value === 'string') span.attributes[key] = maskText(value);
+      if (Array.isArray(value)) {
+        for (const [index, item] of value.entries()) {
+          if (typeof item === 'string') value[index] = maskText(item);
+        }
+      }
+    }
+    // Provider exceptions also appear outside the observation attributes.
+    if (span.status.message) span.status.message = maskText(span.status.message);
+    for (const event of span.events) {
+      if (!event.attributes) continue;
+      for (const [key, value] of Object.entries(event.attributes)) {
+        if (typeof value === 'string') event.attributes[key] = maskText(value);
+      }
+    }
+    if (spanMarks.get(span)?.hidden) dropContent(span);
+    super.onEnd(span);
+  }
 }
 
 function readConfig(): LangfuseConfig | null {
@@ -107,7 +178,7 @@ export function initLangfuseTelemetry(): void {
   // this bare and is --import'ed before server.ts, so any throw here would
   // crash every cluster worker — swallow and stay disabled instead.
   try {
-    const processor = new LangfuseSpanProcessor({
+    const processor = new ChatSpanProcessor({
       publicKey: cfg.publicKey,
       secretKey: cfg.secretKey,
       baseUrl: cfg.baseUrl,
@@ -142,12 +213,7 @@ export function initLangfuseTelemetry(): void {
     // this one instance per call; it keeps its state keyed by call id, so
     // sharing it across concurrent requests is intended.
     //
-    // Langfuse's own integration rather than the generic `@ai-sdk/otel` one:
-    // that one emits plain OTel spans with `gen_ai.*` attributes, which Langfuse
-    // has to reverse-engineer into generations — and which `mask` above cannot
-    // reach, because it only walks `langfuse.*` attributes. This one writes the
-    // Langfuse shape directly (generation type, model, usage, cost) and links
-    // `langfusePrompt` runtime context to prompt versions.
+    // Retain Langfuse prompt linking alongside the standard gen_ai.* spans.
     aiIntegration = new LangfuseVercelAiSdkIntegration({ tracer: getLangfuseTracer() });
 
     console.info(`[langfuse] telemetry enabled → ${cfg.baseUrl}`);
@@ -194,6 +260,8 @@ interface TraceOptions {
   sessionId?: string;
   metadata?: Record<string, string>;
   tags?: string[];
+  /** The turn holds private content: export model, duration and token counts only. */
+  hideContent?: boolean;
 }
 
 /**
@@ -244,14 +312,17 @@ export function withLangfuseTrace<T>(
     ...(opts.tags && { tags: opts.tags }),
   };
 
-  return propagateAttributes(attrs, () =>
+  // A nested trace belongs to the same turn and shares its mark.
+  const mark = activeMark() ?? { hidden: false };
+  if (opts.hideContent) mark.hidden = true;
+  const run = () =>
     startActiveObservation(opts.name, async (span) => {
-      const trace: LangfuseTrace = {
+      const handle: LangfuseTrace = {
         traceId: span.otelSpan.spanContext().traceId,
         update: (patch) => span.update(patch),
       };
       try {
-        return await fn(trace);
+        return await fn(handle);
       } catch (err) {
         span.update({
           level: 'ERROR',
@@ -259,7 +330,10 @@ export function withLangfuseTrace<T>(
         });
         throw err;
       }
-    })
+    });
+
+  return context.with(context.active().setValue(CONTENT_MARK, mark), () =>
+    propagateAttributes(attrs, run)
   );
 }
 

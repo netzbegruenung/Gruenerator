@@ -45,8 +45,6 @@ export const WOLKE_SUPPORTED_EXTENSIONS = [
  */
 export const WOLKE_SCRAPER_OCR_EXTENSIONS = ['.pdf', '.docx', '.doc', '.pptx', '.xlsx'] as const;
 
-export type WolkeSupportedExtension = (typeof WOLKE_SUPPORTED_EXTENSIONS)[number];
-
 /** Lowercased extension of a file name, including the leading dot ('' if none). */
 export function wolkeFileExtension(fileName: string): string {
   return path.extname(fileName).toLowerCase();

@@ -1,0 +1,19 @@
+/* Anpassen-Modus: die Karten wackeln wie auf einem Startbildschirm. */
+@keyframes project-widget-wiggle {
+  from {
+    transform: rotate(calc(-1 * var(--wiggle-angle)));
+  }
+  to {
+    transform: rotate(var(--wiggle-angle));
+  }
+}
+
+.project-widget-wiggle {
+  animation: project-widget-wiggle 0.28s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-widget-wiggle {
+    animation: none;
+  }
+}

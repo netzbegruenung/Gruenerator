@@ -38,6 +38,8 @@ export interface VerifiedTurnResult {
   content: string;
   /** Null, wenn nicht geprüft wurde (Ausfall oder leer). */
   verdict: RunVerdict | null;
+  /** Einer der Durchgänge hat private Inhalte gelesen. */
+  privateContent: boolean;
 }
 
 export async function runVerifiedTurn(
@@ -52,17 +54,20 @@ export async function runVerifiedTurn(
 ): Promise<VerifiedTurnResult> {
   const turn = await deps.runTurn(params);
   if (turn.degraded !== 'none' || !turn.text) {
-    return { turn, content: '', verdict: null };
+    return { turn, content: '', verdict: null, privateContent: turn.privateContent };
   }
 
   let content = turn.text;
+  let { privateContent } = turn;
   let verdict = await deps.verify({ instruction: opts.verifyInstruction, resultText: content });
   if (!verdict.ok && verdict.hint) {
     const second = await deps.runTurn({
       ...params,
       feedback: { hint: verdict.hint, priorDraft: content },
+      ...(privateContent && { privateContent }),
       ...(opts.repairDeadlineMs != null && { deadlineMs: opts.repairDeadlineMs }),
     });
+    privateContent ||= second.privateContent;
     if (second.degraded === 'none' && second.text.trim()) {
       content = second.text;
       verdict = {
@@ -73,7 +78,7 @@ export async function runVerifiedTurn(
       verdict = { ...verdict, repaired: false };
     }
   }
-  return { turn, content, verdict };
+  return { turn, content, verdict, privateContent };
 }
 
 /**

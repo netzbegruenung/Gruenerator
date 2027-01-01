@@ -16,24 +16,21 @@ import NextcloudApiClient from '../../../../services/api-clients/nextcloudApiCli
 import { extractTextFromFile } from '../../../../services/document-services/DocumentProcessingService/textExtraction.js';
 import { NextcloudShareManager } from '../../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { productText } from '../../../../utils/productText.js';
 import { SOURCE_PREFIX, type DocumentSource, type SearchResult } from '../types.js';
 
 import { chunkText, mimeTypeFromName } from './retrievalChunking.js';
 
-const log = createLogger('WolkeRetrieval');
+import type { NextcloudShareLink } from '../../../../utils/integrations/nextcloud/types.js';
 
-interface ShareLinkRecord {
-  id: string;
-  share_link: string;
-  is_active?: boolean;
-}
+const log = createLogger('WolkeRetrieval');
 
 async function resolveShareLink(
   userId: string,
   shareLinkId: string
-): Promise<ShareLinkRecord | null> {
+): Promise<NextcloudShareLink | null> {
   try {
-    const links = (await NextcloudShareManager.getShareLinks(userId)) as ShareLinkRecord[];
+    const links = await NextcloudShareManager.getShareLinks(userId);
     return links.find((l) => l.id === shareLinkId && l.is_active !== false) ?? null;
   } catch (err) {
     log.warn(`[Wolke] Share-link lookup failed for ${shareLinkId}`, err);
@@ -66,15 +63,18 @@ export async function downloadWolkeFile(userId: string, ref: WolkeFileRef): Prom
   const shareLink = await resolveShareLink(userId, shareLinkId);
   if (!shareLink) {
     log.warn(`[Wolke] Skip ${name}: share link ${shareLinkId} not available`);
-    return { ok: false, message: `Wolke-Freigabe für "${name}" nicht verfügbar` };
+    return { ok: false, message: productText`Wolke-Freigabe für "${name}" nicht verfügbar` };
   }
 
   let client: NextcloudApiClient;
   try {
-    client = await NextcloudApiClient.create(shareLink.share_link);
+    client = await NextcloudApiClient.create({
+      shareLink: shareLink.share_link,
+      password: shareLink.password,
+    });
   } catch (err) {
     log.warn(`[Wolke] NextcloudApiClient init failed for ${shareLinkId}`, err);
-    return { ok: false, message: `Wolke-Verbindung fehlgeschlagen: ${errMessage(err)}` };
+    return { ok: false, message: productText`Wolke-Verbindung fehlgeschlagen: ${errMessage(err)}` };
   }
 
   try {

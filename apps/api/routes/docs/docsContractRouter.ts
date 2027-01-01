@@ -21,16 +21,26 @@
 import { docsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { aiObject } from '../../services/ai/generate.js';
 import { viaLaxParser, withContent } from '../../services/ai/structuredParsing.js';
 import { CANVAS_SUBTYPE, isVorlageSnapshotCanvas } from '../../services/canvas/canvasRepository.js';
 import { closeCollabRooms } from '../../services/collab/hocuspocusInternal.js';
 import {
+  linkedArticleMessage,
   trashCollaborativeDocument,
   updateCollaborativeDocument,
   type QueryRunner,
 } from '../../services/docs/CollaborativeDocumentService.js';
+import {
+  DOCS_LIST_WITH_PDF_SUBTYPES,
+  DOCS_ONLY_SUBTYPES,
+  DOCS_SUBTYPES,
+  GRANTED_BY_SHARE_LINK,
+  docListColumns,
+  docsAccessWhere,
+} from '../../services/docs/constants.js';
 import {
   DOCUMENT_GENERATION_PROMPT,
   DOCUMENT_TOOL_SCHEMA,
@@ -38,6 +48,16 @@ import {
   createDocumentWithContent,
 } from '../../services/docs/DocGenerationService.js';
 import { getDocPreview } from '../../services/docs/docPreview.js';
+import {
+  checkDocumentAccess,
+  autoGrantSharePermission,
+  redactDocumentForReader,
+} from '../../services/docs/documentAccess.js';
+import {
+  CREATE_IN_GROUP_FORBIDDEN,
+  type TxQuery,
+  createInGroup,
+} from '../../services/groups/createInGroup.js';
 import { listShareTargetGroups } from '../../services/groups/groupMembership.js';
 import { shareToPermissionLevel } from '../../services/groups/groupSharePermissions.js';
 import {
@@ -50,20 +70,7 @@ import { logContractValidationError } from '../../utils/contractValidationLogger
 import { createLogger } from '../../utils/logger.js';
 import { ensureDocChatThread } from '../chat/services/threadPersistenceService.js';
 
-import {
-  DOCS_ONLY_SUBTYPES,
-  DOCS_SUBTYPES,
-  GRANTED_BY_SHARE_LINK,
-  docListColumns,
-  docsAccessWhere,
-} from './constants.js';
-import {
-  checkDocumentAccess,
-  autoGrantSharePermission,
-  redactDocumentForReader,
-} from './documentAccess.js';
-
-import type { CollaborativeDocument } from './types.js';
+import type { CollaborativeDocument } from '../../services/docs/types.js';
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';
 
@@ -175,12 +182,15 @@ export const docsContractRouter = s.router(docsContract, {
     try {
       const userId = getUserId(args.req);
       const { id } = args.params;
-      const result = await trashCollaborativeDocument(runQuery, id, userId, DOCS_ONLY_SUBTYPES);
+      const result = await trashCollaborativeDocument(id, userId, DOCS_ONLY_SUBTYPES);
       if (result.status === 'not_found') {
         return { status: 404 as const, body: { error: 'Document not found' } };
       }
       if (result.status === 'forbidden') {
         return { status: 403 as const, body: { error: 'Only owners can delete documents' } };
+      }
+      if (result.status === 'linked_article') {
+        return { status: 409 as const, body: { error: linkedArticleMessage(result) } };
       }
       return { status: 200 as const, body: { message: 'Document deleted successfully' } };
     } catch (error) {
@@ -220,7 +230,7 @@ export const docsContractRouter = s.router(docsContract, {
       if (doc[0].created_by !== userId) {
         return {
           status: 403 as const,
-          body: { error: 'Only document owner can manage group sharing' },
+          body: { error: 'Nur wem das Dokument gehört, kann es in Projekte teilen.' },
         };
       }
 
@@ -270,7 +280,7 @@ export const docsContractRouter = s.router(docsContract, {
       if (doc[0].created_by !== userId) {
         return {
           status: 403 as const,
-          body: { error: 'Only document owner can unshare from groups' },
+          body: { error: 'Nur wem das Dokument gehört, kann es aus Projekten nehmen.' },
         };
       }
 
@@ -279,7 +289,11 @@ export const docsContractRouter = s.router(docsContract, {
         contentType: 'collaborative_documents',
         contentId: id,
       });
-      if (!removed) return { status: 404 as const, body: { error: 'Group share not found' } };
+      if (!removed)
+        return {
+          status: 404 as const,
+          body: { error: 'Das Dokument liegt nicht in diesem Projekt.' },
+        };
 
       return {
         status: 200 as const,
@@ -307,7 +321,7 @@ export const docsContractRouter = s.router(docsContract, {
         // satisfies the strict enum in permissionListEntrySchema.
         permissions: Record<
           string,
-          { level: 'owner' | 'editor' | 'viewer'; granted_at: string }
+          { level: 'owner' | 'editor' | 'viewer'; granted_at: string; granted_by?: string | null }
         > | null;
         [key: string]: unknown;
       }
@@ -353,11 +367,17 @@ export const docsContractRouter = s.router(docsContract, {
         type: 'user' as const,
         user_id: profile.id,
         display_name: profile.display_name,
-        email: profile.email,
+        // Without public content a reader may be from another organisation:
+        // only the document's creator sees other people's addresses.
+        email:
+          CURRENT_PRODUCT.publicContent || document.created_by === userId || profile.id === userId
+            ? profile.email
+            : null,
         avatar_url: profile.avatar_url,
         avatar_robot_id: profile.avatar_robot_id,
         permission_level: permissions[profile.id].level,
         granted_at: permissions[profile.id].granted_at,
+        granted_by: permissions[profile.id].granted_by ?? null,
       }));
 
       const groupShares = (await db.query(
@@ -477,7 +497,7 @@ export const docsContractRouter = s.router(docsContract, {
       if (doc[0].created_by !== userId) {
         return {
           status: 403 as const,
-          body: { error: 'Only document owner can share with groups' },
+          body: { error: 'Nur wem das Dokument gehört, kann es in Projekte teilen.' },
         };
       }
 
@@ -496,13 +516,13 @@ export const docsContractRouter = s.router(docsContract, {
         if (!(error instanceof GroupShareForbiddenError)) throw error;
         return {
           status: 403 as const,
-          body: { error: 'You are not allowed to share with this group' },
+          body: { error: 'Du kannst in diesem Projekt nichts teilen.' },
         };
       }
       if (!created) {
         return {
           status: 409 as const,
-          body: { error: 'Document is already shared with this group' },
+          body: { error: 'Das Dokument liegt schon in diesem Projekt.' },
         };
       }
 
@@ -561,7 +581,7 @@ export const docsContractRouter = s.router(docsContract, {
       if (doc[0].created_by !== userId) {
         return {
           status: 403 as const,
-          body: { error: 'Only document owner can update group permissions' },
+          body: { error: 'Nur wem das Dokument gehört, kann die Rechte im Projekt ändern.' },
         };
       }
 
@@ -572,7 +592,10 @@ export const docsContractRouter = s.router(docsContract, {
         permissions: { read: true, write: permission_level === 'editor' },
       });
       if (!updated) {
-        return { status: 404 as const, body: { error: 'Group share not found' } };
+        return {
+          status: 404 as const,
+          body: { error: 'Das Dokument liegt nicht in diesem Projekt.' },
+        };
       }
 
       return { status: 200 as const, body: { message: 'Group permission updated successfully' } };
@@ -624,28 +647,41 @@ export const docsContractRouter = s.router(docsContract, {
         title = 'Untitled Document',
         folder_id = null,
         document_subtype = 'blank',
+        groupId = null,
       } = args.body;
 
       const subtype = DOCS_SUBTYPES.includes(document_subtype ?? 'blank')
         ? (document_subtype ?? 'blank')
         : 'blank';
 
-      const result = (await db.query(
-        `INSERT INTO collaborative_documents
-          (title, created_by, last_edited_by, document_subtype, folder_id, permissions, is_public)
-         VALUES ($1, $2, $2, $3, $4, $5, false)
-         RETURNING *`,
-        [
-          title,
-          userId,
-          subtype,
-          folder_id,
-          JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
-        ]
-      )) as CollaborativeDocument[];
+      const insert = async (query: TxQuery) =>
+        (
+          await query(
+            `INSERT INTO collaborative_documents
+              (title, created_by, last_edited_by, document_subtype, folder_id, permissions, is_public)
+             VALUES ($1, $2, $2, $3, $4, $5, false)
+             RETURNING *`,
+            [
+              title,
+              userId,
+              subtype,
+              // Im Projekt angelegt: kein Ordner der Person.
+              groupId ? null : folder_id,
+              JSON.stringify({
+                [userId]: { level: 'owner', granted_at: new Date().toISOString() },
+              }),
+            ]
+          )
+        )[0] as unknown as CollaborativeDocument;
 
-      return { status: 201 as const, body: result[0] };
+      const doc = groupId
+        ? await createInGroup({ userId, groupId, insert })
+        : await insert((text, params) => db.query(text, params));
+      return { status: 201 as const, body: doc };
     } catch (error) {
+      if (error instanceof GroupShareForbiddenError) {
+        return { status: 403 as const, body: { error: CREATE_IN_GROUP_FORBIDDEN } };
+      }
       const message = error instanceof Error ? error.message : String(error);
       log.error('[docsContract.createDocument] Error:', error);
       return {
@@ -704,7 +740,8 @@ export const docsContractRouter = s.router(docsContract, {
         generated.title,
         generated.content,
         generated.subtype,
-        userId
+        userId,
+        'ui'
       );
 
       return { status: 201 as const, body: document as unknown as CollaborativeDocument };
@@ -725,7 +762,9 @@ export const docsContractRouter = s.router(docsContract, {
       const limit =
         Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 200) : null;
 
-      const params: unknown[] = [userId, userId, DOCS_ONLY_SUBTYPES];
+      const subtypes =
+        args.query.include === 'pdf' ? DOCS_LIST_WITH_PDF_SUBTYPES : DOCS_ONLY_SUBTYPES;
+      const params: unknown[] = [userId, userId, subtypes];
       const limitClause = limit ? `LIMIT $${params.push(limit)}` : '';
 
       const docColumns = docListColumns(args.query.preview === 'true');
@@ -809,10 +848,13 @@ export const docsContractRouter = s.router(docsContract, {
       // view-only, otherwise 'public' + 'editor' (the column default) grants any
       // anonymous visitor write access over the WebSocket guest path.
       const currentPermission = doc.row.share_permission ?? 'editor';
-      const nextPermission =
+      const nextPermission = linkPermissionFor(
+        doc.row,
+        true,
         doc.row.share_mode !== 'public' && currentPermission === 'editor'
           ? 'viewer'
-          : currentPermission;
+          : currentPermission
+      );
 
       await db.query(
         `UPDATE collaborative_documents
@@ -850,7 +892,11 @@ export const docsContractRouter = s.router(docsContract, {
       const doc = await getOwnedShareRow(args.params.id, userId);
       if (doc.kind !== 'ok') return doc.response;
 
-      const { permission } = args.body;
+      const permission = linkPermissionFor(
+        doc.row,
+        doc.row.share_mode === 'public' || doc.row.is_public,
+        args.body.permission
+      );
       // Strip auto-granted link permissions so the new link level takes effect
       // for everyone. Without this, users who opened the link while it was
       // 'editor' keep their persisted editor entry after a downgrade to
@@ -900,10 +946,13 @@ export const docsContractRouter = s.router(docsContract, {
       // A freshly-public link defaults to view-only: 'public' + 'editor' lets any
       // anonymous visitor write over the WebSocket (guest auth). Enabling public
       // editing must be a deliberate second action via setSharePermission.
-      const nextPermission =
+      const nextPermission = linkPermissionFor(
+        doc.row,
+        mode === 'public',
         mode === 'public' && doc.row.share_mode !== 'public' && currentPermission === 'editor'
           ? 'viewer'
-          : currentPermission;
+          : currentPermission
+      );
 
       if (mode === 'authenticated') {
         await db.query(
@@ -999,12 +1048,27 @@ async function getOwnedShareRow(id: string, userId: string): Promise<ShareLookup
   return { kind: 'ok', row };
 }
 
+const PDF_SUBTYPE = 'pdf';
+
 const LOGIN_ONLY_ERROR =
   'Sharepics lassen sich nur mit Anmeldung teilen, nicht öffentlich.' as const;
 
-/** A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. */
+/**
+ * A plain sharepic never gets a public link — see {@link isVorlageSnapshotCanvas}. A PDF may,
+ * but only read-only: guests get the bytes through /api/pdf-documents/public and a view-only
+ * Hocuspocus session, and {@link linkPermissionFor} pins the stored permission to 'viewer'.
+ */
 async function publicLinkForbidden(row: OwnedShareRow): Promise<boolean> {
   return row.document_subtype === CANVAS_SUBTYPE && !(await isVorlageSnapshotCanvas(row.id));
+}
+
+/** A public PDF link is never writable, whatever was asked for. */
+function linkPermissionFor<T extends string>(
+  row: OwnedShareRow,
+  publicLink: boolean,
+  asked: T
+): T | 'viewer' {
+  return publicLink && row.document_subtype === PDF_SUBTYPE ? 'viewer' : asked;
 }
 
 /**

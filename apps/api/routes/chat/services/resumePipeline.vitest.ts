@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { createPersonWait } from '../../../services/chat/personWait.js';
 import { DraftFailedError } from '../../../services/sharepicCreator/draftFailure.js';
 
 import { runChatGraphResume } from './resumePipeline.js';
+import { createNullSSE } from './sseHelpers.js';
 
 import type { Request } from 'express';
 
@@ -45,11 +47,19 @@ const classifiedState = {
   messages: [{ role: 'user', content: 'Mach ein Sharepic' }],
   clarificationKind: undefined,
 };
+/** What the paused turn stored about the client's cards; absent in states from before. */
+const stored = vi.hoisted(() => ({ cards: {} as Record<string, unknown> }));
 vi.mock('./pipelineStateStore.js', () => ({
   pipelineStateStore: {
     get: async () => ({
       classifiedState,
-      requestContext: { userId: 'u1', processedMeta: [], validMessages: [], actualThreadId: 't1' },
+      requestContext: {
+        userId: 'u1',
+        processedMeta: [],
+        validMessages: [],
+        actualThreadId: 't1',
+        ...stored.cards,
+      },
     }),
     delete: vi.fn(),
   },
@@ -76,6 +86,7 @@ describe('runChatGraphResume — sharepic resume', () => {
     const sse = {
       send: (type: string, data: Record<string, unknown>) => events.push({ type, data }),
       end: vi.fn(),
+      personWait: createPersonWait(),
     };
 
     await runChatGraphResume({
@@ -87,5 +98,66 @@ describe('runChatGraphResume — sharepic resume', () => {
     const text = events.find((e) => e.type === 'text_delta')?.data.text as string;
     expect(text).toContain('mindestens zwei Zahlen');
     expect(text).not.toContain('Thema');
+  });
+});
+
+describe('runChatGraphResume — which cards the client draws', () => {
+  async function resumedSse() {
+    executeIntentPipeline.mockReset();
+    executeIntentPipeline.mockResolvedValue({
+      finalState: classifiedState,
+      generatedImage: null,
+      sharepicVariants: [],
+      sharepicFailure: new DraftFailedError('x', { kind: 'material', form: 'zitat', ask: 'x' }),
+    });
+    const sse = createNullSSE();
+    await runChatGraphResume({
+      req: {} as Request,
+      body: { threadId: 't1', resume: 'Verkehr' } as never,
+      sse,
+    });
+    return sse;
+  }
+
+  beforeEach(() => {
+    stored.cards = {};
+  });
+
+  it('refuses a card the client did not announce before the pause', async () => {
+    stored.cards = { confirmActions: ['save_as_doc'], confirmActionList: false };
+
+    const sse = await resumedSse();
+
+    expect(sse.rendersConfirmAction('create_site_form')).toBe(false);
+  });
+
+  it('allows the card the client announced', async () => {
+    stored.cards = { confirmActions: ['create_site_form'], confirmActionList: true };
+
+    const sse = await resumedSse();
+
+    expect(sse.rendersConfirmAction('create_site_form')).toBe(true);
+  });
+
+  it('keeps allowing every card for a state stored without the field', async () => {
+    const sse = await resumedSse();
+
+    expect(sse.rendersConfirmAction('create_site_form')).toBe(true);
+    expect(sse.acceptsAnotherConfirmCard()).toBe(true);
+  });
+});
+
+describe('SSEWriter.cardSupport', () => {
+  it('is what the paused turn stores', () => {
+    const sse = createNullSSE();
+    expect(sse.cardSupport).toEqual({ confirmActionList: true });
+
+    sse.setConfirmActionTypes(['create_site_form']);
+    sse.setConfirmActionList(false);
+
+    expect(sse.cardSupport).toEqual({
+      confirmActions: ['create_site_form'],
+      confirmActionList: false,
+    });
   });
 });

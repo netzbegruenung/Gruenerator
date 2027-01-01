@@ -166,3 +166,37 @@ describe('walkWolkeFolder', () => {
     expect(result.files).toHaveLength(1);
   });
 });
+
+describe('walkWolkeFolder folder cap and parallel listing', () => {
+  it('stops opening folders at maxFolders and says the listing is incomplete', async () => {
+    const listFolder = fakeShare({
+      '': [dir('A'), dir('B'), dir('C')],
+      A: [doc('A/a.pdf')],
+      B: [doc('B/b.pdf')],
+      C: [doc('C/c.pdf')],
+    });
+    const result = await walkWolkeFolder(listFolder, '', { maxFolders: 2 });
+    expect(result.folders).toEqual(['A', 'B']);
+    expect(result.truncated).toBe(true);
+    expect(listFolder).not.toHaveBeenCalledWith('C');
+  });
+
+  it('keeps the order of a sequential walk although a level is listed in parallel', async () => {
+    const tree = {
+      '': [dir('A'), dir('B'), dir('C'), dir('D'), dir('E')],
+      A: [doc('A/1.pdf')],
+      B: [doc('B/2.pdf')],
+      C: [doc('C/3.pdf')],
+      D: [doc('D/4.pdf')],
+      E: [doc('E/5.pdf')],
+    };
+    // Die erste Antwort kommt zuletzt — die Reihenfolge darf daran nicht hängen.
+    const listFolder = vi.fn(async (folderPath: string) => {
+      if (folderPath === 'A') await new Promise((r) => setTimeout(r, 20));
+      const selfEntry = folderPath ? [dir(folderPath)] : [];
+      return [...selfEntry, ...(tree[folderPath as keyof typeof tree] ?? [])];
+    });
+    const result = await walkWolkeFolder(listFolder, '');
+    expect(result.files.map((f) => f.name)).toEqual(['1.pdf', '2.pdf', '3.pdf', '4.pdf', '5.pdf']);
+  });
+});

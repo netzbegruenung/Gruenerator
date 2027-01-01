@@ -4,7 +4,8 @@ import { Alert } from 'react-native';
 
 import { describeAppUpdate } from '../../services/appUpdate';
 import { Updates, type UpdatesModule } from '../../services/expoUpdates';
-import { ListRow } from '../common/ListRow';
+
+import { SettingsRow } from './SettingsScreen';
 
 /** The version, and nothing else — no native module to ask about updates. */
 function VersionOnlyRow() {
@@ -20,7 +21,7 @@ function VersionOnlyRow() {
     isUpdatePending: false,
     hasError: false,
   });
-  return <ListRow icon="cloud-download-outline" title="App-Version" value={row.value} last />;
+  return <SettingsRow icon="cloud-download-outline" title="App-Version" value={row.value} />;
 }
 
 /**
@@ -103,12 +104,11 @@ function LinkedAppUpdateRow({ updates }: { updates: UpdatesModule }) {
   }, [row.action, updates]);
 
   return (
-    <ListRow
+    <SettingsRow
       icon="cloud-download-outline"
       title="App-Version"
       value={row.value}
       onPress={row.action === 'none' ? undefined : handlePress}
-      last
     />
   );
 }

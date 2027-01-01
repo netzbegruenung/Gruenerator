@@ -8,7 +8,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  FieldError,
   Input,
+  announce,
   toast,
   useConfirm,
 } from '@gruenerator/ui';
@@ -17,12 +19,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { HiChevronRight, HiCloud, HiDotsHorizontal, HiRefresh } from 'react-icons/hi';
 
+import { productText } from '../../../../config/product';
 import { cn } from '../../../../utils/cn';
 import { useSetNotebookAutoSync } from '../../hooks/usePendingWolkeFiles';
 import { removeWolkeFolder, updateWolkeFolder, wolkeFolderKey } from '../../hooks/wolkeFolderRefs';
 import NotebookPendingFilesPanel from '../NotebookPendingFilesPanel';
 
-import { kindLabel, sourceStatus, SOURCE_STATUS_LABELS, type WolkeGroup } from './hubSources';
+import {
+  kindLabel,
+  sourceStatus,
+  SOURCE_STATUS_LABELS,
+  type WolkeGroup,
+  unreadPagesLabel,
+} from './hubSources';
 import { EmptySources } from './PanelChrome';
 import { StatusDot } from './StatusDot';
 
@@ -118,9 +127,15 @@ export function WolkePanel({
       toast.success(`${result.folderName}: ${summarize(result)}`);
       return true;
     } catch (err) {
-      const message = err instanceof Error ? err.message : 'Die Wolke hat nicht geantwortet.';
-      if (key) setErrors((p) => new Map(p).set(key, message));
-      else toast.error(message);
+      const message =
+        err instanceof Error ? err.message : productText('Die Wolke hat nicht geantwortet.');
+      if (key) {
+        setErrors((p) => new Map(p).set(key, message));
+        announce(
+          `${message} Prüfe, ob der Freigabelink noch gültig ist, und versuche es erneut.`,
+          'assertive'
+        );
+      } else toast.error(message);
       return false;
     } finally {
       if (key)
@@ -155,8 +170,10 @@ export function WolkePanel({
       title: `„${group.folder.folderName}" trennen?`,
       description:
         group.documents.length > 0
-          ? `Die ${group.documents.length} Dateien aus diesem Ordner werden aus dem Notebook entfernt. In der Wolke bleibt alles, wie es ist.`
-          : 'Der Ordner wird nicht mehr synchronisiert. In der Wolke bleibt alles, wie es ist.',
+          ? productText`Die ${group.documents.length} Dateien aus diesem Ordner werden aus dem Notebook entfernt. In der Wolke bleibt alles, wie es ist.`
+          : productText(
+              'Der Ordner wird nicht mehr synchronisiert. In der Wolke bleibt alles, wie es ist.'
+            ),
       confirmLabel: 'Trennen',
     });
     if (!ok) return;
@@ -178,8 +195,10 @@ export function WolkePanel({
       return next;
     });
 
+  const fieldError = duplicate ? 'Dieser Ordner ist bereits im Notebook.' : problem;
+
   return (
-    <section aria-label="Wolke-Ordner" className="flex flex-col gap-md">
+    <section aria-label={productText('Wolke-Ordner')} className="flex flex-col gap-md">
       <div className="flex flex-col gap-xs">
         <label htmlFor="hub-wolke-link" className="text-sm font-semibold">
           Nextcloud-Ordner per Freigabelink hinzufügen
@@ -192,9 +211,9 @@ export function WolkePanel({
             onKeyDown={(e) => {
               if (e.key === 'Enter') void connect();
             }}
-            placeholder="https://wolke.netzbegruenung.de/s/…"
-            aria-invalid={Boolean(problem) || duplicate}
-            aria-describedby="hub-wolke-hint"
+            placeholder={productText('https://wolke.netzbegruenung.de/s/…')}
+            aria-invalid={Boolean(fieldError)}
+            aria-describedby={fieldError ? 'hub-wolke-hint hub-wolke-error' : 'hub-wolke-hint'}
             className="h-9 min-w-0 flex-[1_1_15rem]"
           />
           <Button
@@ -206,18 +225,17 @@ export function WolkePanel({
             {connecting ? 'Wird gelesen…' : 'Hinzufügen'}
           </Button>
         </div>
-        <span
-          id="hub-wolke-hint"
-          className={cn(
-            'text-xs text-pretty',
-            problem || duplicate ? 'text-red-700 dark:text-red-400' : 'text-grey-500'
+        <span id="hub-wolke-hint" className="text-xs text-pretty text-muted-foreground">
+          {productText(
+            'In der Wolke: Ordner (oder einzelne Datei) → Teilen → „Link kopieren“. Die ersten Dateien werden sofort übernommen, der Rest erscheint unter „Neue Dateien“.'
           )}
-        >
-          {duplicate
-            ? 'Dieser Ordner ist bereits im Notebook.'
-            : (problem ??
-              'In der Wolke: Ordner (oder einzelne Datei) → Teilen → „Link kopieren". Die ersten Dateien werden sofort übernommen, der Rest erscheint unter „Neue Dateien".')}
         </span>
+        <FieldError
+          id="hub-wolke-error"
+          className="m-0 text-xs text-pretty text-red-700 dark:text-red-400"
+        >
+          {fieldError}
+        </FieldError>
       </div>
 
       {isOwner && folders.length > 0 ? (
@@ -231,7 +249,7 @@ export function WolkePanel({
       {groups.length === 0 ? (
         <EmptySources
           icon={<HiCloud aria-hidden className="size-5" />}
-          title="Noch kein Wolke-Ordner"
+          title={productText('Noch kein Wolke-Ordner')}
           text="Füge oben den Freigabelink eines Nextcloud-Ordners ein."
         />
       ) : (
@@ -276,18 +294,18 @@ export function WolkePanel({
                       aria-hidden
                       className={cn(
                         'inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background',
-                        error ? 'text-red-600' : 'text-secondary-600'
+                        error ? 'text-red-600' : 'text-secondary-600 dark:text-secondary-400'
                       )}
                     >
                       <HiCloud className="size-4" />
                     </span>
                     <span className="flex min-w-0 flex-col">
                       <strong className="truncate">
-                        {folder ? folder.folderName : 'Weitere Wolke-Dateien'}
+                        {folder ? folder.folderName : productText('Weitere Wolke-Dateien')}
                       </strong>
                       <span className="truncate text-xs text-grey-500">
                         {folder
-                          ? `${folder.shareLabel || 'Wolke'} · ${group.documents.length} Dateien · Sync ${synced}`
+                          ? `${folder.shareLabel || productText('Wolke')} · ${group.documents.length} Dateien · Sync ${synced}`
                           : `${group.documents.length} Dateien ohne verbundenen Ordner`}
                       </span>
                     </span>
@@ -364,7 +382,7 @@ export function WolkePanel({
                             disabled={!shareUrl}
                             onSelect={() => shareUrl && window.open(shareUrl, '_blank', 'noopener')}
                           >
-                            In Wolke öffnen ↗
+                            {productText('In Wolke öffnen ↗')}
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem
@@ -380,10 +398,7 @@ export function WolkePanel({
                 </div>
 
                 {error ? (
-                  <div
-                    role="alert"
-                    className="border-t border-grey-200 bg-red-600/5 px-md py-xs pl-[3.625rem] text-[13px] text-pretty text-red-700 dark:border-grey-700 dark:text-red-400"
-                  >
+                  <div className="border-t border-grey-200 bg-red-600/5 px-md py-xs pl-[3.625rem] text-[13px] text-pretty text-red-700 dark:border-grey-700 dark:text-red-400">
                     {error} Prüfe, ob der Freigabelink noch gültig ist, und versuche es erneut.
                   </div>
                 ) : null}
@@ -392,6 +407,7 @@ export function WolkePanel({
                   <>
                     {files.map((doc) => {
                       const status = sourceStatus(doc);
+                      const unread = unreadPagesLabel(doc);
                       return (
                         <div
                           key={doc.id}
@@ -414,7 +430,12 @@ export function WolkePanel({
                             <span className="text-xs text-grey-500 @min-[760px]:hidden">
                               {formatRelativeTime(doc.created_at)} · {SOURCE_STATUS_LABELS[status]}
                             </span>
-                            {status === 'failed' && doc.reindexable ? (
+                            {unread ? (
+                              <span className="text-xs text-amber-800 dark:text-amber-300">
+                                {unread}
+                              </span>
+                            ) : null}
+                            {(status === 'failed' || unread) && doc.reindexable ? (
                               <button
                                 type="button"
                                 onClick={() => void onReindex([doc.id])}

@@ -10,7 +10,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { NextcloudHttpError } from '../../../services/api-clients/nextcloudApiClient.js';
 import { createSourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 
-import { makeCloudFilesTool, type AttachedNotebookFolder } from './cloudFileTools.js';
+import { CloudAccessError } from '../../../services/files/index.js';
+import { NoTextExtractedError } from '../../../services/OcrService/errors.js';
+import { ocrService } from '../../../services/OcrService/index.js';
+import {
+  makeCloudFilesTool,
+  type AttachedNotebookFolder,
+  type CloudToolCtx,
+} from './cloudFileTools.js';
 
 // `emitToolConfirmAction` legt die Karte in Redis ab. Ohne erreichbares Redis
 // wirft der Client nicht, er antwortet nie — der Test lief auf der CI darum in
@@ -79,6 +86,11 @@ function makeCtx(
     foldersThrow?: boolean;
     /** Der getippte Nachrichtentext — für Links, die NICHT angehängt sind. */
     userText?: string;
+    writer?: CloudToolCtx['writer'];
+    artifactFiles?: CloudToolCtx['artifactFiles'];
+    threadId?: string | null;
+    mcp?: boolean;
+    headlessAllowWrites?: boolean;
   } = {}
 ) {
   const notes: Array<[string, string]> = [];
@@ -95,18 +107,24 @@ function makeCtx(
   } as unknown as SourceRegistry;
   const sse = {
     send: (event: string, payload: unknown) => sseEvents.push([event, payload]),
+    rendersConfirmAction: () => true,
+    acceptsAnotherConfirmCard: () => true,
   } as unknown as SSEWriter;
   const state = {
     agentConfig: { userId: opts.userId === undefined ? 'user-1' : opts.userId },
     attachedWebpageUrls: opts.attachedWebpageUrls ?? [],
     ...(opts.userText ? { lastUserTextNoMentions: opts.userText } : {}),
+    ...(opts.mcp ? { confirmMode: 'mcp' } : {}),
+    ...(opts.headlessAllowWrites ? { headlessAllowWrites: true } : {}),
   } as unknown as ChatGraphState;
 
   const tool = makeCloudFilesTool({
     state,
     sse,
-    threadId: 'thread-1',
+    threadId: opts.threadId === undefined ? 'thread-1' : opts.threadId,
     sourceRegistry,
+    ...(opts.writer ? { writer: opts.writer } : {}),
+    ...(opts.artifactFiles ? { artifactFiles: opts.artifactFiles } : {}),
     provider: { id: 'nextcloud-share', ...provider } as CloudFileProvider,
     listRoots: async () => opts.roots ?? [ROOT],
     listNotebookFolders: async () => {
@@ -130,6 +148,7 @@ describe('list_connections', () => {
     expect(result.connections).toEqual([
       {
         connectionId: 'link-1',
+        provider: 'nextcloud-share',
         label: 'Anträge',
         host: 'wolke.netzbegruenung.de',
         origin: 'own',
@@ -137,6 +156,7 @@ describe('list_connections', () => {
       },
       {
         connectionId: 'link-2',
+        provider: 'nextcloud-share',
         label: 'Presse',
         host: 'wolke.netzbegruenung.de',
         origin: 'own',
@@ -325,6 +345,62 @@ describe('find', () => {
   });
 });
 
+describe('find below a subfolder', () => {
+  it('passes path through as the start folder', async () => {
+    const find = vi.fn(async () => listing());
+    const { run } = makeCtx({ find });
+    await run({ action: 'find', name: 'x', path: 'Gremien/2026' });
+    expect(find).toHaveBeenCalledWith(ROOT, { name: 'x', path: 'Gremien/2026' });
+  });
+});
+
+describe('search', () => {
+  it('searches file contents below path and grounds every hit as a citable source', async () => {
+    const list = vi.fn(async () =>
+      listing({
+        entries: [
+          entry('Gremien/2026/03/Protokoll.md'),
+          entry('Gremien/2026/03/Andere.md'),
+          entry('Gremien/Scan.png'),
+        ],
+      })
+    );
+    const read = vi.fn(async (_root: CloudRoot, path: string) => ({
+      buffer: Buffer.from(
+        path.endsWith('Protokoll.md') ? 'Beschluss zum Radweg am Markt' : 'Haushalt'
+      ),
+      mimeType: 'text/markdown',
+      size: 30,
+    }));
+    const { run, registered } = makeCtx({ list, read });
+    const result = await run({ action: 'search', query: 'radweg', path: 'Gremien' });
+
+    expect(list).toHaveBeenCalledWith(ROOT, 'Gremien', { recursive: true });
+    expect(result.hitCount).toBe(1);
+    expect(result.searchedFiles).toBe(2);
+    expect(result.hits).toEqual([{ path: 'Gremien/2026/03/Protokoll.md', occurrences: 1 }]);
+    // Der Text geht in die Registry, nicht ins Ergebnis.
+    expect(JSON.stringify(result)).not.toContain('Markt');
+    expect(sourceText(registered)).toContain('Beschluss zum Radweg am Markt');
+    expect(String(result.note)).toContain('Scans oder Bilder');
+  });
+
+  it('turns a miss into a note that says how much was searched', async () => {
+    const { run, notes } = makeCtx({
+      list: async () => listing({ entries: [entry('a.txt')] }),
+      read: async () => ({ buffer: Buffer.from('nichts'), mimeType: 'text/plain', size: 6 }),
+    });
+    const result = await run({ action: 'search', query: 'radweg' });
+    expect(result.hitCount).toBe(0);
+    expect(notes[0]?.[1]).toContain('Kein Treffer in 1 durchsuchten Dateien');
+  });
+
+  it('needs a query', async () => {
+    const { run } = makeCtx({ list: async () => listing() });
+    expect(String((await run({ action: 'search' })).error)).toContain('query');
+  });
+});
+
 describe('read', () => {
   it('grounds the text in the source registry and returns the lean shape', async () => {
     const { run, registered } = makeCtx({
@@ -348,6 +424,27 @@ describe('read', () => {
     });
     const result = await run({ action: 'read', path: 'leer.txt' });
     expect(String(result.error)).toContain('kein Text');
+  });
+
+  it('says the same in German when OCR finds no text in a scan (#6823)', async () => {
+    const spy = vi
+      .spyOn(ocrService, 'extractTextFromDocument')
+      .mockRejectedValue(new NoTextExtractedError());
+    try {
+      const { run, notes } = makeCtx({
+        read: async () => ({
+          buffer: Buffer.from('%PDF-1.4'),
+          mimeType: 'application/pdf',
+          size: 8,
+        }),
+      });
+      const result = await run({ action: 'read', path: 'scan.pdf' });
+      expect(String(result.error)).toContain('ließ sich kein Text gewinnen');
+      expect(String(result.error)).not.toMatch(/Mistral|No text extracted/);
+      expect(notes.map(([, content]) => content).join('\n')).not.toMatch(/Mistral/);
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('needs a path', async () => {
@@ -450,13 +547,22 @@ describe('error classification', () => {
     expect(notes[0][1]).toContain('Nur anzeigen');
   });
 
-  it('mentions expiry and password protection for an unusable link', async () => {
+  it('mentions expiry for an unusable link', async () => {
     const { run } = makeCtx({
       test: async () => ({ ok: false, errorCode: 'invalid_link' as const }),
     });
     const result = await run({ action: 'add_connection', link: 'https://w.example/s/Tot123' });
-    expect(String(result.note)).toContain('passwortgeschützt');
     expect(String(result.note)).toContain('abgelaufen');
+  });
+
+  it('sends a protected share to the settings, never asks for the password in chat', async () => {
+    const { run } = makeCtx({
+      test: async () => ({ ok: false, errorCode: 'password_required' as const }),
+    });
+    const result = await run({ action: 'add_connection', link: 'https://w.example/s/Zu123' });
+    expect(String(result.note)).toContain('passwortgeschützt');
+    expect(String(result.note)).toContain('Einstellungen → Wolke');
+    expect(String(result.note)).toContain('NICHT im Chat');
   });
 });
 
@@ -540,7 +646,10 @@ describe('add_connection', () => {
       key: 'Inhalt',
       value: '7 Einträge im Wurzelordner',
     });
-    expect(card.metadata).toContainEqual({ key: 'Zugriff', value: 'nur lesend' });
+    expect(card.metadata).toContainEqual({
+      key: 'Zugriff',
+      value: 'lesend (Ablegen lässt sich unter Einstellungen → Wolke einschalten)',
+    });
   });
 
   // Über `@link` angehängte Links stehen NICHT im Nachrichtentext — ohne diese
@@ -604,7 +713,11 @@ describe('was der Schreiber im split-Modus wirklich sieht', () => {
         agentConfig: { userId: 'user-1' },
         attachedWebpageUrls: [],
       } as unknown as ChatGraphState,
-      sse: { send: () => {} } as unknown as SSEWriter,
+      sse: {
+        send: () => {},
+        rendersConfirmAction: () => true,
+        acceptsAnotherConfirmCard: () => true,
+      } as unknown as SSEWriter,
       threadId: 'thread-1',
       sourceRegistry,
       provider: { id: 'nextcloud-share' } as CloudFileProvider,
@@ -638,5 +751,321 @@ describe('was der Schreiber im split-Modus wirklich sieht', () => {
 
     expect(sourceRegistry.freshSize).toBe(0);
     expect(sourceRegistry.renderAll()).toContain('VORGÄNGE IN DIESEM TURN');
+  });
+});
+
+describe('mehrere Anbieter', () => {
+  const OD_ROOT: CloudRoot = {
+    connectionId: 'nango-ms',
+    providerId: 'onedrive',
+    label: 'OneDrive',
+    host: 'onedrive.live.com',
+    origin: 'own',
+    isActive: true,
+    secret: 'user-1',
+  };
+  const GD_ROOT: CloudRoot = {
+    ...OD_ROOT,
+    connectionId: 'nango-g',
+    providerId: 'google-drive',
+    label: 'Google Drive',
+    host: 'drive.google.com',
+  };
+  const PICKER_NOTE = 'Nur im Dateiwähler ausgewählte Dateien.';
+
+  function build(
+    providers: Partial<Record<'onedrive' | 'google-drive', Partial<CloudFileProvider>>>
+  ) {
+    const notes: Array<[string, string]> = [];
+    const registered: unknown[] = [];
+    const sourceRegistry = {
+      note: (t: string, c: string) => notes.push([t, c]),
+      register: (r: unknown) => {
+        registered.push(r);
+        return '[1] Auszug';
+      },
+    } as unknown as SourceRegistry;
+    const tool = makeCloudFilesTool({
+      state: {
+        agentConfig: { userId: 'user-1' },
+        attachedWebpageUrls: [],
+      } as unknown as ChatGraphState,
+      sse: {
+        send: () => {},
+        rendersConfirmAction: () => true,
+        acceptsAnotherConfirmCard: () => true,
+      } as unknown as SSEWriter,
+      threadId: 'thread-1',
+      sourceRegistry,
+      providers: Object.fromEntries(
+        Object.entries(providers).map(([id, p]) => [id, { id, ...p }])
+      ) as never,
+      listRoots: async () => [ROOT, OD_ROOT, GD_ROOT],
+      listNotebookFolders: async () => [],
+    });
+    const run = async (args: Record<string, unknown>): Promise<ToolResult> =>
+      (await (tool.execute as (a: unknown, o: unknown) => Promise<ToolResult>)(
+        { recursive: false, ...args },
+        {}
+      )) ?? {};
+    return { run, notes, registered };
+  }
+
+  it('routes each root to its own provider', async () => {
+    const od = vi.fn(async () => listing({ entries: [entry('Berichte/a.pdf')] }));
+    const gd = vi.fn(async () => listing({ entries: [entry('1AbC', { name: 'Notiz' })] }));
+    const { run } = build({ onedrive: { list: od }, 'google-drive': { list: gd } });
+
+    await run({ action: 'list', connectionId: 'nango-ms', path: 'Berichte' });
+    expect(od).toHaveBeenCalledTimes(1);
+    expect(gd).not.toHaveBeenCalled();
+
+    await run({ action: 'list', connectionId: 'nango-g' });
+    expect(gd).toHaveBeenCalledTimes(1);
+  });
+
+  it('names all three providers in list_connections and flags Google Drive as flat', async () => {
+    const { run, registered } = build({});
+    const result = await run({ action: 'list_connections' });
+    expect((result.connections as Array<{ provider: string }>).map((c) => c.provider)).toEqual([
+      'nextcloud-share',
+      'onedrive',
+      'google-drive',
+    ]);
+    const text = (registered[0] as Array<{ content: string }>)[0].content;
+    expect(text).toContain('Google Drive');
+    expect(text).toContain('ausgewählt');
+  });
+
+  it('never calls an empty Google Drive empty: the picker note comes through', async () => {
+    const { run, notes } = build({
+      'google-drive': { list: async () => listing({ note: PICKER_NOTE }) },
+    });
+    const result = await run({ action: 'list', connectionId: 'nango-g' });
+    expect(result.entryCount).toBe(0);
+    expect(String(result.note)).toContain(PICKER_NOTE);
+    expect(notes[0][1]).toBe(PICKER_NOTE);
+    expect(notes[0][1]).not.toContain('leer');
+  });
+
+  it('reads a file under the provider-supplied name', async () => {
+    const { run } = build({
+      'google-drive': {
+        read: async () => ({
+          buffer: Buffer.from('Hallo Welt'),
+          mimeType: 'text/plain',
+          size: 10,
+          name: 'Notiz.txt',
+        }),
+      },
+    });
+    const result = await run({ action: 'read', connectionId: 'nango-g', path: '1AbC' });
+    expect(result.file).toBe('Notiz.txt');
+    expect(result.connection).toBe('Google Drive');
+  });
+
+  it('turns a provider access error into a reconnect hint without leaking the cause', async () => {
+    const { run } = build({
+      onedrive: {
+        list: async () => {
+          throw new CloudAccessError('reauth', 'Verbindung neu verbinden.');
+        },
+      },
+    });
+    const result = await run({ action: 'list', connectionId: 'nango-ms' });
+    expect(result.errorCode).toBe('forbidden');
+    expect(String(result.error)).toContain('OneDrive-Zugriff');
+    expect(String(result.error)).toContain('neu verbinden');
+  });
+
+  it('maps not_found and rate_limit without an errorCode leak', async () => {
+    const { run } = build({
+      onedrive: {
+        read: async () => {
+          throw new CloudAccessError('not_found', 'nicht gefunden');
+        },
+        find: async () => {
+          throw new CloudAccessError('rate_limit', 'begrenzt');
+        },
+      },
+    });
+    const nf = await run({ action: 'read', connectionId: 'nango-ms', path: 'x.pdf' });
+    expect(nf.errorCode).toBe('not_found');
+    const rl = await run({ action: 'find', connectionId: 'nango-ms', name: 'x' });
+    expect(rl.errorCode).toBeUndefined();
+    expect(String(rl.error)).toContain('begrenzt');
+  });
+
+  it('tests a Drive connection with Drive wording, not share-link wording', async () => {
+    const { run } = build({
+      onedrive: { test: async () => ({ ok: false, errorCode: 'forbidden' as const }) },
+    });
+    const result = await run({ action: 'test_connection', connectionId: 'nango-ms' });
+    expect(String(result.note)).toContain('Konnektoren');
+    expect(String(result.note)).not.toContain('Freigabe-Link');
+  });
+});
+
+describe('writing', () => {
+  const WRITABLE: CloudRoot = { ...ROOT, writable: true };
+
+  function fakeWriter() {
+    return {
+      createFolder: vi.fn(async (_root: CloudRoot, path: string) => ({ path, created: true })),
+      saveFile: vi.fn(
+        async (
+          _root: CloudRoot,
+          folder: string,
+          name: string,
+          _body: Buffer,
+          _mime: string | null
+        ) => ({
+          path: [folder, name].filter(Boolean).join('/'),
+        })
+      ),
+      reorganize: vi.fn(async () => ({ done: ['Ordner anlegen: Presse'], skipped: 0 })),
+    };
+  }
+
+  it('creates a folder directly in a writable connection', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx({}, { roots: [WRITABLE], writer });
+    const result = await run({ action: 'create_folder', path: 'Presse/2026' });
+    expect(result.ok).toBe(true);
+    expect(writer.createFolder).toHaveBeenCalledWith(WRITABLE, 'Presse/2026');
+  });
+
+  it('refuses a connection without the tick and says where to set it', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx({}, { roots: [ROOT], writer });
+    const result = await run({ action: 'create_folder', connectionId: 'link-1', path: 'Presse' });
+    expect(String(result.error)).toContain('Einstellungen → Wolke');
+    expect(writer.createFolder).not.toHaveBeenCalled();
+  });
+
+  it('refuses a project-shared connection even with the tick', async () => {
+    const writer = fakeWriter();
+    const shared: CloudRoot = {
+      ...WRITABLE,
+      origin: 'group',
+      sharedVia: { groupName: 'KV', sharedByName: null },
+    } as CloudRoot;
+    const { run } = makeCtx({}, { roots: [shared], writer });
+    const result = await run({ action: 'save', connectionId: 'link-1', name: 'a', content: 'x' });
+    expect(String(result.error)).toContain('Projekt');
+    expect(writer.saveFile).not.toHaveBeenCalled();
+  });
+
+  it('picks the one writable connection when several exist', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx({}, { roots: [ROOT, { ...SECOND_ROOT, writable: true }], writer });
+    await run({ action: 'create_folder', path: 'Presse' });
+    expect(writer.createFolder.mock.calls[0][0].connectionId).toBe('link-2');
+  });
+
+  it('saves text as markdown unless a type is named', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx({}, { roots: [WRITABLE], writer });
+    const result = await run({
+      action: 'save',
+      path: 'Notizen',
+      name: 'Protokoll',
+      content: '# Hi',
+    });
+    expect(result.path).toBe('Notizen/Protokoll.md');
+    expect(writer.saveFile.mock.calls[0][4]).toBe('text/markdown');
+  });
+
+  it('saves every file an artifact turns into', async () => {
+    const writer = fakeWriter();
+    const artifactFiles = vi.fn(async () => [
+      { name: 'Plakat-1.png', buffer: Buffer.from('a'), mimeType: 'image/png' },
+      { name: 'Plakat-2.png', buffer: Buffer.from('b'), mimeType: 'image/png' },
+    ]);
+    const { run } = makeCtx({}, { roots: [WRITABLE], writer, artifactFiles });
+    const result = await run({
+      action: 'save_artifact',
+      path: 'Sharepics',
+      artifactKind: 'canvas',
+      artifactId: 'c1',
+    });
+    expect(artifactFiles).toHaveBeenCalledWith('user-1', { kind: 'canvas', id: 'c1' });
+    expect(result.paths).toEqual(['Sharepics/Plakat-1.png', 'Sharepics/Plakat-2.png']);
+  });
+
+  it('shows one card for a whole reorganization and changes nothing yet', async () => {
+    const writer = fakeWriter();
+    const { run, sseEvents } = makeCtx({}, { roots: [WRITABLE], writer });
+    const result = await run({
+      action: 'reorganize',
+      operations: [
+        { op: 'create_folder', path: 'Presse' },
+        { op: 'move', from: 'a.pdf', to: 'Presse/a.pdf' },
+      ],
+    });
+    expect(result.needsConfirmation).toBe(true);
+    expect(writer.reorganize).not.toHaveBeenCalled();
+    const cards = sseEvents.filter(([e]) => e === 'confirm_action');
+    expect(cards).toHaveLength(1);
+    const card = cards[0][1] as { actionType?: string; type?: string; metadata: unknown[] };
+    expect(JSON.stringify(card)).toContain('wolke_reorganize');
+    expect(card.metadata).toContainEqual({
+      key: 'Schritt 2',
+      value: 'Verschieben: a.pdf → Presse/a.pdf',
+    });
+  });
+
+  it('asks for confirm over MCP and writes after it', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx({}, { roots: [WRITABLE], writer, mcp: true, threadId: null });
+    const first = await run({ action: 'rename', path: 'a.pdf', newName: 'b.pdf' });
+    expect(first.needsConfirmation).toBe(true);
+    expect(writer.reorganize).not.toHaveBeenCalled();
+    const second = await run({ action: 'rename', path: 'a.pdf', newName: 'b.pdf', confirm: true });
+    expect(second.ok).toBe(true);
+    expect(writer.reorganize).toHaveBeenCalledWith(WRITABLE, [
+      { op: 'rename', path: 'a.pdf', newName: 'b.pdf' },
+    ]);
+  });
+
+  it('writes nothing in a background run without the write opt-in', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx({}, { roots: [WRITABLE], writer, threadId: null });
+    const result = await run({ action: 'create_folder', path: 'Presse' });
+    expect(result.error).toBeTruthy();
+    expect(writer.createFolder).not.toHaveBeenCalled();
+  });
+
+  it('never moves in a background run, even with the opt-in', async () => {
+    const writer = fakeWriter();
+    const { run } = makeCtx(
+      {},
+      {
+        roots: [WRITABLE],
+        writer,
+        threadId: null,
+        headlessAllowWrites: true,
+      }
+    );
+    const result = await run({ action: 'move', path: 'a', targetPath: 'b/a' });
+    expect(result.error).toBeTruthy();
+    expect(writer.reorganize).not.toHaveBeenCalled();
+  });
+});
+
+describe('tree', () => {
+  it('shows folders with file counts, including empty ones', async () => {
+    const list = vi.fn(async () =>
+      listing({
+        entries: [entry('Presse/a.pdf'), entry('Presse/b.pdf'), entry('notiz.txt')],
+        folders: ['Presse', 'Leer'],
+      })
+    );
+    const { run } = makeCtx({ list });
+    const result = await run({ action: 'tree' });
+    expect(list).toHaveBeenCalledWith(ROOT, '', { recursive: true, maxDepth: 8 });
+    expect(result.outline).toContain('Presse/ (2 Dateien): a.pdf, b.pdf');
+    expect(result.outline).toContain('Leer/ (0 Dateien)');
+    expect(result.fileCount).toBe(3);
   });
 });

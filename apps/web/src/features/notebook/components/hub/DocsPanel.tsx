@@ -2,6 +2,7 @@ import {
   NOTEBOOK_MAX_DOCUMENTS,
   type LinkedDocRef,
   type NotebookDocumentRecord,
+  type NotebookSourcePriority,
 } from '@gruenerator/contracts';
 import { useDocsAdapter, useDocuments } from '@gruenerator/docs';
 import { Button, Input, toast } from '@gruenerator/ui';
@@ -9,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { HiDocumentText } from 'react-icons/hi';
 import { useNavigate } from 'react-router-dom';
 
+import { CURRENT_PRODUCT } from '../../../../config/product';
 import { useDocumentsStore } from '../../../../stores/documentsStore';
 import { DocumentCard } from '../../../docs/DocumentCard';
 import { syncLinkedDoc } from '../../hooks/syncLinkedDoc';
@@ -29,6 +31,7 @@ interface DocsPanelProps {
   picking: boolean;
   onPickingChange: (next: boolean) => void;
   onPreview: (doc: NotebookDocumentRecord) => void;
+  onSetPriority?: (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) => void;
 }
 
 /**
@@ -45,6 +48,7 @@ export function DocsPanel({
   picking,
   onPickingChange: setPicking,
   onPreview,
+  onSetPriority,
 }: DocsPanelProps) {
   const navigate = useNavigate();
 
@@ -108,7 +112,8 @@ export function DocsPanel({
     <section aria-label="Verknüpfte Dokumente" className="flex flex-col gap-sm">
       {rows.length > 0 ? (
         <p className="m-0 text-[13px] text-pretty text-grey-500">
-          Verknüpfte Grünerator-Dokumente. Spätere Änderungen übernimmst du mit „Aktualisieren“.
+          Verknüpfte {CURRENT_PRODUCT.name}-Dokumente. Spätere Änderungen übernimmst du mit
+          „Aktualisieren“.
         </p>
       ) : null}
 
@@ -116,7 +121,7 @@ export function DocsPanel({
         <EmptySources
           icon={<HiDocumentText aria-hidden className="size-5" />}
           title="Noch keine Dokumente"
-          text="Füge Grünerator-Dokumente hinzu, z. B. Anträge, Pressemitteilungen oder Protokolle."
+          text={`Füge ${CURRENT_PRODUCT.name}-Dokumente hinzu, z. B. Anträge, Pressemitteilungen oder Protokolle.`}
           cta="Dokumente wählen"
           onCta={() => setPicking(true)}
         />
@@ -140,6 +145,7 @@ export function DocsPanel({
             },
           ]}
           onRemove={remove}
+          onSetPriority={onSetPriority}
         />
       )}
     </section>

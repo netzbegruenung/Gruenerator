@@ -85,7 +85,7 @@ describe('bayern — Regierungsprogramm PDF path (#3579)', () => {
       .filter(
         (entry) =>
           (typeof entry === 'string' ? entry : entry.url) ===
-          'https://www.gruene-bayern.de/dateien/Regierungsprogramm_final_22_06_2023.pdf'
+          'https://gruene-bayern.de/wp-content/uploads/sites/1/2023/06/Regierungsprogramm_final_22_06_2023.pdf'
       );
 
     expect(matches).toHaveLength(1);

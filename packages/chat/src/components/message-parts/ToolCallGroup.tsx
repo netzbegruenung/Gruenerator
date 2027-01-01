@@ -5,42 +5,24 @@ import { ChevronDown } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import { useShallow } from 'zustand/shallow';
 
-import { computeToolGroupView } from '../../lib/narrationView';
-import { toolCountLabel } from '../../lib/toolMappings';
-import { visibleToolNames } from '../../lib/toolStatusLine';
+import { selectToolRunState, toolRunView, type GroupablePart } from '../../lib/toolRunGrouping';
 
 import { ShimmerText } from './ShimmerText';
 
 /**
- * Boundary cast target for message parts: `parentId` is our own run-stamp
- * (threadMessageConversion), not part of assistant-ui's part union.
- */
-interface RunStampedPart {
-  readonly type: string;
-  readonly toolName?: string;
-  readonly parentId?: string;
-}
-
-const isToolCallPart = (p: RunStampedPart): boolean => p.type === 'tool-call';
-
-/** Separator for the joined tool-name snapshot key; never occurs in tool names. */
-const NAME_SEPARATOR = '';
-
-/**
- * Renders a contiguous run of tool-call cards. Post-narration-rollout the
- * default is document-order passthrough (each card shows its persisted
- * narration above it via ToolNarration). Two exceptions, both decided by the
- * unit-tested `computeToolGroupView`:
+ * Renders a contiguous run of tool-call cards. The default is document-order
+ * passthrough (each card shows its persisted narration above it). Two
+ * exceptions, decided by the shared, unit-tested `toolRunView`:
  *   - while streaming a run of ≥2 cards → a shimmer collector header above the
- *     live cards ("2 Suchen, 1 Sharepic…"), matching ChatGPT's grouped feel;
+ *     live cards ("2 Suchen, 1 Dokument…");
  *   - a finished LONG run (≥4 cards) → a collapsed summary row, expandable to
  *     the full narration+card transcript (nothing is discarded).
- * Single-tool turns and short finished runs get no group chrome.
+ * Standalone cards (questions, approvals, sharepics) are never in a run — see
+ * `chatPartGroupBy`.
  *
  * Rendered for the `group-tool` node of `MessagePrimitive.GroupedParts`
  * (AssistantMessage); `indices` are that run's part indices, always one
- * contiguous range. `children` is the already-rendered card stack
- * (ToolCallUI + ToolNarration), untouched.
+ * contiguous range. `children` is the already-rendered card stack.
  */
 export function ToolCallGroup({
   indices,
@@ -49,49 +31,22 @@ export function ToolCallGroup({
   indices: readonly number[];
   children: ReactNode;
 }) {
-  const startIndex = indices[0] ?? 0;
-  const endIndex = indices[indices.length - 1] ?? -1;
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // The selector must return only primitives: `useShallow` compares one level
-  // with Object.is, so a freshly built array per call would make every
-  // getSnapshot "new" and loop useSyncExternalStore into React #185
-  // (maximum update depth) as soon as a message with tool cards renders.
   const { toolNamesKey, sameParentRun, isStreaming } = useAuiState(
-    useShallow((s) => {
-      const parts = (s.message?.parts ?? []) as ReadonlyArray<RunStampedPart>;
-      const toolParts = parts.slice(startIndex, endIndex + 1).filter(isToolCallPart);
-      const lastIndex = parts.length - 1;
-      const running =
-        s.message?.status?.type === 'running' && lastIndex >= startIndex && lastIndex <= endIndex;
-      const firstParentId = toolParts[0]?.parentId;
-      return {
-        toolNamesKey: toolParts.map((p) => p.toolName ?? 'unknown').join(NAME_SEPARATOR),
-        sameParentRun:
-          toolParts.length >= 2 &&
-          firstParentId != null &&
-          toolParts.every((p) => p.parentId === firstParentId),
-        isStreaming: running,
-      };
-    })
-  );
-
-  // Group chrome describes the CARDS, and retrieval steps no longer draw one
-  // (they live in the status line) — counting them would promise "3 Suchen"
-  // above a stack that renders two things.
-  const toolNames = useMemo(
-    () => visibleToolNames(toolNamesKey ? toolNamesKey.split(NAME_SEPARATOR) : []),
-    [toolNamesKey]
+    useShallow((s) =>
+      selectToolRunState(
+        // Boundary cast: `parentId` is our own run-stamp (threadMessageConversion).
+        (s.message?.parts ?? []) as ReadonlyArray<GroupablePart>,
+        indices,
+        s.message?.status?.type === 'running'
+      )
+    )
   );
 
   const view = useMemo(
-    () =>
-      computeToolGroupView({
-        toolNames,
-        sameParentRun: sameParentRun && toolNames.length >= 2,
-        isStreaming,
-      }),
-    [toolNames, sameParentRun, isStreaming]
+    () => toolRunView({ toolNamesKey, sameParentRun, isStreaming }),
+    [toolNamesKey, sameParentRun, isStreaming]
   );
 
   if (view.mode === 'passthrough') return <>{children}</>;

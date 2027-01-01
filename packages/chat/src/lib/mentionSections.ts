@@ -1,3 +1,4 @@
+import { productText } from './instanceState';
 import { filterMentionables, type Mentionable } from './mentionables';
 
 export interface MentionSubgroup {
@@ -97,7 +98,6 @@ export function buildMentionSections(query: string): MentionSection[] {
     documents,
     wolke,
     connect,
-    canva,
     vorlagen,
   } = filterMentionables(query);
 
@@ -107,9 +107,16 @@ export function buildMentionSections(query: string): MentionSection[] {
     ({ origin, items }) => ({ sublabel: RECIPE_ORIGIN_SUBLABELS[origin], items })
   );
 
+  // Same own/project split as the recipes: a notebook someone shared into a
+  // Projekt is not "meine".
+  const ownNotebooks = userNotebooks.filter((m) => !m.sharedFromGroup);
+  const projectNotebooks = userNotebooks.filter((m) => m.sharedFromGroup);
   const notebookGroups: MentionSubgroup[] = [];
-  if (userNotebooks.length > 0) {
-    notebookGroups.push({ sublabel: 'meine', items: userNotebooks });
+  if (ownNotebooks.length > 0) {
+    notebookGroups.push({ sublabel: 'meine', items: ownNotebooks });
+  }
+  if (projectNotebooks.length > 0) {
+    notebookGroups.push({ sublabel: RECIPE_ORIGIN_SUBLABELS.group, items: projectNotebooks });
   }
   if (notebooks.length > 0) {
     notebookGroups.push({ sublabel: 'system', items: notebooks });
@@ -123,9 +130,8 @@ export function buildMentionSections(query: string): MentionSection[] {
     { kind: 'flat', label: 'Boards', items: boards },
     { kind: 'flat', label: 'Dokumente', items: docs },
     { kind: 'flat', label: 'Dateien', items: documents },
-    { kind: 'flat', label: 'Wolke', items: wolke },
+    { kind: 'flat', label: productText('Wolke'), items: wolke },
     { kind: 'flat', label: 'Verbundene Accounts', items: connect },
-    { kind: 'flat', label: 'Canva', items: canva },
     { kind: 'flat', label: 'Vorlagen', items: vorlagen },
     ...(notebookGroups.length > 0
       ? [{ kind: 'grouped' as const, label: 'Notebooks', groups: notebookGroups }]

@@ -39,6 +39,7 @@ const FACE_FILES: Record<string, string> = {
   'Deck-AT-Head': brandFontPath('GothamNarrow-Ultra.ttf'),
   'Deck-AT-Body': brandFontPath('GothamNarrow-Book.otf'),
   'Deck-AT-BodyBold': brandFontPath('GothamNarrow-Bold.otf'),
+  'Deck-Neutral-Head': path.join(FONT_DIR, 'Raleway-Bold.ttf'),
   'Deck-Quote': path.join(FONT_DIR, 'Vollkorn-BoldItalic.ttf'),
 };
 
@@ -63,6 +64,12 @@ const FACES: Record<PresentationBrand, DeckFaces> = {
     body: 'Deck-AT-Body',
     bodyBold: 'Deck-AT-BodyBold',
     quote: 'Deck-Quote',
+  },
+  neutral: {
+    heading: 'Deck-Neutral-Head',
+    body: 'Deck-DE-Body',
+    bodyBold: 'Deck-DE-BodyBold',
+    quote: null,
   },
 };
 
@@ -211,13 +218,4 @@ function wrapLineCount(m: Measurer, runs: MeasureRun[], opts: WrapOpts): number 
     }
   }
   return lines;
-}
-
-/** Wrapped height in slide px, i.e. line count × the CSS line box. */
-export async function blockHeight(
-  runs: MeasureRun[],
-  opts: WrapOpts & { lineHeight: number }
-): Promise<number> {
-  const lines = await countLines(runs, opts);
-  return lines * opts.fontPx * opts.lineHeight;
 }

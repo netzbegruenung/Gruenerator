@@ -7,21 +7,18 @@
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-import { type VideoMetadata, type VideoOriginalFormat } from '../../routes/subtitler/types.js';
+import { UPLOADS_ROOT } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
 import { sanitizePath } from '../../utils/validation/security.js';
 
 import { ffmpeg, normalizeRotation, type FFprobeMetadata } from './ffmpegWrapper.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { type VideoMetadata, type VideoOriginalFormat } from './types.js';
 
 const fsPromises = fs.promises;
 const log = createLogger('videoUpload');
 
-/** @deprecated use VideoOriginalFormat from routes/subtitler/types.ts */
+/** @deprecated use VideoOriginalFormat from services/subtitler/types.ts */
 type OriginalFormat = VideoOriginalFormat;
 
 async function getVideoMetadata(videoPath: string): Promise<VideoMetadata> {
@@ -110,7 +107,7 @@ async function extractAudio(
 ): Promise<{ outputPath: string; durationSeconds: number | null }> {
   log.debug('Starte Audio-Extraktion:', { inputPath: videoPath, outputPath });
 
-  const uploadsDir = path.resolve(__dirname, '../../uploads');
+  const uploadsDir = UPLOADS_ROOT;
   const tmpDir = path.resolve(os.tmpdir());
   const resolvedVideoPath = path.resolve(videoPath);
   let safeVideoPath: string;
@@ -208,4 +205,4 @@ async function cleanupFiles(...filePaths: (string | null | undefined)[]): Promis
 
 export { getVideoMetadata, extractAudio, cleanupFiles, getDuration };
 export type { OriginalFormat };
-export type { VideoMetadata } from '../../routes/subtitler/types.js';
+export type { VideoMetadata } from './types.js';

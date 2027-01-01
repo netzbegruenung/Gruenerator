@@ -1,309 +1,412 @@
-import { filterGroupFeed, type GroupFeedItem } from '@gruenerator/shared/groups';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  Pressable,
-  RefreshControl,
-  TextInput,
-  type ScrollViewInstance,
-} from 'react-native';
+  groupTaskBoardKey,
+  resolveProjectView,
+  useGroupInstructions,
+  useSetGroupArchived,
+  workplaceItems,
+  type GroupFeedItem,
+} from '@gruenerator/shared/groups';
+import { useAuthStore } from '@gruenerator/shared/stores';
+import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
-import { NeutralBackdrop } from '../../../../components/common/NeutralBackdrop';
-import { SegmentedControl } from '../../../../components/common/SegmentedControl';
-import { ScreenScaffold } from '../../../../components/navigation/ScreenScaffold';
-import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
-import { GroupFeedCard } from '../../../../components/projekte/GroupFeedCard';
-import { GroupKindRows } from '../../../../components/projekte/GroupKindRows';
-import { useProjekteTone } from '../../../../components/projekte/projekteTone';
-import { openGroupFeedItem, useBearerToken, useGroupFeed } from '../../../../hooks/useGroupContent';
-import { useGroupDetails } from '../../../../hooks/useGroups';
-import { useHiddenMemberIds } from '../../../../hooks/useHiddenMembers';
-import { useTheme } from '../../../../hooks/useTheme';
-import { colors, spacing, typography, borderRadius, BODY_FONT } from '../../../../theme';
+import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
+import { ActivityRows } from '../../../../components/projekte/ActivityRows';
+import { CalendarRows } from '../../../../components/projekte/CalendarRows';
+import { LinkedProject } from '../../../../components/projekte/LinkedProject';
+import {
+  PROJECT_AREA_TITLES,
+  type ProjectArea,
+} from '../../../../components/projekte/projectAreas';
+import { ProjectChatComposer } from '../../../../components/projekte/ProjectChatComposer';
+import { ProjectAreaRow, ProjectCard } from '../../../../components/projekte/ProjectList';
+import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
+import { useProjectSurface } from '../../../../components/projekte/projectSurface';
+import { projectWidgetGroups } from '../../../../components/projekte/projectWidgets';
+import { TaskRows } from '../../../../components/projekte/TaskRows';
+import { WorkplaceStrip } from '../../../../components/projekte/WorkplaceStrip';
+import { useRecordItemUsage } from '../../../../hooks/useItemUsage';
+import { useProjectChats } from '../../../../hooks/useProjectChats';
+import { useProjectNews } from '../../../../hooks/useProjectNews';
+import { useProjectPage } from '../../../../hooks/useProjectPage';
+import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
+import { useScheduledTasksEnabled } from '../../../../hooks/useScheduledTasksEnabled';
+import { useNoticeStore } from '../../../../stores/noticeStore';
+import { BODY_FONT, colors, spacing } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
-import { filterHiddenFeed } from '../../../../utils/hiddenMembers';
-import { goBackOr } from '../../../../utils/navigation';
 
-type ViewMode = 'feed' | 'all';
+const ACTIVITY_SHOWN = 3;
+
+interface AreaRow {
+  icon: IoniconsIconName;
+  title: string;
+  onPress: () => void;
+}
+
+export default function ProjektScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return (
+    <LinkedProject link={id} title="Projekt" skeleton={<OverviewSkeleton />}>
+      {(projectId) => <OverviewScreen id={projectId} />}
+    </LinkedProject>
+  );
+}
+
+function OverviewSkeleton() {
+  return (
+    <View style={styles.loading}>
+      <SkeletonGroup>
+        <SkeletonBar width="100%" height={48} radius={24} />
+      </SkeletonGroup>
+      <SkeletonRows count={4} leading={44} />
+    </View>
+  );
+}
 
 /**
- * Ein Projekt bzw. eine Gruppe. Feed (neueste Freigaben, Angeheftetes oben)
- * und „Alle" (eine Reihe je Art). Mitglieder, Links und Beschreibung stehen
- * hinter dem Personen-Symbol auf der Info-Seite; über „+“ legt man eigene
- * Inhalte hinein. Anheften und Verwaltung bleiben dem Web.
+ * Ein Projekt in der App: die Widgets der Person in
+ * derselben Reihenfolge wie im Web (angepasst wird nur dort), unten die Eingabe.
+ * Workplace, Aktivität, Aufgaben und Kalender zeigen Inhalt, alles andere ist eine Zeile und öffnet
+ * seine Seite (`[bereich].tsx`); Hinzufügen und Anpassen liegen dort.
  */
-export default function ProjektDetailScreen() {
-  // `beitrag`: aus einer Benachrichtigung — zu diesem Beitrag scrollen.
-  const { id, beitrag } = useLocalSearchParams<{ id: string; beitrag?: string }>();
+function OverviewScreen({ id }: { id: string }) {
+  // Aus Links und Benachrichtigungen: `beitrag` und `ansicht` öffnen gleich die passende Seite.
+  const { beitrag, ansicht, art } = useLocalSearchParams<{
+    beitrag?: string;
+    ansicht?: string;
+    art?: string;
+  }>();
   const router = useRouter();
-  const theme = useTheme();
-  const tone = useProjekteTone();
+  const surface = useProjectSurface();
+  const project = useProjectPage(id);
+  const { group, membership } = project;
+  // Öffnen zählt als Nutzung für „Zuletzt“ und „Empfohlen“ (Chats im Projekt zählt der Server).
+  useRecordItemUsage('project', group?.id ?? null);
 
-  const detailsQuery = useGroupDetails(id);
-  const feedQuery = useGroupFeed(id);
-  const token = useBearerToken();
-  const group = detailsQuery.data?.group;
-  const isPersonal = group?.group_type === 'personal';
-  // Wie im Web: ins System-Projekt teilen nur Instanz-Admins.
-  const canAdd = !!group && (!group.is_system || !!detailsQuery.data?.membership.isAdmin);
-
-  const [view, setView] = useState<ViewMode>('feed');
-  const [query, setQuery] = useState('');
-  const [commentsFor, setCommentsFor] = useState<GroupFeedItem | null>(null);
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  // Karte und Liste melden ihre Lage getrennt (die Karte zuerst); gescrollt wird einmal, wenn beide da sind.
-  const focus = useRef<{ listY: number | null; cardY: number | null; done: boolean }>({
-    listY: null,
-    cardY: null,
-    done: false,
+  const chats = useProjectChats(id, project.showChats);
+  const { data: instructions = '' } = useGroupInstructions(project.isSystem ? null : id);
+  const hasRecurring = useScheduledTasksEnabled();
+  const hasCalendar = useHasProjectCalendar(project.isSystem);
+  const archive = useSetGroupArchived(project.id);
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
+  const notice = useNoticeStore((s) => s.show);
+  const news = useProjectNews({
+    groupId: project.id,
+    isMember: !!membership && !!id,
+    lastSeenAt: membership?.last_seen_at ?? null,
+    items: project.items,
+    currentUserId,
   });
-  const scrollToFocus = () => {
-    const f = focus.current;
-    if (f.done || f.listY === null || f.cardY === null) return;
-    f.done = true;
-    scrollRef.current?.scrollTo({
-      y: Math.max(0, f.listY + f.cardY - spacing.small),
-      animated: true,
+
+  const boardId = project.taskBoard?.board?.id ?? null;
+  const openArea = (bereich: ProjectArea, params: { beitrag?: string; suche?: string } = {}) =>
+    router.push({
+      pathname: '/(focused)/projekte/[id]/[bereich]',
+      params: { id: project.id, bereich, ...params },
+    });
+  const openWorkplace = (filter?: string) =>
+    router.push({
+      pathname: '/(focused)/projekte/[id]/workplace',
+      params: { id: project.id, ...(filter && { art: filter }) },
+    });
+  const openBoard = (cardId: string | null = null) => {
+    if (!boardId) return;
+    const query = cardId ? `?card=${encodeURIComponent(cardId)}` : '';
+    router.push({
+      pathname: '/(fullscreen)/web-viewer',
+      params: {
+        path: `/boards/${boardId}${query}`,
+        title: 'Aufgaben',
+      },
     });
   };
-
-  const activeView: ViewMode = isPersonal ? 'all' : view;
-  const hiddenIds = useHiddenMemberIds();
-  const items = useMemo(
-    () => filterHiddenFeed(feedQuery.data ?? [], hiddenIds),
-    [feedQuery.data, hiddenIds]
+  // Zurück aus dem Board: erledigte Aufgaben sollen nicht stehen bleiben.
+  const queryClient = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: groupTaskBoardKey(id) });
+    }, [queryClient, id])
   );
-  const visible = filterGroupFeed(items, query);
-  const open = useCallback((item: GroupFeedItem) => openGroupFeedItem(router, item), [router]);
+  const openActivity = (item: GroupFeedItem) => {
+    if (item.kind === 'post' && item.share) openArea('austausch', { beitrag: item.share.shareId });
+    else project.open(item);
+  };
 
-  const scaffold = (children: ReactNode): ReactNode => (
-    <ScreenScaffold
-      backdrop={<NeutralBackdrop />}
-      title={group?.name ?? 'Projekt'}
-      onBack={() => goBackOr('/(focused)/projekte')}
-      headerRight={
-        <View style={styles.headerActions}>
-          {canAdd ? (
+  // Ein Link auf eine Ansicht: ihre Seite kommt auf die Übersicht, „Zurück“ führt dann hierher.
+  // Die Angaben werden dabei verbraucht — ist das Projekt schon offen, kommt der nächste
+  // Link als neue Parameter in dieselbe Seite.
+  const ready = !!group && !project.isPending;
+  useEffect(() => {
+    if (!ready || (!ansicht && !beitrag)) return;
+    const { view, filter } = resolveProjectView(
+      { ansicht: ansicht ?? null, art: art ?? null, beitrag: beitrag ?? null },
+      { austausch: project.hasAustausch, aufgaben: boardId !== null }
+    );
+    router.setParams({ ansicht: '', art: '', beitrag: '' });
+    if (view === 'workplace') openWorkplace(filter);
+    else if (view === 'austausch') openArea('austausch', beitrag ? { beitrag } : {});
+    else if (view === 'aufgaben') openBoard();
+  });
+
+  const refresh = usePullToRefresh(() =>
+    Promise.all([
+      project.details.refetch(),
+      project.feed.refetch(),
+      project.membersQuery.refetch(),
+      project.showChats ? chats.refetch() : null,
+      queryClient.invalidateQueries({ queryKey: ['calendar'] }),
+    ])
+  );
+
+  if (!group || !membership) {
+    return (
+      <ProjectScreen title="Projekt">
+        {project.details.isPending ? (
+          <OverviewSkeleton />
+        ) : (
+          <View style={styles.centered}>
+            <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />
+            <Text style={[styles.errorText, { color: surface.text }]}>
+              Projekt konnte nicht geladen werden.
+            </Text>
             <Pressable
-              onPress={() =>
-                router.push({
-                  pathname: '/(focused)/projekte/[id]/hinzufuegen',
-                  params: { id: id ?? '' },
-                })
-              }
-              hitSlop={8}
+              onPress={() => void project.details.refetch()}
               accessibilityRole="button"
-              accessibilityLabel="Inhalte hinzufügen"
-              style={[styles.headerButton, { backgroundColor: theme.card }]}
+              style={[styles.retry, { backgroundColor: surface.control }]}
             >
-              <Ionicons name="add" size={22} color={theme.text} />
+              <Text style={[styles.retryText, { color: surface.onControl }]}>Erneut versuchen</Text>
             </Pressable>
-          ) : null}
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: '/(focused)/projekte/[id]/info', params: { id: id ?? '' } })
-            }
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={isPersonal ? 'Projekt-Info anzeigen' : 'Gruppen-Info anzeigen'}
-            style={[styles.headerButton, { backgroundColor: theme.card }]}
-          >
-            <Ionicons name="people-outline" size={20} color={theme.text} />
-          </Pressable>
-        </View>
-      }
-    >
-      {children}
-    </ScreenScaffold>
+          </View>
+        )}
+      </ProjectScreen>
+    );
+  }
+
+  const buttons = [
+    ...(project.hasAustausch
+      ? [
+          {
+            icon: 'search-outline' as const,
+            sfSymbol: 'magnifyingglass' as const,
+            label: 'Im Austausch suchen',
+            onPress: () => openArea('austausch', { suche: '1' }),
+          },
+        ]
+      : []),
+    ...(project.isAdmin
+      ? [
+          {
+            icon: 'create-outline' as const,
+            sfSymbol: 'square.and.pencil' as const,
+            label: 'Projekt bearbeiten',
+            onPress: () =>
+              router.push({
+                pathname: '/(focused)/projekte/[id]/bearbeiten',
+                params: { id: project.id },
+              }),
+          },
+        ]
+      : []),
+  ];
+
+  const area = (bereich: ProjectArea, icon: IoniconsIconName): AreaRow => ({
+    icon,
+    title: PROJECT_AREA_TITLES[bereich],
+    onPress: () => openArea(bereich),
+  });
+  const rowsOf = (card: ProjectSidebarCard): AreaRow[] => {
+    switch (card) {
+      case 'austausch':
+        return [area('austausch', 'chatbox-ellipses-outline')];
+      case 'projektwissen':
+        return [
+          ...(project.isSystem ? [] : [area('mitglieder', 'people-outline')]),
+          // Im System-Projekt gibt es keine Anweisungen; andere sehen sie erst, wenn welche da sind.
+          ...(!project.isSystem && (project.isAdmin || instructions.trim())
+            ? [area('anweisungen', 'options-outline')]
+            : []),
+          area('kontext', 'documents-outline'),
+          area('rezepte', 'reader-outline'),
+        ];
+      case 'chats':
+        return [area('chats', 'chatbubbles-outline')];
+      case 'wiederkehrend':
+        return [area('wiederkehrend', 'repeat-outline')];
+      case 'links':
+        return [area('links', 'link-outline')];
+      case 'cloud':
+        return [area('cloud', 'cloud-outline')];
+      default:
+        return [];
+    }
+  };
+
+  const groups = projectWidgetGroups(
+    {
+      isSystem: project.isSystem,
+      // Ein Board verknüpft man im Web; ohne Board gibt es hier keine Zeile.
+      hasTasks: boardId !== null,
+      hasChats: project.showChats,
+      hasLinks: (group.links?.length ?? 0) > 0,
+      hasAustausch: project.hasAustausch,
+      hasRecurring,
+      hasCalendar,
+    },
+    {
+      order: membership.widget_order ?? null,
+      hidden: membership.hidden_sidebar_cards ?? null,
+      main: membership.main_widgets ?? null,
+    },
+    group.default_widget_layout ?? null
   );
+  const files = workplaceItems(project.items);
 
-  if (detailsQuery.isPending) {
-    return scaffold(
-      <View style={styles.scrollContent}>
-        <SkeletonGroup style={styles.skeletonHead}>
-          <SkeletonBar width="100%" height={40} radius={12} />
-        </SkeletonGroup>
-        <SkeletonRows count={4} leading={44} />
-      </View>
-    );
-  }
-
-  if (detailsQuery.error || !group) {
-    return scaffold(
-      <View style={styles.centered}>
-        <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />
-        {/* The shared hook's message says "Gruppe"; this screen says "Projekt". */}
-        <Text style={[styles.centeredText, { color: colors.semantic.error }]}>
-          Projekt konnte nicht geladen werden.
-        </Text>
-        <Pressable
-          onPress={() => void detailsQuery.refetch()}
-          style={({ pressed }) => [
-            styles.retryButton,
-            { backgroundColor: tone.accent, opacity: pressed ? 0.85 : 1 },
-          ]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.retryButtonText}>Erneut versuchen</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  const emptyText = query.trim()
-    ? `Kein Inhalt passt zu „${query.trim()}“.`
-    : isPersonal
-      ? 'In diesem Projekt liegt noch nichts.'
-      : 'Noch nichts geteilt.';
-
-  return scaffold(
-    <>
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={[styles.column, styles.scrollContent]}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            refreshing={feedQuery.isRefetching}
-            onRefresh={() => {
-              void detailsQuery.refetch();
-              void feedQuery.refetch();
-            }}
+  const renderGroup = (cards: ProjectSidebarCard[]): ReactNode => {
+    const first = cards[0]!;
+    if (first === 'workplace') {
+      return (
+        <ProjectCard key={first}>
+          <ProjectAreaRow icon="grid-outline" title="Workplace" onPress={() => openWorkplace()} />
+          {project.feed.isPending ? (
+            <SkeletonRows count={1} leading={44} on="card" style={styles.skeleton} />
+          ) : files.length > 0 ? (
+            <WorkplaceStrip items={files} onOpen={project.open} />
+          ) : (
+            <Text style={[styles.empty, { color: surface.muted }]}>
+              Noch nichts da. Gemeinsame Dokumente, Bilder und Videos stehen hier.
+            </Text>
+          )}
+        </ProjectCard>
+      );
+    }
+    if (first === 'aktivitaet') {
+      return (
+        <ProjectCard key={first}>
+          <ProjectAreaRow
+            icon="pulse-outline"
+            title="Aktivität"
+            onPress={() => openArea('aktivitaet')}
           />
-        }
-      >
-        <View style={styles.padded}>
-          {!isPersonal && (
-            <SegmentedControl
-              accessibilityLabel="Ansicht"
-              activeColor={tone.accent}
-              value={activeView}
-              onChange={(v) => setView(v as ViewMode)}
-              options={[
-                { value: 'feed', label: 'Feed', short: 'Feed', disabled: false },
-                {
-                  value: 'all',
-                  label: `Alle, ${items.length} Inhalte`,
-                  short: `Alle · ${items.length}`,
-                  disabled: false,
-                },
-              ]}
+          {project.feed.isError ? (
+            <Text style={[styles.empty, { color: surface.text }]}>
+              Inhalte konnten nicht geladen werden. Zum Wiederholen nach unten ziehen.
+            </Text>
+          ) : project.feed.isPending ? (
+            <SkeletonRows count={ACTIVITY_SHOWN} leading={0} on="card" style={styles.skeleton} />
+          ) : (
+            <ActivityRows
+              items={project.items}
+              newKeys={news.newKeys}
+              limit={ACTIVITY_SHOWN}
+              onOpen={openActivity}
             />
           )}
-          <View style={[styles.search, { backgroundColor: theme.buttonBackground }]}>
-            <Ionicons name="search" size={18} color={theme.textSecondary} />
-            <TextInput
-              value={query}
-              onChangeText={setQuery}
-              placeholder={isPersonal ? 'Im Projekt suchen' : 'In der Gruppe suchen'}
-              placeholderTextColor={theme.textSecondary}
-              accessibilityLabel={isPersonal ? 'Im Projekt suchen' : 'In der Gruppe suchen'}
-              style={[styles.searchInput, { color: theme.text }]}
-              returnKeyType="search"
-            />
-          </View>
-        </View>
+        </ProjectCard>
+      );
+    }
+    if (first === 'aufgaben') {
+      return project.taskBoard ? (
+        <TaskRows key={first} board={project.taskBoard} onOpen={openBoard} />
+      ) : null;
+    }
+    if (first === 'kalender') {
+      return <CalendarRows key={first} groupId={project.id} onOpen={() => openArea('kalender')} />;
+    }
+    const rows = cards.flatMap(rowsOf);
+    return (
+      <ProjectCard key={first}>
+        {rows.map((row, i) => (
+          <ProjectAreaRow key={row.title} {...row} divider={i > 0} />
+        ))}
+      </ProjectCard>
+    );
+  };
 
-        {feedQuery.isPending ? (
-          <View style={styles.padded}>
-            <SkeletonRows count={3} leading={44} />
-          </View>
-        ) : feedQuery.isError ? (
-          <Text style={[styles.emptyLine, { color: colors.semantic.error }]}>
-            Inhalte konnten nicht geladen werden.
-          </Text>
-        ) : visible.length === 0 ? (
-          <Text style={[styles.emptyLine, { color: theme.textSecondary }]}>{emptyText}</Text>
-        ) : activeView === 'feed' ? (
-          <View
-            style={styles.padded}
-            onLayout={(e) => {
-              focus.current.listY = e.nativeEvent.layout.y;
-              scrollToFocus();
-            }}
-          >
-            {visible.map((item) => (
-              <View
-                key={item.key}
-                onLayout={(e) => {
-                  if (!beitrag || item.share?.shareId !== beitrag) return;
-                  focus.current.cardY = e.nativeEvent.layout.y;
-                  scrollToFocus();
-                }}
+  return (
+    <ProjectScreen title={group.name} buttons={buttons}>
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[
+          styles.content,
+          project.showChats ? styles.aboveComposer : styles.bottom,
+        ]}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl {...refresh} />}
+      >
+        {project.isArchived ? (
+          <View style={[styles.archived, { backgroundColor: surface.list }]}>
+            <Text style={[styles.archivedText, { color: surface.text }]}>
+              Dieses Projekt ist archiviert. Alles bleibt lesbar, Neues geht nicht.
+            </Text>
+            {project.isAdmin && !project.isSystem ? (
+              <Pressable
+                onPress={() =>
+                  archive.mutate(false, {
+                    onSuccess: () => notice('success', 'Projekt wiederhergestellt.'),
+                    onError: (e: Error) => notice('error', e.message),
+                  })
+                }
+                disabled={archive.isPending}
+                accessibilityRole="button"
+                style={styles.restore}
               >
-                <GroupFeedCard
-                  item={item}
-                  groupId={id ?? ''}
-                  token={token}
-                  canComment={!isPersonal}
-                  onOpen={open}
-                  onShowComments={setCommentsFor}
-                />
-              </View>
-            ))}
+                <Text style={[styles.archivedText, styles.restoreText, { color: surface.icon }]}>
+                  Wiederherstellen
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
-        ) : (
-          <GroupKindRows items={visible} showPinned={!query.trim()} onOpen={open} />
-        )}
+        ) : null}
+        {groups.map(renderGroup)}
       </ScrollView>
-
-      {id ? (
-        <GroupCommentsSheet groupId={id} item={commentsFor} onClose={() => setCommentsFor(null)} />
+      {project.showChats ? (
+        <ProjectChatComposer
+          groupId={project.id}
+          sharedDefault={group.chats_shared_default !== false}
+          canShare={project.canAdd}
+        />
       ) : null}
-    </>
+    </ProjectScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  // Reading measure on a tablet; a phone is narrower than the cap anyway.
-  column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
-  scrollContent: { paddingBottom: spacing.xxlarge * 2, gap: 14 },
-  padded: { paddingHorizontal: spacing.medium, gap: 14 },
-  skeletonHead: { paddingHorizontal: spacing.medium, paddingTop: spacing.medium },
-  headerActions: { flexDirection: 'row', gap: spacing.xsmall },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+  // Lesebreite auf dem Tablet; ein Handy ist ohnehin schmaler.
+  content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingTop: spacing.xsmall,
+    paddingHorizontal: 16,
+    gap: 16,
   },
-  search: {
-    height: 44,
-    borderRadius: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-  },
-  searchInput: { flex: 1, fontFamily: BODY_FONT, fontSize: 15, height: 44 },
-  emptyLine: {
-    fontFamily: BODY_FONT,
-    fontSize: 15,
-    textAlign: 'center',
-    paddingHorizontal: spacing.large,
-    paddingTop: spacing.large,
-  },
+  aboveComposer: { paddingBottom: 140 },
+  bottom: { paddingBottom: 48 },
+  archived: { borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14 },
+  archivedText: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
+  restore: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  restoreText: { fontWeight: '600' },
+  empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20, paddingBottom: 20 },
+  skeleton: { paddingHorizontal: 20, paddingBottom: 16 },
+  loading: { padding: spacing.medium, gap: 14 },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.small,
-    paddingHorizontal: spacing.large,
+    padding: spacing.large,
   },
-  centeredText: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  retryButton: {
-    marginTop: spacing.small,
+  errorText: { fontFamily: BODY_FONT, fontSize: 16, textAlign: 'center' },
+  retry: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: spacing.large,
-    paddingVertical: spacing.small,
-    borderRadius: borderRadius.medium,
+    borderRadius: 24,
   },
-  retryButtonText: { ...typography.body, fontWeight: '600', color: colors.white },
+  retryText: { fontFamily: BODY_FONT, fontSize: 16, fontWeight: '700' },
 });

@@ -15,10 +15,14 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  BROWSER_ACTION_TOOL,
+  CONFIRM_ACTION_TYPES_APP_1_7_0,
   type chatGraphContract,
   isVisualBlockKind,
   type NotebookSourceRef,
+  resolveSharepicSizes,
 } from '@gruenerator/contracts';
+import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
 import {
   hasMentionTokens,
@@ -35,8 +39,28 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
+import { hasEarlyAccess } from '../../../services/earlyAccess/earlyAccess.js';
+import {
+  loadFriendChatContext,
+  type FriendChatContext,
+} from '../../../services/friends/friendChatContext.js';
+import { resolveFriendTurn } from '../../../services/friends/friendThread.js';
 import { readThreadProjectInstructions } from '../../../services/groups/groupInstructions.js';
-import { getProjectFileSources } from '../../../services/groups/projectFiles.js';
+import {
+  getProjectCollabDocs,
+  getProjectCollabDocumentIds,
+  type ProjectCollabDoc,
+} from '../../../services/groups/projectCollabDocs.js';
+import { getProjectFileDocumentIds } from '../../../services/groups/projectFiles.js';
+import { readThreadProjectRecipeSettings } from '../../../services/groups/projectLandesverband.js';
+import { getProjectNotebookIds } from '../../../services/groups/projectNotebooks.js';
+import { getProjectRecipeIds } from '../../../services/groups/projectRecipes.js';
+import { getThreadProject } from '../../../services/groups/projectRunContext.js';
+import {
+  PROJECT_TASK_PROMPT_LIMIT,
+  loadProjectTaskBoard,
+  type ProjectTaskBoard,
+} from '../../../services/groups/projectTaskBoard.js';
 import { extractLocaleFromRequest } from '../../../services/localization/index.js';
 import {
   loadTurnMemories,
@@ -46,18 +70,30 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
+import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
+import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
+import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
+import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
+import {
+  applyTierModelChoice,
+  reasoningPreferenceOf,
+} from '../../../services/user/tierModelChoice.js';
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
+import { productText } from '../../../utils/productText.js';
 import { ThreadId, UserId } from '../../../utils/types/branded.js';
 import { withTimeout } from '../../../utils/withTimeout.js';
+import { meetingToolsEntitled } from '../agents/meetingTools.js';
 import { notebookIdFromSteps } from '../agents/notebookSourceTools.js';
-import { getPipelineAgent } from '../agents/pipelines/index.js';
+import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/index.js';
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
 
 import { priorLookups, priorTurnRetrievalFailed } from './agenticLoop/catalogAssembly.js';
+import { isComputerUseEnabled } from './agenticLoop/flags.js';
+import { getAtlassianConnections } from './atlassianConnectionContext.js';
 import {
   getThreadAttachmentDocumentIds,
   getThreadAttachments,
@@ -65,6 +101,7 @@ import {
 import {
   extractPromotablePasteText,
   isTabularAttachment,
+  turnTabularTextsOf,
   processAttachments,
 } from './attachmentProcessingService.js';
 import { countCloudConnections } from './cloudConnectionContext.js';
@@ -75,11 +112,14 @@ import { backfillEmptyUserMessages } from './historyBackfill.js';
 import { turnContextWindow } from './laneContextFloor.js';
 import { renderTurnMaterial } from './materialItems.js';
 import {
+  contentToUIParts,
   extractTextContent,
   filterEmptyAssistantMessages,
   sanitizeUIFileParts,
 } from './messageHelpers.js';
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
+import { isPdfTableCsvName } from './pdfTableCsv.js';
+import { threadHoldsPrivateContent } from './privateTurn.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
 import { canWriteThread } from './threadAccessService.js';
@@ -116,6 +156,7 @@ import {
   getThreadMentionRefs,
   getThreadNotebookSources,
   getThreadToolContext,
+  isThreadTemporary,
   readThreadToolHistory,
   setThreadCloudFiles,
   setThreadMentionRefs,
@@ -306,7 +347,7 @@ async function buildStreamContextInner({
   leaseBox: { lease: ThreadRunLease | null };
 }): Promise<BuildStreamContextResult> {
   const {
-    messages: clientMessages,
+    messages: rawClientMessages,
     agentId,
     notebookIds: rawNotebookIds,
     documentChatMode,
@@ -338,12 +379,26 @@ async function buildStreamContextInner({
     sheetIds: rawSheetIds,
     threadId,
     clientTools,
+    computerUse: rawComputerUse,
     regenerate: rawRegenerate,
     replaceFromMessageId: rawReplaceFromMessageId,
     webpageUrls: rawWebpageUrls,
     platform: rawPlatform,
     visualBlocks: rawVisualBlocks,
+    confirmActions: rawConfirmActions,
+    confirmActionList: rawConfirmActionList,
+    mcpElicitation: rawMcpElicitation,
+    sharepicSizes: rawSharepicSizes,
+    temporary: rawTemporary,
+    currentSite: rawCurrentSite,
   } = body;
+  // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
+  const clientMessages = contentToUIParts(rawClientMessages);
+  // Which confirm cards this client draws: a card it would drop is refused at
+  // `emitToolConfirmAction` instead of being promised to the model.
+  sse.setConfirmActionTypes(rawConfirmActions ?? CONFIRM_ACTION_TYPES_APP_1_7_0);
+  sse.setConfirmActionList(rawConfirmActionList === true);
+  sse.rendersElicitation = rawMcpElicitation === true;
   // `currentCanvas.sharepic` is read with `.catch(null)`: an invalid spec
   // context silently drops the turn to the op path. Say so here, where the
   // raw body is still at hand.
@@ -456,6 +511,9 @@ async function buildStreamContextInner({
   // nicht selbst stellen. Gecacht (60 s) und fehlertolerant — ein Ausfall macht
   // aus dem Zähler eine 0, und das Vokabular-Tor trägt den Turn weiter.
   const cloudConnectionCount = await countCloudConnections(userId);
+  // Tor für `atlassian`: gleiche Frage, gleicher Zuschnitt. Ein Nango-Ausfall
+  // heißt „nicht verbunden" (geloggt), nie ein kaputter Turn.
+  const atlassianConnections = await getAtlassianConnections(userId);
 
   log.info(`[ChatGraph] Processing request for user ${userId}, agent ${agentId ?? 'default'}`);
   if (notebookIds.length > 0) {
@@ -619,7 +677,9 @@ async function buildStreamContextInner({
     const thread = await createThread(
       userId,
       agentId ?? 'gruenerator-universal',
-      userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung'
+      userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung',
+      undefined,
+      rawTemporary === true ? { temporary: true } : undefined
     );
     actualThreadId = thread.id;
     isNewThread = true;
@@ -671,10 +731,16 @@ async function buildStreamContextInner({
         extras: { staleThreadId: actualThreadId, userId, agentId },
       });
       const userText = sanitizeMentionTokens(extractTextContent(lastUserMessage.content), 'label');
+      // A reaped thread loses its row, so the client's `temporary` is all
+      // that is left to carry the „Temporärer Chat" over to the new one. The
+      // web sends it on every turn of a temporary thread (from its
+      // `isThreadTemporary` cache), not only on the first send.
       const thread = await createThread(
         userId,
         agentId ?? 'gruenerator-universal',
-        userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung'
+        userText.slice(0, 50) + (userText.length > 50 ? '...' : '') || 'Neue Unterhaltung',
+        undefined,
+        rawTemporary === true ? { temporary: true } : undefined
       );
       actualThreadId = thread.id;
       isNewThread = true;
@@ -873,7 +939,7 @@ async function buildStreamContextInner({
         log.warn(`[ChatGraph] Dropped ${dropped} stale wolkeFiles ref(s) for user ${userId}`);
         sse.send('warning', {
           code: 'wolke_refs_dropped',
-          message: `${dropped} Wolke-Datei(en) nicht mehr verfügbar — Antwort ohne diese Dateien.`,
+          message: productText`${dropped} Wolke-Datei(en) nicht mehr verfügbar — Antwort ohne diese Dateien.`,
         });
       }
     } catch (err) {
@@ -881,7 +947,9 @@ async function buildStreamContextInner({
       wolkeFiles = undefined;
       sse.send('warning', {
         code: 'wolke_check_failed',
-        message: 'Wolke-Dateien konnten nicht geprüft werden — Antwort ohne diese Dateien.',
+        message: productText(
+          'Wolke-Dateien konnten nicht geprüft werden — Antwort ohne diese Dateien.'
+        ),
       });
     }
   }
@@ -966,33 +1034,104 @@ async function buildStreamContextInner({
     !storedNotebookSourcesUnknown &&
     !sameThreadNotebookSources(storedNotebookSources, keptNotebookSources)
   ) {
-    // Fire-and-forget, owner-scoped: a lost write costs the next turn its carried refs.
+    // Fire-and-forget, per person: a lost write costs the next turn its carried refs.
     setThreadNotebookSources(actualThreadId, userId, keptNotebookSources).catch((err: unknown) =>
       log.warn('[StreamContext] Could not store thread notebook sources:', err)
     );
   }
 
   // === Dateien des Projekts ===
-  // Liegt der Chat in einem Projekt, sind dessen Dateien Material jedes Turns —
-  // nach Mitgliedschaft geprüft, nicht am Thread gespeichert (`projectFiles.ts`).
-  // Sie laufen als „mitgetragen": sie erzwingen keine Route, ein Duplikat zu
-  // einer gewählten @datei zählt nur einmal.
+  // Liegt der Chat in einem Projekt, sind dessen Dateien ein stilles Notebook:
+  // alle fertigen Dateien als EIN Dokument-Scope, wie die Dokumente eines
+  // Nutzer-Notebooks (`defaultNotebookDocumentIds`). Nach Mitgliedschaft
+  // geprüft, nicht am Thread gespeichert (`projectFiles.ts`). Eine @datei- oder
+  // @notebook-Wahl des Turns schlägt die Vorgabe (`agentNotebookDocIds`).
+  let projectFileDocumentIds: string[] = [];
+  let projectId: string | null = null;
+  let projectName: string | null = null;
   if (actualThreadId) {
     try {
-      const have = new Set(
-        notebookSources.flatMap((s) => (s.kind === 'user' ? [s.documentId] : []))
-      );
-      const projectFiles = await withTimeout(
-        getProjectFileSources(actualThreadId, userId),
+      let threadProject: { id: string; name: string } | null;
+      [threadProject, projectFileDocumentIds] = await withTimeout(
+        Promise.all([
+          getThreadProject(actualThreadId, userId),
+          getProjectFileDocumentIds(actualThreadId, userId),
+        ]),
         EXTERNAL_CONTEXT_TIMEOUT_MS,
         'project files'
       );
-      notebookSources = [
-        ...notebookSources,
-        ...projectFiles.filter((s) => s.kind !== 'user' || !have.has(s.documentId)),
-      ];
+      projectId = threadProject?.id ?? null;
+      projectName = threadProject?.name ?? null;
     } catch (err) {
       log.warn('[StreamContext] Could not load project files (continuing):', err);
+    }
+  }
+
+  // A chat sent inside a project counts as a use of that project.
+  if (projectId) {
+    recordItemUsageSafe(userId, 'project', projectId);
+  }
+
+  // Indexierte Docs, Tabellen, Boards des Projekts liegen im selben Scope.
+  if (actualThreadId) {
+    try {
+      const collabIds = await withTimeout(
+        getProjectCollabDocumentIds(actualThreadId, userId),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project collab docs'
+      );
+      projectFileDocumentIds = [...new Set([...projectFileDocumentIds, ...collabIds])];
+    } catch (err) {
+      log.warn('[StreamContext] Could not load project collab doc ids (continuing):', err);
+    }
+  }
+
+  // === Docs, Tabellen, Boards des Projekts ===
+  // Nicht im Prompt: nur eine Titelliste (`projectDocs`); den ganzen Inhalt liest
+  // das Modell bei Bedarf mit `read_artifact`, Fundstellen kommen aus der Suche oben.
+  let projectDocs: ProjectCollabDoc[] | null = null;
+  if (actualThreadId) {
+    try {
+      projectDocs = await withTimeout(
+        getProjectCollabDocs(actualThreadId, userId),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project docs'
+      );
+    } catch (err) {
+      log.warn('[StreamContext] Could not load project docs (continuing):', err);
+    }
+  }
+
+  // === Aufgaben-Board des Projekts ===
+  // Die fälligsten offenen Karten stehen im Prompt; Änderungen laufen über
+  // `boards_tasks` (projectTaskBoard.ts).
+  let projectTaskBoard: ProjectTaskBoard | null = null;
+  if (projectId) {
+    try {
+      projectTaskBoard = await withTimeout(
+        loadProjectTaskBoard(projectId, userId, PROJECT_TASK_PROMPT_LIMIT),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project task board'
+      );
+    } catch (err) {
+      log.warn('[StreamContext] Could not load project task board (continuing):', err);
+    }
+  }
+
+  // === Notebooks des Projekts ===
+  // Ins Projekt geteilte Notebooks sind Vorgabe-Suche jedes Turns, wie die
+  // `defaultNotebookIds` eines Agents; gebunden (Tor, Lesezugriff) werden sie
+  // in `initializeChatState`, und eine @notebook-Wahl schlägt sie dort.
+  let projectNotebookIds: string[] = [];
+  if (actualThreadId) {
+    try {
+      projectNotebookIds = await withTimeout(
+        getProjectNotebookIds(actualThreadId, userId),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project notebooks'
+      );
+    } catch (err) {
+      log.warn('[StreamContext] Could not load project notebooks (continuing):', err);
     }
   }
 
@@ -1017,7 +1156,7 @@ async function buildStreamContextInner({
     !storedMentionRefsUnknown &&
     !sameThreadMentionRefs(storedMentionRefs, threadMentionRefs)
   ) {
-    // Fire-and-forget, owner-scoped: a lost write costs the next turn its carried refs.
+    // Fire-and-forget, per person: a lost write costs the next turn its carried refs.
     setThreadMentionRefs(actualThreadId, userId, threadMentionRefs).catch((err: unknown) =>
       log.warn('[StreamContext] Could not store thread mention refs:', err)
     );
@@ -1080,7 +1219,11 @@ async function buildStreamContextInner({
       // Aufruf im Hintergrund (ab 100 Zeichen) und den eigenen Text ab dann als
       // „FRÜHERE DOKUMENTE" zurück. Die Kette dagegen misst gegen den
       // Ausgangstext und braucht ihn auch im Folge-Turn, der nichts mitbringt.
-      promoted: promptIsPastedText && !!getPipelineAgent(agentId),
+      // Ein Übertragungs-Rezept auf dem Standard-Agenten zählt mit: der Turn
+      // fährt dann dessen Agenten (`initializeChatState`).
+      promoted:
+        promptIsPastedText &&
+        !!getPipelineAgent(recipePipelineAgentId(agentId, activeSkillMentionForTurn) ?? agentId),
     }
   );
   if (inlineMaterial) {
@@ -1097,9 +1240,20 @@ async function buildStreamContextInner({
   // Tabular files (this turn or earlier) are bridged into the in-browser pandas
   // interpreter by the composer — flag it so respondNode steers the model to
   // compute over `df` instead of doing unreliable mental math.
+  // `processedMeta` too: the CSVs derived from a PDF's tables (#6174) exist only
+  // there on the upload turn, not among the raw attachments.
   const hasTabularAttachment =
     docAttachments.some((a) => isTabularAttachment(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isTabularAttachment(m.name, m.mimeType)) ||
     previousAttachments.some((a) => isTabularAttachment(a.name, a.mimeType));
+  // Dasselbe ohne die aus PDF-Tabellen gezogenen CSVs: nur eine eigene Datei
+  // lässt sich ausfüllen (siehe `hasSheetFile` in ChatGraph/types.ts).
+  const isSheetFile = (name: string, mime: string) =>
+    isTabularAttachment(name, mime) && !isPdfTableCsvName(name);
+  const hasSheetFile =
+    docAttachments.some((a) => isSheetFile(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isSheetFile(m.name, m.mimeType)) ||
+    previousAttachments.some((a) => isSheetFile(a.name, a.mimeType));
 
   // Raw bytes of this turn's FILLABLE PDFs, for the PDF form tools — built by
   // attachmentProcessing at the site of its AcroForm probe (#2835), so a
@@ -1113,9 +1267,7 @@ async function buildStreamContextInner({
   // A large table is vectorized (attachmentContext cleared) and its thread row
   // is only written at the end of the turn — with a standing grant the tool
   // runs before either, and the codegen saw no table at all (live 27.10.2026).
-  const turnTabularTexts = processedMeta
-    .filter((m) => !m.isImage && m.extractedText && isTabularAttachment(m.name, m.mimeType))
-    .map((m) => ({ name: m.name, text: m.extractedText ?? '' }));
+  const turnTabularTexts = turnTabularTextsOf(processedMeta);
 
   // Large prose attachments from earlier turns were embedded into Qdrant — route
   // their document ids through the existing document-chat retrieval fan-out so
@@ -1136,7 +1288,20 @@ async function buildStreamContextInner({
   // === Memory retrieval (explicit user memory) ===
   // Honor the profile switch (profiles.memory_enabled): off means no block in
   // the prompt and no `memory` tool in the catalog (toolCatalog.ts).
-  const memoryEnabled = user.memory_enabled ?? true;
+  // A „Temporärer Chat" runs exactly as if the switch were off. The column is
+  // the truth for an existing thread (the body's `temporary` only counts when
+  // the server minted the thread above). A failed read fails closed: a turn
+  // without memory is wrong, a temporary chat that learns things is a leak.
+  let temporaryThread = isNewThread && rawTemporary === true;
+  if (actualThreadId && !isNewThread) {
+    try {
+      temporaryThread = await isThreadTemporary(actualThreadId);
+    } catch (err) {
+      log.warn('[StreamContext] Could not read is_temporary — running without memory:', err);
+      temporaryThread = true;
+    }
+  }
+  const memoryEnabled = (user.memory_enabled ?? true) && !temporaryThread;
   let memoryContext: string | null = null;
   let memories: RenderedMemory[] = [];
   let memoryRetrieveTimeMs = 0;
@@ -1145,12 +1310,16 @@ async function buildStreamContextInner({
     try {
       const memoryStartTime = Date.now();
       const turn = await withTimeout(
-        loadTurnMemories(userId, sanitizeMentionTokens(lastUserTextRaw, 'remove')),
+        // Projekt-Gedächtnis: only the project the membership-bound scope
+        // above resolved — never a project id from the request.
+        loadTurnMemories(userId, sanitizeMentionTokens(lastUserTextRaw, 'remove'), {
+          groupId: projectId,
+        }),
         EXTERNAL_CONTEXT_TIMEOUT_MS,
         'memory lookup'
       );
       memories = numberMemories(turn);
-      memoryContext = memories.length > 0 ? renderMemoryLines(memories) : null;
+      memoryContext = memories.length > 0 ? renderMemoryLines(memories, projectName) : null;
       memoryRetrieveTimeMs = Date.now() - memoryStartTime;
       if (memories.length > 0) {
         log.info(
@@ -1180,6 +1349,39 @@ async function buildStreamContextInner({
         return null;
       })
     : null;
+
+  // Ausdrücklicher Landesverband des Projekts — schlägt die aktive Rolle im
+  // LV-Rezept-Vorzug — und der Schalter „Nur Projekt-Rezepte verwenden". Ein
+  // Ausfall heißt: Rolle entscheidet wie bisher, der Katalog bleibt offen.
+  const projectRecipeSettings = actualThreadId
+    ? await withTimeout(
+        readThreadProjectRecipeSettings(actualThreadId, userId),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project recipe settings'
+      ).catch((err: unknown) => {
+        log.warn('[StreamContext] Could not load project recipe settings (continuing):', err);
+        return null;
+      })
+    : null;
+  const projectLandesverband = projectRecipeSettings?.landesverband ?? null;
+  const projectRecipesExclusive = projectRecipeSettings?.recipesExclusive === true;
+
+  // Rezepte des Projekts — der Katalog listet sie als eigenen Block. Ein
+  // Projekt mit Landesverband bringt dessen Rezepte von selbst mit, ohne dass
+  // jemand sie einzeln teilt (Mentions, siehe `getProjectRecipeIds`).
+  const sharedProjectRecipeIds = actualThreadId
+    ? await withTimeout(
+        getProjectRecipeIds(actualThreadId, userId),
+        EXTERNAL_CONTEXT_TIMEOUT_MS,
+        'project recipes'
+      ).catch((err: unknown) => {
+        log.warn('[StreamContext] Could not load project recipes (continuing):', err);
+        return [];
+      })
+    : [];
+  const projectRecipeIds = [
+    ...new Set([...sharedProjectRecipeIds, ...landesverbandRecipeMentions(projectLandesverband)]),
+  ];
 
   // Leeres Profil (Land noch nicht gewählt) heißt nicht Deutschland: dann
   // entscheidet, was der Client mitschickt (X-User-Locale, Accept-Language).
@@ -1226,16 +1428,30 @@ async function buildStreamContextInner({
   }
 
   // === Resolve context window for model-aware budgets ===
-  // Gated first: an unentitled Panda request is answered on Ultra, and the
-  // budgets must fit the model that answers.
-  const modelId = await gatePandaModelId(requestedModelId, userId);
+  // Gated first: an unentitled Panda request is answered on Ultra, the test
+  // lane without the right on Gemma, and the budgets must fit the model that answers.
+  // Then the person's model for that tier (Einstellungen → KI-Modelle).
+  const modelId = await applyTierModelChoice(
+    await gateTestModelId(await gatePandaModelId(requestedModelId, userId), userId),
+    userId
+  );
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===
+  // A friend thread runs as its friend (Grünerator Friends), whatever agent the
+  // client has selected; nobody else gets a friend agent.
+  const { friend, agentId: turnAgentId } = await resolveFriendTurn({
+    threadId: actualThreadId && !isNewThread ? actualThreadId : null,
+    requestedAgentId: agentId ?? null,
+    user: { id: userId, email: user.email },
+  });
+  const friendContext: FriendChatContext | null = friend
+    ? await loadFriendChatContext(userId, friend.id)
+    : null;
   const initialState = await initializeChatState({
     messages: validMessages,
     threadId: actualThreadId,
-    agentId: agentId ?? 'gruenerator-universal',
+    agentId: turnAgentId ?? 'gruenerator-universal',
     userId,
     enabledTools: enabledTools ?? {
       search: true,
@@ -1252,17 +1468,25 @@ async function buildStreamContextInner({
     imageAttachments: imageAttachments.length > 0 ? imageAttachments : undefined,
     threadAttachments: previousAttachments.length > 0 ? previousAttachments : undefined,
     hasTabularAttachment,
+    hasSheetFile,
     ...(pdfFormAttachments.length > 0 && { pdfFormAttachments }),
     ...(turnTabularTexts.length > 0 && { turnTabularTexts }),
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
+    computerUse:
+      clientTools?.includes(BROWSER_ACTION_TOOL) && isComputerUseEnabled()
+        ? (rawComputerUse ?? undefined)
+        : undefined,
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,
     defaultNotebookId,
+    projectNotebookIds: projectNotebookIds.length > 0 ? projectNotebookIds : undefined,
     defaultNotebookDocumentIds:
-      defaultNotebookDocumentIds.length > 0 ? defaultNotebookDocumentIds : undefined,
+      defaultNotebookDocumentIds.length > 0 || projectFileDocumentIds.length > 0
+        ? [...new Set([...defaultNotebookDocumentIds, ...projectFileDocumentIds])]
+        : undefined,
     documentNotebookIds:
       Object.keys(documentNotebookIds).length > 0 ? documentNotebookIds : undefined,
     documentIds: authorizedDocumentIds.length ? authorizedDocumentIds : undefined,
@@ -1275,6 +1499,7 @@ async function buildStreamContextInner({
     sheetIds: mergedSheetIds.length ? mergedSheetIds : undefined,
     wolkeFiles,
     cloudConnectionCount,
+    atlassianConnections,
     connectFiles,
     // Picked this turn they force the search route; carried, they are material.
     cloudFilesCarriedOnly: pickedCloudFiles.wolke.length + pickedCloudFiles.connect.length === 0,
@@ -1319,6 +1544,7 @@ async function buildStreamContextInner({
     userLocale,
     clientPlatform: rawPlatform ?? 'web',
     visualBlocks: (rawVisualBlocks ?? []).filter(isVisualBlockKind),
+    sharepicSizes: resolveSharepicSizes(rawSharepicSizes),
     customSystemPrompt,
     roleBausteinActive,
     userRoles,
@@ -1332,6 +1558,8 @@ async function buildStreamContextInner({
     // exklusiven Platz, Methoden-Rezepte (Bundestag-Recherche, Rechtsstand)
     // stapeln sich daneben.
     activeSkillMention: activeSkillMentionForTurn ?? undefined,
+    // „Nachdenken“ aus dem Modellwähler bzw. Einstellungen → KI-Modelle.
+    reasoningPreference: await reasoningPreferenceOf(userId, modelId),
     methodSkillMentions: turnRecipes.methods,
     // Die Zeilen-id der gewählten Textform. Kein Token-Gegenstück: Mention-Tokens
     // nennen die Mention, die id kommt nur aus dem Body — und schlägt sie im
@@ -1345,12 +1573,34 @@ async function buildStreamContextInner({
       ) ?? undefined,
     userInstructions,
     projectInstructions,
+    projectDocs,
+    projectTaskBoard,
+    friendContext,
+    project: projectId
+      ? {
+          id: projectId,
+          documentIds: projectFileDocumentIds,
+          ...(projectName ? { name: projectName } : {}),
+        }
+      : null,
+    ...(projectRecipeIds.length > 0 && { projectRecipeIds }),
+    ...(projectLandesverband && { projectLandesverband }),
+    ...(projectRecipesExclusive && { projectRecipesExclusive }),
     contextWindowTokens,
   });
 
   log.info(`[ChatGraph] User ${userId} locale: ${userLocale}`);
 
   initialState.agentConfig.userId = userId;
+  // Unreadable counts as private: better an empty trace than a leaked calendar.
+  if (actualThreadId && !isNewThread) {
+    initialState.privateContent = await threadHoldsPrivateContent(actualThreadId).catch(
+      (err: unknown) => {
+        log.warn('[StreamContext] Private-content check failed — tracing without content:', err);
+        return true;
+      }
+    );
+  }
   // Thread tool memory for the classifier: which tool family the previous
   // substantive turn used ("@tally" is stripped from message text on send, so
   // this is the only carrier a vague follow-up has). Non-fatal on failure.
@@ -1404,6 +1654,32 @@ async function buildStreamContextInner({
     threadToolHistory = history;
   }
   initialState.memoryEnabled = memoryEnabled;
+  if (temporaryThread) initialState.temporaryChat = true;
+  initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
+  initialState.schedulePollsEntitled = await hasEarlyAccess(user.id, 'terminumfragen').catch(
+    () => false
+  );
+  [initialState.calendarEntitled, initialState.meetingsEntitled] = await Promise.all([
+    meetingToolsEntitled('kalender', user.id, actualThreadId ?? null),
+    meetingToolsEntitled('meetings', user.id, actualThreadId ?? null),
+  ]);
+  // Fresh from the database like the REST gate, not from the session snapshot. Only on the web:
+  // the app has no site editor to open a draft in.
+  if (initialState.clientPlatform === 'web') {
+    initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
+    if (initialState.sitesEntitled) {
+      initialState.chatbotsEntitled = await mayUseChatbots(user.id).catch(() => false);
+    }
+    // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
+    if (initialState.sitesEntitled && rawCurrentSite) {
+      initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(
+        (err: unknown) => {
+          log.warn('[StreamContext] Could not bind the turn to its website (continuing):', err);
+          return null;
+        }
+      );
+    }
+  }
   if (memoryContext) {
     initialState.memoryContext = memoryContext;
     initialState.memories = memories;

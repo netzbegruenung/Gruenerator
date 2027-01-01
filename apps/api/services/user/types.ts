@@ -110,11 +110,6 @@ export interface KnowledgeSaveData {
   tags?: string[] | null | undefined;
 }
 
-export interface VectorizationResult {
-  embeddingId: string | null;
-  chunksCount: number;
-}
-
 export interface EmbeddingChunk {
   text: string;
   embedding: number[];

@@ -47,57 +47,23 @@ describe('searchChatHistory', () => {
     expect(params[1]).toBe('%100\\% der\\_Nutzer%');
   });
 
-  it('deduplicates by thread ID', async () => {
-    mockQuery.mockResolvedValueOnce([
-      {
-        thread_id: 'thread-1',
-        thread_title: 'Klimapolitik',
-        agent_id: 'universal',
-        thread_updated_at: '2026-04-01',
-        message_content: 'Wir diskutierten Klimaschutz',
-        message_role: 'assistant',
-        matched_at: '2026-04-01T10:00:00Z',
-      },
-      {
-        thread_id: 'thread-1',
-        thread_title: 'Klimapolitik',
-        agent_id: 'universal',
-        thread_updated_at: '2026-04-01',
-        message_content: 'Ja, Klimaschutz ist wichtig',
-        message_role: 'user',
-        matched_at: '2026-04-01T09:00:00Z',
-      },
-      {
-        thread_id: 'thread-2',
-        thread_title: 'Energiewende',
-        agent_id: 'universal',
-        thread_updated_at: '2026-03-30',
-        message_content: 'Klimaschutz und Energiewende',
-        message_role: 'assistant',
-        matched_at: '2026-03-30T10:00:00Z',
-      },
-    ]);
+  it('searches the phrase as a whole unless asked for words', async () => {
+    mockQuery.mockResolvedValueOnce([]);
+    await searchChatHistory('user-1', 'Radweg Antrag', { limit: 3 });
 
-    const results = await searchChatHistory('user-1', 'Klimaschutz');
-    expect(results.length).toBe(2);
-    expect(results[0].threadId).toBe('thread-1');
-    expect(results[1].threadId).toBe('thread-2');
+    const [, params] = mockQuery.mock.calls[0];
+    expect(params).toEqual(['user-1', '%Radweg Antrag%', 3]);
   });
 
-  it('respects limit option', async () => {
-    const manyRows = Array.from({ length: 10 }, (_, i) => ({
-      thread_id: `thread-${i}`,
-      thread_title: `Thread ${i}`,
-      agent_id: 'universal',
-      thread_updated_at: '2026-04-01',
-      message_content: `Content ${i}`,
-      message_role: 'assistant',
-      matched_at: '2026-04-01T10:00:00Z',
-    }));
-    mockQuery.mockResolvedValueOnce(manyRows);
+  it('matchAllWords binds each word once, then the phrase', async () => {
+    mockQuery.mockResolvedValueOnce([]);
+    await searchChatHistory('user-1', ' Radweg  Antrag Radweg ', {
+      limit: 3,
+      matchAllWords: true,
+    });
 
-    const results = await searchChatHistory('user-1', 'test', { limit: 3 });
-    expect(results.length).toBe(3);
+    const [, params] = mockQuery.mock.calls[0];
+    expect(params).toEqual(['user-1', '%Radweg%', '%Antrag%', '%Radweg  Antrag Radweg%', 3]);
   });
 
   it('includes excludeThreadId in SQL params', async () => {
@@ -237,5 +203,15 @@ describe('detectSearchSources: chat_history', () => {
     );
     expect(sources).toContain('chat_history');
     expect(sources).toContain('documents');
+  });
+});
+
+describe('searchChatHistory and the Temporärer Chat', () => {
+  it('never returns a temporary thread (recall and global search share this query)', async () => {
+    mockQuery.mockResolvedValueOnce([]);
+    await searchChatHistory('user-1', 'Klimaschutz');
+
+    const [sql] = mockQuery.mock.calls[mockQuery.mock.calls.length - 1];
+    expect(sql).toContain('t.is_temporary = false');
   });
 });

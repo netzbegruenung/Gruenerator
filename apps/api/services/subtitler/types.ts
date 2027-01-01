@@ -43,7 +43,13 @@ export interface SubtitlerProject extends Omit<
  */
 export type SubtitlerProjectListItem = Omit<
   SubtitlerProjectRow,
-  'subtitles' | 'video_path' | 'user_id' | 'style_settings' | 'deleted_at'
+  | 'subtitles'
+  | 'words'
+  | 'video_path'
+  | 'source_system_media_id'
+  | 'user_id'
+  | 'style_settings'
+  | 'deleted_at'
 >;
 
 /**
@@ -61,8 +67,11 @@ export interface CreateProjectData {
   modePreference?: string | null | undefined;
   videoMetadata?: Record<string, unknown> | undefined;
   videoFilename?: string | undefined;
-  videoSize?: number | undefined;
   videoSourcePath?: string | undefined;
+  /** Source lives in system storage: the project references it, the file is not copied. */
+  sourceSystemMediaId?: string | undefined;
+  /** Provider word timings in seconds; handed to the video editor on „Bearbeiten“. */
+  words?: { word: string; start: number; end: number }[] | undefined;
 }
 
 /**
@@ -70,3 +79,30 @@ export interface CreateProjectData {
  * `validateBody`-typed request body flows in without a cast.
  */
 export type UpdateProjectData = UpdateProjectBody;
+
+export interface VideoOriginalFormat {
+  codec?: string | undefined;
+  audioCodec?: string | null | undefined;
+  audioBitrate?: number | null | undefined;
+  videoBitrate?: number | null | undefined;
+  pixelFormat?: string | undefined;
+  profile?: string | undefined;
+  level?: number | undefined;
+}
+
+export interface VideoMetadata {
+  width: number;
+  height: number;
+  duration?: string | number | undefined;
+  fps?: number | undefined;
+  /** @deprecated use originalFormat.codec instead */
+  codec?: string | undefined;
+  /** @deprecated use originalFormat.audioBitrate instead */
+  bitrate?: number | undefined;
+  rotation?: string | undefined;
+  displayAspectRatio?: string | undefined;
+  sampleAspectRatio?: string | undefined;
+  originalFormat?: VideoOriginalFormat | undefined;
+  /** Joined from several uploads (/video): the length of each part in seconds, in order. */
+  parts?: number[] | undefined;
+}

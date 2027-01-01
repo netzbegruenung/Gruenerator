@@ -26,7 +26,7 @@ import {
   type ReindexRow,
 } from './reindexOrigin.js';
 
-import type { NotebookAccess } from '../../../routes/notebook/notebookAccess.js';
+import type { NotebookAccess } from '../../notebook/notebookAccess.js';
 
 export const REINDEX_UNAVAILABLE_MESSAGE = 'Original nicht mehr vorhanden — bitte neu hochladen.';
 export const REINDEX_QUEUED_MESSAGE = 'Wird neu indexiert.';
@@ -57,7 +57,7 @@ export interface ReindexDeps {
 }
 
 async function defaultDeps(): Promise<ReindexDeps> {
-  const { checkNotebookAccess } = await import('../../../routes/notebook/notebookAccess.js');
+  const { checkNotebookAccess } = await import('../../notebook/notebookAccess.js');
   const { NotebookQdrantHelper } =
     await import('../../../database/services/NotebookQdrantHelper.js');
   const helper = new NotebookQdrantHelper();
@@ -75,7 +75,7 @@ async function defaultDeps(): Promise<ReindexDeps> {
 }
 
 const ROW_COLUMNS =
-  'id, user_id, filename, status, wolke_share_link_id, wolke_file_path, vector_count, metadata';
+  'id, user_id, filename, status, wolke_share_link_id, wolke_file_path, file_path, markdown_content, vector_count, metadata';
 
 /**
  * Setzt eingereihte Zeilen zurück auf `uploaded`. Die Bedingung auf den Status

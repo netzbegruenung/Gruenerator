@@ -115,9 +115,16 @@ export function htmlToStructuredText(html: string): string {
   const renderList = (list: Element): string[] => {
     const isOrdered = list.tagName.toLowerCase() === 'ol';
     const lines: string[] = [];
+    // `start` an der Liste und `value` am Punkt setzen die Zählung wie im Browser
+    // fort: Antragsgrün rendert jeden Punkt als eigene Liste (`<ol start="8">
+    // <li value="8">`) — ohne sie wäre jede Forderung „1)".
+    const start = Number.parseInt($(list).attr('start') ?? '', 10);
+    let n = Number.isFinite(start) ? start : 1;
     $(list)
       .children('li')
-      .each((i, li) => {
+      .each((_i, li) => {
+        const value = Number.parseInt($(li).attr('value') ?? '', 10);
+        if (Number.isFinite(value)) n = value;
         const nested = $(li)
           .children('ul, ol')
           .get()
@@ -131,7 +138,8 @@ export function htmlToStructuredText(html: string): string {
         // `1) ` statt `1. `: `NUMBERED_HEADING` (blockSegmentation.ts) liest ein
         // `1. `-Präfix vor einem kurzen, grossgeschriebenen Wort als Überschrift
         // und würde so einen echten heading_path unter einem Listenpunkt begraben.
-        const prefix = isOrdered ? `${i + 1}) ` : '- ';
+        const prefix = isOrdered ? `${n}) ` : '- ';
+        n += 1;
         const own = $(li).text().replace(/\s+/g, ' ').trim();
         if (own.length > 0) {
           lines.push(`${prefix}${own}`);
@@ -168,28 +176,6 @@ export function extractCleanText(html: string, removeSelectors?: string[]): stri
 }
 
 /**
- * Remove TYPO3 search markers
- */
-export function removeTypo3Markers(text: string): string {
-  return text.replace(/###TYPO3SEARCH_begin###/g, '').replace(/###TYPO3SEARCH_end###/g, '');
-}
-
-/**
- * Clean wiki markup (MediaWiki specific)
- */
-export function cleanWikiMarkup(text: string): string {
-  return text
-    .replace(/\[\[Category:.*?\]\]/g, '') // Remove category links
-    .replace(/\[\[File:.*?\]\]/g, '') // Remove file links
-    .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2') // [[link|text]] -> text
-    .replace(/\[\[([^\]]+)\]\]/g, '$1') // [[link]] -> link
-    .replace(/'{2,5}/g, '') // Remove wiki bold/italic markup
-    .replace(/<ref[^>]*>.*?<\/ref>/g, '') // Remove reference tags
-    .replace(/<ref[^>]*\/>/g, '') // Remove self-closing reference tags
-    .trim();
-}
-
-/**
  * Strip HTML tags completely
  */
 export function stripHtmlTags(html: string): string {
@@ -220,21 +206,4 @@ export function extractTitle(html: string): string | null {
     $('h1').first().text().trim() ||
     null
   );
-}
-
-/**
- * Clean and normalize URLs in content
- */
-export function normalizeContentUrls($: cheerio.CheerioAPI, baseUrl: string): void {
-  $('a[href]').each((_, el) => {
-    const href = $(el).attr('href');
-    if (href && !href.startsWith('http')) {
-      try {
-        const absoluteUrl = new URL(href, baseUrl).toString();
-        $(el).attr('href', absoluteUrl);
-      } catch {
-        // Invalid URL, leave as is
-      }
-    }
-  });
 }

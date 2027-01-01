@@ -68,6 +68,10 @@ module.exports = {
     // package, which is the opposite of what a store test is for.
     '^(\\.{1,2}/.*)\\.js$': '$1',
 
+    // jest-expo maps `@gruenerator/shared/*` to `src/*` (tsconfig `paths`); the
+    // package's assets lie beside `src`.
+    '^@gruenerator/shared/assets/(.*)$': '<rootDir>/../../packages/shared/assets/$1',
+
     // nanoid 6 is ESM-only and jest-expo's transformIgnorePatterns does not
     // allowlist it — and that pattern must not be overridden (see
     // CLAUDE-testing.md). `@gruenerator/shared/utils` pulls it in through

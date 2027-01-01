@@ -9,6 +9,8 @@
  * does the package barrel, so the augmentation is in every program that sees
  * them.
  */
+import type { SharepicTweak, SharepicTweakChoice } from './composer/sharepicTweaks';
+import type { ReplaceDeckOps } from '@ggraphic/editor/collab';
 import type { BlockSlide, LiftedBlock } from '@ggraphic/editor/elements';
 import type { CanvasPrintService } from '@ggraphic/editor/services';
 import type {
@@ -22,6 +24,7 @@ import type {
   SharepicCreatorLocale,
   SharepicFormat,
   SharepicSeite,
+  VorlageNutzungArt,
 } from '@gruenerator/contracts';
 
 /** The print service with the Grünerator's members (`composePrint`) on it. */
@@ -31,6 +34,21 @@ export type { CanvasPrintService };
 export interface VorlagePage {
   configId: string;
   state: Record<string, unknown>;
+}
+
+/** One of the viewer's own designs in the tab's „Meine": a Vorlage they saved, or a design they made. */
+export interface EigeneVorlage {
+  id: string;
+  kind: 'vorlage' | 'design';
+  titel: string;
+  /** The canvas format id; the tab shows only the document's. */
+  format: string;
+  /** Preview image; null leaves a plain tile with the title. */
+  thumb: string | null;
+  /** ISO time of the last change. */
+  updatedAt: string;
+  /** The design's pages, loaded when it is picked. */
+  compose: () => Promise<VorlagePage[]>;
 }
 
 /**
@@ -66,6 +84,11 @@ export interface CanvasVorlagenService {
   ) => Promise<VorlagePage[]>;
   /** Vorlagen saved as finished pages, for every format; the tab shows the document's. */
   listCanvas?: () => Promise<CanvasVorlage[]>;
+  /**
+   * The viewer's own saved Vorlagen and recent designs, for every format; the
+   * tab's „Meine" shows the document's. Without it the tab has no „Meine".
+   */
+  listMine?: () => Promise<EigeneVorlage[]>;
   /** The slide deck Vorlagen (Stile) of the viewer's country, for „Vorlage für alle Folien". */
   loadDeckVorlagen?: () => Promise<FolienVorlage[]>;
   /** The print Vorlagen of the viewer's country; their specs compose through `print.composePrint`. */
@@ -75,6 +98,13 @@ export interface CanvasVorlagenService {
    * without this the tab only replaces the design.
    */
   openPrintAsNew?: (vorlage: PrintVorlage) => void;
+  /**
+   * One Vorlage was applied in the editor, for the host's anonymous use count.
+   * Called for what the editor composes itself (a whole Vorlage, a template
+   * slide, a deck style); Seiten and blocks go through the host's own compose
+   * calls above, so the host counts those there.
+   */
+  recordUse?: (art: VorlageNutzungArt, id: string) => void;
   /** The host's blocks for the viewer, for the Elemente panel. */
   listBloecke?: (brand: SharepicBrand) => Promise<SharepicBlock[]>;
   /** Composes a block on `color` in `format` (needs the browser: fonts); the slide holds it alone. */
@@ -104,6 +134,36 @@ export interface CanvasBlockService {
   lift: (slide: BlockSlide, items: readonly number[], token: string) => LiftedBlock;
 }
 
+/** A page as the „Design" tab hands it to the host. */
+export interface DesignPage {
+  id: string;
+  configId: string;
+  state: Record<string, unknown>;
+}
+
+/**
+ * The „Design" tab: the looks a sharepic or carousel from the creator can
+ * switch between without the model (navigation, page number, numbering,
+ * colour …), the options the Studio offered on a finished draft. A choice is
+ * a deck choice: every page of the deck is composed afresh in it, with the
+ * person's hand edits put back where they still fit (needs the browser:
+ * fonts, photo tones). Without this service the tab is hidden.
+ */
+export interface CanvasDesignService {
+  /** The options of `deck` as its pages stand; empty when nothing varies. */
+  options: (pages: readonly DesignPage[], deck: string) => Promise<SharepicTweak[]>;
+  /**
+   * The deck in `choice`, from the live pages (`getPages` is read again when
+   * a hand edit landed while composing); null when the deck is gone.
+   * `dropped` counts the hand edits the new look could not keep.
+   */
+  apply: (
+    getPages: () => readonly DesignPage[],
+    deck: string,
+    choice: SharepicTweakChoice
+  ) => Promise<{ ops: ReplaceDeckOps; dropped: number } | null>;
+}
+
 declare module '@ggraphic/editor/host' {
   interface CanvasEditorHostServices {
     /** The host's Vorlagen for the „Vorlagen" tab; when omitted, the tab is hidden. */
@@ -115,6 +175,9 @@ declare module '@ggraphic/editor/host' {
      * and `vorlagen.composeBlock`.
      */
     blocks?: CanvasBlockService;
+
+    /** The creator looks behind the „Design" tab; when omitted, the tab is hidden. */
+    design?: CanvasDesignService;
   }
 }
 

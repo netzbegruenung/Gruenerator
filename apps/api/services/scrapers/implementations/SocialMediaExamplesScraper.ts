@@ -1,6 +1,10 @@
 import { ApifyClient } from 'apify-client';
 
 import { env } from '../../../config/env.js';
+import {
+  GRUENEN_SOCIAL_ACCOUNTS,
+  type GruenenAccountKind,
+} from '../../../config/gruenenSocialAccounts.js';
 import { LV_SOCIAL_ACCOUNTS } from '../../../config/landesverbaendeSocialAccounts.js';
 import { getQdrantInstance } from '../../../database/services/QdrantService/index.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -11,7 +15,19 @@ const log = createLogger('SocialMediaExamplesScraper');
 
 const FACEBOOK_ACTOR = 'apify/facebook-posts-scraper';
 const DEFAULT_WAIT_SECS = 180;
-const DEFAULT_MAX_POSTS_PER_ACCOUNT = 50;
+// Daily run: only the last few days, a handful of posts per account (cost control).
+const DEFAULT_MAX_POSTS_PER_ACCOUNT = 10;
+// Two days: a daily run then overlaps by one day, and posts are deduplicated by
+// URL anyway — every extra day of window is paid again.
+const DEFAULT_SINCE_DAYS = 2;
+/**
+ * Hard cap on fetched posts per run, across all accounts (Apify bills per result).
+ * The Apify account is capped at 30 USD/month and shared with the monitor, the
+ * LV thumbnails and board sources. Measured 2026-12: Instagram 2.30 USD, Facebook
+ * 4.03 USD per 1000 results → 190 results cost at most ~0.77 USD, ~23 USD/month
+ * for a daily run even if every result were a Facebook post.
+ */
+export const MAX_RESULTS_PER_RUN = 190;
 
 type Platform = 'instagram' | 'facebook';
 type CountryCode = 'DE' | 'AT';
@@ -22,6 +38,7 @@ interface AccountConfig {
   country: CountryCode;
   /** Set for per-LV accounts; absent for federal/AT accounts. */
   landesverband?: string;
+  kind: GruenenAccountKind;
 }
 
 interface ScrapeResult {
@@ -39,22 +56,44 @@ interface RawPost {
   sourceAccount: string;
 }
 
-const FEDERAL_ACCOUNTS: AccountConfig[] = [
-  // DE — Bündnis 90/Die Grünen (Bundesverband)
-  { handle: 'die_gruenen', platform: 'instagram', country: 'DE' },
-  { handle: 'B90DieGruenen', platform: 'facebook', country: 'DE' },
-  // AT — Die Grünen Österreich (Bundesverband)
-  { handle: 'diegruenen', platform: 'instagram', country: 'AT' },
-  { handle: 'diegruenen.at', platform: 'facebook', country: 'AT' },
-];
+/**
+ * Normalises an Apify date (ISO string, unix seconds or milliseconds, numeric
+ * string) to an ISO-8601 UTC string. Returns null for anything invalid, so a
+ * bad value never lands in the `published_at` datetime index.
+ */
+export function normalizePublishedAt(value: unknown): string | null {
+  if (value === null || value === undefined || value === '') return null;
+  let date: Date;
+  const numeric =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && /^\d+(\.\d+)?$/.test(value.trim())
+        ? Number(value)
+        : null;
+  if (numeric !== null) {
+    if (!Number.isFinite(numeric) || numeric <= 0) return null;
+    // Below 1e11 it is seconds (until year 5138); above it milliseconds.
+    date = new Date(numeric < 1e11 ? numeric * 1000 : numeric);
+  } else if (typeof value === 'string') {
+    date = new Date(value);
+  } else {
+    return null;
+  }
+  const time = date.getTime();
+  // Reject unparseable dates and implausible ones (before 2004, more than a day ahead).
+  if (Number.isNaN(time) || time < Date.UTC(2004, 0, 1) || time > Date.now() + 86_400_000) {
+    return null;
+  }
+  return date.toISOString();
+}
 
 /**
- * Union of federal accounts (no `landesverband`) + per-LV accounts (from
+ * Union of the roster in `gruenenSocialAccounts.ts` (federal, Fraktion, Jugend, persons, AT; no `landesverband`) + per-LV accounts (from
  * `landesverbaendeSocialAccounts.ts`). Optional `landesverband` filter
  * narrows to a single LV for targeted re-scrapes — federal accounts are
  * excluded when the filter is active because they have no LV ownership.
  */
-function getScrapeTargets(
+export function getScrapeTargets(
   opts: { landesverband?: string; federalOnly?: boolean } = {}
 ): AccountConfig[] {
   const lvTargets: AccountConfig[] = LV_SOCIAL_ACCOUNTS.map((acc) => ({
@@ -62,8 +101,16 @@ function getScrapeTargets(
     platform: acc.platform,
     country: acc.country,
     landesverband: acc.lv,
+    kind: 'landesverband',
   }));
-  const all = [...FEDERAL_ACCOUNTS, ...lvTargets];
+  const rosterTargets: AccountConfig[] = GRUENEN_SOCIAL_ACCOUNTS.map((acc) => ({
+    handle: acc.handle,
+    platform: acc.platform,
+    country: acc.country,
+    kind: acc.kind,
+    ...(acc.lv !== undefined && { landesverband: acc.lv }),
+  }));
+  const all = [...rosterTargets, ...lvTargets];
   if (opts.landesverband !== undefined) {
     return all.filter((t) => t.landesverband === opts.landesverband);
   }
@@ -85,13 +132,17 @@ function getClient(): ApifyClient | null {
 async function fetchInstagramExamples(
   client: ApifyClient,
   handle: string,
-  maxItems: number
+  maxItems: number,
+  since: string
 ): Promise<RawPost[]> {
-  const posts = await fetchInstagramPosts(client, handle, { resultsLimit: maxItems });
+  const posts = await fetchInstagramPosts(client, handle, {
+    resultsLimit: maxItems,
+    onlyPostsNewerThan: since,
+  });
   return posts.map((post) => ({
     url: post.url,
     content: post.caption,
-    publishedAt: post.publishedAt,
+    publishedAt: normalizePublishedAt(post.publishedAt),
     sourceAccount: post.sourceAccount,
   }));
 }
@@ -99,12 +150,14 @@ async function fetchInstagramExamples(
 async function fetchFacebookPosts(
   client: ApifyClient,
   handle: string,
-  maxItems: number
+  maxItems: number,
+  since: string
 ): Promise<RawPost[]> {
   const run = await client.actor(FACEBOOK_ACTOR).call(
     {
       startUrls: [{ url: `https://www.facebook.com/${handle}` }],
       resultsLimit: maxItems,
+      onlyPostsNewerThan: since,
     },
     { waitSecs: DEFAULT_WAIT_SECS }
   );
@@ -122,7 +175,7 @@ async function fetchFacebookPosts(
     posts.push({
       url: postUrl,
       content: text,
-      publishedAt: (post.time || post.timestamp || post.date || null) as string | null,
+      publishedAt: normalizePublishedAt(post.time ?? post.timestamp ?? post.date),
       sourceAccount: handle,
     });
   }
@@ -133,10 +186,11 @@ async function fetchFacebookPosts(
 async function scrapeAccount(
   client: ApifyClient,
   account: AccountConfig,
-  maxPosts: number
+  maxPosts: number,
+  since: string
 ): Promise<RawPost[]> {
   const fetcher = account.platform === 'instagram' ? fetchInstagramExamples : fetchFacebookPosts;
-  return fetcher(client, account.handle, maxPosts);
+  return fetcher(client, account.handle, maxPosts, since);
 }
 
 export async function scrapeAndIndexSocialMedia(
@@ -146,8 +200,12 @@ export async function scrapeAndIndexSocialMedia(
     landesverband?: string;
     /** Restrict scrape to the federal accounts (DE + AT Bundesverband). */
     federalOnly?: boolean;
-    /** Override max posts fetched per account (default 50). */
+    /** Override max posts fetched per account (default 10). */
     maxPostsPerAccount?: number;
+    /** ISO date (YYYY-MM-DD): only posts newer than this. Default: 3 days ago. */
+    since?: string;
+    /** Hard cap on fetched posts across all accounts (default MAX_RESULTS_PER_RUN). */
+    maxResultsPerRun?: number;
     /**
      * Restrict scrape to specific platforms. Use when an account's FB page
      * is private (Apify returns an `error: "not_available"` row) so re-runs
@@ -204,7 +262,20 @@ export async function scrapeAndIndexSocialMedia(
     return result;
   }
 
+  const since =
+    options.since ??
+    new Date(Date.now() - DEFAULT_SINCE_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const maxResults = options.maxResultsPerRun ?? MAX_RESULTS_PER_RUN;
+  let fetchedTotal = 0;
+  log.info(`Window: posts since ${since}, max ${maxResults} results per run`);
+
   for (const account of targets) {
+    if (fetchedTotal >= maxResults) {
+      log.warn(
+        `MAX_RESULTS cap reached (${fetchedTotal}/${maxResults}) — skipping remaining accounts`
+      );
+      break;
+    }
     const lvTag = account.landesverband ? ` [lv=${account.landesverband}]` : '';
     const label = `${account.platform}:${account.handle} (${account.country})${lvTag}`;
 
@@ -214,8 +285,13 @@ export async function scrapeAndIndexSocialMedia(
       posts = await scrapeAccount(
         client,
         account,
-        options.maxPostsPerAccount ?? DEFAULT_MAX_POSTS_PER_ACCOUNT
+        Math.min(
+          options.maxPostsPerAccount ?? DEFAULT_MAX_POSTS_PER_ACCOUNT,
+          maxResults - fetchedTotal
+        ),
+        since
       );
+      fetchedTotal += posts.length;
       log.info(`Fetched ${posts.length} posts from ${label}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -231,6 +307,9 @@ export async function scrapeAndIndexSocialMedia(
         await qdrant.indexSocialMediaExample(post.url, embedding, post.content, account.platform, {
           country: account.country,
           source_account: post.sourceAccount,
+          url: post.url,
+          account_kind: account.kind,
+          ...(post.publishedAt && { published_at: post.publishedAt }),
           ...(account.landesverband && { landesverband: account.landesverband }),
         });
 

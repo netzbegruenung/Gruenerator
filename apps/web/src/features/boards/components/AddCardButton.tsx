@@ -33,6 +33,8 @@ export const AddCardButton = memo(function AddCardButton({ onAdd }: AddCardButto
           // autoFocus runs during commit, unlike a post-paint effect which the
           // DndContext DragOverlay portal / concurrent rendering can drop —
           // without focus the typed title never registers and Enter is a no-op.
+
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- inline add-card field, opened by the user
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -74,7 +76,7 @@ export const AddCardButton = memo(function AddCardButton({ onAdd }: AddCardButto
   return (
     <button
       onClick={() => setIsAdding(true)}
-      className="flex items-center gap-xs w-full px-sm py-sm sm:py-xs pb-md text-sm text-grey-500 hover:text-foreground bg-transparent border-none cursor-pointer rounded-b-md transition-colors"
+      className="flex items-center gap-xs w-full px-sm py-sm sm:py-xs pb-md text-sm text-muted-foreground hover:text-foreground bg-transparent border-none cursor-pointer rounded-b-md transition-colors"
     >
       <FiPlus size={14} />
       Karte hinzufügen

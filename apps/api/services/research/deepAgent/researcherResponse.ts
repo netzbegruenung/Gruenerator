@@ -64,8 +64,6 @@ export const researcherResponseSchema = z.object({
     ),
 });
 
-export type ResearcherResponse = z.infer<typeof researcherResponseSchema>;
-
 export function researcherAnswerTool() {
   return tool({
     description:

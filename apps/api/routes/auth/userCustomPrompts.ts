@@ -9,6 +9,7 @@
 
 import express, { type Router, type Response } from 'express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import authMiddlewareModule from '../../middleware/authMiddleware.js';
 import { getPromptVectorService } from '../../services/prompts/index.js';
@@ -104,12 +105,12 @@ router.get(
           p.first_name as owner_first_name
          FROM custom_prompts cp
          LEFT JOIN profiles p ON p.id = cp.user_id
-         WHERE cp.is_public = true AND cp.is_active = true AND cp.deleted_at IS NULL
+         WHERE $3::boolean AND cp.is_public = true AND cp.is_active = true AND cp.deleted_at IS NULL
          AND (cp.user_id IS NULL OR cp.user_id != $1)
          ${whereClause}
          ORDER BY cp.usage_count DESC, cp.created_at DESC
          LIMIT ${limit}`,
-          [userId, searchPattern],
+          [userId, searchPattern, CURRENT_PRODUCT.publicContent],
           { table: 'custom_prompts' }
         );
 

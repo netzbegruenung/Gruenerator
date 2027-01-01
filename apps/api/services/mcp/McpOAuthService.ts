@@ -7,8 +7,8 @@
  * exchange → refresh). We only mediate persistence (encrypted at rest) and the
  * redirect/callback via a one-time Redis state (see mcpOAuthState).
  *
- * Blueprint: LobeChat's connector OAuth service, mapped onto our Canva-style
- * popup + Redis-state precedent. Non-sensitive OIDC config is stored plaintext
+ * Blueprint: LobeChat's connector OAuth service, mapped onto our
+ * popup + Redis-state flow. Non-sensitive OIDC config is stored plaintext
  * in `oauth_meta`; the client secret + tokens are encrypted. Token refresh is
  * lazy (on read) and guarded by a Redis lock so concurrent tool calls near
  * expiry can't race to invalidate a single-use refresh token.
@@ -16,7 +16,7 @@
 
 import { isIP } from 'node:net';
 
-import { type McpOauthStartResult } from '@gruenerator/contracts';
+import { type McpDetectAuthResult, type McpOauthStartResult } from '@gruenerator/contracts';
 import {
   discoverOAuthServerInfo,
   discoverAuthorizationServerMetadata,
@@ -30,6 +30,7 @@ import { OAuthError } from '@modelcontextprotocol/sdk/server/auth/errors.js';
 import { and, eq } from 'drizzle-orm';
 
 import { env } from '../../config/env.js';
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import {
   mcp_servers,
   type McpOidcConfig,
@@ -41,6 +42,7 @@ import { ensureConnected, redisClient } from '../../utils/redis/client.js';
 import { decryptCredential, encryptCredential } from '../../utils/validation/encryption.js';
 import { safeFetch, validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
 
+import { classifyMcpFailure } from './mcpFailure.js';
 import {
   consumeOAuthState,
   generateState,
@@ -238,13 +240,50 @@ export class McpOAuthService {
     if (!url) return null;
     return {
       client_id: url,
-      client_name: 'Grünerator',
+      client_name: CURRENT_PRODUCT.name,
       client_uri: new URL(url).origin,
       redirect_uris: [getRedirectUri()],
       grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
     };
+  }
+
+  /**
+   * Suggest an auth type for a URL before any row exists, so the add form can
+   * preselect it (the person may still override it):
+   *   1. an unauthenticated MCP handshake succeeds → `none`;
+   *   2. it fails with 401/403 → OAuth discovery (RFC 9728/8414): metadata
+   *      found → `oauth`, otherwise `bearer` (the server wants a credential
+   *      we cannot obtain for the person);
+   *   3. any other failure → `null` plus the reason — guessing would hide
+   *      that the URL itself is wrong or the server is down.
+   * Same order as {@link startAuthorization}'s fallback, just without a row.
+   */
+  static async detectAuthType(url: string): Promise<McpDetectAuthResult> {
+    const client = new UserMCPClient({ id: 'detect', name: 'Server', url, authType: 'none' });
+    let failure: unknown;
+    try {
+      await client.connect();
+      return { authType: 'none', message: null };
+    } catch (err) {
+      failure = err;
+    } finally {
+      await client.close().catch(() => {});
+    }
+    const reason = classifyMcpFailure(failure, { name: 'Der Server', url });
+    if (reason.code !== 'unauthorized' && reason.code !== 'forbidden') {
+      return { authType: null, message: reason.message };
+    }
+    try {
+      const info = await discoverOAuthServerInfo(url, { fetchFn: guardedFetch });
+      if (info.authorizationServerMetadata) return { authType: 'oauth', message: null };
+    } catch (err) {
+      log.info('MCP auth detection: no OAuth discovery', {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return { authType: 'bearer', message: null };
   }
 
   /**
@@ -369,7 +408,7 @@ export class McpOAuthService {
           // `registerClient` spreads this object into the POST body unparsed —
           // so the cast is on the literal only, keeping the rest type-checked.
           clientMetadata: {
-            client_name: 'Grünerator',
+            client_name: CURRENT_PRODUCT.name,
             redirect_uris: [redirectUri],
             grant_types: ['authorization_code', 'refresh_token'],
             response_types: ['code'],
@@ -526,7 +565,7 @@ export class McpOAuthService {
         hasSession: sessionUserId !== null,
       });
       throw oauthError(
-        'Die Verbindung wurde nicht in dieser Anmeldung gestartet. Melde dich im Grünerator an und starte die Verbindung dort erneut.',
+        `Die Verbindung wurde nicht in dieser Anmeldung gestartet. Melde dich ${CURRENT_PRODUCT.partyMembership ? 'im Grünerator' : `bei ${CURRENT_PRODUCT.name}`} an und starte die Verbindung dort erneut.`,
         403
       );
     }

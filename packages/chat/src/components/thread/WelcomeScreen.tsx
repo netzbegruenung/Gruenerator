@@ -116,8 +116,9 @@ export function WelcomeScreen({
         {questions ? (
           <div
             className={cn(
-              'grid w-full grid-cols-1 md:grid-cols-2',
-              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2'
+              // Compact is a side panel: the viewport breakpoint says nothing about its width.
+              'grid w-full grid-cols-1',
+              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2 md:grid-cols-2'
             )}
           >
             {questions.map((question, index) => (
@@ -137,8 +138,9 @@ export function WelcomeScreen({
         ) : (
           <div
             className={cn(
-              'grid w-full grid-cols-1 md:grid-cols-2',
-              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2'
+              // Compact is a side panel: the viewport breakpoint says nothing about its width.
+              'grid w-full grid-cols-1',
+              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2 md:grid-cols-2'
             )}
           >
             <ThreadPrimitive.Suggestions

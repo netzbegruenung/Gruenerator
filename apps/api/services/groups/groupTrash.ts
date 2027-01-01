@@ -11,17 +11,24 @@
  * `getPostgresAndCheckMembership`, das getrashte Projekte gar nicht mehr sieht.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { sql } from 'drizzle-orm';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type GroupPostFileRow, type GroupRow } from '../../database/schema/groups.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 import { closeGroupCollabRooms } from '../collab/collabRooms.js';
+import { purgeOrphanedDocuments } from '../docs/CollaborativeDocumentService.js';
+import { memoryService } from '../memory/index.js';
 import { notifyGroupMembers } from '../notifications/index.js';
+import {
+  closeSiteRooms,
+  purgeSiteChatThreads,
+  removeSiteSideStores,
+} from '../sites/userSiteTrash.js';
 import {
   isRowId,
   isUniqueViolation,
@@ -34,10 +41,7 @@ import { deleteGroupPostFile } from './groupPosts.js';
 
 const log = createLogger('groupTrash');
 
-export const GROUP_AVATAR_DIR = path.join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../uploads/group-avatars'
-);
+export const GROUP_AVATAR_DIR = uploadsPath('group-avatars');
 
 export type GroupTrashResult = 'ok' | 'not_found' | 'forbidden' | 'system';
 
@@ -79,7 +83,7 @@ export async function trashGroup(userId: string, groupId: string): Promise<Group
     groupId,
     excludeUserId: userId,
     type: 'group_deleted',
-    title: 'Gruppe aufgelöst',
+    title: 'Projekt aufgelöst',
     body: `„${group.name}" wurde aufgelöst`,
     actionUrl: '/gruppen',
   });
@@ -218,6 +222,28 @@ export async function purgeGroup(groupId: string, cutoff: Date | null): Promise<
     )) as Array<Pick<GroupPostFileRow, 'stored_filename'>>;
     const postFiles = files.map((f) => f.stored_filename);
 
+    // Projekt-Websites fallen per FK mit dem Projekt; ihr Entwurf (Yjs) und ihre Freigaben nicht.
+    const sites = (await postgres.transactionQuery(
+      client,
+      'SELECT id FROM user_sites WHERE group_id = $1',
+      [groupId]
+    )) as Array<{ id: string }>;
+    for (const { id } of sites) {
+      await removeSiteSideStores(
+        (text, params) => postgres.transactionQuery(client, text, params as unknown[]),
+        id
+      );
+    }
+
+    // The documents behind the articles of its sites, asked before the sites fall. Documents
+    // merely shared into the project stay.
+    const docs = (await postgres.transactionQuery(
+      client,
+      `SELECT p.document_id::text AS id FROM site_posts p
+         JOIN user_sites us ON us.id = p.site_id WHERE us.group_id = $1`,
+      [groupId]
+    )) as Array<{ id: string }>;
+
     await postgres.transactionExec(client, 'DELETE FROM group_instructions WHERE group_id = $1', [
       groupId,
     ]);
@@ -230,9 +256,21 @@ export async function purgeGroup(groupId: string, cutoff: Date | null): Promise<
       [groupId]
     );
     await postgres.transactionExec(client, 'DELETE FROM groups WHERE id = $1', [groupId]);
-    return { group, postFiles, members: memberships.changes };
+    return {
+      group,
+      postFiles,
+      members: memberships.changes,
+      siteIds: sites.map((s) => s.id),
+      documentIds: docs.map((d) => d.id),
+    };
   });
   if (!purged) return false;
+  await closeSiteRooms(purged.siteIds);
+  await purgeSiteChatThreads(purged.siteIds);
+  await purgeOrphanedDocuments(purged.documentIds);
+  // Projekt-Gedächtnis: the rows fell by cascade, the vectors do not.
+  // Best effort inside the service — a failure is logged, never thrown.
+  await memoryService.removeGroupVectors(groupId);
 
   log.info(
     `[groupTrash] purged group=${groupId} name=${JSON.stringify(purged.group.name)} ` +

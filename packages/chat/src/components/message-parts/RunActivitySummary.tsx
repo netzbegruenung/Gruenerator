@@ -32,16 +32,19 @@ export function RunActivitySummary({ view }: { view: RunActivityView }) {
         />
       </button>
       {open && (
-        <ol
+        <div
           id={listId}
-          className="mt-1.5 mb-3 ml-2 space-y-1 border-l-2 border-primary/20 pl-3 text-[13px] text-foreground-muted"
+          className="mt-1.5 mb-3 ml-2 space-y-1.5 border-l-2 border-primary/20 pl-3 text-[13px] text-foreground-muted"
         >
-          {view.steps.map((step) => (
-            <li key={step.id} className="break-words">
-              {step.label}
-            </li>
-          ))}
-        </ol>
+          {view.preamble && <p className="break-words">{view.preamble}</p>}
+          <ol className="space-y-1">
+            {view.steps.map((step) => (
+              <li key={step.id} className="break-words">
+                {step.label}
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </div>
   );

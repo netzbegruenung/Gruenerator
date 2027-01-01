@@ -77,10 +77,11 @@ export function assertEventOrder(events: SseEvent[]): void {
   // persist promise afterwards and may emit a trailing `warning` before
   // `sse.end()` — the client reads until the stream closes, and a persist that
   // failed has no earlier moment to report itself.
+  // `message_saved` names the row such a persist wrote.
   const after = names.slice(done + 1);
   expect(
-    after.filter((n) => n !== 'warning'),
-    `only 'warning' may follow 'done', got: ${names.join(', ')}`
+    after.filter((n) => n !== 'warning' && n !== 'message_saved'),
+    `only 'warning' and 'message_saved' may follow 'done', got: ${names.join(', ')}`
   ).toEqual([]);
 
   if (intent !== -1 && responseStart !== -1) {

@@ -92,9 +92,6 @@ async function runTests() {
       console.log('First result:', webResult.results[0].title);
       console.log('Domain:', webResult.results[0].domain);
     }
-    if (webResult.suggestions && webResult.suggestions.length > 0) {
-      console.log('Suggestions:', webResult.suggestions.join(', '));
-    }
     if (webResult.error) {
       console.log('Error:', webResult.message);
     }

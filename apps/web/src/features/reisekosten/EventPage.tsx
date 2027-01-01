@@ -227,7 +227,7 @@ function EventPageInner() {
               type="button"
               onClick={() => void starte(leer)}
               disabled={create.isPending}
-              className="cursor-pointer self-start border-0 bg-transparent p-0 pt-1 text-sm text-primary hover:underline"
+              className="cursor-pointer self-start border-0 bg-transparent p-0 pt-1 text-sm text-primary hover:underline dark:text-primary-400"
             >
               Reise ohne Veranstaltung abrechnen
             </button>

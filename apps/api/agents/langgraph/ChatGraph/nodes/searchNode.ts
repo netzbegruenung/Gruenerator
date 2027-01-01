@@ -19,7 +19,6 @@ import { getChatNotebookProfile } from '../../../../config/notebookDepthProfiles
 import { vectorConfig } from '../../../../config/vectorConfig.js';
 import {
   executeDirectSearch,
-  // executeDirectPersonSearch, // DISABLED: Person search not production ready
   executeDirectExamplesSearch,
   executeDirectWebSearch,
 } from '../../../../routes/chat/agents/directSearch.js';
@@ -29,6 +28,7 @@ import {
   narrowLvScopeToEbene,
   resolveExamplesLvScope,
 } from '../../../../routes/chat/agents/lvScope.js';
+import { readNamedPages } from '../../../../routes/chat/agents/namedPages.js';
 import { relevanceLabelToScore } from '../../../../routes/chat/agents/searchFormatting.js';
 import { agentAllowsWebSearch } from '../../../../routes/chat/agents/searchTools.js';
 import { extractCompoundTopic } from '../../../../routes/chat/services/compoundTopicExtractor.js';
@@ -66,7 +66,7 @@ import {
   resolveTier,
   type SearchTier,
 } from '../../../../services/search/searchDepth.js';
-import { type WebSearchLocale } from '../../../../services/search/webSearch.js';
+import { type WebSearchLocale } from '../../../../services/search/web/webSearch.js';
 import { type Deadline } from '../../../../utils/deadline.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { withTimeout } from '../../../../utils/withTimeout.js';
@@ -78,9 +78,9 @@ import {
   type Citation,
   type ExamplesToolResult,
   type SearchErrorEntry,
-  type WebImageResult,
 } from '../types.js';
 
+import { agentNotebookDocIds, searchScopedDocuments } from './agentNotebookScope.js';
 import {
   COLLECTION_LABELS,
   CONTENT_TYPE_LABELS,
@@ -89,13 +89,14 @@ import {
   extractDomain,
   resolveCollectionName,
 } from './citationUtils.js';
+import { collectionFilterParams, contentTypesOf } from './classifierFilters.js';
 import { retrieveConnectFile } from './connectRetrieval.js';
 import { retrieveWolkeFile } from './wolkeRetrieval.js';
 
 import type { SubcategoryFilters } from '../../../../config/systemCollectionsConfig.js';
 import type { AgentConfig } from '../../../../routes/chat/agents/types.js';
 
-// Re-export for backward compatibility and reuse by SearchGraph
+// Re-export for backward compatibility and reuse by `/suche` (services/research/suche)
 export {
   COLLECTION_LABELS,
   buildCitations,
@@ -120,19 +121,10 @@ const log = createLogger('ChatGraph:Search');
 const FANIN_CANDIDATE_LIMIT = 24;
 
 /**
- * Char budget per page for a user-pasted URL. Generous, because the user named
- * this page: the alternative to a big budget is answering "fass das zusammen"
- * from the headline.
- */
-const SCRAPE_URL_TARGET_CHARS = 12_000;
-
-/**
  * Char budget per page for a web result we crawled ourselves.
  *
- * Kleiner als `SCRAPE_URL_TARGET_CHARS`, weil diese Seiten niemand benannt hat
+ * Kleiner als bei einer benannten Seite (die `readNamedPages` ganz liest), weil diese Seiten niemand benannt hat
  * — sie stammen aus der Trefferliste, und mehrere davon teilen sich einen Turn.
- * Entspricht `CRAWL_DISTILL_TARGET_CHARS` im Werkzeugkatalog, der denselben
- * Fall bedient.
  *
  * **Dass hier überhaupt ein Budget steht, ist der Punkt.** Die beiden
  * Crawl-Stellen unten riefen `selectAndCrawlTopUrls` und schrieben das rohe
@@ -802,7 +794,7 @@ export async function executeDocumentSearchParallel(
   const uniqueCollections = [...new Set(collectionsToSearch)];
   const queries = subQueries?.length ? subQueries : [query];
 
-  const searchFilters = filters || undefined;
+  const scoped = collectionFilterParams(filters, agentConfig.defaultFilter?.content_type);
 
   const collectedErrors: SearchErrorEntry[] = [];
   const searchPromises = uniqueCollections.flatMap((collection) =>
@@ -811,13 +803,8 @@ export async function executeDocumentSearchParallel(
         query: sq,
         collection,
         limit: 3,
+        ...scoped,
       };
-      if (searchFilters != null) {
-        params.filters = searchFilters;
-      }
-      if (agentConfig.defaultFilter?.content_type?.length) {
-        params.lvContentType = agentConfig.defaultFilter.content_type;
-      }
       return executeDirectSearch(params).catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err);
         log.warn(`[Search] Collection ${collection} failed for query "${sq}": ${msg}`);
@@ -898,9 +885,9 @@ export async function executeDocumentSearchParallel(
  * while `case 'web'` honoured the tier — so a comparison question, which is
  * exactly what routes to multi-source, ended up shallower than a plain one.
  *
- * Query expansion is gone. It bought breadth by paying for 2–3 calls; Linkup
- * offers the same fan-out inside one call (`adjacentSearches` on the upper
- * tiers), and on the deep tier the engine iterates by itself anyway. The
+ * Query expansion is gone. It bought breadth by paying for 2–3 calls; the
+ * upper tiers now buy breadth from a larger candidate set instead
+ * (`adjacentSearches`). The
  * behavioural replacement for "one phrasing missed" is a prompt rule telling the
  * loop to reformulate ONCE after a weak result — a decision made with the
  * results in hand instead of variants bought blind.
@@ -908,8 +895,6 @@ export async function executeDocumentSearchParallel(
 export interface WebSearchParallelResult {
   results: SearchResult[];
   errors: SearchErrorEntry[];
-  /** Image hits — only ever populated when the caller passed `includeImages`. */
-  images: WebImageResult[];
 }
 
 export interface ExecuteWebSearchOptions {
@@ -928,13 +913,6 @@ export interface ExecuteWebSearchOptions {
   /** ISO window (YYYY-MM-DD), from the classifier's `filters.date_from/date_to`. */
   fromDate?: string;
   toDate?: string;
-  /**
-   * Ask for image hits too. Deliberately NOT part of the shared `webScope` object:
-   * only the single-source `web`/`research` path collects the images, so setting it
-   * on the fan-in or the empty-document fallback would pay for hits their callers
-   * throw away — the very mistake the pre-call domain filtering fixed.
-   */
-  includeImages?: boolean;
   /** Austrian users get Austrian sources — see `localizeQuery`. */
   locale?: WebSearchLocale;
 }
@@ -952,7 +930,6 @@ export async function executeWebSearch(
     ...(options.includeDomains?.length ? { includeDomains: options.includeDomains } : {}),
     ...(options.fromDate ? { fromDate: options.fromDate } : {}),
     ...(options.toDate ? { toDate: options.toDate } : {}),
-    ...(options.includeImages ? { includeImages: true } : {}),
     ...(options.locale ? { locale: options.locale } : {}),
     // The default block list now rides along on every classifier-path search, so
     // the domains we used to throw away AFTER paying are never fetched. Dropped
@@ -986,6 +963,7 @@ export async function executeWebSearch(
         content: r.snippet || '',
         url: r.url,
         relevance: 1 - (r.rank - 1) * 0.15,
+        ...(r.fullContent ? { fullContent: r.fullContent } : {}),
       });
     }
   }
@@ -1031,10 +1009,7 @@ export async function executeWebSearch(
   // Only surface when nothing usable came back — a partial failure that still
   // produced results is a warn, not a user-facing degradation.
   const errors = allWebResults.length === 0 ? collectedErrors : [];
-  // Images bypass the dedup, rerank, crawl and cap above entirely: none of it
-  // applies to a link with no text, and running them through the result pipeline
-  // is precisely how they would end up as content-less citations.
-  return { results: allWebResults, errors, images: webResult?.images ?? [] };
+  return { results: allWebResults, errors };
 }
 
 /**
@@ -1131,8 +1106,15 @@ export async function executeMultiDocFanout(
    * und nicht der Standard, weil der Einzelpfad danach ohnehin `rerankNode`
    * fährt — dort wäre es eine zweite Stufe für dasselbe Geld. Gesetzt wird es
    * vom Loop-Anhang-Pfad, dem einzigen ohne solche zweite Stufe.
+   *
+   * `contentType`: die Dokumentart, nach der der Turn fragt
+   * (`detectedFilters.content_type`). Nur Notebook-Quellen nehmen sie, und
+   * `executeDirectSearch` wendet sie nur auf `landesverbaende_documents` an. Die
+   * feste Vorgabe eines LV-Agents geht vor. Ohne den Parameter suchte ein
+   * Folge-Turn „suche nur im notebook" nach „was haben wir beschlossen" im
+   * Hessen-Notebook über alles (25.11.2026).
    */
-  opts?: { rerankChunks?: boolean }
+  opts?: { rerankChunks?: boolean; contentType?: readonly string[] }
 ): Promise<MultiDocFanoutResult> {
   const perSourceLimit = fairShare(
     FANOUT_CHUNK_BUDGET,
@@ -1253,20 +1235,36 @@ export async function executeMultiDocFanout(
       }
 
       if (src.kind === 'notebook' && src.collectionIds && src.collectionIds.length > 0) {
-        const collectionPromises = src.collectionIds.map((collection) => {
+        const pinned = agentConfig.defaultFilter?.content_type?.length
+          ? agentConfig.defaultFilter.content_type
+          : undefined;
+        const lvContentType = pinned ?? opts?.contentType;
+        const collectionPromises = src.collectionIds.map(async (collection) => {
           collections.add(collection);
-          return executeDirectSearch({
-            query,
-            collection,
-            limit: perSourceLimit,
-            ...(agentConfig.defaultFilter?.content_type?.length && {
-              lvContentType: agentConfig.defaultFilter.content_type,
-            }),
-          }).catch((err: unknown) => {
+          const search = (contentType: readonly string[] | undefined) =>
+            executeDirectSearch({
+              query,
+              collection,
+              limit: perSourceLimit,
+              ...(contentType && { lvContentType: contentType }),
+            });
+          try {
+            const filtered = await search(lvContentType);
+            // Die Art aus dem Turn ist geraten. Rät sie falsch, soll die Frage
+            // nicht ohne Notebook-Treffer bleiben — einmal ohne sie. Die feste
+            // Vorgabe eines Agents bleibt fest.
+            if (!pinned && lvContentType && (filtered.results?.length ?? 0) === 0) {
+              log.info(
+                `[Search] Notebook ${collection}: keine Treffer mit contentType=${lvContentType.join(',')} — ohne Filter wiederholt`
+              );
+              return await search(undefined);
+            }
+            return filtered;
+          } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
             errors.push({ source: `notebook:${src.id}:${collection}`, message: msg });
             return null;
-          });
+          }
         });
         const responses = await Promise.all(collectionPromises);
         const results: SearchResult[] = [];
@@ -1392,10 +1390,9 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
     let citations: Citation[] = [];
     let searchedCollections: string[] = [];
     let examplesResult: ExamplesToolResult | null = null;
-    let webImageResults: WebImageResult[] = [];
     // Backend failures on the single-source paths. The multi-source paths have
     // collected these all along; here they were only logged, so a Qdrant or
-    // SearXNG outage reached the user as "0 Treffer" — and the model then
+    // search-engine outage reached the user as "0 Treffer" — and the model then
     // confidently said there is nothing on the topic.
     const singleSourceErrors: SearchErrorEntry[] = [];
 
@@ -1445,7 +1442,10 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
         `[Search] Multi-doc fan-out across ${retrievableDocSources.length} sources: ${retrievableDocSources.map((s) => `${s.kind}:${s.id.slice(0, 8)}`).join(', ')}`
       );
 
-      const fanoutResult = await executeMultiDocFanout(query, retrievableDocSources, agentConfig);
+      const contentType = contentTypesOf(detectedFilters);
+      const fanoutResult = await executeMultiDocFanout(query, retrievableDocSources, agentConfig, {
+        ...(contentType && { contentType }),
+      });
 
       const aggregatedErrors = fanoutResult.errors;
       const flatResults = Object.values(fanoutResult.perSourceResults).flat();
@@ -1717,13 +1717,7 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
         const userNotebookDocIds = state.notebookDocumentIds ?? [];
         // The agent's bound user-notebook docs apply only when the user hasn't
         // explicitly scoped this turn (no @datei, no @notebook, no system notebook).
-        const hasExplicitScope =
-          explicitDocIds.length > 0 ||
-          userNotebookDocIds.length > 0 ||
-          (state.notebookCollectionIds?.length ?? 0) > 0;
-        const defaultNotebookDocIds = hasExplicitScope
-          ? []
-          : (state.defaultNotebookDocumentIds ?? []);
+        const defaultNotebookDocIds = agentNotebookDocIds(state);
         const scopeDocIds = [
           ...new Set([...explicitDocIds, ...userNotebookDocIds, ...defaultNotebookDocIds]),
         ];
@@ -1737,38 +1731,14 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
             }`
           );
           try {
-            const documentSearchService = (
-              await import('../../../../services/document-services/DocumentSearchService/index.js')
-            ).getQdrantDocumentService();
-            const response = await documentSearchService.search({
-              query: searchQuery || '',
-              userId: agentConfig.userId,
-              options: {
-                limit: 8,
-                mode: 'hybrid',
-                threshold: 0.2,
-              },
-              filters: {
+            results.push(
+              ...(await searchScopedDocuments({
+                query: searchQuery || '',
+                userId: agentConfig.userId,
                 documentIds: scopeDocIds,
-              },
-            });
-
-            for (const r of response.results || []) {
-              // A user notebook can hold a collaborator's document; the search
-              // does not filter by owner here, so the reader needs the notebook.
-              const notebookId = r.document_id
-                ? state.documentNotebookIds?.[r.document_id]
-                : undefined;
-              results.push({
-                source: `document:${r.document_id || 'unknown'}`,
-                title: r.title || 'Dokument',
-                content: r.relevant_content || '',
-                url: r.source_url || undefined,
-                relevance: r.similarity_score ?? 0.5,
-                ...(r.document_id ? { documentId: r.document_id } : {}),
-                ...(notebookId ? { collectionId: notebookId } : {}),
-              });
-            }
+                documentNotebookIds: state.documentNotebookIds,
+              }))
+            );
             searchedCollections.push(fromUserNotebook ? 'user-notebook' : 'user-documents');
           } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : String(err);
@@ -1850,13 +1820,8 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
               query: sq,
               collection,
               limit: perCollectionLimit,
+              ...collectionFilterParams(detectedFilters, agentConfig.defaultFilter?.content_type),
             };
-            if (detectedFilters != null) {
-              params.filters = detectedFilters;
-            }
-            if (agentConfig.defaultFilter?.content_type?.length) {
-              params.lvContentType = agentConfig.defaultFilter.content_type;
-            }
             return executeDirectSearch(params).catch((err: unknown) => {
               const msg = err instanceof Error ? err.message : String(err);
               log.warn(`[Search] Collection ${collection} failed for query "${sq}": ${msg}`);
@@ -1946,50 +1911,9 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
         break;
       }
 
-      // DISABLED: Person search not production ready (only searches 80 cached MPs)
-      // case 'person': {
-      //   // Person search (Green politicians, MdB)
-      //   const personResult = await executeDirectPersonSearch({
-      //     query: searchQuery || '',
-      //   });
-      //
-      //   if (personResult.isPersonQuery && personResult.person) {
-      //     // Add person info as first result
-      //     results.push({
-      //       source: 'person_info',
-      //       title: personResult.person.name,
-      //       content: [
-      //         personResult.person.fraktion && `Fraktion: ${personResult.person.fraktion}`,
-      //         personResult.person.wahlkreis && `Wahlkreis: ${personResult.person.wahlkreis}`,
-      //         personResult.person.biografie,
-      //       ]
-      //         .filter(Boolean)
-      //         .join('\n'),
-      //       relevance: 1.0,
-      //     });
-      //   }
-      //
-      //   // Add related content
-      //   results.push(
-      //     ...personResult.results?.map((r: any) => ({
-      //       source: 'person_content',
-      //       title: r.source || r.title,
-      //       content: r.excerpt || '',
-      //       url: r.url || undefined,
-      //       relevance: relevanceLabelToScore(r.relevance),
-      //     })) || []
-      //   );
-      //
-      //   citations = buildCitations(results);
-      //   break;
-      // }
-
       // `research` is no longer a separate engine — it is this path at a deeper
-      // tier. It used to hand the whole question to Linkup `depth=deep,
-      // outputType=sourcedAnswer`: LINKUP wrote the answer, we rendered it in a
-      // card, and the model only framed it in two sentences. Retrieval and
-      // answer-writing are separated again, so every [N] in a research answer is
-      // now backed by our own source registry.
+      // tier, so every [N] in a research answer is backed by our own source
+      // registry.
       case 'research':
       case 'web': {
         // The brief is a fallback only: it orients the synthesis LLM, but a
@@ -2000,16 +1924,13 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
         const web = await executeWebSearch(query, {
           tier: webTier,
           ...webScope,
-          // A1: full page content for the top hits — snippets alone leave the
-          // writing model with too little on a multi-aspect question.
-          crawlTopUrls: 2,
-          // The ONLY path that asks for images: it is also the only one that
-          // carries them out (see `ExecuteWebSearchOptions.includeImages`).
-          ...(state.webWantsImages ? { includeImages: true } : {}),
+          // The engine already returns the passages that answer the query; only
+          // `tiefenrecherche` brings whole pages, and those are distilled here
+          // (from the text the engine read — nothing is fetched twice).
+          ...(webTier === 'tiefenrecherche' ? { crawlTopUrls: 2 } : {}),
         });
         results = web.results;
         singleSourceErrors.push(...web.errors);
-        webImageResults = web.images;
 
         citations = buildCitations(results);
         break;
@@ -2059,32 +1980,13 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
           log.warn('[Search] scrape_url intent reached with no detectedUrls');
           break;
         }
-        const seeds: CrawlableResult[] = urls.map((url, idx) => ({
-          url,
-          title: url,
-          content: '',
-          relevance: 1 - idx * 0.1,
-        }));
         try {
-          // `faithful`: the "query" on this path is often a writing instruction
-          // ("fass das zusammen", "schreib einen Post dazu"), not a retrieval
-          // query. Scoring passages against it would drop the parts of the page
-          // the user actually pointed at.
-          const crawled = await crawlAndDistill(seeds, searchQuery || '', {
-            maxUrls: 3,
-            timeout: 8000,
-            mode: 'faithful',
-            targetChars: SCRAPE_URL_TARGET_CHARS,
-            condense: true,
-          });
-          results = crawled
-            .filter((r) => r.crawled && (r.content || r.fullContent))
-            .map((r) => ({
-              ...r,
-              content: r.content || r.fullContent || '',
-              source: 'web',
-              title: r.title || r.url || '',
-            }));
+          // Derselbe Leser wie im Loop (`readNamedPages`): der ganze Text der
+          // Seite mit ihrer Länge (`totalChars`), nicht mehr ein Destillat, das
+          // vorn abgeschnitten wurde. Was `respondNode` davon nicht zeigen kann,
+          // vermerkt es in der Quellenzeile (#6103). Die SSRF-Prüfung macht
+          // `readNamedPages` selbst.
+          ({ results } = await readNamedPages(urls));
           log.info(`[Search] scrape_url crawled ${results.length}/${urls.length} pasted URL(s)`);
         } catch (err: unknown) {
           log.warn(
@@ -2128,6 +2030,7 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
           state.activeSkillMention,
           roleAwareDefaultRecipeMention(agentConfig, {
             activeRole: state.activeRole,
+            projectLandesverband: state.projectLandesverband ?? null,
             userLocale: state.userLocale,
           }),
         ]);
@@ -2287,7 +2190,6 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
       searchTimeMs,
       examplesResult,
       ...(searchedCollections.length > 0 && { searchedCollections }),
-      ...(webImageResults.length > 0 && { webImageResults }),
       // Only when the turn ends up with nothing: a backend failure that still
       // left usable results is a warn, not a user-facing degradation. With
       // zero results the distinction is exactly what the user needs — "there

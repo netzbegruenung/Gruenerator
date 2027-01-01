@@ -13,8 +13,8 @@ const SCOPE_LABELS: Record<string, string> = {
   search: 'Programme, Beschlüsse und Umfragen durchsuchen',
   'content:read': 'Eigene Inhalte lesen (Dokumente, Boards, Notebooks, Chats-Metadaten)',
   'content:write': 'Eigene Inhalte erstellen, bearbeiten und löschen',
-  'groups:read': 'Eigene Gruppen sehen',
-  'groups:write': 'Gruppen erstellen und beitreten',
+  'groups:read': 'Eigene Projekte sehen',
+  'groups:write': 'Projekte erstellen und beitreten',
   'media:read': 'Eigene Medien (Reels, Sharepics) sehen',
   'media:write': 'Eigene Medien löschen',
   'chat:completions': 'Sprachmodell für eigene Anwendungen nutzen',
@@ -85,7 +85,7 @@ const OAuthConsentPage = () => {
         <ul className="mt-4 space-y-2">
           {hasBaseScopes && (
             <li className="flex items-start gap-2 text-sm text-foreground">
-              <span aria-hidden className="mt-0.5 text-primary-600">
+              <span aria-hidden className="mt-0.5 text-primary-600 dark:text-primary-400">
                 ✓
               </span>
               Grundlegende Kontoinformationen (Name, E-Mail)
@@ -93,7 +93,7 @@ const OAuthConsentPage = () => {
           )}
           {scopeItems.map((label) => (
             <li key={label} className="flex items-start gap-2 text-sm text-foreground">
-              <span aria-hidden className="mt-0.5 text-primary-600">
+              <span aria-hidden className="mt-0.5 text-primary-600 dark:text-primary-400">
                 ✓
               </span>
               {label}

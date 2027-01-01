@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { Mic, Square } from 'lucide-react';
 import { useVoxtralDictation } from '@gruenerator/voice';
+import { useIsMobile, useScreenCornerReservation } from '@gruenerator/ui';
 import {
   type BlockNoteEditor,
   type BlockSchema,
@@ -26,6 +27,12 @@ export function EditorDictationButton<
   );
 
   const { isDictating, toggle } = useVoxtralDictation({ onDelta: handleDelta });
+
+  // On a phone the editor fills the screen, so this button sits in the corner
+  // the floating Support button defaults to and covered it completely
+  // (WCAG 2.4.11). Reserve the corner and the Support button steps above.
+  const isMobile = useIsMobile();
+  useScreenCornerReservation({ corner: 'bottom-right', vertical: '3.5rem', active: isMobile });
 
   return (
     <button

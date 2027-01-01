@@ -28,8 +28,7 @@ Die Mechanik der Overrides (vier Ausfallarten, Guards, Familien-Pins) steht in `
 | `@tiptap/core` 3.29.2 (#526–529) | medium | 17 `@tiptap/*`-Pins + BlockNote 0.54 | **Ja** — `mergeAttributes` verarbeitet HTML-Attribute aus Nutzerinhalten (Docs, Sites, Chat-Artefakte) | 3.30.4 | Familien-Bump aller 17 Override-Zeilen + 3 exakten Manifest-Pins auf `^3.30.4`; Dependabot-PRs #3181/#3182 schließen, sie können das nicht (siehe unten) |
 | `@xmldom/xmldom` 0.8.13 + 0.9.10 (#521, #532) | medium | `@expo/plist`, `plist` ← `@expo/config-plugins` ← Expo CLI | Nein (Build-Zeit Mobile) | 0.8.15 / 0.9.12 | Zwei Range-Floors `@xmldom/xmldom@>=0.7 <0.9: >=0.8.15` und `@>=0.9 <1: >=0.9.12` — billig, also mitnehmen |
 | `decode-uri-component` 0.2.2 (#520) | medium | `query-string` 7.1.3 ← `expo-router` | Nur Mobile-Bundle, Eingabe sind eigene Deep-Links | 0.5.0 — **ESM-only** (`type: module`), `query-string` 7 ist CJS und fordert `^0.2.2` | **Nicht overriden** (würde Metro-Bundle brechen). Dismiss „Risk is tolerable", Wiedervorlage beim Expo-SDK-58-Upgrade |
-| `image-size` 1.2.1 + 2.0.2 (#517, #518) | high | `pptxgenjs` 4.0.1 (API, canvas-editor), `@expo/dom-webview`, Docusaurus, `@assistant-ui/react-native` | API: pptxgenjs misst Bilder, die in PPTX eingebettet werden — Nutzerbilder erreichbar, aber nur JXL/HEIF/ICNS-Parser betroffen | **Keiner** (2.0.2 ist latest, Range `<=2.0.2`) | Dismiss „Risk is tolerable" mit Kommentar „no patch available", **Wiedervorlage monatlich**; falls kein Fix bis Q4: prüfen, ob pptxgenjs die Maße auch aus unserem eigenen `sharp`-Aufruf nehmen kann |
-| `extract-zip` 2.0.1 (#519) | high | `@wordpress/scripts` 31 | Nein (Build-Werkzeug WordPress) | **Keiner** | Dismiss „Vulnerable code is not actually used", Wiedervorlage beim Gutenberg-Upgrade |
+| `image-size` 1.2.1 + 2.0.2 (#517, #518) | high | `pptxgenjs` 4.0.1 (API, `@ggraphic/editor`), `@expo/dom-webview`, Docusaurus, `@assistant-ui/react-native` | API: pptxgenjs misst Bilder, die in PPTX eingebettet werden — Nutzerbilder erreichbar, aber nur JXL/HEIF/ICNS-Parser betroffen | **Keiner** (2.0.2 ist latest, Range `<=2.0.2`) | Dismiss „Risk is tolerable" mit Kommentar „no patch available", **Wiedervorlage monatlich**; falls kein Fix bis Q4: prüfen, ob pptxgenjs die Maße auch aus unserem eigenen `sharp`-Aufruf nehmen kann |
 
 Ergebnis: **12 von 16 Alerts sind mit fünf Override-Zeilen und einem Familien-Bump geschlossen**, vier werden begründet abgelegt. Das ist ein PR.
 
@@ -45,7 +44,6 @@ Ergebnis: **12 von 16 Alerts sind mit fünf Override-Zeilen und einem Familien-B
 | Cluster | Pakete | Warum blockiert / wer entscheidet |
 |---|---|---|
 | Lint/TS-Toolchain | `eslint` 9→10, `@eslint/js` 9→10, `typescript` 6→7 | Weiter blockiert: `eslint-plugin-react` peert `<=^9.7`, `typescript-eslint` 8.68 peert `typescript <6.1.0`. Nachgeprüft 03.09.2026 — die `ignore`-Einträge in `dependabot.yml` bleiben richtig |
-| Gutenberg | `@wordpress/scripts` 31→34, `components` 32→40, `block-editor` 15→17, `base-styles` 6→13, `sass-loader` 16→17 | `wp-scripts` 34 zieht `eslint ^10` — hängt am Cluster darüber. Ein PR, nach dem eslint-10-Unblock |
 | Expo-SDK-Familie | `react-native-gesture-handler` 2→3, `-webview` 13→14, `-pager-view` 8→9, `@react-native-async-storage` 2→3, `@expo/dom-webview` 56→57, `expo-speech-recognition` 56→57, `jest` 29→30, `@types/jest`, `@testing-library/react-native` 13→14 | Nur mit `npx expo install --fix` beim SDK-58-Upgrade. Dependabot ignoriert die Namensräume bewusst |
 | Einzelne Libs | `openai` 6→7 (api), `motion` 12→13 (ui, web, wolke), `@tanstack/react-table` 8→9 (web), `react-dropzone` 19→20 (ui, web) | Je ein kleiner, bewusster PR mit Changelog-Lektüre; `react-dropzone` steht als Singleton in den Overrides, also Override mitziehen |
 
@@ -64,7 +62,7 @@ Ergebnis: **12 von 16 Alerts sind mit fünf Override-Zeilen und einem Familien-B
 | **pnpm-Version** | `packageManager: pnpm@12.12.1` (Stand 14.10.2026; vorher 12.10.1, davor 12.8.2 aus der Routine-Runde #4126) | Erledigt: `minimumReleaseAge: 4320` (3 Tage, seit 14.10.2026; vorher 10080) greift seit pnpm 12 bei jedem Install, auch `--frozen-lockfile`. pnpm selbst wird mit der monatlichen Routine gehoben und hält dieselben drei Tage ein |
 | **Alert-Ablage** | Alle bisherigen 516 Alerts wurden als `fixed` geschlossen, keiner je als `dismissed` | Alerts ohne Fix (`image-size`, `extract-zip`) bleiben als „offen" stehen und verwässern die Zahl |
 
-Was **funktioniert** und bleibt: Secret Scanning + Push Protection an, GitGuardian als Check, CodeQL auf PRs, die drei Override-Guards im `Guards`-Job, `--frozen-lockfile`, das Auto-Approve für patch/minor.
+Was **funktioniert** und bleibt: Secret Scanning + Push Protection an, GitGuardian als Check, CodeQL auf PRs, die drei Override-Guards im `Guards`-Job, `--frozen-lockfile`.
 
 ---
 
@@ -111,7 +109,7 @@ Familien (`@tiptap/*` 17, `@assistant-ui/*` 6, `@blocknote/*` 6): **eine** Versi
 2. **`services/nlp` bekommt ein Lockfile und einen Dependabot-Eintrag.** `uv lock` → `uv.lock`, Dockerfile auf `uv sync --frozen`, `package-ecosystem: pip, directory: /services/nlp`, wöchentlich. Ohne Lockfile ist der Eintrag wertlos (Dependabot kann nur bumpen, was es festhalten kann).
 3. **`package-ecosystem: docker`** für die fünf Dockerfiles (api, web, hocuspocus, gruen-o-mat, documentation) plus `services/nlp`. Gruppieren; Major-Bumps (`node:24`) per `ignore` blocken, bis das Node-24-Projekt ansteht (Node 22 EOL **30.04.2027** — spätestens Q1 2027 planen).
 4. **`build-images.yml` bekommt einen wöchentlichen `schedule`** (z. B. Sonntag 03:00) zusätzlich zum Push-Trigger, damit Basisimage-Patches ohne Code-Push nach Prod kommen. Watchtower auf Test zieht es ohnehin; Prod-Deploy bleibt manuell.
-5. **GitHub Actions per SHA pinnen** (`uses: actions/checkout@<sha> # v7.0.0`). Dependabot hält SHA und Kommentar zusammen aktuell; die `actions`-Gruppe existiert schon. Reihenfolge: erst die Workflows mit `contents: write` / `pull-requests: write` (`dependabot-auto-merge.yml`, `build-images.yml`, `desktop-release.yml`, die vier `docs-*`).
+5. **GitHub Actions per SHA pinnen** (`uses: actions/checkout@<sha> # v7.0.0`). Dependabot hält SHA und Kommentar zusammen aktuell; die `actions`-Gruppe existiert schon. Reihenfolge: erst die Workflows mit `contents: write` / `pull-requests: write` (`build-images.yml`, `desktop-release.yml`, die vier `docs-*`).
 6. **Cargo-Lane wiederbeleben:** Dependabot-Log prüfen, dann `cargo update` als eigener PR mit Desktop-Build (immer von `master`, siehe CLAUDE.md › Desktop). `cargo audit` als Schritt in `desktop-weekly.yml`.
 
 ### B6. pnpm heben, dann Lieferketten-Schalter setzen
@@ -134,7 +132,7 @@ Dependabot-seitig ergänzend: `cooldown: { default-days: 3 }` auf dem npm-Eintra
 
 ### B8. Was ausdrücklich **nicht** Teil der Strategie ist
 
-- **Kein Auto-Merge.** Der Grund steht in `dependabot-auto-merge.yml`: `allow_auto_merge` ist aus, Squash ist verboten, und jeder Override-PR bricht ohnehin. Auto-Approve bleibt.
+- **Kein Auto-Merge und kein Auto-Approve.** `allow_auto_merge` ist aus, Squash ist verboten, und jeder Override-PR bricht ohnehin. Den Workflow für Auto-Approve gibt es nicht mehr: GitHub blockiert `pull_request_target` in öffentlichen Repos seit 02.12.2026, er startete nicht mehr (#6819).
 - **Kein wöchentliches `pnpm update -r`.** Es hebt Floors, dreht Familien auseinander und ist der Weg in die vier Ausfallarten.
 - **Kein Bundle-Scanner als Dritter** (Snyk/Socket). Dependabot + `pnpm audit` + CodeQL + GitGuardian decken den Bedarf; ein weiterer Dienst produziert eine dritte Alert-Liste ohne dritte Wahrheit.
 - **Kein globaler Override für `react`** — bewusst dokumentierte Ausnahme (`CLAUDE.md` › Expo Apps, `dependabot.yml`). zod steht seit 10/2026 auf 4 (Floor `zod@>=4 <5: '>=4.6.6 <5'`); `@ts-rest/core` trägt bis zur Entscheidung über ts-rest einen reinen Typ-Patch.

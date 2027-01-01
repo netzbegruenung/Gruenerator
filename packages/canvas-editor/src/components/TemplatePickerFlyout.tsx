@@ -4,7 +4,8 @@
 
 import { cn } from '@ggraphic/editor/internal/utils/cn';
 import { getCanvasFormatOrDefault, isSlideFormat } from '@ggraphic/editor/templates';
-import React, { useCallback, useState, useRef, useEffect, memo } from 'react';
+import type React from 'react';
+import { useCallback, useState, useRef, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
 import {
   HiOutlineDuplicate,

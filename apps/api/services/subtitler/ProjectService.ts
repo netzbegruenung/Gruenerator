@@ -4,21 +4,28 @@
  * Manages video projects with subtitles, including file storage and database operations
  */
 
-import { spawn, type ChildProcess } from 'child_process';
+import { type ChildProcess } from 'child_process';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-import { and, eq, isNull, sql, asc, type InferSelectModel } from 'drizzle-orm';
+import { and, eq, isNull, ne, sql, asc, type InferSelectModel } from 'drizzle-orm';
 
-import { subtitlerProjects } from '../../database/schema/index.js';
+import { UPLOADS_ROOT, uploadsPath } from '../../config/uploadsRoot.js';
+import {
+  conventions,
+  conventionSpeeches,
+  subtitlerProjects,
+  systemMedia,
+} from '../../database/schema/index.js';
 import { getDrizzleInstance, type DrizzleDB } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
+import { isSystemMediaMarker, systemMediaMarker } from '../systemMedia/marker.js';
+import { getSystemMediaStorage } from '../systemMedia/storage.js';
 import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trashCursor.js';
 
 import { processSubtitleSegments } from './downloadUtils.js';
-import { ffmpegPath } from './ffmpegWrapper.js';
+import { spawnFfmpeg } from './ffmpegWrapper.js';
 
 import type {
   SubtitlerProject,
@@ -35,13 +42,10 @@ export type ProjectTrashResult = 'ok' | 'not_found' | 'forbidden';
 
 export type ProjectTrashLookup = TrashedProjectRow | Exclude<ProjectTrashResult, 'ok'>;
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const MAX_PROJECTS_PER_USER = 20;
-const PROJECT_STORAGE_PATH = path.join(__dirname, '../../uploads/subtitler-projects');
+const PROJECT_STORAGE_PATH = uploadsPath('subtitler-projects');
 const PROJECT_STORAGE_BASE = path.resolve(PROJECT_STORAGE_PATH);
-const UPLOADS_BASE = path.resolve(__dirname, '../../uploads');
+const UPLOADS_BASE = UPLOADS_ROOT;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function validatePathId(id: string, label: string): string {
@@ -279,6 +283,66 @@ export class SubtitlerProjectService {
     }
   }
 
+  /**
+   * Location of the project's source video for streaming. A parteitag project
+   * references its file in system storage; the owner keeps access as long as the
+   * system_media row exists (a deleted speech sets source_system_media_id to NULL).
+   * `system` marks sources that are not under the project dir, so a missing file
+   * means "gone" (410), not "never there" (404).
+   */
+  async getVideoSource(
+    userId: string,
+    projectId: string
+  ): Promise<{ path: string | null; system: boolean; storageKey: string | null } | undefined> {
+    await this.ensureInitialized();
+    const rows = await this.db!.select({
+      video_path: subtitlerProjects.video_path,
+      source_system_media_id: subtitlerProjects.source_system_media_id,
+    })
+      .from(subtitlerProjects)
+      .where(
+        and(
+          eq(subtitlerProjects.id, projectId),
+          eq(subtitlerProjects.user_id, userId),
+          isNull(subtitlerProjects.deleted_at)
+        )
+      )
+      .limit(1);
+    const row = rows[0];
+    if (!row) return undefined;
+
+    if (row.source_system_media_id) {
+      const media = await this.db!.select({ storage_key: systemMedia.storage_key })
+        .from(systemMedia)
+        .where(eq(systemMedia.id, row.source_system_media_id))
+        .limit(1);
+      const key = media[0]?.storage_key ?? null;
+      if (!key) return { path: null, system: true, storageKey: null };
+      // A speech an admin hid (or whose convention is not published) is out of
+      // all streams, like a deleted one. Rendered exports of the project stay.
+      const speeches = await this.db!.select({
+        moderation: conventionSpeeches.moderation,
+        status: conventions.status,
+      })
+        .from(conventionSpeeches)
+        .innerJoin(conventions, eq(conventions.id, conventionSpeeches.convention_id))
+        .where(eq(conventionSpeeches.reel_media_id, row.source_system_media_id));
+      if (speeches.some((sp) => sp.moderation === 'hidden' || sp.status !== 'published')) {
+        return { path: null, system: true, storageKey: key };
+      }
+      return {
+        path: getSystemMediaStorage().resolveLocalPath(key),
+        system: true,
+        storageKey: key,
+      };
+    }
+    if (isSystemMediaMarker(row.video_path)) {
+      // Reference to a system file whose media row is gone (FK set null): gone.
+      return { path: null, system: true, storageKey: null };
+    }
+    return { path: this.getVideoPath(row.video_path), system: false, storageKey: null };
+  }
+
   async createProject(userId: string, projectData: CreateProjectData): Promise<SubtitlerProject> {
     await this.ensureInitialized();
 
@@ -291,8 +355,9 @@ export class SubtitlerProjectService {
       modePreference,
       videoMetadata,
       videoFilename,
-      videoSize,
       videoSourcePath,
+      sourceSystemMediaId,
+      words,
     } = projectData;
 
     try {
@@ -315,8 +380,21 @@ export class SubtitlerProjectService {
       if (!tusVideoPath.startsWith(UPLOADS_BASE + path.sep)) {
         throw new Error('Path traversal detected in tusVideoPath');
       }
+      const fromSystemMedia = sourceSystemMediaId != null && videoSourcePath != null;
+      let systemMediaKey: string | null = null;
+      if (fromSystemMedia) {
+        const [media] = await this.db!.select({ storage_key: systemMedia.storage_key })
+          .from(systemMedia)
+          .where(eq(systemMedia.id, sourceSystemMediaId))
+          .limit(1);
+        if (!media) throw new Error(`System media ${sourceSystemMediaId} not found`);
+        systemMediaKey = media.storage_key;
+      }
       let sourceVideoPath: string;
-      if (videoSourcePath) {
+      if (fromSystemMedia) {
+        // Resolved server-side from system storage (270 MB): referenced, not copied.
+        sourceVideoPath = videoSourcePath;
+      } else if (videoSourcePath) {
         const resolvedSource = path.resolve(UPLOADS_BASE, videoSourcePath);
         if (!resolvedSource.startsWith(UPLOADS_BASE + path.sep)) {
           throw new Error('Path traversal detected in videoSourcePath');
@@ -336,28 +414,35 @@ export class SubtitlerProjectService {
       const relativeVideoPath = `${userId}/${projectId}/video.mp4`;
       const relativeThumbnailPath = `${userId}/${projectId}/thumbnail.jpg`;
 
+      // The size comes from the file itself: callers passed none or a stale one (#6347).
+      let videoSize: number;
       try {
-        await fs.access(sourceVideoPath);
+        videoSize = (await fs.stat(sourceVideoPath)).size;
       } catch {
         throw new Error(`Video file not found at ${sourceVideoPath}`);
       }
 
-      await fs.copyFile(sourceVideoPath, targetVideoPath);
-      console.log(`[SubtitlerProjectService] Copied video to ${targetVideoPath}`);
+      if (!fromSystemMedia) {
+        await fs.copyFile(sourceVideoPath, targetVideoPath);
+        console.log(`[SubtitlerProjectService] Copied video to ${targetVideoPath}`);
 
-      // Mark upload as promoted to prevent cleanup
-      try {
-        const { markUploadAsPromoted } = await import('./tusService.js');
-        markUploadAsPromoted(uploadId);
-      } catch (promoteError: unknown) {
-        console.warn(
-          '[SubtitlerProjectService] Could not mark upload as promoted:',
-          promoteError instanceof Error ? promoteError.message : String(promoteError)
-        );
+        // Mark upload as promoted to prevent cleanup
+        try {
+          const { markUploadAsPromoted } = await import('./tusService.js');
+          markUploadAsPromoted(uploadId);
+        } catch (promoteError: unknown) {
+          console.warn(
+            '[SubtitlerProjectService] Could not mark upload as promoted:',
+            promoteError instanceof Error ? promoteError.message : String(promoteError)
+          );
+        }
       }
 
       try {
-        await this.generateThumbnail(targetVideoPath, thumbnailPath);
+        await this.generateThumbnail(
+          fromSystemMedia ? sourceVideoPath : targetVideoPath,
+          thumbnailPath
+        );
         console.log(`[SubtitlerProjectService] Generated thumbnail at ${thumbnailPath}`);
       } catch (thumbError: unknown) {
         console.warn(
@@ -380,12 +465,17 @@ export class SubtitlerProjectService {
           user_id: userId,
           title: title || `Projekt ${new Date().toLocaleDateString('de-DE')}`,
           status: 'saved',
-          video_path: relativeVideoPath,
+          // System-storage source: a `system-media:<storage_key>` marker (column is NOT NULL);
+          // reads resolve it through source_system_media_id and SystemMediaStorage.
+          video_path:
+            systemMediaKey !== null ? systemMediaMarker(systemMediaKey) : relativeVideoPath,
+          source_system_media_id: fromSystemMedia ? sourceSystemMediaId : null,
           video_filename: videoFilename || 'video.mp4',
-          video_size: videoSize || 0,
+          video_size: videoSize,
           video_metadata: videoMetadata || {},
           thumbnail_path: thumbnailExists ? relativeThumbnailPath : null,
           subtitles: subtitles || '',
+          words: words ?? null,
           style_preference: stylePreference || 'standard',
           height_preference: heightPreference || 'standard',
           mode_preference: modePreference || 'manual',
@@ -400,6 +490,72 @@ export class SubtitlerProjectService {
       throw new Error(
         `Failed to create project: ${error instanceof Error ? error.message : String(error)}`
       );
+    }
+  }
+
+  /**
+   * Copies a Reel of the owner: the row plus its folder (original, thumbnail,
+   * rendered videos), so the copy lives on after the original is trashed and
+   * purged. A Reel cut from system media keeps pointing at it, as the original
+   * does. Counts against the project limit like a new Reel. `null` when the
+   * Reel is not the person's or is in the Papierkorb.
+   */
+  async duplicateProject(userId: string, projectId: string): Promise<SubtitlerProject | null> {
+    await this.ensureInitialized();
+    if (!UUID_RE.test(projectId)) return null;
+    validatePathId(userId, 'userId');
+
+    const [source] = await this.db!.select()
+      .from(subtitlerProjects)
+      .where(
+        and(
+          eq(subtitlerProjects.id, projectId),
+          eq(subtitlerProjects.user_id, userId),
+          isNull(subtitlerProjects.deleted_at)
+        )
+      )
+      .limit(1);
+    if (!source) return null;
+
+    // The source counts toward the cap but is never the one evicted for its own copy.
+    await this.enforceProjectLimit(userId, projectId);
+
+    const newId = crypto.randomUUID();
+    const sourceDir = path.resolve(PROJECT_STORAGE_BASE, userId, projectId);
+    const targetDir = path.resolve(PROJECT_STORAGE_BASE, userId, newId);
+    if (!targetDir.startsWith(PROJECT_STORAGE_BASE + path.sep)) {
+      throw new Error('Path traversal detected in projectDir');
+    }
+    await fs.cp(sourceDir, targetDir, { recursive: true });
+
+    // Stored paths are `<user>/<project>/<file>`; a system-media marker is not.
+    const sourcePrefix = `${userId}/${projectId}/`;
+    const moved = (stored: string | null) =>
+      stored?.startsWith(sourcePrefix)
+        ? `${userId}/${newId}/${stored.slice(sourcePrefix.length)}`
+        : stored;
+
+    try {
+      const now = new Date();
+      const rows = await this.db!.insert(subtitlerProjects)
+        .values({
+          ...source,
+          id: newId,
+          title: `Kopie: ${source.title}`,
+          video_path: moved(source.video_path) ?? source.video_path,
+          thumbnail_path: moved(source.thumbnail_path),
+          subtitled_video_path: moved(source.subtitled_video_path),
+          created_at: now,
+          updated_at: now,
+          last_edited_at: now,
+          export_count: 0,
+          deleted_at: null,
+        })
+        .returning();
+      return toSubtitlerProject(rows[0]);
+    } catch (error) {
+      await fs.rm(targetDir, { recursive: true, force: true }).catch(() => undefined);
+      throw error;
     }
   }
 
@@ -653,7 +809,8 @@ export class SubtitlerProjectService {
     return true;
   }
 
-  async enforceProjectLimit(userId: string): Promise<void> {
+  /** `keepProjectId` still counts toward the cap but is never trashed to make room. */
+  async enforceProjectLimit(userId: string, keepProjectId: string | null = null): Promise<void> {
     await this.ensureInitialized();
 
     try {
@@ -667,7 +824,13 @@ export class SubtitlerProjectService {
         const toDelete = count - MAX_PROJECTS_PER_USER + 1;
         const oldestProjects = await this.db!.select({ id: subtitlerProjects.id })
           .from(subtitlerProjects)
-          .where(and(eq(subtitlerProjects.user_id, userId), isNull(subtitlerProjects.deleted_at)))
+          .where(
+            and(
+              eq(subtitlerProjects.user_id, userId),
+              isNull(subtitlerProjects.deleted_at),
+              keepProjectId ? ne(subtitlerProjects.id, keepProjectId) : undefined
+            )
+          )
           .orderBy(asc(subtitlerProjects.last_edited_at))
           .limit(toDelete);
 
@@ -703,7 +866,7 @@ export class SubtitlerProjectService {
       // Scale to fit within 480px on the longest side, preserving original aspect ratio.
       // Portrait (9:16) videos → ~270x480, landscape (16:9) → 480x270.
       // No padding/letterboxing — the thumbnail matches the video's native shape.
-      const ffmpeg: ChildProcess = spawn(ffmpegPath, [
+      const ffmpeg: ChildProcess = spawnFfmpeg([
         '-y',
         '-i',
         videoPath,

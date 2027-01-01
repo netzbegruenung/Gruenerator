@@ -19,26 +19,3 @@ export interface GeneratedContentObject {
 }
 
 export type GeneratedContent = string | GeneratedContentObject;
-
-// =============================================================================
-// Help Types
-// =============================================================================
-
-export interface HelpContent {
-  content: string;
-  tips?: string[];
-  isNewFeature?: boolean;
-  featureId?: string;
-  fallbackContent?: string;
-  fallbackTips?: string[];
-  features?: unknown;
-}
-
-// =============================================================================
-// Error Display Types
-// =============================================================================
-
-export interface ErrorDisplayProps {
-  error?: string | null;
-  onDismiss?: () => void;
-}

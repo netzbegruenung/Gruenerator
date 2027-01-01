@@ -1,11 +1,12 @@
 import { useAuiState } from '@assistant-ui/react';
 import {
-  composerModeRunsLiveSearch,
   detectMagicIntent,
   NotebookComposer,
   type CategoryFilterConfig,
   type MagicIntent,
+  type Mentionable,
   type NotebookComposerMode,
+  type NotebookRecipeGroup,
   type SourceFilterConfig,
 } from '@gruenerator/chat';
 import { type NotebookDepth, type NotebookSourceTier } from '@gruenerator/contracts';
@@ -15,8 +16,6 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import PageContainer from '../../../components/common/PageContainer';
 import { NOTEBOOK_COMPOSER_ACCENT, NOTEBOOK_MAGENTA_BG } from '../notebookTheme';
-import { NotebookOmniComposer } from '../omni/NotebookOmniComposer';
-import { WissenDashboardFrame } from '../wissen/WissenLayout';
 
 import { NotebookLiveSearch } from './NotebookLiveSearch';
 
@@ -53,12 +52,6 @@ interface NotebookStartpageProps {
   manualSearchNotebookId?: string;
   /** Accepted for caller compatibility; the notebook "Chat" tab was removed. */
   notebookMention?: string | null;
-  /**
-   * Overview mode: render only the intelligent omni composer (ask/route/open in
-   * one input) — no live search, no browse sub-tabs. Used by the /notebooks
-   * index + workplace "Wissen" surface.
-   */
-  omniComposer?: boolean;
   /** Paint the signature magenta gradient as the page background. Disabled when
    *  embedded in a surface that paints its own tint (workplace "Wissen" tab).
    *  Defaults to true. */
@@ -67,6 +60,10 @@ interface NotebookStartpageProps {
   /** Opens a chat question in its own browser tab, so this page keeps the
    *  query and its hits. Without it the question is asked here. */
   onOpenChat?: (question: string) => void;
+  /** Recipe choice in the composer; a picked recipe only shapes the answer. */
+  recipe?: Mentionable | null;
+  recipeGroups?: readonly NotebookRecipeGroup[];
+  onRecipeChange?: (recipe: Mentionable | null) => void;
 }
 
 // Signature 2a gradient — pink radial (light) / deep-green radial (dark). Applied
@@ -98,19 +95,22 @@ export function NotebookStartpage({
   recentCollectionIds,
   showManualSearch = true,
   manualSearchNotebookId,
-  omniComposer = false,
   pageGradient = true,
   footer,
   onOpenChat,
+  recipe = null,
+  recipeGroups,
+  onRecipeChange,
 }: NotebookStartpageProps) {
   const hasCollections = recentCollectionIds.length > 0;
   const manualSearchAvailable = showManualSearch && hasCollections;
 
-  // Only the start page searches live, and only in the modes that ask for it.
+  // Only the start page searches live.
   const composerText = useAuiState((s) => s.composer.text);
   const [submitted, setSubmitted] = useState<string | null>(null);
+  // A recipe asks for a text, never for hits: no live search, no Magic Search.
   const liveSearch =
-    manualSearchAvailable && answerMode !== undefined && composerModeRunsLiveSearch(answerMode);
+    manualSearchAvailable && answerMode !== undefined && !(recipe && answerMode === 'auto');
   const hasHits = liveSearch && composerText.trim().length >= LIVE_SEARCH_MIN_LENGTH;
   // The composer moves up once the first answer is on screen, not with the
   // first keystroke, and stays up even when the field is cleared — the page
@@ -127,19 +127,9 @@ export function NotebookStartpage({
   }, [raised, hasText]);
 
   const magicIntent: MagicIntent | null =
-    !omniComposer && answerMode === 'auto' && manualSearchAvailable && hasText
+    answerMode === 'auto' && manualSearchAvailable && hasText && !recipe
       ? detectMagicIntent(composerText)
       : null;
-
-  // --- Overview surface (/wissen): the dashboard frame with the omni composer
-  //     on top; the dashboard itself comes in as `footer`. ---
-  if (omniComposer) {
-    return (
-      <WissenDashboardFrame title={title} composer={<NotebookOmniComposer />}>
-        {footer}
-      </WissenDashboardFrame>
-    );
-  }
 
   // --- Individual notebook page: one composer, live hits below it. Everything
   //     else about the notebook lives on its Übersicht tab. ---
@@ -182,7 +172,7 @@ export function NotebookStartpage({
             <h1 className={cn(HEADING, 'mb-8')}>{title}</h1>
           </div>
         </div>
-        <div className={cn('w-full max-w-2xl', NOTEBOOK_COMPOSER_ACCENT)}>
+        <div className={cn('w-full max-w-3xl', NOTEBOOK_COMPOSER_ACCENT)}>
           {/* With live hits the filters sit in the hit list's toolbar; the
               settings menu keeps them only where there is no list. */}
           <NotebookComposer
@@ -199,6 +189,7 @@ export function NotebookStartpage({
             settingsClassName={NOTEBOOK_COMPOSER_ACCENT}
             {...(onOpenChat ? { onChatSubmit: onOpenChat } : {})}
             {...(manualSearchAvailable ? { onManualSubmit: setSubmitted } : {})}
+            {...(recipeGroups && onRecipeChange ? { recipe, recipeGroups, onRecipeChange } : {})}
           />
         </div>
       </div>

@@ -1,4 +1,3 @@
-import { computeReisekosten, emptyReisekostenState } from '@gruenerator/shared/reisekosten';
 import {
   Button,
   Empty,
@@ -10,28 +9,17 @@ import {
   toast,
 } from '@gruenerator/ui';
 import { PiPlus, PiReceipt, PiTrash } from 'react-icons/pi';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
+import { useTerminePath } from '../../config/adminToolsGate';
+import { EXPENSES_PATH } from '../meetings/paths';
 
 import { useAbrechnungen, useDeleteAbrechnung } from './api';
 import { ExperimentHinweis } from './components/ExperimentHinweis';
+import { auszahlung, zeitraum } from './utils/abrechnung';
 import { eur } from './utils/format';
-
-import type { Abrechnung } from '@gruenerator/contracts';
-
-function auszahlung(a: Abrechnung): number {
-  // Totals need no private data; the empty address/IBAN do not change them.
-  const leer = emptyReisekostenState().stammdaten;
-  return computeReisekosten({ ...a.state, stammdaten: { ...leer, ...a.state.stammdaten } })
-    .auszahlung;
-}
-
-function zeitraum(a: Abrechnung): string {
-  const d = a.state.reise.reisebeginn.slice(0, 10);
-  return d ? new Date(`${d}T12:00:00`).toLocaleDateString('de-DE') : 'ohne Datum';
-}
 
 function ReisekostenListPageInner() {
   const navigate = useNavigate();
@@ -116,4 +104,9 @@ function ReisekostenListPageInner() {
   );
 }
 
-export default withAuthRequired(ReisekostenListPageInner, { title: 'Reisekosten' });
+/** Whoever sees „Termine“ has the list there; for everybody else this page stays. */
+function ReisekostenListRoute() {
+  return useTerminePath() ? <Navigate to={EXPENSES_PATH} replace /> : <ReisekostenListPageInner />;
+}
+
+export default withAuthRequired(ReisekostenListRoute, { title: 'Reisekosten' });

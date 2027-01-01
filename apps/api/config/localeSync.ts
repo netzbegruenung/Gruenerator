@@ -31,26 +31,17 @@ import * as schema from '../database/schema/index.js';
 import { setUserLocale } from '../services/localization/localeCache.js';
 import { createLogger } from '../utils/logger.js';
 
+import { PROVIDER_LOCALE } from './providerLocale.js';
+
+import type { SupportedLocale } from './providerLocale.js';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 const log = createLogger('localeSync');
 
-export type SupportedLocale = 'de-DE' | 'de-AT';
-
-/**
- * IdP → Land, aber NUR für die IdPs, die tatsächlich eines bezeichnen. Ein
- * fehlender Eintrag ist eine Aussage („dieser IdP sagt nichts über das Land"),
- * kein Loch, das mit Deutschland gestopft werden darf.
- *
- * `keycloak-gruenerator` steht bewusst nicht hier: der Login wird derzeit nicht
- * verwendet, und sollte er wieder in Betrieb gehen, ist er für Mitarbeitende in
- * beiden Ländern gedacht. Er müsste dann ein echtes Ländersignal mitbringen —
- * bis dahin bleibt das Profil leer und wird gefragt.
- */
-export const PROVIDER_LOCALE: Record<string, SupportedLocale> = {
-  'keycloak-gruene-at': 'de-AT',
-  'keycloak-gruenes-netz': 'de-DE',
-};
+// Re-export: die Tabelle lebt rein in `providerLocale.ts` (siehe dort), damit
+// `services/ai/modelCostPolicy.ts` sie ohne DB-Importe importieren kann.
+export { PROVIDER_LOCALE };
+export type { SupportedLocale };
 
 type Db = NodePgDatabase<typeof schema>;
 

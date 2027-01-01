@@ -6,7 +6,6 @@ import { ResearchDocumentReader } from '../../components/notebook/ResearchDocume
 import { usePendingAttachmentStore } from '../../stores/pendingAttachmentStore';
 import { darkTheme, lightTheme } from '../../theme';
 import { routeWithParams } from '../../types/routes';
-import { goBackOr } from '../../utils/navigation';
 
 import type { ModalRouteParams } from '../../types/routes';
 import type { CreateAttachment } from '@assistant-ui/react-native';
@@ -41,7 +40,6 @@ export default function NotebookReaderScreen() {
       query={query ?? ''}
       title={title ?? ''}
       theme={theme}
-      onClose={() => goBackOr('/start')}
       {...(fromChat === '1' || !(documentId || (collectionId && sourceUrl))
         ? {}
         : { onOpenInChat: openInChat })}

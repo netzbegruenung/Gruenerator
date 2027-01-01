@@ -36,6 +36,11 @@ import * as scoring from './scoring.js';
 import * as searchOps from './searchOperations.js';
 import * as vectorOps from './vectorOperations.js';
 
+import type { QdrantFilter as QdrantServiceFilter } from '../../../database/services/QdrantService/types.js';
+import type { QdrantService } from '../../../database/services/QdrantService.js';
+import type { SearchParamsInput } from '../../../utils/validation/types.js';
+import type { SearchParams, SearchResponse, DocumentData } from '../../BaseSearchService/types.js';
+import type { SparseVector } from '../../text/index.js';
 import type {
   DocumentSearchParams,
   DocumentSearchOptions,
@@ -63,11 +68,6 @@ import type {
   FindHybridChunksParams,
   QdrantFilter,
 } from './types.js';
-import type { QdrantFilter as QdrantServiceFilter } from '../../../database/services/QdrantService/types.js';
-import type { QdrantService } from '../../../database/services/QdrantService.js';
-import type { SearchParamsInput } from '../../../utils/validation/types.js';
-import type { SearchParams, SearchResponse, DocumentData } from '../../BaseSearchService/types.js';
-import type { SparseVector } from '../../text/index.js';
 
 /**
  * Main DocumentSearchService class
@@ -85,8 +85,8 @@ const SYSTEM_COLLECTION_MAP: Record<string, string> = {
   'gruene-at-system': 'gruene_at_documents',
   'boell-stiftung-system': 'boell_stiftung_documents',
   'landtag-nrw-system': 'landtag_nrw_documents',
-  'landtag-berlin-system': 'landtag_berlin_documents',
   'landtag-bayern-system': 'landtag_bayern_documents',
+  'parteitage-system': 'landesverbaende_documents',
   'wahlpruefsteine-system': 'wahlpruefstein_examples',
   'satzungen-system': 'satzungen_documents',
   'hamburg-system': 'landesverbaende_documents',

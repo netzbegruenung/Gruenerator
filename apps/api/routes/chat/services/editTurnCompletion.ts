@@ -72,7 +72,7 @@ export async function finishEditTurn({
 
   if (threadId) {
     try {
-      await withRetry(
+      const messageId = await withRetry(
         () =>
           createMessage(threadId, 'assistant', text, {
             intent,
@@ -80,6 +80,7 @@ export async function finishEditTurn({
           }),
         { maxRetries: 1, delayMs: 300, isRecoverable: () => true, label: persistLabel }
       );
+      sse.send('message_saved', { messageId });
       await touchThread(threadId);
     } catch (err) {
       // Retry + Warnung: ein stiller Persist-Fehler lässt State und History divergieren.

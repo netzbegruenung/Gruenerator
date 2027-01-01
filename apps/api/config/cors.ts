@@ -14,11 +14,6 @@ export interface CorsValidatorResult {
   reason?: string;
 }
 
-export interface CorsValidatorContext {
-  'x-forwarded-host'?: string;
-  'x-forwarded-proto'?: string;
-}
-
 /**
  * Validate if an origin is allowed for CORS
  * Handles nginx proxy scenarios where Origin header may be stripped
@@ -112,6 +107,11 @@ export function createCorsOptions(allowedOrigins: string[]): CorsOptions {
       'Accept-Ranges',
       'Content-Length',
       'Content-Type',
+      // PDF-Editor export warnings
+      'X-Skipped-Unconfirmed',
+      'X-Skipped-Fields',
+      'X-Dropped-Chars',
+      'X-Dropped-Comments',
       // TUS specific headers
       'Upload-Offset',
       'Location',
@@ -119,6 +119,9 @@ export function createCorsOptions(allowedOrigins: string[]): CorsOptions {
     ],
     credentials: true,
     optionsSuccessStatus: 204,
+    // Cross-origin clients (the desktop app) may reuse a preflight for 10 minutes
+    // instead of sending one ahead of every request.
+    maxAge: 600,
   };
 }
 

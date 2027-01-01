@@ -45,6 +45,20 @@ Textgraue gehören an die themeabhängigen `-val`-Token (`--grey-text-val`,
 `--grey-text-weak-val`), **nicht** an die Rampenstufen — die tragen auch Ränder
 und Deaktiviert-Zustände, und die sind von 1.4.3 ausgenommen.
 
+**Feste Rampenstufen tragen nur einen Modus** (#6268). Themeabhängig sind nur
+`grey-400`/`grey-500`; `grey-100…300` fallen hell durch (1,15–1,88:1 auf
+Weiß), `grey-600…800`, `primary-600…800` und `secondary-600/700` dunkel
+(1,53–3,75:1 auf #1a1a1a). Gedämpfter Text → `text-muted-foreground`; ein
+Grünton bekommt seine dunkle Stufe auf dieselbe Zeile (`dark:text-primary-400`
+6,45:1, `dark:text-secondary-400` 6,68:1). `primary` selbst ist der Fall aus
+dem ersten Absatz: dunkel #52907A trägt `text-primary` (4,67:1), aber keine
+weiße Schrift (3,73:1) — volle Flächen mit Schrift nehmen deshalb
+`bg-primary-600` (hell identisch, dunkel 7,24:1); Tönungen (`bg-primary/10`)
+bleiben am Token. Der Wächter `scripts/check-text-contrast.mjs` (CI) zählt je
+Datei gegen eine Baseline; eine Zeile mit festem hellem Grund (`bg-white`,
+`bg-primary-50` ohne `dark:bg-`) zählt nicht. Er sieht die Klasse, nicht den
+Grund eines Vorfahren — gemessen wird in der axe-Lane.
+
 **`opacity` frisst den Kontrast von allem darin.** Deckkraft wirkt auf das ganze
 Element, auch auf korrekt gefärbte Kinder. axe meldet die *gemischte* Farbe —
 ein gemeldeter Wert, der in keiner Rampe vorkommt, ist das Erkennungszeichen.

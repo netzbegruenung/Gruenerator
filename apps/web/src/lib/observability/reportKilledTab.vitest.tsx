@@ -7,7 +7,7 @@ vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
 
 function navigationType(type: string) {
   vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
-    { type } as unknown as PerformanceEntry,
+    { type } as unknown as PerformanceNavigationTiming,
   ]);
 }
 
@@ -43,6 +43,7 @@ describe('reportKilledTab', () => {
     expect(vi.mocked(Sentry.captureMessage).mock.calls[0]?.[1]).toMatchObject({
       level: 'error',
       tags: { kind: 'tab-killed', state: 'foreground', restores: 'distinguishable' },
+      fingerprint: ['tab-killed', 'foreground'],
       extra: { aliveForSeconds: 5 },
     });
   });
@@ -101,6 +102,7 @@ describe('reportKilledTab', () => {
     expect(vi.mocked(Sentry.captureMessage).mock.calls[0]?.[1]).toMatchObject({
       level: 'warning',
       tags: { kind: 'tab-killed', state: 'background' },
+      fingerprint: ['tab-killed', 'background'],
       extra: { aliveForSeconds: 60, hiddenForSeconds: 20 },
     });
   });

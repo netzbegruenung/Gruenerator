@@ -9,7 +9,14 @@ import type { AIRequestData, AiResult } from '../types.js';
 // does not check it — a missing member is not an error but a silent downgrade:
 // `normalizeProviderName` sends the unknown name to 'mistral', i.e. the most
 // expensive model, behind nothing but a console.warn.
-const KNOWN: readonly ProviderName[] = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs'];
+const KNOWN: readonly ProviderName[] = [
+  'mistral',
+  'litellm',
+  'melious',
+  'greenpt',
+  'cortecs',
+  'hetzner',
+];
 
 async function executeProvider(
   providerName: ProviderName | string,
@@ -19,8 +26,8 @@ async function executeProvider(
 ): Promise<AiResult> {
   let provider = providerName as ProviderName;
   if (!KNOWN.includes(provider)) {
-    // Retired provider names (e.g. 'ionos' from a stale client or a persisted
-    // playground selection) degrade to a live lane instead of failing the turn.
+    // Retired provider names (e.g. 'ionos' from a stale client or a stored row)
+    // degrade to a live lane instead of failing the turn.
     provider = normalizeProviderName(String(providerName));
     console.warn(
       `[providers ${requestId}] Unknown provider "${providerName}", falling back to "${provider}"`

@@ -215,34 +215,6 @@ export function extractMatchedExcerpt(
 }
 
 /**
- * Extract simple excerpt from beginning of text
- * with smart truncation at punctuation or word boundaries
- *
- * @param text - Text to excerpt
- * @param maxLength - Maximum length
- * @returns Truncated text with ellipsis if needed
- */
-export function extractSimpleExcerpt(text: string | null | undefined, maxLength = 300): string {
-  if (!text || text.length <= maxLength) {
-    return text || '';
-  }
-
-  const truncated = text.substring(0, maxLength);
-  const lastPunctuation = Math.max(
-    truncated.lastIndexOf('.'),
-    truncated.lastIndexOf('?'),
-    truncated.lastIndexOf('!')
-  );
-
-  // Prefer ending at punctuation if it's past 70% of max length
-  if (lastPunctuation > maxLength * 0.7) {
-    return truncated.substring(0, lastPunctuation + 1);
-  }
-
-  return truncated + '...';
-}
-
-/**
  * Deduplicate paragraphs in combined chunk text
  *
  * When multiple overlapping chunks are combined (due to 400-char chunk overlap),
@@ -310,56 +282,4 @@ export function deduplicateParagraphs(
   }
 
   return deduplicatedChunks.join('\n\n');
-}
-
-/**
- * Deduplicate paragraphs across an array of chunk texts
- *
- * Similar to deduplicateParagraphs but works on individual chunks before combining.
- * Useful when you have separate chunk objects and want to combine them without duplicates.
- *
- * @param chunks - Array of chunk text strings
- * @param options - Configuration options
- * @returns Combined, deduplicated text
- */
-export function deduplicateChunkTexts(
-  chunks: (string | null | undefined)[],
-  options: { fingerprintLength?: number; separator?: string } = {}
-): string {
-  if (!chunks || chunks.length === 0) return '';
-
-  const { fingerprintLength = 100, separator = '\n\n---\n\n' } = options;
-
-  const seenFingerprints = new Set<string>();
-  const uniqueTexts: string[] = [];
-
-  for (const chunk of chunks) {
-    if (!chunk?.trim()) continue;
-
-    // Split into paragraphs
-    const paragraphs = chunk.split(/\n\n+/);
-    const uniqueParagraphs: string[] = [];
-
-    for (const paragraph of paragraphs) {
-      const trimmed = paragraph.trim();
-      if (!trimmed) continue;
-
-      // Create fingerprint
-      const normalized = trimmed.replace(/\s+/g, ' ').toLowerCase();
-      const fingerprint = normalized.substring(0, fingerprintLength);
-
-      if (seenFingerprints.has(fingerprint)) {
-        continue;
-      }
-
-      seenFingerprints.add(fingerprint);
-      uniqueParagraphs.push(trimmed);
-    }
-
-    if (uniqueParagraphs.length > 0) {
-      uniqueTexts.push(uniqueParagraphs.join('\n\n'));
-    }
-  }
-
-  return uniqueTexts.join(separator);
 }

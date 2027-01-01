@@ -254,9 +254,15 @@ export async function refreshUserWebsite(
  */
 export async function deleteUserWebsite(userId: string, websiteId: string): Promise<boolean> {
   const db = getDrizzleInstance();
+  const ownedWebsite = and(eq(userWebsites.id, websiteId), eq(userWebsites.user_id, userId));
+  const [website] = await db.select({ id: userWebsites.id }).from(userWebsites).where(ownedWebsite);
+  if (!website) return false;
+
+  // Keep the catalogue entry available for retries if a notebook update fails.
+  await new NotebookQdrantHelper().removeWordpressSiteReferences(userId, websiteId);
   const deleted = await db
     .delete(userWebsites)
-    .where(and(eq(userWebsites.id, websiteId), eq(userWebsites.user_id, userId)))
+    .where(ownedWebsite)
     .returning({ id: userWebsites.id });
   return deleted.length > 0;
 }

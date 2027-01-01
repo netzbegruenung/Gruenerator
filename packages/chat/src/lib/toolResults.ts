@@ -9,6 +9,7 @@
 
 import { type SerializableCitation } from '../components/tool-ui/citation/schema';
 
+import { productText } from './instanceState';
 import { formatNamespacedToolLabel, toolCountLabel } from './toolMappings';
 import { extractDomain, getHostname } from './urlUtils';
 
@@ -262,6 +263,307 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'globe',
     accent: 'external',
   },
+  // `@antragsgruennrw`: Parteitage der GRÜNEN NRW (Index + Live-Status).
+  antragsgruen: {
+    label: 'Antragsgrün NRW',
+    activeLabel: 'Durchsuche Antragsgrün',
+    iconKey: 'book',
+    accent: 'retrieval',
+    queryKeys: ['query', 'antrag', 'parteitag'],
+    summarize: (_args, result) => {
+      const n = getNumber(result, 'gesamt');
+      return n == null ? null : `${n} ${n === 1 ? 'Dokument' : 'Dokumente'}`;
+    },
+  },
+  antragsgruen_lesen: {
+    label: 'Anträge lesen',
+    activeLabel: 'Liest Anträge …',
+    iconKey: 'book',
+    accent: 'retrieval',
+    queryKeys: ['frage'],
+    summarize: (_args, result) => {
+      const n = getNumber(result, 'resultCount');
+      return n ? `${n} gelesen` : null;
+    },
+  },
+  antragsgruen_tagesordnung: {
+    label: 'Antragsgrün-Tagesordnung',
+    activeLabel: 'Sehe die Tagesordnung an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  antragsgruen_seite_lesen: {
+    label: 'Anträge der eigenen Seite',
+    activeLabel: 'Lese die Anträge deiner Seite …',
+    iconKey: 'book',
+    accent: 'personal',
+    queryKeys: ['antrag'],
+  },
+  antragsgruen_antrag_stellen: {
+    label: 'Antrag bei Antragsgrün',
+    activeLabel: 'Bereite den Antrag vor …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  antragsgruen_seite_anlegen: {
+    label: 'Antragsgrün-Seite',
+    activeLabel: 'Prüfe die Adresse bei Antragsgrün …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  antragsgruen_auswerten: {
+    label: 'Antragsgrün-Auswertung',
+    activeLabel: 'Zählt in Antragsgrün …',
+    iconKey: 'book',
+    accent: 'retrieval',
+    queryKeys: ['nach'],
+    summarize: (_args, result) => {
+      const n = getNumber(result, 'gesamt');
+      return n == null ? null : `über ${n} ${n === 1 ? 'Dokument' : 'Dokumente'}`;
+    },
+  },
+  sites_werkzeuge_laden: {
+    label: 'Sites-Werkzeuge',
+    activeLabel: 'Öffne die Sites-Werkzeuge',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Sites-Werkzeuge freigeschaltet',
+  },
+  sites_lesen: {
+    label: 'Website lesen',
+    activeLabel: 'Lese die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_anlegen: {
+    label: 'Website anlegen',
+    activeLabel: 'Baue die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_form_anlegen: {
+    label: 'Seite anlegen',
+    activeLabel: 'Lege die Seite an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_skizze: {
+    label: 'Website skizzieren',
+    activeLabel: 'Skizziere die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_bearbeiten: {
+    label: 'Website ändern',
+    activeLabel: 'Ändere die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_neu_aufbauen: {
+    label: 'Website neu aufbauen',
+    activeLabel: 'Baue die Startseite neu …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  site_veroeffentlichen: {
+    label: 'Website veröffentlichen',
+    activeLabel: 'Veröffentliche die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_lesen: {
+    label: 'Blog lesen',
+    activeLabel: 'Lese den Blog …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_schreiben: {
+    label: 'Artikel schreiben',
+    activeLabel: 'Schreibe den Artikel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_veroeffentlichen: {
+    label: 'Artikel veröffentlichen',
+    activeLabel: 'Veröffentliche den Artikel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_loeschen: {
+    label: 'Artikel löschen',
+    activeLabel: 'Lege den Artikel in den Papierkorb …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_lesen: {
+    label: 'Chatbot lesen',
+    activeLabel: 'Lese den Chatbot …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_einrichten: {
+    label: 'Chatbot einrichten',
+    activeLabel: 'Richte den Chatbot ein …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_entfernen: {
+    label: 'Chatbot entfernen',
+    activeLabel: 'Entferne den Chatbot …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfragen_werkzeuge_laden: {
+    label: 'Grudels',
+    activeLabel: 'Öffne die Grudels',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Grudels freigeschaltet',
+  },
+  terminumfragen_lesen: {
+    label: 'Grudels',
+    activeLabel: 'Lese die Grudels …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_anlegen: {
+    label: 'Grudel',
+    activeLabel: 'Lege den Grudel an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_bearbeiten: {
+    label: 'Grudel ändern',
+    activeLabel: 'Ändere den Grudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_antworten: {
+    label: 'Grudel beantworten',
+    activeLabel: 'Trage deine Antwort ein …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_kalender_abgleichen: {
+    label: 'Kalenderabgleich',
+    activeLabel: 'Gleiche deinen Kalender ab …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_teilen: {
+    label: 'Grudel teilen',
+    activeLabel: 'Teile den Grudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_festlegen: {
+    label: 'Termin festlegen',
+    activeLabel: 'Lege den Termin fest …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  terminumfrage_loeschen: {
+    label: 'Grudel löschen',
+    activeLabel: 'Lösche den Grudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meetings_werkzeuge_laden: {
+    label: 'Kalender und Meetings',
+    activeLabel: 'Öffne Kalender und Meetings',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Kalender und Meetings freigeschaltet',
+  },
+  kalender_lesen: {
+    label: 'Kalender',
+    activeLabel: 'Lese deinen Kalender …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meetings_lesen: {
+    label: 'Meetings',
+    activeLabel: 'Lese das Meeting …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meeting_aufgaben_uebernehmen: {
+    label: 'Aufgaben übernehmen',
+    activeLabel: 'Übernehme die Aufgaben …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  meeting_teilen: {
+    label: 'Meeting teilen',
+    activeLabel: 'Teile das Meeting …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  termin_anlegen: {
+    label: 'Termin anlegen',
+    activeLabel: 'Lege den Termin an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  termin_bearbeiten: {
+    label: 'Termin ändern',
+    activeLabel: 'Ändere den Termin …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  termin_loeschen: {
+    label: 'Termin löschen',
+    activeLabel: 'Lösche den Termin …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_werkzeuge_laden: {
+    label: 'nuudel-Werkzeuge',
+    activeLabel: 'Öffne die nuudel-Werkzeuge',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'nuudel-Werkzeuge freigeschaltet',
+  },
+  nuudel_umfrage_anlegen: {
+    label: 'nuudel-Umfrage',
+    activeLabel: 'Lege die Umfrage bei nuudel an …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_umfrage_lesen: {
+    label: 'nuudel-Ergebnis',
+    activeLabel: 'Lese das Ergebnis bei nuudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_umfrage_bearbeiten: {
+    label: 'nuudel-Umfrage ändern',
+    activeLabel: 'Ändere die Umfrage bei nuudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  nuudel_umfrage_loeschen: {
+    label: 'nuudel-Umfrage löschen',
+    activeLabel: 'Lösche die Umfrage bei nuudel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  antragsgruen_werkzeuge_laden: {
+    label: 'Antragsgrün-Werkzeuge',
+    activeLabel: 'Öffne die Antragsgrün-Werkzeuge',
+    iconKey: 'book',
+    accent: 'retrieval',
+    summarize: () => 'Antragsgrün-Werkzeuge freigeschaltet',
+  },
+  // mcpToolSearch.ts: schaltet zurückgestellte Werkzeuge eines grossen
+  // Konnektors frei — nur Statuszeile, keine Karte.
+  mcp_werkzeuge_suchen: {
+    label: 'Werkzeugsuche',
+    activeLabel: 'Suche passende Werkzeuge',
+    iconKey: 'search',
+    accent: 'external',
+    summarize: () => 'Weitere Werkzeuge freigeschaltet',
+  },
   // toolScope.ts: Lader der Parlamentsgruppe — nur Statuszeile, keine Karte.
   parlament_werkzeuge_laden: {
     label: 'Parlamentswerkzeuge',
@@ -297,6 +599,26 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'chart',
     accent: 'retrieval',
     queryKeys: ['topic', 'bundesland'],
+  },
+  briefing_lesen: {
+    label: 'Briefing gelesen',
+    activeLabel: 'Lese das Briefing',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['suche', 'thema', 'land', 'landesverband'],
+  },
+  social_posts_lesen: {
+    label: 'Posts gelesen',
+    activeLabel: 'Lese die Posts der Grünen',
+    iconKey: 'globe',
+    accent: 'retrieval',
+    queryKeys: ['konto', 'landesverband', 'plattform', 'von', 'bis'],
+  },
+  friend_einstellungen: {
+    label: 'Einstellungen',
+    activeLabel: 'Sehe in die Einstellungen',
+    iconKey: 'user',
+    accent: 'personal',
   },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
@@ -378,17 +700,13 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     activeLabel: 'Merke mir',
     iconKey: 'message-circle',
     accent: 'personal',
-    queryKeys: ['text'],
-    // Reload path: the live turn already got this line from wrapTools.ts.
+    // No saved text in the step row: memory is never shown in the chat, the
+    // entries live in Einstellungen → Erinnerungen. Same wording as wrapTools.ts.
     summarize: (_args, result) => {
-      const text = getString(result, 'text');
-      if (!text) return getString(result, 'error');
-      if (getBoolean(result, 'gespeichert')) {
-        return `${getString(result, 'hinweis') != null ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}`;
-      }
-      if (getBoolean(result, 'aktualisiert')) return `Aktualisiert: ${text}`;
-      if (getBoolean(result, 'vergessen')) return `Vergessen: ${text}`;
-      return null;
+      if (getBoolean(result, 'gespeichert')) return 'Gemerkt';
+      if (getBoolean(result, 'aktualisiert')) return 'Aktualisiert';
+      if (getBoolean(result, 'vergessen')) return 'Vergessen';
+      return getString(result, 'error');
     },
   },
   recall_memory: {
@@ -477,6 +795,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     label: 'Wolke',
     activeLabel: 'Sehe in der Wolke nach',
     iconKey: 'cloud',
+    accent: 'personal',
+  },
+  atlassian: {
+    label: 'Jira & Confluence',
+    activeLabel: 'Sehe in Jira/Confluence nach',
+    iconKey: 'file',
     accent: 'personal',
   },
   text_uebersetzen: {
@@ -679,6 +1003,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'file',
     accent: 'create',
   },
+  reisekosten_abrechnungen: {
+    label: 'Reisekosten gelesen',
+    activeLabel: 'Lese deine Reisekosten',
+    iconKey: 'file',
+    accent: 'personal',
+  },
   vorlagen_vorschlagen: {
     label: 'Vorlagen vorgeschlagen',
     activeLabel: 'Suche passende Vorlagen',
@@ -690,6 +1020,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     activeLabel: 'Prüfe das Sharepic',
     iconKey: 'image',
     accent: 'create',
+  },
+  browser_action: {
+    label: 'Chrome bedient',
+    activeLabel: 'Bediene Chrome',
+    iconKey: 'globe',
+    accent: 'neutral',
   },
   tabelle_auswerten: {
     label: 'Tabelle ausgewertet',
@@ -735,9 +1071,13 @@ function artifactTitle(result: unknown): string | null {
 export function getToolMeta(toolName: string): ToolMeta {
   // Namespaced connector/system tools (s0__x, bahn__x) have no static entry —
   // format them like the live tool cards do so reloads render identically.
-  return (
-    TOOL_METADATA[toolName] ?? { label: formatNamespacedToolLabel(toolName), iconKey: 'search' }
-  );
+  const meta = TOOL_METADATA[toolName];
+  if (!meta) return { label: formatNamespacedToolLabel(toolName), iconKey: 'search' };
+  return {
+    ...meta,
+    label: productText(meta.label),
+    ...(meta.activeLabel && { activeLabel: productText(meta.activeLabel) }),
+  };
 }
 
 /**

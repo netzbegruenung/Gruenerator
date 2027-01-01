@@ -40,7 +40,7 @@ export const PressemitteilungExamplesCard = memo(function PressemitteilungExampl
     return (
       <div className="border-section-border my-2 rounded-lg border bg-surface p-4">
         <div className="flex items-center gap-2 text-sm">
-          <Newspaper className="text-secondary-700 h-4 w-4" />
+          <Newspaper className="text-secondary-700 dark:text-secondary-400 h-4 w-4" />
           <span className="font-medium">Pressemitteilungen</span>
         </div>
         <p className="text-foreground-muted mt-2 text-xs">
@@ -58,7 +58,7 @@ export const PressemitteilungExamplesCard = memo(function PressemitteilungExampl
         className="flex w-full items-center gap-2 rounded-t-lg p-4 text-left transition-colors hover:bg-hover-alt"
         aria-expanded={isExpanded}
       >
-        <Newspaper className="text-secondary-700 h-4 w-4 shrink-0" />
+        <Newspaper className="text-secondary-700 dark:text-secondary-400 h-4 w-4 shrink-0" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-medium">
             {examples.length} Pressemitteilung{examples.length === 1 ? '' : 'en'}
@@ -117,7 +117,7 @@ export const PressemitteilungExamplesCard = memo(function PressemitteilungExampl
                         href={ex.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-primary-600 hover:text-primary-700 mt-3 inline-flex items-center gap-1 text-xs"
+                        className="text-primary-600 dark:text-primary-400 hover:text-primary-700 mt-3 inline-flex items-center gap-1 text-xs"
                       >
                         Quelle öffnen
                         <ExternalLink className="h-3 w-3" />

@@ -7,7 +7,7 @@ import { routes } from './routes';
 
 /**
  * The auth model lives in exactly one place: a route is login-only unless it
- * carries `public: true`, and `App.tsx` wraps everything else in `RequireAuth`.
+ * carries `public: true`, and `RouteComponent` puts everything else behind `RequireAuth`.
  * That default-deny only holds as long as the opt-out list stays deliberate —
  * a single `public: true` slipped into a PR silently un-gates a page and
  * nothing else in the build notices.
@@ -28,6 +28,9 @@ const EXPECTED_PUBLIC_PATHS = [
   // Explainable share link. The token answers 404 while private and 401 for a
   // login-gated link, so anonymous visitors only read deliberately public ones.
   '/e/:token',
+  // Terminumfrage. The token is the credential: the API answers 401 unless the owner
+  // opened the poll to people without an account, and shows those no names.
+  '/termine/:token',
   // A Vorlage whose owner set share_mode='public'. The id is the credential:
   // the endpoint behind it answers 401 for a login-gated link and 404 for a
   // private one, so an anonymous visitor only ever sees a Vorlage that was
@@ -42,6 +45,10 @@ const EXPECTED_PUBLIC_PATHS = [
   '/office/:id',
   // Legacy URL of the same page — links shared before the /office rename.
   '/docs/:id',
+  // Download target of the app QR codes: renders nothing, sends a phone to its
+  // store and everyone else to /apps (which is login-gated). A phone scanning the
+  // code must not meet a login first.
+  '/app',
   // Legally required to be reachable without an account.
   '/datenschutz',
   '/impressum',
@@ -52,6 +59,9 @@ const EXPECTED_PUBLIC_PATHS = [
   '/login',
   '/register',
   '/sites/login',
+  // Server-side sharepic renderer (services/canvas-render). Renders only the
+  // job it is handed; every image it loads needs the per-job asset token.
+  '/render-host',
   // 404 — anonymous visitors get "not found" instead of a login bounce.
   '*',
 ];
@@ -98,5 +108,18 @@ describe('studio reel paths', () => {
   it('keeps Untertitel on its existing paths', () => {
     expect(resolve('/studio/video')).toBe('/studio/video');
     expect(resolve('/reel')).toBe('/reel');
+  });
+});
+
+describe('sites legacy paths', () => {
+  const componentOf = (path: string) => routes.find((r) => r.path === path)?.component;
+
+  it('sites legacy paths redirect to /sites', () => {
+    const overview = componentOf('/sites');
+    const legacy = ['/sites/edit', '/sites/demo', '/sites/login'].map(componentOf);
+
+    expect(overview).toBeDefined();
+    expect(legacy.every((c) => c !== undefined && c !== overview)).toBe(true);
+    expect(new Set(legacy).size).toBe(1);
   });
 });

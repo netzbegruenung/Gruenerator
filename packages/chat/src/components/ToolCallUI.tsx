@@ -22,6 +22,7 @@ import remarkGfm from 'remark-gfm';
 
 import { makeCitationComponents } from '../lib/citationMarkdownComponents';
 import { escapeCitationMarkers } from '../lib/citationProcessing';
+import { MarkdownImage } from '../lib/markdownImage';
 import { resolveToolEntry } from '../lib/toolRegistry';
 import {
   getToolMeta,
@@ -83,11 +84,11 @@ const ICON_BY_KEY: Record<ToolIconKey, typeof Search> = {
 // grey and native had no accent at all. `meta.accent` is shared metadata.
 const ACCENT_CLASS: Record<ToolAccent, string> = {
   retrieval: 'text-primary-500',
-  knowledge: 'text-secondary-600',
+  knowledge: 'text-secondary-600 dark:text-secondary-400',
   create: 'text-primary-400',
-  personal: 'text-secondary-700',
-  external: 'text-secondary-700',
-  neutral: 'text-grey-600',
+  personal: 'text-secondary-700 dark:text-secondary-400',
+  external: 'text-secondary-700 dark:text-secondary-400',
+  neutral: 'text-muted-foreground',
 };
 
 export const ToolCallUI = memo(function ToolCallUI({
@@ -264,7 +265,7 @@ const CompactPersonResult = memo(function CompactPersonResult({ vm }: { vm: Pers
   return (
     <div className="text-xs">
       <div className="flex items-center gap-2">
-        <User className="h-4 w-4 text-secondary-600" />
+        <User className="h-4 w-4 text-secondary-600 dark:text-secondary-400" />
         <span className="font-medium">{vm.name || 'Unbekannt'}</span>
       </div>
       <p className="text-foreground-muted mt-0.5">
@@ -324,7 +325,9 @@ const KeyValueResult = memo(function KeyValueResult({ vm }: { vm: KeyValueVM }) 
       )}
       {vm.markdown && (
         <div className="text-foreground leading-relaxed">
-          <ReactMarkdown remarkPlugins={remarkPlugins}>{vm.markdown}</ReactMarkdown>
+          <ReactMarkdown remarkPlugins={remarkPlugins} components={{ img: MarkdownImage }}>
+            {vm.markdown}
+          </ReactMarkdown>
         </div>
       )}
       {vm.entries.length > 0 && (

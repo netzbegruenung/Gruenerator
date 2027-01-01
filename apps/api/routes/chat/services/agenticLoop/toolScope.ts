@@ -61,8 +61,13 @@
  * F1 (CLAUDE.md): Gruppen-IDs und der Name des Laders sind interne IDs und
  * werden nicht umbenannt.
  */
+import { LINK_PAGE_NAME } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { tool } from 'ai';
 import { z } from 'zod';
+
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { productText } from '../../../../utils/productText.js';
 
 import type { ToolSet } from 'ai';
 
@@ -169,7 +174,19 @@ interface DeferrableGroup {
    * `parlament_lesen`): sie werden erst gebraucht, wenn der Einstieg gelaufen ist.
    */
   readonly opensOn?: readonly string[];
-  readonly loaderDescription: string;
+  /**
+   * Was der Lader verspricht. Als Funktion bekommt sie die MONTIERTEN Werkzeuge
+   * der Gruppe: ein Lader, der ein fehlendes Werkzeug ankündigt, lädt das Modell
+   * ein, dessen Wirkung zu behaupten (#5804 — „Seite angelegt" ohne
+   * `antragsgruen_seite_anlegen`).
+   */
+  readonly loaderDescription: string | ((present: readonly string[]) => string);
+  /** Ist dieses andere Werkzeug montiert, gelten der engere `hint` und die andere Beschreibung. */
+  readonly narrowedBy?: {
+    readonly tool: string;
+    readonly hint: RegExp;
+    readonly loaderDescription: string;
+  };
 }
 
 /**
@@ -231,9 +248,134 @@ export const DEFERRABLE_GROUPS = [
     loaderDescription:
       'Schaltet die Parlaments-Werkzeuge frei, soweit vorhanden: parlament_lesen (Drucksachen/Plenarprotokolle lesen), bundestag_reden (Reden im Plenum), abgeordnetenwatch (Abstimmungen, Nebentätigkeiten, Mandate) und umfragen (Sonntagsfrage).\n\nNUTZE WENN Parlamentsdokumente gelesen, Reden gesucht, Abgeordnete nachgeschlagen oder Umfragen gebraucht werden. Die Liste liefern bundestag und landtag (Österreich: nationalrat), immer bereit.',
   },
+  {
+    // Antragsgrün GRÜNE NRW (`@antragsgruennrw`): nur NRW-Parteitage, für die
+    // meisten Turns ohne Belang — deshalb die ganze Familie hinter dem Lader,
+    // auch der Einstieg. Die Erwähnung heftet `antragsgruen` an und öffnet damit.
+    id: 'antragsgruen',
+    loaderTool: 'antragsgruen_werkzeuge_laden',
+    // `antragsgruen_seite_anlegen` gilt nicht nur für NRW; es steht hier, weil
+    // dieselben Wörter es aufrufen und es sonst in jedem Turn ein Platz wäre.
+    tools: [
+      'antragsgruen',
+      'antragsgruen_lesen',
+      'antragsgruen_auswerten',
+      'antragsgruen_seite_anlegen',
+      'antragsgruen_antrag_stellen',
+      'antragsgruen_tagesordnung',
+      'antragsgruen_seite_lesen',
+    ],
+    hint: /antragsgr[üu]n|parteitag|landesdelegiertenkonferenz|\bldk\b|landesparteirat|\blpr\b|[äa]nderungsantr[äa]g|antragskommission|verfahrensvorschlag/i,
+    // Die Seiten-Werkzeuge montiert der Katalog nur mit Zugangsdaten des
+    // Grünerator-Kontos (`siteCreationConfigured`), alle vier zusammen.
+    loaderDescription: (present: readonly string[]) => {
+      const nrw = present.includes('antragsgruen');
+      const site = present.includes('antragsgruen_seite_anlegen');
+      return [
+        'Schaltet die Antragsgrün-Werkzeuge frei.',
+        nrw
+          ? ' Parteitage der GRÜNEN NRW: antragsgruen (finden), antragsgruen_lesen, antragsgruen_auswerten (exakte Zahlen).'
+          : '',
+        site
+          ? ' Eigene Seite auf antragsgruen.de: antragsgruen_seite_anlegen, antragsgruen_antrag_stellen, antragsgruen_tagesordnung (lesen/setzen), antragsgruen_seite_lesen (Anträge mit Zeilennummern, für Änderungsanträge).'
+          : '',
+        '\n\nNUTZE WENN es um ',
+        nrw
+          ? 'Parteitage der GRÜNEN NRW geht: LDK, Landesparteirat, Anträge, Änderungsanträge, Beschlüsse, Verfahrensvorschläge der Antragskommission'
+          : '',
+        nrw && site ? ' — oder um ' : '',
+        site ? 'eine eigene Antragsgrün-Seite für eine Versammlung' : '',
+        nrw && !site
+          ? '. Eine eigene Antragsgrün-Seite anlegen kann der Grünerator hier nicht.'
+          : '.',
+      ].join('');
+    },
+  },
+  {
+    // nuudel-Umfragen (Terminfindung, Auswahl): für die meisten Turns ohne Belang.
+    id: 'nuudel',
+    loaderTool: 'nuudel_werkzeuge_laden',
+    tools: [
+      'nuudel_umfrage_anlegen',
+      'nuudel_umfrage_lesen',
+      'nuudel_umfrage_bearbeiten',
+      'nuudel_umfrage_loeschen',
+    ],
+    // Kein bloßes „Umfrage": das meint meist Wahlumfragen (Werkzeug `umfragen`).
+    // Nur Wörter, die eine selbst gestellte Abstimmung meinen; alles andere
+    // entscheidet das Modell über den Lader.
+    hint: /nuudel|doodle|dudle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|abstimmungslink|umfragelink/i,
+    loaderDescription:
+      "Schaltet die nuudel-Werkzeuge frei: nuudel_umfrage_anlegen (Terminfindung oder Auswahl auf nuudel.digitalcourage.de anlegen), nuudel_umfrage_lesen (Ergebnis einer eigenen Umfrage: wer kann wann), nuudel_umfrage_bearbeiten (Titel, Beschreibung, Ablauf, Termine einer eigenen Umfrage ändern), nuudel_umfrage_loeschen (eigene Umfrage endgültig löschen).\n\nNUTZE WENN die Person für eine Gruppe eine Terminabstimmung (wie Doodle) oder eine eigene Abstimmung erstellen, auswerten, ändern oder löschen will. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').",
+    // Mit eigenen Terminumfragen gehört die Terminfindung der Gruppe `terminumfragen`.
+    narrowedBy: {
+      tool: 'terminumfrage_anlegen',
+      hint: /nuudel|dudle|abstimmungslink|umfragelink/i,
+      loaderDescription:
+        'Schaltet die nuudel-Werkzeuge frei: Umfragen auf nuudel.digitalcourage.de anlegen, lesen, bearbeiten und löschen.\n\nNUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen gibt es die Grudels des Grünerators (terminumfragen_werkzeuge_laden).',
+    },
+  },
+  {
+    // Terminumfragen des Grünerators, nur mit `schedulePollsEntitled` montiert.
+    // `terminumfragen_lesen` ist der immer sichtbare Einstieg: „die Umfrage zur
+    // Klausur" oder ein bloßer Titel trifft keinen Hinweis (27.12.2026: in 3 von
+    // 4 Fällen hieß es „kein Zugriff"). Kalender und Meetings haben aus demselben
+    // Grund keine Gruppe: wer sie nutzen darf, hat sie in jedem Turn.
+    id: 'terminumfragen',
+    loaderTool: 'terminumfragen_werkzeuge_laden',
+    opensOn: ['terminumfragen_lesen'],
+    tools: [
+      'terminumfrage_anlegen',
+      'terminumfrage_bearbeiten',
+      'terminumfrage_antworten',
+      'terminumfrage_kalender_abgleichen',
+      'terminumfrage_teilen',
+      'terminumfrage_festlegen',
+      'terminumfrage_loeschen',
+    ],
+    hint: /grudel|doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
+    loaderDescription: productText(
+      `Schaltet die Grudels des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten,${isAllowed(CURRENT_PRODUCT.chatTools, 'terminumfrage_kalender_abgleichen') ? ' mit den eigenen Kalendern abgleichen,' : ''} in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um einen bestehenden Grudel („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
+    ),
+  },
+  {
+    // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und
+    // auch dann für die meisten Turns ohne Belang.
+    id: 'sites',
+    loaderTool: 'sites_werkzeuge_laden',
+    tools: [
+      'sites_lesen',
+      'site_anlegen',
+      'site_form_anlegen',
+      'site_bearbeiten',
+      'site_neu_aufbauen',
+      'site_veroeffentlichen',
+      'blog_lesen',
+      'blog_artikel_schreiben',
+      'blog_artikel_veroeffentlichen',
+      'blog_artikel_loeschen',
+      'chatbot_lesen',
+      'chatbot_einrichten',
+      'chatbot_entfernen',
+    ],
+    // Nur das Produktwort und die eigene Website; ein „Webseite" in einer Recherche meint fast
+    // immer eine fremde Seite (scrape_url, website_erkunden). „Visitenkarte" allein meint die
+    // gedruckte, deshalb nur mit „digital" oder „grün"; „Linktree" ist das Suchwort für die
+    // Linkseite.
+    hint: new RegExp(
+      [
+        /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)/,
+        /website\s+(?:bauen|erstellen|anlegen|veröffentlichen)|\bblog/,
+        /link-?tree|(?:digital|grün)\w*\s+visitenkarte/,
+      ]
+        .map((part) => part.source)
+        .concat(LINK_PAGE_NAME)
+        .join('|'),
+      'i'
+    ),
+    loaderDescription: `Schaltet die Sites-Werkzeuge frei: sites_lesen, site_anlegen, site_form_anlegen (Linktree, digitale Visitenkarte), site_bearbeiten, site_neu_aufbauen, site_veroeffentlichen, blog_* und, falls freigeschaltet, chatbot_*.\n\nNUTZE WENN die Person ihre eigene Website (auch für ein Projekt), ihren Linktree (${LINK_PAGE_NAME}), ihre digitale Visitenkarte, deren Blog oder Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url) und nicht für gedruckte Visitenkarten: Dafür nennst du die Druckvorlagen, [Visitenkarten drucken](/vorlagen?cat=print&druck=visitenkarte).`,
+  },
 ] as const satisfies readonly DeferrableGroup[];
-
-export type DeferrableGroupId = (typeof DEFERRABLE_GROUPS)[number]['id'];
 
 /** Der Ausschnitt eines abgeschlossenen Schritts, den der Umfang liest. */
 export interface ToolScopeStep {
@@ -276,6 +418,12 @@ export interface ToolScope {
  *   gerufen haben. Hat einer davon in einer Gruppe gelegen, bleibt sie offen:
  *   nach "Zeig meine Aufgaben" trägt "und die vom Radentscheid?" kein einziges
  *   Wort mehr, an dem das Tor die Absicht erkennen könnte.
+ * @param previousUserText  Die Nachricht der Person im Turn davor. Passte der
+ *   `hint` dort, bleibt die Gruppe einen Turn länger offen: die Antwort auf eine
+ *   Rückfrage („KMV Köln März 2027, die Adresse schlag du vor") trägt kein
+ *   Stichwort mehr, und ohne Werkzeugaufruf im Turn davor greift auch
+ *   `priorToolNames` nicht. Gemessen 16.11.2026: die Gruppe war zu, Gemma rief
+ *   den Lader nicht und kündigte das Anlegen nur an.
  * @param enforce  `false` = Schattenbetrieb: das Tor entscheidet und wird
  *   protokolliert, schneidet aber nichts ab. Siehe `isToolScopeEnforced`.
  */
@@ -284,6 +432,7 @@ export function createToolScope(params: {
   userText: string;
   pinnedTool?: string | null;
   priorToolNames?: readonly string[];
+  previousUserText?: string | null;
   /**
    * Werkzeuge, die dieser Turn von Anfang an sehen muss, auch wenn ihre Gruppe
    * geschlossen bleibt — nur sie, nicht die Gruppe: `notebook_quellen` für
@@ -301,13 +450,16 @@ export function createToolScope(params: {
 
   // Nur Gruppen, die diesen Turn überhaupt etwas zurückhalten könnten.
   const closed = new Map<string, DeferrableGroup>();
-  for (const group of DEFERRABLE_GROUPS as readonly DeferrableGroup[]) {
+  for (const entry of DEFERRABLE_GROUPS as readonly DeferrableGroup[]) {
+    const { narrowedBy } = entry;
+    const group = narrowedBy && mounted.has(narrowedBy.tool) ? { ...entry, ...narrowedBy } : entry;
     // `tools` ist ein Literal-Tupel, die Namen kommen als beliebige Strings aus
     // dem Zustand — die Verbreiterung ist die Grenze, nicht ein Typloch.
     const groupTools = group.tools as readonly string[];
     const present = groupTools.filter((t) => mounted.has(t) && !keepVisible.has(t));
     if (present.length === 0) continue;
     if (group.hint.test(text)) continue;
+    if (params.previousUserText && group.hint.test(params.previousUserText)) continue;
     const opening = [...groupTools, ...(group.opensOn ?? [])];
     if (pinned && opening.includes(pinned)) continue;
     if (opening.some((t) => prior.has(t))) continue;
@@ -346,8 +498,9 @@ export function createToolScope(params: {
       for (const group of DEFERRABLE_GROUPS) {
         const open = closed.get(group.id);
         if (!open) continue;
+        const describe = open.loaderDescription;
         tools[group.loaderTool] = tool({
-          description: group.loaderDescription,
+          description: typeof describe === 'function' ? describe(open.tools) : describe,
           inputSchema: z.object({}),
           execute: async () => {
             closed.delete(group.id);

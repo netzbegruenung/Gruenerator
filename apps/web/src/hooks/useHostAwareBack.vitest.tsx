@@ -156,6 +156,26 @@ describe('useHostAwareBack', () => {
       expect(posted).toHaveLength(1);
     });
 
+    it('goes to the page before instead of closing, after the flush', async () => {
+      const posted = capturePosts();
+      const order: string[] = [];
+      const useHostAwareBack = await loadHook('?embedded=1');
+      const { result } = renderHook(
+        () =>
+          useHostAwareBack(
+            '/workplace',
+            () => Promise.resolve(void order.push('saved')),
+            () => void order.push('left')
+          ),
+        { wrapper: MemoryRouter }
+      );
+
+      await act(async () => result.current());
+
+      expect(order).toEqual(['saved', 'left']);
+      expect(posted).toHaveLength(0);
+    });
+
     it('still closes when the flush fails', async () => {
       const posted = capturePosts();
       const errors = vi.spyOn(console, 'error').mockImplementation(() => {});

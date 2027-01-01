@@ -3,6 +3,7 @@
  * by the chat loop and the `groups` tool. Write operations (create / join by
  * token) live in the sibling `groupMutations.ts`.
  */
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
@@ -54,10 +55,10 @@ export async function findGroups(
      WHERE g.is_active = TRUE
        AND g.deleted_at IS NULL
        AND g.name ILIKE $2
-       AND (g.is_public = TRUE OR gm.user_id IS NOT NULL)
+       AND (($4::boolean AND g.is_public = TRUE) OR gm.user_id IS NOT NULL)
      ORDER BY (gm.user_id IS NOT NULL) DESC, g.name ASC
      LIMIT $3`,
-    [userId, pattern, limit]
+    [userId, pattern, limit, CURRENT_PRODUCT.publicContent]
   )) as UserGroupRow[];
 }
 
@@ -126,7 +127,7 @@ export async function getGroupForMember(
 /** Wie viele Inhalte (aller Typen) mit dem Projekt geteilt sind. */
 export async function countGroupContent(groupId: string): Promise<number> {
   const row = (await db.queryOne(
-    'SELECT COUNT(*)::int AS n FROM group_content_shares WHERE group_id = $1',
+    "SELECT COUNT(*)::int AS n FROM group_content_shares WHERE group_id = $1 AND content_type <> 'user_sites'",
     [groupId],
     { table: 'group_content_shares' }
   )) as { n: number } | null;

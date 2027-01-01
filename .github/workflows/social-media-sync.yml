@@ -2,7 +2,10 @@ name: Social Media Sync
 
 on:
   schedule:
-    - cron: '0 3 * * 1' # Weekly Monday 04:00 CET (03:00 UTC)
+    # Daily 03:00 UTC; window = last 2 days, <=10 posts/account, <=190 results/run
+    # (MAX_RESULTS_PER_RUN). Worst case ~0.77 USD/run, ~23 USD/month against the
+    # Apify account cap of 30 USD/month.
+    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

@@ -26,6 +26,7 @@ import { UniverSheetsCrosshairHighlightPlugin } from '@univerjs/sheets-crosshair
 import '@univerjs/sheets-crosshair-highlight/facade';
 import UniverSheetsCrosshairHighlightDeDE from '@univerjs/sheets-crosshair-highlight/locale/de-DE';
 
+import { sheetTheme } from './brandColors.js';
 import { gruenatorUniverTheme } from './univerTheme.js';
 
 import type { FUniver, Univer } from '@univerjs/presets';
@@ -131,7 +132,7 @@ export function createUniverInstance({
         UniverSheetsCrosshairHighlightDeDE
       ),
     },
-    theme: gruenatorUniverTheme,
+    theme: sheetTheme(gruenatorUniverTheme),
     darkMode,
     presets: [
       UniverSheetsCorePreset({
@@ -163,8 +164,9 @@ export function createUniverInstance({
           zoomSlider: !isNarrowViewport,
         },
       }),
-      // Float DOM support (embedded React charts anchored to a range). Univer's
-      // native charts are Pro-only; we render Recharts into a float DOM instead.
+      // Images, which is also how charts live in the sheet (Univer's own charts
+      // are Pro-only; see charts/sheetCharts.ts), plus the float DOM that still
+      // renders pre-07/2026 charts.
       UniverSheetsDrawingPreset(),
       UniverSheetsFilterPreset(),
       UniverSheetsSortPreset(),

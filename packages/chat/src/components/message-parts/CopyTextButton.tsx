@@ -12,12 +12,14 @@ export function CopyTextButton({
   ariaLabel,
   className,
   showLabel = false,
+  label = 'Kopieren',
 }: {
   text: string;
   ariaLabel: string;
   className?: string;
-  /** Render "Kopieren"/"Kopiert" next to the icon (card header style). */
+  /** Render the label (then "Kopiert") next to the icon (card header style). */
   showLabel?: boolean;
+  label?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const copy = useCallback(() => {
@@ -34,7 +36,7 @@ export function CopyTextButton({
         from={<Copy className="h-3.5 w-3.5" />}
         to={<Check className="h-3.5 w-3.5 text-primary" />}
       />
-      {showLabel && <span>{copied ? 'Kopiert' : 'Kopieren'}</span>}
+      {showLabel && <span>{copied ? 'Kopiert' : label}</span>}
     </button>
   );
 }

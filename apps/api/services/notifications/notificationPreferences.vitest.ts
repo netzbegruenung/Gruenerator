@@ -44,3 +44,14 @@ describe('group_chat_message defaults', () => {
     expect(getPresetPreferences('medium').group_post_created.email).toBe(true);
   });
 });
+
+describe('friend_attention', () => {
+  it('reaches the person at every level: the friend stays off until they act', () => {
+    for (const level of ['low', 'medium', 'high'] as const) {
+      expect(getPresetPreferences(level).friend_attention).toMatchObject({
+        in_app: true,
+        email: true,
+      });
+    }
+  });
+});

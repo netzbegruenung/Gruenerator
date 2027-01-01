@@ -19,6 +19,15 @@ jest.mock('@gruenerator/shared/api', () => ({
   fetchResearchDocument: jest.fn(),
   researchDocumentQueryKey: (p: { sourceUrl: string }) => ['research-document', p.sourceUrl],
 }));
+const mockScreenOptions: { title?: string }[] = [];
+jest.mock('expo-router', () => ({
+  Stack: {
+    Screen: ({ options }: { options: { title?: string } }) => {
+      mockScreenOptions.push(options);
+      return null;
+    },
+  },
+}));
 jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -64,8 +73,6 @@ const DOC = {
   ],
 } satisfies ResearchDocumentResponse;
 
-const onClose = jest.fn();
-
 async function renderReader(onOpenInChat?: (docTitle: string, message: string | null) => void) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: Infinity } },
@@ -78,7 +85,6 @@ async function renderReader(onOpenInChat?: (docTitle: string, message: string | 
         query="Hitzeschutz"
         title="Hitzeschutz für alle"
         theme={lightTheme}
-        onClose={onClose}
         {...(onOpenInChat ? { onOpenInChat } : {})}
       />
     </QueryClientProvider>
@@ -127,7 +133,6 @@ describe('ResearchDocumentReader (mobile)', () => {
           query="Hitzeschutz"
           title="Hitzeschutz für alle"
           theme={lightTheme}
-          onClose={onClose}
         />
       </QueryClientProvider>
     );
@@ -189,11 +194,11 @@ describe('ResearchDocumentReader (mobile)', () => {
     expect(screen.queryByText('Im Chat besprechen')).toBeNull();
   });
 
-  it('goes back to the results', async () => {
+  it('titles the native header with the document', async () => {
     mockFetch.mockResolvedValue(DOC);
     await renderReader();
-    await fireEvent.press(screen.getByLabelText('Zurück zu den Ergebnissen'));
-    expect(onClose).toHaveBeenCalled();
+    await screen.findByText('Im Web öffnen');
+    expect(mockScreenOptions.at(-1)?.title).toBe(DOC.title);
   });
 
   it.each([

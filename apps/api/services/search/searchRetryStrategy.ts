@@ -2,8 +2,8 @@
  * Search Retry Strategy
  *
  * Provides retry-with-backoff and circuit breaker utilities for search services.
- * Used by both SearxngNode (WebSearchGraph) and directSearch (ChatGraph)
- * to handle transient failures gracefully.
+ * Used by the web-search engines behind `webSearch.ts` to handle transient
+ * failures gracefully.
  */
 
 import { createLogger } from '../../utils/logger.js';
@@ -91,12 +91,12 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions):
 }
 
 /**
- * In-memory circuit breaker for SearXNG availability.
+ * In-memory circuit breaker for an external provider's availability.
  * Opens after `failureThreshold` consecutive failures, auto-resets after `resetTimeMs`.
  *
  * Note: Uses in-memory state (no Redis dependency) for simplicity.
  * In a multi-process setup, each worker has its own circuit state, which is acceptable
- * since SearXNG failures are typically global (the service is down for everyone).
+ * since provider outages are typically global (the service is down for everyone).
  */
 export class CircuitBreaker {
   private consecutiveFailures = 0;
@@ -172,10 +172,3 @@ export class CircuitBreaker {
     };
   }
 }
-
-// Shared circuit breaker instance for SearXNG across the application
-export const searxngCircuit = new CircuitBreaker({
-  failureThreshold: 2,
-  resetTimeMs: 5 * 60 * 1000,
-  label: 'SearXNG',
-});

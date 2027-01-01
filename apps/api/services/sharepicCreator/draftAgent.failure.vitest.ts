@@ -1,9 +1,15 @@
-import { sharepicBackgroundSchema, sharepicItemSchema } from '@gruenerator/contracts';
+import {
+  sharepicBackgroundSchema,
+  sharepicItemSchema,
+  sharepicSpecSchema,
+  type SharepicSpec,
+} from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const aiObject = vi.hoisted(() => vi.fn());
 vi.mock('../ai/generate.js', () => ({ aiObject }));
 
+import { CAROUSEL_STORY_TEXT } from './carouselSeiten.js';
 import { DraftFailedError, draftSharepic, lacksStructure } from './draftAgent.js';
 import { draftFailedBody } from './draftFailure.js';
 
@@ -119,7 +125,7 @@ describe('the draft tool schema', () => {
   });
 });
 
-describe('a draft Gemma cannot finish', () => {
+describe('a draft the model cannot finish', () => {
   it('gets one round on another model', async () => {
     aiObject
       .mockResolvedValueOnce(needs)
@@ -127,11 +133,11 @@ describe('a draft Gemma cannot finish', () => {
       .mockImplementationOnce(answer(GOOD));
     const result = await draftSharepic('Sharepic: Mehr Busse für alle', 'de-DE');
     expect(result.spec.slides[0]!.items[0]).toMatchObject({ type: 'headline' });
-    const [gemma, rescue] = draftCalls();
-    expect(gemma!.pinned.model).toBe('gemma-4-31b:speed');
-    expect(gemma!.reasoning).toBe('medium');
-    expect(rescue!.pinned).toEqual({ provider: 'mistral', model: 'mistral-large-4' });
-    // The rescue is the fast way out: Large 4 keeps its own low setting.
+    const [first, rescue] = draftCalls();
+    expect(first!.pinned).toEqual({ provider: 'mistral', model: 'mistral-5-flash' });
+    expect(first!.reasoning).toBe('medium');
+    expect(rescue!.pinned).toEqual({ provider: 'melious', model: 'gemma-4-31b:speed' });
+    // The rescue is the fast way out: it keeps its own low setting.
     expect(rescue).not.toHaveProperty('reasoning');
     expect(rescue!.attempts).toBe(2);
   });
@@ -180,7 +186,7 @@ describe('a draft that repeats its validation error', () => {
   it('skips the rescue model', async () => {
     aiObject.mockResolvedValueOnce(needs).mockImplementation(answer(BROKEN));
     await draftSharepic('Sharepic: Mehr Busse für alle', 'de-DE').catch(() => null);
-    expect(draftCalls().map((c) => c.pinned.model)).toEqual(['gemma-4-31b:speed']);
+    expect(draftCalls().map((c) => c.pinned.model)).toEqual(['mistral-5-flash']);
   });
 
   it('still rescues a draft without structure', async () => {
@@ -319,4 +325,41 @@ describe('lacksStructure', () => {
     expect(lacksStructure(null)).toBe(true);
     expect(lacksStructure(GOOD)).toBe(false);
   });
+});
+
+describe('the story rules', () => {
+  const systemFor = async (form: string, current: SharepicSpec | null = null) => {
+    aiObject
+      .mockResolvedValueOnce({ ok: true, data: { ...needs.data, form } })
+      .mockResolvedValue({ ok: false, error: 'stop' });
+    await draftSharepic('Karussell zu Mehr Busse', 'de-DE', current).catch(() => null);
+    return (draftCalls()[0] as unknown as { system: string }).system;
+  };
+
+  it('go with a new carousel only', async () => {
+    expect(await systemFor('karussell')).toContain(CAROUSEL_STORY_TEXT);
+    aiObject.mockReset();
+    expect(await systemFor('einzelbild')).not.toContain(CAROUSEL_STORY_TEXT);
+    aiObject.mockReset();
+    const current = sharepicSpecSchema.parse({ locale: 'de-DE', ...GOOD });
+    expect(await systemFor('karussell', current)).not.toContain(CAROUSEL_STORY_TEXT);
+  });
+});
+
+it('accepts a draft whose switches came as strings (#6875)', async () => {
+  const quoted = {
+    slides: [
+      {
+        ...GOOD.slides[0]!,
+        logo: 'true',
+        items: [
+          ...GOOD.slides[0]!.items,
+          { type: 'absatz', text: 'Der Bus kommt öfter.', betont: 'true' },
+        ],
+      },
+    ],
+  };
+  aiObject.mockResolvedValueOnce(needs).mockImplementation(answer(quoted));
+  const { spec } = await draftSharepic('Sharepic zu mehr Bussen', 'de-DE');
+  expect(spec.slides[0]).toMatchObject({ logo: true, items: [{}, { betont: true }] });
 });

@@ -19,8 +19,7 @@ import fs from 'fs/promises';
 import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
-import fontkit from '@pdf-lib/fontkit';
-import { marked, type Token, type Tokens } from 'marked';
+import fontkit from '@cantoo/fontkit';
 import {
   PDFArray,
   PDFDocument,
@@ -36,7 +35,8 @@ import {
   type PDFImage,
   type PDFPage,
   type RGB,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
+import { marked, type Token, type Tokens } from 'marked';
 
 import { createLogger } from '../../utils/logger.js';
 import { brandFontPath } from '../fonts/brandFonts.js';
@@ -53,7 +53,7 @@ const PT_SANS_BOLD = path.join(PUBLIC_DIR, 'fonts', 'PTSans-Bold.ttf');
 
 const log = createLogger('pdfRenderer');
 
-/** The slice of fontkit's Font we use; @pdf-lib/fontkit ships no public types. */
+/** The slice of fontkit's Font we use. */
 interface FontkitFont {
   hasGlyphForCodePoint(codePoint: number): boolean;
 }
@@ -103,6 +103,8 @@ export interface RenderPdfOptions {
   stationery?: { bytes: Buffer; type: 'pdf' | 'png' | 'jpg' } | null;
   /** Bytes for `image` blocks, keyed by their `ref`. A block whose ref is missing is skipped. */
   images?: Map<string, { bytes: Buffer | Uint8Array; type: 'png' | 'jpg' }>;
+  /** False where the subtitle names a date of its own and today's would be mistaken for it. */
+  exportDate?: boolean;
 }
 
 export interface RenderPdfResult {
@@ -1176,12 +1178,12 @@ class PdfRenderer {
     }
   }
 
-  /** Content width, at most ~45 % of the page height; moves to a new page when it does not fit. */
+  /** Content width or the block's own (then left-aligned), at most ~45 % of the page height; moves to a new page when it does not fit. */
   private renderImage(block: Extract<PdfBlock, { type: 'image' }>): void {
     const image = this.images.get(block.ref);
     if (!image) return;
     const maxHeight = PAGE_H * 0.45;
-    let width = CONTENT_W;
+    let width = Math.min(block.width ?? CONTENT_W, CONTENT_W);
     let height = (image.height / image.width) * width;
     if (height > maxHeight) {
       height = maxHeight;
@@ -1190,7 +1192,8 @@ class PdfRenderer {
     this.ensureSpace(height + 22);
     this.y -= 6;
     const page = this.page;
-    const x = MARGIN_L + (CONTENT_W - width) / 2;
+    // A picture with its own width stands left, like its caption and in the editor.
+    const x = block.width ? MARGIN_L : MARGIN_L + (CONTENT_W - width) / 2;
     const y = this.y - height;
     this.tagger.tag(
       'Figure',
@@ -1946,6 +1949,10 @@ class PdfRenderer {
       this.tagger.tag('P', () =>
         this.writePlain(subtitle, { fontSize: 11, color: MUTED_COLOR, spacingAfter: 2 })
       );
+    }
+    if (this.opts.exportDate === false) {
+      this.y -= 12;
+      return;
     }
     this.tagger.tag('P', () =>
       this.writePlain(formatDate(this.opts.locale), {

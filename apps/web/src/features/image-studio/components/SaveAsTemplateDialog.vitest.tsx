@@ -21,7 +21,7 @@ const { renderSharepicToImage } = vi.hoisted(() => ({
 vi.mock('../renderSharepicToImage', () => ({ renderSharepicToImage }));
 
 // The share step recognises the new Vorlage as the viewer's own via this list.
-vi.mock('@/features/auth/hooks/useProfileData', () => ({
+vi.mock('@/features/profile/hooks/useProfileData', () => ({
   useUserTemplates: () => ({
     query: {
       data: [{ id: 'tpl-9', title: 'Mein Sharepic', content_data: { canvasId: 'snap-9' } }],

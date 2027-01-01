@@ -6,7 +6,7 @@
  */
 
 // Main chunking functions
-export { smartChunkDocument, smartChunkDocumentAsync } from './TextChunker.js';
+export { smartChunkDocument } from './TextChunker.js';
 
 // Structure-aware chunking
 export { hierarchicalChunkDocument } from './structureAwareChunking.js';
@@ -20,27 +20,16 @@ export {
 } from './sentenceSegmentation.js';
 
 // Post-processing utilities
-export {
-  sentenceRepack,
-  enrichChunkWithMetadata,
-  createSlidingWindows,
-} from './chunkPostProcessing.js';
+export { sentenceRepack, enrichChunkWithMetadata } from './chunkPostProcessing.js';
 
 // Page marker processing
 export { splitTextByPageMarkers, buildPageRangesFromRaw } from './pageMarkerProcessing.js';
 
 // Validation and estimation
-export {
-  estimateTokens,
-  validateChunkingOptions,
-  prepareTextForEmbedding,
-  isValidText,
-  tokensToChars,
-  estimateWords,
-} from './validation.js';
+export { estimateTokens } from './validation.js';
 
 // German language rules
-export { GERMAN_ABBREVIATIONS, GERMAN_SEPARATORS } from './germanLanguageRules.js';
+export { GERMAN_ABBREVIATIONS } from './germanLanguageRules.js';
 
 // Re-export all type definitions
 export type {
@@ -49,12 +38,9 @@ export type {
   ChunkingOptions,
   ParagraphChunkerOptions,
   SentenceSegment,
-  TextWindow,
   PageMarker,
   PageRange,
   PageWithText,
-  SemanticBoundary,
-  DocumentStructure,
   ChunkContext,
   SentenceOverlap,
   MarkdownMetadata,

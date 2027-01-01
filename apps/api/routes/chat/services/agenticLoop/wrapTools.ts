@@ -18,20 +18,27 @@
  * The wrapper never changes a tool's `inputSchema`/`description`; it only
  * decorates `execute`.
  */
+import { startWorkTimer, type PersonWait } from '../../../../services/chat/personWait.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { beschreibeWurf, klassifiziereWurf } from '../../agents/toolFailure.js';
+import {
+  beschreibeWurf,
+  EndgueltigerWerkzeugFehler,
+  klassifiziereWurf,
+} from '../../agents/toolFailure.js';
 
 import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
 import { truncateResultForModel, wasShortened } from './truncate.js';
 import { readMcpResult, TURN_ABORTABLE_TOOLS, type PersistedStep } from './types.js';
 
+import type { McpResultImage } from '../../../../services/mcp/UserMCPClient.js';
+import type { SSEWriter } from '../sseHelpers.js';
 import type { AskHumanGate } from './askHumanGate.js';
 import type { ClientToolGate } from './clientToolGate.js';
 import type { ToolLoopGuards } from './loopGuards.js';
 import type { ToolActivity } from './toolActivity.js';
 import type { ToolApprovalGate } from './toolApprovalGate.js';
-import type { SSEWriter } from '../sseHelpers.js';
+import type { ToolImages } from './toolImages.js';
 import type { ToolSet } from 'ai';
 
 const log = createLogger('agenticTools');
@@ -120,6 +127,15 @@ export function stripInternalFields<T>(output: T): T {
   const copy = { ...record } as T;
   for (const field of INTERNAL_RESULT_FIELDS) delete (copy as Record<string, unknown>)[field];
   return copy;
+}
+
+/** Splits the images off a connector result: they must reach neither the card nor the persisted step. */
+function detachModelImages(output: unknown): { output: unknown; images: McpResultImage[] } {
+  if (!output || typeof output !== 'object' || !('modelImages' in output)) {
+    return { output, images: [] };
+  }
+  const { modelImages, ...rest } = output as { modelImages: McpResultImage[] };
+  return { output: rest, images: modelImages };
 }
 
 /**
@@ -251,9 +267,9 @@ export interface WrapToolsContext {
    *  ein laufendes Werkzeug blockiert den Stream legitim und darf nicht als
    *  hängende Lane gelten. Ohne diesen Haken bleibt die Uhr einfach stumm. */
   toolActivity?: ToolActivity;
-  /** Per-tool overrides for tools whose honest runtime exceeds the generic
-   *  budget — see TOOL_TIMEOUT_OVERRIDES_MS. */
-  perCallTimeoutOverridesMs?: Record<string, number>;
+  /** Eigene Frist je Werkzeug, für Werkzeuge, deren ehrliche Laufzeit die
+   *  allgemeine übersteigt — siehe `toolCallTimeoutMs`. `null` ⇒ `perCallTimeoutMs`. */
+  perCallTimeoutFor?: (toolName: string) => number | null;
   /** Internal structured tools exempt from the near-duplicate heuristic
    *  (same reasoning as the `serverNameFor`-based MCP skip) — see
    *  NEAR_DUPLICATE_EXEMPT_TOOLS. */
@@ -278,13 +294,16 @@ export interface WrapToolsContext {
    *  zusätzlich awaitet). */
   hooks?: ToolHooks;
   /** Freigabe-Gate. Nicht gesetzt ⇒ jeder Aufruf läuft wie bisher durch. */
-  approvalGate?: Pick<ToolApprovalGate, 'hold'>;
+  approvalGate?: Pick<ToolApprovalGate, 'hold'> &
+    Partial<Pick<ToolApprovalGate, 'refusal' | 'wouldHold' | 'defer'>>;
   /** Rückfrage-Gate für `ask_human`. Nicht gesetzt ⇒ der Aufruf wird wie ein
    *  gewöhnliches Tool ausgeführt (und liefert nur den defensiven Stub). */
   askGate?: Pick<AskHumanGate, 'hold'>;
   /** Gate für Browser-Werkzeuge (`check_sharepic`). Nicht gesetzt ⇒ der Aufruf
    *  läuft als gewöhnliches Tool (und liefert nur den defensiven Stub). */
   clientToolGate?: Pick<ClientToolGate, 'hold'>;
+  /** Collects images of a connector result for the model. Nicht gesetzt ⇒ sie entfallen. */
+  toolImages?: Pick<ToolImages, 'add'>;
 }
 
 function isErrorResult(value: unknown): boolean {
@@ -295,6 +314,22 @@ function isErrorResult(value: unknown): boolean {
     (value as { error?: unknown }).error != null
   );
 }
+
+/** Die Rückfrage eines Werkzeugs, das seine Freigabe selbst beschreibt. */
+type ApprovalPreviewFn = (
+  args: Record<string, unknown>
+) => Promise<{ args: Record<string, unknown> } | { error: string }>;
+
+/** Their refusals name meetings and boards of the person; those never reach a log. */
+const UNLOGGED_ERROR_TOOLS: ReadonlySet<string> = new Set([
+  'kalender_lesen',
+  'meetings_lesen',
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
+]);
 
 /** One-line German summary for the tool card. */
 function summarize(result: unknown): string | undefined {
@@ -371,11 +406,12 @@ function summarize(result: unknown): string | undefined {
   // rezept_laden: the card names the recipe; the prompt body stays server-side.
   if (typeof r.titel === 'string' && r.geladen === true) return `Rezept: ${r.titel}`;
   if (r.geladen === false) return 'Rezept nicht verfügbar';
-  // memory: the card is the only place the person sees what was kept.
+  // memory: the step line names the action, never the saved text — memory is
+  // not shown in the chat (it lives in Einstellungen → Erinnerungen).
   if (typeof r.text === 'string') {
-    if (r.gespeichert === true) return `${r.hinweis ? 'Bereits gemerkt' : 'Gemerkt'}: ${r.text}`;
-    if (r.aktualisiert === true) return `Aktualisiert: ${r.text}`;
-    if (r.vergessen === true) return `Vergessen: ${r.text}`;
+    if (r.gespeichert === true) return 'Gemerkt';
+    if (r.aktualisiert === true) return 'Aktualisiert';
+    if (r.vergessen === true) return 'Vergessen';
   }
   return undefined;
 }
@@ -428,19 +464,24 @@ class ToolTimeoutError extends Error {
  * `onTimeout` is what makes the abandonment visible to the tool — see the
  * `abandoned` controller at the call site.
  */
-function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  wait: PersonWait | undefined,
+  onTimeout?: () => void
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const timer = startWorkTimer(ms, wait, () => {
       onTimeout?.();
       reject(new ToolTimeoutError(ms));
-    }, ms);
+    });
     promise.then(
       (v) => {
-        clearTimeout(timer);
+        timer.clear();
         resolve(v);
       },
       (e) => {
-        clearTimeout(timer);
+        timer.clear();
         reject(e); // roh durchreichen: Status und `cause` sollen den Klassifizierer erreichen
       }
     );
@@ -477,6 +518,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       continue;
     }
 
+    const { approvalPreview } = toolDef as { approvalPreview?: ApprovalPreviewFn };
     const title = ctx.titleFor?.(toolName);
     const serverName = ctx.serverNameFor?.(toolName);
 
@@ -552,8 +594,40 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // stehen, der wirklich läuft. Der Rückgabewert erreicht das Modell in der
       // Regel nicht mehr (das Gate bricht den Zug ab); er ist die harmlose
       // Antwort für ein Geschwister, das den Abbruch noch überholt.
-      if (ctx.approvalGate?.hold({ toolName, stepId, args })) {
-        return { error: 'Warte auf die Freigabe durch die Nutzer*in.' };
+      // Gerade abgelehnt: kein zweites Gate, sondern eine Absage wie ein Guard
+      // (`guard` hält die Wiederholungs-Nudge davon ab, „versuch es erneut" zu sagen).
+      const refused = ctx.approvalGate?.refusal?.(toolName, stepId);
+      if (refused) return { error: refused, guard: 'approval_denied' };
+
+      // Ein Werkzeug, das seine Rückfrage selbst auflöst (`approvalPreview`),
+      // legt fest, mit welchen Werten gefragt und nach dem Ja ausgeführt wird.
+      // Was es nicht ausführen könnte, lehnt es ohne Karte ab: die Absage läuft
+      // dann unten wie ein gewöhnlicher Aufruf (Karte, Schritt, Fehlerzähler),
+      // ebenso ein Wurf oder eine Zeitüberschreitung beim Nachsehen. Solange es
+      // nachsieht, hält `defer` den Abbruch eines Geschwisters zurück.
+      let run = original;
+      let heldArgs = args;
+      let release: (() => void) | null = null;
+      try {
+        if (approvalPreview && ctx.approvalGate?.wouldHold?.(toolName)) {
+          release = ctx.approvalGate.defer?.() ?? null;
+          try {
+            const preview = await withTimeout(
+              approvalPreview(args),
+              ctx.perCallTimeoutFor?.(toolName) ?? ctx.perCallTimeoutMs,
+              ctx.sse.personWait
+            );
+            if ('error' in preview) run = () => Promise.resolve(preview);
+            else heldArgs = preview.args;
+          } catch (error) {
+            run = () => Promise.reject(error);
+          }
+        }
+        if (run === original && ctx.approvalGate?.hold({ toolName, stepId, args: heldArgs })) {
+          return { error: 'Warte auf die Freigabe durch die Nutzer*in.' };
+        }
+      } finally {
+        release?.();
       }
 
       // `ask_human` an derselben Stelle: die Frage hat noch nicht stattgefunden
@@ -569,12 +643,11 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // der Browser muss erst ausführen, das Ergebnis entsteht in der
       // Fortsetzung. Scheitert das Auflösen, geht der Fehler als gewöhnliches
       // Ergebnis ans Modell und der Zug läuft weiter.
+      // `'server'`: dieser Client führt es nicht aus — es läuft hier weiter wie
+      // jedes andere Werkzeug.
       if (LOOP_CLIENT_TOOLS.has(toolName) && ctx.clientToolGate) {
-        return (
-          (await ctx.clientToolGate.hold({ toolName, stepId, args })) ?? {
-            error: 'Warte auf die Darstellung im Browser.',
-          }
-        );
+        const held = await ctx.clientToolGate.hold({ toolName, stepId, args });
+        if (held !== 'server') return held ?? { error: 'Warte auf die Darstellung im Browser.' };
       }
 
       // Captured at tool START (before execution) — the semantics of textOffset.
@@ -614,7 +687,8 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
                 },
               })
             ),
-            BEFORE_HOOK_TIMEOUT_MS
+            BEFORE_HOOK_TIMEOUT_MS,
+            ctx.sse.personWait
           );
         } catch (err) {
           // Fail-open: ein werfender oder hängender Handler kostet den Turn
@@ -659,7 +733,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
         // taub.
         ctx.toolActivity?.begin();
         try {
-          const timeoutMs = ctx.perCallTimeoutOverridesMs?.[toolName] ?? ctx.perCallTimeoutMs;
+          const timeoutMs = ctx.perCallTimeoutFor?.(toolName) ?? ctx.perCallTimeoutMs;
           // Only opted-in tools also see the turn signal (see
           // TURN_ABORTABLE_TOOLS): it carries more than Stop — the approval/ask
           // gates and the hard cap — and would abort sibling calls such as
@@ -671,36 +745,53 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
               ? AbortSignal.any([options.abortSignal, abandoned.signal])
               : abandoned.signal;
           output = await withTimeout(
-            Promise.resolve(original(input, { ...options, abortSignal: toolSignal })),
+            Promise.resolve(run(input, { ...options, abortSignal: toolSignal })),
             timeoutMs,
+            ctx.sse.personWait,
             () => abandoned.abort(new DOMException('Tool call timed out', 'TimeoutError'))
           );
         } catch (err) {
-          const message = beschreibeWurf(err);
-          const timedOut = err instanceof ToolTimeoutError;
-          thrown = { error: message, timedOut };
-          // Das Modell bekommt Ursache, Befund und nächsten Schritt; der Hook
-          // (GlitchTip) behält die rohe Meldung.
-          output = klassifiziereWurf(err, {
-            timedOut,
-            timeoutMs: err instanceof ToolTimeoutError ? err.ms : null,
-          });
+          if (err instanceof EndgueltigerWerkzeugFehler) {
+            // Kein Absturz, sondern „geht hier nicht": fertige Meldung, als
+            // Weisung markiert (keine Wiederholungs-Nudge), kein Fehler-Hook.
+            output = { ...err.fehler, guard: 'endgueltig' };
+          } else {
+            const message = beschreibeWurf(err);
+            const timedOut = err instanceof ToolTimeoutError;
+            thrown = { error: message, timedOut };
+            // Das Modell bekommt Ursache, Befund und nächsten Schritt; der Hook
+            // (GlitchTip) behält die rohe Meldung.
+            output = klassifiziereWurf(err, {
+              timedOut,
+              timeoutMs: err instanceof ToolTimeoutError ? err.ms : null,
+            });
+          }
         } finally {
           ctx.toolActivity?.end();
         }
       }
+      const { output: withoutImages, images } = detachModelImages(output);
+      output = withoutImages;
+      if (images.length > 0) await ctx.toolImages?.add(options.toolCallId, toolName, images);
       const durationMs = Date.now() - startedAt;
 
       ctx.guards.noteCompletion(toolName);
       const ok = !isErrorResult(output);
-      if (!ok) ctx.guards.noteFailure(toolName);
+      if (!ok) ctx.guards.noteFailure(toolName, input);
 
       // Per-tool backend visibility: every tool outcome (internal OR MCP) is
       // now logged, so a failing connector call (e.g. Tally "no workspace")
       // shows up in the server logs instead of vanishing into the single
       // end-of-turn `steps=N` line. Failures log at WARN with the error text.
-      const outcomeDetail = summarize(output) ?? (ok ? 'ok' : 'Fehler');
-      const serverTag = server ? ` server="${server}"` : '';
+      const outcomeDetail =
+        (UNLOGGED_ERROR_TOOLS.has(toolName) ? undefined : summarize(output)) ??
+        (ok ? 'ok' : 'Fehler');
+      // Bei Konnektoren dazu die Namen der Argumente (nie die Werte, die können
+      // persönliche Daten tragen) und die Dauer: ob ein langsamer Aufruf an
+      // fehlenden Parametern lag, stand sonst nirgends (#6456).
+      const serverTag = server
+        ? ` server="${server}" args=[${Object.keys(args).join(',')}] ${durationMs}ms`
+        : '';
       if (ok) {
         // Connector tools log their real content size + preview (not just "ok"),
         // so an empty-but-successful call is unmistakable in the backend.

@@ -20,11 +20,13 @@
  * instead — the whole point of this file is that a write either lands where the
  * editor reads or is reported as a failure.
  */
-import { blockNoteXmlToHtml, PostgresPersistence } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml, PostgresPersistence, type DocSignals } from '@gruenerator/hocuspocus';
 import * as Y from 'yjs';
+import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
+import { HocuspocusInternalError, hocuspocusInternal } from '../collab/hocuspocusInternal.js';
 
 import { writeYjsInitState } from './seedYjsState.js';
 
@@ -64,7 +66,7 @@ async function loadStoredHtml(docId: string): Promise<string> {
   if (!stored) return '';
   const doc = new Y.Doc();
   Y.applyUpdate(doc, stored);
-  return blockNoteXmlToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME).toString());
+  return blockNoteToHtml(doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME));
 }
 
 async function hasYjsRows(docId: string): Promise<boolean> {
@@ -112,6 +114,67 @@ export async function getDocumentHtml(docId: string): Promise<DocumentHtml> {
   return { html, source: html.trim() ? 'yjs' : 'none', live: false };
 }
 
+const liveDocumentSchema = z.object({
+  html: z.string(),
+  hash: z.string().min(1),
+  signals: z.object({
+    openSuggestions: z.boolean(),
+    colors: z.boolean(),
+    lists: z.boolean(),
+    media: z.boolean(),
+    mentions: z.boolean(),
+    openComments: z.boolean(),
+  }) satisfies z.ZodType<DocSignals>,
+});
+
+export type LiveDocument = z.infer<typeof liveDocumentSchema>;
+
+/**
+ * The document as it stands in the collab service, with its hash and signals.
+ * No local fallback: publishing or a conditional write on an outdated copy would
+ * be worse than an error. Throws `HocuspocusInternalError`.
+ */
+export async function readLiveDocument(docId: string): Promise<LiveDocument> {
+  const path = `/internal/doc/${encodeURIComponent(docId)}/html`;
+  let body: unknown;
+  try {
+    body = await hocuspocusInternal('GET', path);
+  } catch (error) {
+    if (error instanceof HocuspocusInternalError) throw error;
+    throw new HocuspocusInternalError('GET', path, 503, { error: String(error) });
+  }
+  const parsed = liveDocumentSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new HocuspocusInternalError('GET', path, 502, {
+      error: 'no text hash in the answer (Hocuspocus older than the API?)',
+    });
+  }
+  return parsed.data;
+}
+
+/** The collab service refused a conditional write; nothing was written. */
+export class DocumentWriteConflict extends Error {
+  constructor(readonly code: 'TEXT_CHANGED' | 'OPEN_SUGGESTIONS') {
+    super(
+      code === 'TEXT_CHANGED'
+        ? 'Das Dokument wurde inzwischen geändert.'
+        : 'Das Dokument hat offene Vorschläge.'
+    );
+  }
+}
+
+const conflictBodySchema = z.object({ code: z.enum(['TEXT_CHANGED', 'OPEN_SUGGESTIONS']) });
+
+function conflictOf(status: number, text: string): DocumentWriteConflict | null {
+  if (status !== 409) return null;
+  try {
+    const parsed = conflictBodySchema.safeParse(JSON.parse(text));
+    return parsed.success ? new DocumentWriteConflict(parsed.data.code) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface ReplaceResult {
   /** The prose as it now stands, read back after the write. */
   html: string;
@@ -122,11 +185,24 @@ export interface ReplaceResult {
 /**
  * Replace a document's prose. Throws when the new version could not be put
  * where the editor reads it — callers must not report success on a throw.
+ *
+ * Only blocks that differ from `baseHtml` are written. It is the text the edit
+ * started from, after the same conversions as `html`; without it, the document
+ * as it stands.
+ *
+ * With `expectedHash` (from `readLiveDocument`) or `refuseOpenSuggestions` the
+ * write happens only in the collab service, which can check them; a refusal is a
+ * `DocumentWriteConflict`.
  */
 export async function replaceDocumentHtml(
   docId: string,
   html: string,
-  opts: { userId: string }
+  opts: {
+    userId: string;
+    baseHtml?: string;
+    expectedHash?: string;
+    refuseOpenSuggestions?: boolean;
+  }
 ): Promise<ReplaceResult> {
   if (!html.trim()) throw new Error('Leerer Dokumentinhalt — nichts zu schreiben.');
 
@@ -134,7 +210,12 @@ export async function replaceDocumentHtml(
   try {
     const res = await internalFetch(`/internal/doc/${encodeURIComponent(docId)}/html`, {
       method: 'POST',
-      body: JSON.stringify({ html }),
+      body: JSON.stringify({
+        html,
+        baseHtml: opts.baseHtml,
+        expectedHash: opts.expectedHash,
+        refuseOpenSuggestions: opts.refuseOpenSuggestions,
+      }),
     });
     if (res.ok) {
       const body = (await res.json()) as { html?: unknown };
@@ -147,12 +228,17 @@ export async function replaceDocumentHtml(
       return { html: typeof body.html === 'string' ? body.html : html, live: true };
     }
     const text = await res.text().catch(() => '');
+    const conflict = conflictOf(res.status, text);
+    if (conflict) throw conflict;
     internalError = new Error(`internal POST returned ${res.status}: ${text.slice(0, 200)}`);
   } catch (err) {
+    if (err instanceof DocumentWriteConflict) throw err;
     internalError = err;
   }
 
-  if (await hasYjsRows(docId)) {
+  // A condition can only be checked by the collab service: no fallback.
+  const conditional = opts.expectedHash !== undefined || opts.refuseOpenSuggestions === true;
+  if (conditional || (await hasYjsRows(docId))) {
     throw new Error(
       `Dokument konnte nicht geschrieben werden (Collab-Dienst nicht erreichbar): ${internalError}`
     );

@@ -4,6 +4,7 @@ import {
   SHAREPIC_COLOR_LABELS,
   SHAREPIC_ITEM_LABELS,
   SHAREPIC_REQUEST_BOUND_ITEMS,
+  sharepicSizeLabel,
   type SharepicItem,
   type SharepicPhotoAttribution,
   type SharepicSlide,
@@ -53,7 +54,6 @@ const FIELD_LABELS: Record<string, string> = {
   nummer: 'Nummerierung',
   zeilenboxen: 'Zeilenboxen',
   logo: 'Logo',
-  format: 'Format',
   seitenzahl: 'Seitenzahl',
   pfeil: 'Weiter-Pfeil',
 };
@@ -140,6 +140,41 @@ const samePictures = (a: SharepicSpec, b: SharepicSpec) => {
   return pictures(b).every((now, i) => sameSharepicContent(now, was[i] ?? [null]));
 };
 
+/** What a revision changed on the deck as a whole and slide by slide, read off the two specs. */
+function revisionChanges(before: SharepicSpec, after: SharepicSpec) {
+  const perSlide = after.slides.map((slide, i) => {
+    const old = before.slides[i];
+    return old ? slideChanges(old, slide) : [];
+  });
+  const deck: string[] = [];
+  if (before.slides.length !== after.slides.length) {
+    deck.push(`jetzt ${after.slides.length} statt ${before.slides.length} Folien`);
+  }
+  // The size is named, never „Format geändert“: the person must be able to check it.
+  const size = sharepicSizeLabel(after.format);
+  if (size !== sharepicSizeLabel(before.format)) deck.push(`Größe jetzt ${size}`);
+  deck.push(...fieldChanges(before, after, new Set(['slides', 'locale', 'format'])));
+  const carousel = before.slides.length > 1 || after.slides.length > 1;
+  const changedSlides = perSlide.flatMap((changes, i) => (changes.length ? [i] : []));
+  const describe = (slides: number[]) =>
+    [
+      ...(deck.length ? [sentence(deck)] : []),
+      ...slides.map((i) =>
+        carousel ? `Folie ${i + 1}: ${sentence(perSlide[i]!)}` : sentence(perSlide[i]!)
+      ),
+    ].join(' ');
+  return { perSlide, deck, carousel, changedSlides, describe };
+}
+
+/**
+ * What a revision changed, for a tool result or a card: facts read off the two
+ * specs, never the wording of the request. Empty when nothing changed.
+ */
+export function sharepicRevisionChanges(before: SharepicSpec, after: SharepicSpec): string {
+  const { changedSlides, describe } = revisionChanges(before, after);
+  return describe(changedSlides);
+}
+
 /**
  * The answer after a revision: what actually changed, derived from the specs —
  * never „Erledigt“ when the deck, or the slide the request names, stayed as it was.
@@ -154,24 +189,7 @@ export function sharepicRevisionReply(input: {
   attributions: (SharepicPhotoAttribution | null)[];
 }): string {
   const { before, after, order, hinweis, attributions } = input;
-  const carousel = before.slides.length > 1 || after.slides.length > 1;
-  const perSlide = after.slides.map((slide, i) => {
-    const old = before.slides[i];
-    return old ? slideChanges(old, slide) : [];
-  });
-  const deck: string[] = [];
-  if (before.slides.length !== after.slides.length) {
-    deck.push(`jetzt ${after.slides.length} statt ${before.slides.length} Folien`);
-  }
-  deck.push(...fieldChanges(before, after, new Set(['slides', 'locale'])));
-  const changedSlides = perSlide.flatMap((changes, i) => (changes.length ? [i] : []));
-  const describe = (slides: number[]) =>
-    [
-      ...(deck.length ? [sentence(deck)] : []),
-      ...slides.map((i) =>
-        carousel ? `Folie ${i + 1}: ${sentence(perSlide[i]!)}` : sentence(perSlide[i]!)
-      ),
-    ].join(' ');
+  const { perSlide, deck, carousel, changedSlides, describe } = revisionChanges(before, after);
   const note = hinweis ? ` ${hinweis}` : '';
   const editor = 'öffne das Sharepic im Editor und ändere es dort direkt.';
 

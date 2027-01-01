@@ -43,6 +43,7 @@ import { formatToolResult } from '../../routes/mcp-server/chatToolBridge.js';
 import { createLogger } from '../../utils/logger.js';
 import { notebookQAService } from '../notebook/NotebookQAService.js';
 import { runNotebookSearch } from '../notebook/notebookToolSearch.js';
+import { markTaskThreadPrivate } from '../recurringTasks/recurringTaskThread.js';
 
 import type { ChatGraphState } from '../../agents/langgraph/ChatGraph/types.js';
 import type { PersistedStep } from '../../routes/chat/services/agenticLoop/types.js';
@@ -529,6 +530,11 @@ export async function runVoicePortTool(
       messages: [],
       context: undefined,
     });
+    // The lookups run without a thread, so a mark they set stays in the state
+    // only. It reaches the call's thread before the result goes out.
+    if (state?.privateContent && options.thread) {
+      await markTaskThreadPrivate(options.thread.id);
+    }
     const kind = CREATING.get(name);
     const artifact =
       kind && options.thread && state

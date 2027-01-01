@@ -6,7 +6,6 @@
 
 import { getVideoUrl, getProject } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useRef, useEffect, useCallback, useState, lazy, Suspense } from 'react';
 import {
@@ -18,10 +17,8 @@ import {
   useColorScheme,
   useWindowDimensions,
   ActivityIndicator,
-  Platform,
-  Keyboard,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, KeyboardEvents } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
 import { SUBTITLE_CATEGORIES, type SubtitleEditCategory } from '../../config/subtitleEditorConfig';
@@ -61,6 +58,8 @@ import type {
   SubtitleHeightPreference,
 } from '@gruenerator/shared/subtitle-editor';
 
+import { useDiscardGuard } from '../../hooks/useDiscardGuard';
+
 interface SubtitleEditorScreenProps {
   project: Project;
   onBack: () => void;
@@ -88,17 +87,22 @@ export function SubtitleEditorScreen({
   const [isLoadingProject, setIsLoadingProject] = useState(false);
   const [splitRatio, setSplitRatio] = useState(0.4);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  // Gemessene Höhe für die geteilte Ansicht. Aus Fenster- und Leistenhöhe
+  // gerechnet, schrumpfte sie nicht mit dem Keyboard-Ausweichen: die Liste
+  // lief unter die Tastatur, und beim Öffnen sprang das Layout zweimal.
+  const [splitHeight, setSplitHeight] = useState<number | null>(null);
   const [inlineCategory, setInlineCategory] = useState<SubtitleEditCategory | null>(null);
   const [showShareModal, setShowShareModal] = useState(initialShowShare);
 
+  // keyboard-controller meldet „will" auf beiden Plattformen vor der Animation;
+  // RNs keyboardDidShow kam auf Android erst danach und blendete die Leiste
+  // einen Schritt zu spät aus.
   useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setIsKeyboardVisible(true)
+    const showSub = KeyboardEvents.addListener('keyboardWillShow', () =>
+      setIsKeyboardVisible(true)
     );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setIsKeyboardVisible(false)
+    const hideSub = KeyboardEvents.addListener('keyboardWillHide', () =>
+      setIsKeyboardVisible(false)
     );
     return () => {
       showSub.remove();
@@ -199,22 +203,19 @@ export function SubtitleEditorScreen({
     confirmDiscardChanges,
   } = useSubtitleEditor({ player, timelineRef });
 
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        if (hasUnsavedChanges) {
-          void confirmDiscardChanges();
-        }
-      };
-    }, [hasUnsavedChanges, confirmDiscardChanges])
-  );
+  // Hardware back and the vertical dismiss gesture go through the same
+  // confirmation as the close button; `release` lets a confirmed or saved
+  // exit pass. Replaces the old blur-time prompt, which asked a second time
+  // after the user had already discarded.
+  const release = useDiscardGuard(hasUnsavedChanges, confirmDiscardChanges);
 
   const handleSave = useCallback(async () => {
     const success = await saveChanges();
     if (success && onSaved) {
+      release();
       onSaved();
     }
-  }, [saveChanges, onSaved]);
+  }, [saveChanges, onSaved, release]);
 
   const exportHook = useSubtitleExport(saveChanges);
   const { startExport, reset: resetExport } = exportHook;
@@ -234,16 +235,18 @@ export function SubtitleEditorScreen({
       const shouldDiscard = await confirmDiscardChanges();
       if (!shouldDiscard) return;
     }
+    release();
     onBack();
-  }, [hasUnsavedChanges, confirmDiscardChanges, onBack]);
+  }, [hasUnsavedChanges, confirmDiscardChanges, onBack, release]);
 
   const handleShareSave = useCallback(async () => {
     setShowShareModal(false);
     const success = await saveChanges();
     if (success) {
+      release();
       onBack();
     }
-  }, [saveChanges, onBack]);
+  }, [saveChanges, onBack, release]);
 
   const handleShareExport = useCallback(() => {
     setShowShareModal(false);
@@ -338,58 +341,64 @@ export function SubtitleEditorScreen({
           </View>
         )}
 
-        <DraggableSplitView
-          containerHeight={
-            windowHeight -
-            insets.top -
-            insets.bottom -
-            (isKeyboardVisible ? 0 : TOOLBAR_HEIGHT) -
-            (error ? ERROR_BANNER_HEIGHT : 0)
-          }
-          initialRatio={splitRatio}
-          minTopRatio={0.25}
-          maxTopRatio={0.65}
-          onRatioChange={setSplitRatio}
-          topContent={
-            <View style={styles.previewSection}>
-              <VideoPreviewWithSubtitle
-                videoUri={videoUri}
-                isRemoteVideo={true}
-                requiresAuth={!isTempProject}
-                segments={segments}
-                currentTime={currentTime}
-                stylePreference={stylePreference}
-                heightPreference={heightPreference}
-                onTogglePlayback={togglePlayback}
-                isPlaying={isPlaying}
-              />
-            </View>
-          }
-          bottomContent={
-            <View style={styles.timelineSection}>
-              <View style={[styles.timelineHeader, { borderBottomColor: theme.border }]}>
-                <Text style={[styles.timelineTitle, { color: theme.text }]}>
-                  Untertitel ({segments.length})
-                </Text>
-                {hasUnsavedChanges && (
-                  <View style={styles.unsavedBadge}>
-                    <Text style={styles.unsavedBadgeText}>Ungespeichert</Text>
-                  </View>
-                )}
+        <View
+          style={styles.container}
+          onLayout={(e) => setSplitHeight(e.nativeEvent.layout.height)}
+        >
+          <DraggableSplitView
+            containerHeight={
+              splitHeight ??
+              windowHeight -
+                insets.top -
+                insets.bottom -
+                (isKeyboardVisible ? 0 : TOOLBAR_HEIGHT) -
+                (error ? ERROR_BANNER_HEIGHT : 0)
+            }
+            initialRatio={splitRatio}
+            minTopRatio={0.25}
+            maxTopRatio={0.65}
+            onRatioChange={setSplitRatio}
+            topContent={
+              <View style={styles.previewSection}>
+                <VideoPreviewWithSubtitle
+                  videoUri={videoUri}
+                  isRemoteVideo={true}
+                  requiresAuth={!isTempProject}
+                  segments={segments}
+                  currentTime={currentTime}
+                  stylePreference={stylePreference}
+                  heightPreference={heightPreference}
+                  onTogglePlayback={togglePlayback}
+                  isPlaying={isPlaying}
+                />
               </View>
-              <SubtitleTimeline
-                ref={timelineRef}
-                segments={segments}
-                activeSegmentId={activeSegmentId}
-                selectedSegmentId={selectedSegmentId}
-                editingSegmentId={editingSegmentId}
-                onSegmentTap={handleSegmentTap}
-                onTextChange={handleTextChange}
-                onEditComplete={handleEditComplete}
-              />
-            </View>
-          }
-        />
+            }
+            bottomContent={
+              <View style={styles.timelineSection}>
+                <View style={[styles.timelineHeader, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.timelineTitle, { color: theme.text }]}>
+                    Untertitel ({segments.length})
+                  </Text>
+                  {hasUnsavedChanges && (
+                    <View style={styles.unsavedBadge}>
+                      <Text style={styles.unsavedBadgeText}>Ungespeichert</Text>
+                    </View>
+                  )}
+                </View>
+                <SubtitleTimeline
+                  ref={timelineRef}
+                  segments={segments}
+                  activeSegmentId={activeSegmentId}
+                  selectedSegmentId={selectedSegmentId}
+                  editingSegmentId={editingSegmentId}
+                  onSegmentTap={handleSegmentTap}
+                  onTextChange={handleTextChange}
+                  onEditComplete={handleEditComplete}
+                />
+              </View>
+            }
+          />
+        </View>
 
         {!isKeyboardVisible &&
           (inlineCategory ? (

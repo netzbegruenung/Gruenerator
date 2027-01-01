@@ -12,12 +12,33 @@
  *     the intent registry and were typeahead-only for exactly that reason.
  */
 
+import { DEFAULT_INSTANCE_ID } from '@gruenerator/shared/instances';
 import { describe, expect, it } from 'vitest';
 
-import { setMentionLocale } from './mentionables';
-import { creationMentionables, functionMentionables } from './plusMenu';
+import {
+  filterMentionables,
+  resolveMentionable,
+  setMcpServerMentionables,
+  setMentionInstance,
+  setMentionLocale,
+} from './mentionables';
+import { creationMentionables, functionMentionables, quickSkillMentionables } from './plusMenu';
 
 const mentions = (list: { mention: string }[]) => list.map((m) => m.mention);
+
+describe('quickSkillMentionables', () => {
+  it('shows the recipes a restricted product brings along', () => {
+    setMentionInstance('greendesk');
+    try {
+      expect(mentions(quickSkillMentionables([]))).toEqual(
+        expect.arrayContaining(['einladung', 'protokoll'])
+      );
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
+    expect(mentions(quickSkillMentionables([]))).not.toContain('einladung');
+  });
+});
 
 describe('creationMentionables', () => {
   it('offers the generation intents', () => {
@@ -98,5 +119,56 @@ describe('creationMentionables', () => {
     );
     for (const slug of creation) expect(all).toContain(slug);
     expect(creation.length).toBeLessThan(all.size);
+  });
+});
+
+describe('a product with fewer tools', () => {
+  it('offers, finds and resolves only what it can create', () => {
+    setMentionInstance('greendesk-local');
+    try {
+      const got = mentions(creationMentionables());
+      for (const slug of [
+        'dokument-erstellen',
+        'tabelle-erstellen',
+        'praesentation-erstellen',
+        'board-erstellen',
+      ]) {
+        expect(got).toContain(slug);
+        expect(resolveMentionable(slug)).not.toBeNull();
+      }
+      expect(got).not.toContain('sharepic');
+      const { boards, docs } = filterMentionables('erstellen');
+      expect(mentions([...boards, ...docs])).toEqual([
+        'board-erstellen',
+        'dokument-erstellen',
+        'tabelle-erstellen',
+        'praesentation-erstellen',
+      ]);
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
+  });
+
+  it('calls the Nextcloud entry by its neutral name and keeps the mention', () => {
+    setMentionInstance('greendesk-local');
+    try {
+      expect(filterMentionables('cloud').wolke.map((m) => m.title)).toEqual(['Cloud']);
+      expect(resolveMentionable('wolke')?.title).toBe('Cloud');
+    } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
+    expect(resolveMentionable('wolke')?.title).toBe('Wolke');
+  });
+
+  it('finds and resolves a connected server', () => {
+    setMentionInstance('greendesk-local');
+    setMcpServerMentionables([{ id: 's1', name: 'Notion' }]);
+    try {
+      expect(resolveMentionable('notion')?.identifier).toBe('mcp:s1');
+      expect(mentions(filterMentionables('notion').tools)).toEqual(['notion']);
+    } finally {
+      setMcpServerMentionables([]);
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
   });
 });

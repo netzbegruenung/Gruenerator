@@ -24,7 +24,7 @@ import { recordTokenUsage } from '../usage/UsageTrackingService.js';
 import { cortecsBaseUrl } from './cortecsEndpoint.js';
 import { resolveCortecsUpstream } from './cortecsRequestPolicy.js';
 import { GEMMA_31B_ON_CORTECS } from './gemmaHosts.js';
-import { CORTECS_SMALL_32 } from './intermediateLanes.js';
+import { CORTECS_MISTRAL_SMALL_32 } from './models.js';
 
 const log = createLogger('addinModelPassthrough');
 
@@ -54,7 +54,7 @@ const log = createLogger('addinModelPassthrough');
  * belegt, ist die notwendige Bedingung: beide Nachfolger rufen ein erzwungenes
  * Werkzeug sauber auf, statt es mit Prosa zu beantworten.
  */
-export const ALLOWED_MODELS = [GEMMA_31B_ON_CORTECS.model, CORTECS_SMALL_32.model] as const;
+export const ALLOWED_MODELS = [GEMMA_31B_ON_CORTECS.model, CORTECS_MISTRAL_SMALL_32.model] as const;
 export type AllowedModel = (typeof ALLOWED_MODELS)[number];
 
 /**
@@ -63,7 +63,7 @@ export type AllowedModel = (typeof ALLOWED_MODELS)[number];
  */
 export const MODEL_LABELS: Record<AllowedModel, string> = {
   [GEMMA_31B_ON_CORTECS.model]: 'Gemma 4 31B',
-  [CORTECS_SMALL_32.model]: 'Mistral Small 3.2 24B',
+  [CORTECS_MISTRAL_SMALL_32.model]: 'Mistral Small 3.2 24B',
 };
 
 /** Gemma 4 bleibt der Standard — dieselben Gewichte wie bisher. */
@@ -87,7 +87,7 @@ export function isAllowedModel(model: string): model is AllowedModel {
  */
 const LEGACY_MODEL_IDS: Readonly<Record<string, AllowedModel>> = {
   'verdigado-think': GEMMA_31B_ON_CORTECS.model,
-  'verdigado-pro': CORTECS_SMALL_32.model,
+  'verdigado-pro': CORTECS_MISTRAL_SMALL_32.model,
   gemma: GEMMA_31B_ON_CORTECS.model,
 };
 

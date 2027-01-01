@@ -17,7 +17,14 @@ export async function mintCanvasFromImage(
   const blob = await (await fetch(imageDataUrl)).blob();
   const imageUrl = await uploadBlobToMediaLibrary(blob, { uploadSource: 'canvas-mint' });
   if (!imageUrl) throw new Error('Bild konnte nicht hochgeladen werden.');
+  return mintCanvasFromImageUrl(imageUrl, title);
+}
 
+/** The same canvas for an image that already has a durable URL (a Mediathek file). */
+export async function mintCanvasFromImageUrl(
+  imageUrl: string,
+  title: string
+): Promise<CanvasDocument> {
   const result = await getContractsClient().canvas.create({
     body: {
       title,

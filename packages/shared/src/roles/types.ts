@@ -5,6 +5,7 @@
  * re-export it) can depend on the shared roles module alone.
  */
 export interface UserRole {
+  lvAssignmentId?: string;
   ebene: string;
   rolle: string;
   bundesland?: string;

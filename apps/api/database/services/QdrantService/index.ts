@@ -19,26 +19,15 @@ export type {
   CollectionNames,
   CollectionKey,
   CollectionStats,
-  QdrantConfig,
-  SearchOptions,
-  SearchResult,
   IndexResult,
   ContentExampleMetadata,
-  SocialMediaMetadata,
-  PointPayload,
-  ScrollResult,
   QdrantFilter,
   FilterCondition,
   ChunkData,
 } from './types.js';
 
 // Connection utilities
-export {
-  createQdrantClient,
-  testConnection,
-  testConnectionWithRetry,
-  checkConnectionHealth,
-} from './connection.js';
+export { createQdrantClient, testConnection } from './connection.js';
 
 // Collection management
 export {
@@ -97,7 +86,6 @@ export {
   getFieldValueCounts,
   getDateRange,
   getAllUrls,
-  deleteByUrl,
   type FieldValueCount,
   type DateRange,
 } from './facets.js';

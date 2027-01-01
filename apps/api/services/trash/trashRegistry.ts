@@ -23,6 +23,13 @@ import {
   trashThread,
   type TrashedThreadRow,
 } from '../../routes/chat/services/threadTrashService.js';
+import { CalendarError } from '../calendar/events/calendarError.js';
+import { trashedEventRights } from '../calendar/events/eventAccess.js';
+import {
+  CALENDAR_EVENT_TRASH,
+  noteRestored,
+  removeEvent,
+} from '../calendar/events/eventRepository.js';
 import {
   getTrashedCollaborativeDocument,
   listExpiredCollaborativeDocuments,
@@ -56,6 +63,7 @@ import {
   trashGroup,
   type TrashedGroup,
 } from '../groups/groupTrash.js';
+import { MEETING_TRASH, purgeMeeting, trashMeeting } from '../meetings/meetingRepository.js';
 import { PODCAST_TRASH, purgePodcast, trashPodcast } from '../podcasts/podcastRepository.js';
 import { CUSTOM_PROMPT_TRASH, purgeCustomPrompt } from '../prompts/customPromptTrash.js';
 import {
@@ -68,8 +76,25 @@ import {
   REISEKOSTEN_ABRECHNUNG_TRASH,
   trashAbrechnung,
 } from '../reisekosten/abrechnungService.js';
+import { purgeSchedulePoll, SCHEDULE_POLL_TRASH } from '../schedulePolls/pollRepository.js';
 import { getSharedMediaService, type TrashedShareRow } from '../sharedMediaService.js';
-import { purgeUserSite, restoreUserSite, USER_SITE_TRASH } from '../sites/userSiteTrash.js';
+import {
+  getTrashedSitePost,
+  listExpiredSitePosts,
+  listTrashedSitePosts,
+  purgeSitePost,
+  restoreSitePost,
+  type SitePostRestoreResult,
+  trashSitePostById,
+} from '../sites/blog/postTrash.js';
+import {
+  getTrashedUserSite,
+  listTrashedUserSites,
+  purgeUserSite,
+  restoreUserSite,
+  trashUserSite,
+  USER_SITE_TRASH,
+} from '../sites/userSiteTrash.js';
 import {
   STUDIO_ASSET_TRASH,
   purgeStudioAsset,
@@ -94,8 +119,14 @@ import {
   purgeUserAgent,
   USER_AGENT_TRASH,
 } from '../userAgents/userAgentsRepository.js';
+import {
+  purgeVideoAiProject,
+  trashVideoAiProject,
+  VIDEO_AI_PROJECT_TRASH,
+} from '../videoAi/projectRepository.js';
 
 import {
+  deleteTrashedRow,
   getTrashedOwnedRow,
   isRowId,
   listExpiredOwnedRows,
@@ -104,6 +135,7 @@ import {
   restoreOwnedRow,
   trashOwnedRow,
   type OwnedRestoreResult,
+  type OwnedTrashLookup,
   type OwnedTrashResult,
   type OwnedTrashTable,
   type Trashed,
@@ -152,8 +184,10 @@ export interface TrashKindHandler {
    * purge-now both go through this, so their rights are the delete rights.
    */
   getTrashed(userId: string, id: string): Promise<TrashLookup>;
+  /** Only where fewer people may destroy an item than may restore it. */
+  getPurgeable?(userId: string, id: string): Promise<TrashLookup>;
   trash(userId: string, id: string): Promise<'ok' | 'not_found' | 'forbidden'>;
-  restore(userId: string, id: string): Promise<'ok' | 'not_found' | 'forbidden' | 'conflict'>;
+  restore(userId: string, id: string): Promise<SitePostRestoreResult>;
   /**
    * Idempotent hard delete plus side stores. Only a row trashed before `cutoff`
    * (any trashed row when null) is removed; true when a row was deleted.
@@ -186,7 +220,8 @@ const collaborativeDocumentHandler: TrashKindHandler = {
     return found.status === 'ok' ? collabItem(found.row) : found.status;
   },
   async trash(userId, id) {
-    return (await trashCollaborativeDocument(runQuery, id, userId, null)).status;
+    const { status } = await trashCollaborativeDocument(id, userId, null);
+    return status === 'linked_article' ? 'forbidden' : status;
   },
   async restore(userId, id) {
     return (await restoreCollaborativeDocument(runQuery, id, userId)).status;
@@ -374,6 +409,12 @@ interface OwnedKindSpec<Row> {
   title(row: Trashed<Row>): string;
   subtype?(row: Trashed<Row>): string | null;
   trash(userId: string, id: string): Promise<OwnedTrashResult>;
+  /** Only where more people than the owner see a trashed row. */
+  list?(
+    userId: string,
+    opts: { limit: number; before: TrashCursor | null }
+  ): Promise<Array<Trashed<Row>>>;
+  get?(userId: string, id: string): Promise<OwnedTrashLookup<Row>>;
   /** Only where a restore can clash with more than a unique index. */
   restore?(userId: string, id: string): Promise<OwnedRestoreResult>;
   purge(id: string, cutoff: Date | null): Promise<boolean>;
@@ -390,10 +431,15 @@ function ownedRowHandler<Row>(spec: OwnedKindSpec<Row>): TrashKindHandler {
     });
   return {
     async listTrashed(userId, opts) {
-      return (await listTrashedOwnedRows<Row>(spec.table, userId, opts)).map(item);
+      return (
+        await (spec.list ?? ((u, o) => listTrashedOwnedRows<Row>(spec.table, u, o)))(userId, opts)
+      ).map(item);
     },
     async getTrashed(userId, id) {
-      const found = await getTrashedOwnedRow<Row>(spec.table, userId, id);
+      const found = await (spec.get ?? ((u, i) => getTrashedOwnedRow<Row>(spec.table, u, i)))(
+        userId,
+        id
+      );
       return typeof found === 'string' ? found : item(found);
     },
     trash: spec.trash,
@@ -445,10 +491,33 @@ const userSiteHandler = ownedRowHandler<Titled>({
   kind: 'user_site',
   table: USER_SITE_TRASH,
   title: (row) => titled(row.title, 'Unbenannte Website'),
-  trash: (userId, id) => trashOwnedRow(USER_SITE_TRASH, userId, id),
+  list: listTrashedUserSites,
+  get: getTrashedUserSite,
+  trash: trashUserSite,
   restore: restoreUserSite,
   purge: purgeUserSite,
 });
+
+const sitePostItem = (row: { id: string; title: string; deleted_at: Date }): TrashItem =>
+  toTrashItem({
+    kind: 'site_post',
+    id: row.id,
+    title: titled(row.title, 'Unbenannter Artikel'),
+    subtype: null,
+    deletedAt: new Date(row.deleted_at),
+  });
+
+const sitePostHandler: TrashKindHandler = {
+  listTrashed: async (userId, opts) => (await listTrashedSitePosts(userId, opts)).map(sitePostItem),
+  getTrashed: async (userId, id) => {
+    const found = await getTrashedSitePost(userId, id);
+    return typeof found === 'string' ? found : sitePostItem(found);
+  },
+  trash: trashSitePostById,
+  restore: restoreSitePost,
+  purge: purgeSitePost,
+  listExpired: listExpiredSitePosts,
+};
 
 const recurringTaskHandler = ownedRowHandler<Titled>({
   kind: 'recurring_task',
@@ -504,6 +573,78 @@ const podcastHandler = ownedRowHandler<Titled>({
   title: (row) => titled(row.title, 'Unbenannter Podcast'),
   trash: trashPodcast,
   purge: purgePodcast,
+});
+
+const meetingHandler = ownedRowHandler<Titled>({
+  kind: 'meeting',
+  table: MEETING_TRASH,
+  title: (row) => titled(row.title, 'Unbenanntes Meeting'),
+  trash: async (userId, id) => okOr404(await trashMeeting(id, userId)),
+  purge: purgeMeeting,
+});
+
+const schedulePollHandler = ownedRowHandler<Titled>({
+  kind: 'schedule_poll',
+  table: SCHEDULE_POLL_TRASH,
+  title: (row) => titled(row.title, 'Unbenannter Grudel'),
+  trash: (userId, id) => trashOwnedRow(SCHEDULE_POLL_TRASH, userId, id),
+  purge: purgeSchedulePoll,
+});
+
+/** Listed and destroyed by their author; a project admin may undo what they removed. */
+const calendarEventRows = ownedRowHandler<Titled>({
+  kind: 'calendar_event',
+  table: CALENDAR_EVENT_TRASH,
+  title: (row) => titled(row.title, 'Unbenannter Termin'),
+  get: async (userId, id) => {
+    const rights = await trashedEventRights(userId, id);
+    if (!rights) return 'not_found';
+    return rights.mayDelete
+      ? getTrashedOwnedRow<Titled>(CALENDAR_EVENT_TRASH, rights.authorId, id)
+      : 'forbidden';
+  },
+  restore: async (userId, id) => {
+    const rights = await trashedEventRights(userId, id);
+    if (!rights) return 'not_found';
+    if (!rights.mayDelete) return 'forbidden';
+    const result = await restoreOwnedRow(CALENDAR_EVENT_TRASH, rights.authorId, id);
+    if (result === 'ok') await noteRestored(userId, id);
+    return result;
+  },
+  trash: async (userId, id) => {
+    try {
+      await removeEvent(userId, id);
+      return 'ok';
+    } catch (error) {
+      if (error instanceof CalendarError) return error.status === 403 ? 'forbidden' : 'not_found';
+      throw error;
+    }
+  },
+  purge: async (id, cutoff) => (await deleteTrashedRow(CALENDAR_EVENT_TRASH, id, cutoff)) !== null,
+});
+
+const calendarEventHandler: TrashKindHandler = {
+  ...calendarEventRows,
+  async getPurgeable(userId, id) {
+    const own = await getTrashedOwnedRow<Titled>(CALENDAR_EVENT_TRASH, userId, id);
+    // Somebody else's answers like an unknown one.
+    if (typeof own === 'string') return 'not_found';
+    return toTrashItem({
+      kind: 'calendar_event',
+      id: own.id,
+      title: titled(own.title, 'Unbenannter Termin'),
+      subtype: null,
+      deletedAt: new Date(own.deleted_at),
+    });
+  },
+};
+
+const videoAiProjectHandler = ownedRowHandler<Titled>({
+  kind: 'video_ai_project',
+  table: VIDEO_AI_PROJECT_TRASH,
+  title: (row) => titled(row.title, 'Unbenannter KI-Schnitt'),
+  trash: trashVideoAiProject,
+  purge: purgeVideoAiProject,
 });
 
 const studioAssetHandler = ownedRowHandler<Titled & Pick<StudioAssetRow, 'kind'>>({
@@ -567,6 +708,11 @@ export const TRASH_KINDS = {
   explainable: explainableHandler,
   podcast: podcastHandler,
   studio_asset: studioAssetHandler,
+  video_ai_project: videoAiProjectHandler,
+  site_post: sitePostHandler,
+  meeting: meetingHandler,
+  schedule_poll: schedulePollHandler,
+  calendar_event: calendarEventHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

@@ -72,12 +72,15 @@ vi.mock('./groupPosts.js', () => ({
   },
 }));
 
+vi.mock('../docs/collabSearchIndex.js', () => ({ removeCollabIndex: async () => {} }));
+
+const { purgeExpiredTrash } = await import('../trash/trashPurgeService.js');
 const { getTrashedGroup, listTrashedGroups, purgeGroup, restoreGroup, trashGroup } =
   await import('./groupTrash.js');
 const { getPostgresAndCheckMembership, listShareTargetGroups } =
   await import('./groupMembership.js');
 const { findGroups, getGroupForMember, listUserGroups } = await import('./groupQueries.js');
-const { checkGroupAccess } = await import('../../routes/docs/documentAccess.js');
+const { checkGroupAccess } = await import('../docs/documentAccess.js');
 const { trashHandlerFor } = await import('../trash/trashRegistry.js');
 
 const ids: Record<'creator' | 'admin' | 'member' | 'outsider' | 'group' | 'system', string> = {
@@ -89,6 +92,7 @@ const ids: Record<'creator' | 'admin' | 'member' | 'outsider' | 'group' | 'syste
   system: randomUUID(),
 };
 const DOC = 'doc-in-projekt';
+const projectSite = randomUUID();
 
 async function counts(): Promise<Record<string, number>> {
   const out: Record<string, number> = {};
@@ -178,6 +182,25 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
       [post.rows[0].id, ids.group]
     );
     await pool.query(`INSERT INTO group_instructions (group_id) VALUES ($1)`, [ids.group]);
+    // A site the project owns, with its Yjs draft and a share into the project.
+    await pool.query(
+      `INSERT INTO user_sites (id, user_id, group_id, subdomain, site_title)
+       VALUES ($1, $2, $3, 'klima-ag', 'Klima-AG')`,
+      [projectSite, ids.creator, ids.group]
+    );
+    await pool.query(
+      `INSERT INTO yjs_document_updates (document_id, update_data) VALUES ($1, '\\x00')`,
+      [projectSite]
+    );
+    await pool.query(
+      `INSERT INTO yjs_document_snapshots (document_id, snapshot_data, version) VALUES ($1, '\\x00', 1)`,
+      [projectSite]
+    );
+    await pool.query(
+      `INSERT INTO group_content_shares (group_id, shared_by_user_id, content_type, content_id, permissions)
+       VALUES ($1, $2, 'user_sites', $3, '{"read":true}')`,
+      [ids.system, ids.creator, projectSite]
+    );
   }, 180_000);
 
   afterAll(async () => {
@@ -264,6 +287,14 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
 
       expect(await purgeGroup(ids.group, null)).toBe(true);
       expect(await deletedAt()).toBeNull();
+      const left = await pool.query<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM user_sites WHERE id = $1)::int
+              + (SELECT COUNT(*) FROM yjs_document_updates WHERE document_id = $1)::int
+              + (SELECT COUNT(*) FROM yjs_document_snapshots WHERE document_id = $1)::int
+              + (SELECT COUNT(*) FROM group_content_shares WHERE content_id = $1::text)::int AS n`,
+        [projectSite]
+      );
+      expect(left.rows[0].n).toBe(0);
       expect(await counts()).toEqual({
         group_memberships: 0,
         group_content_shares: 0,
@@ -279,5 +310,71 @@ describe.skipIf(!url)('Projekte im Papierkorb (groupTrash)', () => {
     } finally {
       unlink.mockRestore();
     }
+  });
+
+  it('purges the article documents left without anyone; merely shared ones and the dry run stay', async () => {
+    const [gone, other] = [randomUUID(), randomUUID()];
+    for (const [id, deleted] of [
+      [gone, "now() - interval '40 days'"],
+      [other, 'NULL'],
+    ]) {
+      await pool.query(`INSERT INTO groups (id, name, deleted_at) VALUES ($1, 'P', ${deleted})`, [
+        id,
+      ]);
+    }
+    const site = randomUUID();
+    await pool.query(
+      `INSERT INTO user_sites (id, group_id, subdomain, site_title) VALUES ($1, $2, 'weg', 'Weg')`,
+      [site, gone]
+    );
+    const mkDoc = async (creator: string | null) =>
+      (
+        await pool.query<{ id: string }>(
+          `INSERT INTO collaborative_documents (title, created_by, document_subtype)
+           VALUES ('D', $1, 'blank') RETURNING id`,
+          [creator]
+        )
+      ).rows[0].id;
+    const share = (group: string, doc: string) =>
+      pool.query(
+        `INSERT INTO group_content_shares (group_id, content_type, content_id)
+         VALUES ($1, 'collaborative_documents', $2)`,
+        [group, doc]
+      );
+    const article = await mkDoc(null);
+    const sharedOnlyHere = await mkDoc(null);
+    const sharedElsewhere = await mkDoc(null);
+    const boardOnlyHere = await mkDoc(null);
+    await pool.query(
+      `UPDATE collaborative_documents SET document_subtype = 'boards' WHERE id = $1`,
+      [boardOnlyHere]
+    );
+    const owned = await mkDoc(ids.member);
+    for (const doc of [article, sharedElsewhere, owned]) {
+      await pool.query(`INSERT INTO site_posts (site_id, document_id, slug) VALUES ($1, $2, '')`, [
+        site,
+        doc,
+      ]);
+    }
+    await share(gone, sharedOnlyHere);
+    await share(gone, boardOnlyHere);
+    await share(gone, sharedElsewhere);
+    await share(other, sharedElsewhere);
+    const left = async () =>
+      (
+        await pool.query<{ id: string }>(
+          'SELECT id FROM collaborative_documents WHERE id = ANY($1::uuid[])',
+          [[article, sharedOnlyHere, boardOnlyHere, sharedElsewhere, owned]]
+        )
+      ).rows
+        .map((r) => r.id)
+        .sort();
+
+    const report = await purgeExpiredTrash();
+    expect(report.find((r) => r.kind === 'group')).toMatchObject({ found: 1, purged: 0 });
+    expect(await left()).toHaveLength(5);
+
+    expect(await purgeGroup(gone, null)).toBe(true);
+    expect(await left()).toEqual([sharedOnlyHere, boardOnlyHere, sharedElsewhere, owned].sort());
   });
 });

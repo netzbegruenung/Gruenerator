@@ -165,6 +165,7 @@ function ComputeAudio({
           disabled
           aria-label={`${file.name} ist nicht mehr verfügbar`}
           title="Die Datei ist auf dem Server nicht mehr verfügbar."
+          // contrast-ok: disabled control (file no longer available), exempt from 1.4.3 / 1.4.11
           className="shrink-0 rounded-md border border-border bg-background p-1.5 text-foreground-muted opacity-60"
         >
           <FileDown className="h-3.5 w-3.5" />
@@ -271,7 +272,7 @@ export function ComputeCard({ data }: { data: ComputeData }) {
             unavailable.has(file.url) ? (
               <span
                 key={file.url}
-                className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground-muted opacity-60"
+                className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground-muted"
                 title="Die Datei ist auf dem Server nicht mehr verfügbar."
               >
                 <FileDown className="h-3.5 w-3.5" />

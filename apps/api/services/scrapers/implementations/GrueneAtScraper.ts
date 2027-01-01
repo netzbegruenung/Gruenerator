@@ -37,7 +37,12 @@ import { mistralEmbeddingService } from '../../mistral/index.js';
 import { BaseScraper } from '../base/BaseScraper.js';
 import { recordSyncEvent, toExcerpt } from '../syncEventRecorder.js';
 import { batchProcess } from '../utils/batchFetch.js';
-import { GONE_SINCE_FIELD, GoneTracker, type GoneSkipReasons } from '../utils/goneTracker.js';
+import {
+  type DeadLinkTarget,
+  GONE_SINCE_FIELD,
+  GoneTracker,
+  type GoneSkipReasons,
+} from '../utils/goneTracker.js';
 import { htmlToStructuredText, removeUnwantedElements } from '../utils/htmlCleaner.js';
 
 import type { QdrantService } from '../../../database/services/QdrantService/index.js';
@@ -71,12 +76,11 @@ interface SkipReason {
   examples: string[];
 }
 
-export interface GrueneAtCrawlResult {
+export interface GrueneAtCrawlResult extends DeadLinkTarget {
   totalUrls: number;
   stored: number;
   updated: number;
   skipped: number;
-  errors: number;
   totalVectors: number;
   duration: number;
   skipReasons: {
@@ -531,6 +535,8 @@ export class GrueneAtScraper extends BaseScraper {
       updated: 0,
       skipped: 0,
       errors: 0,
+      deadLinks: 0,
+      deadLinkSamples: [],
       totalVectors: 0,
       duration: 0,
       skipReasons: {
@@ -566,7 +572,7 @@ export class GrueneAtScraper extends BaseScraper {
         const { url, contentType } = entry.item;
 
         if ('error' in entry) {
-          await gone.rejected(url, entry.reason);
+          if (await gone.rejected(url, entry.reason)) continue;
           result.errors++;
           result.skipReasons.fetch_error.count++;
           if (result.skipReasons.fetch_error.examples.length < 5) {
@@ -631,6 +637,7 @@ export class GrueneAtScraper extends BaseScraper {
         }
       }
 
+      gone.settle(result, toProcess.length);
       await gone.flush(toProcess.length);
       Object.assign(result.skipReasons, gone.skipReasons);
       for (const failure of gone.failures) {
@@ -649,7 +656,9 @@ export class GrueneAtScraper extends BaseScraper {
     this.log(
       `COMPLETED: ${result.stored} new, ${result.updated} updated (${result.totalVectors} vectors)`
     );
-    this.log(`Skipped: ${result.skipped}, Errors: ${result.errors}`);
+    this.log(
+      `Skipped: ${result.skipped}, Errors: ${result.errors}, Dead links: ${result.deadLinks}`
+    );
     this.log(`Duration: ${result.duration}s`);
 
     if (result.skipped > 0) {

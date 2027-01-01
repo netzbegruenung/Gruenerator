@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { INTENT_TO_TOOL, DEEP_TOOL_MAP } from './toolMappings';
+import { INTENT_TO_TOOL, DEEP_TOOL_MAP, toolCountLabel } from './toolMappings';
 import { getToolQuery, toolResultSummary } from './toolResults';
 import {
   parseGenericFallback,
@@ -291,32 +291,26 @@ describe('loop-catalog tool parsers', () => {
     }
   });
 
-  it('memory cards show what was kept, changed or dropped — never the model hint', () => {
-    const saved = resolveToolEntry('memory').parse(
-      { action: 'save', kind: 'fakt', text: 'Aus Köln.' },
-      { gespeichert: true, nr: 3, kind: 'fakt', text: 'Schreibt für den KV Köln.' }
-    );
-    expect(saved).toEqual({ kind: 'text-note', text: 'Gemerkt: Schreibt für den KV Köln.' });
-
-    const dup = resolveToolEntry('memory').parse(
-      {},
-      { gespeichert: true, nr: 1, text: 'Aus Köln.', hinweis: 'War schon gespeichert.' }
-    );
-    expect(dup).toEqual({ kind: 'text-note', text: 'Bereits gemerkt: Aus Köln.' });
-
+  it('memory notes name the action only — never the saved text or the model hint', () => {
+    const parse = (result: unknown) => resolveToolEntry('memory').parse({}, result);
     expect(
-      resolveToolEntry('memory').parse({}, { aktualisiert: true, nr: 1, text: 'Immer Sie-Form.' })
-    ).toEqual({
-      kind: 'text-note',
-      text: 'Aktualisiert: Immer Sie-Form.',
-    });
+      parse({ gespeichert: true, nr: 3, id: 'm-3', text: 'Schreibt für den KV Köln.' })
+    ).toEqual({ kind: 'text-note', text: 'Gemerkt' });
     expect(
-      resolveToolEntry('memory').parse({}, { vergessen: true, nr: 2, text: 'Aus Köln.' })
-    ).toEqual({
+      parse({ gespeichert: true, nr: 1, id: 'm-1', text: 'Aus Köln.', hinweis: 'War schon da.' })
+    ).toEqual({ kind: 'text-note', text: 'Gemerkt' });
+    expect(
+      parse({ gespeichert: true, nr: 4, id: 'm-4', text: 'Immer mit #KVKöln.', projekt: 'KV Köln' })
+    ).toEqual({ kind: 'text-note', text: 'Gemerkt' });
+    expect(parse({ aktualisiert: true, nr: 1, id: 'm-1', text: 'Immer Sie-Form.' })).toEqual({
       kind: 'text-note',
-      text: 'Vergessen: Aus Köln.',
+      text: 'Aktualisiert',
     });
-    expect(resolveToolEntry('memory').parse({}, { error: 'Das Gedächtnis ist voll.' })).toEqual({
+    expect(parse({ vergessen: true, nr: 2, id: 'm-2', text: 'Aus Köln.' })).toEqual({
+      kind: 'text-note',
+      text: 'Vergessen',
+    });
+    expect(parse({ error: 'Das Gedächtnis ist voll.' })).toEqual({
       kind: 'text-note',
       text: 'Das Gedächtnis ist voll.',
     });
@@ -400,6 +394,16 @@ describe('loop-catalog tool parsers', () => {
       expect(vm.text).toContain('270,58 €');
       expect(vm.text).toContain('1 Angabe(n) fehlen');
     }
+  });
+
+  it('reisekosten_abrechnungen counts the list and names the one it read', () => {
+    const liste = resolveToolEntry('reisekosten_abrechnungen').parse({}, { ok: true, anzahl: 2 });
+    expect(liste).toEqual({ kind: 'text-note', text: '2 gespeicherte Abrechnungen.' });
+    const eine = resolveToolEntry('reisekosten_abrechnungen').parse(
+      { abrechnung: 'bdk-Ab3xK9' },
+      { ok: true, reise: { anlass: 'BDK' } }
+    );
+    expect(eine).toEqual({ kind: 'text-note', text: 'Abrechnung „BDK" gelesen.' });
   });
 
   it('reisekosten_abrechnung names the PDF once it is built', () => {
@@ -1269,5 +1273,54 @@ describe('bundestag / parlament_lesen cards', () => {
       snippet: 'Plenarprotokoll 21/8 · 23.05.2025',
       href: 'https://dserver.bundestag.de/btp/21/21008.pdf',
     });
+  });
+});
+
+describe('sites_lesen note', () => {
+  const note = (result: Record<string, unknown>) =>
+    resolveToolEntry('sites_lesen').parse({}, result);
+
+  it('names the form of the page that was read', () => {
+    const format = { kind: 'links', design: 'klar' };
+    expect(note({ subdomain: 'anna-links', page: { format } })).toEqual({
+      kind: 'text-note',
+      text: 'Linkseite „anna-links" gelesen',
+    });
+    expect(note({ subdomain: 'anna', page: {} })).toEqual({
+      kind: 'text-note',
+      text: 'Website „anna" gelesen',
+    });
+  });
+});
+
+describe('site_form_anlegen note', () => {
+  const note = (result: Record<string, unknown>) =>
+    resolveToolEntry('site_form_anlegen').parse({}, result);
+
+  it('names the form, the title and the editor link, or the refusal', () => {
+    const result = { form: 'card', design: 'karte', titel: 'Anna', editor_link: '/sites/anna' };
+    expect(note(result)).toEqual({
+      kind: 'text-note',
+      text: 'Visitenkarte „Anna" angelegt: /sites/anna',
+    });
+    expect(note({ error: 'Adresse vergeben' })).toEqual({
+      kind: 'text-note',
+      text: 'Adresse vergeben',
+    });
+  });
+});
+
+describe('toolCountLabel for the site tools', () => {
+  it.each([
+    'sites_werkzeuge_laden',
+    'sites_lesen',
+    'site_anlegen',
+    'site_form_anlegen',
+    'site_bearbeiten',
+    'site_neu_aufbauen',
+    'site_veroeffentlichen',
+    'search_threads',
+  ])('names %s instead of printing its id', (tool) => {
+    expect(toolCountLabel(tool, 1)).not.toContain(tool);
   });
 });

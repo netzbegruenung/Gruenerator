@@ -11,7 +11,7 @@ import { CanvasEditorProvider, type CanvasSpecEditBridge } from '@ggraphic/edito
 import { buildFolie, type FolieSpec, restyleDeck } from '@gruenerator/contracts/slides';
 import { act, render, screen } from '@testing-library/react';
 import Konva from 'konva';
-import React from 'react';
+import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { vorlageDeckOps } from '../../../collab/vorlageDeck';

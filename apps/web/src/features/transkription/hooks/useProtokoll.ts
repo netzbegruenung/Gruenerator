@@ -1,7 +1,7 @@
 import { type ProtokollResponse, type ProtokollTyp } from '@gruenerator/contracts';
 import { useCallback, useRef, useState } from 'react';
 
-import apiClient from '../../../components/utils/apiClient';
+import apiClient, { SERVER_TASK_TIMEOUT_MS } from '../../../components/utils/apiClient';
 
 // The union lives in the contract's z.enum; re-exported so feature code keeps a
 // local import path without restating the values.
@@ -37,7 +37,7 @@ export function useProtokoll() {
       const response = await apiClient.post<ProtokollResponse & { text?: string }>(
         '/voice/protokoll',
         { inputText, protokollTyp },
-        { signal: controller.signal, timeout: 120000 }
+        { signal: controller.signal, timeout: SERVER_TASK_TIMEOUT_MS }
       );
 
       const content = response.data?.content ?? response.data?.text ?? '';

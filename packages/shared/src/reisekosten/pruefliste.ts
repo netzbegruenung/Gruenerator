@@ -7,7 +7,7 @@
 import { type BelegKategorie, type BelegMeta, type ReisekostenState } from '@gruenerator/contracts';
 
 import { BELEG_KATEGORIEN, betragAusBelegen, type BelegPosten } from './belegKategorien.js';
-import { getRate } from './rateConfig.js';
+import { rateFor } from './rateConfig.js';
 
 export type PruefStatus = 'ok' | 'fehlt' | 'hinweis';
 
@@ -41,7 +41,7 @@ function euro(n: number): string {
 }
 
 export function pruefliste(state: ReisekostenState, belege: BelegMeta[]): PruefPunkt[] {
-  const rate = getRate(state.rateKey);
+  const rate = rateFor(state);
   const items: PruefPunkt[] = [];
   const require = (
     id: string,

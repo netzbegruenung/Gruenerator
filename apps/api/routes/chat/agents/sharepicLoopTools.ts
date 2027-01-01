@@ -5,13 +5,17 @@
  * `earlyHandlerStage` stays in front of the loop; these catch the follow-ups
  * it misses.
  */
-import { isDeepStrictEqual } from 'node:util';
-
 import {
   parseSharepicChatProps,
+  sameSharepicSpec,
+  sharepicFormatForSize,
+  sharepicSizeLabel,
+  sharepicSizeSchema,
   stripInlineMarks,
   type SharepicSpec,
+  type SharepicVariant,
 } from '@gruenerator/contracts';
+import { sharepicRevisionChanges } from '@gruenerator/shared/image-studio';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -21,8 +25,18 @@ import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { createLogger } from '../../../utils/logger.js';
 import { ARTIFACT_CONFIRMATION_TEXTS } from '../services/artifactConfirmations.js';
 import { berichtFuerKi } from '../services/sharepicBericht.js';
-import { reviewHint, reviseCreatorSharepic } from '../services/sharepicCreatorVariant.js';
+import {
+  resizeCreatorSharepic,
+  reviewHint,
+  reviseCreatorSharepic,
+} from '../services/sharepicCreatorVariant.js';
 import { resolveLoopSharepicTarget } from '../services/sharepicLoopTarget.js';
+import { regionPosition, withRegionHint } from '../services/sharepicRegionHit.js';
+import {
+  allowedSharepicSizes,
+  priorSizeRefusal,
+  sizeUnavailableText,
+} from '../services/sharepicSizes.js';
 import { photosForTurn } from '../services/sharepicTurnPhotos.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -54,7 +68,7 @@ function describeBackground(background: SharepicSpec['slides'][number]['backgrou
  * Antwort sagte „Ich kann nicht sehen, welche Farbe das Sharepic hat".
  */
 function describeSpec(spec: SharepicSpec): string {
-  return spec.slides
+  const slides = spec.slides
     .map((slide, index) => {
       const texts = textsOf(slide)
         .map((text) => `„${stripInlineMarks(text).trim()}"`)
@@ -66,6 +80,7 @@ function describeSpec(spec: SharepicSpec): string {
       );
     })
     .join('\n');
+  return `Größe ${sharepicSizeLabel(spec.format)}\n${slides}`;
 }
 
 export function makeReadSharepicTool(ctx: LoopToolCtx): Tool {
@@ -105,28 +120,100 @@ export function makeEditSharepicTool(ctx: LoopToolCtx): Tool {
 
 NUTZE bei JEDER Änderung an einem vorhandenen Sharepic. Ohne variantId ist die geöffnete (sonst die neueste) Karte das Ziel. "anweisung" ist der Wortlaut der Person, ergänzt um konkrete Texte. Fasse Änderungen in einen Aufruf. NICHT für ein neues Sharepic.
 
-Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im Ergebnis unter "bericht" – sag es der Person.`,
+Größe (Seitenverhältnis) ändern: NUR über "groesse" (${sharepicSizeSchema.options.join(', ')}), nie über "anweisung" – das Sharepic wird dann ohne Neuentwurf auf die neue Größe gesetzt, Texte und Gestaltung bleiben. Eine andere Größe (z. B. 16:9) gibt es nicht – sag das, statt sie zu versprechen.
+
+Fotos des Turns gehen automatisch mit. Was sich wirklich geändert hat, steht im Ergebnis unter "summary", was fehlt unter "bericht" – nenne der Person nur das.`,
     inputSchema: z.object({
       anweisung: z
         .string()
-        .min(1)
-        .describe('Was geändert werden soll — im Wortlaut der Person, mit konkreten Texten'),
+        .optional()
+        .describe(
+          'Was geändert werden soll — im Wortlaut der Person, mit konkreten Texten. Leer lassen, wenn nur die Größe wechselt.'
+        ),
+      groesse: sharepicSizeSchema
+        .optional()
+        .describe(
+          'Neue Größe: 4:5 (Standard-Beitrag), 3:4, 1:1 (quadratisch, z. B. für Facebook), 9:16 (Story). Nur setzen, wenn die Person eine andere Größe verlangt.'
+        ),
       variantId: z
         .string()
         .optional()
         .describe('ID eines bestimmten Sharepics; leer = die geöffnete bzw. neueste Karte'),
     }),
-    execute: async ({ anweisung, variantId }, options) => {
+    execute: async ({ anweisung: rawOrder, groesse, variantId }, options) => {
+      const anweisung = rawOrder?.trim() ?? '';
+      if (!anweisung && !groesse) return { error: 'Sag, was am Sharepic geändert werden soll.' };
+      // A shipped app drops a spec in a size its bundled enum lacks: refuse it, send no card.
+      const allowed = allowedSharepicSizes(state);
+      if (groesse && !allowed.includes(groesse)) {
+        const unavailable = sizeUnavailableText(groesse, allowed);
+        state.editorEditUnchanged = unavailable;
+        return { error: unavailable, unchanged: true };
+      }
+      const target = await resolveLoopSharepicTarget(threadId, state.currentSharepic, variantId);
+      const original = target?.props.creatorSpec;
+      if (!target || !original) return { error: NO_TARGET };
+
+      // The size is set, not drafted: a model asked to „resize“ rewrites texts along the way.
+      const spec: SharepicSpec =
+        groesse && groesse !== sharepicSizeLabel(original.format)
+          ? { ...original, format: sharepicFormatForSize(groesse) }
+          : original;
+      // A redraft keeps the sharepic's own size; one this client cannot show is refused,
+      // not resized. A size-only change to a known size (below) stays possible.
+      const priorRefusal = anweisung ? priorSizeRefusal(spec.format, allowed) : null;
+      if (priorRefusal) {
+        state.editorEditUnchanged = priorRefusal;
+        return { error: priorRefusal, unchanged: true };
+      }
+      const done = (
+        variant: SharepicVariant,
+        revised: SharepicSpec,
+        unmet: string | null = null
+      ) => {
+        sse.send('sharepic_complete', {
+          message: 'Sharepic überarbeitet',
+          variants: [variant],
+          // A size change alone wrote no text: the review has nothing to judge, and
+          // its patch would rewrite words the person already accepted.
+          ...(anweisung ? reviewHint({ brief: anweisung, mode: 'edit' }) : {}),
+        });
+        // Facts read off the two specs, never the wording of the request: a size the creator
+        // could not build came back as „Format auf 1:1" with a green tick.
+        const changes = sharepicRevisionChanges(original, revised).slice(0, 400);
+        const summary = `Sharepic überarbeitet (${revised.slides.length} Folie(n), Größe ${sharepicSizeLabel(revised.format)}): ${changes}`;
+        state.chatSharepicEdits = [...(state.chatSharepicEdits ?? []), summary];
+        // The draft's own report of what it could not do: the planner and the writer both get it.
+        // The last call decides: a later call that reports nothing clears an earlier report.
+        state.chatSharepicUnmet = unmet;
+        const bericht = berichtFuerKi(parseSharepicChatProps(variant.initialProps)?.bericht ?? []);
+        return {
+          variantId: variant.id,
+          unchanged: false,
+          summary,
+          ...(unmet && { nichtUmgesetzt: unmet }),
+          bericht,
+          variants: [variant],
+        };
+      };
+      if (!anweisung) {
+        if (spec === original) {
+          const same = `Das Sharepic hat schon die Größe ${groesse}.`;
+          state.editorEditUnchanged = same;
+          return { error: same, unchanged: true };
+        }
+        return done(
+          resizeCreatorSharepic({ prior: target.prior, props: target.props, format: spec.format! }),
+          spec
+        );
+      }
+
       if (drafts >= MAX_SHAREPIC_EDITS_PER_TURN) {
         return {
           error:
             'In diesem Zug wurde das Sharepic schon zweimal überarbeitet — weitere Änderungen bitte in der nächsten Nachricht.',
         };
       }
-      const target = await resolveLoopSharepicTarget(threadId, state.currentSharepic, variantId);
-      const spec = target?.props.creatorSpec;
-      if (!target || !spec) return { error: NO_TARGET };
-
       drafts += 1;
       sse.send('image_start', { message: 'Überarbeite dein Sharepic…' });
       try {
@@ -143,13 +230,24 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
             bericht: [{ art: 'gestaltung', text: 'Die Fotos konnte ich nicht laden.' } as const],
           };
         });
-        const variant = await reviseCreatorSharepic({
-          instruction: anweisung,
+        // Creator specs carry no element boxes, so the hint is slide + position only.
+        const region = state.currentSharepic?.region;
+        // `offen` is the draft's report, not variant data: it must not reach the card.
+        const { offen, ...variant } = await reviseCreatorSharepic({
+          reportUnmet: true,
+          instruction: region
+            ? withRegionHint(
+                anweisung,
+                { fields: [], position: regionPosition(region) },
+                spec.slides.length > 1 ? region.page + 1 : null
+              )
+            : anweisung,
           prior: target.prior,
           spec,
           userId: state.agentConfig?.userId ?? null,
           photos,
           photoBericht,
+          sizes: allowed,
         });
         // The loop wrote this call off (timeout) and told the model it failed —
         // a late card would change the sharepic behind that answer.
@@ -157,21 +255,19 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
           return { error: 'Die Änderung am Sharepic hat zu lange gedauert.' };
         }
         const revised = (variant.initialProps as { creatorSpec?: SharepicSpec }).creatorSpec;
-        if (revised && isDeepStrictEqual(revised, spec)) {
+        if (revised && sameSharepicSpec(revised, original)) {
           // `error` marks the step as failed, so the no-phantom-edit guard still applies.
           // The tool card shows `error` verbatim: it carries the person's text, no model instruction (#5512).
           state.editorEditUnchanged = ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
-          return { error: ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged, unchanged: true };
+          // The draft's reason is model text: it goes to the planner and the writer note, never into `error`.
+          state.chatSharepicUnmet = offen ?? null;
+          return {
+            error: ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged,
+            unchanged: true,
+            ...(offen && { nichtUmgesetzt: offen }),
+          };
         }
-        sse.send('sharepic_complete', {
-          message: 'Sharepic überarbeitet',
-          variants: [variant],
-          ...reviewHint({ brief: anweisung, mode: 'edit' }),
-        });
-        const summary = `Sharepic überarbeitet (${revised?.slides.length ?? 1} Folie(n)): ${anweisung.slice(0, 120)}`;
-        state.chatSharepicEdits = [...(state.chatSharepicEdits ?? []), anweisung.slice(0, 120)];
-        const bericht = berichtFuerKi(parseSharepicChatProps(variant.initialProps)?.bericht ?? []);
-        return { variantId: variant.id, unchanged: false, summary, bericht, variants: [variant] };
+        return done(variant, revised ?? spec, offen ?? null);
       } catch (error) {
         if (error instanceof DraftFailedError) {
           log.warn(`Sharepic-Überarbeitung gescheitert: ${error.message}`);

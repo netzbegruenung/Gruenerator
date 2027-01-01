@@ -467,21 +467,24 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
       name: 'Grüne Bayern Beschlüsse',
       shortName: 'BY',
       type: 'landesverband',
-      baseUrl: 'https://www.gruene-bayern.de',
+      baseUrl: 'https://gruene-bayern.de',
       cms: 'wordpress',
       maxAgeYears: 5,
       contentPaths: [
         {
-          // gruene-bayern.de runs WordPress (jkb theme) with German /kategorie/
-          // permalinks but ROOT post permalinks (/<slug>/). The /kategorie/beschluesse/
-          // listing is a virtual index, so its article links don't share the listing
-          // path — the off-path filter would drop every result. Discover via the WP
-          // REST API instead (category 5 = Beschlüsse), which yields canonical URLs and
-          // auto-disables the off-path filter.
+          // gruene-bayern.de runs WordPress with German /kategorie/ listings, but post
+          // permalinks live elsewhere (since the relaunch in late October 2026:
+          // /blog/<yyyy>/<mm>/<dd>/<slug>/ on the bare domain; before: /<slug>/ on www).
+          // The /kategorie/beschluesse/ listing is a virtual index, so its article
+          // links don't share the listing path — the off-path filter would drop every
+          // result. Discover via the WP REST API instead, which yields canonical URLs
+          // and auto-disables the off-path filter. The relaunch renumbered the
+          // categories (Beschlüsse 5 → 3, Presse 29 → 19): an unknown id returns an
+          // empty list, not an error, so a stale id silently stops the source.
           type: 'beschluss',
           path: '/kategorie/beschluesse/',
           listSelector: 'article a[href], .entry-title a, h2 a, h3 a',
-          wpApi: { categoryId: 5 },
+          wpApi: { categoryId: 3, boundByAge: true },
         },
         {
           // Regierungsprogramm PDF, previously only in the hand-run scrape-bayern.ts
@@ -497,7 +500,7 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
           ageExempt: true,
           staticUrls: [
             {
-              url: 'https://www.gruene-bayern.de/dateien/Regierungsprogramm_final_22_06_2023.pdf',
+              url: 'https://gruene-bayern.de/wp-content/uploads/sites/1/2023/06/Regierungsprogramm_final_22_06_2023.pdf',
               title: 'Regierungsprogramm der Grünen Bayern 2023',
             },
           ],
@@ -517,17 +520,18 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
       name: 'Grüne Bayern Presse',
       shortName: 'BY',
       type: 'landesverband',
-      baseUrl: 'https://www.gruene-bayern.de',
+      baseUrl: 'https://gruene-bayern.de',
       cms: 'wordpress',
       maxAgeYears: 5,
       contentPaths: [
         {
-          // WP REST API, category 29 = Presse (focused press releases, not the
-          // broader /archiv/ Aktuelles listing which mixes blog + member news).
+          // WP REST API, category 19 = Presse (focused press releases, not the
+          // broader Aktuelles category 2 which mixes blog + member news). Was 29
+          // before the relaunch, see bayern-lv-beschluesse.
           type: 'presse',
           path: '/kategorie/presse/',
           listSelector: 'article a[href], .entry-title a, h2 a, h3 a',
-          wpApi: { categoryId: 29 },
+          wpApi: { categoryId: 19, boundByAge: true },
         },
       ],
       contentSelectors: {
@@ -742,42 +746,6 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
         '.jpg',
         '.png',
       ],
-    },
-    {
-      // Wahlprüfsteine: die Antworten des LV auf Verbände-Fragebögen liegen
-      // nicht auf gruene.berlin, sondern in einem öffentlichen Wolke-Share
-      // (WPS-Gruene-Berlin-<datum>-<verband>-Antwort.pdf, plus die Unterordner
-      // „Wahlprüfsteine aus 2021/2023" — recursive ist der Default).
-      // Eigene Quelle statt Pfad unter berlin-lv-beschluesse: `source_name`
-      // kommt aus der Quelle, und alle 271 Antworten standen dort als
-      // „Grüne Berlin Beschlüsse" (#5537). Eigener content_type, damit sie im
-      // „Typ"-Filter als eigene Kategorie stehen.
-      //
-      // Wolke-Dateien werden seit #3564 aus dem Dateinamen datiert (der
-      // WebDAV-mtime bleibt ungenutzt); ein Name ohne erkennbares Tagesdatum
-      // bleibt null statt geraten. Bewusst ohne `maxAgeYears`: der Share ist
-      // ein kuratierter Ordner, also kein Archivlauf (der braucht eine Grenze)
-      // und beim Einlesen `ignoreMaxAge`. Punkte von vor #3564 heilt das
-      // Etag-Gatter nicht — dafür `scripts/repair-lv-payload.ts --wolke`.
-      // `path`/`listSelector`/`contentSelectors` sind bei wolkeShare
-      // ungenutzte Pflichtfelder.
-      id: 'berlin-lv-wahlpruefsteine',
-      name: 'Grüne Berlin Wahlprüfsteine',
-      shortName: 'BE',
-      type: 'landesverband',
-      baseUrl: 'https://gruene.berlin',
-      cms: 'typo3',
-      contentPaths: [
-        {
-          type: 'wahlpruefstein',
-          path: '/wolke/berlin-wahlpruefsteine/',
-          listSelector: '',
-          wolkeShare: { shareKey: 'berlin-wahlpruefsteine' },
-          recentSkip: true,
-        },
-      ],
-      contentSelectors: { title: [], date: [], content: [], categories: [], author: [] },
-      excludePatterns: [],
     },
     {
       id: 'berlin-fraktion-presse',
@@ -1348,6 +1316,31 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
           ],
           disableOffPathFilter: true,
         },
+        {
+          // Landtagswahlprogramm 2027 (LTW 18.04.2027), online seit 16.11.2026 als
+          // Landingpage + Präambel + neun Kapitel-Seiten an Root-Permalinks. Keine
+          // Archivseite verlinkt sie, deshalb staticUrls. Das Gesamt-PDF
+          // (/uploads/sites/2/2026/11/Unser-Wahlprogramm-Landtagswahl-2027.pdf)
+          // bleibt bewusst draußen: es ist derselbe Text und würde jede Passage
+          // doppelt einspeisen.
+          type: 'wahlprogramm',
+          path: '/',
+          listSelector: 'article a[href], h2 a, h3 a',
+          staticUrls: [
+            'https://gruene-saar.de/unser-wahlprogramm/',
+            'https://gruene-saar.de/unser-wahlprogramm-praeambel/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-1/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-2/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-3/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-4/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-5/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-6/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-7/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-8/',
+            'https://gruene-saar.de/unser-wahlprogramm-kapitel-9/',
+          ],
+          disableOffPathFilter: true,
+        },
         // Die zwei Wolke-Freigaben (Wahlprüfsteine-Arbeitsordner, Protokolle) sind
         // bewusst nicht mehr konfiguriert: beide enthielten personenbezogene und
         // interne Dateien. Die öffentlichen Antworten bleiben als gespeicherte
@@ -1530,10 +1523,21 @@ export const LANDESVERBAENDE_CONFIG: LandesverbaendeConfig = {
       label: 'Wahlprogramm',
       shortName: 'SL',
       // Landtagswahlprogramm 2022, found by the /dokumente-2/ PDF archive whose
-      // path type is 'beschluss' (#3808).
+      // path type is 'beschluss' (#3808), plus the Landtagswahlprogramm 2027 pages.
       contentType: 'wahlprogramm',
       urls: [
         'https://gruene-saar.de/wp-content/uploads/sites/2/2022/02/22-02-17-wahlprogramm-ltw-2022.pdf',
+        'https://gruene-saar.de/unser-wahlprogramm/',
+        'https://gruene-saar.de/unser-wahlprogramm-praeambel/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-1/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-2/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-3/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-4/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-5/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-6/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-7/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-8/',
+        'https://gruene-saar.de/unser-wahlprogramm-kapitel-9/',
       ],
     },
   ],
@@ -1543,6 +1547,7 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
   presse: 'Pressemitteilung',
   beschluss: 'Beschluss/Resolution',
   antrag: 'Antrag/Motion',
+  aenderungsantrag: 'Änderungsantrag',
   blog: 'Blog/News',
   wahlprogramm: 'Wahlprogramm',
   wahlpruefstein: 'Wahlprüfstein',
@@ -1550,14 +1555,6 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
   newsletter: 'Newsletter',
   faq: 'Fragen und Antworten',
   veranstaltung: 'Veranstaltungsbericht',
-};
-
-export const CMS_TYPES: Record<CMSType, CMSType> = {
-  wordpress: 'wordpress',
-  neos: 'neos',
-  typo3: 'typo3',
-  custom: 'custom',
-  drupal: 'drupal',
 };
 
 export function getSourceById(id: string): LandesverbandSource | undefined {
@@ -1572,10 +1569,6 @@ export function getSourcesByLandesverband(shortName: string): LandesverbandSourc
   return LANDESVERBAENDE_CONFIG.sources.filter(
     (s) => s.shortName === shortName || s.shortName.startsWith(shortName)
   );
-}
-
-export function getAllSourceIds(): string[] {
-  return LANDESVERBAENDE_CONFIG.sources.map((s) => s.id);
 }
 
 /**

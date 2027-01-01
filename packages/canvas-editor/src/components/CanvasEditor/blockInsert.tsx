@@ -1,7 +1,7 @@
 import { type BlockInsertApi as CoreBlockInsertApi, type BlockTarget } from '@ggraphic/editor/host';
 import { useCanvasEditorServices, BlockInsertContext } from '@ggraphic/editor/host-react';
 import {
-  sharepicFormatSchema,
+  seitenFormatOf,
   type SharepicBlock,
   type SharepicBrand,
   type SharepicCreatorLocale,
@@ -64,7 +64,7 @@ export function BlockInsertProvider({
   children,
 }: BlockInsertProviderProps) {
   const { vorlagen, blocks } = useCanvasEditorServices();
-  const format = sharepicFormatSchema.safeParse(formatId).data ?? null;
+  const format = seitenFormatOf(formatId);
   const design = blockDesignOf(pages[currentPageIndex]?.configId);
   const brand = design?.brand ?? null;
   const listBloecke = vorlagen?.listBloecke;

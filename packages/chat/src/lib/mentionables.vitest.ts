@@ -9,7 +9,10 @@ import {
   visibleNotebookMentionables,
   filterMentionables,
   getAllMentionables,
+  setMentionInstance,
+  setMentionLandesverbaende,
   setMentionLocale,
+  landesverbandRecipeMentionables,
   userAgentToMentionable,
   textformToMentionable,
 } from './mentionables';
@@ -80,6 +83,13 @@ const BEFORE: Row[] = [
     identifier: 'abgeordnetenhaus',
     mention: 'abgeordnetenhaus',
     title: 'Abgeordnetenhaus Berlin',
+    audience: 'de-DE',
+    aliases: ['agh'],
+  },
+  {
+    identifier: 'antragsgruen',
+    mention: 'antragsgruennrw',
+    title: 'Antragsgrün NRW',
     audience: 'de-DE',
   },
   {
@@ -338,6 +348,18 @@ describe('locale-aware picker', () => {
     expect(ids).not.toContain('hamburg-notebook');
   });
 
+  it('offers preview notebooks where the instance serves them, and only there', () => {
+    setMentionLocale('de-DE');
+    setMentionInstance('beta');
+    expect(visibleNotebookMentionables().map((m) => m.identifier)).toContain(
+      'landtag-bayern-notebook'
+    );
+    setMentionInstance('production');
+    expect(visibleNotebookMentionables().map((m) => m.identifier)).not.toContain(
+      'landtag-bayern-notebook'
+    );
+  });
+
   it('filters the @-typeahead too, not just the plus menu', () => {
     setMentionLocale('de-AT');
     // The exact bug: typing "@bun" offered @bundestag because filterMentionables
@@ -349,7 +371,7 @@ describe('locale-aware picker', () => {
 
 // ---------------------------------------------------------------------------
 // Slug uniqueness ACROSS sources. Each source (agents, notebooks, tools, boards,
-// docs, wolke, connect, canva, …) keeps its own slugs unique on its own; nothing
+// docs, wolke, connect, …) keeps its own slugs unique on its own; nothing
 // checked the union. `rebuildMentionableMap` is first-wins, so a later source
 // that reuses a slug is silently unreachable — the picker offers the entry, the
 // parser resolves it to a different one, and the turn routes somewhere else.
@@ -372,6 +394,11 @@ describe('mentionable slug uniqueness across sources', () => {
       }
     }
     expect(shadowed).toEqual([]);
+  });
+
+  it('gives a retired notebook slug to the tool, and keeps the others resolving', () => {
+    expect(resolveMentionable('agh')).toMatchObject({ type: 'tool', mention: 'abgeordnetenhaus' });
+    expect(resolveMentionable('hamburg')?.identifier).toBe('hamburg-notebook');
   });
 });
 
@@ -435,5 +462,47 @@ describe('textformToMentionable', () => {
       isPublic: false,
     });
     expect(m.description).toBe('Eigenes Rezept');
+  });
+});
+
+describe('recipes of the default agent', () => {
+  it('resolves its own, not those of another product', () => {
+    expect(resolveMentionable('website')?.mention).toBe('website');
+    expect(resolveMentionable('mitteilung')).toBeFalsy();
+  });
+});
+
+describe('landesverbandRecipeMentionables', () => {
+  afterEach(() => {
+    setMentionLocale('de-DE');
+    setMentionLandesverbaende(null);
+  });
+
+  it('offers an LV notebook its own text recipes, without the LGS role', () => {
+    // No Landesverband for this person: the chat picker hides the LV recipes,
+    // the LV notebook still offers them.
+    setMentionLandesverbaende([]);
+    const mentions = landesverbandRecipeMentionables('nordrhein-westfalen-notebook').map(
+      (m) => m.mention
+    );
+    expect(mentions).toEqual(expect.arrayContaining(['wahlpruefstein-nrw', 'presse-nrw']));
+    expect(getAgentMentionables().some((m) => m.mention === 'wahlpruefstein-nrw')).toBe(false);
+    expect(mentions.every((m) => m.endsWith('-nrw'))).toBe(true);
+  });
+
+  it('keeps every LV apart', () => {
+    const bayern = landesverbandRecipeMentionables('bayern-notebook').map((m) => m.mention);
+    expect(bayern).toContain('wahlpruefstein-bayern');
+    expect(bayern.some((m) => m.endsWith('-nrw') || m.endsWith('-saarland'))).toBe(false);
+    expect(landesverbandRecipeMentionables('saarland-notebook').map((m) => m.mention)).toContain(
+      'wahlpruefstein-saarland'
+    );
+  });
+
+  it('offers nothing on a notebook that belongs to no LV, and follows the locale', () => {
+    expect(landesverbandRecipeMentionables('gruenerator-notebook')).toEqual([]);
+    expect(landesverbandRecipeMentionables(null)).toEqual([]);
+    setMentionLocale('de-AT');
+    expect(landesverbandRecipeMentionables('nordrhein-westfalen-notebook')).toEqual([]);
   });
 });

@@ -1,20 +1,24 @@
+import { createHash } from 'crypto';
 import { promisify } from 'util';
 import { gzip, gunzip } from 'zlib';
 
-import { escapeHtml } from '@gruenerator/shared/utils';
+import { DEFAULT_DOC_TITLES } from '@gruenerator/contracts';
+import { escapeHtml, stripHtmlTags } from '@gruenerator/shared/utils';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import * as Y from 'yjs';
 
-import { blockNoteXmlToHtml } from './blockNoteXmlToHtml.js';
+import { blockNoteToHtml } from './blockNoteToHtml.js';
 import { countCanvasPages } from './canvasPageCount.js';
 import {
   boardPreview,
   detectPreviewKind,
+  videoPosterShareToken,
   presentationPreviewHtml,
   sheetPreviewHtml,
   type BoardPreview,
 } from './contentPreviews.js';
 import { createLogger } from './logger.js';
+import { persistenceKey } from './siteRooms.js';
 import { TEMPLATE_CONTENT } from './templateContent.js';
 
 import type { DbQueryFn } from './types.js';
@@ -23,15 +27,7 @@ const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
 const log = createLogger('PostgresPersistence');
 
-const DEFAULT_TITLES = new Set([
-  'Neues Dokument',
-  'Neuer Antrag',
-  'Neue Pressemitteilung',
-  'Neues Protokoll',
-  'Neue Notiz',
-  'Neuer Redaktionsplan',
-  'Untitled Document',
-]);
+const DEFAULT_TITLES = new Set(DEFAULT_DOC_TITLES);
 
 // Subtypes whose `content` column stores a BlockNote HTML preview written by
 // this service. Boards (and any future polymorphic subtype) share the same
@@ -58,6 +54,11 @@ const DOC_SUBTYPES = [
 type DocSubtype = (typeof DOC_SUBTYPES)[number];
 const DOC_SUBTYPES_PARAM: readonly DocSubtype[] = DOC_SUBTYPES;
 
+/** Fingerprint of a document's text (its full `blockNoteToHtml`), kept in `site_posts`. */
+export function docTextHash(html: string): string {
+  return createHash('sha256').update(html).digest('hex');
+}
+
 /**
  * Extract a title from the first heading or paragraph in HTML output.
  * Returns null if no usable text is found.
@@ -65,12 +66,12 @@ const DOC_SUBTYPES_PARAM: readonly DocSubtype[] = DOC_SUBTYPES;
 function extractAutoTitle(html: string): string | null {
   const headingMatch = html.match(/<h[123][^>]*>(.*?)<\/h[123]>/);
   if (headingMatch) {
-    const text = headingMatch[1].replace(/<[^>]+>/g, '').trim();
+    const text = stripHtmlTags(headingMatch[1]);
     if (text) return text.slice(0, 200);
   }
-  const pMatch = html.match(/<p[^>]*>(.*?)<\/p>/);
+  const pMatch = html.match(/<p>(.*?)<\/p>/);
   if (pMatch) {
-    const text = pMatch[1].replace(/<[^>]+>/g, '').trim();
+    const text = stripHtmlTags(pMatch[1]);
     if (text) return text.slice(0, 100);
   }
   return null;
@@ -101,7 +102,8 @@ export class PostgresPersistence {
    * the template and the next store would overwrite the (still recoverable)
    * real bytes in Postgres. Returns null only for genuinely new documents.
    */
-  async loadDocument(documentId: string): Promise<Uint8Array | null> {
+  async loadDocument(room: string): Promise<Uint8Array | null> {
+    const documentId = persistenceKey(room);
     const ydoc = new Y.Doc();
 
     // Walk snapshots newest-first until one decompresses and applies cleanly.
@@ -200,6 +202,18 @@ export class PostgresPersistence {
     return null;
   }
 
+  /** Whether any Yjs row exists for the room, readable or not. */
+  async hasStoredState(room: string): Promise<boolean> {
+    const rows = await this.db(
+      `SELECT 1 FROM yjs_document_updates WHERE document_id = $1
+       UNION ALL
+       SELECT 1 FROM yjs_document_snapshots WHERE document_id = $1
+       LIMIT 1`,
+      [persistenceKey(room)]
+    );
+    return rows.length > 0;
+  }
+
   async initializeWithTemplate(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
@@ -257,7 +271,8 @@ export class PostgresPersistence {
     }
   }
 
-  async storeDocument(documentId: string, state: Uint8Array): Promise<void> {
+  async storeDocument(room: string, state: Uint8Array): Promise<void> {
+    const documentId = persistenceKey(room);
     try {
       const compressed = await gzipAsync(state);
 
@@ -396,9 +411,19 @@ export class PostgresPersistence {
     }
   }
 
-  async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
+  async updateContentPreview(
+    documentId: string,
+    ydoc: Y.Doc,
+    onArticleText?: () => void
+  ): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
+      // PDF-Editor docs hold no prose; their `content` stays untouched.
+      if (kind === 'site' || kind === 'pdf') return;
+      if (kind === 'video') {
+        await this.storeVideoPreview(documentId, ydoc);
+        return;
+      }
 
       if (kind !== 'blocknote') {
         await this.storeTypedPreview(documentId, ydoc, kind);
@@ -406,46 +431,68 @@ export class PostgresPersistence {
       }
 
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-      const xml = fragment.toString();
-      log.debug(`[Preview] Raw XML (first 200): ${xml.slice(0, 200)}`);
+      const html = blockNoteToHtml(fragment);
+      // Canvas docs pass as `blocknote` here; they carry no prose.
+      const textChanged =
+        countCanvasPages(ydoc) === null && (await this.storeTextHash(documentId, html));
+      // Reported last: the open page then reads the title the text may just have given.
+      try {
+        const preview = html.slice(0, 2000);
 
-      // Try HTML conversion first, fall back to plain text
-      let preview = blockNoteXmlToHtml(xml).slice(0, 2000);
-      if (!preview) {
-        preview = xml
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 2000);
-      }
-
-      if (preview) {
-        await this.db(
-          `UPDATE collaborative_documents
-           SET content = $2, updated_at = CURRENT_TIMESTAMP
-           WHERE id = $1
-             AND document_subtype = ANY($3::text[])
-             AND content IS DISTINCT FROM $2`,
-          [documentId, preview, DOC_SUBTYPES_PARAM]
-        );
-        log.debug(`[Preview] Updated preview for ${documentId} (${preview.length} chars)`);
-
-        const autoTitle = extractAutoTitle(preview);
-        if (autoTitle) {
-          const result = await this.db(
+        if (preview) {
+          await this.db(
             `UPDATE collaborative_documents
-             SET title = $2
-             WHERE id = $1 AND title = ANY($3::text[])
-             RETURNING id`,
-            [documentId, autoTitle, [...DEFAULT_TITLES]]
+             SET content = $2, updated_at = CURRENT_TIMESTAMP
+             WHERE id = $1
+               AND document_subtype = ANY($3::text[])
+               AND content IS DISTINCT FROM $2`,
+            [documentId, preview, DOC_SUBTYPES_PARAM]
           );
-          if (result.length > 0) {
-            log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
+          log.debug(`[Preview] Updated preview for ${documentId} (${preview.length} chars)`);
+
+          const autoTitle = extractAutoTitle(preview);
+          if (autoTitle) {
+            // Same subtype scope as the preview write above: the Y.Doc shape alone
+            // does not prove this row is a doc, and a board created from the
+            // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
+            const result = await this.db(
+              `UPDATE collaborative_documents
+               SET title = $2
+               WHERE id = $1
+                 AND title = ANY($3::text[])
+                 AND document_subtype = ANY($4::text[])
+               RETURNING id`,
+              [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
+            );
+            if (result.length > 0) {
+              log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
+            }
           }
         }
+      } finally {
+        if (textChanged) onArticleText?.();
       }
     } catch (error) {
       log.debug(`[Preview] Failed to update content preview for ${documentId}: ${error}`);
+    }
+  }
+
+  /**
+   * Tells a blog article that its text differs from the published one. No-op for other docs.
+   * True when the hash of an article changed.
+   */
+  private async storeTextHash(documentId: string, html: string): Promise<boolean> {
+    try {
+      const rows = await this.db(
+        `UPDATE site_posts SET text_hash = $2
+         WHERE document_id = $1 AND deleted_at IS NULL AND text_hash IS DISTINCT FROM $2
+         RETURNING id`,
+        [documentId, docTextHash(html)]
+      );
+      return rows.length > 0;
+    } catch (error) {
+      log.warn(`[TextHash] Failed to update text hash for ${documentId}: ${error}`);
+      return false;
     }
   }
 
@@ -473,6 +520,25 @@ export class PostgresPersistence {
       [documentId, preview, kind]
     );
     log.debug(`[Preview] Updated ${kind} preview for ${documentId} (${preview.length} chars)`);
+    return preview;
+  }
+
+  /**
+   * Video projects keep `{ posterShareToken }` JSON in `content`: the share
+   * token of the clip the project opens on, whose poster the Studio shows as
+   * the project's tile (`listMediathek`). Nothing else reads that column for
+   * subtype `video`.
+   */
+  private async storeVideoPreview(documentId: string, ydoc: Y.Doc): Promise<string> {
+    const preview = JSON.stringify({ posterShareToken: videoPosterShareToken(ydoc) });
+    await this.db(
+      `UPDATE collaborative_documents
+       SET content = $2
+       WHERE id = $1
+         AND document_subtype = 'video'
+         AND content IS DISTINCT FROM $2`,
+      [documentId, preview]
+    );
     return preview;
   }
 
@@ -519,22 +585,14 @@ export class PostgresPersistence {
       Y.applyUpdate(ydoc, state);
 
       const kind = detectPreviewKind(ydoc);
+      if (kind === 'site' || kind === 'pdf') return null;
+      if (kind === 'video') return await this.storeVideoPreview(documentId, ydoc);
       if (kind !== 'blocknote') {
         return await this.storeTypedPreview(documentId, ydoc, kind);
       }
 
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-      const xml = fragment.toString();
-
-      // Try HTML conversion first, fall back to plain text
-      let preview = blockNoteXmlToHtml(xml).slice(0, 2000);
-      if (!preview) {
-        preview = xml
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 2000);
-      }
+      const preview = blockNoteToHtml(fragment).slice(0, 2000);
 
       if (preview) {
         await this.db(

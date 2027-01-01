@@ -70,6 +70,26 @@ describe('toastApiError', () => {
     );
   });
 
+  it('keeps a 409 query silent without reporting it', () => {
+    toastApiError(new ApiError(409, 'Bereits gespeichert'));
+
+    expect(toastErrorMock).not.toHaveBeenCalled();
+    expect(captureExceptionMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['Link bereits gespeichert', 'Verbindung nicht konfiguriert'])(
+    'shows the rejection "%s" for a 409 mutation without reporting it',
+    (message) => {
+      toastApiError(new ApiError(409, message), { source: 'mutation' });
+
+      expect(toastErrorMock).toHaveBeenCalledWith(
+        'Aktion fehlgeschlagen',
+        expect.objectContaining({ description: message })
+      );
+      expect(captureExceptionMock).not.toHaveBeenCalled();
+    }
+  );
+
   it('still shows the specific toast for a classified status regardless of source, without reporting to Sentry', () => {
     toastApiError({ status: 500 }, { source: 'query' });
 

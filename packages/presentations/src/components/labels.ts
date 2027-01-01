@@ -1,4 +1,9 @@
-import { type SlideFontSize, type SlideLayout, type SlideTransition } from '@gruenerator/contracts';
+import {
+  type SlideFontSize,
+  type SlideLayout,
+  type SlideTextAlign,
+  type SlideTransition,
+} from '@gruenerator/contracts';
 
 export const LAYOUT_LABELS: Record<SlideLayout, string> = {
   title: 'Titel',
@@ -30,6 +35,15 @@ export const FONT_SIZE_OPTIONS: { value: SlideFontSize | null; label: string }[]
   { value: 'xl', label: 'XL' },
 ];
 
+/** Alignment segments (title and quote slides); null = the variant decides. */
+export const TEXT_ALIGN_OPTIONS: { value: SlideTextAlign | null; label: string; title: string }[] =
+  [
+    { value: null, label: 'Auto', title: 'Ausrichtung der Variante übernehmen' },
+    { value: 'left', label: 'Links', title: 'Linksbündig' },
+    { value: 'center', label: 'Mitte', title: 'Zentriert' },
+    { value: 'right', label: 'Rechts', title: 'Rechtsbündig' },
+  ];
+
 /**
  * Design-variant names per layout (index = the slide's `variant`). Layouts not
  * listed have no variants. Mirrors the SlideSurface CSS variant classes.
@@ -39,4 +53,10 @@ export const VARIANT_NAMES: Partial<Record<SlideLayout, string[]>> = {
   content: ['Liste', 'Karten', 'Nummeriert'],
   quote: ['Grün', 'Sand'],
   image: ['Groß', 'Geteilt'],
+};
+
+/** The accent of the neutral design is not green. */
+export const NEUTRAL_VARIANT_NAMES: typeof VARIANT_NAMES = {
+  ...VARIANT_NAMES,
+  quote: ['Farbe', 'Sand'],
 };

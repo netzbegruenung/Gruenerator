@@ -1,6 +1,6 @@
 import { type MenuAction } from '@expo/ui/community/menu';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { memo } from 'react';
+import { memo, useCallback, useRef } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { colors, spacing, borderRadius, chatType } from '../../theme';
@@ -24,6 +24,12 @@ import type { Theme } from '../../theme/colors';
  * `MenuAction` is kept as the input type on purpose: if the native menu turns
  * out to work after a rebuild, swapping this back is a change of component, not
  * of data.
+ *
+ * The chosen action runs once the sheet is gone (`BottomSheet.onDismissed`),
+ * not on the tap. On iOS a share sheet or alert presented while the Modal is
+ * still sliding out finds no view controller to present from: `shareAsync`
+ * rejected with "Cannot determine currently presented view controller" when a
+ * chat sharepic was shared from this sheet (GlitchTip MOBILE-I).
  */
 export const MenuActionSheet = memo(function MenuActionSheet({
   visible,
@@ -41,8 +47,18 @@ export const MenuActionSheet = memo(function MenuActionSheet({
   onSelect: (id: string) => void;
   onClose: () => void;
 }) {
+  // The call is bound at the tap, with that render's `onSelect`: many callers
+  // derive `visible` from the item the menu acts on and clear it in `onClose`,
+  // so the `onSelect` of a later render would act on nothing.
+  const pending = useRef<(() => void) | null>(null);
+  const runPending = useCallback(() => {
+    const run = pending.current;
+    pending.current = null;
+    run?.();
+  }, []);
+
   return (
-    <BottomSheet visible={visible} onClose={onClose} padded>
+    <BottomSheet visible={visible} onClose={onClose} onDismissed={runPending} padded>
       {heading ? (
         <Text style={[styles.heading, { color: theme.textSecondary }]} numberOfLines={1}>
           {heading}
@@ -59,8 +75,9 @@ export const MenuActionSheet = memo(function MenuActionSheet({
               key={action.id ?? action.title}
               disabled={disabled}
               onPress={() => {
+                const id = action.id ?? action.title;
+                pending.current = () => onSelect(id);
                 onClose();
-                onSelect(action.id ?? action.title);
               }}
               accessibilityRole="button"
               accessibilityLabel={action.title}

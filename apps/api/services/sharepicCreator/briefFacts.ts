@@ -428,6 +428,19 @@ export function calendarDays(text: string): Set<string> {
   return days;
 }
 
+/**
+ * Every date a text names together with its year, as `d.m.yyyy` — „3. Februar 2027"
+ * and „3.2.2027" give `3.2.2027`. A year elsewhere in the text does not count.
+ */
+export function datedDays(text: string): Set<string> {
+  const dated = new Set<string>();
+  const DATE_WITH_YEAR = /(\d{1,2}\.\s?(?:\d{1,2}\.|[A-Za-zÄäÖöÜü]{3,}\.?))\s?(\d{4})(?!\d)/g;
+  for (const [, date, year] of text.matchAll(DATE_WITH_YEAR)) {
+    for (const day of calendarDays(date!)) dated.add(`${day}.${year}`);
+  }
+  return dated;
+}
+
 export const POINTS_TO_ACTION =
   /(?<!\p{L})(?:link|bio|petition\p{L}*|unterschr\p{L}*|unterzeichn\p{L}*|https?:\/\/|www\.|\p{L}+\.(?:de|at|eu|org)(?!\p{L}))/iu;
 const ADDRESS_WORDS = new Set([

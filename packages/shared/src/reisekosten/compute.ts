@@ -13,7 +13,7 @@ import {
   type VerpflegungTag,
 } from '@gruenerator/contracts';
 
-import { getRate, type RateConfig } from './rateConfig.js';
+import { rateFor, type RateConfig } from './rateConfig.js';
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -146,7 +146,7 @@ function computeUebernachtung(u: Uebernachtung | null, rate: RateConfig): number
 }
 
 export function computeReisekosten(state: ReisekostenState): ComputeResult {
-  const rate = getRate(state.rateKey);
+  const rate = rateFor(state);
   const fahrtkosten = computeFahrtkosten(state.fahrt, rate);
 
   const tage = computeVerpflegungDays(

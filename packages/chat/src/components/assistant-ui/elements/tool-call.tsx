@@ -71,7 +71,7 @@ export function ToolCall({
       onOpenChange={onOpenChange}
       className={cn('w-full max-w-sm', className)}
     >
-      <CollapsibleTrigger className="group/trigger text-foreground/55 hover:text-foreground/90 flex items-center gap-2 rounded-md py-1 text-[13.5px] transition-colors outline-none">
+      <CollapsibleTrigger className="group/trigger text-muted-foreground hover:text-foreground/90 flex items-center gap-2 rounded-md py-1 text-[13.5px] transition-colors outline-none">
         <ChevronRightIcon className="size-3.5 shrink-0 opacity-60 transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] group-data-[state=open]/trigger:rotate-90 motion-reduce:transition-none" />
         {icon && <span className="flex shrink-0 items-center">{icon}</span>}
         <SwapLabel active={running ? 0 : 1} className="text-start">
@@ -84,7 +84,7 @@ export function ToolCall({
           <span
             className={cn(
               mono,
-              'bg-foreground/[0.06] text-foreground/70 max-w-[10rem] truncate rounded-md px-1.5 py-0.5 sm:max-w-[16rem]'
+              'bg-foreground/[0.06] text-muted-foreground max-w-[10rem] truncate rounded-md px-1.5 py-0.5 sm:max-w-[16rem]'
             )}
           >
             {query}

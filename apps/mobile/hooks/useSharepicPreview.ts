@@ -31,17 +31,39 @@ function fromCache(key: string): SharepicPreview {
     : { image: cached, status: 'ready' };
 }
 
-export function useSharepicPreview(variant: SharepicVariant): SharepicPreview {
+/**
+ * Deck pages as the card should show them: the live ones once a chat edit has
+ * landed, otherwise the generation-time ones. Same precedence as web's
+ * `useSliderDeckArtifact` (`live?.pages ?? variant.pages`).
+ */
+export function useSharepicPages(variant: SharepicVariant): Array<Record<string, unknown>> {
+  const livePages = useSharepicLiveStore((state) => state.entries[variant.id]?.pages);
+  return livePages ?? variant.pages ?? [];
+}
+
+/**
+ * `page` picks one carousel slide; null draws the single sharepic. Each slide
+ * goes through the same render request as a single sharepic — web draws a deck
+ * slide by slide with the same function, so the render page needs nothing new.
+ */
+export function useSharepicPreview(
+  variant: SharepicVariant,
+  page: number | null = null
+): SharepicPreview {
   // A chat edit bumps the version, which changes the key — so an edited
   // sharepic is a cache miss and re-renders, while flipping between variants
   // costs nothing. Same rule as web's thumbnail cache.
   const entry = useSharepicLiveStore((state) => state.entries[variant.id]);
   const version = entry?.version ?? 0;
-  const key = sharepicCacheKey(variant.id, version);
+  const key = sharepicCacheKey(variant.id, version, page);
 
   // The edited state wins over the original props once an edit has landed —
   // mirrors `viewState ?? live?.state ?? variant.initialProps` on web.
-  const props = entry?.state ?? variant.initialProps;
+  const pages = entry?.pages ?? variant.pages;
+  const props =
+    page === null
+      ? (entry?.state ?? variant.initialProps)
+      : (pages?.[page] ?? variant.initialProps);
 
   const [current, setCurrent] = useState(() => ({ key, preview: fromCache(key) }));
 

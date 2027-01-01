@@ -25,6 +25,8 @@
 
 import { searchIntentSchema, type SearchIntent } from '@gruenerator/contracts';
 
+import type { ProductDefinition } from '../products/index.js';
+
 /** An intent id. Alias of the wire enum — the enum stays the root. */
 export type ChatIntentId = SearchIntent;
 
@@ -190,6 +192,12 @@ export interface RetrievalIntent extends IntentBase, Mentionable {
    * `compare` hat keins von beiden.
    */
   loopTools?: readonly string[];
+  /**
+   * `false`: die `loopTools` gehören NICHT zu `RESEARCH_LOOP_TOOLS`. Für Quellen,
+   * die nur auf Zuruf gelten (Erwähnung, Werkzeuggruppe in `toolScope.ts`) —
+   * ein erzwungener Recherche-Schritt ohne Bezug soll sie nicht angeboten bekommen.
+   */
+  researchFamily?: false;
 }
 
 /** Produces a rendered artefact in the turn (image, sharepic, chart). */
@@ -311,6 +319,9 @@ const DECLINE_ABGEORDNETENWATCH =
 const DECLINE_BUNDESTAG =
   'Das DIP erfasst nur den Deutschen Bundestag und Bundesrat. ' +
   'Für den österreichischen Nationalrat liegen hier keine Daten vor.';
+const DECLINE_ANTRAGSGRUEN =
+  'Antragsgrün ist hier nur für die Parteitage der GRÜNEN NRW angebunden; für Österreich liegen keine Daten vor.';
+
 const DECLINE_ABGEORDNETENHAUS =
   'PARDOK erfasst nur das Abgeordnetenhaus von Berlin. ' +
   'Für österreichische Landtage und den Nationalrat liegen hier keine Daten vor.';
@@ -343,13 +354,11 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
     },
     // @deepresearch is a VARIANT, not an intent of its own: same class of work,
     // same routing, only the engine and the output shape differ. It must be
-    // asked for by name and is capped per day, because both engines behind it
-    // are expensive: the research agent (`deepAgentTurn`, runs for minutes and
-    // files a document) by default, and — when it lacks a key, or a run yields
-    // nothing — Linkup's `sourcedAnswer` endpoint
-    // (`deepResearchTurn`). A run costs one Baum of the daily budget. Without
-    // this mention no path reaches either, not even the agentic loop: there is
-    // no tool for it.
+    // asked for by name and is capped per day, because the research agent
+    // behind it (`deepAgentTurn`) runs for minutes and files a document. A run
+    // costs one Baum of the daily budget; a run that yields nothing says so and
+    // refunds it. Without this mention no path reaches it, not even the agentic
+    // loop: there is no tool for it.
     variantMentions: [
       {
         slug: 'deepresearch',
@@ -488,7 +497,7 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
     },
   },
   // `@abgeordnetenhaus` heftet das Landtags-Werkzeug an (`landtag`, Parlament
-  // Berlin: PARDOK live plus die Passagen des Abgeordnetenhaus-Notebooks).
+  // Berlin: PARDOK live). `agh` war die Erwähnung des abgeschalteten Notebooks.
   // Kein eigenes Werkzeug: `landtag` und `parlament_lesen` gibt es seit 10/2026.
   abgeordnetenhaus: {
     id: 'abgeordnetenhaus',
@@ -500,11 +509,35 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
     uiTool: 'landtag',
     mention: {
       slug: 'abgeordnetenhaus',
+      aliases: ['agh'],
       title: 'Abgeordnetenhaus Berlin',
-      description: 'Anfragen, Anträge und Debatten im Berliner Landesparlament, live aus PARDOK',
+      description: 'Anfragen, Antworten und Anträge im Berliner Landesparlament, live aus PARDOK',
       avatar: '🏛️',
       backgroundColor: '#4B5563',
       pinsTool: 'landtag',
+    },
+  },
+  // `@antragsgruennrw` heftet die Antragsgrün-Werkzeuge an (`antragsgruen` und
+  // seine Gruppe in `toolScope.ts`): Anträge, Änderungsanträge und Beschlüsse
+  // der Parteitage der GRÜNEN NRW, Index plus Live-Status. Die Intent-Id ist
+  // allgemein; eine weitere Instanz wäre eine eigene Erwähnung.
+  antragsgruen: {
+    id: 'antragsgruen',
+    category: 'retrieval',
+    loopTools: ['antragsgruen'],
+    // Nur NRW-Parteitage: ein erzwungener Recherche-Schritt ohne Bezug (`research_order`
+    // u. a.) soll das Werkzeug nicht angeboten bekommen. Die Erwähnung heftet es an.
+    researchFamily: false,
+    audience: 'de-DE',
+    degradeTo: 'web',
+    declineNote: DECLINE_ANTRAGSGRUEN,
+    mention: {
+      slug: 'antragsgruennrw',
+      title: 'Antragsgrün NRW',
+      description: 'Anträge, Änderungsanträge und Beschlüsse der Parteitage der GRÜNEN NRW',
+      avatar: '📋',
+      backgroundColor: '#4B5563',
+      pinsTool: 'antragsgruen',
     },
   },
   // ── Retired: moved to the managed-connector path ─────────────────────────
@@ -972,6 +1005,15 @@ export function isIntentAllowedForLocale(
   return audience === 'all' || audience === (locale ?? 'de-DE');
 }
 
+/**
+ * The intent a turn takes in this product. One the product does not serve falls
+ * back to `web` if it was a search, and to `agentic` otherwise.
+ */
+export function intentForProduct(id: ChatIntentId, product: ProductDefinition): ChatIntentId {
+  if (product.chatIntents === null || product.chatIntents.includes(id)) return id;
+  return CHAT_INTENTS[id].category === 'retrieval' ? 'web' : 'agentic';
+}
+
 /** Where a locale-mismatched turn should go instead (undefined = leave as is). */
 export function degradeTargetForLocale(
   id: ChatIntentId,
@@ -1018,12 +1060,14 @@ export function loopToolsFor(intent: string): readonly string[] {
 /**
  * Alle Loop-Werkzeuge der Recherche-Familie: die Vereinigung über jeden
  * Abruf-Intent mit `loopTools`, `chat_history` ausgenommen (eigene Inhalte,
- * keine Recherche). Das ist die Menge, die ein Turn sehen darf, dessen Zwang
+ * keine Recherche) und jeder mit `researchFamily: false` (nur auf Zuruf). Das ist die Menge, die ein Turn sehen darf, dessen Zwang
  * nur „hol Information" sagt, ohne den Intent zu nennen.
  */
 export const RESEARCH_LOOP_TOOLS: ReadonlySet<string> = new Set(
   ALL_CHAT_INTENTS.flatMap((i) =>
-    i.category === 'retrieval' && i.id !== 'chat_history' ? [...(i.loopTools ?? [])] : []
+    i.category === 'retrieval' && i.id !== 'chat_history' && i.researchFamily !== false
+      ? [...(i.loopTools ?? [])]
+      : []
   )
 );
 

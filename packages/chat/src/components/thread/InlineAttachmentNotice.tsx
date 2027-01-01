@@ -1,6 +1,8 @@
 'use client';
 
+import { announce } from '@gruenerator/ui';
 import { X } from 'lucide-react';
+import { useEffect } from 'react';
 
 import { useAttachmentNoticeStore } from '../../stores/attachmentNoticeStore';
 import { GrueneratorHomeIconLoading } from '../icons';
@@ -11,13 +13,17 @@ export function InlineAttachmentNotice() {
   const notice = useAttachmentNoticeStore((s) => s.notice);
   const dismiss = useAttachmentNoticeStore((s) => s.dismiss);
   const isCompact = useChatDensity() === 'compact';
+  // A region that mounts together with its text is skipped by some screen
+  // readers, so the notice is spoken through the app's announcer instead.
+  // Keyed on the notice object, so the same text set twice is said twice.
+  useEffect(() => {
+    if (notice) announce(`${notice.title}: ${notice.description}`, 'assertive');
+  }, [notice]);
 
   if (!notice) return null;
 
   return (
     <div
-      role="status"
-      aria-live="polite"
       className={
         isCompact
           ? 'group mx-auto flex w-full min-w-0 items-start gap-2'

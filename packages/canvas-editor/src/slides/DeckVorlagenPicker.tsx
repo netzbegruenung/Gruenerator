@@ -37,6 +37,8 @@ export interface DeckVorlagenPickerProps {
   pages: readonly HeterogeneousPage[];
   deck: Pick<CanvasSpecEditBridge, 'getPages' | 'replaceDeck'>;
   locale: BrandLocale;
+  /** Called with the style once the deck carries it. */
+  onApplied?: (stil: FolienVorlage['stil']) => void;
 }
 
 function PreviewThumb({
@@ -80,7 +82,13 @@ export function deckTitleOf(pages: readonly HeterogeneousPage[]): string {
   return '';
 }
 
-export function DeckVorlagenPicker({ load, pages, deck, locale }: DeckVorlagenPickerProps) {
+export function DeckVorlagenPicker({
+  load,
+  pages,
+  deck,
+  locale,
+  onApplied,
+}: DeckVorlagenPickerProps) {
   const announce = useAnnounce();
   const catalogue = useDeckCatalogue(load, locale);
   const [asking, setAsking] = useState<FolienVorlage | null>(null);
@@ -99,6 +107,7 @@ export function DeckVorlagenPicker({ load, pages, deck, locale }: DeckVorlagenPi
       { locale, date: new Date(), title: deckTitleOf(current), measure }
     );
     deck.replaceDeck(vorlageDeckOps(current, next, uuid));
+    onApplied?.(pick.stil);
     announce(`Alle Folien in „${pick.titel}“ neu gesetzt.`);
   };
 

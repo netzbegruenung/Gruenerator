@@ -45,15 +45,18 @@ export async function getCachedJson<S extends z.ZodTypeAny>(
   return result.data as z.infer<S>;
 }
 
+/** False when the write failed: a cache may ignore that, a store may not. */
 export async function setCachedJson(
   key: string,
   value: unknown,
   ttlSeconds: number
-): Promise<void> {
+): Promise<boolean> {
   try {
     await redisClient.set(key, JSON.stringify(value), { EX: ttlSeconds });
+    return true;
   } catch (error) {
     log.warn(`Redis write failed for ${key}: ${toError(error).message}`);
+    return false;
   }
 }
 

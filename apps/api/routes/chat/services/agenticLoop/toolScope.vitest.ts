@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
+import { heuristicClassify } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
+
 import { createToolScope, DEFERRABLE_GROUPS } from './toolScope.js';
 
 const PERSONAL = DEFERRABLE_GROUPS[0].tools;
@@ -362,6 +364,36 @@ describe('createToolScope — das Ergebnis des Laders', () => {
   });
 });
 
+describe('createToolScope — die Beschreibung des Laders', () => {
+  const describeLoader = (toolNames: readonly string[]) => {
+    const scope = createToolScope({ toolNames, userText: 'xyz', enforce: true });
+    return (scope.loaderTools()['antragsgruen_werkzeuge_laden'] as { description: string })
+      .description;
+  };
+  const NRW = ['antragsgruen', 'antragsgruen_lesen', 'antragsgruen_auswerten'];
+  const SITE = [
+    'antragsgruen_seite_anlegen',
+    'antragsgruen_antrag_stellen',
+    'antragsgruen_tagesordnung',
+    'antragsgruen_seite_lesen',
+  ];
+
+  // #5804: ohne Zugangsdaten fehlen die Seiten-Werkzeuge; ein Lader, der sie
+  // ankündigt, liess das Modell „Seite angelegt" melden.
+  it('kündigt keine Seiten-Werkzeuge an, die nicht montiert sind', () => {
+    const text = describeLoader(NRW);
+    for (const name of SITE) expect(text).not.toContain(name);
+    expect(text).toContain('antragsgruen_lesen');
+    expect(text).toContain('nicht');
+  });
+
+  it('nennt beide Teile, wenn alles montiert ist', () => {
+    const text = describeLoader([...NRW, ...SITE]);
+    for (const name of [...NRW, ...SITE]) expect(text).toContain(name);
+    expect(text).not.toContain('kann der Grünerator hier nicht');
+  });
+});
+
 describe('createToolScope — keepVisible', () => {
   // Ein Agent mit eigenem Notebook: notebook_quellen steht von Anfang an,
   // die übrigen eigenen Inhalte der Person bleiben hinter dem Lader.
@@ -377,5 +409,181 @@ describe('createToolScope — keepVisible', () => {
     expect(active).not.toContain('documents');
     expect(active).toContain(LOADER);
     expect(scope.deferredToolNames()).not.toContain('notebook_quellen');
+  });
+});
+
+describe('createToolScope — die Antwort auf eine Rückfrage', () => {
+  // Live 16.11.2026: „Wir brauchen ein Antragsgrün …" → Rückfrage → „KMV Köln
+  // März 2027, die Adresse schlag du vor." Die Gruppe war zu, das Anlegen wurde
+  // nur angekündigt.
+  it('keeps a group open for the turn right after its hint matched', () => {
+    const scope = createToolScope({
+      toolNames: MOUNTED,
+      userText: 'Die vom Radentscheid, bitte.',
+      previousUserText: 'Welche Aufgaben stehen auf meinem Board?',
+      enforce: true,
+    });
+    expect(scope.activeTools([])).toBeUndefined();
+  });
+
+  it('does not open a group because of an unrelated earlier message', () => {
+    const scope = createToolScope({
+      toolNames: MOUNTED,
+      userText: 'Die vom Radentscheid, bitte.',
+      previousUserText: 'Schreib eine Pressemitteilung zum Radentscheid',
+      enforce: true,
+    });
+    expect(scope.activeTools([])).not.toContain(PERSONAL[0]);
+  });
+});
+
+describe('createToolScope — nuudel-Gruppe', () => {
+  const NUUDEL = DEFERRABLE_GROUPS.find((g) => g.id === 'nuudel')!;
+  const mounted = ['gruenerator_search', 'web_search', 'umfragen', ...NUUDEL.tools];
+  const opensOnText = (userText: string) => {
+    const active = createToolScope({ toolNames: mounted, userText, enforce: true }).activeTools();
+    return active === undefined || NUUDEL.tools.every((t) => active.includes(t));
+  };
+
+  it('öffnet bei Wörtern, die eine eigene Abstimmung meinen', () => {
+    for (const t of [
+      'Mach ein Doodle für das OV-Treffen',
+      'Erstelle eine Terminumfrage für Dezember',
+      'Wir müssen einen Termin finden für die KMV',
+      'Leg eine nuudel-Umfrage an',
+      'Schick mir den Abstimmungslink nochmal',
+    ]) {
+      expect(opensOnText(t), t).toBe(true);
+    }
+  });
+
+  // „Umfrage" allein meint meist Wahlumfragen — dafür gibt es `umfragen`.
+  it('bleibt bei Wahl- und Meinungsumfragen zu', () => {
+    for (const t of [
+      'Wie steht die Umfrage der Grünen in Bayern?',
+      'Neue Umfragen zur Landtagswahl',
+    ]) {
+      expect(opensOnText(t), t).toBe(false);
+    }
+  });
+});
+
+describe('createToolScope — eigene Terminumfragen neben nuudel', () => {
+  const NUUDEL = DEFERRABLE_GROUPS.find((g) => g.id === 'nuudel')!;
+  const OWN = DEFERRABLE_GROUPS.find((g) => g.id === 'terminumfragen')!;
+  const scopeOf = (userText: string, entitled = true) =>
+    createToolScope({
+      toolNames: ['web_search', 'umfragen', ...NUUDEL.tools, ...(entitled ? OWN.tools : [])],
+      userText,
+      enforce: true,
+    });
+  const open = (userText: string, entitled = true) => {
+    const active = scopeOf(userText, entitled).activeTools();
+    const isOpen = (tools: readonly string[]) => !active || tools.every((t) => active.includes(t));
+    return { own: entitled && isOpen(OWN.tools), nuudel: isOpen(NUUDEL.tools) };
+  };
+
+  it('gibt Terminfindungen den eigenen Werkzeugen', () => {
+    for (const t of [
+      'Erstelle eine Terminumfrage für Dezember',
+      'Mach ein Doodle für das OV-Treffen',
+      'Wir müssen einen Termin finden für die KMV',
+      `Wie steht https://gruenerator.eu/termine/${'a'.repeat(32)}?`,
+    ]) {
+      expect(open(t), t).toEqual({ own: true, nuudel: false });
+    }
+  });
+
+  it('gibt nuudel, was nuudel heißt', () => {
+    expect(open('Leg eine nuudel-Umfrage an')).toEqual({ own: false, nuudel: true });
+  });
+
+  it('lässt ohne Freischaltung alles bei nuudel', () => {
+    expect(open('Erstelle eine Terminumfrage für Dezember', false).nuudel).toBe(true);
+    const loader = scopeOf('Hallo', false).loaderTools()[NUUDEL.loaderTool];
+    expect(loader.description).toContain('Terminabstimmung (wie Doodle)');
+  });
+
+  it('verweist im nuudel-Lader auf die eigenen Terminumfragen', () => {
+    const loader = scopeOf('Hallo').loaderTools()[NUUDEL.loaderTool];
+    expect(loader.description).toContain(OWN.loaderTool);
+  });
+
+  it('bleibt bei Wahlumfragen zu', () => {
+    expect(open('Neue Umfragen zur Landtagswahl')).toEqual({ own: false, nuudel: false });
+  });
+});
+
+describe('createToolScope — Termine', () => {
+  const scope = () =>
+    createToolScope({
+      toolNames: [
+        'web_search',
+        'kalender_lesen',
+        'termin_anlegen',
+        'meetings_lesen',
+        'terminumfragen_lesen',
+        'terminumfrage_festlegen',
+      ],
+      userText: 'Trag mir Freitag halb acht den Zahnarzt ein',
+      enforce: true,
+    });
+
+  it('stellt Kalender und Meetings nie zurück, von den Grudels nur das Schreiben', () => {
+    expect(scope().activeTools()).toEqual(
+      expect.arrayContaining([
+        'kalender_lesen',
+        'termin_anlegen',
+        'meetings_lesen',
+        'terminumfragen_lesen',
+      ])
+    );
+    expect(scope().activeTools()).not.toContain('terminumfrage_festlegen');
+  });
+
+  it('öffnet die Grudel-Werkzeuge, sobald einer gelesen wurde', () => {
+    const active = scope().activeTools([
+      { content: [{ type: 'tool-result', toolName: 'terminumfragen_lesen' }] },
+    ]);
+    expect(active === undefined || active.includes('terminumfrage_festlegen')).toBe(true);
+  });
+});
+
+describe('createToolScope — Sites: Linktrees und digitale Visitenkarten', () => {
+  const SITES = DEFERRABLE_GROUPS.find((g) => g.id === 'sites')!;
+  const deferred = (userText: string, mounted: readonly string[] = SITES.tools) =>
+    createToolScope({
+      toolNames: [...MOUNTED, ...mounted],
+      userText,
+      enforce: true,
+    }).deferredToolNames();
+
+  it.each([
+    'Setz einen neuen Link in meinen Linktree',
+    'Bau mir einen Link-Tree',
+    'Zeig mir meine Linktrees',
+    'Leg eine Linkseite an',
+    'Ändere die Telefonnummer auf meiner digitalen Visitenkarte',
+    'Mach mir eine grüne Visitenkarte',
+  ])('öffnet: %j', (text) => {
+    expect(deferred(text)).not.toContain('site_bearbeiten');
+  });
+
+  it('macht aus „Bau mir einen Linktree“ kein HTML-Artefakt', () => {
+    const { intent } = heuristicClassify('Bau mir einen Linktree', { sitesEntitled: true });
+    expect(intent).not.toBe('artifact');
+  });
+
+  it('lässt Druck-Visitenkarten zu', () => {
+    expect(deferred('Druck mir Visitenkarten')).toContain('site_bearbeiten');
+  });
+
+  it('öffnet ohne Sites-Freischaltung nichts', () => {
+    const scope = createToolScope({
+      toolNames: MOUNTED,
+      userText: 'Setz einen neuen Link in meinen Linktree',
+      enforce: true,
+    });
+    expect(Object.keys(scope.loaderTools())).not.toContain(SITES.loaderTool);
   });
 });

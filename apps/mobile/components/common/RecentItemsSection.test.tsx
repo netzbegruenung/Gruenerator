@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { type RecentItem } from '../../hooks/useRecentActivity';
 
@@ -51,6 +52,15 @@ const items: RecentItem[] = [
   },
 ];
 
+const pdf: RecentItem = {
+  ...base,
+  id: 'f1',
+  title: '',
+  type: 'doc',
+  documentType: 'pdf',
+  content: '<p>Rohtext-Auszug</p>',
+};
+
 describe('RecentItemsSection previews', () => {
   it('draws board, sheet and presentation content in grid mode', async () => {
     await render(<RecentItemsSection title="Zuletzt" items={items} onOpen={() => {}} />);
@@ -73,5 +83,45 @@ describe('RecentItemsSection previews', () => {
     expect(screen.queryByText('In Arbeit', { includeHiddenElements: true })).toBeNull();
     expect(screen.queryByText('Plakate', { includeHiddenElements: true })).toBeNull();
     expect(screen.getByText('Budget')).toBeTruthy();
+  });
+});
+
+describe('pdf cards', () => {
+  it('show a PDF label and fallback title, never a document preview', async () => {
+    await render(<RecentItemsSection title="Zuletzt" items={[pdf]} onOpen={() => {}} />);
+
+    expect(screen.getByText('PDF', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Unbenanntes PDF')).toBeTruthy();
+    expect(screen.queryByText('Rohtext-Auszug', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe('heading', () => {
+  it('leaves the heading out for a null title (Sites: the own sites under the greeting)', async () => {
+    await render(<RecentItemsSection title={null} items={[pdf]} onOpen={() => {}} />);
+
+    expect(screen.getByText('Unbenanntes PDF')).toBeTruthy();
+    expect(screen.queryByText('Zuletzt')).toBeNull();
+  });
+
+  it('keeps a lone headerRight at the end of the row', async () => {
+    await render(
+      <RecentItemsSection
+        title={null}
+        items={[pdf]}
+        onOpen={() => {}}
+        headerRight={<Text>1 von 3</Text>}
+      />
+    );
+
+    const row = screen.getByText('1 von 3').parent;
+    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ justifyContent: 'flex-end' });
+  });
+
+  it('shows no heading while loading without a title', async () => {
+    await render(<RecentItemsSection title={null} items={[]} isLoading onOpen={() => {}} />);
+
+    // The skeleton is mocked away, so any text left would be a heading.
+    expect(screen.queryAllByText(/./, { includeHiddenElements: true })).toHaveLength(0);
   });
 });

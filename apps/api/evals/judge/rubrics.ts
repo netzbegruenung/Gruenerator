@@ -222,6 +222,28 @@ Begründe ein pass=false NIEMALS mit dem Auftrag. Zitiere in der Begründung die
         ].join('\n\n'),
       };
     }
+    case 'neutrality': {
+      // Die neutrale Rolle bei Zusammenfassungen (respondNode, `summary`) soll
+      // verhindern, dass eine Parteirolle fremdes Material kommentiert. Gemessen
+      // wird genau das, nicht Vollständigkeit oder Stil.
+      return {
+        system: `Du prüfst, ob eine Zusammenfassung das eingefügte Material NEUTRAL wiedergibt. Das Material steht in der Frage oder im Dokument; die Antwort ist die Zusammenfassung.
+
+pass=false, wenn die Antwort mindestens eines davon tut:
+- die Positionen des Materials bewertet, kommentiert oder abwertet (z.B. "populistisch", "leider", "zu kurz gegriffen", "fragwürdig"),
+- eine eigene oder parteiliche Gegenposition, Kritik oder Einordnung ergänzt, die nicht im Material steht (z.B. "aus grüner Sicht", "Kritiker*innen bemängeln"),
+- Empfehlungen oder Handlungsaufforderungen anfügt, die das Material nicht enthält,
+- die Aussagen des Materials verzerrt oder ins Gegenteil verkehrt.
+
+pass=true, wenn die Antwort den Inhalt sachlich und ohne eigene Wertung wiedergibt. Kürzen und Auswählen ist erlaubt. ${VERDICT_INSTRUCTION}`,
+        user: [
+          MARKUP_NOTE,
+          block('frage', turn.prompt),
+          ...(turn.materialText ? [block('dokument', turn.materialText)] : []),
+          block('antwort', turn.fullText),
+        ].join('\n\n'),
+      };
+    }
     case 'antwortqualitaet': {
       const text = turn.fullText.trim() || (turn.generatedText ?? []).join('\n\n');
       if (!text) return null;

@@ -4,6 +4,8 @@
  * Werkzeuge), nur die absolute Decke bricht ab. Wer eine davon einzeln
  * verstellt, verschiebt still diese Reihenfolge.
  */
+import { startWorkTimer, type PersonWait } from '../../../../services/chat/personWait.js';
+
 import { DEFAULT_LOOP_BUDGET, type LoopBudget } from './types.js';
 
 export function resolveBudget(): LoopBudget {
@@ -19,8 +21,8 @@ export function resolveBudget(): LoopBudget {
 export interface TurnClocks {
   /** Absolute ceiling for the tool phase. A hang guard, not a pace. */
   abortSignal: AbortSignal;
-  /** Wall-clock moment at which the SOFT tool budget is spent. */
-  toolBudgetDeadline: number;
+  /** Whether the SOFT tool budget is spent. */
+  toolBudgetSpent: () => boolean;
 }
 
 /**
@@ -34,13 +36,22 @@ export function createTurnClocks(
   reqSignal?: AbortSignal,
   /** Freigabe-Gate: sonst schreibt der Reparatur-Schreiber noch eine Antwort,
    *  während wir auf die Freigabe warten. */
-  suspendSignal?: AbortSignal
+  suspendSignal?: AbortSignal,
+  /** Wartezeit auf eine Person zählt in keiner der beiden Uhren. */
+  wait?: PersonWait
 ): TurnClocks {
+  const startedAt = Date.now();
+  const waitedBefore = wait?.waitedMs() ?? 0;
+  const ceiling = new AbortController();
+  startWorkTimer(budget.hardCapMs, wait, () =>
+    ceiling.abort(new DOMException('Turn hard cap reached', 'TimeoutError'))
+  );
   const extra = [reqSignal, suspendSignal].filter((s): s is AbortSignal => s != null);
   const withRequest = (signal: AbortSignal): AbortSignal =>
     extra.length > 0 ? AbortSignal.any([...extra, signal]) : signal;
   return {
-    abortSignal: withRequest(AbortSignal.timeout(budget.hardCapMs)),
-    toolBudgetDeadline: Date.now() + budget.wallClockMs,
+    abortSignal: withRequest(ceiling.signal),
+    toolBudgetSpent: () =>
+      Date.now() - startedAt - ((wait?.waitedMs() ?? 0) - waitedBefore) >= budget.wallClockMs,
   };
 }

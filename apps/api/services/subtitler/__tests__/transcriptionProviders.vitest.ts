@@ -37,7 +37,7 @@ describe.skipIf(!CAN_SYNTHESISE)('Round-trip TTS → transcription', () => {
     const audioBuffer = fs.readFileSync(speechWavPath);
 
     const result = await mistralClient.audio.transcriptions.complete({
-      model: 'voxtral-mini-transcribe-3',
+      model: 'voxtral-mini-transcribe-3-1',
       file: { fileName: 'speech.wav', content: audioBuffer },
       language: 'de',
       // Voxtral 3 has no word granularity — `['word']` answers HTTP 400.

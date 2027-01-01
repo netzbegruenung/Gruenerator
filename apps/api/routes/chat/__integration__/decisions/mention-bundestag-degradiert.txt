@@ -12,6 +12,5 @@ respond.answer_format            = standard                       complexity=mod
 loop.tool_guard                  = (none)
 loop.synth_verdict               = (not reached)
 loop.unified_repair              = (not reached)
-notebook.answer_mode             = (not reached)
 -- wire --
 intent=web agentic=false tools=[] warnings=[] interrupts=0 confirmActions=[] documentCreated=false sharepicGenerated=false answerChars=24

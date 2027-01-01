@@ -3,8 +3,8 @@ import { getProfileService } from '../user/ProfileService.js';
 
 import { ALL_NOTIFICATION_TYPES } from './types.js';
 
-import type { NotificationType, NotificationChannel, ChannelPreferences } from './types.js';
 import type { UserProfile } from '../user/types.js';
+import type { NotificationType, NotificationChannel, ChannelPreferences } from './types.js';
 
 const log = createLogger('notification-preferences');
 
@@ -55,6 +55,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   group_join_requested: 3,
   group_join_approved: 1,
   group_join_denied: 1,
+  // Tier 1: a member reported project content — the admins are the ones to act (#5948).
+  group_content_reported: 1,
   transfer_downloaded: 3,
   notebook_liked: 3,
   template_liked: 3,
@@ -69,8 +71,36 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // admin verdict — always deliver (incl. email) regardless of level.
   template_approved: 1,
   template_rejected: 1,
-  // Tagesbriefing: in-app only (IN_APP_ONLY), its own switch lives in the profile.
+  // Tagesbriefing: bell and push, no email from here (IN_APP_ONLY). Its own
+  // switches live in Groala's friend settings.
   daily_briefing: 2,
+  // Grünerator Friends: in-app only (IN_APP_ONLY), at most one per friend and day.
+  friend_message: 2,
+  // „Braucht dich“: ein Friend hat sich nach Fehlschlägen abgeschaltet und
+  // läuft erst wieder, wenn die Person ihn einschaltet. Höchstens einmal je Pause.
+  friend_attention: 1,
+  // Started on purpose and often left running — the person waits for it.
+  video_ai_ready: 1,
+  video_ai_failed: 1,
+  meeting_ready: 1,
+  meeting_failed: 1,
+  schedule_poll_answer: 2,
+  schedule_poll_decided: 1,
+  // Asked for per appointment.
+  calendar_event_reminder: 1,
+  calendar_event_created: 2,
+  // Tier 1: who misses it stands before a closed door.
+  calendar_event_changed: 1,
+  // Support: a person waits for an answer, an admin for the question —
+  // both deliver (incl. email) at every level. Bundled per unread burst.
+  support_message: 1,
+  support_reply: 1,
+  // Ein Chatbot braucht die Inhaber*in (Tageslimit, viele Daumen runter); höchstens einmal am Tag.
+  chatbot_attention: 2,
+  // Money and a domain at stake: without it the domain is cancelled. Always, with email.
+  site_domain_renewal: 1,
+  // Die Person hat angefragt und wartet; die Seite „Next“ verspricht die Mail.
+  early_access_granted: 1,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';
@@ -83,11 +113,12 @@ const LEVEL_THRESHOLD: Record<NotificationLevel, 1 | 2 | 3> = {
 
 /**
  * Types that are on in-app at their tier but never mail by default: a team chat
- * turn is frequent, one email each would be spam. The user can still switch the
+ * turn is frequent, one email each would be spam, and a reminder is read too late. The user can still switch the
  * email channel on per type (the level presets stay consistent with this).
  */
 const EMAIL_OFF_BY_DEFAULT: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'group_chat_message',
+  'calendar_event_reminder',
 ]);
 
 const ALL_ON: ChannelPreferences = { email: true, push: true, in_app: true };

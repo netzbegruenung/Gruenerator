@@ -35,6 +35,8 @@ export const CardDescription = memo(function CardDescription({
         // autoFocus applies at mount (this textarea mounts fresh on `editing`),
         // which survives concurrent rendering inside the card detail portal —
         // a post-paint useEffect focus could be dropped there.
+
+        // eslint-disable-next-line jsx-a11y/no-autofocus -- inline edit, opened by the user
         autoFocus
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

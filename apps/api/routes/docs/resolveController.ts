@@ -1,17 +1,16 @@
 import { Router, type Request, type Response } from 'express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { getParam, isUuid } from '../../utils/params.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
 import {
   checkDocumentAccess,
   autoGrantSharePermission,
   canWriteDocument,
   redactDocumentForReader,
   type DocumentWriteSubject,
-} from './documentAccess.js';
-import { type CollaborativeDocument } from './types.js';
+} from '../../services/docs/documentAccess.js';
+import { type CollaborativeDocument } from '../../services/docs/types.js';
+import { getParam, isUuid } from '../../utils/params.js';
 
 const router = Router();
 const db = getPostgresInstance();

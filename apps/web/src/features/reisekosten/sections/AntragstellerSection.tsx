@@ -49,11 +49,10 @@ export function AntragstellerSection({ state, update }: SectionProps) {
         />
       </FormRow>
 
-      <div className="mt-2 flex items-center gap-2.5 border-t border-grey-100 pt-[18px] text-[13px] text-muted-foreground dark:border-grey-800">
-        <PiLockSimple aria-hidden className="size-4 shrink-0" />
-        Die folgenden Angaben bleiben nur auf diesem Gerät und werden nie an den Grünerator
-        gesendet.
-      </div>
+      <p className="m-0 mt-2 border-t border-grey-100 pt-[18px] text-[13px] text-muted-foreground dark:border-grey-800">
+        Anschrift und Telefon gelten für alle deine Abrechnungen. Sie stehen auch unter
+        Einstellungen → Reisekosten, und der Chat trägt sie von dort ein.
+      </p>
       <FormRow label="Straße und Hausnr." htmlFor={`${id}-strasse`}>
         <div className="grid grid-cols-[1fr_5.25rem] gap-2.5">
           <TextInput
@@ -62,7 +61,12 @@ export function AntragstellerSection({ state, update }: SectionProps) {
             onChange={(v) => set({ strasse: v })}
             autoComplete="address-line1"
           />
-          <TextInput value={s.hausnr} onChange={(v) => set({ hausnr: v })} placeholder="Nr." />
+          <TextInput
+            value={s.hausnr}
+            onChange={(v) => set({ hausnr: v })}
+            placeholder="Nr."
+            ariaLabel="Hausnummer"
+          />
         </div>
       </FormRow>
       <FormRow label="PLZ und Ort" htmlFor={`${id}-plz`}>
@@ -79,6 +83,7 @@ export function AntragstellerSection({ state, update }: SectionProps) {
             onChange={(v) => set({ ort: v })}
             autoComplete="address-level2"
             placeholder="Ort"
+            ariaLabel="Ort"
           />
         </div>
       </FormRow>
@@ -91,6 +96,10 @@ export function AntragstellerSection({ state, update }: SectionProps) {
           autoComplete="tel"
         />
       </FormRow>
+      <div className="mt-2 flex items-center gap-2.5 border-t border-grey-100 pt-[18px] text-[13px] text-muted-foreground dark:border-grey-800">
+        <PiLockSimple aria-hidden className="size-4 shrink-0" />
+        IBAN und BIC bleiben nur auf diesem Gerät und werden nie an den Grünerator gesendet.
+      </div>
       <FormRow
         label="IBAN"
         htmlFor={`${id}-iban`}

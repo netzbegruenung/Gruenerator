@@ -21,6 +21,7 @@ import {
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { AgentConversionNotice } from '../agents/AgentDeprecationNotice';
 import { useUserAgents } from '../agents/api';
 import { PhosphorIcon } from '../agents/icons/PhosphorIcon';
 import { MarketplaceDiscussion } from '../marketplace/MarketplaceDiscussion';
@@ -144,7 +145,7 @@ function AgentDetailPage() {
           )}
         </span>
         <div className="min-w-0">
-          <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight text-foreground-heading">
+          <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight break-words hyphens-auto text-foreground-heading">
             {agent.title}
           </h1>
           <p className="m-0 mt-1 text-sm text-foreground-muted">
@@ -177,7 +178,7 @@ function AgentDetailPage() {
           onClick={() => toggleAgentFavorite(ref, agent.title)}
         >
           {isFavorite ? (
-            <PiStarFill className="h-[18px] w-[18px] text-secondary-600" />
+            <PiStarFill className="h-[18px] w-[18px] text-secondary-600 dark:text-secondary-400" />
           ) : (
             <PiStar className="h-[18px] w-[18px]" />
           )}
@@ -216,6 +217,8 @@ function AgentDetailPage() {
           ))}
         </div>
       )}
+
+      {isOwnAgent && isUserAgent && <AgentConversionNotice agent={agent} className="mb-lg" />}
 
       {isOwnAgent && <ShareAgentModal agent={agent} open={shareOpen} onOpenChange={setShareOpen} />}
 

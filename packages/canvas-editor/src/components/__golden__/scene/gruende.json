@@ -2,10 +2,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -590,10 +590,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -1205,10 +1205,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -1781,10 +1781,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -2357,10 +2357,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -2933,10 +2933,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [

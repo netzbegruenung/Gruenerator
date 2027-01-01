@@ -1,11 +1,25 @@
-import { type JSX, useEffect, Suspense, lazy, useState, type ReactNode, useCallback } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import {
+  type CSSProperties,
+  type JSX,
+  useEffect,
+  Suspense,
+  lazy,
+  useState,
+  type ReactNode,
+} from 'react';
+import { useLocation } from 'react-router-dom';
 
-import { useDesktopTabsStore } from '../../../stores/desktopTabsStore';
+import { contentTabId, useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 import useSidebarStore from '../../../stores/sidebarStore';
-import { isDesktopApp } from '../../../utils/platform';
+import {
+  hasDesktopTitlebar,
+  isDesktopApp,
+  isInlineEmbed,
+  isMacDesktop,
+} from '../../../utils/platform';
 import { Sidebar } from '../../layout/Sidebar';
 import SidebarToggle from '../../layout/SidebarToggle';
+import { ProductWordmark } from '../ProductWordmark';
 
 import type { LayoutMode } from '../../../config/routes';
 
@@ -19,11 +33,15 @@ const UpdateNotification = lazy(
   () => import('../../desktop/UpdateNotification/UpdateNotification')
 );
 
+const NO_TITLEBAR_STYLE = { '--titlebar-height': '0px' } as CSSProperties;
+
 interface PageLayoutProps {
   children: ReactNode;
   darkMode: boolean;
   toggleDarkMode: () => void;
   layoutMode?: LayoutMode;
+  /** A new key remounts `<main>` with its scroll position, and nothing around it. */
+  mainKey?: string;
 }
 
 const PageLayout = ({
@@ -31,15 +49,19 @@ const PageLayout = ({
   darkMode,
   toggleDarkMode,
   layoutMode = 'default',
+  mainKey,
 }: PageLayoutProps): JSX.Element => {
   const [showFooter, setShowFooter] = useState(false);
   const sidebarOpen = useSidebarStore((state) => state.isOpen);
+  const sidebarExpanded = useSidebarStore((state) => state.isOpen || state.forceExpanded);
   const hideAppSidebar = useSidebarStore((state) => state.hideAppSidebar);
   const hideAppHeader = useSidebarStore((state) => state.hideAppHeader);
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const isHomePage = pathname === '/';
-  const { createTab, navigateTab, activeTabId } = useDesktopTabsStore();
+  // „Next“ is a night sky in both modes, with the sidebar in the dark as well. The
+  // person's own setting on <html> stays as it is.
+  const nightProps = pathname === '/next' ? { 'data-theme': 'dark' } : undefined;
+  const hasTabs = useDesktopTabsStore((state) => state.tabs.length > 0);
 
   useEffect(() => {
     const footerTimeout = setTimeout(() => {
@@ -49,42 +71,35 @@ const PageLayout = ({
     return () => clearTimeout(footerTimeout);
   }, []);
 
-  const handleDesktopNavigation = useCallback(
-    (path: string, title: string) => {
-      // Compare against the ACTUAL current URL, not the stored tab route — the
-      // tab's route can go stale when navigation happens outside the sidebar
-      // (e.g. opening a document via a link), which would otherwise make a
-      // sidebar click a no-op (clicking "Workplace" from a doc did nothing).
-      if (pathname !== path) {
-        // Navigate WITHIN the current tab. New tabs are opened only manually
-        // (the "+" button / ⌘T); sidebar navigation must not spawn one each
-        // time, or every click piles up another tab.
-        if (activeTabId) {
-          navigateTab(activeTabId, path, title);
-        } else {
-          createTab(path, title);
-        }
-        void navigate(path);
-      }
-    },
-    [pathname, activeTabId, navigateTab, createTab, navigate]
-  );
-
   if (layoutMode === 'noChrome') {
     return (
-      <main id="main-content" className="min-h-dvh">
+      <main key={mainKey} id="main-content" className="min-h-dvh">
         {children}
       </main>
     );
   }
 
-  const isDesktop = isDesktopApp();
-
-  if (isDesktop) {
+  // The chat's docked preview iframe shows a bare page, like on the web.
+  if (isDesktopApp() && !isInlineEmbed()) {
+    const inContentTab = contentTabId(pathname) !== null;
+    // From the path, not only the store: the store follows one render later.
+    const showTabs = hasTabs || inContentTab;
+    // A content tab is only the editor, until someone opens the sidebar from the tab bar.
+    const railHidden = inContentTab && !sidebarExpanded;
     return (
-      <div className="desktop-layout">
+      <div
+        {...nightProps}
+        className={cn(
+          nightProps && 'app-night',
+          'desktop-layout',
+          isMacDesktop() && 'desktop-vibrancy',
+          sidebarExpanded && 'sidebar-open',
+          railHidden && 'rail-hidden'
+        )}
+        style={hasDesktopTitlebar(showTabs) ? undefined : NO_TITLEBAR_STYLE}
+      >
         <Suspense fallback={null}>
-          <DesktopTitlebar />
+          <DesktopTitlebar tabs={showTabs} besideSidebar={!railHidden} />
         </Suspense>
         <Suspense fallback={null}>
           <UpdateNotification />
@@ -93,10 +108,17 @@ const PageLayout = ({
             at the app root (App.tsx), wrapping all routes — not here, which
             would re-mount on every navigation. */}
         <div className="desktop-content-area">
-          <Sidebar isDesktop={true} onNavigate={handleDesktopNavigation} />
+          {/* Hidden, the sidebar stays mounted for ⌘K. */}
+          <Sidebar isDesktop railHidden={railHidden} />
           <main
+            key={mainKey}
             id="main-content"
-            className="ml-14 min-h-[calc(100vh-var(--titlebar-height))] flex-1 flex flex-col items-stretch transition-[margin-left] duration-200"
+            className={cn(
+              'ml-[var(--desktop-rail-width)] min-w-0 flex-1',
+              inContentTab
+                ? 'relative h-[var(--editor-height)] overflow-y-auto'
+                : 'desktop-rail-main min-h-[var(--editor-height)] flex flex-col items-stretch'
+            )}
           >
             {children}
           </main>
@@ -106,7 +128,8 @@ const PageLayout = ({
   }
 
   const isImmersive = layoutMode === 'immersive';
-  const isSidebarOnly = layoutMode === 'sidebarOnly' || hideAppHeader;
+  const isRail = layoutMode === 'rail';
+  const isSidebarOnly = layoutMode === 'sidebarOnly' || isRail || hideAppHeader;
   const hideHeader = isImmersive || isSidebarOnly;
 
   // Ab `md` trägt die Sidebar ihren eigenen Umschalter (Logo in der Kopfzeile).
@@ -146,38 +169,24 @@ const PageLayout = ({
   // GlobalChatProvider + GlobalBridges are mounted once at the app root
   // (App.tsx) wrapping all routes — not per-page here.
   return (
-    <div className={layoutClasses}>
+    <div {...nightProps} className={cn(layoutClasses, nightProps && 'app-night')}>
       {!hideHeader ? (
         <header className="fixed top-0 left-0 right-0 z-[1002] flex items-center px-2.5 h-12 pointer-events-none">
           <div className={cn(floatingToggleClass, 'flex items-center gap-0')}>
             <SidebarToggle />
-            {sidebarOpen && (
-              <>
-                <img
-                  src="/images/gruenerator_logo_gruen.svg"
-                  alt="Grünerator"
-                  className="h-7 w-auto shrink-0 dark:hidden"
-                />
-                <img
-                  src="/images/gruenerator_logo_weiss.svg"
-                  alt="Grünerator"
-                  aria-hidden="true"
-                  className="hidden h-7 w-auto shrink-0 dark:block"
-                />
-              </>
-            )}
+            {sidebarOpen && <ProductWordmark />}
           </div>
         </header>
-      ) : isSidebarOnly ? (
+      ) : isSidebarOnly && !isRail ? (
         <div className="fixed top-0 left-0 z-[1002] px-2.5 h-12 flex items-center pointer-events-none">
           <div className={floatingToggleClass}>
             <SidebarToggle variant={isWorkplaceSurface(pathname) ? 'ghost' : 'default'} />
           </div>
         </div>
       ) : null}
-      <Sidebar />
+      <Sidebar railHidden={sidebarRailHidden} />
       <div className={appContentClasses}>
-        <main id="main-content" className={mainClasses}>
+        <main key={mainKey} id="main-content" className={mainClasses}>
           {children}
         </main>
         {showPageFooter && (

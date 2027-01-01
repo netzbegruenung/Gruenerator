@@ -15,6 +15,7 @@ import Markdown from 'react-native-markdown-display';
 
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../../theme';
 import { GrueneratorLoadingIcon } from '../GrueneratorLoadingIcon';
+import { safeMarkdownImageRules } from '../markdownImageRule';
 import { getMarkdownStyles } from '../markdownStyles';
 
 import { makeCitationMarkdownRules } from './citationMarkdownRules';
@@ -52,7 +53,10 @@ export function ResearchArtifactCard({ part, theme }: { part: ToolCallPart; them
 
   // Inline [N] markers in the report become tappable source chips.
   const markdownRules = useMemo(
-    () => makeCitationMarkdownRules(new Map((parsed?.citations ?? []).map((c) => [c.id, c]))),
+    () => ({
+      ...safeMarkdownImageRules,
+      ...makeCitationMarkdownRules(new Map((parsed?.citations ?? []).map((c) => [c.id, c]))),
+    }),
     [parsed?.citations]
   );
 

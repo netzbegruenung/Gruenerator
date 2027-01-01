@@ -29,6 +29,8 @@ import {
 } from '../boards/scheduleRecurrence.js';
 import { deleteTrashedRow, isRowId, type OwnedTrashTable } from '../trash/ownedRowTrash.js';
 
+import { nextRunBeforeEnd } from './recurringEnd.js';
+
 const db = getPostgresInstance();
 
 /** Map a DB row to the typed API shape (recurrence parsed back from the RRULE). */
@@ -38,8 +40,11 @@ export function toApiTask(row: RecurringTask): ApiRecurringTask {
     title: row.title,
     instruction: row.instruction,
     agentIdentifier: row.agent_identifier,
+    groupId: row.group_id ?? null,
     delivery: row.delivery,
     emailNotify: row.email_notify,
+    allowWrites: row.allow_writes,
+    continueThread: row.continue_thread,
     recurrence: rruleStringToRecurrence(row.rrule),
     timezone: row.timezone,
     enabled: row.enabled,
@@ -47,6 +52,7 @@ export function toApiTask(row: RecurringTask): ApiRecurringTask {
     nextRunAt: row.next_run_at.toISOString(),
     lastRunAt: row.last_run_at ? row.last_run_at.toISOString() : null,
     pausedReason: row.paused_reason ?? null,
+    endsAt: row.ends_at ? row.ends_at.toISOString() : null,
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -72,13 +78,17 @@ export function toApiRun(row: RecurringTaskRun): ApiRecurringTaskRun {
 /** Resolve the stored RRULE + first fire instant from a structured recurrence. */
 function resolveSchedule(
   recurrence: ScheduleRecurrence,
-  timezone: string
-): { rrule: string; nextRunAt: Date } {
+  timezone: string,
+  endsAt: Date | null
+): { rrule: string; nextRunAt: Date; fitsBeforeEnd: boolean } {
   const now = new Date();
   const withDefaults = withRecurrenceDefaults(recurrence, timezone, now);
+  const nextRunAt = computeNextRun(withDefaults, timezone, now);
   return {
     rrule: recurrenceToRRuleString(withDefaults),
-    nextRunAt: computeNextRun(withDefaults, timezone, now),
+    nextRunAt,
+    // Passt gar kein Lauf mehr vor das Ende, ist die Aufgabe von Anfang an fertig.
+    fitsBeforeEnd: nextRunBeforeEnd(withDefaults, timezone, now, endsAt) !== null,
   };
 }
 
@@ -117,11 +127,16 @@ export async function createRecurringTask(
   userId: string,
   body: CreateRecurringTaskBody
 ): Promise<ApiRecurringTask> {
-  const { rrule, nextRunAt } = resolveSchedule(body.recurrence, body.timezone);
+  const endsAt = body.endsAt ? new Date(body.endsAt) : null;
+  const { rrule, nextRunAt, fitsBeforeEnd } = resolveSchedule(
+    body.recurrence,
+    body.timezone,
+    endsAt
+  );
   const rows = await db.query<RecurringTask>(
     `INSERT INTO recurring_tasks
-       (user_id, agent_identifier, title, instruction, delivery, email_notify, rrule, timezone, enabled, locale, next_run_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+       (user_id, agent_identifier, title, instruction, delivery, email_notify, allow_writes, rrule, timezone, enabled, locale, next_run_at, group_id, ends_at, continue_thread)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING *`,
     [
       userId,
@@ -130,11 +145,15 @@ export async function createRecurringTask(
       body.instruction,
       body.delivery,
       body.emailNotify,
+      body.allowWrites ?? false,
       rrule,
       body.timezone,
-      body.enabled,
+      body.enabled && fitsBeforeEnd,
       body.locale,
       nextRunAt,
+      body.groupId ?? null,
+      endsAt,
+      body.continueThread ?? false,
     ]
   );
   return toApiTask(rows[0]);
@@ -152,11 +171,24 @@ export async function updateRecurringTask(
   const timezone = body.timezone ?? existing.timezone;
   let rrule = existing.rrule;
   let nextRunAt = existing.next_run_at;
-  if (body.recurrence !== undefined || body.timezone !== undefined) {
+  const endsAt =
+    body.endsAt !== undefined ? (body.endsAt ? new Date(body.endsAt) : null) : existing.ends_at;
+  let enabled = body.enabled ?? existing.enabled;
+  // Ein Ende (neu, geändert oder bestehend) verlangt frisch gerechnet: eine
+  // beendete Aufgabe hat einen veralteten next_run_at, der sonst einmal feuerte.
+  const reenabled = enabled && !existing.enabled && endsAt !== null;
+  if (
+    body.recurrence !== undefined ||
+    body.timezone !== undefined ||
+    body.endsAt !== undefined ||
+    reenabled
+  ) {
     const recurrence = body.recurrence ?? rruleStringToRecurrence(existing.rrule);
-    const resolved = resolveSchedule(recurrence, timezone);
+    const resolved = resolveSchedule(recurrence, timezone, endsAt);
     rrule = resolved.rrule;
     nextRunAt = resolved.nextRunAt;
+    // Passt kein Lauf mehr vor das Ende, gilt die Aufgabe als beendet.
+    if (!resolved.fitsBeforeEnd) enabled = false;
   }
 
   const rows = await db.query<RecurringTask>(
@@ -185,6 +217,10 @@ export async function updateRecurringTask(
             rrule = $10,
             next_run_at = $11,
             email_notify = $12,
+            group_id = $13,
+            ends_at = $14,
+            allow_writes = $15,
+            continue_thread = $16,
             updated_at = now()
       WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
       RETURNING *`,
@@ -197,10 +233,14 @@ export async function updateRecurringTask(
       body.delivery ?? existing.delivery,
       timezone,
       body.locale ?? existing.locale,
-      body.enabled ?? existing.enabled,
+      enabled,
       rrule,
       nextRunAt,
       body.emailNotify ?? existing.email_notify,
+      body.groupId !== undefined ? body.groupId : existing.group_id,
+      endsAt,
+      body.allowWrites ?? existing.allow_writes,
+      body.continueThread ?? existing.continue_thread,
     ]
   );
   return rows[0] ? toApiTask(rows[0]) : undefined;
@@ -267,6 +307,13 @@ export async function claimDueRecurringTasks(
       client,
       `SELECT * FROM recurring_tasks
         WHERE enabled = TRUE AND next_run_at <= now() AND deleted_at IS NULL
+          -- Archiviertes Projekt = Aufgabe pausiert (#5951). Nicht vorgerückt:
+          -- nach „Wiederherstellen" läuft eine überfällige Aufgabe einmal nach.
+          AND NOT EXISTS (
+            SELECT 1 FROM groups ag
+             WHERE ag.id = recurring_tasks.group_id
+               AND ag.archived_at IS NOT NULL AND ag.deleted_at IS NULL
+          )
         ORDER BY next_run_at
         FOR UPDATE SKIP LOCKED
         LIMIT $1`,
@@ -295,11 +342,17 @@ export async function claimDueRecurringTasks(
       if (!runId) continue;
 
       const recurrence = rruleStringToRecurrence(row.rrule);
-      const nextRunAt = computeNextRun(recurrence, row.timezone, new Date());
+      // Mit `ends_at`: passt nach diesem Lauf keiner mehr davor, war es der
+      // letzte. Die Aufgabe schaltet sich ab (`enabled = FALSE`, kein
+      // `paused_reason` — kein Fehler, kein „automatisch angehalten"-Banner);
+      // `next_run_at` bleibt stehen, die Spalte ist NOT NULL.
+      const nextRunAt = nextRunBeforeEnd(recurrence, row.timezone, new Date(), row.ends_at);
       await db.transactionQuery(
         client,
         `UPDATE recurring_tasks
-            SET next_run_at = $2, last_run_at = now(), updated_at = now()
+            SET next_run_at = COALESCE($2, next_run_at),
+                enabled = enabled AND $2 IS NOT NULL,
+                last_run_at = now(), updated_at = now()
           WHERE id = $1`,
         [row.id, nextRunAt]
       );

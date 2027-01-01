@@ -2,7 +2,7 @@
  * Per-user registry of MCP servers (EXPERIMENTAL).
  *
  * Stores server records in the `mcp_servers` table; access tokens are encrypted
- * at rest with the shared credential helper (same scheme as Canva).
+ * at rest with the shared credential helper.
  * The chat tool-loop reads {@link getConnectionConfigs} to connect to the one
  * server a turn addresses; the settings UI drives the CRUD methods.
  *
@@ -22,7 +22,7 @@
  */
 
 import { type McpServerSummary } from '@gruenerator/contracts';
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
 import { mcp_servers, type McpServer } from '../../database/schema/mcpServers.js';
@@ -40,6 +40,7 @@ import {
   type SystemMcpKey,
 } from './connectorAdapters.js';
 import { findSeedByUrl } from './McpRegistryService.js';
+import { MAX_MCP_SERVERS } from './mcpServerPolicy.js';
 import { type McpConnectionConfig, type McpToolDescriptor } from './UserMCPClient.js';
 
 const log = createLogger('mcp-server-registry');
@@ -99,6 +100,14 @@ export class RegistryConnectorPatchError extends Error {
   constructor() {
     super('A known connector can only be switched on or off.');
     this.name = 'RegistryConnectorPatchError';
+  }
+}
+
+/** The account already keeps as many own servers as it may. */
+export class McpServerLimitError extends Error {
+  constructor(readonly limit: number) {
+    super(`This account already keeps ${limit} own MCP servers.`);
+    this.name = 'McpServerLimitError';
   }
 }
 
@@ -510,23 +519,36 @@ export class McpServerRegistry {
 
   static async create(userId: string, input: McpServerCreateInput): Promise<McpServerSummary> {
     const db = getDrizzleInstance();
-    const rows = await db
-      .insert(mcp_servers)
-      .values({
-        user_id: userId,
-        name: input.name,
-        url: input.url,
-        auth_type: input.authType,
-        token_encrypted: input.token ? encryptCredential(input.token) : null,
-        // Pre-registered OAuth client → store id in oauth_meta, secret encrypted.
-        ...(input.oauthClientId
-          ? { oauth_meta: { clientId: input.oauthClientId, scheme: 'pre_registration' as const } }
-          : {}),
-        ...(input.oauthClientSecret
-          ? { oauth_client_secret_encrypted: encryptCredential(input.oauthClientSecret) }
-          : {}),
-      })
-      .returning();
+    const values: typeof mcp_servers.$inferInsert = {
+      user_id: userId,
+      name: input.name,
+      url: input.url,
+      auth_type: input.authType,
+      token_encrypted: input.token ? encryptCredential(input.token) : null,
+      // Pre-registered OAuth client → store id in oauth_meta, secret encrypted.
+      ...(input.oauthClientId
+        ? { oauth_meta: { clientId: input.oauthClientId, scheme: 'pre_registration' as const } }
+        : {}),
+      ...(input.oauthClientSecret
+        ? { oauth_client_secret_encrypted: encryptCredential(input.oauthClientSecret) }
+        : {}),
+    };
+    const limit = MAX_MCP_SERVERS;
+    const rows =
+      limit === null
+        ? await db.insert(mcp_servers).values(values).returning()
+        : await db.transaction(async (tx) => {
+            // Counted under a lock, or two requests at once would both fit below the limit.
+            await tx.execute(
+              sql`SELECT pg_advisory_xact_lock(hashtext(${`mcp-servers:${userId}`}))`
+            );
+            const own = await tx.$count(
+              mcp_servers,
+              and(eq(mcp_servers.user_id, userId), isNull(mcp_servers.registry_key))
+            );
+            if (own >= limit) throw new McpServerLimitError(limit);
+            return tx.insert(mcp_servers).values(values).returning();
+          });
     const row = rows[0];
     if (!row) throw new Error('Failed to insert MCP server');
     classifierCache.delete(userId);

@@ -3,14 +3,15 @@ import { parseJSON } from '../../../utils/parseJSON.js';
 import redisClient from '../../../utils/redis/client.js';
 
 import { DEFAULT_LOOP_BUDGET } from './agenticLoop/types.js';
+import { turnTabularTextsOf } from './attachmentProcessingService.js';
 import { type StoredRequestContext } from './pipelineStateStore.js';
 
+import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type {
   PendingClientToolRequest,
   PendingToolCall,
   PersistedStep,
 } from './agenticLoop/types.js';
-import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 
 const log = createLogger('SuspendedTurnStore');
 
@@ -82,8 +83,7 @@ export function createSuspendedTurnStore<
       // schon in `requestContext.processedMeta`. Die Bildbytes ebenso in
       // `requestContext.imageAttachments` — seit Bildzüge in den Loop dürfen
       // (#3841), pausiert auch einer mit mehreren MB Fotos, 24 h lang. Der
-      // Tabellentext ebenso; nach der Pause liest der Codegen die Thread-Zeile,
-      // die `persistSuspendedTurnAttachments` vor jeder Pause schreibt.
+      // Tabellentext ebenso; `get` baut ihn aus `processedMeta` wieder auf.
       const {
         pdfFormAttachments: _bytes,
         imageAttachments: _images,
@@ -114,6 +114,12 @@ export function createSuspendedTurnStore<
         // Zurück aus der einen gespeicherten Kopie: ohne sie montiert der
         // fortgesetzte Loop `bild_ansehen` nicht mehr.
         entry.classifiedState.imageAttachments = entry.requestContext.imageAttachments ?? [];
+        // Die Tabellen des Turns ebenso: ohne sie erkennt der fortgesetzte Loop
+        // ein PDF mit abgeleiteter CSV nicht mehr und legt dessen Tabellenzeilen
+        // wieder als Quelle hin (live 01.12.2026, #6174).
+        entry.classifiedState.turnTabularTexts = turnTabularTextsOf(
+          entry.requestContext.processedMeta ?? []
+        );
         return entry;
       } catch (err) {
         log.error(`${opts.label}-Zustand für Thread ${threadId} nicht lesbar:`, err);

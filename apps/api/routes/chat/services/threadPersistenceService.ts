@@ -5,15 +5,23 @@
  * Wraps PostgreSQL queries for thread CRUD and message storage.
  */
 
-import { type NotebookSourceRef, type RoleRef } from '@gruenerator/contracts';
+import {
+  type CreationOrigin,
+  type NotebookSourceRef,
+  type PersistedConfirmAction,
+  type RoleRef,
+} from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { signalTeamChatTurn } from '../../../services/collab/chatTurnSignal.js';
+import { ownsThreadSql } from '../../../services/groups/projectThreadScope.js';
 
 import { type PersistedStep } from './agenticLoop/types.js';
 import { type ArtifactKindId } from './artifactKindRegistry.js';
 import { parseRecordedOffer } from './artifactOffer.js';
 import { toJsonbParam, toTextParam } from './jsonbParam.js';
+import { TEMPORARY_THREAD_TITLE } from './temporaryThread.js';
 import { type ThreadCloudFiles, parseThreadCloudFiles } from './threadCloudFiles.js';
 import {
   type ThreadMentionRefs,
@@ -25,8 +33,10 @@ import {
   type ArtifactMetadataShape,
   ROW_WINDOW,
   toArtifacts,
+  toRecipesUsed,
   toSources,
   toToolSteps,
+  type UsedRecipeRef,
 } from './threadToolProjections.js';
 
 import type { SearchResult, ThreadToolContext } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -75,6 +85,12 @@ export async function createThread(
   options?: {
     notebookCollectionId?: string;
     notebookCollectionIds?: string[];
+    /** Projekt, in dem der Thread liegt (nur nach geprüfter Mitgliedschaft setzen). */
+    groupId?: string;
+    /** „Temporärer Chat": not listed, no memory, hard-deleted after 24 h. */
+    temporary?: boolean;
+    /** Default `ui`; an automatic run says `job` (admin statistics, #6357). */
+    createdVia?: CreationOrigin;
   }
 ): Promise<{
   id: string;
@@ -87,17 +103,20 @@ export async function createThread(
   const postgres = getPostgresInstance();
   const result = (await insertThreadWithSlugRetry((slugSuffix) =>
     postgres.query(
-      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix, group_id, is_temporary, created_via)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, user_id, agent_id, title, thread_type, slug_suffix`,
       [
         userId,
         agentId,
-        title || null,
+        options?.temporary ? TEMPORARY_THREAD_TITLE : title || null,
         threadType || 'chat',
         options?.notebookCollectionId || null,
         options?.notebookCollectionIds ? JSON.stringify(options.notebookCollectionIds) : null,
         slugSuffix,
+        options?.groupId ?? null,
+        options?.temporary === true,
+        options?.createdVia ?? 'ui',
       ]
     )
   )) as {
@@ -112,15 +131,28 @@ export async function createThread(
 }
 
 /**
+ * Is this thread a „Temporärer Chat"? Read per turn: the column, not the
+ * request body, decides whether a turn runs with memory.
+ */
+export async function isThreadTemporary(threadId: string): Promise<boolean> {
+  const row = (await getPostgresInstance().queryOne(
+    `SELECT is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
+    [threadId]
+  )) as { is_temporary: boolean } | null;
+  return row?.is_temporary === true;
+}
+
+/**
  * Ensure a chat thread exists for the given collaborative document. Idempotent —
  * one thread per doc, shared across all collaborators (real-time sharing rides
  * the existing thread permissions/collab layer). The first user to open the doc
  * becomes user_id; downstream access checks should consult both user_id and
- * the doc's permissions.
+ * the doc's permissions. `userId` is null for a document whose owner's account is gone: nobody
+ * owns that thread, access comes from the document alone.
  */
 export async function ensureDocChatThread(
   docId: string,
-  userId: string,
+  userId: string | null,
   agentId: string = 'gruenerator-universal'
 ): Promise<{ id: string }> {
   const postgres = getPostgresInstance();
@@ -135,6 +167,29 @@ export async function ensureDocChatThread(
     )
   )) as { id: string }[];
   return result[0];
+}
+
+/**
+ * The sidebar chat of the Sites editor: one thread per person and site, so a
+ * conversation and its „Zurücknehmen“ belong to one person. The unique index
+ * `uq_chat_threads_site_user` makes it idempotent across tabs.
+ */
+export async function ensureSiteChatThread(
+  siteId: string,
+  userId: string
+): Promise<{ id: string }> {
+  const postgres = getPostgresInstance();
+  const result = (await insertThreadWithSlugRetry((slugSuffix) =>
+    postgres.query(
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, site_id, slug_suffix)
+       VALUES ($1, 'gruenerator-universal', 'Website-Chat', 'chat', $2, $3)
+       ON CONFLICT (site_id, user_id) WHERE site_id IS NOT NULL
+       DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+       RETURNING id`,
+      [userId, siteId, slugSuffix]
+    )
+  )) as { id: string }[];
+  return result[0]!;
 }
 
 /**
@@ -154,6 +209,7 @@ export async function createMessage(
      RETURNING id`,
     [threadId, role, toTextParam(content), toJsonbParam(metadata), userId || null]
   )) as { id: string }[];
+  void signalTeamChatTurn(threadId, 'message', userId || null);
   return result[0]!.id;
 }
 
@@ -176,6 +232,7 @@ export async function createPendingAssistantMessage(
      RETURNING id`,
     [threadId, userId || null]
   )) as { id: string }[];
+  void signalTeamChatTurn(threadId, 'started', userId || null);
   return result[0].id;
 }
 
@@ -210,6 +267,11 @@ export async function updatePendingAssistantText(messageId: string, text: string
  * hours, up to the approval TTL. A wall time across a pause means nothing, so
  * a row that already carries one loses it instead; the run-activity row then
  * shows only the step count.
+ *
+ * `confirmActions` werden beim erneuten Finalize gemergt statt ersetzt: die
+ * vor der Pause ausgestellten Karten stehen schon in der Zeile, die nach der
+ * Fortsetzung dazugekommenen im neuen Metadaten-Objekt — beides muss nach dem
+ * Resume-Finalize in der Zeile stehen (#6838). Alte zuerst, dann neue.
  */
 export async function finalizeAssistantMessage(
   messageId: string,
@@ -222,17 +284,31 @@ export async function finalizeAssistantMessage(
      SET content = $2,
          tool_results = CASE
            WHEN jsonb_typeof($3::jsonb) <> 'object' THEN $3::jsonb
-           WHEN jsonb_typeof(tool_results) = 'object' AND tool_results ? 'turnDurationMs'
-             THEN $3::jsonb - 'turnDurationMs'
-           ELSE $3::jsonb || jsonb_build_object(
-             'turnDurationMs', ROUND(EXTRACT(EPOCH FROM (now() - created_at)) * 1000)::bigint
-           )
+           ELSE (
+             CASE
+               WHEN jsonb_typeof(tool_results) = 'object' AND tool_results ? 'turnDurationMs'
+                 THEN $3::jsonb - 'turnDurationMs'
+               ELSE $3::jsonb || jsonb_build_object(
+                 'turnDurationMs', ROUND(EXTRACT(EPOCH FROM (now() - created_at)) * 1000)::bigint
+               )
+             END
+           ) || CASE
+             WHEN tool_results ? 'confirmActions' OR $3::jsonb ? 'confirmActions'
+               THEN jsonb_build_object(
+                 'confirmActions',
+                 COALESCE(tool_results->'confirmActions', '[]'::jsonb)
+                   || COALESCE($3::jsonb->'confirmActions', '[]'::jsonb)
+               )
+             ELSE '{}'::jsonb
+           END
          END,
          status = 'complete'
      WHERE id = $1
-     RETURNING id`,
+     RETURNING id, thread_id, user_id`,
     [messageId, toTextParam(content), toJsonbParam(metadata)]
-  )) as unknown[];
+  )) as { thread_id?: string; user_id?: string | null }[];
+  const row = result[0];
+  if (row?.thread_id) void signalTeamChatTurn(row.thread_id, 'message', row.user_id ?? null);
   return result.length === 1;
 }
 
@@ -253,7 +329,7 @@ export async function expirePendingApproval(threadId: string, userId: string): P
      WHERE thread_id = $1
        AND role = 'assistant'
        AND tool_results->'pendingApproval'->>'resolved' = 'false'
-       AND thread_id IN (SELECT id FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`,
+       AND thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
     [threadId, userId]
   );
 }
@@ -284,8 +360,48 @@ export async function resolveToolGrant(
      WHERE m.thread_id = $1
        AND m.role = 'assistant'
        AND jsonb_typeof(m.tool_results->'toolGrants') = 'array'
-       AND m.thread_id IN (SELECT id FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`,
+       AND m.thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
     [threadId, userId, serverId, scope]
+  );
+}
+
+/**
+ * Schreibe die Entscheidung zu einer Bestätigungskarte in die persistierte
+ * Nachricht (#6838) — die Serverseite der Karte, damit der Reload den
+ * entschiedenen Stand zeigt statt der Knöpfe. Nur Karten im Status `open`
+ * wechseln: ein verspäteter Doppel-Klick auf eine schon entschiedene Karte
+ * (deren Redis-Eintrag längst gelöscht ist) darf einen bestätigten Stand
+ * nicht nachträglich zu "expired" umschreiben.
+ *
+ * Gescoped auf die eigene, lebende Thread-Zeile wie `resolveToolGrant`.
+ */
+export async function recordConfirmActionDecision(
+  threadId: string,
+  userId: string,
+  actionId: string,
+  decision: Pick<PersistedConfirmAction, 'status' | 'resultUrl'>
+): Promise<void> {
+  const postgres = getPostgresInstance();
+  await postgres.query(
+    `UPDATE chat_messages AS m
+     SET tool_results = jsonb_set(
+       m.tool_results,
+       '{confirmActions}',
+       (SELECT jsonb_agg(
+          CASE WHEN c->>'actionId' = $3 AND c->>'status' = 'open'
+               THEN c || jsonb_build_object('status', $4::text)
+                    || CASE WHEN $5::text IS NOT NULL
+                            THEN jsonb_build_object('resultUrl', $5::text)
+                            ELSE '{}'::jsonb END
+               ELSE c END)
+        FROM jsonb_array_elements(m.tool_results->'confirmActions') AS c)
+     )
+     WHERE m.thread_id = $1
+       AND m.role = 'assistant'
+       AND jsonb_typeof(m.tool_results->'confirmActions') = 'array'
+       AND m.tool_results->'confirmActions' @> jsonb_build_array(jsonb_build_object('actionId', $3::text))
+       AND m.thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
+    [threadId, userId, actionId, decision.status, decision.resultUrl ?? null]
   );
 }
 
@@ -295,7 +411,7 @@ export async function resolveToolGrant(
  * Without this a deep-research turn that dies during synthesis loses all 20
  * citations: the handler returns before `persistAssistantResponse`, and
  * `discardPendingAssistantIfEmpty` then drops the still-empty placeholder. The
- * retry pays for the whole Linkup run again and `getRecentThreadSources` has
+ * retry pays for the whole search run again and `getRecentThreadSources` has
  * nothing to rehydrate.
  *
  * Deliberately finalized as a normal `complete` row carrying a short German
@@ -308,7 +424,7 @@ export async function persistSourcesOnFailure(
   noticeText: string,
   searchResults: SearchResult[],
   /** Query that produced them — the key {@link getKeptResearchForRetry} matches
-   *  on, so a retry of the SAME question can skip the Linkup run entirely. */
+   *  on, so a retry of the SAME question can skip the search run entirely. */
   researchQuery?: string
 ): Promise<boolean> {
   if (searchResults.length === 0) return false;
@@ -332,7 +448,7 @@ function normalizeResearchQuery(q: string): string {
  * The research a FAILED turn already paid for, if the newest assistant message
  * kept it and the user is asking the very same thing again.
  *
- * A deep-research run costs ~17s and a Linkup call; the retry after a generation
+ * A deep-research run costs ~17s and a paid search; the retry after a generation
  * failure re-ran the whole thing (observed live) although the sources were on
  * the thread 36 seconds earlier. Deliberately only the NEWEST assistant row:
  * once a normal answer follows, the retry window is over and a fresh question
@@ -581,26 +697,70 @@ export async function touchThread(threadId: string): Promise<void> {
 }
 
 /**
+ * Thread-pinned refs are per person (#5675): the owner's live on
+ * `chat_threads`, every other writer of a team chat has a row in
+ * `chat_thread_member_refs`. A sender only ever reads and writes their own —
+ * another member's turn never resolves them, and nobody overwrites anybody's.
+ */
+type ThreadRefColumn =
+  'cloud_file_refs' | 'notebook_source_refs' | 'mention_refs' | 'last_mcp_server_id';
+
+async function readThreadRef(
+  threadId: string,
+  userId: string,
+  column: ThreadRefColumn
+): Promise<unknown> {
+  const rows = await getPostgresInstance().query(
+    `SELECT CASE WHEN t.user_id::text = $2::text THEN t.${column} ELSE m.${column} END AS value
+       FROM chat_threads t
+       LEFT JOIN chat_thread_member_refs m ON m.thread_id = t.id AND m.user_id::text = $2::text
+      WHERE t.id = $1 AND t.deleted_at IS NULL`,
+    [threadId, userId]
+  );
+  return (rows[0] as { value?: unknown } | undefined)?.value ?? null;
+}
+
+async function writeThreadRef(
+  threadId: string,
+  userId: string,
+  column: ThreadRefColumn,
+  value: string | null
+): Promise<void> {
+  await getPostgresInstance().query(
+    `WITH owner AS (
+       UPDATE chat_threads SET ${column} = $1 WHERE id = $2 AND user_id::text = $3::text RETURNING id
+     )
+     INSERT INTO chat_thread_member_refs (thread_id, user_id, ${column})
+     SELECT t.id, $3::uuid, $1 FROM chat_threads t
+      WHERE t.id = $2 AND t.deleted_at IS NULL
+        AND t.user_id::text IS DISTINCT FROM $3::text
+        AND NOT EXISTS (SELECT 1 FROM owner)
+     ON CONFLICT (thread_id, user_id)
+     DO UPDATE SET ${column} = EXCLUDED.${column}, updated_at = now()`,
+    [value, threadId, userId]
+  );
+}
+
+/**
  * Sticky MCP scope: the last connected server this thread's agentic loop was
  * scoped to. Read as the fallback when a follow-up names no server; written
  * (fire-and-forget) after a scoped MCP turn. A stale id (server since deleted)
  * simply resolves to no config → the loop falls back to the fan-out.
  */
-export async function getThreadLastMcpServer(threadId: string): Promise<string | null> {
-  const postgres = getPostgresInstance();
-  const result = await postgres.query(
-    `SELECT last_mcp_server_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
-    [threadId]
-  );
-  return (result[0]?.last_mcp_server_id as string) || null;
+export async function getThreadLastMcpServer(
+  threadId: string,
+  userId: string
+): Promise<string | null> {
+  const value = await readThreadRef(threadId, userId, 'last_mcp_server_id');
+  return typeof value === 'string' && value ? value : null;
 }
 
-export async function setThreadLastMcpServer(threadId: string, serverId: string): Promise<void> {
-  const postgres = getPostgresInstance();
-  await postgres.query(`UPDATE chat_threads SET last_mcp_server_id = $1 WHERE id = $2`, [
-    serverId,
-    threadId,
-  ]);
+export async function setThreadLastMcpServer(
+  threadId: string,
+  userId: string,
+  serverId: string
+): Promise<void> {
+  await writeThreadRef(threadId, userId, 'last_mcp_server_id', serverId);
 }
 
 /**
@@ -637,18 +797,14 @@ export async function setThreadToolContext(
 
 /**
  * Cloud files picked in this thread — refs only, see threadCloudFiles.ts.
- * Owner-scoped on both ends: a collaborator neither inherits nor overwrites them.
+ * Per person on both ends (see readThreadRef): a member neither inherits nor overwrites
+ * anybody else's.
  */
 export async function getThreadCloudFiles(
   threadId: string,
   userId: string
 ): Promise<ThreadCloudFiles> {
-  const postgres = getPostgresInstance();
-  const result = await postgres.query(
-    `SELECT cloud_file_refs FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-    [threadId, userId]
-  );
-  return parseThreadCloudFiles(result[0]?.cloud_file_refs);
+  return parseThreadCloudFiles(await readThreadRef(threadId, userId, 'cloud_file_refs'));
 }
 
 export async function setThreadCloudFiles(
@@ -656,28 +812,19 @@ export async function setThreadCloudFiles(
   userId: string,
   files: ThreadCloudFiles
 ): Promise<void> {
-  const postgres = getPostgresInstance();
   const empty = files.wolke.length === 0 && files.connect.length === 0;
-  await postgres.query(
-    `UPDATE chat_threads SET cloud_file_refs = $1 WHERE id = $2 AND user_id = $3`,
-    [empty ? null : JSON.stringify(files), threadId, userId]
-  );
+  await writeThreadRef(threadId, userId, 'cloud_file_refs', empty ? null : JSON.stringify(files));
 }
 
 /**
  * Notebook documents handed to this thread from the reader — refs only, see
- * threadNotebookSources.ts. Owner-scoped like the cloud files.
+ * threadNotebookSources.ts. Per person like the cloud files.
  */
 export async function getThreadNotebookSources(
   threadId: string,
   userId: string
 ): Promise<NotebookSourceRef[]> {
-  const postgres = getPostgresInstance();
-  const result = await postgres.query(
-    `SELECT notebook_source_refs FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-    [threadId, userId]
-  );
-  return parseThreadNotebookSources(result[0]?.notebook_source_refs);
+  return parseThreadNotebookSources(await readThreadRef(threadId, userId, 'notebook_source_refs'));
 }
 
 export async function setThreadNotebookSources(
@@ -685,27 +832,23 @@ export async function setThreadNotebookSources(
   userId: string,
   refs: NotebookSourceRef[]
 ): Promise<void> {
-  const postgres = getPostgresInstance();
-  await postgres.query(
-    `UPDATE chat_threads SET notebook_source_refs = $1 WHERE id = $2 AND user_id = $3`,
-    [refs.length === 0 ? null : JSON.stringify(refs), threadId, userId]
+  await writeThreadRef(
+    threadId,
+    userId,
+    'notebook_source_refs',
+    refs.length === 0 ? null : JSON.stringify(refs)
   );
 }
 
 /**
  * @doc, saved-text and @link picks of this thread — refs only, see
- * threadMentionRefs.ts. Owner-scoped like the cloud files.
+ * threadMentionRefs.ts. Per person like the cloud files.
  */
 export async function getThreadMentionRefs(
   threadId: string,
   userId: string
 ): Promise<ThreadMentionRefs> {
-  const postgres = getPostgresInstance();
-  const result = await postgres.query(
-    `SELECT mention_refs FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL`,
-    [threadId, userId]
-  );
-  return parseThreadMentionRefs(result[0]?.mention_refs);
+  return parseThreadMentionRefs(await readThreadRef(threadId, userId, 'mention_refs'));
 }
 
 export async function setThreadMentionRefs(
@@ -713,12 +856,12 @@ export async function setThreadMentionRefs(
   userId: string,
   refs: ThreadMentionRefs
 ): Promise<void> {
-  const postgres = getPostgresInstance();
-  await postgres.query(`UPDATE chat_threads SET mention_refs = $1 WHERE id = $2 AND user_id = $3`, [
-    isEmptyThreadMentionRefs(refs) ? null : JSON.stringify(refs),
+  await writeThreadRef(
     threadId,
     userId,
-  ]);
+    'mention_refs',
+    isEmptyThreadMentionRefs(refs) ? null : JSON.stringify(refs)
+  );
 }
 
 const WIDEST_ROW_WINDOW = Math.max(...Object.values(ROW_WINDOW));
@@ -728,6 +871,7 @@ interface ThreadToolRow extends ArtifactMetadataShape {
   searchResults?: unknown[] | null;
   intent?: unknown;
   offer?: unknown;
+  recipesUsed?: unknown;
 }
 
 function intentOf(row: ThreadToolRow | undefined): string | null {
@@ -806,6 +950,8 @@ export interface ThreadToolHistory {
   lastTurnIntent(): string | null;
   /** The artifact the assistant turn right before this one offered — null when none. */
   lastTurnOffer(): ArtifactKindId | null;
+  /** The recipes the assistant turn right before this one loaded — empty when it loaded none. */
+  lastTurnRecipes(): UsedRecipeRef[];
   sources(limit?: number): SearchResult[];
   lastGeneratedImageUrl(): string | null;
 }
@@ -838,6 +984,7 @@ export async function readThreadToolHistory(threadId: string): Promise<ThreadToo
       newestIsLastTurn ? toArtifacts(rows.slice(0, 1), Number.MAX_SAFE_INTEGER) : [],
     lastTurnIntent: () => (newestIsLastTurn ? intentOf(rows[0]) : null),
     lastTurnOffer: () => (newestIsLastTurn ? parseRecordedOffer(rows[0]?.offer) : null),
+    lastTurnRecipes: () => (newestIsLastTurn ? toRecipesUsed(rows[0]) : []),
     sources: (limit = 10) => toSources(rows, limit),
     lastGeneratedImageUrl: () => toLastGeneratedImageUrl(rows),
   };

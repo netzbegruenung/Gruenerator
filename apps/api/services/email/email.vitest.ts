@@ -1,11 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Templates are pure functions — safe to import statically
-import {
-  escapeHtml,
-  renderContentDeliveryTemplate,
-  renderDocumentShareTemplate,
-} from './templates.js';
+import { escapeHtml, renderDocumentShareTemplate } from './templates.js';
 
 // ─── Template Tests (pure, no env dependency) ───────────────────────────────
 
@@ -87,52 +83,6 @@ describe('renderDocumentShareTemplate', () => {
     expect(html).toMatch(/^<!DOCTYPE html>/);
     expect(html).toContain('role="presentation"');
     expect(html).toContain('#316049');
-  });
-});
-
-describe('renderContentDeliveryTemplate', () => {
-  it('includes greeting when recipientName provided', () => {
-    const { html, text } = renderContentDeliveryTemplate({
-      recipientName: 'Lisa',
-      contentTitle: 'Sharepic',
-      hasAttachment: false,
-    });
-    expect(html).toContain('Lisa');
-    expect(text).toContain('Hallo Lisa');
-  });
-
-  it('omits greeting when no recipientName', () => {
-    const { text } = renderContentDeliveryTemplate({
-      contentTitle: 'Sharepic',
-      hasAttachment: false,
-    });
-    expect(text).not.toContain('Hallo');
-  });
-
-  it('includes attachment note when hasAttachment is true', () => {
-    const { html, text } = renderContentDeliveryTemplate({
-      contentTitle: 'PDF Report',
-      hasAttachment: true,
-    });
-    expect(html).toContain('Anhang');
-    expect(text).toContain('Anhang');
-  });
-
-  it('omits attachment note when hasAttachment is false', () => {
-    const { text } = renderContentDeliveryTemplate({
-      contentTitle: 'PDF Report',
-      hasAttachment: false,
-    });
-    expect(text).not.toContain('Anhang');
-  });
-
-  it('includes content description when provided', () => {
-    const { html } = renderContentDeliveryTemplate({
-      contentTitle: 'Test',
-      contentDescription: 'A nice sharepic about trees',
-      hasAttachment: false,
-    });
-    expect(html).toContain('A nice sharepic about trees');
   });
 });
 
@@ -290,42 +240,6 @@ describe('emailService', () => {
       expect(call.html).toContain('/office/doc-123');
       expect(call.text).toContain('Anna');
       expect(call.text).toContain('/office/doc-123');
-    });
-  });
-
-  describe('sendContentDeliveryEmail', () => {
-    it('sends content email without attachment', async () => {
-      const { sendContentDeliveryEmail } = await loadService();
-
-      const result = await sendContentDeliveryEmail({
-        recipientEmail: 'user@test.com',
-        contentTitle: 'Mein Sharepic',
-      });
-
-      expect(result).toBe(true);
-      const call = mockSendMail.mock.calls[0][0];
-      expect(call.to).toBe('user@test.com');
-      expect(call.subject).toContain('Mein Sharepic');
-      expect(call.attachments).toBeUndefined();
-    });
-
-    it('sends content email with attachment', async () => {
-      const { sendContentDeliveryEmail } = await loadService();
-
-      const result = await sendContentDeliveryEmail({
-        recipientEmail: 'user@test.com',
-        contentTitle: 'PDF Export',
-        attachment: {
-          filename: 'report.pdf',
-          content: Buffer.from('fake-pdf'),
-          contentType: 'application/pdf',
-        },
-      });
-
-      expect(result).toBe(true);
-      const call = mockSendMail.mock.calls[0][0];
-      expect(call.attachments).toHaveLength(1);
-      expect(call.attachments[0].filename).toBe('report.pdf');
     });
   });
 

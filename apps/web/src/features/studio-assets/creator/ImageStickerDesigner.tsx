@@ -5,7 +5,7 @@ import {
   swatchColor,
   type StickerEffects,
 } from '@gruenerator/shared/stickers';
-import { Alert, AlertDescription, Button, UploadZone } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useId, useState, type JSX, type ReactNode } from 'react';
 import { PiImageSquare } from 'react-icons/pi';
 
@@ -75,6 +75,11 @@ export function ImageStickerDesigner({
   const [cutoutMotif, setCutoutMotif] = useState<HTMLCanvasElement | null>(null);
   const [removeBackground, setRemoveBackground] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
+  useAnnouncement(
+    removeBackground && removal.status === 'error' ? BACKGROUND_REMOVAL_ERROR : '',
+    'assertive'
+  );
   const [outlineOn, setOutlineOn] = useState(false);
   const [outlineWidth, setOutlineWidth] = useState<number>(STICKER_OUTLINE.initial);
   const [outlineColor, setOutlineColor] = useState(() => swatchColor(outlineSwatches, 'weiss'));
@@ -167,7 +172,7 @@ export function ImageStickerDesigner({
   const overlay =
     'absolute inset-0 flex flex-col items-center justify-center gap-sm p-md text-center';
   const errorAlert = error ? (
-    <Alert variant="destructive" role="alert">
+    <Alert variant="destructive" role="none">
       <AlertDescription>{error}</AlertDescription>
     </Alert>
   ) : null;
@@ -207,9 +212,7 @@ export function ImageStickerDesigner({
   } else if (removeBackground && removal.status === 'error') {
     stageContent = (
       <div className={cn(overlay, 'bg-background/85 backdrop-blur-sm')}>
-        <p role="alert" className="m-0 text-sm text-error">
-          {BACKGROUND_REMOVAL_ERROR}
-        </p>
+        <p className="m-0 text-sm text-error">{BACKGROUND_REMOVAL_ERROR}</p>
         <div className="flex flex-wrap justify-center gap-sm">
           <Button type="button" size="sm" variant="brand" onClick={removal.retry}>
             Erneut versuchen

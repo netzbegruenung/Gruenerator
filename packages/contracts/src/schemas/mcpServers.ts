@@ -158,6 +158,20 @@ export const mcpOauthStartResponseSchema = z.discriminatedUnion('status', [
 ]);
 export type McpOauthStartResult = z.infer<typeof mcpOauthStartResponseSchema>;
 
+// ── Auth detection (before a row exists) ────────────────────────────────────
+
+export const mcpDetectAuthBodySchema = z.object({ url: z.string().url() });
+
+/**
+ * What a probe of the URL suggests. `authType: null` means the probe could not
+ * tell (unreachable, not an MCP endpoint …); `message` then says why.
+ */
+export const mcpDetectAuthResponseSchema = z.object({
+  authType: mcpAuthTypeSchema.nullable(),
+  message: z.string().nullable(),
+});
+export type McpDetectAuthResult = z.infer<typeof mcpDetectAuthResponseSchema>;
+
 // ── Registry discovery ──────────────────────────────────────────────────────
 
 export const mcpRegistryEntrySchema = z.object({
@@ -173,6 +187,8 @@ export const mcpRegistryEntrySchema = z.object({
   authOptions: z.array(mcpAuthTypeSchema).optional(),
   // Provider page where the user creates an API key for the bearer path.
   keyUrl: z.string().optional(),
+  // Provider-specific note for the key dialog, e.g. which kind of key it takes.
+  keyHint: z.string().optional(),
   recommended: z.boolean(),
   // Directory grouping for the category filter pills (e.g. "Produktivität").
   category: z.string().optional(),

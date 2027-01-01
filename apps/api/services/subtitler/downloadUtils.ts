@@ -5,14 +5,13 @@
  */
 
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 import { type Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -22,12 +21,11 @@ import AssSubtitleService from './assSubtitleService.js';
 import { ffmpeg } from './ffmpegWrapper.js';
 import * as hwaccel from './hwaccelUtils.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
-import { getFilePathFromUploadId, checkFileExists } from './tusService.js';
+import { getFilePathFromUploadId, checkFileExists, isUploadOwnedBy } from './tusService.js';
+import { type VideoMetadata } from './types.js';
 import { getVideoMetadata, cleanupFiles } from './videoUploadService.js';
 
 const fsPromises = fs.promises;
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('downloadUtils');
 
@@ -109,6 +107,7 @@ async function processDirectDownload(token: string, res: Response): Promise<void
 async function processChunkedDownload(
   uploadId: string,
   chunkIndex: number,
+  userId: string | null | undefined,
   res: Response
 ): Promise<void> {
   const CHUNK_SIZE = 5 * 1024 * 1024;
@@ -116,7 +115,7 @@ async function processChunkedDownload(
   const videoPath = await getProcessedVideoPath(uploadId);
   const fileExists = await checkFileExists(videoPath);
 
-  if (!fileExists) {
+  if (!fileExists || !(await isUploadOwnedBy(uploadId, userId))) {
     throw new Error('Video-Datei für chunked download nicht gefunden');
   }
 
@@ -185,7 +184,7 @@ async function processVideoExport(exportParams: ExportParams, res: Response): Pr
     log.debug('Starte Video-Export');
     log.debug('Video-Datei:', inputPath);
 
-    const outputDir = path.join(__dirname, '../../uploads/exports');
+    const outputDir = uploadsPath('exports');
     await fsPromises.mkdir(outputDir, { recursive: true });
 
     const outputBaseName = path.basename(originalFilename, path.extname(originalFilename));
@@ -290,8 +289,6 @@ async function processVideoWithSubtitles(
       ...(audioBitrate ? ['-b:a', audioBitrate] : []),
       '-movflags',
       '+faststart',
-      '-avoid_negative_ts',
-      'make_zero',
     ];
 
     if (videoCodec === 'libx264') {

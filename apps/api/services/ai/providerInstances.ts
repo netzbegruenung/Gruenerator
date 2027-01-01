@@ -26,9 +26,11 @@ import { createLogger } from '../../utils/logger.js';
 
 import { cortecsBaseUrl } from './cortecsEndpoint.js';
 import { cortecsFetchWithPolicy } from './cortecsRequestPolicy.js';
+import { contentAsToolCall, forcedToolAsJsonSchema } from './forcedToolJsonSchema.js';
 import { greenptFetchWithThinkingDisabled } from './greenptThinkingFetch.js';
 import { litellmFetchWithThinkingDisabled } from './litellmThinkingFetch.js';
 import { meliousFetch } from './meliousThinkingFetch.js';
+import { HETZNER_BIENENELFE } from './models.js';
 
 import type { LanguageModel, LanguageModelMiddleware } from 'ai';
 
@@ -37,6 +39,7 @@ const log = createLogger('providerInstances');
 export const LITELLM_DEFAULT_BASE_URL = 'https://litellm.netzbegruenung.verdigado.net';
 export const MELIOUS_BASE_URL = 'https://api.melious.ai/v1';
 export const GREENPT_BASE_URL = 'https://api.greenpt.ai/v1';
+export const HETZNER_DEFAULT_BASE_URL = 'https://inference.hetzner.com/v1';
 
 /**
  * Mistral regional inference.
@@ -70,6 +73,7 @@ let litellmInstance: ReturnType<typeof createOpenAI> | null = null;
 let meliousInstance: ReturnType<typeof createOpenAI> | null = null;
 let greenptInstance: ReturnType<typeof createOpenAI> | null = null;
 let cortecsInstance: ReturnType<typeof createOpenAI> | null = null;
+let hetznerInstance: ReturnType<typeof createOpenAI> | null = null;
 
 /**
  * Mistral. Does NOT throw on a missing key — `createMistral` reads
@@ -84,7 +88,7 @@ export function getMistralProvider(): ReturnType<typeof createMistral> {
     mistralInstance = createMistral({
       baseURL: MISTRAL_API_URL,
       ...(env.MISTRAL_API_KEY && { apiKey: env.MISTRAL_API_KEY }),
-      fetch: mistralLowestReasoningFetch,
+      fetch: mistralWireFetch,
     });
   }
   return mistralInstance;
@@ -102,24 +106,52 @@ export function getMistralProvider(): ReturnType<typeof createMistral> {
  * `providerOptions.mistral.reasoningEffort` lässt nur diese beiden Werte zu.
  * `low` denkt gemessen ~60 Token (1,8 s), ohne Angabe ~160.
  */
-const MISTRAL_LOWEST_REASONING: Readonly<Record<string, string>> = { 'mistral-large-4': 'low' };
+// Mistral 5 Flash und Nano ebenso (am 18.12.2026 gemessen: `none` → 400 mit
+// derselben Meldung, `low` → 37 bzw. 50 Token für „ok").
+const MISTRAL_LOWEST_REASONING: Readonly<Record<string, string>> = {
+  'mistral-large-4': 'low',
+  'mistral-5-flash': 'low',
+  'mistral-5-nano': 'low',
+};
 
-const mistralLowestReasoningFetch: typeof fetch = async (input, init) => {
-  if (typeof init?.body === 'string' && init.body.includes('"reasoning_effort":"none"')) {
-    try {
-      const body = JSON.parse(init.body) as { model?: unknown; reasoning_effort?: unknown };
-      const lowest = typeof body.model === 'string' ? MISTRAL_LOWEST_REASONING[body.model] : null;
-      if (lowest && body.reasoning_effort === 'none') {
-        return fetch(input, {
-          ...init,
-          body: JSON.stringify({ ...body, reasoning_effort: lowest }),
-        });
+/**
+ * Mistral 5 legt das Sampling selbst fest: jede Temperatur ausser 1.0, `top_p`
+ * ≠ 1 und jede Penalty lehnt die API mit HTTP 400 ab („temperature is
+ * controlled by reasoning_effort for this model; omit it or use 1.0.", live
+ * 18.12.2026, mit und ohne `reasoning_effort`). Unsere Sampling-Tabelle
+ * (`services/ai/config.ts`) setzt Temperaturen je Lane; ohne diese Bereinigung
+ * fiel jeder Aufruf an Nano oder Flash still auf die Ausweichkette — Speed und
+ * Ultra antworteten dann mit Gemma. Large 4 nimmt alles an.
+ */
+const MISTRAL_FIXED_SAMPLING = new Set(['mistral-5-flash', 'mistral-5-nano']);
+const SAMPLING_FIELDS = ['temperature', 'top_p', 'presence_penalty', 'frequency_penalty'] as const;
+
+/** Beide Draht-Korrekturen für Mistral: niedrigste Denkstufe statt `none`, kein Sampling für Mistral 5. */
+const mistralWireFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(init.body) as Record<string, unknown>;
+  } catch {
+    // Kein JSON-Body: unverändert senden.
+    return fetch(input, init);
+  }
+  const model = typeof body.model === 'string' ? body.model : '';
+  let changed = false;
+  const lowest = MISTRAL_LOWEST_REASONING[model];
+  if (lowest && body.reasoning_effort === 'none') {
+    body.reasoning_effort = lowest;
+    changed = true;
+  }
+  if (MISTRAL_FIXED_SAMPLING.has(model)) {
+    for (const field of SAMPLING_FIELDS) {
+      if (field in body) {
+        delete body[field];
+        changed = true;
       }
-    } catch {
-      // Kein JSON-Body: unverändert senden.
     }
   }
-  return fetch(input, init);
+  return changed ? fetch(input, { ...init, body: JSON.stringify(body) }) : fetch(input, init);
 };
 
 /**
@@ -130,7 +162,9 @@ const mistralLowestReasoningFetch: typeof fetch = async (input, init) => {
  * für diese Modelle auf den Draht geschrieben. Ein gesetztes
  * `providerOptions.mistral.reasoningEffort` gewinnt im SDK weiter.
  */
-const MISTRAL_THINKS_BY_DEFAULT = new Set(['mistral-large-4']);
+// Mistral 5 Flash und Nano denken ebenfalls ungefragt (18.12.2026: Antwort
+// ohne `reasoning_effort` kommt mit Denk-Teil).
+const MISTRAL_THINKS_BY_DEFAULT = new Set(['mistral-large-4', 'mistral-5-flash', 'mistral-5-nano']);
 
 const reasoningOffUnlessAsked: LanguageModelMiddleware = {
   transformParams: async ({ params }) =>
@@ -139,11 +173,49 @@ const reasoningOffUnlessAsked: LanguageModelMiddleware = {
       : params,
 };
 
+/**
+ * Mistral 5 kennt die Stufen `low`, `high` und `max` (live 18.12.2026, `medium`
+ * → HTTP 400). @ai-sdk/mistral 4.0.98 führt die IDs nicht und erlaubt für
+ * unbekannte Modelle nur `none` und `high` — `low` und `medium` gingen dann als
+ * `high` hinaus, und ein Aufruf, der wenig denken wollte, dachte am meisten.
+ * Die Stufe wird deshalb hier übersetzt und als Provider-Option gesetzt, die das
+ * SDK unverändert durchreicht. `none` übernimmt der Draht (`mistralWireFetch`).
+ * Ab @ai-sdk/mistral 4.0.104 stehen beide IDs mit `low`/`high`/`max` in der
+ * Modell-Tabelle des SDK; mit dem Update der AI-SDK-Familie fällt diese
+ * Middleware weg (die Sampling-Bereinigung oben nicht).
+ */
+const MISTRAL_5_EFFORT: Readonly<Record<string, 'low' | 'high' | 'max'>> = {
+  minimal: 'low',
+  low: 'low',
+  medium: 'low',
+  high: 'high',
+  xhigh: 'max',
+  max: 'max',
+};
+const MISTRAL_5 = new Set(['mistral-5-flash', 'mistral-5-nano']);
+
+const mistral5Effort: LanguageModelMiddleware = {
+  transformParams: async ({ params }) => {
+    const effort = typeof params.reasoning === 'string' ? MISTRAL_5_EFFORT[params.reasoning] : null;
+    const options = params.providerOptions?.mistral;
+    if (!effort || options?.reasoningEffort != null) return params;
+    return {
+      ...params,
+      providerOptions: {
+        ...params.providerOptions,
+        mistral: { ...options, reasoningEffort: effort },
+      },
+    };
+  },
+};
+
 export function getMistralChatModel(modelId: string): LanguageModel {
   const model = getMistralProvider()(modelId);
-  return MISTRAL_THINKS_BY_DEFAULT.has(modelId)
-    ? wrapLanguageModel({ model, middleware: reasoningOffUnlessAsked })
-    : model;
+  if (!MISTRAL_THINKS_BY_DEFAULT.has(modelId)) return model;
+  const middleware = MISTRAL_5.has(modelId)
+    ? [reasoningOffUnlessAsked, mistral5Effort]
+    : reasoningOffUnlessAsked;
+  return wrapLanguageModel({ model, middleware });
 }
 
 /**
@@ -256,6 +328,69 @@ export function getCortecsProvider(): ReturnType<typeof createOpenAI> {
   return cortecsInstance;
 }
 
+/**
+ * Hetzner AI Inference (vLLM hinter einer OpenAI-kompatiblen Fläche).
+ *
+ * Bienenelfe 1 denkt ungefragt und legt das Denken in `message.reasoning`, ein
+ * Feld, das das AI SDK nicht liest — gemessen 19.12.2026: 199 von 200
+ * `max_tokens` im Denken, `content` leer. `reasoning_effort: 'none'` schaltet es
+ * ab (0 Denk-Tokens, Antwort in 0,26 s); gesetzt wird es nur, wenn der Aufrufer
+ * keine Stufe nennt — dieselbe Regel wie bei Melious.
+ *
+ * Einen erzwungenen Werkzeugaufruf (`tool_choice: 'required'`, so fragt
+ * `aiObject`) lehnt Hetzner ab: „response_template parsing cannot guarantee
+ * required tool choice without a format-compatible structural grammar"
+ * (19.12.2026, jeder Sharepic-Entwurf). `json_schema` nimmt es an — derselbe
+ * Umweg wie bei Melious (`forcedToolAsJsonSchema`).
+ *
+ * Wirft ohne Schlüssel, wie Cortecs und GreenPT.
+ */
+// `Aleph-Alpha/Kolibri-1` ist der alte Name desselben Modells (models.ts).
+const HETZNER_NO_FORCED_TOOL = new Set([HETZNER_BIENENELFE.model, 'Aleph-Alpha/Kolibri-1']);
+
+const HETZNER_FINISH_NOTE =
+  'Rufe jetzt kein Werkzeug auf und schreibe keinen Werkzeugaufruf. Antworte der Person direkt mit dem vorhandenen Material.';
+const hetznerFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(init.body) as Record<string, unknown>;
+  } catch {
+    return fetch(input, init);
+  }
+  if (!body.messages) return fetch(input, init);
+  if (body.reasoning_effort == null) body.reasoning_effort = 'none';
+  // Bienenelfe schreibt bei `tool_choice: 'none'` den Aufruf, den es nicht
+  // machen darf, als JSON-Text in die Antwort (`{"name": "web_search", …}`),
+  // auch wenn der System-Prompt „Rufe KEINE Tools mehr auf" sagt. Gemessen
+  // 19.12.2026: Anweisung im System-Prompt 5/6 Lecks, als letzte Nachricht 0/6.
+  if (body.tool_choice === 'none' && Array.isArray(body.messages)) {
+    body.messages = [
+      ...(body.messages as unknown[]),
+      { role: 'system', content: HETZNER_FINISH_NOTE },
+    ];
+  }
+  const forcedTool = forcedToolAsJsonSchema(body, HETZNER_NO_FORCED_TOOL);
+  const response = await fetch(input, { ...init, body: JSON.stringify(body) });
+  return forcedTool && response.ok ? contentAsToolCall(response, forcedTool) : response;
+};
+
+export function getHetznerProvider(): ReturnType<typeof createOpenAI> {
+  if (!hetznerInstance) {
+    const apiKey = env.HETZNER_API_KEY;
+    if (!apiKey) {
+      throw new Error('HETZNER_API_KEY environment variable is required');
+    }
+    hetznerInstance = createOpenAI({
+      baseURL: env.HETZNER_BASE_URL ?? HETZNER_DEFAULT_BASE_URL,
+      apiKey,
+      name: 'hetzner',
+      fetch: hetznerFetch,
+    });
+  }
+  return hetznerInstance;
+}
+
 export interface RouteOptions {
   /**
    * Veto des Aufrufers gegen ein AUSWEICH-Ziel. Greift nur, wenn das Primär als
@@ -264,6 +399,14 @@ export interface RouteOptions {
    * eine Ebene höher fällt (z. B. AVOID_AS_SYNTH), gilt auch für den Ausweich.
    */
   acceptTarget?: (target: { provider: string; model: string }) => boolean;
+  /**
+   * Ohne API-Schlüssel auf einen anderen Anbieter ausweichen statt zu werfen
+   * (Melious ↔ Cortecs bei Gemma, sonst Mistral). Die Chat-Tür setzt das: ein
+   * Zug, der auf einer anderen Lane antwortet, schlägt einen 500. Hintergrund-
+   * und Worker-Pfade lassen es aus und scheitern laut — eine bewusste
+   * Produktentscheidung, keine Drift.
+   */
+  substituteMissingKey?: boolean;
 }
 
 /**
@@ -285,6 +428,8 @@ export function isProviderConfigured(provider: string): boolean {
       return !!env.MELIOUS_API_KEY;
     case 'greenpt':
       return !!env.GREENPT_API_KEY;
+    case 'hetzner':
+      return !!env.HETZNER_API_KEY;
     case 'anthropic':
       return false;
     default:
@@ -298,7 +443,7 @@ let logged = false;
 export function logProviderAvailability(): void {
   if (logged) return;
   logged = true;
-  const lanes = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs']
+  const lanes = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs', 'hetzner']
     .map((p) => `${p}=${isProviderConfigured(p) ? 'ok' : 'not configured'}`)
     .join(' · ');
   log.info(`Provider availability: ${lanes}`);

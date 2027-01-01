@@ -41,6 +41,7 @@ import {
   projectUpdateResponseSchema,
   projectDeleteResponseSchema,
   projectExportTrackResponseSchema,
+  subtitlerEditorSeedSchema,
   subtitlerErrorResponseSchema,
   subtitlerSuccessErrorResponseSchema,
   processRequestSchema,
@@ -55,6 +56,9 @@ import {
   exportSegmentsResponseSchema,
   autoProcessRequestSchema,
   autoProcessStartResponseSchema,
+  parteitagProcessRequestSchema,
+  parteitagProcessStartResponseSchema,
+  parteitagProcessErrorResponseSchema,
   autoProgressSchema,
   subtitlerNotFoundResponseSchema,
   createShareRequestSchema,
@@ -197,6 +201,24 @@ export const subtitlerContract = c.router(
     },
 
     /**
+     * POST /api/subtitler/projects/:projectId/duplicate
+     * Copies a Reel with its files („Duplizieren“ in the Studio card menu).
+     */
+    duplicateProject: {
+      method: 'POST',
+      path: '/api/subtitler/projects/:projectId/duplicate',
+      pathParams: z.object({ projectId: z.string() }),
+      body: c.noBody(),
+      responses: {
+        201: projectSingleResponseSchema,
+        401: subtitlerErrorResponseSchema,
+        404: subtitlerSuccessErrorResponseSchema,
+        500: subtitlerSuccessErrorResponseSchema,
+      },
+      summary: 'Duplicate a subtitler project',
+    },
+
+    /**
      * POST /api/subtitler/projects/:projectId/export
      * Increment the export count for a project (tracking only).
      */
@@ -211,6 +233,26 @@ export const subtitlerContract = c.router(
         500: subtitlerSuccessErrorResponseSchema,
       },
       summary: 'Track an export for a subtitler project',
+    },
+
+    /**
+     * POST /api/subtitler/projects/:projectId/editor-seed
+     * Prepares a project for the video editor. POST, not GET: the first call
+     * copies the original video into the Mediathek; later calls reuse it.
+     */
+    postEditorSeed: {
+      method: 'POST',
+      path: '/api/subtitler/projects/:projectId/editor-seed',
+      pathParams: z.object({ projectId: z.string() }),
+      body: c.noBody(),
+      responses: {
+        200: subtitlerEditorSeedSchema,
+        401: subtitlerErrorResponseSchema,
+        404: subtitlerSuccessErrorResponseSchema,
+        410: subtitlerSuccessErrorResponseSchema,
+        500: subtitlerSuccessErrorResponseSchema,
+      },
+      summary: 'Prepare a subtitler project for the video editor',
     },
 
     // ── Processing: transcription pipeline ───────────────────────────────────
@@ -311,6 +353,22 @@ export const subtitlerContract = c.router(
         500: subtitlerErrorResponseSchema,
       },
       summary: 'Start the auto transcribe + render pipeline',
+    },
+
+    /** POST /api/subtitler/process-parteitag — auto pipeline from a stored speech (no transcription). */
+    postProcessFromParteitag: {
+      method: 'POST',
+      path: '/api/subtitler/process-parteitag',
+      body: parteitagProcessRequestSchema,
+      responses: {
+        202: parteitagProcessStartResponseSchema,
+        403: parteitagProcessErrorResponseSchema,
+        404: parteitagProcessErrorResponseSchema,
+        410: parteitagProcessErrorResponseSchema,
+        500: parteitagProcessErrorResponseSchema,
+        501: parteitagProcessErrorResponseSchema,
+      },
+      summary: 'Start the auto pipeline from a parteitag speech using stored word timings',
     },
 
     /** GET /api/subtitler/auto-progress/:uploadId — poll the auto pipeline. */

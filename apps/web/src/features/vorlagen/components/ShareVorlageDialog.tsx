@@ -8,6 +8,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { Share2 } from 'lucide-react';
 import { useCallback } from 'react';
@@ -16,7 +17,7 @@ import { toast } from 'sonner';
 import { grueneratorCanvasId } from '../hooks/useGrueneratorVorlage';
 import { type Template } from '../types';
 
-import { useUserTemplates } from '@/features/auth/hooks/useProfileData';
+import { useUserTemplates } from '@/features/profile/hooks/useProfileData';
 import { useDocumentSharing } from '@/hooks/useDocumentSharing';
 import { canShare, shareContent } from '@/utils/shareUtils';
 
@@ -96,7 +97,9 @@ export function ShareVorlageBody({ title, owned: ownedProp, templateId, url }: V
     shareWithGroup,
     updateGroupPermission,
     unshareFromGroup,
+    error: sharingError,
   } = sharing;
+  useAnnouncement(sharingError ?? '', 'assertive');
 
   const shareUrl = canvasId && owned ? `${window.location.origin}/vorlagen/v/${owned.id}` : url;
   // Until the owner check and the share mode are known, there is no link to pass on.
@@ -176,6 +179,10 @@ export function ShareVorlageBody({ title, owned: ownedProp, templateId, url }: V
             onRemove={(groupId) => unshareFromGroup.mutate(groupId)}
             isSharing={shareWithGroup.isPending}
           />
+
+          {sharingError && (
+            <p className="m-0 text-sm text-red-600 dark:text-red-400">{sharingError}</p>
+          )}
 
           <CollaboratorList
             collaborators={collaborators}

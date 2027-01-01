@@ -3,6 +3,8 @@
  * Handles locale-specific text replacements, primarily for party names
  */
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
+
 import type { Locale, LocalizationKey, LocaleMappings, RequestWithLocale } from './types.js';
 
 // Party name mappings based on locale
@@ -11,8 +13,14 @@ export const PARTY_NAMES: Record<Locale, string> = {
   'de-AT': 'Die Grünen – Die Grüne Alternative',
 };
 
-// All available localized text mappings
-export const LOCALE_MAPPINGS: LocaleMappings = {
+/** A product without party membership speaks of the person's organisation. */
+const ORGANISATION = {
+  partyName: 'deine Organisation',
+  partyNameGenitive: 'deiner Organisation',
+  partyNameShort: 'deine Organisation',
+};
+
+const PARTY_MAPPINGS: LocaleMappings = {
   'de-DE': {
     partyName: PARTY_NAMES['de-DE'],
     partyNameGenitive: 'von Bündnis 90/Die Grünen',
@@ -24,6 +32,11 @@ export const LOCALE_MAPPINGS: LocaleMappings = {
     partyNameShort: 'Die Grünen',
   },
 };
+
+// All available localized text mappings
+export const LOCALE_MAPPINGS: LocaleMappings = CURRENT_PRODUCT.partyMembership
+  ? PARTY_MAPPINGS
+  : { 'de-DE': ORGANISATION, 'de-AT': ORGANISATION };
 
 export class LocalizationService {
   /**
@@ -136,11 +149,6 @@ export const getLocalizedText = (key: LocalizationKey, locale: Locale = 'de-DE')
 
 export const localizePlaceholders = (text: string, locale: Locale = 'de-DE') =>
   localizationService.localizePlaceholders(text, locale);
-
-export const localizePromptObject = <T>(promptObj: T, locale: Locale = 'de-DE') =>
-  localizationService.localizePromptObject(promptObj, locale);
-
-export const getPartyName = (locale: Locale = 'de-DE') => localizationService.getPartyName(locale);
 
 export const extractLocaleFromRequest = (req: RequestWithLocale) =>
   localizationService.extractLocaleFromRequest(req);

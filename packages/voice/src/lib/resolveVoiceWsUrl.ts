@@ -1,3 +1,8 @@
+/** Whether a server message says that the person's daily quota is used up. */
+export function isDailyLimitMessage(msg: object): boolean {
+  return 'code' in msg && msg.code === 'DAILY_LIMIT';
+}
+
 export function resolveVoiceWsUrl(apiBaseUrl: string | undefined, endpoint: string): string {
   const base = apiBaseUrl ?? '';
   // Same-origin: derive scheme from window.location.protocol. HTTPS pages

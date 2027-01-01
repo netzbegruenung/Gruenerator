@@ -86,14 +86,14 @@ describe('progress', () => {
     expect(screen.getByText(/— läuft/)).toBeInTheDocument();
   });
 
-  it('announces the running commentary politely rather than interrupting', () => {
+  it('keeps no live region of its own for the running commentary', () => {
     const { container } = render(
       <ResearchLogView
         artifact={artifact({ steps: [{ id: 's0', label: 'Suche läuft', status: 'running' }] })}
       />
     );
 
-    expect(container.querySelector('[aria-live="polite"]')).not.toBeNull();
+    expect(container.querySelector('[aria-live]')).toBeNull();
   });
 });
 

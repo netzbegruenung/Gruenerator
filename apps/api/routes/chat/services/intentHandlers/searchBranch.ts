@@ -1,6 +1,6 @@
 /**
  * The retrieval branch: everything the intent loop routes to a search — plus
- * the two @deepresearch engines, which replace the whole turn instead.
+ * the @deepresearch agent, which replaces the whole turn instead.
  */
 
 import {
@@ -15,12 +15,11 @@ import { resolveSearchTier, resolveTier } from '../../../../services/search/sear
 import { createLogger } from '../../../../utils/logger.js';
 import { runDeepAgentTurn } from '../deepAgentTurn.js';
 import {
+  DEEP_RESEARCH_UNAVAILABLE_ANSWER,
   deepResearchQuotaSpentMessage,
   releaseDeepResearch,
   reserveDeepResearch,
 } from '../deepResearchQuota.js';
-import { runDeepResearchTurn } from '../deepResearchTurn.js';
-import { withImageProxy } from '../searchImagePayload.js';
 import { PROGRESS_MESSAGES, sendChatWarning, sendSearchDegradedWarning } from '../sseHelpers.js';
 import { getKeptResearchForRetry } from '../threadPersistenceService.js';
 
@@ -47,7 +46,7 @@ export async function runSearchBranch(opts: {
 }): Promise<{
   state: ChatGraphState;
   /**
-   * A deep-research engine served the whole turn. The loop must skip the rest
+   * The deep-research turn answered on its own. The loop must skip the rest
    * of the iteration — including the prior-source carry-over, whose sources
    * these answers never went through.
    */
@@ -63,81 +62,47 @@ export async function runSearchBranch(opts: {
   // searchNode switches on `state.intent`, and the state threaded through
   // here still carried the primary — so a secondary search intent ran the
   // PRIMARY branch a second time. Live: "<tagesschau-URL> zusammenfassen"
-  // classified web → scrape_url and issued the identical Linkup search
+  // classified web → scrape_url and issued the identical web search
   // twice (paid, ~2 s each) while the pasted page was never crawled.
   let searchInputState = { ...finalState, intent: currentIntent } as ChatGraphState;
 
-  // @deepresearch has two engines, tried in this order. Both replace BOTH
-  // halves of the turn — retrieval and synthesis — and must therefore skip
-  // everything below, not just the search node: reranking reorders
-  // `searchResults`, and a finished answer's [N] point at the original
-  // order. For both, `null` means "not served" (no key, failed run) and
-  // falls through to the next one, with the warning already sent.
-
-  // The run is booked HERE, once, for both engines: they cost the same, and a
-  // per-engine booking against the shared budget made the verdict depend on
-  // which engine happened to run. Whoever delivers keeps it; if neither does,
-  // it is handed back below.
-  let allowanceGone = false;
-  // The reservation's own UTC day; a research turn can outlive midnight, and
-  // the give-back has to settle against the key it was booked on.
-  let reservedDay: string | null = null;
-  const deepUserId = searchInputState.agentConfig?.userId ?? '';
-  // No userId means no meter — both engines refuse on their own for that
-  // reason, and booking would fail closed and mis-report it as a spent
-  // budget.
-  if (searchInputState.deepResearchRequested === true && deepUserId.length > 0) {
-    const reservation = await reserveDeepResearch(deepUserId);
-    if (reservation.ok) {
-      reservedDay = reservation.status.day;
-    } else {
+  // @deepresearch is the research agent. It replaces BOTH halves of the turn —
+  // retrieval and synthesis — and answers with a document, so on success there
+  // is nothing to rerank and no source list to emit, only the short summary in
+  // `deepResearchAnswer`. When it cannot deliver, the turn says so and ends:
+  // a quick web answer in place of a commissioned report would read as the
+  // report.
+  if (searchInputState.deepResearchRequested === true) {
+    const deepUserId = searchInputState.agentConfig?.userId ?? '';
+    // No userId means no meter — the agent refuses on its own for that reason,
+    // and booking would fail closed and mis-report it as a spent budget.
+    const reservation = deepUserId.length > 0 ? await reserveDeepResearch(deepUserId) : null;
+    if (reservation && !reservation.ok) {
       sendChatWarning(sse, 'deep_research_quota_spent', deepResearchQuotaSpentMessage(reservation));
-      allowanceGone = true;
-    }
-  }
-
-  // First the agent, whenever it can run at all: it answers with a DOCUMENT
-  // rather than a dossier, so on success there is nothing to rerank and no
-  // source list to emit — only the short summary it put in
-  // `deepResearchAnswer`.
-  if (searchInputState.deepResearchRequested === true && !allowanceGone) {
-    const report = await runDeepAgentTurn({ state: searchInputState, sse });
-    if (report) {
+    } else {
+      const report = await runDeepAgentTurn({ state: searchInputState, sse });
+      if (report) {
+        return {
+          state: { ...searchInputState, ...report } as ChatGraphState,
+          servedWholeTurn: true,
+        };
+      }
+      // The run bought nothing. Settled against the reservation's own UTC day:
+      // a research turn can outlive midnight.
+      if (reservation) await releaseDeepResearch(deepUserId, reservation.status.day);
       return {
-        state: { ...searchInputState, ...report } as ChatGraphState,
+        state: {
+          ...searchInputState,
+          deepResearchAnswer: DEEP_RESEARCH_UNAVAILABLE_ANSWER,
+        } as ChatGraphState,
         servedWholeTurn: true,
       };
     }
   }
 
-  // Then Linkup's one-shot dossier, the path that always existed.
-  if (searchInputState.deepResearchRequested === true && !allowanceGone) {
-    const dossier = await runDeepResearchTurn({ state: searchInputState, sse });
-    if (dossier) {
-      finalState = { ...searchInputState, ...dossier } as ChatGraphState;
-      sse.send('search_complete', {
-        message: PROGRESS_MESSAGES.searchComplete(finalState.searchResults?.length ?? 0),
-        resultCount: finalState.searchResults?.length ?? 0,
-        results: (finalState.searchResults ?? []).slice(0, 10).map((r) => {
-          const result: SearchResultPayload = {
-            source: r.source,
-            title: r.title,
-            content: r.content,
-          };
-          if (r.url != null) result.url = r.url;
-          return result;
-        }),
-      });
-      return { state: finalState, servedWholeTurn: true };
-    }
-  }
-
-  // Both engines fell through, so the booking bought nothing.
-  if (reservedDay !== null) await releaseDeepResearch(deepUserId, reservedDay);
-
   // A retry of a research turn whose GENERATION failed: the sources are
-  // already on the thread. Re-running Linkup costs ~17s and a paid call
-  // to answer the identical question a second time (observed live, 36s
+  // already on the thread. Re-running the search costs seconds and a paid
+  // call to answer the identical question a second time (observed live, 36s
   // after the sources had been persisted). Checked before the brief
   // generator so the whole retrieval half is skipped, not just the search.
   const reused =
@@ -149,7 +114,7 @@ export async function runSearchBranch(opts: {
       : null;
   if (reused) {
     log.info(
-      `[Research] Reusing ${reused.searchResults.length} source(s) kept from the failed attempt — skipping the repeat Linkup run`
+      `[Research] Reusing ${reused.searchResults.length} source(s) kept from the failed attempt — skipping the repeat search`
     );
     // Rebuild on searchInputState, not finalState — the latter would drop
     // the `intent: currentIntent` override from above.
@@ -226,7 +191,7 @@ export async function runSearchBranch(opts: {
     }
   }
   // Reused sources ARE the search result — running the node would issue the
-  // very Linkup call this branch exists to avoid.
+  // very search call this branch exists to avoid.
   const searchResult = reused ? {} : await searchNode(searchInputState);
   finalState = { ...searchInputState, ...searchResult } as ChatGraphState;
   // searchNode REPLACES `searchResults`. With the loop now running two
@@ -315,12 +280,6 @@ export async function runSearchBranch(opts: {
         : PROGRESS_MESSAGES.searchComplete(resultCount),
     resultCount,
     results: payloadResults,
-    // Only present on a turn that explicitly asked for images. Travels
-    // beside `results`, never inside it — an image has no text, so as a
-    // source it would be a numbered citation with an empty snippet.
-    ...(finalState.webImageResults?.length
-      ? { images: finalState.webImageResults.map(withImageProxy) }
-      : {}),
     ...((currentIntent === 'examples' || currentIntent === 'pressemitteilung_examples') &&
     finalState.examplesResult
       ? { examplesResult: finalState.examplesResult }

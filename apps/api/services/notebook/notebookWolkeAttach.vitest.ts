@@ -17,7 +17,10 @@ const SHARE_LINK = {
   label: 'Anträge',
   base_url: null,
   share_token: null,
+  password: null,
   is_active: true,
+  mcp_enabled: false,
+  write_enabled: false,
   created_at: '2026-01-01',
 };
 
@@ -75,6 +78,7 @@ function fakes(opts: FakeOptions = {}) {
           document_id,
           added_at: '',
           added_by: null,
+          priority: null,
         }))
       ),
     },

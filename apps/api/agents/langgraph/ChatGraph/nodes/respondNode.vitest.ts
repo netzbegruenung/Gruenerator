@@ -777,6 +777,37 @@ describe('formatSearchContext routing', () => {
   });
 });
 
+describe('formatThreadAttachmentsContext — Tabellen-CSVs eines PDFs (#6599)', () => {
+  const row = (name: string, extractedText: string, over: Partial<ThreadAttachment> = {}) =>
+    ({
+      id: name,
+      name,
+      mimeType: name.endsWith('.pdf') ? 'application/pdf' : 'text/csv',
+      isImage: false,
+      extractedText,
+      summary: null,
+      documentId: null,
+      ...over,
+    }) as ThreadAttachment;
+
+  it('spielt die CSV nicht neben dem Volltext ihres PDFs ein', () => {
+    const out = formatThreadAttachmentsContext([
+      row('Ticket.pdf', 'Hinfahrt ab 09:58 | Gleis 4'),
+      row('Ticket (Tabelle).csv', 'Halt,Zeit\nKoeln,CSV-NUR-HIER'),
+    ]);
+    expect(out).toContain('09:58');
+    expect(out).not.toContain('CSV-NUR-HIER');
+  });
+
+  it('behält die CSV, wenn ihr PDF nicht im Volltext dabei ist', () => {
+    const out = formatThreadAttachmentsContext([
+      row('Ticket.pdf', 'Hinfahrt ab 09:58', { documentId: 'doc-1' }),
+      row('Ticket (Tabelle).csv', 'Halt,Zeit\nKoeln,CSV-NUR-HIER'),
+    ]);
+    expect(out).toContain('CSV-NUR-HIER');
+  });
+});
+
 describe('formatThreadAttachmentsContext — kein doppelter Ausgangstext', () => {
   const article = 'Die Grünen drängen auf einen Aktionsplan gegen Hitze. '.repeat(40);
 
@@ -1044,6 +1075,21 @@ describe('Pipeline-Turn: genau ein Ausgangstext im Prompt', () => {
     const out = await buildSystemMessage(state({ pipelineSourceText: null }));
     expect(out).not.toContain('ZU ÜBERTRAGENDER TEXT');
     expect(out).toContain('Radwege');
+  });
+
+  it('das eigene Rezept steht nicht ein zweites Mal neben der Persona', async () => {
+    // Seit 11/2026 steht das Rezept vorn; sein Rumpf IST die Persona
+    // (`codeRecipes.ts`). Ohne die Sperre stünde das Regelwerk doppelt im Prompt.
+    const { getPipelineAgent } = await import('../../../../routes/chat/agents/pipelines/index.js');
+    const role = getPipelineAgent('gruenerator-einfache-sprache')?.systemRole ?? '';
+    const base = state({ pipelineSourceText: pinned, activeSkillMention: 'einfache-sprache' });
+    const out = await buildSystemMessage({
+      ...base,
+      agentConfig: { ...base.agentConfig, systemRole: role },
+    });
+    const marker = role.slice(0, 80);
+    expect(out.split(marker).length - 1).toBe(1);
+    expect(out).not.toContain('AKTIVE PLATTFORM: Einfache Sprache');
   });
 });
 

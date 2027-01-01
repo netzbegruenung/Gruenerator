@@ -12,6 +12,11 @@ import {
   createMemoryBodySchema,
   memoryErrorResponseSchema,
   memoryExportResponseSchema,
+  memoryImportBodySchema,
+  memoryImportPreviewBodySchema,
+  memoryImportPreviewResponseSchema,
+  memoryChatImportPreviewResponseSchema,
+  memoryImportResponseSchema,
   memoryItemResponseSchema,
   memoryListResponseSchema,
   memoryOkResponseSchema,
@@ -44,7 +49,8 @@ export const memoryContract = c.router(
       },
       summary: 'Export memories',
     },
-    /** POST /api/memory — a memory typed into the settings tab. */
+    /** POST /api/memory — a memory typed into the settings tab or a project
+     *  page. 404 when `groupId` names a project the person is not a member of. */
     create: {
       method: 'POST',
       path: '/api/memory',
@@ -53,9 +59,61 @@ export const memoryContract = c.router(
         200: memoryItemResponseSchema,
         400: memoryErrorResponseSchema,
         401: memoryErrorResponseSchema,
+        404: memoryErrorResponseSchema,
         500: memoryErrorResponseSchema,
       },
       summary: 'Create memory',
+    },
+    /**
+     * POST /api/memory/import/preview — pasted text from another assistant,
+     * split into candidates by a model. Writes nothing. AI consent and a
+     * tighter limiter sit on this path in routes.ts.
+     */
+    importPreview: {
+      method: 'POST',
+      path: '/api/memory/import/preview',
+      body: memoryImportPreviewBodySchema,
+      responses: {
+        200: memoryImportPreviewResponseSchema,
+        400: memoryErrorResponseSchema,
+        401: memoryErrorResponseSchema,
+        403: memoryErrorResponseSchema,
+        500: memoryErrorResponseSchema,
+        502: memoryErrorResponseSchema,
+      },
+      summary: 'Preview memories from pasted text',
+    },
+    /**
+     * POST /api/memory/import/from-chats — what the person typed in their recent
+     * private chats, split into candidates by a model. Writes nothing; saving
+     * goes through `import`. AI consent and the preview limiter sit on this
+     * path in routes.ts.
+     */
+    importPreviewFromChats: {
+      method: 'POST',
+      path: '/api/memory/import/from-chats',
+      body: z.object({}),
+      responses: {
+        200: memoryChatImportPreviewResponseSchema,
+        401: memoryErrorResponseSchema,
+        403: memoryErrorResponseSchema,
+        500: memoryErrorResponseSchema,
+        502: memoryErrorResponseSchema,
+      },
+      summary: 'Preview memories from own chats',
+    },
+    /** POST /api/memory/import — save the entries the person picked in the preview. */
+    import: {
+      method: 'POST',
+      path: '/api/memory/import',
+      body: memoryImportBodySchema,
+      responses: {
+        200: memoryImportResponseSchema,
+        400: memoryErrorResponseSchema,
+        401: memoryErrorResponseSchema,
+        500: memoryErrorResponseSchema,
+      },
+      summary: 'Import memories',
     },
     update: {
       method: 'PATCH',

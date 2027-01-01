@@ -1,8 +1,9 @@
 import { memo } from 'react';
-import { FiSidebar } from 'react-icons/fi';
 
 import useSidebarStore from '../../../stores/sidebarStore';
+import { useSidebarHoverOpen } from '../Sidebar/useSidebarHover';
 
+import { FiSidebar } from '@/config/shellIcons.generated';
 import { cn } from '@/utils/cn';
 
 interface SidebarToggleProps {
@@ -13,6 +14,7 @@ interface SidebarToggleProps {
 const SidebarToggle = memo(({ variant = 'default' }: SidebarToggleProps) => {
   const isOpen = useSidebarStore((state) => state.isOpen);
   const toggle = useSidebarStore((state) => state.toggle);
+  const hoverOpen = useSidebarHoverOpen();
 
   return (
     <button
@@ -22,6 +24,7 @@ const SidebarToggle = memo(({ variant = 'default' }: SidebarToggleProps) => {
           'max-sm:bg-background/80 max-sm:backdrop-blur-sm max-sm:shadow-sm max-sm:rounded-lg'
       )}
       onClick={toggle}
+      {...hoverOpen}
       aria-label={isOpen ? 'Menü schließen' : 'Menü öffnen'}
       aria-expanded={isOpen}
     >

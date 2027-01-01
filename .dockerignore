@@ -144,3 +144,10 @@ Jenkinsfile
 **/test-results/
 **/.playwright/
 **/cypress/
+
+# -----------------------------------------------------------------------------
+# Reel render worker: the image generates its own fixture assets
+# (scripts/prepare-fixture.mjs); a local test clip must not leak in.
+# -----------------------------------------------------------------------------
+services/reel-render/fixture/assets/
+services/reel-render/fixture/.hyperframes/

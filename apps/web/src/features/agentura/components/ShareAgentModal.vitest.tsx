@@ -63,11 +63,11 @@ beforeEach(() => {
 describe('ShareAgentModal', () => {
   // Persönliche Projekte und Team-Gruppen stehen in derselben Auswahl — der
   // Dialog nennt beide, damit niemand eine Gruppe unter „Projekte“ sucht.
-  it('nennt Projekte und Gruppen', async () => {
+  it('nennt Projekte', async () => {
     renderModal();
-    expect(await screen.findByText('Projekte und Gruppen')).toBeInTheDocument();
-    expect(screen.getByText(/Mitglieder dieser Projekte und Gruppen/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Projekt oder Gruppe hinzufügen')).toBeInTheDocument();
+    expect(await screen.findByText('Projekte')).toBeInTheDocument();
+    expect(screen.getByText(/Mitglieder dieser Projekte/)).toBeInTheDocument();
+    expect(screen.getByLabelText('Projekt hinzufügen')).toBeInTheDocument();
   });
 
   it('zeigt den Satz des Servers, wenn das Projekt das Teilen nicht erlaubt', async () => {
@@ -77,24 +77,24 @@ describe('ShareAgentModal', () => {
     });
     renderModal();
 
-    await userEvent.click(await screen.findByLabelText('Projekt oder Gruppe hinzufügen'));
+    await userEvent.click(await screen.findByLabelText('Projekt hinzufügen'));
     await userEvent.click(await screen.findByRole('option', { name: 'KV Köln' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Mit diesem Projekt darfst du nicht teilen.'
-    );
+    expect(
+      await screen.findByText('Mit diesem Projekt darfst du nicht teilen.')
+    ).toBeInTheDocument();
   });
 
   it('lässt einen englischen 500er-Text nicht durch', async () => {
     addGroupShare.mockResolvedValue({ status: 500, body: { error: 'Internal server error' } });
     renderModal();
 
-    await userEvent.click(await screen.findByLabelText('Projekt oder Gruppe hinzufügen'));
+    await userEvent.click(await screen.findByLabelText('Projekt hinzufügen'));
     await userEvent.click(await screen.findByRole('option', { name: 'KV Köln' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Die Freigabe konnte nicht geändert werden.'
-    );
+    expect(
+      await screen.findByText('Die Freigabe konnte nicht geändert werden.')
+    ).toBeInTheDocument();
   });
 
   it('listet erst nach der Eigentumsfrage', async () => {

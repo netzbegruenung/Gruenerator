@@ -23,7 +23,7 @@ export function PressemitteilungExamplesToolRender({
   return (
     <div className="border-section-border bg-primary/5 my-2 rounded-lg border p-3">
       <div className="flex items-center gap-2">
-        <Newspaper className="text-secondary-700 h-4 w-4 shrink-0" />
+        <Newspaper className="text-secondary-700 dark:text-secondary-400 h-4 w-4 shrink-0" />
         <span className="text-foreground text-sm font-medium">Pressemitteilungen suchen</span>
         <Loader2 className="text-primary h-3.5 w-3.5 animate-spin" />
       </div>

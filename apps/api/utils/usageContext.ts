@@ -59,6 +59,8 @@ export const USAGE_FEATURES = [
   'notebook',
   'voice',
   'briefing',
+  'friends',
+  'video_ai',
   'other',
 ] as const;
 
@@ -100,7 +102,6 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
 
     ['/api/sharepic', 'sharepic'],
     ['/api/canvas', 'sharepic'],
-    ['/api/canva', 'sharepic'],
     ['/api/flux', 'sharepic'],
     ['/api/imagine', 'sharepic'],
     ['/api/image-edit', 'sharepic'],
@@ -128,13 +129,14 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     // Grünerator Voice (text → audio file); longer than '/api/voice', so it wins.
     ['/api/voice/speech', 'voice'],
     ['/api/podcasts', 'voice'],
+    ['/api/video-ai', 'video_ai'],
     // The rest of /api/voice is the /transkription page (upload transcription,
     // protocol, to-do list). It has its own slug so the transparency page can
     // tell it apart from Reels; the upload line must outrank '/transcribe' above,
     // which is its prefix. Rows before 06.11.2026 carry 'subtitler' for both.
     ['/api/voice/transcribe-upload', 'transkription'],
     ['/api/voice', 'transkription'],
-    ['/api/protokoll', 'texte'],
+    ['/api/meetings', 'transkription'],
     ['/api/process', 'subtitler'],
 
     ['/api/search-graph', 'search'],
@@ -146,21 +148,19 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/monitor', 'monitor'],
 
     ['/api/sites', 'sites'],
+    ['/api/chatbots', 'sites'],
     ['/api/gruen-o-mat', 'sites'],
 
     ['/api/texte', 'texte'],
     ['/api/translation', 'texte'],
-    ['/api/antraege', 'texte'],
     ['/api/claude', 'texte'],
     ['/api/campaign_generate', 'texte'],
     ['/api/generate-content-title', 'texte'],
     ['/api/text-forms', 'texte'],
-    ['/api/vision', 'texte'],
     ['/api/scanner', 'texte'],
     ['/api/email', 'texte'],
     ['/api/reisekosten', 'texte'],
-    ['/api/custom_prompt', 'texte'],
-    ['/api/auth/custom_prompt', 'texte'],
+    ['/api/auth/custom_prompts', 'texte'],
     ['/api/auth/saved_prompts', 'texte'],
 
     ['/api/notebook', 'notebook'],

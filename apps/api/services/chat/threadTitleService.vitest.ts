@@ -5,23 +5,52 @@
  * at the query level — the assertion is the title that reaches `set()`.
  */
 
+import { inspect } from 'node:util';
+
+import { DrizzleQueryError } from 'drizzle-orm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Titles handed to db.update().set(), in order. */
 const written: string[] = [];
+/** Tag lists handed to db.update().set(), in order. */
+const taggedWith: string[][] = [];
 
 /** Rows the conditional UPDATE reports back. `[]` = another writer had won
  *  (the thread carries a title nobody asked us to replace). */
 let updateResult: unknown[] = [{ id: 't' }];
+/** Makes the tag UPDATE throw, as a dropped connection would. */
+let failTagWrite = false;
+/** Makes the title UPDATE of that number (1 = fallback, 2 = AI title) throw. */
+let failTitleWrite = 0;
 /** Rows the "is this thread still unnamed?" SELECT reports back. */
 let unnamedRows: unknown[] = [{ title: null }];
+
+/** As Drizzle throws: the message carries the parameters. */
+const queryError = (value: string) =>
+  new DrizzleQueryError(
+    'update "chat_threads" set "title" = $1',
+    [value],
+    Object.assign(new Error(`canceled while writing ${value}`), { code: '57014' })
+  );
 
 function makeDb() {
   return {
     update: () => {
       const chain: Record<string, unknown> = {
-        set: (values: { title?: string }) => {
-          if (typeof values.title === 'string') written.push(values.title);
+        set: (values: { title?: string; tags?: string[] }) => {
+          if (typeof values.title === 'string') {
+            written.push(values.title);
+            if (written.length === failTitleWrite) {
+              chain.returning = () => Promise.reject(queryError(values.title!));
+            }
+          }
+          const tags = (values as { tags?: unknown }).tags;
+          if (Array.isArray(tags)) {
+            if (failTagWrite) {
+              chain.returning = () => Promise.reject(queryError((tags as string[]).join()));
+            }
+            taggedWith.push(tags as string[]);
+          }
           return chain;
         },
         where: () => chain,
@@ -40,6 +69,13 @@ function makeDb() {
     },
   };
 }
+
+/** Everything any logger was handed on the way. */
+const logged: unknown[][] = [];
+vi.mock('../../utils/logger.js', () => {
+  const record = (...args: unknown[]) => void logged.push(args);
+  return { createLogger: () => ({ info: record, warn: record, error: record, debug: record }) };
+});
 
 vi.mock('../../database/services/DrizzleService.js', () => ({
   getDrizzleInstance: () => makeDb(),
@@ -65,6 +101,10 @@ function answering(content: string | null) {
 
 beforeEach(() => {
   written.length = 0;
+  logged.length = 0;
+  taggedWith.length = 0;
+  failTagWrite = false;
+  failTitleWrite = 0;
   updateResult = [{ id: 't' }];
   unnamedRows = [{ title: null }];
 });
@@ -257,6 +297,37 @@ describe('generateThreadTitle', () => {
     expect(written[0]).toBe('Die Protokolle vom 30. Juni');
   });
 
+  it('takes title and tags from ONE model call', async () => {
+    answering('Pendlerpauschale Höhe\n["pendlerpauschale","steuern"]');
+    await generateThreadTitle('t-9', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(executeProvider).toHaveBeenCalledTimes(1);
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
+    expect(taggedWith).toEqual([['pendlerpauschale', 'steuern']]);
+  });
+
+  it('still writes the AI title when storing the tags fails', async () => {
+    failTagWrite = true;
+    answering('Pendlerpauschale Höhe\n["pendlerpauschale","steuern"]');
+    await generateThreadTitle('t-11', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
+  });
+
+  it('keeps the title when the answer carries no tag line', async () => {
+    answering('Pendlerpauschale Höhe');
+    await generateThreadTitle('t-10', 'Wie hoch ist die Pendlerpauschale?', ANSWER, {
+      waitForAi: true,
+    });
+
+    expect(written[1]).toBe('Pendlerpauschale Höhe');
+    expect(taggedWith).toEqual([]);
+  });
+
   it('returns the title it wrote, so a route can hand it to the client', async () => {
     const title = await generateThreadTitle('t-7', 'Wie hoch ist die Pendlerpauschale?', ANSWER);
 
@@ -283,5 +354,59 @@ describe('threadNeedsTitle', () => {
     // The query itself filters on "unnamed", so a named thread returns no row.
     unnamedRows = [];
     expect(await threadNeedsTitle('t-1')).toBe(false);
+  });
+});
+
+describe('generateThreadTitle keeps the text out of the log', () => {
+  // Every marker is one word of the question, the answer or the model's title.
+  const question = 'Zahnarzttermin Quittenweg eintragen';
+  const answer = 'Eingetragen: Zahnarzttermin Quittenweg.';
+  const everything = () =>
+    JSON.stringify(logged, (_key, value: unknown) =>
+      value instanceof Error ? `${value.name} ${value.message}` : value
+    );
+
+  it.each([
+    ['an accepted AI title', 'Praxisbesuch Holunder\n["holunder"]'],
+    ['a rejected AI title', 'Ich habe den Zahnarzttermin im Quittenweg für dich eingetragen.'],
+    ['a failed model call', null],
+  ])('with %s', async (_case, content) => {
+    answering(content);
+    await generateThreadTitle('t', question, answer, { waitForAi: true });
+    expect(logged.length).toBeGreaterThan(0);
+    for (const marker of ['Zahnarzttermin', 'Quittenweg', 'Praxisbesuch', 'holunder']) {
+      expect(everything()).not.toContain(marker);
+    }
+  });
+
+  const MARKERS = ['Zahnarzttermin', 'Quittenweg', 'Praxisbesuch', 'holunder'];
+
+  it('when the fallback cannot be written: the thrown error names the operation only', async () => {
+    failTitleWrite = 1;
+    const error: unknown = await generateThreadTitle('t', question, answer).catch((e) => e);
+
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).cause).toBeUndefined();
+    expect((error as Error).message).toBe('thread title write failed for thread t: Error 57014');
+    for (const marker of MARKERS) {
+      expect(inspect(error, { depth: 10 })).not.toContain(marker);
+    }
+  });
+
+  it('when the AI title and the tags cannot be written', async () => {
+    failTitleWrite = 2;
+    failTagWrite = true;
+    answering('Praxisbesuch Holunder\n["holunder"]');
+    await generateThreadTitle('t', question, answer, { waitForAi: true });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    expect(written).toHaveLength(2);
+    expect(everything()).toContain('thread tags write failed for thread t: Error 57014');
+    for (const marker of MARKERS) expect(everything()).not.toContain(marker);
+  });
+
+  it('when the text is too short to title', async () => {
+    await generateThreadTitle('t', 'Qux', '', { waitForAi: true });
+    expect(everything()).not.toContain('Qux');
   });
 });

@@ -1,3 +1,4 @@
+import { isAllowed } from '@gruenerator/shared/products';
 import { AudioEncoding, RealtimeTranscription } from '@mistralai/mistralai/extra/realtime';
 import { WebSocketServer, type WebSocket as WsWebSocket } from 'ws';
 
@@ -6,25 +7,34 @@ import { denyUpgrade, resolveUpgradeAuth } from '../../middleware/resolveUpgrade
 import { recordOperation } from '../../services/usage/UsageTrackingService.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { handleFluidSession } from './fluidSession.js';
+import { limitSession, refuseSession, type RealtimeDeps } from './realtimeAdmission.js';
 import { handleTurnSession } from './voxtralTurnSession.js';
 
 import type http from 'http';
 
 const log = createLogger('voiceRealtime');
 const MISTRAL_API_KEY = env.MISTRAL_API_KEY;
-const REALTIME_MODEL = 'voxtral-mini-transcribe-realtime-3';
+const REALTIME_MODEL = 'voxtral-mini-transcribe-realtime-3-1';
+/** KugelAudio Fluid 1 for `/voice-agent-test` (admins only, checked in the session). */
+const FLUID_PATH = '/api/voice/fluid';
 
 const AUDIO_FORMAT = {
   encoding: AudioEncoding.PcmS16le,
   sampleRate: 16000,
 } as const;
 
-export function attachRealtimeWebSocket(server: http.Server): void {
+export function attachRealtimeWebSocket(server: http.Server, deps: RealtimeDeps): void {
   const wss = new WebSocketServer({ noServer: true });
 
   server.on('upgrade', (request, socket, head) => {
     const url = new URL(request.url || '', `http://${request.headers.host}`);
-    if (url.pathname !== '/api/voice/realtime') return;
+    if (url.pathname !== '/api/voice/realtime' && url.pathname !== FLUID_PATH) return;
+    // An upgrade never passes the product gate, which is Express middleware.
+    if (!isAllowed(deps.product.apiPrefixes, url.pathname)) {
+      socket.destroy();
+      return;
+    }
 
     // Solange der Socket noch uns gehört, braucht er einen eigenen
     // `error`-Listener: ein roher Socket ohne Listener wirft bei einem
@@ -51,9 +61,17 @@ export function attachRealtimeWebSocket(server: http.Server): void {
         denyUpgrade(socket, result.reason);
         return;
       }
+      const refusal = await refuseSession(deps, result.userId);
       // Ab hier führt `ws` den Socket — inklusive seiner Fehlerbehandlung.
       socket.removeListener('error', onSocketError);
       wss.handleUpgrade(request, socket, head, (ws) => {
+        // Sent over the socket: a browser cannot read the status of a refused upgrade.
+        if (refusal) {
+          ws.send(JSON.stringify(refusal));
+          ws.close();
+          return;
+        }
+        limitSession(ws, deps.product);
         wss.emit('connection', ws, request, result.userId);
       });
     })();
@@ -62,6 +80,10 @@ export function attachRealtimeWebSocket(server: http.Server): void {
   wss.on('connection', (ws: WsWebSocket, request: http.IncomingMessage, userId: string) => {
     log.debug('[Realtime] Client verbunden user=%s', userId);
     const url = new URL(request.url || '', `http://${request.headers.host}`);
+    if (url.pathname === FLUID_PATH) {
+      void handleFluidSession(ws, userId);
+      return;
+    }
     if (url.searchParams.get('turns') === 'server') {
       handleTurnSession(ws, userId);
       return;
@@ -71,7 +93,7 @@ export function attachRealtimeWebSocket(server: http.Server): void {
 }
 
 async function handleRealtimeSession(clientWs: WsWebSocket, userId: string): Promise<void> {
-  const client = new RealtimeTranscription({ apiKey: MISTRAL_API_KEY });
+  const client = new RealtimeTranscription({ apiKey: MISTRAL_API_KEY, server: env.MISTRAL_REGION });
   let activeConnection: Awaited<ReturnType<typeof client.connect>> | null = null;
   let stopped = false;
   let clientDisconnected = false;
@@ -125,7 +147,12 @@ async function handleRealtimeSession(clientWs: WsWebSocket, userId: string): Pro
 
   try {
     while (!stopped && !clientDisconnected && clientWs.readyState === clientWs.OPEN) {
-      activeConnection = await client.connect(REALTIME_MODEL, { audioFormat: AUDIO_FORMAT });
+      activeConnection = await client.connect(REALTIME_MODEL, {
+        audioFormat: AUDIO_FORMAT,
+        // Without it Voxtral guesses, and answers short or cut German audio in
+        // Chinese or Arabic script (#6949).
+        language: 'de',
+      });
 
       if (audioBuffer.length === 0) {
         clientWs.send(JSON.stringify({ type: 'session.ready' }));

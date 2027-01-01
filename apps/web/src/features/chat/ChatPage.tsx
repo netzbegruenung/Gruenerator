@@ -1,13 +1,17 @@
+import { useAuiState } from '@assistant-ui/react';
 import {
   ArtifactPanel,
+  ForkFromMessageProvider,
   ChatThreadRouting,
+  ThreadLoadErrorBanner,
   GrueneratorThread,
   SharepicArtifactPanel,
-  setMentionInstance,
   setMentionLandesverbaende,
   setMentionLocale,
+  setScheduledTasksEnabled,
   useAgentStore,
   useChatRuntimeReady,
+  useArtifactPanelExpanded,
   useDockedPanelActive,
   useReportPanelDockable,
   findRegistryAgent,
@@ -19,7 +23,6 @@ import {
   getLandesverbandHubBySlug,
   getSystemAgent,
   resolveAgentSlug,
-  resolveSkillMention,
 } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useContainerWidth, useIsNarrowerThan } from '@gruenerator/ui';
@@ -33,16 +36,25 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+
+import { ComputerUseToggle } from '../desktop/components/ComputerUseToggle';
+
+import { ARTIFACT_PANEL_MIN_WIDTH, resolvePanelWidth } from './artifactPanelWidth';
 
 import withAuthRequired from '@/components/common/LoginRequired/withAuthRequired';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 import { CURRENT_INSTANCE } from '@/config/instance';
+import { CURRENT_PRODUCT } from '@/config/product';
 import { usePublicUserAgents, useSharedUserAgents, useUserAgents } from '@/features/agents/api';
+import { isAdoptOpenThreadState } from '@/features/chat/adoptOpenThread';
 import ChatHero from '@/features/chat/ChatHero';
 import { LandesverbandHub } from '@/features/chat/LandesverbandHub';
-import { readRecipeDeepLink, useRecipeDeepLink } from '@/features/chat/useRecipeDeepLink';
+import { TemporaryChatBanner } from '@/features/chat/TemporaryChat';
+import { useForkFromAnswer } from '@/features/chat/useForkFromAnswer';
+import { useRecipeDeepLink } from '@/features/chat/useRecipeDeepLink';
 import { useGroupDetails } from '@/features/groups/hooks/useGroups';
+import { useScheduledTasksEnabled } from '@/features/recurring-tasks/useScheduledTasksEnabled';
 import { resolveChatBackground } from '@/features/workplace/chatBackgrounds';
 import { useFirstName } from '@/hooks/useFirstName';
 import { useAuthStore } from '@/stores/authStore';
@@ -59,11 +71,6 @@ import '@/features/workplace/workplace-sunrise.css';
  * (no auto-switch when the agent has no preference).
  */
 const AT_DEFAULT_NOTEBOOK_ID = 'oesterreich-notebook';
-
-// Instance-filter the @-mention notebook picker. Set at module scope rather than
-// in an effect: unlike the locale, the instance is fixed for the lifetime of the
-// bundle, and the picker may be read before this component ever mounts.
-setMentionInstance(CURRENT_INSTANCE);
 
 /**
  * The in-thread composer: the slim pill in the browser, the taller card in the
@@ -91,9 +98,8 @@ const COMPOSER_VARIANT = isDesktopApp() ? 'card' : 'pill';
  */
 const ARTIFACT_DOCK_MIN_WIDTH = 72 * 16;
 
-// Default/minimum docked width — the panel only grows from here via the
-// resize handle, it never gets narrower than the original fixed width.
-const ARTIFACT_PANEL_DEFAULT_WIDTH = 24 * 16;
+// The docked panel opens at half the chat column (resolvePanelWidth) and can
+// be dragged between ARTIFACT_PANEL_MIN_WIDTH and that half.
 // Per-keypress growth for the ArrowLeft/ArrowRight keyboard resize (WAI-ARIA
 // "window splitter" pattern — the handle must be operable without a pointer).
 const ARTIFACT_PANEL_RESIZE_KEY_STEP = 32;
@@ -105,10 +111,25 @@ const ARTIFACT_PANEL_DOCKED =
 const ARTIFACT_PANEL_OVERLAY =
   'fixed inset-y-0 right-0 z-[1010] flex w-[min(24rem,85vw)] flex-col overflow-hidden border-l border-border bg-background-alt shadow-2xl';
 
+/**
+ * Browser-tab title: the Landesverband hub name, else the open thread's title
+ * as assistant-ui holds it (`threadListItem.title`, the same source as the
+ * sidebar). Its own component because `useAuiState` needs the runtime
+ * provider, which ChatPage only has once `useChatRuntimeReady()` is true.
+ */
+function ChatDocumentTitle({ hubName, inThread }: { hubName: string | null; inThread: boolean }) {
+  const threadTitle = useAuiState((s) => s.threadListItem.title);
+  useDocumentTitle(hubName ?? (inThread ? threadTitle || null : null));
+  return null;
+}
+
 function ChatPage() {
   const [searchParams] = useSearchParams();
   // `slug` comes from /agents/:slug, `threadSlug` from /chat/:threadSlug.
   const { slug, threadSlug } = useParams<{ slug?: string; threadSlug?: string }>();
+  // /start sent into the runtime and hands the running thread over (see
+  // adoptOpenThread.ts). Gone once ChatThreadRouting replaces the URL.
+  const adoptOpenThread = isAdoptOpenThreadState(useLocation().state) && !threadSlug;
   const navigate = useNavigate();
   // False while the lazy assistant-ui runtime chunk is still loading (or in the
   // Suspense fallback on a cold direct load of /chat). Gating the runtime-using
@@ -118,19 +139,28 @@ function ChatPage() {
   const shellRef = useRef<HTMLDivElement>(null);
   const shellNarrow = useIsNarrowerThan(shellRef, ARTIFACT_DOCK_MIN_WIDTH);
   const shellWidth = useContainerWidth(shellRef);
-  const artifactPanelClass = shellNarrow ? ARTIFACT_PANEL_OVERLAY : ARTIFACT_PANEL_DOCKED;
   const dockedPanelActive = useDockedPanelActive();
+  // Vollbild: angedockt füllt die Schiene die Shell (der Faden bleibt darunter
+  // gemountet), im Overlay-Modus die ganze Breite.
+  const panelExpanded = useArtifactPanelExpanded();
+  const artifactPanelClass = shellNarrow
+    ? panelExpanded
+      ? `${ARTIFACT_PANEL_OVERLAY} !w-full`
+      : ARTIFACT_PANEL_OVERLAY
+    : panelExpanded
+      ? `${ARTIFACT_PANEL_DOCKED} absolute inset-0 z-20 !w-auto`
+      : ARTIFACT_PANEL_DOCKED;
 
   // Dieselbe Messung entscheidet auch, ob ein eingehendes Artefakt die Schiene
   // von selbst aufziehen darf — der SSE-Parser kann sie nicht selbst anstellen.
   useReportPanelDockable(!shellNarrow);
 
-  // User-resizable docked panel width, grown by dragging the handle left.
-  // Never below the original fixed width, never past half the chat column —
-  // the thread needs to stay usable, not just "not fully covered".
-  const [panelWidthPx, setPanelWidthPx] = useState(ARTIFACT_PANEL_DEFAULT_WIDTH);
-  const maxPanelWidthPx = Math.max(ARTIFACT_PANEL_DEFAULT_WIDTH, Math.floor(shellWidth / 2));
-  const clampedPanelWidthPx = Math.min(panelWidthPx, maxPanelWidthPx);
+  // User-resizable docked panel width. null = not dragged yet, so the panel
+  // sits at half the chat column. Never below the minimum, never past half the
+  // chat column — the thread needs to stay usable, not just "not fully covered".
+  const [panelWidthPx, setPanelWidthPx] = useState<number | null>(null);
+  const maxPanelWidthPx = Math.max(ARTIFACT_PANEL_MIN_WIDTH, Math.floor(shellWidth / 2));
+  const clampedPanelWidthPx = resolvePanelWidth(panelWidthPx, shellWidth);
 
   // Drag state lives in a ref, not closed-over locals: with pointer capture,
   // move/end fire as React prop callbacks on the handle itself (see below),
@@ -151,14 +181,14 @@ function ChatPage() {
       e.currentTarget.setPointerCapture(e.pointerId);
       panelResizeRef.current = {
         startX: e.clientX,
-        startWidth: clampedPanelWidthPx,
+        startWidth: resolvePanelWidth(panelWidthPx, shellRef.current?.clientWidth ?? 0),
         maxWidth: Math.max(
-          ARTIFACT_PANEL_DEFAULT_WIDTH,
+          ARTIFACT_PANEL_MIN_WIDTH,
           Math.floor((shellRef.current?.clientWidth ?? 0) / 2)
         ),
       };
     },
-    [clampedPanelWidthPx]
+    [panelWidthPx]
   );
 
   const handlePanelResizeMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -167,7 +197,7 @@ function ChatPage() {
     // The handle sits at the panel's left edge — dragging it further left
     // (smaller clientX) grows the panel.
     const next = drag.startWidth + (drag.startX - e.clientX);
-    setPanelWidthPx(Math.min(drag.maxWidth, Math.max(ARTIFACT_PANEL_DEFAULT_WIDTH, next)));
+    setPanelWidthPx(Math.min(drag.maxWidth, Math.max(ARTIFACT_PANEL_MIN_WIDTH, next)));
   }, []);
 
   const handlePanelResizeEnd = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -182,16 +212,15 @@ function ChatPage() {
   const handlePanelResizeKeyDown = useCallback((e: ReactKeyboardEvent<HTMLDivElement>) => {
     if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
     e.preventDefault();
-    const dragMaxWidth = Math.max(
-      ARTIFACT_PANEL_DEFAULT_WIDTH,
-      Math.floor((shellRef.current?.clientWidth ?? 0) / 2)
-    );
+    const shellClientWidth = shellRef.current?.clientWidth ?? 0;
+    const dragMaxWidth = Math.max(ARTIFACT_PANEL_MIN_WIDTH, Math.floor(shellClientWidth / 2));
     setPanelWidthPx((current) => {
+      const base = resolvePanelWidth(current, shellClientWidth);
       const next =
         e.key === 'ArrowLeft'
-          ? current + ARTIFACT_PANEL_RESIZE_KEY_STEP
-          : current - ARTIFACT_PANEL_RESIZE_KEY_STEP;
-      return Math.min(dragMaxWidth, Math.max(ARTIFACT_PANEL_DEFAULT_WIDTH, next));
+          ? base + ARTIFACT_PANEL_RESIZE_KEY_STEP
+          : base - ARTIFACT_PANEL_RESIZE_KEY_STEP;
+      return Math.min(dragMaxWidth, Math.max(ARTIFACT_PANEL_MIN_WIDTH, next));
     });
   }, []);
 
@@ -200,7 +229,6 @@ function ChatPage() {
     [clampedPanelWidthPx]
   );
   const chatViewMode = useAgentStore((s) => s.chatViewMode);
-  const currentThreadTitle = useAgentStore((s) => s.currentThreadTitle);
   const firstName = useFirstName();
   const userLocale = useAuthStore((s) => s.locale) ?? 'de-DE';
   // The background the user picked in /profile/aussehen. The hero below wears
@@ -247,6 +275,11 @@ function ChatPage() {
   useEffect(() => {
     setMentionLandesverbaende(lvIds);
   }, [lvIds]);
+  // „Geplante Aufgaben" (experimental): `@wiederkehrend` only with the switch on.
+  const scheduledTasksEnabled = useScheduledTasksEnabled();
+  useEffect(() => {
+    setScheduledTasksEnabled(scheduledTasksEnabled);
+  }, [scheduledTasksEnabled]);
   // The agent we've already auto-applied a default notebook for. Prevents the
   // effect from re-applying (and clobbering a manual notebook pick) when the
   // `userAgents` query reference changes on an unrelated cache invalidation.
@@ -257,28 +290,22 @@ function ChatPage() {
   // Mit Instanz: ohne sie fällt der Standardwert auf `production` zurück, und
   // eine Instanz, die einen Landesverband wirklich sperrt, bekäme seine Landing
   // samt drei funktionsfähiger Agenten trotzdem.
-  const hub = slug ? getLandesverbandHubBySlug(slug, CURRENT_INSTANCE) : null;
-  // Rezept-Deeplink: `/chat?rezept=<mention>&rezeptId=<id>`. Der alte Link
-  // `?skill=<mention>` (z. B. presse-bayern) aktiviert jetzt dasselbe — beide
-  // lesen `readRecipeDeepLink`. Die Erwähnung wird unten aktiviert; trifft sie
-  // ein Systemrezept, löst die Agentenauflösung daraus zusätzlich den Agenten
-  // auf, damit sein Willkommensbildschirm statt der Standardbegrüßung rendert.
-  // Niedrigste Priorität in der Kette: ein ausdrückliches ?agent= oder der
-  // Pfad-Slug gewinnt.
-  const recipeLink = hub ? { mention: null, recipeId: null } : readRecipeDeepLink(searchParams);
-  const rezeptParam = recipeLink.mention;
-  const rezeptIdParam = recipeLink.recipeId;
-  const resolvedFromSkill = rezeptParam ? resolveSkillMention(rezeptParam) : null;
+  const hub =
+    slug && CURRENT_PRODUCT.partyMembership
+      ? getLandesverbandHubBySlug(slug, CURRENT_INSTANCE)
+      : null;
   // Path-based /agents/:slug is the canonical form; ?agent= is legacy but
   // still wins when explicitly set so old deep links keep their behavior.
   const agentParam = hub
     ? null
-    : (searchParams.get('agent') ?? (slug ? resolveAgentSlug(slug) : null) ?? resolvedFromSkill);
+    : (searchParams.get('agent') ?? (slug ? resolveAgentSlug(slug) : null));
   const rawModeParam = searchParams.get('mode');
   const modeParam =
     rawModeParam === 'search' || rawModeParam === 'notebook' || rawModeParam === 'eigener'
       ? rawModeParam
       : null;
+  // `/chat?temporaer=1`: the next new chat starts as a „Temporärer Chat".
+  const temporaryParam = searchParams.get('temporaer') === '1';
 
   // When the URL carries an agent/mode param or a thread deep link, jump
   // straight into the thread — otherwise users land on the new-chat hero
@@ -287,9 +314,7 @@ function ChatPage() {
   // context and switches to a new thread on mount) from racing the thread
   // resolution.
   const effectiveViewMode =
-    agentParam || threadSlug || modeParam || rezeptParam ? 'thread' : chatViewMode;
-
-  useDocumentTitle(hub ? hub.name : effectiveViewMode === 'thread' ? currentThreadTitle : null);
+    agentParam || threadSlug || modeParam || adoptOpenThread ? 'thread' : chatViewMode;
 
   useEffect(() => {
     const store = useAgentStore.getState();
@@ -330,7 +355,7 @@ function ChatPage() {
         }
         // else: user agent whose data hasn't loaded yet — wait for the next run.
       }
-    } else if (!threadSlug) {
+    } else if (!threadSlug && !adoptOpenThread) {
       // Not on a thread deep link: /chat without agent context is a blank
       // slate. With a threadSlug the agent is restored from the thread row
       // (ChatThreadRouting) and must not be wiped by a late userAgents re-run.
@@ -343,15 +368,27 @@ function ChatPage() {
       store.setThreadMode(modeParam);
       store.setChatViewMode('thread');
     }
-  }, [agentParam, modeParam, threadSlug, userLocale, userAgents, userAgentsSettled]);
+    // After the reset above, which clears the flag.
+    if (temporaryParam && !threadSlug && !store.temporaryDraft) {
+      store.setTemporaryDraft(true);
+    }
+  }, [
+    agentParam,
+    modeParam,
+    temporaryParam,
+    threadSlug,
+    adoptOpenThread,
+    userLocale,
+    userAgents,
+    userAgentsSettled,
+  ]);
 
-  // `?rezept=<mention>` aktiviert das Rezept für den nächsten Turn — dieselbe
-  // Wirkung, die eine `@`-Erwähnung im Composer hat. `rezeptId` trägt die
-  // Zeilen-ID eigener/geteilter/öffentlicher Rezepte mit, damit das Backend
-  // über die ID auflöst statt über die Erwähnung; für ein Systemrezept bleibt
-  // sie leer. Der Hook steht NACH der Agentenauflösung und hält das Rezept
-  // nach, solange der Parameter lebt — warum das nötig ist, steht dort.
-  useRecipeDeepLink(rezeptParam, rezeptIdParam);
+  // `/chat?rezept=<mention>&rezeptId=<id>` (alt: `?skill=`) öffnet den
+  // normalen neuen Chat mit dem Rezept als @-Chip im Composer — wie ein
+  // Rezept-Starter. Kein Agentenwechsel: der Chip wird beim Senden zu
+  // `@<rezept>`, und der Parser löst Rezept und Agent daraus auf wie bei einer
+  // getippten Erwähnung. Ein Landesverbands-Hub-Slug gewinnt.
+  useRecipeDeepLink(!hub);
 
   // "Neuer Chat in diesem Projekt" arrives as /chat?projekt=<groupId>. File the
   // freshly created thread into that Projekt, reusing the same thread-groupId
@@ -363,11 +400,17 @@ function ChatPage() {
   //    freshly created thread updates currentThreadId while ?projekt= is still
   //    present (canonicalization to the pretty slug happens a tick later).
   const currentThreadId = useAgentStore((s) => s.currentThreadId);
+  const forkFromAnswer = useForkFromAnswer();
   const projektParam = searchParams.get('projekt');
   const { data: projektDetails } = useGroupDetails(projektParam);
   const projektName = projektDetails?.group.name ?? null;
   const projektBaselineThreadRef = useRef<string | null>(null);
   const projektFiledThreadRef = useRef<string | null>(null);
+  // ?projekt= creates the next new thread in that project; the PATCH below
+  // stays as the fallback.
+  useEffect(() => {
+    if (projektParam) useAgentStore.getState().setPendingGroup(projektParam, false, 10 * 60_000);
+  }, [projektParam]);
   useEffect(() => {
     if (!projektParam) return;
     projektBaselineThreadRef.current = useAgentStore.getState().currentThreadId;
@@ -426,7 +469,11 @@ function ChatPage() {
   }
 
   return (
-    <div ref={shellRef} className="flex min-h-0 h-full bg-background" style={shellStyle}>
+    <div ref={shellRef} className="relative flex min-h-0 h-full bg-background" style={shellStyle}>
+      <ChatDocumentTitle
+        hubName={hub ? hub.name : null}
+        inThread={effectiveViewMode === 'thread'}
+      />
       {!hub && (
         <ChatThreadRouting
           threadSlug={threadSlug ?? null}
@@ -434,6 +481,7 @@ function ChatPage() {
           onThreadGone={handleThreadGone}
           onLeaveThread={handleLeaveThread}
           onOpenNotebookThread={handleNavigate}
+          adoptOpenThread={adoptOpenThread}
         />
       )}
       {/* `min-w-0`: ohne das ist die Mindestbreite dieses Flex-Items die
@@ -453,7 +501,12 @@ function ChatPage() {
           Hero in den noch sichtbaren Bereich. Die Variable darf genau hier
           einmal verrechnet werden; ein zweites Padding weiter innen zöge den
           Composer um die doppelte Tastaturhöhe hoch. */}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 pb-[var(--mobile-keyboard-offset,0px)] md:pt-0">
+      <div
+        className="flex min-h-0 min-w-0 flex-1 flex-col pt-4 pb-[var(--mobile-keyboard-offset,0px)] md:pt-0"
+        // Angedockt + Vollbild verdeckt die Schiene den Faden — Tab darf den
+        // verdeckten Composer nicht erreichen. Im Overlay bleibt er bedienbar.
+        inert={!shellNarrow && panelExpanded && dockedPanelActive}
+      >
         {hub ? (
           <LandesverbandHub hub={hub} onNavigate={handleNavigate} userLocale={userLocale} />
         ) : effectiveViewMode === 'overview' ? (
@@ -475,56 +528,68 @@ function ChatPage() {
             <ChatHero projectName={projektName} />
           </div>
         ) : (
-          <GrueneratorThread
-            onNavigate={handleNavigate}
-            firstName={firstName}
-            requireProfileHydration
-            enableSearch
-            // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
-            // it gets no band either. Every other preset does: the band is the
-            // same one regardless of which was picked, because it is the
-            // composer's light and not the page's colour.
-            {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
-            composerVariant={COMPOSER_VARIANT}
-            enablePastedTextAttachments
-            userLocale={userLocale}
-          />
+          <>
+            <TemporaryChatBanner />
+            <ThreadLoadErrorBanner />
+            <ForkFromMessageProvider value={forkFromAnswer}>
+              <GrueneratorThread
+                onNavigate={handleNavigate}
+                firstName={firstName}
+                requireProfileHydration
+                enableSearch
+                toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
+                // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
+                // it gets no band either. Every other preset does: the band is the
+                // same one regardless of which was picked, because it is the
+                // composer's light and not the page's colour.
+                {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
+                composerVariant={COMPOSER_VARIANT}
+                enablePastedTextAttachments
+                userLocale={userLocale}
+              />
+            </ForkFromMessageProvider>
+          </>
         )}
       </div>
-      {!hub && effectiveViewMode === 'thread' && !shellNarrow && dockedPanelActive && (
-        // Drag handle for the docked panel's width — grows it left, capped at
-        // half the chat column (see ARTIFACT_PANEL_DEFAULT_WIDTH/maxPanelWidthPx
-        // above). Hidden in overlay mode (too narrow to dock, nothing to split)
-        // and while no panel is showing (nothing to resize).
-        <div
-          role="slider"
-          aria-orientation="vertical"
-          aria-label="Panelbreite anpassen"
-          aria-valuenow={clampedPanelWidthPx}
-          aria-valuemin={ARTIFACT_PANEL_DEFAULT_WIDTH}
-          aria-valuemax={maxPanelWidthPx}
-          tabIndex={0}
-          className="w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/20 active:bg-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
-          onPointerDown={handlePanelResizeStart}
-          onPointerMove={handlePanelResizeMove}
-          onPointerUp={handlePanelResizeEnd}
-          onPointerCancel={handlePanelResizeEnd}
-          onKeyDown={handlePanelResizeKeyDown}
-        />
-      )}
+      {!hub &&
+        effectiveViewMode === 'thread' &&
+        !shellNarrow &&
+        !panelExpanded &&
+        dockedPanelActive && (
+          // Drag handle for the docked panel's width — grows it left, capped at
+          // half the chat column (see ARTIFACT_PANEL_MIN_WIDTH/maxPanelWidthPx
+          // above). Hidden in overlay mode (too narrow to dock, nothing to split)
+          // and while no panel is showing (nothing to resize).
+          <div
+            role="slider"
+            aria-orientation="vertical"
+            aria-label="Panelbreite anpassen"
+            aria-valuenow={clampedPanelWidthPx}
+            aria-valuemin={ARTIFACT_PANEL_MIN_WIDTH}
+            aria-valuemax={maxPanelWidthPx}
+            tabIndex={0}
+            className="w-1 shrink-0 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-primary/20 active:bg-primary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500/50"
+            onPointerDown={handlePanelResizeStart}
+            onPointerMove={handlePanelResizeMove}
+            onPointerUp={handlePanelResizeEnd}
+            onPointerCancel={handlePanelResizeEnd}
+            onKeyDown={handlePanelResizeKeyDown}
+          />
+        )}
       {!hub && effectiveViewMode === 'thread' && (
-        // Sharepic-Modus: pins the active sharepic as a docked artifact while
-        // the user iterates via chat. Too narrow to dock, it covers the thread
-        // instead — the inline card's only effect is opening this panel, so a
+        // Sharepic-/Karussell-/Social-Post-Panel: pins the active canvas artifact
+        // (or a text-only post) beside the thread while the user iterates via
+        // chat. Too narrow to dock, it covers the thread instead (`compact`
+        // header) — the inline card's only effect is opening this panel, so a
         // panel that stays `display:none` makes the card a button that does
         // nothing the user can see.
-        <SharepicArtifactPanel className={artifactPanelClass} />
+        <SharepicArtifactPanel className={artifactPanelClass} compact={shellNarrow} />
       )}
       {!hub && effectiveViewMode === 'thread' && (
         // Artefakt-Modus: pins a generated HTML/SVG artifact (sandboxed iframe)
         // while the user iterates via chat. Renders null unless an artifact is
         // active; opening one closes the sharepic panel (single docked rail).
-        <ArtifactPanel className={artifactPanelClass} />
+        <ArtifactPanel className={artifactPanelClass} compact={shellNarrow} />
       )}
     </div>
   );

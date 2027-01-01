@@ -13,8 +13,6 @@ export const MCP_SCOPES = [
   'media:write',
 ] as const;
 
-export type McpScope = (typeof MCP_SCOPES)[number];
-
 /**
  * Modellzugriff über `/api/v1/chat/completions` (Excel-Add-in).
  *

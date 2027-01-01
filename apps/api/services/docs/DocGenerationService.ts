@@ -1,7 +1,10 @@
+import { type CreationOrigin } from '@gruenerator/contracts';
+
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { COLLAB_SUBTYPES } from '../../routes/docs/constants.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { COLLAB_SUBTYPES } from './constants.js';
 import { ensureHtml } from './contentNormalization.js';
 import { seedYjsStateSafe } from './seedYjsState.js';
 
@@ -11,10 +14,10 @@ const log = createLogger('DocGeneration');
 // content is not BlockNote HTML (boards/sheets/presentations seed their own
 // Y.Doc layouts).
 const DOC_SUBTYPES = COLLAB_SUBTYPES.filter(
-  (s) => s !== 'boards' && s !== 'sheets' && s !== 'presentations'
+  (s) => s !== 'boards' && s !== 'sheets' && s !== 'presentations' && s !== 'video'
 );
 
-export const DOCUMENT_GENERATION_PROMPT = `Du bist ein Dokument-Assistent für die Grünen. Erstelle ein vollständiges Dokument basierend auf der Beschreibung.
+export const DOCUMENT_GENERATION_PROMPT = `Du bist ein Dokument-Assistent ${CURRENT_PRODUCT.partyMembership ? 'für die Grünen' : 'für Vereine, Verbände und gemeinnützige Organisationen'}. Erstelle ein vollständiges Dokument basierend auf der Beschreibung.
 
 Antworte NUR mit einem JSON-Objekt in exakt diesem Format:
 {
@@ -29,10 +32,11 @@ Regeln:
 - content muss valides HTML sein, geeignet für einen Texteditor
 - Erlaubte HTML-Tags: h1, h2, h3, p, ul, ol, li, blockquote, strong, em, hr, br, input
 - Beginne das Dokument IMMER mit einer Überschrift als <h1> (z. B. die Schlagzeile einer Pressemitteilung). Verwende NIEMALS fettgedruckten Text (<strong>) als Ersatz für eine Überschrift
-- Für Checklisten/Todo-Listen verwende IMMER: <ul><li><input type="checkbox">Aufgabe</li></ul>
+- Für Checklisten/Todo-Listen verwende IMMER: <ul><li><input type='checkbox'>Aufgabe</li></ul>
+- HTML-Attribute IMMER in einfachen Anführungszeichen: ein doppeltes beendet den JSON-String und schneidet das Dokument ab
 - Erstelle realistische, vollständige Platzhalterinhalte (Musterstadt, Maxi Mustermensch, etc.)
 - Schreibe auf Deutsch mit geschlechtergerechter Sprache (Genderstern *)
-- Orientiere dich inhaltlich an den Themen und Werten der Grünen
+${CURRENT_PRODUCT.partyMembership ? '- Orientiere dich inhaltlich an den Themen und Werten der Grünen' : '- Bleib bei dem, was die Beschreibung sagt: keine Werte, Positionen oder Schwerpunkte ergänzen, die dort nicht stehen'}
 - Kein Markdown, keine Erklärung, NUR das JSON-Objekt`;
 
 export interface GeneratedDocument {
@@ -122,7 +126,9 @@ export async function createDocumentWithContent(
   title: string,
   content: string,
   subtype: string,
-  userId: string
+  userId: string,
+  /** Who asked for it; the admin statistics count `chat`/`job` apart (#6357). */
+  createdVia: CreationOrigin
 ): Promise<CreatedDocument> {
   const db = getPostgresInstance();
   const htmlContent = ensureHtml(content);
@@ -139,8 +145,8 @@ export async function createDocumentWithContent(
   }
   const result = await db.query(
     `INSERT INTO collaborative_documents
-      (title, content, created_by, last_edited_by, document_subtype, permissions, is_public)
-     VALUES ($1, $2, $3, $3, $4, $5, false)
+      (title, content, created_by, last_edited_by, document_subtype, permissions, is_public, created_via)
+     VALUES ($1, $2, $3, $3, $4, $5, false, $6)
      RETURNING *`,
     [
       title,
@@ -148,6 +154,7 @@ export async function createDocumentWithContent(
       userId,
       subtype,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
+      createdVia,
     ]
   );
   const doc = (result as CreatedDocument[])[0];

@@ -25,6 +25,7 @@ import { getSharedMediaService } from '../sharedMediaService.js';
 
 import { hasStockPhoto, liveStockPhoto } from './catalog.js';
 import { loadOwnPhoto } from './photoAnalysis.js';
+import { type PhotoLoader } from './photoFocus.js';
 
 const log = createLogger('sharepicCreator:cutOut');
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -41,7 +42,7 @@ export type CutOutPainter = (
  * from Unsplash's image host. An own upload (`upload:N`) is read through the
  * `url` the client sent with it — `loadOwnPhoto` checks it is the user's own.
  */
-async function loadSource(
+export async function loadSource(
   quelle: string,
   userId: string,
   ownPhotos: readonly SharepicOwnPhoto[]
@@ -60,6 +61,12 @@ async function loadSource(
   const response = await safeFetch(live.url, {}, { allowedHosts: ['images.unsplash.com'] });
   return response.ok ? Buffer.from(await response.arrayBuffer()) : null;
 }
+
+/** Reads a draft's background photos for `withPhotoFocus`. */
+export const createPhotoLoader =
+  (userId: string): PhotoLoader =>
+  (quelle, ownPhotos) =>
+    loadSource(quelle, userId, ownPhotos);
 
 const CACHE_MAX = 500;
 const cache = new Map<string, string>();

@@ -1,3 +1,6 @@
+import { type SourceCoverage } from '@gruenerator/contracts';
+
+import { normalizePersistedConfirmAction } from '../lib/confirmAction';
 import {
   decidedApprovalPills,
   TOOL_APPROVAL_OPTIONS,
@@ -34,6 +37,7 @@ export interface LoadedMessage {
       url: string;
       snippet?: string;
       domain?: string;
+      coverage?: SourceCoverage;
     }>;
     searchResults?: Array<{ title: string; url: string; snippet?: string }>;
     /**
@@ -70,6 +74,8 @@ export interface LoadedMessage {
     };
     /** Freigabe-Karten für geänderte Konnektor-Werkzeuge (`resolved` nach der Antwort). */
     toolGrants?: McpToolGrant[];
+    /** Bestätigungskarten samt Stand, aus der Zeile (Form wird geprüft). */
+    confirmActions?: unknown[];
     pendingApproval?: PersistedApprovalPause;
     /** Die früher im selben Zug entschiedenen Freigaben (#5051). */
     decidedApprovals?: PersistedApprovalPause[];
@@ -192,6 +198,11 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): Converted
         }
       }
 
+      // Ein entschiedener Aufruf ohne eigene Karte (z. B. abgelehnt) behält
+      // seine Pille trotzdem. Sie steht VOR einer offenen Rückfrage: die letzte
+      // Karte ist die Pause, die der Adapter beantwortet.
+      for (const pill of pills.values()) contentParts.push(pill);
+
       // Offene Loop-Rückfragen überleben den Reload: die ask_human-Karte kommt
       // ohne Ergebnis zurück und bleibt beantwortbar (Redis-Zustand: 24 h).
       const pendingClar = m.metadata?.pendingClarification;
@@ -207,10 +218,6 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): Converted
           },
         });
       }
-
-      // Ein entschiedener Aufruf ohne eigene Karte (z. B. abgelehnt) behält
-      // seine Pille trotzdem.
-      for (const pill of pills.values()) contentParts.push(pill);
 
       // Offene Werkzeug-Freigaben überleben den Reload: volle Argumente und
       // Dienstbeschriftung bleiben sichtbar, und assistant-ui erhält wieder
@@ -267,6 +274,10 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): Converted
       if (m.metadata?.followUpSuggestions?.length)
         custom.followUpSuggestions = m.metadata.followUpSuggestions;
       Object.assign(custom, buildToolDerivedCustom(m.metadata?.toolCalls));
+      const cards = (m.metadata?.confirmActions ?? [])
+        .map(normalizePersistedConfirmAction)
+        .filter((c): c is NonNullable<typeof c> => c !== null);
+      if (cards.length > 0) custom.confirmActions = cards;
       if (m.metadata?.intent || m.metadata?.traceId)
         custom.streamMetadata = {
           intent: m.metadata.intent ?? 'direct',

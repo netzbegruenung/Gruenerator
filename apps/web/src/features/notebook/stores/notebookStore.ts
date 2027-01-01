@@ -28,8 +28,6 @@ export type { NotebookCollection };
  */
 export type FilterFieldConfig = z.infer<typeof notebookFilterFieldSchema>;
 
-export type FilterValueItem = NonNullable<FilterFieldConfig['values']>[number];
-
 export type FilterValuesCache = Record<string, Record<string, FilterFieldConfig>>;
 export type ActiveFilters = Record<
   string,

@@ -19,6 +19,7 @@ const attachment = (over: Partial<ThreadAttachment> = {}) =>
     documentId: null,
     summary: null,
     hasFileData: false,
+    pdfFillable: false,
     createdAt: new Date(0),
     ...over,
   }) as ThreadAttachment;
@@ -30,8 +31,18 @@ describe('hasReachableForm', () => {
     expect(hasReachableForm({ threadAttachments: [attachment()] })).toBe(false);
   });
 
+  it('sagt nein zu einem Nicht-Formular-PDF, dessen Bytes trotzdem liegen', () => {
+    expect(hasReachableForm({ threadAttachments: [attachment({ hasFileData: true })] })).toBe(
+      false
+    );
+  });
+
   it('sagt ja zu einem PDF aus einem früheren Turn, dessen Bytes liegen', () => {
-    expect(hasReachableForm({ threadAttachments: [attachment({ hasFileData: true })] })).toBe(true);
+    expect(
+      hasReachableForm({
+        threadAttachments: [attachment({ hasFileData: true, pdfFillable: true })],
+      })
+    ).toBe(true);
   });
 
   it('sagt ja zu einem PDF dieses Turns — die Liste ist bereits gefiltert', () => {
@@ -58,6 +69,7 @@ describe('hasReachableForm', () => {
             name: 'Zahlen.xlsx',
             mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             hasFileData: true,
+            pdfFillable: true,
           }),
         ],
       })
@@ -71,7 +83,10 @@ describe('hasReachableForm', () => {
   it('findet das Formular auch neben einem PDF ohne Bytes', () => {
     expect(
       hasReachableForm({
-        threadAttachments: [attachment(), attachment({ id: 'a2', hasFileData: true })],
+        threadAttachments: [
+          attachment(),
+          attachment({ id: 'a2', hasFileData: true, pdfFillable: true }),
+        ],
       })
     ).toBe(true);
   });

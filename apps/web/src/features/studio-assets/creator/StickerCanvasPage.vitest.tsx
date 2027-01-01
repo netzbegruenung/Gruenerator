@@ -105,7 +105,11 @@ describe('StickerCanvasPage', () => {
     await waitFor(() => expect(within(dialog).getByLabelText('Titel')).toHaveValue('Mein Sticker'));
     await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
 
-    await waitFor(() => expect(screen.getByTestId('where')).toHaveTextContent('/studio/sticker'));
+    // Exact path: the start route /studio/sticker/gestalten contains '/studio/sticker',
+    // so a substring match passed before the save had run (#6047).
+    await waitFor(() =>
+      expect(screen.getByTestId('where')).toHaveTextContent(/^\/studio\/sticker$/)
+    );
     expect(body).toMatchObject({ shareToken: 'tok-1', kind: 'sticker', source: 'badge' });
   });
 
@@ -153,15 +157,9 @@ describe('StickerCanvasPage', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('offers the Vorlage export to instance admins only', () => {
-    const { unmount } = renderWithProviders(<StickerCanvasPage />);
-    expect(screen.queryByRole('button', { name: 'Als Grünerator-Vorlage exportieren' })).toBeNull();
-    unmount();
-
+  it('has no Vorlage export, not even for instance admins (it lives in the admin center)', () => {
     useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
     renderWithProviders(<StickerCanvasPage />);
-    expect(
-      screen.getByRole('button', { name: 'Als Grünerator-Vorlage exportieren' })
-    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Als Grünerator-Vorlage exportieren' })).toBeNull();
   });
 });

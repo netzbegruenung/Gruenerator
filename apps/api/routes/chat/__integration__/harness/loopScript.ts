@@ -24,7 +24,13 @@
  * real model would have stepped.
  */
 
-import { type FlexibleSchema, type LanguageModel, type ModelMessage, type ToolSet } from 'ai';
+import {
+  type FlexibleSchema,
+  type LanguageModel,
+  type ModelMessage,
+  type SystemModelMessage,
+  type ToolSet,
+} from 'ai';
 
 /** A part as `drain()` reads it. `text-delta` is the only one that reaches the user. */
 export interface ScriptedPart {
@@ -155,14 +161,23 @@ function partsOf(response: ScriptedResponse): ScriptedPart[] {
  * deterministic (`t<call>-<index>`) because it becomes the SSE `stepId`, and a
  * random one would put a fresh value into every rendered decision map.
  */
+function systemText(system: string | SystemModelMessage[] | undefined): string {
+  if (system == null) return '';
+  return typeof system === 'string' ? system : system.map((m) => m.content).join('\n\n');
+}
+
 export function fakeLoopStreamText(options: {
   model: LanguageModel;
-  system?: string;
+  system?: string | SystemModelMessage[];
   messages?: ModelMessage[];
   tools?: ToolSet;
-  prepareStep?: (arg: {
-    stepNumber: number;
-  }) => { toolChoice?: unknown; activeTools?: readonly string[]; system?: string } | undefined;
+  prepareStep?: (arg: { stepNumber: number }) =>
+    | {
+        toolChoice?: unknown;
+        activeTools?: readonly string[];
+        system?: string | SystemModelMessage[];
+      }
+    | undefined;
 }): { stream: AsyncIterable<ScriptedPart> } {
   const callIndex = loopScript.calls.length;
   const tools = options.tools ?? {};
@@ -171,7 +186,9 @@ export function fakeLoopStreamText(options: {
     modelId: modelIdOf(options.model),
     // Was der erste Schritt WIRKLICH sieht: `prepareStep` legt die Rezept-
     // Registry (Methoden, `rezept_laden`, Agent-Default) auf den Basistext.
-    system: firstStep?.system ?? options.system ?? '',
+    // Der Loop schickt Prompt und Turn-Teil als zwei System-Nachrichten
+    // (`withTurnContext`); aufgezeichnet wird, was das Modell zusammen liest.
+    system: systemText(firstStep?.system ?? options.system),
     messagesJson: JSON.stringify(options.messages ?? []),
     toolNames: Object.keys(tools),
     toolChoice: firstStep?.toolChoice ?? null,

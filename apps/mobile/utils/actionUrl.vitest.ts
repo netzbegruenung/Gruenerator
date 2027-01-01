@@ -83,11 +83,84 @@ describe('actionUrlToRoute', () => {
     '/agents/new',
     '/agentura/rezept/neu',
     '/agentura/rezept/presse/bearbeiten',
+    '/projekte/rezept/neu',
+    '/projekte/rezept/neu?projekt=g1',
+    '/projekte/rezept/presse/bearbeiten',
     '/vorlagen-neu',
   ])('opens %s in the web viewer instead of an unmatched route', (url) => {
     expect(actionUrlToRoute(url)).toEqual({
       pathname: '/(fullscreen)/web-viewer',
       params: { path: url },
+    });
+  });
+});
+
+describe('actionUrlToRoute for Meetings', () => {
+  it('opens the list natively and one meeting in the web viewer', () => {
+    expect(actionUrlToRoute('/meetings')).toBe('/(focused)/meetings');
+    expect(actionUrlToRoute('/meetings/fraktion-abcd23')).toEqual({
+      pathname: '/(focused)/web-page',
+      params: { path: '/meetings/fraktion-abcd23', title: 'Meeting' },
+    });
+    expect(actionUrlToRoute('/meetings/fraktion-abcd23/pruefen')).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/meetings/fraktion-abcd23/pruefen', title: 'Meeting' },
+    });
+  });
+
+  it('opens the own calendar and the recordings on their native tab', () => {
+    for (const url of [
+      '/meetings/kalender',
+      '/meetings/kalender/',
+      '/meetings/kalender/mein',
+      '/meetings/kalender/mein/',
+    ]) {
+      expect(actionUrlToRoute(url)).toEqual({
+        pathname: '/(focused)/meetings',
+        params: { tab: 'Kalender' },
+      });
+    }
+    expect(actionUrlToRoute('/meetings/aufnahmen')).toEqual({
+      pathname: '/(focused)/meetings',
+      params: { tab: 'Aufnahmen' },
+    });
+  });
+
+  it('keeps the entry a calendar link points at, in the web viewer', () => {
+    for (const url of [
+      '/meetings/kalender/mein?termin=poll%3Atok',
+      '/meetings/kalender?termin=poll%3Atok',
+      '/meetings/kalender/ortsverband-abcd23?termin=poll%3Atok',
+    ]) {
+      expect(actionUrlToRoute(url)).toEqual({
+        pathname: '/(fullscreen)/web-viewer',
+        params: { path: url, title: 'Kalender' },
+      });
+    }
+  });
+
+  it('opens the calendar of a project in its area', () => {
+    expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23')).toEqual({
+      pathname: '/(focused)/projekte/[id]/[bereich]',
+      params: { id: 'ortsverband-abcd23', bereich: 'kalender' },
+    });
+  });
+
+  it('opens what lies deeper in the web viewer, named as a calendar', () => {
+    expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23/neu')).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/meetings/kalender/ortsverband-abcd23/neu', title: 'Kalender' },
+    });
+  });
+
+  it('opens the polls on their tab and names the form for a new one', () => {
+    expect(actionUrlToRoute('/meetings/termine')).toEqual({
+      pathname: '/(focused)/meetings',
+      params: { tab: 'Grudels' },
+    });
+    expect(actionUrlToRoute('/meetings/termine/neu')).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/meetings/termine/neu', title: 'Neuer Grudel' },
     });
   });
 });
@@ -101,7 +174,7 @@ describe('actionUrlToRoute for projects', () => {
   });
 
   it('maps a bare /gruppen to the project list', () => {
-    expect(actionUrlToRoute('/gruppen')).toBe('/(focused)/projekte');
+    expect(actionUrlToRoute('/gruppen')).toBe('/projekte');
   });
 
   it('pushes /projekte/<id>?beitrag=<share> unchanged so the screen reads beitrag', () => {
@@ -160,12 +233,20 @@ describe('actionUrlLabel', () => {
     ['/agentura/rezept/mein-rezept', 'Rezept öffnen'],
     ['/grueneratoren', 'Öffnen'],
     ['/settings/wolke', 'Öffnen'],
+    ['/settings/friends?friend=assistenz', 'Einstellungen öffnen'],
   ])('%s → %s', (url, label) => {
     expect(actionUrlLabel(url)).toBe(label);
   });
 });
 
 describe('actionUrlIsOpenable and agents', () => {
+  it('routes a friend’s settings to the native screen', () => {
+    expect(actionUrlToRoute('/settings/friends?friend=social')).toEqual({
+      pathname: '/einstellungen/friend/[friendId]',
+      params: { friendId: 'social' },
+    });
+  });
+
   it('routes /agents/<slug> to the native agent detail', () => {
     expect(actionUrlToRoute('/agents/mein-agent-a1b2c3')).toEqual({
       pathname: '/(focused)/grueneratoren/agent/[slug]',

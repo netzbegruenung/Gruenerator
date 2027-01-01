@@ -47,6 +47,11 @@ function ExpandImage() {
   return <span data-testid="expand">{expandImage ? 'ja' : 'nein'}</span>;
 }
 
+function Resize() {
+  const { resize } = useCanvasEditorServices();
+  return <span data-testid="resize">{resize ? 'ja' : 'nein'}</span>;
+}
+
 let seen: CanvasEditorServices | null = null;
 function Capture() {
   seen = useCanvasEditorServices();
@@ -140,6 +145,27 @@ describe('WebCanvasEditorProvider', () => {
       </WebCanvasEditorProvider>
     );
     expect(screen.getByTestId('vorlagen').textContent).toBe('nein');
+  });
+
+  it('bietet „Größe ändern" nur für ein gespeichertes Design an, das verändert werden darf', () => {
+    const { rerender } = renderWithProviders(
+      <WebCanvasEditorProvider canvasId="c1">
+        <Resize />
+      </WebCanvasEditorProvider>
+    );
+    expect(screen.getByTestId('resize').textContent).toBe('ja');
+    rerender(
+      <WebCanvasEditorProvider canvasId="c1" allowVorlagen={false}>
+        <Resize />
+      </WebCanvasEditorProvider>
+    );
+    expect(screen.getByTestId('resize').textContent).toBe('nein');
+    rerender(
+      <WebCanvasEditorProvider>
+        <Resize />
+      </WebCanvasEditorProvider>
+    );
+    expect(screen.getByTestId('resize').textContent).toBe('nein');
   });
 
   it('hält den Entwurfsschlüssel des Chats über Remounts des Abschnitts (#4273)', () => {

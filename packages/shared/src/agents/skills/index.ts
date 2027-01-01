@@ -21,6 +21,7 @@
  * Ordering is governed by the `order` frontmatter field; ties break
  * alphabetically by `mention`.
  */
+import { isProductRecipe } from '../productRecipes.js';
 import { type LvEbene, type SkillRole } from '../types.js';
 
 import { SKILLS } from './index.generated.js';
@@ -60,12 +61,39 @@ export function canonicalSkillMention(mention: string): string {
   return LEGACY_SKILL_MENTIONS[mention.toLowerCase()] ?? mention;
 }
 
+// The mention lookups below answer for the general product. A restricted
+// product's recipes are found by `mention` in `SKILLS` (see `isSkillOfProduct`).
+const generalSkills = (SKILLS as readonly SystemSkill[]).filter((s) => !isProductRecipe(s));
+
 const mentionMap = new Map<string, string>(
-  SKILLS.map((skill) => [skill.mention.toLowerCase(), skill.identifier])
+  generalSkills.map((skill) => [skill.mention.toLowerCase(), skill.identifier])
 );
 
 export function resolveSkillMention(alias: string): string | null {
   return mentionMap.get(canonicalSkillMention(alias).toLowerCase()) ?? null;
+}
+
+const recipeOwners = new Set<string>(generalSkills.map((skill) => skill.identifier));
+
+/**
+ * Gehört diesem Agenten mindestens ein Systemrezept? Dann steht das Rezept vor
+ * ihm: der Marktplatz listet den Agenten nicht mehr, aufgelöst wird er weiter
+ * (alte Threads, Links, Likes). Seit 11/2026, #6122.
+ */
+export function ownsSystemRecipe(agentIdentifier: string): boolean {
+  return recipeOwners.has(agentIdentifier);
+}
+
+/**
+ * Die Mentions der Systemrezepte, die diesen Agents gehören. Blendet ein Admin
+ * einen Agent aus, gelten seine Rezepte mit als ausgeblendet — sie stehen seit
+ * 11/2026 vor ihm, sonst käme das Ausgeblendete über das Rezept zurück (#6122).
+ */
+export function systemRecipeMentionsOf(agentIdentifiers: Iterable<string>): string[] {
+  const agents = new Set(agentIdentifiers);
+  return generalSkills
+    .filter((skill) => agents.has(skill.identifier))
+    .map((skill) => skill.mention);
 }
 
 /**
@@ -105,6 +133,22 @@ const ebeneMap = new Map<string, LvEbene>(
  */
 export function lvEbeneForSkillMention(mention: string): LvEbene | null {
   return ebeneMap.get(canonicalSkillMention(mention).toLowerCase()) ?? null;
+}
+
+const hintMap = new Map<string, NonNullable<SystemSkill['autoRoutingHint']>>(
+  (SKILLS as readonly SystemSkill[]).flatMap((skill) =>
+    skill.autoRoutingHint ? [[skill.mention.toLowerCase(), skill.autoRoutingHint] as const] : []
+  )
+);
+
+/**
+ * Die Lane-Klasse, die ein Systemrezept unter „Automatisch" verlangt, oder null.
+ * Ausgewertet von `resolveAutoSelection` in der API, nach dem Hinweis des Agents.
+ */
+export function autoRoutingHintForSkillMention(
+  mention: string
+): SystemSkill['autoRoutingHint'] | null {
+  return hintMap.get(canonicalSkillMention(mention).toLowerCase()) ?? null;
 }
 
 const roleMap = new Map<string, SkillRole>(

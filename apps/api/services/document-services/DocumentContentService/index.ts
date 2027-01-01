@@ -14,8 +14,6 @@ export type {
   DocumentContentResult,
   ContentSearchResponse,
   ContentSearchMetadata,
-  ContentStrategyDecision,
-  ExcerptOptions,
   TextMatch,
 } from './types.js';
 

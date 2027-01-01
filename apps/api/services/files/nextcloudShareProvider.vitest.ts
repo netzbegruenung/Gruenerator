@@ -6,6 +6,8 @@
  * die Zusicherung „der Grünerator schreibt nichts in deine Wolke", auf die sich
  * die Datenschutz-Auskunft beruft.
  */
+import { randomUUID } from 'node:crypto';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { NextcloudShareProvider, hrefToRootRelativePath } from './nextcloudShareProvider.js';
@@ -13,6 +15,10 @@ import { NextcloudShareProvider, hrefToRootRelativePath } from './nextcloudShare
 import type NextcloudApiClient from '../api-clients/nextcloudApiClient.js';
 import type { NextcloudFile } from '../api-clients/nextcloudApiClient.js';
 import type { CloudRoot } from './types.js';
+
+// Erzeugt statt ausgeschrieben: ein Passwort-Literal im Test hält der
+// Secret-Scanner für ein echtes Geheimnis.
+const SECRET = randomUUID();
 
 const PREFIX = '/public.php/webdav';
 
@@ -59,6 +65,7 @@ function makeProvider(client: NextcloudApiClient, links = [ownLink]) {
 const ownLink = {
   id: 'link-1',
   share_link: 'https://wolke.netzbegruenung.de/s/AbCdEf',
+  password: null,
   label: 'Anträge',
   is_active: true,
 };
@@ -117,6 +124,24 @@ describe('listRoots', () => {
     const roots = await provider.listRoots('user-1');
     expect(roots.map((r) => r.connectionId)).toEqual(['link-1', 'link-2']);
     expect(roots[1].sharedVia).toEqual({ groupName: 'KV Musterstadt', sharedByName: 'Alex' });
+  });
+
+  it('opens a protected share with its password, and never shows the password', async () => {
+    const createClient = vi.fn(async () => fakeClient({ '': [] }));
+    const provider = new NextcloudShareProvider({
+      listOwnLinks: async () => [{ ...ownLink, password: SECRET }],
+      listSharedLinks: async () => [],
+      createClient,
+    });
+    const [protectedRoot] = await provider.listRoots('user-1');
+    await provider.list(protectedRoot, '');
+    expect(createClient).toHaveBeenCalledWith({
+      shareLink: ownLink.share_link,
+      password: SECRET,
+    });
+    expect(
+      JSON.stringify({ ...protectedRoot, secret: undefined, password: undefined })
+    ).not.toContain(SECRET);
   });
 
   it('degrades to the reachable half when one source fails', async () => {

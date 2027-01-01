@@ -49,6 +49,8 @@ export const chatThreads = pgTable(
     // Link-Freigabe: 'authenticated' = lesbar für jede angemeldete Person mit
     // dem /chat/geteilt/<slug>-Link. Nicht is_public (das gewährt Schreibzugriff).
     share_mode: text('share_mode').notNull().default('private'),
+    // Kalender- oder Meeting-Inhalte gelesen: Langfuse bekommt keinen Inhalt mehr.
+    holds_private_content: boolean('holds_private_content').notNull().default(false),
     // Sticky MCP scope: last connected server the loop was scoped to, so an
     // unscoped follow-up re-scopes to it instead of fanning out. No FK (loose).
     // TEXT, not uuid: managed connectors are `system-<key>`.
@@ -74,6 +76,20 @@ export const chatThreads = pgTable(
     // groups(id) ON DELETE SET NULL. A thread has one home space (personal or
     // team); it can additionally be shared to more spaces via group_content_shares.
     group_id: uuid('group_id'),
+    // Temporärer Chat: not listed, no memory, never in search or recall,
+    // hard-deleted 24 h after the last message (temporaryThreadSweeper).
+    is_temporary: boolean('is_temporary').notNull().default(false),
+    // „Chat behalten“: when a temporary chat became a regular one. What was
+    // written before stays out of the memory (chatHistorySource, memoryReviewStage).
+    kept_at: timestamp('kept_at', { withTimezone: true }),
+    // Grünerator Friends: the one persistent thread of a person with a friend
+    // (`friendIdSchema`). Not listed under "Chats" (threadsContractRouter).
+    friend_id: text('friend_id'),
+    // KI-Seitenleiste im Sites-Editor: one thread per person and site
+    // (`user_sites.id`). Not listed under "Chats"; hard-deleted like doc threads.
+    site_id: uuid('site_id'),
+    /** `creationOriginSchema`; NULL on rows from before 12/2026. */
+    created_via: text('created_via').default('ui'),
   },
   (t) => [
     index('idx_chat_threads_tags').using('gin', t.tags),
@@ -111,6 +127,8 @@ export const chatThreadAttachments = pgTable(
     // Raw file bytes (base64) for tabular attachments only — lets the in-browser
     // pandas interpreter be rehydrated after a thread reload / on another device.
     file_data: text('file_data'),
+    // Upload-time AcroForm verdict for PDFs (every PDF ≤ 8 MB keeps its bytes).
+    pdf_fillable: boolean('pdf_fillable').notNull().default(false),
     // Qdrant document id when a large prose doc was chunked+embedded — follow-up
     // turns retrieve it via RAG instead of re-injecting its truncated full text.
     document_id: uuid('document_id'),
@@ -145,6 +163,21 @@ export const chatThreadCanvases = pgTable('chat_thread_canvases', {
 });
 
 /**
+ * Thread-pinned refs of a team-chat member other than the owner (#5675): the
+ * owner keeps the columns on `chat_threads`. Mirrors
+ * `migrations/zz_20261116b_chat_thread_member_refs.sql`.
+ */
+export const chatThreadMemberRefs = pgTable('chat_thread_member_refs', {
+  thread_id: uuid('thread_id').notNull(), // FK → chat_threads.id (ON DELETE CASCADE)
+  user_id: uuid('user_id').notNull(), // FK → profiles.id (ON DELETE CASCADE)
+  cloud_file_refs: jsonb('cloud_file_refs').$type<{ wolke: unknown[]; connect: unknown[] }>(),
+  notebook_source_refs: jsonb('notebook_source_refs').$type<unknown[]>(),
+  mention_refs: jsonb('mention_refs'),
+  last_mcp_server_id: text('last_mcp_server_id'),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+/**
  * Maps chat threads to the subtitler projects ("reels") edited in them.
  * Written by the chat reel-edit branch, which was removed; the table is kept
  * as data (no code reads or writes it). Mirrors
@@ -164,3 +197,4 @@ export type ChatMessage = InferSelectModel<typeof chatMessages>;
 export type ChatThreadAttachment = InferSelectModel<typeof chatThreadAttachments>;
 export type ChatThreadCanvas = InferSelectModel<typeof chatThreadCanvases>;
 export type ChatThreadReel = InferSelectModel<typeof chatThreadReels>;
+export type ChatThreadMemberRefs = InferSelectModel<typeof chatThreadMemberRefs>;

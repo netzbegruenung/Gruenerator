@@ -46,3 +46,29 @@
   pointer-events: none;
   color: var(--color-grey-400, #9ca3af);
 }
+
+/* Blog articles: a bigger text, a quote and pictures on their own line. */
+.article-body-editor .ProseMirror {
+  padding: 1rem 1.25rem;
+  font-size: var(--text-base, 1rem);
+  line-height: 1.6;
+}
+
+.article-body-editor .ProseMirror blockquote {
+  margin: 0.75em 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--color-primary-500, #46962b);
+  font-weight: 600;
+}
+
+.article-body-editor .ProseMirror img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0.75em 0;
+  border-radius: 0.375rem;
+}
+
+.article-body-editor .ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid var(--color-primary-500, #46962b);
+}

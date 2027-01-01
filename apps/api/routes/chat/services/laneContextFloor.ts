@@ -33,7 +33,7 @@
  * Ollama, nicht des Modells.
  *
  * WHAT THE FLOOR BUYS BEYOND THE NUMBER. It also keeps the unified lane
- * fallbacks (`UNIFIED_LANE_FALLBACKS`, Melious Gemma `:speed`) inside their
+ * fallbacks (`UNIFIED_LANE_FALLBACKS`, Melious Gemma `:balanced`) inside their
  * window: they take over the same message list, unpruned. Anyone raising this
  * to the resolved lane's real window (262k on the Gemma lanes) must measure
  * those first — a needle test.

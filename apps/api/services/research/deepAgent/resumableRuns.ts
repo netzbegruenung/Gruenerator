@@ -10,7 +10,7 @@
  *
  * A boot-time sweep that picks up every open run would be wrong in three ways
  * at once: production forks one process per core, so every worker would grab
- * the same threads; a research costs minutes of model time and a Linkup
+ * the same threads; a research costs minutes of model time and a search
  * allowance, so a restart loop would spend both; and nobody is watching the
  * chat that the run belonged to any more, so the result would arrive nowhere.
  *

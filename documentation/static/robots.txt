@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://doku.gruenerator.eu/sitemap.xml

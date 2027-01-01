@@ -21,6 +21,7 @@ import { WEB_ORIGIN } from '../../services/webOrigin';
 import { BODY_FONT, spacing } from '../../theme';
 import { Button } from '../common/Button';
 import { SkeletonRows } from '../common/Skeleton';
+import { wholeWords } from '../common/wholeWords';
 
 import { CollectionStory } from './CollectionStory';
 import { marketplaceCardProps } from './kindViews';
@@ -155,7 +156,11 @@ export function MarketplaceCollectionView({
 
       <View style={styles.header}>
         <Text style={[styles.kicker, { color: theme.textGreen }]}>{def.kicker.toUpperCase()}</Text>
-        <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+        <Text
+          style={[styles.title, { color: theme.text }]}
+          accessibilityRole="header"
+          {...wholeWords(def.title)}
+        >
           {def.title}
         </Text>
         <Text style={[styles.description, { color: theme.textSecondary }]}>

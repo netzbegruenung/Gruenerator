@@ -58,6 +58,12 @@ export interface StatusLineInput {
    * multi-step agentic turn, where the work is not over when the prose starts.
    */
   stepAfterText?: boolean;
+  /**
+   * A sharepic is on its way (`ChatProgress.sharepicPending`). The line stands
+   * for that whole stretch: coming and going with the sentence and the call, it
+   * would push the drawing up and down.
+   */
+  sharepicPending?: boolean;
 }
 
 /**
@@ -78,9 +84,12 @@ export function selectStatusLineView({
   stage,
   hasProgress,
   stepAfterText = false,
+  sharepicPending = false,
 }: StatusLineInput): StatusLineView {
   const concrete = stage !== undefined && CONCRETE_STAGES.has(stage);
   const detailStage = stage !== undefined && DETAIL_STAGES.has(stage);
+
+  if (sharepicPending && hasProgress) return 'progress';
 
   if (!hasOwnDetail) {
     if (hasProgress && concrete) return 'progress';

@@ -29,6 +29,9 @@ const feedbackSchema = z.object({
 });
 
 /**
+ * `null` when the trace is not the caller's; otherwise whether its chat holds
+ * private content (calendar, meetings).
+ *
  * Does this trace id belong to one of the caller's own turns?
  *
  * The id is persisted in the assistant message's `tool_results` metadata (see
@@ -39,14 +42,20 @@ const feedbackSchema = z.object({
  * Deliberately keyed on the message's `user_id`, not on access to the thread:
  * in a shared thread, feedback should come from whoever actually asked.
  */
-async function ownsTrace(userId: string, traceId: string): Promise<boolean> {
+async function ownedTrace(
+  userId: string,
+  traceId: string
+): Promise<{ privateContent: boolean } | null> {
   const rows = (await getPostgresInstance().query(
-    `SELECT 1 FROM chat_messages
-      WHERE user_id = $1 AND tool_results ->> 'traceId' = $2
+    `SELECT t.holds_private_content FROM chat_messages m
+       JOIN chat_threads t ON t.id = m.thread_id AND t.deleted_at IS NULL
+      WHERE m.user_id = $1 AND m.tool_results ->> 'traceId' = $2
+      ORDER BY t.holds_private_content DESC
       LIMIT 1`,
     [userId, traceId]
-  )) as unknown[];
-  return rows.length > 0;
+  )) as { holds_private_content: boolean }[];
+  const row = rows[0];
+  return row ? { privateContent: row.holds_private_content === true } : null;
 }
 
 /**
@@ -75,7 +84,8 @@ router.post(
     try {
       // 404 rather than 403: a trace the caller doesn't own is, for them,
       // indistinguishable from one that doesn't exist.
-      if (!(await ownsTrace(userId, traceId))) {
+      const owned = await ownedTrace(userId, traceId);
+      if (!owned) {
         log.warn(`Feedback for a trace the user does not own (user ${userId})`);
         res.status(404).json({ error: 'Zu diesem Beitrag gibt es kein Feedback-Ziel.' });
         return;
@@ -98,7 +108,8 @@ router.post(
           // Without an explicit dataType Langfuse infers NUMERIC from the 1/0
           // and averages it, instead of charting it as a satisfaction rate.
           dataType: 'BOOLEAN',
-          ...(comment && { comment }),
+          // Free text may repeat what was read; the rating itself stays.
+          ...(comment && !owned.privateContent && { comment }),
         }),
         // Fail fast if the self-hosted instance hangs — don't tie up a request slot.
         signal: AbortSignal.timeout(5000),

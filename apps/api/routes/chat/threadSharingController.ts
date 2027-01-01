@@ -10,7 +10,9 @@ import {
   removeGroupShare,
 } from '../../services/groups/groupShareWriter.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
-import { fromParam, type ThreadId, type GroupId } from '../../utils/types/branded.js';
+import { fromParam, type ThreadId, type GroupId, UserId } from '../../utils/types/branded.js';
+
+import { isThreadOwner } from './services/threadAccessService.js';
 
 const router = createAuthenticatedRouter();
 const db = getPostgresInstance();
@@ -27,7 +29,7 @@ router.get('/:id/groups', async (req: Request<{ id: string }>, res: Response) =>
     );
     if ((thread as unknown[]).length === 0)
       return res.status(404).json({ error: 'Thread not found' });
-    if ((thread as { user_id: string }[])[0].user_id !== userId) {
+    if (!(await isThreadOwner(id, UserId(userId)))) {
       return res.status(403).json({ error: 'Only thread owner can manage sharing' });
     }
 
@@ -64,13 +66,25 @@ router.post(
       if (!userId) return res.status(401).json({ error: 'Unauthorized' });
 
       const thread = await db.query(
-        'SELECT user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+        'SELECT user_id, is_temporary, friend_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
         [id]
       );
       if ((thread as unknown[]).length === 0)
         return res.status(404).json({ error: 'Thread not found' });
-      if ((thread as { user_id: string }[])[0].user_id !== userId) {
+      if (!(await isThreadOwner(id, UserId(userId)))) {
         return res.status(403).json({ error: 'Only thread owner can share' });
+      }
+      // A „Temporärer Chat" is never shared (shipped app path included).
+      if ((thread as Array<{ is_temporary?: boolean }>)[0]?.is_temporary === true) {
+        return res
+          .status(403)
+          .json({ error: 'Ein temporärer Chat kann nicht geteilt oder kopiert werden.' });
+      }
+      // A friend thread (one per person, the friend posts into it) neither.
+      if ((thread as Array<{ friend_id?: string | null }>)[0]?.friend_id != null) {
+        return res
+          .status(403)
+          .json({ error: 'Ein Friend-Chat kann nicht geteilt oder kopiert werden.' });
       }
 
       // Old app path: shares with write access, as it always did.
@@ -116,7 +130,7 @@ router.delete(
       );
       if ((thread as unknown[]).length === 0)
         return res.status(404).json({ error: 'Thread not found' });
-      if ((thread as { user_id: string }[])[0].user_id !== userId) {
+      if (!(await isThreadOwner(id, UserId(userId)))) {
         return res.status(403).json({ error: 'Only thread owner can manage sharing' });
       }
 

@@ -15,6 +15,8 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { HAS_BOARD_AGENT } from '../../../config/product';
+
 export function useScheduledAgentRuns(boardId: string | undefined, cardId?: string) {
   const queryClient = useQueryClient();
   const schedulesKey = ['board-schedules', boardId];
@@ -27,7 +29,7 @@ export function useScheduledAgentRuns(boardId: string | undefined, cardId?: stri
 
   const schedulesQuery = useQuery<BoardSchedule[]>({
     queryKey: schedulesKey,
-    enabled: !!boardId,
+    enabled: HAS_BOARD_AGENT && !!boardId,
     queryFn: async () => {
       if (!boardId) return [];
       const res = await getContractsClient().boardSchedules.listSchedules({ params: { boardId } });
@@ -39,7 +41,7 @@ export function useScheduledAgentRuns(boardId: string | undefined, cardId?: stri
 
   const runsQuery = useQuery<BoardAgentRunRecord[]>({
     queryKey: runsKey,
-    enabled: !!boardId,
+    enabled: HAS_BOARD_AGENT && !!boardId,
     queryFn: async () => {
       if (!boardId) return [];
       const res = await getContractsClient().boardSchedules.listRuns({

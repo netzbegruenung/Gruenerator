@@ -46,12 +46,13 @@ export function WebMentionPopover({ visible, onSelect, onDismiss }: WebMentionPo
           }
         }}
       >
-        <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted/70">
+        <span className="text-xs font-semibold uppercase tracking-wider text-foreground-muted">
           Link anhängen
         </span>
         <input
           type="url"
           inputMode="url"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- inside a popover opened by the user
           autoFocus
           value={value}
           onChange={(e) => setValue(e.target.value)}
@@ -86,7 +87,7 @@ export function WebMentionPopover({ visible, onSelect, onDismiss }: WebMentionPo
               e.preventDefault();
               confirm();
             }}
-            className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-white hover:bg-primary/90 disabled:opacity-50"
+            className="rounded-md bg-primary-600 px-3 py-1 text-xs font-medium text-white hover:bg-primary-600/90 disabled:opacity-50"
           >
             Anhängen
           </button>

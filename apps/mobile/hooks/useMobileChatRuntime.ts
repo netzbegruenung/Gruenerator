@@ -2,7 +2,7 @@ import { useLocalRuntime, type LocalRuntimeOptions } from '@assistant-ui/react-n
 import {
   createGrueneratorModelAdapter,
   useAgentStore,
-  toNotebookAnswerMode,
+  type GrueneratorAdapterCallbacks,
   type GrueneratorAdapterConfig,
   type StreamMetadata,
 } from '@gruenerator/chat';
@@ -12,8 +12,15 @@ import { getResearchCollectionIds } from '../config/notebooksConfig';
 import { useNotebookFilterStore } from '../stores/notebookFilterStore';
 import { usePreferencesStore } from '../stores/preferencesStore';
 
+import { useResetUnavailableModel } from './useResetUnavailableModel';
+
 interface MobileChatRuntimeOptions {
   adapters?: LocalRuntimeOptions['adapters'];
+  /** Request config read at send time; the main chat's agent-store config by default. */
+  getConfig?: () => GrueneratorAdapterConfig;
+  /** Replaces the main chat's callbacks, which mint drafts and count messages in the
+   *  global agent store (the site creator's own thread must not touch it). */
+  callbacks?: GrueneratorAdapterCallbacks;
 }
 
 /**
@@ -29,10 +36,10 @@ interface MobileChatRuntimeOptions {
  * start of each run, so reading the stores there sends exactly what a
  * subscription would have, with nothing to re-render in between.
  */
-function readAdapterConfig(): GrueneratorAdapterConfig {
+export function readAdapterConfig(): GrueneratorAdapterConfig {
   const agent = useAgentStore.getState();
   const notebookFilter = useNotebookFilterStore.getState();
-  const { notebookDepth, notebookAnswerMode } = usePreferencesStore.getState();
+  const { notebookDepth } = usePreferencesStore.getState();
   const { selectedNotebookId } = agent;
   // Notebook filter selection (facets, sources) — only honoured while it belongs
   // to the notebook being asked, so it can't leak between notebooks. The depth is
@@ -43,6 +50,9 @@ function readAdapterConfig(): GrueneratorAdapterConfig {
   return {
     agentId: agent.selectedAgentId,
     modelId: agent.selectedModel,
+    // DE-Modellkosten-Regel: nur eine ausdrückliche Wahl im Wähler ('user') darf
+    // serverseitig Large 4 freigeben; Persistenz/Auto-Auflösung senden 'auto'.
+    modelSelectionSource: agent.selectedModelSource === 'user' ? 'user' : 'auto',
     enabledTools: agent.enabledTools,
     threadId: agent.currentThreadId,
     selectedNotebookId,
@@ -57,7 +67,6 @@ function readAdapterConfig(): GrueneratorAdapterConfig {
       : undefined,
     notebookFilters: notebookScope?.keywordFilters,
     notebookMode: notebookDepth,
-    notebookAnswerMode: toNotebookAnswerMode(notebookAnswerMode),
     threadMode: agent.threadMode,
     searchMode: agent.searchMode,
     customSystemPrompt: agent.customSystemPrompt,
@@ -79,6 +88,9 @@ function readAdapterConfig(): GrueneratorAdapterConfig {
 }
 
 export function useMobileChatRuntime(opts?: MobileChatRuntimeOptions) {
+  // Die Laufzeit sendet `selectedModel` aus dem Store: eine abgeschaltete Lane
+  // fällt hier auf `auto`, bevor der nächste Turn sie verschickt.
+  useResetUnavailableModel();
   const onThreadCreated = useCallback((newThreadId: string) => {
     useAgentStore.getState().mintThreadFromDraft(newThreadId);
   }, []);
@@ -91,14 +103,19 @@ export function useMobileChatRuntime(opts?: MobileChatRuntimeOptions) {
     }
   }, []);
 
-  const callbacks = useMemo(() => ({ onThreadCreated, onComplete }), [onThreadCreated, onComplete]);
+  const defaultCallbacks = useMemo(
+    () => ({ onThreadCreated, onComplete }),
+    [onThreadCreated, onComplete]
+  );
+  const callbacks = opts?.callbacks ?? defaultCallbacks;
+  const getConfig = opts?.getConfig ?? readAdapterConfig;
   // Pinned: every chat screen mounts under the drawer's thread-list runtime
   // (AppDrawer), so assistant-ui reports the DRAWER's main thread as the run's
   // thread id. The default 'runtime' binding would prefer that over the screen's
   // own id and post a new chat into an existing thread (#4477).
   const modelAdapter = useMemo(
-    () => createGrueneratorModelAdapter(readAdapterConfig, callbacks, { threadBinding: 'pinned' }),
-    [callbacks]
+    () => createGrueneratorModelAdapter(getConfig, callbacks, { threadBinding: 'pinned' }),
+    [getConfig, callbacks]
   );
 
   const runtimeOptions: LocalRuntimeOptions = useMemo(

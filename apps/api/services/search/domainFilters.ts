@@ -1,7 +1,7 @@
 /**
  * Low-value domain list for web search.
  *
- * This list belongs BEFORE the paid Linkup call, wired as `excludeDomains` on
+ * This list belongs BEFORE the paid search call, wired as `excludeDomains` on
  * the search request — not only as a filter applied to results that already
  * cost money. Filtering low-value domains out of the response we pay for,
  * rather than out of the query we send, is exactly the mistake Open WebUI and
@@ -12,7 +12,7 @@
  *
  * `isLowValueDomain` stays exported as a client-side
  * net for results that arrive by a path that never saw `excludeDomains` — the
- * SearXNG fallback in particular — not as the primary mechanism. Once a
+ * engines without a native exclude — not as the primary mechanism. Once a
  * source hands the exclude list to the paid call, this check should rarely
  * fire.
  */
@@ -62,7 +62,7 @@ export function isLowValueDomain(url: string | undefined): boolean {
  * Both suppliers of these lists get it wrong in the same predictable ways: the
  * model writes back what the user typed (`https://zeit.de/politik`, `www.zeit.de`,
  * `Zeit.de `), and the heuristic scope extractor can pass through a trailing dot.
- * A scheme or path left in place matches nothing at Linkup, and the failure
+ * A scheme or path left in place matches nothing at the engine, and the failure
  * surfaces as "the site had no results" — indistinguishable from a real empty
  * result, which is why this normalises rather than validates.
  *

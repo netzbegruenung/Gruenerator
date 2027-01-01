@@ -1,5 +1,5 @@
 import { useAui, useAuiState } from '@assistant-ui/react-native';
-import { findRegistryAgent, getUserAgentMentionables } from '@gruenerator/chat';
+import { findRegistryAgent, getUserAgentMentionables, useFriendOpened } from '@gruenerator/chat';
 import {
   getSystemAgent,
   isAgentVisibleForPlatform,
@@ -8,10 +8,10 @@ import {
   type Agent,
 } from '@gruenerator/shared/agents';
 import { usePublicUserAgents, useUserAgents } from '@gruenerator/shared/grueneratoren';
-import { useAuth } from '@gruenerator/shared/hooks';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useAuth, useFriends } from '@gruenerator/shared/hooks';
+import { Redirect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 
 import { AssistantThread, type ThreadWelcome } from '../../components/chat';
 import { ChatBackdrop } from '../../components/chat/ChatBackdrop';
@@ -20,7 +20,9 @@ import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
 import { VOICE_DOCK_INSET, VoiceCallBar, VoiceCallOverlay } from '../../components/voice/VoiceCall';
 import { WaveformIcon } from '../../components/voice/WaveformIcon';
 import { useChatAgentSelection } from '../../hooks/useChatAgentSelection';
+import { useLinkedThreadId } from '../../hooks/useLinkedThreadId';
 import { MobileChatProvider } from '../../providers/MobileChatProvider';
+import { runProjectChatHandoff } from '../../services/projectChatThread';
 import { lightTheme, darkTheme } from '../../theme';
 import { routeWithParams } from '../../types/routes';
 
@@ -84,6 +86,18 @@ function ConversationThread({
   );
 }
 
+/** A friend chat on screen counts as opened: app in front and this screen focused. */
+function useMarkFriendOpened(threadId: string | null) {
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  const friend = useFriends().data?.find((f) => f.threadId !== null && f.threadId === threadId);
+  useFriendOpened(friend?.id ?? null, focused && active);
+}
+
 type ChatConversationParams = {
   threadId: string;
   initialMessage?: string;
@@ -94,6 +108,12 @@ type ChatConversationParams = {
   initialComposerText?: string;
   /** `1` opens the chat in a voice call (the start page's call button). */
   voice?: string;
+  /** New chat filed in this Projekt (the Projekt page's composer). */
+  groupId?: string;
+  /** `1`: a team chat — every member of the Projekt may write in it. */
+  teamShared?: string;
+  /** Unique per start from the Projekt page: a remount must not start it twice. */
+  handoff?: string;
 };
 
 export default function ChatConversationScreen() {
@@ -119,6 +139,9 @@ function ChatConversation({
   agentId,
   initialComposerText,
   voice,
+  groupId,
+  teamShared,
+  handoff,
 }: ChatConversationParams) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
@@ -189,6 +212,9 @@ function ChatConversation({
   useChatAgentSelection(resolvedAgentId, locale);
 
   const isNewChat = threadId === 'new';
+  // Links carry a slug (Tagesbriefing, Meldungen); the history needs the row id.
+  const linkedThreadId = useLinkedThreadId(isNewChat ? null : threadId);
+  useMarkFriendOpened(linkedThreadId ?? null);
 
   return (
     // The same chrome as every tab — drawer button, centred title, profile menu —
@@ -200,11 +226,24 @@ function ChatConversation({
       // bar is needed for the agent's name — they run to 45 characters.
       headerRight={null}
     >
-      <MobileChatProvider threadId={isNewChat ? null : threadId}>
-        <ConversationThread theme={theme} welcome={welcome} startInCall={voice === '1'} />
-        {isNewChat && <InitialTurnSender message={initialMessage ?? ''} />}
-        {isNewChat && initialComposerText && <ComposerPrefiller text={initialComposerText} />}
-      </MobileChatProvider>
+      {linkedThreadId !== undefined && (
+        <MobileChatProvider threadId={linkedThreadId}>
+          <ConversationThread theme={theme} welcome={welcome} startInCall={voice === '1'} />
+          {isNewChat && (
+            <InitialTurnSender
+              message={initialMessage ?? ''}
+              {...(groupId && {
+                beforeSend: () =>
+                  runProjectChatHandoff(`${groupId}:${handoff ?? ''}`, {
+                    groupId,
+                    teamShared: teamShared === '1',
+                  }),
+              })}
+            />
+          )}
+          {isNewChat && initialComposerText && <ComposerPrefiller text={initialComposerText} />}
+        </MobileChatProvider>
+      )}
     </ScreenScaffold>
   );
 }

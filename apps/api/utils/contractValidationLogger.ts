@@ -3,6 +3,7 @@ import { type Request, type Response, type NextFunction } from 'express';
 import { type Logger } from 'winston';
 
 import { MAX_REPORTED_ISSUES } from './errors/agentFacing.js';
+import { redactLinkTokens } from './redactLinkTokens.js';
 
 /**
  * Shared validation-error handler for ts-rest contract routers.
@@ -70,7 +71,7 @@ export function logContractValidationError(log: Logger, scope: string) {
         '[%s] validation failed: %s %s — body=%j, query=%j, params=%j',
         scope,
         req.method,
-        url,
+        redactLinkTokens(url),
         reported(err.body?.issues),
         reported(err.query?.issues),
         reported(err.pathParams?.issues)

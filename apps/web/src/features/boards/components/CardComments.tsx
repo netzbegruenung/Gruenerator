@@ -29,8 +29,6 @@ interface TrackedMention {
   end: number;
   userId: string;
   displayName: string;
-  /** Set when the mention picked a specific agent — delegates the comment to it. */
-  agentId?: string;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────
@@ -165,6 +163,7 @@ const CommentItem = memo(function CommentItem({
     <div className={`flex gap-2 group ${isReply ? 'ml-8' : ''}`}>
       <RobotAvatar
         robotId={comment.author_avatar_robot_id ?? 1}
+        userId={comment.user_id}
         displayName={comment.author_name}
         sizePx={24}
         className="w-6 h-6 shrink-0 mt-0.5"
@@ -279,7 +278,6 @@ export const CardComments = memo(function CardComments({
         end: mentionTriggerPos + insertText.trimEnd().length,
         userId: user.userId,
         displayName: user.displayName,
-        ...(user.agentId && { agentId: user.agentId }),
       };
 
       const offsetDiff = insertText.length - (textarea.selectionStart - mentionTriggerPos);
@@ -317,10 +315,8 @@ export const CardComments = memo(function CardComments({
     const trimmed = commentText.trim();
     if (!trimmed) return;
     const blocks = parseTextToBlocks(trimmed, trackedMentions);
-    // If a specific agent was @-mentioned, delegate the comment to it.
-    const agentId = trackedMentions.find((m) => m.agentId)?.agentId;
     addComment.mutate(
-      { blocks, parentId: replyToId ?? undefined, agentId },
+      { blocks, parentId: replyToId ?? undefined },
       {
         onSuccess: () => {
           setCommentText('');
@@ -430,6 +426,7 @@ export const CardComments = memo(function CardComments({
       <div className="flex gap-2 relative">
         <RobotAvatar
           robotId={currentUserAvatarRobotId}
+          userId={currentUserId}
           displayName={currentUserName}
           sizePx={24}
           className="w-6 h-6 shrink-0 mt-1"

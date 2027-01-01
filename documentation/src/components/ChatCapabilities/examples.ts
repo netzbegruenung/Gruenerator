@@ -229,6 +229,16 @@ export const EXAMPLES: CapabilityExample[] = [
     ],
   },
   {
+    intent: 'antragsgruen',
+    group: 'politik',
+    label: 'Antragsgrün NRW',
+    mentionable: 'antragsgruen',
+    questions: [
+      'Welche Anträge zur Verkehrswende gab es auf dem letzten Landesparteitag in NRW?',
+      'Was hat der NRW-Parteitag zum Kohleausstieg beschlossen?',
+    ],
+  },
+  {
     intent: 'umfragen',
     group: 'politik',
     label: 'Umfragen',
@@ -266,7 +276,7 @@ export const EXAMPLES: CapabilityExample[] = [
     group: 'erstellen',
     label: 'Sharepic',
     mentionable: 'sharepic',
-    hint: 'Aus einer Kernaussage wird eine fertige Grafik im grünen Design. Nur in der Web-Version.',
+    hint: 'Aus einer Kernaussage wird im Chat eine Grafik im grünen Design. Im Browser kannst du auch `@sharepic` auswählen.',
     questions: [
       'Mach ein Sharepic mit der Aussage „Wärmepumpe statt Gasheizung".',
       'Erstelle ein Sharepic zum Ausbau der Kinderbetreuung.',

@@ -18,9 +18,12 @@ import {
 
 import { getIcon } from '../../config/icons';
 import { CURRENT_INSTANCE } from '../../config/instance';
+import { CURRENT_PRODUCT, servesPath } from '../../config/product';
 
 import type { IconType } from '../../config/icons';
 import type { ToolSearchId } from '../../config/toolRegistry';
+
+import { PiGlobe } from '@/config/shellIcons.generated';
 
 export interface ToolCatalogEntry {
   id: string;
@@ -59,19 +62,73 @@ export const CATALOG: ToolCatalogEntry[] = [
     keywords: ['video editor', 'video', 'editor', 'schneiden', 'timeline', 'reel', 'musik', 'clip'],
   },
   {
+    id: 'tool-ki-schnitt',
+    title: 'KI-Schnitt',
+    subtitle: 'Aus Rohvideos einen fertigen Clip schneiden lassen',
+    path: '/studio/ki-schnitt',
+    icon: nav('kiSchnitt'),
+    keywords: ['ki-schnitt', 'ki schnitt', 'schnitt', 'schneiden', 'rohvideo', 'reel', 'video'],
+  },
+  {
+    id: 'tool-parteitage',
+    title: 'Parteitage',
+    subtitle: 'Reden vom Parteitag untertiteln und schneiden',
+    path: '/parteitage',
+    icon: nav('reel'),
+    keywords: ['parteitag', 'ldk', 'bdk', 'rede', 'reel'],
+  },
+  {
     id: 'tool-studio',
-    title: 'Studio',
-    subtitle: 'Sharepics, KI-Bilder & Videos',
-    path: '/studio',
-    icon: nav('sharepic'),
-    keywords: ['studio', 'sharepic', 'bild', 'grafik', 'design', 'poster', 'kachel'],
+    title: 'Workplace',
+    subtitle: 'Sharepics, Dokumente, Tabellen, Boards & Videos',
+    path: '/workplace',
+    icon: nav('workplace'),
+    keywords: [
+      'workplace',
+      'studio',
+      'sharepic',
+      'bild',
+      'grafik',
+      'design',
+      'poster',
+      'kachel',
+      'office',
+      'docs',
+      'dokumente',
+      'dokument',
+      'text',
+      'schreiben',
+      'brief',
+      'antrag',
+      'boards',
+      'board',
+      'kanban',
+      'planen',
+      'aufgaben',
+      'todo',
+      'tabellen',
+      'tabelle',
+      'sheet',
+      'excel',
+      'kalkulation',
+      'budget',
+      'daten',
+      'praesentationen',
+      'praesentation',
+      'praesi',
+      'folien',
+      'slides',
+      'vortrag',
+      'pitch',
+      'deck',
+    ],
   },
   {
     id: 'tool-imagine',
     title: 'KI-Bild erstellen',
-    subtitle: 'Bilder mit KI erstellen & bearbeiten',
-    path: '/studio',
-    icon: nav('imagine'),
+    subtitle: 'Bilder mit KI im Chat erstellen & bearbeiten',
+    path: '/chat',
+    icon: nav('messenger'),
     keywords: ['imagine', 'ki-bild', 'bild', 'image', 'foto', 'generieren', 'flux', 'ai', 'editor'],
   },
   {
@@ -91,42 +148,10 @@ export const CATALOG: ToolCatalogEntry[] = [
     keywords: ['sticker', 'aufkleber', 'hintergrund', 'profilbild', 'wahlkampf'],
   },
   {
-    id: 'tool-bild-erweitern',
-    title: 'Bild erweitern',
-    subtitle: 'KI ergänzt dein Bild auf ein neues Format',
-    path: '/studio/erweitern',
-    icon: nav('bild-erweitern'),
-    keywords: [
-      'erweitern',
-      'bild erweitern',
-      'outpaint',
-      'format',
-      'seitenverhaeltnis',
-      'ergaenzen',
-      'bild',
-    ],
-  },
-  {
-    id: 'tool-freisteller',
-    title: 'Hintergrund entfernen',
-    subtitle: 'Person oder Motiv in Sekunden freistellen',
-    path: '/studio/freistellen',
-    icon: nav('freisteller'),
-    keywords: [
-      'freistellen',
-      'freisteller',
-      'hintergrund',
-      'entfernen',
-      'transparent',
-      'ausschneiden',
-      'bild',
-    ],
-  },
-  {
     id: 'tool-mediathek',
     title: 'Mediathek',
     subtitle: 'Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios',
-    path: '/studio/mediathek',
+    path: '/workplace',
     icon: nav('mediathek'),
     keywords: [
       'mediathek',
@@ -161,6 +186,51 @@ export const CATALOG: ToolCatalogEntry[] = [
       'interview',
       'whisper',
       'sprache',
+    ],
+  },
+  {
+    id: 'tool-meetings',
+    title: 'Termine',
+    subtitle: 'Meetings aufnehmen, Termine finden und Reisekosten abrechnen',
+    path: '/meetings',
+    icon: nav('meetings'),
+    keywords: [
+      'kalender',
+      'termine',
+      'meeting',
+      'sitzung',
+      'aufnahme',
+      'aufnehmen',
+      'mitschrift',
+      'protokoll',
+      'reisekosten',
+      'fahrtkosten',
+      'abrechnung',
+    ],
+  },
+  {
+    id: 'tool-kalender',
+    title: 'Kalender',
+    subtitle: 'Termine, Fristen und Aufgaben auf einen Blick',
+    path: '/meetings/kalender',
+    icon: nav('meetings'),
+    keywords: ['kalender', 'termin', 'termine', 'frist', 'ics', 'abonnieren'],
+  },
+  {
+    id: 'tool-terminumfragen',
+    title: 'Grudels',
+    subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
+    path: '/meetings/termine',
+    icon: nav('terminumfragen'),
+    keywords: [
+      'grudel',
+      'terminumfrage',
+      'termin',
+      'termine',
+      'umfrage',
+      'terminfindung',
+      'nuudel',
+      'doodle',
     ],
   },
   {
@@ -208,51 +278,11 @@ export const CATALOG: ToolCatalogEntry[] = [
     icon: nav('vorlagen'),
     keywords: ['vorlagen', 'vorlage', 'template', 'design', 'sharepic'],
   },
-  // Deliberately a bare id (not tool-office) so featureIndex dedupes it against
-  // the favourites entry — full rationale at the office entry in toolRegistry.
-  {
-    id: 'office',
-    title: 'Office',
-    subtitle: 'Dokumente, Boards, Tabellen & Präsentationen',
-    path: '/office',
-    icon: nav('desk'),
-    keywords: [
-      'office',
-      'docs',
-      'dokumente',
-      'dokument',
-      'text',
-      'schreiben',
-      'brief',
-      'antrag',
-      'boards',
-      'board',
-      'kanban',
-      'planen',
-      'aufgaben',
-      'todo',
-      'tabellen',
-      'tabelle',
-      'sheet',
-      'excel',
-      'kalkulation',
-      'budget',
-      'daten',
-      'praesentationen',
-      'praesentation',
-      'praesi',
-      'folien',
-      'slides',
-      'vortrag',
-      'pitch',
-      'deck',
-    ],
-  },
   {
     id: 'tool-notebooks',
     title: 'Notebooks',
     subtitle: 'Wissensmanagement & Recherche',
-    path: '/notebooks',
+    path: '/marktplatz?art=notebooks',
     icon: nav('notebooks'),
     keywords: ['notebooks', 'notebook', 'wissen', 'recherche', 'dokumente'],
   },
@@ -306,12 +336,23 @@ export const CATALOG: ToolCatalogEntry[] = [
       'zusammenarbeit',
     ],
   },
+  {
+    id: 'tool-sites',
+    title: 'Sites',
+    subtitle: 'Eigene Website für Kandidat*innen erstellen',
+    path: '/sites',
+    icon: PiGlobe,
+    keywords: ['sites', 'website', 'webseite', 'homepage', 'kandidatur', 'kandidat', 'seite'],
+  },
 ] satisfies RegisteredEntry[];
 
 export function getToolCatalog(): ToolCatalogEntry[] {
   return CATALOG.filter(
     (entry) =>
       isChannelVisibleIn(entry.channel, CURRENT_INSTANCE) &&
-      isToolOfferedIn(entry.id, CURRENT_INSTANCE)
+      isToolOfferedIn(entry.id, CURRENT_INSTANCE) &&
+      servesPath(entry.path) &&
+      // Served path (`/chat`), but the product's chat cannot draw pictures.
+      (CURRENT_PRODUCT.chatTools === null || entry.id !== 'tool-imagine')
   );
 }

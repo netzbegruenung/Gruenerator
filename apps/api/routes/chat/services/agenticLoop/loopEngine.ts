@@ -21,13 +21,26 @@ import {
   ToolChoiceViolationError,
 } from 'ai';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { GEMMA_31B_ON_MELIOUS } from '../../../../services/ai/gemmaHosts.js';
+import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
+import { type AiReasoning } from '../../../../services/ai/types.js';
+import { productVoice } from '../../../../services/chat/productVoice.js';
 import { classifyProviderError } from '../../../../services/providers/providerErrors.js';
 import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { reportBackgroundError } from '../../../../utils/reportBackgroundError.js';
-import { createControlTokenFilter, stripToolControlTokens } from '../outputSanity.js';
-import { prefillAllowanceForModel } from '../prefillAllowance.js';
+import {
+  createControlTokenFilter,
+  createStrayPunctuationStepFilter,
+  stripToolControlTokens,
+} from '../outputSanity.js';
+import {
+  modelNameOfModel,
+  prefillAllowanceForModel,
+  providerOfModel,
+} from '../prefillAllowance.js';
 import { isWholesaleRefusal, refusalLanguage } from '../refusalDetection.js';
 import { createIdleDeadline, type IdleDeadline } from '../streamIdleDeadline.js';
 
@@ -36,9 +49,11 @@ import {
   DEGENERATE_FINISH_REASON,
   trimDegenerate,
 } from './degeneration.js';
-import { toolsForProvider } from './providerTools.js';
+import { reportMidWordEnd } from './midWordEnd.js';
+import { toolSchemaChars, toolsForProvider } from './providerTools.js';
 import { findSourceEchoCut } from './sourceRegistry.js';
 import { ANSWER_CONCRETELY_RULE } from './synthPrompt.js';
+import { type ToolImages } from './toolImages.js';
 import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from './types.js';
 
 import type { LanguageModel, ModelMessage, SystemModelMessage, ToolSet } from 'ai';
@@ -116,6 +131,77 @@ function mountedToolCeilingMs(tools: ToolSet): number {
 const TOOL_PHASE_IDLE_DEADLINE_MS = 45_000;
 
 /**
+ * Zuschlag auf das Fenster oben für Anbieter, die einen Werkzeugaufruf erst
+ * senden, wenn sein Argument fertig ist.
+ *
+ * Mistral streamt Werkzeugargumente nicht: Rohaufruf am 18.11.2026 (Large 4,
+ * ein Gastbeitrag als Argument), 70 Text-Chunks bis ~15 s, dann 44 s gar nichts,
+ * auch kein Keep-alive, dann der ganze Aufruf (6 kB) in einem Chunk. Auf der
+ * Leitung ist „schreibt ein langes Argument" von „ist tot" nicht zu
+ * unterscheiden, und die 45 s rissen genau so einen Ultra-Zug ab („silent for
+ * 45000ms after 245 chars"). 45 s Zuschlag decken bei ~33 Token/s rund 3.000
+ * Token Argument. Andere Anbieter bleiben ohne Messung bei 0.
+ *
+ * Schlüssel ist der Anbieter oder `anbieter/modell`; das Modell gewinnt.
+ *
+ * Panda (DeepSeek v4.1 Flash auf Melious) tut dasselbe, gemessen 19.11.2026 in
+ * 16 Rohläufen und über das SDK: ein Argument von 3.500–5.100 Zeichen kam nach
+ * 13–18 s Stille, eines von 9.400–14.400 Zeichen nach 31–42 s (~88 Token/s),
+ * jeweils in einem Chunk — auch mit `parallel_tool_calls: false` oder
+ * `tool_choice: 'required'`. Panda hat im Loop keine Ausweich-Lane
+ * (`resolveLoopLaneChain`), ein Abriss kostet also den ganzen Zug.
+ *
+ * Gemma 4 auf Melious `:balanced` ebenso, gemessen 23.11.2026 (#5959) am
+ * mitgeschnittenen Schritt 2 eines Präsentationsauftrags, direkt gegen Melious
+ * nachgespielt: Rollen-Chunk, Werkzeugname mit leerem Argument, dann nur
+ * `: keep-alive`-Kommentare (das SDK verwirft sie, die Frist läuft weiter), dann
+ * das ganze Argument in einem Chunk. Einzeln nach 20 s, bei 10 parallelen
+ * 33–43 s, einmal 58,4 s — der Lauf „silent for 45000ms after 0 chars", der danach
+ * die Lane als zäh markierte. `:speed` schrieb denselben Aufruf in 4–10 s und
+ * bleibt ohne Zuschlag.
+ */
+const SILENT_TOOL_ARGUMENT_ALLOWANCE_MS: Readonly<Record<string, number>> = {
+  mistral: 45_000,
+  [`melious/${PANDA_LANE_MODEL}`]: 45_000,
+  [`melious/${GEMMA_31B_ON_MELIOUS.model}`]: 45_000,
+};
+
+export function silentToolArgumentAllowanceMs(model: LanguageModel): number {
+  const provider = providerOfModel(model);
+  return (
+    SILENT_TOOL_ARGUMENT_ALLOWANCE_MS[`${provider}/${modelNameOfModel(model)}`] ??
+    SILENT_TOOL_ARGUMENT_ALLOWANCE_MS[provider] ??
+    0
+  );
+}
+
+/**
+ * Wie lange ununterbrochenes Denken als Lebenszeichen zählt.
+ *
+ * Jedes Denk-Delta stellt die Leerlauf-Frist neu scharf. Ein Modell, das nur
+ * noch denkt, lief deshalb bis zur harten Decke (#5422: Large 4, fünf Minuten,
+ * kein Wort). Nach diesem Budget zählt Denken nicht mehr, und die Frist der
+ * Phase läuft ab wie bei Stille. Jeder andere Teil (Text, Werkzeug, Schritt)
+ * setzt das Budget zurück. Dieselbe Zahl wie `REASONING_PHASE_BUDGET_MS` im
+ * Single-Pass, mit derselben Begründung: sie fängt die Entgleisung, nicht das
+ * gründliche Denken eines Schritts.
+ */
+const REASONING_RUN_BUDGET_MS = 120_000;
+
+/**
+ * Das SDK meldet einen Abbruch als Stream-Teil `abort` und schliesst den Strom
+ * danach regulär (ai v7). Ohne diesen Fehler endete die harte Decke wie eine
+ * fertige Antwort: halber Text ohne Abbruch-Hinweis, leerer Text als „keine
+ * passende Antwort" (#5365, #5422).
+ */
+class StreamAbortedError extends Error {
+  constructor(reason: string | undefined) {
+    super(reason ?? 'stream aborted');
+    this.name = 'AbortError';
+  }
+}
+
+/**
  * Frist bis zum ERSTEN Lebenszeichen eines Planer-Versuchs, solange danach
  * noch eine Ausweich-Lane wartet.
  *
@@ -125,13 +211,31 @@ const TOOL_PHASE_IDLE_DEADLINE_MS = 45_000;
  * der Zug aus #4785 58 s auf seine erste Antwort. Die letzte Stufe bekommt die
  * kurze Frist nicht: ohne Ausweich gibt es nichts, wohin sie umspringen könnte.
  *
- * 8 s statt 15 s seit 06.11.2026 (#5399): die nächste Stufe hinter Melious
- * `:balanced` ist `:speed` — dieselben Gewichte, erstes Token 1,5–2 s. Reisst
- * `:balanced` die Frist unter Last, ist der Wechsel also kein Qualitätsverlust,
- * sondern genau das Gewollte. Der Prefill-Zuschlag (`prefillAllowanceForModel`)
- * kommt für lange Prompts weiter oben drauf.
+ * 8 s statt 15 s seit 06.11.2026 (#5399). Die nächste Stufe hinter Melious
+ * `:balanced` ist seit 22.12.2026 Mistral 5 Nano (#6876). Der Prefill-Zuschlag
+ * (`prefillAllowanceForModel`) kommt für lange Prompts oben drauf und zählt die
+ * Werkzeug-Schemata mit: 33k Tokens, davon 4k Schemata, liest `:balanced` in
+ * 13 s ein, und die Lane wäre sonst gesund als zäh vermerkt.
  */
 const FIRST_RESPONSE_DEADLINE_MS = 8_000;
+
+/**
+ * Lanes, deren erste Antwort ein stumm geschriebenes Werkzeugargument sein kann
+ * und die deshalb die kurze Frist oben NICHT bekommen; für sie gilt nur das
+ * Fenster der Werkzeugphase samt Zuschlag (`SILENT_TOOL_ARGUMENT_ALLOWANCE_MS`).
+ *
+ * Panda schreibt vor einem Werkzeugaufruf oft gar keinen Text: gemessen am
+ * 19.11.2026 in 2 von 16 Rohläufen, über das SDK mit „ohne Vorrede" in 3 von 3 —
+ * dann liefert das SDK 14–48 s lang keinen einzigen Stream-Teil, nicht einmal
+ * `start-step` oder mit `includeRawChunks` einen `raw`-Teil. Die 8 s rissen
+ * genau diese Züge ab, gaben sie an die nächste Stufe und vermerkten Panda als
+ * zäh. Der Preis: ein wirklich stummes Panda geht erst nach dem vollen Fenster
+ * an seinen Ausweich; Ablehnungen (5xx, 429) wechseln weiter sofort.
+ *
+ * Mistral steht trotz desselben Pufferns NICHT hier: Ultra schrieb in jedem
+ * gemessenen Lauf zuerst Text, und ein Zug ohne Vorrede ist dort nicht gemessen.
+ */
+const NO_FIRST_RESPONSE_DEADLINE: ReadonlySet<string> = new Set([`melious/${PANDA_LANE_MODEL}`]);
 
 /** Stream-Teile, die das SDK selbst erzeugt, bevor der Anbieter geantwortet hat. */
 /** finishReason, wenn das Modell auf dem werkzeuglosen Schlussschritt doch ein Werkzeug rief. */
@@ -153,10 +257,13 @@ export class ToolPhaseStallError extends Error {
  *  (prefillAllowance.ts). */
 function createToolPhaseIdle(
   p: LoopEngineParams,
+  model: LanguageModel,
   prefillMs: number
 ): { idle: IdleDeadline; idleMs: number } {
   const idleMs =
-    (p.toolActivity ? TOOL_PHASE_IDLE_DEADLINE_MS : mountedToolCeilingMs(p.tools)) + prefillMs;
+    (p.toolActivity
+      ? TOOL_PHASE_IDLE_DEADLINE_MS + silentToolArgumentAllowanceMs(model)
+      : mountedToolCeilingMs(p.tools)) + prefillMs;
   return {
     idle: createIdleDeadline(
       idleMs,
@@ -222,6 +329,8 @@ const phaseTelemetry = (phase: 'unified' | 'synth') => {
   return telemetry ? { experimental_telemetry: telemetry } : {};
 };
 
+const VOICE = productVoice(CURRENT_PRODUCT, 'de-DE');
+
 /** Injected via prepareStep's `system` override on the force-finish step
  *  (LobeHub pattern: strip tools AND tell the model why, instead of a bare
  *  toolChoice:'none' it can't interpret). */
@@ -237,7 +346,7 @@ export const ARTIFACT_FINISH_SYSTEM_SUFFIX =
 /** Tool rules of the loop. Every rule line is preceded by a newline. */
 export const TOOL_USE_RULES: string = [
   '',
-  '- Für grüne Positionen, Programme und Beschlüsse ZUERST gruenerator_search (interne Dokumente). Nutze die Websuche NUR, wenn die internen Dokumente die Frage nicht abdecken oder es um tagesaktuelle Ereignisse/Zahlen geht — NICHT parallel oder auf Vorrat. Bei Fragen OHNE Parteibezug (Allgemeinwissen, Personen, Ereignisse, Zahlen) suchst du DIREKT im Web — gruenerator_search kennt ausschließlich Parteidokumente.',
+  VOICE.searchRule,
   '- Verlass dich NICHT auf dein eigenes Wissen — belege mit Tools.',
   // Live am 02.08.2026: eine Rückfrage zu einer eingefügten Fallstudie löste
   // `web_search "Projekt GrünMobil Mobilitätsprojekt Pilotgebiet Budget"` aus —
@@ -245,7 +354,7 @@ export const TOOL_USE_RULES: string = [
   // Konstruktion nur Fremdes liefern, und genau das landete in der Antwort.
   '- PRÜFE ZUERST das Material im Gespräch: eingefügter Text, Anhänge, ein geöffnetes Dokument, Quellen aus früheren Turns. Steht die gefragte Angabe dort wirklich (nicht nur ihr Thema), antworte DARAUS und suche NICHT. Suche nur nach Fakten, die dieses Material gar nicht enthalten KANN (tagesaktuelle Zahlen, externe Ereignisse). Nach einem Namen, den es nur in diesem Gespräch gibt — ein internes Projekt, ein zitierter Entwurf, eine erfundene Fallstudie — suchst du NIE.',
   '- scrape_url NUR für URLs, die tatsächlich in Suchergebnissen erscheinen — rate keine Adressen.',
-  '- Wenn der*die Nutzer*in ausdrücklich eine ERSTELLUNG wünscht (z.B. ein Sharepic, Bild, eine Präsentation, Tabelle, ein Dokument, ein Explainable oder ein Board), MUSST du das passende Erstellungs-Tool (z.B. sharepic / generate_image / create_presentation / create_sheet / create_document / create_explainable / create_board) in dieser Phase aufrufen — recherchiere zuerst die Fakten, dann rufe das Tool mit dem belegten, konkreten Auftrag auf. Verweigere die Erstellung NICHT.',
+  VOICE.creationRule,
 ].join('\n');
 
 /**
@@ -256,8 +365,7 @@ export const TOOL_USE_RULES: string = [
  * im Web recherchieren …?" (09.11.2026). Die werkzeuglosen Schreiber
  * (Split, Reparatur, Einzeldurchlauf) behalten `NO_CAPABILITY_DENIAL_RULE`.
  */
-export const CAPABILITY_RULE =
-  'Du hast Werkzeuge; der Grünerator erstellt Sharepics, KI-Bilder, Präsentationen, Dokumente, Tabellen und Boards. Behaupte NIE, du hättest keine Werkzeuge oder Zugriffe, seist „nur ein Textmodell“ oder könntest keine Grafiken erstellen; biete NIE ein Text-Konzept/Storyboard als Ersatz für eine echte Präsentation, Tabelle oder ein Dokument an. Fehlt dir eine Angabe, schlage sie jetzt mit dem passenden Werkzeug nach, statt anzubieten, es zu tun. Suchen unter FRÜHERE SUCHEN IN DIESEM GESPRÄCH hast du ausgeführt — leugne sie nie. Wurde eine Grafik gewünscht und ist keine entstanden, stelle EINE Schlussfrage mit „?“ („Soll ich daraus ein Sharepic machen?“, nie „Gib Bescheid“), nur für Sharepic, Präsentation, Dokument oder Tabelle; Druckprodukte (Flyer, Postkarte) baust du nicht und bietest sie nie an.';
+export const CAPABILITY_RULE = VOICE.capabilityRule;
 
 /** What the loop model is told about writing the answer. The tool-less repair
  *  writer has its own prompt (`buildRepairSystem`). */
@@ -350,30 +458,53 @@ function failedStepRetryNudge(step: PreparedStepView | null): string | null {
  * Der Rückblick auf frühere Gespräche ändert sich mit jeder Frage. Als eigene
  * System-Nachricht HINTER dem Prompt bleibt dessen Prefix (samt Werkzeugen, die
  * der Anbieter danach rendert) cachebar. Direkt hinter der ersten, nie nach einer
- * Assistenten-Nachricht: GreenPT lehnt das ab.
+ * Assistenten-Nachricht: GreenPT lehnt das ab. Das Kalenderblatt bekommt seine
+ * eigene Nachricht: am Ende des Rückblicks stehend las Gemma 5 von 15 Fragen
+ * nach einem Datum richtig ab, so 15 von 15 (27.12.2026, voller Prompt).
  */
 export function withTurnContext(
   system: string,
-  turnContext: string | null | undefined
+  turnContext: string | null | undefined,
+  calendarSheet?: string | null
 ): string | SystemModelMessage[] {
-  if (!turnContext) return system;
-  return [
-    { role: 'system', content: system },
-    { role: 'system', content: turnContext },
-  ];
+  const extras = turnMessages(turnContext, calendarSheet);
+  return extras.length > 0 ? [{ role: 'system', content: system }, ...extras] : system;
 }
 
-/** Ein `system` aus prepareStep ERSETZT das des Aufrufs — also ebenfalls einpacken. */
+function turnMessages(...contents: (string | null | undefined)[]): SystemModelMessage[] {
+  return contents.flatMap((content) => (content ? [{ role: 'system' as const, content }] : []));
+}
+
+/**
+ * Ein `system` aus prepareStep ERSETZT das des Aufrufs — also ebenfalls einpacken.
+ * Reihenfolge: unveränderlicher Prompt → Turn-Teil → Schritt-Zusätze (Rezept,
+ * Nudge, Schlusshinweis), damit die erste Nachricht in jedem Schritt dieselben
+ * Bytes trägt und der Anbieter-Cache auch nach `rezept_laden` greift.
+ */
 function withTurnContextOnSteps<
   F extends (...args: never[]) => { system?: string | SystemModelMessage[] },
->(prepare: F, turnContext: string | null | undefined): F {
-  if (!turnContext) return prepare;
+>(prepare: F, turnContext: string | null | undefined, calendarSheet?: string | null): F {
+  const extras = turnMessages(turnContext, calendarSheet);
+  if (extras.length === 0) return prepare;
   return ((...args: Parameters<F>) => {
     const step = prepare(...args);
-    return step.system === undefined || typeof step.system !== 'string'
-      ? step
-      : { ...step, system: withTurnContext(step.system, turnContext) };
+    if (step.system === undefined) return step;
+    if (typeof step.system === 'string')
+      return { ...step, system: withTurnContext(step.system, turnContext, calendarSheet) };
+    const [first, ...rest] = step.system;
+    return {
+      ...step,
+      system: [first, ...extras, ...rest],
+    };
   }) as F;
+}
+
+/** Prompt unverändert als erste Nachricht, was sich je Schritt ändert dahinter. */
+function withStepExtras(baseSystem: string, extras: string): SystemModelMessage[] {
+  return [
+    { role: 'system', content: baseSystem },
+    { role: 'system', content: extras },
+  ];
 }
 
 /** On the last step (or when forceFinish trips) strip tools AND explain why
@@ -413,22 +544,28 @@ export function buildPrepareStep(
     undefined
 ): ({ stepNumber, steps }: { stepNumber: number; steps?: ReadonlyArray<PreparedStepView> }) => {
   toolChoice?: 'none';
-  system?: string;
+  /** [Prompt, Zusätze]: der Prompt bleibt in jedem Schritt byte-gleich, siehe {@link withTurnContextOnSteps}. */
+  system?: SystemModelMessage[];
   activeTools?: readonly string[];
 } {
   // Eine Nudge pro Zug: scheitert auch der zweite Versuch, bleibt es dabei.
   let retryNudged = false;
   return ({ stepNumber, steps }) => {
+    // Immer zuerst lesen, auch auf dem Schlussschritt: der Zusatzschritt
+    // (secondArtifact.ts) zählt die Schritte über diesen Aufruf.
     const active = activeTools(steps);
-    // Auf JEDEM Zweig, nicht nur dem letzten: `toolChoice: 'none'` unterdrückt
-    // den Aufruf, nicht die Definitionen — der Katalog wird auch auf dem
-    // Schlussschritt mitgeschickt und bezahlt.
     const scope = active ? { activeTools: active } : {};
     if (stepNumber >= maxSteps - 1 || forceFinish()) {
+      // `toolChoice: 'none'` unterdrückt den Aufruf, nicht die Definitionen:
+      // ohne die leere Liste ginge der ganze Katalog (~7.300 Tokens) noch
+      // einmal mit, auf einem Schritt, der kein Werkzeug rufen darf.
       return {
         toolChoice: 'none' as const,
-        system: `${baseSystem}${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`,
-        ...scope,
+        system: withStepExtras(
+          baseSystem,
+          `${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`
+        ),
+        activeTools: [],
       };
     }
     let nudge = '';
@@ -437,7 +574,7 @@ export function buildPrepareStep(
       if (nudge) retryNudged = true;
     }
     const extra = `${extraSystem()}${nudge}`;
-    return extra ? { system: `${baseSystem}${extra}`, ...scope } : { ...scope };
+    return extra ? { system: withStepExtras(baseSystem, extra), ...scope } : { ...scope };
   };
 }
 
@@ -480,10 +617,18 @@ export interface LoopEngineParams {
    * sie einen legitimen 90-Sekunden-Aufruf für einen Hänger.
    */
   toolActivity?: { inFlight: () => number };
-  /** System for the tool phase: base + tool-usage block (+ mcp note). */
+  /** System for the tool phase: base + tool-usage block, the same bytes every turn. */
   toolSystem: string;
-  /** Per-turn recall, sent as a second system message (see {@link withTurnContext}). */
+  /**
+   * What changes per turn, as the repair writer's second system message (see
+   * {@link withTurnContext}). It has no tools, so the tool notes and the recipe
+   * catalog in `toolTurnContext` would only be noise to it.
+   */
   turnContext?: string | null;
+  /** The tool phase's second system message: tool notes, `turnContext`, recipe catalog, carried sources. */
+  toolTurnContext?: string | null;
+  /** Wochentage und Feiertage (`dayTable`), als eigene Nachricht hinter `turnContext`. */
+  calendarSheet?: string | null;
   /** Builds the repair writer's system from the numbered sources block. */
   buildRepairSystem: (sourcesBlock: string) => string;
   getSourcesBlock: () => string;
@@ -493,6 +638,8 @@ export interface LoopEngineParams {
    * through `buildRepairSystem` — the caller owns that side.
    */
   getRecipeBlock?: () => string;
+  /** Images from connector results, added per step (toolImages.ts). */
+  toolImages?: Pick<ToolImages, 'attach'>;
   messages: ModelMessage[];
   /** The message list the tool-less repair writer writes over. Defaults to
    *  `messages`. The caller passes the history WITHOUT the cross-turn tool
@@ -520,6 +667,9 @@ export interface LoopEngineParams {
    * because `@ai-sdk/mistral` takes the effort per request, not per client.
    */
   providerOptions?: Record<string, Record<string, string>>;
+  /** Thinking on every lane, not only Mistral — set when the person chose
+   *  „Gründlich“. Omitted, the provider's off switch applies. */
+  reasoning?: AiReasoning;
   /** The absolute turn ceiling plus request and approval gates — never the
    *  soft tool budget, which ends tool work via `forceFinish` (loopBudget.ts). */
   abortSignal: AbortSignal;
@@ -572,6 +722,13 @@ export interface LoopEngineParams {
    * entscheidet.
    */
   suspended?: () => boolean;
+  /**
+   * The person's next message is waiting: end after the current step. Asked at
+   * each step boundary where the loop would go on, never mid-step — finished
+   * tool results and artifacts stay, and an answer already being written is
+   * written to its end. Must not throw.
+   */
+  wrapUpRequested?: () => Promise<boolean>;
 }
 
 /** Der Zug endet, weil eine Freigabe aussteht — kein Fehler, sondern eine Pause. */
@@ -611,6 +768,9 @@ export interface LoopResult {
    * the streamed answer (`completion` event); the turn summary names it.
    */
   replacement?: AnswerReplacement;
+  /** The loop stopped between steps because of `wrapUpRequested`; `text` is
+   *  what it had written until then, possibly nothing. */
+  wrappedUp?: true;
 }
 
 export type UnifiedRepairReason =
@@ -704,6 +864,9 @@ export async function runAgenticLoop(
   );
   const result: StreamWithToolsResult = { ...streamed, finishReason };
   if (p.suspended?.()) throw new TurnSuspendedError();
+  // Neither the owed artifact nor a rewritten answer: both would keep the
+  // waiting message waiting.
+  if (streamed.wrappedUp) return streamed;
   // The artifact/edit guarantees run AFTER the stream (idempotent — the hooks
   // no-op when the model already created/edited).
   if (p.ensureOwedTools) await p.ensureOwedTools();
@@ -750,12 +913,20 @@ async function streamWithTools(
   const unifiedSystem = `${p.toolSystem}${LOOP_SUFFIX}`;
   const prefillMs = prefillAllowanceForModel(
     model,
-    `${unifiedSystem}${p.turnContext ?? ''}`,
-    p.messages
+    `${unifiedSystem}${p.toolTurnContext ?? ''}${p.calendarSheet ?? ''}`,
+    p.messages,
+    // Schritt 0; `prepareStep` fragt denselben Stand gleich noch einmal.
+    await toolSchemaChars(p.tools, p.activeTools?.([]))
   );
-  const { idle, idleMs } = createToolPhaseIdle(p, prefillMs);
+  const { idle, idleMs } = createToolPhaseIdle(p, model, prefillMs);
   const firstResponseMs = FIRST_RESPONSE_DEADLINE_MS + prefillMs;
-  let firstResponse: IdleDeadline | null = hasNextLane
+  const shortFirstResponse =
+    hasNextLane &&
+    // Gemma thinks without sending anything the parser reads. The deadline would
+    // drop the lane and mark it slow for everyone.
+    p.reasoning == null &&
+    !NO_FIRST_RESPONSE_DEADLINE.has(`${providerOfModel(model)}/${modelNameOfModel(model)}`);
+  let firstResponse: IdleDeadline | null = shortFirstResponse
     ? createIdleDeadline(firstResponseMs, () => new ToolPhaseStallError(firstResponseMs))
     : null;
   const prepareStep = buildPrepareStep(
@@ -766,15 +937,28 @@ async function streamWithTools(
     p.getRecipeBlock,
     p.activeTools
   );
+  const prepareStepWithContext = withTurnContextOnSteps(
+    prepareStep,
+    p.toolTurnContext,
+    p.calendarSheet
+  );
+  let wrappedUp = false as boolean;
+  // The SDK asks only when the step made tool calls and the loop would go on,
+  // so a `true` here means the turn really was cut short.
+  const wrapUp = async (): Promise<boolean> => {
+    wrappedUp = (await p.wrapUpRequested?.()) ?? false;
+    return wrappedUp;
+  };
   const result = deps.streamText({
     model,
-    system: withTurnContext(unifiedSystem, p.turnContext),
+    system: withTurnContext(unifiedSystem, p.toolTurnContext, p.calendarSheet),
     messages: p.messages,
     tools: toolsForProvider(p.tools),
-    stopWhen: isStepCount(p.maxSteps),
+    stopWhen: [isStepCount(p.maxSteps), wrapUp],
     temperature: p.temperature,
     ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
     ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+    ...(p.reasoning != null && { reasoning: p.reasoning }),
     // Kombiniert, damit eine verstummte Lane wirklich abgebaut wird statt nur
     // verlassen.
     abortSignal: AbortSignal.any([
@@ -782,7 +966,10 @@ async function streamWithTools(
       idle.signal,
       ...(firstResponse ? [firstResponse.signal] : []),
     ]),
-    prepareStep: withTurnContextOnSteps(prepareStep, p.turnContext),
+    prepareStep: ({ messages, ...step }) => ({
+      ...prepareStepWithContext(step),
+      ...(p.toolImages && { messages: p.toolImages.attach(messages, model) }),
+    }),
     experimental_repairToolCall: repairToolCall,
     ...phaseTelemetry('unified'),
     onError: logStreamError('unified'),
@@ -863,7 +1050,8 @@ async function streamWithTools(
     // The start of the copied register is already on the wire.
     return { text, finishReason, replacement: 'unified_source_echo' };
   }
-  return { text, finishReason };
+  reportMidWordEnd(text, finishReason, modelLabel(model), 'unified');
+  return { text, finishReason, ...(wrappedUp && { wrappedUp }) };
 }
 
 /** One attempt on one lane; never throws. */
@@ -878,8 +1066,10 @@ interface LaneProbe {
    *  already said so, and the writer, missing the failure note, announced a
    *  research plan with tool names and asked „Soll ich starten?". */
   sawToolResult: boolean;
-  /** Reasoning or text already reached the client. A second lane would
-   *  stream its own next to it, so the attempt is not repeated either. */
+  /** Answer text already reached the client. A second lane would stream its
+   *  own next to it, so the attempt is not repeated either. Reasoning does not
+   *  count: it is shown apart from the answer, and a lane that only thought
+   *  until its deadline left nothing a retry would duplicate (#5422). */
   sawOutput: boolean;
 }
 
@@ -977,14 +1167,13 @@ function observeLane(
           ]);
           if (next.done) return next;
           const part = next.value;
+          // The first-response deadline fired and the SDK closed the stream
+          // before the race saw it: surface the stall, not a bare abort.
+          if (part.type === 'abort' && waiting?.signal.aborted) await waiting.deadline;
           if (!SDK_PREAMBLE_PARTS.has(part.type)) onFirstResponse();
           if (part.type === 'tool-call') probe.sawToolCall = true;
           if (part.type === 'tool-result') probe.sawToolResult = true;
-          if (
-            (part.type === 'reasoning-delta' || part.type === 'text-delta') &&
-            part.text != null &&
-            part.text.length > 0
-          ) {
+          if (part.type === 'text-delta' && part.text != null && part.text.length > 0) {
             probe.sawOutput = true;
           }
           return next;
@@ -1024,8 +1213,7 @@ const PLAN_ANNOUNCEMENT_RE =
  * failure and coaches the retry of a request we deliberately refused (observed
  * live on the fabricated-quote turn). A decline is an outcome, not an error.
  */
-export const SYNTH_REFUSAL_TEXT =
-  'Diese Anfrage setze ich nicht um — sie widerspricht den inhaltlichen Regeln des Grünerators, etwa erfundene Zitate, erfundene Quellen oder ausgrenzende Aussagen. Für ein anderes Anliegen bin ich gern da.';
+export const SYNTH_REFUSAL_TEXT = `Diese Anfrage setze ich nicht um — sie widerspricht den inhaltlichen Regeln ${CURRENT_PRODUCT.partyMembership ? 'des Grünerators' : `von ${CURRENT_PRODUCT.name}`}, etwa erfundene Zitate, erfundene Quellen oder ausgrenzende Aussagen. Für ein anderes Anliegen bin ich gern da.`;
 
 /**
  * Retry nudges for an INVALID accepted answer (see `validateAnswer`). The
@@ -1125,11 +1313,12 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
     const idle = createIdleDeadline(idleMs, () => new SynthStallError(idleMs));
     const result = deps.streamText({
       model,
-      system: withTurnContext(system, p.turnContext),
+      system: withTurnContext(system, p.turnContext, p.calendarSheet),
       messages: passMessages,
       temperature: p.temperature,
       ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
       ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+      ...(p.reasoning != null && { reasoning: p.reasoning }),
       // Combined so a stalled provider call is torn down, not just abandoned.
       abortSignal: AbortSignal.any([p.abortSignal, idle.signal]),
       ...phaseTelemetry('synth'),
@@ -1137,7 +1326,9 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
     });
     const { text, finishReason } = await drain(result, () => {}, p.onReasoning, idle);
     // What gets persisted and what every validator downstream reads.
-    return { text: stripToolControlTokens(text), finishReason };
+    const clean = stripToolControlTokens(text);
+    reportMidWordEnd(clean, finishReason, modelLabel(model), 'synth');
+    return { text: clean, finishReason };
   };
 
   /** A stalled or empty pass costs the user the whole turn, so try the sibling
@@ -1303,7 +1494,13 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
   return retry.text;
 }
 
-type StreamPart = { type: string; text?: string; error?: unknown; finishReason?: string };
+type StreamPart = {
+  type: string;
+  text?: string;
+  error?: unknown;
+  finishReason?: string;
+  reason?: string;
+};
 
 interface Drainable {
   stream: AsyncIterable<StreamPart>;
@@ -1313,9 +1510,10 @@ async function drain(
   result: Drainable,
   onText: (d: string) => void,
   onReasoning: (d: string) => void,
-  /** Optional stall guard. Every chunk — text OR reasoning — counts as liveness,
-   *  so a thinking model is never mistaken for a hung one. */
-  idle?: { deadline: Promise<never>; clear: () => void; touch: () => void },
+  /** Optional stall guard. Every chunk counts as liveness, reasoning too, so a
+   *  thinking model is not mistaken for a hung one — but reasoning only up to
+   *  REASONING_RUN_BUDGET_MS without any other part in between. */
+  idle?: IdleDeadline,
   /**
    * Was ein Stillstand bedeutet. `throw` (Standard) für die Synth-Phase, die
    * darauf ihre Geschwister-Lane startet. `stop` für die Werkzeugphase: dort
@@ -1330,7 +1528,21 @@ async function drain(
   let stalled = false;
   let echoCut = false;
   const degeneration = createDegenerationGuard();
+  // Ein Schritt, dessen Text nur ein `}` ist, erreicht den Draht nicht (#6164).
+  const stray = createStrayPunctuationStepFilter();
+  const endStep = () => {
+    const { emit, dropped } = stray.endStep();
+    if (emit.length > 0) {
+      text += emit;
+      onText(emit);
+    }
+    if (dropped.length > 0) {
+      log.warn(`[Engine] dropped punctuation-only step text ${JSON.stringify(dropped)}`);
+    }
+  };
   const iterator = result.stream[Symbol.asyncIterator]();
+  let reasoningSince: number | null = null;
+  let reasoningOverrun = false;
   try {
     while (true) {
       // Racing the deadline is what makes a stall observable: awaiting `next()`
@@ -1352,20 +1564,49 @@ async function drain(
         next = await iterator.next();
       }
       if (next.done) break;
-      idle?.touch();
       const part = next.value;
+      if (part.type === 'abort') {
+        // Our own deadline fired and the SDK closed the stream before the race
+        // saw the rejection: that is a stall, not a bare abort.
+        if (idle?.signal.aborted) {
+          const stall: unknown = await idle.deadline.catch((err: unknown) => err);
+          if (onStall === 'stop' && stall instanceof ToolPhaseStallError) {
+            stalled = true;
+            break;
+          }
+          throw stall;
+        }
+        throw new StreamAbortedError(part.reason);
+      }
+      if (part.type.startsWith('reasoning')) {
+        reasoningSince ??= Date.now();
+        if (Date.now() - reasoningSince < REASONING_RUN_BUDGET_MS) {
+          idle?.touch();
+        } else if (!reasoningOverrun) {
+          reasoningOverrun = true;
+          log.warn(
+            `[Engine] reasoning ran ${REASONING_RUN_BUDGET_MS}ms without text or a tool call — no longer counting it as liveness`
+          );
+        }
+      } else {
+        reasoningOverrun = false;
+        reasoningSince = null;
+        idle?.touch();
+      }
       if (part.type === 'error') throw part.error;
       if (part.type === 'reasoning-delta' && part.text != null && part.text.length > 0) {
         onReasoning(part.text);
       } else if (part.type === 'text-delta' && part.text != null && part.text.length > 0) {
-        text += part.text;
-        onText(part.text);
+        const delta = stray.push(part.text);
+        if (delta.length === 0) continue;
+        text += delta;
+        onText(delta);
         // The writer started copying the source register out of its prompt
         // (#5409). What came before is the finished answer: stop pulling, keep
         // it, and report a clean stop — the caller replaces what the wire saw.
         // A marker split across two deltas is still found: the search reaches
         // back past the start of this one.
-        const echoAt = findSourceEchoCut(text, text.length - part.text.length - ECHO_LOOKBACK);
+        const echoAt = findSourceEchoCut(text, text.length - delta.length - ECHO_LOOKBACK);
         if (echoAt != null) {
           log.warn(
             `[Engine] writer is copying the source register after ${text.length} chars — stopping the stream, keeping ${echoAt}`
@@ -1402,6 +1643,8 @@ async function drain(
           void Promise.resolve(iterator.return?.()).catch(() => {});
           break;
         }
+      } else if (part.type === 'finish-step') {
+        endStep();
       } else if (part.type === 'finish') {
         finishReason = part.finishReason ?? null;
       }
@@ -1409,6 +1652,8 @@ async function drain(
   } finally {
     idle?.clear();
   }
+  // Ein Strom ohne `finish-step` (Stillstand, Testattrappe) hält sonst seinen Rest.
+  endStep();
   // Anything but a clean stop means the upstream cut the generation short:
   // `length` (an output cap — the answer paths set none, so this would be the
   // provider's own), `content-filter`, `error` or `other`. Previously only

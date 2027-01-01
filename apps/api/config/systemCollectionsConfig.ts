@@ -6,6 +6,7 @@
  * that are available to all users without requiring ownership.
  */
 
+import { type ProductDefinition } from '@gruenerator/shared/products';
 import {
   LV_CONTENT_TYPE_LABELS,
   LV_SOURCE_TYPE_LABELS,
@@ -18,6 +19,9 @@ import {
 
 import { TOPIC_NAMES } from '../services/monitor/types.js';
 import { type RemoteSourceId } from '../services/notebook/remoteSources/ids.js';
+
+import { ANTRAGSGRUEN_SOURCE_IDS } from './antragsgruenInstances.js';
+import { CURRENT_PRODUCT } from './product.js';
 
 import type { QdrantFilter } from '../database/services/QdrantService/types.js';
 
@@ -250,6 +254,24 @@ const LV_CONTENT_TYPE_FIELD: FilterableField<'content_type'> = {
   valueLabels: LV_CONTENT_TYPE_LABELS,
 };
 
+/**
+ * Filter für Parteitagsdokumente aus Antragsgrün (`ParteitageScraper`). Im
+ * LV-Notebook belegen nur diese Dokumente die Felder; wer danach filtert, sieht
+ * also nur Parteitagsmaterial — gewollt. Der Verfahrensvorschlag heißt auch
+ * hier so: er ist eine Empfehlung der Antragskommission, kein Abstimmungsergebnis.
+ */
+const PARTEITAG_FIELDS: FilterableField[] = [
+  { field: 'parteitag', label: 'Parteitag', type: 'keyword' },
+  { field: 'tagesordnungspunkt', label: 'Tagesordnungspunkt', type: 'keyword', collapsed: true },
+  { field: 'antragsteller', label: 'Antragsteller*in', type: 'keyword', collapsed: true },
+  {
+    field: 'votum',
+    label: 'Verfahrensvorschlag der Antragskommission',
+    type: 'keyword',
+    collapsed: true,
+  },
+];
+
 /** Shared "Organ" filter declaration — only used by LVs that have both Landesverband and Fraktion. */
 const LV_SOURCE_TYPE_FIELD: FilterableField<'source_type'> = {
   field: 'source_type',
@@ -260,7 +282,7 @@ const LV_SOURCE_TYPE_FIELD: FilterableField<'source_type'> = {
 
 /**
  * NLP-enriched per-document facets, appended to every in-scope collection below.
- * `themes` maps the 13 topic categories to German labels; `persons` are raw
+ * `themes` maps the topic categories (`topicCategorySchema`) to German labels; `persons` are raw
  * spaCy NER names (no label vocabulary). Populated by the nightly enrichment job.
  */
 const THEMES_FIELD: FilterableField<'themes'> = {
@@ -431,7 +453,7 @@ const BOELL_TOPIC_LABELS: Record<string, string> = {
   zeitgeschichte: 'Zeitgeschichte',
 };
 
-export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
+const PARTY_COLLECTIONS: Record<string, SystemCollectionConfig> = {
   'grundsatz-system': {
     id: 'grundsatz-system',
     key: 'deutschland',
@@ -525,7 +547,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     country: 'DE',
     includeInDefaultSearch: false,
     mcpExposed: true,
-    qdrantCollection: 'bundestag_dip_documents',
+    remote: 'bundestag-wrapped',
     name: 'Bundestag: Reden & Drucksachen',
     description:
       'Plenarreden und Volltext von Gesetzentwürfen, Anträgen, Anfragen und Beschlussempfehlungen aus dem DIP des Bundestags',
@@ -572,7 +594,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     country: 'DE',
     includeInDefaultSearch: false,
     mcpExposed: false,
-    qdrantCollection: 'bundesrat_documents',
+    remote: 'bundesrat-wrapped',
     name: 'Bundesrat: Drucksachen',
     description:
       'Volltext von Bundesrats-Drucksachen aus dem DIP: Gesetzentwürfe, Anträge der Länder und Beschlüsse',
@@ -766,52 +788,6 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
       { field: 'published_at', label: 'Datum', type: 'date_range' },
     ],
   },
-  'landtag-berlin-system': {
-    id: 'landtag-berlin-system',
-    key: 'landtag-berlin',
-    country: 'DE',
-    includeInDefaultSearch: false,
-    // Freigeschaltet mit dem Notebook (kein `channel` mehr). mcpExposed folgt dem
-    // Channel nicht (serverFactory.ts): geht das Notebook zurück auf `internal`,
-    // muss hier wieder `false` stehen. Gilt auch für `gruenerator_search` im Chat.
-    mcpExposed: true,
-    qdrantCollection: 'landtag_berlin_documents',
-    name: 'Abgeordnetenhaus Berlin',
-    demotedContentTypes: ['plenarprotokoll', 'ausschussprotokoll'],
-    description:
-      'Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag',
-    minQuality: 0.3,
-    recallLimit: 60,
-    filterableFields: [
-      { field: 'primary_category', label: 'Politikfeld', type: 'keyword' },
-      {
-        field: 'content_type',
-        label: 'Dokumentart',
-        type: 'keyword',
-        valueLabels: {
-          drucksache: 'Drucksache',
-          plenarprotokoll: 'Plenarprotokoll',
-          ausschussprotokoll: 'Ausschussprotokoll',
-        },
-      },
-      { field: 'party', label: 'Urheber', type: 'keyword' },
-      { field: 'speaker_party', label: 'Fraktion (Redebeitrag)', type: 'keyword' },
-      // Dutzende Werte oder nur ein Teil der Dokumente belegt.
-      { field: 'doc_type', label: 'Dokumenttyp', type: 'keyword', collapsed: true },
-      { field: 'gremium', label: 'Ausschuss', type: 'keyword', collapsed: true },
-      { field: 'subcategories', label: 'Sachgebiet', type: 'keyword', collapsed: true },
-      { field: 'region', label: 'Bezirk', type: 'keyword', collapsed: true },
-      { field: 'speakers', label: 'Redner*in / Anfrage', type: 'keyword', collapsed: true },
-      {
-        field: 'ergebnis',
-        label: 'Ergebnis',
-        type: 'keyword',
-        valueLabels: { angenommen: 'Angenommen', abgelehnt: 'Abgelehnt', überwiesen: 'Überwiesen' },
-        collapsed: true,
-      },
-      { field: 'published_at', label: 'Datum', type: 'date_range' },
-    ],
-  },
   'landtag-bayern-system': {
     id: 'landtag-bayern-system',
     key: 'landtag-bayern',
@@ -843,6 +819,29 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
       { field: 'published_at', label: 'Datum', type: 'date_range' },
     ],
   },
+  'parteitage-system': {
+    id: 'parteitage-system',
+    key: 'parteitage',
+    country: 'DE',
+    includeInDefaultSearch: false,
+    // Erst mit dem Notebook freischalten (siehe landtag-bayern-system). Die
+    // Dokumente sind über das Notebook ihres Landesverbands ohnehin erreichbar.
+    mcpExposed: false,
+    // Dieselben Punkte wie im LV-Notebook, eingegrenzt auf Antragsgrün.
+    qdrantCollection: 'landesverbaende_documents',
+    name: 'Parteitage',
+    description:
+      'Anträge, Änderungsanträge und Beschlüsse grüner Parteitage aus Antragsgrün (bisher GRÜNE NRW: LDKs und Landesparteiräte), mit Status, Beschlussdatum und Verfahrensvorschlag der Antragskommission. Ohne Bewerbungen.',
+    minQuality: 0.3,
+    recallLimit: 60,
+    filterableFields: [
+      ...PARTEITAG_FIELDS,
+      LV_CONTENT_TYPE_FIELD,
+      { field: 'landesverband', label: 'Landesverband', type: 'keyword', collapsed: true },
+      { field: 'published_at', label: 'Datum', type: 'date_range' },
+    ],
+    defaultFilter: { field: 'source_id', value: ANTRAGSGRUEN_SOURCE_IDS },
+  },
   'satzungen-system': {
     id: 'satzungen-system',
     key: 'satzungen',
@@ -864,7 +863,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     key: 'hamburg',
     country: 'DE',
     includeInDefaultSearch: false,
-    // Bis auf Weiteres ausgeblendet wie Sachsen (Notebook `enabled: false`, kein
+    // Bis auf Weiteres ausgeblendet (Notebook `enabled: false`, kein
     // Korpus, #3831/#4266). Sonst böte `gruenerator_search` die leere Sammlung
     // jedem Agenten an. Auf true stellen, sobald das Notebook eingeblendet wird.
     mcpExposed: false,
@@ -884,7 +883,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     key: 'schleswig-holstein',
     country: 'DE',
     includeInDefaultSearch: false,
-    // Bis auf Weiteres ausgeblendet wie Sachsen (Notebook `enabled: false`, kein
+    // Bis auf Weiteres ausgeblendet (Notebook `enabled: false`, kein
     // Korpus, #3831/#4266). Sonst böte `gruenerator_search` die leere Sammlung
     // jedem Agenten an. Auf true stellen, sobald das Notebook eingeblendet wird.
     mcpExposed: false,
@@ -1016,8 +1015,7 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     key: 'sachsen',
     country: 'DE',
     includeInDefaultSearch: false,
-    // Auf true stellen, sobald das sachsen-notebook eingeblendet wird (enabled-Flag).
-    mcpExposed: false,
+    mcpExposed: true,
     qdrantCollection: 'landesverbaende_documents',
     name: 'Grüne Sachsen',
     description: 'Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2024 der Grünen Sachsen',
@@ -1055,7 +1053,8 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     mcpExposed: true,
     qdrantCollection: 'landesverbaende_documents',
     name: 'Grüne Saarland',
-    description: 'Pressemitteilungen, Artikel und Parteitagsbeschlüsse der Grünen Saarland',
+    description:
+      'Pressemitteilungen, Artikel, Parteitagsbeschlüsse und Wahlprogramme der Grünen Saarland',
     minQuality: 0.3,
     recallLimit: 60,
     filterableFields: [
@@ -1073,12 +1072,13 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     qdrantCollection: 'landesverbaende_documents',
     name: 'Grüne NRW',
     description:
-      'Pressemitteilungen, Beschlüsse, Neuigkeiten, Fragen und Antworten und Soundingboard-Berichte der Grünen NRW sowie Pressemitteilungen, Fachnewsletter und Publikationen der Grünen Landtagsfraktion NRW',
+      'Pressemitteilungen, Beschlüsse, Neuigkeiten, Fragen und Antworten und Soundingboard-Berichte der Grünen NRW, Pressemitteilungen, Fachnewsletter und Publikationen der Grünen Landtagsfraktion NRW sowie Anträge, Änderungsanträge und Beschlüsse der Landesparteitage aus Antragsgrün',
     minQuality: 0.3,
     recallLimit: 60,
     filterableFields: [
       LV_CONTENT_TYPE_FIELD,
       LV_SOURCE_TYPE_FIELD,
+      ...PARTEITAG_FIELDS,
       { field: 'published_at', label: 'Datum', type: 'date_range' },
     ],
     defaultFilter: { field: 'landesverband', value: ['NRW', 'NRW-F'] },
@@ -1145,6 +1145,19 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
   },
 };
 
+/**
+ * The system collections a product carries. All of them are party sources, so a
+ * product with `systemCollections: 'none'` gets an empty map — which closes every
+ * reader of `SYSTEM_COLLECTIONS` at once instead of door by door.
+ */
+export function systemCollectionsFor(
+  product: ProductDefinition
+): Record<string, SystemCollectionConfig> {
+  return product.systemCollections === 'all' ? PARTY_COLLECTIONS : {};
+}
+
+export const SYSTEM_COLLECTIONS = systemCollectionsFor(CURRENT_PRODUCT);
+
 // Append the NLP theme + person facets to every NLP-enriched document collection.
 const NLP_INJECTION_EXCLUDED = new Set([
   'satzungen-system',
@@ -1153,7 +1166,6 @@ const NLP_INJECTION_EXCLUDED = new Set([
   // Nicht in ENRICHMENT_COLLECTIONS: die Facetten blieben leer. Das Politikfeld
   // aus der Systematik der Landtagsdokumentation ersetzt „Thema".
   'landtag-nrw-system',
-  'landtag-berlin-system',
 ]);
 for (const [id, config] of Object.entries(SYSTEM_COLLECTIONS)) {
   // Remote: die Anreicherung schreibt in unser Qdrant, nicht in fremde Indizes.
@@ -1191,6 +1203,15 @@ export function getQdrantSystemCollections(): QdrantSystemCollectionConfig[] {
     (c): c is QdrantSystemCollectionConfig => !isRemoteCollection(c)
   );
 }
+
+/**
+ * Abgeschaltete Systemsammlungen, nach denen alte Threads und ausgelieferte
+ * Apps weiter fragen: der Satz sagt, wo es weitergeht.
+ */
+export const RETIRED_COLLECTION_NOTICES: Readonly<Record<string, string>> = {
+  'landtag-berlin-system':
+    'Das Notebook „Abgeordnetenhaus Berlin“ gibt es nicht mehr. Frag im Chat mit @abgeordnetenhaus, dann sucht der Grünerator direkt in der Parlamentsdokumentation.',
+};
 
 /**
  * Get full configuration for a system collection by ID
@@ -1358,6 +1379,32 @@ export function buildSubcategoryFilter(
  * Merges the default filter with any user-specified filters
  */
 export function applyDefaultFilter(
+  collectionId: string,
+  existingFilter?: QdrantFilter
+): QdrantFilter | undefined {
+  const scoped = applyCollectionDefault(collectionId, existingFilter);
+  if (!SUPERSEDABLE_COLLECTIONS.has(qdrantCollectionOf(collectionId) ?? '')) return scoped;
+  return {
+    ...scoped,
+    must: [...(scoped?.must ?? []), { is_empty: { key: 'superseded_by' } }],
+  };
+}
+
+/**
+ * Sammlungen, in denen ein Punkt als Abschrift eines anderen markiert sein kann
+ * (`superseded_by`). Heute nur die LV-Sammlung: Website-Beiträge, die einen
+ * Antragsgrün-Beschluss wiederholen (`ParteitageScraper/websiteDuplicates.ts`).
+ * Jeder Leser einer System-Sammlung kommt über `applyDefaultFilter`, also
+ * blenden Suche, Facetten, Übersicht und Chat die Abschrift gleich aus.
+ */
+const SUPERSEDABLE_COLLECTIONS: ReadonlySet<string> = new Set(['landesverbaende_documents']);
+
+function qdrantCollectionOf(collectionId: string): string | null {
+  const config = SYSTEM_COLLECTIONS[collectionId];
+  return config && !isRemoteCollection(config) ? config.qdrantCollection : null;
+}
+
+function applyCollectionDefault(
   collectionId: string,
   existingFilter?: QdrantFilter
 ): QdrantFilter | undefined {

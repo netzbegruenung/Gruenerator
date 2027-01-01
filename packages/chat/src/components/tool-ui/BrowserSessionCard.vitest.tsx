@@ -141,7 +141,7 @@ describe('card status', () => {
 describe('rendering', () => {
   it('shows aborted and opens the panel as failed', async () => {
     render(<BrowserSessionCard session={session({ status: 'running' })} status="aborted" />);
-    expect(screen.getByRole('status')).toHaveTextContent('abgebrochen');
+    expect(screen.getByText(/^abgebrochen/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ansehen: www.stadt-muenster.de' }));
     expect(useArtifactLiveStore.getState().activeArtifact).toMatchObject({ status: 'failed' });
   });

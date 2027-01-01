@@ -1,15 +1,14 @@
 /**
  * Wer auf welche Entität reagieren darf — eine Prüfung je `ReactionEntityType`.
  *
- * - `group_share` / `group_comment`: Mitglied der Gruppe (`findViewer` aus dem
- *   Gruppen-Feed); in Projekten (`group_type='personal'`) gibt es wie beim
- *   Kommentieren keine Reaktionen.
+ * - `group_share` / `group_comment`: Mitglied des Projekts (`findViewer` aus dem
+ *   Feed), unabhängig vom Projekttyp.
  * - `marketplace_item`: wer den Beitrag sehen darf (`commentTargets[itemType]`);
  *   das alte `agent` ist der Beitrag `('agent', id)`.
  * - `entity_comment` (und die alten `agent_comment` / `template_comment`, deren
  *   Kommentare mit gleicher id kopiert wurden): wer den Beitrag sehen darf, und
  *   der Kommentar ist nicht ausgeblendet — außer für seine Autor*in.
- * - `board_comment`: Zugriff aufs Board des Kommentars (`checkBoardAccess`,
+ * - `board_comment`: Zugriff auf Board oder Design des Kommentars (`checkCommentAccess`,
  *   dieselbe Prüfung wie die Board-Kommentar-Routen).
  *
  * Gruppe im Papierkorb, gelöschtes Board oder unbekannte id → `not_found`.
@@ -21,9 +20,9 @@
 import { type EntityCommentType, type ReactionEntityType } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { checkBoardAccess } from '../../routes/boards/boardAccess.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { bumpCardComments } from '../boards/boardLiveSignalService.js';
+import { checkCommentAccess } from '../boards/commentAccess.js';
 import { commentTargets } from '../entityComments/commentTargets.js';
 import { findViewer, type GroupFeedDeps } from '../groups/groupFeed.js';
 
@@ -45,12 +44,12 @@ export type ReactionTargetCheck = (
 export interface ReactionTargetDeps {
   postgres: Pick<GroupFeedDeps['postgres'], 'queryOne'>;
   isInstanceAdmin: (userId: string) => Promise<boolean>;
-  checkBoardAccess: typeof checkBoardAccess;
+  checkCommentAccess: typeof checkCommentAccess;
   bumpCardComments: typeof bumpCardComments;
 }
 
 function defaultDeps(): ReactionTargetDeps {
-  return { postgres: getPostgresInstance(), isInstanceAdmin, checkBoardAccess, bumpCardComments };
+  return { postgres: getPostgresInstance(), isInstanceAdmin, checkCommentAccess, bumpCardComments };
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,7 +61,7 @@ async function checkGroupMember(
 ): Promise<ReactionAccess> {
   if (!groupId) return 'not_found';
   const viewer = await findViewer(deps.postgres, groupId, userId, deps.isInstanceAdmin);
-  if (!viewer || viewer.isPersonal) return 'forbidden';
+  if (!viewer) return 'forbidden';
   return 'ok';
 }
 
@@ -110,7 +109,7 @@ export async function checkBoardCommentReaction(
     { table: 'board_comments' }
   )) as { board_id: string; card_id: string } | null;
   if (!row) return { access: 'not_found' };
-  const access = await deps.checkBoardAccess(row.board_id, userId);
+  const access = await deps.checkCommentAccess(row.board_id, userId);
   if (access.createdBy === null) return { access: 'not_found' };
   if (!access.hasAccess) return { access: 'forbidden' };
   return { access: 'ok', onChanged: () => void deps.bumpCardComments(row.board_id, row.card_id) };

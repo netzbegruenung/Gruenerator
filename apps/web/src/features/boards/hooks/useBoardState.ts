@@ -1,3 +1,4 @@
+import { dedupeBoardEntries, removeBoardEntry, replaceBoardEntry } from '@gruenerator/shared/utils';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { FIELD_IDS } from '../types';
@@ -70,8 +71,9 @@ export const useBoardState = (
 
     const syncState = () => {
       setState({
-        fields: yFields.toJSON() as Field[],
-        rows: yRows.toJSON() as Row[],
+        // One entry per id: a concurrent replace of the same row leaves two (#6681).
+        fields: dedupeBoardEntries(yFields.toJSON() as Field[]),
+        rows: dedupeBoardEntries(yRows.toJSON() as Row[]),
         views: yViews.toJSON() as BoardView[],
       });
     };
@@ -105,12 +107,8 @@ export const useBoardState = (
     (rowId: string, updates: Partial<Row>) => {
       if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index !== -1) {
-          yRows.delete(index, 1);
-          yRows.insert(index, [{ ...rows[index], ...updates }]);
-        }
+        const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+        if (row) replaceBoardEntry(yRows, rowId, { ...row, ...updates });
       });
     },
     [ydoc, yRows]
@@ -120,12 +118,9 @@ export const useBoardState = (
     (rowId: string, fieldId: string, value: CellValue) => {
       if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index !== -1) {
-          const row = rows[index];
-          yRows.delete(index, 1);
-          yRows.insert(index, [{ ...row, cells: { ...row.cells, [fieldId]: value } }]);
+        const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+        if (row) {
+          replaceBoardEntry(yRows, rowId, { ...row, cells: { ...row.cells, [fieldId]: value } });
         }
       });
     },
@@ -136,9 +131,7 @@ export const useBoardState = (
     (rowId: string) => {
       if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index !== -1) yRows.delete(index, 1);
+        removeBoardEntry(yRows, rowId);
       });
     },
     [ydoc, yRows]
@@ -198,7 +191,8 @@ export const useBoardState = (
       const spawned: RecurringSpawn[] = [];
 
       ydoc.transact(() => {
-        const oldRows = yRows.toJSON() as Row[];
+        // Without duplicates (#6681): the full rewrite below then drops them for good.
+        const oldRows = dedupeBoardEntries(yRows.toJSON() as Row[]);
         const oldById = new Map(oldRows.map((r) => [r.id, r]));
         // Only ids that actually exist in the doc — a stray/new id would desync the
         // slot-refill below (fewer slots than newRows entries).
@@ -245,7 +239,7 @@ export const useBoardState = (
 
         // Skip the rewrite when nothing moved (only order + group cell can change here).
         const unchanged =
-          finalRows.length === oldRows.length &&
+          finalRows.length === yRows.length &&
           finalRows.every(
             (r, i) =>
               r.id === oldRows[i].id && r.cells[groupByFieldId] === oldRows[i].cells[groupByFieldId]
@@ -274,14 +268,11 @@ export const useBoardState = (
       ydoc.transact(() => {
         const fields = yFields.toJSON() as Field[];
         const doneId = getDoneStatusId(fields);
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index === -1) return;
-        const row = rows[index];
+        const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+        if (!row) return;
         const prev = row.cells[FIELD_IDS.STATUS];
         if (prev === statusId) return;
-        yRows.delete(index, 1);
-        yRows.insert(index, [withStatus(row, statusId, doneId)]);
+        replaceBoardEntry(yRows, rowId, withStatus(row, statusId, doneId));
         const completed = !!doneId && statusId === doneId;
         const spawned: RecurringSpawn[] = [];
         const next = completed && doneId ? nextOccurrence(row, fields, doneId) : null;
@@ -330,12 +321,8 @@ export const useBoardState = (
     (fieldId: string, updates: Partial<Field>) => {
       if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const fields = yFields.toJSON() as Field[];
-        const index = fields.findIndex((f) => f.id === fieldId);
-        if (index !== -1) {
-          yFields.delete(index, 1);
-          yFields.insert(index, [{ ...fields[index], ...updates }]);
-        }
+        const field = (yFields.toJSON() as Field[]).find((f) => f.id === fieldId);
+        if (field) replaceBoardEntry(yFields, fieldId, { ...field, ...updates });
       });
     },
     [ydoc, yFields]
@@ -345,9 +332,7 @@ export const useBoardState = (
     (fieldId: string) => {
       if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const fields = yFields.toJSON() as Field[];
-        const index = fields.findIndex((f) => f.id === fieldId);
-        if (index !== -1) yFields.delete(index, 1);
+        removeBoardEntry(yFields, fieldId);
       });
     },
     [ydoc, yFields]

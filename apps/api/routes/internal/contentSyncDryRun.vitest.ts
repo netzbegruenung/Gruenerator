@@ -13,14 +13,13 @@ import { describe, expect, it } from 'vitest';
 import { dryRunCapableSources, supportsDryRun } from './contentSyncDryRun.js';
 
 describe('dry-run capability', () => {
-  it('lists exactly the six sources with a dry-run branch', () => {
+  it('lists exactly the five sources with a dry-run branch', () => {
     expect(dryRunCapableSources()).toEqual([
       'landesverbaende',
       'abgeordnetenwatch',
-      'bundestag-dip',
       'landtag-nrw',
-      'landtag-berlin',
       'landtag-bayern',
+      'parteitage',
     ]);
   });
 
@@ -32,9 +31,9 @@ describe('dry-run capability', () => {
     }
   });
 
-  it('refuses the ten sources that would store for real', () => {
+  it('refuses every other source', () => {
     const refused = contentSyncSourceSchema.options.filter((id) => !supportsDryRun(id));
-    expect(refused).toHaveLength(10);
+    expect(refused).toHaveLength(11);
     expect(refused).toContain('gruene-de');
     expect(refused).toContain('grundsatz');
   });

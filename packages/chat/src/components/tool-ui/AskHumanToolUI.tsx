@@ -3,6 +3,8 @@
 import { MessageCircleQuestion, Check, Send } from 'lucide-react';
 import { useState, memo } from 'react';
 
+import { useReadonlyMode } from '../../context/ReadonlyModeContext';
+
 interface AskHumanToolUIProps {
   args: Record<string, unknown>;
   result?: unknown;
@@ -15,6 +17,8 @@ export const AskHumanToolUI = memo(function AskHumanToolUI({
   addResult,
 }: AskHumanToolUIProps) {
   const [customInput, setCustomInput] = useState('');
+  // Im geteilten Chat beantwortet nur die Person, die gefragt wurde.
+  const readonly = useReadonlyMode();
 
   const question = (args?.question as string) || 'Wie kann ich dir helfen?';
   const options = Array.isArray(args?.options) ? (args.options as string[]) : null;
@@ -47,52 +51,61 @@ export const AskHumanToolUI = memo(function AskHumanToolUI({
         <p className="text-sm font-medium text-foreground">{question}</p>
       </div>
 
-      {options && options.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-2">
-          {options.map((option, idx) => (
-            <button
-              key={idx}
-              onClick={() => {
-                console.debug('[AskHumanToolUI] Option clicked:', option);
-                addResult(option);
-                console.debug('[AskHumanToolUI] addResult() returned');
-              }}
-              className="px-3 py-1.5 text-sm rounded-full border border-primary/30 bg-background text-foreground hover:bg-primary/10 hover:border-primary/50 transition-colors cursor-pointer"
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-      )}
+      {readonly ? (
+        <p className="text-xs text-foreground-muted">Wartet auf Antwort</p>
+      ) : (
+        <>
+          {options && options.length > 0 && (
+            <div className="flex flex-wrap gap-2 mb-2">
+              {options.map((option, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => {
+                    console.debug('[AskHumanToolUI] Option clicked:', option);
+                    addResult(option);
+                    console.debug('[AskHumanToolUI] addResult() returned');
+                  }}
+                  className="px-3 py-1.5 text-sm rounded-full border border-primary/30 bg-background text-foreground hover:bg-primary/10 hover:border-primary/50 transition-colors cursor-pointer"
+                >
+                  {option}
+                </button>
+              ))}
+            </div>
+          )}
 
-      <div className="flex items-center gap-2 mt-2">
-        <input
-          type="text"
-          value={customInput}
-          onChange={(e) => setCustomInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && customInput.trim()) {
-              console.debug('[AskHumanToolUI] Enter pressed, custom input:', customInput.trim());
-              addResult(customInput.trim());
-              console.debug('[AskHumanToolUI] addResult() returned (custom input)');
-            }
-          }}
-          placeholder="Oder eigene Antwort eingeben..."
-          aria-label="Eigene Antwort"
-          className="flex-1 px-3 py-1.5 text-sm rounded-full border border-border bg-background text-foreground placeholder:text-foreground-muted focus:outline-none focus:border-primary/50"
-        />
-        <button
-          onClick={() => {
-            if (customInput.trim()) {
-              addResult(customInput.trim());
-            }
-          }}
-          disabled={!customInput.trim()}
-          className="p-1.5 rounded-full text-primary hover:bg-primary/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-        >
-          <Send className="h-4 w-4" />
-        </button>
-      </div>
+          <div className="flex items-center gap-2 mt-2">
+            <input
+              type="text"
+              value={customInput}
+              onChange={(e) => setCustomInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && customInput.trim()) {
+                  console.debug(
+                    '[AskHumanToolUI] Enter pressed, custom input:',
+                    customInput.trim()
+                  );
+                  addResult(customInput.trim());
+                  console.debug('[AskHumanToolUI] addResult() returned (custom input)');
+                }
+              }}
+              placeholder="Oder eigene Antwort eingeben..."
+              aria-label="Eigene Antwort"
+              className="flex-1 px-3 py-1.5 text-sm rounded-full border border-border bg-background text-foreground placeholder:text-foreground-muted focus:outline-none focus:border-primary/50"
+            />
+            <button
+              onClick={() => {
+                if (customInput.trim()) {
+                  addResult(customInput.trim());
+                }
+              }}
+              disabled={!customInput.trim()}
+              className="p-1.5 rounded-full text-primary hover:bg-primary/10 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 });

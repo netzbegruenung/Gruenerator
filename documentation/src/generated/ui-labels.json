@@ -62,6 +62,9 @@
   "canvas-command.flipVertical": {
     "title": "Vertikal spiegeln"
   },
+  "canvas-command.group": {
+    "title": "Gruppieren"
+  },
   "canvas-command.insertFrameImage": {
     "title": "Bild einsetzen"
   },
@@ -106,6 +109,9 @@
   },
   "canvas.creme": {
     "title": "Creme"
+  },
+  "canvas.design": {
+    "title": "Design"
   },
   "canvas.download": {
     "title": "Download"
@@ -182,35 +188,30 @@
   "canvas.weiss": {
     "title": "Weiß"
   },
-  "catalog.office": {
-    "title": "Office",
-    "subtitle": "Dokumente, Boards, Tabellen & Präsentationen",
-    "path": "/office"
-  },
   "catalog.tool-agentura": {
     "title": "Grüneratoren",
     "subtitle": "Deine Agents, Rezepte und Aufgaben",
     "path": "/grueneratoren"
-  },
-  "catalog.tool-bild-erweitern": {
-    "title": "Bild erweitern",
-    "subtitle": "KI ergänzt dein Bild auf ein neues Format",
-    "path": "/studio/erweitern"
   },
   "catalog.tool-chat": {
     "title": "Chat",
     "subtitle": "KI-Assistent",
     "path": "/chat"
   },
-  "catalog.tool-freisteller": {
-    "title": "Hintergrund entfernen",
-    "subtitle": "Person oder Motiv in Sekunden freistellen",
-    "path": "/studio/freistellen"
-  },
   "catalog.tool-imagine": {
     "title": "KI-Bild erstellen",
-    "subtitle": "Bilder mit KI erstellen & bearbeiten",
-    "path": "/studio"
+    "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten",
+    "path": "/chat"
+  },
+  "catalog.tool-kalender": {
+    "title": "Kalender",
+    "subtitle": "Termine, Fristen und Aufgaben auf einen Blick",
+    "path": "/meetings/kalender"
+  },
+  "catalog.tool-ki-schnitt": {
+    "title": "KI-Schnitt",
+    "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen",
+    "path": "/studio/ki-schnitt"
   },
   "catalog.tool-marktplatz": {
     "title": "Marktplatz",
@@ -220,12 +221,22 @@
   "catalog.tool-mediathek": {
     "title": "Mediathek",
     "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios",
-    "path": "/studio/mediathek"
+    "path": "/workplace"
+  },
+  "catalog.tool-meetings": {
+    "title": "Termine",
+    "subtitle": "Meetings aufnehmen, Termine finden und Reisekosten abrechnen",
+    "path": "/meetings"
   },
   "catalog.tool-notebooks": {
     "title": "Notebooks",
     "subtitle": "Wissensmanagement & Recherche",
-    "path": "/notebooks"
+    "path": "/marktplatz?art=notebooks"
+  },
+  "catalog.tool-parteitage": {
+    "title": "Parteitage",
+    "subtitle": "Reden vom Parteitag untertiteln und schneiden",
+    "path": "/parteitage"
   },
   "catalog.tool-profilbild": {
     "title": "Profilbild",
@@ -247,20 +258,30 @@
     "subtitle": "Fotos & Scans in Text umwandeln",
     "path": "/scanner"
   },
+  "catalog.tool-sites": {
+    "title": "Sites",
+    "subtitle": "Eigene Website für Kandidat*innen erstellen",
+    "path": "/sites"
+  },
   "catalog.tool-sticker": {
     "title": "Sticker & Hintergründe",
     "subtitle": "Sticker und Hintergründe erstellen, teilen und entdecken",
     "path": "/studio/sticker"
   },
   "catalog.tool-studio": {
-    "title": "Studio",
-    "subtitle": "Sharepics, KI-Bilder & Videos",
-    "path": "/studio"
+    "title": "Workplace",
+    "subtitle": "Sharepics, Dokumente, Tabellen, Boards & Videos",
+    "path": "/workplace"
   },
   "catalog.tool-suche": {
     "title": "Websuche",
     "subtitle": "Recherche im Netz",
     "path": "/suche"
+  },
+  "catalog.tool-terminumfragen": {
+    "title": "Grudels",
+    "subtitle": "Termine vorschlagen und herausfinden, wann alle können",
+    "path": "/meetings/termine"
   },
   "catalog.tool-transkription": {
     "title": "Transkription",
@@ -291,12 +312,6 @@
     "title": "Zeichenzähler",
     "subtitle": "Zeichen, Wörter & Social-Limits zählen",
     "path": "/zeichenzaehler"
-  },
-  "composer.import": {
-    "title": "Importieren"
-  },
-  "composer.photo-upload": {
-    "title": "Foto hochladen …"
   },
   "lv.bayern": {
     "title": "Bayern",
@@ -343,6 +358,11 @@
     "notebook": "saarland",
     "agentSlug": "gruene-saarland"
   },
+  "lv.sachsen": {
+    "title": "Sachsen",
+    "notebook": "sachsen",
+    "agentSlug": "gruene-sachsen"
+  },
   "lv.sachsen-anhalt": {
     "title": "Sachsen-Anhalt",
     "notebook": "sachsen-anhalt",
@@ -359,65 +379,76 @@
     "agentSlug": "gruene-thueringen"
   },
   "menu.apps": {
-    "title": "Apps & Connect",
-    "subtitle": "Apps und KI-Chat-Integration",
+    "title": "Apps",
+    "subtitle": "Der Grünerator fürs Handy",
     "path": "/apps"
+  },
+  "menu.chat": {
+    "title": "Chat",
+    "subtitle": "Fragen stellen und Texte schreiben",
+    "path": "/chat"
+  },
+  "menu.dokumente": {
+    "title": "Dokumente",
+    "subtitle": "Dokumente, Tabellen und Boards",
+    "path": "/docs"
   },
   "menu.grueneratoren": {
     "title": "Grüneratoren",
     "subtitle": "Deine KI-Grüneratoren",
     "path": "/grueneratoren"
   },
-  "menu.sites": {
-    "title": "Sites",
-    "subtitle": "Kandidat*innen-Site-Builder",
-    "path": "/sites"
+  "menu.meetings": {
+    "title": "Termine"
+  },
+  "menu.notebooks": {
+    "title": "Notebooks",
+    "subtitle": "Quellen sammeln und befragen",
+    "path": "/notebooks"
   },
   "menu.startseite": {
-    "title": "Workplace",
-    "subtitle": "Erstellen, Dokumente & Medien",
-    "path": "/"
+    "title": "Chat",
+    "subtitle": "Mit dem Grünerator chatten"
   },
   "menu.support": {
     "title": "Support",
     "path": "/support"
   },
-  "workplace.bild-erweitern": {
-    "title": "Bild erweitern",
-    "subtitle": "Auf ein neues Format ergänzen",
-    "path": "/studio/erweitern"
+  "menu.terminumfragen": {
+    "title": "Terminumfragen",
+    "subtitle": "Herausfinden, wann alle können",
+    "path": "/meetings/termine"
   },
-  "workplace.bildgenerator-at": {
-    "title": "Bildgenerator",
-    "subtitle": "Sharepics der Grünen Österreich"
+  "menu.workplace": {
+    "title": "Start",
+    "subtitle": "Begrüßung, Zuletzt & dein Office"
+  },
+  "workplace-create.import": {
+    "title": "Datei importieren …"
+  },
+  "workplace-create.whiteboard": {
+    "title": "Whiteboard"
+  },
+  "workplace-create.wissen": {
+    "title": "Notebook"
   },
   "workplace.boards": {
     "title": "Leeres Board",
     "subtitle": "Leeres Kanban-Board"
   },
   "workplace.canvas": {
-    "title": "Studio",
-    "subtitle": "KI-Bilder, Sharepics & Reels",
-    "path": "/studio"
+    "title": "Workplace",
+    "subtitle": "Designs, Dokumente, Boards & Videos",
+    "path": "/workplace"
   },
   "workplace.canvas-ki": {
-    "title": "KI-Bilder",
-    "subtitle": "Erstellen & bearbeiten",
-    "path": "/studio"
-  },
-  "workplace.canvas-vorlagen": {
-    "title": "Vorlagen",
-    "subtitle": "Sharepics & Designs",
-    "path": "/vorlagen"
+    "title": "Neues Sharepic",
+    "subtitle": "Mit Vorlage oder leerer Seite starten",
+    "path": "/studio/sharepic/neu"
   },
   "workplace.docs": {
     "title": "Leeres Dokument",
     "subtitle": "Leeres Textdokument"
-  },
-  "workplace.freisteller": {
-    "title": "Hintergrund entfernen",
-    "subtitle": "Person oder Motiv freistellen",
-    "path": "/studio/freistellen"
   },
   "workplace.marktplatz": {
     "title": "Marktplatz",
@@ -425,32 +456,16 @@
     "path": "/marktplatz"
   },
   "workplace.mcp": {
-    "title": "Apps & MCP",
-    "subtitle": "ChatGPT & Co verbinden",
-    "path": "/apps"
-  },
-  "workplace.mediathek": {
-    "title": "Mediathek",
-    "subtitle": "Deine Bilder, Videos & Audios",
-    "path": "/studio/mediathek"
+    "title": "MCP-Server",
+    "subtitle": "ChatGPT & Co verbinden"
   },
   "workplace.newsletter": {
     "title": "Newsletter",
     "subtitle": "Updates abonnieren"
   },
-  "workplace.office": {
-    "title": "Office",
-    "subtitle": "Dokumente, Boards, Tabellen & Slides",
-    "path": "/office"
-  },
   "workplace.presentations": {
     "title": "Leere Präsentation",
     "subtitle": "Leere Foliensammlung"
-  },
-  "workplace.profilbild": {
-    "title": "Profilbild",
-    "subtitle": "Freistellen & Hintergrund wechseln",
-    "path": "/studio/profilbild"
   },
   "workplace.projekte": {
     "title": "Projekte",
@@ -458,8 +473,8 @@
     "path": "/projekte"
   },
   "workplace.reels-untertitel": {
-    "title": "Untertitel",
-    "subtitle": "Untertitel für Clips",
+    "title": "Auto-Untertitel",
+    "subtitle": "Videos automatisch untertiteln",
     "path": "/studio/video"
   },
   "workplace.scanner": {
@@ -471,20 +486,10 @@
     "title": "Leere Tabelle",
     "subtitle": "Leere Kalkulationstabelle"
   },
-  "workplace.sticker": {
-    "title": "Sticker & Hintergründe",
-    "subtitle": "Sticker erstellen, teilen & entdecken",
-    "path": "/studio/sticker"
-  },
   "workplace.studio-videoeditor": {
     "title": "Video-Editor",
-    "subtitle": "Clips schneiden & gestalten",
+    "subtitle": "Reels mit Schnitt, Text & Musik",
     "path": "/studio/videoeditor"
-  },
-  "workplace.studio-voice": {
-    "title": "Voice",
-    "subtitle": "Text vertonen",
-    "path": "/voice"
   },
   "workplace.transkription": {
     "title": "Transkription",
@@ -510,9 +515,14 @@
     "subtitle": "Mehr Werkzeuge"
   },
   "workplace.wissen": {
-    "title": "Wissen",
-    "subtitle": "Recherche & Notebooks",
-    "path": "/wissen"
+    "title": "Notebooks",
+    "subtitle": "Programme & Beschlüsse befragen",
+    "path": "/marktplatz?art=notebooks"
+  },
+  "workplace.wrapped": {
+    "title": "Grünerator Wrapped",
+    "subtitle": "Dein Jahr 2026 und das der Landesverbände",
+    "path": "/wrapped"
   },
   "workplace.zeichenzaehler": {
     "title": "Zeichenzähler",

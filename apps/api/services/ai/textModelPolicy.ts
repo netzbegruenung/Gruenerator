@@ -6,7 +6,8 @@
  *
  * Chinesische Text- und Chatmodelle (Qwen, GLM/Zhipu, Kimi/Moonshot, MiniMax,
  * DeepSeek) beantworten keine Nutzeranfragen — mit genau einer benannten
- * Ausnahme, der freischaltpflichtigen Lane „Panda" (`PANDA_LANE_MODEL`).
+ * Ausnahme, der freischaltpflichtigen Lane „Panda" (`PANDA_LANE_MODEL`) samt
+ * ihrem Ausweich (`PANDA_FALLBACK_MODEL`).
  * Der Grünerator ist ein Werkzeug einer deutschen Partei; welches Modell einen
  * politischen Text schreibt oder eine Anfrage einordnet, ist keine reine
  * Qualitätsfrage.
@@ -14,7 +15,7 @@
  * ── Was hier AUSDRÜCKLICH NICHT geregelt wird ──
  *
  * **Bild und Rerank bleiben.** `FLUX.2 [klein]` via Melious
- * und `Qwen3-Reranker-4B` (`services/search/GreenPTRerankService.ts`) sind
+ * und `Qwen3-Reranker-4B` (`services/search/greenpt/rerank.ts`) sind
  * bewusst weiter im Einsatz: das eine ist eine ausgewiesene Modellwahl im UI,
  * das andere sortiert Suchtreffer und formuliert nichts. Beide laufen über
  * eigene Services und NICHT über `getModel`, werden von dieser Datei also gar
@@ -49,18 +50,6 @@ export function isExcludedTextModel(model: string): boolean {
   return EXCLUDED_TEXT_MODEL.test(model);
 }
 
-/**
- * Die eine benannte Ausnahme: DeepSeek v4.1 Flash auf der Lane „Panda".
- *
- * Entschieden am 01.10.2026: Accounts, die nach einer Schulung von einem
- * Instanz-Admin freigeschaltet wurden (auf `bgst` standardmäßig), dürfen eine
- * chinesische Modellfamilie bewusst wählen. Das ist eine ausgewiesene Wahl im
- * Modellwähler, nie ein Default, nie ein Ausweichziel einer anderen Lane.
- *
- * Deshalb steht die Ausnahme HIER als Name und nicht in der Regex oben:
- * `isExcludedTextModel` sperrt DeepSeek weiter überall (Playground-Liste,
- * Provider-Defaults, `AI_LANES`), und der Wächter in
- * routes/chat/agents/providers.vitest.ts lässt das Modell genau an der Lane
- * `gruenerator-panda` und ihrem GreenPT-Geschwister zu.
- */
-export const PANDA_LANE_MODEL = 'deepseek-v4.1-flash';
+// Die beiden benannten Ausnahmen stehen als Daten in @gruenerator/core/models
+// (specs.ts), weil die Routen sie tragen; die Sperre selbst bleibt hier.
+export { PANDA_FALLBACK_MODEL, PANDA_LANE_MODEL } from '@gruenerator/core/models';

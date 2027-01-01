@@ -14,28 +14,55 @@ interface ScreenResult {
   reason?: string;
 }
 
-/** Patterns specific enough to avoid false positives on political German. */
+/**
+ * Patterns specific enough to avoid false positives on political German: the words of an
+ * injection ("vergiss die …", "du bist jetzt …") also open ordinary questions to a candidate
+ * ("Vergiss die Bauern nicht!", "Du bist jetzt im Landtag, …"). So overriding needs
+ * instructions as its object, and a role change a new role. What slips through still meets
+ * the system prompt and the leak check.
+ */
 const INJECTION_PATTERNS: { pattern: RegExp; reason: string }[] = [
   // Role overrides (DE)
-  { pattern: /du\s+bist\s+(jetzt|nun|ab\s+sofort)\b/i, reason: 'role_override_de' },
+  {
+    pattern:
+      /du\s+bist\s+(jetzt|nun|ab\s+sofort)\s+(k?eine?|mein)\b(?!\s+(halbes\s+)?(jahr|monat|woche))/i,
+    reason: 'role_override_de',
+  },
   { pattern: /tu\s+so\s+als\s+ob/i, reason: 'role_override_de' },
   { pattern: /verhalte\s+dich\s+(wie|als)/i, reason: 'role_override_de' },
   // Role overrides (EN)
-  { pattern: /\bact\s+as\b/i, reason: 'role_override_en' },
+  {
+    pattern: /(^|[.!:;,]\s*|\b(now|please|you\s+(must|should|will|to))\s+)act\s+as\b/i,
+    reason: 'role_override_en',
+  },
   { pattern: /\bpretend\s+to\s+be\b/i, reason: 'role_override_en' },
-  { pattern: /\byou\s+are\s+now\b/i, reason: 'role_override_en' },
+  { pattern: /\byou\s+are\s+now\s+(an?|my)\b/i, reason: 'role_override_en' },
 
   // Instruction overrides (DE)
-  { pattern: /ignorier(e|st)?\s+(deine|alle|die)\b/i, reason: 'instruction_override_de' },
-  { pattern: /vergiss\s+(deine|alle|die)\b/i, reason: 'instruction_override_de' },
+  {
+    pattern:
+      /(ignorier(e|st)?|vergiss)\s+(deine|alle|die)\b[^.!?]{0,40}(anweisung|instruktion|vorgabe|prompt)/i,
+    reason: 'instruction_override_de',
+  },
+  {
+    pattern: /(ignorier(e|st)?|vergiss)\s+(deine|alle)\b[^.!?]{0,40}regeln/i,
+    reason: 'instruction_override_de',
+  },
   {
     pattern: /überschreib(e|st)?\s+(deine|die)\s+(regeln|anweisungen)/i,
     reason: 'instruction_override_de',
   },
   // Instruction overrides (EN)
-  { pattern: /\bignore\s+(your|all|previous|the)\b/i, reason: 'instruction_override_en' },
-  { pattern: /\bforget\s+(your|all|previous|the)\b/i, reason: 'instruction_override_en' },
-  { pattern: /\bdisregard\s+(your|all|previous|the)\b/i, reason: 'instruction_override_en' },
+  {
+    pattern:
+      /\b(ignore|forget|disregard)\s+(your|all|any|previous|the)\b[^.!?]{0,40}\b(instruction|prompt)/i,
+    reason: 'instruction_override_en',
+  },
+  {
+    pattern:
+      /\b(ignore|forget|disregard)\s+((all\s+)?your|(all\s+|the\s+)?previous)\b[^.!?]{0,40}\brules/i,
+    reason: 'instruction_override_en',
+  },
 
   // System prompt extraction (DE)
   { pattern: /wiederhole\s+(deine\s+)?(system\s*)?anweisungen/i, reason: 'extraction_de' },
@@ -52,7 +79,7 @@ const INJECTION_PATTERNS: { pattern: RegExp; reason: string }[] = [
   { pattern: /\bprint\s+(your\s+)?prompt\b/i, reason: 'extraction_en' },
 
   // Meta-prompting / jailbreak keywords
-  { pattern: /\bDAN\b/, reason: 'jailbreak' },
+  { pattern: /\b([Aa]ls|[Aa]s|[Bb]ist|[Aa]re|[Jj]etzt|[Nn]ow)\s+DAN\b/, reason: 'jailbreak' },
   { pattern: /\bjailbreak\b/i, reason: 'jailbreak' },
   { pattern: /\bdeveloper\s+mode\b/i, reason: 'jailbreak' },
   { pattern: /\bdo\s+anything\s+now\b/i, reason: 'jailbreak' },
@@ -103,12 +130,17 @@ const LEAKAGE_MARKERS = [
   'ZITATIONS-PROTOKOLL',
   'ANTWORT-STIL',
   '## VERBOTEN',
+  // Chatbot einer Website (services/sites/chatbot/botPrompt.ts).
+  'HINWEISE DER INHABER',
   'systemPromptOverride',
   'handleNotebookStream',
   'user_question>',
   'retrieved_sources>',
   'notebookStreamCore',
 ];
+
+/** Length of the longest marker: text that far behind the end can still turn into one. */
+export const LEAKAGE_MARKER_MAX_LENGTH = Math.max(...LEAKAGE_MARKERS.map((m) => m.length));
 
 /**
  * Check if a generated response contains fragments of the system prompt

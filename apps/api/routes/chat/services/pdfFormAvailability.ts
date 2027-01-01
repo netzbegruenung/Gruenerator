@@ -10,9 +10,11 @@
  *
  * Beide prüften nur `mimeType === 'application/pdf'` und lagen damit falsch,
  * denn die Frage ist beim Upload längst beantwortet: `isFillablePdf`
- * (attachmentProcessingService) entscheidet sie, und nur ein Formular bekommt
- * seine Bytes als `file_data`. `getThreadPdfFiles` filtert auf genau diese
- * Spalte — ein PDF ohne Bytes ist eines, von dem feststand, dass es keines ist.
+ * (attachmentProcessingService) entscheidet sie und hinterlässt das Urteil als
+ * `pdf_fillable` (`ThreadAttachment.pdfFillable`). `getThreadPdfFiles` filtert
+ * auf genau diese Spalte. Seit #6197 behält JEDES PDF bis 8 MB seine Bytes
+ * (`file_data`, der PDF-Editor öffnet es daraus) — `hasFileData` sagt deshalb
+ * nichts mehr über „Formular", nur `pdfFillable` tut es.
  *
  * Die Folgen unterschieden sich in der Schwere, nicht in der Ursache: die
  * Montage bot zwei Werkzeuge an, die nicht gelingen KONNTEN (live rief der
@@ -21,7 +23,7 @@
  *
  * GELTUNGSBEREICH — beide Hälften tragen dasselbe Urteil, auf zwei Wegen:
  *
- *  - `threadAttachments` (frühere Turns): `hasFileData` ist das Urteil von
+ *  - `threadAttachments` (frühere Turns): `pdfFillable` ist das Urteil von
  *    `isFillablePdf`, nachgelesen aus der Datenbank.
  *  - `pdfFormAttachments` (dieser Turn): seit #2835 baut `processAttachments`
  *    die Liste selbst, am Ort seiner AcroForm-Prüfung (`pdfFormCandidates`) —
@@ -49,6 +51,6 @@ export function hasReachableForm(state: {
 }): boolean {
   if ((state.pdfFormAttachments?.length ?? 0) > 0) return true;
   return (state.threadAttachments ?? []).some(
-    (a) => a.mimeType === 'application/pdf' && a.hasFileData
+    (a) => a.mimeType === 'application/pdf' && a.pdfFillable
   );
 }

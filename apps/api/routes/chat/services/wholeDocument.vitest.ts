@@ -25,6 +25,7 @@ const row = (over: Partial<ThreadAttachment>): ThreadAttachment => ({
   documentId: 'doc-old',
   summary: null,
   hasFileData: false,
+  pdfFillable: false,
   createdAt: new Date(0),
   ...over,
 });

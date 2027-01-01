@@ -1,12 +1,53 @@
-import { EditPage, SiteMediaPicker } from '@gruenerator/sites';
+import { ImagePicker } from '@gruenerator/shared/media-library/ui';
+import { ChatbotPage, CreateSitePage, EditPage, FormatOverviewPage } from '@gruenerator/sites';
+import { useState } from 'react';
+import { Navigate, useLocation, useMatch, useParams } from 'react-router-dom';
+
+import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { isDesktopApp, isEmbedded } from '../../utils/platform';
 
 import { SitesProviderWeb } from './SitesProviderWeb';
 
+/**
+ * `/sites/erstellen` creates a site, `/sites/<handle>` edits one. The overview is the Workplace
+ * (`/workplace?typ=site`), where `/sites` redirects.
+ * `/sites/<handle>/blog` lists the site's articles; an article is edited in its document.
+ * `/sites/erstellen/formate` chooses the design of a link page or business card and creates it.
+ * `/sites/neu` was the create path until 11/2026 and `/sites/erstellen/vorschau` its phone in
+ * app 1.7.6; old links land on the create page.
+ */
 export function SitesEditPage() {
+  const back = useHostAwareBack('/');
+  // In the app's WebView the overview is the app's native screen: back closes the WebView.
+  // In the desktop app the editor has a tab of its own, which closes it.
+  const exit = isEmbedded() ? back : isDesktopApp() ? null : undefined;
+  const [title, setTitle] = useState<string | null>(null);
+  const params = useParams<{ handle: string; '*': string }>();
+  // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
+  const creating = useMatch('/sites/erstellen') !== null;
+  const choosing = useMatch('/sites/erstellen/formate') !== null;
+  // `chatbots` is a reserved handle; `/sites/chatbots/<slug>` edits a Chatbot.
+  const chatbotSlug = useMatch('/sites/chatbots/:slug')?.params.slug ?? null;
+  const handle = creating ? 'erstellen' : (params.handle ?? '');
+  // `/sites/:handle/*` is one route, so the editor stays mounted between the site and its blog.
+  const [section] = (params['*'] ?? '').split('/');
+  const state: unknown = useLocation().state;
+  useDocumentTitle(handle && handle !== 'erstellen' ? title : null);
+  if (handle === 'neu' || (handle === 'erstellen' && section))
+    return <Navigate to="/sites/erstellen" replace state={state} />;
   return (
     <SitesProviderWeb>
-      <EditPage />
-      <SiteMediaPicker />
+      {chatbotSlug ? (
+        <ChatbotPage slug={chatbotSlug} {...(isEmbedded() ? { onExit: back } : {})} />
+      ) : choosing ? (
+        <FormatOverviewPage />
+      ) : handle === 'erstellen' ? (
+        <CreateSitePage />
+      ) : (
+        <EditPage handle={handle} onExit={exit} onTitle={setTitle} blog={section === 'blog'} />
+      )}
+      <ImagePicker />
     </SitesProviderWeb>
   );
 }

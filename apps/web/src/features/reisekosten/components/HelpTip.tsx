@@ -13,7 +13,7 @@ export function HelpTip({ thema }: { thema: HilfeKey }) {
       <PopoverTrigger
         type="button"
         aria-label={`Erklärung: ${hilfe.titel}`}
-        className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 dark:hover:bg-primary-950 dark:hover:text-primary-200"
+        className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-grey-500 transition-colors hover:bg-primary-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:bg-primary-950 dark:hover:text-primary-200"
       >
         <PiQuestion aria-hidden className="size-4" />
       </PopoverTrigger>

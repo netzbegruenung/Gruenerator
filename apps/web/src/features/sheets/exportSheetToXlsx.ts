@@ -101,37 +101,69 @@ export function buildXlsxWorkbook(XLSX: typeof XLSXNS, snapshot: IWorkbookData):
   return book;
 }
 
-/** Turn a document title into a safe `.xlsx` filename. */
-export function toXlsxFilename(title: string): string {
+export type SheetDownloadFormat = 'xlsx' | 'ods' | 'csv';
+
+/** Turn a document title into a safe filename with the export's extension. */
+export function toXlsxFilename(title: string, extension: SheetDownloadFormat = 'xlsx'): string {
   const base =
     title
       // Strip only a real spreadsheet extension — a dot inside the title
       // (e.g. "Budget v1.2") is part of the name, not an extension.
-      .replace(/\.(xlsx|xls|csv)$/i, '')
+      .replace(/\.(xlsx|xls|csv|ods)$/i, '')
       .replace(/[/\\?%*:|"<>]/g, '')
       .trim() || 'Tabelle';
-  return `${base}.xlsx`;
+  return `${base}.${extension}`;
 }
 
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const MIME: Record<SheetDownloadFormat, string> = {
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ods: 'application/vnd.oasis.opendocument.spreadsheet',
+  csv: 'text/csv;charset=utf-8',
+};
 
 /**
- * Serialise the active workbook and download it as `.xlsx`. Lazy-loads SheetJS
- * (~1.8 MB) only when a user actually exports. No-op if no workbook is active.
+ * The bytes of one export. CSV holds a single sheet — the active one — and its
+ * values: a formula travels as its last computed result. It is written for
+ * German Excel (`;`, UTF-8 BOM), the same as `toCsv` in `@gruenerator/shared`.
  */
-export async function downloadActiveWorkbookAsXlsx(
+export function buildSheetFile(
+  XLSX: typeof XLSXNS,
+  snapshot: IWorkbookData,
+  format: SheetDownloadFormat,
+  activeSheetId?: string | null
+): Blob {
+  if (format === 'csv') {
+    const order = snapshot.sheetOrder ?? [];
+    const sheetId = activeSheetId && order.includes(activeSheetId) ? activeSheetId : order[0];
+    const book = buildXlsxWorkbook(XLSX, { ...snapshot, sheetOrder: sheetId ? [sheetId] : [] });
+    const ws = book.Sheets[book.SheetNames[0] ?? ''];
+    const csv = ws ? XLSX.utils.sheet_to_csv(ws, { FS: ';', RS: '\r\n' }) : '';
+    return new Blob([`\uFEFF${csv}\r\n`], { type: MIME.csv });
+  }
+  const bytes = XLSX.write(buildXlsxWorkbook(XLSX, snapshot), {
+    type: 'array',
+    bookType: format,
+  }) as ArrayBuffer;
+  return new Blob([bytes], { type: MIME[format] });
+}
+
+/**
+ * Serialise the active workbook and download it. Lazy-loads SheetJS (~1.8 MB)
+ * only when a user actually exports. No-op if no workbook is active.
+ */
+export async function downloadActiveWorkbook(
   univerAPI: FUniver,
-  title: string
+  title: string,
+  format: SheetDownloadFormat = 'xlsx'
 ): Promise<void> {
   const workbook = univerAPI.getActiveWorkbook();
   if (!workbook) return;
   const snapshot = workbook.save();
   const XLSX = await import('xlsx');
-  const book = buildXlsxWorkbook(XLSX, snapshot);
   // Not writeFileXLSX: that clicks its own anchor deep inside SheetJS, which
   // does nothing in the app's WebView and cannot be intercepted from here.
   // With bookType stated explicitly the bytes are the same ones it would write
-  // — the round-trip test below already exercises this exact call.
-  const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
-  await downloadBlob(new Blob([bytes], { type: XLSX_MIME }), toXlsxFilename(title));
+  // — the round-trip test already exercises this exact call.
+  const blob = buildSheetFile(XLSX, snapshot, format, workbook.getActiveSheet().getSheetId());
+  await downloadBlob(blob, toXlsxFilename(title, format));
 }

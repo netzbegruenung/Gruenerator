@@ -18,6 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
 import { useFirstName } from '../../../hooks/useFirstName';
 
 import { useAuthStore } from '@/stores/authStore';
@@ -124,10 +125,12 @@ function SearchPageContent() {
     <div className="flex h-full flex-col items-center justify-center bg-background px-4">
       <div className="w-full max-w-3xl">
         <h1 className="mb-2 text-3xl font-semibold text-foreground-heading md:text-4xl">
-          Grünerator Suche
+          {CURRENT_PRODUCT.name} Suche
         </h1>
         <p className="mb-6 text-sm text-foreground-muted">
-          KI-gestützte Recherche in Grünen Quellen und dem Web
+          {IS_GRUENERATOR
+            ? 'KI-gestützte Recherche in Grünen Quellen und dem Web'
+            : 'KI-gestützte Recherche im Web'}
         </p>
       </div>
 

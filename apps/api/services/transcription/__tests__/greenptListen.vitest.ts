@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { groupGreenptWords, listenWithGreenpt, type GreenptWord } from '../greenptListen.js';
 
 function word(w: string, start: number, end: number, speaker: number | null = null): GreenptWord {
-  return { word: w, start, end, speaker };
+  return { word: w, start, end, speaker, confidence: null };
 }
 
 describe('groupGreenptWords', () => {
@@ -79,6 +79,15 @@ describe('listenWithGreenpt', () => {
     expect(url.searchParams.get('diarize_model')).toBe('v2');
   });
 
+  it('sends each key term as its own keyterm parameter', async () => {
+    respond({ transcript: 'Hallo', words: [] });
+    await listenWithGreenpt(Buffer.from('audio'), 'clip.mp3', {
+      keyterms: ['Wolfsteiner', ' ', 'Sauerlacher Straße'],
+    });
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.searchParams.getAll('keyterm')).toEqual(['Wolfsteiner', 'Sauerlacher Straße']);
+  });
+
   it('converts number words in transcript and words identically', async () => {
     respond({
       transcript: 'Im Jahr zweitausendfünfzehn waren es zehn Prozent',
@@ -107,12 +116,13 @@ describe('listenWithGreenpt', () => {
     respond({
       transcript: 'Hallo Welt.',
       words: [
-        { word: 'hallo', punctuated_word: 'Hallo', start: 0, end: 0.4 },
+        { word: 'hallo', punctuated_word: 'Hallo', start: 0, end: 0.4, confidence: 0.7 },
         { word: 'welt', punctuated_word: 'Welt.', start: 0.4, end: 0.8 },
       ],
     });
     const result = await listenWithGreenpt(Buffer.from('audio'), 'clip.mp3');
     expect(result.words.map((w) => w.word)).toEqual(['Hallo', 'Welt.']);
+    expect(result.words.map((w) => w.confidence)).toEqual([0.7, null]);
   });
 
   it('throws instead of returning an empty transcript when the shape changes', async () => {

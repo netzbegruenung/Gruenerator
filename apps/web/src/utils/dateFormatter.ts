@@ -55,31 +55,3 @@ export function formatRelativeDate(dateString: string | Date): string {
     year: 'numeric',
   });
 }
-
-/**
- * Format date for display in cards (shorter format)
- * @param dateString - ISO date string or timestamp
- * @returns Short relative date string
- */
-export function formatShortRelativeDate(dateString: string | Date): string {
-  const date = typeof dateString === 'string' ? new Date(dateString) : dateString;
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const diffMinutes = Math.floor(diffMs / (1000 * 60));
-  const diffHours = Math.floor(diffMinutes / 60);
-  const diffDays = Math.floor(diffHours / 24);
-
-  if (diffMinutes < 60) {
-    return `${diffMinutes}m`;
-  }
-
-  if (diffHours < 24) {
-    return `${diffHours}h`;
-  }
-
-  if (diffDays < 7) {
-    return `${diffDays}d`;
-  }
-
-  return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-}

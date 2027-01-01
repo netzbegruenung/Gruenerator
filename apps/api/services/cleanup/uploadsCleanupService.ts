@@ -15,16 +15,13 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
+import { UPLOADS_ROOT } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const log = createLogger('UploadsCleanup');
 
-const UPLOADS_BASE = path.resolve(__dirname, '../../uploads');
+const UPLOADS_BASE = UPLOADS_ROOT;
 
 const AGE_BASED_DIRS = [
   { name: 'flux/results', maxAgeDays: 7 },
@@ -294,7 +291,7 @@ async function cleanStuckShareRows(): Promise<CleanupStats> {
   };
 
   try {
-    const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
+    const { getSharedMediaService } = await import('../share/shareServices.js');
     const service = await getSharedMediaService();
     const reaped = await service.reapOrphanedShares(ORPHANED_SHARE_MAX_AGE_HOURS);
 
@@ -343,7 +340,7 @@ async function cleanUnclaimedStudioAssetUploads(): Promise<CleanupStats> {
   };
 
   try {
-    const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
+    const { getSharedMediaService } = await import('../share/shareServices.js');
     const service = await getSharedMediaService();
     const reaped = await service.reapUnclaimedStudioAssetUploads(UNCLAIMED_UPLOAD_MAX_AGE_HOURS);
 

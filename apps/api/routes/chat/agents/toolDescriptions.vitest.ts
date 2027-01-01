@@ -62,6 +62,8 @@ const BOUNDARY_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ['bundestag', 'abgeordnetenwatch'],
   ['bundestag_reden', 'parlament_lesen'],
   ['notebooks', 'notebook_quellen'],
+  ['briefing_lesen', 'umfragen'],
+  ['briefing_lesen', 'web_search'],
 ];
 
 /** Begriffe, die in modellseitigen Texten nichts mehr verloren haben (CLAUDE.md, Sprachregelungen). */
@@ -80,6 +82,8 @@ function buildCatalog(userLocale: (typeof LOCALES)[number]): ToolSet {
     lastUserTextNoMentions:
       'Erinnere mich jeden Montag an meine Rezepte und meine Agenten, erstelle ein Bild',
     memoryEnabled: true,
+    // Experimenteller Schalter: an, damit `recurring_tasks` mitmontiert wird.
+    scheduledTasksEnabled: true,
     cloudConnectionCount: 1,
     documentSources: [{ kind: 'document', label: 'antrag.pdf', id: 'd1' }],
     pdfFormAttachments: [{ name: 'formular.pdf', data: '' }],

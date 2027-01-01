@@ -9,6 +9,27 @@ import { useSubtitleEditorStore } from '../stores/subtitleEditorStore';
 
 import type { ExportProgressResponse } from '../services/reel';
 
+/**
+ * Hinweis, dass der Export fertig ist. Nur mit Erlaubnis: ohne sie wirft iOS
+ * `UNErrorDomain 2003`, und das unbehandelte Versprechen landete in GlitchTip.
+ * Der Hinweis ist Komfort, der Export ist auch ohne ihn fertig.
+ */
+async function notifyExportDone(): Promise<void> {
+  try {
+    const { granted } = await Notifications.getPermissionsAsync();
+    if (!granted) return;
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: 'Export fertig',
+        body: 'Dein Video wurde erfolgreich exportiert.',
+      },
+      trigger: null,
+    });
+  } catch {
+    // Best effort, siehe oben.
+  }
+}
+
 export type ExportStatus = 'idle' | 'saving' | 'exporting' | 'downloading' | 'complete' | 'error';
 
 interface ExportState {
@@ -138,13 +159,7 @@ export function useSubtitleExport(saveChanges: () => Promise<boolean>) {
             error: null,
             errorId: null,
           });
-          void Notifications.scheduleNotificationAsync({
-            content: {
-              title: 'Export fertig',
-              body: 'Dein Video wurde erfolgreich exportiert.',
-            },
-            trigger: null,
-          });
+          void notifyExportDone();
         }
       };
 

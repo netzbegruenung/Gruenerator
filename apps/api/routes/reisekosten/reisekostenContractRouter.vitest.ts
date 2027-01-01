@@ -13,6 +13,7 @@ const svc = {
   trashAbrechnung: vi.fn(),
 };
 const getFormular = vi.fn();
+const profil = { getReisekostenProfil: vi.fn(), saveReisekostenProfil: vi.fn() };
 const extractBeleg = vi.fn();
 
 vi.mock('../../services/reisekosten/abrechnungService.js', async (importOriginal) => ({
@@ -20,6 +21,7 @@ vi.mock('../../services/reisekosten/abrechnungService.js', async (importOriginal
   ...svc,
 }));
 vi.mock('../../services/reisekosten/formularService.js', () => ({ getFormular }));
+vi.mock('../../services/reisekosten/profilService.js', () => profil);
 vi.mock('./extractService.js', () => ({ extractBeleg }));
 
 const { reisekostenContractRouter: r } = await import('./reisekostenContractRouter.js');
@@ -35,6 +37,7 @@ const ROW = {
   belege: [],
   created_at: new Date('2026-10-01'),
   updated_at: new Date('2026-10-01'),
+  thread_id: null,
   deleted_at: null,
 };
 
@@ -97,5 +100,29 @@ describe('extractBeleg', () => {
     const res = await r.extractBeleg({ req, body: { text: 't', filename: 'f' } } as never);
     expect(res.status).toBe(500);
     expect(JSON.stringify(res.body)).not.toContain('64,90');
+  });
+});
+
+describe('Profil', () => {
+  const PROFIL = {
+    funktion: 'Delegierte',
+    wahlBeschlussVom: '',
+    strasse: 'Villestr.',
+    hausnr: '6',
+    plz: '53347',
+    ort: 'Alfter',
+    telefon: '',
+  };
+
+  it('reads and saves only the signed-in person’s details', async () => {
+    profil.getReisekostenProfil.mockResolvedValue(PROFIL);
+    profil.saveReisekostenProfil.mockResolvedValue(PROFIL);
+    expect(await r.getProfil({ req } as never)).toEqual({ status: 200, body: PROFIL });
+    expect(profil.getReisekostenProfil).toHaveBeenCalledWith('user-1');
+    expect(await r.putProfil({ req, body: PROFIL } as never)).toEqual({
+      status: 200,
+      body: PROFIL,
+    });
+    expect(profil.saveReisekostenProfil).toHaveBeenCalledWith('user-1', PROFIL);
   });
 });

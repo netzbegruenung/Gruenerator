@@ -140,7 +140,9 @@ export function createMcpAppsRouter(): Router {
             res.status(403).json({ error: 'Tool nicht verfügbar' });
             return;
           }
-          res.json(result);
+          // Widgets render from the structured channels, not from `images`.
+          const { images: _images, ...widgetResult } = result;
+          res.json(widgetResult);
           return;
         }
         case 'resources/list': {

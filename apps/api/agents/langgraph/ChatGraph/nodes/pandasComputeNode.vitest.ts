@@ -152,6 +152,20 @@ describe('pandasComputeNode', () => {
     expect(await pandasComputeNode(state)).toEqual({ pythonCode: null, computeFailed: true });
   });
 
+  // Live 01.12.2026: a full survey analysis ran past 2000 chars and was cut
+  // mid-line — a syntax error three times in a row.
+  it('never truncates code: a full analysis runs whole, an oversized one is refused', async () => {
+    const line = 'print("Ortsteil:", df["Ortsteil"].value_counts().to_dict())\n';
+    const long = line.repeat(50); // ~3100 chars
+    const ok = await pandasComputeNode(makeState(JSON.stringify({ related: true, code: long })));
+    expect(ok.pythonCode).toBe(long.trim());
+
+    const huge = line.repeat(200); // ~12400 chars
+    expect(
+      await pandasComputeNode(makeState(JSON.stringify({ related: true, code: huge })))
+    ).toEqual({ pythonCode: null, computeFailed: true });
+  });
+
   it('returns null without table context', async () => {
     const state = makeState('{"related": true, "code": "print(1)"}', {
       threadAttachments: [],
@@ -174,6 +188,28 @@ describe('pandasComputeNode', () => {
     expect(prompt).toContain(
       'Dateiname(n) im Arbeitsverzeichnis (exakt so verwenden): Buchungen.xlsx\n'
     );
+  });
+
+  // #7129: `threadAttachments` carries earlier turns only.
+  it('shows a workbook added in a follow-up turn next to the earlier one, columns included', async () => {
+    const long = (header: string) => `${header}\n${'Zeile | 1\n'.repeat(2000)}`;
+    const base = makeState('{"related": true, "code": "print(1)"}');
+    const state = {
+      ...base,
+      threadAttachments: [{ ...base.threadAttachments[0]!, extractedText: long('Ort | Umsatz') }],
+      turnTabularTexts: [{ name: 'kosten.xlsx', text: long('Ort | Kosten') }],
+    } as unknown as ChatGraphState;
+    await pandasComputeNode(state);
+    const prompt = requestAt(0).messages[0].content as string;
+    expect(prompt).toContain('(exakt so verwenden): umsatz.xlsx, kosten.xlsx\n');
+    expect(prompt).toContain('### umsatz.xlsx\nOrt | Umsatz');
+    expect(prompt).toContain('### kosten.xlsx\nOrt | Kosten');
+    expect(prompt.length).toBeLessThan(9000);
+  });
+
+  it('leaves the file list out when there is a single table to analyze', async () => {
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'));
+    expect(requestAt(0).messages[0].content).not.toContain('Dateiname(n)');
   });
 
   it('recovers the exact filename from a labeled first-turn header in fill mode', async () => {
@@ -220,5 +256,18 @@ describe('pandasComputeNode', () => {
     // Filling writes cells — formatted strings there would break the workbook.
     await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'), { mode: 'fill' });
     expect(requestAt(0).systemPrompt as string).not.toContain('→ 2.114,23');
+  });
+
+  it('tells the analysis codegen how to write a calendar file without icalendar', async () => {
+    // Live: „calendar datei aus tabelle erstellen" with a CSV attached — the
+    // export path existed, the format did not.
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'));
+    const analyse = requestAt(0).systemPrompt as string;
+    expect(analyse).toContain('TZID:Europe/Berlin');
+    expect(analyse).toContain('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU');
+    expect(analyse).toContain('länger als 75 Bytes falten');
+    // String.raw keeps the escapes as Python sees them, not as JS would read them.
+    expect(analyse).toContain(String.raw`"\r\n"`);
+    expect(analyse).toContain('Datei erstellt: termine.ics');
   });
 });

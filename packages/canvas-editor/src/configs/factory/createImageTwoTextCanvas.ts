@@ -43,8 +43,10 @@ import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi'
 
 import { AssetsSection, CombinedTextSection, FrameSettingsSection } from '../../sidebar/sections';
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from '../commonSections';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from '../photoAlt';
 
 import { createBaseActions } from './baseActions';
+import { type BoardListState } from './boardListState';
 
 import type { BalkenInstance, BalkenMode } from '../../utils/balkenUtils';
 import type { BrandPack } from '@ggraphic/core';
@@ -67,7 +69,7 @@ import type { StickerRef } from '@gruenerator/contracts';
  * fields (`state.quote: string`) while leaving the index signature
  * untouched for everything else.
  */
-export interface ImageTwoTextStateBase {
+export interface ImageTwoTextStateBase extends BoardListState {
   [key: string]: unknown;
 
   /**
@@ -79,6 +81,8 @@ export interface ImageTwoTextStateBase {
 
   // Image background
   currentImageSrc: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null;
   imageOffset: { x: number; y: number };
   imageScale: number;
@@ -321,6 +325,7 @@ export function createImageTwoTextCanvas<
       width: canvas.width,
       height: canvas.height,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,
@@ -543,6 +548,7 @@ export function createImageTwoTextCanvas<
 
         // Image background
         currentImageSrc: (props.currentImageSrc as string) || (props.imageSrc as string) || '',
+        ...carryPhotoAlt(props),
         imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
         imageScale: (props.imageScale as number | undefined) ?? 1,
         backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
@@ -569,7 +575,14 @@ export function createImageTwoTextCanvas<
         ),
       }) as State,
 
-    createActions: (getState, setState, saveToHistory, debouncedSaveToHistory, callbacks) => {
+    createActions: (
+      getState,
+      setState,
+      saveToHistory,
+      debouncedSaveToHistory,
+      callbacks,
+      history
+    ) => {
       const baseActions = createBaseActions(
         getState,
         setState,
@@ -580,7 +593,9 @@ export function createImageTwoTextCanvas<
         // Diese Vorlagen setzen ihren Text durchweg weiß über den Bildverlauf —
         // hinzugefügter Text und Icons folgen derselben Vorgabe.
         '#FFFFFF',
-        brand
+        brand,
+        1,
+        history
       );
 
       // Callback keys for external sync

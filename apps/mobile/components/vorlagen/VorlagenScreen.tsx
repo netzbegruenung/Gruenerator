@@ -1,5 +1,15 @@
-import { type MarketplaceItemOf, type SharepicVorlage } from '@gruenerator/contracts';
+import {
+  type MarketplaceItemOf,
+  type PrintVorlage,
+  type SharepicVorlage,
+} from '@gruenerator/contracts';
 import { MARKETPLACE_QUERY_KEY, useMarketplaceKind } from '@gruenerator/shared/marketplace';
+import {
+  PRINT_PRODUCTS,
+  VORLAGEN_GROUPS,
+  findVorlagenGroup,
+  groupHasForm,
+} from '@gruenerator/shared/studio';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image, type ImageSource } from 'expo-image';
@@ -17,7 +27,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 
-import { useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
+import { usePrintVorlagen, useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
 import { useTheme } from '../../hooks/useTheme';
 import { secureStorage } from '../../services/storage';
 import {
@@ -38,10 +48,27 @@ import { useMarketplaceActions } from '../marketplace/useMarketplaceActions';
 import { SharepicVorlageSheet } from './SharepicVorlageSheet';
 import { VorlagenFilterSheet, type VorlagenFilter } from './VorlagenFilterSheet';
 import { VorlagenHeaderActions } from './VorlagenHeaderActions';
-import { vorlageAspectRatio, vorlageThumbSource } from './vorlageThumb';
+import {
+  printAspectRatio,
+  printVorlageThumbSource,
+  vorlageAspectRatio,
+  vorlageThumbSource,
+} from './vorlageThumb';
 
 const ALL = 'all';
 const MEINE = 'meine';
+const PRINT = 'print';
+const GROUP_PREFIX = 'group:';
+const PRINT_PREFIX = 'print:';
+const printLabel = (product: { label: string }) => `Druck: ${product.label}`;
+
+/** A filter's label from the registries alone — known before any catalogue loads. */
+function staticFilterLabel(filter: string): string | null {
+  if (filter === PRINT) return 'Druck';
+  const product = PRINT_PRODUCTS.find((p) => `${PRINT_PREFIX}${p.id}` === filter);
+  if (product) return printLabel(product);
+  return VORLAGEN_GROUPS.find((g) => `${GROUP_PREFIX}${g.id}` === filter)?.label ?? null;
+}
 const FILTERS: VorlagenFilter[] = [
   { id: ALL, label: 'Alle Vorlagen' },
   { id: MEINE, label: 'Meine Vorlagen' },
@@ -51,6 +78,7 @@ const MIN_TILE = { small: 160, large: 260 } as const;
 
 type Item =
   | { kind: 'catalog'; id: string; vorlage: SharepicVorlage }
+  | { kind: 'print'; id: string; vorlage: PrintVorlage }
   | { kind: 'mine'; id: string; template: Template }
   /** A bookmarked public Vorlage — the public ones themselves live in the Marktplatz. */
   | { kind: 'public'; id: string; item: MarketplaceItemOf<'template'> };
@@ -85,7 +113,23 @@ export function VorlagenScreen() {
       : gridColumns(available, MIN_TILE.small, ITEM_GAP);
   const itemSize = Math.floor((available - ITEM_GAP * (numColumns - 1)) / numColumns);
 
-  const [filter, setFilter] = useState(ALL);
+  // `?form=` (a group id or any form in it), `?cat=print` and `?druck=<product>` preselect a
+  // filter, like web's /vorlagen links.
+  const params = useLocalSearchParams<{
+    vorlage?: string;
+    form?: string;
+    cat?: string;
+    druck?: string;
+  }>();
+  const [filter, setFilter] = useState(() => {
+    if (params.cat === PRINT) {
+      return PRINT_PRODUCTS.some((p) => p.id === params.druck)
+        ? `${PRINT_PREFIX}${params.druck}`
+        : PRINT;
+    }
+    const group = findVorlagenGroup(params.form ?? null);
+    return group ? `${GROUP_PREFIX}${group.id}` : ALL;
+  });
   const [filterOpen, setFilterOpen] = useState(false);
   const [onlyBookmarked, setOnlyBookmarked] = useState(false);
   const [templates, setTemplates] = useState<Template[]>([]);
@@ -96,9 +140,10 @@ export function VorlagenScreen() {
   const [token, setToken] = useState<string | null>(null);
   const [openVorlage, setOpenVorlage] = useState<SharepicVorlage | null>(null);
   const catalogQuery = useSharepicVorlagen();
+  const printQuery = usePrintVorlagen();
   const router = useRouter();
   // `?vorlage=<id>` (a collection's Vorlagen, web: `/vorlagen?vorlage=`) opens that preview once.
-  const { vorlage: linkedId } = useLocalSearchParams<{ vorlage?: string }>();
+  const linkedId = params.vorlage;
   const [linkHandled, setLinkHandled] = useState(false);
   const linked =
     !linkHandled && linkedId ? catalogQuery.data?.find((v) => v.id === linkedId) : undefined;
@@ -110,7 +155,8 @@ export function VorlagenScreen() {
   const { open: openPublic } = useMarketplaceActions();
 
   const isMeine = filter === MEINE;
-  const showSaved = onlyBookmarked && !isMeine;
+  const isPrint = filter === PRINT || filter.startsWith(PRINT_PREFIX);
+  const showSaved = onlyBookmarked && !isMeine && !isPrint;
   const savedQuery = useMarketplaceKind({
     kind: 'template',
     scope: 'saved',
@@ -162,27 +208,76 @@ export function VorlagenScreen() {
     await Promise.all([
       loadTemplates(),
       catalogQuery.refetch(),
+      printQuery.refetch(),
       showSaved ? savedQuery.refetch() : null,
     ]);
     setRefreshing(false);
-  }, [loadTemplates, catalogQuery, showSaved, savedQuery]);
+  }, [loadTemplates, catalogQuery, printQuery, showSaved, savedQuery]);
 
+  // One entry per group the loaded catalogue contains, then Druck with its products.
+  const filters = useMemo<VorlagenFilter[]>(() => {
+    const present = new Set((catalogQuery.data ?? []).map((v) => v.form));
+    const printVorlagen = printQuery.data ?? [];
+    return [
+      ...FILTERS,
+      ...VORLAGEN_GROUPS.filter((group) => group.forms.some((id) => present.has(id))).map(
+        (group) => ({ id: `${GROUP_PREFIX}${group.id}`, label: group.label })
+      ),
+      ...(printVorlagen.length > 0
+        ? [
+            { id: PRINT, label: 'Druck' },
+            ...PRINT_PRODUCTS.filter((product) =>
+              printVorlagen.some((v) => product.formats.test(v.spec.format))
+            ).map((product) => ({
+              id: `${PRINT_PREFIX}${product.id}`,
+              label: printLabel(product),
+            })),
+          ]
+        : []),
+    ];
+  }, [catalogQuery.data, printQuery.data]);
+
+  // `filters` only lists what the catalogue holds; until it loads, a deep link
+  // (`?form=zitat`) takes its label from the registries instead of showing its id.
   const filterLabel =
-    filter === ALL ? null : (FILTERS.find((f) => f.id === filter)?.label ?? filter);
+    filter === ALL
+      ? null
+      : (filters.find((f) => f.id === filter)?.label ?? staticFilterLabel(filter));
 
   const items = useMemo<Item[]>(() => {
     if (isMeine) return templates.map((t): Item => ({ kind: 'mine', id: t.id, template: t }));
-    const catalog = (catalogQuery.data ?? []).map((v): Item => ({
-      kind: 'catalog',
-      id: v.id,
-      vorlage: v,
-    }));
+    if (isPrint) {
+      const product = PRINT_PRODUCTS.find((p) => `${PRINT_PREFIX}${p.id}` === filter);
+      return (printQuery.data ?? [])
+        .filter((v) => !product || product.formats.test(v.spec.format))
+        .map((v): Item => ({ kind: 'print', id: v.id, vorlage: v }));
+    }
+    const group = filter.startsWith(GROUP_PREFIX)
+      ? VORLAGEN_GROUPS.find((g) => `${GROUP_PREFIX}${g.id}` === filter)
+      : null;
+    const catalog = (catalogQuery.data ?? [])
+      .filter((v) => !group || groupHasForm(group, v.form))
+      .map((v): Item => ({
+        kind: 'catalog',
+        id: v.id,
+        vorlage: v,
+      }));
     if (!showSaved) return catalog;
     const saved = savedQuery.items.flatMap((i): Item[] =>
       i.kind === 'template' ? [{ kind: 'public', id: i.ref, item: i }] : []
     );
     return [...catalog, ...saved].filter((i) => bookmarked.has(i.id));
-  }, [isMeine, templates, catalogQuery.data, showSaved, savedQuery.items, bookmarked]);
+  }, [
+    isMeine,
+    isPrint,
+    filter,
+    templates,
+    catalogQuery.data,
+    printQuery.data,
+    showSaved,
+    savedQuery.items,
+    bookmarked,
+  ]);
 
   const toggle = useCallback(
     async (
@@ -223,17 +318,23 @@ export function VorlagenScreen() {
   const renderItem = useCallback(
     ({ item }: { item: Item }) => {
       const title =
-        item.kind === 'catalog'
+        item.kind === 'catalog' || item.kind === 'print'
           ? item.vorlage.titel
           : item.kind === 'mine'
             ? item.template.title
             : item.item.title;
       const slides = item.kind === 'catalog' ? item.vorlage.spec.slides.length : 1;
       const imageHeight =
-        item.kind === 'catalog' ? itemSize / vorlageAspectRatio(item.vorlage) : itemSize * 0.75;
+        item.kind === 'catalog'
+          ? itemSize / vorlageAspectRatio(item.vorlage)
+          : item.kind === 'print'
+            ? itemSize / printAspectRatio(item.vorlage)
+            : itemSize * 0.75;
       let source: ImageSource | null = null;
       if (item.kind === 'catalog') {
         source = token ? vorlageThumbSource(item.id, 1, token, item.vorlage.thumbVersion) : null;
+      } else if (item.kind === 'print') {
+        source = token ? printVorlageThumbSource(item.id, token, item.vorlage.thumbVersion) : null;
       } else {
         const uri =
           item.kind === 'mine'
@@ -249,15 +350,22 @@ export function VorlagenScreen() {
       const badge =
         item.kind === 'catalog'
           ? 'Grünerator'
-          : item.kind === 'mine'
-            ? (item.template.template_type ?? null)
-            : item.item.template.templateType;
+          : item.kind === 'print'
+            ? 'Druck'
+            : item.kind === 'mine'
+              ? (item.template.template_type ?? null)
+              : item.item.template.templateType;
 
       return (
         <View style={{ width: itemSize }}>
           <Pressable
             onPress={() => {
               if (item.kind === 'catalog') setOpenVorlage(item.vorlage);
+              else if (item.kind === 'print')
+                router.push({
+                  pathname: '/(fullscreen)/web-viewer',
+                  params: { path: `/studio/druck/${item.id}`, title: item.vorlage.titel },
+                });
               else if (item.kind === 'mine') void openTemplate(item.template);
               else openPublic(item.item);
             }}
@@ -319,10 +427,14 @@ export function VorlagenScreen() {
         </View>
       );
     },
-    [itemSize, token, liked, bookmarked, theme, openTemplate, openPublic, toggle]
+    [itemSize, token, liked, bookmarked, theme, openTemplate, openPublic, toggle, router]
   );
 
-  const settled = !isLoading && !catalogQuery.isLoading && !(showSaved && savedQuery.isLoading);
+  const settled =
+    !isLoading &&
+    !catalogQuery.isLoading &&
+    !(isPrint && printQuery.isLoading) &&
+    !(showSaved && savedQuery.isLoading);
   const emptyCause: EmptyCause = isMeine ? 'meine' : showSaved ? 'favorites' : 'none';
   const empty = (
     <View style={styles.empty}>
@@ -411,7 +523,7 @@ export function VorlagenScreen() {
       />
       <VorlagenFilterSheet
         visible={filterOpen}
-        filters={FILTERS}
+        filters={filters}
         selected={filter}
         onSelect={setFilter}
         onClose={() => setFilterOpen(false)}

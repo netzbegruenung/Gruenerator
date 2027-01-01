@@ -247,7 +247,7 @@ export const CardFiles = memo(function CardFiles({
               className={cn(
                 'flex flex-1 items-center justify-center gap-2 rounded-xl border border-dashed px-3 py-2.5 text-[13px] font-semibold transition-colors',
                 dragOver
-                  ? 'border-primary-500 bg-primary-50 text-primary-600 dark:bg-primary-900/20'
+                  ? 'border-primary-500 bg-primary-50 text-primary-600 dark:text-primary-400 dark:bg-primary-900/20'
                   : 'border-grey-200 text-grey-400 hover:border-primary-400 hover:text-primary-600 dark:border-grey-700 dark:text-grey-300'
               )}
             >

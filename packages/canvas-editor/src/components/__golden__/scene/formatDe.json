@@ -2,10 +2,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 486,
-   "height": 648,
-   "scaleX": 0.45,
-   "scaleY": 0.45,
+   "width": 976,
+   "height": 1301,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -702,10 +702,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 486,
-   "height": 648,
-   "scaleX": 0.45,
-   "scaleY": 0.45,
+   "width": 976,
+   "height": 1301,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -1370,10 +1370,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 486,
-   "height": 648,
-   "scaleX": 0.45,
-   "scaleY": 0.45,
+   "width": 976,
+   "height": 1301,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -2038,10 +2038,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 486,
-   "height": 648,
-   "scaleX": 0.45,
-   "scaleY": 0.45,
+   "width": 976,
+   "height": 1301,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -2810,10 +2810,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 486,
-   "height": 648,
-   "scaleX": 0.45,
-   "scaleY": 0.45,
+   "width": 976,
+   "height": 1301,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [

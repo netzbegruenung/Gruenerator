@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const aiText = vi.fn();
+const logged: unknown[][] = [];
+vi.mock('../../utils/logger.js', () => {
+  const record = (...args: unknown[]) => void logged.push(args);
+  return { createLogger: () => ({ info: record, warn: record, error: record, debug: record }) };
+});
 vi.mock('../ai/generate.js', () => ({
   aiText: (...args: unknown[]) => aiText(...args),
 }));
@@ -34,6 +39,18 @@ describe('expandQuery with history context', () => {
     aiText.mockResolvedValue(JSON.stringify({ alternatives: ['a1 lang genug', 'a2 lang genug'] }));
     const result = await expandQuery('Und in Bayern?', { historyContext: 'Verlauf' });
     expect(result.primary).toBe('Und in Bayern?');
+  });
+
+  it('keeps an anonymous question out of the log, on success and on failure', async () => {
+    logged.length = 0;
+    const ask = () =>
+      expandQuery('Und Geheimwort-Banane?', { historyContext: 'Verlauf', unlogged: true });
+    aiText.mockResolvedValue(JSON.stringify({ standalone: 'Geheimwort-Banane Preis' }));
+    await ask();
+    aiText.mockRejectedValue(new Error('lane down'));
+    await ask();
+    expect(logged).toHaveLength(2);
+    expect(JSON.stringify(logged)).not.toContain('Geheimwort');
   });
 
   it('degrades to the bare query on failure', async () => {

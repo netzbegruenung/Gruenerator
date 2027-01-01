@@ -1,4 +1,5 @@
 ---
+sidebar_label: Über diese Doku
 laender: [de, at]
 sidebar_position: 8
 title: Wie diese Doku entsteht
@@ -27,18 +28,18 @@ Die zweite und die dritte Zeile sind bewusst getrennt. Beim Schreiben arbeitet d
 
 Die Prüf-KI dagegen läuft unbeaufsichtigt nach Zeitplan — und darf deshalb ausschließlich lesen. Sie hat kein Schreibrecht auf die Dateien und kann nichts veröffentlichen; was sie findet, wird zu einer Aufgabe für einen Menschen.
 
+Genauso eingeschränkt arbeitet die KI hinter [Was ist neu](/docs/sonstiges/was-ist-neu): Nach einer Aktualisierung des Grünerators liest sie die Änderungen und den Code, sortiert aus, was noch nicht für alle offen ist, und schlägt einen Eintrag vor. Online geht er erst, wenn ein Mensch ihn freigibt.
+
 ## Was direkt aus dem Code kommt
 
 Für die Teile, die reine Aufzählung sind, gibt es keine abgetippte Kopie in der Doku. Ein Skript liest die Konfigurationsdateien des Grünerators und schreibt daraus eine Datenliste, die die Doku-Seite beim Bauen einbindet:
 
-| Was                                               | Woraus                                                                        | Wo du es siehst                                                                                                           |
-| ------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Werkzeuge und ihre Gruppen                        | Die Kachel- und Katalog-Konfiguration der Weboberfläche                       | [Alle Werkzeuge](/docs/basics/tools)                                                                                      |
-| Chat-Fähigkeiten                                  | Die Liste der Absichten, die der Chat erkennen kann, plus die @-Erwähnungen   | [Was kann ich fragen?](/docs/chat/was-kann-ich-fragen)                                                                    |
-| Einstellungen                                     | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin                  | [Einstellungen](/docs/sonstiges/einstellungen)                                                                            |
-| Office-Funktionen                                 | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | [Office-Überblick](/docs/features/office)                                                                                 |
-| Dateilimits, Sammlungen, Konnektoren              | Die Upload-Prüfung und die Konnektor-Registry                                 | [Dateien hinzufügen](/docs/chat/dateien-hinzufuegen), [Konnektoren](/docs/guides/fortgeschrittene/konnektoren-einrichten) |
-| Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen                                                     | überall dort, wo ein Name genannt wird                                                                                    |
+| Was                                               | Woraus                                                                        | Wo du es siehst                                                                                                                                           |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Einstellungen                                     | Der Aufbau des Einstellungen-Dialogs und alle Schalter darin                  | [Einstellungen](/docs/sonstiges/einstellungen)                                                                                                            |
+| Office-Funktionen                                 | Die Verträge zwischen App und KI — und was der Editor davon wirklich ausführt | [Tabellen bearbeiten](/docs/guides/texte-dokumente/tabellen-bearbeiten), [Präsentationen erstellen](/docs/guides/texte-dokumente/praesentation-erstellen) |
+| Dateilimits, Sammlungen, Konnektoren              | Die Upload-Prüfung und die Konnektor-Registry                                 | [Dateien anhängen](/docs/guides/chat/texte-im-chat-schreiben#dateien-anhaengen), [Konnektoren](/docs/guides/verbinden/konnektoren-einrichten)             |
+| Namen von Werkzeugen und Menüpunkten im Fließtext | Dieselben Konfigurationen                                                     | überall dort, wo ein Name genannt wird                                                                                                                    |
 
 Zwei Eigenschaften dieses Verfahrens sind entscheidend:
 
@@ -57,7 +58,7 @@ Ein Knopfname lässt sich maschinell abgleichen, ein Erklärabsatz nicht — er 
 
 Der Agent arbeitet mit einem Sprachmodell der Claude-Familie und ist auf Lesewerkzeuge beschränkt: Dateien lesen, Text suchen, Dateien finden. Schreiben, Befehle ausführen und ins Internet gehen kann er nicht.
 
-Nicht geprüft werden Bereiche, denen kein Code gegenübersteht: das Newsletter-Archiv, die Grundlagenartikel über KI im Allgemeinen und interne Ablagen.
+Nicht geprüft werden Bereiche, denen kein Code gegenübersteht: das Newsletter-Archiv, die Grundlagenartikel über KI im Allgemeinen und interne Ablagen. Auch „Was ist neu“ bleibt außen vor: Ein Eintrag beschreibt den Stand seines Tages.
 
 ## Was blockiert und was nur meldet
 
@@ -89,4 +90,4 @@ Wenn dir etwas auffällt, das nicht mehr stimmt: [melde es auf GitHub](https://g
 
 Der gesamte Grünerator ist quelloffen, dieses Verfahren also auch. Die Skripte, die den Code auslesen, liegen unter [`documentation/scripts/`](https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/scripts), die Prüfung unter [`apps/api/check-docs-freshness.ts`](https://github.com/netzbegruenung/Gruenerator/blob/master/apps/api/check-docs-freshness.ts), die zugehörigen Abläufe in [`.github/workflows/`](https://github.com/netzbegruenung/Gruenerator/tree/master/.github/workflows) (alle Dateien, die mit `docs-` beginnen).
 
-Diese Seite ist die Kennzeichnung, die wir selbst für richtig halten: offenlegen, wo KI im Spiel war, statt es zu verschweigen. Wie das für deine eigenen Texte aussieht, steht im [Kennzeichnungs-Guide](/docs/basics/Kennzeichnungs-Guide).
+Diese Seite ist die Kennzeichnung, die wir selbst für richtig halten: offenlegen, wo KI im Spiel war, statt es zu verschweigen. Wie das für deine eigenen Texte aussieht, steht im [Kennzeichnungs-Guide](/docs/sonstiges/Kennzeichnungs-Guide).

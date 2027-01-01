@@ -103,3 +103,13 @@ export const getAvatarDisplayProps = (
     initials: getInitials(display_name, email),
   };
 };
+
+/**
+ * Feste Profilbild-Adresse einer Person, relativ zur API-Basis (`/api`). Die
+ * API liefert dort das eigene Bild aus oder leitet auf den Friend weiter,
+ * deshalb muss keine Aufrufstelle wissen, ob jemand ein Bild hochgeladen hat.
+ * `version` (der Dateiname aus `profile.avatar_image`) bricht den Cache für
+ * die eigene Ansicht.
+ */
+export const getUserAvatarApiPath = (userId: string, version?: string | null): string =>
+  `/users/${encodeURIComponent(userId)}/avatar${version ? `?v=${encodeURIComponent(version)}` : ''}`;

@@ -21,8 +21,8 @@ export function StepBreadcrumb({ steps, activeIndex, className }: StepBreadcrumb
           {i > 0 && <span>→</span>}
           <span
             className={cn(
-              i < activeIndex && 'text-primary-600',
-              i === activeIndex && 'text-primary-600 font-semibold'
+              i < activeIndex && 'text-primary-600 dark:text-primary-400',
+              i === activeIndex && 'text-primary-600 dark:text-primary-400 font-semibold'
             )}
           >
             {step.label}

@@ -99,7 +99,7 @@ export function SlideTextSheet({ slide, field, onChange, onClose }: SlideTextShe
           </button>
         </div>
       )}
-      <p className="pt-2 text-xs text-[#6E7E74] dark:text-grey-400">{hint}</p>
+      <p className="pt-2 text-xs text-muted-foreground">{hint}</p>
       <button
         type="button"
         onClick={finish}

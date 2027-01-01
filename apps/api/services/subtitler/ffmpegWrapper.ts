@@ -4,12 +4,15 @@
  * Custom FFmpeg command builder replacing fluent-ffmpeg.
  */
 
-import { spawn } from 'child_process';
+import { type ChildProcessWithoutNullStreams, spawn } from 'child_process';
+import { availableParallelism, setPriority } from 'os';
 
 import ffprobeInstaller from '@ffprobe-installer/ffprobe';
 import ffmpegStatic from 'ffmpeg-static';
 
 import { createLogger } from '../../utils/logger.js';
+
+import { ffmpegPool } from './ffmpegPool.js';
 
 // ffmpeg-static ships a CJS `module.exports = path` but declares an ESM `export default`;
 // under NodeNext the default import types as the module namespace, so bridge at the boundary.
@@ -17,6 +20,43 @@ const ffmpegStaticPath = ffmpegStatic as unknown as string | null;
 
 export const ffmpegPath: string = ffmpegStaticPath ?? '/usr/bin/ffmpeg';
 export const ffprobePath: string = ffprobeInstaller.path ?? '/usr/bin/ffprobe';
+
+/**
+ * ffmpeg runs inside the API container, which has no CPU limit, next to the
+ * request-serving Node workers. Without `-threads` every x264 encode starts
+ * ~1.5 threads per host core however many encodes the pool runs at once.
+ * The encodes running in this worker share its cores; a lone export keeps
+ * them all. The lower priority makes the kernel serve requests first.
+ */
+const FFMPEG_NICE = 10;
+
+export function encoderThreads(
+  running: number = ffmpegPool.getStatus().running,
+  cores: number = availableParallelism()
+): number {
+  return Math.max(2, Math.floor(cores / Math.max(1, running)));
+}
+
+/** Adds `-threads` as an option of the output (the last argument) unless the call sets it. */
+export function withThreadLimit(args: string[], threads?: number): string[] {
+  if (args.includes('-threads') || args.length === 0) return args;
+  const count = threads ?? encoderThreads();
+  return [...args.slice(0, -1), '-threads', String(count), args[args.length - 1]];
+}
+
+/** The one way to start ffmpeg: thread-capped and below the API's priority. */
+export function spawnFfmpeg(args: string[]): ChildProcessWithoutNullStreams {
+  const proc = spawn(ffmpegPath, withThreadLimit(args));
+  if (proc.pid !== undefined) {
+    try {
+      setPriority(proc.pid, FFMPEG_NICE);
+    } catch (err) {
+      // The process may already have exited; priority is an optimisation, never a failure.
+      log.debug(`setPriority failed for ffmpeg ${proc.pid}: ${String(err)}`);
+    }
+  }
+  return proc;
+}
 
 const log = createLogger('ffmpeg-wrapper');
 
@@ -191,7 +231,7 @@ class FFmpegCommand {
 
     this.emit('start', commandLine);
 
-    const proc = spawn(ffmpegPath, args, { stdio: ['pipe', 'pipe', 'pipe'] });
+    const proc = spawnFfmpeg(args);
     let stderr = '';
 
     proc.stderr.on('data', (chunk: Buffer) => {

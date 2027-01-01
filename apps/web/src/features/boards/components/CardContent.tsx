@@ -1,18 +1,22 @@
 import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
+import { dueLabel, localDay } from '@gruenerator/shared/groups';
 import { Badge } from '@gruenerator/ui';
 import { memo, useCallback, useMemo } from 'react';
 import { FiCheckSquare, FiFileText, FiMessageSquare } from 'react-icons/fi';
 
 import { useCardActivity } from '../context/BoardAwarenessContext';
+import { useBoardEmbedded } from '../context/BoardEmbedContext';
 import { useBoardReadOnly } from '../context/BoardReadOnlyContext';
 import { useOpenCardMenu } from '../context/CardMenuContext';
 import { useTaskDone } from '../context/TaskDoneContext';
 import { checklistProgress, FIELD_IDS, parseAssignees, parseChecklists } from '../types';
+import { readableTextOn } from '../utils/labelColor';
 import { parseLocalDate } from '../utils/recurrence';
 
 import type { Row, Field, SelectOption } from '../types';
 
 import { RobotAvatar } from '@/components/common/RobotAvatar';
+import { stripMarkdownForPreview } from '@/components/utils/documentOverviewUtils';
 import { cn } from '@/utils/cn';
 
 interface CardContentProps {
@@ -56,11 +60,12 @@ export const CardContent = memo(function CardContent({
   const cardActivity = useCardActivity(row.id);
   const activeUser = cardActivity[0] ?? null;
   const readOnly = useBoardReadOnly();
+  const embedded = useBoardEmbedded();
   const isBeingEdited = activeUser?.selectedCardId === row.id;
   const isBeingDragged = activeUser?.draggedCardId === row.id;
 
   const title = (row.cells[FIELD_IDS.TITLE] as string) || '';
-  const description = (row.cells[FIELD_IDS.DESCRIPTION] as string) || '';
+  const description = stripMarkdownForPreview(row.cells[FIELD_IDS.DESCRIPTION] as string);
   const dueDate = row.cells[FIELD_IDS.DUE_DATE] as string | null;
   const labelIds = useMemo(() => (row.cells[FIELD_IDS.LABELS] ?? []) as string[], [row.cells]);
   const assignees = useMemo(() => parseAssignees(row.cells[FIELD_IDS.ASSIGNEE]), [row.cells]);
@@ -113,6 +118,9 @@ export const CardContent = memo(function CardContent({
     [dueDay, isOverdue]
   );
 
+  // Embedded: the same words as the project's task list, red only while still open.
+  const quietDue = embedded && dueDay ? dueLabel(localDay(dueDay), localDay(new Date())) : null;
+
   return (
     <div
       className="relative px-3 py-2.5 cursor-pointer transition-all"
@@ -143,12 +151,16 @@ export const CardContent = memo(function CardContent({
 
       {isBeingEdited && activeUser && (
         <div
-          className="absolute -top-1.5 -right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium text-white shadow-sm z-10"
-          style={{ backgroundColor: activeUser.user.color }}
+          className="absolute -top-1.5 -right-1.5 flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-medium shadow-sm z-10"
+          style={{
+            backgroundColor: activeUser.user.color,
+            color: readableTextOn(activeUser.user.color),
+          }}
           title={`${activeUser.user.name} bearbeitet`}
         >
           <RobotAvatar
             robotId={activeUser.user.avatarRobotId ?? 1}
+            userId={activeUser.user.id}
             displayName={activeUser.user.name}
             sizePx={14}
             className="w-3.5 h-3.5"
@@ -183,16 +195,18 @@ export const CardContent = memo(function CardContent({
         </Badge>
       )}
 
-      <p className="text-sm text-foreground m-0 leading-snug font-medium">
+      <p className="text-sm text-foreground m-0 leading-snug font-medium [overflow-wrap:anywhere]">
         {row.icon && <span className="mr-1">{row.icon}</span>}
         <EditableTitle
           as="span"
           title={title}
           editable={!readOnly}
           activateOn="doubleClick"
+          onSingleClick={handleClick}
           onTitleChange={(newTitle) => onRenameCard(row.id, newTitle)}
           className={cn(
             'text-sm font-medium',
+            embedded && 'text-[15px] font-normal',
             isDone ? 'text-muted-foreground line-through' : 'text-foreground'
           )}
           inputClassName="w-full p-0 text-sm text-foreground font-medium bg-transparent border-none outline-none"
@@ -201,7 +215,9 @@ export const CardContent = memo(function CardContent({
       </p>
 
       {description && (
-        <p className="text-xs text-grey-500 m-0 mt-1 line-clamp-2 leading-relaxed">{description}</p>
+        <p className="text-xs text-grey-500 m-0 mt-1 line-clamp-2 leading-relaxed [overflow-wrap:anywhere]">
+          {description}
+        </p>
       )}
 
       {(formattedDate ||
@@ -210,7 +226,17 @@ export const CardContent = memo(function CardContent({
         checklist.total > 0 ||
         assignees.length > 0) && (
         <div className="mt-1.5 flex items-center gap-1.5">
-          {formattedDate && (
+          {quietDue && (
+            <span
+              className={cn(
+                'text-xs',
+                quietDue.late && !isDone ? 'text-error dark:text-red-300' : 'text-muted-foreground'
+              )}
+            >
+              {isDone ? formattedDate : quietDue.text}
+            </span>
+          )}
+          {formattedDate && !quietDue && (
             <Badge
               variant="outline"
               className={cn(
@@ -228,7 +254,9 @@ export const CardContent = memo(function CardContent({
             <span
               className={cn(
                 'inline-flex items-center gap-0.5 text-[10px]',
-                checklist.done === checklist.total ? 'text-primary-600' : 'text-grey-400'
+                checklist.done === checklist.total
+                  ? 'text-primary-600 dark:text-primary-400'
+                  : 'text-grey-400'
               )}
             >
               <FiCheckSquare size={10} />
@@ -253,6 +281,7 @@ export const CardContent = memo(function CardContent({
                 <RobotAvatar
                   key={`${a.id}-${a.name}`}
                   robotId={a.avatarRobotId ?? 1}
+                  userId={a.id || null}
                   displayName={a.name}
                   sizePx={16}
                   className={cn(

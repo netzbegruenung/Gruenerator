@@ -43,5 +43,6 @@ appId: de.gruenerator.app
       - inputText: 'http://localhost:8081'
       - tapOn: 'Connect'
       - extendedWaitUntil:
-          visible: 'Chat'
+          visible:
+            id: 'tab-start'
           timeout: 60000

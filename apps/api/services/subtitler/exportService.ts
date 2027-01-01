@@ -6,13 +6,12 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 import { toJobErrorStatus } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -21,14 +20,12 @@ import { getUserLocale, LOCALE_UNSET } from '../localization/localeCache.js';
 import { buildFFmpegOutputOptions, buildVideoFilters } from './ffmpegExportUtils.js';
 import { ffmpeg } from './ffmpegWrapper.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
+import { type VideoMetadata } from './types.js';
 import { probeVideoMetadata } from './videoMetadata.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const log = createLogger('export-service');
 
-const EXPORTS_DIR = path.join(__dirname, '../../uploads/exports');
+const EXPORTS_DIR = uploadsPath('exports');
 
 interface Project {
   id: string;
@@ -41,6 +38,10 @@ interface Project {
 
 interface ProjectService {
   getVideoPath(relativePath: string): string;
+  getVideoSource(
+    userId: string,
+    projectId: string
+  ): Promise<{ path: string | null; system: boolean } | undefined>;
 }
 
 interface ExportResult {
@@ -91,7 +92,16 @@ async function processProjectExport(
   log.info(`Starting project export for project ${project.id}, token: ${exportToken}`);
 
   try {
-    const inputPath = projService.getVideoPath(project.video_path);
+    // A project from a parteitag speech references system storage (a `system-media:` marker,
+    // not under the project dir), so resolve through the owner-scoped source lookup.
+    let inputPath: string;
+    if (ownerUserId) {
+      const source = await projService.getVideoSource(ownerUserId, project.id);
+      if (!source?.path) throw new Error('Video file not found');
+      inputPath = source.path;
+    } else {
+      inputPath = projService.getVideoPath(project.video_path);
+    }
 
     try {
       await fs.access(inputPath);
@@ -153,7 +163,8 @@ async function processProjectExport(
       styleOptions,
       'manual',
       stylePreference,
-      locale
+      locale,
+      heightPreference
     );
 
     const assFilePath = await assService.createTempAssFile(assResult.content, project.id);

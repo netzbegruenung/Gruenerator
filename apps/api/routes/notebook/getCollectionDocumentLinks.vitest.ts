@@ -34,7 +34,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 
 const mockAccess = vi.hoisted(() => ({ checkNotebookAccess: vi.fn() }));
-vi.mock('./notebookAccess.js', () => ({
+vi.mock('../../services/notebook/notebookAccess.js', () => ({
   // The real one reads the collection once and hands it back with the access.
   readNotebookWithAccess: vi.fn(async (id: string, userId: string, preloaded: unknown) => ({
     access: (await mockAccess.checkNotebookAccess(id, userId)) as unknown,

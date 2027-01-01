@@ -38,6 +38,20 @@ export function applyMarkdownFormatting(text: string): string {
   return result;
 }
 
+/** Bullet at the start of a line: `- `, `• `, `* `… */
+const BULLET = /^[-–—•*·▪●◦]\s/u;
+
+/** Enumerator at the start of a line: `(2) `, `a) `, `(I) `, `iv) `. */
+const ENUMERATOR = /^\(?[\p{L}\d]{1,4}\)\s/u;
+
+/**
+ * A full stop after an all-lowercase word, then a capital: `vereinheitlicht. Demnach`.
+ * Abbreviations in speaker lines start upper case (`Dr. Anton`, `Prof. Dr.`) or are
+ * lowercase academic titles (`Dr. med.`, `Dr. rer. nat.`), and neither counts.
+ */
+const SENTENCE_BREAK =
+  /(?:^|\s)(?!(?:med|rer|nat|phil|habil|jur|oec|pol|theol|dent|vet|ing|soc|paed|publ)\.)\p{Ll}{3,}[.!?]\s+\p{Lu}/u;
+
 /**
  * Check if line is likely a heading
  */
@@ -46,6 +60,12 @@ export function isLikelyHeading(line: string): boolean {
 
   // Empty lines are not headings
   if (!trimmed) return false;
+
+  // List items stay list items, even in upper case or ending in a colon:
+  // `- "GRÜNE"`, `(2) Die KMV entscheidet:`, `a) …` (#6142). An enumerated line in
+  // capitals is a section heading (`(I) ALLGEMEINES`) and goes on to the caps rule.
+  if (BULLET.test(trimmed)) return false;
+  if (ENUMERATOR.test(trimmed) && trimmed !== trimmed.toUpperCase()) return false;
 
   // ALL CAPS lines shorter than 60 characters
   if (trimmed === trimmed.toUpperCase() && trimmed.length < 60) {
@@ -56,7 +76,8 @@ export function isLikelyHeading(line: string): boolean {
   }
 
   // Lines ending with colon (typically section headers)
-  if (trimmed.endsWith(':') && trimmed.length < 80) {
+  // A sentence that runs on into the colon is prose introducing a list, not a header
+  if (trimmed.endsWith(':') && trimmed.length < 80 && !SENTENCE_BREAK.test(trimmed)) {
     return true;
   }
 

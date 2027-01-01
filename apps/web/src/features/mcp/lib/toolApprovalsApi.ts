@@ -45,7 +45,25 @@ export async function setToolDecision(input: {
  * Neues internes Werkzeug → auch `INTERNAL_APPROVAL_DISPLAY` in packages/chat/src/lib/toolApproval.ts.
  */
 const INTERNAL_TOOL_LABELS: Record<string, string> = {
-  'internal/tabelle_auswerten': 'Tabellen auswerten (Python im Browser)',
+  'internal/tabelle_auswerten': 'Tabellen auswerten (Python im Browser, in der App bei Melious)',
+  'internal/nuudel_umfrage_anlegen': 'nuudel-Umfragen anlegen',
+  'internal/nuudel_umfrage_bearbeiten': 'nuudel-Umfragen ändern',
+  'internal/nuudel_umfrage_loeschen': 'nuudel-Umfragen löschen',
+  'internal/terminumfrage_antworten': 'Grudels beantworten',
+  'internal/terminumfrage_teilen': 'Grudels in Projekte teilen',
+  'internal/terminumfrage_festlegen': 'Termine von Grudels festlegen',
+  'internal/terminumfrage_loeschen': 'Grudels löschen',
+  'internal/meeting_aufgaben_uebernehmen': 'Aufgaben aus Meetings übernehmen',
+  'internal/meeting_teilen': 'Meetings teilen',
+  'internal/termin_anlegen': 'Termine anlegen',
+  'internal/termin_bearbeiten': 'Termine ändern',
+  'internal/termin_loeschen': 'Termine löschen',
+  'internal/site_veroeffentlichen': 'Websites veröffentlichen',
+  'internal/site_neu_aufbauen': 'Startseiten von Websites neu aufbauen',
+  'internal/blog_artikel_veroeffentlichen': 'Blog-Artikel veröffentlichen',
+  'internal/blog_artikel_loeschen': 'Blog-Artikel löschen',
+  'internal/chatbot_einrichten': 'Chatbots von Websites einrichten',
+  'internal/chatbot_entfernen': 'Chatbots von Websites entfernen',
 };
 
 /** `mcp:<serverId>/<tool>` → nur der Werkzeugname, für die Anzeige ohne Label. */

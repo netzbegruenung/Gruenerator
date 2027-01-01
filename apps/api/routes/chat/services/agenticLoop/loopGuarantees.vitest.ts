@@ -19,7 +19,8 @@ function harness(
   stateOverrides: Partial<ChatGraphState>,
   ask: string,
   toolName = 'edit_document',
-  sources = ''
+  sources = '',
+  called: string[] = []
 ): { run: () => Promise<boolean>; execute: ReturnType<typeof vi.fn> } {
   const execute = vi.fn().mockResolvedValue({ ok: true, operationCount: 1 });
   const ctx: GuaranteeContext = {
@@ -37,7 +38,7 @@ function harness(
     sse: { send: vi.fn() } as unknown as GuaranteeContext['sse'],
     recordStep: vi.fn(),
     wrappedTools: { [toolName]: { execute } } as unknown as ToolSet,
-    calledToolNames: () => [],
+    calledToolNames: () => called,
     answerText: () => '',
     onInfo: vi.fn(),
     onWarn: vi.fn(),
@@ -236,6 +237,34 @@ describe('Erzeugungs-Zusicherung — nur für Bestelltes', () => {
 
   it('ohne Merker gilt die Art als bestellt (Bestandsverhalten)', async () => {
     const { run, execute } = sharepicTurn(undefined);
+    await run();
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Erzeugungs-Zusicherung — nach einer gescheiterten Tabellen-Rechnung (#6169)', () => {
+  const deckTurn = (fresh: boolean) =>
+    harness(
+      {
+        editToolSurface: null,
+        compoundGeneration: true,
+        compoundGenerationKind: 'presentation',
+        computedResultFresh: fresh,
+      },
+      'Werte die Umfrage aus und erstelle daraus eine Präsentation',
+      'create_presentation',
+      '',
+      ['tabelle_auswerten']
+    );
+
+  it('baut kein Deck aus der Rohtabelle, wenn keine Rechnung gelang', async () => {
+    const { run, execute } = deckTurn(false);
+    await run();
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('holt das Deck nach, wenn die Rechnung gelang', async () => {
+    const { run, execute } = deckTurn(true);
     await run();
     expect(execute).toHaveBeenCalledTimes(1);
   });

@@ -8,7 +8,7 @@ import {
   memo,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
+import { type BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
 import { CommentsExtension } from '@blocknote/core/comments';
 import { de } from '@blocknote/core/locales';
 import {
@@ -17,9 +17,22 @@ import {
   FormattingToolbarController,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
-  getFormattingToolbarItems,
-  ThreadsSidebar,
+  BlockTypeSelect,
+  TableCellMergeButton,
+  FileCaptionButton,
+  FileReplaceButton,
+  FilePanelController,
+  type FilePanelProps,
+  FileDeleteButton,
+  FileDownloadButton,
+  BasicTextStyleButton,
+  TextAlignButton,
+  ColorStyleButton,
+  NestBlockButton,
+  UnnestBlockButton,
+  CreateLinkButton,
 } from '@blocknote/react';
+import { AddCommentButton, ThreadsSidebar } from '@blocknote/react/comments';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { ForkYDocExtension, withCollaboration, YjsVersioningExtension } from '@blocknote/core/yjs';
 import { VersioningSidebar } from '@blocknote/react/versioning';
@@ -36,8 +49,9 @@ import { DefaultChatTransport } from 'ai';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/shadcn/style.css';
 import '@blocknote/xl-ai/style.css';
-import * as Y from 'yjs';
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import type * as Y from 'yjs';
+import { type HocuspocusProvider } from '@hocuspocus/provider';
+import type { EditorView } from 'prosemirror-view';
 
 import { useEditorStore } from '../../stores/editorStore';
 import { useBlockNoteComments } from '../../hooks/useBlockNoteComments';
@@ -45,6 +59,7 @@ import { useResolveUsers } from '../../hooks/useResolveUsers';
 import { useMentionUsers } from '../../hooks/useMentionUsers';
 import { useDocsAdapter } from '../../context/DocsContext';
 import { useIsTouchDevice } from '@gruenerator/shared/hooks';
+import { type ImageSource } from '@gruenerator/shared/media-library/ui/imagePickerStore';
 import { useEditorPreferencesStore } from '../../stores/editorPreferencesStore';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { docsEditorSchema } from './schema';
@@ -59,8 +74,22 @@ import { type UndoableEditor } from '../../hooks/useDocUndoState';
 import { SuggestChangesExtension } from '../../lib/suggestChangesExtension';
 import { withStructuralUpdateFallback } from '../../lib/structuralUpdateFallback';
 import { HoldTableFixesExtension } from '../../lib/holdTableFixes';
+import { keepQuoteSourcesInMarkdown } from '../../lib/quoteSourceMarkdown';
 import { isDocAIInvocationInFlight, noteDocAIResponse } from '../../lib/invokeDocumentAI';
 import { useSuggestionMode } from '../../hooks/useSuggestionMode';
+import { isSuggestionModeEnabled } from '../../lib/suggestionMode';
+import { ArticleDetailButtons, NonImageRenameButton, withInfoBoxItem } from './articleDetails';
+import {
+  createUploadFile,
+  cursorTarget,
+  dropTarget,
+  filesOnly,
+  ImageFilePanel,
+  type ImageTarget,
+  showPrivacyHint,
+  uploadAndInsert,
+  type UploadImage,
+} from './imageUpload';
 import './BlockNoteEditor.css';
 
 export interface BlockNoteEditorProps {
@@ -92,6 +121,10 @@ export interface BlockNoteEditorProps {
    * assistant chat takes the display name from the auth user, not awareness.
    */
   localUser?: SuggestionAuthor | null;
+  /** Stores a picture and returns its address. Without it (guests) nothing can be uploaded. */
+  uploadImage?: UploadImage;
+  /** Where „Bild auswählen“ looks; the host renders the `ImagePicker` dialog. */
+  imageSources?: ImageSource[];
 }
 
 interface SuggestionAuthor {
@@ -104,6 +137,36 @@ interface CollaborationUser {
   id: string;
   name: string;
   color: string;
+}
+
+/**
+ * Same DOM as BlockNote's default cursor (its CSS and activity logic hang on
+ * these classes), but hidden from assistive technology: the caret sits inside
+ * the text, so a screen reader read "Hallo Welt Anna Beispiel" in the middle of
+ * a paragraph (WCAG 4.1.2). Who is editing is in the avatars of the top bar.
+ */
+export function renderCollaborationCursor(user: { name: string; color: string }): HTMLElement {
+  const hex = user.color.replace('#', '').slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const textColor = 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.179 ? 'white' : 'black';
+  const style = `background-color: ${user.color}; color: ${textColor}`;
+
+  const base = document.createElement('span');
+  base.classList.add('bn-collaboration-cursor__base');
+  base.setAttribute('aria-hidden', 'true');
+  const caret = document.createElement('span');
+  caret.classList.add('bn-collaboration-cursor__caret');
+  caret.setAttribute('style', style);
+  const label = document.createElement('span');
+  label.classList.add('bn-collaboration-cursor__label');
+  label.setAttribute('style', style);
+  label.textContent = user.name;
+  caret.append(label);
+  base.append('\u2060', caret, '\u2060');
+  return base;
 }
 
 function isCollaborationUser(value: unknown): value is CollaborationUser {
@@ -127,7 +190,9 @@ function useDocumentTheme(): 'light' | 'dark' {
 }
 
 const EDITOR_DOM_ATTRIBUTES = {
-  editor: { class: 'blocknote-editor-content' },
+  // The contenteditable is a `role="textbox"` and needs a name (axe
+  // `aria-input-field-name`); BlockNote spreads these onto that element.
+  editor: { class: 'blocknote-editor-content', 'aria-label': 'Dokumentinhalt' },
 } as const;
 
 // BlockNote sets ProseMirror's `scrollMargin` (where to scroll the caret) to
@@ -136,6 +201,8 @@ const EDITOR_DOM_ATTRIBUTES = {
 const EDITOR_TIPTAP_OPTIONS = {
   editorProps: { scrollThreshold: { top: 0, left: 0, right: 0, bottom: 72 } },
 };
+
+const NO_SOURCES: ImageSource[] = [];
 
 const BlockNoteEditorInner = ({
   documentId,
@@ -154,6 +221,8 @@ const BlockNoteEditorInner = ({
   hideFormattingToolbar = false,
   showDictationButton = true,
   localUser,
+  uploadImage,
+  imageSources = NO_SOURCES,
 }: BlockNoteEditorProps) => {
   const { setEditor: setEditorInStore, setDocContext, removeEditor } = useEditorStore();
   const adapter = useDocsAdapter();
@@ -201,6 +270,7 @@ const BlockNoteEditorInner = ({
         color: collaborationUser.color,
       },
       showCursorLabels: 'activity' as const,
+      renderCursor: renderCollaborationCursor,
     };
   }, [provider, fragment, collaborationUser]);
 
@@ -216,6 +286,35 @@ const BlockNoteEditorInner = ({
   // same suggestion marks on a forked doc and its accept applies ALL of them, so
   // the two must not run at once (mutual exclusion, see suggestChangesExtension).
   const { enabled: suggestionModeEnabled } = useSuggestionMode(ydoc, documentId);
+
+  // Read live by the upload and picker callbacks, which outlive a render and an editor.
+  const editorRef = useRef<typeof docsEditorSchema.BlockNoteEditor | null>(null);
+  const uploadImageRef = useRef(uploadImage);
+  uploadImageRef.current = uploadImage;
+  const privacyHintShown = useRef(false);
+  const getEditor = useCallback(() => editorRef.current, []);
+  const onImageAdded = useCallback(() => showPrivacyHint(ydoc ?? null, privacyHintShown), [ydoc]);
+  const canUpload = Boolean(uploadImage);
+  // An upload can finish after the doc it was meant for is closed.
+  const documentIdRef = useRef(documentId);
+  documentIdRef.current = documentId;
+  const isMounted = useRef(true);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const insertFiles = (files: File[], target: ImageTarget) => {
+    const startedIn = documentIdRef.current;
+    void uploadAndInsert(files, target, {
+      getEditor: () =>
+        isMounted.current && documentIdRef.current === startedIn ? editorRef.current : null,
+      upload: (file) => uploadImageRef.current!(file),
+      isSuggesting: () => Boolean(ydoc && isSuggestionModeEnabled(ydoc)),
+      onAdded: onImageAdded,
+    });
+  };
 
   const aiApiUrl = `${adapter.getApiBaseUrl()}/docs/ai`;
 
@@ -353,6 +452,44 @@ const BlockNoteEditorInner = ({
     extensions,
     domAttributes: EDITOR_DOM_ATTRIBUTES,
     _tiptapOptions: EDITOR_TIPTAP_OPTIONS,
+    ...(canUpload
+      ? {
+          uploadFile: createUploadFile({
+            upload: (file) => uploadImageRef.current!(file),
+            onAdded: onImageAdded,
+          }),
+          pasteHandler: ({
+            event,
+            editor: target,
+            defaultPasteHandler,
+          }: {
+            event: ClipboardEvent;
+            editor: unknown;
+            defaultPasteHandler: () => boolean | undefined;
+          }) => {
+            const files = filesOnly(event.clipboardData);
+            if (!files) return defaultPasteHandler();
+            insertFiles(files, cursorTarget(target as typeof docsEditorSchema.BlockNoteEditor));
+            return true;
+          },
+          // BlockNote has no drop option; the view's own props run before its file plugin.
+          _tiptapOptions: {
+            editorProps: {
+              ...EDITOR_TIPTAP_OPTIONS.editorProps,
+              handleDOMEvents: {
+                drop: (view: EditorView, event: DragEvent) => {
+                  const files = view.editable ? filesOnly(event.dataTransfer) : null;
+                  const current = editorRef.current;
+                  if (!files || !current) return false;
+                  event.preventDefault();
+                  insertFiles(files, dropTarget(view, event) ?? cursorTarget(current));
+                  return true;
+                },
+              },
+            },
+          },
+        }
+      : {}),
   };
 
   const editor = useCreateBlockNote(
@@ -370,8 +507,11 @@ const BlockNoteEditorInner = ({
     // mid-session; recreating the editor then is safe (content lives in Yjs).
     // Gated on showComments so surfaces without comments (mobile) never churn.
     // aiApiUrl/documentId/resolveUsers are creation-stable by construction.
-    [collaborationOptions, showComments ? threadStore : null]
+    [collaborationOptions, showComments ? threadStore : null, canUpload]
   );
+  editorRef.current = editor;
+  // In render, not in an effect: exports, chat and xl-ai must never see the unpatched method.
+  keepQuoteSourcesInMarkdown(editor);
 
   useEffect(() => {
     if (!editor) return;
@@ -501,12 +641,39 @@ const BlockNoteEditorInner = ({
     };
   }, [editor, initialContent, ydoc]);
 
-  const handleUploadFile = useCallback(async (file: File) => {
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return '/images/tiptap-ui-placeholder-image.jpg';
-  }, []);
-
-  const toolbarItems = useMemo(() => getFormattingToolbarItems(), []);
+  // BlockNote's default items, grouped with dividers: block type, file/table
+  // context buttons, inline styles, alignment, colour and indent, link and
+  // comment. The AI button follows in the same group as link and comment.
+  const toolbarItems = useMemo(
+    () => [
+      <BlockTypeSelect key="blockTypeSelect" />,
+      <TableCellMergeButton key="tableCellMergeButton" />,
+      <FileCaptionButton key="fileCaptionButton" />,
+      <FileReplaceButton key="replaceFileButton" />,
+      <NonImageRenameButton key="fileRenameButton" />,
+      <FileDeleteButton key="fileDeleteButton" />,
+      <FileDownloadButton key="fileDownloadButton" />,
+      <ArticleDetailButtons key="articleDetailButtons" />,
+      <span key="div-1" aria-hidden="true" className="docs-toolbar-divider" />,
+      <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="strike" key="strikeStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />,
+      <span key="div-2" aria-hidden="true" className="docs-toolbar-divider" />,
+      <TextAlignButton textAlignment="left" key="textAlignLeftButton" />,
+      <TextAlignButton textAlignment="center" key="textAlignCenterButton" />,
+      <TextAlignButton textAlignment="right" key="textAlignRightButton" />,
+      <span key="div-3" aria-hidden="true" className="docs-toolbar-divider" />,
+      <ColorStyleButton key="colorStyleButton" />,
+      <NestBlockButton key="nestBlockButton" />,
+      <UnnestBlockButton key="unnestBlockButton" />,
+      <span key="div-4" aria-hidden="true" className="docs-toolbar-divider" />,
+      <CreateLinkButton key="createLinkButton" />,
+      <AddCommentButton key="addCommentButton" />,
+    ],
+    []
+  );
 
   const formattingToolbar = useCallback(
     () => (
@@ -516,6 +683,18 @@ const BlockNoteEditorInner = ({
       </FormattingToolbar>
     ),
     [toolbarItems, isTouchDevice, suggestionModeEnabled]
+  );
+
+  const filePanel = useCallback(
+    (props: FilePanelProps) => (
+      <ImageFilePanel
+        {...props}
+        sources={imageSources}
+        getEditor={getEditor}
+        onAdded={onImageAdded}
+      />
+    ),
+    [imageSources, getEditor, onImageAdded]
   );
 
   if (!editor) {
@@ -536,7 +715,9 @@ const BlockNoteEditorInner = ({
           slashMenu={false}
           sideMenu={false}
           tableHandles={false}
+          filePanel={false}
         >
+          <FilePanelController filePanel={filePanel} />
           {hideFormattingToolbar ? null : <AIMenuController />}
           {hideFormattingToolbar ? null : staticToolbar ? (
             <FormattingToolbar>
@@ -555,7 +736,10 @@ const BlockNoteEditorInner = ({
               getItems={async (query) =>
                 filterSuggestionItems(
                   [
-                    ...getDefaultReactSlashMenuItems(editor),
+                    ...withInfoBoxItem(
+                      editor as unknown as typeof docsEditorSchema.BlockNoteEditor,
+                      getDefaultReactSlashMenuItems(editor)
+                    ),
                     ...(suggestionModeEnabled ? [] : getAISlashMenuItems(editor)),
                   ],
                   query

@@ -32,6 +32,10 @@ describe('TRASH_KIND_LABELS', () => {
     expect(Object.keys(TRASH_KIND_LABELS).sort()).toEqual([...trashKindSchema.options].sort());
   });
 
+  it('shows an appointment with the icon of the calendar', () => {
+    expect(TRASH_KIND_ICONS.calendar_event.name).toBe('PiCalendarBlank');
+  });
+
   it('names collaborative documents by their real document_subtype', () => {
     const label = (subtype: string) => trashItemLabel({ kind: 'collaborative_document', subtype });
     expect(label('sheets')).toBe('Tabelle');
@@ -39,6 +43,7 @@ describe('TRASH_KIND_LABELS', () => {
     expect(label('presentations')).toBe('Präsentation');
     expect(label('boards')).toBe('Board');
     expect(label('canvas')).toBe('Sharepic');
+    expect(label('pdf')).toBe('PDF');
     for (const textType of ['blank', 'docs', 'antrag', 'pressemitteilung', 'protokoll']) {
       expect(label(textType)).toBe('Dokument');
     }

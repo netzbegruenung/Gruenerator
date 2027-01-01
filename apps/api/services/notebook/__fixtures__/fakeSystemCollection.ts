@@ -228,6 +228,8 @@ export function fakeSearchDoc(
     page_number?: number | null;
     char_start?: number | null;
     char_end?: number | null;
+    similarity?: number;
+    has_term?: boolean;
   }>
 ): DocumentResult {
   return {

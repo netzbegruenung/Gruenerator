@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { COLLECTION_MAP } from './collectionMap.js';
 import { LANDESVERBAENDE_CONFIG } from './landesverbaendeConfig.js';
 import {
+  applyDefaultFilter,
+  RETIRED_COLLECTION_NOTICES,
   SYSTEM_COLLECTIONS,
   contentTypeLabel,
   getSystemCollectionConfig,
@@ -41,8 +43,14 @@ describe('canonical registry invariants', () => {
 
   it('exposes the released Landtag notebooks, but not the internal Bayern one', () => {
     expect(getSystemCollectionConfig('landtag-nrw-system')?.mcpExposed).toBe(true);
-    expect(getSystemCollectionConfig('landtag-berlin-system')?.mcpExposed).toBe(true);
     expect(getSystemCollectionConfig('landtag-bayern-system')?.mcpExposed).toBe(false);
+  });
+
+  it('has no config left for a retired collection, only the notice', () => {
+    for (const id of Object.keys(RETIRED_COLLECTION_NOTICES)) {
+      expect(getSystemCollectionConfig(id)).toBeUndefined();
+    }
+    expect(RETIRED_COLLECTION_NOTICES['landtag-berlin-system']).toContain('@abgeordnetenhaus');
   });
 
   it('uses the correct bayern default filter (LV + Fraktion)', () => {
@@ -196,5 +204,30 @@ describe('contentTypeLabel', () => {
     expect(contentTypeLabel('landtag-nrw-system', 'unbekannt')).toBeNull();
     expect(contentTypeLabel('bundestag-dip-system', null)).toBeNull();
     expect(contentTypeLabel('gruene-de-system', 'artikel')).toBeNull();
+  });
+});
+
+describe('applyDefaultFilter — Website-Abschriften von Parteitagsbeschlüssen', () => {
+  const DUPLICATE = { is_empty: { key: 'superseded_by' } };
+
+  it('blendet in der LV-Sammlung markierte Abschriften aus', () => {
+    expect(applyDefaultFilter('nordrhein-westfalen-system')).toEqual({
+      must: [{ key: 'landesverband', match: { any: ['NRW', 'NRW-F'] } }, DUPLICATE],
+    });
+  });
+
+  it('grenzt die Parteitage-Sicht auf die Antragsgrün-Quellen ein', () => {
+    expect(applyDefaultFilter('parteitage-system')).toEqual({
+      must: [{ key: 'source_id', match: { any: ['nrw-antragsgruen'] } }, DUPLICATE],
+    });
+  });
+
+  it('lässt Sammlungen ohne Abschriften unberührt', () => {
+    expect(applyDefaultFilter('landtag-nrw-system')).toBeUndefined();
+    expect(
+      applyDefaultFilter('gruene-de-system', { must: [{ key: 'a', match: { value: 'b' } }] })
+    ).toEqual({
+      must: [{ key: 'a', match: { value: 'b' } }],
+    });
   });
 });

@@ -624,7 +624,7 @@ describe('composeSharepic — zitat', () => {
     ['farbe', { kind: 'farbe', color: 'dunkelgruen' }],
     ['foto', { kind: 'foto', filename: 'wind.jpg', textSeite: 'links' }],
   ] as const)(
-    'sets the AT quote in the poster sans, centred, name only, no logo (%s)',
+    'sets the AT quote in the poster sans, centred, name and role, no logo (%s)',
     (_, background) => {
       const theme = getBrandTheme('de-AT');
       const props = one({
@@ -659,7 +659,7 @@ describe('composeSharepic — zitat', () => {
       expect(mark).toMatchObject({ fill: 'transparent', stroke: '#FFFFFF', align: 'center' });
       expect(mark.y).toBeLessThan(quote.y);
       expect(props.assetInstances.some((a) => a.assetId.startsWith('quote-mark'))).toBe(false);
-      // Only the name: small, plain white in Gotham Book, no role, no medium.
+      // The name small, plain white in Gotham Book; the role smaller below it, no medium.
       const name = byId(props.additionalTexts, '-name')!;
       expect(name).toMatchObject({
         text: 'Sabine Moser',
@@ -669,6 +669,10 @@ describe('composeSharepic — zitat', () => {
       expect(name.opacity ?? 1).toBe(1);
       expect(name.fontSize).toBeLessThanOrEqual(32);
       expect(name.y).toBeGreaterThan(quote.y);
+      const role = byId(props.additionalTexts, '-funktion')!;
+      expect(role).toMatchObject({ text: 'Spitzenkandidatin', fontFamily: theme.fonts.body });
+      expect(role.fontSize).toBeLessThan(name.fontSize);
+      expect(role.y).toBeGreaterThan(name.y);
       expect(props.assetInstances.some((a) => a.id === 'sc-logo')).toBe(false);
       // On a photo: the scrim comes from below, whatever side was asked for.
       if (background.kind === 'foto') {

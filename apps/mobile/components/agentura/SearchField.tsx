@@ -9,10 +9,12 @@ export function SearchField({
   value,
   onChange,
   placeholder,
+  autoFocus,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
+  autoFocus?: boolean;
 }) {
   const theme = useTheme();
 
@@ -26,6 +28,7 @@ export function SearchField({
         placeholderTextColor={theme.textSecondary}
         style={[styles.input, { color: theme.text }]}
         returnKeyType="search"
+        autoFocus={autoFocus}
         autoCorrect={false}
         accessibilityLabel={placeholder}
       />

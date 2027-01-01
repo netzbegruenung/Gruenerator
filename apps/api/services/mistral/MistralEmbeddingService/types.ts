@@ -11,31 +11,6 @@ export interface ModelInfo {
   serverConnected?: boolean | undefined;
 }
 
-export interface EmbeddingOptions {
-  model?: string | undefined;
-  useCache?: boolean | undefined;
-  inputType?: 'search_document' | 'search_query' | undefined;
-}
-
-export interface EmbeddingResult {
-  embedding: number[];
-  cached: boolean;
-  processingTime?: number | undefined;
-  dimensions: number;
-}
-
-export interface BatchEmbeddingResult {
-  embeddings: number[][];
-  count: number;
-  processingTime: number;
-}
-
-export interface CacheConfig {
-  ttl: number;
-  keyPrefix: string;
-  enabled: boolean;
-}
-
 export interface CacheStats {
   enabled: boolean;
   keys: number;
@@ -51,9 +26,4 @@ export interface RedisClient {
   del(keys: string[]): Promise<number>;
   info(section: string): Promise<string>;
   once(event: string, callback: (...args: unknown[]) => void): void;
-}
-
-export interface ServiceState {
-  isInitialized: boolean;
-  modelInfo: ModelInfo | null;
 }

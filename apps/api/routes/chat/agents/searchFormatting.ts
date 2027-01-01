@@ -58,21 +58,3 @@ export function truncateText(text: string, maxLength: number): string {
   if (cleaned.length <= maxLength) return cleaned;
   return cleaned.substring(0, maxLength).trim() + '...';
 }
-
-/**
- * Deduplicate items by URL. Items without a URL are always kept.
- *
- * @param items - Array of items to deduplicate
- * @param getUrl - Accessor function to extract the URL from an item
- * @returns Deduplicated array preserving original order
- */
-export function deduplicateByUrl<T>(items: T[], getUrl: (item: T) => string | undefined): T[] {
-  const seenUrls = new Set<string>();
-  return items.filter((item) => {
-    const url = getUrl(item);
-    if (!url) return true;
-    if (seenUrls.has(url)) return false;
-    seenUrls.add(url);
-    return true;
-  });
-}

@@ -389,25 +389,6 @@ export const sheetErrorResponseSchema = z.object({
 });
 
 /**
- * Request body for POST /api/sheets/generate — a direct, non-chat generator
- * that produces a full spreadsheet from a natural-language description and
- * returns the created sheet document (Y.Doc seeded server-side). Mirrors
- * POST /api/docs/generate and POST /api/boards/generate.
- */
-export const generateSheetBodySchema = z.object({
-  description: z.string(),
-});
-
-export type GenerateSheetBody = z.infer<typeof generateSheetBodySchema>;
-
-export const generateSheetResponseSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-});
-
-export type GenerateSheetResponse = z.infer<typeof generateSheetResponseSchema>;
-
-/**
  * Response for GET /api/sheets/:id/content — the decoded workbook snapshot
  * (loadSheetState) for a read-only viewer, without a live collab connection.
  * `workbook` is the opaque Univer IWorkbookData JSON (null for an empty sheet);

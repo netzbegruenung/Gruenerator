@@ -31,6 +31,14 @@ export const MAX_AUDIO_MB = MAX_AUDIO_BYTES / 1024 / 1024;
 export const MAX_VIDEO_UPLOAD_MB = MAX_VIDEO_UPLOAD_BYTES / 1024 / 1024;
 
 /**
+ * How much text protocol, task list and task board read: more than three hours
+ * of conversation. Longer texts are cut, and the result says so.
+ */
+export const MAX_TASK_EXTRACTION_CHARS = 200_000;
+/** A longer text is read in sections of this size (transcriptReader.ts in the API). */
+export const TRANSCRIPT_SECTION_CHARS = 12_000;
+
+/**
  * Grünerator Voice (text → audio file).
  *
  * SPEECH_MAX_CHUNK_CHARS is what one provider request may carry — the same

@@ -31,6 +31,13 @@ describe('docs index (generated)', () => {
     }
   });
 
+  it('knows the changelog page but none of its entries', () => {
+    // Edited by hand in the workflow's PR; the live index carries the entries.
+    const url = '/docs/sonstiges/was-ist-neu';
+    expect(DOCS_PAGES.some((page) => page.url === url)).toBe(true);
+    expect(DOCS_SECTIONS.filter((s) => s.url === url).map((s) => s.anchor)).toEqual(['']);
+  });
+
   it('keeps markdown and MDX syntax out of titles and leads', () => {
     for (const page of DOCS_PAGES) {
       expect(page.title).not.toMatch(/[\\{}<>]/);
@@ -41,10 +48,11 @@ describe('docs index (generated)', () => {
   it('keeps generated UI labels in the searchable guide text', () => {
     const section = DOCS_SECTIONS.find(
       (entry) =>
-        entry.url === '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen' &&
-        entry.anchor === '#so-gehts'
+        entry.url === '/docs/guides/notebooks/eigenes-notebook-erstellen' &&
+        entry.anchor === '#magic-search-nutzen'
     );
-    expect(section?.text).toContain('Gehe zu Wissen und öffne das Notebook Berlin.');
+    expect(section?.text).toContain('Projekte → Notebooks');
+    expect(section?.text).toContain('Notebooks ein vorhandenes Notebook');
   });
 
   it('anchors are lowercase slugs on the same page as their section', () => {
@@ -60,7 +68,7 @@ describe('searchDocs', () => {
   it('finds the how-to page for an operating question', () => {
     const hits = searchDocs('wie lege ich ein eigenes notebook an');
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits[0]!.url).toContain('/docs/guides/einsteigerinnen/eigenes-notebook-erstellen');
+    expect(hits[0]!.url).toContain('/docs/guides/notebooks/eigenes-notebook-erstellen');
   });
 
   it('returns absolute, deep-linked URLs', () => {
@@ -89,8 +97,8 @@ describe('searchDocs', () => {
   it('prefers the page a query names verbatim over generic heading matches', () => {
     // "wie funktioniert" is a stock heading across the corpus; naming a page is
     // the strongest relevance signal a user can give.
-    const [top] = searchDocs('wie funktioniert der ki-chat');
-    expect(top?.url).toContain('/docs/chat/ki-chat');
+    const [top] = searchDocs('wie untertitele ich ein video automatisch');
+    expect(top?.url).toContain('/docs/guides/bilder-videos/video-untertiteln');
   });
 
   it('does not let one long page fill the whole result list', () => {

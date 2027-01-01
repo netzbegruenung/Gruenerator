@@ -5,7 +5,8 @@
  * stay here because they are server-side tuning, not part of the wire contract.
  *
  * `deep` and `ultra` both keep 100 passages since 06.10.2026 — the Qdrant
- * ceiling per query; they differ in reformulations, threshold and history.
+ * ceiling per query; they differ in reformulations and threshold. Every tier
+ * puts the conversation history in the prompt since 17.12.2026.
  * `fast` is deliberately byte-identical to the pre-tier behaviour — the Grün-O-Mat surface runs on it (`mode: 'fast'` in
  * gruenOMatController) and is not part of this change.
  */
@@ -46,14 +47,15 @@ export interface NotebookDepthProfile {
    */
   queryVariants: number;
   /**
-   * Whether the tier puts the conversation history in the PROMPT. `false`
-   * drops incoming history EXPLICITLY from the prompt (single-shot, the
-   * behaviour every tier had before) — this is what neutralises the
-   * chat-mode client, which has always sent the full unpruned thread to this
-   * endpoint. `true` runs the budgeted path for the prompt: turn-granular
-   * trimming, carried citations. Independent of this flag: `queryRewrite`
-   * below, which reads history to rewrite the search query regardless of
-   * whether it ends up in the prompt.
+   * Whether the tier puts the conversation history in the PROMPT. `true`
+   * runs the budgeted path: turn-granular trimming against the lane's window,
+   * carried citations. `false` drops incoming history EXPLICITLY (single-shot)
+   * — the clients always send the thread, so it must not leak in unbudgeted.
+   * Until 17.12.2026 only `ultra` had it; the windows of the other lanes are
+   * large enough since, and the budget scales with the window anyway.
+   * Independent of this flag: `queryRewrite` below, which reads history to
+   * rewrite the search query. The Grün-O-Mat runs `fast` but stays
+   * single-shot: its controller hands over only the last question.
    */
   history: boolean;
   /**
@@ -96,7 +98,7 @@ const PROFILES: Record<NotebookSearchDepth, NotebookDepthProfile> = {
     maxOutputTokens: 20000,
     conciseAnswer: true,
     queryVariants: 1,
-    history: false,
+    history: true,
     queryRewrite: false,
     subjectTerms: false,
     bestPassagePerSource: false,
@@ -115,7 +117,7 @@ const PROFILES: Record<NotebookSearchDepth, NotebookDepthProfile> = {
     maxOutputTokens: 40000,
     conciseAnswer: false,
     queryVariants: 1,
-    history: false,
+    history: true,
     queryRewrite: true,
     subjectTerms: true,
     bestPassagePerSource: true,

@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+import { IS_GRUENERATOR } from '../../../config/product';
 import { useInstantAuth } from '../../../hooks/useAuth';
+import { GreendeskRegistrationPage } from '../../greendesk/GreendeskAuthPages';
 
 // Auth Backend URL aus Environment Variable oder Fallback zu aktuellem Host
 const AUTH_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
-const RegistrationPage = () => {
+const GrueneratorRegistrationPage = () => {
   const location = useLocation();
   const [isRegistering, setIsRegistering] = useState(false);
   const { loading, isAuthenticated, setLoginIntent } = useInstantAuth();
@@ -50,10 +52,13 @@ const RegistrationPage = () => {
         </button>
       </div>
 
-      {/* Login Link */}
+      {/* Login Link — Links im Fließtext brauchen ein Merkmal außer der Farbe (1.4.1). */}
       <div className="auth-footer">
         <p className="auth-help-text">
-          Schon ein Konto? <Link to="/login">Hier anmelden</Link>
+          Schon ein Konto?{' '}
+          <Link to="/login" className="underline">
+            Hier anmelden
+          </Link>
         </p>
       </div>
 
@@ -61,12 +66,21 @@ const RegistrationPage = () => {
       <div className="auth-legal">
         <p>
           Mit der Registrierung stimmst du unseren{' '}
-          <Link to="/legal/terms">Nutzungsbedingungen</Link> und der{' '}
-          <Link to="/legal/privacy">Datenschutzerklärung</Link> zu.
+          <Link to="/legal/terms" className="underline">
+            Nutzungsbedingungen
+          </Link>{' '}
+          und der{' '}
+          <Link to="/legal/privacy" className="underline">
+            Datenschutzerklärung
+          </Link>{' '}
+          zu.
         </p>
       </div>
     </div>
   );
 };
+
+const RegistrationPage = () =>
+  IS_GRUENERATOR ? <GrueneratorRegistrationPage /> : <GreendeskRegistrationPage />;
 
 export default RegistrationPage;

@@ -1,6 +1,9 @@
 import { type SocialPostPayload } from '@gruenerator/contracts';
 import { create } from 'zustand';
 
+// Cycle with artifactLiveStore (it clears the post here): only touched inside setters.
+import { useArtifactLiveStore } from './artifactLiveStore';
+
 /**
  * Live state of the EXPERIMENTAL combined social post's TEXT half. Sibling of
  * sharepicLiveStore (which keeps handling the sharepic half unchanged).
@@ -39,5 +42,12 @@ export const useSocialPostLiveStore = create<SocialPostLiveStore>((set, get) => 
     }
   },
 
-  setActivePost: (active) => set({ activePost: active }),
+  setActivePost: (active) => {
+    // Only one docked panel at a time: a post (text-only or with its sharepic)
+    // closes an open document/HTML artifact; the reverse is in setActiveArtifact.
+    if (active && useArtifactLiveStore.getState().activeArtifact) {
+      useArtifactLiveStore.getState().setActiveArtifact(null);
+    }
+    set({ activePost: active });
+  },
 }));

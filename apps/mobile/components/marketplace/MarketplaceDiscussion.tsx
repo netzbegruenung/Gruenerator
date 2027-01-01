@@ -15,12 +15,7 @@ import {
   useToggleCommentReaction,
   useToggleItemReaction,
 } from '@gruenerator/shared/comments';
-import {
-  errMessage,
-  formatFeedDate,
-  personInitials,
-  threadComments,
-} from '@gruenerator/shared/groups';
+import { errMessage, formatFeedDate, threadComments } from '@gruenerator/shared/groups';
 import {
   MARKETPLACE_QUERY_KEY,
   canReport,
@@ -49,9 +44,10 @@ import { DetailSection, Hint, shareLink } from '../agentura/detail/DetailParts';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
 import { Button } from '../common/Button';
 import { confirmHidePerson } from '../common/confirmHidePerson';
-import { SHEET_HANDOFF_MS } from '../common/CreateMenuSheet';
 import { useSurfaceStyles } from '../common/ListRow';
+import { ProfileAvatar } from '../common/ProfileAvatar';
 import { ReportSheet, type ReportTarget } from '../common/ReportSheet';
+import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 import { SkeletonRows } from '../common/Skeleton';
 
 const FIXED_EMOJIS: readonly string[] = REACTION_EMOJIS;
@@ -355,11 +351,12 @@ export function MarketplaceDiscussion({
         ]}
         {...(actions.length > 0 ? { accessibilityHint: 'Lange drücken für Optionen' } : {})}
       >
-        <View style={[styles.avatar, { backgroundColor: theme.surface }]}>
-          <Text style={[styles.avatarText, { color: theme.textSecondary }]}>
-            {personInitials(c.authorName)}
-          </Text>
-        </View>
+        <ProfileAvatar
+          userId={c.userId}
+          displayName={c.authorName}
+          size={32}
+          tone={{ soft: theme.surface, accent: theme.textSecondary }}
+        />
         <View style={styles.commentBody}>
           <View style={styles.commentHead}>
             <Text style={[styles.author, { color: theme.text }]} numberOfLines={1}>
@@ -529,14 +526,6 @@ const styles = StyleSheet.create({
   thread: { gap: spacing.small },
   comment: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   reply: { marginLeft: 42 },
-  avatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: { fontFamily: BODY_FONT, fontSize: 12, fontWeight: '700' },
   commentBody: { flex: 1, minWidth: 0, gap: 4 },
   commentHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   commentFoot: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },

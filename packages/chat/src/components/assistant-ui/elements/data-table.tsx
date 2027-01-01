@@ -10,6 +10,7 @@
  */
 'use client';
 
+import { announce } from '@gruenerator/ui';
 import { useEffect, useState, type ComponentProps } from 'react';
 
 import { safeHref } from '../utils/href';
@@ -351,7 +352,7 @@ function Value({
       <span
         className={cn(
           'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
-          tone === 'neutral' && cn(field, 'text-foreground/60'),
+          tone === 'neutral' && cn(field, 'text-muted-foreground'),
           tone === 'success' && 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300',
           tone === 'warning' && 'bg-amber-500/12 text-amber-700 dark:text-amber-300',
           tone === 'danger' && 'bg-red-500/12 text-red-700 dark:text-red-300'
@@ -370,7 +371,7 @@ function Value({
         {shown.map((item, index) => (
           <span
             key={index}
-            className={cn(field, 'text-foreground/60 rounded-md px-1.5 py-0.5 text-xs')}
+            className={cn(field, 'text-muted-foreground rounded-md px-1.5 py-0.5 text-xs')}
           >
             {item}
           </span>
@@ -442,7 +443,6 @@ export function DataTable({
   ...props
 }: DataTableProps) {
   const [internalSort, setInternalSort] = useState<DataTableSort | null>(defaultSort ?? null);
-  const [announcement, setAnnouncement] = useState('');
   const activeSort = sort === undefined ? internalSort : sort;
   const hasRelativeDates = columns.some(
     (column) => column.format?.kind === 'date' && column.format.style === 'relative'
@@ -488,7 +488,7 @@ export function DataTable({
           ? { key: column.key, direction: 'desc' as const }
           : null;
     if (sort === undefined) setInternalSort(next);
-    setAnnouncement(
+    announce(
       next
         ? `Sortiert nach ${column.label}, ${next.direction === 'asc' ? 'aufsteigend' : 'absteigend'}`
         : 'Sortierung aufgehoben'
@@ -638,9 +638,6 @@ export function DataTable({
           ))
         )}
       </div>
-      <p aria-live="polite" className="sr-only">
-        {announcement}
-      </p>
     </div>
   );
 }

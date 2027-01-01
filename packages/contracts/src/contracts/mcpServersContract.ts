@@ -17,6 +17,8 @@ import {
   mcpServerErrorResponseSchema,
   mcpRegistryResponseSchema,
   mcpOauthStartResponseSchema,
+  mcpDetectAuthBodySchema,
+  mcpDetectAuthResponseSchema,
   mcpToolGrantBodySchema,
   mcpToolGrantResponseSchema,
 } from '../schemas/mcpServers.js';
@@ -142,6 +144,18 @@ export const mcpServersContract = c.router(
         500: mcpServerErrorResponseSchema,
       },
       summary: 'Answer a grant card for drifted tools (denied / session / always)',
+    },
+
+    detectAuth: {
+      method: 'POST',
+      path: '/api/mcp/servers/detect-auth',
+      body: mcpDetectAuthBodySchema,
+      responses: {
+        200: mcpDetectAuthResponseSchema,
+        400: mcpServerErrorResponseSchema,
+        500: mcpServerErrorResponseSchema,
+      },
+      summary: 'Probe a server URL and suggest its auth type (none / oauth / bearer)',
     },
 
     oauthStart: {

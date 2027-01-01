@@ -83,7 +83,8 @@ function zitatCard(ctx: SlideCtx, item: ZitatItem, id: string, pass: BuildPass):
   if (brand.quoteStyle === 'blase') return zitatBlase(ctx, item, id, pass);
   if (brand.quoteStyle === 'poster') {
     // Poster quote (AT, Gewessler posts): white poster sans, centred, a thin
-    // outlined quote mark above, the name alone below — small, plain white.
+    // outlined quote mark above, the name below — small, plain white. The posts
+    // leave out the role of a well-known speaker; a local one needs it, smaller.
     const family = headFamily;
     const size = largestSizeWordsFit(
       [stripMarks(item.text)],
@@ -99,8 +100,13 @@ function zitatCard(ctx: SlideCtx, item: ZitatItem, id: string, pass: BuildPass):
     // The glyph fills the top ~45 % of its em box; the rest is air.
     const markHeight = Math.round(markSize * 0.45);
     const nameSize = 30;
+    const roleSize = 26;
+    const role = item.funktion ?? null;
+    const roleHeight = role
+      ? lineCount(role, column.width, roleSize, theme.fonts.body, 'normal') * roleSize * 1.2
+      : 0;
     placed.push({
-      height: markHeight + 28 + quoteHeight + 30 + nameSize * 1.2,
+      height: markHeight + 28 + quoteHeight + 30 + nameSize * 1.2 + roleHeight,
       after: GAP,
       place: (y) => {
         text(`${id}-mark`, '”', y - Math.round(markSize * 0.12), markSize, 'headline', {
@@ -111,9 +117,12 @@ function zitatCard(ctx: SlideCtx, item: ZitatItem, id: string, pass: BuildPass):
           shadowOpacity: 0,
         });
         text(id, item.text, y + markHeight + 28, size, 'headline', { lineHeight });
-        text(`${id}-name`, item.name, y + markHeight + 28 + quoteHeight + 30, nameSize, 'body', {
-          lineHeight: 1.2,
-        });
+        const nameY = y + markHeight + 28 + quoteHeight + 30;
+        text(`${id}-name`, item.name, nameY, nameSize, 'body', { lineHeight: 1.2 });
+        if (role)
+          text(`${id}-funktion`, role, nameY + nameSize * 1.2, roleSize, 'body', {
+            lineHeight: 1.2,
+          });
       },
     });
     return placed;

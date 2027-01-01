@@ -54,9 +54,13 @@ export const protokollTypSchema = z.enum([
 ]);
 export type ProtokollTyp = z.infer<typeof protokollTypSchema>;
 
+export const MAX_PROTOKOLL_NOTES_CHARS = 20_000;
+
 export const protokollBodySchema = z.object({
   inputText: z.string().min(1),
   protokollTyp: protokollTypSchema.nullish(),
+  /** What the person wrote down themselves. It guides the protocol, it is no source. */
+  notes: z.string().max(MAX_PROTOKOLL_NOTES_CHARS).nullish(),
 });
 
 export const todoListBodySchema = z.object({

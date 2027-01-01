@@ -5,7 +5,7 @@ import {
   printGeometry,
   type PrintRect,
 } from '@ggraphic/editor/templates';
-import { printSpecSchema, type PrintSpec } from '@gruenerator/contracts';
+import { PRINT_VARIANTEN, printSpecSchema, type PrintSpec } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { getBrandTheme } from '../brand/theme';
@@ -399,7 +399,7 @@ describe('composePrint: typo poster', () => {
       akzent: 'saubere Luft',
     };
     for (const slots of [plakat, long]) {
-      for (const format of ['print-a3-hoch', 'print-a4-hoch']) {
+      for (const format of PRINT_VARIANTEN.typo.formats) {
         const result = compose(typoSpec('de-DE', slots, format));
         const blume = result.slides[0]!.assetInstances.find((a) => a.id === 'pr-blume')!;
         const size = blume.scale * ASSET_TARGET_SIZE;
@@ -427,7 +427,7 @@ describe('composePrint: typo poster', () => {
       subline: 'Gemeinsam machen wir unsere Stadt lebenswert – für alle, die hier wohnen.',
     };
     for (const locale of LOCALES) {
-      for (const format of ['print-a3-hoch', 'print-a4-hoch']) {
+      for (const format of PRINT_VARIANTEN.typo.formats) {
         const result = compose(typoSpec(locale, long, format));
         expectInSafeZone(result);
         const sub = textBox(textOf(result, 0, 'pr-subline')!);
@@ -484,7 +484,7 @@ describe('composePrint: DE photo posters', () => {
     slots,
     ...(stil ? { stil } : {}),
   });
-  const FOTO_FORMATS = ['print-a1-hoch', 'print-a3-hoch', 'print-grossflaeche', 'print-citylight'];
+  const FOTO_FORMATS = PRINT_VARIANTEN.kandidat.formats;
   const cases: Array<[string, ReturnType<typeof spec>]> = [];
   for (const format of FOTO_FORMATS) {
     for (const stil of [undefined, 'tanne', 'klee']) {
@@ -495,7 +495,7 @@ describe('composePrint: DE photo posters', () => {
       cases.push([`thema ${format} ${stil ?? 'foto'}`, spec('thema', format, thema, stil)]);
     }
   }
-  for (const format of ['print-a3-hoch', 'print-a3-quer', 'print-a1-hoch', 'print-a1-quer']) {
+  for (const format of PRINT_VARIANTEN.veranstaltung.formats) {
     cases.push([`veranstaltung ${format}`, spec('veranstaltung', format, veranstaltung)]);
     const portraits = {
       ...veranstaltung,
@@ -644,7 +644,7 @@ describe('composePrint: AT posters', () => {
   });
   const at = getBrandTheme('de-AT').colors;
   const cases: Array<[string, ReturnType<typeof spec>]> = [];
-  for (const format of ['print-a1-hoch', 'print-a1-quer', 'print-a3-hoch', 'print-a3-quer']) {
+  for (const format of PRINT_VARIANTEN.geteilt.formats) {
     cases.push([`geteilt ${format}`, spec('geteilt', format)]);
     cases.push([`overlay ${format}`, spec('overlay', format)]);
     cases.push([`overlay ${format} hellgruen`, spec('overlay', format, 'hellgruen')]);
@@ -688,13 +688,14 @@ describe('composePrint: AT posters', () => {
           width: 2 * stoerer!.radius,
           height: 2 * stoerer!.radius,
         };
+        // The text starts where the Störer ends; 0.5 px absorbs the float rounding, as `inside` does.
         for (const b of boxes) {
           for (const other of [circle, logo]) {
             const apart =
-              b.x + b.width <= other.x ||
-              other.x + other.width <= b.x ||
-              b.y + b.height <= other.y ||
-              other.y + other.height <= b.y;
+              b.x + b.width <= other.x + 0.5 ||
+              other.x + other.width <= b.x + 0.5 ||
+              b.y + b.height <= other.y + 0.5 ||
+              other.y + other.height <= b.y + 0.5;
             expect(apart).toBe(true);
           }
         }

@@ -28,6 +28,7 @@ import {
   internalSyncEventsResponseSchema,
   meinungsbildResponseSchema,
   monitorErrorResponseSchema,
+  monitorLandSchema,
   monitorHistoryQuerySchema,
   monitorHistoryResponseSchema,
   monitorInstagramRefreshResponseSchema,
@@ -36,6 +37,7 @@ import {
   monitorSearchQuerySchema,
   keywordArticlesQuerySchema,
   keywordArticlesResponseSchema,
+  landBriefingResponseSchema,
   monitorSearchResponseSchema,
   monitorSnapshotSchema,
   pollDataSchema,
@@ -239,6 +241,18 @@ export const monitorContract = c.router(
       summary: 'Articles added to notebooks by the content sync',
     },
 
+    /** GET /api/monitor/land/:land — one Land view of /briefing (`?land=`). */
+    landBriefing: {
+      method: 'GET',
+      path: '/api/monitor/land/:land',
+      pathParams: z.object({ land: monitorLandSchema }),
+      responses: {
+        200: landBriefingResponseSchema,
+        500: monitorErrorResponseSchema,
+      },
+      summary: 'Briefing for one Bundesland',
+    },
+
     /** GET /api/monitor/bluesky — recent posts of the party account (server-side proxy). */
     bluesky: {
       method: 'GET',
@@ -289,16 +303,17 @@ export const monitorContract = c.router(
       summary: 'Articles for a watcher entity',
     },
 
-    /** POST /api/monitor/refresh — user-triggered snapshot refresh. */
+    /** POST /api/monitor/refresh — snapshot refresh, instance admins only. */
     refresh: {
       method: 'POST',
       path: '/api/monitor/refresh',
       body: c.noBody(),
       responses: {
         200: monitorRefreshResponseSchema,
+        403: monitorErrorResponseSchema,
         500: monitorErrorResponseSchema,
       },
-      summary: 'Trigger a monitor refresh',
+      summary: 'Trigger a monitor refresh (instance admins only)',
     },
 
     /** POST /api/internal/monitor/refresh — cron-triggered snapshot refresh. */

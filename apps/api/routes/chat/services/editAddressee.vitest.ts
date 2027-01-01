@@ -10,6 +10,18 @@ import {
 } from './editAddressee.js';
 
 describe('priorTurnEditables', () => {
+  it('nennt eine Website, die der Turn angelegt, geändert oder gelesen hat', () => {
+    for (const toolName of [
+      'site_anlegen',
+      'site_form_anlegen',
+      'site_bearbeiten',
+      'sites_lesen',
+    ]) {
+      expect(priorTurnEditables([], [{ toolName, result: { ok: true } }])).toEqual(['site']);
+    }
+    expect(priorTurnEditables([], [{ toolName: 'site_bearbeiten', ok: false }])).toEqual([]);
+  });
+
   it('kennt Präsentationen und Tabellen-/Folien-Edits nur, wenn sie geschrieben haben', () => {
     expect(priorTurnEditables([{ kind: 'presentation' }], [])).toEqual(['presentation']);
     expect(priorTurnEditables([], [{ toolName: 'create_presentation' }])).toEqual(['presentation']);

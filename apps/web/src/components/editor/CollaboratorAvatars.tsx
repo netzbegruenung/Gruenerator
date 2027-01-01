@@ -1,4 +1,4 @@
-import { getRobotAvatarPath } from '@gruenerator/shared/avatar';
+import { getUserAvatarApiPath } from '@gruenerator/shared/avatar';
 import {
   Avatar,
   AvatarImage,
@@ -6,6 +6,8 @@ import {
   AvatarGroup,
   AvatarGroupCount,
 } from '@gruenerator/ui';
+
+import { resolveApiAssetUrl } from '@/utils/platform';
 
 interface CollaboratorInfo {
   id: string;
@@ -21,13 +23,16 @@ interface CollaboratorInfo {
 export const CollaboratorAvatars = ({ collaborators }: { collaborators: CollaboratorInfo[] }) => {
   if (collaborators.length === 0) return null;
   return (
-    <AvatarGroup>
+    <AvatarGroup role="group" aria-label="Gerade im Dokument">
       {collaborators.slice(0, 5).map((c) => (
-        <Avatar key={c.id} size="sm" title={c.name}>
+        // The person's name is the accessible name: a bare initial (the fallback)
+        // or an image without alt told a screen reader nothing (WCAG 4.1.2).
+        <Avatar key={c.id} size="sm" title={c.name} role="img" aria-label={c.name}>
+          {/* Only signed-in people carry a robot id; guests have no profile picture. */}
           {c.avatarRobotId ? (
-            <AvatarImage src={getRobotAvatarPath(c.avatarRobotId)} alt={c.name} />
+            <AvatarImage src={resolveApiAssetUrl(`/api${getUserAvatarApiPath(c.id)}`)} alt="" />
           ) : null}
-          <AvatarFallback style={{ backgroundColor: c.color, color: 'white' }}>
+          <AvatarFallback aria-hidden="true" style={{ backgroundColor: c.color, color: 'white' }}>
             {c.name.charAt(0).toUpperCase()}
           </AvatarFallback>
         </Avatar>

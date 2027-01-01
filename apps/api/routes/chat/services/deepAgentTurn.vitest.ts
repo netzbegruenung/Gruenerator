@@ -33,7 +33,7 @@ vi.mock('../../../services/research/deepAgent/runRegistry.js', () => ({
 vi.mock('../../../services/docs/DocGenerationService.js', () => ({
   createDocumentWithContent: (...args: unknown[]) => createDocumentWithContent(...args),
 }));
-vi.mock('../../../services/search/webSearch.js', () => ({
+vi.mock('../../../services/search/web/webSearch.js', () => ({
   canWebSearch: () => searchAvailable,
 }));
 const { runDeepAgentTurn } = await import('./deepAgentTurn.js');
@@ -154,12 +154,58 @@ describe('success', () => {
     await run(sse);
 
     // The first thing the user sees must be prose, not a progress event: this
-    // turn is silent for minutes otherwise.
+    // turn is silent for minutes otherwise. No fixed duration (#6697): logged
+    // runs finished in ~80s, so a named number was a lie in both directions.
     expect(sse.sent[0]?.event).toBe('text_delta');
     expect(String((sse.sent[0]?.payload as { text: string }).text)).toContain(
-      'zehn bis fünfzehn Minuten'
+      'Das kann eine Weile dauern'
     );
     expect(sse.events()).toContain('research_log_start');
+  });
+
+  it('strips mention artifacts from the question before announcing it', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@[Tiefenrecherche](tool:deepresearch) Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('Tiefenrecherche');
+    expect(text).not.toContain('deepresearch');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
+
+    const logStart = sse.payloadOf('research_log_start') as { title: string };
+    expect(logStart.title).not.toContain('Tiefenrecherche');
+    expect(logStart.title).toBe('Recherche: Wie hat sich Windenergie entwickelt?');
+  });
+
+  it('strips hand-typed @mention forms from the question', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@Tiefenrecherche Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('@Tiefenrecherche');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
+  });
+
+  it('strips @mention labels with umlauts without leaving a fragment', async () => {
+    const sse = makeSse();
+
+    await run(sse, {
+      ...STATE,
+      searchQuery: '@Grünerator Wie hat sich Windenergie entwickelt?',
+    });
+
+    const text = String((sse.sent[0]?.payload as { text: string }).text);
+    expect(text).not.toContain('Grünerator');
+    expect(text).not.toContain('ünerator');
+    expect(text).toContain('Wie hat sich Windenergie entwickelt?');
   });
 
   it('closes the sidebar log with the document link', async () => {
@@ -220,26 +266,28 @@ describe('success', () => {
 });
 
 describe('failure', () => {
-  it('falls through when the run yields no report', async () => {
+  // No warning of its own: the caller answers a null with the one
+  // "unavailable" message, so a warning here would say it twice.
+  it('returns null when the run yields no report', async () => {
     runDeepAgentResearch.mockResolvedValue(null);
     const sse = makeSse();
 
     expect(await run(sse)).toBeNull();
     expect(createDocumentWithContent).not.toHaveBeenCalled();
-    expect(sse.events()).toContain('warning');
+    expect(sse.events()).not.toContain('warning');
   });
 
-  it('falls through when the agent throws', async () => {
+  it('returns null when the agent throws', async () => {
     runDeepAgentResearch.mockRejectedValue(new Error('boom'));
 
     expect(await run(makeSse())).toBeNull();
   });
 
-  it('falls through when the document cannot be created', async () => {
+  it('returns null when the document cannot be created', async () => {
     createDocumentWithContent.mockRejectedValue(new Error('db down'));
     const sse = makeSse();
 
     expect(await run(sse)).toBeNull();
-    expect(sse.events()).toContain('warning');
+    expect(sse.events()).not.toContain('warning');
   });
 });

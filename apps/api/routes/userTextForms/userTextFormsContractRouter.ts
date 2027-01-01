@@ -20,10 +20,12 @@ import { landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { shareLinkKey } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { loadUserRoles } from '../../services/roles/userRoles.js';
+import { PUBLIC_CONTENT_DISABLED } from '../../services/user/personVisibility.js';
 import { analyzeTextForm, textFormLabel } from '../../services/user/textFormAnalysisService.js';
-import { draftRecipeSpec } from '../../services/user/textFormDraftService.js';
+import { describeRecipe, draftRecipeSpec } from '../../services/user/textFormDraftService.js';
 import { normalizeTextFormMention, resolveTextFormKind } from '../../services/user/textFormKind.js';
 import {
   deleteTextForm,
@@ -117,6 +119,21 @@ export const userTextFormsContractRouter = s.router(userTextFormsContract, {
       return {
         status: 500 as const,
         body: { success: false, message: 'Entwurf konnte nicht erstellt werden.' },
+      };
+    }
+  },
+
+  describe: async (args) => {
+    try {
+      getAuthedUser(args.req);
+      const description = await describeRecipe(args.body);
+      return { status: 200 as const, body: { success: true, description } };
+    } catch (error) {
+      const err = error as Error;
+      log.error('[userTextFormsContract.describe] Error:', err);
+      return {
+        status: 500 as const,
+        body: { success: false, message: 'Beschreibung konnte nicht erstellt werden.' },
       };
     }
   },
@@ -307,6 +324,9 @@ export const userTextFormsContractRouter = s.router(userTextFormsContract, {
       }
 
       const { is_public, public_ownership } = args.body;
+      if (is_public && !CURRENT_PRODUCT.publicContent) {
+        return { status: 403 as const, body: { success: false, message: PUBLIC_CONTENT_DISABLED } };
+      }
       if (is_public && current.share_mode !== 'authenticated') {
         return {
           status: 400 as const,

@@ -59,6 +59,9 @@ const readOverridesBlock = (text) => {
   for (const line of lines.slice(start + 1)) {
     if (line.trim() === '') continue;
     if (!line.startsWith('  ')) break; // dedent = block over
+    // A comment is not an entry, even when its prose contains `: ` — the
+    // regex below would take it for `key: value` (#6178).
+    if (line.trimStart().startsWith('#')) continue;
     const match = /^ {2}('[^']+'|"[^"]+"|[^:]+): (.+)$/.exec(line);
     if (!match) continue;
     overrides[unquote(match[1])] = unquote(match[2]);

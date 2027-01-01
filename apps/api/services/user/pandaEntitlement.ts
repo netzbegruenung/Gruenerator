@@ -19,6 +19,8 @@ import { CURRENT_INSTANCE } from '../../config/instance.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { getProfileService } from './ProfileService.js';
+import { gateTestModelId } from './testLaneEntitlement.js';
+import { applyTierModelChoice } from './tierModelChoice.js';
 
 const log = createLogger('pandaEntitlement');
 
@@ -68,5 +70,11 @@ export async function resolveNotebookTier(
   if (mode === 'panda') {
     return { mode: 'ultra', model: await gatePandaModelId(PANDA_MODEL_ID, userId) };
   }
-  return { mode, model: await gatePandaModelId(modelId, userId) };
+  return {
+    mode,
+    model: await applyTierModelChoice(
+      await gateTestModelId(await gatePandaModelId(modelId, userId), userId),
+      userId
+    ),
+  };
 }

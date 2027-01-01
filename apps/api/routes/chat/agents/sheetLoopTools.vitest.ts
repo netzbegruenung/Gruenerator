@@ -6,6 +6,11 @@ const mocks = vi.hoisted(() => ({
   loadSheetState: vi.fn<(...a: unknown[]) => unknown>(),
   formatSheetAsContext: vi.fn<(...a: unknown[]) => unknown>(),
   planAndQueueSheetEdit: vi.fn<(...a: unknown[]) => unknown>(),
+  getThreadTabularFiles: vi.fn<(...a: unknown[]) => unknown>(),
+}));
+
+vi.mock('../services/attachmentPersistenceService.js', () => ({
+  getThreadTabularFiles: (...a: unknown[]) => mocks.getThreadTabularFiles(...a),
 }));
 
 vi.mock('../../../services/sheets/SheetGenerationService.js', () => ({
@@ -152,5 +157,82 @@ describe('edit_sheet', () => {
     expect(mocks.planAndQueueSheetEdit).toHaveBeenCalledWith(
       expect.objectContaining({ destructiveAllowed: true })
     );
+  });
+
+  describe('with datei', () => {
+    const csv = (text: string) => Buffer.from(text).toString('base64');
+
+    it("replaces the content from this turn's file, cell for cell", async () => {
+      mocks.planAndQueueSheetEdit.mockResolvedValue({
+        status: 'queued',
+        title: 'T',
+        summary: 'Inhalt ersetzt',
+        live: true,
+        operationCount: 3,
+        untouched: ['Notizen'],
+      });
+      const state = stateWith({
+        turnTabularTexts: [
+          { name: 'daten.csv', text: '', mimeType: 'text/csv', data: csv('a,b\n1,2\n') },
+        ],
+      });
+      const out = await run(tool(state), {
+        anweisung: 'überschreib',
+        datei: 'daten.csv',
+        confirm: true,
+      });
+      const call = mocks.planAndQueueSheetEdit.mock.calls[0][0] as {
+        file: { name: string; table: { sheets: Array<{ rows: unknown[][] }> } };
+      };
+      expect(call.file.name).toBe('daten.csv');
+      expect(call.file.table.sheets[0].rows).toEqual([
+        ['a', 'b'],
+        ['1', '2'],
+      ]);
+      expect(String(out.note)).toContain('2 Zeilen × 2 Spalten');
+      expect(String(out.note)).toContain('Notizen');
+      expect(mocks.getThreadTabularFiles).not.toHaveBeenCalled();
+    });
+
+    it('asks before replacing, naming the file', async () => {
+      mocks.planAndQueueSheetEdit.mockResolvedValue({
+        status: 'needs_confirmation',
+        title: 'Haushalt',
+        summary: 'Inhalt ersetzt',
+      });
+      const state = stateWith({
+        turnTabularTexts: [{ name: 'd.csv', text: '', mimeType: 'text/csv', data: csv('x\n') }],
+      });
+      const out = await run(tool(state), {
+        anweisung: 'überschreib',
+        datei: 'd.csv',
+        confirm: false,
+      });
+      expect(out).toMatchObject({ needsConfirmation: true });
+      expect(String(out.note)).toContain('durch „d.csv" ersetzt');
+    });
+
+    it('falls back to a file from an earlier turn', async () => {
+      mocks.getThreadTabularFiles.mockResolvedValue([
+        { name: 'alt.csv', mimeType: 'text/csv', data: csv('x\n') },
+      ]);
+      mocks.planAndQueueSheetEdit.mockResolvedValue({
+        status: 'queued',
+        title: 'T',
+        summary: 's',
+        live: false,
+        operationCount: 1,
+      });
+      const out = await run(tool(), { anweisung: 'x', datei: 'alt', confirm: true });
+      expect(out).toMatchObject({ ok: true });
+      expect(mocks.getThreadTabularFiles).toHaveBeenCalledWith('t1');
+    });
+
+    it('says plainly when no such file is attached — and changes nothing', async () => {
+      mocks.getThreadTabularFiles.mockResolvedValue([]);
+      const out = await run(tool(), { anweisung: 'x', datei: 'fehlt.xlsx', confirm: true });
+      expect(String(out.error)).toContain('keine Tabellendatei');
+      expect(mocks.planAndQueueSheetEdit).not.toHaveBeenCalled();
+    });
   });
 });

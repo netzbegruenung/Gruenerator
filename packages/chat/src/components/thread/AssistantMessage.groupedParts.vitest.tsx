@@ -74,4 +74,23 @@ describe('AssistantMessage — tool runs via GroupedParts', () => {
     expect(screen.queryByRole('button', { name: summary })).toBeNull();
     expect(screen.getByText('Zwischenstand.')).toBeInTheDocument();
   });
+
+  it('keeps a question card out of the run, so a collapsed run cannot hide it', () => {
+    renderThread([
+      card(1),
+      card(2),
+      card(3),
+      card(4),
+      {
+        type: 'tool-call',
+        toolCallId: 'call-5',
+        toolName: 'ask_human',
+        args: { question: 'Welches Format?' },
+        parentId: 'call-1',
+      },
+    ]);
+    // Without the standalone rule the run would be five mixed cards, all folded.
+    expect(screen.getByRole('button', { name: summary })).toBeInTheDocument();
+    expect(screen.getByText('Welches Format?')).toBeInTheDocument();
+  });
 });

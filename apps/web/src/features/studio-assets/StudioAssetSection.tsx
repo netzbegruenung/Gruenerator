@@ -3,7 +3,7 @@ import {
   useStudioAssetToggles,
   type StudioAssetSectionData,
 } from '@gruenerator/shared/studio-assets';
-import { Button, SectionHeader } from '@gruenerator/ui';
+import { Button, SectionHeader, useAnnouncement } from '@gruenerator/ui';
 import { type JSX, type ReactNode } from 'react';
 
 import { GalleryGrid, GallerySkeleton } from '../../components/common/Gallery/parts';
@@ -41,6 +41,7 @@ export function StudioAssetSection({
   handlers: StudioAssetHandlers;
   aside?: ReactNode;
 }): JSX.Element {
+  useAnnouncement(data.error && data.items.length > 0 ? data.error.message : '', 'assertive');
   return (
     <section aria-label={title} className="flex flex-col">
       <SectionHeader title={title} actions={aside} />
@@ -56,9 +57,7 @@ export function StudioAssetSection({
       </GalleryGrid>
       {data.error && data.items.length > 0 ? (
         <div className="mt-md flex flex-col items-center gap-xs">
-          <p role="alert" className="m-0 text-center text-sm text-error">
-            {data.error.message}
-          </p>
+          <p className="m-0 text-center text-sm text-error">{data.error.message}</p>
           <Button
             variant="outline"
             size="sm"

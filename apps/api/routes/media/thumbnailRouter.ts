@@ -22,6 +22,7 @@ import {
   type ThumbnailFormat,
   type ThumbnailWidth,
 } from '../../services/media/thumbnailUrl.js';
+import { loadFreehandImage } from '../../services/sharepicCreator/freehand/imageStore.js';
 import { createLogger } from '../../utils/logger.js';
 
 const log = createLogger('thumbnails');
@@ -139,6 +140,18 @@ router.get('/:kind/:id/:v', async (req: Request<ThumbParams>, res: Response) => 
     log.error('Failed to serve thumbnail:', error);
     return fail(res, 500, 'Fehler beim Laden der Vorschau');
   }
+});
+
+/**
+ * A free sharepic for the MCP widget. No signature: the id itself is the
+ * permission, random and valid for the draft's day (`imageStore.ts`).
+ */
+router.get('/sharepic-frei/:id', async (req: Request<{ id: string }>, res: Response) => {
+  const jpeg = await loadFreehandImage(req.params.id);
+  if (!jpeg) return fail(res, 404, 'Bild nicht verfügbar');
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('Cache-Control', 'private, max-age=3600');
+  return res.send(jpeg);
 });
 
 export default router;

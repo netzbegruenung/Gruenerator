@@ -1,3 +1,5 @@
+import { IS_GRUENERATOR } from '../../../config/product';
+
 const animals = [
   'Fuchs',
   'Igel',
@@ -22,7 +24,8 @@ const animals = [
 ];
 
 const adjectives = [
-  'Grüner',
+  // Party colour as a name only in the Grünerator.
+  IS_GRUENERATOR ? 'Grüner' : 'Froher',
   'Flinker',
   'Weiser',
   'Mutiger',

@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const access = vi.fn();
 const getCollectionDocuments = vi.fn();
 
-vi.mock('../routes/notebook/notebookAccess.js', () => ({
+vi.mock('../services/notebook/notebookAccess.js', () => ({
   checkNotebookAccess: (id: string, userId: string) => access(id, userId),
 }));
 

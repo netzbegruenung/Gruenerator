@@ -79,20 +79,4 @@ export function createCacheMiddleware(
   };
 }
 
-/**
- * Invalidate cache entries matching a pattern
- */
-export async function invalidateCache(
-  redisClient: RedisClient,
-  pattern: string,
-  keyPrefix: string = DEFAULT_PREFIX
-): Promise<number> {
-  const fullPattern = `${keyPrefix}${pattern}`;
-  const keys = await redisClient.keys(fullPattern);
-  if (keys.length > 0) {
-    await redisClient.del(keys);
-  }
-  return keys.length;
-}
-
 export default createCacheMiddleware;

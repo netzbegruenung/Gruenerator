@@ -36,7 +36,8 @@ export interface FormState {
   tags: string;
   model: string;
   // 'regolo' is legacy: Regolo removed 2026-09-30, kept so stored rows still parse
-  provider: 'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs';
+  provider:
+    'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
   maxTokens: number;
   temperature: number;
 }

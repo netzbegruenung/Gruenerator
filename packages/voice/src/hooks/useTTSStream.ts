@@ -4,7 +4,8 @@ import { type TTSChunk, type VoiceAgentConfig } from '../types';
 interface TTSStreamCallbacks {
   onChunk: (chunk: TTSChunk) => void;
   onDone: () => void;
-  onError: (error: string) => void;
+  /** `status` is set when the server refused the request. */
+  onError: (error: string, status?: number) => void;
 }
 
 export function useTTSStream(config: VoiceAgentConfig) {
@@ -30,7 +31,7 @@ export function useTTSStream(config: VoiceAgentConfig) {
         });
 
         if (!response.ok) {
-          callbacks.onError(`TTS request failed: ${response.status}`);
+          callbacks.onError(`TTS request failed: ${response.status}`, response.status);
           return;
         }
 

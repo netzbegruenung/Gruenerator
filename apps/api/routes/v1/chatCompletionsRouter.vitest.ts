@@ -49,6 +49,10 @@ vi.mock('../../utils/redis/index.js', () => ({
   redisClient: { incr: () => Promise.resolve(1), expire: () => Promise.resolve(1) },
 }));
 
+// An unknown key is also tried as an OAuth login, which loads this module. The real
+// one asks Keycloak for its configuration on import and would count as an upstream call.
+vi.mock('../../config/betterAuth.js', () => ({ auth: {} }));
+
 const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>();
 /** Our own requests to the test server go out over the real fetch. */
 const realFetch = globalThis.fetch;

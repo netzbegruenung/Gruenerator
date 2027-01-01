@@ -1,7 +1,7 @@
+import { parseComputeResult } from '@gruenerator/shared/python';
 import { FileDown } from 'lucide-react';
 import { type ReactNode, isValidElement, useCallback, useState } from 'react';
 
-import { parseComputeResult } from '../../lib/computeResult';
 import { downloadBase64, mimeFromFilename } from '../../lib/downloadBlob';
 import { useChatConfigStore, type CodeExecutionResult } from '../../stores/chatConfigStore';
 import { useLastComputeStore } from '../../stores/lastComputeStore';

@@ -15,7 +15,7 @@ import { isCanvasEditorType, isGrueneratorType, type Template } from '../types';
 
 import { useGrueneratorVorlage } from './useGrueneratorVorlage';
 
-import { useUserTemplates } from '@/features/auth/hooks/useProfileData';
+import { useUserTemplates } from '@/features/profile/hooks/useProfileData';
 import { useTrashUndoToast } from '@/features/trash/trashUndoToast';
 
 export interface TemplateAction {

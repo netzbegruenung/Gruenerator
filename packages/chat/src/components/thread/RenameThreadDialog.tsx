@@ -1,12 +1,23 @@
 'use client';
 
 import { useAui } from '@assistant-ui/react';
-import { isToastEvent } from '@gruenerator/ui';
+import { isToastEvent, useAnnouncement } from '@gruenerator/ui';
 import { Pencil, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { type FormEvent, memo, useRef, useState } from 'react';
 
 import { auiPromise } from '../../lib/auiAsync';
+
+interface RenameDialogProps {
+  heading: string;
+  /** Accessible name of the field. */
+  fieldLabel: string;
+  initialTitle: string;
+  /** Rejects when the name could not be saved. */
+  onRename: (title: string) => Promise<unknown>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
 
 interface RenameThreadDialogProps {
   /** The thread list item's local id. Addressed by id, not by list position:
@@ -21,11 +32,28 @@ const MAX_TITLE_LENGTH = 200;
 
 export const RenameThreadDialog = memo(function RenameThreadDialog({
   threadId,
-  initialTitle,
-  open,
-  onOpenChange,
+  ...dialog
 }: RenameThreadDialogProps) {
   const aui = useAui();
+  return (
+    <RenameDialog
+      {...dialog}
+      heading="Unterhaltung umbenennen"
+      fieldLabel="Name der Unterhaltung"
+      onRename={(title) => auiPromise(aui.threads.item({ id: threadId }).rename(title))}
+    />
+  );
+});
+
+/** Renames one entry of the sidebar list, a chat or anything else in it. */
+export function RenameDialog({
+  heading,
+  fieldLabel,
+  initialTitle,
+  onRename,
+  open,
+  onOpenChange,
+}: RenameDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   // Seeded once: the caller mounts the dialog per opening. No resync from
   // `initialTitle` while open — it tracks the live title, and a generated
@@ -33,6 +61,7 @@ export const RenameThreadDialog = memo(function RenameThreadDialog({
   const [title, setTitle] = useState(initialTitle);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  useAnnouncement(errorMsg ?? '', 'assertive');
 
   const trimmed = title.trim();
 
@@ -45,10 +74,10 @@ export const RenameThreadDialog = memo(function RenameThreadDialog({
     setSaving(true);
     setErrorMsg(null);
     try {
-      await auiPromise(aui.threads.item({ id: threadId }).rename(trimmed));
+      await onRename(trimmed);
       onOpenChange(false);
     } catch (err) {
-      console.error('[RenameThread] rename failed:', err);
+      console.error('[RenameDialog] rename failed:', err);
       setErrorMsg('Der Name konnte nicht gespeichert werden.');
     } finally {
       setSaving(false);
@@ -75,9 +104,9 @@ export const RenameThreadDialog = memo(function RenameThreadDialog({
           <form onSubmit={(e) => void handleSubmit(e)}>
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
-                <Pencil className="h-5 w-5 text-primary-600" aria-hidden />
+                <Pencil className="h-5 w-5 text-primary-600 dark:text-primary-400" aria-hidden />
                 <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
-                  Unterhaltung umbenennen
+                  {heading}
                 </DialogPrimitive.Title>
               </div>
               <DialogPrimitive.Close
@@ -94,15 +123,11 @@ export const RenameThreadDialog = memo(function RenameThreadDialog({
               onChange={(e) => setTitle(e.target.value)}
               maxLength={MAX_TITLE_LENGTH}
               ref={inputRef}
-              aria-label="Name der Unterhaltung"
+              aria-label={fieldLabel}
               className="w-full rounded-lg border border-grey-200 dark:border-grey-700 bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500/50 focus:outline-none"
             />
 
-            {errorMsg && (
-              <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-400">
-                {errorMsg}
-              </p>
-            )}
+            {errorMsg && <p className="mt-2 text-sm text-red-700 dark:text-red-400">{errorMsg}</p>}
 
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -125,4 +150,4 @@ export const RenameThreadDialog = memo(function RenameThreadDialog({
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
   );
-});
+}

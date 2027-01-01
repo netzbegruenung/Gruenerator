@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { localeSchema } from './userProfile.js';
+import { PRESENTATION_BRAND_IDS } from '../presentationBrand.js';
 
 /**
  * Presentations (reveal.js decks, collaborative_documents subtype
@@ -16,6 +16,8 @@ import { localeSchema } from './userProfile.js';
  */
 
 export const slideLayoutSchema = z.enum(['title', 'content', 'split', 'quote', 'image', 'code']);
+
+export const presentationBrandSchema = z.enum(PRESENTATION_BRAND_IDS);
 
 export type SlideLayout = z.infer<typeof slideLayoutSchema>;
 
@@ -33,6 +35,18 @@ export type SlideTransition = z.infer<typeof slideTransitionSchema>;
 export const slideFontSizeSchema = z.enum(['xs', 's', 'm', 'l', 'xl']);
 
 export type SlideFontSize = z.infer<typeof slideFontSizeSchema>;
+
+/**
+ * Per-slide text alignment for the text-led layouts (`title`, `quote`).
+ * Absent/null = the variant decides (title Klassisch and quote Sand centre,
+ * every other variant is left-aligned). Ignored by the other layouts.
+ */
+export const slideTextAlignSchema = z.enum(['left', 'center', 'right']);
+
+export type SlideTextAlign = z.infer<typeof slideTextAlignSchema>;
+
+/** Layouts whose text alignment a slide may override (see slideTextAlignSchema). */
+export const TEXT_ALIGN_LAYOUTS = ['title', 'quote'] as const satisfies readonly SlideLayout[];
 
 /**
  * One slide. `body` is markdown (or source code for the `code` layout).
@@ -63,6 +77,8 @@ export const slideSchema = z.object({
   variant: z.number().int().min(0).max(2).nullish(),
   /** Font-size preset; null/absent = auto-fit (see slideFontSizeSchema). */
   fontSize: slideFontSizeSchema.nullish(),
+  /** Text alignment; null/absent = the variant decides (see slideTextAlignSchema). */
+  textAlign: slideTextAlignSchema.nullish(),
 });
 
 export type Slide = z.infer<typeof slideSchema>;
@@ -77,13 +93,15 @@ export const presentationOperationSchema = z.discriminatedUnion('type', [
     type: z.literal('add_slide'),
     layout: slideLayoutSchema,
     title: z.string(),
-    /** Markdown body. Use '- ' bullet lists for content slides. */
-    body: z.string(),
+    /** Markdown body. Use '- ' bullet lists for content slides. A title slide may have none. */
+    body: z.string().default(''),
     notes: z.string().nullish(),
     /** 1-based insert position; appended to the end when omitted. */
     at: z.number().int().positive().nullish(),
     /** Font-size preset; omitted or 'auto' creates the slide on auto-fit. */
     fontSize: z.enum(['auto', 'xs', 's', 'm', 'l', 'xl']).nullish(),
+    /** Text alignment (title/quote only); omitted or 'auto' leaves it to the variant. */
+    textAlign: z.enum(['auto', 'left', 'center', 'right']).nullish(),
   }),
   z.object({
     type: z.literal('update_slide'),
@@ -107,6 +125,11 @@ export const presentationOperationSchema = z.discriminatedUnion('type', [
      * literal because null means "no change" under patch semantics.
      */
     fontSize: z.enum(['auto', 'xs', 's', 'm', 'l', 'xl']).nullish(),
+    /**
+     * Text alignment (title and quote slides only). 'auto' hands it back to
+     * the variant — an explicit literal because null means "no change".
+     */
+    textAlign: z.enum(['auto', 'left', 'center', 'right']).nullish(),
   }),
   z.object({
     type: z.literal('delete_slide'),
@@ -147,7 +170,7 @@ export const presentationAiRequestBodySchema = z.object({
   presentationContext: z.string(),
   referenceContent: z.string().nullish(),
   /** Deck country brand — steers the accent palette the planner may pick. */
-  brand: localeSchema.nullish(),
+  brand: presentationBrandSchema.nullish(),
 });
 
 export type PresentationAiRequestBody = z.infer<typeof presentationAiRequestBodySchema>;
@@ -164,25 +187,6 @@ export const presentationErrorResponseSchema = z.object({
 });
 
 /**
- * Request body for POST /api/presentations/generate — a direct, non-chat
- * generator that produces a full deck from a natural-language description and
- * returns the created presentation document (Y.Doc seeded server-side).
- * Mirrors POST /api/docs/generate and POST /api/boards/generate.
- */
-export const generatePresentationBodySchema = z.object({
-  description: z.string(),
-});
-
-export type GeneratePresentationBody = z.infer<typeof generatePresentationBodySchema>;
-
-export const generatePresentationResponseSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-});
-
-export type GeneratePresentationResponse = z.infer<typeof generatePresentationResponseSchema>;
-
-/**
  * Response for GET /api/presentations/:id/content — the decoded deck read-model
  * (loadPresentationState) for a read-only viewer, without a live collab
  * connection. Slides carry markdown bodies, so a native renderer needs no
@@ -194,7 +198,7 @@ export const presentationContentResponseSchema = z.object({
   slides: z.array(slideSchema),
   accentColor: z.string().nullable(),
   /** Country CI; legacy decks resolve to the requesting user's locale. */
-  brand: localeSchema.nullable(),
+  brand: presentationBrandSchema.nullable(),
   showLogo: z.boolean(),
 });
 

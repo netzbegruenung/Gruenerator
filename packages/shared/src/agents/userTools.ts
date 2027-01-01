@@ -100,9 +100,15 @@ export const USER_SELECTABLE_TOOLS: readonly UserSelectableTool[] = [
   },
   {
     key: 'cloud_files',
-    label: 'Wolke',
+    label: 'Dateiablagen',
     description:
-      'Durchsucht die verbundenen Wolke-Ordner, listet Dateien auf und liest sie — ausschließlich lesend.',
+      'Durchsucht die verbundenen Ablagen (Wolke, OneDrive, Google Drive) nach Dateinamen und Stichwörtern im Inhalt, listet Dateien auf und liest sie. In Wolke-Ordnern mit Erlaubnis auch ablegen, umbenennen und verschieben, nie löschen.',
+  },
+  {
+    key: 'atlassian',
+    label: 'Jira & Confluence',
+    description:
+      'Sucht und liest Jira-Issues und Confluence-Seiten aus den verbundenen Atlassian-Konten — ausschließlich lesend.',
   },
   {
     key: 'vertonen',

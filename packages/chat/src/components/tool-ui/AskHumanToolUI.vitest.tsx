@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ReadonlyModeContext } from '../../context/ReadonlyModeContext';
+
 import { AskHumanToolUI } from './AskHumanToolUI';
 
 describe('AskHumanToolUI', () => {
@@ -65,5 +67,29 @@ describe('AskHumanToolUI', () => {
     );
     // Only the custom-input button renders — no option buttons from the malformed value.
     expect(screen.getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('shows the decision state but no action buttons in a readonly thread', () => {
+    render(
+      <ReadonlyModeContext.Provider value={true}>
+        <AskHumanToolUI
+          args={{ question: 'Welches Format?', options: ['PDF', 'Word'] }}
+          addResult={vi.fn()}
+        />
+      </ReadonlyModeContext.Provider>
+    );
+    expect(screen.getByText('Welches Format?')).toBeInTheDocument();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByPlaceholderText('Oder eigene Antwort eingeben...')).toBeNull();
+    expect(screen.getByText('Wartet auf Antwort')).toBeInTheDocument();
+  });
+
+  it('keeps showing the answer in a readonly thread', () => {
+    render(
+      <ReadonlyModeContext.Provider value={true}>
+        <AskHumanToolUI args={{ question: 'Frage' }} result="PDF" addResult={vi.fn()} />
+      </ReadonlyModeContext.Provider>
+    );
+    expect(screen.getByText('PDF')).toBeInTheDocument();
   });
 });

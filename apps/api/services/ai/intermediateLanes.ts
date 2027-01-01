@@ -112,6 +112,8 @@
  */
 
 import { GEMMA_31B_ALTERNATE, GEMMA_31B_PRIMARY } from './gemmaHosts.js';
+import { MISTRAL_5_NANO } from './models.js';
+import { ECO_ROUTE, SPEED_ROUTE, ULTRA_ROUTE } from './tierRoutes.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -161,62 +163,24 @@ export interface IntermediateLaneConfig extends LaneTarget {
   readonly fallback: readonly LaneTarget[];
 }
 
-/** Der Ausgangszustand: was `INTERMEDIATE_MODEL` für alle 36 Stellen war. */
-const MELIOUS_GEMMA_4 = { provider: 'melious', model: 'gemma-4-31b:balanced' } as const;
-
 /**
- * Die vier Glieder der kleinen Stufen: DREIMAL dasselbe Modell auf drei Hosts,
- * dann ein viertes als Rest.
+ * Die beiden kleinen Stufen fahren seit 18.12.2026 die benannten Routen aus
+ * `tierRoutes.ts`: `standard` die Route „Speed" (Mistral 5 Nano, Ausweich
+ * Gemma 4 bei Cortecs), `trivial` die Route „Eco" (Gemma 4 `:eco`). Primär und
+ * Kette stehen dort, die Messungen auch.
  *
- * `mistral-small-3.2-24b-instruct-2506` liegt bei GreenPT, bei Cortecs (über
- * `ovh`/`scaleway`/`berget`) und in verwandter Form bei Mistral selbst. Dass
- * die ersten drei Glieder dieselben Gewichte tragen, ist die Absicht: ein
- * Hostwechsel darf die Antwortqualität nicht mit umschalten, sonst ist der
- * Fallback ein stiller Modellwechsel. Erst das vierte Glied wechselt das
- * Modell.
+ * Geschichte von `standard`, kurzer Auswahl-Prompt (Ziel-Erkennung), je 8 Läufe:
  *
- * `greenpt/mistral-small-3.2-24b` ist NICHT neu im System: es bedient seit dem
- * 13.08.2026 den damaligen Planer des agentischen Loops und seit
- * dem 19.08.2026 den Monitor. Es denkt nicht (verbrennt das kleine
- * Ausgabebudget also nicht im `reasoning`-Feld), ruft nachweislich Werkzeuge
- * auf (genau das ist die Planer-Rolle) und meldet als einziges Glied seinen
- * Energieverbrauch selbst zurück — womit die grösste Lane im System zum ersten
- * Mal beziffert in der CO₂-Übersicht auftaucht statt als „nicht abgedeckt".
+ *   19.11.2026  greenpt/mistral-small-3.2-24b   Median 8.415 ms, max 9.425
+ *   19.11.2026  melious/gemma-4-31b:balanced    Median 2.987 ms, max 8.087
+ *   19.11.2026  melious/gemma-4-31b:speed       Median 1.222 ms, max 3.992
+ *   18.12.2026  melious/gemma-4-31b:speed       Median   849 ms, max   970
+ *   18.12.2026  mistral/mistral-5-nano (low)    Median   461 ms, max   730
  *
- * `cortecs/mistral-small-3.2-24b-instruct-2506` ist das zweite Glied und
- * bewusst DASSELBE Modell: gemessen am 29.08.2026 gegen den lebenden Endpunkt,
- * 3 Läufe, `max_tokens: 16` — HTTP 200, `content: 'ja'`, `finish_reason: stop`,
- * 338/404/463 ms, Upstream `ovh`. Der Katalog ist hier nicht die Quelle (er
- * hat bei `gemma-4-31b-it` schon Bildfähigkeit versprochen, die mit HTTP 500
- * antwortete); geprüft wurde der Endpunkt.
- *
- * `mistral/mistral-small-latest` ist das dritte Glied — dritter
- * Vertragspartner, kein Reasoning-Modell, gemessener Energie-Koeffizient
- * (services/usage/energyFootprint.ts), im Repo bereits in Gebrauch
- * (promptAssemblyGraph, argumentsSummarizer).
- *
- * `melious/gemma-4-31b` steht als LETZTES: ein vierter Vertragspartner ist
- * mehr wert als eine kurze Kette — aber nicht vorn, weil es ein anderes Modell
- * ist. Der frühere Primär dieser Stufen (`mistral-small-4-119b`) ist am
- * 29.08.2026 mit HTTP 402 ausgefallen und seit dem 30.09.2026 ganz weg.
+ * `trivial` hat kein Latenzbudget (Hintergrundarbeit mit Ersatzwert), dort
+ * zählt der sparsamere Upstream: `:eco` am 19.11.2026 8 von 8 richtig, Median
+ * 514 ms, max 994 ms.
  */
-const GREENPT_SMALL_32 = {
-  provider: 'greenpt',
-  model: 'mistral-small-3.2-24b-instruct-2506',
-} as const;
-/** Exportiert, weil `litellmRetired.ts` dasselbe Ziel braucht: der stillgelegte
- *  Verdigado-Alias `verdigado-pro` landet genau hier. Ein zweiter, handnotierter
- *  Modellname dort wäre die Art Doppelung, die diese Datei einsammelt. */
-export const CORTECS_SMALL_32 = {
-  provider: 'cortecs',
-  model: 'mistral-small-3.2-24b-instruct-2506',
-} as const;
-const MISTRAL_SMALL = { provider: 'mistral', model: 'mistral-small-latest' } as const;
-
-/** Die eine Kette der beiden kleinen Stufen. Sie teilen sie, weil sie dieselbe
- *  Arbeit in verschiedenem Tempo tun — die Stufen unterscheiden sich im
- *  Zeitbudget des Aufrufers, nicht in der Frage, wer einspringt. */
-const SMALL_CHAIN = [CORTECS_SMALL_32, MISTRAL_SMALL, MELIOUS_GEMMA_4] as const;
 
 /**
  * Das dichte Gemma 4 31B — Primär und Ausweich kommen beide aus `gemmaHosts.ts`.
@@ -233,10 +197,6 @@ const SMALL_CHAIN = [CORTECS_SMALL_32, MISTRAL_SMALL, MELIOUS_GEMMA_4] as const;
 const GEMMA_PRIMARY = GEMMA_31B_PRIMARY;
 const GEMMA_HEDGE = GEMMA_31B_ALTERNATE;
 
-/** Mistral Large 4, direkt auf der Mistral-API — seit 12.10.2026 anstelle von
- *  Medium 3.5 (`mistral-medium-2604`). Die Messungen unten galten Medium 3.5. */
-const MISTRAL_LARGE = 'mistral-large-4';
-
 export const INTERMEDIATE_LANES = {
   /**
    * Kurze, schematische Ausgabe OHNE Latenzbudget: Hintergrundarbeit, die der
@@ -245,7 +205,7 @@ export const INTERMEDIATE_LANES = {
    * wird). Die Stufe mit der grössten Stückzahl und den kleinsten Antworten —
    * also die, bei der ein Wechsel am meisten brächte und am wenigsten riskiert.
    */
-  trivial: { ...GREENPT_SMALL_32, fallback: SMALL_CHAIN },
+  trivial: ECO_ROUTE,
 
   /**
    * Der Hot Path: kurze Ausgabe, harte Zeitsperren, Routing-Wirkung.
@@ -264,27 +224,28 @@ export const INTERMEDIATE_LANES = {
    *   qualityGateNode          —
    *   briefGeneratorNode       —
    *   QueryExpansionService    —
+   *   memoryImport             —
    *
-   * Die Zeitsperren setzen voraus, dass diese Stufe NICHT denkt. Wer hier ein
-   * denkendes Modell einsetzt, misst die Sperren neu.
+   * Die Zeitsperren sind gegen ein Modell gemessen, das kaum denkt: Nano denkt
+   * immer `low` (~50 Tokens) und lag am 18.12.2026 trotzdem bei 461 ms Median.
+   * Wer hier ein Modell mit mehr Denken einsetzt, misst die Sperren neu.
    *
    * Dazu ZWEI Konstanten, die die Stufe weiterreichen und beim Zählen leicht
    * übersehen werden: `LANE` in `services/ai/lanes.ts` (bedient `image_picker`,
-   * `antrag_question_generation`, `antrag_qa_summary`, `gruenerator_ask`,
-   * `gruenerator_ask_grundsatz`) und `LANE` in
-   * `services/providers/providerSelector.ts` als Durchfall-Default.
+   * `gruenerator_ask`, `gruenerator_ask_grundsatz`).
    *
    * Eine gerissene Sperre liefert `null`, der Turn fällt auf Tier 4 durch und
    * zahlt den 27k-Zeichen-Prompt — die Quote, die die Dispositions-Serie
    * (#2272–#2279) von 18,1 % auf 3,0 % gedrückt hat. Das ist der Preis, den
    * eine zu langsame Wahl hier kostet, und er steht nicht in den Latenzzahlen.
    */
-  standard: { ...GREENPT_SMALL_32, fallback: SMALL_CHAIN },
+  standard: SPEED_ROUTE,
 
   /**
    * Die Qualitätslatte: Zusammenfassungen, der Boards-Agent,
    * Deep-Research-Planung. (Die mem0-Extraktion war bis 01.09.2026 der vierte
-   * Abnehmer; das explizite Gedächtnis in `services/memory/` ruft kein Modell.)
+   * Abnehmer. Das explizite Gedächtnis in `services/memory/` ruft ein Modell
+   * nur beim Import, und zwar über `standard`.)
    *
    * Gemma 4 statt Small 4. Belegt ist EIN Grund, und der ist schmal: der
    * Zusammenfassungs-Prompt verlangt Überschriften „für Hauptthemen", Small 4
@@ -293,7 +254,7 @@ export const INTERMEDIATE_LANES = {
    *
    * Dazu kommt, was keine Messung ist, aber zählt: Gemma 4 ist das
    * produktionserprobteste Modell im System — es bedient bereits alle
-   * `TEXT_TYPES` und den Synth-Slot des Chat-Loops. Die Stufe zieht auf
+   * Text-Lanes und den Synth-Slot des Chat-Loops. Die Stufe zieht auf
    * denselben Host, bleibt in derselben Fallback-Kette, und hat als einziger
    * Kandidat einen gemessenen Energie-Koeffizienten (0,722 mWh/Ausgabe-Token),
    * womit `heavy` in der CO₂-Übersicht überhaupt erst auftaucht.
@@ -370,12 +331,12 @@ export const INTERMEDIATE_LANES = {
     provider: GEMMA_PRIMARY.provider,
     model: GEMMA_PRIMARY.model,
     // Erst dieselben Gewichte beim anderen Vertragspartner — das ist die Lane,
-    // die diese Stufe ohnehin kennt (GEMMA_31B_ALTERNATE). Dahinter Mistral
-    // Medium 3.5, weil `heavy` lange Prosa schreibt und ein drittes Glied
-    // dieser Güte braucht, nicht ein kleines Modell.
+    // die diese Stufe ohnehin kennt (GEMMA_31B_ALTERNATE). Dahinter Mistral 5
+    // Nano (seit 19.12.2026, vorher Large 4): eine andere Modellfamilie für den
+    // Fall, dass Gemma als Ganzes ausfällt.
     fallback: [
       { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-      { provider: 'mistral', model: MISTRAL_LARGE },
+      { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
     ],
   },
 
@@ -384,8 +345,9 @@ export const INTERMEDIATE_LANES = {
    * FALSCHE ZAHL beim Nutzer ankommt — überall sonst wird eine schwächere
    * Antwort nur schwächer.
    *
-   * Primär ist Mistral Large 4 (`MISTRAL_LARGE`) — Entscheidung, nicht Messung.
-   * Large 4 denkt IMMER mit `reasoning_effort: "low"` (`providerInstances.ts`
+   * Primär ist die Route „Ultra" (`ULTRA_ROUTE`, Mistral 5 Flash; bis 19.12.2026
+   * Mistral Large 4) — Entscheidung, nicht Messung. Die Notiz zu Large 4:
+   * Large 4 dachte IMMER mit `reasoning_effort: "low"` (`providerInstances.ts`
    * schreibt `none` darauf um, weil Mistral `none` für Large 4 ablehnt), und
    * `low` kostet noch ~100–200 versteckte Tokens, die gegen `max_tokens`
    * zählen. Sonde 08.11.2026 (Drahtkörper mitgeschnitten): mit `max_tokens`
@@ -413,21 +375,7 @@ export const INTERMEDIATE_LANES = {
    * (eigenes `CODEGEN_MODEL` mit derselben Begründung). Diese Stufe sammelt
    * die Doppelung ein.
    */
-  compute: {
-    provider: 'mistral',
-    model: MISTRAL_LARGE,
-    // Die Reihenfolge steht in der Tabelle oben: Gemma 4 traf 100,0 % der
-    // 17 Rechenfälle, Small 4 nur 94,1 %. Auf dieser Stufe ist ein Fehler eine
-    // FALSCHE ZAHL beim Nutzer — die Kette folgt deshalb der Trefferquote und
-    // nicht dem Energiewert.
-    // Beide Gemma-Hosts aus gemmaHosts.ts: bis zum 28.10.2026 stand der zweite
-    // als `MELIOUS_GEMMA_4` fest hier, und mit Melious als Primär wäre die Kette
-    // zweimal derselbe Vertragspartner gewesen.
-    fallback: [
-      { provider: GEMMA_PRIMARY.provider, model: GEMMA_PRIMARY.model },
-      { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-    ],
-  },
+  compute: ULTRA_ROUTE,
 
   /**
    * Prüfen, was ein anderes Modell geschrieben hat — mit eigenem Kontext.
@@ -509,7 +457,7 @@ export const INTERMEDIATE_LANES = {
     // (3,7 tok/s), der vom 29.08.2026 war ein harter 402.
     fallback: [
       { provider: GEMMA_HEDGE.provider, model: GEMMA_HEDGE.model },
-      { provider: 'mistral', model: MISTRAL_LARGE },
+      { provider: MISTRAL_5_NANO.provider, model: MISTRAL_5_NANO.model },
     ],
   },
 } as const satisfies Record<string, IntermediateLaneConfig>;

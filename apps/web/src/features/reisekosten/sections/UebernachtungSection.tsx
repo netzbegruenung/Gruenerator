@@ -48,7 +48,7 @@ export function UebernachtungSection({ state, update, computed, belege }: Sectio
           <label
             key={o.value}
             className={cn(
-              'flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/50',
+              'flex cursor-pointer items-center gap-3 rounded-xl px-3.5 py-3 text-[15px] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
               wahl === o.value
                 ? 'bg-primary-50 shadow-[inset_0_0_0_1.5px_var(--color-primary)] dark:bg-primary-950'
                 : 'bg-grey-50 dark:bg-grey-800'
@@ -62,7 +62,7 @@ export function UebernachtungSection({ state, update, computed, belege }: Sectio
               onChange={() => choose(o.value)}
               className="size-[18px] shrink-0 accent-primary"
             />
-            {o.label}
+            <span className="min-w-0 break-words hyphens-auto">{o.label}</span>
           </label>
         ))}
       </fieldset>

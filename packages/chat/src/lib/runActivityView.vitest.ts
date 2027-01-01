@@ -86,4 +86,14 @@ describe('selectRunActivity', () => {
       selectRunActivity([loader, search('a', 'x'), search('b', 'y')], 30_000, false)?.label
     ).toBe('Gearbeitet für 30 Sek. · 2 Schritte');
   });
+  it('gives a single-step turn the row when it folded a preamble, and carries it', () => {
+    const view = selectRunActivity(
+      [search('a', 'x')],
+      32_000,
+      false,
+      'Ich gestalte es quadratisch.'
+    );
+    expect(view?.label).toBe('Gearbeitet für 32 Sek. · 1 Schritt');
+    expect(view?.preamble).toBe('Ich gestalte es quadratisch.');
+  });
 });

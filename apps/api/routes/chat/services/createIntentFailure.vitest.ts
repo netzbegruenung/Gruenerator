@@ -50,10 +50,8 @@ vi.mock('../../../services/sheets/SheetGenerationService.js', () => ({
   createSheetDocument: vi.fn(),
 }));
 vi.mock('../../../services/presentations/PresentationGenerationService.js', () => ({
-  PRESENTATION_GENERATION_PROMPT: 'presentation',
   PRESENTATION_TOOL_SCHEMA: TOOL_SCHEMA,
   parsePresentationStructure: () => null,
-  createPresentationDocument: vi.fn(),
   findEmptySlides: () => [],
 }));
 vi.mock('../../../services/pdf/PdfGenerationService.js', () => ({
@@ -70,6 +68,8 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   parseBoardStructure: () => null,
   createBoardDocument: vi.fn(),
   postProcessBoardStructure: vi.fn(),
+  removeNewBoardDocument: vi.fn(),
+  seedNewBoardStructure: vi.fn(),
 }));
 vi.mock('../../../services/docs/DocGenerationService.js', () => ({
   DOCUMENT_GENERATION_PROMPT: 'document',

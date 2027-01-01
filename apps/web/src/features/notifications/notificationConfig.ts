@@ -1,4 +1,6 @@
-import { Bell, ExternalLink, SmilePlus } from 'lucide-react';
+import { friendIdSchema } from '@gruenerator/contracts';
+import { Bell, ExternalLink, Power, SmilePlus } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { NOTIFICATION_TYPES } from './types';
 
@@ -9,8 +11,6 @@ import type { ComponentType } from 'react';
 
 export const MAX_BODY_LENGTH = 120;
 export const MAX_ACTIONS = 2;
-export const MAX_ACTION_LABEL_LENGTH = 20;
-
 export interface NotificationAction {
   label: string;
   icon: ComponentType<{ className?: string }>;
@@ -22,6 +22,7 @@ export interface NotificationActionContext {
   navigate: (path: string) => void;
   markAsRead: (id: string) => void;
   refreshProfile: () => void;
+  refreshFriends: () => void;
 }
 
 export interface NotificationTypeConfig {
@@ -61,11 +62,35 @@ export function setAvatarAction(avatarId: number, label = 'Avatar aktivieren') {
     icon: SmilePlus,
     run: async (c) => {
       c.markAsRead(c.notification.id);
-      const { profileApiService } = await import('../auth/services/profileApiService');
+      const { profileApiService } = await import('../profile/services/profileApiService');
       await profileApiService.updateAvatar(avatarId);
       c.refreshProfile();
     },
   });
+}
+
+/** „Wieder einschalten“ für einen Friend, der sich nach Fehlschlägen pausiert hat. */
+export function resumeFriendAction(ctx: NotificationActionContext): NotificationAction | null {
+  const parsed = friendIdSchema.safeParse(ctx.notification.metadata.friendId);
+  if (!parsed.success) return null;
+  const friendId = parsed.data;
+  return {
+    label: 'Wieder einschalten',
+    icon: Power,
+    run: async (c) => {
+      const { getContractsClient } = await import('@gruenerator/shared/api');
+      const result = await getContractsClient()
+        .friends.settings({ params: { friendId }, body: { proactive: true } })
+        .catch(() => null);
+      if (result?.status !== 200) {
+        // Ungelesen lassen: die Meldung bleibt, bis der Friend wirklich läuft.
+        toast.error('Konnte ihn nicht wieder einschalten. Versuch es in seiner Aktivität.');
+        return;
+      }
+      c.markAsRead(c.notification.id);
+      c.refreshFriends();
+    },
+  };
 }
 
 export function navigateAction(
@@ -96,18 +121,24 @@ const DEFAULT_CONFIG: NotificationTypeConfig = {
 // direct key lookup below would miss the subtype and fall back to DEFAULT_CONFIG
 // — meaning no icon, group, or action button. This reverse index maps each
 // subtype back to its parent key so subtypes inherit the parent's config.
-const SUBTYPE_TO_PARENT: Record<string, string> = Object.entries(NOTIFICATION_TYPES).reduce(
-  (acc, [key, cfg]) => {
-    cfg.subtypes?.forEach((sub) => {
-      acc[sub] = key;
-    });
-    return acc;
-  },
-  {} as Record<string, string>
-);
+//
+// Built on first use, not at module load: `./types` imports this module, so
+// when `./types` is loaded first, NOTIFICATION_TYPES is still uninitialised
+// while this file evaluates.
+let subtypeToParent: Record<string, string> | null = null;
 
 function resolveKey(type: string): string {
-  return NOTIFICATION_TYPES[type] ? type : (SUBTYPE_TO_PARENT[type] ?? type);
+  if (NOTIFICATION_TYPES[type]) return type;
+  subtypeToParent ??= Object.entries(NOTIFICATION_TYPES).reduce<Record<string, string>>(
+    (acc, [key, cfg]) => {
+      cfg.subtypes?.forEach((sub) => {
+        acc[sub] = key;
+      });
+      return acc;
+    },
+    {}
+  );
+  return subtypeToParent[type] ?? type;
 }
 
 export function getNotificationConfig(type: string): NotificationTypeConfig {

@@ -296,7 +296,6 @@ export async function processVideoExportInBackground(
                     height: metadata.height,
                     duration: metadata.duration,
                   },
-                  fileStats,
                   stylePreference,
                   heightPreference,
                   subtitlePreference,

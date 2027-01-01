@@ -51,11 +51,12 @@ const SRC = {
   catalog: 'packages/shared/src/settings/catalog.ts',
   general: 'apps/web/src/features/settings/tabs/GeneralTab.tsx',
   notificationMeta: 'apps/web/src/features/notifications/notificationPreferenceMeta.ts',
+  notificationLevels: 'packages/shared/src/settings/notificationLevels.ts',
   notificationGroups: 'apps/web/src/features/notifications/types/index.ts',
 };
 
 const EXAMPLES_FILE = 'documentation/src/components/SettingsOverview/tabNotes.ts';
-const ARTICLE = 'documentation/docs/Profil/einstellungen.mdx';
+const ARTICLE = 'documentation/docs/sonstiges/einstellungen.mdx';
 const ISSUE_LABEL = 'docs-freshness';
 const ISSUE_TITLE = 'Docs freshness: Einstellungen ohne Beschreibung';
 const ISSUE_MARKER = '<!-- docs-settings -->';
@@ -71,16 +72,28 @@ function parse(relFile) {
   );
 }
 
+/** The docs describe the Grünerator: read through the code that words a text per product. */
+function gruenerText(node) {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
+  if (ts.isConditionalExpression(node) && node.condition.getText() === 'IS_GRUENERATOR') {
+    return gruenerText(node.whenTrue);
+  }
+  if (ts.isCallExpression(node) && node.expression.getText() === 'productText') {
+    return gruenerText(node.arguments[0]);
+  }
+  return undefined;
+}
+
 function stringProp(obj, name) {
   for (const p of obj.properties) {
     if (
       ts.isPropertyAssignment(p) &&
       p.name &&
       (ts.isIdentifier(p.name) || ts.isStringLiteral(p.name)) &&
-      p.name.text === name &&
-      (ts.isStringLiteral(p.initializer) || ts.isNoSubstitutionTemplateLiteral(p.initializer))
+      p.name.text === name
     ) {
-      return p.initializer.text;
+      const text = gruenerText(p.initializer);
+      if (text !== undefined) return text;
     }
   }
   return undefined;
@@ -157,6 +170,8 @@ function extractRows() {
     const id = stringProp(el, 'id');
     const title = stringProp(el, 'title');
     if (!id || !title) continue;
+    // A friend's rows (experimental features) stay out of the public docs.
+    if (el.properties.some((p) => p.name?.text === 'friend')) continue;
     const entry = { tab: stringProp(el, 'tab') ?? '', title };
     const description = stringProp(el, 'description');
     if (description) entry.description = description;
@@ -218,7 +233,7 @@ function extractNotifications() {
     });
   }
 
-  const levels = requireArray(SRC.notificationMeta, 'LEVEL_OPTIONS')
+  const levels = requireArray(SRC.notificationLevels, 'NOTIFICATION_LEVEL_OPTIONS')
     .map((el) => ({
       value: stringProp(el, 'value'),
       label: stringProp(el, 'label'),

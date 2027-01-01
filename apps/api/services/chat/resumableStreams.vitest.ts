@@ -3,11 +3,21 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { SSEWriter } from '../../routes/chat/services/sseHelpers.js';
 
-import { startStreamRecorder } from './resumableStreams.js';
+import { resumableStreams, startStreamRecorder } from './resumableStreams.js';
 
 import type { Response } from 'express';
 
-vi.mock('../../utils/redis/client.js', () => ({ default: {} }));
+const redis = vi.hoisted(() => {
+  const flags = new Map<string, string>();
+  return {
+    flags,
+    isReady: false,
+    set: (key: string, value: string) => Promise.resolve(flags.set(key, value)),
+    del: (key: string) => Promise.resolve(flags.delete(key)),
+    get: (key: string) => Promise.resolve(flags.get(key) ?? null),
+  };
+});
+vi.mock('../../utils/redis/client.js', () => ({ default: redis }));
 
 const STREAM_ID = '7f1c0d1e-2b3a-4c5d-8e9f-0a1b2c3d4e5f';
 
@@ -102,5 +112,24 @@ describe('SSEWriter tee', () => {
 
     expect(res.written).not.toContain('weiter');
     expect(await readAll(store)).toContain('"text":"weiter"');
+  });
+});
+
+describe('wrap-up flag', () => {
+  it('is set and taken back per stream', async () => {
+    redis.isReady = true;
+    try {
+      await resumableStreams.setWrapUp('a', true);
+      expect(await resumableStreams.wrapUpRequested('a')).toBe(true);
+      expect(await resumableStreams.wrapUpRequested('b')).toBe(false);
+      await resumableStreams.setWrapUp('a', false);
+      expect(await resumableStreams.wrapUpRequested('a')).toBe(false);
+    } finally {
+      redis.isReady = false;
+    }
+  });
+
+  it('reads as not requested while Redis is down, so the turn runs on', async () => {
+    expect(await resumableStreams.wrapUpRequested('a')).toBe(false);
   });
 });

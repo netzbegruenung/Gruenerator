@@ -14,17 +14,26 @@
  * and the individual share/social handlers check `req.user` themselves.
  */
 
+import { randomUUID } from 'crypto';
 import fs from 'fs';
 
-import { subtitlerContract } from '@gruenerator/contracts';
+import { AI_CONSENT_REQUIRED_CODE, subtitlerContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { sessionHasAiConsent } from '../../middleware/requireAiConsent.js';
 import { aiText } from '../../services/ai/generate.js';
 import {
   extractLocaleFromRequest,
   localizePlaceholders,
 } from '../../services/localization/index.js';
 import { buildReelThumbnailUrl } from '../../services/media/thumbnailUrl.js';
+import { checkSpeechAccess, viewerFromRequest } from '../../services/parteitage/access.js';
+import {
+  getConventionById,
+  getSpeech,
+  hasGrant,
+} from '../../services/parteitage/parteitageRepository.js';
+import { downloadBaseName, getMedia } from '../../services/parteitage/parteitageViews.js';
 import { startAutoProcessing } from '../../services/subtitler/autoProcessingService.js';
 import { getCompressionStatus } from '../../services/subtitler/backgroundCompressionService.js';
 import { generateDownloadToken } from '../../services/subtitler/downloadUtils.js';
@@ -32,6 +41,7 @@ import {
   startSubtitledVideoExport,
   startTranscriptionJob,
 } from '../../services/subtitler/processingJobService.js';
+import { loadProjectCaptions } from '../../services/subtitler/projectCaptions.js';
 import { saveOrUpdateProject } from '../../services/subtitler/projectSavingService.js';
 import {
   parseAutoProgress,
@@ -44,10 +54,14 @@ import {
   checkFileExists,
   getFilePathFromUploadId,
   getOriginalFilename,
+  isUploadOwnedBy,
+  recordJobOwner,
   scheduleImmediateCleanup,
 } from '../../services/subtitler/tusService.js';
+import { getSystemMediaStorage } from '../../services/systemMedia/storage.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
+import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
 
@@ -114,12 +128,19 @@ async function getShareService(): Promise<SubtitlerShareService> {
   return service;
 }
 
+/** Every upload that is missing or not the caller's gets this answer. */
+const VIDEO_NOT_FOUND = 'Video nicht gefunden';
+
 /** Shared body for the POST + DELETE /cleanup/:uploadId variants. */
-async function cleanupUpload(uploadId: string | undefined) {
+async function cleanupUpload(uploadId: string | undefined, userId: string | undefined) {
   if (!uploadId) {
     return { status: 400 as const, body: { error: 'Upload-ID fehlt' } };
   }
   try {
+    // A foreign upload answers like a missing one: success, and nothing happens.
+    if (!(await isUploadOwnedBy(uploadId, userId))) {
+      return { status: 200 as const, body: { success: true } };
+    }
     await redisClient.set(`cancel:${uploadId}`, 'true', { EX: 300 });
     void scheduleImmediateCleanup(uploadId, 'manual cleanup');
     return { status: 200 as const, body: { success: true } };
@@ -133,14 +154,18 @@ const s = initServer();
 export const subtitlerContractRouter = s.router(subtitlerContract, {
   // ── Processing: cleanup / export-token ────────────────────────────────────
 
-  postCleanup: async (args) => cleanupUpload(args.params.uploadId),
+  postCleanup: async (args) => cleanupUpload(args.params.uploadId, getUserId(args.req)),
 
-  deleteCleanup: async (args) => cleanupUpload(args.params.uploadId),
+  deleteCleanup: async (args) => cleanupUpload(args.params.uploadId, getUserId(args.req)),
 
   postExportToken: async (args) => {
     try {
       const { uploadId, subtitles, subtitlePreference, stylePreference, heightPreference } =
         args.body;
+      // The token works without a further owner check, so it is made here.
+      if (!(await isUploadOwnedBy(uploadId, getUserId(args.req)))) {
+        return { status: 400 as const, body: { error: VIDEO_NOT_FOUND } };
+      }
       const result = await generateDownloadToken({
         uploadId,
         subtitles,
@@ -160,6 +185,12 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
   // ── Processing: transcription ─────────────────────────────────────────────
 
   postProcess: async (args) => {
+    const { uploadId } = args.body;
+    const userId = getUserId(args.req);
+    if (!userId || !(await isUploadOwnedBy(uploadId, userId))) {
+      return { status: 404 as const, body: { error: VIDEO_NOT_FOUND } };
+    }
+    await recordJobOwner(uploadId, userId);
     // Ohne Land nahm die Transkription die deutsche Wortliste (Jänner,
     // Nationalrat …) — der manuelle Weg der Mobile-App schickt keines mit.
     const result = await startTranscriptionJob(args.body, extractLocaleFromRequest(args.req));
@@ -180,7 +211,7 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
     const jobKey = `job:${uploadId}:${subtitlePreference}:${stylePreference}:${heightPreference}`;
     try {
       const raw = (await redisClient.get(jobKey)) as string | null;
-      if (!raw) {
+      if (!raw || !(await isUploadOwnedBy(uploadId, getUserId(args.req)))) {
         return { status: 404 as const, body: { status: 'not_found' as const } };
       }
       const job = parseRedisJobResult(raw, `result:${uploadId}`);
@@ -207,7 +238,11 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
 
   getCompressionStatus: async (args) => {
     try {
-      return { status: 200 as const, body: await getCompressionStatus(args.params.uploadId) };
+      const { uploadId } = args.params;
+      if (!(await isUploadOwnedBy(uploadId, getUserId(args.req)))) {
+        return { status: 200 as const, body: { status: 'not_started' } };
+      }
+      return { status: 200 as const, body: await getCompressionStatus(uploadId) };
     } catch (e: unknown) {
       return {
         status: 500 as const,
@@ -263,9 +298,16 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
         if (!proj?.video_path) {
           return { status: 404 as const, body: { error: 'Projekt nicht gefunden' } };
         }
-        videoPath = ps.getVideoPath(proj.video_path);
+        const source = await ps.getVideoSource(userId, projectId);
+        if (!source?.path) {
+          return { status: 404 as const, body: { error: 'Video nicht gefunden' } };
+        }
+        videoPath = source.path;
       } else {
         videoPath = getFilePathFromUploadId(uploadId!);
+        if (!(await isUploadOwnedBy(uploadId!, getUserId(args.req)))) {
+          return { status: 404 as const, body: { error: VIDEO_NOT_FOUND } };
+        }
       }
       if (!(await checkFileExists(videoPath))) {
         return { status: 404 as const, body: { error: 'Video nicht gefunden' } };
@@ -319,7 +361,7 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
   // ── Processing: auto pipeline ─────────────────────────────────────────────
 
   postProcessAuto: async (args) => {
-    const { uploadId, maxResolution = null } = args.body;
+    const { uploadId, maxResolution = null, appendUploadIds = [] } = args.body;
     const userId = getUserId(args.req) ?? null;
     // requireAuth runs on this prefix (see routes.ts), so req.user exists and
     // tryResolveUser has already overlaid req.user.locale with the fresh,
@@ -338,6 +380,24 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
       if (!(await checkFileExists(videoPath))) {
         return { status: 404 as const, body: { error: 'Video nicht gefunden' } };
       }
+      let appendPaths: string[];
+      try {
+        appendPaths = appendUploadIds.map(getFilePathFromUploadId);
+      } catch {
+        // A malformed id is not an upload of ours.
+        return { status: 404 as const, body: { error: 'Video nicht gefunden' } };
+      }
+      for (const path of appendPaths) {
+        if (!(await checkFileExists(path))) {
+          return { status: 404 as const, body: { error: 'Video nicht gefunden' } };
+        }
+      }
+      for (const id of [uploadId, ...appendUploadIds]) {
+        if (!(await isUploadOwnedBy(id, userId))) {
+          return { status: 404 as const, body: { error: VIDEO_NOT_FOUND } };
+        }
+      }
+      if (userId) await recordJobOwner(uploadId, userId);
       const originalFilename = (await getOriginalFilename(uploadId)) || 'video.mp4';
       await startAutoProcessing({
         uploadId,
@@ -346,6 +406,7 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
         userId,
         locale,
         maxResolution,
+        appendPaths,
       });
       return { status: 202 as const, body: { status: 'processing' as const } };
     } catch (e: unknown) {
@@ -356,11 +417,103 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
     }
   },
 
+  postProcessFromParteitag: async (args) => {
+    const { speechId, maxResolution = null } = args.body;
+    try {
+      const speech = await getSpeech(speechId);
+      const convention = speech ? await getConventionById(speech.convention_id) : null;
+      if (!speech || !convention) {
+        return {
+          status: 404 as const,
+          body: { code: 'NOT_FOUND' as const, error: 'Rede nicht gefunden.' },
+        };
+      }
+      const viewer = await viewerFromRequest(args.req);
+      const access = checkSpeechAccess(
+        viewer,
+        convention,
+        speech,
+        await hasGrant(viewer.userId, convention.id)
+      );
+      if (access === 'not_found') {
+        return {
+          status: 404 as const,
+          body: { code: 'NOT_FOUND' as const, error: 'Rede nicht gefunden.' },
+        };
+      }
+      if (access === 'locked') {
+        return {
+          status: 403 as const,
+          body: { code: 'LOCKED' as const, error: 'Parteitag ist gesperrt.' },
+        };
+      }
+
+      // Stored word timings run no model. Without them the pipeline falls back to
+      // external transcription, which needs the same Art.-9 consent as /process.
+      if (speech.words.length === 0 && !sessionHasAiConsent(getAuthedUser(args.req))) {
+        return {
+          status: 403 as const,
+          body: {
+            code: AI_CONSENT_REQUIRED_CODE,
+            error: 'AI consent required',
+            message:
+              'Für die KI-Funktionen fehlt Deine ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO.',
+          },
+        };
+      }
+
+      const media = await getMedia(speech.reel_media_id);
+      if (!media) {
+        return {
+          status: 410 as const,
+          body: { code: 'SOURCE_GONE' as const, error: 'Quelle nicht mehr verfügbar' },
+        };
+      }
+      const storage = getSystemMediaStorage();
+      const videoPath = storage.resolveLocalPath(media.storage_key);
+      if (videoPath === null) {
+        return {
+          status: 501 as const,
+          body: {
+            code: 'STORAGE_REMOTE' as const,
+            error: 'Der Systemspeicher liegt nicht lokal vor.',
+          },
+        };
+      }
+      if (!(await storage.stat(media.storage_key))) {
+        return {
+          status: 410 as const,
+          body: { code: 'SOURCE_GONE' as const, error: 'Quelle nicht mehr verfügbar' },
+        };
+      }
+
+      const uploadId = `parteitag-${speech.id}-${randomUUID().slice(0, 8)}`;
+      await recordJobOwner(uploadId, viewer.userId);
+      await startAutoProcessing({
+        uploadId,
+        videoPath,
+        originalFilename: `${downloadBaseName(convention, speech)}.mp4`,
+        userId: viewer.userId,
+        locale: extractLocaleFromRequest(args.req),
+        maxResolution,
+        precomputed: { fullText: speech.transcript, words: speech.words },
+        sourceSystemMediaId: media.id,
+      });
+      return { status: 202 as const, body: { uploadId } };
+    } catch (e: unknown) {
+      log.error('[process-parteitag] failed', e);
+      return {
+        status: 500 as const,
+        body: { code: 'INTERNAL' as const, error: toUserFacingMessage(e) },
+      };
+    }
+  },
+
   getAutoProgress: async (args) => {
     const { uploadId } = args.params;
     try {
       const raw = (await redisClient.get(`auto:${uploadId}`)) as string | null;
-      if (!raw) {
+      if (!raw || !(await isUploadOwnedBy(uploadId, getUserId(args.req)))) {
         return { status: 404 as const, body: { status: 'not_found' as const } };
       }
       const progress = parseAutoProgress(raw, `auto-progress:${uploadId}`);
@@ -674,6 +827,7 @@ Erstelle einen Instagram Reel Beitragstext, der:
             downloadCount: share.download_count,
             sharerName: share.sharer_name,
             status: share.status || 'ready',
+            captions: await loadProjectCaptions(share.project_id),
           },
         },
       };
@@ -768,6 +922,27 @@ Erstelle einen Instagram Reel Beitragstext, der:
     }
   },
 
+  duplicateProject: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const service = await getProjectService();
+      const copy = await service.duplicateProject(userId, args.params.projectId);
+      if (!copy) {
+        return { status: 404 as const, body: { success: false, error: 'Projekt nicht gefunden' } };
+      }
+      return { status: 201 as const, body: { success: true, project: toIsoProjectDates(copy) } };
+    } catch (error: unknown) {
+      log.error('[subtitlerContract.duplicateProject] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false, error: 'Projekt konnte nicht dupliziert werden' },
+      };
+    }
+  },
+
   createProject: async (args) => {
     try {
       const userId = getUserId(args.req);
@@ -779,6 +954,9 @@ Erstelle einen Instagram Reel Beitragstext, der:
           status: 400 as const,
           body: { success: false, error: 'Upload-ID ist erforderlich' },
         };
+      }
+      if (!(await isUploadOwnedBy(args.body.uploadId, userId))) {
+        return { status: 400 as const, body: { success: false, error: VIDEO_NOT_FOUND } };
       }
       const { project, isNew } = await saveOrUpdateProject(userId, args.body);
       const status = isNew ? (201 as const) : (200 as const);
@@ -843,6 +1021,38 @@ Erstelle einen Instagram Reel Beitragstext, der:
       return {
         status: 500 as const,
         body: { success: false, error: 'Projekt konnte nicht gelöscht werden' },
+      };
+    }
+  },
+
+  postEditorSeed: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const { buildEditorSeed } = await import('../../services/subtitler/editorSeed.js');
+      const result = await buildEditorSeed(
+        await getProjectService(),
+        userId,
+        args.params.projectId,
+        extractLocaleFromRequest(args.req)
+      );
+      if (result.status === 'not_found') {
+        return { status: 404 as const, body: { success: false, error: 'Projekt nicht gefunden' } };
+      }
+      if (result.status === 'source_gone') {
+        return {
+          status: 410 as const,
+          body: { success: false, error: 'Das Originalvideo ist nicht mehr verfügbar' },
+        };
+      }
+      return { status: 200 as const, body: result.seed };
+    } catch (error: unknown) {
+      log.error('[subtitlerContract.postEditorSeed] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false, error: 'Projekt konnte nicht für den Editor vorbereitet werden' },
       };
     }
   },

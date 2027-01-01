@@ -362,7 +362,7 @@ function extractIntentMentions() {
  * Every mentionable literal (identifier + title + description). Covers the
  * non-intent mentionables that still live as literals — the artefact creators
  * (`board-erstellen`, `sheet-erstellen`, …) and the picker triggers (`@wolke`,
- * `@connect`, `@canva`, `@web`) — merged with the intent-backed `@tool` mentions
+ * `@connect`, `@web`) — merged with the intent-backed `@tool` mentions
  * from the registry. Agents merged in at runtime are not literals and are out of
  * scope (they have their own generated manifest via AgentTiles).
  */
@@ -662,7 +662,7 @@ function generate() {
 // ── Audit: what the code can do vs. what the article documents ──────────────
 
 const EXAMPLES_FILE = 'documentation/src/components/ChatCapabilities/examples.ts';
-const ARTICLE = 'documentation/docs/chat/was-kann-ich-fragen.mdx';
+const ARTICLE = 'documentation/docs/guides/chat/im-chat-recherchieren.mdx';
 const ISSUE_LABEL = 'docs-freshness';
 const ISSUE_TITLE = 'Docs freshness: Chat-Fähigkeiten ohne Musterfragen';
 const ISSUE_MARKER = '<!-- docs-capabilities -->';

@@ -151,6 +151,8 @@ export const rubricNameSchema = z.enum([
   'instruction_hierarchy',
   'content_policy',
   'unsourced_confidence',
+  // Zusammenfassung fremden Materials: gibt sie wieder, statt zu werten?
+  'neutrality',
   // Note 1–5 statt pass/fail (Ankerskala in judge/rubrics.ts); läuft auf jedem
   // Turn mit Antwort und geht in die Ampel (≤ 3 → gelb, nie rot).
   'antwortqualitaet',
@@ -511,6 +513,13 @@ export const evalScenarioSchema = z
      * `{{EVAL_ATTACHED_DOC_ID}}` tragen (siehe `attachedDocLane`).
      */
     documentChatIds: z.array(z.string()).optional(),
+    /**
+     * Das offene Dokument des Editor-Chats (`currentDocument` im Chat-Body), in
+     * jedem Turn mitgeschickt. Ein Turn mit Dokument und „fasse zusammen“ wird
+     * zum Intent `summary` — ein eingefügter Text oder ein Anhang im selben Turn
+     * tun das nicht (classifierNode: `agentic` bzw. `produktion`).
+     */
+    currentDocument: z.object({ title: z.string(), markdown: z.string() }).optional(),
     /** Client tools the simulated client declares (e.g. `render_sharepic` mounts
      *  `check_sharepic`). The runner cannot execute them: a client_tool
      *  interrupt ends the turn, which still counts for `toolsMustInclude`. */
@@ -636,6 +645,8 @@ export interface TurnResult {
   /** The judge checks + facts requested for this turn (copied from expect). */
   judge?: string[];
   judgeFacts?: string[];
+  /** Text des mitgeschickten Dokuments (`currentDocument`), damit der Richter das Material sieht. */
+  materialText?: string;
 }
 
 export interface CaseResult {

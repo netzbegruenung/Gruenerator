@@ -1,7 +1,9 @@
-import React, { memo } from 'react';
+import { memo } from 'react';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 
 import useSidebarFavouritesStore, { useIsFavourite } from '../../stores/sidebarFavouritesStore';
+
+import type React from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -16,7 +18,7 @@ interface FavouriteStarProps {
 const TONES = {
   primary: {
     ring: 'focus-visible:ring-primary-500',
-    starred: 'text-primary-600 hover:text-primary-700',
+    starred: 'text-primary-600 dark:text-primary-400 hover:text-primary-700',
     hover: 'hover:text-primary-600',
   },
   notebook: {

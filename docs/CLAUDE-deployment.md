@@ -2,19 +2,24 @@
 
 Deployment, Docker, and environment configuration.
 
-## Test Environment
-
-- **URL**: https://beta.gruenerator.eu
-- **Server**: gruenerator-test.netzbegruenung.verdigado.net
-- **Branch**: `test-branch`
-
 ## Docker Images
 
 - **Workflow**: "Build and Push Docker Images" (`build-images.yml`)
-  - Triggers on push to `master` or `test-branch` (when app/service files change)
+  - Triggers on push to `master` (when app/service files change)
   - Manual dispatch with `force_all: true` to rebuild everything
-  - Individual services: `build_web`, `build_api`, `build_docs`, `build_mcp`, `build_doku`
-  - Registry: `ghcr.io/netzbegruenung/gruenerator-{web,api,docs,mcp,doku}`
+  - Individual services: `build_web`, `build_api`, `build_doku`, `build_hocuspocus`, `build_gruen_o_mat`, `build_nlp`, `build_browser_agent`, `build_reel_render`, `build_canvas_render`
+  - Registry: `ghcr.io/netzbegruenung/gruenerator-<service>`
+
+### Sharepic-Renderer (`gruenerator-canvas-render`)
+
+Server-PNGs von Sharepics und Canvas-Dokumenten (Mail-Anhänge, später Vorschauen). Der Dienst `services/canvas-render` fährt ein Chromium, das die öffentliche Web-Seite `/render-host` lädt und dort mit dem echten Renderer zeichnet; die API spricht nur `services/canvasRender/canvasRenderService.ts` an. Betrieb:
+
+- **Nur intern erreichbar**, Port 3020, Gesundheit `GET /health` (200 erst, wenn Seite und Hausschriften geladen sind). Kommt die Web-App beim Start nicht, beendet sich der Prozess — der Container braucht `restart: unless-stopped`.
+- **Env im Dienst:** `CANVAS_RENDER_TOKEN`, `CANVAS_RENDER_WEB_URL` (die Instanz, deren `/render-host` und `/api` die Seite lädt — gleiche Herkunft; im Compose-Netz `http://nginx`. Die Seite schickt an `/api` das Dienst-Token im Header `x-canvas-render-service-token`, damit lassen die Asset-Lesepfade die CORS-Prüfung aus — schon die Schriften beim Start, vor jedem Auftrag; eine Person trägt nur das Asset-Token), optional `CANVAS_RENDER_IMAGE_HOSTS` (Standard `images.unsplash.com`), `CANVAS_RENDER_JOB_TIMEOUT_MS`, `CANVAS_RENDER_RECYCLE_EVERY`, `CANVAS_RENDER_MAX_QUEUE` (Standard 8).
+- **Last:** Aufträge laufen strikt nacheinander. Mehr als `CANVAS_RENDER_MAX_QUEUE` im Dienst (laufend plus wartend) → sofort 503 mit `Retry-After`, die API meldet „nicht verfügbar“. Ein wartender Auftrag, dessen Aufrufer weg ist, wird übersprungen; ein laufender endet erst am Job-Timeout. Body über 5 MiB → 413. SIGTERM wartet bis 8 s auf laufende und wartende Aufträge (unter Dockers 10 s Stop-Frist) und nimmt währenddessen nichts Neues an.
+- **Env in der API:** `CANVAS_RENDER_URL`, `CANVAS_RENDER_TOKEN` (gleich wie im Dienst, das **einzige** neue Geheimnis). Den Schlüssel der Asset-Tokens leitet die API aus `SESSION_SECRET` ab, er liegt also nie im Dienst; ein eigenes `CANVAS_RENDER_ASSET_SECRET` ist optional und darf nie gleich `CANVAS_RENDER_TOKEN` sein (sonst schaltet die API das Asset-Token ab). Ohne URL und Token ist der Renderer „nicht verfügbar“, Aufrufer laufen ohne Bild weiter.
+- **Strikt:** Ein Bild oder eine Schrift, die nicht lädt, macht den Auftrag zum Fehler statt zu einem Bild ohne Foto. Neue Bildquelle im Editor = Pfad in `RENDER_ASSET_PATHS` (`services/canvasRender/assetToken.ts`), externe Bild-Hosts in `CANVAS_RENDER_IMAGE_HOSTS`.
+- **Lokal:** `cd services/canvas-render && pnpm build && CANVAS_RENDER_TOKEN=x CANVAS_RENDER_WEB_URL=http://localhost:3000 PORT=3034 node dist/main.js`; eine Web-App **ohne** Dev-Bypass (mit Bypass hängt der Vite-Proxy die Dev-Person an jede Anfrage, und ein fehlendes Recht fiele lokal nicht auf), die API mit `CANVAS_RENDER_URL` und `CANVAS_RENDER_TOKEN` (`SESSION_SECRET` steht in der lokalen `.env`).
 
 ### Adding a New Shared Package (Docker Checklist)
 
@@ -31,15 +36,13 @@ Three files must be updated — **but only the first fails loudly**:
 1. **Inline** (preferred for small utils) — copy function into service. Avoids shared's transitive deps.
 2. **Build + rewrite** (heavy usage) — build shared in Docker, copy `dist/`, `sed`-rewrite exports `.ts` → `.js`. See `apps/api/Dockerfile`.
 
-## Deploying to Test
+## Build Checks
 
-1. Merge into `test-branch` (via PR from `master`)
-2. Build images run on push (filtered by changed paths) or manual: `gh workflow run "Build and Push Docker Images" --ref test-branch -f build_web=true` (or `-f force_all=true`)
-3. Image rollout to `gruenerator-test.netzbegruenung.verdigado.net` happens **out of band** — there is no `Deploy to Test Environment` workflow in this repo. The test server pulls fresh images via its own mechanism (Watchtower/poller). To force-redeploy: SSH in and `docker pull ghcr.io/netzbegruenung/gruenerator-web:test-branch && docker compose up -d --force-recreate <service>`.
+Es gibt keine Testumgebung mehr (beta/`test-branch` ist seit 12/2026 abgeschaltet).
 
 ### Verifying a deploy landed
 
-Compare the asset hash in `https://beta.gruenerator.eu/index.html` against the local `pnpm --filter @gruenerator/web build` output (`apps/web/build/assets/js/`). If the served `<script src>` hash matches, the rollout is in.
+Compare the asset hash in `https://gruenerator.eu/index.html` against the local `pnpm --filter @gruenerator/web build` output (`apps/web/build/assets/js/`). If the served `<script src>` hash matches, the rollout is in.
 
 ### Path filter gotcha
 
@@ -48,6 +51,63 @@ A push that touches **only** `.github/**` or files outside the `web:` filter lis
 ## Production
 
 Production deployment is owned outside this repo (no `deploy-prod.yml` here). Coordinate with infrastructure when promoting `master`.
+
+### Prozessrollen (`PROCESS_ROLE`)
+
+Ein Image, drei Rollen. Ohne die Variable ist alles wie bisher.
+
+| Rolle  | HTTP und Streams | Hintergrund-Jobs | Master-Jobs (Aufräumen, Domain-Bestellungen) |
+| ------ | ---------------- | ---------------- | -------------------------------------------- |
+| `all`  | ja               | ja               | ja                                           |
+| `web`  | ja               | nein             | nein                                         |
+| `jobs` | nur `/health`    | ja               | ja, in genau einem Prozess                   |
+
+**Welcher Job wohin gehört, steht nur in `apps/api/config/backgroundJobs.ts`.** Ein neuer Job braucht dort einen Eintrag, sonst kompiliert `startJob` in `server.ts` nicht. In beiden Rollen laufen `memoryRecorder`, `modelLatencyRollup` und `docsIndexRefresh`, weil jeder Prozess seinen eigenen Speicher misst bzw. füllt; nur in `web` laufen `customHostRefresh` und `researchFilterCache`.
+
+**Diese Hintergrundarbeit bleibt trotz Trennung in `web`, weil ein HTTP-Aufruf sie direkt startet:**
+
+- der **Content-Sync** (`routes/internal/contentSyncContractRouter.ts`): `jobs` stößt nur den GitHub-Workflow an, der ruft die API auf. Der Hauptverdächtige aus #6956 zieht also nicht mit um;
+- das **Einlesen innerhalb einer Anfrage**, deren Antwort das fertige Dokument braucht: `/documents/upload-manual`, `/add-text`, die `crawl-url`-Routen und Chat-Anhänge;
+- „Jetzt ausführen“ bei wiederkehrenden Aufgaben und das Tagesbriefing beim ersten Besuch.
+
+**Die Dokument-Warteschlange (`/documents/upload-only`, „Neu indexieren“) arbeitet nach der Trennung nur `jobs` ab.** In `all` stößt der Aufruf das Einlesen sofort an (`kickIngestWorker`), in `web` tut dieser Anstoß nichts. Das Dokument wartet dann auf den nächsten Takt von `jobs`, höchstens 15 Sekunden, wenn die Warteschlange leer ist. Läuft kein `jobs`-Container, bleibt es auf „uploaded“ stehen.
+
+**Umstellung in Salt** (anderes Repo). Der zweite Container ist eine Kopie des Dienstes `api` mit demselben Tag, derselben `.env` und denselben Volumes:
+
+```yaml
+api:
+  environment:
+    - PROCESS_ROLE=web
+    # Rest unverändert
+
+api-jobs:
+  image: ghcr.io/netzbegruenung/gruenerator-api:${TAG:-latest}
+  restart: unless-stopped # nötig: siehe Sperre
+  env_file: .env
+  environment:
+    - PROCESS_ROLE=jobs
+    - WORKER_COUNT=0 # ein Prozess; 2 = zwei Aufträge je Warteschlange gleichzeitig wie bisher
+    # PORT, NODE_ENV, WEB_BASE_URL, HOCUSPOCUS_INTERNAL_URL wie bei api
+  volumes: # dieselben drei wie bei api, sonst fehlen den Jobs die Uploads
+    - api-uploads:/app/apps/api/uploads
+    - system-media:/app/apps/api/uploads/system-media
+    - api-logs:/app/apps/api/logs
+  # networks, extra_hosts, healthcheck, INTERN_CONTENT_DIR-Mount wie bei api; eigenes mem_limit
+```
+
+1. `PROCESS_ROLE` je Container setzen, **nicht in der gemeinsamen `.env`**.
+2. Beide Container im selben Deploy umstellen. `all` fragt die Sperre nicht ab: Läuft `all` neben `jobs`, laufen die Master-Jobs doppelt. Muss es nacheinander gehen, dann zuerst `api` auf `web`, danach `api-jobs` starten. Dazwischen bleibt Arbeit liegen, auch neue Uploads werden so lange nicht eingelesen.
+3. nginx zeigt weiter nur auf `api`. `api-jobs` bekommt keinen öffentlichen Weg.
+4. Prüfen: `docker logs` von `api-jobs` zeigt „This process runs the master jobs“ und „answers /health“; im Log von `api` startet kein Job mit „Started (interval“.
+5. Zurück: `api-jobs` stoppen, dann `PROCESS_ROLE` bei `api` entfernen.
+
+**Sperre für die Master-Jobs.** In der Rolle `jobs` starten sie erst mit einem Advisory Lock in Postgres (`masterJobLock.ts`, Schlüssel 42000002, `application_name` `gruenerator-master-jobs`). Ein zweiter `jobs`-Prozess arbeitet die Warteschlangen mit ab und fragt alle 30 s nach der Sperre. Verliert der Inhaber seine Verbindung, zum Beispiel bei einem Postgres-Neustart, beendet er sich, und Docker startet ihn neu. Die Sperre braucht eine direkte Verbindung; ein PgBouncer im Transaktionsmodus dazwischen hebt sie auf.
+
+**Herunterfahren.** `jobs` wartet bei SIGTERM nicht auf laufende Aufträge, sondern schreibt die Nutzungszahlen und endet. Die letzten Minuten der Latenzmessung können dabei verloren gehen (#7134). Den Auftrag nimmt der nächste Prozess wieder auf, sobald sein Claim verfällt (je nach Job 5 bis 20 Minuten). Ausnahmen: Eine laufende wiederkehrende Aufgabe wird als fehlgeschlagen markiert, ein Kalenderhinweis kann ausfallen (er gilt schon vor dem Versand als erledigt), ein KI-Schnitt-Rendering hat zwei Versuche, ein Dokument drei.
+
+**Was sich je Prozess vervielfacht:** bis zu 20 Postgres-Verbindungen (plus eine für die Sperre), eine eigene rembg-Warteschlange mit je einem Bild gleichzeitig (`services/image/rembgIntegration.ts`; rembg braucht rund 2 GB je Bild) und ein eigener Abstand zwischen Docling-Aufrufen bei GreenPT.
+
+**`/admin/speicher`** zeigt jeden Prozess als eigenen „Worker“. Die Rolle steht dort nicht dabei.
 
 ### Party-internal prompts (`INTERN_CONTENT_DIR`)
 
@@ -92,7 +152,7 @@ The API traces the chat flow to a self-hosted Langfuse when **all three** vars a
 
 - `LANGFUSE_PUBLIC_KEY` (`pk-lf-…`), `LANGFUSE_SECRET_KEY` (`sk-lf-…`) — from the Langfuse project settings.
 - `LANGFUSE_BASE_URL` — the instance URL (must be **HTTPS**; chat prompts/completions travel over it).
-- `LANGFUSE_RELEASE` — *optional* fourth var: image tag or commit sha, stamped onto every trace so a quality regression can be pinned to a deploy. Unset = traces stay unversioned, nothing else changes.
+- `LANGFUSE_RELEASE` — _optional_ fourth var: image tag or commit sha, stamped onto every trace so a quality regression can be pinned to a deploy. Unset = traces stay unversioned, nothing else changes.
 
 Instrumentation goes through Langfuse's own AI SDK 7 integration (`@langfuse/vercel-ai-sdk`), not the generic `@ai-sdk/otel` one: it writes generations in the Langfuse shape (model, usage, cost) instead of raw `gen_ai.*` attributes, which is also what puts them within reach of the `mask` hook.
 
@@ -105,3 +165,15 @@ Thumbs up/down in the chat UI post to `POST /api/chat-service/feedback`, which w
 ## Docs Expo (Android APK)
 
 See `CLAUDE-expo.md` for build, install, and debug instructions.
+
+## Desktop: Oberfläche ohne neue App-Version (OTA)
+
+Der Job `desktop-ota` in `build-images.yml` (nur `master`) baut dieselbe Oberfläche wie die Desktop-App, packt und signiert sie mit einem eigenen Schlüssel (`apps/web/scripts/pack-desktop-ota.mjs`). Das Web-Image liefert sie unter `/desktop-ota/api-<nativeApi>/` aus. Scheitert der Job, geht das Web-Image ohne Paket raus, und die Apps behalten ihren Stand.
+
+- **In der App** (`apps/desktop/src-tauri/src/ota.rs`, `apps/web/src/utils/desktopFrontendUpdater.ts`): Prüfung kurz nach dem Start und dann stündlich, Download im Hintergrund, aktiv beim nächsten Start oder über „Neu laden“. Ein Paket, das nie bis zum ersten Rendern kommt, fällt beim nächsten Start auf die eingebaute Oberfläche zurück und wird nicht wieder geladen.
+- **Signierte Dateiliste** (`ota-files.json` im Paket): Kanal, Sequenz und ein Hash je Datei. Die App prüft sie bei jedem Start und jede Datei beim Ausliefern; was nicht passt, kommt aus der eingebauten Oberfläche. `latest.json` selbst ist nicht signiert, Angaben daraus gelten nur, wenn die Liste sie bestätigt.
+- **Schlüssel:** Pakete signiert das Secret `DESKTOP_OTA_SIGNING_KEY` (mit `_PASSWORD`), der öffentliche Teil steht als `PUBLIC_KEY` in `ota.rs`. Ganze App-Versionen signiert weiter `TAURI_SIGNING_PRIVATE_KEY`; der gehört nur in `desktop-release.yml`. Eine Kopie außerhalb von GitHub gibt es nicht. Wechsel (verloren oder bekannt geworden): neues Paar mit `pnpm tauri signer generate`, Secrets und `PUBLIC_KEY` ersetzen, neue App-Version veröffentlichen. Ältere Apps lehnen die neuen Pakete ab und bleiben bis zu ihrem App-Update auf ihrem Stand.
+- **`nativeApi`** (`apps/web/desktop-ota/compat.json`) erhöhen, wenn die neue Oberfläche in installierten Apps brechen würde: neuer Tauri-Befehl, neue Berechtigung, CSP, Pyodide. Ältere Apps finden dann kein Paket mehr (404) und bleiben auf ihrem Stand, bis sie die neue App-Version haben.
+- **Python-Pakete** (`/pyodide/*.whl`, ~40 MB) sind nicht in der App, sie lädt sie bei Bedarf vom Web-Server und prüft sie gegen die Prüfsummen der mitgelieferten `pyodide-lock.json` (`desktopPublicFilesPlugin.ts`). Deshalb das Web-Image vor der App ausrollen. Nach einem Pyodide-Update liegen dort nur die neuen Pakete: Tabellenauswertungen brauchen dann das App-Update, bis dahin melden ältere Apps „Python-Pakete konnten nicht geladen werden“. Pyodide-Bump und App-Version also zusammen veröffentlichen.
+- **Zurückrollen** heißt neu deployen: Apps nehmen nur Pakete mit neuerer Commit-Zeit. Ein Revert-Commit wirkt, ein älteres Image nicht.
+- Nur Builds aus `desktop-release.yml` laden Pakete (`GRUENERATOR_OTA_SEQUENCE`). Lokale Builds behalten ihre eigene Oberfläche.

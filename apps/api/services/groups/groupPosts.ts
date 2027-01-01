@@ -14,24 +14,28 @@
  * die Verfasser*in, löschen Verfasser*in oder Admins.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { GROUP_POST_FILE_LIMIT, GROUP_POST_MAX } from '@gruenerator/contracts';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isKnownAttachmentType, lookupMime } from '../../utils/fileAttachments.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { notifyGroupActivity } from './groupActivityNotifications.js';
 import { getViewer, type FeedOutcome } from './groupFeed.js';
+import {
+  SHARE_ADMINS_ONLY_MESSAGE,
+  ARCHIVED_PROJECT_READ_ONLY,
+  AUSTAUSCH_OFF_MESSAGE,
+} from './groupMembership.js';
 
 import type { PostgresService } from '../../database/services/PostgresService.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
 const log = createLogger('group-posts');
 
-export const GROUP_POST_DIR = path.join(__dirname, '../../uploads/group-posts');
+export const GROUP_POST_DIR = uploadsPath('group-posts');
 export const GROUP_POST_CONTENT_TYPE = 'group_post';
 
 void fs.promises.mkdir(GROUP_POST_DIR, { recursive: true }).catch((err: unknown) => {
@@ -91,9 +95,9 @@ export async function createGroupPost(
   const outcome = await (async (): Promise<FeedOutcome<{ postId: string; shareId: string }>> => {
     const viewer = await getViewer(postgres, groupId, userId, deps.isInstanceAdmin);
     isSystem = viewer.isSystem;
-    if (viewer.isPersonal) {
-      return { status: 400, message: 'In Projekten gibt es keine Beiträge.' };
-    }
+    if (viewer.isArchived) return { status: 403, message: ARCHIVED_PROJECT_READ_ONLY };
+    if (!viewer.austauschEnabled) return { status: 403, message: AUSTAUSCH_OFF_MESSAGE };
+    if (viewer.sharingAdminsOnly) return { status: 403, message: SHARE_ADMINS_ONLY_MESSAGE };
     if (!viewer.canShare) {
       return { status: 403, message: 'In diesem Projekt können nur Admins Beiträge schreiben.' };
     }
@@ -199,7 +203,8 @@ async function getPost(
     `SELECT p.id, p.author_id, p.body, s.id AS share_id
        FROM group_posts p
        LEFT JOIN group_content_shares s
-         ON s.content_type = $3 AND s.content_id = p.id AND s.group_id = p.group_id
+         -- content_id ist TEXT, p.id UUID: ohne Cast scheitert der Join an text = uuid.
+         ON s.content_type = $3 AND s.content_id = p.id::text AND s.group_id = p.group_id
       WHERE p.id = $1 AND p.group_id = $2`,
     [postId, groupId, GROUP_POST_CONTENT_TYPE],
     { table: 'group_posts' }

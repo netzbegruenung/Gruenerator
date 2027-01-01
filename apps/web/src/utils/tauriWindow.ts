@@ -106,3 +106,13 @@ export const closeWindow = async (): Promise<void> => {
     await win.close();
   }
 };
+
+/**
+ * Sets the window's appearance; `system` hands it back to the OS.
+ */
+export const setWindowTheme = async (theme: 'light' | 'dark' | 'system'): Promise<void> => {
+  const win = await getSafeCurrentWindow();
+  if (!win) return;
+  const { invoke } = await import('@tauri-apps/api/core');
+  await invoke('set_window_theme', { theme });
+};

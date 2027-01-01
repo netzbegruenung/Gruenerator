@@ -13,6 +13,7 @@ import {
   getThreadAgentId,
   getThreadSlugSuffix,
   getThreadType,
+  lookupThreadBySlugSuffix,
   resolveThreadBySlugSuffix,
 } from '../runtime/GrueneratorThreadListAdapter';
 import { hasPendingHandoff, useAgentStore } from '../stores/chatStore';
@@ -36,6 +37,14 @@ export interface ChatThreadRoutingProps {
   onLeaveThread: () => void;
   /** Notebook threads open on their notebook surface instead of /chat. */
   onOpenNotebookThread: (path: string) => void;
+  /**
+   * Bare /chat that should keep the thread main already holds instead of
+   * parking on a draft: a surface outside /chat (the /start composer) has just
+   * sent into it and hands it over. The thread → URL effect then claims the URL
+   * for it like for a thread minted right here — whether its remoteId arrives
+   * before or after this mounts.
+   */
+  adoptOpenThread?: boolean;
 }
 
 /**
@@ -60,15 +69,29 @@ export interface ChatThreadRoutingProps {
  * App-agnostic: navigation goes through the injected callbacks, resolution
  * through the adapter's slug caches.
  */
+/**
+ * Network failure (`fetch` rejects with a TypeError) or a server-side status:
+ * the thread may well exist. Everything else — not found, no access — is
+ * treated as gone, as before.
+ */
+function isTransientLoadError(err: unknown): boolean {
+  if (err instanceof TypeError) return true;
+  const status = (err as { status?: unknown } | null)?.status;
+  return typeof status === 'number' && (status >= 500 || status === 408 || status === 429);
+}
+
 export function ChatThreadRouting({
   threadSlug,
   onNavigateToThread,
   onThreadGone,
   onLeaveThread,
   onOpenNotebookThread,
+  adoptOpenThread = false,
 }: ChatThreadRoutingProps) {
   const aui = useAui();
   const suffix = threadSlug ? extractSlugSuffix(threadSlug) : null;
+  // „Erneut versuchen" (ThreadLoadErrorBanner) bumps this to re-run the switch.
+  const routeRetry = useAgentStore((s) => s.threadRouteRetry);
 
   // `useAui()` returns a new client whenever the main thread changes. As a
   // dependency of the effect below, that re-ran it whenever the runtime left a
@@ -81,10 +104,39 @@ export function ChatThreadRouting({
     auiRef.current = aui;
   }, [aui]);
 
+  // Which effect run owns `threadRoutePending`. A superseded run keeps going
+  // after its cleanup (it only checks `cancelled` between awaits), so it must
+  // not clear the flag the newer run has just set.
+  const routeRunRef = useRef(0);
+  useEffect(
+    () => () => {
+      routeRunRef.current += 1;
+      useAgentStore.getState().setThreadRoutePending(false);
+    },
+    []
+  );
+
   // ---------------------------------------------------------------- URL → thread
   useEffect(() => {
     const aui = auiRef.current;
+    const run = ++routeRunRef.current;
+    const setPending = (pending: boolean) => {
+      if (routeRunRef.current !== run) return;
+      if (useAgentStore.getState().threadRoutePending !== pending) {
+        useAgentStore.getState().setThreadRoutePending(pending);
+      }
+    };
+    // The retry banner belongs to the thread it failed on. Cleared only when
+    // the URL leaves that thread; a rewrite of the open thread's URL (new
+    // title, legacy id → slug) keeps a flag that history.load() raised.
+    const clearRouteError = () => {
+      if (useAgentStore.getState().threadRouteError) {
+        useAgentStore.getState().setThreadRouteError(false);
+      }
+    };
     if (!threadSlug) {
+      clearRouteError();
+      setPending(false);
       // Bare /chat means "no thread": park the runtime on a draft so the
       // composer opens a new conversation instead of silently continuing the
       // last one. Guarded on main actually holding a persisted thread — on a
@@ -93,6 +145,14 @@ export function ChatThreadRouting({
       // Content queued by another surface: AutoMessageSender owns that hand-off
       // and starts its own thread for it. A second switch here would race it.
       if (hasPendingHandoff(useAgentStore.getState())) return;
+      // Handed over from another surface with a send already running in main.
+      // assistant-ui reports a minted remoteId a commit after initialize()
+      // resolves, so main may or may not carry it by now; parking here when it
+      // does dropped the conversation the user had just sent.
+      if (adoptOpenThread) {
+        useAgentStore.getState().setChatViewMode('thread');
+        return;
+      }
 
       const state = aui.threads.getState();
       const mainRemoteId =
@@ -120,10 +180,18 @@ export function ChatThreadRouting({
       settledRemoteId &&
       (suffix ? getThreadSlugSuffix(settledRemoteId) === suffix : settledRemoteId === threadSlug)
     ) {
+      setPending(false);
       useAgentStore.getState().setChatViewMode('thread');
       return;
     }
 
+    // From here until the switch settles, main still holds the thread from
+    // before — on a deep link the blank draft. A message sent now would mint a
+    // new thread (and its late `mintThreadFromDraft` would then point
+    // `currentThreadId` at it while the view shows the linked one), so the
+    // composer waits for this flag to drop (#5701).
+    clearRouteError();
+    setPending(true);
     let cancelled = false;
     void (async () => {
       try {
@@ -141,6 +209,23 @@ export function ChatThreadRouting({
             await aui.threads.reload();
             if (cancelled) return;
             remoteId = resolveThreadBySlugSuffix(suffix);
+          }
+          if (!remoteId) {
+            // The sidebar loads the list page by page, so a thread beyond the
+            // loaded pages is not in the slug cache: ask the server for it.
+            // Failing here means the thread is really gone (or not readable).
+            // `null` means the server has no such thread for this user; a
+            // throw is a network or server error and leaves the URL alone.
+            try {
+              remoteId = await lookupThreadBySlugSuffix(suffix);
+            } catch (err) {
+              if (cancelled) return;
+              if (!isTransientLoadError(err)) throw err;
+              console.warn('[ChatThreadRouting] Thread lookup failed, offering a retry:', err);
+              if (routeRunRef.current === run) useAgentStore.getState().setThreadRouteError(true);
+              return;
+            }
+            if (cancelled) return;
           }
         } else if (UUID_RE.test(threadSlug)) {
           // Legacy link carrying a bare thread id (Projekt chat rows still build
@@ -198,14 +283,23 @@ export function ChatThreadRouting({
         // The thread can vanish between the cache lookup and the switch: the
         // adapter's fetch() then rejects with "Thread <id> not found".
         console.warn('[ChatThreadRouting] Failed to open thread from URL:', err);
-        if (!cancelled) onThreadGone();
+        if (cancelled) return;
+        // A network or server error does not mean the thread is gone: keep
+        // the URL and let the banner offer a retry.
+        if (isTransientLoadError(err)) {
+          if (routeRunRef.current === run) useAgentStore.getState().setThreadRouteError(true);
+        } else {
+          onThreadGone();
+        }
+      } finally {
+        setPending(false);
       }
     })();
 
     return () => {
       cancelled = true;
     };
-  }, [threadSlug, suffix, onThreadGone, onOpenNotebookThread]);
+  }, [threadSlug, suffix, onThreadGone, onOpenNotebookThread, adoptOpenThread, routeRetry]);
 
   // ---------------------------------------------------------------- thread → URL
   // Two primitive selectors rather than one object: a fresh object per render
@@ -237,7 +331,9 @@ export function ChatThreadRouting({
       mainTitle,
       threadSlug,
       suffix,
-      prevRemoteId,
+      // An adopted thread claims bare /chat like one minted here: that is the
+      // case the reconciler tells apart by an empty previous main.
+      prevRemoteId: adoptOpenThread && threadSlug === null ? null : prevRemoteId,
       slugStillResolves: suffix ? resolveThreadBySlugSuffix(suffix) != null : false,
     });
 
@@ -252,6 +348,7 @@ export function ChatThreadRouting({
     onNavigateToThread,
     onThreadGone,
     onLeaveThread,
+    adoptOpenThread,
   ]);
 
   return null;

@@ -8,8 +8,18 @@
 
 import { lastUserText } from '../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 import { truncateDocument } from '../../../agents/langgraph/ChatGraph/nodes/respondNode.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { loadCanvasAsContext } from '../../../services/canvas/canvasContext.js';
+import {
+  CanvasDocumentNewerReadError,
+  CanvasLiveStateUnavailableError,
+} from '../../../services/canvas/canvasWriteErrors.js';
+import { docHtmlToText } from '../../../services/docs/docHtml.js';
+import {
+  checkDocumentAccess,
+  type DocumentAccessSubject,
+} from '../../../services/docs/documentAccess.js';
 import {
   formatPresentationAsContext,
   loadPresentationState,
@@ -22,13 +32,13 @@ import { appendTurnMaterial, replaceFileItems, setTurnMaterial } from './materia
 import { sendChatWarning } from './sseHelpers.js';
 import { resolveWholeDocumentTurn } from './wholeDocument.js';
 
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
-import type { SSEWriter } from './sseHelpers.js';
 import type {
   ChatGraphState,
   ProcessedAttachment,
   TurnMaterialItem,
 } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
+import type { SSEWriter } from './sseHelpers.js';
 
 const log = createLogger('ChatGraphController');
 
@@ -45,16 +55,110 @@ export async function readMentionedDocs(
 ): Promise<
   Array<{ id: string; title: string; content: string | null; document_subtype: string | null }>
 > {
-  return getPostgresInstance().query(
-    `SELECT id, title, content, document_subtype FROM collaborative_documents
-     WHERE id = ANY($1::uuid[]) AND is_deleted = false AND document_subtype NOT IN ('boards', 'sheets')
-     AND (created_by = $2::uuid OR permissions ? $2::text OR is_public = true
-          OR id IN (SELECT gcs.content_id::uuid FROM group_content_shares gcs
-                    INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = $2::uuid AND gm.is_active = TRUE
-                    INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
-                    WHERE gcs.content_type = 'collaborative_documents'))`,
-    [ids, userId]
+  const rows = (await getPostgresInstance().query(
+    `SELECT id, title, content, document_subtype, created_by, permissions, is_public, share_mode
+     FROM collaborative_documents
+     WHERE id = ANY($1::uuid[]) AND is_deleted = false AND document_subtype NOT IN ('boards', 'sheets', 'video')`,
+    [ids]
+  )) as Array<
+    DocumentAccessSubject & {
+      title: string;
+      content: string | null;
+      document_subtype: string | null;
+    }
+  >;
+  const access = await Promise.all(
+    rows.map((row) =>
+      checkDocumentAccess(
+        // Without public content, "public" opens a document by its link, not by a mention.
+        { ...row, is_public: CURRENT_PRODUCT.publicContent && row.is_public },
+        userId
+      )
+    )
   );
+  return rows
+    .filter((_, i) => access[i]?.hasAccess)
+    .map(({ id, title, content, document_subtype }) => ({
+      id,
+      title,
+      content,
+      document_subtype,
+    }));
+}
+
+type MentionedDoc = Awaited<ReturnType<typeof readMentionedDocs>>[number];
+
+/** One referenced collaborative document as a titled text block, cut to `perDocBudget`. */
+async function docContextPart(
+  d: MentionedDoc,
+  userId: string,
+  perDocBudget: number,
+  mentionQuery: string
+): Promise<string | null> {
+  const { getDocumentHtml } = await import('../../../services/docs/docContentService.js');
+  // A deck has no BlockNote HTML; its slides come from its own reader.
+  if (d.document_subtype === 'presentations') {
+    const loaded = await loadPresentationState(d.id, userId);
+    const slidesText = loaded ? formatPresentationAsContext(loaded).trim() : '';
+    if (!slidesText) return null;
+    const truncated = truncateDocument(slidesText, perDocBudget, mentionQuery);
+    log.info(
+      `[ChatGraph] Presentation context loaded: ${d.id} (title: ${d.title.length} chars, ${slidesText.length} → ${truncated.length} chars)`
+    );
+    return `### ${d.title}\n\n${truncated}`;
+  }
+  if (d.document_subtype === 'canvas') {
+    let canvasText: string;
+    try {
+      canvasText = ((await loadCanvasAsContext(d.id, userId)) ?? '').trim();
+    } catch (err) {
+      // Without this the whole context build fails. The model gets the reason as the
+      // content instead of a silent gap, so it does not answer about a partial canvas.
+      if (
+        err instanceof CanvasDocumentNewerReadError ||
+        err instanceof CanvasLiveStateUnavailableError
+      ) {
+        log.warn(`[ChatGraph] Canvas ${d.id} not readable: ${err.message}`);
+        return `### ${d.title}\n\n(${err.message})`;
+      }
+      throw err;
+    }
+    if (!canvasText) return null;
+    const truncated = truncateDocument(canvasText, perDocBudget, mentionQuery);
+    log.info(
+      `[ChatGraph] Canvas context loaded: ${d.id} (title: ${d.title.length} chars, ${canvasText.length} → ${truncated.length} chars)`
+    );
+    return `### ${d.title}\n\n${truncated}`;
+  }
+  // The SQL above is the access gate; the CONTENT comes from Yjs.
+  // `content` is a 2000-char preview the Hocuspocus store hook
+  // derives — reading it as the document silently truncated every
+  // doc the editor had ever touched, and a modify_doc turn then
+  // rewrote the whole document from that stump. It stays as the
+  // fallback for the one case it is complete: a document created
+  // server-side and never opened.
+  const fromYjs = await getDocumentHtml(d.id).catch((err: unknown) => {
+    log.warn(`[ChatGraph] Yjs read for doc ${d.id} failed: ${String(err)}`);
+    return null;
+  });
+  const raw = fromYjs?.html?.trim() ? fromYjs.html : (d.content ?? '');
+  if (!raw.trim()) return null;
+
+  const plainText = docHtmlToText(raw);
+  if (!plainText) return null;
+
+  const truncated = truncateDocument(plainText, perDocBudget, mentionQuery);
+  const origin = fromYjs?.html?.trim() ? `yjs${fromYjs.live ? '/live' : ''}` : 'preview';
+  if (truncated.length < plainText.length) {
+    log.info(
+      `[ChatGraph] Doc context truncated: ${d.id} (title: ${d.title.length} chars, ${plainText.length} → ${truncated.length} chars, budget: ${perDocBudget}, ${origin})`
+    );
+  } else {
+    log.info(
+      `[ChatGraph] Doc context loaded: ${d.id} (title: ${d.title.length} chars, ${plainText.length} chars, ${origin})`
+    );
+  }
+  return `### ${d.title}\n\n${truncated}`;
 }
 
 export async function enrichContext(opts: {
@@ -160,7 +264,7 @@ export async function enrichContext(opts: {
         .filter((s): s is NonNullable<typeof s> => s !== null)
         .map((s) => {
           log.info(
-            `[ChatGraph] Board context loaded: "${s.title}" (${s.fields.length} fields, ${s.rows.length} rows)`
+            `[ChatGraph] Board context loaded: ${s.id} (title: ${s.title.length} chars, ${s.fields.length} fields, ${s.rows.length} rows)`
           );
           return formatBoardAsContext(s);
         });
@@ -197,7 +301,7 @@ export async function enrichContext(opts: {
       const sheetContextParts = sheetStates
         .filter((s): s is NonNullable<typeof s> => s !== null)
         .map((s) => {
-          log.info(`[ChatGraph] Sheet context loaded: "${s.title}"`);
+          log.info(`[ChatGraph] Sheet context loaded: ${s.id} (title: ${s.title.length} chars)`);
           return formatSheetAsContext(s);
         });
 
@@ -231,72 +335,9 @@ export async function enrichContext(opts: {
         // Modell ankommt, entscheidet allein dieser Schnitt. Ohne Frage bleibt
         // es beim Kopf-und-Schluss.
         const mentionQuery = lastUserText(initialState);
-        const { getDocumentHtml } = await import('../../../services/docs/docContentService.js');
         const docParts = (
           await Promise.all(
-            docResults.map(async (d) => {
-              // A deck has no BlockNote HTML; its slides come from its own reader.
-              if (d.document_subtype === 'presentations') {
-                const loaded = await loadPresentationState(d.id, userId);
-                const slidesText = loaded ? formatPresentationAsContext(loaded).trim() : '';
-                if (!slidesText) return null;
-                const truncated = truncateDocument(slidesText, perDocBudget, mentionQuery);
-                log.info(
-                  `[ChatGraph] Presentation context loaded: "${d.title}" (${slidesText.length} → ${truncated.length} chars)`
-                );
-                return `### ${d.title}\n\n${truncated}`;
-              }
-              if (d.document_subtype === 'canvas') {
-                const canvasText = ((await loadCanvasAsContext(d.id, userId)) ?? '').trim();
-                if (!canvasText) return null;
-                const truncated = truncateDocument(canvasText, perDocBudget, mentionQuery);
-                log.info(
-                  `[ChatGraph] Canvas context loaded: "${d.title}" (${canvasText.length} → ${truncated.length} chars)`
-                );
-                return `### ${d.title}\n\n${truncated}`;
-              }
-              // The SQL above is the access gate; the CONTENT comes from Yjs.
-              // `content` is a 2000-char preview the Hocuspocus store hook
-              // derives — reading it as the document silently truncated every
-              // doc the editor had ever touched, and a modify_doc turn then
-              // rewrote the whole document from that stump. It stays as the
-              // fallback for the one case it is complete: a document created
-              // server-side and never opened.
-              const fromYjs = await getDocumentHtml(d.id).catch((err: unknown) => {
-                log.warn(`[ChatGraph] Yjs read for doc ${d.id} failed: ${String(err)}`);
-                return null;
-              });
-              const raw = fromYjs?.html?.trim() ? fromYjs.html : (d.content ?? '');
-              if (!raw.trim()) return null;
-
-              let plainText = raw;
-              let prevText: string;
-              do {
-                prevText = plainText;
-                plainText = plainText.replace(/<[^>]+>/g, '');
-              } while (plainText !== prevText);
-              plainText = plainText
-                .replace(/&[a-zA-Z]+;/g, ' ')
-                .replace(/&#x?[0-9a-fA-F]+;/g, ' ')
-                .replace(/\s+/g, ' ')
-                .trim();
-              if (!plainText) return null;
-
-              const truncated = truncateDocument(plainText, perDocBudget, mentionQuery);
-              const origin = fromYjs?.html?.trim()
-                ? `yjs${fromYjs.live ? '/live' : ''}`
-                : 'preview';
-              if (truncated.length < plainText.length) {
-                log.info(
-                  `[ChatGraph] Doc context truncated: "${d.title}" (${plainText.length} → ${truncated.length} chars, budget: ${perDocBudget}, ${origin})`
-                );
-              } else {
-                log.info(
-                  `[ChatGraph] Doc context loaded: "${d.title}" (${plainText.length} chars, ${origin})`
-                );
-              }
-              return `### ${d.title}\n\n${truncated}`;
-            })
+            docResults.map((d) => docContextPart(d, userId, perDocBudget, mentionQuery))
           )
         ).filter((part): part is string => part !== null);
 
@@ -448,10 +489,12 @@ export async function enrichContext(opts: {
             documentId: result.id,
             title: result.title,
           });
-          log.info(`[ChatGraph] Indexed attachment as document: ${result.title} (${result.id})`);
+          log.info(
+            `[ChatGraph] Indexed attachment as document: ${result.id} (title: ${result.title.length} chars)`
+          );
         } catch (indexErr) {
           log.warn(
-            `[ChatGraph] Failed to index attachment "${att.name}": ${indexErr instanceof Error ? indexErr.message : String(indexErr)}`
+            `[ChatGraph] Failed to index attachment (name: ${att.name.length} chars): ${indexErr instanceof Error ? indexErr.message : String(indexErr)}`
           );
           failedMentions.push(att.name);
         }

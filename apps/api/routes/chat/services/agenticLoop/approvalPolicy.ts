@@ -23,9 +23,57 @@ export type ApprovalVerdict =
  *
  * `tabelle_auswerten` lässt erzeugten Python-Code im Browser der Person laufen;
  * die Garantie-Schicht kennt es nicht.
+ *
+ * `nuudel_umfrage_anlegen` legt bei einem fremden Dienst eine öffentliche
+ * Umfrage an und schickt dabei Name und Adresse des Kontos mit — es fragt wie
+ * ein Konnektor-Werkzeug statt über eine eigene Karte. Bearbeiten und Löschen
+ * ändern dieselbe öffentliche Umfrage; beide können Antworten endgültig
+ * vernichten.
+ *
+ * `site_veroeffentlichen` stellt eine Website öffentlich ins Netz oder nimmt
+ * sie offline; Änderungen am Entwurf (`site_bearbeiten`) bleiben privat und
+ * fragen nicht. `site_neu_aufbauen` ersetzt die ganze Startseite: privat und
+ * zurücknehmbar, aber so viel auf einmal, dass die Person es vorher sehen soll.
+ *
+ * `blog_artikel_veroeffentlichen` stellt einen Artikel ins Netz oder nimmt ihn
+ * offline, `blog_artikel_loeschen` nimmt ihn sofort vom Netz; das Schreiben am
+ * Arbeitsstand (`blog_artikel_schreiben`) bleibt privat und fragt nicht.
+ *
+ * `chatbot_einrichten` gibt Notebooks für alle Besucher*innen einer Website frei
+ * (oder nimmt den Chatbot vom Netz), `chatbot_entfernen` löscht ihn samt Zählern.
+ *
+ * `terminumfrage_antworten` sagt anderen im Namen der Person zu oder ab, auch nach
+ * einem Kalenderabgleich: sie sieht vorher, was eingetragen wird.
+ * `terminumfrage_teilen` benachrichtigt andere oder öffnet die Umfrage für alle mit
+ * dem Link, `terminumfrage_festlegen` benachrichtigt andere Personen,
+ * `_loeschen` kann Antworten vernichten; Anlegen und Bearbeiten bemerkt niemand.
+ *
+ * `meeting_aufgaben_uebernehmen` schreibt auf ein Board, das andere lesen können,
+ * `meeting_teilen` gibt Zusammenfassung und Transkript an andere weiter.
+ *
+ * `termin_anlegen`, `_bearbeiten` und `_loeschen` schreiben in den Kalender, auch
+ * in den eines Projekts; die Karte zeigt, was genau (`vorschau`).
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
+  'nuudel_umfrage_anlegen',
+  'nuudel_umfrage_bearbeiten',
+  'nuudel_umfrage_loeschen',
+  'site_veroeffentlichen',
+  'site_neu_aufbauen',
+  'blog_artikel_veroeffentlichen',
+  'blog_artikel_loeschen',
+  'chatbot_einrichten',
+  'chatbot_entfernen',
+  'terminumfrage_antworten',
+  'terminumfrage_teilen',
+  'terminumfrage_festlegen',
+  'terminumfrage_loeschen',
+  'meeting_aufgaben_uebernehmen',
+  'meeting_teilen',
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
 ]);
 
 /**
@@ -65,6 +113,7 @@ export const CONFIRM_ACTION_GATED_TOOLS: ReadonlySet<string> = new Set([
   // `share_to_group` ist eine Karte, `delete` der `confirm=true`-Zweischritt;
   // `create`, `update` und `add_examples` sind privat und umkehrbar.
   'recipes',
+  'friend_einstellungen',
 ]);
 
 export function approvalScopeKey(toolName: string, origin?: ToolOrigin | null): string {

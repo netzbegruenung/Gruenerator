@@ -216,7 +216,7 @@ describe('RecipeDetailPage — Systemrezept', () => {
     expect(chat.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chat.nextElementSibling).toBe(button);
     await userEvent.click(button);
-    expect(navigate).toHaveBeenCalledWith('/agentura/rezept/presse/bearbeiten');
+    expect(navigate).toHaveBeenCalledWith('/projekte/rezept/presse/bearbeiten');
   });
 
   it('sagt es, wenn schon ein eigener Stil dafür gespeichert ist', async () => {
@@ -306,7 +306,7 @@ describe('RecipeDetailPage — eigenes Rezept', () => {
     await waitFor(() =>
       expect(remove).toHaveBeenCalledWith({ params: { mention: 'mein-rezept' } })
     );
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/grueneratoren'));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/projekte'));
   });
 
   it('wartet auf die Auth-Antwort, statt „nicht gefunden“ zu behaupten', async () => {

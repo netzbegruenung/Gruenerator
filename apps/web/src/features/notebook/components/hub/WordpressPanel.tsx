@@ -8,6 +8,7 @@ import { formatRelativeTime } from '@gruenerator/shared/utils';
 import {
   Badge,
   Button,
+  FieldError,
   Input,
   Separator,
   Sheet,
@@ -22,7 +23,12 @@ import { useState } from 'react';
 import { HiChevronRight, HiGlobeAlt } from 'react-icons/hi';
 
 import { cn } from '../../../../utils/cn';
-import { useAddUserWebsite, useUserWebsites } from '../../../settings/hooks/useUserWebsites';
+import {
+  useAddUserWebsite,
+  useDeleteUserWebsite,
+  useRefreshUserWebsite,
+  useUserWebsites,
+} from '../../hooks/useUserWebsites';
 import { wpErrorMessage, WP_ERROR_MESSAGES } from '../../hooks/useWordpressDiscovery';
 
 import { type WordpressGroup } from './hubSources';
@@ -79,6 +85,8 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
   const confirm = useConfirm();
   const catalogue = useUserWebsites();
   const addWebsite = useAddUserWebsite();
+  const refreshWebsite = useRefreshUserWebsite();
+  const deleteWebsite = useDeleteUserWebsite();
   const [url, setUrl] = useState('');
   const [connecting, setConnecting] = useState(false);
   const [connectError, setConnectError] = useState<string | null>(null);
@@ -187,12 +195,47 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
     }
   };
 
+  const refreshCategories = async (websiteId: string) => {
+    try {
+      await refreshWebsite.mutateAsync(websiteId);
+      toast.success('Kategorien neu abgefragt — du kannst die Auswahl jetzt ändern.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Neu abfragen fehlgeschlagen.');
+    }
+  };
+
+  const removeEverywhere = async (group: WordpressGroup) => {
+    const name = websiteOf(group.site.websiteId)?.siteName ?? 'Website';
+    const ok = await confirm({
+      title: `„${name}" ganz entfernen?`,
+      description:
+        'Die Verbindung wird kontoweit gelöst — in allen deinen Notebooks. Die bereits importierten Beiträge bleiben erhalten, synchronisieren lässt sich die Website danach aber nirgends mehr.',
+      confirmLabel: 'Ganz entfernen',
+    });
+    if (!ok) return;
+    try {
+      await deleteWebsite.mutateAsync(group.site.websiteId);
+      setSheet(null);
+      toast.success('Website entfernt. Die importierten Beiträge bleiben in deinen Notebooks.');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Entfernen fehlgeschlagen.');
+    }
+  };
+
   const selected = sheet
     ? (groups.find((g) => g.site.websiteId === sheet.websiteId) ?? null)
     : null;
   const selectedWebsite = sheet ? websiteOf(sheet.websiteId) : null;
   const sheetTitle =
     sheet?.mode === 'select' ? sheet.name : (selectedWebsite?.siteName ?? 'Unbekannte Website');
+
+  const fieldError =
+    connectError ??
+    (duplicate
+      ? 'Diese Website ist bereits im Notebook.'
+      : url && !urlValid
+        ? WP_ERROR_MESSAGES.invalid_url
+        : null);
 
   return (
     <section aria-label="WordPress-Websites" className="flex flex-col gap-md">
@@ -215,8 +258,8 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
               if (e.key === 'Enter') void connect();
             }}
             placeholder="https://gruene-beispiel.de"
-            aria-invalid={Boolean(url && !urlValid) || duplicate || Boolean(connectError)}
-            aria-describedby="hub-wp-hint"
+            aria-invalid={Boolean(fieldError)}
+            aria-describedby={fieldError ? 'hub-wp-hint hub-wp-error' : 'hub-wp-hint'}
             className="h-9 min-w-0 flex-[1_1_15rem]"
           />
           <Button
@@ -228,22 +271,15 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
             {connecting ? 'Wird geprüft…' : 'Verbinden'}
           </Button>
         </div>
-        <span
-          id="hub-wp-hint"
-          className={cn(
-            'text-xs text-pretty',
-            (url && !urlValid) || duplicate || connectError
-              ? 'text-red-700 dark:text-red-400'
-              : 'text-grey-500'
-          )}
-        >
-          {connectError ??
-            (duplicate
-              ? 'Diese Website ist bereits im Notebook.'
-              : url && !urlValid
-                ? WP_ERROR_MESSAGES.invalid_url
-                : 'Öffentliche Beiträge und Seiten werden importiert; mit „Synchronisieren" kommen neue dazu.')}
+        <span id="hub-wp-hint" className="text-xs text-pretty text-muted-foreground">
+          Öffentliche Beiträge und Seiten werden importiert; mit „Synchronisieren“ kommen neue dazu.
         </span>
+        <FieldError
+          id="hub-wp-error"
+          className="m-0 text-xs text-pretty text-red-700 dark:text-red-400"
+        >
+          {fieldError}
+        </FieldError>
       </div>
 
       {groups.length === 0 ? (
@@ -269,7 +305,7 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
                 >
                   <span
                     aria-hidden
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background-alt text-secondary-600"
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md bg-background-alt text-secondary-600 dark:text-secondary-400"
                   >
                     <HiGlobeAlt className="size-4" />
                   </span>
@@ -388,6 +424,14 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
                 >
                   Auswahl ändern
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedWebsite || refreshWebsite.isPending}
+                  onClick={() => selectedWebsite && void refreshCategories(selectedWebsite.id)}
+                >
+                  {refreshWebsite.isPending ? 'Wird abgefragt…' : 'Kategorien neu abfragen'}
+                </Button>
                 {selectedWebsite ? (
                   <Button variant="ghost" size="sm" asChild>
                     <a href={selectedWebsite.siteUrl} target="_blank" rel="noopener noreferrer">
@@ -403,6 +447,17 @@ export function WordpressPanel({ hub, groups, total }: WordpressPanelProps) {
                 >
                   Verbindung trennen
                 </Button>
+                {selectedWebsite ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-700 dark:text-red-400"
+                    disabled={deleteWebsite.isPending}
+                    onClick={() => void removeEverywhere(selected)}
+                  >
+                    Website ganz entfernen
+                  </Button>
+                ) : null}
               </div>
             </>
           ) : null}

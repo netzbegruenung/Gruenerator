@@ -19,8 +19,8 @@
  * `--ohne-notebooks` is the other half of that test — the web-only shape.
  *
  * Without `--write` nothing touches the database — the markdown goes to stdout.
- * Requires MISTRAL_API_KEY, CORTECS_API_KEY and LINKUP_API_KEY (GREENPT_API_KEY
- * optional but cheaper). Exits 0 on success, 1 on failure.
+ * Requires MISTRAL_API_KEY, CORTECS_API_KEY and STAAN_API_KEY (GREENPT_API_KEY
+ * optional, as the fallback engine). Exits 0 on success, 1 on failure.
  */
 
 import 'dotenv/config';
@@ -115,7 +115,13 @@ async function main(): Promise<void> {
       console.error('✗ --write braucht --user <userId>');
       process.exit(1);
     }
-    const doc = await createDocumentWithContent(result.title, result.markdown, 'docs', userId);
+    const doc = await createDocumentWithContent(
+      result.title,
+      result.markdown,
+      'docs',
+      userId,
+      'job'
+    );
     console.log(`Dokument angelegt: /office/${doc.id}`);
   } else {
     console.log('── Bericht ──\n');

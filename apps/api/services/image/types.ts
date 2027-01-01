@@ -22,6 +22,8 @@ export interface ImageCatalog {
 export interface ImageSelectionOptions {
   sharepicType?: string | undefined;
   maxCandidates?: number | undefined;
+  excludeFilenames?: readonly string[] | undefined;
+  excludeTags?: readonly string[] | undefined;
 }
 
 export interface ImageSelectionResult {
@@ -42,70 +44,6 @@ export interface ImageSelectionServiceStats {
   serviceName: string;
   method: string;
   initialized: boolean;
-}
-
-// ============================================================================
-// ImagineCanvasRenderer Types
-// ============================================================================
-
-export interface VariantConfig {
-  name: string;
-  textArea: {
-    y: number;
-    height: number;
-  };
-  defaultTextColor: string;
-}
-
-export type ImagineVariant =
-  | 'light-top'
-  | 'green-bottom'
-  | 'realistic-top'
-  | 'realistic-bottom'
-  | 'pixel-top'
-  | 'pixel-bottom'
-  | 'editorial';
-
-export interface ImagineComposeOptions {
-  title: string;
-  titleColor?: string | undefined;
-  variant?: ImagineVariant | undefined;
-  outputWidth?: number | undefined;
-  outputHeight?: number | undefined;
-}
-
-export interface BrandColors {
-  TANNE: string;
-  SAND: string;
-  WHITE: string;
-  KLEE: string;
-}
-
-export interface GradientConfig {
-  direction: 'top' | 'bottom' | 'center';
-  startY?: number | undefined;
-  endY?: number | undefined;
-  centerY?: number | undefined;
-  spread?: number | undefined;
-  opacity: number;
-}
-
-export interface BarConfig {
-  y: number;
-  height: number;
-  color: string;
-}
-
-export interface TemplateConfig {
-  imageArea?: {
-    y: number;
-    height: number;
-  };
-  textArea: {
-    y: number;
-    height: number;
-  };
-  defaultTextColor: string;
 }
 
 // ============================================================================

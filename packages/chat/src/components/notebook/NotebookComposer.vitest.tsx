@@ -14,12 +14,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ModelPreferencesProvider } from '../../context/ModelPreferencesContext';
-import { NOTEBOOK_ANSWER_MODES, NOTEBOOK_COMPOSER_MODES } from '../../lib/notebookAnswerMode';
+import { NOTEBOOK_COMPOSER_MODES } from '../../lib/notebookAnswerMode';
 import { NOTEBOOK_DEPTHS } from '../../lib/notebookDepth';
 import { axe } from '../../test-utils';
 
 import { NotebookComposer } from './NotebookComposer';
 
+import type { Mentionable } from '../../lib/mentionables';
+import type { MentionSection } from '../../lib/mentionSections';
 import type { NotebookDepth } from '@gruenerator/contracts';
 import type { TextModelId } from '@gruenerator/shared/models';
 
@@ -40,8 +42,13 @@ const composerProps: {
   showModelPicker?: boolean;
   onSearchSubmit?: (text: string) => void;
   onChatSubmit?: (text: string) => void;
+  submitHint?: string;
   disclaimer?: string;
   disclaimerCompact?: string;
+  mentionSource?: {
+    sections: (query: string) => MentionSection[];
+    onSelect: (m: Mentionable) => void;
+  };
 }[] = [];
 vi.mock('../thread/GrueneratorComposer', () => ({
   GrueneratorComposer: (props: {
@@ -49,15 +56,22 @@ vi.mock('../thread/GrueneratorComposer', () => ({
     showModelPicker?: boolean;
     onSearchSubmit?: (text: string) => void;
     onChatSubmit?: (text: string) => void;
+    submitHint?: string;
     disclaimer?: string;
     disclaimerCompact?: string;
+    mentionSource?: {
+      sections: (query: string) => MentionSection[];
+      onSelect: (m: Mentionable) => void;
+    };
   }) => {
     composerProps.push({
       showModelPicker: props.showModelPicker,
       onSearchSubmit: props.onSearchSubmit,
       onChatSubmit: props.onChatSubmit,
+      submitHint: props.submitHint,
       disclaimer: props.disclaimer,
       disclaimerCompact: props.disclaimerCompact,
+      mentionSource: props.mentionSource,
     });
     return (
       <div>
@@ -324,6 +338,7 @@ describe('NotebookComposer — answer mode picker', () => {
         onModeChange={vi.fn()}
         answerMode="auto"
         onAnswerModeChange={vi.fn()}
+        onManualSubmit={vi.fn()}
       />
     );
     const trigger = within(screen.getByTestId('send-adornment')).getByRole('button', {
@@ -339,18 +354,19 @@ describe('NotebookComposer — answer mode picker', () => {
       <NotebookComposer
         mode="deep"
         onModeChange={vi.fn()}
-        answerMode="chat"
+        answerMode="auto"
         onAnswerModeChange={onAnswerModeChange}
+        onManualSubmit={vi.fn()}
       />
     );
     await user.click(screen.getByRole('button', { name: /Antwortmodus wählen/ }));
 
     const items = await screen.findAllByRole('menuitemradio');
-    expect(items).toHaveLength(NOTEBOOK_ANSWER_MODES.length);
+    expect(items).toHaveLength(NOTEBOOK_COMPOSER_MODES.length);
     expect(within(items[0]).getByText('Empfohlen')).toBeVisible();
 
-    await user.click(screen.getByRole('menuitemradio', { name: /Präzision/ }));
-    await waitFor(() => expect(onAnswerModeChange).toHaveBeenCalledWith('praezision'));
+    await user.click(screen.getByRole('menuitemradio', { name: /Manuell/ }));
+    await waitFor(() => expect(onAnswerModeChange).toHaveBeenCalledWith('manuell'));
   });
 
   it('keeps the search depth in the left settings dropdown', () => {
@@ -436,12 +452,12 @@ describe('NotebookComposer — Manuell', () => {
     expect(screen.getByRole('menuitemradio', { name: /Manuell/ })).toBeVisible();
   });
 
-  it('is not offered in a running conversation', async () => {
-    const user = userEvent.setup();
-    render(<NotebookComposer answerMode="auto" onAnswerModeChange={vi.fn()} />);
-    await user.click(screen.getByRole('button', { name: /Antwortmodus wählen/ }));
-    expect(await screen.findAllByRole('menuitemradio')).toHaveLength(NOTEBOOK_ANSWER_MODES.length);
-    expect(screen.queryByRole('menuitemradio', { name: /Manuell/ })).not.toBeInTheDocument();
+  it('offers no picker in a running conversation, even with a stored Manuell', () => {
+    // Every question there goes the same way; the start page owns the choice.
+    composerProps.length = 0;
+    render(<NotebookComposer answerMode="manuell" onAnswerModeChange={vi.fn()} />);
+    expect(screen.getByTestId('send-adornment')).toBeEmptyDOMElement();
+    expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
   });
 
   it('turns the composer into a search while selected', () => {
@@ -463,17 +479,6 @@ describe('NotebookComposer — Manuell', () => {
     render(
       <NotebookComposer answerMode="auto" onAnswerModeChange={vi.fn()} onManualSubmit={vi.fn()} />
     );
-    expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
-  });
-
-  it('shows a stored Manuell as the default where it is not offered', () => {
-    // The preference is shared with the start page; in a conversation it sends
-    // as the default, and the picker must say so.
-    composerProps.length = 0;
-    render(<NotebookComposer answerMode="manuell" onAnswerModeChange={vi.fn()} />);
-    expect(
-      screen.getByRole('button', { name: /Antwortmodus wählen: Magic \(Magic Search/ })
-    ).toBeVisible();
     expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
   });
 });
@@ -513,6 +518,7 @@ describe('NotebookComposer — Magic Search', () => {
       />
     );
     expect(composerProps.at(-1)?.onChatSubmit).toBe(onChatSubmit);
+    expect(composerProps.at(-1)?.submitHint).toMatch(/neuen Tab/);
 
     composerProps.length = 0;
     render(
@@ -525,6 +531,7 @@ describe('NotebookComposer — Magic Search', () => {
       />
     );
     expect(composerProps.at(-1)?.onChatSubmit).toBeUndefined();
+    expect(composerProps.at(-1)?.submitHint).toBeUndefined();
   });
 
   it('sends when it recognised a chat', () => {
@@ -576,27 +583,10 @@ describe('NotebookComposer — Magic Search', () => {
     ).toBeVisible();
   });
 
-  it('ignores the intent outside Magic Search and where the surface cannot search', () => {
+  it('ignores the intent where the surface cannot search', () => {
     composerProps.length = 0;
     render(<NotebookComposer answerMode="auto" onAnswerModeChange={vi.fn()} magicIntent="suche" />);
     expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
-    expect(
-      screen.getByRole('button', { name: 'Antwortmodus wählen: Magic (Magic Search)' })
-    ).toBeVisible();
-  });
-
-  it('ignores the intent in the other modes', () => {
-    composerProps.length = 0;
-    render(
-      <NotebookComposer
-        answerMode="praezision"
-        onAnswerModeChange={vi.fn()}
-        onManualSubmit={vi.fn()}
-        magicIntent="suche"
-      />
-    );
-    expect(composerProps.at(-1)?.onSearchSubmit).toBeUndefined();
-    expect(screen.getByRole('button', { name: 'Antwortmodus wählen: Präzision' })).toBeVisible();
   });
 
   it('has no axe violations with the suffix', async () => {
@@ -651,5 +641,173 @@ describe('NotebookComposer — source tier (Quellen-Ampel)', () => {
       })
     );
     expect(onSourceTierChange).toHaveBeenLastCalledWith('equal');
+  });
+});
+
+describe('NotebookComposer — recipes', () => {
+  const recipe = (mention: string, title: string, description = ''): Mentionable => ({
+    type: 'agent',
+    category: 'skill',
+    trigger: '@',
+    identifier: `owner-${mention}`,
+    title,
+    description,
+    avatar: '',
+    backgroundColor: '#316049',
+    mention,
+  });
+  const WPS = recipe('wahlpruefstein-nrw', 'Wahlprüfsteine NRW', 'Ein Katalog, Frage für Frage.');
+  const PM = recipe('presse-nrw', 'PM NRW');
+  const GROUPS = [
+    { title: 'Rezepte für Nordrhein-Westfalen', recipes: [WPS, PM] },
+    { title: 'Eigene Rezepte', recipes: [] },
+    { title: 'Weitere Rezepte', recipes: [recipe('presse', 'Pressemitteilung')] },
+  ];
+
+  it('offers the recipes in the settings panel by section and reports the pick', async () => {
+    const user = userEvent.setup();
+    const onRecipeChange = vi.fn();
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        recipeGroups={GROUPS}
+        onRecipeChange={onRecipeChange}
+      />
+    );
+    // No button of its own: the settings button is the only control.
+    expect(within(screen.getByTestId('leading')).getAllByRole('button')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: /Einstellungen/ }));
+    const lv = await screen.findByRole('region', { name: 'Rezepte für Nordrhein-Westfalen' });
+    expect(screen.queryByRole('region', { name: 'Eigene Rezepte' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Weitere Rezepte' })).toBeVisible();
+    await user.click(within(lv).getByRole('button', { name: 'Wahlprüfsteine NRW' }));
+    expect(onRecipeChange).toHaveBeenCalledWith(WPS);
+  });
+
+  it('marks the picked recipe and unpicks it on a second click', async () => {
+    const user = userEvent.setup();
+    const onRecipeChange = vi.fn();
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        recipe={WPS}
+        recipeGroups={GROUPS}
+        onRecipeChange={onRecipeChange}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /Einstellungen/ }));
+    const picked = await screen.findByRole('button', { name: 'Wahlprüfsteine NRW' });
+    expect(picked).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'PM NRW' })).toHaveAttribute('aria-pressed', 'false');
+    await user.click(picked);
+    expect(onRecipeChange).toHaveBeenCalledWith(null);
+  });
+
+  it('offers only the recipes under @, filtered by the typed text', () => {
+    const onRecipeChange = vi.fn();
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        recipeGroups={GROUPS}
+        onRecipeChange={onRecipeChange}
+      />
+    );
+    const source = composerProps.at(-1)?.mentionSource;
+    expect(source).toBeDefined();
+    expect(source?.sections('')).toEqual([
+      { kind: 'flat', label: 'Rezepte für Nordrhein-Westfalen', items: [WPS, PM] },
+      { kind: 'flat', label: 'Weitere Rezepte', items: [GROUPS[2]!.recipes[0]] },
+    ]);
+    expect(source?.sections('pm')).toEqual([
+      { kind: 'flat', label: 'Rezepte für Nordrhein-Westfalen', items: [PM] },
+    ]);
+    source?.onSelect(PM);
+    expect(onRecipeChange).toHaveBeenCalledWith(PM);
+  });
+
+  it('keeps @ open while Magic Search reads the line as a search', () => {
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        answerMode="auto"
+        onAnswerModeChange={vi.fn()}
+        onManualSubmit={vi.fn()}
+        magicIntent="suche"
+        recipeGroups={GROUPS}
+        onRecipeChange={vi.fn()}
+      />
+    );
+    expect(composerProps.at(-1)?.mentionSource).toBeDefined();
+  });
+
+  it('shows a picked recipe as a removable chip and steps the answer mode aside', async () => {
+    const user = userEvent.setup();
+    const onRecipeChange = vi.fn();
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        answerMode="auto"
+        onAnswerModeChange={vi.fn()}
+        recipe={WPS}
+        recipeGroups={GROUPS}
+        onRecipeChange={onRecipeChange}
+      />
+    );
+    expect(screen.getByTestId('send-adornment')).toBeEmptyDOMElement();
+    await user.click(screen.getByRole('button', { name: 'Rezept Wahlprüfsteine NRW entfernen' }));
+    expect(onRecipeChange).toHaveBeenCalledWith(null);
+  });
+
+  it('keeps the answer mode reachable while searching, and offers no recipe there', async () => {
+    const user = userEvent.setup();
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        answerMode="manuell"
+        onAnswerModeChange={vi.fn()}
+        onManualSubmit={vi.fn()}
+        recipe={WPS}
+        recipeGroups={GROUPS}
+        onRecipeChange={vi.fn()}
+      />
+    );
+    expect(
+      within(screen.getByTestId('send-adornment')).getByRole('button', { name: /Antwortmodus/ })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Wahlprüfsteine NRW')).not.toBeInTheDocument();
+    expect(composerProps.at(-1)?.mentionSource).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: /Einstellungen/ }));
+    await screen.findByRole('region', { name: 'Suchtiefe' });
+    expect(screen.queryByRole('region', { name: /Rezepte/ })).not.toBeInTheDocument();
+  });
+
+  it('is not there when the surface does not offer recipes', async () => {
+    const user = userEvent.setup();
+    render(<NotebookComposer mode="deep" onModeChange={vi.fn()} />);
+    expect(composerProps.at(-1)?.mentionSource).toBeUndefined();
+    await user.click(screen.getByRole('button', { name: /Einstellungen/ }));
+    await screen.findByRole('region', { name: 'Suchtiefe' });
+    expect(screen.queryByRole('region', { name: /Rezepte/ })).not.toBeInTheDocument();
+  });
+
+  it('has no axe violations in the open panel', async () => {
+    const user = userEvent.setup();
+    render(
+      <NotebookComposer
+        mode="deep"
+        onModeChange={vi.fn()}
+        recipe={WPS}
+        recipeGroups={GROUPS}
+        onRecipeChange={vi.fn()}
+      />
+    );
+    await user.click(screen.getByRole('button', { name: /Einstellungen/ }));
+    expect(await axe(await screen.findByRole('dialog'))).toHaveNoViolations();
   });
 });

@@ -32,6 +32,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   json: 'application/json',
   txt: 'text/plain',
   md: 'text/markdown',
+  ics: 'text/calendar',
   png: 'image/png',
   svg: 'image/svg+xml',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

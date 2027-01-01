@@ -29,7 +29,8 @@ export interface AgentConfig {
   defaultModel?: string | undefined;
   // 'regolo' is legacy (F0): removed 2026-09-30, kept because stored agent rows and the
   // contract enum still carry it; `resolveModel` retires it to Cortecs.
-  provider: 'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs';
+  provider:
+    'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
   params: {
     max_tokens: number;
     temperature: number;
@@ -84,31 +85,4 @@ export interface AgentConfig {
    * `defaultRecipeMention` when both are set. See `Agent.defaultRecipeId`.
    */
   defaultRecipeId?: string | undefined;
-}
-
-export interface Thread {
-  id: string;
-  user_id: string;
-  agent_id: string;
-  title: string | null;
-  created_at: Date;
-  updated_at: Date;
-}
-
-export interface Message {
-  id: string;
-  thread_id: string;
-  role: 'user' | 'assistant' | 'system' | 'tool';
-  content: string | null;
-  tool_calls: unknown | null;
-  tool_results: unknown | null;
-  created_at: Date;
-}
-
-export interface ThreadWithLastMessage extends Thread {
-  lastMessage?: {
-    content: string;
-    role: string;
-    created_at: Date;
-  } | null;
 }

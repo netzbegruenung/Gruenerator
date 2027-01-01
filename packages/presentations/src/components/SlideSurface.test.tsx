@@ -61,3 +61,43 @@ describe('SlideSurface images', () => {
     expect(screen.getByAltText('Bild')).toBeInTheDocument();
   });
 });
+
+describe('SlideSurface text alignment', () => {
+  const surface = (container: HTMLElement) => container.querySelector('.gruene-slide');
+
+  it('adds the alignment class to title and quote slides', () => {
+    const { container } = render(
+      <SlideSurface slide={slide({ layout: 'quote', textAlign: 'right' })} />
+    );
+    expect(surface(container)).toHaveClass('text-align-right');
+  });
+
+  it('leaves the variant default in charge when no alignment is set', () => {
+    const { container } = render(<SlideSurface slide={slide({ layout: 'title' })} />);
+    expect(surface(container)?.className).not.toMatch(/text-align-/);
+  });
+
+  it('ignores an alignment on layouts that do not take one', () => {
+    const { container } = render(
+      <SlideSurface slide={slide({ layout: 'content', textAlign: 'center' })} />
+    );
+    expect(surface(container)?.className).not.toMatch(/text-align-/);
+  });
+});
+
+describe('SlideSurface design', () => {
+  const deck = (brand: string | null) =>
+    render(<SlideSurface slide={slide({ layout: 'title', title: 'Deck' })} brand={brand} />)
+      .container;
+
+  it('shows no logo in the neutral design', () => {
+    const container = deck('neutral');
+    expect(container.querySelector('.brand-neutral')).not.toBeNull();
+    expect(container.querySelector('.gruene-slide__logo')).toBeNull();
+  });
+
+  it('keeps the logo of the party designs', () => {
+    expect(deck('de-DE').querySelector('.gruene-slide__logo')).not.toBeNull();
+    expect(deck('de-AT').querySelector('.brand-at .gruene-slide__logo')).not.toBeNull();
+  });
+});

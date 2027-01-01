@@ -89,6 +89,7 @@ const ROW = {
   titel: 'Landesparteitag Köln',
   status: 'entwurf',
   state: STATE,
+  thread_id: null,
   belege: [],
   created_at: new Date('2026-10-01T10:00:00Z'),
   updated_at: new Date('2026-10-02T10:00:00Z'),

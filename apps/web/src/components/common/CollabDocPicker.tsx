@@ -59,6 +59,8 @@ export function CollabDocPicker({ onSelect, excludeIds = [], children }: CollabD
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Dokument suchen..."
               className="flex-1 bg-transparent text-sm outline-none placeholder:text-grey-400"
+
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- search inside a popover opened by the user
               autoFocus
             />
           </div>

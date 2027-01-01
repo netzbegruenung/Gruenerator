@@ -18,6 +18,7 @@ function turn(text: string, degraded: HeadlessTurnResult['degraded'] = 'none'): 
     citations: [],
     sources: [],
     modelName: 'm',
+    privateContent: false,
   };
 }
 

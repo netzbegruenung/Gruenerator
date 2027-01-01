@@ -19,7 +19,10 @@ const TRANSPARENCY_URL = 'https://gruenerator.eu/ki-transparenz';
  */
 export function LegalNotice({ color }: { color: string }) {
   return (
-    <Text style={[styles.text, { color }]}>
+    // Hyphenates long compounds ("Nutzungsbedingungen") instead of breaking
+    // them mid-word at large text sizes (#6451). Android only: iOS Text has no
+    // hyphenation setting.
+    <Text style={[styles.text, { color }]} android_hyphenationFrequency="normal">
       Mit der Anmeldung stimmst du unseren{' '}
       <Text style={styles.link} onPress={() => void openUrl(TERMS_URL)}>
         Nutzungsbedingungen

@@ -1,19 +1,28 @@
 import { describe, it, expect } from 'vitest';
 
+import {
+  INLINE_SOURCE_URL_RULE,
+  SOURCE_LINK_RULE,
+} from '../../../../agents/langgraph/ChatGraph/nodes/sourceLinkRule.js';
+
 import { materialDominatesTurn } from './materialDominance.js';
-import { buildToolUsageBlock } from './toolUsageBlock.js';
+import { buildToolUsageBlock, buildTurnToolRules } from './toolUsageBlock.js';
+
+const turnRules = (
+  toolNames: readonly string[],
+  turn: Partial<Parameters<typeof buildTurnToolRules>[0]> = {}
+) =>
+  buildTurnToolRules({
+    toolNames,
+    researchBanned: false,
+    hasCarriedSources: false,
+    notebook: null,
+    notebookChosen: false,
+    ...turn,
+  });
 
 describe('buildToolUsageBlock', () => {
   const block = buildToolUsageBlock(6);
-
-  it('prescribes the sharepic recipe only when edit_sharepic is mounted', () => {
-    expect(block).not.toContain('SHAREPIC-REZEPT');
-    const withEdit = buildToolUsageBlock(6, false, ['read_sharepic', 'edit_sharepic']);
-    expect(withEdit).toContain('SHAREPIC-REZEPT');
-    expect(withEdit).not.toContain('check_sharepic');
-    const withCheck = buildToolUsageBlock(6, false, ['edit_sharepic', 'check_sharepic']);
-    expect(withCheck).toContain('check_sharepic');
-  });
 
   it('states the step budget', () => {
     expect(block).toContain('maximal 6 Schritte');
@@ -189,13 +198,18 @@ describe('buildToolUsageBlock — die Datumsregel (AKTUALITÄT)', () => {
     // Der material-heavy Turn: Anhang plus Quellen aus früheren Turns, null
     // Werkzeuge — genau dort steht eine alte Quelle ohne Regel daneben.
     expect(buildToolUsageBlock(6, false, SEARCHLESS)).not.toMatch(/AKTUALITÄT:/);
-    expect(buildToolUsageBlock(6, false, SEARCHLESS, true)).toMatch(/AKTUALITÄT:/);
+    expect(turnRules(SEARCHLESS, { hasCarriedSources: true })).toMatch(/AKTUALITÄT:/);
   });
 
   it('gilt erst recht unter dem Recherche-Bann', () => {
     // Nichts wird nachgeschlagen — es zählt nur noch, wie ALTE Quellen gelesen
     // werden.
     expect(buildToolUsageBlock(6, true)).toMatch(/AKTUALITÄT:/);
+  });
+
+  it('steht nie doppelt: wo der feste Block sie trägt, lässt der Turn-Teil sie weg', () => {
+    expect(turnRules(WITH_SEARCH, { hasCarriedSources: true })).toBe('');
+    expect(turnRules(SEARCHLESS, { hasCarriedSources: true, researchBanned: true })).toBe('');
   });
 });
 
@@ -253,26 +267,81 @@ describe('materialDominatesTurn', () => {
 // neuesten Beiträge zum Thema Verkehr und beantworte eine Bürgeranfrage" an die
 // Websuche. Der Planer sah das Notebook nur indirekt (Verlauf, alte Aufrufe),
 // die einzige Suchregel nannte gruenerator_search und das Web.
-describe('buildToolUsageBlock — Notebook des Threads', () => {
+describe('buildTurnToolRules — Notebook des Threads', () => {
   const TOOLS = ['notebook_quellen', 'gruenerator_search', 'web_search'];
   const berlin = { id: 'berlin', name: 'Berlin' };
 
-  it('nennt das Notebook samt id und stellt es vor die allgemeine Suchregel', () => {
-    const block = buildToolUsageBlock(6, false, TOOLS, false, berlin);
-    expect(block).toContain('„Berlin"');
-    expect(block).toContain('notebookId: berlin');
-    expect(block.indexOf('notebook_quellen')).toBeLessThan(block.indexOf('interne Dokumentsuche'));
+  it('nennt das Notebook samt id und das Werkzeug dafür', () => {
+    const rules = turnRules(TOOLS, { notebook: berlin });
+    expect(rules).toContain('„Berlin"');
+    expect(rules).toContain('notebookId: berlin');
+    expect(rules).toContain('ZUERST mit notebook_quellen');
   });
 
   it('nennt bei einem eigenen Notebook ohne Namen nur die id', () => {
-    const block = buildToolUsageBlock(6, false, TOOLS, false, { id: 'nb-1', name: null });
-    expect(block).toContain('notebookId: nb-1');
+    expect(turnRules(TOOLS, { notebook: { id: 'nb-1', name: null } })).toContain(
+      'notebookId: nb-1'
+    );
   });
 
-  it('fehlt ohne Notebook und ohne montiertes notebook_quellen', () => {
-    expect(buildToolUsageBlock(6, false, TOOLS)).not.toContain('notebookId:');
-    expect(
-      buildToolUsageBlock(6, false, ['gruenerator_search', 'web_search'], false, berlin)
-    ).not.toContain('notebookId:');
+  it('fehlt ohne Notebook, ohne montiertes notebook_quellen und unter dem Recherche-Bann', () => {
+    expect(turnRules(TOOLS)).toBe('');
+    expect(turnRules(['gruenerator_search', 'web_search'], { notebook: berlin })).toBe('');
+    expect(turnRules(TOOLS, { notebook: berlin, researchBanned: true })).toBe('');
+  });
+
+  it('macht ein bloßes Thema nur bei einem gewählten Notebook zur Frage daran', () => {
+    expect(turnRules(TOOLS, { notebookChosen: true })).toContain('Ein bloßes Thema');
+  });
+});
+
+describe('buildTurnToolRules — Rezepte für vorhandene Artefakte', () => {
+  it('prescribes the sharepic recipe only when edit_sharepic is mounted', () => {
+    expect(turnRules(['read_sharepic'])).toBe('');
+    const withEdit = turnRules(['read_sharepic', 'edit_sharepic']);
+    expect(withEdit).toContain('SHAREPIC-REZEPT');
+    expect(withEdit).not.toContain('check_sharepic');
+    expect(turnRules(['edit_sharepic', 'check_sharepic'])).toContain('check_sharepic');
+  });
+
+  it('gilt auch unter dem Recherche-Bann', () => {
+    expect(turnRules(['edit_document_text'], { researchBanned: true })).toContain(
+      'DOKUMENT-REZEPT'
+    );
+  });
+
+  // Ein Artefakt im Thread montiert sein Bearbeiten-Werkzeug. Der feste Block
+  // steht in der ersten Systemnachricht und darf sich davon nicht ändern.
+  it('ändert den festen Block nicht', () => {
+    const before = ['gruenerator_search', 'create_document'];
+    const after = [
+      ...before,
+      'edit_document_text',
+      'edit_sheet',
+      'edit_presentation',
+      'edit_explainable',
+      'edit_sharepic',
+    ];
+    expect(buildToolUsageBlock(6, false, after)).toBe(buildToolUsageBlock(6, false, before));
+  });
+});
+
+// #5615: Antwort-Mails der Bürger*innen-Agents werden aus der App kopiert, ein
+// `(quelle:N)` ist dort ein toter Link.
+describe('buildToolUsageBlock — Quellenlinks', () => {
+  const tools = ['gruenerator_search'];
+
+  it('nimmt sonst die quelle:N-Regel', () => {
+    const block = buildToolUsageBlock(6, false, tools);
+    expect(block).toContain(SOURCE_LINK_RULE);
+    expect(block).not.toContain(INLINE_SOURCE_URL_RULE);
+  });
+
+  it('nimmt bei inlineSourceLinks die URL-Regel — auch ohne Recherche', () => {
+    for (const banned of [false, true]) {
+      const block = buildToolUsageBlock(6, banned, tools, true);
+      expect(block).toContain(INLINE_SOURCE_URL_RULE);
+      expect(block).not.toContain(SOURCE_LINK_RULE);
+    }
   });
 });

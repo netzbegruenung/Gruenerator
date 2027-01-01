@@ -40,12 +40,14 @@ import { clientToolResumeRejection } from './agenticLoop/clientToolRegistry.js';
 import { runClientToolLoopResume } from './agenticLoop/clientToolResume.js';
 import { sharepicTurnText } from './artifactConfirmations.js';
 import { injectImageAttachments } from './attachmentProcessingService.js';
+import { persistedConfirmCards } from './confirmActionService.js';
 import { applyCompaction, pruneMessages } from './contextPruningService.js';
 import { imageVisibility } from './imageVisibility.js';
 import { executeIntentPipeline, reportUnavailableSources } from './intentExecutionService.js';
 import { loopClarificationStateStore } from './loopClarificationStateStore.js';
 import { loopClientToolStateStore } from './loopClientToolStateStore.js';
 import { withTurnPaste } from './materialItems.js';
+import { ELICITATION_WAIT_MS } from './mcpElicitationBroker.js';
 import { extractTextContent, lastUserText } from './messageHelpers.js';
 import { createPendingAssistantWriter } from './pendingAssistantWriter.js';
 import { pipelineStateStore } from './pipelineStateStore.js';
@@ -57,10 +59,12 @@ import {
   streamWithFallback,
 } from './responseStreamingService.js';
 import { resolveResumeInput } from './resumeInput.js';
+import { applySinglePassOutputGuards } from './singlePassOutputGuards.js';
 import {
   type createSSEStream,
   getIntentMessage,
   PROGRESS_MESSAGES,
+  restoreCardSupport,
   sendChatWarning,
   sendSearchDegradedWarning,
   sseFail,
@@ -115,6 +119,8 @@ export async function runChatGraphResume(args: {
       return sseFail(sse, PROGRESS_MESSAGES.threadBusy, { code: 'thread_busy', retryable: true });
     }
   }
+  sse.rendersElicitation = body.mcpElicitation === true;
+  sse.personWait.onBegin(() => void lease?.extend(ELICITATION_WAIT_MS));
   try {
     return await runChatGraphResumeUnlocked(args);
   } finally {
@@ -195,6 +201,9 @@ async function runChatGraphResumeUnlocked({
         threadId,
         userId: clientToolUser.id,
         result: resumeInput.result,
+        ...(resumeInput.clientToolTurnId != null && {
+          clientToolTurnId: resumeInput.clientToolTurnId,
+        }),
         fail: (message, code) => ({
           handled: true as const,
           ...sseFail(sse, message, { code }),
@@ -248,6 +257,7 @@ async function runChatGraphResumeUnlocked({
     await pipelineStateStore.delete(threadId);
 
     const { classifiedState, requestContext } = stored;
+    restoreCardSupport(sse, requestContext);
 
     if (requestContext.userId !== user.id) {
       return sseFail(sse, PROGRESS_MESSAGES.unauthorized, { code: 'unauthorized' });
@@ -353,6 +363,7 @@ async function runChatGraphResumeUnlocked({
         userMessageId: requestContext.userMessageId ?? null,
         userText: lastUserText(requestContext.validMessages),
         sharepicVariants,
+        confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
       });
       if (artifactPersist.discarded) sendChatWarning(sse, 'turn_discarded');
       else if (!artifactPersist.ok) sendChatWarning(sse, 'persist_failed');
@@ -527,9 +538,11 @@ async function runChatGraphResumeUnlocked({
         demotedFromProse: finalState.loopDemotedFromProse,
       }),
       agentId: finalState.agentConfig.identifier,
+      recipeMention: finalState.activeSkillMention ?? null,
       ...(finalState.complexity != null && { complexity: finalState.complexity }),
       ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
       materialChars: turnMaterialChars(finalState),
+      reasoningPreference: finalState.reasoningPreference ?? null,
     });
     if (resolution2.unknownModelId) {
       sse.send('warning', {
@@ -585,11 +598,12 @@ async function runChatGraphResumeUnlocked({
     // One trace per resumed turn — propagateAttributes sets trace-level
     // user/session (AI SDK telemetry carries no metadata of its own) and the
     // traceId feeds the feedback button.
-    const fullText: string | null = await withLangfuseTrace(
+    const streamedText: string | null = await withLangfuseTrace(
       {
         name: 'chat-turn',
         ...(requestContext.userId && { userId: requestContext.userId }),
         ...(requestContext.actualThreadId && { sessionId: requestContext.actualThreadId }),
+        hideContent: finalState.privateContent === true,
         metadata: { requestId: resumeRequestId, intent: finalState.intent },
       },
       async (trace) => {
@@ -622,10 +636,25 @@ async function runChatGraphResumeUnlocked({
       }
     );
 
-    if (fullText === null) {
+    if (streamedText === null) {
       await cleanupPending(true);
       return { status: 200 as const, body: undefined };
     }
+
+    // Same guards as the single-pass turn: this path streams one respond
+    // generation with no tool mounted. The deltas are already on the wire, so a
+    // changed text goes out as `completion` — while the writer still listens,
+    // or the placeholder row would keep the unguarded text.
+    const guarded = applySinglePassOutputGuards({
+      text: streamedText,
+      finalState,
+      producedArtifact: false,
+      logPrefix: '[ChatGraph:Resume]',
+    });
+    if (guarded.changed) {
+      sse.send('completion', { text: guarded.text, citations: finalState.citations });
+    }
+    const fullText = guarded.text;
 
     // === Persist & complete ===
     // Stop the writer BEFORE persist so its final throttle write can't race the
@@ -642,6 +671,7 @@ async function runChatGraphResumeUnlocked({
       userText,
       ...(resumeTraceId != null && { traceId: resumeTraceId }),
       pendingMessageId: pendingId,
+      confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
     });
     if (persistOutcome.discarded) sendChatWarning(sse, 'turn_discarded');
     else if (!persistOutcome.ok) sendChatWarning(sse, 'persist_failed');

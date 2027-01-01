@@ -63,3 +63,15 @@ describe('toSourceQuery — official recipes', () => {
     expect(toSourceQuery(query).systemRecipes).toBe(true);
   });
 });
+
+describe('toSourceQuery — template type', () => {
+  it('passes templateType through to the sources', () => {
+    const query = marketplaceListQuerySchema.parse({ kinds: 'template', templateType: 'canva' });
+    expect(toSourceQuery(query).templateType).toBe('canva');
+  });
+
+  it('leaves it out when not asked for', () => {
+    const query = marketplaceListQuerySchema.parse({ kinds: 'template' });
+    expect('templateType' in toSourceQuery(query)).toBe(false);
+  });
+});

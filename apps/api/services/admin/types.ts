@@ -9,7 +9,6 @@ export interface GrueneApiConfig {
   GRUENE_API_BASEURL: string;
   GRUENE_API_USERNAME?: string | undefined;
   GRUENE_API_PASSWORD?: string | undefined;
-  GRUENE_API_KEY?: string | undefined;
   BATCH_SIZE: number;
   REQUEST_LIMIT: number;
 }
@@ -70,7 +69,6 @@ export interface UserProfile {
   first_name?: string | undefined;
   last_name?: string | undefined;
   avatar_url?: string | undefined;
-  anonymized_at?: string | undefined;
   [key: string]: unknown;
 }
 
@@ -79,11 +77,7 @@ export interface UserProfile {
  */
 export interface OffboardingResult {
   success: boolean;
-  /** True when no changes were made — counts reflect what *would* happen. */
-  dryRun: boolean;
   processed: number;
-  /** Dry-run only: users found in Grünerator that would be deleted/anonymized. 0 on real runs. */
-  wouldProcess: number;
   deleted: number;
   anonymized: number;
   notFound: number;
@@ -105,5 +99,4 @@ export interface AnonymizationData {
   first_name: null;
   last_name: null;
   avatar_url: null;
-  anonymized_at: string;
 }

@@ -7,6 +7,8 @@
  * WASM and cannot be interrupted from within. After a kill the next call lazily
  * recreates the worker (paying the cold start again, which is rare).
  */
+import { resolveApiAssetUrl } from '../utils/platform';
+
 import type { CodeExecutionResult, RunPython } from '@gruenerator/chat/stores';
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -71,7 +73,13 @@ export const runPython: RunPython = (code, files = [], options = {}) => {
     // "ArrayBuffer at index 0 is already detached".
     const filesCopy = files.map((f) => ({ ...f, bytes: f.bytes.slice(0) }));
     w.postMessage(
-      { id, code, files: filesCopy },
+      {
+        id,
+        code,
+        files: filesCopy,
+        // Resolved here: a worker has no `window` to tell the desktop app by.
+        packageBaseUrl: new URL(resolveApiAssetUrl('/pyodide/'), window.location.href).href,
+      },
       filesCopy.map((f) => f.bytes)
     );
   });

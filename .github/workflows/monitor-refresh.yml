@@ -13,26 +13,17 @@ jobs:
   # instance and every other environment answered `GET /api/monitor/latest`
   # with 404 forever — `getLatestSnapshot` has no lazy rebuild, so an instance
   # that is never refreshed cannot heal itself.
-  #
-  # Only `prod` is required. Beta is best-effort: it is frequently mid-deploy,
-  # and a red cron there would train everyone to ignore this workflow.
   refresh:
     name: Refresh monitor snapshot (${{ matrix.target.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: ${{ matrix.target.name != 'prod' }}
     strategy:
       fail-fast: false
       matrix:
         target:
           - name: prod
             url: ${{ vars.MONITOR_API_URL || 'https://gruenerator.eu' }}
-          - name: beta
-            # Without a default the beta leg never ran: the variable was never
-            # set, every step was skipped silently, and beta had no snapshot
-            # (Themen & Trends) and no Watcher articles.
-            url: ${{ vars.MONITOR_BETA_API_URL || 'https://beta.gruenerator.eu' }}
-    # Per target, so prod and beta never queue behind each other.
+    # Per target, so environments never queue behind each other.
     concurrency:
       group: monitor-refresh-${{ matrix.target.name }}
       cancel-in-progress: false

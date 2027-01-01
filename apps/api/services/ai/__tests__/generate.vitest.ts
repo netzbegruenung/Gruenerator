@@ -7,6 +7,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { AiProviderError } from '../../providers/providerErrors.js';
 import { GEMMA_31B_ALTERNATE, GEMMA_31B_PRIMARY } from '../gemmaHosts.js';
+import { SPEED_ROUTE } from '../tierRoutes.js';
 
 const executeProvider = vi.fn();
 
@@ -45,11 +46,11 @@ describe('aiText', () => {
   });
 
   it('routes through the lane registry', async () => {
-    await aiText({ lane: 'sharepic_zitat', prompt: 'Slogan' });
+    await aiText({ lane: 'board_generation', prompt: 'Board' });
 
     expect(callAt(0).provider).toBe('mistral');
-    expect(callAt(0).data.options.model).toBe('mistral-large-4');
-    expect(callAt(0).data.type).toBe('sharepic_zitat');
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
+    expect(callAt(0).data.type).toBe('board_generation');
   });
 
   it('sends an unknown lane down the default lane rather than failing', async () => {
@@ -126,19 +127,19 @@ describe('aiText', () => {
     expect(callAt(1).provider).toBe(GEMMA_31B_ALTERNATE.provider);
   });
 
-  it('lets each fallback answer on its own default model', async () => {
-    // The primary's model belongs to the primary; every fallback gets its own
-    // `getDefaultModel`. Posting the Gemma-Kennung at LiteLLM would
-    // make every fallback attempt fail on an unknown model, i.e. a failover
-    // chain that can never catch anything. Das ist nicht bloss theoretisch:
-    // die beiden Gemma-Hosts schreiben denselben Modellnamen verschieden.
+  it('lets each fallback answer on the model its stage names', async () => {
+    // The primary's model belongs to the primary; every fallback names its
+    // own. Posting the Gemma-Kennung at LiteLLM would make every fallback
+    // attempt fail on an unknown model, i.e. a failover chain that can never
+    // catch anything. Das ist nicht bloss theoretisch: die beiden Gemma-Hosts
+    // schreiben denselben Modellnamen verschieden.
     executeProvider.mockResolvedValueOnce({ content: '', success: true });
     executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
 
     await aiText({ lane: 'antrag', prompt: 'x' });
 
     expect(callAt(0).data.options.model).toBe(GEMMA_31B_PRIMARY.model);
-    expect(callAt(1).data.options).not.toHaveProperty('model');
+    expect(callAt(1).data.options.model).toBe(GEMMA_31B_ALTERNATE.model);
   });
 
   it('falls over when one throws', async () => {
@@ -151,11 +152,16 @@ describe('aiText', () => {
   it('never retries the primary as its own fallback', async () => {
     executeProvider.mockResolvedValue({ content: '', success: true });
 
-    await aiText({ lane: 'sharepic_zitat', prompt: 'x' }).catch(() => undefined);
+    await aiText({ lane: 'board_generation', prompt: 'x' }).catch(() => undefined);
 
-    const providers = executeProvider.mock.calls.map((c) => c[0]);
-    expect(new Set(providers).size).toBe(providers.length);
-    expect(providers[0]).toBe('mistral');
+    // Provider AND model: a lane's own chain may repeat the provider, but never
+    // the same target twice.
+    const targets = executeProvider.mock.calls.map(
+      (_, i) => `${callAt(i).provider}/${callAt(i).data.options.model}`
+    );
+    expect(new Set(targets).size).toBe(targets.length);
+    expect(targets[0]).toBe('mistral/mistral-5-nano');
+    expect(targets[1]).toBe('cortecs/gemma-4-31b-it');
   });
 
   it('reports the last provider error as the cause when everything fails', async () => {
@@ -205,10 +211,10 @@ describe('the wall clock', () => {
   });
 
   it('does not let a hung primary eat the whole budget', async () => {
-    // Der Fehler vom 28.08.2026, in einem Test: `doc_generation` liegt auf
-    // GreenPT, dessen eigene Frist (greenptThinkingFetch.ts) mit der Wanduhr
-    // hier identisch ist. Vorher lief deshalb GENAU EIN Anbieter, die
-    // Ausweichkette war tote Zeile, und der Aufruf endete nach 120 s mit 500.
+    // Der Fehler vom 28.08.2026, in einem Test: damals lag `doc_generation` auf
+    // GreenPT, dessen eigene Frist mit der Wanduhr hier identisch war. Es lief
+    // GENAU EIN Anbieter, und der Aufruf endete nach 120 s mit 500. Seit
+    // 19.11.2026 liegt die Lane auf dem Gemma-Primär (#5842).
     executeProvider.mockImplementation(hang);
 
     const failed = aiObject({
@@ -221,15 +227,16 @@ describe('the wall clock', () => {
       attempts: 1,
     }).catch((e: unknown) => e as Error);
 
-    // 60 s: vier Anbieter, also legt `attemptBudget` den drei hinter dem
+    // 80 s: drei Anbieter, also legt `attemptBudget` den zwei hinter dem
     // Primär je 20 s zurück.
-    await vi.advanceTimersByTimeAsync(59_999);
+    await vi.advanceTimersByTimeAsync(79_999);
     expect(executeProvider).toHaveBeenCalledTimes(1);
+    expect(callAt(0).provider).toBe(GEMMA_31B_PRIMARY.provider);
 
-    // Als nächstes der Gemma-Primär, der erste Host desselben Gemma 4 in dieser Kette.
+    // Als nächstes der zweite Host desselben Gemma 4.
     await vi.advanceTimersByTimeAsync(2);
     expect(executeProvider).toHaveBeenCalledTimes(2);
-    expect(callAt(1).provider).toBe(GEMMA_31B_PRIMARY.provider);
+    expect(callAt(1).provider).toBe(GEMMA_31B_ALTERNATE.provider);
 
     // Die Kette zu Ende laufen lassen, sonst wartet `failed` auf die zwei
     // Anbieter dahinter.
@@ -249,9 +256,8 @@ describe('the wall clock', () => {
     await vi.advanceTimersByTimeAsync(120_000);
     await failed;
 
-    expect(executeProvider).toHaveBeenCalledTimes(4);
-    expect([0, 1, 2, 3].map((i) => callAt(i).provider)).toEqual([
-      'greenpt',
+    expect(executeProvider).toHaveBeenCalledTimes(3);
+    expect([0, 1, 2].map((i) => callAt(i).provider)).toEqual([
       GEMMA_31B_PRIMARY.provider,
       GEMMA_31B_ALTERNATE.provider,
       'mistral',
@@ -278,6 +284,26 @@ describe('the wall clock', () => {
     // Der letzte bekommt den Rest, nicht den Boden — und die Summe bleibt 45 s.
     expect(budgets).toEqual([20_000, 20_000, 5_000]);
     expect(budgets.reduce((a, b) => a + b, 0)).toBe(45_000);
+  });
+
+  it('caps every attempt but the last at maxAttemptMs', async () => {
+    // KI-Schnitt stage A, 08.12.2026: with 120 s the split was 80 │ 20 │ 20 and
+    // a slow primary left Mistral no time for a long structured answer.
+    executeProvider.mockImplementation(hang);
+
+    const failed = aiText({
+      lane: 'doc_generation',
+      prompt: 'x',
+      timeoutMs: 180_000,
+      maxAttemptMs: 60_000,
+    }).catch((e: unknown) => e as Error);
+    await vi.advanceTimersByTimeAsync(180_000);
+    await failed;
+
+    const budgets = executeProvider.mock.calls.map(
+      (c) => (c[2] as { timeoutMs: number }).timeoutMs
+    );
+    expect(budgets).toEqual([60_000, 60_000, 60_000]);
   });
 
   it('gives a shorter chain a more generous primary', async () => {
@@ -363,10 +389,9 @@ describe('pinned targets', () => {
   it('takes provider and model from the named intermediate stage', async () => {
     await aiText({ lane: 'chat_intent_classification', pinned: 'standard', prompt: 'x' });
 
-    // Seit 29.08.2026 GreenPT — siehe „Warum die kleinen Stufen auf GreenPT/Cortecs
-    // liegen" im Kopf von intermediateLanes.ts.
-    expect(callAt(0).provider).toBe('greenpt');
-    expect(callAt(0).data.options.model).toBe('mistral-small-3.2-24b-instruct-2506');
+    // Seit 18.12.2026 die Route „Speed" (services/ai/tierRoutes.ts).
+    expect(callAt(0).provider).toBe('mistral');
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
   });
 
   it('takes a literal pair for the call sites that name one', async () => {
@@ -416,19 +441,42 @@ describe('pinned targets', () => {
     expect(callAt(0).data.type).toBe('chat_rerank');
   });
 
-  it('still fails over, on the generic chain and each provider’s own model', async () => {
+  it("still fails over, on the stage's own chain and the model each stage names", async () => {
     executeProvider.mockResolvedValueOnce({ content: '', success: true });
     executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
 
     await aiText({ lane: 'chat_quality_gate', pinned: 'standard', prompt: 'x' });
 
-    // Die Fassaden-Kette ist GENERIC_FALLBACK ohne den Primär — mit GreenPT
-    // vorne ist der Gemma-Primär der zweite Halt. Diese Kette ist NICHT die
-    // `fallback`-Kette der Stufe: die greift auf dem direkten Weg
-    // (`getIntermediateModel`), diese hier auf dem Fassaden-Weg.
-    expect(callAt(0).provider).toBe('greenpt');
+    // Seit 18.12.2026 nimmt ein gepinnter Aufruf die Kette seiner Stufe — auf
+    // dem Fassaden-Weg dieselbe wie auf dem direkten (`getIntermediateModel`):
+    // hinter Nano Gemma bei Cortecs.
+    expect(callAt(0).provider).toBe('mistral');
+    expect(callAt(1).provider).toBe('cortecs');
+    expect(callAt(1).data.options.model).toBe('gemma-4-31b-it');
+  });
+
+  it('fails over on the chain a pinned route carries', async () => {
+    executeProvider.mockResolvedValueOnce({ content: '', success: true });
+    executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
+
+    await aiText({ lane: 'briefing', pinned: SPEED_ROUTE, prompt: 'x' });
+
+    expect(callAt(0).data.options.model).toBe('mistral-5-nano');
+    expect(callAt(1).data.options.model).toBe('gemma-4-31b-it');
+  });
+
+  it('keeps the generic chain for a bare provider/model pin', async () => {
+    executeProvider.mockResolvedValueOnce({ content: '', success: true });
+    executeProvider.mockResolvedValueOnce(answered('Vom Fallback'));
+
+    await aiText({
+      lane: 'text_adjustment',
+      pinned: { provider: 'mistral', model: 'mistral-small-latest' },
+      prompt: 'x',
+    });
+
     expect(callAt(1).provider).toBe(GEMMA_31B_PRIMARY.provider);
-    expect(callAt(1).data.options).not.toHaveProperty('model');
+    expect(callAt(1).data.options.model).toBe(GEMMA_31B_PRIMARY.model);
   });
 });
 

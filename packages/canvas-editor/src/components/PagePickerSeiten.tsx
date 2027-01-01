@@ -5,6 +5,7 @@
  */
 import { cn } from '@ggraphic/editor/internal/utils/cn';
 import { sharepicSeiteThumbPath } from '@gruenerator/contracts';
+import { Skeleton } from '@gruenerator/ui';
 
 import { templateCardBase } from './TemplatePickerFlyout';
 
@@ -43,9 +44,7 @@ export function PagePickerSeiten({
         {seiten === null
           ? Array.from({ length: PLACEHOLDERS }, (_, i) => (
               <li key={i} aria-hidden="true">
-                <span
-                  className={cn('block w-full animate-pulse rounded bg-background-alt', aspect)}
-                />
+                <Skeleton className={cn('block w-full rounded bg-background-alt', aspect)} />
               </li>
             ))
           : seiten.map((seite) => (

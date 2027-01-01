@@ -19,6 +19,10 @@ import {
   trackDownloadResponseSchema,
   unsplashErrorSchema,
   unsplashRateLimitErrorSchema,
+  unsplashUsePhotoParamsSchema,
+  unsplashUsePhotoResponseSchema,
+  unsplashCreditsBodySchema,
+  unsplashCreditsResponseSchema,
 } from '../schemas/unsplash.js';
 
 const c = initContract();
@@ -60,6 +64,41 @@ export const unsplashContract = c.router(
         500: unsplashErrorSchema,
       },
       summary: 'Track an Unsplash photo download (API compliance)',
+    },
+
+    /**
+     * POST /api/unsplash/photos/:photoId/use
+     *
+     * A photo picked for a website: tracks the download and records the photographer's credit,
+     * read from Unsplash, not from the client. Answers the URL the site stores.
+     */
+    usePhoto: {
+      method: 'POST',
+      path: '/api/unsplash/photos/:photoId/use',
+      pathParams: unsplashUsePhotoParamsSchema,
+      body: c.noBody(),
+      responses: {
+        200: unsplashUsePhotoResponseSchema,
+        404: unsplashErrorSchema,
+        429: unsplashRateLimitErrorSchema,
+        500: unsplashErrorSchema,
+      },
+      summary: 'Use an Unsplash photo on a website',
+    },
+
+    /**
+     * POST /api/unsplash/credits
+     *
+     * The recorded credits of stored Unsplash URLs (editor preview); unknown URLs are left out.
+     */
+    getCredits: {
+      method: 'POST',
+      path: '/api/unsplash/credits',
+      body: unsplashCreditsBodySchema,
+      responses: {
+        200: unsplashCreditsResponseSchema,
+      },
+      summary: 'Credits of Unsplash photos used on websites',
     },
   },
   { pathPrefix: '' }

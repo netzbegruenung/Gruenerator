@@ -11,7 +11,7 @@ export interface ChatModalDialogProps {
   title: string;
   /** Icon rendered before the title in the header. */
   headerIcon: ReactNode;
-  /** Additional classes for the header bar. Defaults to `bg-primary text-white`. */
+  /** Additional classes for the header bar. Defaults to `bg-primary-600 text-white`. */
   headerClassName?: string;
   /** Optional footer content. Pass `null` to hide. */
   footer?: ReactNode | null;
@@ -72,7 +72,7 @@ export function ChatModalDialog({
         <div
           className={cn(
             'flex items-center gap-2 border-b border-border px-4 py-3',
-            headerClassName ?? 'bg-primary text-white'
+            headerClassName ?? 'bg-primary-600 text-white'
           )}
         >
           <span className="flex size-4 shrink-0 items-center justify-center">{headerIcon}</span>

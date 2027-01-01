@@ -13,7 +13,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import ProjektePage from './ProjektePage';
 
-import { renderWithProviders, screen } from '@/test-utils';
+import { renderWithProviders, screen, within } from '@/test-utils';
 
 const EMPTY_TEXT = /Noch keine Projekte vorhanden/;
 
@@ -30,8 +30,19 @@ vi.mock('../hooks/useGroups', async (importOriginal) => ({
 // nichts zu tun — leer gesetzt, damit die Zusicherungen von der eigenen Liste
 // handeln.
 vi.mock('../components/PublicGroupsSection', () => ({ default: () => null }));
+// Die Rezepte darunter ebenso: eigene Abfragen, hier nicht die Frage.
+const others = vi.hoisted(() => ({ entries: [] as unknown[], note: '', isPending: false }));
+vi.mock('../components/recipeEntries', () => ({ useRecipeEntries: () => others }));
+vi.mock('../components/notebookEntries', () => ({ useNotebookEntries: () => others }));
+vi.mock('../components/recentEntries', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useRecentEntries: () => [],
+}));
 
-vi.mock('@/hooks/useFirstName', () => ({ useFirstName: () => null }));
+vi.mock('../../usage/useItemUsage', () => ({
+  useItemUsage: () => ({ data: {} }),
+  useRecordItemUsage: () => {},
+}));
 
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: (selector: (s: unknown) => unknown) => selector({ user: { id: 'u1' } }),
@@ -83,7 +94,7 @@ describe('ProjektePage — Leerzustand', () => {
       })
     );
     renderWithProviders(<ProjektePage />);
-    expect(screen.getByText('Mein Projekt')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mein Projekt' })).toBeInTheDocument();
     expect(screen.queryByText(/Projekte werden geladen/i)).not.toBeInTheDocument();
   });
 
@@ -109,7 +120,94 @@ describe('ProjektePage — Leerzustand', () => {
       })
     );
     renderWithProviders(<ProjektePage />);
-    expect(screen.getByText('Mein Projekt')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Mein Projekt' })).toBeInTheDocument();
     expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
+  });
+});
+
+describe('ProjektePage — Archiv', () => {
+  it('führt archivierte Projekte nur im eingeklappten Abschnitt „Archiviert"', () => {
+    useGroups.mockReturnValue(
+      groupsResult({
+        userGroups: [
+          { id: 'g1', name: 'Aktiv', role: 'admin', isAdmin: true },
+          {
+            id: 'g2',
+            name: 'Alt',
+            role: 'admin',
+            isAdmin: true,
+            archived_at: '2026-11-22T10:00:00Z',
+          },
+        ],
+      })
+    );
+    const { container } = renderWithProviders(<ProjektePage />, {
+      route: '/projekte?tab=projekte',
+    });
+    const details = container.querySelector('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    expect(details).toHaveTextContent('Archiviert (1)');
+    expect(details).toHaveTextContent('Alt');
+    // Das aktive Projekt steht im Hauptraster, nicht im Archiv.
+    expect(details).not.toHaveTextContent('Aktiv');
+    expect(screen.getByRole('link', { name: 'Aktiv' })).toBeInTheDocument();
+  });
+
+  it('zeigt den Leerzustand nicht, solange nur archivierte Projekte existieren', () => {
+    useGroups.mockReturnValue(
+      groupsResult({
+        userGroups: [{ id: 'g2', name: 'Alt', role: 'admin', archived_at: '2026-11-22T10:00:00Z' }],
+      })
+    );
+    renderWithProviders(<ProjektePage />);
+    expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
+  });
+});
+
+describe('ProjektePage — Suche', () => {
+  const projekte = [
+    { id: 'g1', name: 'Wahlkampf', role: 'admin', isAdmin: true },
+    {
+      id: 'g2',
+      name: 'Haushalt',
+      role: 'admin',
+      isAdmin: true,
+      archived_at: '2026-11-22T10:00:00Z',
+    },
+  ];
+
+  it('findet auch Archiviertes und lässt weg, was nicht passt', async () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: projekte }));
+    const { user } = renderWithProviders(<ProjektePage />);
+    await user.type(screen.getByRole('searchbox'), 'haus');
+    expect(await screen.findByRole('link', { name: 'Haushalt' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wahlkampf' })).not.toBeInTheDocument();
+  });
+
+  // Ein Chat-Prompt im Suchfeld wurde früher per Enter zum Projekt (#3498).
+  it('legt ohne Treffer erst auf den Knopf hin ein Projekt mit diesem Namen an', async () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: projekte }));
+    const { user } = renderWithProviders(<ProjektePage />);
+    await user.type(screen.getByRole('searchbox'), 'OV Kommunikation{Enter}');
+    const create = await screen.findByRole('button', { name: /als Projekt anlegen/ });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(create);
+    const dialog = await screen.findByRole('dialog', { name: 'Neues Projekt' });
+    expect(within(dialog).getByDisplayValue('OV Kommunikation')).toBeInTheDocument();
+  });
+});
+
+describe('ProjektePage — Anlegen aus der Projektwahl', () => {
+  it('öffnet den Anlegen-Dialog bei ?neu=1', async () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: [] }));
+    renderWithProviders(<ProjektePage />, { route: '/projekte?neu=1' });
+    expect(await screen.findByRole('dialog', { name: 'Neues Projekt' })).toBeInTheDocument();
+  });
+
+  it('öffnet ihn ohne den Parameter nicht', () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: [] }));
+    renderWithProviders(<ProjektePage />, { route: '/projekte' });
+    expect(screen.queryByRole('dialog', { name: 'Neues Projekt' })).not.toBeInTheDocument();
   });
 });

@@ -125,6 +125,13 @@ export function hasStockPhoto(filename: string): boolean {
   return loadPhotos().some((photo) => photo.filename === filename);
 }
 
+/** The file behind one of our stock photos; null for anything not in the catalogue. */
+export function stockPhotoFile(filename: string): string | null {
+  return hasStockPhoto(filename)
+    ? path.join(__dirname, '../../public/sharepic_example_bg', filename)
+    : null;
+}
+
 /** A photo a draft may show: one of ours, or a live Unsplash hit (`live`). */
 export interface FoundPhoto {
   filename: string;
@@ -134,11 +141,24 @@ export interface FoundPhoto {
 
 /** Live hits per search term, after our own: the prompt lists every one. */
 const LIVE_PER_QUERY = 4;
+/**
+ * How long the draft waits for Unsplash. The draft cannot start before the
+ * search returns, so the general 10 s request timeout was 10 s of nothing on
+ * every slow answer; our own photos are already in hand, and a draft without
+ * live hits is still a draft.
+ */
+const LIVE_SEARCH_TIMEOUT_MS = 4_000;
 
 async function searchLive(query: string): Promise<StockImage[]> {
   try {
     // A sharepic is 4:5 or 9:16 — a landscape photo loses most of itself.
-    const found = await getUnsplashService().searchPhotos(query, 1, LIVE_PER_QUERY, 'portrait');
+    const found = await getUnsplashService().searchPhotos(
+      query,
+      1,
+      LIVE_PER_QUERY,
+      'portrait',
+      LIVE_SEARCH_TIMEOUT_MS
+    );
     return found.results;
   } catch (error) {
     // No key, quota or outage: the draft goes on with our own photos.

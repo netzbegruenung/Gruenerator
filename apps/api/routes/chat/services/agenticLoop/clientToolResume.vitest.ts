@@ -93,7 +93,7 @@ function storedState(): StoredLoopClientToolState {
 
 const IMAGE = 'data:image/png;base64,AAAA';
 
-function run(result: unknown, userId = 'user-1') {
+function run(result: unknown, userId = 'user-1', clientToolTurnId?: string) {
   const fake = fakeSse();
   const promise = runClientToolLoopResume({
     req: {} as Request,
@@ -101,6 +101,7 @@ function run(result: unknown, userId = 'user-1') {
     threadId: 't1',
     userId,
     result,
+    ...(clientToolTurnId != null && { clientToolTurnId }),
     fail,
   });
   return { ...fake, promise };
@@ -132,6 +133,44 @@ describe('runClientToolLoopResume', () => {
   it('fremde Nutzer*in ⇒ unauthorized', async () => {
     await run({ image: IMAGE }, 'user-2').promise;
     expect(fails).toEqual([expect.objectContaining({ code: 'unauthorized' })]);
+  });
+
+  it('Antwort auf eine frühere Pause ⇒ invalid_request, die neue bleibt stehen', async () => {
+    await run({ image: IMAGE }, 'user-1', 'ct-turn-0').promise;
+    expect(fails).toEqual([expect.objectContaining({ code: 'invalid_request' })]);
+    expect(storeMock.claim).not.toHaveBeenCalled();
+  });
+
+  describe('browser_action', () => {
+    const browserState = (): StoredLoopClientToolState => ({
+      ...storedState(),
+      toolCallId: 'call_browser',
+      toolName: 'browser_action',
+      args: { action: 'observe' },
+      clientToolName: 'browser_action',
+    });
+    const page = {
+      status: 'observed',
+      snapshotId: 's1',
+      elements: [{ ref: 'e1', role: 'heading', text: 'PRUEFWERT' }],
+    };
+
+    beforeEach(() => storeMock.get.mockResolvedValue(browserState()));
+
+    it('verlangt die Kennung der Pause', async () => {
+      await run(page).promise;
+      expect(fails).toEqual([expect.objectContaining({ code: 'invalid_request' })]);
+      expect(storeMock.claim).not.toHaveBeenCalled();
+    });
+
+    it('gibt die Seite dem Modell, aber nicht dem Client', async () => {
+      const { promise, sent } = run(page, 'user-1', 'ct-turn-1');
+      await promise;
+      const call = streamMock.mock.calls[0]![0] as { resumeApproval: unknown };
+      expect(JSON.stringify(call.resumeApproval)).toContain('PRUEFWERT');
+      expect(JSON.stringify(sent)).toContain('observed');
+      expect(JSON.stringify(sent)).not.toContain('PRUEFWERT');
+    });
   });
 
   it('verlorener Anspruch ⇒ invalid_request, keine Prüfung', async () => {

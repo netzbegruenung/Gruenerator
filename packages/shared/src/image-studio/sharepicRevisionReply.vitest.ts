@@ -5,7 +5,7 @@ import {
 } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { sharepicRevisionReply } from './sharepicRevisionReply';
+import { sharepicRevisionChanges, sharepicRevisionReply } from './sharepicRevisionReply';
 
 type Slide = SharepicSpec['slides'][number];
 
@@ -124,6 +124,18 @@ describe('sharepicRevisionReply', () => {
     const text = reply(reordered, 'Mach es schöner');
     expect(text).toMatch(/^Am Entwurf hat sich nichts geändert\./);
     expect(text).not.toMatch(/Erledigt/);
+  });
+
+  it('calls a deck that only spells out the default size unchanged', () => {
+    const answer = reply({ ...before, format: 'post-portrait' }, 'bitte in 1:1');
+    expect(answer).toMatch(/^Am Entwurf hat sich nichts geändert\./);
+    expect(sharepicRevisionChanges(before, { ...before, format: 'post-portrait' })).toBe('');
+  });
+
+  it('names the new size instead of „Format geändert“', () => {
+    const tall: SharepicSpec = { ...before, format: 'post-portrait-tall' };
+    expect(reply(tall, 'bitte in 3:4')).toBe('Erledigt – Größe jetzt 3:4.');
+    expect(sharepicRevisionChanges(tall, before)).toBe('Größe jetzt 4:5.');
   });
 
   it('passes on the draft’s hinweis when nothing changed', () => {

@@ -5,21 +5,31 @@
 import { act, useSyncExternalStore } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { useAuthStore } from '../../stores/authStore';
 import { renderWithProviders, screen } from '../../test-utils';
 
 const collab = vi.hoisted(() => ({
   state: {
-    ydoc: {} as object | null,
-    provider: { connect: vi.fn(() => Promise.resolve()) },
+    ydoc: null as Y.Doc | null,
+    provider: {
+      connect: vi.fn(() => Promise.resolve()),
+      configuration: { name: 'c1' },
+      document: null as Y.Doc | null,
+    },
     isSynced: false,
     isConnected: false,
     authError: null as string | null,
+    isReadOnly: false,
   },
+  tourEnabled: [] as boolean[],
   editorProps: [] as Array<{
+    formatId?: string;
     collaborative?: { previewBeforeSync?: boolean };
     onInvitePeople?: () => void;
+    accessSection?: (nav: unknown) => React.ReactNode;
+    shareActions?: Array<{ id: string }>;
   }>,
   listeners: new Set<() => void>(),
 }));
@@ -63,10 +73,16 @@ vi.mock('@gruenerator/collab', () => ({
     ),
   useCollaborators: () => [],
 }));
+const canvasUpdate = vi.hoisted(() =>
+  vi.fn((_req: { params: { id: string }; body: { format?: string } }) =>
+    Promise.resolve({ status: 200, body: {} })
+  )
+);
 vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   getContractsClient: () => ({
     canvas: {
+      update: canvasUpdate,
       get: () =>
         Promise.resolve({
           status: 200,
@@ -75,7 +91,9 @@ vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
             title: 'Radwege',
             template_type: 'freeform',
             initial_state: {},
+            format: 'post-portrait',
             created_by: 'u1',
+            can_edit: true,
           },
         }),
     },
@@ -87,11 +105,18 @@ vi.mock('../../components/common/LoginRequired/withAuthRequired', () => ({
 const handleUnauthorized = vi.hoisted(() => vi.fn(() => Promise.resolve('logout')));
 vi.mock('../../components/utils/apiClient', () => ({ handleUnauthorized }));
 vi.mock('../../hooks/useCollaborationConfig', () => ({ useCollaborationConfig: () => ({}) }));
-vi.mock('../tours/useTourAutostart', () => ({ useTourAutostart: () => undefined }));
+vi.mock('../tours/useTourAutostart', () => ({
+  useTourAutostart: (_id: string, enabled: boolean) => {
+    collab.tourEnabled.push(enabled);
+  },
+}));
 vi.mock('./WebCanvasEditorProvider', () => ({
   WebCanvasEditorProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock('./components/ShareCanvasDialog', () => ({ ShareCanvasDialog: () => null }));
+vi.mock('./components/CanvasShareAccess', () => ({
+  CanvasShareAccess: ({ isOwner }: { isOwner: boolean }) => <div>access:{String(isOwner)}</div>,
+}));
+vi.mock('./components/CanvasShareToProject', () => ({ CanvasShareToProject: () => null }));
 vi.mock('./components/SaveAsTemplateDialog', () => ({ SaveAsTemplateDialog: () => null }));
 
 import CollabCanvasStudioPage from './CollabCanvasStudioPage';
@@ -120,10 +145,24 @@ function renderPage(route: string) {
 const lastPreviewFlag = () => collab.editorProps.at(-1)?.collaborative?.previewBeforeSync;
 
 beforeEach(() => {
-  collab.state = { ...collab.state, isSynced: false, isConnected: false, authError: null };
+  collab.state = {
+    ...collab.state,
+    isSynced: false,
+    isConnected: false,
+    authError: null,
+    isReadOnly: false,
+  };
+  collab.tourEnabled = [];
   handleUnauthorized.mockClear();
   handleUnauthorized.mockResolvedValue('logout');
   collab.state.provider.connect.mockClear();
+  const ydoc = new Y.Doc();
+  collab.state = {
+    ...collab.state,
+    ydoc,
+    provider: { ...collab.state.provider, configuration: { name: 'c1' }, document: ydoc },
+  };
+  canvasUpdate.mockClear();
   collab.editorProps = [];
   initialRead.refusal = null;
 });
@@ -133,18 +172,29 @@ afterEach(() => {
 });
 
 describe('CollabCanvasStudioPage', () => {
-  it('offers the people share dialog to the owner', async () => {
+  it('no longer opens the old people dialog, and offers the Ins-Projekt and mail actions', async () => {
     useAuthStore.setState({ user: { id: 'u1' } as never });
     renderPage('/studio/canvas/c1');
     await screen.findByText('Radwege');
-    expect(collab.editorProps.at(-1)?.onInvitePeople).toBeTypeOf('function');
+    const props = collab.editorProps.at(-1);
+    expect(props?.onInvitePeople).toBeUndefined();
+    expect(props?.shareActions?.map((a) => a.id)).toEqual(['to-project', 'mail']);
   });
 
-  it('hides it from someone the canvas was shared with', async () => {
+  it('tells the access section whether the viewer owns the canvas', async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    const owner = renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    const section = collab.editorProps.at(-1)?.accessSection;
+    owner.unmount();
+    expect(section).toBeTypeOf('function');
+
     useAuthStore.setState({ user: { id: 'u2' } as never });
     renderPage('/studio/canvas/c1');
     await screen.findByText('Radwege');
-    expect(collab.editorProps.at(-1)?.onInvitePeople).toBeUndefined();
+    const { render } = await import('@testing-library/react');
+    const view = render(<>{collab.editorProps.at(-1)?.accessSection?.({})}</>);
+    expect(await view.findByText('access:false')).toBeInTheDocument();
   });
 
   it('previews a fresh canvas and drops the flag from the URL once synced', async () => {
@@ -164,6 +214,26 @@ describe('CollabCanvasStudioPage', () => {
       'Dieses Design wurde mit einer neueren Version gespeichert und kann hier nicht bearbeitet werden. Aktualisiere die App oder lade die Seite neu.'
     );
     expect(collab.editorProps).toEqual([]);
+  });
+
+  it('shows no read-only notice to someone who can edit', async () => {
+    renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    expect(screen.queryByRole('status', { name: /Nur Ansicht/ })).toBeNull();
+    expect(screen.queryByText(/Nur Ansicht/)).toBeNull();
+  });
+
+  it('tells a viewer the canvas is read-only and starts no editing tour', async () => {
+    collab.state = { ...collab.state, isReadOnly: true };
+    renderPage('/studio/canvas/c1');
+    expect(await screen.findByText(/Nur Ansicht/)).toHaveAttribute('role', 'status');
+    expect(collab.tourEnabled.at(-1)).toBe(false);
+  });
+
+  it('enables the editing tour for a writer', async () => {
+    renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    expect(collab.tourEnabled.at(-1)).toBe(true);
   });
 
   it('does not preview a canvas opened without the flag', async () => {
@@ -214,7 +284,34 @@ describe('CollabCanvasStudioPage', () => {
     );
     expect(screen.queryByText('Radwege')).toBeNull();
 
-    await failAuth('session expired');
+    await failAuth('session');
     expect(handleUnauthorized).toHaveBeenCalledTimes(2);
+  });
+
+  // Größe ändern: undo, redo and a peer's resize move only the Y.Doc's format.
+  it('follows the document format and brings the stored row along', async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    collab.state.ydoc!.getMap('meta').set('format', 'story-portrait');
+    renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    expect(collab.editorProps.at(-1)?.formatId).toBe('post-portrait');
+
+    await act(async () => setSynced(true));
+    expect(collab.editorProps.at(-1)?.formatId).toBe('story-portrait');
+    expect(canvasUpdate).toHaveBeenCalledWith({
+      params: { id: 'c1' },
+      body: { format: 'story-portrait' },
+    });
+  });
+
+  it("never writes another room's format onto this canvas", async () => {
+    useAuthStore.setState({ user: { id: 'u1' } as never });
+    collab.state.ydoc!.getMap('meta').set('format', 'story-portrait');
+    collab.state.provider = { ...collab.state.provider, configuration: { name: 'other' } };
+    renderPage('/studio/canvas/c1');
+    await screen.findByText('Radwege');
+    await act(async () => setSynced(true));
+    expect(collab.editorProps.at(-1)?.formatId).toBe('post-portrait');
+    expect(canvasUpdate).not.toHaveBeenCalled();
   });
 });

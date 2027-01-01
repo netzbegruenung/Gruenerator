@@ -52,22 +52,6 @@ export interface ContentSearchMetadata {
 }
 
 /**
- * Content strategy decision
- */
-export interface ContentStrategyDecision {
-  useFullContent: boolean;
-  reason: string;
-}
-
-/**
- * Excerpt options
- */
-export interface ExcerptOptions {
-  maxLength?: number | undefined;
-  contextSize?: number | undefined;
-}
-
-/**
  * Text match location
  */
 export interface TextMatch {

@@ -1,20 +1,24 @@
-import { getGroupInitials } from '@gruenerator/shared/groups';
-import { Badge, Button, CardGrid, SectionHeader } from '@gruenerator/ui';
-import { memo, useMemo, useState } from 'react';
-import { HiUserGroup } from 'react-icons/hi';
+import { Button, EntryList, PeopleThumb, widgetAction } from '@gruenerator/ui';
+import { memo, useId, useMemo, useState } from 'react';
 
+import { EntryRow } from '../../../components/common/EntryRow';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
 
+const SHOWN = 6;
+
 interface PublicGroupsSectionProps {
+  /** Das Suchwort aus dem Kopf der Seite. */
+  search: string;
   onSuccessMessage: (msg: string) => void;
   onErrorMessage: (msg: string) => void;
 }
 
 const PublicGroupsSection = memo(
-  ({ onSuccessMessage, onErrorMessage }: PublicGroupsSectionProps) => {
+  ({ search, onSuccessMessage, onErrorMessage }: PublicGroupsSectionProps) => {
     const { data: publicGroups } = useDiscoverPublicGroups();
     const requestToJoin = useRequestToJoin();
-    const [search, setSearch] = useState('');
+    const titleId = useId();
+    const [isExpanded, setIsExpanded] = useState(false);
     const [pendingId, setPendingId] = useState<string | null>(null);
 
     const filtered = useMemo(() => {
@@ -24,7 +28,9 @@ const PublicGroupsSection = memo(
       return groups.filter((g) => g.name.toLowerCase().includes(q));
     }, [publicGroups, search]);
 
-    if (!publicGroups || publicGroups.length === 0) return null;
+    // Dass nichts passt, sagt schon die Liste darüber.
+    if (filtered.length === 0) return null;
+    const shown = isExpanded || search ? filtered : filtered.slice(0, SHOWN);
 
     const handleRequest = (groupId: string) => {
       setPendingId(groupId);
@@ -36,60 +42,51 @@ const PublicGroupsSection = memo(
     };
 
     return (
-      <div className="mt-xl">
-        <SectionHeader
-          title="Öffentliche Gruppen"
-          searchQuery={search}
-          onSearchChange={setSearch}
-        />
-        {filtered.length === 0 ? (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-md text-center">
-            Keine öffentlichen Gruppen gefunden.
-          </p>
-        ) : (
-          <CardGrid columns="2">
-            {filtered.map((group) => {
-              const isPending = group.request_status === 'pending';
-              const wasDenied = group.request_status === 'denied';
-              const isSubmitting = pendingId === group.id && requestToJoin.isPending;
-              return (
-                <div
-                  key={group.id}
-                  className="flex items-center gap-sm rounded-md border border-grey-200 dark:border-grey-700 bg-background p-sm"
-                >
-                  <div className="flex items-center justify-center size-10 rounded-full bg-primary-50 dark:bg-primary-950/20 shrink-0">
-                    <span className="text-sm font-semibold text-primary-600 dark:text-primary-400">
-                      {getGroupInitials(group.name)}
-                    </span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground truncate m-0">{group.name}</p>
-                    <p className="text-xs text-grey-500 truncate mt-xxs m-0">
-                      {group.member_count} Mitglied{group.member_count === 1 ? '' : 'er'}
-                    </p>
-                  </div>
-                  {isPending ? (
-                    <Badge variant="outline" className="shrink-0">
-                      Anfrage gesendet
-                    </Badge>
+      <section aria-labelledby={titleId} className="mt-10">
+        <h2 id={titleId} className="m-0 mb-1 text-widget-title font-bold text-foreground-heading">
+          Öffentliche Projekte
+        </h2>
+        {/* Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann. */}
+        <EntryList>
+          {shown.map((group) => {
+            const isSubmitting = pendingId === group.id && requestToJoin.isPending;
+            return (
+              <EntryRow
+                key={group.id}
+                title={group.name}
+                thumb={<PeopleThumb />}
+                detail={[
+                  `${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`,
+                  group.description,
+                ]}
+                action={
+                  group.request_status === 'pending' ? (
+                    <span className="text-sm text-muted-foreground">Anfrage gesendet</span>
                   ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0"
+                    <button
+                      type="button"
+                      className={widgetAction}
                       disabled={isSubmitting}
                       onClick={() => handleRequest(group.id)}
                     >
-                      <HiUserGroup className="size-4" />
-                      {wasDenied ? 'Erneut anfragen' : 'Beitritt anfragen'}
-                    </Button>
-                  )}
-                </div>
-              );
-            })}
-          </CardGrid>
+                      {group.request_status === 'denied' ? 'Erneut anfragen' : 'Beitritt anfragen'}
+                    </button>
+                  )
+                }
+              />
+            );
+          })}
+        </EntryList>
+        {shown.length < filtered.length && (
+          <Button
+            variant="brand-ghost"
+            className="mt-2 h-11 px-5 text-widget font-normal"
+            onClick={() => setIsExpanded(true)}
+          >
+            Alle {filtered.length} anzeigen
+          </Button>
         )}
-      </div>
+      </section>
     );
   }
 );

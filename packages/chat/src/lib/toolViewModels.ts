@@ -155,8 +155,6 @@ export type KeyValueVM = z.infer<typeof KeyValueVMSchema>;
 export const InteractiveVMSchema = z.object({
   kind: z.literal('interactive'),
 });
-export type InteractiveVM = z.infer<typeof InteractiveVMSchema>;
-
 export const ToolResultVMSchema = z.discriminatedUnion('kind', [
   CitationListVMSchema,
   LinkPreviewVMSchema,

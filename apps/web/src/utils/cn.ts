@@ -4,7 +4,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
 const customTwMerge = extendTailwindMerge({
   extend: {
     classGroups: {
-      'font-size': [{ text: ['xs', 'sm', 'base', 'lg', 'xl', '2xl'] }],
+      'font-size': [{ text: ['xs', 'sm', 'base', 'lg', 'xl', '2xl', 'widget', 'widget-title'] }],
     },
     theme: {
       spacing: [
@@ -47,7 +47,7 @@ const customTwMerge = extendTailwindMerge({
         'overlay-lg',
         'hover-alt',
       ],
-      radius: ['sm', 'md', 'lg'],
+      radius: ['sm', 'md', 'lg', 'widget', 'control'],
       shadow: [
         'sm',
         'md',

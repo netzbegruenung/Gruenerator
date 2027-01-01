@@ -1,5 +1,5 @@
 /**
- * Derives `profiles.landesverband_id` from the user's existing self-reported
+ * Derives `profiles.landesverband_id` from the user's personal and assigned
  * roles (`user_defaults.profile.roles[].bundesland`) — there is no separate
  * onboarding step or email-domain auto-match. The first role (in array
  * order) that carries a `bundesland` wins; roles without one (e.g. Bund-Ebene)
@@ -20,7 +20,9 @@ interface RoleWithBundesland {
   bundesland?: string;
 }
 
-function findLandesverbandSlug(roles: RoleWithBundesland[] | null | undefined): string | null {
+export function findLandesverbandSlug(
+  roles: RoleWithBundesland[] | null | undefined
+): string | null {
   if (!Array.isArray(roles)) return null;
   const withBundesland = roles.find(
     (role) => typeof role?.bundesland === 'string' && role.bundesland.trim().length > 0

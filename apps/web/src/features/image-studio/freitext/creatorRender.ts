@@ -1,3 +1,4 @@
+import '../canvasHost';
 import {
   applySharepicPatch,
   applySharepicTweaks,
@@ -15,9 +16,7 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 
-import { downloadDataUrl } from '../../../utils/downloadFile';
 import { renderSharepicToImage } from '../renderSharepicToImage';
-import { downloadSharepicZip } from '../services/downloadSharepicZip';
 
 import { composeCreatorSharepic, sharepicPhotoSrc } from './composeForRender';
 import { loadImage } from './photoTone';
@@ -33,19 +32,6 @@ export async function renderPreviews(c: ComposedSharepic): Promise<string[] | nu
     )
   );
   return images.every((image): image is string => !!image) ? images : null;
-}
-
-/** Every slide at export size: one PNG, or a carousel as a ZIP. */
-export async function downloadDesign(c: ComposedSharepic): Promise<void> {
-  const images = await Promise.all(
-    c.slides.map((slide) => renderSharepicToImage(c.templateType, slide, { formatId: c.format }))
-  );
-  if (!images.every((image): image is string => !!image)) {
-    throw new Error('Das Sharepic konnte nicht exportiert werden.');
-  }
-  if (images.length === 1)
-    await downloadDataUrl(images[0]!, `gruenerator-sharepic-${Date.now()}.png`);
-  else await downloadSharepicZip(images, c.templateType);
 }
 
 /**

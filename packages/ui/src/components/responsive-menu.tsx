@@ -1,6 +1,6 @@
 'use client';
 
-import * as React from 'react';
+import type * as React from 'react';
 
 import { useIsMobile } from '../hooks/use-mobile';
 import { cn } from '../lib/cn';
@@ -17,6 +17,10 @@ interface ResponsiveMenuProps {
   dropdownSide?: 'top' | 'bottom' | 'left' | 'right';
   dropdownAlign?: 'start' | 'center' | 'end';
   dropdownClassName?: string;
+  /** `'dialog'` when the desktop content holds more than menu items (e.g. a
+   * search field): a `role="menu"` may own only items, groups and separators.
+   * The content then renders its own `role="menu"` around the items. */
+  dropdownRole?: 'menu' | 'dialog';
   sheetTitle?: string;
 }
 
@@ -29,6 +33,7 @@ function ResponsiveMenu({
   dropdownSide = 'top',
   dropdownAlign = 'start',
   dropdownClassName,
+  dropdownRole = 'menu',
   sheetTitle,
 }: ResponsiveMenuProps) {
   const isMobile = useIsMobile();
@@ -57,6 +62,8 @@ function ResponsiveMenu({
         side={dropdownSide}
         align={dropdownAlign}
         className={cn('w-48', dropdownClassName)}
+        // Radix sets these on the content; a dialog may not carry an orientation.
+        {...(dropdownRole === 'dialog' && { role: 'dialog', 'aria-orientation': undefined })}
       >
         {desktopContent}
       </DropdownMenuContent>
@@ -106,7 +113,9 @@ function ResponsiveMenuItem({
       className={cn(
         'flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors',
         'hover:bg-grey-50 dark:hover:bg-grey-800 active:bg-grey-100 dark:active:bg-grey-700',
-        active && 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-400',
+        // primary-300, not 400: on the dark hover ground (grey-800, #3a3a3a)
+        // primary-400 measures 4.2:1, below AA for 14px text; 300 holds 6.0:1.
+        active && 'bg-primary-50 text-primary-700 dark:bg-primary-900/20 dark:text-primary-300',
         disabled && 'opacity-50 cursor-not-allowed',
         className
       )}
@@ -145,7 +154,8 @@ function ResponsiveMenuToggle({
       className={cn(
         'flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm transition-colors',
         'hover:bg-grey-50 dark:hover:bg-grey-800',
-        checked && 'text-primary-700 dark:text-primary-400',
+        // primary-300 for the same reason as ResponsiveMenuItem's active state.
+        checked && 'text-primary-700 dark:text-primary-300',
         className
       )}
     >

@@ -62,6 +62,7 @@ export const BoardActivitySheet = memo(function BoardActivitySheet({
                 <div key={e.id} className="flex items-center gap-2 text-xs">
                   <RobotAvatar
                     robotId={e.author_avatar_robot_id ?? 1}
+                    userId={e.user_id}
                     displayName={e.author_name ?? ''}
                     sizePx={18}
                     className="w-[18px] h-[18px] shrink-0"

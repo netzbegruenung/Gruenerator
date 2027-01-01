@@ -20,57 +20,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
+import { matchesAny, parseFilters } from './lib/image-filters.mjs';
+
 const ROOT = new URL('..', import.meta.url).pathname;
 const WORKFLOW = '.github/workflows/build-images.yml';
-const workflow = readFileSync(join(ROOT, WORKFLOW), 'utf8').split('\n');
-
-/** paths-filter-Glob → RegExp; hier kommen nur `**` und `*` vor. */
-function globToRegExp(glob) {
-  const source = glob
-    .split(/(\*\*\/?|\*)/)
-    .map((part) => {
-      if (part === '**/') return '(?:.*/)?';
-      if (part === '**') return '.*';
-      if (part === '*') return '[^/]*';
-      return part.replace(/[.+?^${}()|[\]\\]/g, '\\$&');
-    })
-    .join('');
-  return new RegExp(`^${source}$`);
-}
-
-const matchesAny = (globs, path) => globs.some((g) => globToRegExp(g).test(path));
-
-/** Die `filters: |`-Blockskalar aus dem detect-changes-Job: Schlüssel → Pfade, Anker aufgelöst. */
-function parseFilters() {
-  const start = workflow.findIndex((l) => /^\s+filters: \|\s*$/.test(l));
-  if (start === -1) throw new Error(`${WORKFLOW}: kein "filters: |"-Block gefunden`);
-  const filters = new Map();
-  const anchors = new Map();
-  let current = null;
-  for (const line of workflow.slice(start + 1)) {
-    const key = /^ {12}([\w-]+):(?:\s*&([\w-]+))?\s*$/.exec(line);
-    if (key) {
-      current = [];
-      filters.set(key[1], current);
-      if (key[2]) anchors.set(key[2], current);
-      continue;
-    }
-    const path = /^ {14}- '(.+)'\s*$/.exec(line);
-    if (path && current) {
-      current.push(path[1]);
-      continue;
-    }
-    const alias = /^ {14}- \*([\w-]+)\s*$/.exec(line);
-    if (alias && current) {
-      const target = anchors.get(alias[1]);
-      if (!target) throw new Error(`${WORKFLOW}: Alias *${alias[1]} vor seinem Anker`);
-      current.push(...target);
-      continue;
-    }
-    if (line.trim() !== '') break; // Blockskalar endet an der ersten flacheren Zeile
-  }
-  return filters;
-}
+const workflowText = readFileSync(join(ROOT, WORKFLOW), 'utf8');
+const workflow = workflowText.split('\n');
 
 /** `paths:` eines Triggers (`push`, `pull_request`), leer wenn es ihn nicht gibt. */
 function parseTriggerPaths(event) {
@@ -91,7 +46,10 @@ function parseTriggerPaths(event) {
   return paths;
 }
 
-/** Jeder build-*-Job nennt Filter-Ergebnis, Dockerfile (`file:`) und Build-Kontext. */
+/**
+ * Jeder build-*-Job nennt Filter-Ergebnis, Dockerfile (`file:`) und Build-Kontext.
+ * Ein Job, der nur von Hand startet, hat keinen Filter: ihn löst keine Änderung aus.
+ */
 function parseJobs() {
   const jobs = [];
   let current = null;
@@ -103,6 +61,11 @@ function parseJobs() {
       continue;
     }
     if (!current) continue;
+    if (/^ {4}if: github\.event_name == 'workflow_dispatch' && /.test(line)) {
+      jobs.pop();
+      current = null;
+      continue;
+    }
     const filter = /needs\.detect-changes\.outputs\.([\w-]+) == 'true'/.exec(line);
     if (filter && !current.filter) current.filter = filter[1];
     const file = /^\s+file: (\S+)\s*$/.exec(line);
@@ -129,7 +92,7 @@ function copiedSources(dockerfile, context) {
   return sources;
 }
 
-const filters = parseFilters();
+const filters = parseFilters(workflowText);
 const jobs = parseJobs();
 const errors = [];
 let checked = 0;
@@ -172,7 +135,12 @@ for (const glob of new Set(imageGlobs)) {
 // Schicht 3: was den pull_request-Trigger auslöst, muss auch ein Image bauen.
 const prPaths = parseTriggerPaths('pull_request');
 if (prPaths.length > 0) {
-  const tracked = execFileSync('git', ['ls-files'], { cwd: ROOT, encoding: 'utf8' }).split('\n');
+  const tracked = execFileSync('git', ['ls-files'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    // The file list passed the 1 MiB default in 12/2026 (ENOBUFS).
+    maxBuffer: 64 * 1024 * 1024,
+  }).split('\n');
   for (const file of tracked.filter((f) => f && matchesAny(prPaths, f))) {
     if (!matchesAny(imageGlobs, file)) {
       errors.push(

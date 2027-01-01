@@ -2,6 +2,7 @@ import {
   type AttachWolkeBody,
   type AttachWolkeResponse,
   type LinkedDocRef,
+  type NotebookSourcePriority,
   type TransformedCollection,
   type UpdateCollectionBody,
 } from '@gruenerator/contracts';
@@ -9,6 +10,7 @@ import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
+import { productText } from '../../../../config/product';
 import { useNotebookCollection } from '../../hooks/useNotebookCollection';
 
 type MetaPatch = Partial<
@@ -127,6 +129,23 @@ export function useNotebookHub(slugOrId: string | undefined) {
     [id, refresh]
   );
 
+  /** Stufe einer Quelle in genau diesem Notebook; `normal` löscht die Markierung. */
+  const setPriority = useCallback(
+    async (documentId: string, priority: NotebookSourcePriority) => {
+      if (!id) return;
+      try {
+        const result = await getContractsClient().notebookCollections.setDocumentPriority({
+          params: { id, documentId },
+          body: { priority },
+        });
+        if (result.status !== 200) throw errorOf(result, 'Priorität ließ sich nicht speichern.');
+      } finally {
+        await refresh();
+      }
+    },
+    [id, refresh]
+  );
+
   const attachWolke = useCallback(
     async (body: AttachWolkeBody): Promise<AttachWolkeResponse> => {
       if (!id) throw new Error('Notebook ist noch nicht geladen.');
@@ -135,7 +154,8 @@ export function useNotebookHub(slugOrId: string | undefined) {
           params: { id },
           body,
         });
-        if (result.status !== 200) throw errorOf(result, 'Der Wolke-Ordner ließ sich nicht lesen.');
+        if (result.status !== 200)
+          throw errorOf(result, productText('Der Wolke-Ordner ließ sich nicht lesen.'));
         return result.body;
       } finally {
         await refresh();
@@ -153,9 +173,20 @@ export function useNotebookHub(slugOrId: string | undefined) {
       addDocuments,
       removeDocuments,
       reindex,
+      setPriority,
       attachWolke,
     }),
-    [query, collection, refresh, saveMeta, addDocuments, removeDocuments, reindex, attachWolke]
+    [
+      query,
+      collection,
+      refresh,
+      saveMeta,
+      addDocuments,
+      removeDocuments,
+      reindex,
+      setPriority,
+      attachWolke,
+    ]
   );
 }
 

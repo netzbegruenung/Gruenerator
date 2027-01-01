@@ -3,6 +3,8 @@ import React, { useCallback, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 
+import { useAnnouncement } from './announcer';
+
 export interface AIPromptInputExample {
   label: string;
   text: string;
@@ -51,6 +53,8 @@ export interface AIPromptInputProps {
   leading?: ReactNode;
   /** Pill variant: row under the pill (reference chips, size inputs, badges). */
   belowRow?: ReactNode;
+  /** Accessible name of the text field; defaults to the create question. */
+  ariaLabel?: string;
 }
 
 function ActionButton({
@@ -78,7 +82,7 @@ function ActionButton({
       <button
         type="button"
         disabled
-        className={cn(base, 'bg-primary text-primary-foreground cursor-default')}
+        className={cn(base, 'bg-primary-600 text-primary-foreground cursor-default')}
         aria-label="Absenden"
         aria-busy="true"
       >
@@ -97,7 +101,7 @@ function ActionButton({
         className={cn(
           base,
           allowed
-            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+            ? 'bg-primary-600 text-primary-foreground hover:bg-primary-600/90'
             : 'bg-grey-200 text-grey-400 cursor-not-allowed dark:bg-grey-800 dark:text-grey-600'
         )}
         aria-label="Absenden"
@@ -141,7 +145,7 @@ function ActionButton({
     <button
       type="button"
       onClick={onSubmit}
-      className={cn(base, 'bg-primary text-primary-foreground hover:bg-primary/90')}
+      className={cn(base, 'bg-primary-600 text-primary-foreground hover:bg-primary-600/90')}
       aria-label="Absenden"
     >
       <ArrowRight className="size-3.5" />
@@ -174,10 +178,12 @@ export const AIPromptInput = React.memo(function AIPromptInput({
   variant = 'card',
   leading,
   belowRow,
+  ariaLabel = 'Was möchtest du erstellen?',
 }: AIPromptInputProps) {
   const { isDictating, toggle: toggleDictation } = useDictation({
     onTranscript: (text) => onChange(text),
   });
+  useAnnouncement(error ?? '', 'assertive');
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -229,7 +235,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              aria-label="Was möchtest du erstellen?"
+              aria-label={ariaLabel}
               disabled={disabled || isLoading}
               rows={1}
               className="max-sm:order-first max-sm:basis-full flex-1 w-full min-w-0 max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] overflow-y-auto field-sizing-content resize-none text-[15px] outline-none placeholder:text-grey-400 bg-transparent border-none px-1.5 py-3"
@@ -257,11 +263,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
           </div>
         )}
 
-        {error && (
-          <p role="alert" className="text-red-500 text-sm mt-2 text-center">
-            {error}
-          </p>
-        )}
+        {error && <p className="text-red-500 text-sm mt-2 text-center">{error}</p>}
 
         {footer && (
           <div className="flex flex-wrap items-center justify-center gap-2 mt-4">{footer}</div>
@@ -288,7 +290,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              aria-label="Was möchtest du erstellen?"
+              aria-label={ariaLabel}
               rows={rows}
               disabled={disabled || isLoading}
               // Grows with its content up to 40 % of the visible viewport;
@@ -319,11 +321,7 @@ export const AIPromptInput = React.memo(function AIPromptInput({
         </div>
       </div>
 
-      {error && (
-        <p role="alert" className="text-red-500 text-sm mt-2">
-          {error}
-        </p>
-      )}
+      {error && <p className="text-red-500 text-sm mt-2">{error}</p>}
 
       {footer && (
         <div className="flex flex-wrap items-center justify-center gap-2 mt-4">{footer}</div>

@@ -1,28 +1,11 @@
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
-import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
-import { SETTINGS_TABS } from './settingsTabs';
+import { CURRENT_PRODUCT } from '../../config/product';
 
-/**
- * Namen, die es mal gab — geteilte Links sollen nicht ins Leere laufen.
- *
- * Nur die *Aliasse* stehen hier. Die kanonischen Schlüssel kommen aus
- * `SETTINGS_TABS`, das der Compiler über `Record<SettingsTab, …>` vollständig
- * hält: eine von Hand gepflegte Zweitliste driftete sonst beim nächsten neuen
- * Reiter wieder ab — `/settings/datenschutz`, `/settings/websites` und
- * `/settings/barrierefreiheit` landeten so auf Allgemein.
- */
-const TAB_ALIASES: Record<string, SettingsTab> = {
-  profil: 'allgemein',
-  konto: 'allgemein',
-  briefkoepfe: 'briefe',
-  verbindungen: 'wolke',
-  mcp: 'konnektoren',
-  // Bis zum 28.08.2026 ein eigener Bereich, jetzt die untere Hälfte von
-  // „Datenschutz & Barrierefreiheit".
-  barrierefreiheit: 'datenschutz',
-};
+import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
+import { TAB_ALIASES } from './settingsTabAliases';
+import { SETTINGS_TABS } from './settingsTabs';
 
 /**
  * `/settings/:tab` → Bereich. Unbekannte Namen fallen auf Allgemein zurück.
@@ -37,10 +20,13 @@ export const SETTINGS_TAB_MAP: Record<string, SettingsTab> = {
 };
 
 // Old profile sub-pages that were never settings — keep their redirects alive.
+// `websites` war bis 21.12.2026 ein eigener Bereich; Websites verbindest du
+// seit dem direkt im Notebook, deshalb führt der alte Pfad dorthin.
 const PAGE_REDIRECTS: Record<string, string> = {
   gruppen: '/projekte',
   grueneratoren: '/grueneratoren',
   'texte-anlernen': '/grueneratoren',
+  websites: '/notebooks',
 };
 
 const SettingsRedirect = () => {
@@ -51,14 +37,14 @@ const SettingsRedirect = () => {
     const pageRedirect = tab ? PAGE_REDIRECTS[tab] : null;
     if (!pageRedirect) {
       // Ohne Bereich im Pfad wird auch keiner benannt: Der Store steht bei einem
-      // frisch geladenen Link ohnehin auf Allgemein — das Konto steht dort, und
-      // der eigene Konto-Reiter existiert nicht mehr —, aber eine offene
+      // frisch geladenen Link ohnehin auf Allgemein — das Konto hat seinen
+      // eigenen Reiter, der Standard bleibt Allgemein —, aber eine offene
       // Einrichtung geht vor. Ein Pfad MIT Bereich meint genau den.
       useSettingsDialogStore
         .getState()
         .openSettings(tab ? (SETTINGS_TAB_MAP[tab] ?? 'allgemein') : undefined);
     }
-    void navigate(pageRedirect ?? '/start', { replace: true });
+    void navigate(pageRedirect ?? CURRENT_PRODUCT.homePath, { replace: true });
   }, [tab, navigate]);
 
   return null;

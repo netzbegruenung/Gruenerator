@@ -29,10 +29,6 @@ export interface UrlRecord {
   title?: string | null;
 }
 
-export interface DeleteResult {
-  success: boolean;
-}
-
 export interface QdrantFilter {
   must?: Array<{
     key: string;
@@ -279,35 +275,5 @@ export async function getAllUrls(
     }
     log.error(`Failed to get URLs from ${collectionName}: ${message}`);
     throw error;
-  }
-}
-
-/**
- * Delete content by URL (generic URL deletion for bundestag, gruene.de, gruene.at)
- * @param client - Qdrant client instance
- * @param collectionName - Name of the collection
- * @param url - URL to delete
- * @param urlFieldName - Name of the URL field in the payload (default: 'source_url')
- * @returns Delete result
- */
-export async function deleteByUrl(
-  client: QdrantClient,
-  collectionName: string,
-  url: string,
-  urlFieldName: string = 'source_url'
-): Promise<DeleteResult> {
-  try {
-    await client.delete(collectionName, {
-      filter: {
-        must: [{ key: urlFieldName, match: { value: url } }],
-      },
-    });
-
-    log.debug(`Deleted content for URL ${url} from ${collectionName}`);
-    return { success: true };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    log.error(`Failed to delete content by URL from ${collectionName}: ${message}`);
-    throw new Error(`URL deletion failed: ${message}`);
   }
 }

@@ -5,6 +5,8 @@
  * office-search endpoint and chat recall.
  */
 
+import { boardTypeOfContent } from '../../services/boards/boardType.js';
+
 /**
  * Compact office-content kind used by the frontend composer chips — mirrors the
  * web `subtypeToKind` so a content hit renders with the same icon the document
@@ -19,17 +21,28 @@ export function officeKind(subtype: string | null): OfficeKind {
   return 'doc';
 }
 
-/** German label per collaborative_documents subtype (recall block/card). */
-export function officeKindLabel(subtype: string | null): string {
-  if (subtype === 'boards') return 'Board';
+/**
+ * German label per collaborative_documents subtype (recall block/card). Pass the
+ * row's `content` where it is at hand: a whiteboard shares the subtype `boards`
+ * and is told apart only by `content.board_type`.
+ */
+export function officeKindLabel(subtype: string | null, content: unknown = null): string {
+  if (subtype === 'boards') {
+    return boardTypeOfContent(content) === 'whiteboard' ? 'Whiteboard' : 'Board';
+  }
   if (subtype === 'presentations') return 'Präsentation';
   if (subtype === 'sheets' || subtype === 'tabelle') return 'Tabelle';
+  // Ein Canvas ist ein Foliensatz aus dem Chat oder ein Sharepic; die Zeile
+  // allein sagt nicht, welches (das steht in `canvas_documents.format`).
+  if (subtype === 'canvas') return 'Präsentation oder Design';
   return 'Dokument';
 }
 
-/** Boards live at /boards/<id>; docs/sheets/presentations at /office/<id>. */
+/** Boards live at /boards/<id>, canvases at /studio/canvas/<id>; docs/sheets/presentations at /office/<id>. */
 export function officeUrl(subtype: string | null, id: string): string {
-  return subtype === 'boards' ? `/boards/${id}` : `/office/${id}`;
+  if (subtype === 'boards') return `/boards/${id}`;
+  if (subtype === 'canvas') return `/studio/canvas/${id}`;
+  return `/office/${id}`;
 }
 
 const OFFICE_SNIPPET_CHARS = 200;

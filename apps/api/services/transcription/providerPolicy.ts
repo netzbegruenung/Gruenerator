@@ -20,7 +20,8 @@ export type TranscriptionProviderOverride = TranscriptionProvider | 'auto';
  * Only GreenPT delivers genuine per-word timestamps (under `words`). Voxtral 3
  * dropped them: `timestamp_granularities: ['word']` answers HTTP 400 "Word-level
  * segments are not enabled for this model" (measured 2026-11-05 on
- * voxtral-mini-transcribe-3 and voxtral-small-transcribe-3; Voxtral 2 had them).
+ * voxtral-mini-transcribe-3 and voxtral-small-transcribe-3, unchanged on both 3.1
+ * models 2026-12-22; Voxtral 2 had them).
  * Requests that need word timings therefore go to GreenPT first, see
  * `wordTimestamps` below.
  *

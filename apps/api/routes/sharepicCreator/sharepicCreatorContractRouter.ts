@@ -7,7 +7,7 @@ import { sharepicCreatorContract, type UserProfile } from '@gruenerator/contract
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { requestedBrand } from '../../services/sharepicCreator/brandWords.js';
-import { createCutOutPainter } from '../../services/sharepicCreator/cutOut.js';
+import { createCutOutPainter, createPhotoLoader } from '../../services/sharepicCreator/cutOut.js';
 import { DraftFailedError, draftSharepic } from '../../services/sharepicCreator/draftAgent.js';
 import { draftFailedBody } from '../../services/sharepicCreator/draftFailure.js';
 import { createIllustrationPainter } from '../../services/sharepicCreator/illustrations.js';
@@ -30,6 +30,7 @@ const paintersFor = (userId: string) => ({
   scene: createScenePainter(userId),
   illustrations: createIllustrationPainter(userId),
   cutOut: createCutOutPainter(userId),
+  loadPhoto: createPhotoLoader(userId),
 });
 
 export const sharepicCreatorContractRouter = s.router(sharepicCreatorContract, {
@@ -98,7 +99,7 @@ export const sharepicCreatorContractRouter = s.router(sharepicCreatorContract, {
   },
   analyzePhoto: async ({ req, body }) => {
     const user: UserProfile = getAuthedUser(req);
-    const { getSharedMediaService } = await import('../share/shareServices.js');
+    const { getSharedMediaService } = await import('../../services/share/shareServices.js');
     const image = await loadOwnPhoto(body.url, user.id, await getSharedMediaService());
     if (!image) {
       return { status: 404 as const, body: { error: 'Das Foto wurde nicht gefunden.' } };

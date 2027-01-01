@@ -16,10 +16,12 @@ import { createExpressEndpoints } from '@ts-rest/express';
 
 import { logContractValidationError } from '../../../../utils/contractValidationLogger.js';
 
+import { cloudSourceRoutes } from './cloudSources.js';
 import { contentRoutes } from './content.js';
 import { coreRoutes } from './core.js';
 import { discoveryRoutes } from './discovery.js';
 import { s, log } from './shared.js';
+import { taskBoardRoutes } from './taskBoard.js';
 
 import type { Application } from 'express';
 
@@ -27,6 +29,8 @@ export const groupsContractRouter = s.router(groupsContract, {
   ...discoveryRoutes,
   ...coreRoutes,
   ...contentRoutes,
+  ...cloudSourceRoutes,
+  ...taskBoardRoutes,
 });
 
 export function mountGroupsContractRouter(app: Application): void {

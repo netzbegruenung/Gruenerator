@@ -1,11 +1,5 @@
 /**
- * ts-rest-Vertrag für die beiden Texte-Generatoren mit klarer
- * Anfrage/Antwort-Form.
- *
- * Nicht hier drin und mit Absicht: `POST /api/texte/social`. Die Route kann auf
- * `?stream=true` in Server-Sent Events umschalten und schreibt dann direkt in
- * `res` — eine Form, die ts-rest nicht abbildet. Sie bleibt Express, prüft ihren
- * Rumpf aber über `validateBody`.
+ * ts-rest-Vertrag für die Alt-Text-Routen.
  *
  * Authentifizierung: `routes.ts` legt `requireAuth` + `requireAiConsent` auf das
  * Präfix `/api/texte`, bevor dieser Router gemountet wird — `createExpressEndpoints`
@@ -18,8 +12,6 @@ import {
   altTextResponseSchema,
   slideAltTextBodySchema,
   slideAltTextResponseSchema,
-  websiteGenerateBodySchema,
-  websiteGenerateResponseSchema,
   texteErrorSchema,
 } from '../schemas/texte.js';
 
@@ -60,24 +52,5 @@ export const texteContract = c.router({
       500: texteErrorSchema,
     },
     summary: 'Alt-Texte für die Seiten eines Sharepics erzeugen',
-  },
-
-  /**
-   * POST /api/texte/website
-   * Vollständige Landing-Page-Struktur für den Kandidat*innen-Seitenbauer,
-   * inklusive der vom Bildwähler ergänzten Bild-URLs.
-   */
-  generateWebsiteContent: {
-    method: 'POST',
-    path: '/api/texte/website',
-    body: websiteGenerateBodySchema,
-    responses: {
-      200: websiteGenerateResponseSchema,
-      400: texteErrorSchema,
-      401: texteErrorSchema,
-      403: texteErrorSchema,
-      500: texteErrorSchema,
-    },
-    summary: 'Landing-Page-Inhalte erzeugen',
   },
 });

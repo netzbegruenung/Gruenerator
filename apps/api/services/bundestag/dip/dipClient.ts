@@ -23,18 +23,6 @@ export interface DipFundstelle {
   datum?: string;
 }
 
-export interface DipPlenarprotokollText {
-  id: string;
-  dokumentnummer: string;
-  wahlperiode?: number;
-  herausgeber?: string;
-  datum?: string;
-  titel?: string;
-  aktualisiert?: string;
-  fundstelle?: DipFundstelle;
-  text?: string;
-}
-
 export interface DipUrheber {
   titel?: string;
   einbringer?: boolean;
@@ -198,25 +186,6 @@ export class DipClient {
       cursor: page.cursor ?? null,
       documents: page.documents ?? [],
     };
-  }
-
-  /** Alle Seiten einer Liste; `onPage` verarbeitet jede Seite, bevor die nächste kommt. */
-  async forEachPage<T>(
-    endpoint: 'plenarprotokoll-text' | 'drucksache-text',
-    params: DipParams,
-    onPage: (documents: T[]) => Promise<void>
-  ): Promise<void> {
-    let cursor: string | null = null;
-    for (;;) {
-      const page: DipPage<T> = await this.#get<T>(endpoint, {
-        ...params,
-        ...(cursor ? { cursor } : {}),
-      });
-      const documents = page.documents ?? [];
-      if (documents.length > 0) await onPage(documents);
-      if (!page.cursor || page.cursor === cursor || documents.length === 0) return;
-      cursor = page.cursor;
-    }
   }
 
   /** Wartet auf den Vorgänger, hält den Abstand ein und gibt den Platz erst nach dem Stempel frei. */

@@ -1,5 +1,9 @@
 import { type StartPage } from '@gruenerator/contracts';
 
+import { CURRENT_PRODUCT } from '../config/product';
+
+import { isDesktopApp } from './platform';
+
 /**
  * Chat und Arbeiten sind zwei Tabs derselben Seite. Jeder Tab hat einen Pfad,
  * damit Zurück, Neuladen und Lesezeichen ihn behalten; das nackte `/start` ist
@@ -9,8 +13,19 @@ import { type StartPage } from '@gruenerator/contracts';
  */
 export const START_PATH = '/start';
 
-/** Öffnet `/start` auf einem bestimmten Tab, unabhängig von der Einstellung. */
-export const startTabLink = (tab: StartPage): string => `${START_PATH}/${tab}`;
+/** Die Desktop-App öffnet auf dem Workplace, auch in jedem neuen Tab. */
+export const DESKTOP_HOME_PATH = '/workplace';
+
+/** Wohin `/` und ein Login ohne Ziel führen. */
+export const homePath = (): string =>
+  isDesktopApp() ? DESKTOP_HOME_PATH : CURRENT_PRODUCT.homePath;
+
+/**
+ * Öffnet `/start` auf einem bestimmten Tab, unabhängig von der Einstellung. Ein
+ * Produkt ohne `/start` hat keine Tabs, dort ist es immer seine Startseite.
+ */
+export const startTabLink = (tab: StartPage): string =>
+  CURRENT_PRODUCT.homePath === START_PATH ? `${START_PATH}/${tab}` : CURRENT_PRODUCT.homePath;
 
 /**
  * Die Adresse eines Tabs für eine Person: ihr Standard-Tab ist das nackte

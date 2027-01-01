@@ -129,7 +129,7 @@ describe('BundestagQaPage', () => {
     const { user } = renderWithProviders(<BundestagQaPage />);
     await askAndPlan(user);
     await user.click(screen.getByRole('button', { name: 'Frage beantworten' }));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(text));
+    await waitFor(() => expect(screen.getByText(text)).toBeInTheDocument());
   });
 
   it('schickt bearbeitete Filter und Auswahl an answer; erster Plan ohne, Neu-Suche mit Filtern', async () => {
@@ -174,6 +174,6 @@ describe('BundestagQaPage', () => {
     const { user } = renderWithProviders(<BundestagQaPage />);
     await user.type(screen.getByLabelText('Frage an den Bundestag'), 'Eine Frage');
     await user.click(screen.getByRole('button', { name: 'Kandidaten suchen' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/nur für Deutschland/);
+    expect(await screen.findByText(/nur für Deutschland/)).toBeInTheDocument();
   });
 });

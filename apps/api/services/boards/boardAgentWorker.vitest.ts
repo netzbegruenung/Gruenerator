@@ -27,7 +27,7 @@ vi.mock('./agentTaskService.js', () => ({
   taskGraphContext: vi.fn(),
 }));
 vi.mock('./agentFlow/index.js', () => ({ runFlow: mocks.runFlow }));
-vi.mock('../../routes/boards/boardAccess.js', () => ({ checkBoardAccess: mocks.checkBoardAccess }));
+vi.mock('./boardAccess.js', () => ({ checkBoardAccess: mocks.checkBoardAccess }));
 vi.mock('../../middleware/requireAiConsent.js', () => ({ hasAiConsent: async () => true }));
 vi.mock('../../routes/chat/services/agenticLoop/runHeadlessAgenticTurn.js', () => ({
   runHeadlessAgenticTurn: vi.fn(),
@@ -50,7 +50,7 @@ vi.mock('./agentFlow/cardContext.js', () => ({
 }));
 vi.mock('./agentFlow/generate.js', () => ({ deriveTitle: vi.fn(), prepareAgentState: vi.fn() }));
 vi.mock('./agentFlow/taskListParse.js', () => ({ agentTaskSubset: vi.fn() }));
-vi.mock('./boardLiveRowService.js', () => ({ addRowsToBoardLive: vi.fn() }));
+vi.mock('./boardLiveWrites.js', () => ({ addBoardCards: vi.fn() }));
 vi.mock('./BoardService.js', () => ({ resolveNewCardColumn: vi.fn() }));
 vi.mock('./boardSharingService.js', () => ({ inheritBoardSharingToDocument: vi.fn() }));
 vi.mock('./cardDocumentService.js', () => ({ linkAgentDocumentToCard: vi.fn() }));

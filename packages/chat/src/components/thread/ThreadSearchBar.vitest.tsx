@@ -1,3 +1,4 @@
+import { Announcer } from '@gruenerator/ui';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
@@ -111,11 +112,12 @@ describe('ThreadSearchBar', () => {
   });
 
   it('announces the miss to screen readers', async () => {
-    const { container } = renderBar();
+    renderBar();
+    render(<Announcer />);
 
     await userEvent.type(input(), 'solarpflicht');
 
-    const live = container.querySelector('[aria-live="polite"]');
+    const live = document.querySelector('[data-announcer="polite"]');
     await vi.waitFor(() => expect(live).toHaveTextContent('Keine Treffer'));
   });
 

@@ -1,5 +1,5 @@
 import { memo, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View, type ViewProps } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type ViewProps, type ViewStyle } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_BOLD, useDashboardColors } from '../../theme';
@@ -26,6 +26,26 @@ export function SliderCard({ children, ...rest }: CardProps) {
     </View>
   );
 }
+
+/**
+ * Ab dieser Schriftgröße (iOS „Größere Textgrößen“) stehen Trends und Umfragen
+ * untereinander: in einer halben Breite brach „Umfragen“ mitten im Wort (#6271).
+ */
+export const STACK_CARDS_FONT_SCALE = 1.5;
+
+/** Trends und Umfragen nebeneinander, ab `STACK_CARDS_FONT_SCALE` untereinander. */
+export const asideRowDirection = (fontScale: number): 'row' | 'column' =>
+  fontScale > STACK_CARDS_FONT_SCALE ? 'column' : 'row';
+
+/**
+ * Breite einer Regal-Kachel (Landesverbände, Parlamente, Notebooks): zwei je Zeile,
+ * ab `STACK_CARDS_FONT_SCALE` eine — in halber Breite brach „Meine Notebooks“ mitten
+ * im Wort (#6271). Eine einzelne Kachel bleibt darunter halb breit, wie im Web.
+ */
+export const shelfTileWidth = (fontScale: number): ViewStyle =>
+  fontScale > STACK_CARDS_FONT_SCALE
+    ? { flexBasis: '100%', maxWidth: '100%' }
+    : { flexBasis: '45%', maxWidth: '50%' };
 
 /** Kennzahl-Karte (Trends, Umfragen): gleich hohe Hälften einer Zeile. */
 export function AsideCard({ children, ...rest }: CardProps) {

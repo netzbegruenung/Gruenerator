@@ -1,3 +1,4 @@
+import '../../image-studio/canvasHost';
 import { profilbildStickersToAssetInstances } from '@gruenerator/canvas-editor/profilbildStickers';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { DEFAULT_CANVAS_SIZE } from '@gruenerator/shared/canvas-editor';
@@ -7,7 +8,7 @@ import {
   PROFILBILD_SIZE,
 } from '@gruenerator/shared/profilbild';
 import { galleryTarget } from '@gruenerator/shared/stickers';
-import { Alert, AlertDescription, Button, UploadZone } from '@gruenerator/ui';
+import { Alert, AlertDescription, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { PiUserFill } from 'react-icons/pi';
@@ -28,6 +29,7 @@ import { hasProfilbildHandoffMarker, takeProfilbildHandoff } from '../profilbild
 import { parseProfilbildAssetParams } from '../utils/galleryAsset';
 
 import { cn } from '@/utils/cn';
+import { isEmbedded } from '@/utils/platform';
 
 const TITLE = 'Profilbild';
 const DESCRIPTION = 'Freistellen und Hintergrund per Klick wechseln';
@@ -70,6 +72,8 @@ function PhotoStage({
   onRetry: () => void;
   onReset: () => void;
 }) {
+  useAnnouncement(status === 'error' ? BACKGROUND_REMOVAL_ERROR : '', 'assertive');
+  useAnnouncement(uploadError ?? '', 'assertive');
   const overlay =
     'absolute inset-0 flex flex-col items-center justify-center gap-sm p-md text-center';
   if (status === 'processing')
@@ -91,9 +95,7 @@ function PhotoStage({
   if (status === 'error')
     return (
       <div className={cn(overlay, 'bg-background/85 backdrop-blur-sm')}>
-        <p role="alert" className="m-0 text-sm text-error">
-          {BACKGROUND_REMOVAL_ERROR}
-        </p>
+        <p className="m-0 text-sm text-error">{BACKGROUND_REMOVAL_ERROR}</p>
         <div className="flex flex-wrap justify-center gap-sm">
           <Button type="button" size="sm" variant="brand" onClick={onRetry}>
             Erneut versuchen
@@ -117,6 +119,7 @@ function PhotoStage({
             className="flex size-16 items-end justify-center overflow-hidden rounded-full bg-grey-200 bg-cover bg-center dark:bg-grey-700"
             style={backgroundPreview ? { backgroundImage: `url(${backgroundPreview})` } : undefined}
           >
+            {/* contrast-ok: decorative silhouette inside an aria-hidden placeholder */}
             <PiUserFill className="-mb-1.5 size-14 text-white/90" />
           </span>
         }
@@ -127,10 +130,7 @@ function PhotoStage({
         onError={onUploadError}
       />
       {uploadError ? (
-        <p
-          role="alert"
-          className="m-0 mt-xs rounded-md bg-background/90 px-sm py-xs text-sm text-error"
-        >
+        <p className="m-0 mt-xs rounded-md bg-background/90 px-sm py-xs text-sm text-error">
           {uploadError}
         </p>
       ) : null}
@@ -216,13 +216,15 @@ const ProfilbildPage = () => {
   if (reopenToken && (reopened.isPending || reopened.isError))
     return (
       <div className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-        <header className="flex flex-none items-center gap-2 pt-1.5 pr-4 pb-2.5 pl-14 md:h-[72px] md:border-b md:border-border md:px-6 md:py-0 lg:px-8">
-          <ToolBackLink to="/studio" label="Zurück zum Studio" />
-          <h1 className="m-0 text-[22px] font-semibold text-foreground-heading md:text-2xl">
-            {TITLE}
-          </h1>
-        </header>
-        <main className="flex min-h-0 flex-1 flex-col items-center justify-center gap-md bg-background-alt p-6">
+        {isEmbedded() ? null : (
+          <header className="flex flex-none items-center gap-2 pt-1.5 pr-4 pb-2.5 pl-14 md:h-[72px] md:border-b md:border-border md:px-6 md:py-0 lg:px-8">
+            <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
+            <h1 className="m-0 text-[22px] font-semibold text-foreground-heading md:text-2xl">
+              {TITLE}
+            </h1>
+          </header>
+        )}
+        <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-md bg-background-alt p-6">
           {reopened.isPending ? (
             <ToolProcessing imageUrl={null} label="Profilbild wird geladen …" />
           ) : (
@@ -235,7 +237,7 @@ const ProfilbildPage = () => {
               </Button>
             </>
           )}
-        </main>
+        </div>
       </div>
     );
 

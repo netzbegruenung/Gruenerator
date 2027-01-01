@@ -61,6 +61,7 @@ export const AGENT_TOOL_KEYS: readonly string[] = [
   'edit_current_presentation',
   'edit_current_board',
   'edit_current_canvas',
+  'edit_current_pdf',
   'edit_current_doc',
   // Classifier intent names, not tools: the LV-PR agents carry
   // `pressemitteilung_examples`, the corpus agents their corpus intents.

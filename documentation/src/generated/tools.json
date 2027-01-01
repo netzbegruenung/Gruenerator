@@ -5,22 +5,16 @@
       "title": "Die drei Bereiche",
       "tools": [
         {
-          "id": "office",
-          "title": "Office",
-          "description": "Dokumente, Boards, Tabellen & Slides",
-          "path": "/office"
-        },
-        {
           "id": "canvas",
-          "title": "Studio",
-          "description": "KI-Bilder, Sharepics & Reels",
-          "path": "/studio"
+          "title": "Workplace",
+          "description": "Designs, Dokumente, Boards & Videos",
+          "path": "/workplace"
         },
         {
           "id": "wissen",
-          "title": "Wissen",
-          "description": "Recherche & Notebooks",
-          "path": "/wissen"
+          "title": "Notebooks",
+          "description": "Programme & Beschlüsse befragen",
+          "path": "/marktplatz?art=notebooks"
         }
       ]
     },
@@ -65,76 +59,22 @@
       "title": "Studio — Bilder, Sharepics, Reels",
       "tools": [
         {
-          "id": "canvas-vorlagen",
-          "title": "Vorlagen",
-          "description": "Sharepics & Designs",
-          "path": "/vorlagen"
-        },
-        {
           "id": "canvas-ki",
-          "title": "KI-Bilder",
-          "description": "Erstellen & bearbeiten",
-          "path": "/studio"
-        },
-        {
-          "id": "reels-untertitel",
-          "title": "Untertitel",
-          "description": "Untertitel für Clips",
-          "path": "/studio/video"
+          "title": "Neues Sharepic",
+          "description": "Mit Vorlage oder leerer Seite starten",
+          "path": "/studio/sharepic/neu"
         },
         {
           "id": "studio-videoeditor",
           "title": "Video-Editor",
-          "description": "Clips schneiden & gestalten",
+          "description": "Reels mit Schnitt, Text & Musik",
           "path": "/studio/videoeditor"
         },
         {
-          "id": "studio-voice",
-          "title": "Voice",
-          "description": "Text vertonen",
-          "path": "/voice"
-        }
-      ]
-    },
-    {
-      "id": "studio-werkzeuge",
-      "title": "Studio — Weitere Tools",
-      "tools": [
-        {
-          "id": "profilbild",
-          "title": "Profilbild",
-          "description": "Freistellen & Hintergrund wechseln",
-          "path": "/studio/profilbild"
-        },
-        {
-          "id": "sticker",
-          "title": "Sticker & Hintergründe",
-          "description": "Sticker erstellen, teilen & entdecken",
-          "path": "/studio/sticker"
-        },
-        {
-          "id": "bild-erweitern",
-          "title": "Bild erweitern",
-          "description": "Auf ein neues Format ergänzen",
-          "path": "/studio/erweitern"
-        },
-        {
-          "id": "freisteller",
-          "title": "Hintergrund entfernen",
-          "description": "Person oder Motiv freistellen",
-          "path": "/studio/freistellen"
-        },
-        {
-          "id": "mediathek",
-          "title": "Mediathek",
-          "description": "Deine Bilder, Videos & Audios",
-          "path": "/studio/mediathek"
-        },
-        {
-          "id": "bildgenerator-at",
-          "title": "Bildgenerator",
-          "description": "Sharepics der Grünen Österreich",
-          "external": true
+          "id": "reels-untertitel",
+          "title": "Auto-Untertitel",
+          "description": "Videos automatisch untertiteln",
+          "path": "/studio/video"
         }
       ]
     },
@@ -168,9 +108,8 @@
         },
         {
           "id": "mcp",
-          "title": "Apps & MCP",
-          "description": "ChatGPT & Co verbinden",
-          "path": "/apps"
+          "title": "MCP-Server",
+          "description": "ChatGPT & Co verbinden"
         },
         {
           "id": "transkription",
@@ -200,40 +139,41 @@
           "title": "Transparenz",
           "description": "Verbrauch & CO₂ des Grünerators",
           "path": "/transparenz"
+        },
+        {
+          "id": "wrapped",
+          "title": "Grünerator Wrapped",
+          "description": "Dein Jahr 2026 und das der Landesverbände",
+          "path": "/wrapped"
         }
       ]
     }
   ],
   "catalog": {
-    "office": {
-      "title": "Office",
-      "path": "/office",
-      "subtitle": "Dokumente, Boards, Tabellen & Präsentationen"
-    },
     "tool-agentura": {
       "title": "Grüneratoren",
       "path": "/grueneratoren",
       "subtitle": "Deine Agents, Rezepte und Aufgaben"
-    },
-    "tool-bild-erweitern": {
-      "title": "Bild erweitern",
-      "path": "/studio/erweitern",
-      "subtitle": "KI ergänzt dein Bild auf ein neues Format"
     },
     "tool-chat": {
       "title": "Chat",
       "path": "/chat",
       "subtitle": "KI-Assistent"
     },
-    "tool-freisteller": {
-      "title": "Hintergrund entfernen",
-      "path": "/studio/freistellen",
-      "subtitle": "Person oder Motiv in Sekunden freistellen"
-    },
     "tool-imagine": {
       "title": "KI-Bild erstellen",
-      "path": "/studio",
-      "subtitle": "Bilder mit KI erstellen & bearbeiten"
+      "path": "/chat",
+      "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten"
+    },
+    "tool-kalender": {
+      "title": "Kalender",
+      "path": "/meetings/kalender",
+      "subtitle": "Termine, Fristen und Aufgaben auf einen Blick"
+    },
+    "tool-ki-schnitt": {
+      "title": "KI-Schnitt",
+      "path": "/studio/ki-schnitt",
+      "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen"
     },
     "tool-marktplatz": {
       "title": "Marktplatz",
@@ -242,13 +182,23 @@
     },
     "tool-mediathek": {
       "title": "Mediathek",
-      "path": "/studio/mediathek",
+      "path": "/workplace",
       "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios"
+    },
+    "tool-meetings": {
+      "title": "Termine",
+      "path": "/meetings",
+      "subtitle": "Meetings aufnehmen, Termine finden und Reisekosten abrechnen"
     },
     "tool-notebooks": {
       "title": "Notebooks",
-      "path": "/notebooks",
+      "path": "/marktplatz?art=notebooks",
       "subtitle": "Wissensmanagement & Recherche"
+    },
+    "tool-parteitage": {
+      "title": "Parteitage",
+      "path": "/parteitage",
+      "subtitle": "Reden vom Parteitag untertiteln und schneiden"
     },
     "tool-profilbild": {
       "title": "Profilbild",
@@ -270,20 +220,30 @@
       "path": "/scanner",
       "subtitle": "Fotos & Scans in Text umwandeln"
     },
+    "tool-sites": {
+      "title": "Sites",
+      "path": "/sites",
+      "subtitle": "Eigene Website für Kandidat*innen erstellen"
+    },
     "tool-sticker": {
       "title": "Sticker & Hintergründe",
       "path": "/studio/sticker",
       "subtitle": "Sticker und Hintergründe erstellen, teilen und entdecken"
     },
     "tool-studio": {
-      "title": "Studio",
-      "path": "/studio",
-      "subtitle": "Sharepics, KI-Bilder & Videos"
+      "title": "Workplace",
+      "path": "/workplace",
+      "subtitle": "Sharepics, Dokumente, Tabellen, Boards & Videos"
     },
     "tool-suche": {
       "title": "Websuche",
       "path": "/suche",
       "subtitle": "Recherche im Netz"
+    },
+    "tool-terminumfragen": {
+      "title": "Grudels",
+      "path": "/meetings/termine",
+      "subtitle": "Termine vorschlagen und herausfinden, wann alle können"
     },
     "tool-transkription": {
       "title": "Transkription",
@@ -318,9 +278,11 @@
   },
   "publicRoutes": [
     "/",
+    "/app",
     "/boards/public/:id",
     "/datenschutz",
     "/docs/:id",
+    "/doku/*",
     "/e/:token",
     "/impressum",
     "/ki-transparenz",
@@ -328,11 +290,13 @@
     "/nutzungsbedingungen",
     "/office/:id",
     "/register",
+    "/render-host",
     "/share/:shareToken",
     "/sites/login",
     "/startseite",
     "/subtitler/share/:shareToken",
     "/support",
+    "/termine/:token",
     "/testsommer",
     "/vorlagen/v/:id"
   ]

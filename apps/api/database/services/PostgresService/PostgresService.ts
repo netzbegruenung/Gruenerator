@@ -9,6 +9,8 @@ import pkg from 'pg';
 
 const { Pool } = pkg;
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
+
 import { loadConfig, getSafeConfigForLog } from './config.js';
 import { runMigrations, createDatabaseIfNotExists } from './migrations.js';
 import {
@@ -118,6 +120,17 @@ export class PostgresService {
       }
 
       try {
+        const { encryptWolkeShareLinks } =
+          await import('../../../services/migrations/encryptWolkeShareLinks.js');
+        await encryptWolkeShareLinks();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Wolke share link encryption skipped:',
+          (error as Error).message
+        );
+      }
+
+      try {
         const { backfillGroupSlugSuffixes } =
           await import('../../../services/migrations/backfillGroupSlugSuffixes.js');
         await backfillGroupSlugSuffixes();
@@ -169,11 +182,28 @@ export class PostgresService {
         );
       }
 
-      try {
-        const { ensureSystemGroup } = await import('../../../services/groups/systemGroup.js');
-        await ensureSystemGroup();
-      } catch (error) {
-        console.warn('[PostgresService] ⚠️ System group setup skipped:', (error as Error).message);
+      // Party structure: the system project and the Landesverband projects.
+      if (CURRENT_PRODUCT.partyMembership) {
+        try {
+          const { ensureSystemGroup } = await import('../../../services/groups/systemGroup.js');
+          await ensureSystemGroup();
+        } catch (error) {
+          console.warn(
+            '[PostgresService] ⚠️ System group setup skipped:',
+            (error as Error).message
+          );
+        }
+
+        try {
+          const { ensureLandesverbandProjects } =
+            await import('../../../services/groups/landesverbandProjects.js');
+          await ensureLandesverbandProjects();
+        } catch (error) {
+          console.warn(
+            '[PostgresService] ⚠️ Landesverband projects skipped:',
+            (error as Error).message
+          );
+        }
       }
 
       // Auto-sync schema columns (non-critical — log internally)
@@ -757,7 +787,7 @@ export class PostgresService {
       const stats = await this.query<DatabaseStats['tables'][number]>(`
         SELECT
           schemaname,
-          tablename,
+          relname AS tablename,
           n_tup_ins as inserts,
           n_tup_upd as updates,
           n_tup_del as deletes,

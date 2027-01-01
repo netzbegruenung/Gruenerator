@@ -1,7 +1,8 @@
 /**
  * Account deletion clears what no FK cascade reaches (#3845, #3850): the
  * sole-owned documents, the user's notebooks in Qdrant with their likes, the
- * user's own likes, and every Nango connection — a token left behind would keep
+ * user's own likes, the memory and chat-recall vectors in Qdrant, and every
+ * Nango connection — a token left behind would keep
  * reading the deleted person's OneDrive/Drive. One failing item never blocks
  * the rest.
  */
@@ -32,6 +33,24 @@ const deleteFavoritesOfDeletedUser = vi.fn(async (userId: string) => {
 const trashAllOwnedRowsOfDeletedUser = vi.fn(async (t: { table: string }) =>
   t.table === 'user_agents' ? ['a-1', 'a-2'] : ['r-1']
 );
+const reassignSitesBeforeAccountDeletion = vi.fn(async (_userId: string, _tx: unknown) => {
+  effects.push('reassign sites');
+  return { siteIds: ['s-1'], rooms: ['site-s-1', 'doc-9'] };
+});
+const handOverArticleDocuments = vi.fn(async (_userId: string, _tx: unknown) => {
+  effects.push('hand over documents');
+  return [
+    { id: 'd-1', heir: 'user-2' },
+    { id: 'd-2', heir: null },
+  ];
+});
+const removeCollabIndex = vi.fn(async (_id: string) => {});
+const closeCollabRooms = vi.fn(async (ids: string[]) => {
+  effects.push(`close rooms ${ids.join(',')}`);
+});
+const purgeSiteChatThreads = vi.fn(async (ids: string[]) => {
+  effects.push(`purge site chats ${ids.join(',')}`);
+});
 const purgeUserAgent = vi.fn(async (id: string, cutoff: Date | null) => {
   effects.push(`purge agent ${id} ${String(cutoff)}`);
   return true;
@@ -40,6 +59,13 @@ const purgeTextForm = vi.fn(async (id: string, cutoff: Date | null) => {
   effects.push(`purge recipe ${id} ${String(cutoff)}`);
   return true;
 });
+const removeAllMemoryVectors = vi.fn(async (userId: string) => {
+  effects.push(`memory vectors of ${userId}`);
+});
+const deleteThreadRecallPointsForUser = vi.fn(async (userId: string) => {
+  effects.push(`recall points of ${userId}`);
+});
+const forgetStartSuggestions = vi.fn(async (_userId: string) => {});
 const reportBackgroundError = vi.fn();
 const env: Record<string, string | undefined> = {};
 const listConnections = vi.fn(async () => ({
@@ -53,7 +79,10 @@ const deleteConnection = vi.fn(async (provider: string, id: string) => {
 });
 
 vi.mock('../../database/services/PostgresService.js', () => ({
-  getPostgresInstance: () => ({ query: vi.fn() }),
+  getPostgresInstance: () => ({
+    query: vi.fn(),
+    transaction: async (cb: (tx: unknown) => Promise<unknown>) => cb({ tx: true }),
+  }),
 }));
 vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
   NotebookQdrantHelper: class {
@@ -83,7 +112,23 @@ vi.mock('./textFormRepository.js', () => ({
   purgeTextForm,
   TEXT_FORM_TRASH: { table: 'user_text_forms', columns: 'id, title, mention' },
 }));
+vi.mock('../sites/userSiteTrash.js', () => ({
+  reassignSitesBeforeAccountDeletion,
+  handOverArticleDocuments,
+  purgeSiteChatThreads,
+}));
+vi.mock('../collab/hocuspocusInternal.js', () => ({ closeCollabRooms }));
+vi.mock('../docs/collabSearchIndex.js', () => ({ removeCollabIndex }));
+vi.mock('../memory/memoryStore.js', () => ({
+  qdrantMemoryVectors: { removeAll: removeAllMemoryVectors },
+}));
+vi.mock('../chat/threadRecallEmbeddingService.js', () => ({ deleteThreadRecallPointsForUser }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
+vi.mock('../startSuggestions/cache.js', () => ({ forgetStartSuggestions }));
+const removeUserOriginals = vi.fn(async () => undefined);
+vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
+const deleteAudioOfUser = vi.fn(async () => undefined);
+vi.mock('../meetings/meetingAudio.js', () => ({ deleteAudioOfUser }));
 vi.mock('../../config/env.js', () => ({ env }));
 vi.mock('../../config/nango.js', () => ({
   getNango: () => ({ listConnections, deleteConnection }),
@@ -104,12 +149,21 @@ describe('cleanUpBeforeProfileDelete', () => {
     await cleanUpBeforeProfileDelete('user-1');
 
     expect(listAllNotebookIdsOfUser).toHaveBeenCalledWith('user-1');
+    // Websites and the hand-over come before any document is removed.
     expect(effects).toEqual([
+      'reassign sites',
+      'hand over documents',
+      'close rooms site-s-1,doc-9',
+      'purge site chats s-1',
+      'close rooms d-1,d-2',
+      'close rooms d-2',
       'purge documents',
       'delete notebook nb-1',
       'likes notebook nb-1',
       'delete notebook nb-2',
       'likes notebook nb-2',
+      'memory vectors of user-1',
+      'recall points of user-1',
       'purge agent a-1 null',
       'purge agent a-2 null',
       'purge recipe r-1 null',
@@ -132,6 +186,39 @@ describe('cleanUpBeforeProfileDelete', () => {
     expect(trashAllOwnedRowsOfDeletedUser).toHaveBeenCalledWith(
       expect.objectContaining({ table: 'user_text_forms' }),
       'user-1'
+    );
+  });
+
+  it('hands sites over inside a transaction and closes the rooms of purged ones', async () => {
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(reassignSitesBeforeAccountDeletion).toHaveBeenCalledWith('user-1', { tx: true });
+    expect(handOverArticleDocuments).toHaveBeenCalledWith('user-1', { tx: true });
+    expect(closeCollabRooms).toHaveBeenCalledWith(['site-s-1', 'doc-9']);
+    expect(closeCollabRooms).toHaveBeenCalledWith(['d-1', 'd-2'], 'user-1');
+    // No owner left: the share link is gone, so its guests go too.
+    expect(closeCollabRooms).toHaveBeenCalledWith(['d-2']);
+    expect(removeCollabIndex).toHaveBeenCalledWith('d-1');
+    expect(removeCollabIndex).toHaveBeenCalledWith('d-2');
+    expect(purgeSiteChatThreads).toHaveBeenCalledWith(['s-1']);
+  });
+
+  it('lets a failed site handover stop the account deletion', async () => {
+    reassignSitesBeforeAccountDeletion.mockRejectedValueOnce(new Error('pg down'));
+
+    await expect(cleanUpBeforeProfileDelete('user-1')).rejects.toThrow('pg down');
+    expect(effects).toEqual([]);
+  });
+
+  it('goes on when the chats of purged sites cannot be removed, and reports it', async () => {
+    purgeSiteChatThreads.mockRejectedValueOnce(new Error('pg down'));
+
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(effects).toContain('purge documents');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'pg down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'site_chat_threads' })
     );
   });
 
@@ -227,5 +314,45 @@ describe('cleanUpBeforeProfileDelete', () => {
     await cleanUpBeforeProfileDelete('user-1');
 
     expect(listConnections).not.toHaveBeenCalled();
+  });
+
+  it('removes the kept upload originals of the person', async () => {
+    await cleanUpBeforeProfileDelete('user-1');
+    expect(removeUserOriginals).toHaveBeenCalledWith('user-1');
+    expect(deleteAudioOfUser).toHaveBeenCalledWith('user-1');
+  });
+
+  it('reports a failing originals cleanup and still finishes', async () => {
+    removeUserOriginals.mockRejectedValueOnce(new Error('eacces'));
+    await cleanUpBeforeProfileDelete('user-1');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ job: 'account-deletion', store: 'document_originals' })
+    );
+  });
+
+  it("drops the cached start suggestions, which quote the person's chats", async () => {
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(forgetStartSuggestions).toHaveBeenCalledWith('user-1');
+  });
+
+  it('clears the chat-recall points when the memory vectors fail, and reports both', async () => {
+    removeAllMemoryVectors.mockRejectedValueOnce(new Error('qdrant down'));
+    deleteThreadRecallPointsForUser.mockRejectedValueOnce(new Error('qdrant down'));
+
+    await cleanUpBeforeProfileDelete('user-1');
+
+    expect(deleteThreadRecallPointsForUser).toHaveBeenCalledWith('user-1');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'qdrant down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'user_memories' })
+    );
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'qdrant down' }),
+      expect.objectContaining({ job: 'account-deletion', store: 'chat_thread_recall' })
+    );
+    expect(effects).toContain('purge agent a-1 null');
+    expect(effects).toContain('nango google c-g');
   });
 });

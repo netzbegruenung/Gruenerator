@@ -209,6 +209,106 @@ describe('seedAttachedDocuments', () => {
     expect(sourceRegistry.renderAll()).not.toContain('B-0142');
   });
 
+  // #6174, live 01.12.2026: die Tabellenzeilen aus dem PDF-Text lagen als
+  // Quelle vor, und das Modell zählte selbst statt `tabelle_auswerten` zu rufen.
+  it('legt auch kein PDF hin, dessen Tabelle als CSV gerechnet wird', async () => {
+    const pdf = {
+      ...hit,
+      source: 'documentchat:doc-2',
+      title: 'Umfrage.pdf',
+      content: '| 412 | Nordviertel |',
+    };
+    fanout.mockResolvedValue({
+      perSourceResults: { 'doc-1': [hit], 'doc-2': [pdf] },
+      searchedCollections: [],
+      errors: [],
+    });
+    const state = stateWith({
+      documentSources: [
+        { kind: 'document_chat', id: 'doc-1', label: 'Beschluss.pdf' },
+        { kind: 'document_chat', id: 'doc-2', label: 'Umfrage.pdf' },
+      ],
+      turnTabularTexts: [{ name: 'Umfrage (Tabelle).csv', text: 'ID\n412\n' }],
+    });
+
+    const { sourceRegistry } = await run(state, { skipTables: true });
+
+    expect(sourceRegistry.renderAll()).toContain('Radverkehr wird ausgebaut.');
+    expect(sourceRegistry.renderAll()).not.toContain('Nordviertel');
+  });
+
+  /**
+   * Support 12/2026: ein PDF mit einer Tabelle irgendwo darin bekam eine
+   * abgeleitete CSV, `tabelle_auswerten` hing, und der Filter warf das GANZE
+   * PDF aus den Quellen. Auf „Was ist das für ein Dokument?" antwortete das
+   * Modell „du hast kein Dokument angehängt". Weg darf nur die Tabelle.
+   */
+  it('behält den Fließtext eines PDFs, dessen Tabelle gerechnet wird', async () => {
+    const pdf = {
+      ...hit,
+      source: 'documentchat:doc-1',
+      title: 'Datenschutz.pdf',
+      content:
+        'Server-Logs werden 7 Tage gespeichert.\n\n| Art | Frist |\n| --- | --- |\n| Logs | 7 Tage |',
+    };
+    fanout.mockResolvedValue({
+      perSourceResults: { 'doc-1': [pdf] },
+      searchedCollections: [],
+      errors: [],
+    });
+    const state = stateWith({
+      documentSources: [{ kind: 'document_chat', id: 'doc-1', label: 'Datenschutz.pdf' }],
+      turnTabularTexts: [{ name: 'Datenschutz (Tabelle).csv', text: 'Art,Frist\n' }],
+    });
+
+    const { delivered, sourceRegistry, writerNote } = await run(state, { skipTables: true });
+
+    expect(delivered).toBe(true);
+    expect(sourceRegistry.renderAll()).toContain('Server-Logs werden 7 Tage gespeichert.');
+    expect(sourceRegistry.renderAll()).not.toContain('| Logs | 7 Tage |');
+    expect(writerNote).toContain('„Datenschutz.pdf"');
+    expect(writerNote).toContain('tabelle_auswerten');
+  });
+
+  /**
+   * Die Person soll erfahren, was das Modell sieht. Ein großer Anhang steht
+   * nicht im Prompt; findet der Abruf nichts, hätte der Schreiber sonst keine
+   * Spur der Datei.
+   */
+  it('sagt dem Schreiber, dass die Datei angehängt ist, auch ohne Treffer', async () => {
+    fanout.mockResolvedValue({ perSourceResults: {}, searchedCollections: [], errors: [] });
+
+    const { delivered, writerNote } = await run(stateWith());
+
+    expect(delivered).toBe(false);
+    expect(writerNote).toContain('„Beschluss.pdf"');
+    expect(writerNote).toContain('behaupte NIE, es sei keine Datei angehängt');
+    expect(writerNote).toContain('keine passende Passage');
+    expect(writerNote).toContain('dokumente_lesen');
+  });
+
+  it('nennt kein Lesewerkzeug, das nicht montiert ist', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: { 'doc-1': [hit] },
+      searchedCollections: [],
+      errors: [],
+    });
+
+    const { writerNote } = await run(stateWith(), { isMounted: false });
+
+    expect(writerNote).toContain('nur die Passagen');
+    expect(writerNote).not.toContain('dokumente_lesen');
+  });
+
+  it('schreibt keine Notiz für ein Notebook ohne angehängte Datei', async () => {
+    fanout.mockResolvedValue({ perSourceResults: {}, searchedCollections: [], errors: [] });
+    const notebook = { kind: 'notebook', id: 'nb-1', label: 'Verkehr', collectionIds: ['c1'] };
+
+    const { writerNote } = await run(stateWith({ documentSources: [notebook] }));
+
+    expect(writerNote).toBe('');
+  });
+
   // Ein gewähltes Notebook läuft im Loop (routing.ts, Phase 7); ohne den Seed
   // beantwortete er die Frage am Notebook vorbei.
   it('ruft auch das gewählte Notebook ab', async () => {
@@ -226,6 +326,45 @@ describe('seedAttachedDocuments', () => {
 
     expect(fanout.mock.calls[0]?.[1]).toEqual([notebook]);
     expect(sourceRegistry.renderAll()).toContain('Beschlusslage Verkehr.');
+  });
+
+  /**
+   * Live 25.11.2026: „suche nur im notebook" nach „was haben wir beschlossen".
+   * Die Art kam beim Fan-out nicht an, und der Planer, der nur `{query}` sah,
+   * suchte dieselbe Frage mit Beschluss-Filter ein zweites Mal.
+   */
+  it('reicht die Dokumentart des Turns durch und sagt sie dem Planer', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: { 'nb-1': [{ ...hit, source: 'gruenerator:hessen' }] },
+      searchedCollections: [],
+      errors: [],
+    });
+    const notebook = { kind: 'notebook', id: 'nb-1', label: 'Hessen', collectionIds: ['hessen'] };
+    const state = stateWith({
+      documentSources: [notebook],
+      detectedFilters: { content_type: 'beschluss' },
+    });
+
+    const { replay } = await run(state);
+
+    expect(fanout.mock.calls[0]?.[3]).toMatchObject({ contentType: ['beschluss'] });
+    const result = JSON.stringify(replay[1]);
+    expect(result).toContain('Gefiltert auf Inhaltstyp beschluss.');
+    // Im Aufruf steht nur, was `dokumente_lesen` als Argument kennt.
+    expect(JSON.stringify(replay[0])).not.toContain('contentType');
+  });
+
+  it('ohne Dokumentart bleibt der Abruf ungefiltert', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: { 'nb-1': [{ ...hit, source: 'gruenerator:hessen' }] },
+      searchedCollections: [],
+      errors: [],
+    });
+    const notebook = { kind: 'notebook', id: 'nb-1', label: 'Hessen', collectionIds: ['hessen'] };
+    const { replay } = await run(stateWith({ documentSources: [notebook] }));
+
+    expect(fanout.mock.calls[0]?.[3]).not.toHaveProperty('contentType');
+    expect(JSON.stringify(replay[1])).not.toContain('Gefiltert auf');
   });
 
   it('ohne tabelle_auswerten bleibt der Tabellenauszug zitierbar', async () => {

@@ -9,7 +9,7 @@
  * is told to relay problems instead of claiming success.
  */
 
-import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from 'pdf-lib';
+import { PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream } from '@cantoo/pdf-lib';
 
 import { createLogger } from '../../utils/logger.js';
 

@@ -93,6 +93,8 @@ const {
 
 const { TRUNCATION_NOTE } = await import('./turnAbortOutcome.js');
 const { prefillAllowanceMs } = await import('./prefillAllowance.js');
+const { isModelSlow, _resetModelHealthForTests } =
+  await import('../../../services/ai/modelHealth.js');
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -191,7 +193,7 @@ function makeResolution(
     model: model as unknown as Resolution['model'],
     provider: 'mistral',
     modelName: 'mistral-medium-2604',
-    reasoningEffort: 'low',
+    reasoningEffort: 'off',
     fromAutoPolicy: false,
     ...rest,
   };
@@ -269,12 +271,25 @@ describe('getFirstTokenDeadlineMs', () => {
 describe('resolveModel', () => {
   const agentConfig = { provider: 'mistral', model: 'mistral-medium-2604' };
 
-  it('flags an unknown modelId and falls back to the agent default', async () => {
-    mockResolveModelTuple.mockResolvedValue(null);
+  it('flags an unknown modelId and answers through the auto policy', async () => {
+    mockResolveModelTuple.mockImplementation(async (id: string) =>
+      id === 'no-such-model' ? null : { provider: 'melious', model: 'gemma-4-31b:balanced' }
+    );
     const resolution = await resolveModel(agentConfig, 'no-such-model', 'req_test');
     expect(resolution.unknownModelId).toBe('no-such-model');
-    expect(resolution.provider).toBe('mistral');
-    expect(resolution.modelName).toBe('mistral-medium-2604');
+    expect(resolution.provider).toBe('melious');
+    expect(resolution.modelName).toBe('gemma-4-31b:balanced');
+  });
+
+  it("never answers on an agent's stored provider and model", async () => {
+    const stored = { provider: 'greenpt', model: 'agent-chosen-model' };
+    mockResolveModelTuple.mockResolvedValue(null);
+    for (const modelId of ['no-such-model', undefined, 'auto']) {
+      mockGetModel.mockClear();
+      const resolution = await resolveModel(stored, modelId, 'req_test');
+      expect(resolution.modelName).not.toBe('agent-chosen-model');
+      expect(JSON.stringify(mockGetModel.mock.calls)).not.toContain('agent-chosen-model');
+    }
   });
 
   it('uses the resolved tuple for a known modelId without flagging', async () => {
@@ -283,6 +298,135 @@ describe('resolveModel', () => {
     expect(resolution.unknownModelId).toBeUndefined();
     expect(resolution.provider).toBe('melious');
     expect(resolution.modelName).toBe('gemma-4-31b:balanced');
+  });
+
+  // 18.11.2026: Ultra at a blanket `high` reasoned 17–37k characters per turn
+  // and ran writing turns out of their budget.
+  it('grades the reasoning of an Ultra selection like auto does', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-large-4' });
+    const writing = await resolveModel(agentConfig, 'gruenerator-ultra', 'req_test', {
+      intent: 'agentic',
+      demotedFromProse: 'produktion',
+      complexity: 'moderate',
+    });
+    expect(writing.modelName).toBe('mistral-large-4');
+    expect(writing.fromAutoPolicy).toBe(false);
+    expect(writing.reasoningEffort).toBe('off');
+
+    const editing = await resolveModel(agentConfig, 'gruenerator-ultra', 'req_test', {
+      intent: 'edit_current_doc',
+      complexity: 'complex',
+    });
+    expect(editing.reasoningEffort).toBe('on');
+  });
+
+  it('grades the reasoning of a Klein selection like auto does', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'melious', model: 'gemma-4-31b:eco' });
+    const direct = await resolveModel(agentConfig, 'gruenerator-small', 'req_test', {
+      intent: 'direct',
+      complexity: 'simple',
+    });
+    expect(direct.reasoningEffort).toBe('off');
+
+    const thorough = await resolveModel(agentConfig, 'gruenerator-small', 'req_test', {
+      intent: 'direct',
+      complexity: 'simple',
+      reasoningPreference: 'on',
+    });
+    expect(thorough.reasoningEffort).toBe('on');
+  });
+
+  it('never thinks on a Speed selection, whatever the task', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
+    const resolution = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {
+      intent: 'edit_current_doc',
+      complexity: 'complex',
+    });
+    expect(resolution.modelName).toBe('mistral-5-nano');
+    expect(resolution.reasoningEffort).toBe('off');
+  });
+
+  it('keeps thinking on for the other explicit selections', async () => {
+    mockResolveModelTuple.mockResolvedValue({ provider: 'melious', model: 'gemma-4-31b:balanced' });
+    const resolution = await resolveModel(agentConfig, 'gemma-4', 'req_test', {
+      intent: 'produktion',
+    });
+    expect(resolution.reasoningEffort).toBe('on');
+  });
+
+  describe('„Gründlich nachdenken“ (reasoningPreference)', () => {
+    it("'on' never makes Speed think, whichever model carries it", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
+      for (const lane of ['gruenerator-speed', 'gruenerator-speed:gemma-speed']) {
+        const speed = await resolveModel(agentConfig, lane, 'req_test', {
+          reasoningPreference: 'on',
+        });
+        expect(speed.reasoningEffort).toBe('off');
+      }
+    });
+
+    it("'on' thinks on an auto turn the rule graded off", async () => {
+      mockResolveModelTuple.mockResolvedValue({
+        provider: 'melious',
+        model: 'gemma-4-31b:balanced',
+      });
+      const auto = await resolveModel(agentConfig, 'auto', 'req_test', {
+        intent: 'agentic',
+        reasoningPreference: 'on',
+      });
+      expect(auto.reasoningEffort).toBe('on');
+    });
+
+    it("'on' never makes Bienenelfe think, whichever lane carries it", async () => {
+      mockResolveModelTuple.mockResolvedValue({
+        provider: 'hetzner',
+        model: 'Aleph-Alpha/Bienenelfe-1',
+      });
+      const resolution = await resolveModel(agentConfig, 'gruenerator-test', 'req_test', {
+        reasoningPreference: 'on',
+      });
+      expect(resolution.reasoningEffort).toBe('off');
+    });
+
+    it("'max' reaches only the lanes with a step above 'on'", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-flash' });
+      for (const [lane, setting] of [
+        ['gruenerator-ultra', 'max'],
+        ['gruenerator-ultra:inkling-small', 'max'],
+        ['gruenerator-panda', 'max'],
+        ['gruenerator-small', 'off'],
+        ['auto', 'off'],
+        ['gruenerator-speed', 'off'],
+      ]) {
+        const resolution = await resolveModel(agentConfig, lane, 'req_test', {
+          intent: 'direct',
+          reasoningPreference: 'max',
+        });
+        expect(resolution.reasoningEffort, lane).toBe(setting);
+      }
+    });
+
+    it("'off' silences an explicit selection that thinks by default", async () => {
+      mockResolveModelTuple.mockResolvedValue({
+        provider: 'melious',
+        model: 'gemma-4-31b:balanced',
+      });
+      const resolution = await resolveModel(agentConfig, 'gemma-4', 'req_test', {
+        intent: 'produktion',
+        reasoningPreference: 'off',
+      });
+      expect(resolution.reasoningEffort).toBe('off');
+    });
+
+    it("'auto' and no preference leave the rule alone", async () => {
+      mockResolveModelTuple.mockResolvedValue({ provider: 'mistral', model: 'mistral-5-nano' });
+      for (const reasoningPreference of ['auto', null] as const) {
+        const resolution = await resolveModel(agentConfig, 'gruenerator-speed', 'req_test', {
+          reasoningPreference,
+        });
+        expect(resolution.reasoningEffort).toBe('off');
+      }
+    });
   });
 });
 
@@ -434,17 +578,10 @@ describe('resolveModel — an image turn’s fallback must see (#4200)', () => {
 // ─── Eine Lesart von reasoningEffort ────────────────────────────────────────
 
 describe('thinksOnThisLane', () => {
-  // Mistrals Dial ist binär; `low` ist auf einem Modell ohne Low-Stufe ein
-  // „nicht denken" — dieselbe Entscheidung, die mistralReasoningOption trifft.
-  it('liest low auf der Mistral-Lane als NICHT denken', () => {
-    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'low')).toBe(false);
-    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'medium')).toBe(true);
-    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'high')).toBe(true);
-  });
-
-  it('lässt Lanes ohne binären Dial bei ihrer Lesart: alles außer off denkt', () => {
-    expect(thinksOnThisLane('melious', 'gemma-4-31b:balanced', 'low')).toBe(true);
-    expect(thinksOnThisLane('litellm', 'verdigado-pro', 'low')).toBe(true);
+  it('on denkt auf jeder Lane, die denken kann', () => {
+    expect(thinksOnThisLane('mistral', 'mistral-medium-2604', 'on')).toBe(true);
+    expect(thinksOnThisLane('melious', 'gemma-4-31b:balanced', 'on')).toBe(true);
+    expect(thinksOnThisLane('litellm', 'verdigado-pro', 'on')).toBe(true);
   });
 
   it('off heißt überall off', () => {
@@ -452,8 +589,8 @@ describe('thinksOnThisLane', () => {
     expect(thinksOnThisLane('melious', 'gemma-4-31b:balanced', 'off')).toBe(false);
   });
 
-  it('ein Mistral-Modell ohne Reasoning denkt auch bei high nicht', () => {
-    expect(thinksOnThisLane('mistral', 'pixtral-large-latest', 'high')).toBe(false);
+  it('ein Mistral-Modell ohne Reasoning denkt auch bei on nicht', () => {
+    expect(thinksOnThisLane('mistral', 'pixtral-large-latest', 'on')).toBe(false);
   });
 });
 
@@ -486,10 +623,10 @@ describe('Mistral-Lane: Denken über die SDK', () => {
     expect(accept?.({ model: 'mistral-medium-2604' })).toBe(true);
   });
 
-  it('fragt bei low kein Reasoning an', async () => {
+  it('fragt bei off kein Reasoning an', async () => {
     mockStreamText.mockReturnValue(streamOf([{ type: 'text-delta', text: 'ok' }]));
     await streamForResolution({
-      resolution: makeResolution({ reasoningEffort: 'low' }),
+      resolution: makeResolution({ reasoningEffort: 'off' }),
       messages: MESSAGES,
       temperature: 0.2,
       sse: makeSse() as never,
@@ -498,10 +635,10 @@ describe('Mistral-Lane: Denken über die SDK', () => {
     expect(mockStreamText.mock.calls[0][0].providerOptions).toBeUndefined();
   });
 
-  it('denkt bei high über die SDK, nicht über den Roh-Pfad', async () => {
+  it('denkt bei on über die SDK, nicht über den Roh-Pfad', async () => {
     mockStreamText.mockReturnValue(streamOf([{ type: 'text-delta', text: 'ok' }]));
     const text = await streamForResolution({
-      resolution: makeResolution({ reasoningEffort: 'high' }),
+      resolution: makeResolution({ reasoningEffort: 'on' }),
       messages: MESSAGES,
       temperature: 0.2,
       sse: makeSse() as never,
@@ -527,7 +664,7 @@ describe('Mistral-Lane: Denken über die SDK', () => {
     });
 
     await streamForResolution({
-      resolution: makeResolution({ reasoningEffort: 'high' }) as never,
+      resolution: makeResolution({ reasoningEffort: 'on' }) as never,
       messages: MESSAGES,
       temperature: 0.2,
       sse: makeSse() as never,
@@ -600,7 +737,7 @@ describe('clampToModelOutputLimit', () => {
       makeResolution({
         provider: 'melious',
         modelName: 'gemma-4-31b:balanced',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
       }),
       1000
     );
@@ -621,7 +758,7 @@ describe('clampToModelOutputLimit', () => {
       makeResolution({
         provider: 'melious',
         modelName: 'gemma-4-31b:balanced',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
       }),
       1000
     );
@@ -637,7 +774,7 @@ describe('clampToModelOutputLimit', () => {
       makeResolution({
         provider: 'litellm',
         modelName: 'verdigado-pro',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
       }),
       40_000
     );
@@ -935,6 +1072,22 @@ describe('Upstream-Fehler vor dem ersten Token', () => {
     expect(sse.events.some((e) => e.event === 'fallback')).toBe(false);
   });
 
+  // Melious lehnt über ~131k Tokens sofort ab, Cortecs nimmt mehr (gemessen
+  // 28.12.2026). Die Lane ist dabei gesund, also kein Vermerk.
+  it('gibt einen zu grossen Prompt an den Sibling, ohne die Lane als zäh zu vermerken', async () => {
+    const tooLong = Object.assign(apiError(400), {
+      responseBody: '{"error":{"code":"context_length_exceeded"}}',
+    });
+    mockStreamText
+      .mockReturnValueOnce(streamOf([{ type: 'error', error: tooLong }]))
+      .mockReturnValueOnce(streamOf([{ type: 'text-delta', text: 'vom Sibling' }]));
+    const resolution = withSibling();
+    _resetModelHealthForTests();
+
+    expect(await runStream(resolution, makeSse())).toBe('vom Sibling');
+    expect(isModelSlow(resolution.provider, resolution.modelName)).toBe(false);
+  });
+
   it('meldet provider_unavailable, wenn auch der Sibling stirbt', async () => {
     mockStreamText
       .mockReturnValueOnce(streamOf([{ type: 'error', error: apiError(503) }]))
@@ -978,7 +1131,7 @@ describe('Upstream-Fehler vor dem ersten Token', () => {
         model: { provider: 'melious', model: 'gemma-4-31b:balanced' },
         provider: 'melious',
         modelName: 'gemma-4-31b:balanced',
-        reasoningEffort: 'medium',
+        reasoningEffort: 'on',
         // Sibling BEWUSST ohne Roh-Reasoning-Pfad: sonst liefe der zweite
         // Versuch im Mock erneut über streamWithReasoning statt über das SDK.
         sibling: { provider: 'mistral', model: 'mistral-medium-2604' },
@@ -1003,7 +1156,7 @@ describe('Upstream-Fehler vor dem ersten Token', () => {
           model: { provider: 'melious', model: 'gemma-4-31b:balanced' },
           provider: 'melious',
           modelName: 'gemma-4-31b:balanced',
-          reasoningEffort: 'medium',
+          reasoningEffort: 'on',
           sibling: { provider: 'mistral', model: 'mistral-medium-2604' },
         }),
         sse
@@ -1101,6 +1254,49 @@ describe('Uhr-Abbruch verliert den Zug nicht mehr', () => {
     expect(sse.events.some((e) => e.event === 'fallback')).toBe(false);
   });
 
+  it('SDK-Pfad: ein vom Anbieter abgerissener Strom gilt nicht als fertige Antwort', async () => {
+    mockStreamText.mockImplementationOnce(() =>
+      streamOf([
+        { type: 'text-delta', text: 'Der Anfang der' },
+        { type: 'finish', finishReason: 'interrupted' },
+      ])
+    );
+    const sse = makeSse();
+    const result = await runStream(makeResolution({ reasoningEffort: 'off' }), sse);
+    expect(result).toContain('Der Anfang der');
+    expect(result).toContain(TRUNCATION_NOTE.trim());
+    expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
+  });
+
+  it('SDK-Pfad: ein regulär beendeter Strom bekommt keine Notiz', async () => {
+    mockStreamText.mockImplementationOnce(() =>
+      streamOf([
+        { type: 'text-delta', text: 'Fertig.' },
+        { type: 'finish', finishReason: 'stop' },
+      ])
+    );
+    expect(await runStream(makeResolution({ reasoningEffort: 'off' }), makeSse())).toBe('Fertig.');
+  });
+
+  it('Roh-Pfad: ein abgerissener Strom gilt nicht als fertige Antwort', async () => {
+    mockStreamWithReasoning.mockImplementationOnce(async function* () {
+      yield { type: 'text', delta: 'Der Anfang der' };
+      return { interrupted: true };
+    });
+    const sse = makeSse();
+    const result = await runStream(
+      makeResolution({
+        provider: 'melious',
+        modelName: 'gemma-4-31b:balanced',
+        reasoningEffort: 'on',
+      }),
+      sse
+    );
+    expect(result).toContain('Der Anfang der');
+    expect(result).toContain(TRUNCATION_NOTE.trim());
+    expect(textDeltas(sse).join('')).toContain(TRUNCATION_NOTE.trim());
+  });
+
   it('ein Nutzer-Abbruch löst KEINEN Sibling-Versuch aus', async () => {
     vi.useFakeTimers();
     const controller = new AbortController();
@@ -1138,7 +1334,7 @@ describe('Denk-Budget', () => {
     );
     const sse = makeSse();
     const resultPromise = runStream(
-      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'medium' }),
+      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'on' }),
       sse
     );
     // 120 s Denk-Budget < 280 s Turn-Uhr der denkenden Lane: das Budget greift zuerst.
@@ -1158,7 +1354,7 @@ describe('Denk-Budget', () => {
         streamOf([{ type: 'text-delta', text: 'Antwort ohne Denken' }])
       );
     const sse = makeSse();
-    const resultPromise = runStream(makeResolution({ reasoningEffort: 'high' }), sse);
+    const resultPromise = runStream(makeResolution({ reasoningEffort: 'on' }), sse);
     await vi.advanceTimersByTimeAsync(125_000);
     expect(await resultPromise).toBe('Antwort ohne Denken');
     expect(mockStreamText.mock.calls[0][0]).toHaveProperty('providerOptions');
@@ -1178,7 +1374,7 @@ describe('Denk-Budget', () => {
     }));
     const sse = makeSse();
     const resultPromise = runStream(
-      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'medium' }),
+      makeResolution({ ...MELIOUS_GEMMA, reasoningEffort: 'on' }),
       sse
     );
     await vi.advanceTimersByTimeAsync(70_000);
@@ -1213,7 +1409,7 @@ describe('Gemma-Kanal-Loop vor dem ersten Token', () => {
       makeResolution({
         provider: 'litellm',
         modelName: 'verdigado-pro',
-        reasoningEffort: 'high',
+        reasoningEffort: 'on',
         ...SIBLING,
       }),
       sse
@@ -1280,7 +1476,7 @@ describe('Degenerations-Guard auf den Single-Pass-Pfaden (#4444)', () => {
     });
     const sse = makeSse();
     const result = await runStream(
-      makeResolution({ provider: 'litellm', modelName: 'verdigado-pro', reasoningEffort: 'high' }),
+      makeResolution({ provider: 'litellm', modelName: 'verdigado-pro', reasoningEffort: 'on' }),
       sse
     );
 

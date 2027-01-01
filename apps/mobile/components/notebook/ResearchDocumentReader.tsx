@@ -7,6 +7,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { BlurView } from 'expo-blur';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { Stack } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
@@ -137,7 +138,6 @@ function ReaderHeader({
 type Props = ResearchDocumentParams & {
   title: string;
   theme: Theme;
-  onClose: () => void;
   /** Starts a new chat with the document attached; `message` is sent right
    *  away. Omitted where the reader already sits over a chat (its sources). */
   onOpenInChat?: (docTitle: string, message: string | null) => void;
@@ -151,7 +151,7 @@ const SUMMARY_REQUEST = 'Fasse dieses Dokument zusammen.';
  * stepping lives in a bar at the bottom within thumb reach — the web reader's
  * phone layout.
  */
-export function ResearchDocumentReader({ title, theme, onClose, onOpenInChat, ...params }: Props) {
+export function ResearchDocumentReader({ title, theme, onOpenInChat, ...params }: Props) {
   const dark = useColorScheme() === 'dark';
   const accent = getSurfaceFab('wissen', dark).icon;
   const insets = useSafeAreaInsets();
@@ -255,31 +255,9 @@ export function ResearchDocumentReader({ title, theme, onClose, onOpenInChat, ..
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View
-        style={[
-          styles.topBar,
-          { paddingTop: insets.top + spacing.xxsmall, borderColor: theme.cardBorder },
-        ]}
-      >
-        <Pressable
-          onPress={onClose}
-          accessibilityRole="button"
-          accessibilityLabel="Zurück zu den Ergebnissen"
-          style={styles.back}
-          hitSlop={8}
-        >
-          <Ionicons name="chevron-back" size={22} color={theme.text} />
-        </Pressable>
-        {/* The title lives up here, beside the arrow, so the text starts
-            right under the bar. */}
-        <Text
-          style={[styles.title, { color: theme.text }]}
-          numberOfLines={1}
-          accessibilityRole="header"
-        >
-          {data?.title ?? title}
-        </Text>
-      </View>
+      {/* Title and the way back sit in the native header, like every pushed
+          page; the text starts right under it. */}
+      <Stack.Screen options={{ title: data?.title || title }} />
 
       {data ? (
         <FlatList
@@ -415,16 +393,6 @@ function StepperSurface({
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxsmall,
-    paddingHorizontal: spacing.xsmall,
-    paddingRight: spacing.medium,
-    paddingBottom: spacing.xxsmall,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  back: { width: 36, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   content: { paddingHorizontal: spacing.medium, paddingTop: spacing.large, paddingBottom: 96 },
   header: { gap: spacing.small, marginBottom: spacing.medium },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xsmall },
@@ -436,7 +404,6 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontFamily: BODY_FONT, fontSize: 12, fontWeight: '600' },
   meta: { fontFamily: BODY_FONT, fontSize: 14 },
-  title: { ...typography.bodyBold, fontSize: 16, flex: 1 },
   chips: { gap: 6, paddingVertical: spacing.xsmall },
   chip: {
     flexDirection: 'row',

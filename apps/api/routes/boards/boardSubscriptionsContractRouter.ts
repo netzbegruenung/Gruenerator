@@ -8,6 +8,7 @@
 import { boardSubscriptionsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import {
   countBoardSubscribers,
   isBoardSubscribed,
@@ -23,8 +24,6 @@ import {
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { checkBoardAccess } from './boardAccess.js';
 
 import type { Application } from 'express';
 

@@ -48,7 +48,7 @@ vi.mock('../../../services/search/QueryExpansionService.js', () => ({
 // nicht ankommen. Ohne dieses Mock geht `rerankNode` mit echten Netzaufrufen
 // an GreenPT raus und fällt bloss in seinen catch-Zweig zurück.
 const mockRerank = vi.fn();
-vi.mock('../../../services/search/GreenPTRerankService.js', () => ({
+vi.mock('../../../services/search/greenpt/rerank.js', () => ({
   greenptRerankService: {
     isAvailable: () => true,
     rerank: (...args: any[]) => mockRerank(...args),
@@ -179,14 +179,12 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     summaryContext: null,
     summaryTimeMs: 0,
     responseText: '',
-    streamingStarted: false,
     contextWindowTokens: 32000,
     startTime: Date.now(),
     classificationTimeMs: 0,
     searchTimeMs: 0,
     rerankTimeMs: 0,
     searchedCollections: [],
-    responseTimeMs: 0,
     error: null,
     ...overrides,
   } as ChatGraphState;

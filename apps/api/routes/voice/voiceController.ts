@@ -22,6 +22,7 @@ import {
   markUploadAsProcessed,
   scheduleImmediateCleanup,
   getUploadStatus,
+  getUploadOwner,
 } from '../../services/subtitler/tusService.js';
 import mistralVoiceService from '../../services/voice/mistralVoiceService.js';
 import { identifySpeakers } from '../../services/voice/protokollService.js';
@@ -166,6 +167,12 @@ router.post(
     const locale = extractLocaleFromRequest(req);
 
     const filePath = getFilePathFromUploadId(uploadId);
+    const uploadStatus = await getUploadStatus(uploadId);
+    // Unknown, foreign and unstamped uploads get the same answer, and only the
+    // owner's upload may be cleaned up.
+    if (!uploadStatus.exists || getUploadOwner(uploadStatus) !== req.user?.id) {
+      return res.status(404).json({ success: false, error: UPLOAD_GONE_MESSAGE });
+    }
     if (!(await checkFileExists(filePath))) {
       void scheduleImmediateCleanup(uploadId, 'file not found');
       return res.status(404).json({
@@ -185,7 +192,6 @@ router.post(
 
     try {
       markUploadAsProcessed(uploadId);
-      const uploadStatus = await getUploadStatus(uploadId);
       const meta = uploadStatus.metadata?.metadata as Record<string, string> | undefined;
       let filename = sanitizeFilename(meta?.filename || 'audio.mp3', 'audio.mp3');
       const filetype = meta?.filetype || '';

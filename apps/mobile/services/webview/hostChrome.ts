@@ -28,15 +28,52 @@ export const SELF_CHROMED_PATH_PREFIXES: readonly string[] = [
   // `SharepicVorlageInstantiatePage` — shows the canvas editor's skeleton while
   // it copies the Vorlage, then replaces itself with `/studio/canvas/:id`.
   '/studio/vorlage/',
+  // `NewSharepicPage` — the Studio's format strip: the canvas editor's skeleton
+  // while it mints a design, then `/studio/canvas/:id`.
+  '/studio/sharepic/neu',
+  // `PrintVorlageInstantiatePage` — the same for a print Vorlage.
+  '/studio/druck/',
+  // `SitesEditPage` — the site editor (`EditorHeader`), with title, undo and publish.
+  '/sites/',
+  // `ProfilbildEditor` — title, share (downloads) and "Anderes Foto" in the menu.
+  '/studio/profilbild',
+  // `StickerCreatorPage` — title and save ("Speichern"); the kind toggle stays in the page.
+  '/studio/sticker/neu',
 ];
+
+/** Under a listed prefix, but no editor: the site creator reports no state and keeps its bar. */
+const NOT_EDITORS: readonly string[] = ['/sites/erstellen'];
 
 function selfChromedPrefix(path: string): string | null {
   const pathname = path.split('?')[0] ?? '';
+  if (NOT_EDITORS.some((prefix) => pathname.startsWith(prefix))) return null;
   return SELF_CHROMED_PATH_PREFIXES.find((prefix) => pathname.startsWith(prefix)) ?? null;
 }
 
-/** The editor bar for an editor, the plain bar (title and close) for anything else. */
-export type HeaderKind = 'editor' | 'plain';
+/**
+ * The path the page shows now, from a navigation the WebView reports; null for another origin
+ * and for the login handoff it passes through first. The site creator moves on to the editor
+ * without a load, and the bar follows the page, not the path it was opened with.
+ */
+export function pagePath(url: string, origin: string): string | null {
+  try {
+    const parsed = new URL(url);
+    if (parsed.origin !== origin || parsed.pathname.startsWith('/api/')) return null;
+    return parsed.pathname;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The editor bar for an editor, the plain bar (title and close) for anything else. `page` is a
+ * page that reports to the bar as an editor does, but has no undo: nothing shows until it reports.
+ */
+export type HeaderKind = 'editor' | 'page' | 'plain';
+
+/** One meeting or one Terminumfrage, and the pages to review and edit them (`useNativeEditorBar`). */
+const REPORTING_PAGE =
+  /^\/(?:meetings\/[^/?#]+(?:\/pruefen)?|termine\/[^/?#]+(?:\/bearbeiten)?)\/?(?:[?#]|$)/;
 
 /**
  * Which bar the host draws for this path. Takes the raw `path` param — the
@@ -44,7 +81,60 @@ export type HeaderKind = 'editor' | 'plain';
  * is judged by `/boards/abc`.
  */
 export function headerKind(path: string): HeaderKind {
-  return selfChromedPrefix(path) === null ? 'plain' : 'editor';
+  if (selfChromedPrefix(path) !== null) return 'editor';
+  return REPORTING_PAGE.test(path) ? 'page' : 'plain';
+}
+
+/**
+ * Whether the page is going to draw its own header (`PAGE_CHROME`), known before it loads: the
+ * screen then opens without the native bar, which would otherwise show for the seconds until the
+ * page reports it and jump away. Boards always do; `/office/` serves several editors, so the
+ * caller that knows it opens a text document says so (`chrome: 'page'`, see `doc-editor.tsx`).
+ *
+ * A guess, not a promise: the first report from the page decides, and without one the native bar
+ * comes back after `PAGE_READY_TIMEOUT_MS`.
+ */
+export function expectsPageChrome(path: string, chrome: string | undefined): boolean {
+  return chrome === 'page' || (path.split('?')[0] ?? '').startsWith('/boards/');
+}
+
+/** How long after its load a page may take to report before the host shows it as it is. */
+export const PAGE_READY_TIMEOUT_MS = 10_000;
+
+/**
+ * How the bar's leading button leaves: a back arrow where the page was opened
+ * from a native screen it belongs to, a close button everywhere else.
+ *
+ * The Sites pages are pushed from the native Sites screen, and a meeting or a
+ * Terminumfrage from the native list (`isPushedPage`), so leaving them is going
+ * back to it; the other surfaces open over whatever started them.
+ */
+export type LeaveAction = 'back' | 'close';
+
+const BACK_PATH_PREFIXES: readonly string[] = ['/sites/'];
+
+export function leaveAction(path: string): LeaveAction {
+  const pathname = path.split('?')[0] ?? '';
+  return isPushedPage(path) || BACK_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+    ? 'back'
+    : 'close';
+}
+
+/**
+ * One meeting or one Terminumfrage: opened as a pushed page (`/(focused)/web-page`).
+ * Not what lies below them: reviewing and editing are tasks of their own, with a
+ * close button and without the edge swipe, which would skip saving the rest.
+ */
+export function isPushedPage(path: string): boolean {
+  return /^\/(?:meetings|termine)\/[^/?#]+\/?(?:[?#]|$)/.test(path);
+}
+
+/**
+ * One meeting: its only text field is the chat's. There the bar iOS puts over the keyboard
+ * (previous, next, done) leads nowhere and takes room from the conversation.
+ */
+export function hidesKeyboardBar(path: string): boolean {
+  return path.startsWith('/meetings/') && isPushedPage(path);
 }
 
 /**
@@ -77,6 +167,14 @@ const SURFACES: Record<string, { shape: EmbeddedSurfaceShape; title: string }> =
   '/office/': { shape: 'office', title: 'Dokument' },
   '/studio/canvas/': { shape: 'canvas', title: 'Sharepic' },
   '/studio/vorlage/': { shape: 'canvas', title: 'Sharepic' },
+  '/studio/sharepic/neu': { shape: 'canvas', title: 'Design' },
+  '/studio/druck/': { shape: 'canvas', title: 'Vorlage' },
+  // A bar and a body: the preview with the tab bar is the body's business.
+  '/sites/': { shape: 'office', title: 'Website' },
+  // A stage under the bar and the tool tabs below, like the canvas editor.
+  '/studio/profilbild': { shape: 'canvas', title: 'Profilbild' },
+  // The same frame: a stage under the bar, the controls below.
+  '/studio/sticker/neu': { shape: 'canvas', title: 'Sticker erstellen' },
 };
 
 /**

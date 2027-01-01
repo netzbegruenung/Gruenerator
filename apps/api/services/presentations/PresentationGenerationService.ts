@@ -1,10 +1,8 @@
 /**
  * Presentation generation service (reveal.js decks, subtype 'presentations').
  *
- * Chat-side lifecycle of a deck: generate a structured deck from a prompt
- * (create_presentation intent / praesentation-erstellen forced tool), create
- * the collaborative_documents row, and seed the Y.Doc so the editor finds the
- * slides on first open. Also the server-side reader that renders a deck's
+ * Chat-side helpers for decks: the structure schema and parser for the
+ * create_presentation tool, and the server-side reader that renders a deck's
  * current state as markdown for @mention context injection.
  *
  * Mirrors sheets/SheetGenerationService.ts. Reveal-free on purpose: the Y.Doc
@@ -24,6 +22,7 @@ import {
   PRESENTATION_YDOC_KEYS,
   formatSlidesAsMarkdown,
   slideLayoutSchema,
+  type CreationOrigin,
   type Slide,
   type SlideLayout,
 } from '@gruenerator/contracts';
@@ -45,7 +44,7 @@ const log = createLogger('PresentationGeneration');
 
 const PRESENTATIONS_SUBTYPE = 'presentations';
 
-export const PRESENTATION_GENERATION_PROMPT = `Du bist ein Präsentations-Assistent für die Grünen. Erstelle eine vollständige Präsentation (Foliensatz) basierend auf der Beschreibung.
+export const PRESENTATION_GENERATION_PROMPT = `Du bist ein Präsentations-Assistent für Vereine, Verbände und gemeinnützige Organisationen. Erstelle eine vollständige Präsentation (Foliensatz) basierend auf der Beschreibung.
 
 Antworte NUR mit einem JSON-Objekt in exakt diesem Format:
 {
@@ -64,7 +63,7 @@ Regeln:
 - Markdown-Tabellen ("| Spalte | Spalte |") sind erlaubt und der richtige Weg für eine Gegenüberstellung mit gleichartigen Feldern (Quelle/Datum, Jahr/Wert). Höchstens 4 Spalten, sonst passt sie nicht auf die Folie. Fließende Aussagen bleiben eine Aufzählung
 - KEINE Bild-URLs erfinden. Ein "![…](…)" nur mit einer URL, die im Auftrag steht — eine geratene Adresse landet als kaputtes Bild auf der Folie
 - "notes" sind optionale Sprechernotizen (können leer sein)
-- Schreibe jede Folie inhaltlich aus. NIEMALS Platzhalter wie "Kernpunkt 1", "Beispieltitel" oder "hier Inhalt einfügen" — wenn der Auftrag zu einem Punkt nichts hergibt, lass die Folie weg statt sie zu füllen
+- Schreibe jede Folie inhaltlich aus, ohne Fülltext wie "Kernpunkt 1" oder "hier Inhalt einfügen". Fehlen Zahlen, Namen oder Termine der Organisation, erfinde keine: lass die Lücke in eckigen Klammern stehen, z.B. "[Betrag]", höchstens zwei je Folie, und schreibe sonst Aussagen, die ohne sie stimmen. Der Präsentationstitel hat keine Klammern
 - Enthält der Auftrag recherchierte Quellen (Zeilen der Form "[1] Titel <URL> — Auszug"), nutze deren Fakten und schließe mit einer Quellenfolie ab, die Titel und vollständige URL je Quelle nennt
 - Schreibe auf Deutsch mit geschlechtergerechter Sprache (Genderstern *)`;
 
@@ -154,7 +153,8 @@ export function parsePresentationStructure(content: string): PresentationStructu
         .map((s) => ({
           layout: slideLayoutSchema.safeParse(s.layout).success ? s.layout : 'content',
           title: String(s.title),
-          body: typeof s.body === 'string' ? s.body : '',
+          // Some models escape the line break twice; before a lowercase letter it is LaTeX (\nabla).
+          body: typeof s.body === 'string' ? s.body.replace(/\\n(?![a-z])/g, '\n') : '',
           notes: typeof s.notes === 'string' ? s.notes : '',
         }));
       if (slides.length === 0) return null;
@@ -233,24 +233,26 @@ function structureToSlides(structure: PresentationStructure): Slide[] {
 /**
  * Create the collaborative_documents row and seed the Y.Doc (gzipped into
  * collaborative_documents_init) so the first editor open finds the slides
- * instead of seeding a blank deck.
+ * instead of seeding a blank deck. Only a product without a party creates these:
+ * the Grünerator builds canvas decks (`canvasDeckGeneration.ts`).
  */
 export async function createPresentationDocument(
   structure: PresentationStructure,
   userId: string,
-  userLocale?: string | null
+  createdVia: CreationOrigin
 ): Promise<{ id: string; title: string }> {
   const db = getPostgresInstance();
   const result = await db.query(
     `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public)
-     VALUES ($1, $2, $2, $3, $4, false)
+      (title, created_by, last_edited_by, document_subtype, permissions, is_public, created_via)
+     VALUES ($1, $2, $2, $3, $4, false, $5)
      RETURNING id, title`,
     [
       structure.title,
       userId,
       PRESENTATIONS_SUBTYPE,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
+      createdVia,
     ]
   );
   const id = result[0].id as string;
@@ -270,9 +272,7 @@ export async function createPresentationDocument(
       }
       meta.set(PRESENTATION_META_KEYS.seeded, true);
       meta.set(PRESENTATION_META_KEYS.schemaVersion, PRESENTATION_SCHEMA_VERSION);
-      if (isPresentationBrand(userLocale)) {
-        meta.set(PRESENTATION_META_KEYS.brand, userLocale);
-      }
+      meta.set(PRESENTATION_META_KEYS.brand, 'neutral' satisfies PresentationBrand);
     });
     const compressed = await gzipAsync(Y.encodeStateAsUpdate(ydoc));
     await getDrizzleInstance()

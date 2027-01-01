@@ -24,10 +24,9 @@
  * Reiniger zieht `\s{2,}` zusammen, `fallbackSplit` und `mergeSmallChunks`
  * fügen `\n\n` wieder ein, `sentenceRepack` verbindet Sätze mit einem
  * Leerzeichen, Seitenabschnitte werden ge`trim`t. Jede Regel, die Leerraum
- * NUR zusammenzieht, bleibt dabei angreifbar: der OCR-Zusammenzieht des
- * Reinigers (`([a-zäöüß])\s{2,}([a-zäöüß])`) läuft VOR dem Entfernen der
- * Markdown-Bilder, das anschließend neue Doppel-Leerzeichen erzeugt — dieselbe
- * Regel auf beide Seiten angewandt liefert dann verschiedene Wörter.
+ * NUR zusammenzieht, bleibt dabei angreifbar: der Reiniger zieht Lücken VOR dem
+ * Entfernen der Markdown-Bilder zusammen, das anschließend neue
+ * Doppel-Leerzeichen erzeugt.
  * Leerraum ersatzlos zu streichen macht die Normalform idempotent und immun
  * gegen alle fünf Umschreibungen zugleich. Die Rückabbildung zeigt weiterhin
  * auf echte Rohindizes, und eine Sprungmarke soll ohnehin auf einem Zeichen

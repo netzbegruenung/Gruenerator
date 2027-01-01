@@ -1,0 +1,211 @@
+/* Colours (--karte-*, --bild-*) come from GuideOverview, the only user. */
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: var(--surface-card);
+  color: var(--karte-akzent-kraeftig);
+  cursor: pointer;
+}
+
+.arrow:hover {
+  border-color: var(--karte-akzent);
+}
+
+.arrow[aria-disabled='true'] {
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.4;
+  cursor: default;
+}
+
+.arrow:focus-visible,
+.cover:focus-visible {
+  outline: 3px solid var(--karte-akzent);
+  outline-offset: 2px;
+}
+
+/* Runs to both edges of the content area (the `uebersicht` container), so that
+   the next tile is cut off there. The vertical padding leaves room for the
+   focus ring. */
+.row {
+  /* The page margin, plus what is left over beyond the theme's widest column. */
+  --einzug: calc(var(--rand) + max(0px, (100cqi - var(--ifm-container-width-xl)) / 2));
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 320px;
+  gap: 24px;
+  margin: 0 calc(-1 * var(--einzug));
+  padding: 6px var(--einzug);
+  scroll-padding-inline: var(--einzug);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.tile {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.cover {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--bild-grund);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.cover:hover {
+  box-shadow: 0 0 0 2px var(--karte-akzent);
+}
+
+.cover > svg {
+  display: block;
+}
+
+.play {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--karte-akzent);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.75);
+}
+
+.cover:hover .play {
+  background: var(--karte-akzent-kraeftig);
+}
+
+:global([data-theme='dark']) .play {
+  color: var(--secondary-950);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.15);
+}
+
+.duration {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--ifm-font-color-base);
+  background: var(--surface-card);
+}
+
+/* Beats the markdown heading rules (.markdown h3). */
+.tile > .title {
+  margin: 12px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.title a {
+  color: inherit;
+}
+
+.title a:focus-visible {
+  outline: 3px solid var(--karte-akzent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-auto-columns: min(264px, 76vw);
+    gap: 16px;
+  }
+
+  .arrows {
+    display: none;
+  }
+}
+
+.dialog {
+  width: min(92vw, 1200px);
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  overflow: visible;
+  background: #000;
+}
+
+.dialog::backdrop {
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.dialog video {
+  display: block;
+  width: 100%;
+  border-radius: 12px;
+}
+
+.close {
+  position: absolute;
+  top: -2.75rem;
+  right: 0;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 50%;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: #fff;
+  background: rgba(255, 255, 255, 0.15);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.close:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.dialog .note {
+  margin: 0;
+  padding: 10px 16px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #d5e1dc;
+}

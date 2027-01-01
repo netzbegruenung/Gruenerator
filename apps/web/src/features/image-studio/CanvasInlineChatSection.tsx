@@ -3,6 +3,7 @@
 /* eslint-disable react-hooks/refs --
    Latest-ref pattern: the live canvas bridge + text getter are mirrored into
    refs so the memoized adapter's edit handler reads fresh values. */
+import './canvasHost';
 import { ComposerPrimitive, useAui, useAuiState } from '@assistant-ui/react';
 import { useCanvasStore, useCanvasStoreSelector } from '@gruenerator/canvas-editor';
 import { applySharepicPatch, readSharepicSource } from '@gruenerator/canvas-editor/composer';
@@ -17,6 +18,7 @@ import {
 } from '@gruenerator/chat';
 import { chatThreadResponseSchema } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { useAnnouncement } from '@gruenerator/ui';
 import { ArrowUp, Sparkles, Square } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -504,22 +506,18 @@ function CanvasMobileComposer() {
  * the loop's tool card is what shows that work.
  */
 function CanvasEditStatusRow({ error, hint }: { error: string | null; hint: string | null }) {
+  useAnnouncement(error ? `Bearbeitung: ${error}` : '', 'assertive');
+  useAnnouncement(!error && hint ? hint : '', 'polite');
   if (error) {
     return (
-      <div
-        role="alert"
-        className="border-t border-border bg-red-50 px-3 py-1.5 text-[11px] text-red-700"
-      >
+      <div className="border-t border-border bg-red-50 px-3 py-1.5 text-[11px] text-red-700">
         Bearbeitung: {error}
       </div>
     );
   }
   if (hint) {
     return (
-      <div
-        role="status"
-        className="border-t border-border bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800"
-      >
+      <div className="border-t border-border bg-amber-50 px-3 py-1.5 text-[11px] text-amber-800">
         {hint}
       </div>
     );

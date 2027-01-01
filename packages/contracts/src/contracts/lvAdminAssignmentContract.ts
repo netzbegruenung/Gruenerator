@@ -18,14 +18,43 @@ import {
   assignLandesverbandAdminBodySchema,
 } from '../schemas/landesverbaende.js';
 import {
+  assignLvRoleSchema,
+  lvPeopleSchema,
   adminUserSearchResponseSchema,
   adminUserSearchErrorResponseSchema,
 } from '../schemas/lvAdminAssignment.js';
 
 const c = initContract();
 
+const roleErrors = {
+  401: landesverbandErrorResponseSchema,
+  403: landesverbandErrorResponseSchema,
+  404: landesverbandErrorResponseSchema,
+  409: landesverbandErrorResponseSchema,
+  500: landesverbandErrorResponseSchema,
+};
+
 export const lvAdminAssignmentContract = c.router(
   {
+    listPeople: {
+      method: 'GET',
+      path: '/api/auth/admin/landesverbaende/:landesverbandId/roles',
+      query: z.object({ userId: z.string().uuid().optional() }),
+      responses: { 200: lvPeopleSchema, ...roleErrors },
+    },
+    assignRole: {
+      method: 'POST',
+      path: '/api/auth/admin/landesverbaende/:landesverbandId/roles',
+      body: assignLvRoleSchema,
+      responses: { 200: landesverbandSuccessResponseSchema, ...roleErrors },
+    },
+    revokeRole: {
+      method: 'DELETE',
+      path: '/api/auth/admin/landesverbaende/:landesverbandId/roles/:assignmentId',
+      pathParams: z.object({ landesverbandId: z.string(), assignmentId: z.string().uuid() }),
+      body: z.object({}),
+      responses: { 200: landesverbandSuccessResponseSchema, ...roleErrors },
+    },
     /** GET /api/auth/admin/landesverbaende */
     list: {
       method: 'GET',

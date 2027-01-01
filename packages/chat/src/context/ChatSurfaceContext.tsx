@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { createStore, useStore, type StoreApi } from 'zustand';
+import { createStore, type StoreApi } from 'zustand';
 
 import { AUTO_MODEL_ID, type SelectedModel } from '../lib/resolveAutoModel';
 
@@ -20,6 +20,11 @@ export interface ChatSurfaceState {
    * genau wie im Hauptchat (dort über den nicht persistierten Store-Startwert).
    */
   selectedModel: SelectedModel;
+  /**
+   * 'user' = ausdrückliche Wahl im Wähler dieser Surface (DE-Modellkosten-Regel,
+   * Vertragsfeld `modelSelectionSource`); 'restored' = aus Defaults übernommen.
+   */
+  selectedModelSource: 'user' | 'restored';
   selectedNotebookId: string;
   customSystemPrompt: string | null;
   customRoleName: string | null;
@@ -78,6 +83,7 @@ export function createChatSurfaceStore(defaults?: ChatSurfaceDefaults): ChatSurf
     threadMode: defaults?.threadMode ?? 'chat',
     searchMode: defaults?.searchMode ?? 'web',
     selectedModel: defaults?.selectedModel ?? AUTO_MODEL_ID,
+    selectedModelSource: 'restored',
     selectedNotebookId: defaults?.selectedNotebookId ?? 'gruenerator-notebook',
     customSystemPrompt: defaults?.customSystemPrompt ?? null,
     customRoleName: defaults?.customRoleName ?? null,
@@ -86,7 +92,7 @@ export function createChatSurfaceStore(defaults?: ChatSurfaceDefaults): ChatSurf
     setSelectedAgent: (agentId) => set({ selectedAgentId: agentId }),
     setThreadMode: (mode) => set({ threadMode: mode }),
     setSearchMode: (mode) => set({ searchMode: mode }),
-    setSelectedModel: (model) => set({ selectedModel: model }),
+    setSelectedModel: (model) => set({ selectedModel: model, selectedModelSource: 'user' }),
     setSelectedNotebook: (id) => set({ selectedNotebookId: id }),
     setCustomSystemPrompt: (prompt) => set({ customSystemPrompt: prompt }),
     setCustomRoleName: (name) => set({ customRoleName: name }),
@@ -124,30 +130,3 @@ export function ChatSurfaceProvider({
 export function useChatSurfaceContext(): ChatSurfaceContextValue | null {
   return useContext(ChatSurfaceContext);
 }
-
-export function useChatSurfaceStore<T>(selector: (state: ChatSurfaceState) => T): T | null {
-  const ctx = useContext(ChatSurfaceContext);
-  // Hooks must run unconditionally; pass a no-op store when no surface is active.
-  // Consumers should check the return value or use the scoped helpers in useScopedAgentState.
-  return useStore(ctx?.store ?? FALLBACK_STORE, ctx ? selector : noopSelector);
-}
-
-const noopSelector = () => null as never;
-const FALLBACK_STORE: ChatSurfaceStore = createStore<ChatSurfaceState>(() => ({
-  selectedAgentId: null,
-  threadMode: 'chat',
-  searchMode: 'web',
-  selectedModel: AUTO_MODEL_ID,
-  selectedNotebookId: 'gruenerator-notebook',
-  customSystemPrompt: null,
-  customRoleName: null,
-  customRoleRef: null,
-  setSelectedAgent: () => {},
-  setThreadMode: () => {},
-  setSearchMode: () => {},
-  setSelectedModel: () => {},
-  setSelectedNotebook: () => {},
-  setCustomSystemPrompt: () => {},
-  setCustomRoleName: () => {},
-  setCustomRoleRef: () => {},
-}));

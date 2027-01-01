@@ -91,7 +91,7 @@ describe('ScriptAssistant', () => {
     await user.click(screen.getByRole('button', { name: /Entwurf erstellen/ }));
 
     await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Es kam kein Entwurf zurück.')
+      expect(screen.getByText('Es kam kein Entwurf zurück.')).toBeInTheDocument()
     );
     expect(onDraft).not.toHaveBeenCalled();
   });

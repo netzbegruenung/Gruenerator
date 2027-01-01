@@ -20,7 +20,7 @@ export interface SourceQuery {
   limit: number;
   /** Catalogue recipes are applied automatically, so the shop lists them only among saved items. */
   systemRecipes: boolean;
-  /** Vorlagen only — one `template_type`; the other sources ignore it. Front page collections only. */
+  /** Vorlagen only — one `template_type`; the other sources ignore it. */
   templateType?: 'canva';
 }
 

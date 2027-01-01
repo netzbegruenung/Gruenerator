@@ -12,6 +12,7 @@ import { ocrService } from '../../services/OcrService/index.js';
 import { getWolkeSyncService } from '../../services/sync/index.js';
 import { extractTitleFromHtml } from '../../services/tiptap/contentConverter.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
+import { productText } from '../../utils/productText.js';
 import { CloudPathError } from '../../utils/validation/cloudPaths.js';
 
 import { textBufferToHtml, textImportKind, type TextImportKind } from './textImport.js';
@@ -78,7 +79,21 @@ async function ocrBufferToDocument(
   source: string
 ): Promise<{ documentId: string; url: string }> {
   const base64Data = buffer.toString('base64');
-  const extractionResult = await ocrService.extractTextFromBase64(base64Data, filename, mimeType);
+  let extractionResult: Awaited<ReturnType<typeof ocrService.extractTextFromBase64>>;
+  try {
+    extractionResult = await ocrService.extractTextFromBase64(base64Data, filename, mimeType);
+  } catch (error) {
+    // PDF.js läuft lokal als letzte Stufe für PDFs. Wirft es InvalidPDFException,
+    // ist die Datei selbst kaputt, kein Anbieter ausgefallen — „versuche es
+    // erneut" (der 500er unten) hilft dann nicht.
+    if (error instanceof Error && error.name === 'InvalidPDFException') {
+      throw new OcrImportError(
+        'Die PDF-Datei ist beschädigt oder keine gültige PDF. Bitte exportiere sie neu.',
+        422
+      );
+    }
+    throw error;
+  }
 
   if (!extractionResult.text?.trim()) {
     throw new OcrImportError(
@@ -257,21 +272,22 @@ router.post(
       );
 
       const wolkeSyncService = getWolkeSyncService();
-      const shareLink = (await wolkeSyncService.getShareLink(userId, shareLinkId)) as {
-        share_link?: string;
-      } | null;
+      const shareLink = await wolkeSyncService.getShareLink(userId, shareLinkId);
 
       if (!shareLink?.share_link) {
-        return res.status(404).json({ error: 'Wolke-Verbindung nicht gefunden' });
+        return res.status(404).json({ error: productText('Wolke-Verbindung nicht gefunden') });
       }
 
-      const client = await NextcloudApiClient.create(shareLink.share_link);
+      const client = await NextcloudApiClient.create({
+        shareLink: shareLink.share_link,
+        password: shareLink.password,
+      });
       const downloaded = await client.downloadFile(filePath);
 
       if (!downloaded.buffer || downloaded.buffer.length === 0) {
         return res
           .status(422)
-          .json({ error: 'Datei konnte nicht von der Wolke heruntergeladen werden' });
+          .json({ error: productText('Datei konnte nicht von der Wolke heruntergeladen werden') });
       }
 
       console.log(
@@ -298,11 +314,13 @@ router.post(
       // selbst zurück, aber `no-raw-error-to-client` unterscheidet das nicht —
       // und soll es nicht, sonst wird die Regel zur Ermessensfrage.
       if (error instanceof CloudPathError) {
-        return res.status(400).json({ error: 'Ungültiger Dateipfad in der Wolke-Freigabe.' });
+        return res
+          .status(400)
+          .json({ error: productText('Ungültiger Dateipfad in der Wolke-Freigabe.') });
       }
 
       return res.status(500).json({
-        error: 'Import aus Wolke fehlgeschlagen. Bitte versuche es erneut.',
+        error: productText('Import aus Wolke fehlgeschlagen. Bitte versuche es erneut.'),
       });
     }
   }

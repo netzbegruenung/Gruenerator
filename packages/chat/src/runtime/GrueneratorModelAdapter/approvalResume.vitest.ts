@@ -108,13 +108,19 @@ describe('approval resume runs client tools', () => {
     await drain(createGrueneratorModelAdapter(() => config, {}));
 
     // Mit dem Thread: ein leerer Pyodide-Speicher holt sich die Tabelle von dort.
-    expect(runPython).toHaveBeenCalledWith({ code: 'print(1)' }, { threadId: THREAD_ID });
+    expect(runPython).toHaveBeenCalledWith(
+      { code: 'print(1)' },
+      expect.objectContaining({ threadId: THREAD_ID })
+    );
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(bodies[0]).toMatchObject({ threadId: THREAD_ID, toolApprovals: [{ approved: true }] });
     expect(bodies[1]).toEqual({
       threadId: THREAD_ID,
       toolName: 'run_python',
       result: { ergebnis: 42 },
+      // DE-Modellkosten-Regel: Resume trägt die Modellwahl des Zuges mit.
+      modelId: 'mistral-medium-2604',
+      mcpElicitation: false,
     });
   });
 
@@ -191,5 +197,71 @@ describe('approval resume runs client tools', () => {
     }
     expect(bodies[2]).toMatchObject({ approvalTurnId: 'turn-2' });
     expect(runPython).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * assistant-ui appends every continuation to the same message, so a turn that
+ * pauses more than once shows several cards. Only the newest one is being
+ * answered; live 31.12.2026 the first answer was sent again for every later
+ * question, and an answer after a decided approval went out as that approval.
+ */
+describe('a turn that paused more than once answers the newest pause', () => {
+  const ask = (id: string, result?: string) => ({
+    type: 'tool-call',
+    toolCallId: id,
+    toolName: 'ask_human',
+    args: { question: id },
+    argsText: '{}',
+    ...(result != null && { result }),
+  });
+  const approval = (id: string, state: Record<string, unknown>) => ({
+    type: 'tool-call',
+    toolCallId: id,
+    toolName: 'reisekosten_abrechnung',
+    args: {},
+    argsText: '{}',
+    approval: { id, ...state },
+  });
+
+  async function resumeBody(content: unknown[]): Promise<Record<string, unknown>> {
+    const bodies: Array<Record<string, unknown>> = [];
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return new Response(sseBody([{ event: 'done', data: { citations: [] } }]), { status: 200 });
+    });
+    useChatConfigStore.setState({ fetch: fetchMock as unknown as typeof fetch });
+    const stream = createGrueneratorModelAdapter(() => config, {}).run({
+      ...options,
+      unstable_getMessage: () => ({ role: 'assistant', content }),
+    } as unknown as ChatModelRunOptions) as AsyncGenerator<ChatModelRunResult, void>;
+    for await (const _ of stream) {
+      // only the request counts
+    }
+    return bodies[0] ?? {};
+  }
+
+  it('sends the answer to the second question, not the first one again', async () => {
+    const body = await resumeBody([ask('q1', 'Ab Freitag'), ask('q2', 'Jeden Tag Frühstück')]);
+    expect(body.resume).toBe('Jeden Tag Frühstück');
+  });
+
+  it('sends an answer given after a decided approval as an answer', async () => {
+    const body = await resumeBody([
+      approval('a1', { approved: false, reason: 'Falscher Zeitraum' }),
+      ask('q1', 'Ab Freitag'),
+    ]);
+    expect(body.resume).toBe('Ab Freitag');
+    expect(body).not.toHaveProperty('toolApprovals');
+  });
+
+  it('sends an approval decided after an answered question as an approval', async () => {
+    const body = await resumeBody([ask('q1', 'Ab Freitag'), approval('a1', { approved: true })]);
+    expect(body.toolApprovals).toEqual([{ toolCallId: 'a1', approved: true }]);
+    expect(body).not.toHaveProperty('resume');
+  });
+
+  it('waits for the open question instead of resending an older answer', async () => {
+    await expect(resumeBody([ask('q1', 'Ab Freitag'), ask('q2')])).rejects.toThrow('Aborted');
   });
 });

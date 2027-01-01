@@ -1,12 +1,19 @@
 import {
+  type CanvasFormatId,
   type MediathekFilter,
   type MediathekItem,
   type MediathekMediaItem,
   type TrashKind,
 } from '@gruenerator/contracts';
-import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
+  deleteMediathekItem,
+  duplicateMediathekItem,
+  fetchMediathekPage,
   mediaApi,
+  MEDIATHEK_QUERY_KEY,
+  mediathekQueryKey,
+  renameMediathekItem,
+  type EditableMediathekItem,
   type MediaImageMetadata,
   type MediaItem,
   type MediaUpdateParams,
@@ -16,15 +23,9 @@ import {
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
 
-import apiClient from '../../../components/utils/apiClient';
 import { invalidateAfterTrashChange } from '../../trash/invalidateAfterTrashChange';
 
-/**
- * Under `['content']` because the endpoint is `/api/content/mediathek`: a restore
- * from the Papierkorb invalidates that prefix for every kind, Reels and canvases
- * included.
- */
-export const MEDIATHEK_QUERY_KEY = ['content', 'mediathek'] as const;
+export { MEDIATHEK_QUERY_KEY };
 
 const PAGE_SIZE = 50;
 
@@ -32,7 +33,9 @@ const TRASH_KIND = {
   media: 'shared_media',
   canvas: 'collaborative_document',
   video: 'subtitler_project',
-} as const satisfies Record<MediathekItem['kind'], TrashKind>;
+  videoProject: 'collaborative_document',
+  office: 'collaborative_document',
+} as const satisfies Record<EditableMediathekItem['kind'], TrashKind>;
 
 /** The card and dialog components speak `MediaItem`; the wire is a little wider. */
 export function toMediaItem({
@@ -57,25 +60,28 @@ export function toMediaItem({
 export type MediathekEntry =
   { kind: 'media'; id: string; item: MediaItem } | Exclude<MediathekItem, { kind: 'media' }>;
 
-export function useMediathek(filters: { typ: MediathekFilter; search: string; sort: SortOrder }) {
+/** Everything but websites: their card acts through the Sites API. */
+export type EditableEntry = Exclude<MediathekEntry, { kind: 'site' }>;
+
+/** A design, Reel or Video-Editor project: its card opens an editor. */
+export type LinkedEntry = Exclude<EditableEntry, { kind: 'media' | 'office' }>;
+
+/** A document, sheet, office presentation or board of the Workplace. */
+export type { OfficeEntry } from '@gruenerator/shared/media-library';
+
+export function useMediathek(filters: {
+  typ: MediathekFilter;
+  search: string;
+  sort: SortOrder;
+  /** Narrows to the designs of one format. */
+  format?: CanvasFormatId | null;
+}) {
+  const format = filters.format ?? null;
   const queryClient = useQueryClient();
+  const q = { typ: filters.typ, search: filters.search, sort: filters.sort, format, sites: true };
   const query = useInfiniteQuery({
-    queryKey: [...MEDIATHEK_QUERY_KEY, filters.typ, filters.search, filters.sort],
-    queryFn: async ({ pageParam }) => {
-      const res = await getContractsClient().content.listMediathek({
-        query: {
-          typ: filters.typ,
-          sort: filters.sort,
-          limit: String(PAGE_SIZE),
-          offset: String(pageParam),
-          ...(filters.search ? { search: filters.search } : {}),
-        },
-      });
-      if (res.status !== 200) {
-        throw new ApiError(res.status, 'Die Mediathek konnte nicht geladen werden.');
-      }
-      return res.body;
-    },
+    queryKey: mediathekQueryKey(q),
+    queryFn: ({ pageParam }) => fetchMediathekPage(q, pageParam, PAGE_SIZE),
     initialPageParam: 0,
     getNextPageParam: (last) => (last.hasMore ? last.offset + last.limit : undefined),
     // A new search or filter keeps the last result until the next one lands.
@@ -99,20 +105,8 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
 
   /** Moves the entry to the Papierkorb; true when that worked. */
   const remove = useCallback(
-    async (entry: MediathekEntry): Promise<boolean> => {
-      try {
-        if (entry.kind === 'media') {
-          if (!(await mediaApi.deleteMedia(entry.id)).success) return false;
-        } else if (entry.kind === 'canvas') {
-          const res = await getContractsClient().canvas.remove({ params: { id: entry.id } });
-          if (res.status !== 200) return false;
-        } else {
-          await apiClient.delete(entry.deleteEndpoint.replace(/^\/api/, ''));
-        }
-      } catch (err) {
-        console.warn('[useMediathek] delete failed', err);
-        return false;
-      }
+    async (entry: EditableEntry): Promise<boolean> => {
+      if (!(await deleteMediathekItem(entry))) return false;
       // Every list of that kind, not just this one: the Studio strips and
       // „Zuletzt" show the same item. `['content']` covers the Mediathek itself.
       invalidateAfterTrashChange(queryClient, TRASH_KIND[entry.kind]);
@@ -130,6 +124,33 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
     [refresh]
   );
 
+  /** A copy of a design, Reel or Video-Editor project next to the original; true when that worked. */
+  const duplicate = useCallback(
+    async (entry: LinkedEntry): Promise<boolean> => {
+      const ok = await duplicateMediathekItem(entry);
+      if (ok) refresh();
+      return ok;
+    },
+    [refresh]
+  );
+
+  /** A new title for any entry; true when that worked. */
+  const rename = useCallback(
+    async (entry: EditableEntry, title: string): Promise<boolean> => {
+      if (entry.kind === 'media') return update(entry.id, { title });
+      const ok = await renameMediathekItem(entry, title);
+      if (ok) {
+        refresh();
+        // The title of a blog article is its document's.
+        if (entry.kind === 'office') {
+          void queryClient.invalidateQueries({ queryKey: ['sites', 'blog'] });
+        }
+      }
+      return ok;
+    },
+    [queryClient, refresh, update]
+  );
+
   const lastPage = query.data?.pages.at(-1);
   return {
     entries,
@@ -141,5 +162,7 @@ export function useMediathek(filters: { typ: MediathekFilter; search: string; so
     loadMore: () => void query.fetchNextPage(),
     remove,
     update,
+    duplicate,
+    rename,
   };
 }

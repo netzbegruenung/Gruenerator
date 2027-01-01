@@ -80,7 +80,11 @@ export function useSharepicArtifact(variant: SharepicVariant) {
   const versionStateCache = useRef(new Map<number, Record<string, unknown>>());
   const hydratedRef = useRef(false);
 
-  const canvasId = live?.canvasId ?? variant.canvasId ?? null;
+  // A quick edit let go of the variant's canvas (`editorChangesDropped`): the
+  // message still names it, and reading it would rehydrate the state before the edit.
+  const detached = reviewedProps?.editorChangesDropped === true;
+  const canvasId = live?.canvasId ?? (detached ? null : variant.canvasId) ?? null;
+  const thumbnailPending = live?.thumbnailDirty === true && live?.canvasId != null;
   const headVersion = live?.version ?? null;
   const renderInput = viewState ?? live?.state ?? initialProps;
 
@@ -101,6 +105,9 @@ export function useSharepicArtifact(variant: SharepicVariant) {
         setImageBase64(cached);
         setRenderError(false);
         setIsRendering(false);
+        // The canvas id can land after the first render: the cached head still
+        // becomes the canvas thumbnail.
+        maybeUploadThumbnail(variant.id, cached, false);
         return undefined;
       }
     }
@@ -134,7 +141,7 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     return () => {
       cancelled = true;
     };
-  }, [variant.canvasType, variant.id, renderInput, viewState, headVersion]);
+  }, [variant.canvasType, variant.id, renderInput, viewState, headVersion, thumbnailPending]);
 
   // Thread-reload rehydration: a minted variant renders its CURRENT state
   // (which may have changed in the studio), not the stale initialProps.
@@ -236,20 +243,34 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     }
   }, [canvasId, viewVersion, variant.id, variant.canvasType]);
 
+  /** Makes this variant the chat's active one, which opens the side panel. */
+  const activate = useCallback(() => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      variantId: variant.id,
+      canvasId,
+      canvasType: variant.canvasType,
+      initialProps,
+      ...(variant.label ? { label: variant.label } : {}),
+      ...(variant.altText ? { altText: variant.altText } : {}),
+      ...(variant.confirmedAlts ? { confirmedAlts: variant.confirmedAlts } : {}),
+    });
+  }, [
+    variant.id,
+    variant.canvasType,
+    initialProps,
+    variant.label,
+    variant.altText,
+    variant.confirmedAlts,
+    canvasId,
+  ]);
+
   const toggleActive = useCallback(() => {
-    const store = useSharepicLiveStore.getState();
-    if (store.activeVariant?.variantId === variant.id) {
-      store.setActiveVariant(null);
+    if (useSharepicLiveStore.getState().activeVariant?.variantId === variant.id) {
+      useSharepicLiveStore.getState().setActiveVariant(null);
     } else {
-      store.setActiveVariant({
-        variantId: variant.id,
-        canvasId,
-        canvasType: variant.canvasType,
-        initialProps,
-        ...(variant.label ? { label: variant.label } : {}),
-      });
+      activate();
     }
-  }, [variant.id, variant.canvasType, initialProps, variant.label, canvasId]);
+  }, [variant.id, activate]);
 
   /**
    * Re-renders at export resolution before saving. What the card shows is a
@@ -267,8 +288,9 @@ export function useSharepicArtifact(variant: SharepicVariant) {
         })
       : null;
     const href = full ?? imageBase64;
-    if (!href) return;
+    if (!href) return false;
     await downloadDataUrl(href, `sharepic-${variant.canvasType}.png`);
+    return true;
   }, [imageBase64, variant.canvasType, renderInput]);
 
   const openInStudio = useCallback(() => {
@@ -298,6 +320,7 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     label: sharepicLabel(variant),
     stepToVersion,
     restoreViewVersion,
+    activate,
     toggleActive,
     download,
     openInStudio,

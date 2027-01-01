@@ -62,8 +62,8 @@
     /* Lesegrau für Text — themeabhängig, weil ein fester Grauwert WCAG 1.4.3
        (4,5:1) nicht in beiden Modi erfüllen kann. Dark-Werte im
        [data-theme="dark"]-Block, Werte identisch mit apps/web. */
-    --grey-text-val: #6d6d6d;
-    --grey-text-weak-val: #767676;
+    --grey-text-val: #616161;
+    --grey-text-weak-val: #6b6b6b;
 
     /* Neutral Color System ("Sand") */
     --neutral-500: #f8f4ec;
@@ -157,6 +157,9 @@
 
     /* Warm-sand surfaces with no flipping equivalent — explicit light/dark */
     --editor-canvas-bg: #EFEDE8;
+    /* Whiteboard-Grund und Punktraster: bleiben in beiden Modi hell, weil Element-Farben Dokumentdaten sind. */
+    --editor-board-ground: #fafaf9;
+    --editor-board-grid: rgba(0, 0, 0, 0.18);
     --editor-surface: #FFFFFF;
     --editor-inset: #FAF9F5;
     --editor-tile: #F4F2EC;
@@ -205,7 +208,7 @@
     --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
     --interactive-accent-color: var(--white);
-    --grey-text-val: #909090;
+    --grey-text-val: #a4a4a4;
     --grey-text-weak-val: #a3a3a3;
     --font-color-disabled: var(--grey-500);
     --border-color-disabled: var(--grey-600);

@@ -63,8 +63,8 @@ type PaletteBody = {
   failedCategories: string[];
 };
 
-async function call(q: string) {
-  const res = await globalSearchContractRouter.search({ req, query: { q } } as never);
+async function call(q: string, type?: string) {
+  const res = await globalSearchContractRouter.search({ req, query: { q, type } } as never);
   return { status: res.status, body: res.body as PaletteBody };
 }
 
@@ -125,5 +125,39 @@ describe('global search — chats category', () => {
 
     expect(status).toBe(200);
     expect(body.failedCategories).toContain('chats');
+  });
+
+  it('raises the cap when the search is narrowed to chats', async () => {
+    searchChatHistory.mockClear().mockResolvedValue([hit()]);
+
+    const { body } = await call('windkraft', 'chat');
+
+    expect(searchChatHistory).toHaveBeenCalledWith(
+      'user-1',
+      'windkraft',
+      expect.objectContaining({ limit: 20 })
+    );
+    expect(body.results.chats).toHaveLength(1);
+  });
+
+  it('keeps the palette cap without a filter', async () => {
+    searchChatHistory.mockClear().mockResolvedValue([]);
+
+    await call('windkraft');
+
+    expect(searchChatHistory).toHaveBeenCalledWith(
+      'user-1',
+      'windkraft',
+      expect.objectContaining({ limit: 5 })
+    );
+  });
+
+  it('skips the chat search when another category is asked for', async () => {
+    searchChatHistory.mockClear().mockResolvedValue([hit()]);
+
+    const { body } = await call('windkraft', 'doc');
+
+    expect(searchChatHistory).not.toHaveBeenCalled();
+    expect(body.results.chats).toEqual([]);
   });
 });

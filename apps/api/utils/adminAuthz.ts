@@ -15,7 +15,7 @@
  */
 import { getPostgresInstance } from '../database/services/PostgresService.js';
 
-import { isAdminByEmail } from './adminEmails.js';
+import { adminEmailList, isAdminByEmail } from './adminEmails.js';
 import { createLogger } from './logger.js';
 
 const log = createLogger('adminAuthz');
@@ -45,6 +45,19 @@ async function lookupInstanceAdmin(
   )) as { is_admin: boolean | null; email: string | null } | null;
   const allowed = Boolean(profile?.is_admin) || isAdminByEmail(profile?.email);
   return { allowed, profile };
+}
+
+/**
+ * Profile ids of every instance admin: `profiles.is_admin` or an address in
+ * `ADMIN_EMAILS`. Querying the column alone would miss env-only admins.
+ */
+export async function listInstanceAdminIds(): Promise<string[]> {
+  const rows = await getPostgresInstance().query<{ id: string }>(
+    'SELECT id FROM profiles WHERE is_admin = true OR lower(email) = ANY($1::text[])',
+    [adminEmailList()],
+    { table: 'profiles' }
+  );
+  return rows.map((r) => r.id);
 }
 
 export async function requireInstanceAdmin(

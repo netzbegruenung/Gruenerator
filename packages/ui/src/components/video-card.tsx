@@ -93,6 +93,7 @@ function VideoCard({
   );
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover starts the preview; keyboard users use the title button
     <div
       data-slot="video-card"
       className={cn(
@@ -105,6 +106,7 @@ function VideoCard({
     >
       <div className={cn('relative overflow-hidden', aspectClasses[aspect])}>
         {/* Tap zone for mobile play/pause */}
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mobile tap-to-play zone over a hover preview; the title button is the keyboard target */}
         <div className="absolute inset-0 z-10" onClick={handleVideoTap} />
 
         <video
@@ -167,7 +169,7 @@ function VideoCard({
                 </p>
               ))}
             {duration != null && duration > 0 && (
-              <span className="text-white/70 text-xs mt-1 block">{formatDuration(duration)}</span>
+              <span className="text-white text-xs mt-1 block">{formatDuration(duration)}</span>
             )}
           </div>
         </div>

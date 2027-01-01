@@ -9,6 +9,12 @@ import { lvAdminAssignmentContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import {
+  AssignmentError,
+  assignRole,
+  listPeople,
+  revokeRole,
+} from '../../services/landesverband/roleAssignments.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -49,9 +55,44 @@ interface AdminUserSearchRow {
   created_at: string | null;
 }
 
+async function withInstanceAdmin<T>(
+  req: Parameters<typeof getAuthedUser>[0],
+  run: (actor: string) => Promise<T>
+) {
+  try {
+    const actor = getAuthedUser(req);
+    if (!(await requireInstanceAdmin(actor.id, actor.email))) return FORBIDDEN;
+    return { status: 200 as const, body: await run(actor.id) };
+  } catch (error) {
+    if (error instanceof AssignmentError)
+      return { status: error.status, body: { success: false, message: error.userMessage } };
+    log.error('LV role operation failed', error);
+    return {
+      status: 500 as const,
+      body: {
+        success: false,
+        message: 'Die Landesverbandsrollen konnten nicht verarbeitet werden.',
+      },
+    };
+  }
+}
+
 const s = initServer();
 
 export const lvAdminAssignmentContractRouter = s.router(lvAdminAssignmentContract, {
+  listPeople: (args) =>
+    withInstanceAdmin(args.req, () => listPeople(args.params.landesverbandId, args.query.userId)),
+  assignRole: (args) =>
+    withInstanceAdmin(args.req, async (actor) => {
+      await assignRole(args.params.landesverbandId, args.body, actor);
+      return { success: true };
+    }),
+  revokeRole: (args) =>
+    withInstanceAdmin(args.req, async (actor) => {
+      await revokeRole(args.params.landesverbandId, args.params.assignmentId);
+      log.info(`LV role assignment ${args.params.assignmentId} revoked by ${actor}`);
+      return { success: true };
+    }),
   list: async (args) => {
     try {
       const authedUser = getAuthedUser(args.req);

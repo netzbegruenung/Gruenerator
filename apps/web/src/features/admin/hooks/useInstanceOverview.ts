@@ -1,12 +1,18 @@
-import { type InstanceAdminAppBundle, type InstanceAdminUserSummary } from '@gruenerator/contracts';
+import {
+  type InstanceAdminAppBundle,
+  type InstanceAdminSherpaIdCoverage,
+  type InstanceAdminUserSummary,
+} from '@gruenerator/contracts';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import {
   fetchInstanceAdminAppBundles,
   fetchInstanceAdminUsers,
   fetchInstanceAdminRoles,
+  fetchInstanceAdminSherpaIdCoverage,
   setInstanceAdminUserAdmin,
   setInstanceAdminUserPanda,
+  setInstanceAdminUserSites,
 } from '../../../hooks/useInstanceAdminOverviewTyped';
 
 export type InstanceAdminUser = InstanceAdminUserSummary;
@@ -44,6 +50,18 @@ export function useSetUserPanda() {
   });
 }
 
+/** Unlock or lock Sites for one account. */
+export function useSetUserSites() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, enabled }: { userId: string; enabled: boolean }) =>
+      setInstanceAdminUserSites(userId, enabled),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['bgst-admin-users'] });
+    },
+  });
+}
+
 /** Grant or revoke instance-admin rights for one account. */
 export function useSetUserAdmin() {
   const qc = useQueryClient();
@@ -69,6 +87,15 @@ export function useInstanceAdminAppBundles(enabled = true) {
   return useQuery<InstanceAdminAppBundle[]>({
     queryKey: ['bgst-admin-app-bundles'],
     queryFn: fetchInstanceAdminAppBundles,
+    staleTime: 60_000,
+    enabled,
+  });
+}
+
+export function useInstanceAdminSherpaIdCoverage(enabled = true) {
+  return useQuery<InstanceAdminSherpaIdCoverage>({
+    queryKey: ['bgst-admin-sherpa-id-coverage'],
+    queryFn: fetchInstanceAdminSherpaIdCoverage,
     staleTime: 60_000,
     enabled,
   });

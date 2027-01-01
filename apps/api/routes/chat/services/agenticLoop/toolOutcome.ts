@@ -5,6 +5,7 @@
  * Rein: nur die persistierten Schritte gehen hinein, Prosa kommt heraus.
  * Einzeln geprüft in `toolOutcome.vitest.ts`.
  */
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { applyContextCap } from '../../../../utils/contextCap.js';
 import { ARTIFACT_KINDS } from '../artifactKindRegistry.js';
 
@@ -266,7 +267,12 @@ function renderWebsiteErkunden(result: Record<string, unknown>): string | null {
 
 const PAYLOAD_TOOLS: Record<string, PayloadSpec> = {
   summarize: { field: 'summary', label: 'Zusammenfassung der angehängten Dokumente' },
-  product_knowledge: { field: 'knowledge', label: 'Wissen über den Grünerator' },
+  product_knowledge: {
+    field: 'knowledge',
+    label: CURRENT_PRODUCT.partyMembership
+      ? 'Wissen über den Grünerator'
+      : `Wissen über ${CURRENT_PRODUCT.name}`,
+  },
   read_sharepic: { field: 'beschreibung', label: 'Inhalt und Gestaltung des Sharepics' },
   read_sheet: { field: 'inhalt', label: 'Inhalt der Tabelle' },
   edit_sheet: { field: 'note', label: 'Tabellen-Änderung' },

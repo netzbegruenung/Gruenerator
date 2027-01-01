@@ -5,7 +5,7 @@ import {
   postenOf,
   sortBelegeNachFormular,
 } from '@gruenerator/shared/reisekosten';
-import { cn } from '@gruenerator/ui';
+import { cn, useAnnouncement } from '@gruenerator/ui';
 import { useId, useRef, useState, type DragEvent } from 'react';
 import { PiCloudArrowUp, PiTrash, PiWarningCircle } from 'react-icons/pi';
 
@@ -145,6 +145,20 @@ export function BelegPanel({
   onDismissUpload: (id: string) => void;
 }) {
   const inputId = useId();
+  useAnnouncement(
+    uploads
+      .filter((u) => u.fehler)
+      .map((u) => `${u.dateiname}: ${u.fehler}`)
+      .join('. '),
+    'assertive'
+  );
+  useAnnouncement(
+    uploads
+      .filter((u) => !u.fehler)
+      .map((u) => `${u.dateiname} wird gelesen …`)
+      .join('. '),
+    'polite'
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
 
@@ -176,7 +190,7 @@ export function BelegPanel({
           htmlFor={inputId}
           className={cn(
             'flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-[1.5px] border-dashed px-5 py-6 text-center transition-colors',
-            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
+            'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
             dragging
               ? 'border-primary-500 bg-primary-50 dark:bg-primary-950'
               : 'border-grey-200 bg-grey-50 hover:border-primary dark:border-grey-700 dark:bg-grey-900'
@@ -203,7 +217,7 @@ export function BelegPanel({
       </div>
 
       {uploads.length > 0 && (
-        <ul className="m-0 flex list-none flex-col gap-xs p-0" aria-live="polite">
+        <ul className="m-0 flex list-none flex-col gap-xs p-0">
           {uploads.map((u) => (
             <li
               key={u.id}

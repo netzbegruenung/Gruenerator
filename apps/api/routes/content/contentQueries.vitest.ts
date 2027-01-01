@@ -15,7 +15,13 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => ({ query }),
 }));
 
-const { fetchImages, fetchVideos } = await import('./contentQueries.js');
+// Stands in for the signing so the test sees which path the URL took.
+vi.mock('../../services/media/thumbnailUrl.js', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  canvasThumbnailForClient: (id: string, stored: string | null) => (stored ? `client:${id}` : null),
+}));
+
+const { fetchCanvasesByIds, fetchImages, fetchVideos } = await import('./contentQueries.js');
 
 const ORIGIN_CLAUSE = /content_origin\s+IS\s+NULL\s+OR\s+content_origin\s*!=\s*ALL/i;
 
@@ -104,5 +110,28 @@ describe('Papierkorb', () => {
   ])('hides trashed %s', async (_label, fetch) => {
     await fetch();
     expect(lastCall().sql).toMatch(/WHERE deleted_at IS NULL AND/);
+  });
+});
+
+describe('fetchCanvasesByIds', () => {
+  // The Mediathek (the app's Workplace) used to pass the stored
+  // `/api/share/<token>/download` on: the app sends no cookie, so every
+  // Sharepic tile there stayed empty.
+  it('hands out the client thumbnail, not the stored column', async () => {
+    query.mockResolvedValueOnce([
+      {
+        id: 'c1',
+        title: 'Sharepic',
+        updated_at: '2026-12-17T10:00:00.000Z',
+        thumbnail_url: '/api/share/tok/download',
+        format: 'portrait',
+        page_count: 1,
+        creator_name: null,
+        access_type: 'owner',
+      },
+    ]);
+
+    const [item] = await fetchCanvasesByIds('user-1', ['c1']);
+    expect(item?.thumbnailUrl).toBe('client:c1');
   });
 });

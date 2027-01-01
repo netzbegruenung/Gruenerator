@@ -15,27 +15,35 @@
  */
 import {
   AtSign,
-  Bell,
-  BellOff,
-  BellRing,
+  CalendarCheck,
   CloudDownload,
   FileText,
+  Flag,
+  Globe,
   Heart,
   LayoutDashboard,
+  LifeBuoy,
   Megaphone,
+  Mic,
+  TriangleAlert,
   MessageSquare,
   Newspaper,
   Share2,
+  Rocket,
   Sparkles,
   Sun,
   UserPlus,
   Users,
 } from 'lucide-react';
 
+import { productText } from '../../config/product';
+
 import { NOTIFICATION_GROUPS, type NotificationGroup } from './types';
 
 import type { NotificationType } from '@gruenerator/contracts';
 import type { ComponentType } from 'react';
+
+import { HAS_CALENDAR, IS_GRUENERATOR, servesPath } from '@/config/product';
 
 export interface RawTypeMeta {
   label: string;
@@ -74,7 +82,7 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   board_comment_added: {
     label: 'Neue Kommentare',
-    description: 'Neue Kommentare auf Karten',
+    description: 'Neue Kommentare auf Karten und zu deinen Designs',
     icon: MessageSquare,
     group: 'board',
   },
@@ -145,30 +153,30 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   // Gruppen
   group_member_joined: {
     label: 'Mitglied tritt bei',
-    description: 'Wenn ein Mitglied einer deiner Gruppen beitritt',
+    description: 'Wenn ein Mitglied einem deiner Projekte beitritt',
     icon: Users,
     group: 'groups',
   },
   group_member_left: {
     label: 'Mitglied tritt aus',
-    description: 'Wenn ein Mitglied eine deiner Gruppen verlässt',
+    description: 'Wenn ein Mitglied eines deiner Projekte verlässt',
     icon: Users,
     group: 'groups',
   },
   group_role_changed: {
     label: 'Rollenänderung',
-    description: 'Wenn sich eine Rolle in der Gruppe ändert',
+    description: 'Wenn sich eine Rolle in dem Projekt ändert',
     icon: Users,
     group: 'groups',
   },
   group_content_shared: {
     label: 'Geteilte Inhalte',
-    description: 'Wenn Inhalte in einer deiner Gruppen geteilt werden',
+    description: 'Wenn Inhalte in einem deiner Projekte geteilt werden',
     icon: Share2,
     group: 'groups',
   },
   group_comment_added: {
-    label: 'Kommentare in Gruppen',
+    label: 'Kommentare in Projekten',
     description:
       'Wenn jemand deinen geteilten Inhalt oder einen Beitrag kommentiert, den du kommentiert hast',
     icon: MessageSquare,
@@ -199,14 +207,14 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'groups',
   },
   group_deleted: {
-    label: 'Gruppe aufgelöst',
-    description: 'Wenn eine deiner Gruppen aufgelöst wird',
+    label: 'Projekt aufgelöst',
+    description: 'Wenn eines deiner Projekte aufgelöst wird',
     icon: Users,
     group: 'groups',
   },
   group_join_requested: {
     label: 'Beitrittsanfragen',
-    description: 'Wenn jemand deiner öffentlichen Gruppe beitreten möchte',
+    description: 'Wenn jemand deinem öffentlichen Projekt beitreten möchte',
     icon: UserPlus,
     group: 'groups',
   },
@@ -220,6 +228,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     label: 'Beitritt abgelehnt',
     description: 'Wenn deine Beitrittsanfrage abgelehnt wird',
     icon: UserPlus,
+    group: 'groups',
+  },
+  group_content_reported: {
+    label: 'Gemeldete Inhalte',
+    description: 'Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest',
+    icon: Flag,
     group: 'groups',
   },
 
@@ -255,15 +269,112 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   wolke_new_files: {
-    label: 'Neue Wolke-Dateien',
-    description: 'Neue Dateien in den Wolke-Ordnern deiner Notebooks',
+    label: productText('Neue Wolke-Dateien'),
+    description: productText('Neue Dateien in den Wolke-Ordnern deiner Notebooks'),
     icon: CloudDownload,
     group: 'system',
   },
   daily_briefing: {
     label: 'Tagesbriefing',
-    description: 'Deine Übersicht beim ersten Besuch des Tages',
+    description: 'Wenn Groala dir dein Briefing für den Tag schreibt',
     icon: Sun,
+    group: 'system',
+  },
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+  },
+  friend_attention: {
+    label: 'Friends: braucht dich',
+    description: 'Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
+  chatbot_attention: {
+    label: 'Chatbot braucht dich',
+    description:
+      'Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
+  video_ai_ready: {
+    label: 'KI-Schnitt fertig',
+    description: 'Wenn dein KI-Schnitt zur Vorschau bereitsteht',
+    icon: Sparkles,
+    group: 'system',
+  },
+  video_ai_failed: {
+    label: 'KI-Schnitt fehlgeschlagen',
+    description: 'Wenn ein KI-Schnitt nicht erstellt werden konnte',
+    icon: Sparkles,
+    group: 'system',
+  },
+  meeting_ready: {
+    label: 'Meeting ausgewertet',
+    description: 'Wenn die Auswertung deines Meetings fertig ist',
+    icon: Mic,
+    group: 'system',
+  },
+  meeting_failed: {
+    label: 'Meeting-Auswertung fehlgeschlagen',
+    description: 'Wenn ein Meeting nicht ausgewertet werden konnte',
+    icon: Mic,
+    group: 'system',
+  },
+  schedule_poll_answer: {
+    label: 'Antwort auf Grudel',
+    description: 'Wenn jemand auf deinen Grudel antwortet',
+    icon: CalendarCheck,
+    group: 'system',
+  },
+  schedule_poll_decided: {
+    label: 'Termin festgelegt',
+    description: 'Wenn bei einem Grudel, auf den du geantwortet hast, der Termin steht',
+    icon: CalendarCheck,
+    group: 'system',
+  },
+  calendar_event_reminder: {
+    label: 'Erinnerung an Termine',
+    description: 'Wenn ein Termin ansteht, an den du erinnert werden möchtest',
+    icon: CalendarCheck,
+    group: 'system',
+  },
+  calendar_event_created: {
+    label: 'Neue Projekttermine',
+    description: 'Wenn jemand in einem deiner Projekte einen Termin anlegt',
+    icon: CalendarCheck,
+    group: 'groups',
+  },
+  calendar_event_changed: {
+    label: 'Projekttermin geändert',
+    description: 'Wenn ein Termin in einem deiner Projekte verschoben wird oder entfällt',
+    icon: CalendarCheck,
+    group: 'groups',
+  },
+  support_message: {
+    label: 'Support (Admin)',
+    description: 'Wenn jemand dem Support schreibt',
+    icon: LifeBuoy,
+    group: 'system',
+  },
+  support_reply: {
+    label: 'Antworten vom Support',
+    description: 'Wenn der Support auf dein Anliegen antwortet',
+    icon: LifeBuoy,
+    group: 'system',
+  },
+  site_domain_renewal: {
+    label: 'Domain verlängern',
+    description: 'Wenn eine gekaufte Domain deiner Website verlängert werden muss',
+    icon: Globe,
+    group: 'attention',
+  },
+  early_access_granted: {
+    label: 'Vorabzugang',
+    description: 'Wenn eine Funktion, die du bei Next angefragt hast, für dich freigeschaltet ist',
+    icon: Rocket,
     group: 'system',
   },
   new_avatars: {
@@ -282,6 +393,27 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
 const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'new_avatars',
   'daily_briefing',
+  'friend_message',
+  'friend_attention',
+]);
+
+// Set here, not in the table: the settings docs generator reads its strings as literals.
+if (!servesPath('/studio')) {
+  RAW_TYPE_META.board_comment_added.description = 'Neue Kommentare auf Karten';
+}
+
+const OTHER_PRODUCT_GROUPS: ReadonlySet<NotificationGroup> = new Set<NotificationGroup>([
+  'documents',
+  'groups',
+  'board',
+]);
+
+/** From the group of system messages, whose rest are Grünerator features. */
+const OTHER_PRODUCT_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'support_reply',
+  'wolke_new_files',
+  'schedule_poll_answer',
+  'schedule_poll_decided',
 ]);
 
 /** Raw types grouped by category, in group order, for the expert table. */
@@ -293,6 +425,15 @@ export function getRawTypesByGroup(): {
   const byGroup = new Map<NotificationGroup, NotificationType[]>();
   for (const [type, meta] of Object.entries(RAW_TYPE_META) as [NotificationType, RawTypeMeta][]) {
     if (HIDDEN_FROM_PREFS.has(type)) continue;
+    if (!HAS_CALENDAR && type.startsWith('calendar_event_')) continue;
+    // Automations and the other system messages are Grünerator features.
+    if (
+      !IS_GRUENERATOR &&
+      !OTHER_PRODUCT_GROUPS.has(meta.group) &&
+      !OTHER_PRODUCT_TYPES.has(type)
+    ) {
+      continue;
+    }
     const existing = byGroup.get(meta.group) ?? [];
     existing.push(type);
     byGroup.set(meta.group, existing);
@@ -306,31 +447,3 @@ export function getRawTypesByGroup(): {
     }))
     .filter((g) => g.types.length > 0);
 }
-
-export interface LevelOption {
-  value: 'low' | 'medium' | 'high';
-  label: string;
-  description: string;
-  icon: ComponentType<{ className?: string }>;
-}
-
-export const LEVEL_OPTIONS: LevelOption[] = [
-  {
-    value: 'low',
-    label: 'Wenig',
-    description: 'Nur kritische & persönliche Benachrichtigungen',
-    icon: BellOff,
-  },
-  {
-    value: 'medium',
-    label: 'Mittel',
-    description: 'Empfohlen – wichtige Ereignisse',
-    icon: Bell,
-  },
-  {
-    value: 'high',
-    label: 'Viele',
-    description: 'Alle Benachrichtigungen',
-    icon: BellRing,
-  },
-];

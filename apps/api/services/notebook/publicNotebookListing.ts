@@ -19,6 +19,7 @@
  * gelistetes Notebook öffnet, wird weiterhin von `checkNotebookAccess`
  * geprüft.
  */
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 
 import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
@@ -49,6 +50,7 @@ export async function listPublicNotebooksForViewer(
   viewerLocale: UserLocale,
   deps: PublicNotebookListingDeps = defaultDeps()
 ): Promise<NotebookCollection[]> {
+  if (!CURRENT_PRODUCT.publicContent) return [];
   const collections = await deps.helper.getPublicNotebookCollections();
   return collections.filter(
     (c) =>

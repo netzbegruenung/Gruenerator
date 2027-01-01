@@ -1,0 +1,9 @@
+@import 'tailwindcss' prefix(site) source(none);
+@import './styles/tokens.css';
+@import './styles/base.css';
+@import './styles/format-name.css';
+@import './styles/format-cards.css';
+@import './styles/format-links.css';
+@source "./site/**/*.tsx";
+@source "./client/**/*.ts";
+@source "./document/**/*.tsx";

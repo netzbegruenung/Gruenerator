@@ -350,3 +350,49 @@ describe('convertToThreadMessageLike — grant cards', () => {
     expect(cards[1]).toMatchObject({ args: { serverId: 's2', resolved: 'session' } });
   });
 });
+
+describe('convertToThreadMessageLike — confirm cards', () => {
+  it('restores persisted cards and drops invalid ones', () => {
+    const [message] = convertToThreadMessageLike([
+      assistant({
+        confirmActions: [
+          { actionId: 'a1', type: 'change_friend_settings', title: 'Einstellungen ändern' },
+          { actionId: 42 },
+        ],
+      }),
+    ]);
+    expect(message?.metadata?.custom?.confirmActions).toEqual([
+      expect.objectContaining({ actionId: 'a1', confirmLabel: 'Bestätigen' }),
+    ]);
+  });
+});
+
+describe('convertToThreadMessageLike — open question after a declined approval', () => {
+  it('keeps the open question behind the decided card, as in the live turn', () => {
+    const [msg] = convertToThreadMessageLike([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: 'x',
+        metadata: {
+          pendingApproval: {
+            approvalTurnId: 'turn-1',
+            calls: [{ toolCallId: 'call_a', toolName: 'reisekosten_abrechnung', args: {} }],
+            resolved: true,
+            decisions: [{ toolCallId: 'call_a', approved: false }],
+          },
+          pendingClarification: {
+            askTurnId: 'ask-1',
+            toolCallId: 'call_ask',
+            question: 'Ab wann?',
+            resolved: false,
+          },
+        },
+      },
+    ]);
+    const ids = (msg!.content as unknown as Array<{ type: string; toolCallId?: string }>).flatMap(
+      (p) => (p.type === 'tool-call' ? [p.toolCallId] : [])
+    );
+    expect(ids).toEqual(['call_a__approval', 'call_ask']);
+  });
+});

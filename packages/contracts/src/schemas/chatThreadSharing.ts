@@ -59,8 +59,17 @@ export const resolveSharedThreadResponseSchema = z.object({
   agentId: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  /** The chat read the owner's calendar or meetings. Set for the owner only;
+   *  absent for readers and from older servers. */
+  holdsPrivateContent: z.boolean().optional(),
 });
 export type ResolveSharedThreadResponse = z.infer<typeof resolveSharedThreadResponseSchema>;
+
+export const forkThreadBodySchema = z.object({
+  /** Copy the conversation up to and including this message (additive, 12/2026). */
+  upToMessageId: z.string().uuid().optional(),
+});
+export type ForkThreadBody = z.infer<typeof forkThreadBodySchema>;
 
 export const forkThreadResponseSchema = z.object({
   threadId: z.string(),

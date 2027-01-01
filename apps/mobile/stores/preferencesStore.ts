@@ -1,7 +1,7 @@
 import {
-  DEFAULT_NOTEBOOK_ANSWER_MODE,
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
   DEFAULT_NOTEBOOK_DEPTH,
-  NOTEBOOK_COMPOSER_MODES,
+  notebookComposerModeDef,
   type NotebookComposerMode,
 } from '@gruenerator/chat';
 import {
@@ -59,10 +59,10 @@ interface PreferencesState {
    * not change per notebook.
    */
   notebookDepth: NotebookDepth;
-  /** Notebook composer mode (Magic/Chat/Präzision/Manuell) — a standing
-   *  preference like the depth, for the same reason. `manuell` is a client
-   *  mode; what goes on the wire is `toNotebookAnswerMode(...)`. */
-  notebookAnswerMode: NotebookComposerMode;
+  /** Modus der Notebook-Startseite (Magic Search/Manuell) — eine dauerhafte
+   *  Einstellung wie die Tiefe, aus demselben Grund. Rein clientseitig: auf
+   *  die Leitung geht nichts davon. */
+  notebookComposerMode: NotebookComposerMode;
   /** Card size on the Vorlagen screen, like web's toggle there. */
   vorlagenGridSize: VorlagenGridSize;
 }
@@ -72,7 +72,7 @@ interface PreferencesActions {
   setThemeMode: (mode: ThemeMode) => Promise<void>;
   setChatBackground: (background: ChatBackground) => Promise<void>;
   setNotebookDepth: (depth: NotebookDepth) => Promise<void>;
-  setNotebookAnswerMode: (mode: NotebookComposerMode) => Promise<void>;
+  setNotebookComposerMode: (mode: NotebookComposerMode) => Promise<void>;
   setVorlagenGridSize: (size: VorlagenGridSize) => Promise<void>;
 }
 
@@ -83,7 +83,7 @@ export const usePreferencesStore = create<PreferencesStore>()((set) => ({
   themeMode: 'system',
   chatBackground: null,
   notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
-  notebookAnswerMode: DEFAULT_NOTEBOOK_ANSWER_MODE,
+  notebookComposerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
   vorlagenGridSize: 'small',
 
   loadPreferences: async () => {
@@ -102,7 +102,9 @@ export const usePreferencesStore = create<PreferencesStore>()((set) => ({
       // been dropped from the enum since.
       const background = chatBackgroundSchema.safeParse(storedBackground);
       const depth = notebookDepthSchema.safeParse(storedDepth);
-      const answerMode = NOTEBOOK_COMPOSER_MODES.find((m) => m.mode === storedAnswerMode)?.mode;
+      // Ältere Builds haben 'chat'/'praezision' abgelegt; die Auflösung macht
+      // daraus (wie aus Unbekanntem) Magic Search.
+      const composerMode = notebookComposerModeDef(storedAnswerMode).mode;
       const mode: ThemeMode =
         storedTheme === 'light' || storedTheme === 'dark' || storedTheme === 'system'
           ? storedTheme
@@ -112,7 +114,7 @@ export const usePreferencesStore = create<PreferencesStore>()((set) => ({
         themeMode: mode,
         chatBackground: background.success ? background.data : null,
         notebookDepth: depth.success ? depth.data : DEFAULT_NOTEBOOK_DEPTH,
-        notebookAnswerMode: answerMode ?? DEFAULT_NOTEBOOK_ANSWER_MODE,
+        notebookComposerMode: composerMode,
         vorlagenGridSize: storedGridSize === 'large' ? 'large' : 'small',
         isLoading: false,
       });
@@ -149,8 +151,8 @@ export const usePreferencesStore = create<PreferencesStore>()((set) => ({
     }
   },
 
-  setNotebookAnswerMode: async (mode) => {
-    set({ notebookAnswerMode: mode });
+  setNotebookComposerMode: async (mode) => {
+    set({ notebookComposerMode: mode });
     try {
       await AsyncStorage.setItem(NOTEBOOK_ANSWER_MODE_STORAGE_KEY, mode);
     } catch {

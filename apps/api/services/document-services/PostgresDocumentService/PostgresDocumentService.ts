@@ -4,7 +4,9 @@
  * This service manages document metadata only, not file storage
  */
 
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { assertStorageAvailable } from '../../user/storageQuota.js';
 
 // Import module functions
 import {
@@ -79,6 +81,9 @@ export class PostgresDocumentService {
    * Save document metadata (no file content)
    */
   async saveDocumentMetadata(userId: string, metadata: DocumentMetadata): Promise<DocumentRecord> {
+    if (CURRENT_PRODUCT.metered) {
+      await assertStorageAvailable(userId, metadata.fileSize ?? 0);
+    }
     return saveDocumentMetadata(this.postgres, userId, metadata);
   }
 

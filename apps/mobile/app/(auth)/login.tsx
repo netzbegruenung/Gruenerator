@@ -1,6 +1,14 @@
 import { Image as BrandImage } from 'expo-image';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import {
+  AccessibilityInfo,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useColorScheme,
+} from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -108,29 +116,39 @@ export default function LoginScreen() {
       </Animated.View>
 
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <Animated.View style={[styles.hero, contentStyle]}>
-          {/* `accessible={false}`: der Griff ist eine Zeigegeste, kein
+        {/* Scrollt, sobald der Inhalt nicht mehr passt: bei großer Schrift
+            (AX5, 310 %) liefen Kopfzeile, Anmeldeknöpfe und Hinweise sonst
+            übereinander und unten aus dem Bild (#6451). `flexGrow` hält die
+            Mitte, solange alles passt. */}
+        <ScrollView
+          testID="login-scroll"
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Animated.View style={[styles.hero, contentStyle]}>
+            {/* `accessible={false}`: der Griff ist eine Zeigegeste, kein
               Bedienelement. Ein Knopf ohne Beschriftung im Bedienbaum wäre ein
               echter Mangel; das Logo bleibt schmückend, wie es war. */}
-          <Pressable onPress={onLogoPress} accessible={false} testID="login-logo">
-            <BrandImage source={BRAND_LOGO} style={styles.logo} contentFit="contain" />
-          </Pressable>
+            <Pressable onPress={onLogoPress} accessible={false} testID="login-logo">
+              <BrandImage source={BRAND_LOGO} style={styles.logo} contentFit="contain" />
+            </Pressable>
 
-          <Text style={[styles.headline, { color: theme.text }]}>{HEADLINE}</Text>
+            <Text style={[styles.headline, { color: theme.text }]}>{HEADLINE}</Text>
 
-          <LoginPanel showGatedProviders={gatedRevealed} />
-        </Animated.View>
+            <LoginPanel showGatedProviders={gatedRevealed} />
+          </Animated.View>
 
-        <View style={styles.footer}>
-          <LegalNotice color={theme.textSecondary} />
-          <Pressable
-            onPress={() => goBackOr('/(auth)/onboarding')}
-            style={styles.cancel}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Abbrechen</Text>
-          </Pressable>
-        </View>
+          <View style={styles.footer}>
+            <LegalNotice color={theme.textSecondary} />
+            <Pressable
+              onPress={() => goBackOr('/(auth)/onboarding')}
+              style={styles.cancel}
+              accessibilityRole="button"
+            >
+              <Text style={[styles.cancelText, { color: theme.textSecondary }]}>Abbrechen</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
       </SafeAreaView>
     </View>
   );
@@ -142,10 +160,13 @@ const styles = StyleSheet.create({
   },
   safe: {
     flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
     paddingHorizontal: spacing.large,
   },
   hero: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.large,

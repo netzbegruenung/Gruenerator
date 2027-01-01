@@ -7,6 +7,7 @@
 import { type RecurringTask } from '@gruenerator/contracts';
 import { agenturaMetaLine } from '@gruenerator/shared/agents';
 import { DELIVERY_LABEL, describeRecurrence } from '@gruenerator/shared/grueneratoren';
+import { useAnnouncement } from '@gruenerator/ui';
 import { PiPause, PiPencilSimple, PiPlay, PiRepeat, PiTrash } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -24,6 +25,8 @@ export function RecurringTaskCard({ task }: { task: RecurringTask }) {
   const showTrashUndo = useTrashUndoToast();
   const navigate = useNavigate();
   const { start: startRun, isBusy } = useRecurringRunNow(task, (url) => void navigate(url));
+  // Toasts erreichen Screenreader nicht verlässlich.
+  useAnnouncement(isBusy ? `Lauf „${task.title}" läuft.` : '');
 
   const nextRun = new Date(task.nextRunAt).toLocaleString('de-DE', {
     dateStyle: 'short',
@@ -115,10 +118,6 @@ export function RecurringTaskCard({ task }: { task: RecurringTask }) {
             <PiPlay className="h-3.5 w-3.5" />
             {isBusy ? 'Läuft …' : 'Jetzt ausführen'}
           </button>
-          {/* Toasts erreichen Screenreader nicht verlässlich. */}
-          <span role="status" aria-live="polite" className="sr-only">
-            {isBusy ? `Lauf „${task.title}" läuft.` : ''}
-          </span>
         </div>
         <RunHistoryDisclosure taskId={task.id} delivery={task.delivery} limit={3} />
       </div>

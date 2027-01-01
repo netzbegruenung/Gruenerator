@@ -25,6 +25,20 @@ const adapter = {
   ensureInitialized: async () => {},
   query: async (text: string, params?: unknown[]): Promise<unknown[]> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows,
+  async transaction<T>(callback: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await callback(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
@@ -50,6 +64,16 @@ vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
 }));
 vi.mock('../connections/ConnectionService.js', () => ({
   ConnectionService: { deleteAllConnections: async () => 0 },
+}));
+vi.mock('../memory/memoryStore.js', () => ({
+  qdrantMemoryVectors: { removeAll: async () => {} },
+}));
+vi.mock('../chat/threadRecallEmbeddingService.js', () => ({
+  deleteThreadRecallPointsForUser: async () => {},
+}));
+// No Redis in this lane: the client would queue the delete and never answer.
+vi.mock('../startSuggestions/cache.js', () => ({
+  forgetStartSuggestions: async () => {},
 }));
 
 const { buildMarketplaceContext } = await import('./context.js');

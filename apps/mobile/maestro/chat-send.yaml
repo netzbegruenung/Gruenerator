@@ -18,7 +18,8 @@ appId: de.gruenerator.app
 # launch (~10s), and the splash only hands over once fonts and the rehydrated
 # onboarding flag both settle.
 - extendedWaitUntil:
-    visible: 'Chat'
+    visible:
+      id: 'tab-start'
     timeout: 60000
 - tapOn:
     id: 'chat-composer-input'

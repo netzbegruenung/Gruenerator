@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { useAgentStore } from './chatStore';
+import { applyDefaultModel, useAgentStore } from './chatStore';
 
 /**
  * Wer Skill-Mention und angehefteten Konnektor über Thread-Übergänge trägt.
@@ -48,7 +48,6 @@ describe('mintThreadFromDraft', () => {
     const state = useAgentStore.getState();
     expect(state.currentThreadId).toBe('thread-neu');
     expect(state.messageCount).toBe(0);
-    expect(state.currentThreadTitle).toBeNull();
   });
 });
 
@@ -105,6 +104,22 @@ describe('setActiveSkillMention', () => {
   });
 });
 
+describe('setSelectedModel — selectedModelSource (DE-Modellkosten-Regel)', () => {
+  it('eine Wahl im Wähler markiert die Quelle als user', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    useAgentStore.getState().setSelectedModel('gruenerator-ultra');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-ultra');
+    expect(useAgentStore.getState().selectedModelSource).toBe('user');
+    useAgentStore.getState().setSelectedModel('auto');
+    expect(useAgentStore.getState().selectedModelSource).toBe('user');
+  });
+
+  it('aus Persistenz übernommene Werte bleiben restored', () => {
+    useAgentStore.setState({ selectedModel: 'gruenerator-ultra', selectedModelSource: 'restored' });
+    expect(useAgentStore.getState().selectedModelSource).toBe('restored');
+  });
+});
+
 describe('setSelectedAgent / resetThreadContext / resetChatContext', () => {
   it('räumen die Rezept-Id mit der Skill-Mention gemeinsam ab', () => {
     useAgentStore.getState().setSelectedAgent('anderer-agent');
@@ -123,7 +138,7 @@ describe('setSelectedAgent / resetThreadContext / resetChatContext', () => {
   });
 });
 
-describe('notebookAnswerMode persistence (v18)', () => {
+describe('notebookAnswerMode persistence (v18, v20)', () => {
   const options = useAgentStore.persist.getOptions();
   const migrate = (persisted: Record<string, unknown>, version: number) =>
     options.migrate!(persisted, version) as Record<string, unknown>;
@@ -138,20 +153,21 @@ describe('notebookAnswerMode persistence (v18)', () => {
     expect(migrate({ notebookAnswerMode: 'turbo' }, 17).notebookAnswerMode).toBe('auto');
   });
 
-  it('persists the client-only Manuell without a version bump', () => {
-    // Every value stored before is still valid, so no migrate step; builds that
-    // predate Manuell read it tolerantly through notebookAnswerModeDef.
+  it('is persisted and settable', () => {
     useAgentStore.getState().setNotebookAnswerMode('manuell');
+    expect(useAgentStore.getState().notebookAnswerMode).toBe('manuell');
     const persisted = options.partialize!(useAgentStore.getState()) as Record<string, unknown>;
     expect(persisted.notebookAnswerMode).toBe('manuell');
+    expect(options.version).toBe(20);
   });
 
-  it('is persisted and settable', () => {
-    useAgentStore.getState().setNotebookAnswerMode('praezision');
-    expect(useAgentStore.getState().notebookAnswerMode).toBe('praezision');
-    const persisted = options.partialize!(useAgentStore.getState()) as Record<string, unknown>;
-    expect(persisted.notebookAnswerMode).toBe('praezision');
-    expect(options.version).toBe(19);
+  it.each([
+    ['chat', 'auto'],
+    ['praezision', 'auto'],
+    ['auto', 'auto'],
+    ['manuell', 'manuell'],
+  ])('v20 maps a stored %s to %s', (stored, expected) => {
+    expect(migrate({ notebookAnswerMode: stored }, 19).notebookAnswerMode).toBe(expected);
   });
 });
 
@@ -172,5 +188,32 @@ describe('notebookSourceTiers persistence (v19)', () => {
       'landtag-nrw-system': 'documents-first',
       'landtag-berlin-system': 'equal',
     });
+  });
+});
+
+describe('applyDefaultModel', () => {
+  it('setzt das Standardmodell, solange niemand gewählt hat', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    applyDefaultModel('gruenerator-speed');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-speed');
+    expect(useAgentStore.getState().selectedModelSource).toBe('restored');
+  });
+
+  it('überschreibt keine Wahl im Composer', () => {
+    useAgentStore.getState().setSelectedModel('gruenerator-ultra');
+    applyDefaultModel('gruenerator-small');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-ultra');
+  });
+
+  it('lässt einen unbekannten Wert auf Ausgewogen', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    applyDefaultModel('weg-lane' as never);
+    expect(useAgentStore.getState().selectedModel).toBe('auto');
+  });
+
+  it('null führt zurück auf Ausgewogen', () => {
+    useAgentStore.setState({ selectedModel: 'gruenerator-speed', selectedModelSource: 'restored' });
+    applyDefaultModel(null);
+    expect(useAgentStore.getState().selectedModel).toBe('auto');
   });
 });

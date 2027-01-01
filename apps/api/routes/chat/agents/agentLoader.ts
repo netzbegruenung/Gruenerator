@@ -9,11 +9,14 @@
 import {
   SYSTEM_AGENTS,
   DEFAULT_SYSTEM_AGENT_ID,
+  agentForProduct,
   getSystemAgent,
   type Agent,
 } from '@gruenerator/shared/agents';
+import { isAllowed } from '@gruenerator/shared/products';
 
-import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { env } from '../../../config/env.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getInternalAgentPrompt } from '../../../services/skills/internalPrompts.js';
 import { isUserAgentId } from '../../../services/userAgents/userAgentHandle.js';
 import {
@@ -54,14 +57,21 @@ const missingRoleLogged = new Set<string>();
  *     role and log once per agent. A blander answer beats a 500, but this is a
  *     misconfiguration and the log has to say so.
  */
+/**
+ * The persona of a system agent: its own `systemRole`, else the pipeline's,
+ * else the one from the intern repo. Null when none was rolled out. Shared with
+ * the MCP agent prompts (`routes/mcp-server/agentPrompts.ts`), which otherwise
+ * ship the empty registry value (#6004).
+ */
+export function resolveSystemRole(identifier: string, own: string): string | null {
+  return own || getPipelineSystemRole(identifier) || getInternalAgentPrompt(identifier);
+}
+
 function withInternalRole(agent: Agent): AgentConfig {
   if (agent.systemRole) return agent as AgentConfig;
 
-  const fromPipeline = getPipelineSystemRole(agent.identifier);
-  if (fromPipeline) return { ...agent, systemRole: fromPipeline } as AgentConfig;
-
-  const internal = getInternalAgentPrompt(agent.identifier);
-  if (internal) return { ...agent, systemRole: internal } as AgentConfig;
+  const resolved = resolveSystemRole(agent.identifier, agent.systemRole);
+  if (resolved) return { ...agent, systemRole: resolved } as AgentConfig;
 
   // Suche-Agenten laufen über den SearchGraph, der ihre Persona nie liest —
   // der Ersatz ist dort kein Rollout-Loch.
@@ -74,12 +84,22 @@ function withInternalRole(agent: Agent): AgentConfig {
   }
   return {
     ...agent,
-    systemRole: `Du bist ${agent.title}, ein Assistent für BÜNDNIS 90/DIE GRÜNEN.`,
+    systemRole:
+      env.PRODUCT === 'greendesk'
+        ? `Du bist ${agent.title}, ein Assistent für Vereine, Verbände und gemeinnützige Organisationen.`
+        : `Du bist ${agent.title}, ein Assistent für BÜNDNIS 90/DIE GRÜNEN.`,
   } as AgentConfig;
 }
 
+const isProductAgent = (identifier: string): boolean =>
+  isAllowed(CURRENT_PRODUCT.agentIds, identifier);
+
+const toConfig = (agent: Agent): AgentConfig =>
+  withInternalRole(agentForProduct(agent, env.PRODUCT));
+
 const sortedAgents: AgentConfig[] = [...SYSTEM_AGENTS]
-  .map((agent) => withInternalRole(agent as Agent))
+  .filter((agent) => isProductAgent(agent.identifier))
+  .map((agent) => toConfig(agent as Agent))
   .sort((a, b) => {
     if (a.identifier === DEFAULT_SYSTEM_AGENT_ID) return -1;
     if (b.identifier === DEFAULT_SYSTEM_AGENT_ID) return 1;
@@ -91,16 +111,12 @@ export async function loadAgents(): Promise<AgentConfig[]> {
 }
 
 export async function getAgent(identifier: string): Promise<AgentConfig | undefined> {
-  const agent = getSystemAgent(identifier);
-  return agent ? withInternalRole(agent as Agent) : undefined;
+  const agent = isProductAgent(identifier) ? getSystemAgent(identifier) : undefined;
+  return agent ? toConfig(agent as Agent) : undefined;
 }
 
 export function getDefaultAgentId(): string {
   return DEFAULT_SYSTEM_AGENT_ID;
-}
-
-export function clearAgentsCache(): void {
-  // No-op: registry is now a static import. Kept for backward-compatible call sites.
 }
 
 /**
@@ -149,51 +165,4 @@ export async function getAgentForUser(
     log.error('[AgentLoader] Error looking up user agent:', error);
   }
   return undefined;
-}
-
-/**
- * Resolves an agent by identifier, falling back to user's custom prompts if not found
- * in the built-in registry or user-agents table. This allows custom prompts to be
- * used as agents in the chat via @mention.
- */
-export async function getAgentOrCustomPrompt(
-  identifier: string,
-  userId: string
-): Promise<AgentConfig | undefined> {
-  const merged = await getAgentForUser(identifier, userId);
-  if (merged) return merged;
-
-  try {
-    const postgres = getPostgresInstance();
-    const results = await postgres.query(
-      `SELECT cp.id, cp.name, cp.prompt, cp.slug
-       FROM custom_prompts cp
-       LEFT JOIN saved_prompts sp ON sp.prompt_id = cp.id AND sp.user_id = $2
-       WHERE cp.id::text = $1 AND cp.is_active = true AND cp.deleted_at IS NULL
-         AND (cp.user_id = $2 OR cp.is_public = true OR sp.id IS NOT NULL)
-       LIMIT 1`,
-      [identifier, userId],
-      { table: 'custom_prompts' }
-    );
-
-    if (!results || results.length === 0) return undefined;
-
-    const customPrompt = results[0] as { id: string; name: string; prompt: string; slug: string };
-    const defaultAgent = await getAgent(DEFAULT_SYSTEM_AGENT_ID);
-    if (!defaultAgent) return undefined;
-
-    log.info(
-      `[AgentLoader] Resolved custom prompt "${customPrompt.name}" (${customPrompt.id}) as agent`
-    );
-
-    return {
-      ...defaultAgent,
-      identifier: customPrompt.id,
-      title: customPrompt.name,
-      systemRole: customPrompt.prompt,
-    };
-  } catch (error) {
-    log.error('[AgentLoader] Error looking up custom prompt:', error);
-    return undefined;
-  }
 }

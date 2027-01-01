@@ -179,11 +179,3 @@ export function isWholesaleRefusal(text: string): boolean {
   const sentence = sentenceAround(text, hit.index, hit.length);
   return !EMBEDDED_MATERIAL_RE.test(sentence) && !CAPABILITY_LIMIT_RE.test(sentence);
 }
-
-/**
- * Prefix marking an Error that carries a model's DECLINE rather than a failure.
- * Thrown by the sharepic text handler when the model answers on its ABLEHNUNG
- * channel; the string is part of that contract, so import it instead of
- * repeating the literal elsewhere.
- */
-export const REFUSAL_ERROR_PREFIX = 'Ablehnung: ';

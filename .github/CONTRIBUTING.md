@@ -27,7 +27,7 @@ Lokal geht es auch ohne Keycloak, über den Dev-Auth-Bypass. Wie das funktionier
 - **Merges:** nur reguläre Merges, kein Squash. Gemergt wird von den Maintainern.
 - **Österreich zählt mit:** de-AT ist ein eigenes Publikum, kein Sonderfall. Neue Texte, Agents und Prompts denken AT von Anfang an mit.
 - **Parteiinterne Inhalte gehören nicht in dieses Repository.** Prompts, Personas und interne Korpora liegen im privaten Repository und werden zur Laufzeit geladen. `pnpm check:internal` bewacht diese Grenze.
-- **Umbenennungen:** Datenbank-Spalten, Contract-Felder, gespeicherte IDs und Env-Variablen werden nicht umbenannt (F0). Was dabei gilt, steht in `CLAUDE.md` unter „Naming, IDs & Renames“.
+- **Umbenennungen:** Datenbank-Spalten, Contract-Felder, gespeicherte IDs und Env-Variablen werden nicht umbenannt (F0). Was dabei gilt, steht in `docs/CLAUDE-naming.md`.
 
 ## Prüfen
 

@@ -165,6 +165,7 @@ export function PreviewImage({
   const baseSrc = fallbackSrc && isWebp && !sources ? fallbackSrc : src;
 
   const img = (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onLoad/onError are load events, not user interaction
     <img
       src={withCacheBust(baseSrc, retry)}
       alt={alt}

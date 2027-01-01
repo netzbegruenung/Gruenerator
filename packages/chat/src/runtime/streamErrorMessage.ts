@@ -62,10 +62,18 @@ export const STREAM_INTERRUPTED_MESSAGE = CODE_FALLBACK_MESSAGES.stream_interrup
 export function errorStatus(
   error: unknown,
   response?: Response
-): { type: 'incomplete'; reason: 'error'; error: string } {
+): { type: 'incomplete'; reason: 'error'; error: string; code?: string; retryable?: false } {
   return {
     type: 'incomplete',
     reason: 'error',
+    // The wire code (`thread_busy`, ...) so a surface can tell a queue from a failure.
+    ...(error instanceof ChatStreamError && error.code ? { code: error.code } : {}),
+    // Only the explicit "no": the banner hides its retry button, because the
+    // same request would fail the same way (a trashed or read-only thread).
+    // Absent means unknown, and unknown keeps the button.
+    ...(error instanceof ChatStreamError && error.retryable === false
+      ? { retryable: false as const }
+      : {}),
     // Strip the markdown emphasis: the banner styles the text itself.
     error: streamErrorMessage(error, response).replace(/^⚠️\s*\*\*|\*\*/g, ''),
   };
@@ -104,6 +112,10 @@ export function streamErrorMessage(error: unknown, response?: Response): string 
   const status = response?.status;
 
   if (status === 429) {
+    // The daily quota of metered products: retrying today cannot help.
+    if (response?.headers.get('x-error-code') === 'DAILY_LIMIT') {
+      return '⚠️ **Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.**';
+    }
     const retryAfterRaw = response?.headers.get('retry-after');
     const retryAfter = parseRetryAfter(retryAfterRaw);
     if (retryAfter !== null) {

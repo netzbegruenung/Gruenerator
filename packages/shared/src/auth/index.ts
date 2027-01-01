@@ -1,5 +1,6 @@
 export {
   LOGIN_PROVIDERS,
+  GREENDESK_LOGIN_PROVIDER,
   REMEMBERED_PROVIDER_KEY,
   buildProviderAuthUrl,
   signInWithProvider,

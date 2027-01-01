@@ -24,6 +24,12 @@
 export const TRUNCATION_NOTE =
   '\n\n_Hier musste ich abbrechen — die Antwort ist unvollständig. Frag gern nach dem fehlenden Teil._';
 
+/**
+ * Appended when the turn ended between two steps because the person's next
+ * message was waiting. Not a failure: what was found and created stays.
+ */
+export const WRAP_UP_NOTE = '_Hier habe ich aufgehört, weil deine nächste Nachricht schon wartet._';
+
 /** What a failed turn owes the user, given what it had already written. */
 export interface AbortOutcome {
   /** Text to send as a delta. */

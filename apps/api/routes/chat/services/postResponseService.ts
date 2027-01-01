@@ -12,7 +12,6 @@ import { intentToolNames } from '@gruenerator/shared/chat-intents';
 
 import { renumberAnswerCitations } from '../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
 import { upsertThreadRecallPoint } from '../../../services/chat/threadRecallEmbeddingService.js';
-import { generateThreadTags } from '../../../services/chat/threadTagService.js';
 import {
   generateThreadTitle,
   threadNeedsTitle,
@@ -21,6 +20,7 @@ import { notifyTeamChatTurn } from '../../../services/notifications/groupChatNot
 import { withRetry } from '../../../services/search/searchRetryStrategy.js';
 import { createLogger } from '../../../utils/logger.js';
 import { reportBackgroundError } from '../../../utils/reportBackgroundError.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 
 import { MAX_SOURCES } from './agenticLoop/loopGuards.js';
 import { documentContextKind } from './artifactGeneration.js';
@@ -36,14 +36,11 @@ import { extractTextContent } from './messageHelpers.js';
 import {
   createMessage,
   finalizeAssistantMessage,
+  isThreadTemporary,
   setThreadToolContext,
   touchThread,
 } from './threadPersistenceService.js';
 
-import type { PersistedStep } from './agenticLoop/types.js';
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
-import type { StoredRequestContext } from './pipelineStateStore.js';
-import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   ChatGraphState,
   CreatedDocument,
@@ -53,7 +50,11 @@ import type {
   SearchSource,
   ThreadToolContext,
 } from '../../../agents/langgraph/ChatGraph/types.js';
-import type { SocialPostToolResult } from '@gruenerator/contracts';
+import type { PersistedStep } from './agenticLoop/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
+import type { StoredRequestContext } from './pipelineStateStore.js';
+import type { SharepicVariant } from './sharepicVariantHelpers.js';
+import type { PersistedConfirmAction, SocialPostToolResult } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('PostResponse');
@@ -159,7 +160,9 @@ function buildToolCallResult(
     return { variants: sharepicVariants };
   }
   const base: SearchToolCallResult = {
-    results: finalState.searchResults?.slice(0, 10) || [],
+    // Same stripping as `metadata.searchResults`: the card reads title, url and
+    // the excerpt, and the crawl payload is as transient here as there.
+    results: finalState.searchResults?.slice(0, 10).map(forPersistence) || [],
   };
   // Per-kind rich list for the examples cards (PressemitteilungExamplesCard
   // reads result.examples with {title, body, lv, url}; generic ToolCallUI
@@ -268,6 +271,10 @@ export interface PersistParams {
    *  (`pendingClarification` bzw. `pendingApproval` mit `resolved`), aus der
    *  der Client nach dem Reload die entschiedene Karte rendert. */
   resolvedPause?: Record<string, unknown>;
+  /** Die Bestätigungskarten des Turns (SSE-Wire-Form + `status: 'open'`),
+   *  damit sie einen Reload überleben (#6838). Die Entscheidung schreibt
+   *  confirmController später in dieselbe Liste nach. */
+  confirmActions?: PersistedConfirmAction[];
 }
 
 /**
@@ -376,6 +383,14 @@ export async function seedThreadTitleIfUnnamed(params: {
   imageGenerated?: boolean;
 }): Promise<void> {
   const { threadId, userText, fullText, isNewThread = false, imageGenerated = false } = params;
+  // A „Temporärer Chat" keeps its fixed title and gets no tags and no recall
+  // point. A failed lookup skips too: a lost title is cosmetic, a temporary
+  // chat in the recall index is a leak.
+  const temporary = await isThreadTemporary(threadId).catch((err) => {
+    log.warn('[ChatGraph] is_temporary lookup failed, skipping title/tags/recall:', err);
+    return true;
+  });
+  if (temporary) return;
   const needsSeeding =
     isNewThread ||
     (await threadNeedsTitle(threadId).catch((err) => {
@@ -395,25 +410,17 @@ export async function seedThreadTitleIfUnnamed(params: {
   }
   log.info(`[ChatGraph] Triggering title generation for ${threadId}`, {
     userTextLen: userText.length,
-    userTextPreview: userText.slice(0, 100),
     fullTextLen: fullText.length,
-    fullTextPreview: fullText.slice(0, 100),
     imageGenerated,
   });
-  const titlePromise = generateThreadTitle(threadId, userText, fullText, {
-    imageGenerated,
-  }).catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err));
-  // Auto-tag from the same first exchange. Triggered here (not only via the
-  // client generate-title endpoint) so every flow — web, mobile, resumed —
-  // gets tags; saveTagsIfEmpty keeps it idempotent and non-clobbering.
-  const tagsPromise = generateThreadTags(threadId, userText, fullText).catch((err) =>
-    log.warn('[ChatGraph] Thread tag generation failed:', err)
-  );
-  // Embed the thread for semantic recall AFTER title + tags land, so the
-  // recall point carries them. Fire-and-forget: recall is best-effort.
-  Promise.allSettled([titlePromise, tagsPromise])
+  // One model call names the thread AND tags it (threadTitleService). Embed
+  // the thread for semantic recall AFTER both land, so the recall point
+  // carries them. Fire-and-forget: recall is best-effort.
+  generateThreadTitle(threadId, userText, fullText, { imageGenerated, waitForAi: true })
+    // Only the error's name: its message may quote the text.
+    .catch((err: Error) => log.warn(`[ChatGraph] Thread title generation failed: ${err.name}`))
     .then(() => upsertThreadRecallPoint(threadId))
-    .catch((err) => log.warn('[ChatGraph] Thread recall embedding failed:', err));
+    .catch((err: Error) => log.warn(`[ChatGraph] Thread recall embedding failed: ${err.name}`));
 }
 
 /** `metadata.offer`, wenn die Antwort ein Erstell-Angebot wirklich stellt —
@@ -452,6 +459,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     pendingMessageId,
     userMessageId,
     resolvedPause,
+    confirmActions,
   } = params;
 
   if (
@@ -479,7 +487,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     // instead of fabricating tool calls from the intent.
     const toolCalls =
       agenticSteps && agenticSteps.length > 0
-        ? agenticSteps
+        ? withoutPageContent(agenticSteps)
         : buildToolCalls(classifiedState, finalState, generatedImage, sharepicVariants);
     const metadata: Record<string, unknown> = {
       intent: finalState.intent,
@@ -492,12 +500,6 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       ...(agentId && agentId !== 'gruenerator-universal' ? { agentId } : {}),
       citations: persistedCitations,
       searchResults: finalState.searchResults?.slice(0, MAX_SOURCES).map(forPersistence) || [],
-      // Image hits, so a reloaded turn still shows what it found. Stored BARE —
-      // the `proxyUrl` handle is deliberately NOT persisted: it is a signed 24h
-      // capability and a database row outlives it. The load path mints a fresh
-      // one (messagesController), which also keeps the "signed at the moment of
-      // handing out" rule true on reload.
-      ...(finalState.webImageResults?.length ? { searchImages: finalState.webImageResults } : {}),
       // The browser session of a `website_erkunden` call — asset URLs only, so
       // the session view survives a reload without base64 in the row.
       // A session still `running` when the turn is persisted never got its end
@@ -541,6 +543,8 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
         !!generatedImage || sharepicVariants.length > 0 || !!createdDocument
       ),
       ...resolvedPause,
+      // Bestätigungskarten des Turns — Reload-Hälfte der Live-Karten (#6838).
+      ...(confirmActions?.length ? { confirmActions } : {}),
       toolCalls,
     };
 
@@ -595,7 +599,12 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       );
     }
 
-    await touchThread(threadId);
+    // The turn is saved at this point. A failed timestamp bump costs the thread
+    // its place in the sidebar order, nothing else: thrown from here it would
+    // report the turn as lost and skip the attachments below.
+    await touchThread(threadId).catch((err) =>
+      log.warn('[ChatGraph] Failed to bump the thread timestamp:', err)
+    );
 
     await seedThreadTitleIfUnnamed({
       threadId,
@@ -661,6 +670,7 @@ async function saveThreadAttachmentsFromMeta(
             ...(meta.pageCount != null && { pageCount: meta.pageCount }),
             ...(meta.imageData != null && { imageData: meta.imageData }),
             ...(meta.fileData != null && { fileData: meta.fileData }),
+            ...(meta.pdfFillable === true && { pdfFillable: true }),
             ...(meta.documentId != null && { documentId: meta.documentId }),
           }),
         `saveThreadAttachment:${meta.name}`
@@ -703,7 +713,10 @@ async function saveThreadAttachmentsFromMeta(
         });
       }
     } catch (attachError) {
-      log.error(`[ChatGraph] Failed to save attachment ${meta.name}:`, attachError);
+      log.error(
+        `[ChatGraph] Failed to save attachment (name: ${meta.name.length} chars):`,
+        attachError
+      );
     }
   }
   // Count successes, not inputs: the old log claimed "Saved N" even when every
@@ -771,6 +784,11 @@ export async function persistResumedResponse(params: {
   userMessageId?: string | null;
   /** The paused turn's user text — seeds the title if the thread is unnamed. */
   userText?: string | null;
+  /** Bestätigungskarten des fortgesetzten Turns (#6838) — dieselbe Form wie
+   *  im Normalweg. Karten von VOR der Pause stehen schon in der Zeile und
+   *  überlebt das finalize durch die confirmActions-Merge in
+   *  `finalizeAssistantMessage`. */
+  confirmActions?: PersistedConfirmAction[];
 }): Promise<PersistOutcome> {
   const {
     threadId,
@@ -817,6 +835,7 @@ export async function persistResumedResponse(params: {
         finalState.computedResultFresh && { computeData: finalState.computedResult }),
       ...(finalState.usedRecipes?.length && { recipesUsed: finalState.usedRecipes }),
       ...(finalState.toolGrants?.length && { toolGrants: finalState.toolGrants }),
+      ...(params.confirmActions?.length ? { confirmActions: params.confirmActions } : {}),
       ...recordedOffer(
         finalState,
         fullText,
@@ -845,7 +864,11 @@ export async function persistResumedResponse(params: {
         'createMessage:resume'
       );
     }
-    await touchThread(threadId);
+    // As on the non-resumed path: the turn is saved, a failed bump must not
+    // report it as lost or skip what follows.
+    await touchThread(threadId).catch((err) =>
+      log.warn('[ChatGraph:Resume] Failed to bump the thread timestamp:', err)
+    );
 
     // Same sticky pointer the non-resumed path writes — without it a resumed
     // artifact turn leaves the next turn's classifier looking at a stale one.

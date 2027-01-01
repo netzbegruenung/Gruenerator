@@ -143,13 +143,16 @@ export function SaveAsTemplateDialog({
         {savedId ? (
           <div className="flex flex-col gap-md">
             <div className="space-y-1">
-              <div className="flex items-center gap-1.5 text-sm text-primary-600">
+              <div className="flex items-center gap-1.5 text-sm text-primary-600 dark:text-primary-400">
                 <FiCheckCircle size={14} aria-hidden />
                 <span>Vorlage gespeichert.</span>
               </div>
               <p className="m-0 text-xs text-grey-500">
                 Du findest sie unter{' '}
-                <Link to="/vorlagen?cat=meine" className="text-primary-600 hover:underline">
+                <Link
+                  to="/vorlagen?cat=meine"
+                  className="text-primary-600 dark:text-primary-400 hover:underline"
+                >
                   Meine Vorlagen
                 </Link>
                 .

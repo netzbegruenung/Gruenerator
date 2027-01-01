@@ -21,6 +21,7 @@ import {
   recallReels,
   rerankRecall,
 } from '../services/pastChatRecallService.js';
+import { markIfFromPrivateThreads } from '../services/privateTurn.js';
 import { sendChatWarning, type SSEWriter } from '../services/sseHelpers.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -131,6 +132,11 @@ export async function runRecallStage({
         ).catch(
           () =>
             ({ chats: [], officeDocs: [], reels: [] }) as Awaited<ReturnType<typeof rerankRecall>>
+        );
+        // Vor der Zuweisung: ohne gespeicherte Markierung gibt es keinen Rückgriff.
+        await markIfFromPrivateThreads(
+          { state: classifiedState, threadId: actualThreadId ?? null },
+          recalled.chats.map((c) => c.threadId)
         );
         const blocks = [
           spaceScope?.rosterBlock ?? '',

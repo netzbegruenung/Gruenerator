@@ -6,6 +6,8 @@
  * itself (agenticRespondService, Phase 1) builds on top of these.
  */
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type { McpResultImage } from '../../../../services/mcp/UserMCPClient.js';
+import type { PersistedConfirmAction } from '@gruenerator/contracts';
 
 /**
  * One executed tool step, persisted on the assistant message as `toolCalls` and
@@ -32,6 +34,9 @@ export interface PersistedStep {
    *  Absent on legacy messages, split-mode turns (#5441), and after a
    *  citation clamp rewrote the text (offset drift protection). */
   textOffset?: number;
+  /** The confirm cards of the answer this step ran in. Added by `toToolSteps`
+   *  when a thread is read back, never persisted. */
+  turnCards?: Pick<PersistedConfirmAction, 'actionId' | 'status'>[];
 }
 
 /** Herkunft eines Konnektor-Werkzeugs, soweit die Freigabe sie unterscheidet. */
@@ -110,7 +115,13 @@ export interface PendingClientToolRequest {
  * with "there is no content field" — the exact ambiguity behind a synth that
  * falsely claims "kein Zugriff" after a tool ran OK.
  */
-export type McpToolResult = { content: string } | { error: string };
+export type McpToolResult =
+  | {
+      content: string;
+      /** Taken off by `wrapToolsForLoop` before card and persistence, see toolImages.ts. */
+      modelImages?: McpResultImage[];
+    }
+  | { error: string };
 
 /** Normalized read of a persisted step's result as an MCP outcome. */
 export interface McpResultView {
@@ -134,6 +145,9 @@ export function readMcpResult(result: Record<string, unknown> | undefined): McpR
   const content = raw == null ? '' : typeof raw === 'string' ? raw : JSON.stringify(raw);
   return { ok: true, content, error: null };
 }
+
+/** So beginnt das Ergebnis eines Aufrufs, dessen Freigabe die Person verweigert hat. */
+export const DENIED_PREFIX = 'Vom Nutzer abgelehnt';
 
 /** Bounds for a single loop turn. */
 export interface LoopBudget {
@@ -161,15 +175,6 @@ export interface LoopBudget {
   hardCapMs: number;
   /** Per tool-call execution timeout. */
   perCallTimeoutMs: number;
-}
-
-/** Per-turn counters for observability / cost telemetry. */
-export interface LoopTelemetry {
-  steps: number;
-  toolCalls: number;
-  failures: number;
-  /** True when the step/wall-clock budget forced the final answer. */
-  budgetHit: boolean;
 }
 
 export const DEFAULT_LOOP_BUDGET: LoopBudget = {
@@ -215,6 +220,14 @@ export const TURN_ABORTABLE_TOOLS: ReadonlySet<string> = new Set(['website_erkun
 
 export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   research: 30_000,
+  // Ein Planer-Aufruf auf Mistral Large 4 vor der Rechnung. Live 18.11.2026 kam
+  // das Ergebnis mehrfach 5–11 s NACH der 20-s-Frist an und wurde
+  // verworfen. Die Längenzählung braucht den Planer nicht mehr (`textlaenge`);
+  // die Frist gilt den Plänen, die lang werden dürfen (Angaben nachrechnen).
+  rechnen: 45_000,
+  // Codegen (Mistral, ~5–15 s) plus ein Sandbox-Lauf (~3 s, bis 60 s) plus
+  // Plausibilitätsprüfung — nur in der App; im Browser hält das Gate den Aufruf.
+  tabelle_auswerten: 90_000,
   // Ein echter Browser-Lauf: der Dienst deckelt ihn bei 170 s und schickt dann
   // ein Teilergebnis; 10 s Luft für Bilder speichern und den Rückweg.
   website_erkunden: 180_000,
@@ -271,6 +284,63 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   // Aufruf hat seine eigene Frist (`landtagTool.ts`, dieser Wert minus Rand) und bricht
   // alles ab, was hängt — die Schleife wartet also höchstens so lange.
   landtag: 45_000,
+  // Index plus ein Live-Abruf je Parteitag (Frist 6 s, `services/antragsgruen/live.ts`).
+  antragsgruen: 30_000,
+  antragsgruen_lesen: 30_000,
+  antragsgruen_auswerten: 30_000,
+  // Nur die Adressprüfung bei antragsgruen.de (Frist 20 s, `hosting/formClient.ts`).
+  antragsgruen_seite_anlegen: 25_000,
+  // Nur die Liste der eigenen Seiten; eingereicht wird erst nach der Bestätigung.
+  antragsgruen_antrag_stellen: 10_000,
+  // Lesen meldet sich bei Antragsgrün an (Login, Admin-Prüfung, Tagesordnung).
+  antragsgruen_tagesordnung: 30_000,
+  // Login, Admin-Prüfung, Antragsliste; beim Lesen eines Antrags dazu Token, JSON und Seite.
+  antragsgruen_seite_lesen: 30_000,
+  // Drei Formularschritte bei nuudel (je Frist 20 s, `webForms/formClient.ts`).
+  nuudel_umfrage_anlegen: 70_000,
+  // Ein CSV-Abruf.
+  nuudel_umfrage_lesen: 25_000,
+  // Admin-Seite, CSV (Stimmen), je Änderung ein Aufruf, Admin-Seite zur Probe.
+  nuudel_umfrage_bearbeiten: 90_000,
+  // Admin-Seite, Rückfrage, Bestätigung, Probe.
+  nuudel_umfrage_loeschen: 70_000,
+  // Liste oder Entwurf aus Hocuspocus plus Probelauf des Veröffentlichens.
+  sites_lesen: 20_000,
+  // Die ganze Generierung (Lane `website`) samt Stockbildern, dann das Anlegen.
+  site_anlegen: 150_000,
+  // Ohne Modell: Prüfen, Bildpfad, Anlegen.
+  site_form_anlegen: 30_000,
+  // Bildauflösung (Stockbild-Auswahl je `stock:`), Operationen, Gliederung danach.
+  site_bearbeiten: 60_000,
+  // Die ganze Generierung wie site_anlegen, dann eine Operationsliste.
+  site_neu_aufbauen: 150_000,
+  site_veroeffentlichen: 20_000,
+  blog_lesen: 15_000,
+  // Bilder im Text: je Stockbild eine Suche.
+  blog_artikel_schreiben: 60_000,
+  blog_artikel_veroeffentlichen: 15_000,
+  blog_artikel_loeschen: 15_000,
+  // Einstellungen, Notebook-Liste (Qdrant) und der Verfügbarkeits-Befund.
+  chatbot_lesen: 15_000,
+  terminumfragen_lesen: 15_000,
+  terminumfrage_anlegen: 15_000,
+  terminumfrage_bearbeiten: 15_000,
+  terminumfrage_antworten: 15_000,
+  // Je Kalender und Monat ein Abruf, nebeneinander.
+  terminumfrage_kalender_abgleichen: 30_000,
+  terminumfrage_teilen: 15_000,
+  terminumfrage_festlegen: 15_000,
+  terminumfrage_loeschen: 15_000,
+  // Fünf Quellen nebeneinander, die langsamste (externe Kalender) bis 15 s.
+  kalender_lesen: 25_000,
+  meetings_lesen: 20_000,
+  meeting_aufgaben_uebernehmen: 20_000,
+  meeting_teilen: 20_000,
+  termin_anlegen: 20_000,
+  termin_bearbeiten: 20_000,
+  termin_loeschen: 20_000,
+  chatbot_einrichten: 20_000,
+  chatbot_entfernen: 15_000,
 };
 
 /**
@@ -327,6 +397,9 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   // Ein korrigierter Wiederholungsauftrag ähnelt dem gescheiterten naturgemäss;
   // die Wiederholungen begrenzt MAX_FAILED_RUNS im Werkzeug selbst.
   'tabelle_auswerten',
+  // Die korrigierte Abrechnung und das fertige Formular unterscheiden sich von der
+  // Vorschau nur in einem Feld — live 31.12.2026 dreimal blockiert.
+  'reisekosten_abrechnung',
   // Strukturierte Filter: eine Verfeinerung („Wasserstoff" + Typ Antrag) enthält
   // alle Wörter der ersten Suche und galt als Duplikat — live fünfmal blockiert,
   // der Turn endete ohne Lesen. Das Rezept verlangt genau dieses Eingrenzen.
@@ -338,4 +411,45 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   // Wie `bundestag`: die Verfeinerung (Fraktion, Art, Zeitraum) teilt die Wörter der ersten Suche.
   'landtag',
   'nationalrat',
+  // Filterverfeinerung (Parteitag, Antrag, Antragsteller*in) teilt die Wörter der ersten Suche.
+  'antragsgruen',
+  'antragsgruen_lesen',
+  'antragsgruen_auswerten',
+  // Lesen und dann Setzen der Tagesordnung tragen fast dieselben Argumente
+  // ({seite} gegen {seite, punkte}); als Duplikat blockiert, kündigte das Modell
+  // die Änderung nur an (dev bypass 16.11.2026).
+  'antragsgruen_tagesordnung',
+  // Erst die Liste, dann ein Antrag: dieselbe Seite, ein Argument mehr.
+  'antragsgruen_seite_lesen',
+  'antragsgruen_antrag_stellen',
+  'antragsgruen_seite_anlegen',
+  // Erst die Lage, dann derselbe Abruf mit Thema, Land oder Zeitraum: die Verfeinerung
+  // trägt die Argumente der ersten Frage mit.
+  'briefing_lesen',
+  // Dasselbe für Posts: erst die Woche, dann ein Konto oder eine Plattform dazu.
+  'social_posts_lesen',
+  // Erst lesen oder eine Uhrzeit, dann eine korrigierte: fast dieselben Argumente.
+  'friend_einstellungen',
+  // Ein korrigierter Termin oder eine zweite Umfrage teilt fast alle Argumente.
+  'nuudel_umfrage_anlegen',
+  // Erst die jüngste, dann eine andere über ihren Titel: ein Argument Unterschied.
+  'nuudel_umfrage_lesen',
+  // Erst ohne, dann nach dem Ja der Person mit `stimmen_verwerfen`.
+  'nuudel_umfrage_bearbeiten',
+  // Erst die Liste, dann eine Website; nach einer Änderung dieselbe Website noch einmal.
+  'sites_lesen',
+  // Nach `changed` (veralteter Lesestand) dieselbe Änderung mit neuen revs.
+  'site_bearbeiten',
+  // Erst die Liste, dann eine Umfrage; ein korrigierter Termin teilt fast alle Argumente.
+  'terminumfragen_lesen',
+  'terminumfrage_anlegen',
+  'terminumfrage_bearbeiten',
+  'terminumfrage_antworten',
+  // Die nächste Woche statt dieser; die Liste, dann ein Meeting, dann das Transkript in Teilen.
+  'kalender_lesen',
+  'meetings_lesen',
+  // Zwei Termine hintereinander teilen fast alle Argumente.
+  'termin_anlegen',
+  'termin_bearbeiten',
+  'termin_loeschen',
 ]);

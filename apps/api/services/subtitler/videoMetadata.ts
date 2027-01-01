@@ -8,9 +8,8 @@
  * rejects. Keep the two apart; collapsing them would either break uploads or
  * make exports fail on odd-but-processable files.
  */
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
-
 import { ffprobe, normalizeRotation } from './ffmpegWrapper.js';
+import { type VideoMetadata } from './types.js';
 
 function parseFrameRate(frameRateStr: string): number {
   if (!frameRateStr) return 30;

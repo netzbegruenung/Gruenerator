@@ -8,7 +8,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: mockQuery }),
 }));
 
-vi.mock('../../routes/docs/constants.js', () => ({
+vi.mock('./constants.js', () => ({
   COLLAB_SUBTYPES: [
     'blank',
     'antrag',
@@ -45,6 +45,11 @@ describe('DocGenerationService', () => {
 
     it('requires JSON-only output', () => {
       expect(DOCUMENT_GENERATION_PROMPT).toContain('NUR das JSON-Objekt');
+    });
+
+    it('shows HTML attributes in single quotes, a double one ends the JSON string', () => {
+      expect(DOCUMENT_GENERATION_PROMPT).toContain("<input type='checkbox'>");
+      expect(DOCUMENT_GENERATION_PROMPT).not.toMatch(/<\w+ [^>]*="/);
     });
   });
 
@@ -151,7 +156,8 @@ describe('DocGenerationService', () => {
         'Generated Doc',
         '<h1>Hello</h1>',
         'antrag',
-        'user-1'
+        'user-1',
+        'chat'
       );
 
       expect(mockQuery).toHaveBeenCalledOnce();
@@ -168,6 +174,7 @@ describe('DocGenerationService', () => {
 
       const permissions = JSON.parse(params[4]);
       expect(permissions['user-1'].level).toBe('owner');
+      expect(params[5]).toBe('chat');
 
       expect(result).toEqual(mockDoc);
     });

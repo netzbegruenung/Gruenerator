@@ -25,7 +25,9 @@
 import { z } from 'zod';
 
 import { boardPreviewSchema } from './boards.js';
+import { canvasFormatIdSchema } from './sharepicVorlagen.js';
 import { storedContentOriginSchema } from './shares.js';
+import { siteListItemSchema } from './sites.js';
 
 export const contentKindSchema = z.enum(['doc', 'board', 'image', 'video', 'canvas']);
 export type ContentKind = z.infer<typeof contentKindSchema>;
@@ -80,6 +82,12 @@ export const videoContentItemSchema = contentItemBaseSchema.extend({
 export const canvasContentItemSchema = contentItemBaseSchema.extend({
   kind: z.literal('canvas'),
   thumbnailUrl: z.string().nullable(),
+  /**
+   * The canvas format id (`post-portrait`, `story-portrait`, `slide-16-9` …). A
+   * stored string: a newer client may have written an id this server does not know.
+   */
+  format: z.string().nullable().optional(),
+  pageCount: z.number().nullable().optional(),
 });
 
 export const contentItemSchema = z.discriminatedUnion('kind', [
@@ -129,82 +137,6 @@ export const contentErrorSchema = z.object({
   error: z.string(),
 });
 
-// ── Mediathek ──────────────────────────────────────────────────────────────
-
-/**
- * What `?typ=` narrows the Mediathek to. `image`/`video`/`audio` are the old
- * media-type filters (canvas Sharepics count as images, Reels as videos); the
- * rest follow provenance. Old rows whose origin the backfill could not decide
- * (`unknown`) sit with the Sharepics, as everywhere else.
- */
-export const mediathekFilterSchema = z.enum([
-  'all',
-  'sharepic',
-  'ki',
-  'reel',
-  'upload',
-  'image',
-  'video',
-  'audio',
-]);
-export type MediathekFilter = z.infer<typeof mediathekFilterSchema>;
-
-/** One `shared_media` row in the shape `/api/media` has always returned. */
-export const mediathekMediaItemSchema = z.object({
-  kind: z.literal('media'),
-  id: z.string(),
-  shareToken: z.string(),
-  mediaType: z.enum(['image', 'video', 'audio']),
-  title: z.string().nullable(),
-  thumbnailUrl: z.string().nullable(),
-  fileSize: z.number(),
-  mimeType: z.string(),
-  duration: z.number().nullable(),
-  imageType: z.string().nullable(),
-  imageMetadata: z.record(z.string(), z.unknown()).nullable(),
-  altText: z.string().nullable(),
-  uploadSource: z.string().nullable(),
-  contentOrigin: storedContentOriginSchema.nullable(),
-  originalFilename: z.string().nullable(),
-  /** `draft` is an autosaved Sharepic: shown, but not yet published. */
-  status: z.enum(['ready', 'draft']),
-  downloadCount: z.number(),
-  viewCount: z.number(),
-  createdAt: z.string(),
-});
-
-/**
- * Everything the user has in the Mediathek: their media files, their Reels and
- * the editable canvas Sharepics, as one list ordered by date.
- */
-export const mediathekItemSchema = z.discriminatedUnion('kind', [
-  mediathekMediaItemSchema,
-  videoContentItemSchema,
-  canvasContentItemSchema,
-]);
-
-export type MediathekItem = z.infer<typeof mediathekItemSchema>;
-export type MediathekMediaItem = z.infer<typeof mediathekMediaItemSchema>;
-
-export const mediathekQuerySchema = z.object({
-  typ: mediathekFilterSchema.optional(),
-  search: z.string().optional(),
-  sort: z.enum(['newest', 'oldest']).optional(),
-  limit: z.string().optional(),
-  offset: z.string().optional(),
-});
-
-export const mediathekResponseSchema = z.object({
-  items: z.array(mediathekItemSchema),
-  /** Matches of the whole filter, search included — not just this page. */
-  total: z.number(),
-  limit: z.number(),
-  offset: z.number(),
-  hasMore: z.boolean(),
-});
-
-export type MediathekResponse = z.infer<typeof mediathekResponseSchema>;
-
 // ── Office library ─────────────────────────────────────────────────────────
 export const officeFilterSchema = z.enum(['all', 'doc', 'sheet', 'pres', 'board']);
 export type OfficeFilter = z.infer<typeof officeFilterSchema>;
@@ -242,3 +174,180 @@ export const officeResponseSchema = z.object({
   hasMore: z.boolean(),
 });
 export type OfficeResponse = z.infer<typeof officeResponseSchema>;
+
+// ── Mediathek ──────────────────────────────────────────────────────────────
+
+/**
+ * What `?typ=` narrows the Mediathek to. `image`/`video`/`audio` are the old
+ * media-type filters (canvas Sharepics count as images, Reels as videos); the
+ * rest follow provenance. Old rows whose origin the backfill could not decide
+ * (`unknown`) sit with the Sharepics, as everywhere else. `design` is every
+ * canvas document and nothing else: sharepics, stories, slide decks, banners.
+ */
+export const mediathekFilterSchema = z.enum([
+  'all',
+  'design',
+  'sharepic',
+  'ki',
+  'reel',
+  'upload',
+  'image',
+  'video',
+  'audio',
+  // Office kinds, answered only with `office=1` (the Workplace on web).
+  'doc',
+  'sheet',
+  'pres',
+  'board',
+  // Answered only with `sites=1`.
+  'site',
+]);
+export type MediathekFilter = z.infer<typeof mediathekFilterSchema>;
+
+/** One `shared_media` row in the shape `/api/media` has always returned. */
+export const mediathekMediaItemSchema = z.object({
+  kind: z.literal('media'),
+  id: z.string(),
+  shareToken: z.string(),
+  mediaType: z.enum(['image', 'video', 'audio']),
+  title: z.string().nullable(),
+  thumbnailUrl: z.string().nullable(),
+  fileSize: z.number(),
+  mimeType: z.string(),
+  duration: z.number().nullable(),
+  imageType: z.string().nullable(),
+  imageMetadata: z.record(z.string(), z.unknown()).nullable(),
+  altText: z.string().nullable(),
+  uploadSource: z.string().nullable(),
+  contentOrigin: storedContentOriginSchema.nullable(),
+  originalFilename: z.string().nullable(),
+  /** `draft` is an autosaved Sharepic: shown, but not yet published. */
+  status: z.enum(['ready', 'draft']),
+  downloadCount: z.number(),
+  viewCount: z.number(),
+  createdAt: z.string(),
+});
+
+/**
+ * A Video-Editor project. Only in the Mediathek, not in `/api/content`:
+ * `href` opens the editor, the tile shows the poster of the clip it opens on.
+ */
+export const mediathekVideoProjectItemSchema = contentItemBaseSchema.extend({
+  kind: z.literal('videoProject'),
+  /** Null until the project holds a Mediathek clip with a poster (or an image). */
+  thumbnailUrl: z.string().nullable(),
+});
+
+/**
+ * A document, sheet, office presentation or board the user may open, in the
+ * Office library's card shape. Only with `office=1`.
+ */
+export const mediathekOfficeItemSchema = officeItemSchema.extend({
+  kind: z.literal('office'),
+});
+
+/** A website the user may open, as `/api/sites` lists it. Only with `sites=1`. */
+export const mediathekSiteItemSchema = siteListItemSchema.extend({
+  kind: z.literal('site'),
+  /** Origin of the published sites; null where none is configured. */
+  public_origin: z.string().nullable(),
+});
+
+/**
+ * Everything the user has in the Mediathek: their media files (minus uploaded
+ * videos, which are raw material of the Video Editor), their Reels, their
+ * Video-Editor projects and the editable canvas Sharepics, as one list ordered
+ * by date.
+ */
+export const mediathekItemSchema = z.discriminatedUnion('kind', [
+  mediathekMediaItemSchema,
+  videoContentItemSchema,
+  canvasContentItemSchema,
+  mediathekVideoProjectItemSchema,
+  mediathekOfficeItemSchema,
+  mediathekSiteItemSchema,
+]);
+
+export type MediathekItem = z.infer<typeof mediathekItemSchema>;
+export type MediathekMediaItem = z.infer<typeof mediathekMediaItemSchema>;
+export type MediathekVideoProjectItem = z.infer<typeof mediathekVideoProjectItemSchema>;
+export type MediathekOfficeItem = z.infer<typeof mediathekOfficeItemSchema>;
+export type MediathekSiteItem = z.infer<typeof mediathekSiteItemSchema>;
+
+export const mediathekQuerySchema = z.object({
+  typ: mediathekFilterSchema.optional(),
+  /** Narrows to the canvas documents of one format; every other kind drops out. */
+  format: canvasFormatIdSchema.optional(),
+  search: z.string().optional(),
+  sort: z.enum(['newest', 'oldest']).optional(),
+  limit: z.string().optional(),
+  offset: z.string().optional(),
+  /**
+   * `1`: office documents and boards join the list (the Workplace on web). A
+   * client that does not ask, like the app's shipped binaries, never gets the
+   * `office` kind or matches for its filters.
+   */
+  office: z.enum(['1']).optional(),
+  /**
+   * `1`: the user's websites join the list. Opt-in like `office`: the app's
+   * shipped binaries would label the unknown kind „Videoprojekt“.
+   */
+  sites: z.enum(['1']).optional(),
+});
+
+export const mediathekResponseSchema = z.object({
+  items: z.array(mediathekItemSchema),
+  /** Matches of the whole filter, search included — not just this page. */
+  total: z.number(),
+  limit: z.number(),
+  offset: z.number(),
+  hasMore: z.boolean(),
+});
+
+export type MediathekResponse = z.infer<typeof mediathekResponseSchema>;
+
+// ── Zuletzt (sidebar) ──────────────────────────────────────────────────────
+
+/** The formats of the sidebar's „Zuletzt" list. */
+export const recentKindSchema = z.enum(['chat', 'doc', 'sharepic', 'board', 'video', 'notebook']);
+export type RecentKind = z.infer<typeof recentKindSchema>;
+
+export const recentItemSchema = z.object({
+  kind: recentKindSchema,
+  id: z.string(),
+  title: z.string(),
+  /** When it was last used: changed, or opened where that is recorded. */
+  date: z.string(),
+  href: z.string(),
+  /** False for a row shared with the caller: it can be opened, not renamed or deleted. */
+  isOwner: z.boolean(),
+  /**
+   * The stored subtype, which decides how the row opens, renames and deletes:
+   * the document subtype, `video` for a Video-Editor project, `reel` for a Reel.
+   */
+  subtype: z.string().nullable(),
+});
+export type RecentItem = z.infer<typeof recentItemSchema>;
+
+export const recentsQuerySchema = z.object({
+  /**
+   * One format; without it everything but chats, which the client already holds
+   * in its thread list. `sharepic` also lists the chats a sharepic was made in.
+   */
+  typ: recentKindSchema.exclude(['chat']).optional(),
+  /** `nextCursor` of the previous page. */
+  cursor: z.string().max(200).optional(),
+  limit: z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .optional(),
+});
+export type RecentsQuery = z.infer<typeof recentsQuerySchema>;
+
+export const recentsResponseSchema = z.object({
+  items: z.array(recentItemSchema),
+  nextCursor: z.string().nullable(),
+  /** Notebooks live in another store; true when it did not answer and they are missing. */
+  notebooksMissing: z.boolean(),
+});
+export type RecentsResponse = z.infer<typeof recentsResponseSchema>;

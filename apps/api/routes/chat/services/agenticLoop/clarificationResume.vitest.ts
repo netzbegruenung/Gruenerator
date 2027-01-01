@@ -54,13 +54,11 @@ vi.mock('../threadPersistenceService.js', () => ({
   createMessage: createMessageMock,
   setThreadToolContext: vi.fn(async () => undefined),
   discardPendingAssistantIfEmpty: vi.fn(async () => undefined),
+  isThreadTemporary: vi.fn(async () => false),
 }));
 vi.mock('../../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle: vi.fn(async () => true),
   generateThreadTitle: generateTitleMock,
-}));
-vi.mock('../../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags: vi.fn(async () => undefined),
 }));
 vi.mock('../../../../services/chat/threadRecallEmbeddingService.js', () => ({
   upsertThreadRecallPoint: vi.fn(async () => undefined),
@@ -79,6 +77,8 @@ vi.mock('../pendingActionStore.js', () => ({
 vi.mock('./agenticRespondService.js', () => ({
   streamAgenticResponse: streamMock,
 }));
+
+import { createNullSSE } from '../sseHelpers.js';
 
 import { runClarificationLoopResume } from './clarificationResume.js';
 
@@ -176,6 +176,30 @@ describe('runClarificationLoopResume — fail-closed-Pfade', () => {
     expect(streamMock).not.toHaveBeenCalled();
   });
 
+  it('kennt nach der Rückfrage noch die Karten des Clients', async () => {
+    const state = storedState();
+    Object.assign(state.requestContext, {
+      confirmActions: ['save_as_doc'],
+      confirmActionList: false,
+    });
+    storeMock.get.mockResolvedValue(state);
+    storeMock.claim.mockResolvedValue(true);
+    streamMock.mockResolvedValue(goodOutcome());
+    const sse = createNullSSE();
+
+    await runClarificationLoopResume({
+      req: {} as Request,
+      sse,
+      threadId: 't1',
+      userId: 'user-1',
+      answer: 'x',
+      fail,
+    });
+
+    expect(sse.rendersConfirmAction('create_site_form')).toBe(false);
+    expect(sse.rendersConfirmAction('save_as_doc')).toBe(true);
+  });
+
   it('fremde Nutzer*in ⇒ unauthorized', async () => {
     storeMock.get.mockResolvedValue(storedState());
     const { sse } = fakeSse();
@@ -252,6 +276,10 @@ describe('runClarificationLoopResume — Erfolg', () => {
     expect(call.resumeApproval.priorSteps[1]).toMatchObject({
       toolCallId: 'call_ask',
       result: { answer: 'Anna Müller' },
+    });
+    // Werkzeuge, die Angaben belegen müssen, lesen die Antwort im Zustand.
+    expect(call).toMatchObject({
+      finalState: { cardAnswers: ['Welche Anna meinst du?\nAnna Müller'] },
     });
 
     // Karten-Kontinuität: die Vorschritte werden re-emittiert, die beantwortete
@@ -395,7 +423,6 @@ describe('runClarificationLoopResume — endet wie ein normaler Zug (#4369)', ()
       generationTimeMs: 10,
     };
     const usedRecipes = [{ mention: 'instagram', title: 'Instagram' }];
-    const webImageResults = [{ url: 'https://example.org/a.jpg', title: 'A' }];
     storeMock.get.mockResolvedValue(state);
     // Wie create_*, generate_image, rezept_laden und web_search: die Werkzeuge
     // schreiben auf den geteilten Zugzustand.
@@ -404,7 +431,6 @@ describe('runClarificationLoopResume — endet wie ein normaler Zug (#4369)', ()
         createdDocument,
         generatedImage,
         usedRecipes,
-        webImageResults,
       });
       return goodOutcome();
     });
@@ -415,7 +441,6 @@ describe('runClarificationLoopResume — endet wie ein normaler Zug (#4369)', ()
       createdDocument,
       generatedImage: expect.objectContaining({ url: '/img/a.png' }),
       recipesUsed: usedRecipes,
-      searchImages: webImageResults,
       pendingClarification: expect.objectContaining({ resolved: true, answer: 'Anna Müller' }),
     });
     const done = sent.find((e) => e.event === 'done');

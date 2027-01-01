@@ -5,6 +5,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState, type JSX } from 'react';
 import { PiImage, PiPlus, PiSticker, PiStorefront } from 'react-icons/pi';
@@ -45,6 +46,7 @@ function StudioAssetsPage(): JSX.Element {
   const settled = stickers.settled && backgrounds.settled;
   const error = stickers.error ?? backgrounds.error;
   const total = stickers.data.items.length + backgrounds.data.items.length;
+  useAnnouncement(`${total} ${total === 1 ? 'Eintrag' : 'Einträge'}`);
 
   return (
     <PageShell wide>
@@ -93,10 +95,6 @@ function StudioAssetsPage(): JSX.Element {
           </>
         }
       />
-
-      <span role="status" aria-live="polite" className="sr-only">
-        {`${total} ${total === 1 ? 'Eintrag' : 'Einträge'}`}
-      </span>
 
       <SubscribedCollectionSection show="assets" />
 

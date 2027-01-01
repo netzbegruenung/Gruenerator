@@ -1,0 +1,26 @@
+// ---- Cap: starr, haengt als eine Gruppe am Kopf (cap.rotation/position reichen zum Animieren)
+const CAPG=C('#41862f'),CAPS=.87,CAPP=[0,.765,.05],CAPR=[.03,0,-.07],RX=.75,RZ=.71,CH=.64;
+const twill=()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');g.fillStyle='#555';g.fillRect(0,0,128,128);g.strokeStyle='#ddd';g.lineWidth=7;for(let i=-8;i<9;i++){g.beginPath();g.moveTo(i*16,128);g.lineTo(i*16+128,0);g.stroke()}const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=8;return t};
+const capInv=new T.Matrix4().makeRotationFromEuler(new T.Euler(...CAPR)).scale(V(CAPS,CAPS,CAPS)).setPosition(...CAPP).invert();
+const capBelow=p=>-p.clone().applyMatrix4(capInv).y; // >0: unter dem Rand
+const grid=(par,at,m,nu,nv)=>{const P=[],U=[],ix=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){P.push(...at(i/nu,j/nv).toArray());U.push(i/nu,j/nv);if(i&&j){const e=(j-1)*(nu+1)+i-1;ix.push(e,e+1,e+nu+1,e+1,e+nu+2,e+nu+1)}}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(ix);g.computeVertexNormals();const N=g.attributes.normal,a=at(0,.5),b=at(1,.5);if(a.distanceTo(b)<1e-3)for(let j=0;j<=nv;j++){const s=j*(nu+1),e=s+nu,n=V().fromBufferAttribute(N,s).add(V().fromBufferAttribute(N,e)).normalize();N.setXYZ(s,n.x,n.y,n.z);N.setXYZ(e,n.x,n.y,n.z)}return add(par,g,m)};
+function makeCap(head){
+ const cap=grp(head,CAPP);cap.rotation.set(...CAPR);cap.scale.setScalar(CAPS);const tw=twill(),mat=(ru,rv,o={})=>{const t=tw.clone();t.repeat.set(ru,rv);t.needsUpdate=true;return new T.MeshPhysicalMaterial({color:CAPG,roughness:.86,sheen:.18,sheenRoughness:.6,sheenColor:C('#b9d3ae'),side:T.DoubleSide,bumpMap:t,bumpScale:1.6,...o})};
+ const SE=[.62,1.57,2.5,-.62,-1.57,-2.5];
+ // Kuppel: a = Winkel (0 vorn), f = 0 Rand .. 1 Spitze
+ const dome=(a,f,off=0)=>{const w=f*Math.PI/2,k=Math.pow(Math.cos(w),.48),r=k,p=V(RX*r*Math.sin(a),CH*Math.sin(w),RZ*r*Math.cos(a));let d=0;for(const s of SE){const e=Math.abs(Math.atan2(Math.sin(a-s),Math.cos(a-s)))*RX*r;d+=-.012*Math.exp(-((e/.011)**2))+.005*Math.exp(-(((e-.03)/.012)**2))}d*=sm(1,.93,f);const n=V(p.x/RX/RX,p.y/CH/CH*.8,p.z/RZ/RZ).normalize();return p.addScaledVector(n,d+off)};
+ grid(cap,(u,v)=>dome(u*6.28319-Math.PI,Math.min(.9995,v)),mat(34,9),720,160);
+ const knob=add(cap,new T.SphereGeometry(1,40,30),mat(4,2));knob.scale.set(.055,.032,.055);knob.position.set(0,CH+.008,0);
+ for(const s of [1.1,2.03,-1.1,-2.03]){const p=dome(s,.6),q=dome(s,.6,.1).sub(p).normalize(),o=add(cap,new T.TorusGeometry(.021,.0085,12,30),mat(4,1,{color:CAPG.clone().multiplyScalar(.8)}));o.position.copy(p);o.quaternion.setFromUnitVectors(V(0,0,1),q)}
+ // Bund
+ {const pts=Array.from({length:120},(_,i)=>dome(i/120*6.28319,0,.002).add(V(0,.0,0)));add(cap,new T.TubeGeometry(new T.CatmullRomCurve3(pts,true),360,.017,12,true),mat(60,1))}
+ // Schirm: vorn angesetzt, nach vorn gewoelbt
+ const AW=1.12,vis=(u,s,h)=>{const a=(u*2-1)*AW,e=Math.pow(Math.max(0,Math.cos(a/AW*Math.PI/2)),.62),x=RX*Math.sin(a)*(1+.1*s*e),z=RZ*Math.cos(a)+s*.46*e,k=x/RX,g=-.006*(Math.exp(-(((s-.3)/.018)**2))+Math.exp(-(((s-.55)/.018)**2))+Math.exp(-(((s-.8)/.018)**2)))*sm(0,.4,e);return V(x,.012-.17*k*k*Math.min(1,s*1.6)*sm(0,.62,e)-.05*s*e+h+(h>0?g:0),z)};
+ grid(cap,(u,v)=>vis(1-u,v,.016),mat(24,9),260,120);grid(cap,(u,v)=>vis(u,v,-.016),mat(24,9,{color:CAPG.clone().multiplyScalar(.75)}),160,40);
+ {const pts=Array.from({length:90},(_,i)=>vis(i/89,1,0));add(cap,new T.TubeGeometry(new T.CatmullRomCurve3(pts),260,.0185,12),mat(40,1))}
+ // Zahnrad: Stickerei auf dem Frontteil, ueber die Bogenlaenge abgewickelt
+ {const arc=[0];for(let i=1;i<=400;i++)arc.push(arc[i-1]+dome(0,i/400*.98).distanceTo(dome(0,(i-1)/400*.98)));const fOf=l=>{let i=1;while(i<400&&arc[i]<l)i++;return (i-1+(l-arc[i-1])/(arc[i]-arc[i-1]))/400*.98};
+  const S=.235,Y0=.325,c=document.createElement('canvas');c.width=c.height=2048;const g=c.getContext('2d'),k=2048/60;g.setTransform(k,0,0,k,1024-384.62*k,1024-79.06*k);g.fillStyle='#fff';for(const d of RAD)g.fill(new Path2D(d));const al=new T.CanvasTexture(c);al.anisotropy=8;
+  const mk=(off,col)=>{const o=grid(cap,(u,v)=>{const f=fOf(Y0+(v*2-1)*S*1.1),r=RX*Math.pow(Math.cos(f*Math.PI/2),.48);return dome((u*2-1)*S/r,f,off)},mat(9,9,{color:col,sheen:.2,sheenColor:C('#ffffff'),alphaMap:al,alphaTest:.5}),160,160);o.castShadow=false};
+  for(let i=0;i<5;i++)mk(.003+i*.0028,C(i<4?'#d9cfb8':'#f9f2e2'))}
+ return cap}

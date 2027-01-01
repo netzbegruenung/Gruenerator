@@ -16,9 +16,9 @@ describe('Lese-Fenster', () => {
     expect(Object.keys(READ_CONTEXT_TOKENS_BY_MODEL)).toContain(model);
   });
 
-  it('bundestag_read läuft auf :speed und das Fenster folgt der Lane', () => {
+  it('bundestag_read läuft auf der Route „Speed" und das Fenster folgt der Lane', () => {
     const model = laneTarget('bundestag_read').model;
-    expect(model).toBe('gemma-4-31b:speed');
+    expect(model).toBe('mistral-5-nano');
     expect(readContextTokens(model ?? '')).toBe(128_000);
     expect(readWindowTokens(model ?? '')).toBe(60_000);
   });

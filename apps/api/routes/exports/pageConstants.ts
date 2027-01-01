@@ -7,6 +7,8 @@
  * react-konva, no react. Keep in sync when the registry is changed.
  */
 
+import { WIDE_FORMATS, wideFormatIdSchema } from '@gruenerator/contracts';
+
 export type CanvasFormatCategoryLite = 'digital' | 'print';
 
 export interface CanvasPrintSpecLite {
@@ -61,7 +63,14 @@ export const SERVER_FORMATS: Readonly<Record<string, CanvasFormatLite>> = {
   'post-portrait': digital('post-portrait', 1080, 1350),
   'post-portrait-tall': digital('post-portrait-tall', 1080, 1440),
   'profile-square': digital('profile-square', 1080, 1080),
+  'story-portrait': digital('story-portrait', 1080, 1920),
   'slide-16-9': digital('slide-16-9', 1920, 1080),
+  ...Object.fromEntries(
+    wideFormatIdSchema.options.map((id) => [
+      id,
+      digital(id, WIDE_FORMATS[id].width, WIDE_FORMATS[id].height),
+    ])
+  ),
   'print-visitenkarte-quer': print('print-visitenkarte-quer', 2000, 1341, { w: 85, h: 55 }, 3, 2),
   'print-visitenkarte-hoch': print('print-visitenkarte-hoch', 1341, 2000, { w: 55, h: 85 }, 3, 2),
   'print-a3-hoch': print('print-a3-hoch', 1423, 2000, { w: 297, h: 420 }, 4, 1),
@@ -94,6 +103,13 @@ export const SERVER_FORMATS: Readonly<Record<string, CanvasFormatLite>> = {
     300,
     'last-page'
   ),
+  'print-a5-hoch': print('print-a5-hoch', 1426, 2000, { w: 148, h: 210 }, 4, 1),
+  'print-a5-quer': print('print-a5-quer', 2000, 1426, { w: 210, h: 148 }, 4, 1),
+  'print-a4-quer': print('print-a4-quer', 2000, 1426, { w: 297, h: 210 }, 4, 1),
+  'print-a2-hoch': print('print-a2-hoch', 1420, 2000, { w: 420, h: 594 }, 10, 1, 150),
+  'print-a2-quer': print('print-a2-quer', 2000, 1420, { w: 594, h: 420 }, 10, 1, 150),
+  'print-a0-hoch': print('print-a0-hoch', 1418, 2000, { w: 841, h: 1189 }, 10, 1, 150),
+  'print-a0-quer': print('print-a0-quer', 2000, 1418, { w: 1189, h: 841 }, 10, 1, 150),
 };
 
 export function getServerFormat(id: string): CanvasFormatLite | null {

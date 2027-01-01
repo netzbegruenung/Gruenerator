@@ -14,14 +14,18 @@ import {
 import { foldUmlauts } from '@gruenerator/shared/utils';
 
 import { getDirectMenuItems, getFooterLinks } from '../../components/layout/Header/menuData';
+import { type GatedToolId, gatedToolOf } from '../../config/adminToolsGate';
 import { CURRENT_INSTANCE } from '../../config/instance';
 import FAVOURITE_ITEMS from '../../config/sidebarFavouritesConfig';
+import { isSitesPath } from '../../config/sitesGate';
 
 import { getToolCatalog } from './toolCatalog';
 
 import type { IconType } from '../../config/icons';
 import type { Agent } from '@gruenerator/shared/agents';
 import type { ComponentType } from 'react';
+
+import { servesPath } from '@/config/product';
 
 export interface FeatureHit {
   /**
@@ -50,6 +54,9 @@ export interface BuildFeatureIndexArgs {
   userAgents: Agent[];
   /** Vom Admin ausgeblendete System-Agenten. Weglassen = nichts ausgeblendet. */
   hiddenAgentIdentifiers?: readonly string[];
+  /** The tools of `adminToolsGate` this person may use; omitted = none. */
+  allowedTools?: ReadonlySet<GatedToolId>;
+  canSeeSites?: boolean;
 }
 
 interface FeatureSource {
@@ -66,11 +73,17 @@ export function buildFeatureIndex({
   locale,
   userAgents,
   hiddenAgentIdentifiers = [],
+  allowedTools,
+  canSeeSites = false,
 }: BuildFeatureIndexArgs): FeatureHit[] {
   const hits: FeatureHit[] = [];
   const seen = new Set<string>();
 
   const push = (source: FeatureSource) => {
+    const gatedTool = gatedToolOf(source.path);
+    if (gatedTool && !allowedTools?.has(gatedTool)) return;
+    if (!canSeeSites && isSitesPath(source.path)) return;
+    if (!servesPath(source.path)) return;
     const key = `${source.id}:${source.path}`;
     if (seen.has(key)) return;
     seen.add(key);

@@ -133,6 +133,12 @@ export interface ChatProgress {
   reasoning?: string;
   steps?: ProgressStep[];
   memoryContext?: MemoryContextInfo;
+  /**
+   * A sharepic is on its way: from the order (or the tool call) until its
+   * picture arrives or the draft fails. The stage cannot say that — searches
+   * and the turn's own sentence move it — and the placeholder must not blink.
+   */
+  sharepicPending?: boolean;
   /** Live split-gather narration sentences awaiting a tool card to land on.
    *  Rendered as the paced status line until the next `tool_step_start`
    *  associates them with a card. Cleared when synthesis text starts. */

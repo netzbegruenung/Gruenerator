@@ -1,6 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
+import sharp from 'sharp';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { AI_CONTENT_CREDENTIALS } from '../../media/aiContentCredentials.js';
 import { MeliousImageService, toMeliousSize } from '../MeliousImageService.js';
+
+const tmpUploads = fs.mkdtempSync(path.join(os.tmpdir(), 'melious-'));
+vi.mock('../../../config/uploadsRoot.js', () => ({
+  uploadsPath: (...segments: string[]) => path.join(tmpUploads, ...segments),
+}));
 
 const RUN_LIVE = !!process.env.MELIOUS_API_KEY && !!process.env.RUN_LIVE_PROVIDER_TESTS;
 
@@ -27,6 +38,41 @@ describe('MeliousImageService — unit tests', () => {
     } finally {
       if (original) process.env.MELIOUS_API_KEY = original;
     }
+  });
+
+  describe('KI-Kennzeichnung', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    // Jeder Weg hinter dem Modell (Chat, Studio, Sharepic-Creator) erbt die Datei
+    // und den base64 von hier — beide müssen die Kennzeichnung tragen.
+    it('bettet DigitalSourceType in Datei und base64 ein', async () => {
+      const png = await sharp({
+        create: { width: 16, height: 16, channels: 3, background: '#005437' },
+      })
+        .png()
+        .toBuffer();
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async () => Response.json({ data: [{ b64_json: png.toString('base64') }] }))
+      );
+      const original = process.env.MELIOUS_API_KEY;
+      process.env.MELIOUS_API_KEY = 'test';
+      try {
+        const { stored } = await new MeliousImageService().generateFromPrompt('Blatt', {
+          output_format: 'png',
+        });
+        for (const buffer of [
+          fs.readFileSync(stored.filePath),
+          Buffer.from(stored.base64, 'base64'),
+        ]) {
+          const meta = await sharp(buffer).metadata();
+          expect(meta.xmp?.toString('utf8')).toContain(AI_CONTENT_CREDENTIALS.digitalSourceType);
+        }
+      } finally {
+        if (original) process.env.MELIOUS_API_KEY = original;
+        else delete process.env.MELIOUS_API_KEY;
+      }
+    });
   });
 });
 

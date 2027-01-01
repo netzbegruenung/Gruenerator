@@ -15,13 +15,7 @@ export {
   detectGermanPatterns,
 } from './ContentDetector.js';
 
-export {
-  detectUrls,
-  extractUrlsFromContent,
-  isValidUrl,
-  getUrlDomain,
-  filterNewUrls,
-} from './UrlDetector.js';
+export { detectUrls, isValidUrl } from './UrlDetector.js';
 
 // Type exports
 export type {

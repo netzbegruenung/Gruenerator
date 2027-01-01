@@ -1,130 +1,37 @@
-import { gunzipSync } from 'zlib';
-
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
+import { escapeHtml } from '@gruenerator/shared/utils';
 import { Router, type Request, type Response } from 'express';
-import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
+import { getDocumentHtml } from '../../services/docs/docContentService.js';
+import { docHtmlToMarkdown, docHtmlToText } from '../../services/docs/docHtml.js';
+import {
+  checkDocumentAccess,
+  type DocumentAccessSubject,
+} from '../../services/docs/documentAccess.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
-
-/**
- * Permission entry for a user on a document
- */
-interface PermissionEntry {
-  level: 'owner' | 'editor' | 'viewer';
-  granted_at: string;
-  granted_by?: string;
-}
-
-/**
- * Permissions object mapping user IDs to their permission entries
- */
-interface DocumentPermissions {
-  [userId: string]: PermissionEntry;
-}
-
-/**
- * Document row with permissions for export
- */
-interface DocumentWithPermissions {
-  id: string;
-  title: string;
-  permissions: DocumentPermissions | null;
-  [key: string]: unknown;
-}
-
-/**
- * Y.js document snapshot row
- */
-interface YjsSnapshotRow {
-  snapshot_data: Buffer;
-  [key: string]: unknown;
-}
 
 const router = Router();
 const db = getPostgresInstance();
 
-/**
- * Convert HTML to Markdown
- */
-function htmlToMarkdown(html: string): string {
-  let markdown = html;
+type Exportable =
+  { status: 403 | 404; error: string } | { status: 200; title: string; html: string };
 
-  // Headers
-  markdown = markdown.replace(/<h1>(.*?)<\/h1>/gi, '# $1\n\n');
-  markdown = markdown.replace(/<h2>(.*?)<\/h2>/gi, '## $1\n\n');
-  markdown = markdown.replace(/<h3>(.*?)<\/h3>/gi, '### $1\n\n');
-  markdown = markdown.replace(/<h4>(.*?)<\/h4>/gi, '#### $1\n\n');
-  markdown = markdown.replace(/<h5>(.*?)<\/h5>/gi, '##### $1\n\n');
-  markdown = markdown.replace(/<h6>(.*?)<\/h6>/gi, '###### $1\n\n');
-
-  // Bold
-  markdown = markdown.replace(/<strong>(.*?)<\/strong>/gi, '**$1**');
-  markdown = markdown.replace(/<b>(.*?)<\/b>/gi, '**$1**');
-
-  // Italic
-  markdown = markdown.replace(/<em>(.*?)<\/em>/gi, '*$1*');
-  markdown = markdown.replace(/<i>(.*?)<\/i>/gi, '*$1*');
-
-  // Underline (not standard Markdown, use HTML)
-  markdown = markdown.replace(/<u>(.*?)<\/u>/gi, '<u>$1</u>');
-
-  // Links
-  markdown = markdown.replace(/<a\s+href="(.*?)".*?>(.*?)<\/a>/gi, '[$2]($1)');
-
-  // Lists
-  markdown = markdown.replace(/<ul>(.*?)<\/ul>/gis, (_match: string, content: string) => {
-    const items = content.match(/<li>(.*?)<\/li>/gi) || [];
-    return (
-      items
-        .map((item: string) => {
-          const text = item.replace(/<li>(.*?)<\/li>/i, '$1');
-          return `- ${text}`;
-        })
-        .join('\n') + '\n\n'
-    );
-  });
-
-  markdown = markdown.replace(/<ol>(.*?)<\/ol>/gis, (_match: string, content: string) => {
-    const items = content.match(/<li>(.*?)<\/li>/gi) || [];
-    return (
-      items
-        .map((item: string, index: number) => {
-          const text = item.replace(/<li>(.*?)<\/li>/i, '$1');
-          return `${index + 1}. ${text}`;
-        })
-        .join('\n') + '\n\n'
-    );
-  });
-
-  // Paragraphs
-  markdown = markdown.replace(/<p>(.*?)<\/p>/gi, '$1\n\n');
-
-  // Line breaks
-  markdown = markdown.replace(/<br\s*\/?>/gi, '\n');
-
-  // Code blocks
-  markdown = markdown.replace(/<pre><code>(.*?)<\/code><\/pre>/gis, '```\n$1\n```\n\n');
-  markdown = markdown.replace(/<code>(.*?)<\/code>/gi, '`$1`');
-
-  // Blockquotes
-  markdown = markdown.replace(
-    /<blockquote>(.*?)<\/blockquote>/gis,
-    (_match: string, content: string) => {
-      const lines = content.split('\n');
-      return lines.map((line: string) => `> ${line.trim()}`).join('\n') + '\n\n';
-    }
-  );
-
-  // Remove remaining HTML tags
-  markdown = markdown.replace(/<[^>]+>/g, '');
-
-  // Clean up excessive newlines
-  markdown = markdown.replace(/\n{3,}/g, '\n\n');
-
-  return markdown.trim();
+/** The document a person may read, with its current text ('' when it has none). */
+async function loadExportable(id: string, userId: string): Promise<Exportable> {
+  const rows = (await db.query(
+    `SELECT id, title, created_by, permissions, is_public, share_mode
+     FROM collaborative_documents
+     WHERE id = $1 AND is_deleted = false AND document_subtype = ANY($2::text[])`,
+    [id, DOCS_SUBTYPES]
+  )) as Array<DocumentAccessSubject & { title: string }>;
+  const document = rows[0];
+  if (!document) return { status: 404, error: 'Document not found' };
+  if (!(await checkDocumentAccess(document, userId)).hasAccess) {
+    return { status: 403, error: 'Access denied' };
+  }
+  const { html } = await getDocumentHtml(document.id);
+  return { status: 200, title: document.title, html };
 }
 
 /**
@@ -141,54 +48,18 @@ router.get('/:id/export/html', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'User not authenticated' });
     }
 
-    // Check if user has access to this document
-    const documentResult = (await db.query(
-      `SELECT id, title, permissions
-       FROM collaborative_documents
-       WHERE id = $1 AND is_deleted = false AND document_subtype = ANY($2::text[])`,
-      [id, DOCS_SUBTYPES]
-    )) as DocumentWithPermissions[];
-
-    if (documentResult.length === 0) {
-      return res.status(404).json({ error: 'Document not found' });
+    const document = await loadExportable(String(id), userId);
+    if (document.status !== 200) {
+      return res.status(document.status).json({ error: document.error });
     }
-
-    const document = documentResult[0];
-    const permissions = document.permissions || {};
-
-    if (!permissions[userId]) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    // Get latest Y.js snapshot
-    const snapshotResult = (await db.query(
-      `SELECT snapshot_data
-       FROM yjs_document_snapshots
-       WHERE document_id = $1
-       ORDER BY version DESC
-       LIMIT 1`,
-      [id]
-    )) as YjsSnapshotRow[];
-
-    let content = '<p>Empty document</p>';
-
-    if (snapshotResult.length > 0) {
-      const decompressed = gunzipSync(snapshotResult[0].snapshot_data);
-      const ydoc = new Y.Doc();
-      Y.applyUpdate(ydoc, decompressed);
-
-      // Get the prosemirror XML fragment
-      const xmlFragment = ydoc.getXmlFragment('document-store');
-
-      content = blockNoteXmlToHtml(xmlFragment.toString());
-    }
+    const content = document.html || '<p>Empty document</p>';
 
     const html = `<!DOCTYPE html>
 <html lang="de">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${document.title}</title>
+  <title>${escapeHtml(document.title)}</title>
   <style>
     body {
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
@@ -230,7 +101,7 @@ router.get('/:id/export/html', async (req: Request, res: Response) => {
   </style>
 </head>
 <body>
-  <h1>${document.title}</h1>
+  <h1>${escapeHtml(document.title)}</h1>
   ${content}
 </body>
 </html>`;
@@ -259,49 +130,11 @@ router.get('/:id/export/markdown', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'User not authenticated' });
     }
 
-    // Check if user has access to this document
-    const documentResult = (await db.query(
-      `SELECT id, title, permissions
-       FROM collaborative_documents
-       WHERE id = $1 AND is_deleted = false AND document_subtype = ANY($2::text[])`,
-      [id, DOCS_SUBTYPES]
-    )) as DocumentWithPermissions[];
-
-    if (documentResult.length === 0) {
-      return res.status(404).json({ error: 'Document not found' });
+    const document = await loadExportable(String(id), userId);
+    if (document.status !== 200) {
+      return res.status(document.status).json({ error: document.error });
     }
-
-    const document = documentResult[0];
-    const permissions = document.permissions || {};
-
-    if (!permissions[userId]) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    // Get latest Y.js snapshot
-    const snapshotResult = (await db.query(
-      `SELECT snapshot_data
-       FROM yjs_document_snapshots
-       WHERE document_id = $1
-       ORDER BY version DESC
-       LIMIT 1`,
-      [id]
-    )) as YjsSnapshotRow[];
-
-    let content = 'Empty document';
-
-    if (snapshotResult.length > 0) {
-      const decompressed = gunzipSync(snapshotResult[0].snapshot_data);
-      const ydoc = new Y.Doc();
-      Y.applyUpdate(ydoc, decompressed);
-
-      // Get the prosemirror XML fragment
-      const xmlFragment = ydoc.getXmlFragment('document-store');
-      const htmlContent = blockNoteXmlToHtml(xmlFragment.toString());
-
-      // Convert to Markdown
-      content = htmlToMarkdown(htmlContent);
-    }
+    const content = document.html ? docHtmlToMarkdown(document.html) : 'Empty document';
 
     const markdown = `# ${document.title}\n\n${content}`;
 
@@ -329,55 +162,11 @@ router.get('/:id/export/text', async (req: Request, res: Response) => {
       return res.status(401).json({ error: 'User not authenticated' });
     }
 
-    // Check if user has access to this document
-    const documentResult = (await db.query(
-      `SELECT id, title, permissions
-       FROM collaborative_documents
-       WHERE id = $1 AND is_deleted = false AND document_subtype = ANY($2::text[])`,
-      [id, DOCS_SUBTYPES]
-    )) as DocumentWithPermissions[];
-
-    if (documentResult.length === 0) {
-      return res.status(404).json({ error: 'Document not found' });
+    const document = await loadExportable(String(id), userId);
+    if (document.status !== 200) {
+      return res.status(document.status).json({ error: document.error });
     }
-
-    const document = documentResult[0];
-    const permissions = document.permissions || {};
-
-    if (!permissions[userId]) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-
-    // Get latest Y.js snapshot
-    const snapshotResult = (await db.query(
-      `SELECT snapshot_data
-       FROM yjs_document_snapshots
-       WHERE document_id = $1
-       ORDER BY version DESC
-       LIMIT 1`,
-      [id]
-    )) as YjsSnapshotRow[];
-
-    let content = 'Empty document';
-
-    if (snapshotResult.length > 0) {
-      const decompressed = gunzipSync(snapshotResult[0].snapshot_data);
-      const ydoc = new Y.Doc();
-      Y.applyUpdate(ydoc, decompressed);
-
-      // Get the prosemirror XML fragment
-      const xmlFragment = ydoc.getXmlFragment('document-store');
-      const htmlContent = blockNoteXmlToHtml(xmlFragment.toString());
-
-      // Strip all HTML tags (loop to handle nested/malformed tags)
-      content = htmlContent;
-      let prev = '';
-      while (prev !== content) {
-        prev = content;
-        content = content.replace(/<[^>]+>/g, '');
-      }
-      content = content.replace(/\s+/g, ' ').trim();
-    }
+    const content = document.html ? docHtmlToText(document.html) : 'Empty document';
 
     const text = `${document.title}\n\n${content}`;
 

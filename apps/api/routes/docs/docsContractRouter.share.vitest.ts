@@ -215,6 +215,53 @@ describe('sharepics are login-only', () => {
   });
 });
 
+describe('pdf documents get a read-only public link', () => {
+  const pdf = (overrides: Record<string, unknown> = {}) =>
+    ownedRow({ document_subtype: 'pdf', ...overrides });
+
+  it('setShareMode public stores viewer even when the column says editor', async () => {
+    primeDb(pdf({ share_permission: 'editor' }));
+    const res = await setShareMode('public');
+    expect(res.status).toBe(200);
+    expect(res.body.share_permission).toBe('viewer');
+    expect(lastUpdate()?.[1]).toContain('viewer');
+  });
+
+  it('re-enabling public on an already-public pdf with editor still stores viewer', async () => {
+    primeDb(pdf({ share_mode: 'public', is_public: true, share_permission: 'editor' }));
+    const res = await setShareMode('public');
+    expect(res.body.share_permission).toBe('viewer');
+  });
+
+  it('enableSharing stores viewer', async () => {
+    primeDb(pdf({ share_permission: 'editor' }));
+    const res = await enableSharing();
+    expect(res.status).toBe(200);
+    expect(res.body.share_permission).toBe('viewer');
+    expect(lastUpdate()?.[1]).toContain('viewer');
+  });
+
+  it('setSharePermission cannot make a public pdf editable', async () => {
+    primeDb(pdf({ share_mode: 'public', is_public: true, share_permission: 'viewer' }));
+    const res = await setSharePermission('editor');
+    expect(res.body.share_permission).toBe('viewer');
+    expect(lastUpdate()?.[1]).toContain('viewer');
+  });
+
+  it('setSharePermission still works on a login-gated pdf', async () => {
+    primeDb(pdf({ share_mode: 'authenticated', share_permission: 'viewer' }));
+    const res = await setSharePermission('editor');
+    expect(res.body.share_permission).toBe('editor');
+  });
+
+  it('allows the login-gated mode', async () => {
+    primeDb(pdf());
+    const res = await setShareMode('authenticated');
+    expect(res.status).toBe(200);
+    expect(res.body.share_mode).toBe('authenticated');
+  });
+});
+
 describe('open collaboration connections', () => {
   const call = (name: string, extra: Record<string, unknown> = {}, userId = 'owner-1') =>
     (

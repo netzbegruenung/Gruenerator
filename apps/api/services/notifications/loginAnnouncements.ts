@@ -12,6 +12,7 @@
  *
  * To retire an announcement, delete its entry here (or let `until` pass).
  */
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { loginAnnouncementDeliveries } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { createLogger } from '../../utils/logger.js';
@@ -42,6 +43,9 @@ const ANNOUNCEMENTS: readonly Announcement[] = [
 ];
 
 export async function deliverLoginAnnouncements(userId: string): Promise<void> {
+  // The announcements are about the Grünerator.
+  if (CURRENT_PRODUCT.id !== 'gruenerator') return;
+
   const now = new Date();
   const active = ANNOUNCEMENTS.filter((a) => new Date(a.until) > now);
   if (active.length === 0) return;

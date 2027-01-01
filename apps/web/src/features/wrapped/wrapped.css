@@ -1,0 +1,1812 @@
+/*
+ * Grünerator Wrapped: flat geometric shapes on coloured fields, Raleway
+ * (never GrueneType). Everything is scoped under [data-wrapped] and does not
+ * follow light/dark mode.
+ *
+ * How to change it:
+ * - Colours: only in "Palette" and "Surfaces". A piece never names a hex
+ *   value; it reads the surface tokens (--wr-bg, --wr-fg, …) or a tone.
+ * - Tones: anything with `.wr-toned` takes a colour pair from the cycle in
+ *   "Tones" (sun, two picks of the surface, deep), so tiles never vanish
+ *   into the field they sit on.
+ * - Shapes: anything with `.wr-shaped` gets one of five shapes in its
+ *   corner, by position (see "Shapes"). Components never draw shapes.
+ * - Layout: a slide is words plus a picture (`Stage` in slides/parts.tsx);
+ *   "Stage" decides where the picture goes, per screen.
+ *
+ * Contrast (WCAG, computed), every text pair >= 4.5:1:
+ *   ink   #123624: text #F5F1E9 11.8, accent #B1E0C9 9.1, muted #D8F0E6 11.1,
+ *                  emphasis #FACC15 8.7
+ *   mint  #B1E0C9: text #123624 9.1, accent/muted #1F3F33 7.9, emphasis #316049 5.0
+ *   sand  #F5F1E9: text #123624 11.8, accent #316049 6.4, muted #285040 8.1
+ *   night #1B1033: text #FFFFFF 18.0, accent #C4B5FD 9.7, emphasis #EC5A9B 5.6
+ *   tones: #123624 on #FACC15 8.7, on #B1E0C9 9.1, on #F5F1E9 11.8;
+ *          #F5F1E9 on #316049 6.4, on #123624 11.8
+ *   quiz "other" #316049 on #D8F0E6 6.1
+ * Shapes sit in the top right of a tile; text and quiz badges take the
+ * left and the bottom, so text never stands on a shape. No opacity on text anywhere.
+ * Progress: open segment (fg 60 % into bg) >= 3:1 on every surface, and the
+ * done segment is thicker, so the state never rests on colour alone.
+ */
+
+/* ── Palette ────────────────────────────────────────────── */
+
+[data-wrapped] {
+  --wr-ink: #123624;
+  --wr-forest: #1f3f33;
+  --wr-deep: #316049;
+  --wr-sage: #52907a;
+  --wr-mint: #b1e0c9;
+  --wr-pale: #d8f0e6;
+  --wr-sand: #f5f1e9;
+  --wr-sun: #facc15;
+  --wr-night: #1b1033;
+  --wr-pink: #ec5a9b;
+  --wr-violet: #8b5cf6;
+
+  --wr-pad-x: 1.5rem;
+  --wr-max: 80rem;
+  --wr-radius: 1.5rem;
+  --wr-shadow: 0 1.8rem 3.6rem rgb(0 0 0 / 0.25);
+
+  font-family: 'Raleway', system-ui, sans-serif;
+  color-scheme: light;
+}
+/* The app colours headings globally (`h2 { color: var(--font-color-h) }`,
+   which follows dark mode); on a surface they must take the surface text. */
+[data-wrapped] :is(h1, h2, h3, h4) {
+  color: inherit;
+}
+
+/* ── Surfaces ───────────────────────────────────────────── */
+
+[data-wrapped] [data-surface='ink'] {
+  --wr-bg: var(--wr-ink);
+  --wr-fg: var(--wr-sand);
+  --wr-accent: var(--wr-mint);
+  --wr-muted: var(--wr-pale);
+  --wr-em: var(--wr-sun);
+  --wr-btn-bg: var(--wr-sand);
+  --wr-btn-fg: var(--wr-ink);
+  --wr-panel: var(--wr-mint);
+  --wr-t2-bg: var(--wr-mint);
+  --wr-t2-fg: var(--wr-ink);
+  --wr-t2-shape: var(--wr-sage);
+  --wr-t3-bg: var(--wr-sand);
+  --wr-t3-fg: var(--wr-ink);
+  --wr-t3-shape: var(--wr-sage);
+}
+[data-wrapped] [data-surface='mint'] {
+  --wr-bg: var(--wr-mint);
+  --wr-fg: var(--wr-ink);
+  --wr-accent: var(--wr-forest);
+  --wr-muted: var(--wr-forest);
+  --wr-em: var(--wr-deep);
+  --wr-btn-bg: var(--wr-ink);
+  --wr-btn-fg: var(--wr-sand);
+  --wr-panel: var(--wr-sand);
+  --wr-t2-bg: var(--wr-sand);
+  --wr-t2-fg: var(--wr-ink);
+  --wr-t2-shape: var(--wr-sage);
+  --wr-t3-bg: var(--wr-ink);
+  --wr-t3-fg: var(--wr-sand);
+  --wr-t3-shape: var(--wr-sun);
+}
+[data-wrapped] [data-surface='sand'] {
+  --wr-bg: var(--wr-sand);
+  --wr-fg: var(--wr-ink);
+  --wr-accent: var(--wr-deep);
+  --wr-muted: #285040;
+  --wr-em: var(--wr-deep);
+  --wr-btn-bg: var(--wr-ink);
+  --wr-btn-fg: var(--wr-sand);
+  --wr-panel: var(--wr-mint);
+  --wr-t2-bg: var(--wr-mint);
+  --wr-t2-fg: var(--wr-ink);
+  --wr-t2-shape: var(--wr-sage);
+  --wr-t3-bg: var(--wr-ink);
+  --wr-t3-fg: var(--wr-sand);
+  --wr-t3-shape: var(--wr-sun);
+}
+[data-wrapped] [data-surface='night'] {
+  --wr-bg: var(--wr-night);
+  --wr-fg: #ffffff;
+  --wr-accent: #c4b5fd;
+  --wr-muted: #ddd6fe;
+  --wr-em: var(--wr-pink);
+  --wr-btn-bg: #ffffff;
+  --wr-btn-fg: var(--wr-night);
+  --wr-panel: var(--wr-sand);
+}
+
+/* ── Tones ──────────────────────────────────────────────── */
+
+.wr-toned {
+  --tone-bg: var(--wr-sun);
+  --tone-fg: var(--wr-ink);
+  --tone-shape: var(--wr-ink);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
+.wr-toned:nth-child(4n + 2) {
+  --tone-bg: var(--wr-t2-bg);
+  --tone-fg: var(--wr-t2-fg);
+  --tone-shape: var(--wr-t2-shape);
+}
+.wr-toned:nth-child(4n + 3) {
+  --tone-bg: var(--wr-t3-bg);
+  --tone-fg: var(--wr-t3-fg);
+  --tone-shape: var(--wr-t3-shape);
+}
+.wr-toned:nth-child(4n) {
+  --tone-bg: var(--wr-deep);
+  --tone-fg: var(--wr-sand);
+  --tone-shape: var(--wr-mint);
+}
+
+/* ── Shapes ─────────────────────────────────────────────── */
+
+.wr-shaped {
+  /* One size per tile, grown with the screen height like the tile itself,
+     never with its width: a shape stays in the top band at any width. */
+  --shape: clamp(2.2rem, 5.5vmin, 4rem);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.wr-shaped::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tone-shape);
+}
+/* 1: a disc leaving the top right corner */
+.wr-shaped:nth-child(5n + 1)::before {
+  top: calc(var(--shape) * -0.8);
+  right: calc(var(--shape) * -0.6);
+  width: calc(var(--shape) * 1.8);
+}
+/* 2: a dome */
+.wr-shaped:nth-child(5n + 2)::before {
+  top: calc(var(--shape) * 0.25);
+  right: calc(var(--shape) * 0.35);
+  width: calc(var(--shape) * 1.6);
+  aspect-ratio: 2;
+  border-radius: 999px 999px 0 0;
+}
+/* 3: a ring */
+.wr-shaped:nth-child(5n + 3)::before {
+  top: calc(var(--shape) * 0.3);
+  right: calc(var(--shape) * 0.35);
+  width: calc(var(--shape) * 0.8);
+  border: calc(var(--shape) * 0.17) solid var(--tone-shape);
+  background: transparent;
+}
+/* 4: a quarter disc in the top right corner */
+.wr-shaped:nth-child(5n + 4)::before {
+  top: 0;
+  right: 0;
+  width: calc(var(--shape) * 1.1);
+  border-radius: 0 0 0 100%;
+}
+/* 5: two bars */
+.wr-shaped:nth-child(5n)::before {
+  top: calc(var(--shape) * 0.3);
+  right: calc(var(--shape) * 0.35);
+  width: calc(var(--shape) * 1.4);
+  aspect-ratio: auto;
+  height: calc(var(--shape) * 0.2);
+  border-radius: 999px;
+  box-shadow: 0 calc(var(--shape) * 0.35) 0 var(--tone-shape);
+}
+
+/* ── Frame ──────────────────────────────────────────────── */
+
+.wr-root {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--wr-ink);
+}
+.wr-shell {
+  position: relative;
+  height: 100%;
+}
+.wr-scroll {
+  height: 100%;
+  overflow: hidden;
+}
+.wr-scroll:focus-visible {
+  outline: 3px solid var(--wr-mint);
+  outline-offset: -6px;
+}
+
+.wr-section,
+.wr-message,
+.wr-flood,
+.wr-flood__disc {
+  background: var(--wr-bg);
+  color: var(--wr-fg);
+}
+.wr-section {
+  position: relative;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4.5rem var(--wr-pad-x) 6rem;
+}
+.wr-section:focus {
+  outline: none;
+}
+.wr-section__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1.25rem;
+  width: min(100%, var(--wr-max));
+  margin: auto;
+}
+.wr-message {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  padding: 2rem var(--wr-pad-x);
+}
+
+/* ── Stage: words and picture ───────────────────────────────
+   Phone: both halves dissolve into the slide's column, and `order` puts
+   the picture under the headline, the lead under the picture and notes
+   last. Wide screens: words left, picture right. */
+
+.wr-stage,
+.wr-copy,
+.wr-art {
+  display: contents;
+}
+.wr-art > * {
+  order: 1;
+  align-self: center;
+}
+.wr-art > :is(.wr-tiles, .wr-bars, .wr-ranking, .wr-people, .wr-words, .wr-months) {
+  align-self: stretch;
+}
+.wr-copy > .wr-lead {
+  order: 2;
+}
+.wr-copy > :is(.wr-note, .wr-quiz__verdict) {
+  order: 3;
+}
+.wr-copy > .wr-button {
+  order: 4;
+}
+
+@media (min-width: 60rem) and (min-aspect-ratio: 5 / 4) {
+  [data-wrapped] {
+    --wr-pad-x: clamp(3rem, 8vw, 7.5rem);
+  }
+  .wr-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(3rem, 6vw, 7rem);
+    width: 100%;
+  }
+  .wr-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .wr-art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+  .wr-cover-grid {
+    width: min(100%, 68dvh, 40rem);
+  }
+  .wr-teaser-disc {
+    width: min(100% - 5rem, 58dvh, 34rem);
+  }
+  :is(.wr-dots, .wr-clock) {
+    width: min(100%, 58dvh, 30rem);
+  }
+  .wr-panel {
+    width: min(100%, 26rem);
+  }
+  .wr-nav {
+    justify-content: flex-start;
+    padding-inline: max(var(--wr-pad-x), calc((100% - var(--wr-max)) / 2));
+  }
+}
+
+/* ── Type ───────────────────────────────────────────────── */
+
+.wr-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--wr-accent);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.wr-eyebrow::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--wr-em);
+}
+.wr-display {
+  margin: 0;
+  font-size: clamp(2rem, 6.5vmin, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.wr-display em {
+  color: var(--wr-em);
+  font-style: normal;
+}
+.wr-lead {
+  margin: 0;
+  color: var(--wr-muted);
+  font-size: clamp(1.1rem, 2.4vmin, 1.4rem);
+  font-weight: 600;
+  line-height: 1.45;
+}
+.wr-note {
+  margin: 0;
+  color: var(--wr-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.wr-credit {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.wr-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--wr-em);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.wr-art > .wr-callout {
+  align-self: flex-end;
+}
+.wr-callout svg {
+  width: 2.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Figures: the first one big, the rest as a ledger beneath it. */
+.wr-bignumber {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wr-bignumber__value {
+  color: var(--wr-em);
+  font-size: clamp(3.5rem, 15vmin, 7.5rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+  font-variant-numeric: tabular-nums;
+}
+.wr-bignumber__label {
+  margin-top: 0.4rem;
+  font-size: clamp(1.25rem, 3vmin, 1.75rem);
+  font-weight: 800;
+}
+/* Counting figures: the final value, hidden, holds the width; the running
+   value sits on top of it, flush right like an odometer. */
+.wr-count {
+  display: inline-grid;
+}
+.wr-count > * {
+  grid-area: 1 / 1;
+}
+.wr-count__sizer {
+  visibility: hidden;
+}
+.wr-count__run {
+  justify-self: end;
+}
+.wr-ledger {
+  margin: 1.5rem 0 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  width: 100%;
+  max-width: 34rem;
+}
+.wr-ledger__row {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: baseline;
+  column-gap: 1rem;
+  padding: 0.7rem 0;
+  border-top: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
+}
+.wr-ledger__value {
+  grid-column: 1;
+  grid-row: 1;
+  margin: 0;
+  justify-self: end;
+  color: var(--wr-accent);
+  font-size: clamp(2rem, 9vmin, 3.25rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-ledger__label {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: clamp(1.05rem, 2.5vmin, 1.35rem);
+  font-weight: 700;
+}
+
+/* ── Controls ───────────────────────────────────────────── */
+
+.wr-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.6rem 1.4rem;
+  border: 2px solid var(--wr-btn-bg);
+  border-radius: 999px;
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+  font: inherit;
+  font-weight: 800;
+  text-decoration: none;
+  cursor: pointer;
+}
+.wr-button svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.wr-button--ghost {
+  background: transparent;
+  color: var(--wr-fg);
+  border-color: var(--wr-fg);
+}
+/* The cover's start button, with a ring that keeps calling. */
+.wr-button--start {
+  position: relative;
+  min-height: 3.5rem;
+  padding-inline: 1.8rem;
+  font-size: 1.15rem;
+}
+.wr-button--start::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 2px solid var(--wr-sun);
+  border-radius: inherit;
+  animation: wr-ring 2s ease-out 1.4s infinite;
+  pointer-events: none;
+}
+@keyframes wr-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.15, 1.45);
+    opacity: 0;
+  }
+}
+.wr-button:focus-visible,
+.wr-close:focus-visible,
+.wr-choice:focus-visible,
+.wr-link:focus-visible,
+.wr-lvcard:focus-visible {
+  outline: 3px solid var(--wr-em, var(--wr-mint));
+  outline-offset: 3px;
+}
+
+.wr-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 2px solid var(--wr-ink);
+  border-radius: 50%;
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+/* The sound toggle sits left of the close button, same chip. */
+.wr-close--sound {
+  right: 4.25rem;
+}
+.wr-nav {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+.wr-nav > * {
+  pointer-events: auto;
+}
+
+.wr-progress {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 8rem;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+/* Open: a thin line, 60 % of the text colour; done: the full, thicker bar. */
+.wr-progress__segment {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background:
+    linear-gradient(
+        color-mix(in srgb, var(--wr-fg) 60%, var(--wr-bg)),
+        color-mix(in srgb, var(--wr-fg) 60%, var(--wr-bg))
+      )
+      center / 100% 2px no-repeat,
+    var(--wr-bg);
+}
+.wr-progress__fill {
+  display: block;
+  height: 100%;
+  background: var(--wr-fg);
+  transform-origin: left;
+  transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.wr-flood {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wr-flood__disc {
+  position: absolute;
+  width: 300vmax;
+  height: 300vmax;
+  margin: -150vmax 0 0 -150vmax;
+  border-radius: 50%;
+}
+
+/* ── Gear, strip, cover, teaser ─────────────────────────── */
+
+.wr-gear {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wr-gear__body {
+  fill: currentColor;
+}
+.wr-gear__hole {
+  fill: var(--gear-hole, var(--wr-bg));
+}
+.wr-gear[data-spin='cw'] {
+  animation: wr-spin 24s linear infinite;
+}
+.wr-gear[data-spin='ccw'] {
+  animation: wr-spin 14s linear infinite reverse;
+}
+@keyframes wr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Four shape cells, the head of a panel. */
+.wr-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: clamp(4.5rem, 11vmin, 8rem);
+}
+.wr-strip > span {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.wr-strip > span::before {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.wr-strip > :nth-child(1) {
+  background: var(--wr-sage);
+}
+.wr-strip > :nth-child(1)::before {
+  left: 10%;
+  right: 10%;
+  bottom: -30%;
+  aspect-ratio: 1;
+  background: var(--wr-sand);
+}
+.wr-strip > :nth-child(2) {
+  background: var(--wr-sun);
+  color: var(--wr-ink);
+  --gear-hole: var(--wr-sun);
+}
+.wr-strip > :nth-child(2) .wr-gear {
+  width: 55%;
+}
+.wr-strip > :nth-child(3) {
+  background: var(--wr-sand);
+}
+.wr-strip > :nth-child(3)::before {
+  left: -50%;
+  top: -50%;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--wr-ink);
+}
+.wr-strip > :nth-child(4) {
+  background: var(--wr-deep);
+}
+.wr-strip > :nth-child(4)::before {
+  position: static;
+  width: 40%;
+  aspect-ratio: 1;
+  border: 0.8rem solid var(--wr-mint);
+  box-sizing: border-box;
+}
+
+/* Cover: nine shape tiles, the gear in the middle. */
+.wr-cover-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 36dvh, 40rem);
+  aspect-ratio: 1;
+}
+.wr-cover-grid > span {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.wr-cover-grid > span::before {
+  content: '';
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.wr-cover-grid > :nth-child(1) {
+  background: var(--wr-mint);
+}
+.wr-cover-grid > :nth-child(1)::before {
+  left: 10%;
+  right: 10%;
+  bottom: -45%;
+  background: var(--wr-ink);
+}
+.wr-cover-grid > :nth-child(2) {
+  background: var(--wr-sage);
+}
+.wr-cover-grid > :nth-child(2)::before {
+  inset: 14%;
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(3) {
+  background: var(--wr-deep);
+}
+.wr-cover-grid > :nth-child(3)::before {
+  left: -100%;
+  top: -100%;
+  width: 200%;
+  background: var(--wr-sun);
+}
+.wr-cover-grid > :nth-child(4) {
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(4)::before {
+  inset: 18%;
+  border: clamp(0.8rem, 2.5vmin, 2rem) solid var(--wr-ink);
+}
+.wr-cover-grid > :nth-child(5) {
+  background: var(--wr-sun);
+  color: var(--wr-ink);
+  --gear-hole: var(--wr-sun);
+}
+.wr-cover-grid > :nth-child(5) .wr-gear {
+  width: 60%;
+}
+.wr-cover-grid > :nth-child(6) {
+  background: var(--wr-forest);
+}
+.wr-cover-grid > :nth-child(6)::before {
+  right: -100%;
+  bottom: -100%;
+  width: 200%;
+  background: var(--wr-mint);
+}
+.wr-cover-grid > :nth-child(7) {
+  background: var(--wr-sage);
+}
+.wr-cover-grid > :nth-child(7)::before {
+  left: -50%;
+  top: 0;
+  width: 100%;
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(8) {
+  background: var(--wr-mint);
+}
+.wr-cover-grid > :nth-child(8)::before,
+.wr-cover-grid > :nth-child(8)::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  aspect-ratio: auto;
+  height: 14%;
+  border-radius: 999px;
+  background: var(--wr-ink);
+}
+.wr-cover-grid > :nth-child(8)::before {
+  top: 30%;
+  width: 50%;
+}
+.wr-cover-grid > :nth-child(8)::after {
+  top: 56%;
+  width: 72%;
+}
+.wr-cover-grid > :nth-child(9) {
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(9)::before {
+  left: 15%;
+  top: 15%;
+  width: 36%;
+  background: var(--wr-sage);
+}
+
+/* Teaser: a dark disc with two turning gears. */
+.wr-teaser-disc {
+  position: relative;
+  width: min(70vw, 32dvh, 36rem);
+  aspect-ratio: 1;
+  margin: 1.5rem;
+  border-radius: 50%;
+  background: var(--wr-ink);
+  outline: 2px solid var(--wr-sage);
+  outline-offset: clamp(1rem, 3vmin, 2.5rem);
+  overflow: hidden;
+  --gear-hole: var(--wr-ink);
+}
+.wr-teaser-disc .wr-gear {
+  position: absolute;
+}
+.wr-teaser-disc__big {
+  left: 18%;
+  top: 28%;
+  width: 50%;
+  color: var(--wr-mint);
+}
+.wr-teaser-disc__small {
+  left: 62%;
+  top: 18%;
+  width: 28%;
+  color: var(--wr-sun);
+}
+
+/* ── Pieces ─────────────────────────────────────────────── */
+
+/* Tiles: the first one across the full width. */
+.wr-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.6rem, 1.5vmin, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.2rem;
+  min-height: clamp(6rem, 17vmin, 11rem);
+  padding: 1rem 1.1rem;
+  border-radius: var(--wr-radius);
+}
+/* The first tile spans the row; so does a last one left alone in its row. */
+.wr-tile:first-child,
+.wr-tile:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+.wr-tile__value {
+  font-size: clamp(1.6rem, 5.5vmin, 2.6rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-tile:first-child .wr-tile__value {
+  font-size: clamp(2.6rem, 10vmin, 4.5rem);
+}
+.wr-tile__label {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Panel: a card with a shape strip on top. */
+.wr-panel {
+  width: min(100%, 25rem);
+  overflow: hidden;
+  border-radius: 2rem;
+  background: var(--wr-panel);
+  color: var(--wr-ink);
+  box-shadow: var(--wr-shadow);
+  rotate: -3deg;
+}
+.wr-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.4rem 1.6rem 1.3rem;
+}
+.wr-panel__title {
+  margin: 0;
+  font-size: clamp(1.6rem, 4.5vmin, 2.25rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+  hyphens: auto;
+}
+.wr-panel__brand {
+  margin: 0;
+  color: var(--wr-forest);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+/* Bars: value, label, and a bar against the largest. */
+.wr-bars {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-bars__row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.85rem;
+  row-gap: 0.35rem;
+}
+.wr-bars__value {
+  grid-row: span 2;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-bars__label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--wr-forest);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.wr-bars__icon {
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.wr-bars__track {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(18 54 36 / 0.12);
+}
+.wr-bars__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--wr-ink);
+  transform-origin: left;
+}
+.wr-bars__row:nth-child(2) .wr-bars__fill {
+  background: var(--wr-deep);
+}
+.wr-bars__row:nth-child(3) .wr-bars__fill {
+  background: var(--wr-sage);
+}
+.wr-bars__row:nth-child(n + 4) .wr-bars__fill {
+  background: #6baa91;
+}
+
+/* The bill inside a panel. */
+.wr-receipt {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.wr-receipt__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  font-weight: 700;
+}
+.wr-receipt__row dd {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wr-receipt__row--total {
+  font-size: clamp(1.2rem, 4vmin, 1.5rem);
+  font-weight: 900;
+}
+.wr-receipt__row:not(.wr-receipt__row--total) + .wr-receipt__row--total,
+.wr-receipt__small {
+  padding-top: 0.6rem;
+  border-top: 2px solid rgb(18 54 36 / 0.2);
+}
+.wr-receipt__small {
+  color: var(--wr-forest);
+  font-weight: 700;
+}
+.wr-receipt__small p {
+  margin: 0;
+}
+
+/* A hundred dots, the top share lit, the last one the person. */
+.wr-dots {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: clamp(0.35rem, 1.2vmin, 0.8rem);
+  width: min(100%, 34dvh, 30rem);
+}
+.wr-dots__dot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--wr-accent) 35%, var(--wr-bg));
+  animation: wr-pop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.wr-dots__dot[data-lit] {
+  background: var(--wr-accent);
+}
+.wr-dots__dot[data-you] {
+  background: var(--wr-em);
+  scale: 1.6;
+}
+@keyframes wr-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* The 24-hour dial. */
+.wr-clock {
+  width: min(100%, 34dvh, 22rem);
+  height: auto;
+}
+.wr-clock__face {
+  fill: var(--wr-panel);
+}
+.wr-clock__spoke {
+  stroke: var(--wr-sage);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wr-clock__spoke--marked {
+  stroke: var(--wr-ink);
+  stroke-width: 9;
+}
+.wr-clock__hub {
+  fill: var(--wr-sun);
+}
+.wr-clock__hour {
+  fill: var(--wr-ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Months: pill bars, the strongest month in the emphasis colour. */
+.wr-months {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: end;
+  gap: 0.35rem;
+  height: clamp(9rem, 28vmin, 18rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-months__col {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.3rem;
+  height: 100%;
+  font-size: clamp(0.65rem, 2.6vmin, 0.8rem);
+  font-weight: 700;
+}
+/* Only the track scales with the data; the labels around it keep their size. */
+.wr-months__track {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  padding-top: 1.25rem;
+}
+.wr-months__bar {
+  position: relative;
+  width: 100%;
+  border-radius: 999px 999px 0.3rem 0.3rem;
+  background: color-mix(in srgb, var(--wr-accent) 55%, var(--wr-bg));
+}
+.wr-months__count {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding-bottom: 0.2rem;
+}
+.wr-months__col[data-strongest] .wr-months__bar {
+  background: var(--wr-em);
+}
+.wr-months__col[data-strongest] {
+  color: var(--wr-em);
+}
+
+/* Words as pills; the first three filled. */
+.wr-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-words__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.4rem 1rem;
+  border: 2px solid var(--wr-accent);
+  border-radius: 999px;
+  font-weight: 800;
+}
+.wr-words__chip[data-large] {
+  border-color: var(--wr-btn-bg);
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+  font-size: 1.4rem;
+}
+.wr-words__count {
+  font-weight: 600;
+}
+
+/* Ranked rows: people and topics. */
+.wr-people,
+.wr-ranking {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-people {
+  gap: 0.6rem;
+  counter-reset: person;
+}
+.wr-people__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
+  font-size: 1.3rem;
+  font-weight: 800;
+  counter-increment: person;
+}
+.wr-people__name::before {
+  content: counter(person) '. ';
+  color: var(--wr-accent);
+}
+.wr-people__count {
+  color: var(--wr-accent);
+  font-variant-numeric: tabular-nums;
+}
+.wr-ranking__row {
+  display: grid;
+  grid-template-columns: 2.25rem 1fr;
+  align-items: baseline;
+  column-gap: 0.75rem;
+  padding: 0.65rem 0;
+  border-top: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
+}
+.wr-ranking__place {
+  grid-row: 1 / span 2;
+  font-size: 1.5rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.wr-ranking__name {
+  color: var(--wr-accent);
+  font-size: clamp(1.5rem, 6vmin, 2.25rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+.wr-ranking__row:first-child .wr-ranking__name {
+  color: var(--wr-em);
+  font-size: clamp(2rem, 8vmin, 3.25rem);
+}
+.wr-ranking__detail {
+  grid-column: 2;
+  margin-top: 0.2rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+/* ── Quiz ───────────────────────────────────────────────────
+   Four answer cards. The result is told by fill, a struck label and a word
+   ("Richtig", "Dein Tipp"), never by colour alone. */
+
+.wr-quiz__question {
+  font-size: clamp(1.75rem, 5vmin, 3.25rem);
+}
+.wr-quiz__verdict {
+  min-height: 1.35em;
+  margin: 0;
+  color: var(--wr-accent);
+  font-size: clamp(1.1rem, 3vmin, 1.5rem);
+  font-weight: 800;
+}
+.wr-quiz__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vmin, 1.25rem);
+  width: 100%;
+}
+.wr-choice {
+  --shape: clamp(2.6rem, 8vmin, 5rem);
+  --tone-bg: var(--wr-sand);
+  --tone-fg: var(--wr-ink);
+  --tone-shape: var(--wr-sage);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: clamp(7rem, 26vmin, 15rem);
+  padding: clamp(0.9rem, 2vmin, 1.4rem);
+  border: 0;
+  border-radius: 1.75rem;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font: inherit;
+  font-size: clamp(1.15rem, 3.5vmin, 1.6rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    translate 0.2s ease;
+}
+.wr-choice:not([aria-disabled='true']):hover {
+  translate: 0 -4px;
+}
+.wr-choice[aria-disabled='true'] {
+  cursor: default;
+}
+.wr-choice__letter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--wr-ink);
+  color: var(--wr-sand);
+  font-size: 1.1rem;
+}
+.wr-choice__label {
+  width: 100%;
+}
+.wr-choice__tag {
+  flex: none;
+  margin-top: -0.5rem;
+  font-size: 0.9rem;
+}
+.wr-choice[data-status='correct'] {
+  --tone-bg: var(--wr-sun);
+  --tone-shape: var(--wr-ink);
+}
+.wr-choice[data-status='wrong'] {
+  --tone-bg: var(--wr-ink);
+  --tone-fg: var(--wr-sand);
+  --tone-shape: var(--wr-deep);
+}
+.wr-choice[data-status='wrong'] .wr-choice__letter {
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+}
+.wr-choice[data-status='wrong'] .wr-choice__label {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.wr-choice[data-status='other'] {
+  --tone-bg: var(--wr-pale);
+  --tone-fg: var(--wr-deep);
+  --tone-shape: var(--wr-mint);
+}
+.wr-choice[data-status='other'] .wr-choice__letter {
+  background: var(--wr-deep);
+}
+
+/* ── Match (slides/Match.tsx) ───────────────────────────────
+   Landesverband photos from the Marktplatz. Names sit on a dark gradient
+   (#123624 at 92 %), sand text on it >= 11:1. */
+
+.wr-photo {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--wr-deep);
+}
+.wr-photo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.wr-photo::after {
+  content: '';
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgb(18 54 36 / 0.92));
+}
+.wr-photo__name {
+  position: absolute;
+  inset: auto 0.75rem 0.75rem;
+  z-index: 1;
+  color: var(--wr-sand);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  hyphens: auto;
+}
+.wr-photo--card {
+  width: 100%;
+  height: 100%;
+  border-radius: 1.6rem;
+}
+.wr-photo--card .wr-photo__name {
+  inset: auto 1rem 2.9rem;
+  font-size: 1.5rem;
+}
+.wr-photo--face {
+  width: clamp(7.5rem, 32vw, 9.5rem);
+  aspect-ratio: 1;
+  border: 5px solid var(--wr-fg);
+  border-radius: 50%;
+}
+.wr-photo--face::after {
+  display: none;
+}
+.wr-photo--own {
+  rotate: -6deg;
+}
+.wr-photo--them {
+  rotate: 6deg;
+}
+.wr-photo--postcard {
+  position: absolute;
+  top: 0.5rem;
+  width: 48%;
+  aspect-ratio: 3 / 4;
+  border: 5px solid var(--wr-fg);
+  border-radius: 1.4rem;
+  box-shadow: var(--wr-shadow);
+}
+.wr-photo--postcard .wr-photo__name {
+  font-size: 0.9rem;
+}
+.wr-photo--left {
+  left: 0;
+  rotate: -6deg;
+}
+.wr-photo--right {
+  right: 0;
+  top: 1.5rem;
+  rotate: 6deg;
+}
+
+.wr-heart {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 50%;
+  background: var(--wr-sun);
+  color: var(--wr-ink);
+  font-size: 1.6rem;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+}
+.wr-heart--beat {
+  animation: wr-beat 2.4s ease-in-out infinite;
+}
+@keyframes wr-beat {
+  0%,
+  30%,
+  100% {
+    scale: 1;
+  }
+  15% {
+    scale: 1.16;
+  }
+}
+
+.wr-swipe {
+  display: grid;
+  width: 100%;
+}
+.wr-swipe__deck,
+.wr-swipe__result {
+  grid-area: 1 / 1;
+}
+.wr-swipe[data-phase='deck'] .wr-swipe__result,
+.wr-swipe:not([data-phase='deck']) .wr-swipe__deck {
+  pointer-events: none;
+}
+.wr-swipe__question {
+  margin: 0;
+  font-size: clamp(1.75rem, 6vmin, 2.5rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+.wr-swipe__stack {
+  position: relative;
+  width: min(14.5rem, 60vw);
+  aspect-ratio: 3 / 4;
+  margin: 2.5rem auto 0;
+}
+.wr-swipe__card {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.6rem;
+  box-shadow:
+    0 0 0 5px var(--wr-bg),
+    0 24px 50px rgb(0 0 0 / 0.4);
+}
+.wr-swipe__buttons {
+  position: absolute;
+  inset: auto 0 -1.75rem;
+  z-index: 20;
+  display: flex;
+  justify-content: center;
+  gap: 3.5rem;
+}
+.wr-swipe__btn {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+  font-size: 1.5rem;
+  font-weight: 800;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
+  transition: scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.wr-swipe__btn--like {
+  background: var(--wr-sun);
+}
+.wr-swipe__btn[data-pressed='true'] {
+  scale: 0.85;
+}
+.wr-swipe__result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  text-align: center;
+}
+.wr-swipe__result .wr-lead {
+  max-width: 30ch;
+}
+.wr-swipe__pair {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+.wr-swipe__pair > span + span + span {
+  margin-left: -1rem;
+}
+.wr-swipe__heart {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 2;
+  translate: -50% -50%;
+}
+.wr-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-pills li {
+  padding: 0.45rem 0.85rem;
+  border-radius: 999px;
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+  font-weight: 700;
+}
+.wr-postcards {
+  position: relative;
+  width: min(100%, 15rem);
+  height: 11.5rem;
+}
+.wr-postcards .wr-heart {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  translate: -50% -50%;
+}
+
+/* ── Share ──────────────────────────────────────────────── */
+
+.wr-share__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+}
+.wr-share__canvas {
+  width: min(18rem, 70vw, 36dvh);
+  aspect-ratio: 1080 / 1350;
+  border-radius: var(--wr-radius);
+  background: var(--wr-ink);
+  box-shadow: var(--wr-shadow);
+  rotate: -2deg;
+}
+.wr-share__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* Picks one share card when there are several. */
+.wr-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 2px solid var(--wr-btn-bg);
+  border-radius: 999px;
+}
+.wr-switch__option {
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wr-fg);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wr-switch__option[aria-pressed='true'] {
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+}
+.wr-switch__option:focus-visible {
+  outline: 3px solid var(--wr-accent);
+  outline-offset: 2px;
+}
+
+/* ── Bundestag Wrapped ──────────────────────────────────── */
+
+.wr-crossover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  text-align: center;
+}
+.wr-crossover__hall {
+  position: relative;
+  width: min(100%, 40rem, 70dvh);
+  --gear-hole: var(--wr-night);
+}
+.wr-crossover__hall svg:first-child {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wr-crossover__hall circle {
+  fill: #ffffff;
+}
+.wr-crossover__hall circle[data-side='left'] {
+  fill: var(--wr-pink);
+}
+.wr-crossover__hall circle[data-side='middle'] {
+  fill: var(--wr-violet);
+}
+.wr-crossover__hall .wr-gear {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 22%;
+  translate: -50% 0;
+  color: var(--wr-pink);
+}
+.wr-crossover .wr-eyebrow {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.wr-crossover__title {
+  font-size: clamp(2.4rem, 10vmin, 6rem);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.wr-crossover__title > span:first-child {
+  color: var(--wr-em);
+}
+.wr-crossover__year {
+  display: inline-block;
+  padding: 0.1em 0.4em;
+  border-radius: 999px;
+  background: var(--wr-pink);
+  color: var(--wr-night);
+  font-size: 0.4em;
+  vertical-align: middle;
+  rotate: -6deg;
+}
+
+/* ── Outro ──────────────────────────────────────────────── */
+
+/* The closing slide's gear sits in the slide's backdrop (SlideSection). */
+.wr-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wr-outro-gear {
+  position: absolute;
+  right: -8rem;
+  bottom: -10rem;
+  width: clamp(16rem, 30vw, 28rem);
+  color: var(--wr-mint);
+}
+/* Landesverband stories as shape cards, scrolled sideways (the story moves
+   vertically, so the two never compete). */
+.wr-lvcards {
+  display: flex;
+  gap: 1rem;
+  width: calc(100% + 2 * var(--wr-pad-x));
+  margin: 0 calc(-1 * var(--wr-pad-x));
+  padding: 0.25rem var(--wr-pad-x) 0.5rem;
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--wr-pad-x);
+  scrollbar-width: none;
+}
+.wr-lvcards > li {
+  flex: none;
+  width: clamp(7rem, min(13vw, 18dvh), 11.25rem);
+  aspect-ratio: 9 / 11;
+  border-radius: var(--wr-radius);
+  scroll-snap-align: start;
+  transition: translate 0.2s ease-out;
+}
+.wr-lvcards > li:hover {
+  translate: 0 -4px;
+}
+.wr-lvcard {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 1rem;
+  border-radius: inherit;
+  color: inherit;
+  /* Follows the card size (13vw / 18dvh), so long names break at most once. */
+  font-size: clamp(0.85rem, min(1.4vw, 1.9dvh), 1.2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-decoration: none;
+  hyphens: auto;
+}
+.wr-lvcard:focus-visible {
+  outline-offset: -5px;
+}
+.wr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-link {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--wr-fg);
+  border-radius: 999px;
+  color: var(--wr-fg);
+  font-weight: 800;
+  text-decoration: none;
+}
+.wr-link:hover {
+  background: var(--wr-fg);
+  color: var(--wr-bg);
+}
+
+/* ── Smaller screens ────────────────────────────────────── */
+
+/* Short phones (iPhone SE and smaller): the same slides, tighter, so a slide
+   still fits without scrolling. The closing slide drops the postcards; the
+   reveal right before showed the same pair. */
+@media (max-height: 760px) {
+  .wr-section {
+    padding-top: 3.75rem;
+    padding-bottom: 5.25rem;
+  }
+  .wr-section__inner {
+    gap: 0.7rem;
+  }
+  .wr-display {
+    font-size: clamp(1.75rem, 6.5vmin, 3rem);
+  }
+  .wr-lead {
+    font-size: 1rem;
+  }
+  .wr-note {
+    font-size: 0.8rem;
+  }
+  .wr-bignumber__value {
+    font-size: 3.25rem;
+  }
+  .wr-tile {
+    min-height: 4.5rem;
+    padding: 0.6rem 0.8rem;
+  }
+  .wr-tile__value {
+    font-size: 1.5rem;
+  }
+  .wr-tile:first-child .wr-tile__value {
+    font-size: 2.2rem;
+  }
+  .wr-panel__body {
+    gap: 0.5rem;
+    padding: 0.75rem 1.1rem;
+  }
+  .wr-strip {
+    height: 2.5rem;
+  }
+  .wr-panel__brand {
+    display: none;
+  }
+  .wr-bars {
+    gap: 0.3rem;
+  }
+  .wr-months {
+    height: 7.5rem;
+  }
+  .wr-choice {
+    min-height: 5rem;
+    padding-block: 0.6rem;
+  }
+  .wr-choice__letter {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+  .wr-ranking__row {
+    padding-block: 0.4rem;
+  }
+  .wr-share__canvas {
+    width: min(18rem, 70vw, 31dvh);
+  }
+  .wr-section[data-role='finale'] .wr-postcards {
+    display: none;
+  }
+  .wr-photo--face {
+    width: clamp(5.5rem, 17dvh, 9.5rem);
+  }
+  .wr-swipe__stack {
+    width: min(14.5rem, 60vw, 30dvh);
+    margin-top: 1.75rem;
+  }
+}
+
+/* Phones held sideways: a story is built upright, so slides may scroll here,
+   but the chrome must not eat half of the 360 px. */
+@media (max-height: 500px) {
+  .wr-section[data-role] {
+    padding-top: 3.75rem;
+    padding-bottom: 4.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wr-gear[data-spin],
+  .wr-button--start::after,
+  .wr-dots__dot,
+  .wr-heart--beat {
+    animation: none;
+  }
+  .wr-progress__fill,
+  .wr-choice,
+  .wr-lvcards > li {
+    transition: none;
+  }
+  .wr-choice:not([aria-disabled='true']):hover,
+  .wr-lvcards > li:hover {
+    translate: none;
+  }
+}

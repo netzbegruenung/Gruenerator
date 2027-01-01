@@ -146,7 +146,6 @@ Professional subtitle generation for videos:
 - **User-managed MCP connectors** — connect third-party MCP servers to the chat, with OAuth support
 - **System search sources** — Deutsche Bahn, weather, and news available as chat tools
 - **Grüne Wolke** — Nextcloud integration for file storage and sharing
-- **WordPress Plugin** — candidate sites for Green party WordPress installations
 
 ### Additional Features
 
@@ -167,7 +166,7 @@ Professional subtitle generation for videos:
 ```
 ┌────────────────────────── CLIENTS ───────────────────────────┐
 │  Web (React 19 + Vite)         │  Mobile (Expo / RN)         │
-│  Desktop (Tauri 2)             │  WordPress Plugin           │
+│  Desktop (Tauri 2)             │                             │
 └───────────────────────────┬──────────────────────────────────┘
                             │ REST API (ts-rest) + SSE
 ┌───────────────────────────▼──────────────────────────────────┐
@@ -208,7 +207,7 @@ Professional subtitle generation for videos:
 
 ## Monorepo Structure
 
-This is a **pnpm + Turborepo** monorepo: 7 apps, 16 packages, and 5 services.
+This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 7 services.
 
 ### Apps
 
@@ -219,7 +218,6 @@ This is a **pnpm + Turborepo** monorepo: 7 apps, 16 packages, and 5 services.
 | `apps/mobile`        | Expo / React Native mobile app            |
 | `apps/desktop`       | Tauri 2 desktop wrapper                   |
 | `apps/gruen-o-mat`   | Political compass tool                    |
-| `apps/wordpress`     | WordPress plugin for candidate sites      |
 | `apps/ggraphic-demo` | Neutral host page for the ggraphic editor |
 
 ### Packages
@@ -252,6 +250,8 @@ This is a **pnpm + Turborepo** monorepo: 7 apps, 16 packages, and 5 services.
 | `services/nango`         | Self-hosted OAuth broker for third-party connectors            |
 | `services/ota`           | Self-hosted OTA update server for `apps/mobile` (xprem)        |
 | `services/browser-agent` | Headless Chromium backend for the chat tool „Website erkunden“ |
+| `services/canvas-render` | Server-side PNG rendering for canvas designs                   |
+| `services/reel-render`   | HyperFrames worker for rendering video reels                   |
 
 User documentation lives in `documentation/` (Docusaurus, deployed to [doku.gruenerator.eu](https://doku.gruenerator.eu/)).
 
@@ -415,7 +415,6 @@ pnpm run build:documentation   # Build documentation site
 ```
 documentation/
 ├── docs/           # Articles, grouped by section
-├── blog/           # News and updates
 ├── src/
 │   └── nav/sections.ts   # The sections: startpage grid, navbar, footer
 └── static/         # Images and assets
@@ -425,7 +424,7 @@ The sections under `docs/` are deliberately not listed here: they are defined on
 
 ### Keeping Docs (and this README) Fresh
 
-A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that checks every documentation article — and this README — against the current source code, and files an issue when claims have drifted. PRs that touch related source get the same audit via `docs-freshness-pr.yml`.
+A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that checks every documentation article — and this README — against the current source code, and files an issue when claims have drifted. Adding the `docs-check` label to a PR runs the same audit for the docs it affects (`docs-freshness-pr.yml`).
 
 ---
 
@@ -440,7 +439,7 @@ A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that check
 - [x] Notebooks / RAG knowledge bases
 - [x] Multi-domain support (.de, .at, .eu) with first-class Austrian locale
 - [x] Native mobile apps (Expo)
-- [x] API for third-party integrations (MCP server, WordPress plugin)
+- [x] API for third-party integrations (MCP server)
 - [x] User-managed MCP connectors (OAuth)
 - [x] Accessible (tagged) PDF generation
 - [ ] Plugin system

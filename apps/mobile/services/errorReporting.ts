@@ -36,6 +36,11 @@ export function initErrorReporting(): void {
     enableNetworkBreadcrumbs: false,
     // Android: native connectivity breadcrumbs (Wi-Fi/cellular, VPN state) — not needed for debugging.
     enableNetworkEventBreadcrumbs: false,
+    // Android: sample the main thread while it hangs. The SDK then puts the likely
+    // culprit into the ANR's `exception`; GlitchTip drops the thread list the SDK
+    // sends otherwise, so without this an ANR only shows where the dump caught it.
+    // Stack frames only, no content.
+    anrProfilingSampleRate: 1,
     ignoreErrors: [
       // Expo answers every `use dom` native action by injecting the result into
       // its WebView (`expo/src/dom/webview-wrapper.tsx`, `emit`) and never

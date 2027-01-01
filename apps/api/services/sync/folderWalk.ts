@@ -24,9 +24,18 @@ export const WOLKE_MAX_WALK_DEPTH = 3;
 /** Hard ceiling on entries returned, independent of depth. */
 export const WOLKE_MAX_WALK_FILES = 500;
 
+/**
+ * How many folders of one level are listed at the same time. Every folder is
+ * one PROPFIND; one after another, eight levels of a real filing tree took
+ * longer than a chat turn may wait.
+ */
+const WALK_CONCURRENCY = 4;
+
 export interface FolderWalkOptions {
   maxDepth?: number;
   maxFiles?: number;
+  /** Ceiling on folders visited; reaching it sets `truncated`. Default: unbounded. */
+  maxFolders?: number;
 }
 
 export interface FolderWalkResult {
@@ -34,9 +43,11 @@ export interface FolderWalkResult {
   files: NextcloudFile[];
   /** Subfolders visited below the root (the root itself is not counted). */
   folderCount: number;
+  /** Their share-relative paths, empty ones included — the folder tree. */
+  folders: string[];
   /** Subfolders left unvisited because maxDepth was reached. */
   depthLimited: boolean;
-  /** True when maxFiles cut the listing short. */
+  /** True when maxFiles or maxFolders cut the listing short. */
   truncated: boolean;
 }
 
@@ -71,8 +82,10 @@ export async function walkWolkeFolder(
 ): Promise<FolderWalkResult> {
   const maxDepth = options.maxDepth ?? WOLKE_MAX_WALK_DEPTH;
   const maxFiles = options.maxFiles ?? WOLKE_MAX_WALK_FILES;
+  const maxFolders = options.maxFolders ?? Number.POSITIVE_INFINITY;
 
   const files: NextcloudFile[] = [];
+  const folders: string[] = [];
   const seenFileHrefs = new Set<string>();
   // A PROPFIND on a folder returns the folder itself as the first entry. Without
   // this the walk would list "Stadtrat" from inside "Stadtrat" forever.
@@ -90,35 +103,44 @@ export async function walkWolkeFolder(
   walk: for (let depth = 0; depth <= maxDepth && frontier.length > 0; depth++) {
     const nextFrontier: string[] = [];
 
-    for (const folderPath of frontier) {
-      const entries = await listFolder(folderPath);
+    for (let i = 0; i < frontier.length; i += WALK_CONCURRENCY) {
+      const batch = frontier.slice(i, i + WALK_CONCURRENCY);
+      // Listed together, consumed in order — the result stays deterministic.
+      const listings = await Promise.all(batch.map((folderPath) => listFolder(folderPath)));
 
-      for (const entry of entries) {
-        if (entry.isDirectory) {
-          const childPath = folderPathFromHref(entry.href);
-          if (!childPath || visitedFolders.has(childPath)) continue;
-          visitedFolders.add(childPath);
-          folderCount++;
-          if (depth < maxDepth) {
-            nextFrontier.push(childPath);
-          } else {
-            depthLimited = true;
+      for (const entries of listings) {
+        for (const entry of entries) {
+          if (entry.isDirectory) {
+            const childPath = folderPathFromHref(entry.href);
+            if (!childPath || visitedFolders.has(childPath)) continue;
+            if (folderCount >= maxFolders) {
+              truncated = true;
+              continue;
+            }
+            visitedFolders.add(childPath);
+            folderCount++;
+            folders.push(childPath);
+            if (depth < maxDepth) {
+              nextFrontier.push(childPath);
+            } else {
+              depthLimited = true;
+            }
+            continue;
           }
-          continue;
-        }
 
-        if (seenFileHrefs.has(entry.href)) continue;
-        if (files.length >= maxFiles) {
-          truncated = true;
-          break walk;
+          if (seenFileHrefs.has(entry.href)) continue;
+          if (files.length >= maxFiles) {
+            truncated = true;
+            break walk;
+          }
+          seenFileHrefs.add(entry.href);
+          files.push(entry);
         }
-        seenFileHrefs.add(entry.href);
-        files.push(entry);
       }
     }
 
     frontier = nextFrontier;
   }
 
-  return { files, folderCount, depthLimited, truncated };
+  return { files, folderCount, folders, depthLimited, truncated };
 }

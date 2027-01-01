@@ -17,7 +17,7 @@ import {
   SheetContent,
   SheetTitle,
 } from '@gruenerator/ui';
-import { memo, useState, useEffect, useCallback, useMemo } from 'react';
+import { memo, useState, useEffect, useCallback, useMemo, useId } from 'react';
 import {
   FiActivity,
   FiAlignLeft,
@@ -51,11 +51,13 @@ import { useCardActions } from '../hooks/useCardActions';
 import { useCardSubscription } from '../hooks/useCardSubscription';
 import { FIELD_IDS, parseAssignees, parseChecklists, serializeAssignees } from '../types';
 import { LABEL_COLORS } from '../utils/boardDefaults';
+import { readableTextOn } from '../utils/labelColor';
 import { parseLocalDate, RECURRENCE_OPTIONS } from '../utils/recurrence';
 
 import { CardActivity } from './CardActivity';
 import { CardChecklists } from './CardChecklists';
 import { CardComments } from './CardComments';
+import { CardCustomFields } from './CardCustomFields';
 import { CardDescription } from './CardDescription';
 import { CardFiles } from './CardFiles';
 import { MemberPicker } from './MemberPicker';
@@ -158,6 +160,10 @@ function EmojiPicker({ value, onChange }: { value?: string; onChange: (emoji: st
   );
 }
 
+// Local YYYY-MM-DD; toISOString() would shift a day back east of UTC.
+const toLocalIsoDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
 interface CardDetailPanelProps {
   row: Row | null;
   fields: Field[];
@@ -176,8 +182,8 @@ interface CardDetailPanelProps {
   currentUserAvatarRobotId?: number;
   onPrevCard?: () => void;
   onNextCard?: () => void;
-  // Grünerator-Spalte run button is expert-only.
-  expertMode?: boolean;
+  /** Board has a Gantt view: offer the end of the card's span (#6306). */
+  showEndDate?: boolean;
 }
 
 export const CardDetailPanel = memo(function CardDetailPanel({
@@ -197,7 +203,7 @@ export const CardDetailPanel = memo(function CardDetailPanel({
   currentUserAvatarRobotId = 1,
   onPrevCard,
   onNextCard,
-  expertMode = false,
+  showEndDate = false,
 }: CardDetailPanelProps) {
   const navigate = useNavigate();
   const readOnly = useBoardReadOnly();
@@ -206,6 +212,10 @@ export const CardDetailPanel = memo(function CardDetailPanel({
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
   const dueDay = parseLocalDate(dueDate);
+  const [endDate, setEndDate] = useState('');
+  const endDay = parseLocalDate(endDate);
+  const endLabelId = useId();
+  const endValueId = useId();
   const [recurrence, setRecurrence] = useState('');
   const [selectedLabelIds, setSelectedLabelIds] = useState<string[]>([]);
   const [linkedDocs, setLinkedDocs] = useState<LinkedDoc[]>([]);
@@ -284,6 +294,7 @@ export const CardDetailPanel = memo(function CardDetailPanel({
     setTitle((row.cells[FIELD_IDS.TITLE] as string) || '');
     setDescription((row.cells[FIELD_IDS.DESCRIPTION] as string) || '');
     setDueDate((row.cells[FIELD_IDS.DUE_DATE] as string) || '');
+    setEndDate((row.cells[FIELD_IDS.END_DATE] as string) || '');
     setRecurrence((row.cells[FIELD_IDS.RECURRENCE] as string) || '');
     setSelectedLabelIds((row.cells[FIELD_IDS.LABELS] ?? []) as string[]);
     setShowActivity(false);
@@ -387,21 +398,20 @@ export const CardDetailPanel = memo(function CardDetailPanel({
       setAssignees(next);
       onUpdateCell(row.id, FIELD_IDS.ASSIGNEE, serializeAssignees(next));
       // Diff against the previous assignees. Newly-added people get a notification;
-      // a newly-added bot/agent delegates the card's task to it (the worker gathers
-      // the full card context). Agent ids (slugs) must NOT enter addedAssigneeIds —
-      // it is cast to ::uuid[] server-side — so they ride in delegateAgentId.
+      // a newly-added Grünerator bot delegates the card's task to the default agent
+      // (the worker gathers the full card context). Agent chips from before 11/2026
+      // (#6122) still sit in stored cells; their slug ids must NOT enter
+      // addedAssigneeIds, which is cast to ::uuid[] server-side.
       const prevIds = new Set(assignees.map((a) => a.id).filter(Boolean));
       const added = next.filter((a) => a.id && !prevIds.has(a.id) && a.id !== currentUserId);
       const addedAssigneeIds = added.filter((a) => !a.agentId).map((a) => a.id);
-      const delegateAgentId = added.find((a) => a.agentId)?.agentId;
-      const delegates = addedAssigneeIds.length > 0 || Boolean(delegateAgentId);
       recordActivity.mutate({
         type: 'assignees_changed',
         payload: {
           names: next.map((a) => a.name),
-          ...(addedAssigneeIds.length ? { addedAssigneeIds } : {}),
-          ...(delegates ? { cardTitle: title, cardDescription: description } : {}),
-          ...(delegateAgentId ? { delegateAgentId } : {}),
+          ...(addedAssigneeIds.length
+            ? { addedAssigneeIds, cardTitle: title, cardDescription: description }
+            : {}),
         },
       });
     },
@@ -751,6 +761,7 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                               ) : (
                                 <RobotAvatar
                                   robotId={a.avatarRobotId ?? 1}
+                                  userId={a.id || null}
                                   displayName={a.name}
                                   sizePx={20}
                                   className="w-5 h-5 shrink-0"
@@ -898,6 +909,73 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                   </div>
                 </div>
 
+                {/* Ende — the end of the card's span in the Gantt view. The picker is
+                    the non-drag way to set what the bar's right handle sets (#6306). */}
+                {(showEndDate || endDate) && (
+                  <div className={cn(propertyRow, 'items-center max-sm:items-start')}>
+                    <div id={endLabelId} className={propertyLabel}>
+                      <FiCalendar size={16} />
+                      Ende
+                    </div>
+                    <div className="flex-1">
+                      <Popover>
+                        <PopoverTrigger asChild>
+                          <button
+                            type="button"
+                            aria-labelledby={`${endLabelId} ${endValueId}`}
+                            data-empty={!endDate}
+                            className="inline-flex items-center gap-2 rounded-lg border border-grey-200 dark:border-grey-700 bg-grey-100/60 dark:bg-grey-800/60 px-2.5 py-1.5 text-[13.5px] font-semibold text-foreground outline-none hover:border-primary-500 transition-colors cursor-pointer data-[empty=true]:font-normal data-[empty=true]:text-muted-foreground"
+                          >
+                            <FiCalendar size={14} />
+                            <span id={endValueId}>
+                              {endDay
+                                ? endDay.toLocaleDateString('de-DE', {
+                                    day: '2-digit',
+                                    month: 'long',
+                                    year: 'numeric',
+                                  })
+                                : 'Datum wählen'}
+                            </span>
+                          </button>
+                        </PopoverTrigger>
+                        <PopoverContent
+                          className="max-h-(--radix-popover-content-available-height) w-72 overflow-y-auto p-0"
+                          align="start"
+                        >
+                          <Calendar
+                            className="w-full"
+                            mode="single"
+                            selected={endDay ?? undefined}
+                            defaultMonth={endDay ?? dueDay ?? undefined}
+                            disabled={dueDay ? { before: dueDay } : undefined}
+                            onSelect={(date) => {
+                              if (!row) return;
+                              const iso = date ? toLocalIsoDate(date) : '';
+                              setEndDate(iso);
+                              onUpdateCell(row.id, FIELD_IDS.END_DATE, iso || null);
+                            }}
+                          />
+                          {endDate && (
+                            <div className="border-t border-grey-200 dark:border-grey-700 px-3 py-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (!row) return;
+                                  setEndDate('');
+                                  onUpdateCell(row.id, FIELD_IDS.END_DATE, null);
+                                }}
+                                className="text-xs text-red-700 dark:text-red-400 hover:underline bg-transparent border-none cursor-pointer py-2 sm:py-0"
+                              >
+                                Ende entfernen
+                              </button>
+                            </div>
+                          )}
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+                )}
+
                 {/* Labels */}
                 <div className={propertyRow}>
                   <div className={cn(propertyLabel, 'pt-1')}>
@@ -910,13 +988,13 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                         {selectedLabels.map((lbl) => (
                           <span
                             key={lbl.id}
-                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-white"
-                            style={{ backgroundColor: lbl.color }}
+                            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium"
+                            style={{ backgroundColor: lbl.color, color: readableTextOn(lbl.color) }}
                           >
                             {lbl.name}
                             <button
                               onClick={() => removeLabel(lbl.id)}
-                              className="flex items-center justify-center bg-transparent border-none cursor-pointer p-1.5 sm:p-0.5 -mr-1 text-white/80 hover:text-white"
+                              className="flex items-center justify-center bg-transparent border-none cursor-pointer p-1.5 sm:p-0.5 -mr-1 text-inherit hover:opacity-80"
                               title="Label entfernen"
                               aria-label={`Label ${lbl.name} entfernen`}
                             >
@@ -1004,12 +1082,21 @@ export const CardDetailPanel = memo(function CardDetailPanel({
                     )}
                   </div>
                 </div>
+
+                {/* Eigene Felder aus den Board-Einstellungen */}
+                <CardCustomFields
+                  fields={fields}
+                  row={row}
+                  onUpdateCell={onUpdateCell}
+                  rowClassName={propertyRow}
+                  labelClassName={propertyLabel}
+                />
               </div>
             </section>
 
             {/* Grünerator-Spalte — runs the configured Grünerator agent on this card.
-                Expert-only; renders nothing unless the card's status column carries an aiTask. */}
-            {expertMode && <AgentRunButton boardId={boardId} row={row} fields={fields} />}
+                Renders nothing unless the card's status column carries an aiTask. */}
+            <AgentRunButton boardId={boardId} row={row} fields={fields} />
 
             {/* Checklists */}
             <CardChecklists
@@ -1069,7 +1156,10 @@ export const CardDetailPanel = memo(function CardDetailPanel({
             <Button
               variant="ghost"
               size="icon-sm"
-              className={cn('size-10 sm:size-9', showActivity && 'text-primary-600')}
+              className={cn(
+                'size-10 sm:size-9',
+                showActivity && 'text-primary-600 dark:text-primary-400'
+              )}
               onClick={() => setShowActivity((v) => !v)}
               title="Aktivität"
             >

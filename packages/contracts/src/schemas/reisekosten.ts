@@ -19,6 +19,32 @@ export const fahrzeugTypSchema = z.enum(['pkw', 'motorrad']);
 
 export const uebernachtungModusSchema = z.enum(['lv_bezahlt', 'beleg', 'pauschal']);
 
+/**
+ * The rates a Gliederung reimburses with. NRW's are built in (`RATES` in
+ * shared); for every other Gliederung they come from its uploaded form (read
+ * out by a model, then checked by a person) and travel inside the claim, so a
+ * later change of the form never changes an existing claim.
+ */
+export const reisekostenSaetzeSchema = z.object({
+  /** €/km for a car (Pkw). */
+  kmSatzPkw: z.number().min(0).max(5),
+  /** €/km for a motorcycle/scooter. */
+  kmSatzMotorrad: z.number().min(0).max(5),
+  /** Km reimbursable without a Vorstandsbeschluss (outbound + return); null = no cap. */
+  kmObergrenze: z.number().min(0).nullable(),
+  verpflegungEintaegig: z.number().min(0).max(500),
+  verpflegungAnreiseAbreise: z.number().min(0).max(500),
+  verpflegungZwischentag: z.number().min(0).max(500),
+  /** A one-day trip needs strictly more than this many hours of absence. */
+  eintaegigMinStunden: z.number().min(0).max(24),
+  abzugFruehstueck: z.number().min(0).max(500),
+  abzugHauptmahlzeit: z.number().min(0).max(500),
+  /** Per-night flat rate for a private overnight without receipt. */
+  uebernachtungPauschale: z.number().min(0).max(500),
+  /** Submission deadline in months after the expense date. */
+  fristMonate: z.number().int().min(1).max(60),
+});
+
 export const belegTypSchema = z.enum(['bahn', 'oepnv', 'miete', 'taxi', 'hotel', 'sonstiges']);
 
 export const reiseartSchema = z.enum(['bahn', 'oepnv', 'kfz', 'miete', 'taxi', 'sonstiges']);
@@ -115,6 +141,13 @@ export const reisekostenStateSchema = z.object({
   spende: z.number(),
   /** Free-text remarks for whoever checks the claim; printed on their own page. */
   anmerkungen: z.string().max(4000).optional(),
+  /**
+   * The Gliederung's own rates (Einstellungen → Reisekosten), snapshotted when
+   * the claim was made. Absent = the built-in rates of `rateKey`.
+   */
+  saetze: reisekostenSaetzeSchema.optional(),
+  /** Gliederung the claim is for (`bund` or a `landesverbaende.id`); absent = NRW. */
+  gliederung: z.string().max(40).optional(),
 });
 
 // ── Compute result ───────────────────────────────────────────────────────────
@@ -268,6 +301,33 @@ export const abrechnungListResponseSchema = z.object({
   abrechnungen: z.array(abrechnungSchema),
 });
 
+// ── Profil (Einstellungen → Reisekosten) ─────────────────────────────────────
+
+/**
+ * The fixed details every claim needs, kept on the server so the chat can fill
+ * them in: the address is also where each trip starts. Bank details are not
+ * part of it — they stay in the browser and are written in by hand on a claim
+ * made in the chat.
+ */
+/** `bund` (Bundesverband) or a `landesverbaende.id`; checked against the table on save. */
+export const gliederungIdSchema = z.string().regex(/^[a-z][a-z-]{1,39}$/);
+
+export const reisekostenProfilSchema = z.object({
+  /**
+   * The Gliederung whose form and rates the person's claims use. Optional in
+   * the body so a client that does not know the field keeps the stored value;
+   * always present in the response (null = none chosen, i.e. NRW as before).
+   */
+  gliederung: gliederungIdSchema.nullable().optional(),
+  funktion: z.string().max(200),
+  wahlBeschlussVom: z.string().max(200),
+  strasse: z.string().max(200),
+  hausnr: z.string().max(20),
+  plz: z.string().max(10),
+  ort: z.string().max(200),
+  telefon: z.string().max(50),
+});
+
 // ── /formular (official form template + field map) ───────────────────────────
 
 /** A box in PDF user space (origin bottom-left, points). */
@@ -367,6 +427,78 @@ export const formularResponseSchema = z.object({
   map: reisekostenFormMapSchema,
 });
 
+// ── Vorgaben (form + rates per Gliederung) ───────────────────────────────────
+
+/** Where a value of the claim goes on an uploaded form: a field it was matched to. */
+export const vorgabeFeldSchema = z.object({
+  /** AcroForm field name, anchor label (flat PDF) or cell address (Excel). */
+  ref: z.string(),
+  /** What the form prints next to it. */
+  label: z.string(),
+  /** The claim value written there; null = left blank. */
+  key: formFieldKeySchema.nullable(),
+});
+
+export const vorgabeFormularSchema = z.object({
+  name: z.string(),
+  art: z.enum(['pdf', 'xlsx']),
+  /** How the form is filled: AcroForm fields, boxes under printed labels, or cells. */
+  fuellart: z.enum(['acroform', 'flach', 'zellen']),
+  felder: z.array(vorgabeFeldSchema),
+  hochgeladenAm: z.string(),
+});
+
+export const vorgabeEbeneSchema = z.enum(['gliederung', 'eigene']);
+
+export const reisekostenVorgabeSchema = z.object({
+  ebene: vorgabeEbeneSchema,
+  gliederung: gliederungIdSchema,
+  /** null = none set yet; the claim then uses the defaults (`STANDARD_SAETZE`). */
+  saetze: reisekostenSaetzeSchema.nullable(),
+  /** The rates were read from the form and nobody has changed them since. */
+  saetzeAusFormular: z.boolean(),
+  /** Rate fields the form did not state — shown as a gap to fill in. */
+  saetzeFehlen: z.array(z.string()),
+  formular: vorgabeFormularSchema.nullable(),
+  aktualisiertAm: z.string(),
+});
+
+export const gliederungOptionSchema = z.object({ id: gliederungIdSchema, name: z.string() });
+
+export const reisekostenVorgabenResponseSchema = z.object({
+  gliederungen: z.array(gliederungOptionSchema),
+  gliederung: gliederungIdSchema.nullable(),
+  /** The built-in NRW form applies (chosen NRW, or nothing chosen). */
+  eingebaut: z.boolean(),
+  /** The Gliederung's own Vorgabe (set by its admins). */
+  landesverband: reisekostenVorgabeSchema.nullable(),
+  /** The person's own, used only while the Gliederung has none. */
+  eigene: reisekostenVorgabeSchema.nullable(),
+  /** Which one the chat uses right now. */
+  aktiv: z.enum(['landesverband', 'eingebaut', 'eigene', 'keine']),
+  /** The person may set the Gliederung's Vorgabe (LV-Admin, Instanz-Admin for `bund`). */
+  darfGliederungBearbeiten: z.boolean(),
+});
+
+export const vorgabeParamsSchema = z.object({
+  ebene: vorgabeEbeneSchema,
+});
+
+/** `gliederung` overrides the chosen one — for LV admins managing their LV from the LV tab. */
+export const vorgabeQuerySchema = z.object({ gliederung: gliederungIdSchema.optional() });
+
+export const vorgabeFormularBodySchema = z.object({
+  base64: z.string().min(1).max(7_000_000),
+  filename: z.string().min(1).max(200),
+  mimeType: z.string().max(200),
+});
+
+export const vorgabeSaetzeBodySchema = z.object({ saetze: reisekostenSaetzeSchema });
+
+export const vorgabeFelderBodySchema = z.object({
+  felder: z.array(z.object({ ref: z.string(), key: formFieldKeySchema.nullable() })),
+});
+
 export const reisekostenErrorResponseSchema = z.object({
   error: z.string(),
 });
@@ -400,7 +532,15 @@ export type AbrechnungStatus = z.infer<typeof abrechnungStatusSchema>;
 export type Abrechnung = z.infer<typeof abrechnungSchema>;
 export type AbrechnungCreateBody = z.infer<typeof abrechnungCreateBodySchema>;
 export type AbrechnungUpdateBody = z.infer<typeof abrechnungUpdateBodySchema>;
+export type ReisekostenProfil = z.infer<typeof reisekostenProfilSchema>;
 export type FormFieldKey = (typeof FORM_FIELD_KEYS)[number];
 export type FormField = z.infer<typeof formFieldSchema>;
 export type ReisekostenFormMap = z.infer<typeof reisekostenFormMapSchema>;
 export type FormularResponse = z.infer<typeof formularResponseSchema>;
+export type ReisekostenSaetze = z.infer<typeof reisekostenSaetzeSchema>;
+export type GliederungId = z.infer<typeof gliederungIdSchema>;
+export type VorgabeFeld = z.infer<typeof vorgabeFeldSchema>;
+export type VorgabeFormular = z.infer<typeof vorgabeFormularSchema>;
+export type VorgabeEbene = z.infer<typeof vorgabeEbeneSchema>;
+export type ReisekostenVorgabe = z.infer<typeof reisekostenVorgabeSchema>;
+export type ReisekostenVorgabenResponse = z.infer<typeof reisekostenVorgabenResponseSchema>;

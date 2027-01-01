@@ -1,6 +1,6 @@
 import { type ExplainableContent, type ExplainableSection } from '@gruenerator/contracts';
-import { Skeleton } from '@gruenerator/ui';
-import { Fragment, type ReactNode } from 'react';
+import { announce, Skeleton } from '@gruenerator/ui';
+import { Fragment, type ReactNode, useEffect, useRef } from 'react';
 
 interface ExplainableViewProps {
   content: ExplainableContent;
@@ -80,6 +80,18 @@ export function ExplainableView({ content, imageUrl, actions }: ExplainableViewP
   const sourceIndexes = new Set(content.sources.map((s) => s.index));
   const sources = [...content.sources].sort((a, b) => a.index - b.index);
   const glossary = content.glossary ?? [];
+  // The text is readable at once; the illustrations arrive while the page polls.
+  // Say so when the last one lands — only on that transition, not when a
+  // finished Explainable is opened.
+  const imagesPending = content.sections.some((s) => s.image?.status === 'pending');
+  const wasPending = useRef(imagesPending);
+  useEffect(() => {
+    const anyDone = content.sections.some((s) => s.image?.status === 'done');
+    if (wasPending.current && !imagesPending && anyDone) {
+      announce('Die Illustrationen sind fertig.', 'polite');
+    }
+    wasPending.current = imagesPending;
+  }, [imagesPending, content.sections]);
 
   return (
     <article className="mx-auto w-full max-w-[68ch] text-foreground">

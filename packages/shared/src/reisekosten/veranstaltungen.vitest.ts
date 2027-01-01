@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  anstehendeVeranstaltungen,
+  abrechenbareVeranstaltungen,
   reisezeitenVon,
   veranstaltungenFuer,
   VERANSTALTUNGEN,
@@ -30,22 +30,36 @@ describe('veranstaltungen', () => {
     expect(zeitraumText({ beginn: '2026-11-07T10:00', ende: '2026-11-07' })).toBe('07.11.2026');
   });
 
-  it('hides events that are over and sorts the rest by date', () => {
-    const list = anstehendeVeranstaltungen(new Date('2026-10-12T09:00:00'));
+  it('lists events that have begun and are still within the claim window, newest first', () => {
+    const list = abrechenbareVeranstaltungen(new Date('2026-12-13T09:00:00'));
     const ids = list.map((v) => v.id);
-    expect(ids).not.toContain('lpt-by-2026'); // ended 11.10.
+    expect(ids).toContain('bdk-52'); // 04.–06.12., claimed afterwards
     expect(ids).toContain('laenderrat'); // undated stays
     const dated = list.filter((v) => v.beginn).map((v) => v.beginn ?? '');
-    expect(dated).toEqual([...dated].sort());
+    expect(dated).toEqual([...dated].sort().reverse());
   });
 
-  it('keeps an event on its last day', () => {
-    const ids = anstehendeVeranstaltungen(new Date('2026-10-11T20:00:00')).map((v) => v.id);
-    expect(ids).toContain('lpt-by-2026');
+  it('hides events that have not begun yet', () => {
+    const ids = abrechenbareVeranstaltungen(new Date('2026-12-03T20:00:00')).map((v) => v.id);
+    expect(ids).not.toContain('bdk-52');
+  });
+
+  it('keeps an event from its first day', () => {
+    const ids = abrechenbareVeranstaltungen(new Date('2026-12-04T08:00:00')).map((v) => v.id);
+    expect(ids).toContain('bdk-52');
+  });
+
+  it('drops an event once the 3-month claim window is over', () => {
+    expect(abrechenbareVeranstaltungen(new Date('2027-01-11T09:00:00')).map((v) => v.id)).toContain(
+      'lpt-by-2026'
+    );
+    expect(
+      abrechenbareVeranstaltungen(new Date('2027-01-12T09:00:00')).map((v) => v.id)
+    ).not.toContain('lpt-by-2026'); // ended 11.10.2026
   });
 
   it('shows a Landesverband its own events and the federal ones', () => {
-    const ids = veranstaltungenFuer('Bayern', new Date('2026-10-09T09:00:00')).map((v) => v.id);
+    const ids = veranstaltungenFuer('Bayern', new Date('2026-12-13T09:00:00')).map((v) => v.id);
     expect(ids).toContain('lpt-by-2026');
     expect(ids).toContain('bdk-52');
     expect(ids).not.toContain('ldk-nrw');

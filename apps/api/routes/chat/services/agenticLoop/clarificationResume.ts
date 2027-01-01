@@ -10,19 +10,18 @@
  * tool-result des eigenen ask_human-Aufrufs — nicht als neue User-Nachricht,
  * die die Frage aus dem Zusammenhang risse.
  */
-import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
 import { createLogger } from '../../../../utils/logger.js';
+import { withoutPageContent } from '../../agents/computerUseClientTool.js';
 import { suspendForLoopClarification } from '../../streamStages/clarificationLoopSuspend.js';
 import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspend.js';
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
 import { loopClarificationStateStore } from '../loopClarificationStateStore.js';
+import { restoreCardSupport, type SSEWriter } from '../sseHelpers.js';
 
-import { streamAgenticResponse } from './agenticRespondService.js';
+import { streamResumedLoop } from './streamResumedLoop.js';
 
 import type { PersistedStep } from './types.js';
-import type { SSEWriter } from '../sseHelpers.js';
-import type { ModelMessage } from 'ai';
 import type { Request } from 'express';
 
 const log = createLogger('ClarificationResume');
@@ -83,6 +82,11 @@ export async function runClarificationLoopResume(params: {
   };
 
   const { classifiedState, requestContext } = stored;
+  restoreCardSupport(sse, requestContext);
+  classifiedState.cardAnswers = [
+    ...(classifiedState.cardAnswers ?? []),
+    `${stored.question}\n${answer}`,
+  ];
   const requestId = `clarification_resume_${Date.now()}`;
 
   try {
@@ -93,7 +97,7 @@ export async function runClarificationLoopResume(params: {
     // Antwort aus der Blase verschwinden. Die beantwortete Frage selbst wird
     // NICHT re-emittiert: eine ask_human-Karte ohne Ergebnis wäre wieder
     // beantwortbar und blockierte den nächsten Zug.
-    for (const step of stored.priorSteps) {
+    for (const step of withoutPageContent(stored.priorSteps)) {
       sse.send('tool_step_start', {
         stepId: step.toolCallId,
         toolName: step.toolName,
@@ -108,15 +112,11 @@ export async function runClarificationLoopResume(params: {
       });
     }
 
-    const outcome = await streamAgenticResponse({
+    const { outcome, mergedText, langfuseTraceId } = await streamResumedLoop({
       finalState: classifiedState,
-      // Neu gebaut statt aus Redis geholt: derselbe Weg wie im Erst-Zug.
-      ...(await buildTurnPrompt(classifiedState, {
-        retrievalExpected: true,
-        loop: true,
-      })),
-      messages: requestContext.validMessages as ModelMessage[],
-      ...(requestContext.modelId != null && { modelId: requestContext.modelId }),
+      requestContext,
+      partialText: stored.partialText,
+      reason: 'clarification',
       requestId,
       sse,
       req,
@@ -132,7 +132,6 @@ export async function runClarificationLoopResume(params: {
     });
 
     // Eine Blase: die pausierte Zeile wird fortgeschrieben, nicht ergänzt.
-    const mergedText = [stored.partialText, outcome.fullText].filter((t) => t.trim()).join('\n\n');
     // Die Versätze zeigen in die Fortsetzung, nicht in die zusammengeführte Blase
     // (#5442) — wie in loopResumeEnd fallen lassen, dann lädt sie karten-zuerst.
     if (stored.partialText.trim()) for (const step of outcome.steps) delete step.textOffset;
@@ -201,6 +200,7 @@ export async function runClarificationLoopResume(params: {
 
     // Ab hier derselbe Weg wie ein ungebrochener Zug (#4369).
     const result = await finishResumedLoopTurn({
+      langfuseTraceId,
       sse,
       req,
       threadId,

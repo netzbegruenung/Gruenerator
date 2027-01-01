@@ -155,14 +155,3 @@ export async function smartChunkDocument(
     return chunks.map((c) => enrichChunkWithMetadata(c, baseMetadata));
   }
 }
-
-/**
- * Async version of smartChunkDocument (for backward compatibility)
- * Delegates to the main smartChunkDocument function
- */
-export async function smartChunkDocumentAsync(
-  text: string,
-  options: ChunkingOptions = {}
-): Promise<Chunk[]> {
-  return smartChunkDocument(text, options);
-}

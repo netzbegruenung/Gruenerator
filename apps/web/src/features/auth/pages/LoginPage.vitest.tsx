@@ -8,6 +8,7 @@ import LoginPage from './LoginPage';
 // the backend — mock it out so this test exercises the standalone screen's
 // own primary-provider/toggle logic, not the auth-bootstrap network path.
 vi.mock('../../../hooks/useAuth', () => ({
+  authStatusQueryOptions: { queryKey: ['authStatus'], queryFn: () => new Promise(() => {}) },
   useInstantAuth: () => ({
     loading: false,
     isAuthenticated: false,

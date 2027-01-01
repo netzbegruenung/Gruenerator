@@ -2,6 +2,9 @@ import { Alert, Linking, Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { alertSavedToGallery, galleryTargetUrl, openGallery } from './gallery';
+import { recordSuccessAndMaybeAskForReview } from './storeReview';
+
+vi.mock('./storeReview', () => ({ recordSuccessAndMaybeAskForReview: vi.fn() }));
 
 /**
  * `react-native` ist hier der Stub aus `test/stubs/` — Platform.OS ist
@@ -77,9 +80,23 @@ describe('alertSavedToGallery', () => {
 
   it('bleibt beim blanken Hinweis, wenn es nichts zu öffnen gibt', () => {
     alertSavedToGallery(null, 'Das Bild wurde in der Galerie gespeichert.');
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Gespeichert',
-      'Das Bild wurde in der Galerie gespeichert.'
-    );
+    const [title, message, buttons] = vi.mocked(Alert.alert).mock.calls[0] as [
+      string,
+      string,
+      { text: string }[],
+    ];
+    expect(title).toBe('Gespeichert');
+    expect(message).toBe('Das Bild wurde in der Galerie gespeichert.');
+    expect(buttons.map((b) => b.text)).toEqual(['OK']);
+  });
+
+  it('zählt erst „OK“ für die Bewertungsbitte, nicht den Sprung in die Galerie', () => {
+    alertSavedToGallery(ANDROID_ASSET, 'Das Bild wurde in der Galerie gespeichert.');
+    const buttons = vi.mocked(Alert.alert).mock.calls[0]?.[2] as { onPress?: () => void }[];
+
+    buttons[1]?.onPress?.();
+    expect(recordSuccessAndMaybeAskForReview).not.toHaveBeenCalled();
+    buttons[0]?.onPress?.();
+    expect(recordSuccessAndMaybeAskForReview).toHaveBeenCalledTimes(1);
   });
 });

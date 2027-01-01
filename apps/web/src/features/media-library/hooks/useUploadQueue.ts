@@ -1,8 +1,11 @@
 import { useMediaUpload } from '@gruenerator/shared/media-library';
+import { announce } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 
 import { MEDIATHEK_QUERY_KEY } from './useMediathek';
+
+import { resumableMediathekUpload } from '@/utils/resumableMediaUpload';
 
 export interface QueuedUpload {
   id: number;
@@ -20,6 +23,7 @@ export function useUploadQueue() {
   const failure = useRef<string | null>(null);
   const queryClient = useQueryClient();
   const { upload, progress } = useMediaUpload({
+    resumableUpload: resumableMediathekUpload,
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: MEDIATHEK_QUERY_KEY }),
     onError: (message) => {
       failure.current = message;
@@ -49,15 +53,11 @@ export function useUploadQueue() {
           const result = await upload(file, { uploadSource: 'upload' });
           // Set by `onError` during the await; TS still sees the `null` above.
           const reason = failure.current as string | null;
-          patch(
-            id,
-            result
-              ? { status: 'done' }
-              : {
-                  status: 'error',
-                  error: reason ?? 'Hochladen fehlgeschlagen',
-                }
-          );
+          const error = reason ?? 'Hochladen fehlgeschlagen';
+          patch(id, result ? { status: 'done' } : { status: 'error', error });
+          // The queue list is visual only; screen readers hear each file's outcome.
+          if (result) announce(`Hochgeladen: ${file.name}`);
+          else announce(`${file.name}: ${error}`, 'assertive');
         }
       });
     },

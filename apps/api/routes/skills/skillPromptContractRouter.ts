@@ -2,6 +2,7 @@ import { skillPromptContract } from '@gruenerator/contracts';
 import { SKILLS } from '@gruenerator/shared/agents';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { stripRecipeSectionMarkers } from '../../services/landesverband/recipeSections.js';
 import { getInternalSkillPrompt } from '../../services/skills/internalPrompts.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
@@ -25,7 +26,13 @@ export const skillPromptContractRouter = s.router(skillPromptContract, {
       if (!KNOWN_MENTIONS.has(mention)) {
         return { status: 404 as const, body: { error: 'Unknown skill' } };
       }
-      return { status: 200 as const, body: { mention, prompt: getInternalSkillPrompt(mention) } };
+      // Die Abschnittsmarken sind Mechanik für den Landesverband; wer das Rezept
+      // liest (oder als persönliche Fassung übernimmt), bekommt die Vorlage.
+      const prompt = getInternalSkillPrompt(mention);
+      return {
+        status: 200 as const,
+        body: { mention, prompt: prompt === null ? null : stripRecipeSectionMarkers(prompt) },
+      };
     } catch (error) {
       log.error('[skillPromptContract.getPrompt] Error:', error);
       return { status: 500 as const, body: { error: 'Failed to load skill prompt' } };

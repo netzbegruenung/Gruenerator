@@ -8,6 +8,7 @@ import type { DecorationSet } from 'prosemirror-view';
 import type * as Y from 'yjs';
 
 import {
+  addsLocalOnlySuggestion,
   buildSuggestionDecorations,
   collectNewSuggestionIds,
   generateSuggestionId,
@@ -96,6 +97,17 @@ export function SuggestChangesExtension(opts: SuggestChangesOptions): ExtensionF
     writeSuggestionAttribution(ydoc, ids, user);
   };
 
+  let explained = false;
+  const explainUntracked = () => {
+    if (explained) return;
+    explained = true;
+    void import('sonner').then(({ toast }) =>
+      toast.info(
+        'Vorschläge gibt es nur für Text. Änderungen an ganzen Absätzen, Überschriften oder Bildern gelten sofort.'
+      )
+    );
+  };
+
   const tiptapExtension = Extension.create({
     name: 'grueneratorSuggestChanges',
     dispatchTransaction({ transaction: tr, next }) {
@@ -136,6 +148,14 @@ export function SuggestChangesExtension(opts: SuggestChangesOptions): ExtensionF
         // than swallowing the transaction if the transform ever throws.
         // eslint-disable-next-line no-console
         console.error('[SuggestChanges] transform failed; applying edit untracked', err);
+        next(tr);
+        return;
+      }
+
+      // Others would see such a change already applied, or not at all, and a
+      // reload would lose it here too. Applied, it is the same for everyone.
+      if (addsLocalOnlySuggestion(tracked)) {
+        explainUntracked();
         next(tr);
         return;
       }

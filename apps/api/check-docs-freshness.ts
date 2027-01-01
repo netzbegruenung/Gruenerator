@@ -16,7 +16,7 @@
  *   --apply              Create / update / close GitHub issues. Default = dry-run
  *                        (prints verdicts, touches nothing).
  *   --doc <relpath>      Audit a single doc (relative to documentation/docs/),
- *                        e.g. --doc chat/ki-chat.md
+ *                        e.g. --doc quick-start/texte-im-chat-schreiben.mdx
  *   --docs <a,b>         Audit an explicit comma-separated list of docs.
  *   --changed-files <f>  Reverse-map the newline-separated source paths in file <f>
  *                        (a PR's changed files) to the doc folders they affect, and
@@ -35,7 +35,7 @@
  *   GITHUB_STEP_SUMMARY      If set (CI), a markdown summary table is appended
  *
  * Examples:
- *   npx tsx check-docs-freshness.ts --doc chat/ki-chat.md   # one doc, dry-run
+ *   npx tsx check-docs-freshness.ts --doc quick-start/texte-im-chat-schreiben.mdx   # one doc, dry-run
  *   npx tsx check-docs-freshness.ts                                 # full scope, dry-run
  *   npx tsx check-docs-freshness.ts --apply                         # full scope + issues
  */
@@ -45,18 +45,17 @@ import { appendFileSync, readFileSync, readdirSync, statSync, writeFileSync } fr
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { query } from '@anthropic-ai/claude-agent-sdk';
-import { jsonrepair } from 'jsonrepair';
 import { z } from 'zod';
 
 import {
-  AREA_HINTS,
   foldersForChangedFiles,
   README_FOLDER,
   SCOPE_FOLDERS,
+  sourceHintForDoc,
   TOURS_FOLDER,
   unpublishedDocMatcher,
 } from './docsFreshnessAreas.js';
+import { askReadOnlyAgent } from './readOnlyAgent.js';
 import { neutralizeGithubMentions } from './utils/githubMentions.js';
 import { parallelLimit } from './utils/parallelLimit.js';
 
@@ -64,6 +63,7 @@ import { parallelLimit } from './utils/parallelLimit.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..');
 const DOCS_ROOT = path.join(REPO_ROOT, 'documentation', 'docs');
+const DOCS_ARCHIVE_ROOT = path.join(DOCS_ROOT, 'sonstiges', 'archiv');
 const DOCUSAURUS_CONFIG_PATH = path.join(REPO_ROOT, 'documentation', 'docusaurus.config.ts');
 // TOURS_FOLDER / README_FOLDER (the virtual folders these two pseudo-doc
 // sources are audited under) live in docsFreshnessAreas.ts — they are keys of
@@ -71,6 +71,8 @@ const DOCUSAURUS_CONFIG_PATH = path.join(REPO_ROOT, 'documentation', 'docusaurus
 const TOURS_ROOT = path.join(REPO_ROOT, 'apps', 'web', 'src', 'features', 'tours');
 const README_DOC = `${README_FOLDER}/README.md`;
 const README_PATH = path.join(REPO_ROOT, 'README.md');
+// An entry describes the app as it was that day, old names included.
+const CHANGELOG_DOC = 'sonstiges/was-ist-neu.mdx';
 
 // SCOPE_FOLDERS and AREA_HINTS: see docsFreshnessAreas.ts.
 
@@ -134,7 +136,7 @@ const FindingSchema = z.object({
   docQuote: z.string(),
   codeEvidence: z.string(),
   /**
-   * `low` is ACCEPTED but never reported — see `extractVerdict`.
+   * `low` is ACCEPTED but never reported — see `dropLowSeverity`.
    *
    * The prompt asks for high-confidence discrepancies only, and the enum used to
    * encode that by allowing just the two levels. The effect was the opposite of
@@ -165,14 +167,9 @@ interface DocResult {
 
 // ── Doc discovery ───────────────────────────────────────────────────────────
 function collectMarkdown(dir: string, out: string[]): void {
-  let entries: string[];
-  try {
-    entries = readdirSync(dir);
-  } catch {
-    return; // folder may not exist
-  }
-  for (const name of entries) {
+  for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
+    if (full === DOCS_ARCHIVE_ROOT) continue;
     if (statSync(full).isDirectory()) {
       collectMarkdown(full, out);
     } else if (name.endsWith('.md') || name.endsWith('.mdx')) {
@@ -207,7 +204,9 @@ function docsInFolders(folders: readonly string[]): string[] {
     collectMarkdown(path.join(DOCS_ROOT, folder), abs);
   }
   const isUnpublished = unpublishedDocMatcher(readFileSync(DOCUSAURUS_CONFIG_PATH, 'utf-8'));
-  const published = abs.map((f) => path.relative(DOCS_ROOT, f)).filter((f) => !isUnpublished(f));
+  const published = abs
+    .map((f) => path.relative(DOCS_ROOT, f))
+    .filter((f) => !isUnpublished(f) && f !== CHANGELOG_DOC);
   return [...published, ...rel].sort();
 }
 
@@ -279,7 +278,7 @@ If everything checks out, return {"upToDate": true, "findings": []}.`;
 
 function buildUserPrompt(docPath: string, content: string): string {
   const folder = docPath.split('/')[0];
-  const hint = AREA_HINTS[folder];
+  const hint = sourceHintForDoc(docPath);
   if (folder === TOURS_FOLDER) {
     return [
       'Audit this in-app product tour (driver.js module) for freshness against the current source code.',
@@ -335,22 +334,7 @@ function buildUserPrompt(docPath: string, content: string): string {
     .join('\n');
 }
 
-function extractVerdict(text: string, docPath: string): Verdict {
-  const blocks = [...text.matchAll(/```json\s*([\s\S]*?)```/g)];
-  let raw: string;
-  if (blocks.length > 0) {
-    raw = blocks[blocks.length - 1][1].trim();
-  } else {
-    const first = text.indexOf('{');
-    const last = text.lastIndexOf('}');
-    if (first === -1 || last <= first) {
-      throw new Error('no JSON verdict found in agent output');
-    }
-    raw = text.slice(first, last + 1);
-  }
-  const parsed = JSON.parse(jsonrepair(raw)) as unknown;
-  const verdict = VerdictSchema.parse(parsed);
-
+function dropLowSeverity(verdict: Verdict, docPath: string): Verdict {
   // Drop `low` rather than reject it: the noise policy stays ("report only
   // high-confidence discrepancies"), but a stray severity no longer discards the
   // findings around it. A verdict left with nothing reportable counts as ok —
@@ -363,72 +347,6 @@ function extractVerdict(text: string, docPath: string): Verdict {
     console.log(`      ℹ️  ${docPath}: ${dropped} low-severity finding(s) dropped (report policy)`);
   }
   return { upToDate: reportable.length === 0 ? true : verdict.upToDate, findings: reportable };
-}
-
-const STRICT_JSON_RETRY_NOTE =
-  '\n\nIMPORTANT: your previous attempt at this audit produced invalid JSON and had to be discarded. ' +
-  'Re-do the audit and pay close attention to the JSON output rules: no backticks or code fences inside ' +
-  'string values, no unescaped quotes, no literal newlines inside a string.';
-
-// Thrown only when the agent DID finish but its verdict didn't parse as JSON — the one
-// failure mode a same-doc retry can plausibly fix. Agent-level failures (max turns,
-// timeouts, ...) get their own plain Error so auditDoc can tell the two apart and skip
-// the pointless (and misleadingly-worded) retry for those.
-class JsonVerdictError extends Error {}
-
-// One query + verdict-extraction attempt. Throws on agent failure or unparseable JSON —
-// auditDoc decides whether to retry.
-async function runOneAudit(
-  docPath: string,
-  content: string,
-  model: string,
-  retry: boolean
-): Promise<Verdict> {
-  const prompt = buildUserPrompt(docPath, content) + (retry ? STRICT_JSON_RETRY_NOTE : '');
-  let finalText = '';
-  let endedBadly: string | null = null;
-
-  for await (const message of query({
-    prompt,
-    options: {
-      model,
-      cwd: REPO_ROOT,
-      systemPrompt: SYSTEM_PROMPT,
-      maxTurns: 40,
-      allowedTools: ['Read', 'Grep', 'Glob'],
-      disallowedTools: [
-        'Edit',
-        'MultiEdit',
-        'Write',
-        'NotebookEdit',
-        'Bash',
-        'WebFetch',
-        'WebSearch',
-        'Task',
-      ],
-      permissionMode: 'bypassPermissions',
-      allowDangerouslySkipPermissions: true,
-      settingSources: [],
-    },
-  })) {
-    if (message.type === 'result') {
-      if (message.subtype === 'success') {
-        finalText = message.result;
-      } else {
-        endedBadly = message.subtype;
-      }
-    }
-  }
-
-  if (endedBadly) {
-    throw new Error(`agent ended: ${endedBadly}`);
-  }
-  try {
-    return extractVerdict(finalText, docPath);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    throw new JsonVerdictError(message);
-  }
 }
 
 async function auditDoc(docPath: string, model: string): Promise<DocResult> {
@@ -455,42 +373,38 @@ async function auditDoc(docPath: string, model: string): Promise<DocResult> {
     };
   }
 
-  // A malformed-JSON verdict is a formatting slip, not a substantive failure — one retry
-  // with a stricter reminder recovers most of them instead of silently dropping the doc
-  // from the audit (see gruener-ci-schritt-beweist-nichts: a swallowed error reads as success).
-  // Only JsonVerdictError qualifies: agent-level failures (max turns, timeouts, ...) get
-  // no retry — the STRICT_JSON_RETRY_NOTE premise would be wrong for those, and a doc that
-  // can't finish in 40 turns won't finish in another 40 either.
-  let lastErr: unknown;
-  let attempt = 0;
-  for (; attempt < 2; attempt++) {
-    try {
-      const verdict = await runOneAudit(docPath, content, model, attempt > 0);
-      return {
-        ...base,
-        status: 'ok',
-        upToDate: verdict.upToDate && verdict.findings.length === 0,
-        findings: verdict.findings,
-        durationS: Math.round((Date.now() - start) / 1000),
-      };
-    } catch (err) {
-      lastErr = err;
-      if (!(err instanceof JsonVerdictError)) break;
-    }
+  try {
+    const verdict = dropLowSeverity(
+      await askReadOnlyAgent({
+        prompt: buildUserPrompt(docPath, content),
+        systemPrompt: SYSTEM_PROMPT,
+        schema: VerdictSchema,
+        model,
+        cwd: REPO_ROOT,
+      }),
+      docPath
+    );
+    return {
+      ...base,
+      status: 'ok',
+      upToDate: verdict.upToDate && verdict.findings.length === 0,
+      findings: verdict.findings,
+      durationS: Math.round((Date.now() - start) / 1000),
+    };
+  } catch (err) {
+    // Kept raw on purpose: this DocResult feeds the run summary, the PR comment and a
+    // maintainer-facing GitHub issue, never a user response. A smoothed-over message would
+    // make a failed audit undebuggable.
+    const rawMessage = err instanceof Error ? err.message : String(err);
+    return {
+      ...base,
+      status: 'error',
+      upToDate: true,
+      findings: [],
+      error: rawMessage,
+      durationS: Math.round((Date.now() - start) / 1000),
+    };
   }
-
-  // Kept raw on purpose: this DocResult feeds the run summary, the PR comment and a
-  // maintainer-facing GitHub issue, never a user response. A smoothed-over message would
-  // make a failed audit undebuggable.
-  const rawMessage = lastErr instanceof Error ? lastErr.message : String(lastErr);
-  return {
-    ...base,
-    status: 'error',
-    upToDate: true,
-    findings: [],
-    error: attempt > 0 ? `${rawMessage} (after retry)` : rawMessage,
-    durationS: Math.round((Date.now() - start) / 1000),
-  };
 }
 
 // ── GitHub issues (gh CLI, no shell) ────────────────────────────────────────

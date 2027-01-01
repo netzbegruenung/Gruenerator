@@ -3,6 +3,12 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuthStore, setAuthStoreConfig } from '@gruenerator/shared/stores';
 import { isAxiosError } from 'axios';
 import { makeRedirectUri } from 'expo-auth-session';
+import {
+  CryptoDigestAlgorithm,
+  CryptoEncoding,
+  digestStringAsync,
+  getRandomBytesAsync,
+} from 'expo-crypto';
 import * as WebBrowser from 'expo-web-browser';
 
 import { getErrorMessage } from '../utils/errors';
@@ -108,6 +114,20 @@ export function configureAuthStore(): void {
 }
 
 /**
+ * PKCE (S256): stores a fresh verifier and returns its challenge. The verifier
+ * is persisted because the callback may arrive in a new app process.
+ */
+async function createLoginChallenge(): Promise<string> {
+  const bytes = await getRandomBytesAsync(32);
+  const verifier = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  await secureStorage.setLoginVerifier(verifier);
+  const digest = await digestStringAsync(CryptoDigestAlgorithm.SHA256, verifier, {
+    encoding: CryptoEncoding.BASE64,
+  });
+  return digest.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
  * Start the OAuth flow. Opens a Chrome Custom Tab to the API's /auth/login
  * entry point, which routes through Better Auth → Keycloak → Better Auth
  * callback → /auth/app-callback. The callback deep-links back to us with a
@@ -115,7 +135,8 @@ export function configureAuthStore(): void {
  */
 export async function login(source: AuthSource): Promise<{ success: boolean; error?: string }> {
   try {
-    const authUrl = `${API_BASE_URL}${API_ENDPOINTS.AUTH_LOGIN}?source=${source}&redirectTo=${encodeURIComponent(REDIRECT_URI)}`;
+    const challenge = await createLoginChallenge();
+    const authUrl = `${API_BASE_URL}${API_ENDPOINTS.AUTH_LOGIN}?source=${source}&redirectTo=${encodeURIComponent(REDIRECT_URI)}&code_challenge=${challenge}`;
 
     console.log('[Auth] Opening auth session:', authUrl);
     console.log('[Auth] Redirect URI:', REDIRECT_URI);
@@ -133,15 +154,20 @@ export async function login(source: AuthSource): Promise<{ success: boolean; err
         return await handleAuthCallback(code);
       } else {
         const error = url.searchParams.get('error');
+        await secureStorage.removeLoginVerifier();
         return { success: false, error: error || 'No code received' };
       }
     } else if (result.type === 'cancel') {
+      await secureStorage.removeLoginVerifier();
       return { success: false, error: 'Login cancelled' };
     } else {
+      // No cleanup: Android can report `dismiss` while the router is still
+      // delivering the callback, and that exchange needs the verifier.
       return { success: false, error: 'Login failed' };
     }
   } catch (error: unknown) {
     console.error('[Auth] Login error:', error);
+    await secureStorage.removeLoginVerifier();
     return { success: false, error: getErrorMessage(error) };
   }
 }
@@ -218,9 +244,10 @@ async function exchangeCodeForTokens(code: string): Promise<{ success: boolean; 
   try {
     const apiClient = getGlobalApiClient();
 
+    const codeVerifier = await secureStorage.getLoginVerifier();
     const response = await apiClient.post<TokenExchangeCodeResponse>(
       API_ENDPOINTS.AUTH_TOKEN_EXCHANGE_CODE,
-      { code }
+      { code, ...(codeVerifier !== null && { codeVerifier }) }
     );
 
     if (response.data.token && response.data.user) {
@@ -243,6 +270,8 @@ async function exchangeCodeForTokens(code: string): Promise<{ success: boolean; 
   } catch (error: unknown) {
     console.error('[Auth] Callback error:', error);
     return { success: false, error: getErrorMessage(error) };
+  } finally {
+    await secureStorage.removeLoginVerifier();
   }
 }
 
@@ -378,8 +407,4 @@ export async function deleteAccount(): Promise<void> {
     );
   }
   await logout();
-}
-
-export async function getStoredToken(): Promise<string | null> {
-  return secureStorage.getToken();
 }

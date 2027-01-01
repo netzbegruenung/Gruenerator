@@ -13,6 +13,8 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { CANVAS_RENDER_SERVICE_HEADER } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import compression from 'compression';
 import cors from 'cors';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
@@ -22,32 +24,67 @@ import { isHttpError } from 'http-errors';
 import morgan from 'morgan';
 import multer from 'multer';
 
+import { runsJob, type JobName } from './config/backgroundJobs.js';
 import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
+import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
+import { assertProductConfig, CURRENT_PRODUCT } from './config/product.js';
 import { getServerConfig } from './config/serverConfig.js';
+import { siteOrigin } from './config/sitesOrigin.js';
+import { uploadsPath } from './config/uploadsRoot.js';
+import { holdMasterJobLock } from './database/services/PostgresService/masterJobLock.js';
 import { Sentry } from './lib/sentry.js';
 import { requireAuth } from './middleware/authMiddleware.js';
 import { shouldSkipBodyParser } from './middleware/bodyParserConfig.js';
 import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
 import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
+import { createProductGate } from './middleware/productGate.js';
+import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import { createPublicHealthHandler } from './routes/publicHealth.js';
+import {
+  CUSTOM_DOMAIN_LIST_PATH,
+  customDomainListHandler,
+} from './routes/sites/public/customDomainList.js';
+import {
+  createSiteAssets,
+  defaultSiteAssetPaths,
+  type SiteAssets,
+} from './routes/sites/public/siteAssets.js';
+import { createSitePagesRouter } from './routes/sites/public/sitePages.js';
+import { SITE_ROBOTS } from './routes/sites/public/siteSecurity.js';
+import {
+  createSitesHostGate,
+  createSitesUnavailableGate,
+  sitesReadLimiter,
+} from './routes/sites/public/sitesHostGate.js';
 import { setupRoutes } from './routes.js';
 import {
   startModelLatencyCleanup,
   startModelLatencyRollup,
+  stopModelLatencyRollup,
 } from './services/ai/modelLatencyStore.js';
 import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
+import { startCalendarNoticeWorker } from './services/calendar/events/eventNoticeWorker.js';
+import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startSchedulePollSweeper } from './services/cleanup/schedulePollSweeper.js';
+import { startSupportThreadSweeper } from './services/cleanup/supportThreadSweeper.js';
+import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
+import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
 import { startDocsIndexRefresh } from './services/docs/docsIndexRefresh.js';
 import { startDocumentIngestWorker } from './services/document-services/DocumentProcessingService/documentIngestWorker.js';
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
+import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
+import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
 import { startDeepResearchCleanup } from './services/research/deepAgent/resumableRuns.js';
 import { startContentSyncDispatcher } from './services/scrapers/contentSyncDispatcher.js';
@@ -55,12 +92,40 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startMemoryRecorder } from './services/serverMemory/memoryRecorder.js';
+import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
+import { publicBlog } from './services/sites/blog/publicBlog.js';
+import {
+  answerForBot,
+  answerForHandle,
+  botPageBySlug,
+  chatbotViewForHandle,
+  voteForBot,
+  voteForHandle,
+} from './services/sites/chatbot/publicChatbot.js';
+import {
+  customHostnameForHandle,
+  lookupCustomHost,
+  startCustomHostRefresh,
+} from './services/sites/customDomainHosts.js';
+import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
+import { startDomainOrderSync } from './services/sites/domainOrders.js';
+import { loadFormatArticles } from './services/sites/formatArticles.js';
+import { publicSiteLanguages } from './services/sites/languages/languageVersions.js';
+import { loadPublishedSite } from './services/sites/publishedSite.js';
+import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { unsplashCredits } from './services/unsplash/unsplashPhotos.js';
+import { stopUsageTracking } from './services/usage/UsageTrackingService.js';
+import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
+import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
+import { createHealthServer, readProcessHealth } from './utils/processHealth.js';
+import { redactLinkTokens } from './utils/redactLinkTokens.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -77,12 +142,58 @@ const isDev = env.NODE_ENV !== 'production';
 const workerCount = env.WORKER_COUNT;
 const skipCluster = isDev || workerCount <= 0;
 
+// Before forking or connecting to anything.
+assertProductConfig({
+  product: env.PRODUCT,
+  instanceId: env.INSTANCE_ID,
+  primaryDomain: process.env.PRIMARY_DOMAIN,
+});
+
+/** Runs a background job only where the product lists it and this role is its place. */
+function startJob(name: JobName, start: () => void): void {
+  if (runsJob(env.PROCESS_ROLE, CURRENT_PRODUCT, name)) start();
+}
+
+/** Once per deployment: the cluster master runs them, or the single process. */
+const MASTER_JOBS: ReadonlyArray<[JobName, () => void]> = [
+  ['exportCleanup', startExportCleanup],
+  ['uploadsCleanup', startUploadsCleanup],
+  ['notebookLinkCleanup', startNotebookLinkCleanup],
+  ['trashPurge', startTrashPurge],
+  ['temporaryThreadSweeper', startTemporaryThreadSweeper],
+  ['schedulePollSweeper', startSchedulePollSweeper],
+  ['supportThreadSweeper', startSupportThreadSweeper],
+  ['sharepicQualitySweeper', startSharepicQualitySweeper],
+  ['pushDeviceSweeper', startPushDeviceSweeper],
+  ['customDomainCheck', startCustomDomainCheck],
+  ['domainOrderSync', startDomainOrderSync],
+  ['notificationCleanup', startNotificationCleanup],
+  ['deepResearchCleanup', startDeepResearchCleanup],
+  ['modelLatencyCleanup', startModelLatencyCleanup],
+];
+
+function launchMasterJobs(): void {
+  const launch = () => MASTER_JOBS.forEach(([name, start]) => startJob(name, start));
+  if (env.PROCESS_ROLE !== 'jobs') {
+    launch();
+    return;
+  }
+  // A second `jobs` process, be it a replica or the old one of a deploy, must not repeat them.
+  void holdMasterJobLock({
+    onAcquired: launch,
+    onLost: () => process.kill(process.pid, 'SIGTERM'),
+  });
+}
+
+/** The collaboration server belongs to the process that serves people. */
+const runsHocuspocus = env.HOCUSPOCUS_ENABLED && env.PROCESS_ROLE !== 'jobs';
+
 if (skipCluster) {
   // Dev mode or WORKER_COUNT=0: run directly without clustering (tsx can't fork workers)
   log.info(`Running in single-process mode (pid: ${process.pid})`);
 
   // Start Hocuspocus if enabled
-  if (env.HOCUSPOCUS_ENABLED) {
+  if (runsHocuspocus) {
     log.info('Starting Hocuspocus WebSocket server...');
     const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/main.ts')];
     const hocuspocusProcess = spawn('npx', hocuspocusArgs, {
@@ -98,14 +209,7 @@ if (skipCluster) {
     });
   }
 
-  // Start cleanup schedulers
-  startExportCleanup();
-  startUploadsCleanup();
-  startNotebookLinkCleanup();
-  startTrashPurge();
-  startNotificationCleanup();
-  startDeepResearchCleanup();
-  startModelLatencyCleanup();
+  launchMasterJobs();
 
   await startWorker();
 } else if (cluster.isPrimary) {
@@ -150,7 +254,7 @@ if (skipCluster) {
   process.on('exit', killHocuspocus);
   process.on('beforeExit', killHocuspocus);
 
-  if (env.HOCUSPOCUS_ENABLED) {
+  if (runsHocuspocus) {
     log.info('Starting Hocuspocus WebSocket server...');
     const hocuspocusCmd = 'npx';
     const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/main.ts')];
@@ -182,14 +286,7 @@ if (skipCluster) {
     });
   }
 
-  // Start cleanup schedulers (runs in master process only)
-  startExportCleanup();
-  startUploadsCleanup();
-  startNotebookLinkCleanup();
-  startTrashPurge();
-  startNotificationCleanup();
-  startDeepResearchCleanup();
-  startModelLatencyCleanup();
+  launchMasterJobs();
 
   const { shutdown: _shutdown, registerSignalHandlers } = createMasterShutdownHandler({
     workerTimeout: 10000,
@@ -214,13 +311,194 @@ if (skipCluster) {
   await startWorker();
 }
 
+async function initDatabase(): Promise<void> {
+  // Initialize PostgreSQL
+  try {
+    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+    const postgresService = getPostgresInstance();
+    await postgresService.init();
+    log.info('PostgreSQL connected and schema synchronized');
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    log.error(`PostgreSQL initialization failed: ${err.message}`);
+  }
+
+  // Initialize Profile Service
+  try {
+    const { getProfileService } = await import('./services/user/ProfileService.js');
+    const profileService = getProfileService();
+    await profileService.init();
+    log.debug('ProfileService initialized');
+  } catch (error) {
+    const err = error instanceof Error ? error : new Error(String(error));
+    log.warn(`ProfileService init failed: ${err.message}`);
+  }
+}
+
+/** Jobs every worker runs: the ones that take work from a queue claim it there. */
+function launchWorkerJobs(): void {
+  // Misst mit, wie schnell jedes Modell antwortet, und wärmt die Basislinie aus
+  // den letzten 24 h vor. Braucht die Postgres-Init oben.
+  startJob('modelLatencyRollup', startModelLatencyRollup);
+
+  // The chat's docs index follows the live docs site, not the copy bundled
+  // with this image — the two are rolled out separately (#5013).
+  startJob('docsIndexRefresh', startDocsIndexRefresh);
+
+  // Async board agent: drains the agent_tasks queue (@gruenerator delegations).
+  // Safe to run in every cluster worker — claiming uses FOR UPDATE SKIP LOCKED.
+  startJob('boardAgent', startBoardAgentWorker);
+
+  // Reminds card watchers about cards due today/tomorrow (idempotent via reminded_at).
+  startJob('cardDueReminder', startCardDueReminderWorker);
+
+  // Reminds of appointments and tells projects about new and moved ones.
+  // Cluster-safe: whoever claims a row sends it.
+  startJob('calendarNotice', startCalendarNoticeWorker);
+
+  // Fires due board schedules (recurring KI-Spalte runs) → enqueues agent tasks.
+  // Cluster-safe: the claim advances next_run_at under FOR UPDATE SKIP LOCKED.
+  startJob('boardSchedule', startBoardScheduleWorker);
+
+  // EXPERIMENTAL: fires due standalone recurring tasks (recurring_tasks) → runs the
+  // agent + delivers inline. Same cluster-safe claim pattern.
+  startJob('recurringTask', startRecurringTaskWorker);
+
+  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
+  // friend and day, claimed in the friend_runs ledger → cluster-safe.
+  startJob('friend', startFriendWorker);
+
+  // Turns uploaded documents into vectors. Same cluster-safe claim; also
+  // reclaims rows whose processing died with a previous process, which used to
+  // strand them on 'processing' forever.
+  startJob('documentIngest', startDocumentIngestWorker);
+  // Keeps project-shared Docs/Sheets/Decks searchable in Qdrant after a quiet period
+  // (per-document Redis claim; idempotent via the content hash).
+  startJob('collabSearchIndex', startCollabSearchIndexWorker);
+  startJob('documentMeta', startDocumentMetaWorker);
+  // Draws the illustrations of new explainables. Same cluster-safe claim.
+  startJob('explainableImage', startExplainableImageWorker);
+  // Writes and voices queued podcasts. Same cluster-safe claim.
+  startJob('podcast', startPodcastWorker);
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startJob('meetings', startMeetingWorker);
+  // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
+  startJob('videoAi', startVideoAiWorker);
+  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
+  startJob('videoAiRender', startVideoAiRenderWorker);
+
+  // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
+  // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
+  startJob('contentSync', startContentSyncDispatcher);
+}
+
+/** `PROCESS_ROLE=jobs`: the queues and `/health`, no other route. */
+async function runJobsWorker(): Promise<void> {
+  const config = getServerConfig();
+  const server = createHealthServer();
+
+  // Before the first job: a running one is not waited for. Its claim goes stale and the
+  // next process picks it up, so the container stops well within Docker's ten seconds.
+  const shutdownHandler = createWorkerShutdownHandler({
+    resources: [
+      { shutdown: stopUsageTracking },
+      { shutdown: stopModelLatencyRollup },
+      redisClient,
+      { shutdown: () => shutdownLangfuseTelemetry() },
+    ],
+    server,
+    logger: log,
+  });
+  shutdownHandler.registerSignalHandlers();
+  // The cluster master disconnects its workers before it sends them `shutdown`, so that
+  // message never arrives and the master would kill them after its ten seconds.
+  process.once('disconnect', () => void shutdownHandler.shutdown('disconnect'));
+
+  await initDatabase();
+  try {
+    await ensureConnected();
+  } catch (error) {
+    log.error(`Redis connection failed: ${(error as Error).message}`);
+  }
+  launchWorkerJobs();
+
+  server.listen(config.port, config.host, () => {
+    log.info(
+      `Jobs worker ${process.pid} answers /health on http://${config.host}:${config.port} (instance: ${CURRENT_INSTANCE})`
+    );
+  });
+}
+
 async function startWorker(): Promise<void> {
+  startJob('memoryRecorder', startMemoryRecorder);
+  if (env.PROCESS_ROLE === 'jobs') return runJobsWorker();
+
   const app: Express = express();
   const config = getServerConfig();
   const isDevelopment = env.NODE_ENV !== 'production';
 
   // Trust proxy for secure cookies behind nginx/load balancer
   app.set('trust proxy', 1);
+
+  // First handler on purpose: whatever the product does not serve ends here.
+  app.use(createProductGate(CURRENT_PRODUCT));
+
+  // Must stay before CORS, the upload routes, the session and the Redis cache: each of them
+  // would answer, or set a cookie, on the sites host before the gate could.
+  if (env.SITES_HOST) {
+    let assets: SiteAssets | null = null;
+    try {
+      assets = createSiteAssets(defaultSiteAssetPaths());
+    } catch (error) {
+      log.error(
+        '[sites] site assets missing, the sites host answers 404 — run pnpm --filter @gruenerator/sites-design build:',
+        error
+      );
+    }
+    const origin = siteOrigin(env.SITES_HOST, config.port);
+    const ownDomains = assets !== null && customDomainTarget() !== null;
+    if (ownDomains) {
+      startJob('customHostRefresh', startCustomHostRefresh);
+      app.get(CUSTOM_DOMAIN_LIST_PATH, sitesReadLimiter, customDomainListHandler);
+    }
+    app.use(
+      assets
+        ? createSitesHostGate({
+            host: env.SITES_HOST,
+            origin,
+            pages: createSitePagesRouter({
+              assets,
+              origin,
+              reportEmail: env.SITES_REPORT_EMAIL ?? '',
+              robots: SITE_ROBOTS,
+              loadSnapshot: loadPublishedSite,
+              blog: publicBlog,
+              formatArticles: loadFormatArticles,
+              languages: publicSiteLanguages,
+              unsplashCredits,
+              loadPreview: loadSitePreview,
+              chatbot: {
+                view: chatbotViewForHandle,
+                answer: answerForHandle,
+                bySlug: botPageBySlug,
+                answerBot: answerForBot,
+                vote: voteForHandle,
+                voteBot: voteForBot,
+              },
+              // The web and desktop apps frame the draft preview on the overview tiles. ASCII
+              // only: the list spells umlaut domains both ways, and a header carries punycode.
+              previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
+                /^(https?|tauri):\/\/[\x21-\x7e]+$/.test(o)
+              ),
+              ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
+            }),
+            limiter: sitesReadLimiter,
+            robots: SITE_ROBOTS,
+            ...(ownDomains ? { lookupCustomHost } : {}),
+          })
+        : createSitesUnavailableGate(env.SITES_HOST)
+    );
+  }
 
   // CORS configuration
   const allowedOrigins = getCorsOrigins(isDevelopment);
@@ -235,6 +513,27 @@ async function startWorker(): Promise<void> {
   app.use((req: Request, res: Response, next: NextFunction) => {
     if (req.path.startsWith('/api/mcp-server')) {
       mcpCors(req, res, next);
+      return;
+    }
+    // The MCP widget's sandbox gets read-only CORS on fonts and signed
+    // thumbnails; every other origin keeps the strict allowlist.
+    if (isMcpAppCorsPath(req.path) && isMcpAppSandboxOrigin(req.headers.origin)) {
+      mcpAppCors(req, res, next);
+      return;
+    }
+    // The sharepic render page (services/canvas-render) loads fonts and images
+    // from its own origin, which inside the compose network is not a public
+    // one (http://nginx). Its asset reads carry the service token and skip the
+    // origin check; they get no CORS headers, since the page is same-origin.
+    // Who may see which image is still decided by the per-job asset token.
+    if (
+      isRenderServiceAssetRequest(
+        req.method,
+        req.originalUrl,
+        req.headers[CANVAS_RENDER_SERVICE_HEADER]
+      )
+    ) {
+      next();
       return;
     }
     strictCors(req, res, next);
@@ -261,64 +560,8 @@ async function startWorker(): Promise<void> {
     next();
   });
 
-  // Initialize PostgreSQL
-  try {
-    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
-    const postgresService = getPostgresInstance();
-    await postgresService.init();
-    log.info('PostgreSQL connected and schema synchronized');
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.error(`PostgreSQL initialization failed: ${err.message}`);
-  }
-
-  // Initialize Profile Service
-  try {
-    const { getProfileService } = await import('./services/user/ProfileService.js');
-    const profileService = getProfileService();
-    await profileService.init();
-    log.debug('ProfileService initialized');
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.warn(`ProfileService init failed: ${err.message}`);
-  }
-
-  // Misst mit, wie schnell jedes Modell antwortet, und wärmt die Basislinie aus
-  // den letzten 24 h vor. Braucht die Postgres-Init oben.
-  startModelLatencyRollup();
-
-  // The chat's docs index follows the live docs site, not the copy bundled
-  // with this image — the two are rolled out separately (#5013).
-  startDocsIndexRefresh();
-
-  // Async board agent: drains the agent_tasks queue (@gruenerator delegations).
-  // Safe to run in every cluster worker — claiming uses FOR UPDATE SKIP LOCKED.
-  startBoardAgentWorker();
-
-  // Reminds card watchers about cards due today/tomorrow (idempotent via reminded_at).
-  startCardDueReminderWorker();
-
-  // Fires due board schedules (recurring KI-Spalte runs) → enqueues agent tasks.
-  // Cluster-safe: the claim advances next_run_at under FOR UPDATE SKIP LOCKED.
-  startBoardScheduleWorker();
-
-  // EXPERIMENTAL: fires due standalone recurring tasks (recurring_tasks) → runs the
-  // agent + delivers inline. Same cluster-safe claim pattern.
-  startRecurringTaskWorker();
-
-  // Turns uploaded documents into vectors. Same cluster-safe claim; also
-  // reclaims rows whose processing died with a previous process, which used to
-  // strand them on 'processing' forever.
-  startDocumentIngestWorker();
-  startDocumentMetaWorker();
-  // Draws the illustrations of new explainables. Same cluster-safe claim.
-  startExplainableImageWorker();
-  // Writes and voices queued podcasts. Same cluster-safe claim.
-  startPodcastWorker();
-
-  // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
-  // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
-  startContentSyncDispatcher();
+  await initDatabase();
+  launchWorkerJobs();
 
   // Upload endpoints — registered before compression and the body parsers, so
   // `req` stays the raw byte stream and writes straight to disk. All of them
@@ -327,16 +570,15 @@ async function startWorker(): Promise<void> {
   // req.headers only (cookie or bearer), so it works on the raw stream; the
   // CORS middleware registered further up already answers OPTIONS preflights
   // itself, so TUS's non-POST verbs are not blocked by it.
-  const uploadBinaryLimiter =
-    process.env.DISABLE_RATE_LIMITS === 'true'
-      ? (_req: Request, _res: Response, next: NextFunction) => next()
-      : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          max: 60,
-          standardHeaders: true,
-          legacyHeaders: false,
-          message: { error: 'Zu viele Uploads. Bitte versuche es später erneut.' },
-        });
+  const uploadBinaryLimiter = env.DISABLE_RATE_LIMITS
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 60,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Zu viele Uploads. Bitte versuche es später erneut.' },
+      });
   // TUS counts uploads, not requests: a 500 MB file is ~100 PATCH chunks of
   // 5 MB, which would exhaust the per-upload budget on its own. Only the POST
   // that creates an upload is limited.
@@ -380,6 +622,41 @@ async function startWorker(): Promise<void> {
     audioUploadPath + '/*splat',
     tusCreationLimiter,
     requireAuth,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+
+  // Generic resumable upload for any client (Mediathek web, the video editor,
+  // KI-Schnitt): create + PATCH here, then POST /api/media/import-upload.
+  const genericUploadPath = '/api/uploads';
+  app.all(genericUploadPath, tusCreationLimiter, requireAuth, (req: Request, res: Response) => {
+    void tusServer.handle(req, res);
+  });
+  app.all(
+    genericUploadPath + '/*splat',
+    tusCreationLimiter,
+    requireAuth,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+
+  // Admin-only TUS uploads for the Parteitage import. No creation limiter: the import
+  // creates ~180 uploads in one run and every request is already admin-gated.
+  const parteitageUploadPath = '/api/admin/parteitage/upload';
+  app.all(
+    parteitageUploadPath,
+    requireAuth,
+    requireInstanceAdminMiddleware,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+  app.all(
+    parteitageUploadPath + '/*splat',
+    requireAuth,
+    requireInstanceAdminMiddleware,
     (req: Request, res: Response) => {
       void tusServer.handle(req, res);
     }
@@ -458,16 +735,15 @@ async function startWorker(): Promise<void> {
   // Better Auth has its own Redis-backed rate limits for business logic, but we
   // also add an IP-based limiter here as defense-in-depth against credential
   // stuffing / brute force at the edge.
-  const betterAuthIpLimiter =
-    process.env.DISABLE_RATE_LIMITS === 'true'
-      ? (_req: Request, _res: Response, next: NextFunction) => next()
-      : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          max: 300,
-          standardHeaders: true,
-          legacyHeaders: false,
-          message: { error: 'Too many authentication requests, please try again later.' },
-        });
+  const betterAuthIpLimiter = env.DISABLE_RATE_LIMITS
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 300,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Too many authentication requests, please try again later.' },
+      });
   const { betterAuthHandler } = await import('./routes/auth/betterAuthHandler.js');
 
   // Hier stand bis better-auth 1.7 ein Shim auf `/api/auth/v2/mcp/authorize`,
@@ -552,7 +828,7 @@ async function startWorker(): Promise<void> {
   app.use(
     morgan('combined', {
       skip: (_req: Request, res: Response) => res.statusCode < 400,
-      stream: { write: (message: string) => log.warn(message.trim()) },
+      stream: { write: (message: string) => log.warn(redactLinkTokens(message.trim())) },
     })
   );
 
@@ -564,25 +840,22 @@ async function startWorker(): Promise<void> {
   app.use(cacheMiddleware);
 
   // Health check endpoint
-  app.get('/health', async (req: Request, res: Response) => {
-    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
-    const [redisHealth, postgresHealth] = await Promise.all([
-      checkRedisHealth(),
-      getPostgresInstance().checkHealth(),
-    ]);
-    const healthy = redisHealth.connected && postgresHealth.connected;
-
-    res.status(healthy ? 200 : 503).json({
-      status: healthy ? 'healthy' : 'degraded',
-      timestamp: new Date().toISOString(),
-      worker: process.pid,
-      uptime: process.uptime(),
-      services: {
-        redis: redisHealth,
-        postgres: postgresHealth,
-      },
-    });
+  app.get('/health', async (_req: Request, res: Response) => {
+    const { status, body } = await readProcessHealth();
+    res.status(status).json(body);
   });
+
+  // The same question for the uptime monitor, reachable from outside.
+  app.get(
+    '/api/health',
+    createPublicHealthHandler([
+      checkRedisHealth,
+      async () => {
+        const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+        return getPostgresInstance().checkHealth();
+      },
+    ])
+  );
 
   // Instagram thumbnails of the Landesverbände (LvInstagramScraper). Before the
   // API routes, whose /api fallthrough would answer 404 first.
@@ -634,7 +907,7 @@ async function startWorker(): Promise<void> {
     if (error instanceof multer.MulterError) {
       if (error.code === 'LIMIT_FILE_SIZE') {
         res.status(413).json({
-          error: 'Datei ist zu groß. Videos dürfen maximal 150MB groß sein.',
+          error: 'Die Datei ist zu groß.',
         });
         return;
       }
@@ -682,7 +955,7 @@ async function startWorker(): Promise<void> {
   // Static directory for video exports
   app.use(
     '/uploads/exports',
-    express.static(path.join(__dirname, 'uploads/exports'), {
+    express.static(uploadsPath('exports'), {
       dotfiles: 'deny',
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.mov') || filePath.endsWith('.MOV')) {
@@ -750,9 +1023,10 @@ async function startWorker(): Promise<void> {
 
   // Error handler
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
+    const path = redactLinkTokens(req.path);
     // Prevent "Cannot set headers after they are sent" errors
     if (res.headersSent) {
-      log.warn(`Error after headers sent: ${err.message} | ${req.method} ${req.path}`, {
+      log.warn(`Error after headers sent: ${err.message} | ${req.method} ${path}`, {
         stack: err.stack,
       });
       return;
@@ -766,11 +1040,11 @@ async function startWorker(): Promise<void> {
     // level. Log them compactly at warn without a stack; reserve ERROR + stack for 5xx.
     if (statusCode >= 400 && statusCode < 500) {
       log.warn(
-        `[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${req.path} (${statusCode})`
+        `[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${path} (${statusCode})`
       );
     } else {
-      log.error(`[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${req.path}`, {
-        path: req.path,
+      log.error(`[GlobalErrorHandler] ${err.name}: ${err.message} | ${req.method} ${path}`, {
+        path,
         method: req.method,
         statusCode,
         errorCode: (err as NodeJS.ErrnoException).code,
@@ -833,9 +1107,15 @@ async function startWorker(): Promise<void> {
 
   // Attach realtime voice WebSocket handler
   try {
-    const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
-    attachRealtimeWebSocket(server);
-    log.debug('Realtime voice WebSocket handler attached');
+    // An upgrade never passes the product gate, which is Express middleware.
+    if (isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice/realtime')) {
+      const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
+      attachRealtimeWebSocket(server, {
+        product: CURRENT_PRODUCT,
+        quota: { redis: redisClient, limit: env.DAILY_AI_REQUESTS, now: () => new Date() },
+      });
+      log.debug('Realtime voice WebSocket handler attached');
+    }
   } catch (error) {
     log.warn(`Realtime voice WebSocket init failed: ${(error as Error).message}`);
   }
@@ -860,8 +1140,10 @@ async function startWorker(): Promise<void> {
     );
 
     // Warm the research filter cache in the background (non-blocking)
-    import('./routes/research/researchController.js')
-      .then(({ warmFilterCache }) => warmFilterCache())
-      .catch(() => {});
+    startJob('researchFilterCache', () => {
+      import('./routes/research/researchController.js')
+        .then(({ warmFilterCache }) => warmFilterCache())
+        .catch(() => {});
+    });
   });
 }

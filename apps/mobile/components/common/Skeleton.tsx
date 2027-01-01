@@ -191,17 +191,6 @@ export function SkeletonLines({
   );
 }
 
-/** Only exported so skeletons can share the "absolutely fills its parent" box. */
-export const skeletonStyles = StyleSheet.create({
-  fill: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-  },
-});
-
 /**
  * The two arrangements almost every loading surface in the app turns out to be.
  *

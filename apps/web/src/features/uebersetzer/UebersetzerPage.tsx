@@ -61,7 +61,7 @@ const UebersetzerPage = () => {
         <Tabs value={tab} onValueChange={setTab}>
           {/* The design's pill pair, but still a real Radix tablist — two bare
               buttons would drop the tab/tabpanel wiring the page has today. */}
-          <TabsList className="mb-lg h-auto gap-xs bg-transparent p-0">
+          <TabsList className="mb-lg h-auto max-w-full flex-wrap gap-xs bg-transparent p-0">
             <TabsTrigger value="text" className={TAB_CLS}>
               <PiTextAa aria-hidden="true" />
               Text

@@ -1,11 +1,16 @@
-import { useAuiState, useRemoteThreadListRuntime } from '@assistant-ui/react-native';
+import {
+  useAuiState,
+  useRemoteThreadListRuntime,
+  type RemoteThreadListAdapter,
+} from '@assistant-ui/react-native';
 import {
   createGrueneratorThreadListAdapter,
   getDefaultAgent,
   useAgentStore,
   useChatConfigStore,
   createChatApiClient,
-  useDailyBriefing,
+  requestFriendVisit,
+  useFriendVisit,
   subscribeThreadListReload,
   createThreadHistoryAdapter,
   convertToThreadMessageLike,
@@ -14,6 +19,7 @@ import {
 } from '@gruenerator/chat';
 import { isUnauthorizedError } from '@gruenerator/shared/api';
 import { useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 
 import { useMobileChatRuntime } from './useMobileChatRuntime';
 
@@ -48,7 +54,14 @@ function useDrawerRuntimeHook() {
 const drawerRuntimeHook = useDrawerRuntimeHook;
 
 export function useChatDrawerRuntime() {
-  useDailyBriefing();
+  useFriendVisit();
+  // Die App bleibt tagelang offen: Zurückkommen zählt wie ein Start.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') requestFriendVisit();
+    });
+    return () => sub.remove();
+  }, []);
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const onUnauthorized = useChatConfigStore((s) => s.onUnauthorized);
   const apiClient = useMemo(
@@ -68,17 +81,18 @@ export function useChatDrawerRuntime() {
     // no such redirect (mobileOnUnauthorized only warns), so keep the prior
     // graceful behavior here: a dead session yields an empty drawer, not an
     // error state in the RN runtime.
-    return {
+    const drawerAdapter: RemoteThreadListAdapter = {
       ...base,
-      list: async () => {
+      list: async (params) => {
         try {
-          return await base.list();
+          return await base.list(params);
         } catch (error) {
           if (isUnauthorizedError(error)) return { threads: [] };
           throw error;
         }
       },
     };
+    return drawerAdapter;
   }, [apiClient]);
 
   const runtime = useRemoteThreadListRuntime({
@@ -87,7 +101,7 @@ export function useChatDrawerRuntime() {
   });
 
   // Web mounts ThreadListReloadListener (`@assistant-ui/react`); the drawer
-  // subscribes directly, so a Tagesbriefing built after the first list() shows up.
+  // subscribes directly, so a friend thread created after the first list() shows up.
   useEffect(() => subscribeThreadListReload(() => void runtime.threads.reload()), [runtime]);
 
   return runtime;

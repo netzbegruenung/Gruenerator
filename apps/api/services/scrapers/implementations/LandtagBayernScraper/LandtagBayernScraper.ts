@@ -169,9 +169,10 @@ export class LandtagBayernScraper extends BaseScraper {
     } else if (this.#known.size === 0 && !options.dryRun) {
       // Vor der Erstbefüllung wäre jede Seite neu, und der Nacht-Sync arbeitete
       // sich in seinem Zeitfenster durch Tausende Dokumente.
-      log.warn(
-        '[landtag-bayern] collection is empty — run scripts/backfill-landtag-bayern.ts first'
-      );
+      const message = 'collection is empty — run scripts/backfill-landtag-bayern.ts first';
+      log.warn(`[landtag-bayern] ${message}`);
+      summary.failed += 1;
+      summary.errors.push(message);
     } else {
       for (const part of parts) {
         if (this.#limitReached(options, summary)) break;

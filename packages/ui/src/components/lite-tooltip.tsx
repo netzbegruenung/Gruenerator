@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import { useDismissibleHover } from '../hooks/use-dismissible-hover';
 import { cn } from '../lib/cn';
 
 type TooltipSide = 'top' | 'bottom' | 'left' | 'right';
@@ -19,23 +20,25 @@ const sideClasses: Record<TooltipSide, string> = {
 };
 
 function LiteTooltip({ label, side = 'bottom', children, className }: LiteTooltipProps) {
-  const [show, setShow] = React.useState(false);
+  // WCAG 1.4.13: the tooltip sits inside the hover wrapper, so the pointer can
+  // rest on it; the delayed close lets it cross the gap from the trigger.
+  const { active, show, scheduleHide } = useDismissibleHover<true>();
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- hover only mirrors the tooltip; the wrapped child owns the keyboard and focus behaviour
     <div
       className={cn('relative inline-flex', className)}
-      onMouseEnter={() => setShow(true)}
-      onMouseLeave={() => setShow(false)}
+      onMouseEnter={() => show(true)}
+      onMouseLeave={scheduleHide}
     >
       {children}
-      {show && (
+      {active && (
         <div
           role="tooltip"
           className={cn(
             'absolute z-50 whitespace-nowrap rounded-md px-2 py-1 text-xs',
             'bg-foreground-heading text-background-pure shadow-sm',
             'animate-in fade-in-0 zoom-in-95 duration-100',
-            'pointer-events-none',
             sideClasses[side]
           )}
         >

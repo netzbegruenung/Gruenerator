@@ -31,6 +31,7 @@ export {
   MEDIA_ENDPOINTS,
   SUPPORTED_IMAGE_TYPES,
   SUPPORTED_VIDEO_TYPES,
+  SUPPORTED_AUDIO_TYPES,
   SUPPORTED_MIME_TYPES,
   SUPPORTED_MIME_LABEL,
   acceptForMediaType,
@@ -82,7 +83,39 @@ export {
 
 // Hooks
 export { useMediaLibrary, MEDIA_LIBRARY_QUERY_KEY } from './hooks/useMediaLibrary.js';
-export { useMediaUpload } from './hooks/useMediaUpload.js';
+export { useMediaUpload, type ResumableUpload } from './hooks/useMediaUpload.js';
+export {
+  useWorkplaceManifest,
+  WORKPLACE_MANIFEST_QUERY_KEY,
+} from './hooks/useWorkplaceManifest.js';
 
 // Stores
 export { useMediaPickerStore, useMediaPicker } from './stores/mediaPickerStore.js';
+
+export { deleteTextDocument, LinkedArticleError } from './linkedArticle.js';
+
+// Office entries of the Workplace library
+export {
+  isBoardEntry,
+  isDeckEntry,
+  officeBoardMeta,
+  removeOfficeEntry,
+  renameOfficeEntry,
+  type OfficeEntry,
+} from './officeEntries.js';
+
+// „Deine Inhalte": the list and its card actions, the same for web and app
+export {
+  deleteMediathekItem,
+  duplicateMediathekItem,
+  fetchMediathekPage,
+  MEDIATHEK_QUERY_KEY,
+  mediathekQueryKey,
+  renameMediathekItem,
+  type EditableMediathekItem,
+  type MediathekItemRef,
+  type MediathekQuery,
+} from './mediathek.js';
+
+// Row actions of the sidebar's „Zuletzt"
+export { canRenameRecent, deleteRecent, renameRecent, type RenamableRecent } from './recents.js';

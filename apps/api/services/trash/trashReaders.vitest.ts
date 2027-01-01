@@ -20,6 +20,10 @@
  *
  * SQL the scan cannot see (assembled from table-name strings) is listed in
  * `FRAGMENTED_SQL` instead.
+ *
+ * Only tables in `TRASHABLE_TABLES` are scanned. The Parteitage tables and `system_media` are
+ * deliberately absent (hard delete by an admin, no owner, no `deleted_at`); the reason is in
+ * the header of `database/trash.ts`.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -68,6 +72,24 @@ const PERMANENT_CREATED_COUNT =
 const ALLOWLIST: readonly AllowEntry[] = [
   // ── permanent ──
   [
+    'apps/api/routes/chat/services/privateTurn.ts',
+    'chat_threads',
+    'trace mark only: a trashed chat keeps it, filtering would let its content be traced',
+    'holds_private_content',
+  ],
+  [
+    'apps/api/services/meetings/meetingAudio.ts',
+    'meetings',
+    'account deletion: removes the audio of every meeting of the leaver, trashed or not',
+    'SELECT id FROM meetings WHERE user_id = $1',
+  ],
+  [
+    'apps/api/services/schedulePolls/pollRepository.ts',
+    'schedule_polls',
+    'retention: 90 days after the last date a poll goes for good, trashed or not',
+    'SELECT p.id FROM schedule_polls p',
+  ],
+  [
     'apps/api/services/migrations/backfillChatThreadSlugSuffixes.ts',
     'chat_threads',
     PERMANENT_BACKFILL,
@@ -75,9 +97,75 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['services/hocuspocus/src/auth.ts', 'collaborative_documents', HOCUSPOCUS],
   ['services/hocuspocus/src/persistence.ts', 'collaborative_documents', HOCUSPOCUS],
   [
+    'services/hocuspocus/src/siteRooms.ts',
+    'user_sites',
+    'bare-room guard: a trashed site keeps its Yjs rows closed to the no-row fallback',
+    'SELECT 1 FROM user_sites WHERE id = $1 LIMIT 1',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'user_sites',
+    'account deletion: a trashed site of the leaver is handed over or purged like a live one',
+    'INNER JOIN user_sites us ON us.id = sm.site_id',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'user_sites',
+    'account deletion: a trashed site the leaver created is handed over or purged too',
+    'SELECT id FROM user_sites WHERE user_id = $1 AND group_id IS NULL',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'user_sites',
+    "account deletion: locks the leaver's sites, trashed ones included, before handing them over",
+    'SELECT id FROM user_sites WHERE id IN (',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'collaborative_documents',
+    'account deletion: the second owner of a document that is being handed over',
+    'CROSS JOIN LATERAL jsonb_each',
+  ],
+  [
+    'apps/api/services/docs/CollaborativeDocumentService.ts',
+    'site_posts',
+    'orphaned documents: an article row keeps its document, trashed ones too',
+    'SELECT 1 FROM site_posts p WHERE p.document_id = d.id',
+  ],
+  [
+    'apps/api/services/groups/groupTrash.ts',
+    'site_posts',
+    'project purge: the documents behind all articles of its sites, trashed ones too',
+    'SELECT p.document_id::text AS id FROM site_posts p',
+  ],
+  [
+    'apps/api/services/groups/groupTrash.ts',
+    'user_sites',
+    'project purge: the documents behind all articles of its sites, trashed sites too',
+    'SELECT p.document_id::text AS id FROM site_posts p',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'site_posts',
+    'website purge: the documents behind all its articles, trashed ones too',
+    'SELECT document_id FROM site_posts WHERE site_id = $1',
+  ],
+  [
+    'apps/api/services/groups/groupTrash.ts',
+    'user_sites',
+    'project purge: every site of the project goes with it (FK cascade), trashed ones included, so their Yjs rows and shares go too',
+    'SELECT id FROM user_sites WHERE group_id = $1',
+  ],
+  [
     'apps/api/services/docs/CollaborativeDocumentService.ts',
     'chat_threads',
     'purge: a purged document takes its chat thread along, trashed or not',
+  ],
+  [
+    'apps/api/services/sites/userSiteTrash.ts',
+    'chat_threads',
+    'purge: a purged Website takes the sidebar chats of every person along, trashed or not',
+    'WHERE site_id = ANY',
   ],
   [
     'apps/api/services/docs/CollaborativeDocumentService.ts',
@@ -165,6 +253,18 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ],
   [
     'apps/api/services/contentReports/moderationTargets.ts',
+    'user_sites',
+    'moderation: a site the owner trashed is still removed or restored by the admin',
+    'where(eq(userSites.id, id))',
+  ],
+  [
+    'apps/api/services/contentReports/moderationTargets.ts',
+    'user_sites',
+    'moderation: the report queue shows a site the owner trashed, with its deletedAt',
+    'where(inArray(userSites.id, ids))',
+  ],
+  [
+    'apps/api/services/contentReports/moderationTargets.ts',
     'user_text_forms',
     'moderation: a recipe the owner trashed is still removed or restored by the admin',
     'where(eq(userTextForms.id, id))',
@@ -209,6 +309,8 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['apps/api/services/usage/userActivityStats.ts', 'shared_media', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/userActivityStats.ts', 'subtitler_projects', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/adminContentStats.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
+  ['apps/api/services/usage/adminEnergyStats.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
+  ['apps/api/services/wrapped/yearActivity.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
   [
     'apps/api/services/usage/adminContentStats.ts',
     'collaborative_documents',
@@ -223,6 +325,11 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['apps/api/services/usage/adminContentStats.ts', 'user_templates', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/adminContentStats.ts', 'user_text_forms', PERMANENT_CREATED_COUNT],
   ['apps/api/services/cleanup/notebookLinkCleanupService.ts', 'documents', PERMANENT_CLEANUP],
+  [
+    'apps/api/services/user/storageQuota.ts',
+    'documents',
+    'storage limit: trashed files stay on disk until the purge, so they count',
+  ],
   ['apps/api/routes/notebook/wolkePendingContractRouter.ts', 'documents', PERMANENT_SYNC_DEDUPE],
   [
     'apps/api/services/document-services/PostgresDocumentService/wolkeOperations.ts',
@@ -239,22 +346,11 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'writer: updateDocumentMetadata must still record the status of a document trashed mid-ingest',
   ],
   [
-    'apps/api/services/document-services/DocumentQnAService/mistralIntegration.ts',
-    'documents',
-    `${NOT_SQL} (an error message)`,
-  ],
-  [
     'apps/api/services/notebook/__fixtures__/fakeNotebookSources.ts',
     'documents',
     `${NOT_SQL} (a test fixture matching SQL text)`,
   ],
   ['apps/api/services/migrations/backfillGroupSlugSuffixes.ts', 'groups', PERMANENT_BACKFILL],
-  [
-    'apps/api/routes/docs/docsContractRouter.ts',
-    'groups',
-    `${NOT_SQL} (an error message)`,
-    'unshare from groups',
-  ],
   ['apps/api/services/cleanup/uploadsCleanupService.ts', 'shared_media', PERMANENT_CLEANUP],
   ['apps/api/services/cleanup/uploadsCleanupService.ts', 'subtitler_projects', PERMANENT_CLEANUP],
   [
@@ -327,12 +423,6 @@ const FRAGMENTED_SQL: ReadonlyArray<
     'documents',
     'writer: storeDocumentText reads its row through a notTrashed() select first',
     "postgres.update('documents'",
-  ],
-  [
-    'apps/api/services/admin/GrueneratorOffboarding.ts',
-    'documents',
-    'account offboarding deletes everything, trashed rows included',
-    "db.delete('documents'",
   ],
 ];
 
@@ -582,7 +672,7 @@ describe('Papierkorb readers hide trashed rows', () => {
     // The three shared fragments that carry the live-group join: they still hide
     // trashed groups, but excuse no other trash table through that clause.
     for (const [file, name] of [
-      ['apps/api/routes/docs/constants.ts', 'docsAccessWhere'],
+      ['apps/api/services/docs/constants.ts', 'docsAccessWhere'],
       ['apps/api/services/canvas/canvasRepository.ts', 'CANVAS_ACCESS_WHERE'],
       ['apps/api/services/user/textFormRepository.ts', 'GROUP_SHARE_EXISTS'],
     ] as const) {

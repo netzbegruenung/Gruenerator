@@ -1,5 +1,6 @@
 'use client';
 
+import { useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { useConversationSearch } from '../../hooks/useConversationSearch';
@@ -89,6 +90,7 @@ export function ThreadSearchBar({
     if (hits.length === 0) announcement = 'Keine Treffer';
     else announcement = `Treffer ${activeIndex + 1} von ${hits.length}: ${active?.match ?? ''}`;
   }
+  useAnnouncement(announcement);
 
   return (
     <>
@@ -103,9 +105,6 @@ export function ThreadSearchBar({
           onClose={close}
           onInputKeyDown={onInputKeyDown}
         />
-        <span aria-live="polite" aria-atomic="true" className="sr-only">
-          {announcement}
-        </span>
       </div>
 
       {hits.length > 0 && viewportHeight > 0 && (

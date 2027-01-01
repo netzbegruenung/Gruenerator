@@ -31,6 +31,22 @@ interface BoardGanttViewProps {
 const toDateCell = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 
+/**
+ * Cells a moved or resized bar writes. The end goes to the view's end field, or
+ * to the card's own end date on views without one (#6306).
+ */
+export function ganttMoveUpdates(
+  view: Pick<BoardView, 'dateFieldId' | 'endDateFieldId'> | null,
+  startAt: Date,
+  endAt: Date | null
+): [fieldId: string, value: string][] {
+  const updates: [string, string][] = [
+    [view?.dateFieldId ?? FIELD_IDS.DUE_DATE, toDateCell(startAt)],
+  ];
+  if (endAt) updates.push([view?.endDateFieldId ?? FIELD_IDS.END_DATE, toDateCell(endAt)]);
+  return updates;
+}
+
 export const BoardGanttView = memo(function BoardGanttView({
   fields,
   rows,
@@ -39,6 +55,9 @@ export const BoardGanttView = memo(function BoardGanttView({
   onCellUpdate,
 }: BoardGanttViewProps) {
   const dateFieldId = activeView?.dateFieldId ?? FIELD_IDS.DUE_DATE;
+  // Views from before #6306 carry no endDateFieldId; they share the card's own
+  // end date, which the card panel also edits (the non-drag path).
+  const endDateFieldId = activeView?.endDateFieldId ?? FIELD_IDS.END_DATE;
   const statusField = useMemo(() => fields.find((f) => f.id === FIELD_IDS.STATUS), [fields]);
   const statusOptions = useMemo(
     () => (statusField?.typeOptions.options ?? []) as SelectOption[],
@@ -77,12 +96,13 @@ export const BoardGanttView = memo(function BoardGanttView({
       const statusId = row.cells[FIELD_IDS.STATUS] as string | null;
       const date = new Date(dateVal);
 
-      // For gantt, use date as both start and end if no end date field
-      const endDateFieldId = activeView?.endDateFieldId;
-      const endDateVal = endDateFieldId ? (row.cells[endDateFieldId] as string | null) : null;
-      const endDate = endDateVal
-        ? new Date(endDateVal)
-        : new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000); // default 1 week span
+      // Without a stored end (or with one before the start) the bar spans a week.
+      const endDateVal = row.cells[endDateFieldId] as string | null;
+      const storedEnd = endDateVal ? new Date(endDateVal) : null;
+      const endDate =
+        storedEnd && storedEnd >= date
+          ? storedEnd
+          : new Date(date.getTime() + 7 * 24 * 60 * 60 * 1000);
 
       const group = statusId ? groupMap.get(statusId) : null;
       const target = group ?? ungrouped;
@@ -101,21 +121,18 @@ export const BoardGanttView = memo(function BoardGanttView({
 
     if (ungrouped.features.length > 0) groups.push(ungrouped);
     return groups.filter((g) => g.features.length > 0);
-  }, [rows, dateFieldId, statusOptions, activeView?.endDateFieldId]);
+  }, [rows, dateFieldId, statusOptions, endDateFieldId]);
 
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows]);
-
-  const endDateFieldId = activeView?.endDateFieldId;
 
   const handleMove = useCallback(
     (id: string, startAt: Date, endAt: Date | null) => {
       if (!onCellUpdate) return;
-      onCellUpdate(id, dateFieldId, toDateCell(startAt));
-      // Without an end-date field endAt is synthetic (start + 1 week), so there
-      // is nothing to persist.
-      if (endDateFieldId && endAt) onCellUpdate(id, endDateFieldId, toDateCell(endAt));
+      for (const [fieldId, value] of ganttMoveUpdates(activeView, startAt, endAt)) {
+        onCellUpdate(id, fieldId, value);
+      }
     },
-    [onCellUpdate, dateFieldId, endDateFieldId]
+    [onCellUpdate, activeView]
   );
 
   return (

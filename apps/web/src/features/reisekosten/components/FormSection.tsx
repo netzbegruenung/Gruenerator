@@ -24,9 +24,12 @@ export function FormSection({
       aria-labelledby={headingId}
       className="flex scroll-mt-24 flex-col gap-4 rounded-[18px] bg-background-pure px-[clamp(1rem,3vw,1.75rem)] py-[26px] shadow-[0_0_0_1px_rgba(20,40,30,.05),0_2px_12px_rgba(20,40,30,.05)] dark:shadow-[0_0_0_1px_var(--color-grey-700)]"
     >
-      <header className="flex items-baseline justify-between gap-3">
-        <div className="flex items-center gap-xs">
-          <h2 id={headingId} className="m-0 text-[19px] font-bold text-foreground-heading">
+      <header className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <div className="flex min-w-0 items-center gap-xs">
+          <h2
+            id={headingId}
+            className="m-0 min-w-0 text-[19px] font-bold break-words hyphens-auto text-foreground-heading"
+          >
             {titel}
           </h2>
           {hilfe && <HelpTip thema={hilfe} />}

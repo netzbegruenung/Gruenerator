@@ -191,9 +191,9 @@ async function documentToText(c: ContentPart): Promise<string> {
  *   litellm  text only: `c.text || c.content || ''`, so a document or image
  *            block collapsed to an empty string
  *
- * The litellm case is the one that bites. `promptAssemblyGraph` builds
- * `{type:'document'}` / `{type:'image'}` blocks, `PromptProcessor` hands them
- * straight to the service, and litellm is the lane every unmapped `routeType`
+ * The litellm case is the one that bites. The old text-generator pipeline built
+ * `{type:'document'}` / `{type:'image'}` blocks and handed them straight to the
+ * service, and litellm is the lane every unmapped `routeType`
  * lands on — so attachments were dropped without a word, leaving blank lines
  * where the material should have been.
  *

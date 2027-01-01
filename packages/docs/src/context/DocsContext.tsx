@@ -177,6 +177,11 @@ export function DocsProvider({ adapter, children }: { adapter: DocsAdapter; chil
   return <DocsAdapterContext.Provider value={adapter}>{children}</DocsAdapterContext.Provider>;
 }
 
+/** Like `useDocsAdapter`, for components that also render outside a `DocsProvider`. */
+export function useOptionalDocsAdapter(): DocsAdapter | null {
+  return useContext(DocsAdapterContext);
+}
+
 export function useDocsAdapter(): DocsAdapter {
   const adapter = useContext(DocsAdapterContext);
   if (!adapter) {

@@ -88,6 +88,7 @@ export function StreamingStatusLine({
     stage,
     hasProgress: progress != null,
     stepAfterText,
+    sharepicPending: progress?.sharepicPending === true,
   });
 
   let node: ReactNode = null;

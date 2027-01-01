@@ -15,7 +15,7 @@ import { MarketplaceDiscussion } from '../../marketplace/MarketplaceDiscussion';
 
 import { ShareVorlageDialog, type VorlageShareTarget } from './ShareVorlageDialog';
 
-import { useUserTemplates } from '@/features/auth/hooks/useProfileData';
+import { useUserTemplates } from '@/features/profile/hooks/useProfileData';
 import { cn } from '@/utils/cn';
 
 export type VorlageInteractionProps = Pick<

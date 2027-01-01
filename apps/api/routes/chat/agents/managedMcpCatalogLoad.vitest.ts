@@ -55,6 +55,7 @@ const load = (key: 'bahn' | 'wetter' | 'news' | 'gesetze') =>
     config: { id: `row-${key}`, name: key, url: '', authType: 'none', registryKey: key },
     sse,
     sourceRegistry: createSourceRegistry(),
+    elicitation: null,
   });
 
 beforeEach(() => {

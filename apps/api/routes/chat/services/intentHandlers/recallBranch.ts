@@ -18,6 +18,7 @@ import {
   formatReelsBlock,
   getSpaceRecallScope,
 } from '../pastChatRecallService.js';
+import { markIfFromPrivateThreads } from '../privateTurn.js';
 import { PROGRESS_MESSAGES } from '../sseHelpers.js';
 
 import type { ChatGraphState, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
@@ -83,6 +84,11 @@ export async function runChatHistoryBranch(opts: {
     officeDocs,
     reels,
   } = await rerankRecall(query, rawChats, rawOfficeDocs, 6, rawReels);
+
+  await markIfFromPrivateThreads(
+    { state: finalState, threadId: opts.threadId },
+    hits.map((h) => h.threadId)
+  );
 
   const deepRead = hits[0] ? await getThreadRecallContext(hits[0].threadId, userId) : null;
 

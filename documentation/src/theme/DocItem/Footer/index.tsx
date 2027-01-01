@@ -13,11 +13,14 @@ const LAENDER: Record<string, string> = {
 };
 
 export default function FooterWrapper(props: Props): ReactNode {
-  const { laender } = useDoc().frontMatter as { laender?: string[] };
+  const { laender, uebersicht } = useDoc().frontMatter as {
+    laender?: string[];
+    uebersicht?: boolean;
+  };
 
   return (
     <>
-      {laender && laender.length > 0 && (
+      {!uebersicht && laender && laender.length > 0 && (
         <p className={styles.laender}>
           Gilt für: {laender.map((code) => LAENDER[code] ?? code).join(', ')}
         </p>

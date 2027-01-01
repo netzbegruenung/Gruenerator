@@ -3,10 +3,11 @@ import path from 'node:path';
 
 import sharp from 'sharp';
 
+import { uploadsPath } from '../../../config/uploadsRoot.js';
 import { safeFetch } from '../../../utils/validation/urlSecurity.js';
 
 /** On the `api-uploads` volume in production (WORKDIR is apps/api). */
-export const LV_SOCIAL_IMAGE_DIR = path.join(process.cwd(), 'uploads', 'lv-social');
+export const LV_SOCIAL_IMAGE_DIR = uploadsPath('lv-social');
 /**
  * Relative to the API base, like every media path the clients build with
  * `VITE_API_BASE_URL` (the desktop app has no same-origin `/api`).

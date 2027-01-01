@@ -1,0 +1,10 @@
+{
+  "label": "Notebooks",
+  "position": 3,
+  "collapsible": false,
+  "description": "Eigene Dokumente zu einem durchsuchbaren Notebook bündeln, darin suchen und Antworten weitergeben.",
+  "link": {
+    "type": "generated-index",
+    "description": "Eigene Dokumente zu einem durchsuchbaren Notebook bündeln, darin suchen und Antworten weitergeben."
+  }
+}

@@ -27,7 +27,6 @@ import {
 } from './cortecsRequestPolicy.js';
 import { createAnswerToolCallFilter, createGemmaChannelFilter } from './gemmaChannelFilter.js';
 import { meliousBookedProvider, parseMeliousImpact } from './meliousImpact.js';
-import { meliousWireModel } from './meliousThinkingFetch.js';
 import { recordModelSample } from './modelHealth.js';
 import { MELIOUS_BASE_URL } from './providerInstances.js';
 
@@ -38,9 +37,11 @@ export interface ReasoningStreamChunk {
   delta: string;
 }
 
-/** Reasoning strength for lanes that expose a dial. Lanes that only have
- *  on/off ignore it — reaching this module at all already means "on". */
-export type ThinkingEffort = 'low' | 'medium' | 'high';
+/** How the stream ended. `interrupted`: the connection closed without a
+ *  `finish_reason` or `[DONE]`, so the text so far is not a finished answer. */
+export interface ReasoningStreamEnd {
+  interrupted: boolean;
+}
 
 export interface ReasoningStreamParams {
   provider: string;
@@ -49,8 +50,9 @@ export interface ReasoningStreamParams {
   /** Optional output cap — omitted on answer paths (provider decides). */
   maxTokens?: number;
   temperature: number;
+  /** „Maximal“: the step above plain thinking, where the model has one. */
+  maxReasoning?: boolean;
   signal?: AbortSignal;
-  effort?: ThinkingEffort;
 }
 
 interface ReasoningStreamConfig {
@@ -92,12 +94,16 @@ const LITELLM_REASONING_MODELS = new Set<string>();
  * leer, `finish=length`).
  *
  * `:speed` und DeepSeek v4.1 Flash (Lane „Panda") folgen Melious' Hebel
- * (gemessen 06.11. bzw. 01.10.2026). Das Denken kommt als `reasoning_content`.
+ * (gemessen 06.11. bzw. 01.10.2026), `:eco` ebenso (23.12.2026, 3/3: ~570
+ * Reasoning-Tokens, erstes Antwort-Token nach ~8 s). Das Denken kommt als `reasoning_content`.
  */
-const CORTECS_REASONING_MODELS = new Set(['gemma-4-31b-it']);
+// `inkling-2-small` (Nebius) kennt echte Stufen (`reasoning_effort`, 23.12.2026);
+// das Denken kommt als `reasoning_content`.
+const CORTECS_REASONING_MODELS = new Set(['gemma-4-31b-it', 'inkling-2-small']);
 
 const MELIOUS_REASONING_MODELS = new Set([
   'gemma-4-31b:balanced',
+  'gemma-4-31b:eco',
   'gemma-4-31b:speed',
   'deepseek-v4.1-flash',
 ]);
@@ -125,7 +131,12 @@ export class ReasoningStreamUnavailableError extends Error {
   }
 }
 
-function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStreamConfig | null {
+function resolveConfig(
+  provider: string,
+  model: string,
+  maxReasoning: boolean
+): ReasoningStreamConfig | null {
+  const effort = maxReasoning ? 'high' : 'medium';
   if (provider === 'cortecs') {
     return {
       endpoint: `${cortecsBaseUrl()}/chat/completions`,
@@ -140,7 +151,9 @@ function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStre
       // gepinntem berget): HTTP 200, Usage-Block im letzten Chunk. Ohne ihn
       // verbuchte dieser Pfad für Cortecs keinen Token (#5108).
       bodyExtras: {
-        chat_template_kwargs: { enable_thinking: true },
+        ...(model === 'inkling-2-small'
+          ? { reasoning_effort: effort }
+          : { chat_template_kwargs: { enable_thinking: true } }),
         stream_options: { include_usage: true },
         eu_native: true,
         allow_zero_data_retention: true,
@@ -156,7 +169,10 @@ function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStre
       // (samt `prompt_tokens_details.cached_tokens`) als letzten Chunk an.
       // Ohne ihn verbucht dieser Pfad keinen einzigen Token — siehe unten.
       bodyExtras: {
-        reasoning_effort: effort ?? 'high',
+        // For Gemma every grade is the same 380–590 reasoning tokens
+        // (09.11.2026, #5494); DeepSeek thinks longer at `high` (23.12.2026,
+        // numbers at `laneHasMaxReasoning`).
+        reasoning_effort: effort,
         stream_options: { include_usage: true },
       },
     };
@@ -171,8 +187,8 @@ function resolveConfig(provider: string, effort?: ThinkingEffort): ReasoningStre
  */
 export async function* streamWithReasoning(
   params: ReasoningStreamParams
-): AsyncGenerator<ReasoningStreamChunk, void, unknown> {
-  const config = resolveConfig(params.provider, params.effort);
+): AsyncGenerator<ReasoningStreamChunk, ReasoningStreamEnd | undefined, unknown> {
+  const config = resolveConfig(params.provider, params.model, params.maxReasoning ?? false);
   if (!config) {
     throw new Error(`No reasoning-stream config for provider '${params.provider}'`);
   }
@@ -191,7 +207,6 @@ export async function* streamWithReasoning(
     stream: true,
     ...config.bodyExtras,
   };
-  if (params.provider === 'melious') body.model = meliousWireModel(body) ?? body.model;
 
   const startedAt = Date.now();
   const response = await fetch(config.endpoint, {
@@ -229,6 +244,7 @@ export async function* streamWithReasoning(
   const decoder = new TextDecoder();
   let buffer = '';
   let firstTextAt: number | null = null;
+  let completed = false;
   let usage: StreamUsage | null = null;
   // Melious' eigene Messung steht im letzten Chunk (gemessen 28.10.2026, auch
   // ohne `include_usage`). `recordImpact` bucht sie als gemessen; der
@@ -246,8 +262,8 @@ export async function* streamWithReasoning(
   try {
     read: while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
+      // The last line may come without a line break; close it so it is read too.
+      buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
 
       let lineBreak: number;
       while ((lineBreak = buffer.indexOf('\n')) !== -1) {
@@ -256,7 +272,10 @@ export async function* streamWithReasoning(
         if (!line || !line.startsWith('data:')) continue;
 
         const payload = line.slice(5).trim();
-        if (payload === '[DONE]') break read;
+        if (payload === '[DONE]') {
+          completed = true;
+          break read;
+        }
 
         let parsed: unknown;
         try {
@@ -265,6 +284,7 @@ export async function* streamWithReasoning(
           continue;
         }
 
+        completed ||= hasFinishReason(parsed);
         usage = extractUsage(parsed) ?? usage;
         if (params.provider === 'melious') impact = parseMeliousImpact(parsed) ?? impact;
         const delta = extractDelta(parsed);
@@ -275,9 +295,11 @@ export async function* streamWithReasoning(
           yield { type: 'text', delta: text };
         }
       }
+      if (done) break;
     }
     const rest = toolCalls.push(channels.flush()).text + toolCalls.flush();
     if (rest) yield { type: 'text', delta: rest };
+    return { interrupted: !completed };
   } finally {
     reader.releaseLock();
     // Dieser Pfad ruft rohes `fetch` und geht damit an `withUsageTracking`
@@ -321,6 +343,11 @@ function extractUsage(chunk: unknown): StreamUsage | null {
     outputTokens: typeof usage.completion_tokens === 'number' ? usage.completion_tokens : 0,
     cachedInputTokens: typeof details?.cached_tokens === 'number' ? details.cached_tokens : 0,
   };
+}
+
+function hasFinishReason(chunk: unknown): boolean {
+  const choices = (chunk as { choices?: Array<{ finish_reason?: unknown }> }).choices;
+  return typeof choices?.[0]?.finish_reason === 'string';
 }
 
 function extractDelta(chunk: unknown): { text: string; reasoning: string } {

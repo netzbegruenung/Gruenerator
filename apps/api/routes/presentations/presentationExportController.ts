@@ -5,6 +5,7 @@
 
 import express, { type Response, type Router } from 'express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { loadPresentationState } from '../../services/presentations/PresentationGenerationService.js';
 import { createLogger } from '../../utils/logger.js';
@@ -37,6 +38,7 @@ router.post('/:id/export/pptx', async (req: AuthenticatedRequest, res: Response)
       // Legacy decks without a stamped brand export in the requester's CI.
       brand:
         state.brand ??
+        (CURRENT_PRODUCT.partyMembership ? null : 'neutral') ??
         req.user?.locale ??
         (extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : null),
       showLogo: state.showLogo,

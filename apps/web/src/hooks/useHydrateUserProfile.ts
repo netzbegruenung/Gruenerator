@@ -1,4 +1,4 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { applyDefaultModel, useUserProfileStore } from '@gruenerator/chat/stores';
 import { useEffect } from 'react';
 
 import { useUserDefaultsQuery } from '../features/user-defaults/userDefaultsQueries';
@@ -15,7 +15,7 @@ export function useHydrateUserProfile() {
 
   useEffect(() => {
     if (!isSuccess) return;
-    const profile = data?.profile ?? {};
+    const profile = data?.userDefaults?.profile ?? {};
     useUserProfileStore.getState().hydrate({
       roles: profile.roles ?? [],
       // Über `hydrate`, nicht `setActiveRole`: das hier ist der Lesepfad, ein
@@ -27,7 +27,10 @@ export function useHydrateUserProfile() {
       // einer Rolle wäre nicht abwählbar.
       hasChosenRole: 'activeRole' in profile,
       locale: locale || 'de-DE',
+      // Serverseitige DE-Modellkosten-Regel (autoritativ für den Ultra-Reset).
+      modelCostRestricted: data?.modelCostRestricted ?? null,
       isHydrated: true,
     });
+    applyDefaultModel(data?.userDefaults?.chat?.defaultModel ?? null);
   }, [data, isSuccess, locale]);
 }

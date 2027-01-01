@@ -32,6 +32,8 @@ export const DOCUMENT_TYPE_LABELS: Record<CollabSubtype, string> = {
   tabelle: 'Tabelle',
   sheets: 'Tabellenkalkulation',
   presentations: 'Präsentation',
+  video: 'Videoprojekt',
+  pdf: 'PDF',
 };
 
 /** A `YYYY-MM-DD` day is a calendar day, not an instant — render it in UTC so no zone shifts it. */
@@ -64,6 +66,8 @@ export const FEATURE_LABELS: Record<UsageFeature, string> = {
   notebook: 'Notebooks',
   voice: 'Voice',
   briefing: 'Tagesbriefing',
+  friends: 'Friends',
+  video_ai: 'KI-Schnitt',
   other: 'Sonstiges',
 };
 
@@ -98,18 +102,6 @@ export const FUNCTION_LABELS: Record<string, string> = {
   embedding_tokens: 'Einbettungen',
 };
 
-/** Order the function sections appear in — text first, it dominates every window. */
-export const FUNCTION_ORDER = [
-  'tokens',
-  'images',
-  'transcriptions',
-  'searches',
-  'speech_seconds',
-  'characters',
-  'ocr_pages',
-  'embedding_tokens',
-] as const;
-
 /**
  * Human names for the upstreams the tracker records.
  *
@@ -133,11 +125,13 @@ export const PROVIDER_LABELS: Record<string, string> = {
   // falsch behaupten.
   infercom: 'infercom',
   berget: 'Berget',
+  nebius: 'Nebius',
   litellm: 'verdigado',
   regolo: 'Regolo (eingestellt)',
   greenpt: 'GreenPT',
   bfl: 'Black Forest Labs',
-  linkup: 'Linkup',
+  linkup: 'Linkup (eingestellt)',
+  staan: 'Staan',
   // Bewusst ohne Länderzusatz: KugelAudios Unterauftragnehmer reichen von
   // Finnland bis Polen, und der Anbieter legt nicht offen, welcher eine
   // konkrete Anfrage bedient hat. Ein Standort hier wäre eine Behauptung.
@@ -189,19 +183,6 @@ export function formatTokens(value: number): string {
 }
 
 /**
- * German prose runs at roughly 1.6 tokens per word on the models we serve, so
- * a generated token is worth about 0.6 written words. An estimate, not a
- * measurement: reasoning tokens count as generated but never reach the page,
- * which pulls the true figure lower for thinking-heavy use — callers say "ca.".
- */
-export const WORDS_PER_OUTPUT_TOKEN = 0.6;
-
-/** Generated tokens as an approximate written-word count, abbreviated like tokens. */
-export function formatApproxWords(outputTokens: number): string {
-  return formatTokens(Math.round(outputTokens * WORDS_PER_OUTPUT_TOKEN));
-}
-
-/**
  * Footprints span four orders of magnitude between a trial and a heavy month.
  *
  * No decimals anywhere: the underlying estimate rests on per-model coefficients
@@ -237,20 +218,6 @@ export function formatEnergy(wh: number): string {
  * would overstate the distance by the occupancy factor.
  */
 export const CAR_G_PER_PERSON_KM = 164;
-
-export function carComparison(grams: number): string {
-  const metres = (grams / CAR_G_PER_PERSON_KM) * 1000;
-  const rounded = Math.round(metres);
-  if (rounded >= 10_000) return `${numberFormat.format(Math.round(metres / 1000))} km Pkw-Fahrt`;
-  return `${numberFormat.format(rounded)} m Pkw-Fahrt`;
-}
-
-export function formatDay(day: string): string {
-  const date = new Date(`${day}T00:00:00Z`);
-  return Number.isNaN(date.getTime())
-    ? day
-    : date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
-}
 
 /**
  * How much the reference (GPT-4o, Jegham et al. 2025) itself is an estimate —

@@ -74,27 +74,3 @@ export function isNewSentenceStart(afterPunctuation: string): boolean {
   // New sentence typically starts with capital letter, number, or quote
   return /^[A-ZÄÖÜ0-9„(]/.test(afterPunctuation);
 }
-
-/**
- * Check if text after punctuation suggests continuation
- * Returns true if the next character is lowercase (likely continuation)
- */
-export function isContinuation(afterPunctuation: string): boolean {
-  return !!afterPunctuation && /^[a-zäöüß]/.test(afterPunctuation);
-}
-
-/**
- * German-aware separators for text splitting
- * Ordered by priority (most important first)
- */
-export const GERMAN_SEPARATORS = [
-  '\n\n', // Paragraph breaks
-  '. ', // Sentence end with space
-  '? ', // Question with space
-  '! ', // Exclamation with space
-  '; ', // Semicolon
-  ': ', // Colon
-  ', ', // Comma
-  '\n', // Line break
-  ' ', // Space (last resort)
-];

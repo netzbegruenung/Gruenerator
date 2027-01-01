@@ -26,7 +26,12 @@ vi.mock('fs', () => ({
   },
 }));
 
-import { extractBase64WithMistralOCR, extractTextWithMistralOCR } from './mistralIntegration.js';
+import { NoTextExtractedError } from './errors.js';
+import {
+  extractBase64WithMistralOCR,
+  extractPagesWithMistralOCR,
+  extractTextWithMistralOCR,
+} from './mistralIntegration.js';
 
 const getMediaType = (ext: string) => {
   const map: Record<string, string> = {
@@ -86,6 +91,26 @@ describe('extractTextWithMistralOCR', () => {
     await extractTextWithMistralOCR('/tmp/test.pdf', getMediaType);
 
     expect(mockProcess.mock.calls[0][0]).not.toHaveProperty('tableFormat');
+  });
+
+  /** Ohne `imageLimit: 0` antwortet die API auf DOCX/PPTX mit 400 (gemessen 10.12.2026). */
+  it('sends imageLimit 0 for DOCX, and leaves it off for PDFs and images', async () => {
+    mockProcess.mockResolvedValue(makeOcrResponse());
+
+    await extractTextWithMistralOCR('/tmp/antrag.docx', getMediaType);
+    await extractTextWithMistralOCR('/tmp/test.pdf', getMediaType);
+    await extractTextWithMistralOCR('/tmp/photo.png', getMediaType);
+    await extractBase64WithMistralOCR(
+      'ZmFrZQ==',
+      'folien.pptx',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    );
+
+    const [docx, pdf, png, pptx] = mockProcess.mock.calls.map((c) => c[0]);
+    expect(docx.imageLimit).toBe(0);
+    expect(pptx.imageLimit).toBe(0);
+    expect(pdf).not.toHaveProperty('imageLimit');
+    expect(png).not.toHaveProperty('imageLimit');
   });
 
   it('sends image_url for image files', async () => {
@@ -239,8 +264,8 @@ describe('extractTextWithMistralOCR', () => {
       })
     );
 
-    await expect(extractTextWithMistralOCR('/tmp/test.pdf', getMediaType)).rejects.toThrow(
-      'No text extracted from document'
+    await expect(extractTextWithMistralOCR('/tmp/test.pdf', getMediaType)).rejects.toBeInstanceOf(
+      NoTextExtractedError
     );
   });
 
@@ -309,5 +334,27 @@ describe('extractBase64WithMistralOCR', () => {
     await expect(
       extractBase64WithMistralOCR(base64, 'datenschutz.pdf', 'application/pdf')
     ).rejects.toThrow('Mistral OCR extraction failed: API rate limit exceeded');
+  });
+});
+
+describe('extractPagesWithMistralOCR', () => {
+  it('gibt für die erfundene Zählung einer leeren Seite leeren Text zurück, echte Zahlen bleiben', async () => {
+    const invented = Array.from({ length: 1000 }, (_, i) => `${i + 1}.`).join('   ');
+    const shortList = Array.from({ length: 12 }, (_, i) => `${i + 1}.`).join('\n');
+    mockProcess.mockResolvedValue({
+      pages: [
+        { index: 7, markdown: '# Anlage 8' },
+        { index: 8, markdown: '2024 1.200 3.400\n\n2025 1.900 3.800' },
+        { index: 9, markdown: `\n ${invented}` },
+        { index: 10, markdown: shortList },
+      ],
+    });
+    const byPage = await extractPagesWithMistralOCR('YjY0', 'application/pdf', [8, 9, 10, 11]);
+    expect([...byPage]).toEqual([
+      [8, '# Anlage 8'],
+      [9, '2024 1.200 3.400\n\n2025 1.900 3.800'],
+      [10, ''],
+      [11, shortList],
+    ]);
   });
 });

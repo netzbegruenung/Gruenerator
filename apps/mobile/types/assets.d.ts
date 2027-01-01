@@ -10,6 +10,12 @@ declare module '*.webp' {
   export default asset;
 }
 
+/** The format icons, drawn by `expo-image`. */
+declare module '*.svg' {
+  const asset: number;
+  export default asset;
+}
+
 declare module '*.png' {
   const asset: number;
   export default asset;

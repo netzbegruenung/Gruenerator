@@ -48,10 +48,12 @@ interface PendingConfirm extends ConfirmOptions {
 export function ConfirmDialogProvider({ children }: { children: React.ReactNode }) {
   const [pending, setPending] = React.useState<PendingConfirm | null>(null);
 
-  const confirm = React.useCallback<ConfirmFn>(
-    (options) => new Promise<boolean>((resolve) => setPending({ ...options, resolve })),
-    []
-  );
+  const opener = React.useRef<Element | null>(null);
+
+  const confirm = React.useCallback<ConfirmFn>((options) => {
+    opener.current = document.activeElement;
+    return new Promise<boolean>((resolve) => setPending({ ...options, resolve }));
+  }, []);
 
   const settle = React.useCallback((confirmed: boolean) => {
     setPending((prev) => {
@@ -69,7 +71,14 @@ export function ConfirmDialogProvider({ children }: { children: React.ReactNode 
           if (!open) settle(false);
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent
+          // Radix gives the focus back only to an `AlertDialogTrigger`; without one it is lost.
+          onCloseAutoFocus={(event) => {
+            if (!(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+            event.preventDefault();
+            opener.current.focus();
+          }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
             {pending?.description ? (

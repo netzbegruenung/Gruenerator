@@ -1,32 +1,15 @@
-# https://www.robotstxt.org/robotstxt.html
+# One file for every instance. Test instances are kept out of search engines
+# by HTTP auth in front of them, not by this file: robots.txt has no per-host
+# rules, and the "Host:" lines that used to stand here are ignored by Google
+# and Bing.
+#
+# Share links (/e/, /share/, /office/ ...) are deliberately NOT disallowed.
+# They carry "X-Robots-Tag: noindex", which a crawler only sees if it may
+# fetch the page, and link-preview crawlers that honour robots.txt would
+# otherwise show no preview.
 User-agent: *
 Allow: /
+Disallow: /api/
 
-# Verhindern Sie die Indexierung von Test-Domains
-Host: https://www.gruenerator.de
-
-# Alternative Schreibweisen der Hauptdomain
-Host: https://gruenerator.de
-Host: http://www.gruenerator.de
-Host: http://gruenerator.de
-
-# Ausschluss von Test- und Beta-Domains
-User-agent: *
-Disallow: /
-Host: https://gruenerator-test.de
-Host: http://gruenerator-test.de
-Host: https://www.gruenerator-test.de
-Host: http://www.gruenerator-test.de
-
-User-agent: *
-Disallow: /
-Host: https://beta.gruenerator.de
-Host: http://beta.gruenerator.de
-Host: https://beta.gruenerator.eu
-Host: http://beta.gruenerator.eu
-
-# Sicherstellen, dass keine anderen Subdomains indexiert werden
-User-agent: *
-Disallow: /
-Host: https://*.gruenerator.de
-Host: http://*.gruenerator.de
+Sitemap: https://gruenerator.eu/sitemap.xml
+Sitemap: https://doku.gruenerator.eu/sitemap.xml

@@ -1,9 +1,11 @@
 import express from 'express';
 
+import { wrapPoolAsQueryFn } from './db.js';
 import { registerInternalApi } from './internalApi.js';
 import { createLogger } from './logger.js';
 
 import type { PostgresPersistence } from './persistence.js';
+import type { SiteUndoStore } from './siteUndoStore.js';
 import type { RedisLike } from './types.js';
 import type { Server } from '@hocuspocus/server';
 import type PgPool from 'pg';
@@ -16,6 +18,7 @@ interface HealthDeps {
   /** When provided (with persistence), the internal canvas API is mounted. */
   hocuspocus?: Server;
   persistence?: PostgresPersistence;
+  siteUndo?: SiteUndoStore;
 }
 
 export function startHealthServer(port: number, deps: HealthDeps): void {
@@ -23,7 +26,12 @@ export function startHealthServer(port: number, deps: HealthDeps): void {
   const app = express();
 
   if (deps.hocuspocus && deps.persistence) {
-    registerInternalApi(app, { server: deps.hocuspocus, persistence: deps.persistence });
+    registerInternalApi(app, {
+      server: deps.hocuspocus,
+      persistence: deps.persistence,
+      db: wrapPoolAsQueryFn(pool),
+      ...(deps.siteUndo ? { siteUndo: deps.siteUndo } : {}),
+    });
   }
 
   // Cache the result to avoid running a DB query on every /health hit.

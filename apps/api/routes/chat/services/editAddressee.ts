@@ -13,7 +13,7 @@
 
 /** Die Artefakte, die eine Bearbeitungs-Weiche im Chat ändern kann. */
 export type EditableArtifact =
-  'sharepic' | 'social_post' | 'image' | 'document' | 'sheet' | 'presentation';
+  'sharepic' | 'social_post' | 'image' | 'document' | 'sheet' | 'presentation' | 'site';
 
 /**
  * Welche Werkzeug-Schritte ein Artefakt BAUEN oder BEARBEITEN. Die Bearbeitungen
@@ -33,6 +33,12 @@ const EDITABLE_BY_TOOL: Readonly<Record<string, EditableArtifact>> = {
   create_document: 'document',
   create_sheet: 'sheet',
   create_presentation: 'presentation',
+  // `sites_lesen` auch: „Welche Visitenkarten habe ich?“, dann „nimm bei der zweiten …“.
+  sites_lesen: 'site',
+  site_anlegen: 'site',
+  site_form_anlegen: 'site',
+  site_bearbeiten: 'site',
+  site_neu_aufbauen: 'site',
 };
 
 /**

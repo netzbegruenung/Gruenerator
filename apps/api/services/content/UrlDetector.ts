@@ -101,12 +101,4 @@ export const urlDetector = new UrlDetector();
 
 export const detectUrls = (text: string) => urlDetector.detectUrls(text);
 
-export const extractUrlsFromContent = (request: Record<string, unknown> | string) =>
-  urlDetector.extractUrlsFromContent(request);
-
 export const isValidUrl = (url: string) => urlDetector.isValidUrl(url);
-
-export const getUrlDomain = (url: string) => urlDetector.getUrlDomain(url);
-
-export const filterNewUrls = (urls: string[], existingAttachments?: AttachmentWithUrl[]) =>
-  urlDetector.filterNewUrls(urls, existingAttachments);

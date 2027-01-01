@@ -5,7 +5,13 @@ import { fileURLToPath } from 'node:url';
 import { marked, type Token, type Tokens } from 'marked';
 import { describe, expect, it } from 'vitest';
 
-import { contentToBlocks, escapeInline, htmlToBlocks, looksLikeHtml } from './contentToBlocks.js';
+import {
+  contentToBlocks,
+  escapeInline,
+  htmlToBlocks,
+  looksLikeHtml,
+  markdownToBlocks,
+} from './contentToBlocks.js';
 import { pdfBlockSchema, type PdfBlock } from './pdfDocument.js';
 
 const FIXTURES = path.join(
@@ -496,5 +502,138 @@ describe('Randfälle', () => {
 
   it('macht aus einem verirrten Listeneintrag einen Absatz', () => {
     expect(htmlToBlocks('<li>Allein</li>')).toEqual([{ type: 'paragraph', text: 'Allein' }]);
+  });
+});
+
+// ── Blogartikel: Nachweis, Zitatquelle, Infobox ──────────────────────────────
+
+describe('Artikeldetails', () => {
+  const serverHtml =
+    '<figure data-credit="Foto: Anna" data-wide="true"><img src="https://example.org/a.png" alt=""><figcaption>Am Fluss</figcaption></figure>' +
+    '<blockquote><p>Wir bauen.</p><footer>Anna, Sprecherin</footer></blockquote>' +
+    '<aside data-block="info-box"><p>Baubeginn: Mai</p></aside>';
+  // Wie `blocksToHTMLLossy` mit dem Editor-Schema es schreibt.
+  const editorHtml =
+    '<figure data-credit="Foto: Anna" data-url="https://example.org/a.png" data-caption="Am Fluss"><img src="https://example.org/a.png"><figcaption>Am Fluss</figcaption></figure>' +
+    '<blockquote data-cite="Anna, Sprecherin"><p class="bn-inline-content">Wir bauen.</p><footer>Anna, Sprecherin</footer></blockquote>' +
+    '<aside data-block="info-box" role="note"><p class="bn-inline-content">Baubeginn: Mai</p></aside>';
+
+  it.each([
+    ['Server', serverHtml],
+    ['Editor', editorHtml],
+  ])('schreibt jeden Text einmal und in Reihenfolge (%s-HTML)', (_name, html) => {
+    expect(htmlToBlocks(html)).toEqual([
+      { type: 'paragraph', text: 'Am Fluss' },
+      { type: 'paragraph', text: 'Foto: Anna' },
+      { type: 'quote', text: 'Wir bauen.', source: 'Anna, Sprecherin' },
+      { type: 'note', text: 'Baubeginn: Mai' },
+    ]);
+  });
+
+  it('nimmt einen Nachweis ohne Unterschrift mit', () => {
+    expect(
+      htmlToBlocks('<figure data-credit="Foto: A*B"><img src="a.png" alt=""></figure>')
+    ).toEqual([{ type: 'paragraph', text: 'Foto: A\\*B' }]);
+  });
+
+  it('behält den Nachweis eines Bildes, das unter einem Listenpunkt hängt', () => {
+    const [list] = htmlToBlocks(
+      '<ul><li>Punkt<figure data-credit="Foto: Anna"><img src="a.png"></figure></li></ul>'
+    );
+    expect(blockText(list!)).toContain('Foto: Anna');
+  });
+
+  it('behält Fettung und Zeilen und lässt die Quelle unmaskiert', () => {
+    expect(
+      htmlToBlocks(
+        '<blockquote><p>Ein <strong>fettes</strong> Wort</p><footer>A*B &amp; C</footer></blockquote>' +
+          '<aside data-block="info-box"><p>Beginn: <strong>Mai</strong><br>Ende: Juni</p></aside>'
+      )
+    ).toEqual([
+      { type: 'quote', text: 'Ein **fettes** Wort', source: 'A*B & C' },
+      { type: 'note', text: 'Beginn: **Mai**\nEnde: Juni' },
+    ]);
+  });
+
+  // BlockNote schreibt für leeren Inline-Inhalt U+FFFC.
+  it('lässt eine leere Infobox weg und behält die Quelle eines leeren Zitats', () => {
+    expect(
+      htmlToBlocks(
+        '<aside data-block="info-box"><p>\uFFFC</p></aside>' +
+          '<blockquote><p>\uFFFC</p><footer>Anna</footer></blockquote>'
+      )
+    ).toEqual([{ type: 'paragraph', text: '— Anna' }]);
+  });
+
+  it('rettet eine überlange Quelle als Folgeabsatz', () => {
+    const blocks = htmlToBlocks(
+      `<blockquote><p>Zitat</p><footer>${'Wort '.repeat(80)}Schlusswort</footer></blockquote>`
+    );
+    const quote = blocks.find((b) => b.type === 'quote');
+    expect(quote?.source?.length).toBeLessThanOrEqual(300);
+    expect(blocks.some((b) => blockText(b).includes('Schlusswort'))).toBe(true);
+    for (const block of blocks) expect(() => pdfBlockSchema.parse(block)).not.toThrow();
+  });
+});
+
+// ── Bilder aus der Mediathek ─────────────────────────────────────────────────
+
+describe('Bilder', () => {
+  const images = new Map([['tok-1', { width: 300 }]]);
+  const src = '/api/share/tok-1/preview';
+
+  it('setzt ein Bild mit Unterschrift und Nachweis statt des Dateinamens', () => {
+    expect(
+      htmlToBlocks(
+        `<p>Vor</p><figure data-credit="Foto: Anna"><img src="${src}" alt="plakat.png" width="200"><figcaption>Am Fluss</figcaption></figure><p>Nach</p>`,
+        images
+      )
+    ).toEqual([
+      { type: 'paragraph', text: 'Vor' },
+      {
+        type: 'image',
+        ref: 'tok-1',
+        alt: 'Am Fluss · Foto: Anna',
+        caption: 'Am Fluss · Foto: Anna',
+        width: 150,
+      },
+      { type: 'paragraph', text: 'Nach' },
+    ]);
+  });
+
+  it('trennt Alternativtext und Unterschrift eines Bildes, das fehlt', () => {
+    expect(
+      htmlToBlocks(
+        '<figure><img src="https://example.org/a.png" alt="Radweg"><figcaption>Am Fluss</figcaption></figure>',
+        images
+      )
+    ).toEqual([
+      { type: 'paragraph', text: 'Radweg' },
+      { type: 'paragraph', text: 'Am Fluss' },
+    ]);
+  });
+
+  it('trennt ein Bild vom Text seines Absatzes, in HTML und Markdown', () => {
+    const blocks = [
+      { type: 'paragraph', text: 'Davor' },
+      { type: 'image', ref: 'tok-1', alt: 'Radweg', width: 300 },
+      { type: 'paragraph', text: 'danach' },
+    ];
+    expect(htmlToBlocks(`<p>Davor <img src="${src}" alt="Radweg"> danach</p>`, images)).toEqual(
+      blocks
+    );
+    expect(markdownToBlocks(`Davor ![Radweg](${src}) danach`, images)).toEqual(blocks);
+  });
+
+  it('setzt Bilder aus Listen und Tabellen dahinter', () => {
+    const image = (n: string) => `<figure><img src="/api/share/${n}/preview" alt="${n}"></figure>`;
+    const both = new Map([
+      ['a', { width: 10 }],
+      ['b', { width: 10 }],
+    ]);
+    const list = `<ul><li>Eins${image('a')}<ul><li>Zwei${image('b')}</li></ul></li></ul>`;
+    expect(
+      htmlToBlocks(`${list}<p>Ende</p>`, both).map((b) => ('ref' in b ? b.ref : b.type))
+    ).toEqual(['list', 'a', 'b', 'paragraph']);
   });
 });

@@ -72,7 +72,7 @@ export function LanguageBar({
               onClick={() => onChange(code)}
               className={cn(
                 'h-10 shrink-0 cursor-pointer whitespace-nowrap border-0 bg-transparent px-sm text-sm font-semibold',
-                'outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                'outline-none focus-visible:ring-[3px] focus-visible:ring-ring',
                 'disabled:cursor-not-allowed disabled:text-grey-500 disabled:shadow-none',
                 active
                   ? 'text-primary-600 shadow-[inset_0_-3px_0_var(--primary-500)] dark:text-primary-300'
@@ -87,7 +87,7 @@ export function LanguageBar({
 
       {/* The real control: invisible over the chevron, so every language stays
           reachable by keyboard and the picker keeps one accessible name. */}
-      <div className="relative flex h-10 w-9 shrink-0 items-center justify-center rounded-sm text-grey-700 dark:text-grey-300 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50">
+      <div className="relative flex h-10 w-9 shrink-0 items-center justify-center rounded-sm text-grey-700 dark:text-grey-300 has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring">
         <PiCaretDown aria-hidden="true" className="text-lg" />
         <select
           aria-label={label}

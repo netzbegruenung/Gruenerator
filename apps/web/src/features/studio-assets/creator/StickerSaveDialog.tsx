@@ -17,6 +17,7 @@ import {
   DialogDescription,
   DialogTitle,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useRef, useState, type FormEvent, type JSX, type ReactNode } from 'react';
 
@@ -57,6 +58,7 @@ export function StickerSaveDialog({
   const uploaded = useRef<{ blob: Blob; token: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const draftUrl = useObjectUrl(draft?.blob ?? null);
 
   if (draft && draft.suggestedTitle !== suggested) {
@@ -143,7 +145,7 @@ export function StickerSaveDialog({
             disabled={busy}
           />
           {error ? (
-            <Alert variant="destructive" role="alert">
+            <Alert variant="destructive" role="none">
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}

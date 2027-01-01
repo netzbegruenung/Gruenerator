@@ -18,6 +18,20 @@ vi.mock('../../../../agents/langgraph/ChatGraph/nodes/searchNode.js', () => ({
   executeMultiDocFanout: (...a: unknown[]) => fanout(...a),
 }));
 
+const scoped = vi.hoisted(() => vi.fn<(...a: unknown[]) => Promise<unknown>>());
+vi.mock('../../../../agents/langgraph/ChatGraph/nodes/agentNotebookScope.js', () => ({
+  searchScopedDocuments: (...a: unknown[]) => scoped(...a),
+}));
+
+const priorityCollections = vi.hoisted(() => vi.fn());
+vi.mock('../../../../services/notebook/resolvePriorities.js', () => ({
+  loadPriorityLookup: async (collections: unknown) => {
+    priorityCollections(collections);
+    return (r: { collection_id?: string; document_id: string; content_type?: string | null }) =>
+      r.document_id === 'doc-wp' || r.content_type === 'beschluss' ? 'high' : null;
+  },
+}));
+
 const src = (kind: DocumentSource['kind'], id: string, label = id): DocumentSource => ({
   kind,
   id,
@@ -162,7 +176,10 @@ describe('attachedDocsQuery', () => {
 describe('retrieveAttachedDocuments', () => {
   const originalLoopRerank = process.env.LOOP_RERANK_ENABLED;
 
-  beforeEach(() => fanout.mockReset());
+  beforeEach(() => {
+    fanout.mockReset();
+    scoped.mockReset();
+  });
 
   afterEach(() => {
     if (originalLoopRerank === undefined) delete process.env.LOOP_RERANK_ENABLED;
@@ -211,6 +228,122 @@ describe('retrieveAttachedDocuments', () => {
     await retrieveAttachedDocuments(state, 'Löschfristen');
 
     expect(fanout.mock.calls[0]?.[3]).toEqual({ rerankChunks: true });
+  });
+
+  it('stempelt die Priorität aus dem eigenen Notebook und der LV-Kategorie', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: {
+        'doc-wp': [
+          {
+            source: 'document:doc-wp',
+            title: 'WP',
+            content: 'a',
+            relevance: 0.5,
+            documentId: 'doc-wp',
+          },
+        ],
+        'doc-pm': [
+          {
+            source: 'document:doc-pm',
+            title: 'PM',
+            content: 'b',
+            relevance: 0.6,
+            documentId: 'doc-pm',
+          },
+        ],
+        nrw: [
+          {
+            source: 'gruenerator:nrw',
+            title: 'Beschluss',
+            content: 'c',
+            relevance: 0.4,
+            documentId: 'lv-1',
+            collectionId: 'nrw',
+            contentType: 'beschluss',
+          },
+        ],
+      },
+      searchedCollections: [],
+      errors: [],
+    });
+    const state = stateWith({
+      documentSources: [src('document', 'doc-wp'), src('document', 'doc-pm')],
+      documentNotebookIds: { 'doc-wp': 'nb-1', 'doc-pm': 'nb-1' },
+    });
+
+    const results = await retrieveAttachedDocuments(state, 'Tempo');
+
+    expect(results.map((r) => [r.title, r.priority ?? null])).toEqual([
+      ['PM', null],
+      ['WP', 'high'],
+      ['Beschluss', 'high'],
+    ]);
+    expect(priorityCollections).toHaveBeenCalledWith(
+      expect.arrayContaining([{ id: 'nb-1', isSystem: false }])
+    );
+  });
+
+  it('sucht ein eigenes Notebook über seine Dokumente, nicht über den leeren Fan-out', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: { 'nb-1': [] },
+      searchedCollections: [],
+      errors: [],
+    });
+    scoped.mockResolvedValue([
+      {
+        source: 'document:doc-wp',
+        title: 'WP',
+        content: 'Tempo 30',
+        relevance: 0.7,
+        documentId: 'doc-wp',
+      },
+    ]);
+    const state = stateWith({
+      documentSources: [src('notebook', 'nb-1', 'PRIO-TEST')],
+      notebookDocumentIds: ['doc-wp', 'doc-pm'],
+      documentNotebookIds: { 'doc-wp': 'nb-1', 'doc-pm': 'nb-1' },
+    });
+
+    const results = await retrieveAttachedDocuments(state, 'Tempo', {
+      sources: state.documentSources,
+    });
+
+    expect(scoped).toHaveBeenCalledWith(
+      expect.objectContaining({ query: 'Tempo', userId: 'u1', documentIds: ['doc-wp', 'doc-pm'] })
+    );
+    expect(results).toEqual([expect.objectContaining({ title: 'WP', priority: 'high' })]);
+  });
+
+  it('behält die übrigen Treffer, wenn die Suche im eigenen Notebook ausfällt', async () => {
+    fanout.mockResolvedValue({
+      perSourceResults: {
+        nrw: [{ source: 'gruenerator:nrw', title: 'Beschluss', content: 'c', relevance: 0.4 }],
+      },
+      searchedCollections: [],
+      errors: [],
+    });
+    scoped.mockRejectedValue(new Error('qdrant down'));
+    const state = stateWith({
+      documentSources: [
+        src('notebook', 'nb-1'),
+        { ...src('notebook', 'nrw-notebook'), collectionIds: ['nrw'] },
+      ],
+      notebookDocumentIds: ['doc-wp'],
+    });
+    const results = await retrieveAttachedDocuments(state, 'Tempo', {
+      sources: state.documentSources,
+    });
+    expect(results.map((r) => r.title)).toEqual(['Beschluss']);
+  });
+
+  it('sucht ohne eigenes Notebook nicht zusätzlich nach Dokumenten', async () => {
+    fanout.mockResolvedValue({ perSourceResults: {}, searchedCollections: [], errors: [] });
+    const state = stateWith({
+      documentSources: [{ ...src('notebook', 'nrw-notebook'), collectionIds: ['nrw'] }],
+      notebookDocumentIds: ['doc-x'],
+    });
+    await retrieveAttachedDocuments(state, 'Tempo', { sources: state.documentSources });
+    expect(scoped).not.toHaveBeenCalled();
   });
 
   it('ruft ohne Dokumente und ohne Abfrage gar nichts ab', async () => {

@@ -5,15 +5,18 @@ import { memo, useMemo, type ReactNode } from 'react';
 
 import { CitationProvider } from '../../context/CitationContext';
 import { resolveCitations } from '../../lib/citationUtils';
+import { getMessageInputLabel } from '../../lib/instanceState';
+import { type ElicitationCard as Elicitation } from '../../lib/mcpElicitation';
 import { cn } from '../../lib/utils';
 import { MarkdownContent } from '../MarkdownContent';
 import { ProgressIndicator } from '../message-parts/ProgressIndicator';
 import { SearchResultsSection, type AdditionalSource } from '../message-parts/SearchResultsSection';
 import { TypingIndicator } from '../message-parts/TypingIndicator';
+import { ElicitationCard } from '../tool-ui/ElicitationCard';
 
 import type { NotebookMessageMetadata } from '../../runtime/NotebookModelAdapter';
 
-const ModalUserMessage = memo(function ModalUserMessage() {
+function ModalUserMessageInner({ textClassName }: { textClassName: string }) {
   const message = useAuiState((s) => s.message);
   const text = message.content
     .filter((part): part is { type: 'text'; text: string } => part.type === 'text')
@@ -22,20 +25,27 @@ const ModalUserMessage = memo(function ModalUserMessage() {
 
   return (
     <div className="flex w-full justify-end py-2">
-      <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-primary px-3 py-2 text-xs text-white">
+      <div
+        className={cn(
+          'max-w-[85%] rounded-2xl rounded-br-sm bg-primary-600 px-3 py-2 text-white',
+          textClassName
+        )}
+      >
         {text}
       </div>
     </div>
   );
-});
+}
 
 interface ModalAssistantMessageProps {
   assistantIcon: ReactNode;
+  textClassName: string;
 }
 
-function ModalAssistantMessageInner({ assistantIcon }: ModalAssistantMessageProps) {
+function ModalAssistantMessageInner({ assistantIcon, textClassName }: ModalAssistantMessageProps) {
   const message = useAuiState((s) => s.message);
   const meta = message.metadata?.custom as NotebookMessageMetadata | undefined;
+  const elicitations = message.metadata?.custom?.elicitations as Elicitation[] | undefined;
   const isRunning = message.status?.type === 'running';
 
   const text = message.content
@@ -66,13 +76,21 @@ function ModalAssistantMessageInner({ assistantIcon }: ModalAssistantMessageProp
           ))}
 
         <CitationProvider citations={mappedCitations}>
-          <div className="prose prose-sm max-w-none text-xs text-left">
+          <div className={cn('prose prose-sm max-w-none text-left', textClassName)}>
             <MarkdownContent content={text} />
             {isRunning && text && (
               <span className="inline-block animate-pulse text-foreground-muted">▋</span>
             )}
           </div>
         </CitationProvider>
+
+        {elicitations?.map((elicitation) => (
+          <ElicitationCard
+            key={elicitation.elicitationId}
+            elicitation={elicitation}
+            isRunning={isRunning}
+          />
+        ))}
 
         {!isRunning && mappedCitations.length > 0 && (
           <SearchResultsSection
@@ -88,9 +106,10 @@ function ModalAssistantMessageInner({ assistantIcon }: ModalAssistantMessageProp
 interface ModalComposerProps {
   placeholder: string;
   extras?: ReactNode;
+  textClassName: string;
 }
 
-function ModalComposer({ placeholder, extras }: ModalComposerProps) {
+function ModalComposer({ placeholder, extras, textClassName }: ModalComposerProps) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
 
   return (
@@ -99,8 +118,11 @@ function ModalComposer({ placeholder, extras }: ModalComposerProps) {
         <ComposerPrimitive.Input
           autoFocus
           placeholder={placeholder}
-          aria-label="Nachricht an den Grünerator"
-          className="min-h-10 max-h-28 flex-grow resize-none overflow-y-auto bg-transparent px-2 py-2.5 text-xs leading-snug text-foreground outline-none placeholder:text-foreground-muted"
+          aria-label={getMessageInputLabel()}
+          className={cn(
+            'min-h-10 max-h-28 flex-grow resize-none overflow-y-auto bg-transparent px-2 py-2.5 leading-snug text-foreground outline-none placeholder:text-foreground-muted',
+            textClassName
+          )}
           rows={1}
         />
         {extras}
@@ -113,7 +135,7 @@ function ModalComposer({ placeholder, extras }: ModalComposerProps) {
           </ComposerPrimitive.Cancel>
         ) : (
           <ComposerPrimitive.Send
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary text-white transition-opacity disabled:opacity-30"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-600 text-white transition-opacity disabled:opacity-30"
             aria-label="Senden"
           >
             <ArrowUp className="h-4 w-4" />
@@ -133,6 +155,8 @@ export interface CompactThreadProps {
   composerPlaceholder?: string;
   /** Extra controls rendered in the composer just before the send/cancel button. */
   composerExtras?: ReactNode;
+  /** Text size of the messages and the composer. */
+  textClassName?: string;
   className?: string;
 }
 
@@ -141,14 +165,24 @@ export function CompactThread({
   assistantIcon,
   composerPlaceholder = 'Stell deine Frage...',
   composerExtras,
+  textClassName = 'text-xs',
   className,
 }: CompactThreadProps) {
+  const ModalUserMessage = useMemo(
+    () =>
+      memo(function BoundModalUserMessage() {
+        return <ModalUserMessageInner textClassName={textClassName} />;
+      }),
+    [textClassName]
+  );
   const ModalAssistantMessage = useMemo(
     () =>
       memo(function BoundModalAssistantMessage() {
-        return <ModalAssistantMessageInner assistantIcon={assistantIcon} />;
+        return (
+          <ModalAssistantMessageInner assistantIcon={assistantIcon} textClassName={textClassName} />
+        );
       }),
-    [assistantIcon]
+    [assistantIcon, textClassName]
   );
 
   return (
@@ -165,7 +199,11 @@ export function CompactThread({
           />
         </div>
       </ThreadPrimitive.Viewport>
-      <ModalComposer placeholder={composerPlaceholder} extras={composerExtras} />
+      <ModalComposer
+        placeholder={composerPlaceholder}
+        extras={composerExtras}
+        textClassName={textClassName}
+      />
     </ThreadPrimitive.Root>
   );
 }

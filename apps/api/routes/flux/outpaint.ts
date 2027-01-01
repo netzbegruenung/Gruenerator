@@ -7,6 +7,7 @@ import multer from 'multer';
 import sharp from 'sharp';
 import { z } from 'zod';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { type AuthenticatedRequest } from '../../middleware/types.js';
@@ -153,7 +154,7 @@ router.post(
 
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      const baseDir = path.join(process.cwd(), 'uploads', 'imagine', 'outpaint', today);
+      const baseDir = uploadsPath('imagine', 'outpaint', today);
       if (!fs.existsSync(baseDir)) fs.mkdirSync(baseDir, { recursive: true });
       const filename = `outpaint_${now.toISOString().replace(/[:.]/g, '-')}.jpg`;
       const filePath = path.join(baseDir, filename);

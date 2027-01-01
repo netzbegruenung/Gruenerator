@@ -81,11 +81,11 @@ describe('skillVisibilityContract.list', () => {
     expect(mentions).not.toContain('presse-at');
   });
 
-  // `hide.skillMentions: ['reel']` ist der andere Zweig von `isSkillOfferedIn`:
-  // nicht der Besitzer fällt, sondern das Rezept selbst.
-  it('lässt auch ein einzeln ausgeblendetes Rezept weg', async () => {
+  // bgst blendete bis #6642 das Reel-Rezept aus; seitdem führt es wie jede
+  // andere Instanz alle Rezepte ohne Landesbezug.
+  it('führt das Reel-Rezept auch auf bgst', async () => {
     expect(await listSkillsOn('production')).toContain('reel');
-    expect(await listSkillsOn('bgst')).not.toContain('reel');
+    expect(await listSkillsOn('bgst')).toContain('reel');
   });
 
   it('trägt den Admin-Schalter unabhängig von der Instanz-Politik', async () => {

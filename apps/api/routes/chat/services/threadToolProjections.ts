@@ -7,14 +7,17 @@
 
 import { type PersistedStep } from './agenticLoop/types.js';
 import { documentContextKind } from './artifactGeneration.js';
+import { awaitsCardClick } from './awaitingConfirmation.js';
 import { sharepicVariantCall } from './sharepicToolCalls.js';
 
 import type { SearchResult, ThreadToolContext } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { PersistedConfirmAction } from '@gruenerator/contracts';
 
 /** The `tool_results` keys these projections read. */
 export interface ToolStepRow {
   toolCalls?: unknown;
   searchResults?: unknown[] | null;
+  confirmActions?: PersistedConfirmAction[] | null;
 }
 
 /**
@@ -46,7 +49,8 @@ export function toToolSteps(rows: ToolStepRow[], limit: number): PersistedStep[]
     const calls = (Array.isArray(row.toolCalls) ? row.toolCalls : []) as PersistedStep[];
     for (const c of [...calls].reverse()) {
       if (c && typeof c === 'object' && typeof (c as PersistedStep).toolName === 'string') {
-        steps.push(c);
+        const cards = awaitsCardClick(c.result) ? row.confirmActions : null;
+        steps.push(cards?.length ? { ...c, turnCards: cards } : c);
       }
     }
     if (steps.length >= limit) break;
@@ -153,4 +157,20 @@ function labelOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const clean = value.replace(/\s+/g, ' ').trim();
   return clean ? clean.slice(0, 60) : null;
+}
+
+/** Ein Rezept, das ein Turn geladen hat (`recipesUsed`, siehe postResponseService). */
+export interface UsedRecipeRef {
+  mention: string;
+  id: string | null;
+}
+
+/** Die Rezepte einer Assistant-Zeile; ein fehlerhafter Eintrag fällt weg. */
+export function toRecipesUsed(row: { recipesUsed?: unknown } | undefined): UsedRecipeRef[] {
+  if (!Array.isArray(row?.recipesUsed)) return [];
+  return row.recipesUsed.flatMap((r: unknown) => {
+    if (!r || typeof r !== 'object') return [];
+    const { mention, id } = r as { mention?: unknown; id?: unknown };
+    return typeof mention === 'string' ? [{ mention, id: typeof id === 'string' ? id : null }] : [];
+  });
 }

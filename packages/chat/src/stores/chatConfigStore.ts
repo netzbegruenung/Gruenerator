@@ -2,15 +2,24 @@ import { type RealtimeVoiceAdapter } from '@assistant-ui/react';
 import { create } from 'zustand';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
+import type { ComputerUseBridge } from '../runtime/computerUseBridge';
 import type {
+  CanvasAiOperation,
+  CanvasTemplateType,
   ClientPlatform,
   CurrentBoard,
   CurrentCanvas,
+  CurrentSite,
   EditorOperationsEvent,
+  RecentItem,
   RoleRef,
   SharepicChatReview,
+  SharepicOpsResponse,
+  SharepicQuickEditBody,
+  SharepicQuickEditResponse,
 } from '@gruenerator/contracts';
 import type { ResearchDocumentParams, UnauthorizedInfo } from '@gruenerator/shared/api';
+import type { ReactNode } from 'react';
 
 /** A raw file handed to the in-browser Python interpreter (Pyodide worker). */
 export interface PythonFile {
@@ -51,6 +60,11 @@ export type RunPython = (
   files?: PythonFile[],
   options?: RunPythonOptions
 ) => Promise<CodeExecutionResult>;
+
+/** What the panel header's „Teilen“ hands to the host, which owns the share dialogs. */
+export type ArtifactShareTarget =
+  | { kind: 'canvas'; canvasId: string; title: string }
+  | { kind: 'document'; documentId: string; title: string; subtype: string };
 
 export interface ChatConfig {
   /** Custom fetch function. Default: fetch with credentials:'include' */
@@ -111,6 +125,21 @@ export interface ChatConfig {
   /** Opens a single sharepic variant in the canvas editor for editing. */
   onEditSharepic?: (variant: SharepicVariant, opts?: { threadId: string | null }) => void;
   /**
+   * Opens a chat-made KI-Bild in the canvas editor as the background of a new
+   * canvas (cut-outs and text happen there). Web only.
+   */
+  onEditImage?: (image: { src: string; title: string }) => void;
+  /**
+   * Opens a sent PDF attachment in the PDF-Editor. `bytes` is the live file
+   * (this session) or null after a reload — the host then asks the server for
+   * the kept copy of the thread's attachment `name`. Web only.
+   */
+  onOpenPdfInEditor?: (args: {
+    name: string;
+    bytes: Blob | null;
+    threadId: string | null;
+  }) => Promise<void>;
+  /**
    * Renders a sharepic to a base64 PNG using the canvas editor.
    *
    * `quality: 'preview'` (the default) renders at display size — what the
@@ -123,10 +152,35 @@ export interface ChatConfig {
     options?: { quality?: 'preview' | 'full' }
   ) => Promise<string | null>;
   /**
+   * Loads the sharepic renderer (canvas editor, fonts) ahead of the first
+   * render. Called as soon as a turn turns out to make a sharepic, so the
+   * cold start overlaps the draft instead of following it. Idempotent. Web only.
+   */
+  preloadSharepicRenderer?: () => void;
+  /**
    * Renders a whole creator sharepic for the model's `check_sharepic` review:
    * one image, a carousel as a numbered contact sheet. Web only.
    */
   renderSharepicSheet?: (initialProps: Record<string, unknown>) => Promise<string | null>;
+  /** Opens the host's share dialog for the artifact in the panel. Web only. */
+  openArtifactShare?: (target: ArtifactShareTarget) => void;
+  /**
+   * The „Mehr Optionen" menu of a row under „Zuletzt" that is not a chat. The
+   * host owns it, because it owns those formats. Mounted on the first press and
+   * open from then on. Without it such rows have no menu.
+   */
+  renderRecentMenu?: (item: RecentItem) => ReactNode;
+  /**
+   * Copies the share link of the artifact in the panel to the clipboard, no
+   * dialog. Resolves true when it did (the host shows the „Link kopiert“ toast).
+   * Web only; without it the menu has no „Link kopieren“.
+   */
+  copyArtifactLink?: (target: ArtifactShareTarget) => Promise<boolean>;
+  /**
+   * The panel's „Duplizieren“ made a copy of a canvas (it lives in the studio, the
+   * panel stays on the original): the host says so and offers the studio link. Web only.
+   */
+  onCanvasDuplicated?: (newCanvasId: string) => void;
   /**
    * The studio's vision review for a creator sharepic the chat just made:
    * render, review, patch, save onto the thread's variant. Returns the
@@ -138,8 +192,24 @@ export interface ChatConfig {
     initialProps: Record<string, unknown>;
     review: SharepicChatReview;
   }) => Promise<Record<string, unknown> | null>;
+  /**
+   * Saves a sharepic the chat just made as a canvas (idempotent per thread and
+   * variant), so it lands in the Studio's Mediathek without being opened.
+   * Returns the canvas id, null when it could not be saved. Web only.
+   */
+  saveSharepic?: (variant: SharepicVariant, threadId: string) => Promise<string | null>;
   /** Runs Python in a browser Pyodide worker (in-chat code execution). */
   runPython?: RunPython;
+  /** „Computer bedienen“: only the desktop app injects it. */
+  computerUse?: ComputerUseBridge;
+  /**
+   * The user's notebooks for the @mention list, from the host's own cache. Web
+   * hands in its `notebookCollections` query so `GET /api/auth/notebook-collections`
+   * runs once; omit it (mobile) and the mention hook fetches the endpoint itself.
+   * Should throw an unauthorized `ApiError` for anonymous users — the hook maps it
+   * to an empty list.
+   */
+  fetchUserNotebooks?: () => Promise<Array<{ id: string; name: string }>>;
   /** Current state of a chat-edited sharepic canvas (GET /api/canvas/:id/state). */
   fetchSharepicState?: (canvasId: string) => Promise<{
     state: Record<string, unknown>;
@@ -161,6 +231,32 @@ export interface ChatConfig {
     canvasId: string,
     version: number
   ) => Promise<{ version: number; state: Record<string, unknown> } | null>;
+  /**
+   * Panel quick edit: applies chat-edit operations to a sharepic canvas
+   * (POST /api/canvas/:id/sharepic-ops) and returns the `sharepic_updated`
+   * payload, or the server's German reason when the edit was refused.
+   */
+  applySharepicOps?: (
+    canvasId: string,
+    body: { canvasType: CanvasTemplateType; operations: CanvasAiOperation[] }
+  ) => Promise<{ ok: true; event: SharepicOpsResponse } | { ok: false; error: string }>;
+  /**
+   * Panel quick edit of a chat CREATOR sharepic (freeform*): there is no
+   * canvas to write versions to, the thread's persisted spec is edited
+   * (POST /api/chat-service/threads/:threadId/sharepic-variants/:variantId/
+   * quick-edit). Returns the saved spec, or the server's German reason.
+   */
+  quickEditCreatorSharepic?: (
+    threadId: string,
+    variantId: string,
+    body: SharepicQuickEditBody
+  ) => Promise<{ ok: true; result: SharepicQuickEditResponse } | { ok: false; error: string }>;
+  /**
+   * Mints a chat sharepic variant as a canvas document (POST
+   * /api/canvas/from-variant, the call „Im Studio öffnen" uses) and returns
+   * its id — the quick edit needs a canvas to write versions to.
+   */
+  mintSharepicCanvas?: (variant: SharepicVariant, threadId: string) => Promise<string>;
   /**
    * Persists a freshly rendered PNG (data URL) as the canvas document's
    * thumbnail after a chat edit, so galleries don't keep showing the mint
@@ -197,6 +293,14 @@ export interface ChatConfig {
    */
   onOpenSourceDocument?: (target: ResearchDocumentParams & { title: string }) => void;
   /**
+   * Opens the host's connector settings in place. The plus menu's „Konnektoren
+   * verwalten" row is hidden when unset — a route would leave the open chat.
+   */
+  onOpenConnectorSettings?: () => void;
+  /** Opens the host's list of memories, from „Gedächtnis aktualisiert" under an
+   *  answer. Unset, the line is plain text. */
+  onOpenMemorySettings?: () => void;
+  /**
    * Speichert die Rolle, mit der neue Chats starten, in den Konto-Einstellungen
    * der Person (`profile.activeRole`). Injiziert, weil die Nutzer-Voreinstellungen
    * in der Host-App liegen; ohne sie merkt sich der Composer die Wahl nur für
@@ -209,6 +313,13 @@ export interface ChatConfig {
    * bleibt vom Hinweis nur die Konsolenzeile.
    */
   notify?: (kind: NotifyKind, message: string, description?: string) => void;
+  /**
+   * Löst auf, sobald die App im Vordergrund ist. Das Wiederanhängen an einen
+   * abgebrochenen Strom wartet darauf, damit seine Versuche nicht verpuffen,
+   * solange das Betriebssystem die App im Hintergrund hält. Weggelassen (Web)
+   * wird nicht gewartet.
+   */
+  waitUntilForeground?: (signal?: AbortSignal) => Promise<void>;
   /**
    * Sprachgespräch im Composer. Die Host-App entscheidet, ob es eines gibt und
    * wer antwortet; weggelassen zeigt der Composer keinen Sprach-Knopf.
@@ -249,12 +360,18 @@ export interface ResolvedEndpoints {
   exportToDocs: string;
   chatConfirm: string;
   feedback: string;
+  /** 👍/👎 on a message a Friend wrote on its own (no Langfuse trace). */
+  friendFeedback: string;
+  /** Kopiert, im Editor geöffnet, heruntergeladen: Signale zu einem Friend-Vorschlag. */
+  friendSignal: string;
   /** MCP-Apps widget bridge base (read-resource / tools/call / resources/*). */
   mcpApps: string;
   /** Connected MCP servers; the grant card posts to `<base>/<id>/tool-grant`. */
   mcpServers: string;
   /** Resumable turns: `${streams}/:id` re-attaches, `${streams}/:id/cancel` stops. */
   streams: string;
+  /** Answers to a connected server's question: `${elicitations}/:id`. */
+  elicitations: string;
 }
 
 interface ResolvedChatConfig {
@@ -296,6 +413,8 @@ export interface ChatRequestContext {
    * read fresh from the canvas bridge each request.
    */
   currentCanvas?: CurrentCanvas;
+  /** The Website open in the Sites editor and its selection (KI-Seitenleiste). */
+  currentSite?: CurrentSite;
 }
 
 export type ChatRequestContextProvider = () => Promise<ChatRequestContext> | ChatRequestContext;
@@ -340,24 +459,40 @@ interface ChatConfigStore extends ResolvedChatConfig {
   onExportPdfLetterhead?: ChatConfig['onExportPdfLetterhead'];
   getPodcastUrl?: ChatConfig['getPodcastUrl'];
   onEditSharepic?: (variant: SharepicVariant, opts?: { threadId: string | null }) => void;
+  onEditImage?: ChatConfig['onEditImage'];
+  onOpenPdfInEditor?: ChatConfig['onOpenPdfInEditor'];
   renderSharepic?: ChatConfig['renderSharepic'];
+  preloadSharepicRenderer?: ChatConfig['preloadSharepicRenderer'];
   renderSharepicSheet?: ChatConfig['renderSharepicSheet'];
+  openArtifactShare?: ChatConfig['openArtifactShare'];
+  renderRecentMenu?: ChatConfig['renderRecentMenu'];
+  copyArtifactLink?: ChatConfig['copyArtifactLink'];
+  onCanvasDuplicated?: ChatConfig['onCanvasDuplicated'];
   reviewSharepic?: ChatConfig['reviewSharepic'];
+  saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
+  computerUse?: ChatConfig['computerUse'];
+  fetchUserNotebooks?: ChatConfig['fetchUserNotebooks'];
   fetchSharepicState?: ChatConfig['fetchSharepicState'];
   fetchSharepicVersions?: ChatConfig['fetchSharepicVersions'];
   fetchSharepicVersionState?: ChatConfig['fetchSharepicVersionState'];
   restoreSharepicVersion?: ChatConfig['restoreSharepicVersion'];
+  applySharepicOps?: ChatConfig['applySharepicOps'];
+  quickEditCreatorSharepic?: ChatConfig['quickEditCreatorSharepic'];
+  mintSharepicCanvas?: ChatConfig['mintSharepicCanvas'];
   updateSharepicThumbnail?: ChatConfig['updateSharepicThumbnail'];
   downloadSharepicZip?: ChatConfig['downloadSharepicZip'];
   persistActiveRole?: ChatConfig['persistActiveRole'];
   notify?: ChatConfig['notify'];
+  waitUntilForeground?: ChatConfig['waitUntilForeground'];
   platform?: ChatConfig['platform'];
   /** URL the @wolke empty-state CTA opens (new tab). Hidden when unset. */
   wolkeConnectUrl?: string;
   /** Href des Chunk-Inspektors zu einer Zitation; null/unset blendet ihn aus. */
   chunkInspectorHref?: ChatConfig['chunkInspectorHref'];
   onOpenSourceDocument?: ChatConfig['onOpenSourceDocument'];
+  onOpenConnectorSettings?: ChatConfig['onOpenConnectorSettings'];
+  onOpenMemorySettings?: ChatConfig['onOpenMemorySettings'];
   voice?: ChatConfig['voice'];
   /** threadId → context-getter, populated by host surfaces (e.g. docs editor). */
   contextProviders: Map<string, ChatRequestContextProvider>;
@@ -409,9 +544,12 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   exportToDocs: '/api/docs/from-export',
   chatConfirm: '/api/chat-service/confirm',
   feedback: '/api/chat-service/feedback',
+  friendFeedback: '/api/friends/feedback',
+  friendSignal: '/api/friends/signal',
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',
+  elicitations: '/api/chat-service/elicitations',
 };
 
 function resolveDocsUrl(configured?: string): string {
@@ -465,6 +603,8 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
   wolkeConnectUrl: undefined,
   chunkInspectorHref: undefined,
   onOpenSourceDocument: undefined,
+  onOpenConnectorSettings: undefined,
+  onOpenMemorySettings: undefined,
   contextProviders: new Map(),
   documentEditHandlers: new Map(),
   editorOpsHandlers: new Map(),
@@ -480,22 +620,38 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       onExportPdfLetterhead: config?.onExportPdfLetterhead,
       getPodcastUrl: config?.getPodcastUrl,
       onEditSharepic: config?.onEditSharepic,
+      onEditImage: config?.onEditImage,
+      onOpenPdfInEditor: config?.onOpenPdfInEditor,
       renderSharepic: config?.renderSharepic,
+      preloadSharepicRenderer: config?.preloadSharepicRenderer,
       renderSharepicSheet: config?.renderSharepicSheet,
+      openArtifactShare: config?.openArtifactShare,
+      renderRecentMenu: config?.renderRecentMenu,
+      copyArtifactLink: config?.copyArtifactLink,
+      onCanvasDuplicated: config?.onCanvasDuplicated,
       reviewSharepic: config?.reviewSharepic,
+      saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
+      computerUse: config?.computerUse,
+      fetchUserNotebooks: config?.fetchUserNotebooks,
       fetchSharepicState: config?.fetchSharepicState,
       fetchSharepicVersions: config?.fetchSharepicVersions,
       fetchSharepicVersionState: config?.fetchSharepicVersionState,
       restoreSharepicVersion: config?.restoreSharepicVersion,
+      applySharepicOps: config?.applySharepicOps,
+      quickEditCreatorSharepic: config?.quickEditCreatorSharepic,
+      mintSharepicCanvas: config?.mintSharepicCanvas,
       updateSharepicThumbnail: config?.updateSharepicThumbnail,
       downloadSharepicZip: config?.downloadSharepicZip,
       persistActiveRole: config?.persistActiveRole,
       notify: config?.notify,
+      waitUntilForeground: config?.waitUntilForeground,
       platform: config?.platform,
       wolkeConnectUrl: config?.wolkeConnectUrl,
       chunkInspectorHref: config?.chunkInspectorHref,
       onOpenSourceDocument: config?.onOpenSourceDocument,
+      onOpenConnectorSettings: config?.onOpenConnectorSettings,
+      onOpenMemorySettings: config?.onOpenMemorySettings,
       voice: config?.voice,
     });
   },

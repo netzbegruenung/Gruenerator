@@ -163,18 +163,24 @@ describe('INTERMEDIATE_LANES fallback chains', () => {
     }
   });
 
-  it('keeps the small stages on one model across three hosts', () => {
-    // Ein Hostwechsel darf die Antwortqualität nicht mit umschalten. Die ersten
-    // drei Glieder tragen deshalb dieselben Gewichte; erst das vierte wechselt
-    // das Modell.
-    for (const lane of ['trivial', 'standard'] as const) {
+  it('runs the small stages on the named routes Speed and Eco', () => {
+    // Seit 18.12.2026 (tierRoutes.ts): `standard` trägt die engen Sperren und
+    // fährt „Speed" (Mistral 5 Nano, 461 ms Median gegen 849 ms für Gemma
+    // `:speed`), `trivial` ist Hintergrundarbeit und fährt „Eco" (`:eco`).
+    const chain = (lane: 'trivial' | 'standard') => {
       const config = INTERMEDIATE_LANES[lane];
-      const models = [config.model, ...config.fallback.map((t) => t.model)];
-      expect(models.slice(0, 2)).toEqual([
-        'mistral-small-3.2-24b-instruct-2506',
-        'mistral-small-3.2-24b-instruct-2506',
-      ]);
-    }
+      return [config, ...config.fallback].map((t) => `${t.provider}/${t.model}`);
+    };
+    expect(chain('standard')).toEqual([
+      'mistral/mistral-5-nano',
+      'cortecs/gemma-4-31b-it',
+      'melious/gemma-4-31b:balanced',
+    ]);
+    expect(chain('trivial')).toEqual([
+      'melious/gemma-4-31b:eco',
+      'cortecs/gemma-4-31b-it',
+      'mistral/mistral-small-latest',
+    ]);
   });
 
   it('keeps the reasoning lane out of the small-budget stages', () => {
@@ -207,10 +213,9 @@ describe('resolveIntermediateChain under a slow verdict', () => {
 
   it('is a no-op while nothing is flagged', () => {
     expect(resolveIntermediateChain('trivial').map((t) => t.provider)).toEqual([
-      'greenpt',
+      'melious',
       'cortecs',
       'mistral',
-      'melious',
     ]);
   });
 
@@ -227,11 +232,11 @@ describe('resolveIntermediateChain under a slow verdict', () => {
   });
 
   it('keeps every declared target when one is flagged — nothing is dropped', () => {
-    markSlow('greenpt', 'mistral-small-3.2-24b-instruct-2506');
+    markSlow('melious', 'gemma-4-31b:eco');
 
     const chain = resolveIntermediateChain('trivial');
-    expect(chain).toHaveLength(4);
-    expect(chain.map((t) => t.provider)).toEqual(['cortecs', 'mistral', 'melious', 'greenpt']);
+    expect(chain).toHaveLength(3);
+    expect(chain.map((t) => t.provider)).toEqual(['cortecs', 'mistral', 'melious']);
   });
 
   it('never splices a foreign model into a small stage', () => {
@@ -240,33 +245,32 @@ describe('resolveIntermediateChain under a slow verdict', () => {
     // seines Anbieters — heute cortecs/gemma-4-31b-it, bis zum 29.08.2026
     // litellm/verdigado-pro. Geprüft wird deshalb die Eigenschaft, nicht der
     // Modellname des Tages: in der Kette steht nur, was die Stufe deklariert.
-    const declared = new Set(
-      [
-        { provider: INTERMEDIATE_LANES.trivial.provider, model: INTERMEDIATE_LANES.trivial.model },
-        ...INTERMEDIATE_LANES.trivial.fallback,
-      ].map((t) => `${t.provider}/${t.model}`)
-    );
-
     for (const lane of ['trivial', 'standard'] as const) {
+      const declared = new Set(
+        [
+          { provider: INTERMEDIATE_LANES[lane].provider, model: INTERMEDIATE_LANES[lane].model },
+          ...INTERMEDIATE_LANES[lane].fallback,
+        ].map((t) => `${t.provider}/${t.model}`)
+      );
       _resetModelHealthForTests();
-      markSlow('greenpt', 'mistral-small-3.2-24b-instruct-2506');
+      markSlow(INTERMEDIATE_LANES[lane].provider, INTERMEDIATE_LANES[lane].model);
 
       const chain = resolveIntermediateChain(lane);
       for (const target of chain) {
         expect(declared).toContain(`${target.provider}/${target.model}`);
       }
       // Der konkrete Einfallsweg von damals, als Regressionsanker behalten.
+      // (`cortecs/gemma-4-31b-it` steht seit 18.12.2026 in beiden Routen
+      // deklariert und ist deshalb kein Fremdkörper mehr.)
       expect(chain.map((t) => t.model)).not.toContain('verdigado-pro');
-      expect(chain.map((t) => t.model)).not.toContain('gemma-4-31b-it');
     }
   });
 
   it('drops a stage whose provider is not configured, keeping the rest in order', () => {
-    configured.delete('greenpt');
-    configured.delete('mistral');
+    configured.delete('cortecs');
 
     expect(resolveIntermediateChain('standard').map((t) => t.provider)).toEqual([
-      'cortecs',
+      'mistral',
       'melious',
     ]);
   });
@@ -276,7 +280,7 @@ describe('resolveIntermediateChain under a slow verdict', () => {
 
     // Sein Fehler ist die ehrlichere Auskunft als eine leere Kette.
     expect(resolveIntermediateChain('trivial')).toEqual([
-      { provider: 'greenpt', model: 'mistral-small-3.2-24b-instruct-2506' },
+      { provider: 'melious', model: 'gemma-4-31b:eco' },
     ]);
   });
 });

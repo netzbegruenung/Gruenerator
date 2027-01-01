@@ -1,8 +1,10 @@
 /**
  * The editing state of one Abrechnung. The form works on the full claim; on
- * every change it is split again: address, phone and bank details go to the
- * device-local store, the rest is autosaved to the server. That split is the
- * privacy boundary on the client — the server schema enforces it once more.
+ * every change it is split again three ways: bank details go to the
+ * device-local store, address and phone to the person's Reisekosten profile
+ * (one copy for every claim, which the chat reads too), the rest is autosaved
+ * with the Abrechnung. Bank details never leave the device; the server schema
+ * strips address and phone from the Abrechnung once more.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -10,13 +12,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { reisekostenKeys, updateAbrechnung } from '../api';
 import { deleteBelegFile, saveBelegFile, vorhandeneBelegIds } from '../belege/belegFiles';
 import { readBeleg } from '../belege/readBeleg';
-import { usePrivatStore, type PrivateStammdaten } from '../privatStore';
+import { usePrivatStore, type PrivateBank } from '../privatStore';
+import { saveReisekostenProfil } from '../profil';
 import { syncBelege } from '../utils/syncBelege';
 
 import type {
   Abrechnung,
   AbrechnungStatus,
   BelegMeta,
+  ReisekostenProfil,
   ReisekostenServerState,
   ReisekostenState,
 } from '@gruenerator/contracts';
@@ -25,13 +29,36 @@ const AUTOSAVE_MS = 800;
 
 export type SaveStatus = 'gespeichert' | 'speichert' | 'fehler';
 
-function merge(server: ReisekostenServerState, privat: PrivateStammdaten): ReisekostenState {
-  return { ...server, stammdaten: { ...server.stammdaten, ...privat } };
+/** Funktion and Wahl/Beschluss of the claim, else the profile's — a new claim starts from them. */
+export function merge(
+  server: ReisekostenServerState,
+  profil: ReisekostenProfil,
+  bank: PrivateBank
+): ReisekostenState {
+  const { strasse, hausnr, plz, ort, telefon } = profil;
+  return {
+    ...server,
+    stammdaten: {
+      ...server.stammdaten,
+      funktion: server.stammdaten.funktion || profil.funktion,
+      wahlBeschlussVom: server.stammdaten.wahlBeschlussVom || profil.wahlBeschlussVom,
+      strasse,
+      hausnr,
+      plz,
+      ort,
+      telefon,
+      ...bank,
+    },
+  };
 }
 
-function split(full: ReisekostenState): {
+export function split(
+  full: ReisekostenState,
+  profil: ReisekostenProfil
+): {
   server: ReisekostenServerState;
-  privat: PrivateStammdaten;
+  profil: ReisekostenProfil;
+  bank: PrivateBank;
 } {
   const { name, funktion, email, wahlBeschlussVom, strasse, hausnr, plz, ort, telefon, iban, bic } =
     full.stammdaten;
@@ -45,9 +72,13 @@ function split(full: ReisekostenState): {
         ...(wahlBeschlussVom !== undefined ? { wahlBeschlussVom } : {}),
       },
     },
-    privat: { strasse, hausnr, plz, ort, telefon: telefon ?? '', iban, bic: bic ?? '' },
+    profil: { ...profil, strasse, hausnr, plz, ort, telefon: telefon ?? '' },
+    bank: { iban, bic: bic ?? '' },
   };
 }
+
+const gleichesProfil = (a: ReisekostenProfil, b: ReisekostenProfil) =>
+  (Object.keys(a) as (keyof ReisekostenProfil)[]).every((k) => a[k] === b[k]);
 
 export interface BelegUpload {
   id: string;
@@ -55,10 +86,30 @@ export interface BelegUpload {
   fehler?: string;
 }
 
-export function useAbrechnungEditor(abrechnung: Abrechnung) {
+/**
+ * `profil` is the loaded Reisekosten profile, or null when it could not be
+ * loaded — then address edits stay in the form and are not saved, so an
+ * outage never overwrites the stored address with a half-typed one.
+ */
+export function useAbrechnungEditor(
+  abrechnung: Abrechnung,
+  geladenesProfil: ReisekostenProfil | null
+) {
   const qc = useQueryClient();
-  const privat = usePrivatStore((s) => s.daten);
-  const setPrivat = usePrivatStore((s) => s.setDaten);
+  const bank = usePrivatStore((s) => s.daten);
+  const setBank = usePrivatStore((s) => s.setDaten);
+  const profilSpeichern = geladenesProfil !== null;
+  const [profil, setProfil] = useState<ReisekostenProfil>(
+    geladenesProfil ?? {
+      funktion: '',
+      wahlBeschlussVom: '',
+      strasse: '',
+      hausnr: '',
+      plz: '',
+      ort: '',
+      telefon: '',
+    }
+  );
 
   const [server, setServer] = useState<ReisekostenServerState>(abrechnung.state);
   const [belege, setBelege] = useState<BelegMeta[]>(abrechnung.belege);
@@ -67,7 +118,7 @@ export function useAbrechnungEditor(abrechnung: Abrechnung) {
   const [uploads, setUploads] = useState<BelegUpload[]>([]);
   const [lokaleDateien, setLokaleDateien] = useState<Set<string>>(new Set());
 
-  const state = useMemo(() => merge(server, privat), [server, privat]);
+  const state = useMemo(() => merge(server, profil, bank), [server, profil, bank]);
 
   useEffect(() => {
     void vorhandeneBelegIds(abrechnung.id).then(setLokaleDateien);
@@ -93,18 +144,44 @@ export function useAbrechnungEditor(abrechnung: Abrechnung) {
     return () => clearTimeout(t);
   }, [server, belege, abrechnung.id, abrechnung.slug, qc]);
 
+  // The profile autosaves on its own: it is one row for all claims.
+  const profilGeaendert = useRef(false);
+  useEffect(() => {
+    if (!profilGeaendert.current || !profilSpeichern) return;
+    setSaveStatus('speichert');
+    const t = setTimeout(() => {
+      saveReisekostenProfil(profil)
+        .then((saved) => {
+          qc.setQueryData(reisekostenKeys.profil, saved);
+          setSaveStatus('gespeichert');
+        })
+        .catch(() => setSaveStatus('fehler'));
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(t);
+  }, [profil, profilSpeichern, qc]);
+
   // Async uploads finish after further edits; reading the latest state through
   // a ref keeps them from writing back a stale copy.
   const serverRef = useRef(server);
+  const profilRef = useRef(profil);
   const belegeRef = useRef(belege);
   const update = useCallback(
     (patch: (s: ReisekostenState) => ReisekostenState) => {
-      const next = split(patch(merge(serverRef.current, usePrivatStore.getState().daten)));
+      const vorher = profilRef.current;
+      const next = split(
+        patch(merge(serverRef.current, vorher, usePrivatStore.getState().daten)),
+        vorher
+      );
       serverRef.current = next.server;
       setServer(next.server);
-      setPrivat(next.privat);
+      setBank(next.bank);
+      if (!gleichesProfil(vorher, next.profil)) {
+        profilRef.current = next.profil;
+        profilGeaendert.current = true;
+        setProfil(next.profil);
+      }
     },
-    [setPrivat]
+    [setBank]
   );
 
   const applyBelege = useCallback(

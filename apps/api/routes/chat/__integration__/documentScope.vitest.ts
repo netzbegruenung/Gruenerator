@@ -70,7 +70,7 @@ vi.mock('../../../database/services/NotebookQdrantHelper.js', async (orig) => {
     Promise.resolve(nb === DOCS.sharedNotebook ? { id: nb, name: 'Geteiltes Notebook' } : null);
   return mod;
 });
-vi.mock('../../notebook/notebookAccess.js', async (orig) => ({
+vi.mock('../../../services/notebook/notebookAccess.js', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   checkNotebookAccess: (nb: string) =>
     Promise.resolve(

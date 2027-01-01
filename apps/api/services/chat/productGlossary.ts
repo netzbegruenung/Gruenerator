@@ -21,6 +21,8 @@
 
 import { MODEL_OPTIONS } from '@gruenerator/core';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
+
 interface GlossaryEntry {
   readonly id: string;
   /** Shown in the loop's vocabulary line. */
@@ -46,6 +48,7 @@ interface GlossaryEntry {
 const TIER_IDS = [
   'gruenerator-small',
   'gruenerator-medium',
+  'gruenerator-speed',
   'gruenerator-ultra',
   'gruenerator-panda',
 ];
@@ -56,17 +59,18 @@ function tierDefinition(): string {
     const option = MODEL_OPTIONS.find((o) => o.id === id);
     return option ? [`${option.name} (${option.description})`] : [];
   });
-  return `Die Stufen des Modellwählers im Chat: ${tiers.join(', ')}; „Automatisch" wählt selbst. Gewählt wird eine Größe, kein Herstellermodell. Panda ist nicht für alle sichtbar: ein Admin der Instanz schaltet die Stufe nach einer Schulung frei; fällt Panda aus, antwortet Ultra. Welche Anbieter dahinterstehen, steht auf der Doku-Seite zu den KI-Modellen.`;
+  return `Die Stufen des Modellwählers im Chat: ${tiers.join(', ')}; „Ausgewogen" (die Voreinstellung) wählt je Anfrage selbst. Im Chat stehen die Stufen als Tiere: Frosch Supergrün, Fuchs Ausgewogen, Hase Speed, Wisent Ultra. Gewählt wird eine Größe, kein Herstellermodell. Panda ist nicht für alle sichtbar: ein Admin der Instanz schaltet die Stufe nach einer Schulung frei; fällt Panda aus, antwortet Ultra. Welche Anbieter dahinterstehen, steht auf der Doku-Seite zu den KI-Modellen.`;
 }
 
 export const PRODUCT_GLOSSARY = [
   {
     id: 'modellstufen',
-    label: 'Klein/Mittel/Ultra/Panda (Modellstufen)',
-    terms: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
-    routes: /\b(ultra|panda|modellstufe\w*|modellw[äa]hler\w*)\b/i,
+    label: 'Supergrün/Ausgewogen/Speed/Ultra/Panda (Modellstufen)',
+    terms:
+      /\b(ultra|panda|supergr[üu]n|modellstufe\w*|modellw[äa]hler\w*|ki-modell\w*|sprachmodell\w*)\b/i,
+    routes: /\b(ultra|panda|supergr[üu]n|modellstufe\w*|modellw[äa]hler\w*)\b/i,
     definition: tierDefinition(),
-    docsPath: '/docs/chat/ki-modelle',
+    docsPath: '/docs/basics/gruenerator-pro-eu',
   },
   {
     id: 'explainable',
@@ -74,8 +78,8 @@ export const PRODUCT_GLOSSARY = [
     terms: /\bexplainables?\b/i,
     routes: /\bexplainables?\b/i,
     definition:
-      'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
-    docsPath: '/docs/features/explainables',
+      'Eine Erklärseite in einfacher Sprache mit zwei bis drei gemalten Erklärbildern. Entsteht im Chat (@explainable-erstellen) oder aus einer Notebook-Antwort über „Als Explainable öffnen" im Dokument-Menü und lässt sich per Link auch mit Menschen ohne Konto teilen.',
+    docsPath: '/docs/guides/chat/texte-im-chat-schreiben#antwort-als-erklärseite-weitergeben',
   },
   {
     id: 'podcast',
@@ -84,7 +88,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpodcasts?\b/i,
     definition:
       'Eine Chat- oder Notebook-Antwort als Gespräch zweier KI-Stimmen (Moderation und Erklärung, zwei bis fünf Minuten), erstellt über „Als Podcast anhören" im Dokument-Menü. Das MP3 liegt danach in der Mediathek.',
-    docsPath: '/docs/features/podcasts',
+    docsPath: '/docs/guides/notebooks/podcast-aus-notebook-erstellen',
   },
   {
     id: 'voice',
@@ -93,7 +97,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(gr[üu]nerator[- ]voice|vertonen|vertonung)\b/i,
     definition:
       'Text zu Audio (/voice), etwa eine Vorlesefassung oder Ansage; im Chat über das Werkzeug vertonen.',
-    docsPath: '/docs/guides/einsteigerinnen/text-vertonen',
+    docsPath: '/docs/guides/weitere-tools/text-vertonen',
   },
   {
     id: 'oeko-modus',
@@ -112,16 +116,17 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(marktplatz|agentura)\b/i,
     definition:
       'Das Schaufenster (/marktplatz) für Agents, Rezepte, Vorlagen, Sticker und Hintergründe, mit den Herkünften Offiziell, Landesverband und Öffentlich. Jede Person sieht die Angebote ihres Landes.',
-    docsPath: '/docs/features/marktplatz',
+    docsPath: '/docs/guides/marktplatz/marktplatz-nutzen',
   },
   {
     id: 'rezepte',
     label: 'Rezepte',
-    terms: /\brezept\w*\b/i,
+    // „Skill" ist das Wort aus anderen KI-Werkzeugen für dasselbe Ding.
+    terms: /\b(?:rezept\w*|skills?)\b/i,
     routes: null,
     definition:
-      'Schreibvorgaben je Textsorte und Plattform (Pressemitteilung, Instagram, Landesverbands-Varianten …), im Chat per @-Erwähnung oder automatisch angewendet; eigene Rezepte lassen sich anlegen und teilen.',
-    docsPath: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
+      'Schreibvorgaben je Textsorte und Plattform (Pressemitteilung, Instagram, Landesverbands-Varianten …), im Chat per @-Erwähnung oder automatisch angewendet; eigene Rezepte lassen sich anlegen und teilen. Wer „Skill“ sagt, meint ein Rezept.',
+    docsPath: '/docs/guides/projekte/eigene-rezepte-erstellen',
   },
   {
     id: 'agents',
@@ -130,7 +135,7 @@ export const PRODUCT_GLOSSARY = [
     routes: null,
     definition:
       'Spezialisierte KI-Persönlichkeiten, z. B. für Landesverbände; eigene Agents lassen sich bauen und teilen. Agents, Rezepte und wiederkehrende Aufgaben heißen zusammen Grüneratoren.',
-    docsPath: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
+    docsPath: '/docs/guides/marktplatz/marktplatz-nutzen',
   },
   {
     id: 'projekte',
@@ -138,8 +143,35 @@ export const PRODUCT_GLOSSARY = [
     terms: /\bprojekte?\b/i,
     routes: null,
     definition:
-      'Gemeinsame Arbeitsbereiche fürs Team mit Feed, Kommentaren und geteilten Inhalten (Notebooks, Dokumente, Agents …); persönliche Projekte sind nur für dich.',
-    docsPath: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
+      'Arbeitsbereiche mit Chats, Anweisungen und geteilten Inhalten (Notebooks, Dokumente, Agents …), allein oder mit anderen: Mitglieder lassen sich jederzeit einladen, und sobald jemand dabei ist, gibt es Feed und Kommentare.',
+    docsPath: '/docs/guides/projekte/projekt-erstellen',
+  },
+  {
+    id: 'von-selbst-merken',
+    label: 'Von selbst merken',
+    terms: /\bvon selbst merk\w*/i,
+    routes: /\bvon selbst merk\w*/i,
+    definition:
+      'Schalter in Einstellungen → Erinnerungen, bei neuen Konten von Anfang an eingeschaltet, bei älteren so, wie die Person ihn eingestellt hatte (ohne eigene Wahl aus): ist er an, liest der Grünerator ab und zu mit, was die Person selbst in den Chat schreibt (keine Anhänge, keine langen eingefügten Texte), und merkt sich Dauerhaftes über sie. Hat er etwas behalten, steht unter der Antwort „Gedächtnis aktualisiert" (nur im Browser, ohne den Inhalt). Die Einträge stehen in Einstellungen → Erinnerungen (Filter „Automatisch"), wo die Person sie ändern oder löschen kann.',
+    docsPath: '/docs/guides/chat/erinnerungen-erstellen',
+  },
+  {
+    id: 'temporaerer-chat',
+    label: 'Temporärer Chat',
+    terms: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
+    routes: /\btempor(?:ä|ae)r\w*[- ]chats?\b/iu,
+    definition:
+      'Ein Chat ohne Spuren: nicht im Verlauf und nicht in der Suche, ohne Gedächtnis, nicht teilbar; 24 Stunden nach der letzten Nachricht endgültig gelöscht. Was darin erstellt wird (Dokumente, Sharepics, Dateien), bleibt erhalten. Start im neuen Chat über „Temporärer Chat" unter dem Eingabefeld.',
+    docsPath: '/docs/guides/chat/erinnerungen-erstellen',
+  },
+  {
+    id: 'projekt-gedaechtnis',
+    label: 'Projekt-Gedächtnis',
+    terms: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
+    routes: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
+    definition:
+      'Erinnerungen, die nur in den Chats eines Projekts gelten und nur für die Person selbst: „merk dir …" im Projekt-Chat speichert standardmäßig dorthin, angezeigt und gepflegt werden sie in Einstellungen → Erinnerungen. Wer das Projekt verlässt, verliert sie.',
+    docsPath: '/docs/guides/chat/erinnerungen-erstellen',
   },
   {
     id: 'papierkorb',
@@ -148,7 +180,7 @@ export const PRODUCT_GLOSSARY = [
     routes: /\bpapierkorb\b/i,
     definition:
       'Gelöschte Inhalte liegen 30 Tage im Papierkorb (/papierkorb) und lassen sich bis dahin wiederherstellen; danach sind sie endgültig weg. Leere Chats werden sofort gelöscht.',
-    docsPath: '/docs/features/papierkorb',
+    docsPath: '/docs/guides/einrichten/inhalte-wiederherstellen',
   },
   {
     id: 'konto',
@@ -156,7 +188,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\b(konto|account|benutzerkonto)\b/i,
     routes: null,
     definition:
-      'Einstellungen → Allgemein: ganz oben die Kontodaten aus dem Grünen Login, ganz unten „Konto löschen" — endgültig, ohne Papierkorb. Auch in der App möglich.',
+      'Einstellungen → Konto: oben „Grüner Login" mit den Kontodaten, darunter „Inhalte" (mit dem Papierkorb) und ganz unten „Konto löschen" — endgültig, ohne Papierkorb. Auch in der App möglich. Die Schalter für Barrierefreiheit stehen unter Einstellungen → Allgemein → „Bedienungshilfen".',
     docsPath: '/docs/sonstiges/einstellungen',
   },
   {
@@ -165,8 +197,8 @@ export const PRODUCT_GLOSSARY = [
     terms: /\b(app|handy|smartphone|iphone|ipad|android)\b/i,
     routes: null,
     definition:
-      'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (TestFlight); sonst läuft alles im Browser unter gruenerator.eu.',
-    docsPath: '/docs/guides/experimentell/android-app-installieren',
+      'Die Grünerator-App gibt es für Android (Google Play) und iPhone/iPad (App Store); sonst läuft alles im Browser unter gruenerator.eu.',
+    docsPath: '/docs/guides/einrichten/app-installieren#android',
   },
   {
     id: 'sharepic-formen',
@@ -175,11 +207,9 @@ export const PRODUCT_GLOSSARY = [
     routes: /\b(steckbrief\w*|infografik\w*|faktenbild\w*)\b/i,
     definition:
       'Formen im Sharepic-Creator: Steckbrief (eine Person mit „Hallo, ich bin …" und Stichworten mit handgezeichneten Pfeilen), Infografik (Punkte, Schritte oder Mengen mit kleinen gemalten Illustrationen), Faktenbild (gemaltes Foto-Motiv mit Zahl oder Diagramm).',
-    docsPath: '/docs/features/sharepics',
+    docsPath: '/docs/guides/bilder-videos/sharepic-erstellen#form-wählen',
   },
 ] as const satisfies readonly GlossaryEntry[];
-
-export type GlossaryTermId = (typeof PRODUCT_GLOSSARY)[number]['id'];
 
 /** The distinctive glossary terms — the classifier's feature-noun extension. */
 export const GLOSSARY_TERM_RE = new RegExp(
@@ -209,6 +239,8 @@ export function matchGlossary(text: string): (typeof PRODUCT_GLOSSARY)[number][]
  * term up. No call is forced.
  */
 export function buildGlossaryVocabularyNote(): string {
+  // The glossary describes the Grünerator; another product has no terms here.
+  if (!CURRENT_PRODUCT.partyMembership) return '';
   return `
 
 ## GRÜNERATOR-BEGRIFFE
@@ -225,7 +257,7 @@ Diese Wörter bezeichnen Funktionen des Grünerators: ${PRODUCT_GLOSSARY.map((e)
  * answered „Konto löschen" and „Öko-Modus" from priors without calling a tool.
  */
 export function buildGlossaryDefinitionsNote(text: string): string {
-  const named = matchGlossary(text);
+  const named = CURRENT_PRODUCT.partyMembership ? matchGlossary(text) : [];
   if (named.length === 0) return '';
   return `
 

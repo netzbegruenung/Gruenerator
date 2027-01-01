@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { type EntityComment, type MarketplaceItemOf } from '@gruenerator/contracts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { type ReactNode } from 'react';
+import { type ReactNode, type useEffect as UseEffect, type useRef as UseRef } from 'react';
 import { Share } from 'react-native';
 
 import { useAddEntityComment, useEntityComments } from '@gruenerator/shared/comments';
@@ -37,10 +37,32 @@ jest.mock('../common/confirmHidePerson', () => ({ confirmHidePerson: jest.fn() }
 jest.mock('../common/submitReport', () => ({ submitReport: jest.fn() }));
 jest.mock('../common/Skeleton', () => ({ SkeletonRows: () => null }));
 // The real sheet is a Modal with keyboard handling; only its content matters here.
-jest.mock('../common/BottomSheet', () => ({
-  BottomSheet: ({ visible, children }: { visible: boolean; children: ReactNode }) =>
-    visible ? children : null,
-}));
+// `onDismissed` fires once it has closed, as on Android: a menu runs the chosen
+// action only then (`MenuActionSheet`).
+jest.mock('../common/BottomSheet', () => {
+  const { useEffect, useRef } = jest.requireActual<{
+    useEffect: typeof UseEffect;
+    useRef: typeof UseRef;
+  }>('react');
+  return {
+    BottomSheet: ({
+      visible,
+      onDismissed,
+      children,
+    }: {
+      visible: boolean;
+      onDismissed?: () => void;
+      children: ReactNode;
+    }) => {
+      const wasVisible = useRef(visible);
+      useEffect(() => {
+        if (wasVisible.current && !visible) onDismissed?.();
+        wasVisible.current = visible;
+      }, [visible, onDismissed]);
+      return visible ? children : null;
+    },
+  };
+});
 
 const mockComments = useEntityComments as unknown as jest.Mock;
 const mockAddHook = useAddEntityComment as unknown as jest.Mock;

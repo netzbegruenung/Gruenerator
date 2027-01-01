@@ -7,6 +7,18 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const search = vi.fn();
+const logged = vi.hoisted(() => [] as string[]);
+
+vi.mock('../../utils/logger.js', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../utils/logger.js')>();
+  return {
+    ...real,
+    createLogger: (name: string) =>
+      Object.assign(real.createLogger(name), {
+        warn: (message: string) => void logged.push(message),
+      }),
+  };
+});
 
 vi.mock('../document-services/index.js', () => ({
   DocumentSearchService: class {
@@ -97,5 +109,16 @@ describe('remote source outage in the notebook search', () => {
 
     expect(context?.sortedResults.length).toBeGreaterThan(0);
     expect(context?.unavailableSources).toEqual([UNAVAILABLE]);
+  });
+
+  it('logs the length of the question, never its text', async () => {
+    logged.length = 0;
+    const question = 'Was sagen die Grünen zur Wärmepumpe?';
+    await notebookQAService
+      .getSearchContext({ question, collectionId: REMOTE_TEST_ID })
+      .catch(() => null);
+    const line = logged.find((l) => l.includes('search failed'));
+    expect(line).toMatch(/query of \d+ chars/);
+    expect(line).not.toContain('Wärmepumpe');
   });
 });

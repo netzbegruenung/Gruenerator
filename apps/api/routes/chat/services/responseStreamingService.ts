@@ -7,10 +7,11 @@
  * - Streaming text via SSE with first-token deadline + cross-provider fallback
  */
 
+import { type ReasoningPreference } from '@gruenerator/contracts';
+import { laneHasMaxReasoning, laneNeverThinks, tierOfLaneId } from '@gruenerator/core/models';
 import { streamText, type ModelMessage, type LanguageModel } from 'ai';
 
 import { GemmaChannelLoopError } from '../../../services/ai/gemmaChannelFilter.js';
-import { retireLiteLLM } from '../../../services/ai/litellmRetired.js';
 import { isReasoningCapable } from '../../../services/ai/modelDiscovery.js';
 import { recordSlowVerdict } from '../../../services/ai/modelHealth.js';
 import { clampToModelOutputLimit } from '../../../services/ai/modelOutputLimits.js';
@@ -18,15 +19,17 @@ import { pickHealthyTarget } from '../../../services/ai/modelSiblings.js';
 import {
   isReasoningStreamModel,
   streamWithReasoning,
-  type ThinkingEffort,
 } from '../../../services/ai/openAiReasoningStream.js';
-import { classifyProviderError } from '../../../services/providers/providerErrors.js';
+import {
+  classifyProviderError,
+  isContextLengthError,
+} from '../../../services/providers/providerErrors.js';
 import { createLogger } from '../../../utils/logger.js';
 import {
   mayWriteAnswer,
   resolveAutoSelection,
   type Complexity,
-  type ReasoningSetting,
+  type ReasoningEffort,
   type TaskShape,
 } from '../agents/autoPolicy.js';
 import {
@@ -195,7 +198,7 @@ interface ModelResolution {
   unknownModelId?: string;
   /** Reasoning strength for this turn, from the auto policy (or the default
    *  for an explicit user selection). `off` means do not think at all. */
-  reasoningEffort: ReasoningSetting;
+  reasoningEffort: ReasoningEffort;
   /** True when the auto policy — not the user — picked this model. The loop
    *  uses it to know a deliberate choice was already made for the synth slot. */
   fromAutoPolicy: boolean;
@@ -208,55 +211,69 @@ interface ModelResolution {
 
 /** Explicit user selections keep the previous behaviour: think when the model
  *  can. Only `auto` turns are graded by intent + complexity. */
-const EXPLICIT_SELECTION_REASONING: ReasoningSetting = 'high';
+const EXPLICIT_SELECTION_REASONING: ReasoningEffort = 'on';
 
 /**
- * Mistral's dial is BINARY: `@ai-sdk/mistral` validates reasoningEffort against
- * `'high' | 'none'` and throws a ZodError on 'low'/'medium' (verified live
- * against the API). Our 4-step scale therefore collapses here — anything below
- * `medium` means "don't think", which is also the honest reading of `low` on a
- * model that has no low setting.
+ * Explicit selections whose reasoning is graded by the auto policy (intent +
+ * complexity) instead of the blanket `on` above.
+ *
+ * Ultra was Mistral Large 4 until 18.12.2026 (now Mistral 5 Flash, which also
+ * thinks by default). At `high` Large 4 drafted the whole answer inside its
+ * reasoning before writing it. Measured 18.11.2026 on a guest article with a
+ * length target: 17,000–37,000 characters of reasoning for a 4,000-character
+ * answer and turns of 131–290 s; in 4 of 8 runs the turn budget ran out first,
+ * the answer was a one-line announcement and the article never arrived.
+ * Without `high`: 1,300–2,200 characters of reasoning, 97–159 s, the article in
+ * 3 of 3 runs. On this lane `off` is the model's lowest step, not silence
+ * (`MISTRAL_LOWEST_REASONING`).
+ */
+const POLICY_GRADED_SELECTIONS: ReadonlySet<string> = new Set([
+  'gruenerator-ultra',
+  // Thinking costs Gemma `:eco` about 8 s before the first word (23.12.2026).
+  'gruenerator-small',
+]);
+
+/**
+ * The Mistral wire value for a setting. Mistral 5 accepts `low`, `high` and
+ * `max`, everything else is an HTTP 400 (23.12.2026).
  *
  * Returns null when no provider option should be sent at all.
  */
-export function mistralReasoningOption(setting: ReasoningSetting): 'high' | null {
-  return setting === 'medium' || setting === 'high' ? 'high' : null;
+export function mistralReasoningOption(setting: ReasoningEffort): 'high' | 'max' | null {
+  if (setting === 'off') return null;
+  return setting === 'max' ? 'max' : 'high';
 }
 
 /**
  * Ob dieser Zug auf DIESER Lane wirklich denkt.
  *
- * Die EINE Lesart von `reasoningEffort`. Auf der Mistral-Lane gilt die
- * Entscheidung aus {@link mistralReasoningOption}: Mistrals Dial ist BINÄR, und
- * alles unter `medium` ist auf einem Modell ohne Low-Stufe ehrlich gelesen ein
- * „nicht denken".
- *
- * Lanes ohne binären Dial (Melious/vLLM, LiteLLM/Ollama) behalten ihre Lesart:
- * dort ist alles außer `off` ein Denken.
+ * Die EINE Lesart von `reasoningEffort` im Einzeldurchlauf: `on` denkt, wenn
+ * das Modell denken kann. Auf Mistral heißt das ein Reasoning-Modell (Pixtral
+ * etwa kann es nicht); die übrigen Lanes (Melious, Cortecs, LiteLLM) denken
+ * über den Roh-Strom.
  */
 export function thinksOnThisLane(
   provider: string,
   modelName: string,
-  setting: ReasoningSetting
+  setting: ReasoningEffort
 ): boolean {
   if (setting === 'off') return false;
-  if (provider === 'mistral') {
-    return isReasoningCapable(modelName) && mistralReasoningOption(setting) !== null;
-  }
-  return true;
+  return provider !== 'mistral' || isReasoningCapable(modelName);
 }
 
 /**
  * Resolve which AI model to use.
  *
- * Order: explicit user selection → auto policy (intent + complexity) → agent
- * default. The vision override runs last and beats all of them.
+ * Order: explicit user selection → auto policy (intent + complexity). The
+ * vision override runs last and beats both. Every answer is a pair from the
+ * model registry: an agent's stored `provider`/`model` is not read here — for
+ * a user-created agent those are free text from the create request.
  *
  * Stays async for its callers although nothing waits any more: the Redis slot
  * that once made it necessary is gone with the Verdigado host.
  */
 export async function resolveModel(
-  agentConfig: { provider: string; model: string; defaultModel?: string | undefined },
+  _agentConfig: { provider: string; model: string; defaultModel?: string | undefined },
   modelId: string | undefined,
   requestId: string,
   options?: {
@@ -273,46 +290,67 @@ export async function resolveModel(
      *  resolveAutoSelection. */
     materialChars?: number | null;
     agentId?: string | null;
+    /** The turn's pinned or mentioned recipe — see AutoSelectionInput. */
+    recipeMention?: string | null;
     /** For surfaces without a classifier (notebook) — see resolveAutoSelection. */
     surface?: 'notebook';
+    /** The person's „Nachdenken“ level for this model; `auto`/null keeps the
+     *  rule. Ignored on lanes that never think (`laneNeverThinks`). */
+    reasoningPreference?: ReasoningPreference | null;
   }
 ): Promise<ModelResolution> {
-  let modelProvider: string = agentConfig.provider;
-  let modelName = agentConfig.model;
+  // Last resort only: both branches below replace it with a registry pair.
+  let modelProvider: string = VISION_MODEL.provider;
+  let modelName = VISION_MODEL.model;
   let sibling: ModelResolution['sibling'];
   let resolvedId: string | undefined;
   let unknownModelId: string | undefined;
-  let reasoningEffort: ReasoningSetting = EXPLICIT_SELECTION_REASONING;
+  let reasoningEffort: ReasoningEffort = EXPLICIT_SELECTION_REASONING;
   let fromAutoPolicy = false;
   let contextWindow: number | undefined;
 
   const isAuto = !modelId || modelId === 'mistral' || modelId === 'auto';
 
-  if (!isAuto) {
-    const tuple = await resolveModelTuple(modelId, requestId);
-    if (tuple) {
-      modelProvider = tuple.provider;
-      modelName = tuple.model;
-      resolvedId = modelId;
-      contextWindow = tuple.contextWindow;
-      if (tuple.sibling) sibling = tuple.sibling;
-      log.info(`[ChatGraph] Using user-selected model: ${modelId} → ${modelProvider}/${modelName}`);
-    } else {
-      log.warn(`[ChatGraph] Unknown model ID "${modelId}", using agent default`);
-      unknownModelId = modelId;
-    }
-  } else {
-    // Auto: the classifier has already run, so the intent is known here. This
-    // is the whole point of resolving auto on the server instead of the client.
-    const selection = resolveAutoSelection({
+  // What the auto policy would decide for this turn — the lane on `auto`, the
+  // reasoning strength also for `POLICY_GRADED_SELECTIONS`.
+  const policySelection = () =>
+    resolveAutoSelection({
       ...(options?.intent != null && { intent: options.intent }),
       ...(options?.demotedFromProse != null && { demotedFromProse: options.demotedFromProse }),
       ...(options?.complexity != null && { complexity: options.complexity }),
       ...(options?.taskShape != null && { taskShape: options.taskShape }),
       ...(options?.materialChars != null && { materialChars: options.materialChars }),
       ...(options?.agentId != null && { agentId: options.agentId }),
+      ...(options?.recipeMention != null && { recipeMention: options.recipeMention }),
       ...(options?.surface != null && { surface: options.surface }),
     });
+
+  const requested = isAuto ? null : await resolveModelTuple(modelId, requestId);
+  if (!isAuto && !requested) {
+    log.warn(`[ChatGraph] Unknown model ID "${modelId}", using the auto policy`);
+    unknownModelId = modelId;
+  }
+
+  if (requested) {
+    modelProvider = requested.provider;
+    modelName = requested.model;
+    resolvedId = modelId;
+    contextWindow = requested.contextWindow;
+    if (requested.sibling) sibling = requested.sibling;
+    if (modelId && POLICY_GRADED_SELECTIONS.has(tierOfLaneId(modelId))) {
+      reasoningEffort = policySelection().reasoning;
+    } else if (laneNeverThinks(modelId)) {
+      // On Mistral 5 `off` is `low`, the lowest step the API accepts
+      // (`MISTRAL_LOWEST_REASONING`).
+      reasoningEffort = 'off';
+    }
+    log.info(
+      `[ChatGraph] Using user-selected model: ${modelId} → ${modelProvider}/${modelName} reasoning=${reasoningEffort}`
+    );
+  } else {
+    // Auto: the classifier has already run, so the intent is known here. This
+    // is the whole point of resolving auto on the server instead of the client.
+    const selection = policySelection();
     reasoningEffort = selection.reasoning;
     const tuple = await resolveModelTuple(selection.modelId, requestId);
     if (tuple) {
@@ -330,21 +368,11 @@ export async function resolveModel(
       );
     } else {
       // The policy names a lane that is not in AVAILABLE_MODELS — a code bug,
-      // not user input. Fall back to the agent default rather than failing.
+      // not user input. Answer on the server default rather than failing.
       log.error(
-        `[ChatGraph] auto policy returned unknown lane "${selection.modelId}" — using agent default`
+        `[ChatGraph] auto policy returned unknown lane "${selection.modelId}" — using the server default`
       );
     }
-  }
-
-  // F0: gespeicherte Agenten-Konfigurationen nennen weiter `provider: 'regolo'`
-  // (Regolo ist seit 30.09.2026 abgeschaltet). Hier umbiegen, BEVOR Vision-Weiche,
-  // Denk-Strom-Wahl und Kontextfenster den Namen ansehen — `getModel` biegt ihn
-  // zwar auch um, aber erst danach.
-  if (modelProvider === 'regolo') {
-    const live = retireLiteLLM(modelProvider, modelName);
-    modelProvider = live.provider;
-    modelName = live.model ?? modelName;
   }
 
   // For image_edit, the chat model narrates from pre-grounded BILDVERGLEICH
@@ -398,6 +426,17 @@ export async function resolveModel(
     log.info(
       `[ChatGraph] Images present — fallback ${sibling ? `is ${VISION_MODEL.model}` : 'dropped'}, the lane's sibling lacks vision`
     );
+  }
+
+  const preference = options?.reasoningPreference;
+  if (
+    preference &&
+    preference !== 'auto' &&
+    !laneNeverThinks(modelId) &&
+    (preference !== 'max' || laneHasMaxReasoning(modelId))
+  ) {
+    log.info(`[ChatGraph] reasoning ${reasoningEffort} → ${preference} (the person's setting)`);
+    reasoningEffort = preference;
   }
 
   const result: ModelResolution = {
@@ -509,6 +548,8 @@ class ReasoningBudgetExceededError extends Error {
  * Nur RETRYABLE Fehler werden hierher übersetzt (siehe
  * {@link classifyProviderError}): ein 4xx trägt denselben Payload zum Sibling
  * und bekäme dieselbe Absage, und ein Abbruch ist gar kein Upstream-Fehler.
+ * Ausnahme: `context_length_exceeded`. Melious lehnt über ~131k Tokens ab,
+ * Cortecs vermittelt solche Prompts an berget (~198k, siehe gemmaHosts.ts).
  */
 class UpstreamProviderError extends Error {
   readonly kind: FallbackReason = 'upstream_error';
@@ -561,7 +602,9 @@ function phase1UpstreamError(err: unknown, cause: AbortCause): unknown {
   // Kein HTTP-Fehler, aber derselbe Fall: das Modell lieferte nichts Brauchbares,
   // bevor ein Token beim Nutzer stand — der Sibling kann es noch richten.
   if (err instanceof GemmaChannelLoopError) return new UpstreamProviderError(err);
-  return classifyProviderError(err).retryable ? new UpstreamProviderError(err) : err;
+  return classifyProviderError(err).retryable || isContextLengthError(err)
+    ? new UpstreamProviderError(err)
+    : err;
 }
 
 /**
@@ -816,6 +859,12 @@ async function streamAndAccumulateOrThrow(params: {
         aborted = true;
         break;
       }
+      // The provider dropped the connection: the SDK reports that as a finish
+      // reason, not as an error (since ai 7.0.149).
+      if (part.type === 'finish' && part.finishReason === 'interrupted') {
+        aborted = true;
+        break;
+      }
       if (part.type === 'reasoning-delta' && part.text.length > 0) {
         sse.send('reasoning_delta', { text: part.text });
       } else if (part.type === 'text-delta' && part.text.length > 0) {
@@ -901,6 +950,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   messages: Array<{ role: string; content: string | unknown[] }>;
   maxTokens?: number;
   temperature: number;
+  maxReasoning?: boolean;
   sse: SSEWriter;
   signal?: AbortSignal;
   /** Die Turn-Decke (turnDeadline.ts). Getrennt von `signal`, weil `abortCause`
@@ -910,7 +960,6 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   firstTokenDeadlineMs?: number;
   wallClockMs?: number;
   reasoningBudgetMs?: number;
-  effort?: ThinkingEffort;
 }): Promise<string | null> {
   const {
     provider,
@@ -918,10 +967,10 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
     messages,
     maxTokens,
     temperature,
+    maxReasoning = false,
     sse,
     signal,
     turnSignal,
-    effort,
     logPrefix = '[ChatGraph]',
     firstTokenDeadlineMs = FIRST_TOKEN_DEADLINE_MS,
     wallClockMs = SINGLE_PASS_WALL_CLOCK_MS,
@@ -962,8 +1011,8 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
     messages: messages as ModelMessage[],
     ...(maxTokens != null && { maxTokens }),
     temperature,
+    maxReasoning,
     signal: composed,
-    ...(effort && { effort }),
   };
 
   const iterator = streamWithReasoning(streamParams)[Symbol.asyncIterator]();
@@ -1001,11 +1050,15 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   }
 
   // Phase 2 — first text chunk is in. Drain without deadline.
+  let interrupted = false;
   const degeneration = createDegenerationGuard();
   try {
     while (true) {
       const { done, value } = await iterator.next();
-      if (done) break;
+      if (done) {
+        interrupted = value?.interrupted === true;
+        break;
+      }
       if (value.type === 'text') {
         fullText += value.delta;
         sse.send('text_delta', { text: value.delta });
@@ -1041,7 +1094,7 @@ async function streamAndAccumulateWithReasoningOrThrow(params: {
   }
 
   wall.clear();
-  return fullText;
+  return interrupted ? markTruncated(fullText, sse, logPrefix) : fullText;
 }
 
 const GENERIC_GENERATION_ERROR =
@@ -1075,11 +1128,6 @@ function wrapWithCompatCatch<P extends { sse: SSEWriter; logPrefix?: string }>(
 }
 
 export const streamAndAccumulate = wrapWithCompatCatch(streamAndAccumulateOrThrow, 'Stream failed');
-export const streamAndAccumulateWithReasoning = wrapWithCompatCatch(
-  streamAndAccumulateWithReasoningOrThrow,
-  'Reasoning stream failed'
-);
-
 /**
  * The messages for the lane that writes this attempt.
  *
@@ -1190,8 +1238,10 @@ export async function streamWithFallback<M>(params: {
 
     // Das Verdikt, das die Messung nicht liefern kann: es kamen gar keine
     // Tokens. Der nächste Turn wartet dann nicht noch einmal die volle Frist
-    // auf dasselbe Paar.
-    recordSlowVerdict(primary.provider, primary.modelName, err.kind);
+    // auf dasselbe Paar. Ein zu grosser Prompt sagt nichts über die Lane.
+    if (!isContextLengthError(err.cause)) {
+      recordSlowVerdict(primary.provider, primary.modelName, err.kind);
+    }
 
     const sibling = primary.sibling;
     if (!sibling) {
@@ -1287,7 +1337,11 @@ export async function streamForResolution(params: {
   // Jede Uhr unten misst Arbeit des Modells — und das Einlesen eines langen
   // Prompts ist Arbeit, die schweigt. Ohne den Zuschlag riss die Frist bei Ultra
   // ab ~100k Tokens, siehe prefillAllowance.ts.
-  const prefillMs = prefillAllowanceMs(resolution.provider, promptChars(null, messages));
+  const prefillMs = prefillAllowanceMs(
+    resolution.provider,
+    promptChars(null, messages),
+    resolution.modelName
+  );
   const firstTokenDeadlineMs =
     getFirstTokenDeadlineMs(resolution.provider, resolution.modelName, thinking) + prefillMs;
 
@@ -1330,6 +1384,7 @@ export async function streamForResolution(params: {
     const args: Parameters<typeof streamAndAccumulateWithReasoningOrThrow>[0] = {
       provider: thinkProvider,
       modelName: thinkModel,
+      maxReasoning: resolution.reasoningEffort === 'max',
       messages,
       ...(cappedMaxTokens != null && { maxTokens: cappedMaxTokens }),
       temperature,
@@ -1344,8 +1399,6 @@ export async function streamForResolution(params: {
     if (signal) args.signal = signal;
     if (turnSignal) args.turnSignal = turnSignal;
     if (logPrefix) args.logPrefix = logPrefix;
-    // `thinking` is true here, so the setting is one of low/medium/high.
-    args.effort = resolution.reasoningEffort as ThinkingEffort;
     try {
       return await streamAndAccumulateWithReasoningOrThrow(args);
     } catch (err) {

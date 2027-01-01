@@ -86,8 +86,6 @@ const KIND_TO_INTENT = {
   // Ergebnis.
 } as const satisfies Record<string, ChatIntentId>;
 
-export type GenerationKind = keyof typeof KIND_TO_INTENT;
-
 /** A decided "no artifact", as distinct from `null` = nothing was decided. */
 export type GenerationVerdict = { intent: ChatIntentId } | 'keine';
 

@@ -53,9 +53,21 @@ describe('chart palette of the page', () => {
         palette={palette}
       />
     );
-    fireEvent.click(screen.getByTitle(palette[1]!));
+    // Swatches carry the colour's name, not its hex: find the one painted in it.
+    const swatch = screen
+      .getAllByRole('button')
+      .find(
+        (b) =>
+          b.style.backgroundColor && toHex(b.style.backgroundColor) === palette[1]!.toLowerCase()
+      );
+    fireEvent.click(swatch!);
     expect(onUpdateChart).toHaveBeenCalledWith('c1', {
       colors: [palette[1], ...palette.filter((c) => c !== palette[1])],
     });
   });
 });
+
+function toHex(rgb: string): string {
+  const [r, g, b] = rgb.match(/\d+/g)!.map(Number);
+  return `#${[r, g, b].map((n) => n!.toString(16).padStart(2, '0')).join('')}`;
+}

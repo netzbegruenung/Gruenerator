@@ -100,7 +100,7 @@ export const TemplateCarousel = memo(
                   )}
                 >
                   {template.id === 'blank' ? (
-                    <span className="text-[2.5rem] font-light leading-none text-secondary-600">
+                    <span className="text-[2.5rem] font-light leading-none text-secondary-600 dark:text-secondary-400">
                       +
                     </span>
                   ) : (

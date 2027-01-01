@@ -18,10 +18,19 @@ const saveThreadAttachment = vi.fn();
 const embedThreadAttachmentForRag = vi.fn();
 const threadNeedsTitle = vi.fn();
 const generateThreadTitle = vi.fn();
+const isThreadTemporary = vi.fn();
+const upsertThreadRecallPoint = vi.fn(async () => undefined);
+
+const logged: unknown[][] = [];
+vi.mock('../../../utils/logger.js', () => {
+  const record = (...args: unknown[]) => void logged.push(args);
+  return { createLogger: () => ({ info: record, warn: record, error: record, debug: record }) };
+});
 
 vi.mock('./threadPersistenceService.js', () => ({
   createMessage,
   finalizeAssistantMessage,
+  isThreadTemporary,
   touchThread,
   setThreadToolContext,
 }));
@@ -30,11 +39,8 @@ vi.mock('../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle,
   generateThreadTitle,
 }));
-vi.mock('../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags: vi.fn(async () => undefined),
-}));
 vi.mock('../../../services/chat/threadRecallEmbeddingService.js', () => ({
-  upsertThreadRecallPoint: vi.fn(async () => undefined),
+  upsertThreadRecallPoint,
 }));
 
 const notifyTeamChatTurn = vi.fn(async () => undefined);
@@ -76,6 +82,8 @@ beforeEach(() => {
   embedThreadAttachmentForRag.mockReset().mockResolvedValue('doc-new');
   threadNeedsTitle.mockReset().mockResolvedValue(false);
   generateThreadTitle.mockReset().mockResolvedValue('Titel');
+  isThreadTemporary.mockReset().mockResolvedValue(false);
+  upsertThreadRecallPoint.mockClear();
 });
 
 /**
@@ -244,13 +252,53 @@ describe('persistResumedResponse names a thread that is still unnamed', () => {
 
     expect(generateThreadTitle).toHaveBeenCalledWith('thread-1', 'Frage?', 'Die Antwort.', {
       imageGenerated: false,
+      waitForAi: true,
     });
+  });
+
+  it('logs no part of the message or the answer', async () => {
+    threadNeedsTitle.mockResolvedValue(true);
+    logged.length = 0;
+    await persistResumedResponse({
+      ...base,
+      userId: 'user-1',
+      userText: 'Zahnarzttermin Quittenweg eintragen',
+      fullText: 'Eingetragen: Holunderpraxis.',
+    });
+    await vi.waitFor(() => expect(generateThreadTitle).toHaveBeenCalled());
+    const everything = JSON.stringify(logged);
+    expect(everything).toContain('Triggering title generation');
+    for (const marker of ['Zahnarzttermin', 'Quittenweg', 'Holunderpraxis']) {
+      expect(everything).not.toContain(marker);
+    }
   });
 
   it('leaves an already named thread alone', async () => {
     await persistResumedResponse({ ...base, pendingMessageId: 'pending-1', userText: 'Frage?' });
 
     expect(generateThreadTitle).not.toHaveBeenCalled();
+  });
+
+  it('gives a temporary chat no title, no tags and no recall point', async () => {
+    threadNeedsTitle.mockResolvedValue(true);
+    isThreadTemporary.mockResolvedValue(true);
+
+    await persistResumedResponse({ ...base, pendingMessageId: 'pending-1', userText: 'Frage?' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(generateThreadTitle).not.toHaveBeenCalled();
+    expect(upsertThreadRecallPoint).not.toHaveBeenCalled();
+  });
+
+  it('skips title, tags and recall when the temporary flag cannot be read', async () => {
+    threadNeedsTitle.mockResolvedValue(true);
+    isThreadTemporary.mockRejectedValue(new Error('pool down'));
+
+    await persistResumedResponse({ ...base, pendingMessageId: 'pending-1', userText: 'Frage?' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(generateThreadTitle).not.toHaveBeenCalled();
+    expect(upsertThreadRecallPoint).not.toHaveBeenCalled();
   });
 
   it('does not seed when the placeholder vanished', async () => {
@@ -488,5 +536,117 @@ describe('persistAssistantResponse — team chat notification', () => {
   it('does not notify from the resume path', async () => {
     await persistResumedResponse(base);
     expect(notifyTeamChatTurn).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A crawled page travels with its full text under `fullContent`.
+ * `metadata.searchResults` dropped it before the write; the tool call built
+ * from the same results kept it, so the row still carried every crawled page
+ * in full — and the next turn read all of it back.
+ */
+describe('persisted search results carry no crawl payload', () => {
+  const crawled = {
+    source: 'web',
+    title: 'Radverkehr in Köln',
+    content: 'Auszug',
+    url: 'https://example.org/rad',
+    fullContent: 'x'.repeat(5_000),
+  };
+  const webState = {
+    ...finalState,
+    intent: 'web',
+    searchResults: [crawled],
+  } as unknown as typeof finalState;
+
+  type StoredMetadata = { toolCalls?: { result: { results: { content: string }[] } }[] };
+
+  it('drops it from the tool call of a fresh turn', async () => {
+    await persistAssistantResponse({
+      threadId: 'thread-1',
+      userId: 'user-1',
+      fullText: 'Die Antwort.',
+      finalState: webState,
+      classifiedState: webState,
+      generatedImage: null,
+      sharepicVariants: [],
+      isNewThread: false,
+      lastUserMessage: { role: 'user', content: 'x' },
+      processedMeta: [],
+      requestId: 'r1',
+      pendingMessageId: 'pending-1',
+    });
+
+    const metadata = finalizeAssistantMessage.mock.calls[0]![2] as StoredMetadata;
+    // The card still gets its results — only the transient copy is gone.
+    expect(metadata.toolCalls?.[0]?.result.results[0]?.content).toBe('Auszug');
+    expect(JSON.stringify(metadata)).not.toContain('fullContent');
+  });
+
+  it('drops it from the tool call of a resumed turn', async () => {
+    await persistResumedResponse({
+      ...base,
+      finalState: webState,
+      classifiedState: webState,
+      pendingMessageId: 'pending-1',
+    });
+
+    const metadata = finalizeAssistantMessage.mock.calls[0]![2] as StoredMetadata;
+    expect(metadata.toolCalls?.[0]?.result.results[0]?.content).toBe('Auszug');
+    expect(JSON.stringify(metadata)).not.toContain('fullContent');
+  });
+});
+
+/**
+ * Once the message row is written, the turn is saved. Bumping the thread's
+ * timestamp afterwards is bookkeeping: when it failed, the whole persist
+ * reported `ok: false` — the client warned about a lost turn that was there
+ * on reload — and the turn's attachments were never stored.
+ */
+describe('a failed timestamp bump does not report a saved turn as lost', () => {
+  const attachment = {
+    name: 'notiz.txt',
+    mimeType: 'text/plain',
+    sizeBytes: 12,
+    isImage: false,
+    extractedText: 'kurzer Text',
+  };
+
+  it('keeps ok:true and stores the attachments of a fresh turn', async () => {
+    touchThread.mockRejectedValueOnce(new Error('connection reset'));
+
+    const outcome = await persistAssistantResponse({
+      threadId: 'thread-1',
+      userId: 'user-1',
+      fullText: 'Die Antwort.',
+      finalState,
+      classifiedState: finalState,
+      generatedImage: null,
+      sharepicVariants: [],
+      isNewThread: false,
+      lastUserMessage: { role: 'user', content: 'x' },
+      processedMeta: [attachment] as never,
+      requestId: 'r1',
+      pendingMessageId: 'pending-1',
+      userMessageId: 'um-1',
+    });
+
+    expect(outcome).toEqual({ ok: true, messageId: 'pending-1' });
+    expect(saveThreadAttachment).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps ok:true and stores the attachments of a resumed turn', async () => {
+    touchThread.mockRejectedValueOnce(new Error('connection reset'));
+
+    const outcome = await persistResumedResponse({
+      ...base,
+      userId: 'user-1',
+      processedMeta: [attachment] as never,
+      pendingMessageId: 'pending-1',
+      userMessageId: 'um-1',
+    });
+
+    expect(outcome).toEqual({ ok: true });
+    expect(saveThreadAttachment).toHaveBeenCalledTimes(1);
   });
 });

@@ -46,6 +46,7 @@ export function toSourceQuery(query: MarketplaceListQuery): SourceQuery {
     offset: single ? query.offset : 0,
     limit: single ? query.limit : query.sectionLimit,
     systemRecipes: true,
+    ...(query.templateType && { templateType: query.templateType }),
   };
 }
 

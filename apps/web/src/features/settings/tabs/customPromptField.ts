@@ -4,7 +4,7 @@
  * Was aus der Zeit davor noch als Rollenblock darin steht, schneidet
  * `stripRoleBlock` (aus `@gruenerator/shared/roles`) beim Lesen heraus.
  */
-import { type Profile } from '@/features/auth/services/profileApiService';
+import { type Profile } from '@/features/profile/services/profileApiService';
 
 /** `Profile` carries an index signature, so the field arrives as `unknown`. */
 export function readCustomPrompt(profile: Profile | undefined): string {

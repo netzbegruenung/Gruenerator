@@ -38,7 +38,7 @@ describe('autoPolicy — every intent resolves to a real lane', () => {
     // Was the GPT-OSS speed lane until the 2026-07-31 wind-down. A catch-all is
     // where that lane does the most damage: an unlisted intent may be one that
     // forces a tool call, and GPT-OSS answers those with prose.
-    expect(sel.modelId).toBe('gemma-litellm');
+    expect(sel.modelId).toBe('gruenerator-medium');
     expect(sel.reasoning).toBe('off');
   });
 
@@ -72,7 +72,7 @@ describe('autoPolicy — a non-off reasoning setting is always actionable', () =
 describe('autoPolicy — lane assignment per task shape', () => {
   it('direct answers take the Gemma content lane with reasoning OFF', () => {
     const sel = resolveAutoSelection({ intent: 'direct', complexity: 'simple' });
-    expect(sel.modelId).toBe('gemma-litellm');
+    expect(sel.modelId).toBe('gruenerator-medium');
     expect(sel.reasoning).toBe('off');
   });
 
@@ -84,14 +84,14 @@ describe('autoPolicy — lane assignment per task shape', () => {
       'create_presentation',
     ]) {
       const sel = resolveAutoSelection({ intent, complexity: 'moderate' });
-      expect(sel.modelId, intent).toBe('gemma-litellm');
-      expect(sel.reasoning, intent).toBe('high');
+      expect(sel.modelId, intent).toBe('gruenerator-medium');
+      expect(sel.reasoning, intent).toBe('on');
     }
   });
 
   it('prose-over-sources takes the Gemma lane', () => {
     for (const intent of ['research', 'search', 'web', 'compare', 'bundestag', 'news']) {
-      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gemma-litellm');
+      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gruenerator-medium');
     }
   });
 
@@ -103,7 +103,7 @@ describe('autoPolicy — lane assignment per task shape', () => {
    * raw sources, so research is ordinary synthesis and shares the web lane.
    */
   it('research writes prose from sources now — same lane as web, never weaker', () => {
-    const rank = { off: 0, low: 1, medium: 2, high: 3 } as const;
+    const rank = { off: 0, on: 1 } as const;
     for (const complexity of ['simple', 'moderate', 'complex'] as const) {
       const research = resolveAutoSelection({ intent: 'research', complexity });
       const web = resolveAutoSelection({ intent: 'web', complexity });
@@ -132,13 +132,13 @@ describe('autoPolicy — lane assignment per task shape', () => {
         (complexity) => resolveAutoSelection({ intent, complexity }).reasoning
       );
 
-    expect(grades('research')).toEqual(['low', 'medium', 'medium']);
+    expect(grades('research')).toEqual(['off', 'on', 'on']);
     for (const intent of ['search', 'web']) {
-      expect(grades(intent), intent).toEqual(['low', 'low', 'medium']);
+      expect(grades(intent), intent).toEqual(['off', 'off', 'on']);
     }
     // Das Etikett, das die MEISTEN Loop-Turns tragen (Tier-3.5-Demotion), denkt
     // flach — der Unterschied hängt also an der Erwähnung, nicht an der Arbeit.
-    expect(grades('agentic')).toEqual(['low', 'low', 'low']);
+    expect(grades('agentic')).toEqual(['off', 'off', 'off']);
   });
 
   it('short/structured turns take the Gemma content lane', () => {
@@ -155,7 +155,7 @@ describe('autoPolicy — lane assignment per task shape', () => {
       'wetter',
       'umfragen',
     ]) {
-      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gemma-litellm');
+      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gruenerator-medium');
     }
   });
 
@@ -201,7 +201,7 @@ describe('autoPolicy — lane assignment per task shape', () => {
     // keine Dokumente speichern" while the document is created anyway; the
     // `autolane` eval guards Gemma here. See the note in autoPolicy.ts.
     for (const intent of ['save_as_doc', 'modify_doc', 'share_doc', 'artifact']) {
-      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gemma-litellm');
+      expect(resolveAutoSelection({ intent }).modelId, intent).toBe('gruenerator-medium');
     }
   });
 
@@ -255,7 +255,7 @@ describe('autoPolicy — lane assignment per task shape', () => {
 
 describe('autoPolicy — complexity grading', () => {
   it('grades monotonically: never weaker as complexity rises', () => {
-    const rank = { off: 0, low: 1, medium: 2, high: 3 } as const;
+    const rank = { off: 0, on: 1 } as const;
     for (const intent of ALL_INTENTS) {
       const [s, m, c] = COMPLEXITIES.map(
         (complexity) => resolveAutoSelection({ intent, complexity }).reasoning
@@ -275,9 +275,11 @@ describe('autoPolicy — complexity grading', () => {
     }
   });
 
-  it('a complex direct question earns some thought; a greeting does not', () => {
+  it('direct answers and greetings do not think', () => {
+    // A complex direct question carried `low` until #5494: Mistral read it as
+    // off, Gemma as full thinking. Off on both now.
     expect(resolveAutoSelection({ intent: 'direct', complexity: 'simple' }).reasoning).toBe('off');
-    expect(resolveAutoSelection({ intent: 'direct', complexity: 'complex' }).reasoning).toBe('low');
+    expect(resolveAutoSelection({ intent: 'direct', complexity: 'complex' }).reasoning).toBe('off');
     // `greeting` is ungraded on purpose: the complexity detector reads the raw
     // message, and a long-ish "Guten Morgen, wie geht es dir denn heute?" can
     // grade `moderate` — which would buy reasoning tokens for "Hallo".
@@ -324,7 +326,7 @@ describe('autoPolicy — agent routing hint', () => {
 
   it('does NOT override an intent that already has a task shape', () => {
     const sel = resolveAutoSelection({ intent: 'create_sheet', agentId: CREATIVE_AGENT });
-    expect(sel.modelId).toBe('gemma-litellm');
+    expect(sel.modelId).toBe('gruenerator-medium');
   });
 
   it('überschreibbar sind genau die prose-Dispositionen plus agentic', () => {
@@ -361,23 +363,21 @@ describe('autoPolicy — agent routing hint', () => {
 
   it('an unknown agent id is ignored rather than fatal', () => {
     expect(resolveAutoSelection({ intent: 'direct', agentId: 'nope' }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
   });
 });
 
 /**
- * Regression guard for a bug the live provider test caught: the policy's
- * four-step scale is wider than what @ai-sdk/mistral accepts. Sending 'low' or
- * 'medium' to it throws a ZodError ("expected one of high|none"), so every
- * Mistral-lane setting MUST pass through the collapsing helper first.
+ * Regression guard for a bug the live provider test caught: @ai-sdk/mistral
+ * accepts only 'high' | 'none' and throws a ZodError on anything else, so
+ * every Mistral-lane setting MUST pass through the mapping helper first.
  */
 describe('autoPolicy — Mistral has a binary dial', () => {
-  it('collapses the scale to what the SDK actually validates', () => {
+  it('maps the setting to what the SDK actually validates', () => {
     expect(mistralReasoningOption('off')).toBeNull();
-    expect(mistralReasoningOption('low')).toBeNull();
-    expect(mistralReasoningOption('medium')).toBe('high');
-    expect(mistralReasoningOption('high')).toBe('high');
+    expect(mistralReasoningOption('on')).toBe('high');
+    expect(mistralReasoningOption('max')).toBe('max');
   });
 
   it('never yields a value the Mistral SDK would reject', () => {
@@ -402,17 +402,16 @@ describe('autoPolicy — classifier-less surfaces', () => {
   it('notebook pins the Gemma lane regardless of intent', () => {
     for (const intent of ['direct', 'search', undefined]) {
       const sel = resolveAutoSelection({ intent, surface: 'notebook' });
-      expect(sel.modelId, String(intent)).toBe('gemma-litellm');
+      expect(sel.modelId, String(intent)).toBe('gruenerator-medium');
     }
   });
 
-  it('notebook still grades reasoning by complexity', () => {
-    expect(resolveAutoSelection({ surface: 'notebook', complexity: 'simple' }).reasoning).toBe(
-      'low'
-    );
-    expect(resolveAutoSelection({ surface: 'notebook', complexity: 'complex' }).reasoning).toBe(
-      'high'
-    );
+  it('notebook does not think', () => {
+    // No classifier, so no complexity: the old grade only ever read `simple` →
+    // `low`, which Gemma took as full thinking (#5494).
+    for (const complexity of [undefined, ...COMPLEXITIES]) {
+      expect(resolveAutoSelection({ surface: 'notebook', complexity }).reasoning).toBe('off');
+    }
   });
 });
 
@@ -432,10 +431,10 @@ describe('autoPolicy — taskShape override', () => {
     // A search turn with a JSON wish still answers over sources on its lane;
     // pinned tool intents are already precise.
     expect(resolveAutoSelection({ intent: 'web', taskShape: 'code' }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(resolveAutoSelection({ intent: 'create_sheet', taskShape: 'code' }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
   });
 
@@ -452,7 +451,7 @@ describe('autoPolicy — taskShape override', () => {
   });
 
   it('no shape → unchanged speed lane', () => {
-    expect(resolveAutoSelection({ intent: 'produktion' }).modelId).toBe('gemma-litellm');
+    expect(resolveAutoSelection({ intent: 'produktion' }).modelId).toBe('gruenerator-medium');
   });
 });
 
@@ -471,17 +470,17 @@ describe('resolveAutoSelection — carried material', () => {
   });
 
   it('turns reasoning on, which the intent table never did', () => {
-    // `agentic` carries a flat 'low' that no complexity staffing touches — all
-    // four turns of the live run were graded 'low', two of them at
-    // complexity=complex, and the model then rated 8/8 paragraphs "vollständig"
-    // and missed a modality shift.
+    // `agentic` carried a flat 'low' (off since #5494) that no complexity
+    // staffing touches — all four turns of the live run were graded 'low', two
+    // of them at complexity=complex, and the model then rated 8/8 paragraphs
+    // "vollständig" and missed a modality shift.
     expect(resolveAutoSelection({ intent: 'agentic', complexity: 'complex' }).reasoning).toBe(
-      'low'
+      'off'
     );
     expect(
       resolveAutoSelection({ intent: 'agentic', complexity: 'complex', materialChars: ARTICLE })
         .reasoning
-    ).toBe('medium');
+    ).toBe('on');
   });
 
   it('never lowers reasoning an intent already asked for', () => {
@@ -497,10 +496,10 @@ describe('resolveAutoSelection — carried material', () => {
   it('a short quote is not document work', () => {
     // A pasted sentence must not move the whole turn to the slow lane.
     expect(resolveAutoSelection({ intent: 'produktion', materialChars: 400 }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(resolveAutoSelection({ intent: 'produktion', materialChars: 2_999 }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
     expect(resolveAutoSelection({ intent: 'produktion', materialChars: 3_000 }).modelId).toBe(
       'mistral-medium-3.5'
@@ -510,7 +509,7 @@ describe('resolveAutoSelection — carried material', () => {
   it('leaves pinned tool intents alone', () => {
     // Same scope as the shape and hint overrides.
     expect(resolveAutoSelection({ intent: 'web', materialChars: ARTICLE }).modelId).toBe(
-      'gemma-litellm'
+      'gruenerator-medium'
     );
   });
 
@@ -523,7 +522,7 @@ describe('resolveAutoSelection — carried material', () => {
       materialChars: ARTICLE,
     });
     expect(selection.modelId).toBe('mistral-medium-3.5');
-    expect(selection.reasoning).toBe('medium');
+    expect(selection.reasoning).toBe('on');
   });
 });
 
@@ -542,7 +541,7 @@ describe('resolveAutoSelection — Pipeline-Agenten', () => {
       agentId: ES,
       materialChars: MATERIAL,
     });
-    expect(selection.modelId).toBe('gemma-litellm');
+    expect(selection.modelId).toBe('gruenerator-medium');
     // Denken versuchsweise aus (14.08.2026): auf dieser Lane kam es in keinem
     // gemessenen Lauf durch, jeder endete im Rückfall „zweiter Versuch ohne
     // Denken". Was der Test festhält, ist die Lane und ihre Unverdrehbarkeit —
@@ -555,7 +554,7 @@ describe('resolveAutoSelection — Pipeline-Agenten', () => {
     expect(
       resolveAutoSelection({ intent: 'produktion', agentId: ES, taskShape: 'strict_format' })
         .modelId
-    ).toBe('gemma-litellm');
+    ).toBe('gruenerator-medium');
   });
 
   it('ein gewöhnlicher Agent mit demselben Material bleibt auf der präzisen Lane', () => {
@@ -568,20 +567,23 @@ describe('resolveAutoSelection — Pipeline-Agenten', () => {
       materialChars: MATERIAL,
     });
     expect(selection.modelId).toBe('mistral-medium-3.5');
-    expect(selection.reasoning).toBe('medium');
+    expect(selection.reasoning).toBe('on');
   });
 });
 
 describe('UNIFIED_GEMMA_CHAIN', () => {
-  it('is Gemma on Melious, then Melious :speed, then the Mistral writer — and no entry targets Cortecs', async () => {
-    const { UNIFIED_GEMMA_CHAIN, LOOP_SYNTH_FALLBACK, GEMMA_31B_ON_MELIOUS_SPEED } =
-      await import('./autoPolicy.js');
+  it('is Gemma on Melious, then the Mistral writer — and no entry targets Cortecs', async () => {
+    const { UNIFIED_GEMMA_CHAIN, LOOP_SYNTH_FALLBACK } = await import('./autoPolicy.js');
     const { GEMMA_31B_ON_MELIOUS } = await import('../../../services/ai/gemmaHosts.js');
-    expect(UNIFIED_GEMMA_CHAIN[0]).toBe(GEMMA_31B_ON_MELIOUS);
-    expect(UNIFIED_GEMMA_CHAIN[1]).toBe(GEMMA_31B_ON_MELIOUS_SPEED);
-    expect(GEMMA_31B_ON_MELIOUS_SPEED).toEqual({ provider: 'melious', model: 'gemma-4-31b:speed' });
-    expect(UNIFIED_GEMMA_CHAIN[2]).toBe(LOOP_SYNTH_FALLBACK);
-    expect(UNIFIED_GEMMA_CHAIN).toHaveLength(3);
+    expect(UNIFIED_GEMMA_CHAIN[0]).toEqual({
+      provider: GEMMA_31B_ON_MELIOUS.provider,
+      model: GEMMA_31B_ON_MELIOUS.model,
+    });
+    expect(UNIFIED_GEMMA_CHAIN[1]).toEqual({
+      provider: LOOP_SYNTH_FALLBACK.provider,
+      model: LOOP_SYNTH_FALLBACK.model,
+    });
+    expect(UNIFIED_GEMMA_CHAIN).toHaveLength(2);
     for (const entry of UNIFIED_GEMMA_CHAIN) expect(entry.provider).not.toBe('cortecs');
   });
 });
@@ -598,10 +600,10 @@ describe('autoPolicy — prose turns demoted into the loop keep the prose row (D
     ).toBe('off');
   });
 
-  it('plain agentic keeps low', () => {
-    expect(resolveAutoSelection({ intent: 'agentic' }).reasoning).toBe('low');
+  it('plain agentic keeps its own grade', () => {
+    expect(resolveAutoSelection({ intent: 'agentic' }).reasoning).toBe('off');
     expect(resolveAutoSelection({ intent: 'agentic', demotedFromProse: null }).reasoning).toBe(
-      'low'
+      'off'
     );
   });
 

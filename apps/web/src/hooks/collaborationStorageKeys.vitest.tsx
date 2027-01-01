@@ -135,7 +135,7 @@ describe('Grünerator collaboration auth failures', () => {
   it('a deleted document wipes its cache and stops reconnecting', async () => {
     localStorage.setItem(REGISTRY_KEY, JSON.stringify([{ documentId: 'keep', lastAccess: 1 }]));
     const { hook, provider } = await connect('doc-1');
-    act(() => provider.emit('authenticationFailed', { reason: 'Document deleted' }));
+    act(() => provider.emit('authenticationFailed', { reason: 'deleted' }));
     expect(idbs[0]!.destroy).toHaveBeenCalled();
     expect(deleted).toEqual(['gruenerator-doc-doc-1']);
     expect(
@@ -144,24 +144,22 @@ describe('Grünerator collaboration auth failures', () => {
       )
     ).toEqual(['keep']);
     expect(provider.disconnect).toHaveBeenCalled();
-    expect(hook.result.current.authError).toBe('Document deleted');
+    expect(hook.result.current.authError).toBe('deleted');
   });
 
-  it('a durable rejection without delete/denied keeps the cache but stops reconnecting', async () => {
+  it('a durable rejection without deleted/denied keeps the cache but stops reconnecting', async () => {
     const { provider } = await connect('doc-1');
-    act(() =>
-      provider.emit('authenticationFailed', { reason: 'Document not publicly accessible' })
-    );
+    act(() => provider.emit('authenticationFailed', { reason: 'not_public' }));
     expect(deleted).toEqual([]);
     expect(provider.disconnect).toHaveBeenCalled();
   });
 
   it('a transient server failure keeps retrying', async () => {
     const { hook, provider } = await connect('doc-1');
-    act(() => provider.emit('authenticationFailed', { reason: 'Internal authentication error' }));
+    act(() => provider.emit('authenticationFailed', { reason: 'transient' }));
     expect(deleted).toEqual([]);
     expect(provider.disconnect).not.toHaveBeenCalled();
-    expect(hook.result.current.authError).toBe('Internal authentication error');
+    expect(hook.result.current.authError).toBe('transient');
   });
 });
 

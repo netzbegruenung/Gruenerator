@@ -1,26 +1,25 @@
-import { type ProtokollTyp } from '@gruenerator/contracts';
+import {
+  MAX_TASK_EXTRACTION_CHARS,
+  TRANSCRIPT_SECTION_CHARS,
+  type ProtokollTyp,
+} from '@gruenerator/contracts';
 import { generateText } from 'ai';
 
 import { createLogger } from '../../utils/logger.js';
+import { aiText } from '../ai/generate.js';
 import { getModel, isProviderConfigured } from '../ai/providers.js';
+
+import { readTranscript } from './transcriptReader.js';
 
 const log = createLogger('protokoll');
 
 interface ProtokollRequest {
   inputText: string;
   protokollTyp: ProtokollTyp;
+  notes?: string | null;
 }
 
-/**
- * How much transcript the todo extraction sees.
- *
- * The cut is real and has to stay for now — but it used to be silent, which is
- * the dangerous part: a two-hour meeting produced a task list covering its
- * first fifteen minutes and looked exactly like a complete one. Callers now get
- * the numbers back so the UI can say what was left out.
- */
-const TODO_INPUT_LIMIT = 8000;
-
+/** The numbers let the UI say what a cut left out. */
 export interface TodoListResult {
   content: string;
   truncated: boolean;
@@ -76,7 +75,10 @@ function getSpeakerModel() {
   return getProtokollModel();
 }
 
-export async function identifySpeakers(diarizedText: string): Promise<Record<string, string>> {
+export async function identifySpeakers(
+  diarizedText: string,
+  { namesOnly = false }: { namesOnly?: boolean } = {}
+): Promise<Record<string, string>> {
   const speakerIds = [...new Set(diarizedText.match(/\[speaker_\d+\]/g) || [])].map((s) =>
     s.slice(1, -1)
   );
@@ -88,7 +90,11 @@ export async function identifySpeakers(diarizedText: string): Promise<Record<str
     model: getSpeakerModel(),
     system: `Du analysierst Transkriptionen mit Sprecher*innen-Markierungen und identifizierst die Namen der Sprecher*innen anhand von Kontexthinweisen im Text (z.B. "Herr X", "Frau Y", direkte Ansprachen, Namensnennung).
 
-Antworte NUR mit einem JSON-Objekt, das Speaker-IDs auf Namen abbildet. Wenn du einen Namen nicht sicher zuordnen kannst, verwende eine beschreibende Rolle (z.B. "Moderator*in", "Interviewer*in").
+Antworte NUR mit einem JSON-Objekt, das Speaker-IDs auf Namen abbildet. ${
+      namesOnly
+        ? 'Nenne nur Namen, die im Gespräch fallen und klar zu dieser Stimme gehören. Rate nie: Bist du nicht sicher, lass die Speaker-ID weg. Rollen wie "Moderator*in" sind keine Namen.'
+        : 'Wenn du einen Namen nicht sicher zuordnen kannst, verwende eine beschreibende Rolle (z.B. "Moderator*in", "Interviewer*in").'
+    }
 
 Beispiel-Antwort:
 {"speaker_0": "Markus Lanz", "speaker_1": "Eva Dunz", "speaker_2": "Roderich Kiesewetter"}`,
@@ -102,77 +108,140 @@ Beispiel-Antwort:
   // "no names found" apart from "the model returned something unusable".
   const jsonMatch = result.text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    log.warn(
-      '[Protokoll] Speaker identification returned no JSON object:',
-      result.text.slice(0, 200)
-    );
+    log.warn(`[Protokoll] Speaker identification: no JSON in ${result.text.length} characters`);
     return {};
   }
   try {
-    const mapping = JSON.parse(jsonMatch[0]) as Record<string, string>;
-    log.debug('[Protokoll] Speaker mapping:', mapping);
+    const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    const mapping = Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string'
+      )
+    );
+    log.debug(`[Protokoll] Speakers named: ${Object.keys(mapping).length}`);
     return mapping;
   } catch {
-    log.warn('[Protokoll] Failed to parse speaker mapping:', result.text.slice(0, 200));
+    log.warn(`[Protokoll] Speaker mapping is not valid JSON (${result.text.length} characters)`);
     return {};
   }
 }
 
-export async function extractTodoList(inputText: string, title?: string): Promise<TodoListResult> {
-  const covered = inputText.slice(0, TODO_INPUT_LIMIT);
-  const truncated = inputText.length > TODO_INPUT_LIMIT;
-  log.debug('[Protokoll] Extracting todo list', `(${inputText.length} chars input)`);
-  if (truncated) {
-    log.warn(
-      `[Protokoll] Todo extraction input cut from ${inputText.length} to ${TODO_INPUT_LIMIT} chars`
-    );
+const escapeHtml = (text: string): string =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** The checklist document wants HTML; the notes are markdown bullets under `### topic`. */
+function tasksToHtml(tasks: string, title: string): string {
+  const html = [`<h1>${escapeHtml(title)}</h1>`];
+  let open = false;
+  const closeList = () => {
+    if (open) html.push('</ul>');
+    open = false;
+  };
+  for (const line of tasks.split('\n')) {
+    const topic = /^#+\s+(.+)$/.exec(line)?.[1];
+    const task = /^\s*(?:[-*•]|\d+[.)])\s+(.+)$/.exec(line)?.[1];
+    if (topic) {
+      closeList();
+      html.push(`<h2>${escapeHtml(topic)}</h2>`);
+    } else if (task) {
+      if (!open) html.push('<ul>');
+      open = true;
+      html.push(`<li><input type="checkbox">${escapeHtml(task.replace(/\*\*/g, ''))}</li>`);
+    }
   }
+  closeList();
+  return html.join('\n');
+}
 
-  const result = await generateText({
-    model: getProtokollModel(),
-    system: `Du extrahierst Aufgaben, Action Items, Beschlüsse und To-Dos aus Transkriptionen und Protokollen.
+function cutToLimit(text: string): string {
+  if (text.length > MAX_TASK_EXTRACTION_CHARS) {
+    log.warn(`[Protokoll] Input cut from ${text.length} to ${MAX_TASK_EXTRACTION_CHARS} chars`);
+  }
+  return text.slice(0, MAX_TASK_EXTRACTION_CHARS);
+}
 
-Antworte NUR mit HTML im folgenden Format — keine Erklärung, kein Markdown:
-
-<h1>Titel</h1>
-<h2>Kategorie (optional)</h2>
-<ul>
-<li><input type="checkbox">Aufgabe 1</li>
-<li><input type="checkbox">Aufgabe 2</li>
-</ul>
-
-Regeln:
-- Extrahiere ALLE konkreten Aufgaben, Beschlüsse und Handlungsaufforderungen
-- Formuliere jede Aufgabe als klaren, actionable Satz
-- Gruppiere nach Thema/Kategorie wenn sinnvoll
-- Füge Verantwortliche in Klammern hinzu wenn erkennbar, z.B. "Budget prüfen (Herr Müller)"
-- Keine bereits erledigten Aufgaben als checked markieren — alle sind offen`,
-    prompt: `Extrahiere alle Aufgaben und Action Items aus folgendem Text:\n\n<text>\n${covered}\n</text>\n\n${title ? `Titel: ${title}` : ''}`,
-    temperature: 0.2,
-  });
-
-  log.debug('[Protokoll] Todo list extracted', result.usage?.totalTokens, 'tokens');
+export async function extractTodoList(inputText: string, title?: string): Promise<TodoListResult> {
+  const covered = cutToLimit(inputText);
+  const { tasks } = await readTranscript(covered);
   return {
-    content: result.text,
-    truncated,
+    content: tasksToHtml(tasks, title ?? 'Aufgaben'),
+    truncated: covered.length < inputText.length,
     coveredChars: covered.length,
     totalChars: inputText.length,
   };
 }
 
+/** The page waits 310 s for a protocol. */
+const PROTOKOLL_BUDGET_MS = 300_000;
+
+/** Only the writing call gets them: reading in sections has to find everything. */
+function notesBlock(notes?: string | null): string {
+  if (!notes?.trim()) return '';
+  return `\n\nEigene Stichworte einer teilnehmenden Person:\n\n<stichworte>\n${notes.trim()}\n</stichworte>\n\nStichworte zeigen, was wichtig war. Fakten kommen aus der Transkription.`;
+}
+
+function writeProtokoll(
+  protokollTyp: ProtokollTyp,
+  source: string,
+  timeoutMs: number
+): Promise<string> {
+  return aiText({
+    lane: 'protokoll',
+    system: SYSTEM_PROMPT,
+    prompt: `Erstelle ein ${protokollTyp} aus ${source}\n\nBitte erstelle ein professionelles, gut strukturiertes Protokoll.`,
+    temperature: 0.3,
+    timeoutMs,
+  });
+}
+
 export async function generateProtokoll({
   inputText,
   protokollTyp,
+  notes,
 }: ProtokollRequest): Promise<string> {
-  log.debug('[Protokoll] Generating', protokollTyp, `(${inputText.length} chars input)`);
+  if (inputText.length <= TRANSCRIPT_SECTION_CHARS) {
+    return writeProtokoll(
+      protokollTyp,
+      `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>${notesBlock(notes)}`,
+      PROTOKOLL_BUDGET_MS
+    );
+  }
 
-  const result = await generateText({
-    model: getProtokollModel(),
-    system: SYSTEM_PROMPT,
-    prompt: `Erstelle ein ${protokollTyp} aus folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>\n\nBitte erstelle ein professionelles, gut strukturiertes Protokoll.`,
-    temperature: 0.3,
-  });
+  const startedAt = Date.now();
+  const covered = cutToLimit(inputText);
+  const { course, tasks } = await readTranscript(covered);
+  // The tasks are appended here, not rewritten by the model: asked to carry
+  // them over, it dropped up to two thirds of the casually promised ones.
+  const protokoll = await writeProtokoll(
+    protokollTyp,
+    `folgender Mitschrift:\n\n<mitschrift>\n${course}\n</mitschrift>${notesBlock(notes)}\n\nFühre keine Aufgaben auf: Die vollständige Aufgabenliste wird danach als eigener Abschnitt angehängt.`,
+    // Reading ends within the default 120 s, so at least 180 s are left.
+    PROTOKOLL_BUDGET_MS - (Date.now() - startedAt)
+  );
+  const parts = [protokoll];
+  if (tasks) parts.push(`## Aufgaben\n\n${tasks}`);
+  if (covered.length < inputText.length) {
+    const percent = Math.round((covered.length / inputText.length) * 100);
+    parts.push(
+      `**Hinweis:** Für dieses Protokoll wurden nur die ersten ${percent} % des Textes ausgewertet.`
+    );
+  }
+  return parts.join('\n\n');
+}
 
-  log.debug('[Protokoll] Generated', result.usage?.totalTokens, 'tokens');
-  return result.text;
+/** The minutes without lists: the caller appends decisions and tasks it already has. */
+export async function writeMinutes({
+  inputText,
+  protokollTyp,
+}: Omit<ProtokollRequest, 'notes'>): Promise<string> {
+  const startedAt = Date.now();
+  const source =
+    inputText.length <= TRANSCRIPT_SECTION_CHARS
+      ? `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>`
+      : `folgender Mitschrift:\n\n<mitschrift>\n${(await readTranscript(inputText)).course}\n</mitschrift>`;
+  return writeProtokoll(
+    protokollTyp,
+    `${source}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`,
+    PROTOKOLL_BUDGET_MS - (Date.now() - startedAt)
+  );
 }

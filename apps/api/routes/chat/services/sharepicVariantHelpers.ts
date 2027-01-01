@@ -3,6 +3,7 @@ import { type SharepicVariant } from '@gruenerator/contracts';
 
 import { createLogger } from '../../../utils/logger.js';
 
+import { dropDeadCanvasStamps } from './sharepicCanvasStamps.js';
 import { asksForNewArtifact, isVerificationQuestion } from './sharepicEditHeuristics.js';
 import { sharepicVariantCall } from './sharepicToolCalls.js';
 
@@ -88,13 +89,18 @@ async function loadRecentSharepicVariants(pg: Pg, threadId: string): Promise<Sto
      ORDER BY created_at DESC LIMIT 30`,
     [threadId]
   )) as Array<{ tool_results?: unknown }>;
-  const perMessage: StoredVariant[][] = [];
-  for (const row of rows ?? []) {
+  const metas = (rows ?? []).flatMap((row) => {
     const raw = row?.tool_results;
-    if (!raw) continue;
-    const meta = (typeof raw === 'string' ? JSON.parse(raw) : raw) as {
-      toolCalls?: Array<{ toolName?: string; result?: { variants?: unknown[] } }>;
-    };
+    if (!raw) return [];
+    return [
+      (typeof raw === 'string' ? JSON.parse(raw) : raw) as {
+        toolCalls?: Array<{ toolName?: string; result?: { variants?: unknown[] } }>;
+      },
+    ];
+  });
+  await dropDeadCanvasStamps(pg, metas);
+  const perMessage: StoredVariant[][] = [];
+  for (const meta of metas) {
     const sharepicCall = sharepicVariantCall(meta.toolCalls);
     perMessage.push((sharepicCall?.result?.variants ?? []) as StoredVariant[]);
   }
@@ -111,7 +117,9 @@ async function toPriorSharepic(
   let canvasId = chosen.canvasId ?? null;
   if (!canvasId && id) {
     const bound = (await pg.query(
-      `SELECT canvas_id FROM chat_thread_canvases WHERE thread_id = $1 AND variant_id = $2 LIMIT 1`,
+      `SELECT b.canvas_id FROM chat_thread_canvases b
+         JOIN collaborative_documents d ON d.id = b.canvas_id AND d.deleted_at IS NULL
+        WHERE b.thread_id = $1 AND b.variant_id = $2 LIMIT 1`,
       [threadId, id]
     )) as Array<{ canvas_id?: string | null }> | undefined;
     canvasId = bound?.[0]?.canvas_id ?? null;

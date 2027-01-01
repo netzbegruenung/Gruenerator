@@ -64,6 +64,7 @@ export default defineConfig({
           include: ['**/*.vitest.tsx'],
           environment: 'jsdom',
           setupFiles: ['./vitest.setup.assets.ts', './vitest.setup.kinds.ts', './vitest.setup.ts'],
+          ...(process.env['CI'] ? {} : { maxWorkers: 2 }),
           sequence: { groupOrder: 1 },
         },
       },

@@ -33,6 +33,13 @@
  * die registrierte Form ein. Das Token trägt dann genau das `aud`, das
  * `verifyOAuthResourceRequest` erwartet.
  *
+ * Fehlt `resource` ganz, setzen wir die registrierte Ressource ein. ChatGPT
+ * (`openai-mcp`) lässt den Parameter weg; better-auth stellt das Token dann
+ * ohne unser `aud` aus, und der MCP-Server lehnte jeden Aufruf mit 401 ab.
+ * Wir haben genau eine Ressource, ein Token ohne sie taugt zu nichts. Beim
+ * Refresh passt der eingesetzte Wert, weil das alte Token dieselbe trägt oder
+ * gar keine.
+ *
  * Ein Token-Aufruf mit MEHREREN `resource`-Werten liest better-auth selbst noch
  * einmal aus dem rohen Formular, an diesem Haken vorbei. Wir haben nur eine
  * Ressource, ein Client schickt dort also genau einen Wert.
@@ -60,8 +67,10 @@ export function oauthRequestDefaults(defaultScopes: readonly string[], resource:
     const inBody = ctx.method === 'POST';
     const params = { ...((inBody ? ctx.body : ctx.query) ?? {}) } as Record<string, unknown>;
     if (isAuthorize && !params.scope) params.scope = scope;
-    if (params.resource !== undefined)
-      params.resource = canonicalResource(params.resource, resource);
+    params.resource =
+      params.resource === undefined || params.resource === ''
+        ? resource
+        : canonicalResource(params.resource, resource);
     return { context: inBody ? { body: params } : { query: params } };
   });
 }

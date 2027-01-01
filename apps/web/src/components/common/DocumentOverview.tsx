@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
   Input,
 } from '@gruenerator/ui';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { FaFileWord, FaFilePdf } from 'react-icons/fa6';
 import {
   HiOutlineTrash,
@@ -27,6 +27,7 @@ import {
 import { IoDownloadOutline } from 'react-icons/io5';
 
 import { NotebookIcon } from '../../config/icons';
+import { productText } from '../../config/product';
 import { useFilteredAndGroupedItems } from '../../hooks/useFilteredAndGroupedItems';
 import { useSearchState } from '../../hooks/useSearchState';
 import { useExportStore } from '../../stores/core/exportStore';
@@ -46,6 +47,8 @@ import EnhancedSelect from './EnhancedSelect/EnhancedSelect';
 import { getActionItems } from './ItemActionBuilder';
 import SelectAllCheckbox from './SelectAllCheckbox';
 import Spinner from './Spinner';
+
+import type React from 'react';
 
 // Define default values outside component to prevent re-creation on every render.
 // Stable empty arrays matter for props used in effect dependency arrays (e.g.
@@ -266,7 +269,7 @@ const DocumentOverview = ({
       if (counts.wolke > 0) {
         options.push({
           value: 'wolke',
-          label: `Wolke Dokumente (${counts.wolke})`,
+          label: productText`Wolke Dokumente (${counts.wolke})`,
           icon: '☁️',
         });
       }
@@ -635,6 +638,7 @@ const DocumentOverview = ({
                   if (e.key === 'Escape') handleTitleCancel();
                 }}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- inline title edit opened by the user
                 autoFocus
               />
               <div className="flex gap-xs">
@@ -726,7 +730,7 @@ const DocumentOverview = ({
               )}
               {item.custom_prompt && (
                 <div className="mt-sm p-sm bg-grey-50 dark:bg-grey-800 rounded-lg border-l-[3px] border-l-primary-600 dark:border-l-primary-400">
-                  <strong className="block text-primary-600 text-[0.75rem] uppercase tracking-wide mb-xs">
+                  <strong className="block text-primary-600 dark:text-primary-400 text-[0.75rem] uppercase tracking-wide mb-xs">
                     Anweisungen:
                   </strong>
                   <p className="m-0 text-foreground text-sm leading-normal italic">

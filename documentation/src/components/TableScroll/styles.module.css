@@ -1,0 +1,11 @@
+.scroll {
+  overflow-x: auto;
+  margin-bottom: var(--ifm-spacing-vertical);
+}
+
+/* Infima makes the table itself the scroller; the wrapper takes that over. */
+.scroll > table {
+  display: table;
+  overflow: visible;
+  margin-bottom: 0;
+}

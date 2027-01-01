@@ -9,7 +9,7 @@
  * the board to the document so exactly everyone who can see the board can open the doc.
  *
  * Reuses the existing document access checks unchanged — see
- * routes/docs/documentAccess.ts (checkDirectAccess / checkGroupAccess).
+ * services/docs/documentAccess.ts (checkDirectAccess / checkGroupAccess).
  */
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';

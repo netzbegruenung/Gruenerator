@@ -129,6 +129,16 @@ describe('POST /api/chat-service/feedback', () => {
     });
   });
 
+  it('drops the comment of a chat with private content, not the rating', async () => {
+    query.mockResolvedValue([{ holds_private_content: true }]);
+    await post({ traceId: TRACE, value: 'negative', comment: 'Termin falsch' });
+
+    const [, init] = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls[0];
+    const sent = JSON.parse((init as { body: string }).body) as Record<string, unknown>;
+    expect(sent.value).toBe(0);
+    expect(sent).not.toHaveProperty('comment');
+  });
+
   it('reports a failed Langfuse write as a bad gateway', async () => {
     query.mockResolvedValue([{ '?column?': 1 }]);
     vi.stubGlobal(

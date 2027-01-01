@@ -64,7 +64,7 @@ vi.mock('./runRegistry.js', () => ({
 }));
 
 const webSearch = vi.fn();
-vi.mock('../../search/webSearch.js', () => ({
+vi.mock('../../search/web/webSearch.js', () => ({
   canWebSearch: () => true,
   webSearch: (...args: unknown[]) => webSearch(...args),
 }));

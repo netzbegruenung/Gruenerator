@@ -16,11 +16,11 @@
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import { type TranslationDocumentStatusResponse } from '@gruenerator/contracts';
 import { z } from 'zod';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
 import redisClient from '../../utils/redis/client.js';
 import { deleteCachedKey, getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
@@ -41,10 +41,7 @@ import { explicitSource, TranslationUnavailableError } from './translate.js';
 
 const log = createLogger('DeepLDocuments');
 
-export const TRANSLATIONS_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '../../uploads/translations'
-);
+export const TRANSLATIONS_DIR = uploadsPath('translations');
 
 const JOB_TTL_SECONDS = 2 * 60 * 60;
 const FETCH_LOCK_TTL_SECONDS = 120;

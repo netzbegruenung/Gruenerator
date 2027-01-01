@@ -39,6 +39,22 @@ export function cancelStream(streamId: string): void {
 }
 
 /**
+ * Ask the turn to end regularly after its current step because a message is
+ * waiting, or take that back. Unlike `cancelStream` it keeps everything the
+ * turn has done. Fire-and-forget: without it the turn runs to its end.
+ */
+export function setStreamWrapUp(streamId: string, requested: boolean): void {
+  const { fetch, endpoints } = useChatConfigStore.getState();
+  const sent = fetch(`${endpoints.streams}/${encodeURIComponent(streamId)}/wrap-up`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ requested }),
+  });
+  // swallow-ok: fire-and-forget — the message is then sent when the answer is done
+  void sent.catch(() => {});
+}
+
+/**
  * Whether an aborted run should also end its turn on the server. assistant-ui
  * aborts with `AbortError(detach=true)` when the thread runtime goes away
  * (unmount, navigation, delete) — that turn keeps running so the user can come
@@ -89,6 +105,9 @@ export async function reattachWithBackoff(
   budget: { used: number }
 ): Promise<Response | null> {
   while (budget.used < REATTACH_DELAYS_MS.length) {
+    // A backgrounded app has no network: attempts made now are wasted, so wait
+    // for the foreground first. Waiting does not spend the budget.
+    await useChatConfigStore.getState().waitUntilForeground?.(signal);
     await sleep(REATTACH_DELAYS_MS[budget.used]!, signal);
     budget.used++;
     if (signal?.aborted) return null;

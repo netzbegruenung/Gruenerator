@@ -4,7 +4,7 @@ import { recordOperation } from '../usage/UsageTrackingService.js';
 
 const log = createLogger('voxtralSpeech');
 
-const MODEL = 'voxtral-mini-tts-3';
+const MODEL = 'voxtral-mini-tts-3-1';
 /** "Heidi" — on 2026-10-21 the only German preset among Mistral's 66 voices. */
 export const VOXTRAL_DEFAULT_VOICE_ID = 'voice_481';
 /**

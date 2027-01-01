@@ -7,7 +7,7 @@ const composerToolbarButtonBase = `${composerButtonBase} rounded-lg text-foregro
 export function composerToolbarButtonClass(isCompact = false): string {
   return isCompact
     ? `${composerToolbarButtonBase} gap-1 px-1.5 py-1 text-[13px]`
-    : `${composerToolbarButtonBase} gap-1.5 px-2 py-1.5 text-sm`;
+    : `${composerToolbarButtonBase} gap-1.5 px-2 py-1.5 text-base`;
 }
 
 /**
@@ -16,10 +16,9 @@ export function composerToolbarButtonClass(isCompact = false): string {
  * liefen auseinander — der eine mager mit `tracking-tight` auf 12px, der andere
  * fett auf 13px.
  *
- * Die Maße kommen aus dem Entwurf „Rollen-Chip Varianten", Variante 2c,
- * umgerechnet auf unseren Maßstab: der Entwurf steht auf einem 20px-Platzhalter,
- * unser Composer erbt 16px, also 1,25×. Aus 16px Schrift werden 13px, aus der
- * Polsterung 10/16/10/14px werden 8/12/8/10px, aus 8px Innenabstand 6px.
+ * Schrift wie alles im Composer: eine Größe (16px, kompakt 13px), normale
+ * Stärke, keine Sperrung — so steht der Chip neben Eingabe und Modellknopf
+ * (Modellauswahl mit Tieren, 12/2026). Höhe 36px wie der Modellknopf.
  *
  * Die Farben sind unsere Tokens, nicht die Handwerte des Entwurfs: `#ecf3ef`
  * und `#3d6f5d` stehen in keinem Token, die `.dc.html` ist durchgehend inline
@@ -33,9 +32,9 @@ export function composerToolbarButtonClass(isCompact = false): string {
  */
 export function composerActiveChipClass(isCompact = false): string {
   const shape = isCompact
-    ? 'gap-1 py-1.5 pl-2 pr-2.5 text-[12px]'
-    : 'gap-1.5 py-2 pl-2.5 pr-3 text-[13px]';
-  return `${composerButtonBase} rounded-full font-bold tracking-[0.03em] ${shape} bg-primary-50 text-primary-700 hover:bg-primary-100 active:bg-primary-200 dark:bg-primary-400/15 dark:text-primary-200 dark:hover:bg-primary-400/25 dark:active:bg-primary-400/30`;
+    ? 'gap-1 py-1.5 pl-2 pr-2.5 text-[13px]'
+    : 'gap-1.5 py-1.5 pl-2.5 pr-3 text-base';
+  return `${composerButtonBase} rounded-full ${shape} bg-primary-50 text-primary-700 hover:bg-primary-100 active:bg-primary-200 dark:bg-primary-400/15 dark:text-primary-200 dark:hover:bg-primary-400/25 dark:active:bg-primary-400/30`;
 }
 
 /**

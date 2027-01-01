@@ -42,9 +42,18 @@ export const HYBRID_SERVER_FUSIONS = [
 export type ServerFusion = (typeof HYBRID_SERVER_FUSIONS)[number];
 
 /** Engines `WEB_SEARCH_CHAIN` can name. Adapters: `services/search/webSearch.ts`. */
-export const WEB_SEARCH_PROVIDERS = ['greenpt', 'linkup', 'searxng'] as const;
+export const WEB_SEARCH_PROVIDERS = ['staan', 'greenpt'] as const;
+
+/** Engines that used to be valid in `WEB_SEARCH_CHAIN`, removed 17.12.2026. A
+ *  server whose env still names one must boot, not die on the enum. */
+const RETIRED_WEB_SEARCH_PROVIDERS = ['linkup', 'searxng'];
 
 export type WebSearchProviderId = (typeof WEB_SEARCH_PROVIDERS)[number];
+
+/** What this process does; which job belongs to which role: `config/backgroundJobs.ts`. */
+export const PROCESS_ROLES = ['all', 'web', 'jobs'] as const;
+
+export type ProcessRole = (typeof PROCESS_ROLES)[number];
 
 // ---------------------------------------------------------------------------
 // Schema
@@ -56,6 +65,12 @@ const envSchema = z.object({
   PORT: numStr(3001),
   HOST: z.string().default('127.0.0.1'),
   WORKER_COUNT: numStr(2),
+  /**
+   * `all` does everything in one container. `web` serves HTTP and streams without
+   * draining queues, `jobs` runs the background jobs and answers only `/health`.
+   * Independent of WORKER_COUNT: each role can run clustered or as one process.
+   */
+  PROCESS_ROLE: z.enum(PROCESS_ROLES).default('all'),
 
   // ── Session / Auth core ────────────────────────────────────────────────
   /**
@@ -106,11 +121,54 @@ const envSchema = z.object({
    */
   BROWSER_AGENT_URL: z.string().optional(),
   /**
+   * Sharepic-Renderer (`services/canvas-render`, `services/canvasRender/`):
+   * Basis-URL des internen Dienstes. Ohne sie gibt es keine Server-PNGs, und
+   * jeder Aufruf endet in `CanvasRenderUnavailableError`.
+   */
+  CANVAS_RENDER_URL: z.string().optional(),
+  /** Das Token, mit dem sich die API beim Dienst ausweist (Header `x-internal-token`). Liegt auch im Dienst. */
+  CANVAS_RENDER_TOKEN: z.string().optional(),
+  /**
+   * Optional: signiert die Asset-Tokens der Render-Seite (`assetToken.ts`).
+   * Ohne ihn wird der Schlüssel aus `SESSION_SECRET` abgeleitet. NUR in der API,
+   * nie im Dienst, und nie gleich `CANVAS_RENDER_TOKEN` (dann bleibt der Renderer aus).
+   */
+  CANVAS_RENDER_ASSET_SECRET: z.string().optional(),
+  /**
+   * Antragsgrün-Seiten für Personen anlegen (`services/antragsgruen/hosting/`):
+   * das Grünerator-Konto bei antragsgruen.de. Ohne beide Werte wird das Werkzeug
+   * `antragsgruen_seite_anlegen` nicht montiert. `ANTRAGSGRUEN_HOSTING_URL` nur
+   * für Tests gegen eine eigene Instanz (Standard `https://antragsgruen.de`).
+   */
+  ANTRAGSGRUEN_BOT_EMAIL: z.string().optional(),
+  ANTRAGSGRUEN_BOT_PASSWORD: z.string().optional(),
+  ANTRAGSGRUEN_HOSTING_URL: z.string().url().optional(),
+  /**
+   * nuudel-Umfragen für Personen anlegen (`services/nuudel/`). Ohne Wert
+   * `https://nuudel.digitalcourage.de`; ein LEERER Wert ist der Notschalter und
+   * nimmt die Werkzeuge aus dem Chat. Eine andere Framadate-Instanz nur für Tests.
+   */
+  NUUDEL_URL: z.string().optional(),
+  /**
    * Wie der Browser-Dienst die API erreicht (für den Modell-Proxy). Default
    * `http://localhost:3001`; im Betrieb `browser-gateway:8898`, das nur den
    * Modell-Pfad durchlässt.
    */
   API_INTERNAL_BASE_URL: z.string().optional(),
+  /**
+   * Server render lane of the video editor (`services/videoRender/`): the
+   * render service's base URL (`npm run render-server` in gruenerator-videoeditor).
+   * Development falls back to `http://localhost:3050`; unset elsewhere the lane
+   * answers 503.
+   */
+  VIDEO_RENDER_URL: z.string().optional(),
+  /** Bearer token the render service expects (its `RENDER_SERVER_TOKEN`). */
+  VIDEO_RENDER_TOKEN: z.string().optional(),
+  /**
+   * How the render service reaches this API to fetch the media of a project.
+   * Default `http://127.0.0.1:${PORT}`.
+   */
+  VIDEO_RENDER_MEDIA_BASE_URL: z.string().optional(),
   /**
    * Where generated thumbnail variants are cached. Defaults to
    * `apps/api/uploads/thumb-cache`. Point it elsewhere to size or wipe the
@@ -118,6 +176,15 @@ const envSchema = z.object({
    * file under it is reproducible, so it can be deleted at any time.
    */
   THUMBNAIL_CACHE_DIR: z.string().optional(),
+  /**
+   * Wurzel aller Upload-Verzeichnisse (`shared-media`, `board-attachments`,
+   * `exports`, …). Standard: `apps/api/uploads`. Lokal teilen sich alle
+   * Worktrees eine Postgres-Datenbank; ohne gemeinsamen absoluten Pfad hier
+   * landet jede Datei im Worktree, dessen API sie angenommen hat, und die
+   * Zeile zeigt für jede andere API ins Leere (#4737). Gelesen wird nur über
+   * `config/uploadsRoot.ts`. Leer gilt als nicht gesetzt.
+   */
+  UPLOADS_DIR: z.string().optional(),
   ADMIN_TOKEN: z.string().optional(),
   // Comma-separated emails elevated to is_admin = true at session-parse time.
   // Runtime override — no DB write. Empty/unset → no overrides.
@@ -161,6 +228,49 @@ const envSchema = z.object({
   BASE_URL: z.string().optional(),
   AUTH_BASE_URL: z.string().optional(),
   WEB_BASE_URL: z.string().optional(),
+  /**
+   * Where the API reaches the web container from inside the deployment
+   * (`http://web:80`). Link previews fetch the app shell from there; unset,
+   * /api/preview/page answers 502 and nginx serves the shell itself.
+   */
+  WEB_INTERNAL_URL: z.string().optional(),
+  SITES_HOST: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)?$/, {
+      message: 'SITES_HOST must be a bare hostname without scheme, port, path or trailing dot',
+    })
+    .optional(),
+  SITES_REPORT_EMAIL: z.string().trim().optional(),
+  /**
+   * Name, auf den eigene Domains von Websites zeigen (Prod `grsites.de`, beta `beta.grsites.de`):
+   * seine Adressen sind die des Servers, dessen nginx die Zertifikate per Timer holt (Salt).
+   * Unset = eigene Domains sind aus.
+   */
+  SITES_CUSTOM_DOMAIN_TARGET: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)?$/, {
+      message: 'SITES_CUSTOM_DOMAIN_TARGET must be a bare hostname',
+    })
+    .optional(),
+  /**
+   * Domain kaufen für Websites (`services/sites/domainOrders.ts`): InterNetX AutoDNS registriert,
+   * Mollie kassiert. Fehlt einer der Werte, ist der Kauf aus.
+   * AUTODNS_URL: Live `https://api.autodns.com/v1`, Demo `https://api.demo.autodns.com/v1`;
+   * AUTODNS_CONTEXT: Live 4, Demo 1. AUTODNS_NAMESERVERS: die AutoDNS-Nameserver des Kontos,
+   * kommagetrennt. AUTODNS_TECH_CONTACT_ID: Handle des Betreibers für tech-c und zone-c.
+   */
+  AUTODNS_URL: z.string().optional(),
+  AUTODNS_USER: z.string().optional(),
+  AUTODNS_PASSWORD: z.string().optional(),
+  AUTODNS_CONTEXT: z.string().optional(),
+  AUTODNS_NAMESERVERS: z.string().optional(),
+  AUTODNS_TECH_CONTACT_ID: z.string().optional(),
+  /** Mollie-API-Schlüssel (`test_…` für Testzahlungen, `live_…`). */
+  MOLLIE_API_KEY: z.string().optional(),
   PRIMARY_DOMAIN: z.string().default('gruenerator.eu'),
   /**
    * Which instance this deployment serves — see `@gruenerator/shared/instances`.
@@ -169,6 +279,15 @@ const envSchema = z.object({
    * too rather than failing the boot: a typo must not take the API down.
    */
   INSTANCE_ID: z.string().optional(),
+  /** Baked into the image; checked against INSTANCE_ID at boot (`config/product.ts`). */
+  PRODUCT: z.enum(['gruenerator', 'greendesk']).default('gruenerator'),
+  /** Who may create an account on a product without party login. */
+  SIGNUP_MODE: z.enum(['allowlist', 'open']).default('allowlist'),
+  /** Comma-separated e-mail addresses, read when SIGNUP_MODE is `allowlist`. */
+  SIGNUP_ALLOWED_EMAILS: z.string().default(''),
+  /** Per account and day, for products with `metered` (`@gruenerator/shared/products`). */
+  DAILY_AI_REQUESTS: z.coerce.number().int().positive().default(50),
+  STORAGE_LIMIT_MB: z.coerce.number().int().positive().default(500),
 
   // External: Abgeordnetenwatch API (public, no key). Override only for testing.
   ABGEORDNETENWATCH_BASE_URL: z.string().default('https://www.abgeordnetenwatch.de/api/v2'),
@@ -234,10 +353,13 @@ const envSchema = z.object({
   // https://api.melious.ai/v1. The default model includes the documented
   // `:balanced` is the default routing flavor for chat.
   MELIOUS_API_KEY: z.string().optional(),
-  MELIOUS_DEFAULT_MODEL: z.string().optional(),
+  // Nowtricity (Strommix je Land, live), Einstellungen → KI-Modelle. Optional:
+  // ohne Schlüssel zeigen die Einstellungen das Jahresmittel. Der Schlüssel
+  // (kommerziell, alle Länder) verlangt einen Link auf nowtricity.com im
+  // statischen HTML von gruenerator.eu (apps/web/index.html).
+  NOWTRICITY_API_KEY: z.string().optional(),
   // GreenPT — OpenAI-compatible, https://api.greenpt.ai/v1
   GREENPT_API_KEY: z.string().optional(),
-  GREENPT_DEFAULT_MODEL: z.string().optional(),
   // Cortecs Sky Inference — OpenAI-kompatibler Router, seit 21.08.2026 der Host
   // der Gemma-Lane (`provider: 'cortecs'`). Vermittelt an Unteranbieter und
   // nennt den gewählten im Header `x-cortecs-provider`; `gemma-4-26b-a4b-it`
@@ -246,6 +368,11 @@ const envSchema = z.object({
   // Konto Betriebsvoraussetzung und nicht Komfort.
   CORTECS_API_KEY: z.string().optional(),
   CORTECS_BASE_URL: z.string().optional(),
+  // Hetzner AI Inference — OpenAI-kompatibel, https://inference.hetzner.com/v1
+  // (Standard, `HETZNER_BASE_URL` nur zum Umbiegen). Bedient u. a. Aleph Alphas
+  // Bienenelfe 1 (`provider: 'hetzner'`).
+  HETZNER_API_KEY: z.string().optional(),
+  HETZNER_BASE_URL: z.string().optional(),
   BFL_API_KEY: z.string().optional(),
 
   // ── DeepL (Übersetzer + Chat-Werkzeug `text_uebersetzen`) ────────────────
@@ -258,28 +385,30 @@ const envSchema = z.object({
   DEEPL_GLOSSARY_NAME: z.string().default('Grünerator'),
 
   // ── Web Search Providers ───────────────────────────────────────────────
-  LINKUP_API_KEY: z.string().optional(),
-  // Ordered web search engines, comma-separated (`services/search/webSearch.ts`).
+  STAAN_API_KEY: z.string().optional(),
+  // Ordered web search engines, comma-separated (`services/search/web/webSearch.ts`).
   // Each search goes to the first engine that is configured and can honour all
-  // its constraints (GreenPT: no dates, domain scope, images or `deep`); a
-  // failing engine hands over to the next. Swapping engines = editing this line.
-  // `searxng` (a private instance, no key) is opt-in for key-less dev setups.
-  // Replaces GREENPT_SEARCH_ENABLED (removed 29.09.2026, ignored with a warning).
+  // its constraints (GreenPT: no dates, domain scope or `deep`); a failing
+  // engine hands over to the next. Swapping engines = editing this line.
+  // Retired ids (`linkup`, `searxng`) are dropped with a warning below.
   WEB_SEARCH_CHAIN: z
     .string()
-    .default('greenpt,linkup')
-    .transform((v) =>
-      v
+    .default('staan,greenpt')
+    .transform((v) => {
+      const ids = v
         .split(',')
         .map((s) => s.trim().toLowerCase())
-        .filter(Boolean)
-    )
+        .filter((s) => s.length > 0 && !RETIRED_WEB_SEARCH_PROVIDERS.includes(s));
+      return ids.length > 0 ? ids : ['staan', 'greenpt'];
+    })
     .pipe(z.array(z.enum(WEB_SEARCH_PROVIDERS)).min(1)),
 
   // Reranking on GreenPT (`green-rerank`), the only reranker. ON by default.
   // `false` switches reranking off (callers keep retrieval order) — a kill
   // switch that needs no code change, and the off arm of the retrieval eval.
   GREENPT_RERANK_ENABLED: boolFlag(true),
+  // Notschalter für alle Chatbots auf Websites (services/sites/chatbot/botAccess.ts).
+  SITE_CHATBOTS_ENABLED: boolFlag(true),
 
   // No DEEP_AGENT_* switches. Which lane the subagent runs on and whether the
   // lead delegates in parallel are RESEARCH decisions with measurements behind
@@ -346,13 +475,7 @@ const envSchema = z.object({
   GOOGLE_PICKER_API_KEY: z.string().optional(),
   GOOGLE_PICKER_APP_ID: z.string().optional(),
 
-  // ── Canva Connect API (direct OAuth2 + PKCE, no Nango) ──────────────────
-  CANVA_CLIENT_ID: z.string().optional(),
-  CANVA_CLIENT_SECRET: z.string().optional(),
-  CANVA_REDIRECT_URI: z.string().optional(),
-
   // ── MCP ────────────────────────────────────────────────────────────────
-  MCP_URL: z.string().optional(),
   BUNDESTAG_MCP_URL: z.string().optional(),
   // DIP-API des Bundestags — Volltexte für das Bundestag-DIP-Notebook.
   DIP_API_KEY: z.string().optional(),
@@ -360,7 +483,7 @@ const envSchema = z.object({
   // Ohne beide Werte meldet die Quelle „nicht erreichbar", der Start bricht nicht ab.
   BUNDESTAG_NOTEBOOK_API_URL: z.string().trim().optional(),
   BUNDESTAG_NOTEBOOK_API_KEY: z.string().trim().optional(),
-  // PARDOK-API des Abgeordnetenhauses Berlin — Abgeordnetenhaus-Notebook.
+  // PARDOK-API des Abgeordnetenhauses Berlin — Werkzeug `landtag`.
   PARDOK_API_KEY: z.string().optional(),
 
   // ── Gruene API ─────────────────────────────────────────────────────────
@@ -381,6 +504,15 @@ const envSchema = z.object({
   BREVO_API_KEY: z.string().trim().optional(),
   EMAIL_FROM: z.string().trim().optional(),
 
+  // ── App push (direct to APNs / FCM, never via Expo) ────────────────────
+  // Both secrets are base64 so they fit on one env line (a PEM and a JSON
+  // with embedded newlines do not survive every env-file parser). A missing
+  // set switches that platform off; the other keeps working.
+  APNS_KEY_P8_BASE64: z.string().trim().optional(),
+  APNS_KEY_ID: z.string().trim().optional(),
+  APNS_TEAM_ID: z.string().trim().optional(),
+  FCM_SERVICE_ACCOUNT_JSON_BASE64: z.string().trim().optional(),
+
   // ── Credential encryption ──────────────────────────────────────────────
   CREDENTIAL_ENCRYPTION_KEY: z.string().optional(),
 
@@ -399,7 +531,6 @@ const envSchema = z.object({
 
   // ── Hocuspocus / Yjs ──────────────────────────────────────────────────
   HOCUSPOCUS_ENABLED: boolFlag(false),
-  YJS_ENABLED: boolFlag(false),
 
   // ── Scraping / crawling ────────────────────────────────────────────────
   CRAWLER_MODE: z.string().optional(),
@@ -421,12 +552,6 @@ const envSchema = z.object({
 
   // ── Logging ────────────────────────────────────────────────────────────
   LOG_LEVEL: z.string().default('info'),
-  LOG_AI_REQUESTS: boolFlag(true),
-  LOG_PERFORMANCE: boolFlag(true),
-  LOG_FULL_RESPONSES: boolFlag(false),
-  VERBOSE_LOGGING: boolFlag(false),
-  DEBUG_MODE: boolFlag(false),
-  DEBUG_LOGGING: boolFlag(false),
   ENABLE_DEBUG: boolFlag(false),
   ENABLE_VERBOSE: boolFlag(false),
   ENABLE_TELEMETRY: boolFlag(true),
@@ -434,22 +559,10 @@ const envSchema = z.object({
   // ── Rate limiting ──────────────────────────────────────────────────────
   DISABLE_RATE_LIMITS: boolFlag(false),
   ENABLE_RATE_LIMIT_ANALYTICS: boolFlag(false),
-  RATE_LIMIT_MAX_REQUESTS: numStr(250),
-  RATE_LIMIT_TIME_WINDOW: numStr(60000),
-  RATE_LIMIT_MAX_CONCURRENT: numStr(10),
 
-  // ── AI Worker pool ─────────────────────────────────────────────────────
-  AI_WORKER_COUNT: numStr(1),
+  // ── Request budget ─────────────────────────────────────────────────────
   REQUEST_TIMEOUT: numStr(120000),
-  INTERNAL_TIMEOUT: numStr(110000),
   MAX_RETRIES: numStr(3),
-  RETRY_BASE_DELAY: numStr(1000),
-  RETRY_MAX_DELAY: numStr(120000),
-  USE_BACKUP_ON_FAIL: boolFlag(true),
-  BACKUP_RETRY_COUNT: numStr(2),
-  PROGRESS_UPDATES: boolFlag(true),
-  VALIDATE_RESPONSES: boolFlag(true),
-  DELAY_RESPONSE_MS: numStr(0),
 
   // ── Vector / Qdrant ────────────────────────────────────────────────────
   QDRANT_URL: z.string().optional(),
@@ -724,9 +837,29 @@ if (!parsed.success) {
 
 export const env = parsed.data;
 
+// DISABLE_RATE_LIMITS is a dev convenience. In production it is ignored (not fatal:
+// taking the API down is worse than keeping the limits on). `env.DISABLE_RATE_LIMITS`
+// is the single effective value; never read process.env.DISABLE_RATE_LIMITS directly.
+if (env.NODE_ENV === 'production' && env.DISABLE_RATE_LIMITS) {
+  console.error(
+    'SECURITY: DISABLE_RATE_LIMITS=true is set in production and is IGNORED — rate limits stay enabled. Remove the variable.'
+  );
+  env.DISABLE_RATE_LIMITS = false;
+}
+
 if (process.env.GREENPT_SEARCH_ENABLED !== undefined) {
   console.warn(
     `GREENPT_SEARCH_ENABLED is ignored since 29.09.2026 — the engine order is WEB_SEARCH_CHAIN (now: ${env.WEB_SEARCH_CHAIN.join(',')}). Remove the variable.`
+  );
+}
+
+const retiredInChain = (process.env.WEB_SEARCH_CHAIN ?? '')
+  .split(',')
+  .map((s) => s.trim().toLowerCase())
+  .filter((s) => RETIRED_WEB_SEARCH_PROVIDERS.includes(s));
+if (retiredInChain.length > 0) {
+  console.warn(
+    `WEB_SEARCH_CHAIN names retired engines (${retiredInChain.join(',')}), dropped — now: ${env.WEB_SEARCH_CHAIN.join(',')}. Update the variable.`
   );
 }
 

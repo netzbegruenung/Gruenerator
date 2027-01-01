@@ -10,13 +10,18 @@
 import { gunzipSync, gzipSync } from 'zlib';
 
 import { docSnapshotsContract, type DocSnapshot } from '@gruenerator/contracts';
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import * as Y from 'yjs';
 
 import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { fragmentToSafeXml } from '../../services/docs/fragmentToSafeXml.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
+import {
+  checkDocumentAccess,
+  checkDocumentWriteAccess,
+  type DocumentAccessSubject,
+} from '../../services/docs/documentAccess.js';
 import {
   applyToLive,
   buildRestore,
@@ -25,13 +30,6 @@ import {
 } from '../../services/docs/snapshotRestore.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
-import {
-  checkDocumentAccess,
-  checkDocumentWriteAccess,
-  type DocumentAccessSubject,
-} from './documentAccess.js';
 
 import type { Application } from 'express';
 
@@ -88,7 +86,7 @@ async function insertSnapshot(
   state: Uint8Array,
   label: string | null,
   userId: string
-): Promise<{ version: number; created_at: string }> {
+): Promise<{ version: number; created_at: string; created_by: string | null }> {
   const rows = (await db.query(
     `INSERT INTO yjs_document_snapshots
        (document_id, snapshot_data, version, created_at, is_auto_save, label, created_by)
@@ -97,10 +95,14 @@ async function insertSnapshot(
        (SELECT COALESCE(MAX(version), 0) + 1 FROM yjs_document_snapshots WHERE document_id = $1),
        CURRENT_TIMESTAMP, false, $3, $4
      )
-     RETURNING version, created_at`,
+     RETURNING version, created_at, created_by`,
     [documentId, gzipSync(Buffer.from(state)), label, userId]
-  )) as Pick<YjsDocumentSnapshotRow, 'version' | 'created_at'>[];
-  return { version: rows[0].version, created_at: toIso(rows[0].created_at) };
+  )) as Pick<YjsDocumentSnapshotRow, 'version' | 'created_at' | 'created_by'>[];
+  return {
+    version: rows[0].version,
+    created_at: toIso(rows[0].created_at),
+    created_by: rows[0].created_by,
+  };
 }
 
 async function readSnapshotState(documentId: string, version: number): Promise<Uint8Array | null> {
@@ -289,8 +291,8 @@ export const docSnapshotsContractRouter = s.router(docSnapshotsContract, {
       const ydoc = new Y.Doc();
       Y.applyUpdate(ydoc, gunzipSync(rows[0].snapshot_data));
       // Rendered via dangerouslySetInnerHTML in old tabs' VersionHistory — never
-      // pass the raw fragment.toString(), it escapes nothing (88e17067c3).
-      const html = blockNoteXmlToHtml(fragmentToSafeXml(ydoc.getXmlFragment(DOC_FRAGMENT)));
+      // use fragment.toString() here, it escapes nothing (88e17067c3).
+      const html = blockNoteToHtml(ydoc.getXmlFragment(DOC_FRAGMENT));
       ydoc.destroy();
       return {
         status: 200,

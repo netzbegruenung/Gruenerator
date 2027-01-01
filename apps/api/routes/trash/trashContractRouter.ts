@@ -46,8 +46,18 @@ const CONFLICT_MESSAGE =
 
 /** Where a restore clashes with something other than a name. */
 const CONFLICT_MESSAGE_BY_KIND: Partial<Record<TrashKind, string>> = {
+  site_post:
+    'Der Artikel lässt sich nicht wiederherstellen: Seine Adresse hat inzwischen ein anderer Artikel.',
   user_site:
-    'Die Website lässt sich nicht wiederherstellen: Du hast inzwischen eine andere Website, oder ihre Subdomain ist vergeben.',
+    'Die Website lässt sich nicht wiederherstellen: Du hast schon die Höchstzahl an Websites, oder ihre Adresse ist inzwischen vergeben.',
+};
+
+/** Restore refusals that are about something else than a taken key. */
+const RESTORE_REFUSALS = {
+  document_trashed: 'Stelle zuerst das Dokument wieder her.',
+  document_taken: 'Aus diesem Dokument ist inzwischen ein anderer Artikel geworden.',
+  owner_left:
+    'Das Dokument gehört einer Person, die nicht mehr zum Team gehört. Erst wenn sie wieder dabei ist, lässt sich der Artikel wiederherstellen.',
 };
 
 function conflict(kind: TrashKind) {
@@ -132,6 +142,9 @@ export const trashContractRouter = s.router(trashContract, {
       if (result === 'not_found') return NOT_FOUND;
       if (result === 'forbidden') return FORBIDDEN;
       if (result === 'conflict') return conflict(args.params.kind);
+      if (result === 'document_trashed' || result === 'document_taken' || result === 'owner_left') {
+        return { status: 409 as const, body: { error: RESTORE_REFUSALS[result] } };
+      }
       return { status: 200 as const, body: item };
     } catch (error) {
       if (isUniqueViolation(error)) return conflict(args.params.kind);
@@ -144,7 +157,9 @@ export const trashContractRouter = s.router(trashContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const handler = trashHandlerFor(args.params.kind);
-      const item = await handler.getTrashed(userId, args.params.id);
+      const item = await (handler.getPurgeable
+        ? handler.getPurgeable(userId, args.params.id)
+        : handler.getTrashed(userId, args.params.id));
       if (item === 'not_found') return NOT_FOUND;
       if (item === 'forbidden') return FORBIDDEN;
 

@@ -1,4 +1,4 @@
-import { Alert, AlertDescription } from '@gruenerator/ui';
+import { Alert, AlertDescription, useAnnouncement } from '@gruenerator/ui';
 import { useId, useState } from 'react';
 import { PiImage, PiSpinner } from 'react-icons/pi';
 
@@ -42,6 +42,7 @@ export function ImageTranslator({ onExtracted }: ImageTranslatorProps) {
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
 
   const read = async (file: File | null) => {
     if (!file || busy) return;
@@ -107,7 +108,7 @@ export function ImageTranslator({ onExtracted }: ImageTranslatorProps) {
         aria-busy={busy !== null}
         className={cn(
           'flex cursor-pointer flex-col items-center justify-center gap-sm rounded-[14px] border-2 border-dashed px-md py-xl text-center transition-colors',
-          'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50',
+          'has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring',
           dragging
             ? 'border-primary-500 bg-primary-50 dark:bg-primary-950'
             : 'border-grey-300 hover:border-grey-400 dark:border-grey-600 dark:hover:border-grey-500'
@@ -143,7 +144,7 @@ export function ImageTranslator({ onExtracted }: ImageTranslatorProps) {
       </p>
 
       {error ? (
-        <Alert variant="destructive" role="alert">
+        <Alert variant="destructive" role="none">
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}

@@ -35,16 +35,21 @@ function regexLocations(config: string): Array<{ pattern: RegExp; body: string }
 
 const workerLocation = regexLocations(dockerfile).find((l) => l.pattern.test(builtWorkerPath));
 
-function workerPolicy(): Map<string, string[]> {
-  const header = /add_header Content-Security-Policy "([^"]+)" always;/.exec(
-    workerLocation?.body ?? ''
-  )?.[1];
+function parsePolicy(policy: string): Map<string, string[]> {
   const directives = new Map<string, string[]>();
-  for (const directive of (header ?? '').split(';')) {
+  // A Rust string continues on the next line after a backslash.
+  for (const directive of policy.replace(/\\\n/g, '').split(';')) {
     const [name, ...sources] = directive.trim().split(/\s+/);
     if (name) directives.set(name, sources);
   }
   return directives;
+}
+
+function workerPolicy(): Map<string, string[]> {
+  const header = /add_header Content-Security-Policy "([^"]+)" always;/.exec(
+    workerLocation?.body ?? ''
+  )?.[1];
+  return parsePolicy(header ?? '');
 }
 
 describe('Pyodide worker sandbox CSP (apps/web/Dockerfile)', () => {
@@ -86,5 +91,32 @@ describe('Pyodide worker sandbox CSP (apps/web/Dockerfile)', () => {
     for (const forbidden of ["'unsafe-eval'", "'unsafe-inline'", "'self'", '*', 'data:', 'blob:']) {
       expect(script).not.toContain(forbidden);
     }
+  });
+});
+
+describe('Pyodide worker sandbox CSP in the desktop app (python_worker.rs)', () => {
+  const desktop = (file: string) =>
+    readFileSync(path.join(WEB_ROOT, '../desktop/src-tauri', file), 'utf8');
+  const rust = desktop('src/python_worker.rs');
+  const directives = parsePolicy(/const POLICY: &str = "([^"]+)"/.exec(rust)?.[1] ?? '');
+
+  it('covers the worker file the build emits, in a window that applies it', () => {
+    const prefix = /path\.starts_with\("([^"]+)"\)/.exec(rust)?.[1] ?? '<missing>';
+    expect(builtWorkerPath.startsWith(prefix)).toBe(true);
+    expect(desktop('src/lib.rs')).toContain('.on_web_resource_request(python_worker::add_policy)');
+    // A window Tauri creates from the config would not have the handler.
+    const { app } = JSON.parse(desktop('tauri.conf.json')) as {
+      app: { windows: Array<{ create?: boolean }> };
+    };
+    expect(app.windows.map((window) => window.create)).toEqual([false]);
+  });
+
+  it('allows /pyodide/ of the app and the web server only', () => {
+    const own = ['tauri://localhost/pyodide/', 'http://tauri.localhost/pyodide/'];
+    expect(Object.fromEntries(directives)).toEqual({
+      'default-src': ["'none'"],
+      'script-src': [...own, "'wasm-unsafe-eval'"],
+      'connect-src': [...own, 'https://gruenerator.eu/pyodide/'],
+    });
   });
 });

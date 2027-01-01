@@ -7,7 +7,11 @@
  * `describeRecurrence` in `scheduleState.ts`; das darf hier nicht importiert
  * werden, und die Wortwahl unterscheidet sich bewusst (Satz statt Listeneintrag).
  */
-import type { RecurringTaskDelivery, ScheduleRecurrence } from '@gruenerator/contracts';
+import type {
+  RecurringTask,
+  RecurringTaskDelivery,
+  ScheduleRecurrence,
+} from '@gruenerator/contracts';
 
 const WEEKDAY_LABELS_DE = [
   'Montag',
@@ -19,11 +23,17 @@ const WEEKDAY_LABELS_DE = [
   'Sonntag',
 ];
 
-export const DELIVERY_LABELS_DE: Record<RecurringTaskDelivery, string> = {
+const DELIVERY_LABELS_DE: Record<RecurringTaskDelivery, string> = {
   document: 'als Dokument',
   summary: 'als Benachrichtigung/E-Mail',
   thread: 'als neuer Chat',
 };
+
+export function deliveryLabel(task: Pick<RecurringTask, 'delivery' | 'continueThread'>): string {
+  return task.delivery === 'thread' && task.continueThread
+    ? 'immer im selben Chat'
+    : DELIVERY_LABELS_DE[task.delivery];
+}
 
 export function describeRecurrence(rec: ScheduleRecurrence): string {
   const time = `${String(rec.hour).padStart(2, '0')}:${String(rec.minute).padStart(2, '0')} Uhr`;

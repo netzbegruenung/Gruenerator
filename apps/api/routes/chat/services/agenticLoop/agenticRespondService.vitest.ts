@@ -67,10 +67,10 @@ vi.mock('../../../../services/ai/modelHealth.js', async (importOriginal) => {
 const { crawledSeeds } = vi.hoisted(() => ({ crawledSeeds: [] as string[][] }));
 vi.mock('../../../../services/search/index.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  crawlAndDistill: (seeds: Array<{ url: string }>) => {
+  selectAndCrawlTopUrls: (seeds: Array<{ url: string }>) => {
     crawledSeeds.push(seeds.map((s) => s.url));
     return Promise.resolve(
-      seeds.map((s) => ({ ...s, crawled: true, content: 'Baubeginn ist 2027.' }))
+      seeds.map((s) => ({ ...s, crawled: true, fullContent: 'Baubeginn ist 2027.' }))
     );
   },
 }));
@@ -103,6 +103,7 @@ import { UNIFIED_GEMMA_CHAIN } from '../../agents/autoPolicy.js';
 import { streamAgenticResponse, type AgenticRespondDeps } from './agenticRespondService.js';
 import { assembleToolCatalog, wrapAssembledTools, type CatalogDeps } from './catalogAssembly.js';
 import { createToolActivity, type ToolActivity } from './toolActivity.js';
+import { createToolImages } from './toolImages.js';
 import { createAnswerValidator } from './synthVerdicts.js';
 import {
   SYNTH_CUTOFF_RETRY_SUFFIX,
@@ -120,7 +121,8 @@ import { createToolScope } from './toolScope.js';
 
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../sseHelpers.js';
-import { embedUntrusted } from '../untrustedContent.js';
+import { WRAP_UP_NOTE } from '../turnAbortOutcome.js';
+import { embedUntrusted } from '../../../../services/ai/untrustedContent.js';
 
 import type { ModelMessage, ToolSet } from 'ai';
 
@@ -159,6 +161,7 @@ function fakeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
       model: 'mistral-medium-2604',
       params: { temperature: 0.3 },
     },
+    documentSources: [],
     ...overrides,
   } as unknown as ChatGraphState;
 }
@@ -232,21 +235,6 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
     expect(seen!.fallbackModels).toHaveLength(UNIFIED_GEMMA_CHAIN.length - 1);
   });
 
-  it('lässt die :speed-Stufe weg, wenn der Primär-Request schon als :speed rausgeht', async () => {
-    const { sse } = fakeSse();
-    let seen: LoopEngineParams | null = null;
-    // ~150k Zeichen ≈ 50k Tokens: meliousWireModel schickt :balanced als :speed.
-    await streamAgenticResponse(
-      { ...baseParams(fakeState(), 'x'.repeat(150_000), 'Kurze Frage?'), sse },
-      fakeDeps({
-        provider: 'melious',
-        modelName: 'gemma-4-31b:balanced',
-        onLoop: (p) => (seen = p),
-      })
-    );
-    expect(seen!.fallbackModels).toHaveLength(1);
-  });
-
   it('gibt Mistral Gemma :speed als eine Ausweichstufe', async () => {
     const { sse } = fakeSse();
     let seen: LoopEngineParams | null = null;
@@ -277,7 +265,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
         model: 'gemma-4-31b:balanced',
         reason: 'unified:provider_unavailable',
       },
-      { provider: 'melious', model: 'gemma-4-31b:speed', reason: 'unified:stall' },
+      { provider: 'mistral', model: 'mistral-5-nano', reason: 'unified:stall' },
     ]);
   });
 
@@ -288,7 +276,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onRepairWriterUnhealthy?.('synth_stall');
           p.onRepairWriterUnhealthy?.('synth_empty');
@@ -296,21 +284,22 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:synth_stall',
-      'mistral/mistral-large-4:synth_empty',
+      'mistral/mistral-5-nano:synth_stall',
+      'mistral/mistral-5-nano:synth_empty',
     ]);
   });
 
   it('vermerkt die Stufe des Index — ein Index ausserhalb der Leiter zählt nicht', async () => {
-    // Jede Lane ausser Melious-Gemma bekommt Gemma :speed dahinter
-    // (UNIFIED_LANE_FALLBACKS).
+    // Ultra (Mistral 5 Flash) fährt die Kette seiner Route: Gemma :balanced
+    // dahinter (seit 19.12.2026). Lanes ohne
+    // eigene Route bekommen UNIFIED_LANE_FALLBACKS.
     slowVerdicts.length = 0;
     const { sse } = fakeSse();
     await streamAgenticResponse(
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onLaneUnhealthy?.(0, 'stall');
           p.onLaneUnhealthy?.(1, 'stall');
@@ -318,8 +307,8 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:unified:stall',
-      'melious/gemma-4-31b:speed:unified:stall',
+      'mistral/mistral-5-flash:unified:stall',
+      'melious/gemma-4-31b:balanced:unified:stall',
     ]);
   });
 });
@@ -348,7 +337,7 @@ describe('streamAgenticResponse — synth fallback window (#4201)', () => {
       },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         contextWindow: 262_144,
         onLoop: (p) => (seen = p),
       })
@@ -369,6 +358,7 @@ describe('streamAgenticResponse — Mistral prompt cache', () => {
     lastTurnArtifacts: () => [],
     lastTurnIntent: () => null,
     lastTurnOffer: () => null,
+    lastTurnRecipes: () => [],
     sources: () => [],
     lastGeneratedImageUrl: () => null,
   };
@@ -473,6 +463,34 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     expect(outcome.fullText).toContain('Erledigt');
   });
 
+  it('pdf-Fläche: stummes Modell bekommt den Prüfhinweis statt „Erledigt"', async () => {
+    for (const [count, wording] of [
+      [1, '1 Feld'],
+      [3, '3 Felder'],
+    ] as const) {
+      const { sse } = fakeSse();
+      const outcome = await streamAgenticResponse(
+        {
+          ...baseParams(
+            fakeState({
+              editToolSurface: 'pdf',
+              editorEditsSummary: `${count} Änderung am PDF (${count}× set_field)`,
+              editorFieldFillCount: count,
+            } as never),
+            'x'.repeat(4000),
+            'Frage?'
+          ),
+          sse,
+        },
+        fakeDeps({ provider: 'mistral', loopResult: { text: '   ' } })
+      );
+      expect(outcome.fullText).toBe(
+        `Ich habe ${wording} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
+      );
+      expect(outcome.fullText).not.toContain('set_field');
+    }
+  });
+
   // Die Dokument-Fläche VERSENDET ihre Bearbeitung (#3428): BlockNote macht
   // daraus Vorschlagsmarken, die erst eine Person annimmt. „Erledigt" wäre die
   // eine Behauptung, die der Server nicht decken kann.
@@ -517,6 +535,24 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     }
   });
 
+  it('hängt an einen abgebrochenen Halbtext den Abbruch-Hinweis (#5365)', async () => {
+    const { sse } = fakeSse();
+    const deps = fakeDeps({ provider: 'mistral' });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      p.onText('Frage 3: Wir wollen die Konzentration');
+      const err = new Error('stream aborted');
+      err.name = 'AbortError';
+      throw err;
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const outcome = await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse },
+      deps
+    );
+    expect(outcome.degraded).toBe('aborted');
+    expect(outcome.fullText).toMatch(/^Frage 3: Wir wollen die Konzentration/);
+    expect(outcome.fullText).toContain('die Antwort ist unvollständig');
+  });
+
   it('fehlt bei einer echten Antwort', async () => {
     const { sse } = fakeSse();
     const outcome = await streamAgenticResponse(
@@ -542,6 +578,94 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     );
     expect(outcome.degraded).toBeUndefined();
     expect(outcome.fullText).toBe('Die vollständige Antwort steht.');
+  });
+});
+
+describe('streamAgenticResponse — wrap-up for a waiting message (#6914)', () => {
+  const wrapped = async (text: string, state: ChatGraphState = fakeState()) => {
+    const { sse, sent } = fakeSse();
+    const wrapUpRequested = async () => true;
+    let seen: LoopEngineParams | null = null;
+    const deps = fakeDeps({ provider: 'mistral' });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      seen = p;
+      if (text) p.onText(text);
+      return { text, wrappedUp: true };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const outcome = await streamAgenticResponse(
+      { ...baseParams(state, 'x'.repeat(4000), 'Frage?'), sse, wrapUpRequested },
+      deps
+    );
+    expect(seen!.wrapUpRequested).toBe(wrapUpRequested);
+    return { outcome, sent };
+  };
+
+  it('keeps what was written and says why it ends there', async () => {
+    const { outcome, sent } = await wrapped('Erster Befund.');
+    expect(outcome.fullText).toBe(`Erster Befund.\n\n${WRAP_UP_NOTE}`);
+    expect(outcome.degraded).toBeUndefined();
+    const streamed = sent
+      .filter((e) => e.event === 'text_delta')
+      .map((e) => e.payload.text)
+      .join('');
+    expect(streamed).toBe(outcome.fullText);
+  });
+
+  it('does not claim that nothing was found when no text came yet', async () => {
+    const { outcome } = await wrapped('');
+    expect(outcome.fullText).toBe(WRAP_UP_NOTE);
+    expect(outcome.degraded).toBeUndefined();
+  });
+
+  it('still confirms an edit that landed', async () => {
+    const { outcome } = await wrapped(
+      '',
+      fakeState({ editorEditsSummary: '2 Folien geändert' } as Partial<ChatGraphState>)
+    );
+    expect(outcome.fullText).toBe(`Erledigt — 2 Folien geändert.\n\n${WRAP_UP_NOTE}`);
+  });
+});
+
+describe('streamAgenticResponse — zurückgestellte Konnektor-Werkzeuge (#6445)', () => {
+  it('schickt sie nicht mit, bis die Suche sie freischaltet — Schritt für Schritt gelesen', async () => {
+    const hidden = new Set(['mx__get_email_campaigns']);
+    const exec = { execute: async () => ({ content: 'ok' }) };
+    const catalog = {
+      ...EMPTY_CATALOG,
+      tools: {
+        mx__contacts_get_contacts: exec,
+        mx__get_email_campaigns: exec,
+        mcp_werkzeuge_suchen: exec,
+      } as unknown as ToolSet,
+      mcpCatalog: {
+        tools: {},
+        labels: new Map(),
+        catalogSummary: '',
+        scopedServerMissing: false,
+        scopedServerUnreachable: false,
+        hiddenTools: hidden,
+        close: async () => {},
+      },
+    };
+    let before: readonly string[] | undefined;
+    let after: readonly string[] | undefined;
+    const { sse } = fakeSse();
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Zeig meine Kampagnen'), sse },
+      fakeDeps({
+        assemble: (async () => catalog) as never,
+        onLoop: (p) => {
+          before = p.activeTools?.([]);
+          hidden.delete('mx__get_email_campaigns');
+          after = p.activeTools?.([]);
+        },
+      })
+    );
+    expect(before).toContain('mx__contacts_get_contacts');
+    expect(before).toContain('mcp_werkzeuge_suchen');
+    expect(before).not.toContain('mx__get_email_campaigns');
+    // Nichts mehr zurückgestellt: kein Eingriff mehr, es geht der ganze Katalog.
+    expect(after).toBeUndefined();
   });
 });
 
@@ -782,6 +906,7 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
       recordStep: (s) => steps.push(s),
       perCallTimeoutMs: 20_000,
       toolActivity,
+      toolImages: createToolImages(),
       toolLabels: new Map(),
       getTextOffset: () => 0,
     });
@@ -834,36 +959,6 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
     ]) {
       expect(TOOL_TIMEOUT_OVERRIDES_MS[name], `${name} ohne eigene Grenze`).toBeGreaterThan(20_000);
     }
-  });
-});
-
-describe('streamAgenticResponse — toolAllowlist', () => {
-  it('reicht die Liste an die Katalog-Montage durch', async () => {
-    const { sse } = fakeSse();
-    const assemble = vi.fn(
-      async (_params: Parameters<AgenticRespondDeps['assembleToolCatalog']>[0]) => EMPTY_CATALOG
-    );
-    await streamAgenticResponse(
-      {
-        ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'),
-        sse,
-        toolAllowlist: ['notebook_quellen'],
-      },
-      fakeDeps({ assemble: assemble as unknown as AgenticRespondDeps['assembleToolCatalog'] })
-    );
-    expect(assemble.mock.calls[0]![0]).toMatchObject({ toolAllowlist: ['notebook_quellen'] });
-  });
-
-  it('lässt das Feld weg, wenn keine Liste kommt', async () => {
-    const { sse } = fakeSse();
-    const assemble = vi.fn(
-      async (_params: Parameters<AgenticRespondDeps['assembleToolCatalog']>[0]) => EMPTY_CATALOG
-    );
-    await streamAgenticResponse(
-      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse },
-      fakeDeps({ assemble: assemble as unknown as AgenticRespondDeps['assembleToolCatalog'] })
-    );
-    expect(assemble.mock.calls[0]![0]).not.toHaveProperty('toolAllowlist');
   });
 });
 
@@ -981,6 +1076,46 @@ describe('streamAgenticResponse — Browser-Aufruf neben einer Freigabe (#5044)'
     expect(outcome.pendingClientTool).toEqual(HELD);
     expect(outcome.pendingApproval).toBeUndefined();
   });
+
+  it.each([
+    ['mit Begründung: neue Karte für den korrigierten Aufruf', 'lieber um 20 Uhr'],
+    ['ohne Begründung: das Werkzeug bleibt für den Zug gesperrt', undefined],
+  ])('Ablehnung %s', async (_name, reason) => {
+    const { sse } = fakeSse();
+    let last: ModelMessage | undefined;
+    let retried: unknown;
+    const deps = fakeDeps({ assemble: (async () => catalog) as never });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      last = p.messages.at(-1);
+      retried = await (p.tools['mcp__x'] as { execute: Exec }).execute({}, { toolCallId: 'mcp_2' });
+      if (p.suspended?.()) throw new TurnSuspendedError();
+      return { text: 'Es ist nichts passiert.' };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+
+    const call = { toolCallId: 'mcp_1', toolName: 'mcp__x', args: {}, scopeKey: 'mcp:s1/x' };
+    const outcome = await streamAgenticResponse(
+      {
+        ...baseParams(stateWithUser(), 'x'.repeat(4000), 'Summe?'),
+        sse,
+        threadId: 't1',
+        resumeApproval: {
+          priorSteps: [],
+          approved: [],
+          denied: [{ call, ...(reason && { reason }) }],
+        },
+      },
+      deps
+    );
+
+    if (reason) {
+      expect(last).toEqual({ role: 'user', content: reason });
+      expect(outcome.pendingApproval?.map((c) => c.toolCallId)).toEqual(['mcp_2']);
+    } else {
+      expect(last?.role).not.toBe('user');
+      expect(JSON.stringify(retried)).toContain('gerade abgelehnt');
+      expect(outcome.pendingApproval).toBeUndefined();
+    }
+  });
 });
 
 describe('streamAgenticResponse — turnContext', () => {
@@ -995,6 +1130,167 @@ describe('streamAgenticResponse — turnContext', () => {
     const params = seen as LoopEngineParams | null;
     expect(params?.turnContext).toBe('## RÜCKBLICK');
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
+  });
+
+  it('reicht das Kalenderblatt nur mit, wo es Termine oder Grudels gibt', async () => {
+    const sheetFor = async (state: Parameters<typeof fakeState>[0]) => {
+      const { sse } = fakeSse();
+      let seen: LoopEngineParams | null = null;
+      const deps = fakeDeps({ onLoop: (p) => (seen = p) });
+      await streamAgenticResponse({ ...baseParams(fakeState(state), 'SYS', 'Frage?'), sse }, deps);
+      return (seen as LoopEngineParams | null)?.calendarSheet;
+    };
+    expect(await sheetFor({ calendarEntitled: true })).toContain('KALENDERBLATT');
+    expect(await sheetFor({})).toBeUndefined();
+  });
+
+  it('legt den Rezeptkatalog hinter den Rückblick statt in toolSystem (Präfix-Cache, Nähe)', async () => {
+    const { sse } = fakeSse();
+    let seen: LoopEngineParams | null = null;
+    const recipeCatalog = [
+      {
+        key: 'presse',
+        mention: 'presse',
+        title: 'Pressemitteilung',
+        description: 'Für Pressetexte.',
+        source: 'system',
+        origin: 'system',
+        id: null,
+      },
+    ];
+    const deps = fakeDeps({
+      onLoop: (p) => (seen = p),
+      assemble: (async () => ({
+        ...EMPTY_CATALOG,
+        recipeCatalog,
+        recipeRegistry: { ...EMPTY_CATALOG.recipeRegistry, remaining: 3, pinnedTitle: null },
+      })) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+    });
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse, turnContext: '## RÜCKBLICK' },
+      deps
+    );
+    const params = seen as LoopEngineParams | null;
+    expect(params?.toolTurnContext).toContain('Pressemitteilung');
+    expect(params?.toolSystem).not.toContain('Pressemitteilung');
+  });
+
+  // Der Wächter über den Präfix-Cache: Melious rendert erste Systemnachricht →
+  // Werkzeuge → Rest. Ändert sich die erste Nachricht von Turn zu Turn, sind
+  // auch die Werkzeug-Schemata (~11.000 Tokens) jedes Mal neu zu lesen.
+  describe('die erste Systemnachricht über zwei Turns eines Threads', () => {
+    const SEARCH_TOOLS = {
+      gruenerator_search: {},
+      notebook_quellen: {},
+      product_knowledge: {},
+    };
+
+    async function run(turn: {
+      day: string;
+      turnContext: string | null;
+      state?: Partial<ChatGraphState>;
+      tools?: Record<string, object>;
+      mcpCatalog?: object;
+      carried?: string[];
+    }): Promise<LoopEngineParams> {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(turn.day) });
+      try {
+        const { sse } = fakeSse();
+        let seen: LoopEngineParams | null = null;
+        await streamAgenticResponse(
+          {
+            ...baseParams(
+              fakeState({ calendarEntitled: true, ...turn.state }),
+              'ROLLE',
+              'Und was sagen sie zum Netzausbau?'
+            ),
+            sse,
+            turnContext: turn.turnContext,
+          },
+          fakeDeps({
+            onLoop: (p) => (seen = p),
+            assemble: (async (p: { sourceRegistry: { seedCarried: (r: unknown[]) => void } }) => {
+              p.sourceRegistry.seedCarried(
+                (turn.carried ?? []).map((title) => ({
+                  source: 'web',
+                  title,
+                  content: `Inhalt ${title}`,
+                  url: `https://example.org/${title}`,
+                }))
+              );
+              return {
+                ...EMPTY_CATALOG,
+                tools: { ...SEARCH_TOOLS, ...turn.tools },
+                mcpCatalog: turn.mcpCatalog ?? null,
+              };
+            }) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+          })
+        );
+        if (seen == null) throw new Error('loop did not run');
+        return seen;
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+
+    const FIRST = { day: '2027-01-01T10:00:00Z', turnContext: 'Heutiges Datum: 1. Januar 2027' };
+    const LATER = {
+      day: '2027-01-02T10:00:00Z',
+      turnContext: 'Heutiges Datum: 2. Januar 2027',
+      carried: ['Windkraft', 'Solar'],
+      state: {
+        notebookIds: ['berlin-notebook'],
+        mentionPinnedTool: 'edit_document_text',
+        mcpServerScope: 'srv',
+      } as Partial<ChatGraphState>,
+      tools: { edit_document_text: {}, edit_sharepic: {}, edit_sheet: {} },
+      mcpCatalog: {
+        tools: {},
+        labels: new Map([['mx__liste', { serverName: 'Brevo', toolName: 'liste' }]]),
+        catalogSummary: 'Brevo: liste()',
+        promptHints: ['Heute ist {{TODAY_ISO}}.'],
+        scopedServerMissing: false,
+        scopedServerUnreachable: false,
+        close: async () => {},
+      },
+    };
+
+    it('ist byteweise gleich, auch mit anderen Quellen, Notizen, Werkzeugen und Datum', async () => {
+      const first = await run(FIRST);
+      const later = await run(LATER);
+      const other = await run({ ...LATER, carried: ['Solar', 'Windkraft', 'Netze'] });
+      expect(later.toolSystem).toBe(first.toolSystem);
+      expect(other.toolSystem).toBe(first.toolSystem);
+    });
+
+    it('trägt alles Turnabhängige in der zweiten, die mitgeführten Quellen zuletzt', async () => {
+      const second = (await run(LATER)).toolTurnContext ?? '';
+      const order = [
+        'notebookId: berlin',
+        'DOKUMENT-REZEPT',
+        'Ein bloßes Thema',
+        '## ANGESPROCHENES WERKZEUG',
+        'den Dienst Brevo explizit angesprochen',
+        'Heute ist 2027-01-02.',
+        'Brevo: liste()',
+        'Heutiges Datum: 2. Januar 2027',
+        'QUELLEN AUS FRÜHEREN TURNS',
+      ].map((part) => [part, second.indexOf(part)] as const);
+      expect(order.filter(([, at]) => at === -1)).toEqual([]);
+      expect(order.map(([, at]) => at)).toEqual(order.map(([, at]) => at).sort((a, b) => a - b));
+    });
+
+    it('gibt dem Reparatur-Schreiber nur die Turn-Blöcke, nicht die Werkzeug-Notizen', async () => {
+      expect((await run(LATER)).turnContext).toBe(LATER.turnContext);
+    });
+
+    it('verliert ohne turnContext (Fortsetzung, Hintergrundlauf) keine Notiz', async () => {
+      const params = await run({ ...LATER, turnContext: null });
+      expect(params.toolTurnContext ?? null).toBeNull();
+      expect(params.toolSystem).toContain('QUELLEN AUS FRÜHEREN TURNS');
+      expect(params.toolSystem).toContain('DOKUMENT-REZEPT');
+      expect(params.toolSystem).toContain('Brevo: liste()');
+    });
   });
 });
 

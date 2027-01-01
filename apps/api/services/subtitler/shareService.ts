@@ -7,20 +7,17 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import {
   getPostgresInstance,
   type PostgresService,
 } from '../../database/services/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
 const log = createLogger('shareService');
 
-const SHARED_VIDEOS_PATH = path.join(__dirname, '../../uploads/shared-videos');
+const SHARED_VIDEOS_PATH = uploadsPath('shared-videos');
 const DEFAULT_EXPIRATION_DAYS = 7;
 
 interface CreateShareParams {
@@ -305,7 +302,7 @@ class SubtitlerShareService {
       `;
       await this.postgres!.query(updateQuery, [share.id]);
 
-      log.info(`[SubtitlerShareService] Recorded download for ${shareToken} by ${email}`);
+      log.info('[SubtitlerShareService] Recorded download');
 
       return true;
     } catch (error: unknown) {

@@ -68,7 +68,7 @@
  */
 
 import { GEMMA_31B_ON_CORTECS } from './gemmaHosts.js';
-import { CORTECS_SMALL_32 } from './intermediateLanes.js';
+import { CORTECS_MISTRAL_SMALL_32 } from './models.js';
 
 import type { ProviderName } from './providers.js';
 
@@ -86,7 +86,7 @@ export interface RetiredTarget {
  * `verdigado-think`, weil eine gespeicherte Wahl sonst ins Leere zeigt.
  */
 const RETIRED_MODELS: Readonly<Record<string, RetiredTarget>> = {
-  'verdigado-pro': { provider: 'cortecs', model: CORTECS_SMALL_32.model },
+  'verdigado-pro': { provider: 'cortecs', model: CORTECS_MISTRAL_SMALL_32.model },
   'verdigado-think': { provider: 'cortecs', model: GEMMA_31B_ON_CORTECS.model },
   gemma: { provider: 'cortecs', model: GEMMA_31B_ON_CORTECS.model },
 };
@@ -105,8 +105,8 @@ const RETIRED_MODELS: Readonly<Record<string, RetiredTarget>> = {
  */
 const RETIRED_REGOLO_MODELS: Readonly<Record<string, RetiredTarget>> = {
   'gemma4-31b': { provider: 'cortecs', model: GEMMA_31B_ON_CORTECS.model },
-  'mistral-small-4-119b': { provider: 'cortecs', model: CORTECS_SMALL_32.model },
-  'gpt-oss-120b': { provider: 'cortecs', model: CORTECS_SMALL_32.model },
+  'mistral-small-4-119b': { provider: 'cortecs', model: CORTECS_MISTRAL_SMALL_32.model },
+  'gpt-oss-120b': { provider: 'cortecs', model: CORTECS_MISTRAL_SMALL_32.model },
 };
 
 /** Regolos Textstandard war `gemma4-31b`; ein Aufrufer ohne Modellwunsch bekommt sein Gegenstück. */
@@ -117,7 +117,7 @@ export const RETIRED_REGOLO_DEFAULT: RetiredTarget = {
 
 export const RETIRED_LITELLM_DEFAULT: RetiredTarget = {
   provider: 'cortecs',
-  model: CORTECS_SMALL_32.model,
+  model: CORTECS_MISTRAL_SMALL_32.model,
 };
 
 /**

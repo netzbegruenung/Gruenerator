@@ -95,22 +95,6 @@ export async function getLikedEntityIdsForUser(params: {
   return rows.map((r) => r.entity_id);
 }
 
-export async function isLikedByUser(params: LikeParams): Promise<boolean> {
-  const db = getDrizzleInstance();
-  const rows = await db
-    .select({ id: entityLikes.id })
-    .from(entityLikes)
-    .where(
-      and(
-        eq(entityLikes.user_id, params.userId),
-        eq(entityLikes.entity_type, params.entityType),
-        eq(entityLikes.entity_id, params.entityId)
-      )
-    )
-    .limit(1);
-  return rows.length > 0;
-}
-
 export { log as entityLikesLog };
 
 /**
