@@ -13,7 +13,6 @@ import { requestFriendVisitNow } from '@gruenerator/chat';
 import {
   FRIEND_LANDESVERBAND_LABELS,
   type FriendLandesverband,
-  type FriendPlatform,
   type FriendProjectDefaults,
   type FriendSettingsBody,
   type SocialFriendSettingsResponse,
@@ -32,59 +31,17 @@ import {
   FolderPicker,
   FriendSelect,
   HourSelect,
+  PlatformPicker,
+  TextSetting,
   ToneControl,
   withHint,
 } from '../friends/friendControls';
 import InstagramImportRow from '../friends/InstagramImportRow';
 import { getSettingsEntry } from '../settingsCatalog';
 
-const PLATFORMS: { value: FriendPlatform; label: string }[] = [
-  { value: 'instagram', label: 'Instagram' },
-  { value: 'facebook', label: 'Facebook' },
-];
-
 const LANDESVERBAND_OPTIONS = (
   Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]
 ).map((code) => ({ value: code, label: FRIEND_LANDESVERBAND_LABELS[code] }));
-
-/**
- * Ein Textfeld, das beim Verlassen speichert — nicht bei jedem Tastendruck.
- * Ein neuer gespeicherter Wert setzt den Entwurf über den `key` am Aufrufer zurück.
- */
-function TextSetting({
-  value,
-  onSave,
-  label,
-  placeholder,
-  maxLength,
-  disabled,
-}: {
-  value: string | null;
-  onSave: (next: string) => void;
-  label: string;
-  placeholder?: string;
-  maxLength: number;
-  disabled: boolean;
-}) {
-  const [draft, setDraft] = useState(value ?? '');
-  return (
-    <Input
-      aria-label={label}
-      className="h-8 w-64 max-w-full text-sm"
-      value={draft}
-      maxLength={maxLength}
-      placeholder={placeholder}
-      disabled={disabled}
-      onChange={(e) => setDraft(e.target.value)}
-      onBlur={() => {
-        if (draft.trim() !== (value ?? '')) onSave(draft);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter') e.currentTarget.blur();
-      }}
-    />
-  );
-}
 
 function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
   const friendId = friend.id;
@@ -283,19 +240,10 @@ function FriendSettingsRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.plattformen">
-        <PillGroup
-          config={{
-            key: 'platforms',
-            multiple: true,
-            options: PLATFORMS.map((p) => ({ id: p.value, label: p.label })),
-          }}
+        <PlatformPicker
           value={settings.platforms}
           ariaLabel={getSettingsEntry('friends.social.plattformen').title}
-          onChange={(next) => {
-            // Mindestens eine Plattform: die letzte lässt sich nicht abwählen.
-            if (Array.isArray(next) && next.length > 0)
-              set({ platforms: next as FriendPlatform[] });
-          }}
+          onChange={(platforms) => set({ platforms })}
         />
       </SettingsRow>
 
