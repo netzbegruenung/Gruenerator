@@ -12,7 +12,8 @@ describe('BRIEFING_LAENDER', () => {
   it('parses ?land= regardless of the viewer locale', () => {
     expect(parseBriefingLand('hessen')?.name).toBe('Hessen');
     expect(parseBriefingLand('steiermark')?.locale).toBe('at');
-    expect(parseBriefingLand('bayern')).toBeNull();
+    expect(parseBriefingLand('bayern')?.place).toBe('in Bayern');
+    expect(parseBriefingLand('atlantis')).toBeNull();
     expect(parseBriefingLand(null)).toBeNull();
   });
 });

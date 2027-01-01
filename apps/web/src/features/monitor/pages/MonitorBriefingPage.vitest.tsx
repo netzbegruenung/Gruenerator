@@ -316,7 +316,7 @@ describe('MonitorBriefingPage — Land view (?land=)', () => {
 
   it('falls back to the national view for an unknown Land', async () => {
     serve();
-    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing?land=bayern' });
+    renderWithProviders(<MonitorBriefingContent />, { route: '/briefing?land=atlantis' });
 
     expect(await screen.findByRole('heading', { name: 'Briefing', level: 1 })).toBeVisible();
     expect(await screen.findByText(/die Nachrichten\./)).toBeInTheDocument();

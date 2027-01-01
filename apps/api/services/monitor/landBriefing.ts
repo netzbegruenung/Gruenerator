@@ -6,7 +6,8 @@
  *   `monitor_articles` carrying the Land (`lands`, set at ingest by
  *   `laender.ts`), sport excluded. Same rules as the national view: topics via
  *   `scoreTopics`, keywords from the NLP nouns, „wichtig" = articles holding
- *   the most top keywords, Grüne = the locale's watcher patterns.
+ *   the most top keywords, Grüne = the locale's watcher patterns, the
+ *   party noun and the Land's own names. One article per headline.
  * - Umfrage: PolitPro for the Land's parliament (ids are shared).
  * - Landesverband: party and faction posts of the last 30 days.
  * - Landtag: documents of the last seven days, where a current notebook exists.
@@ -31,15 +32,16 @@ import { getRecentLvArticlesFor } from './ContentSyncEventsService.js';
 import {
   isSport,
   landesverbandCodesOf,
+  landGreens,
   landLocale,
   landSelfNouns,
   landtagCollectionOf,
 } from './laender.js';
-import { scoreTopics } from './MonitorService.js';
+import { rowToArticle, scoreTopics } from './MonitorService.js';
 import { getPolitProPolls } from './PolitProService.js';
 import { getEntityForLocale } from './watcherEntities.js';
 
-import type { MonitorArticle, MonitorLand, NounCount, TopicCategory } from './types.js';
+import type { MonitorArticle, MonitorLand, NounCount } from './types.js';
 
 const log = createLogger('LandBriefing');
 
@@ -53,10 +55,10 @@ const MIN_KEYWORD_MATCHES = 2;
 const LV_DAYS = 30;
 const LANDTAG_DAYS = 7;
 /** Procedural documents that would crowd out the political ones. */
-const LANDTAG_SKIP_TYPES = new Set(['Änderungsantrag', 'Übersicht', 'Beratungsergebnis']);
+const LANDTAG_SKIP_TYPES = ['Änderungsantrag', 'Übersicht', 'Beratungsergebnis', 'Geschäftliches'];
 
 function cacheKey(land: MonitorLand): string {
-  return `monitor:land:v1:${land}`;
+  return `monitor:land:v2:${land}`;
 }
 
 async function safe<T>(label: string, fallback: T, run: () => Promise<T>): Promise<T> {
@@ -78,19 +80,32 @@ async function loadLandArticles(land: MonitorLand): Promise<MonitorArticle[]> {
      LIMIT $2`,
     [land, ARTICLE_LIMIT]
   );
-  return rows
+  const articles = rows
     .map((row: Record<string, unknown>): MonitorArticle => ({
-      url: row.url as string,
-      title: row.title as string,
-      excerpt: (row.excerpt as string) || '',
-      source: row.source as string,
-      locale: row.locale as MonitorArticle['locale'],
-      publishedAt: row.published_at ? String(row.published_at) : null,
-      primaryTopic: (row.primary_topic as TopicCategory) || null,
-      topics: (row.topic_scores as MonitorArticle['topics']) || {},
+      ...rowToArticle(row),
       topNouns: (row.top_nouns as NounCount[]) || [],
     }))
-    .filter((a) => !isSport(a.title));
+    .filter((a) => !isSport(a));
+  return uniqueHeadlines(articles);
+}
+
+/**
+ * One article per headline. Sister papers print the same text (HNA and FR), and
+ * a publisher re-issues it under a new address; each copy would take a place in
+ * the cards and count again for topics and keywords. The newest copy keeps its
+ * place, but one with an excerpt wins over a bare headline.
+ */
+export function uniqueHeadlines(articles: MonitorArticle[]): MonitorArticle[] {
+  const byHeadline = new Map<string, MonitorArticle>();
+  for (const article of articles) {
+    const key = article.title
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, ' ')
+      .trim();
+    const kept = byHeadline.get(key);
+    if (!kept || (!kept.excerpt && article.excerpt)) byHeadline.set(key, article);
+  }
+  return [...byHeadline.values()];
 }
 
 /** Noun counts summed over the Land's articles, without the nouns naming the Land itself. */
@@ -137,14 +152,27 @@ export function importantArticles(
   return (ranked.length >= 3 ? ranked : articles).slice(0, NEWS_LIMIT);
 }
 
-/** The locale's watcher patterns (`watcherEntities.ts`), applied as `searchArticlesByKeywords` does. */
+/**
+ * „Grüne"/„Grünen" as the party: capitalised and not in front of another noun
+ * („Grüne Woche"), nor „im Grünen"/„ins Grüne". The watcher patterns match
+ * case-insensitively and so can only list fixed phrases („grüne fordern").
+ */
+const PARTY_NOUN = /(?<![\p{L}-])(?<!(?:[Ii]m|[Ii]ns) )Grünen?(?!\p{L})(?!\s+[„"]?\p{Lu})/u;
+
+/**
+ * Coverage of the Greens in the Land: the locale's watcher patterns
+ * (`watcherEntities.ts`) as `searchArticlesByKeywords` applies them, the party
+ * noun, and the Land's own leading Greens (`laender.ts`).
+ */
 export function greensArticles(land: MonitorLand, articles: MonitorArticle[]): MonitorArticle[] {
   const entity = getEntityForLocale(landLocale(land));
+  const keywords = [...entity.keywords, ...landGreens(land)];
   return articles
     .filter((a) => {
-      const text = `${a.title} ${a.excerpt}`.toLowerCase();
+      const raw = `${a.title} ${a.excerpt}`;
+      const text = raw.toLowerCase();
       return (
-        entity.keywords.some((k) => text.includes(k)) &&
+        (PARTY_NOUN.test(raw) || keywords.some((k) => text.includes(k))) &&
         !entity.excludePatterns.some((p) => text.includes(p))
       );
     })
@@ -156,23 +184,33 @@ function asStrings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-async function loadLandtag(collection: string): Promise<LandtagDocument[]> {
+/** Null when the notebook cannot answer — „nichts erschienen" would be a claim then. */
+async function loadLandtag(collection: string): Promise<LandtagDocument[] | null> {
   const qdrant = getQdrantInstance();
   await qdrant.init();
-  if (!qdrant.isContentAvailable()) return [];
+  if (!qdrant.isContentAvailable()) return null;
   const since = new Date(Date.now() - LANDTAG_DAYS * 864e5).toISOString().slice(0, 10);
-  const result = await qdrant.readClient(collection).scroll(collection, {
+  const client = qdrant.readClient(collection);
+  const result = await client.scroll(collection, {
     filter: {
       must: [
         { key: 'chunk_index', match: { value: 0 } },
         { key: 'published_at', range: { gte: since } },
       ],
+      // In the query, not afterwards: a budget week brings hundreds of
+      // Änderungsanträge, which would fill the page before anything else.
+      must_not: [{ key: 'doc_type', match: { any: LANDTAG_SKIP_TYPES } }],
     },
     limit: 200,
     with_payload: ['title', 'source_url', 'doc_type', 'party', 'document_number', 'published_at'],
     with_vector: false,
   });
-  return (result.points ?? [])
+  // Quiet week, or a notebook that was never filled?
+  if (result.points.length === 0 && (await client.count(collection)).count === 0) {
+    log.warn(`${collection} is empty`);
+    return null;
+  }
+  return result.points
     .map((p) => (p.payload ?? {}) as Record<string, unknown>)
     .map((p): LandtagDocument => ({
       title: typeof p.title === 'string' ? p.title : '',
@@ -182,7 +220,7 @@ async function loadLandtag(collection: string): Promise<LandtagDocument[]> {
       documentNumber: typeof p.document_number === 'string' ? p.document_number : null,
       publishedAt: typeof p.published_at === 'string' ? p.published_at : null,
     }))
-    .filter((d) => d.title && d.url && !LANDTAG_SKIP_TYPES.has(d.docType))
+    .filter((d) => d.title && d.url)
     .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))
     .slice(0, NEWS_LIMIT);
 }
@@ -200,7 +238,7 @@ export async function getLandBriefing(land: MonitorLand): Promise<LandBriefing> 
       ? safe('landesverband', [], () => getRecentLvArticlesFor(codes, LV_DAYS, NEWS_LIMIT))
       : Promise.resolve(null),
     landtagCollection
-      ? safe('landtag', [], () => loadLandtag(landtagCollection))
+      ? safe('landtag', null, () => loadLandtag(landtagCollection))
       : Promise.resolve(null),
   ]);
 
