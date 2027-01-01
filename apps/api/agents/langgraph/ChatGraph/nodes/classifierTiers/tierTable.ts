@@ -6,6 +6,12 @@
  */
 
 import {
+  answerWithBoard,
+  answerWithDocument,
+  readAttachedImage,
+  workOnAttachment,
+} from './contextFallbackTiers.js';
+import {
   createFromMaterial,
   editImage,
   readChatDocuments,
@@ -22,6 +28,13 @@ import {
   modifyMentionedBoard,
   modifyMentionedDocument,
 } from './mutationTiers.js';
+import { askSelectedNotebook, askThreadNotebook } from './notebookTiers.js';
+import {
+  acceptArtifactQuestion,
+  acceptOffer,
+  continueNotebookTurn,
+  retryFailedToolTurn,
+} from './previousTurnTiers.js';
 
 import type { TierDecision, TurnFacts } from './turnFacts.js';
 
@@ -45,6 +58,16 @@ export const CLASSIFIER_TIERS = [
   { id: 'tier2_wolke', decide: readWolkeFiles },
   { id: 'tier2_connect', decide: readConnectFiles },
   { id: 'tier2_notebook_source', decide: readNotebookSources },
+  { id: 'tier2_selected_notebook', decide: askSelectedNotebook },
+  { id: 'tier2_thread_notebook_tool_ask', decide: askThreadNotebook },
+  { id: 'tier2_offer_accept', decide: acceptOffer },
+  { id: 'tier2_artifact_question_accept', decide: acceptArtifactQuestion },
+  { id: 'tier2_notebook_turn_followup', decide: continueNotebookTurn },
+  { id: 'tier2_failed_tool_turn_followup', decide: retryFailedToolTurn },
+  { id: 'tier2_attachment', decide: workOnAttachment },
+  { id: 'tier2_image_attachment', decide: readAttachedImage },
+  { id: 'tier2_board_mention', decide: answerWithBoard },
+  { id: 'tier2_doc_mention', decide: answerWithDocument },
 ] as const satisfies readonly ClassifierTier[];
 
 export type ClassifierTierId = (typeof CLASSIFIER_TIERS)[number]['id'];
