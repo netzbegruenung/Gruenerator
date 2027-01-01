@@ -228,6 +228,7 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     expect(off).toMatchObject({
       cards: null,
       events: null,
+      timedEvents: null,
       unreadable: [],
       projectNews: [],
       recent: [],
@@ -341,6 +342,9 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
       entries: [
         {
           title: 'Kreistag',
+          source: 'subscription',
+          calendarId: 's',
+          path: null,
           allDay: false,
           start: '2027-01-07T12:00:00Z',
           end: '2027-01-07T13:00:00Z',
@@ -361,6 +365,13 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
       { title: 'Vorstand', day: '2027-01-07', clock: '19:00' },
       { title: 'Klausur', day: '2027-01-08', clock: '10:00' },
     ]);
+    expect(inputs.timedEvents?.map((e) => [e.title, e.sources, e.endRead])).toEqual([
+      ['Kreistag', ['subscription:s'], true],
+      ['Zahnarzt', ['event'], true],
+      ['Vorstand', ['poll'], false],
+      ['Klausur', ['event'], true],
+    ]);
+    expect(inputs.timedEvents?.[2]?.path).toContain('tok-vorstand');
     expect(inputs.unreadable).toEqual([]);
   });
 

@@ -26,6 +26,23 @@ export interface BriefingEvent {
   running?: true;
 }
 
+/** Ein Termin mit Uhrzeit, mit Ende und Herkunft: Grundlage der Kalender-Prüfungen. */
+export interface TimedEvent {
+  title: string;
+  /** `YYYY-MM-DD` (Berlin), heute oder morgen. */
+  day: string;
+  /** ISO-Zeitpunkt */
+  start: string;
+  /** ISO-Zeitpunkt */
+  end: string;
+  /** false: das Ende ist angenommen, nicht gelesen. */
+  endRead: boolean;
+  /** `google-calendar`, `microsoft-calendar`, `event`, `poll` oder `subscription:<calendarId>`. */
+  sources: string[];
+  /** App-Pfad, null bei fremden Kalendern. */
+  path: string | null;
+}
+
 /** Ein neuer Beitrag oder eine neue Datei; `key` ist der Fingerabdruck in `seen`. */
 export interface BriefingNews {
   key: string;
@@ -50,6 +67,8 @@ export interface BriefingInputs {
   /** null = ausgeschaltet oder nicht lesbar. */
   cards: MyOpenCard[] | null;
   events: BriefingEvent[] | null;
+  /** Wie `events`, null unter denselben Bedingungen. */
+  timedEvents: TimedEvent[] | null;
   /** Eingeschaltet, aber (ganz oder teilweise) gescheitert. */
   unreadable: Array<'boards' | 'kalender'>;
   projectNews: BriefingNews[];

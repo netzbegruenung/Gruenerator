@@ -24,6 +24,7 @@ function inputs(over: Partial<BriefingInputs> = {}): BriefingInputs {
     memoryLines: '',
     cards: [],
     events: null,
+    timedEvents: null,
     unreadable: [],
     projectNews: [],
     cardHistory: new Map(),

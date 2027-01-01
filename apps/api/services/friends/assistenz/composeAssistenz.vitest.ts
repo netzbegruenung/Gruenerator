@@ -29,6 +29,7 @@ const inputs = (over: Record<string, unknown> = {}) => ({
   memoryLines: '',
   cards: [{ boardId: 'b', boardTitle: 'Rat', cardId: 'k', title: 'Geheim', dueDate: null }],
   events: null,
+  timedEvents: null,
   unreadable: [],
   projectNews: [],
   cardHistory: new Map(),

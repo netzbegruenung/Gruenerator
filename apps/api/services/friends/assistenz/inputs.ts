@@ -24,6 +24,7 @@ import { roleContextLine, type FriendProfile } from '../friendProfile.js';
 import { loadNewFiles, loadProjectPosts, loadUpcomingEvents } from '../personalOccasions.js';
 
 import { oneLine } from './composeBriefing.js';
+import { mergeTimedEvents, type RawAppointment } from './timedEvents.js';
 
 import type {
   BriefingEvent,
@@ -167,11 +168,9 @@ function berlinMidnight(day: string): Date {
   return new Date(utc.getTime() - berlinHour(utc) * 3_600_000);
 }
 
-type Appointment = Pick<CalendarEntry, 'title' | 'allDay' | 'start' | 'end'>;
-
 /** Was eine Kalenderquelle ergab: `read`, wenn etwas davon gelesen wurde. */
 interface EventSource {
-  events: Appointment[];
+  events: RawAppointment[];
   read: boolean;
   failed: boolean;
 }
@@ -182,9 +181,19 @@ const UNREADABLE: EventSource = { events: [], read: false, failed: true };
 function connectedEvents(userId: string, now: Date, end: Date): Promise<EventSource> {
   return safe('calendars', UNREADABLE, async () => {
     const { events, calendars, failed } = await loadUpcomingEvents(userId, now, end);
-    return { events, read: calendars > failed, failed: failed > 0 };
+    return {
+      events: events.map((e) => ({ ...e, source: e.provider, path: null })),
+      read: calendars > failed,
+      failed: failed > 0,
+    };
   });
 }
+
+/** Ein abonnierter Kalender ist je Abo eine eigene Quelle. */
+const sourceOf = (e: CalendarEntry): string =>
+  e.source === 'subscription' ? `subscription:${e.calendarId}` : e.source;
+const asAppointments = (entries: CalendarEntry[]): RawAppointment[] =>
+  entries.map((e) => ({ ...e, source: sourceOf(e) }));
 
 /** Eigene Termine, Projekttermine, festgelegte Grudels und abonnierte Kalender. */
 function grueneratorEvents(userId: string, day: string, end: Date): Promise<EventSource>[] {
@@ -199,7 +208,7 @@ function grueneratorEvents(userId: string, day: string, end: Date): Promise<Even
         sources,
       });
       return {
-        events: entries,
+        events: asAppointments(entries),
         read: unavailable.length < sources.length,
         failed: unavailable.length > 0,
       };
@@ -207,7 +216,7 @@ function grueneratorEvents(userId: string, day: string, end: Date): Promise<Even
     safe('subscriptions', UNREADABLE, async () => {
       const { entries, subscriptions } = await loadSubscriptions(userId, berlinMidnight(day), end);
       return {
-        events: entries,
+        events: asAppointments(entries),
         read: subscriptions.some((s) => s.status !== 'unavailable'),
         failed: subscriptions.some((s) => s.status !== 'ok'),
       };
@@ -216,8 +225,9 @@ function grueneratorEvents(userId: string, day: string, end: Date): Promise<Even
 }
 
 /**
- * Termine von jetzt bis Ende morgen. `events: null` = ausgeschaltet, kein
- * Kalender oder gar nichts lesbar.
+ * Termine von jetzt bis Ende morgen, für das Briefing (`events`) und mit Ende
+ * und Quellen für die Hinweise (`timedEvents`). Beide `null` = ausgeschaltet,
+ * kein Kalender oder gar nichts lesbar.
  */
 async function loadEvents(userId: string, day: string, now: Date, ownCalendar: boolean) {
   const tomorrow = shiftDay(day, 1);
@@ -226,8 +236,8 @@ async function loadEvents(userId: string, day: string, now: Date, ownCalendar: b
     connectedEvents(userId, now, end),
     ...(ownCalendar ? grueneratorEvents(userId, day, end) : []),
   ]);
-  const told = sources
-    .flatMap((source) => source.events)
+  const appointments = sources.flatMap((source) => source.events);
+  const told = appointments
     // Das Ende eines ganztägigen Termins ist der Folgetag.
     .filter((e) => e.title.trim() && (e.allDay ? e.end.slice(0, 10) > day : new Date(e.end) > now))
     .map((e): BriefingEvent => {
@@ -245,8 +255,10 @@ async function loadEvents(userId: string, day: string, now: Date, ownCalendar: b
     .sort((a, b) => a.day.localeCompare(b.day) || (a.clock ?? '').localeCompare(b.clock ?? ''));
   // Wer den Kalender in Google abonniert, hat jeden Termin doppelt.
   const events = [...new Map(told.map((e) => [`${e.day} ${e.clock} ${e.title}`, e])).values()];
+  const read = sources.some((source) => source.read);
   return {
-    events: sources.some((source) => source.read) ? events : null,
+    events: read ? events : null,
+    timedEvents: read ? mergeTimedEvents(appointments, day, now) : null,
     unreadable: sources.some((source) => source.failed),
   };
 }
@@ -284,7 +296,7 @@ export async function collectBriefingInputs({
     prefs.readBoards ? loadCards(userId) : none({ cards: null, unreadable: false }),
     prefs.readCalendar
       ? loadEvents(userId, day, now, profile.mayUseCalendar)
-      : none({ events: null, unreadable: false }),
+      : none({ events: null, timedEvents: null, unreadable: false }),
     prefs.readBoards
       ? safe<BriefingNews[]>('project posts', [], () => loadPosts(userId, since))
       : none([]),
@@ -310,6 +322,7 @@ export async function collectBriefingInputs({
     memoryLines,
     cards: boards.cards,
     events: calendar.events,
+    timedEvents: calendar.timedEvents,
     unreadable: [
       ...(boards.unreadable ? (['boards'] as const) : []),
       ...(calendar.unreadable ? (['kalender'] as const) : []),
