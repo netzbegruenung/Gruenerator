@@ -34,7 +34,7 @@ export function DashboardPage({
       )}
       aria-busy={busy}
     >
-      <div className="mx-auto flex max-w-[1440px] flex-col gap-[clamp(20px,3vw,28px)] px-[clamp(16px,4vw,40px)] pb-16 pt-[clamp(20px,5vw,44px)]">
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-[clamp(20px,3vw,28px)] px-[clamp(16px,4vw,40px)] pb-16 pt-[clamp(20px,5vw,44px)] max-md:pt-14">
         {children}
       </div>
     </div>
