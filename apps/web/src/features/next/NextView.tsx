@@ -13,6 +13,7 @@ import { Starfield } from './scene/Starfield';
 import './next.css';
 
 interface NextViewProps {
+  /** What is offered at the moment. */
   features: readonly NextFeature[];
   /** What the person has asked for and nobody has granted yet. */
   requested: readonly EarlyAccessFeature[];
@@ -22,7 +23,13 @@ interface NextViewProps {
 }
 
 /** The sky and the two vehicles, around whatever the page shows. */
-export function NextScene({ children }: { children: ReactNode }) {
+export function NextScene({
+  lead = 'Wähle, was du vor allen anderen testen willst.',
+  children,
+}: {
+  lead?: string;
+  children: ReactNode;
+}) {
   const page = useRef<HTMLDivElement>(null);
 
   // The layers of the sky follow the pointer a little.
@@ -78,7 +85,7 @@ export function NextScene({ children }: { children: ReactNode }) {
       </div>
       <div className="next-content">
         <h1 className="next-title">Next</h1>
-        <p className="next-lead">Wähle, was du vor allen anderen testen willst.</p>
+        <p className="next-lead">{lead}</p>
         {children}
       </div>
     </div>
@@ -166,10 +173,18 @@ export default function NextView({ features, requested, granted, onRequest }: Ne
     if (page && !isWithdrawal) flyBoth(page);
   };
 
+  if (features.length === 0) {
+    return (
+      <NextScene lead="Gerade gibt es nichts zum Vorabtesten. Schau später wieder vorbei.">
+        {null}
+      </NextScene>
+    );
+  }
+
   const isListed = phase === 'listed' && hasRequests;
   return (
     <NextScene>
-      <div className="next-tiles">
+      <div className="next-tiles" data-count={features.length}>
         {features.map((feature) =>
           granted.includes(feature.id) ? (
             <Link key={feature.id} to={feature.path} className="next-tile" data-on="true">

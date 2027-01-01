@@ -5,7 +5,7 @@ import {
 } from '@gruenerator/contracts';
 import { type ComponentType } from 'react';
 
-import { CalendarIcon, CutIcon, MicIcon, SiteIcon } from './featureIcons';
+import { CalendarIcon, CutIcon, LecternIcon, MicIcon, PollIcon, SiteIcon } from './featureIcons';
 
 export interface NextFeature {
   id: EarlyAccessFeature;
@@ -22,6 +22,8 @@ const TILES: Record<EarlyAccessFeature, Pick<NextFeature, 'sentence' | 'Icon'>> 
   sites: { sentence: 'Deine eigene Seite, in Minuten gebaut.', Icon: SiteIcon },
   meetings: { sentence: 'Aufnehmen, auswerten, Aufgaben mitnehmen.', Icon: MicIcon },
   kalender: { sentence: 'Alle Termine und Fristen auf einen Blick.', Icon: CalendarIcon },
+  parteitage: { sentence: 'Reden nachlesen, anhören und daraus zitieren.', Icon: LecternIcon },
+  terminumfragen: { sentence: 'Herausfinden, wann alle können.', Icon: PollIcon },
 };
 
 export const NEXT_FEATURES: NextFeature[] = earlyAccessFeatureSchema.options.map((id) => ({

@@ -81,6 +81,12 @@ describe('NextView', () => {
     expect(flyBoth).not.toHaveBeenCalled();
   });
 
+  it('says so when nothing is offered', () => {
+    show({ features: [] });
+    expect(screen.getByText(/nichts zum Vorabtesten/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Vorabzugang anfragen' })).not.toBeInTheDocument();
+  });
+
   it('opens what is unlocked instead of toggling it', async () => {
     const { container } = show({ granted: ['kalender'] });
     const tile = screen.getByRole('link', { name: /Kalender/ });

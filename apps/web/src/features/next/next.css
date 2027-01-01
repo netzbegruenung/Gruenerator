@@ -214,9 +214,12 @@
 }
 .next-tiles {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
   pointer-events: auto;
+}
+.next-tiles[data-count='4'] {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .next-tile {
   position: relative;
@@ -417,15 +420,15 @@
   }
 }
 
-/* Four tiles: one row, two by two or one below the other, never a single one left over. */
+/* As many tiles as are offered: four in one row or two by two, otherwise up to three in a row. */
 @media (width < 80rem) {
-  .next-tiles {
+  .next-tiles[data-count] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (width < 32rem) {
-  .next-tiles {
+  .next-tiles[data-count] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
