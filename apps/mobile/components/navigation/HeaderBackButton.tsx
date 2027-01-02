@@ -1,5 +1,5 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Platform, Pressable } from 'react-native';
+import { Platform, Pressable, StyleSheet } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 
@@ -22,8 +22,15 @@ export function HeaderBackButton({ onPress }: { onPress: () => void }) {
       hitSlop={HEADER_BACK_HIT_SLOP}
       accessibilityRole="button"
       accessibilityLabel="Zurück"
+      style={styles.button}
     >
       <Ionicons name={BACK_ICON} size={HEADER_BACK_ICON_SIZE} color={theme.text} />
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  // Material starts the title 72 dp from the edge (16 + the arrow + this), as beside the
+  // native arrow; without it the title stuck to ours.
+  button: Platform.OS === 'android' ? { marginRight: 72 - 16 - HEADER_BACK_ICON_SIZE } : {},
+});
