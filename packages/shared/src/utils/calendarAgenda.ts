@@ -11,8 +11,8 @@ export const CALENDAR_SOURCE_TEXT: Record<CalendarSource, { name: string; unavai
     unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
   },
   poll: {
-    name: 'Grudel',
-    unavailable: 'Grudels sind gerade nicht lesbar. Sie fehlen hier.',
+    name: 'Terminumfrage',
+    unavailable: 'Terminumfragen sind gerade nicht lesbar. Sie fehlen hier.',
   },
   card: {
     name: 'Aufgabe',

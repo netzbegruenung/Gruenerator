@@ -19,7 +19,7 @@ import { useTheme } from '../../hooks/useTheme';
 const AREAS = [
   ['Kalender', 'kalender'],
   ['Aufnahmen', 'meetings'],
-  ['Grudels', 'terminumfragen'],
+  ['Terminumfragen', 'terminumfragen'],
 ] as const satisfies [string, (typeof MEETINGS_FEATURES)[number]][];
 
 /**
@@ -45,7 +45,7 @@ export default function MeetingsScreen() {
     );
   }
   // The calendar only shows what is made elsewhere.
-  const add = area === 'Aufnahmen' ? upload : area === 'Grudels' ? newPoll : null;
+  const add = area === 'Aufnahmen' ? upload : area === 'Terminumfragen' ? newPoll : null;
 
   return (
     <SubpageScreen
@@ -60,7 +60,7 @@ export default function MeetingsScreen() {
         <CalendarList />
       ) : area === 'Aufnahmen' ? (
         <MeetingList term={term} />
-      ) : area === 'Grudels' ? (
+      ) : area === 'Terminumfragen' ? (
         <PollList />
       ) : isLoading ? null : (
         <StaticUnderHeader>

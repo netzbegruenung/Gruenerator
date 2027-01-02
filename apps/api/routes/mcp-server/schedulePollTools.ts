@@ -15,25 +15,25 @@ import type { McpServer } from '@modelcontextprotocol/server';
 type PollToolName = keyof ReturnType<typeof makeSchedulePollTools>;
 
 const TITLES: Record<PollToolName, string> = {
-  terminumfragen_lesen: 'Grudels lesen',
-  terminumfrage_anlegen: 'Grudel anlegen',
-  terminumfrage_bearbeiten: 'Grudel bearbeiten',
-  terminumfrage_antworten: 'Grudel beantworten',
-  terminumfrage_teilen: 'Grudel teilen',
+  terminumfragen_lesen: 'Terminumfragen lesen',
+  terminumfrage_anlegen: 'Terminumfrage anlegen',
+  terminumfrage_bearbeiten: 'Terminumfrage bearbeiten',
+  terminumfrage_antworten: 'Terminumfrage beantworten',
+  terminumfrage_teilen: 'Terminumfrage teilen',
   terminumfrage_festlegen: 'Termin festlegen',
-  terminumfrage_loeschen: 'Grudel löschen',
+  terminumfrage_loeschen: 'Terminumfrage löschen',
 };
 
 /** Was ohne `confirm=true` zurückkommt, statt dass etwas passiert. */
 const QUESTIONS: Partial<Record<PollToolName, string>> = {
   terminumfrage_antworten:
-    'Die Antwort steht im Namen der Person im Grudel; mit zurueckziehen wird sie entfernt.',
+    'Die Antwort steht im Namen der Person in der Umfrage; mit zurueckziehen wird sie entfernt.',
   terminumfrage_teilen:
     'Mit projekt werden alle Mitglieder des Projekts benachrichtigt, mit ohne_konto können alle mit dem Link antworten.',
   terminumfrage_festlegen:
-    'Beim Festlegen werden alle mit Konto, die geantwortet haben, benachrichtigt, und der Grudel nimmt keine Antworten mehr an; mit wieder_oeffnen wird das ohne Nachricht zurückgenommen.',
+    'Beim Festlegen werden alle mit Konto, die geantwortet haben, benachrichtigt, und die Umfrage nimmt keine Antworten mehr an; mit wieder_oeffnen wird das ohne Nachricht zurückgenommen.',
   terminumfrage_loeschen:
-    'Der ganze Grudel kommt in den Papierkorb; mit termine sind die Antworten auf diese Termine endgültig weg.',
+    'Die ganze Umfrage kommt in den Papierkorb; mit termine sind die Antworten auf diese Termine endgültig weg.',
 };
 
 export function registerSchedulePollTools(

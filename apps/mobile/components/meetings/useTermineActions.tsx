@@ -27,12 +27,12 @@ export function useTermineActions() {
   };
   return {
     newPoll: {
-      label: 'Neuer Grudel',
+      label: 'Neue Terminumfrage',
       run: () =>
         router.push({
           pathname: '/(fullscreen)/web-viewer',
           // Creating leads on to the poll itself, so the bar names both.
-          params: { path: '/meetings/termine/neu', title: 'Neuer Grudel' },
+          params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
         }),
     },
     upload: {

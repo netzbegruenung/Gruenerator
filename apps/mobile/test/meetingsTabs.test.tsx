@@ -134,7 +134,7 @@ describe('an area of „Termine“ opened by a link', () => {
     expect(screen.getByText('Mein Kalender')).toBeTruthy();
     expect(screen.getByText('Monat')).toBeTruthy();
     await screen.unmount();
-    mockTab = 'Grudels';
+    mockTab = 'Terminumfragen';
     await render(<MeetingsScreen />);
     expect(screen.getByText('Umfragen')).toBeTruthy();
   });

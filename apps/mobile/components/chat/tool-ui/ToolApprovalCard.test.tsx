@@ -20,7 +20,7 @@ jest.mock('@gruenerator/chat', () => ({
   formatNamespacedToolLabel: () => 'Datei teilen',
   internalApprovalDisplay: (toolName: string) =>
     toolName === 'terminumfrage_teilen'
-      ? { title: 'Grudel teilen', description: 'Alle mit dem Link können antworten.' }
+      ? { title: 'Terminumfrage teilen', description: 'Alle mit dem Link können antworten.' }
       : null,
   isApprovalDecided: (approval: { approved?: boolean; resolution?: string }) =>
     approval.approved !== undefined || approval.resolution !== undefined,
@@ -66,7 +66,7 @@ describe('ToolApprovalCard', () => {
       />
     );
 
-    expect(screen.getByText('Grudel teilen ausführen?')).toBeTruthy();
+    expect(screen.getByText('Terminumfrage teilen ausführen?')).toBeTruthy();
     expect(screen.getByText('Alle mit dem Link können antworten.')).toBeTruthy();
   });
 

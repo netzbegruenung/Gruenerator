@@ -1,6 +1,6 @@
 /**
- * Termine eines Grudels gegen alle Kalender einer Person: Google, Outlook und
- * mit `withOwn` die eigenen (Termine im Grünerator, festgelegte Grudels, Abos).
+ * Termine einer Terminumfrage gegen alle Kalender einer Person: Google, Outlook und
+ * mit `withOwn` die eigenen (Termine im Grünerator, festgelegte Terminumfragen, Abos).
  * Wer die eigenen lesen darf, entscheidet, wer aufruft.
  */
 import { type SchedulePollOption } from '@gruenerator/contracts';
@@ -25,7 +25,7 @@ const CALENDAR_NAME = {
 } as const;
 
 export interface PollCalendarMatch {
-  /** Leer, wenn nichts lesbar war; sonst je Termin des Grudels einer. */
+  /** Leer, wenn nichts lesbar war; sonst je Termin der Terminumfrage einer. */
   options: { optionId: string; fit: SlotFit; events: string[] }[];
   read: string[];
   unreadable: string[];
@@ -34,7 +34,7 @@ export interface PollCalendarMatch {
 }
 
 /**
- * Die eigenen Termine im Grünerator, die festgelegten Grudels und die abonnierten
+ * Die eigenen Termine im Grünerator, die festgelegten Terminumfragen und die abonnierten
  * Kalender, wie ein verbundener Kalender gelesen. Was nicht oder nicht ganz
  * lesbar ist, steht in `unreadable`; „frei“ zählt dann nur für das Gelesene.
  */
@@ -89,13 +89,13 @@ async function readOwnCalendars(
       read.add('eigene Termine');
       if (!events.value.complete) unreadable.add('eigene Termine');
     } else unreadable.add('eigene Termine');
-    // Ohne festgelegten Grudel im Zeitraum gibt es nichts zu nennen.
+    // Ohne festgelegte Terminumfrage im Zeitraum gibt es nichts zu nennen.
     if (!pollsFailed && polls.status === 'fulfilled') {
-      // Der Grudel selbst steht sich nicht im Weg, auch wenn er schon festgelegt ist.
+      // Die Terminumfrage selbst steht sich nicht im Weg, auch wenn sie schon festgelegt ist.
       const others = polls.value.filter(({ shareToken }) => shareToken !== token);
       add(others.map(pollEntry));
-      if (others.length > 0) read.add('festgelegte Grudels');
-    } else unreadable.add('festgelegte Grudels');
+      if (others.length > 0) read.add('festgelegte Terminumfragen');
+    } else unreadable.add('festgelegte Terminumfragen');
     if (!subscriptionsFailed && subscribed.status === 'fulfilled') {
       add(subscribed.value.entries);
       for (const { name, status } of subscribed.value.subscriptions) {

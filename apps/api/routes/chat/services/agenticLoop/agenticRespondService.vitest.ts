@@ -1165,7 +1165,7 @@ describe('streamAgenticResponse — turnContext', () => {
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
   });
 
-  it('reicht das Kalenderblatt nur mit, wo es Termine oder Grudels gibt', async () => {
+  it('reicht das Kalenderblatt nur mit, wo es Termine oder Terminumfragen gibt', async () => {
     const sheetFor = async (state: Parameters<typeof fakeState>[0]) => {
       const { sse } = fakeSse();
       let seen: LoopEngineParams | null = null;

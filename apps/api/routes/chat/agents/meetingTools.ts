@@ -415,7 +415,7 @@ export function makeMeetingTools(
 
   return {
     kalender_lesen: tool({
-      description: `Liest den Kalender der Person für höchstens ${CALENDAR_MAX_DAYS} Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Grudels (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
+      description: `Liest den Kalender der Person für höchstens ${CALENDAR_MAX_DAYS} Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine (auch die aus Projekten), festgelegte Termine aus Terminumfragen (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
 NUTZE als ersten Schritt auch, wenn die Person etwas verschieben, absagen oder ändern will, das ein Termin sein kann (Zahnarzt, Sitzung, Telefonat). Nennt sie keinen Tag, lies ab heute die nächsten Wochen, nicht nur heute.
 
@@ -469,10 +469,10 @@ Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die P
               ? ['Gefiltert: aus einer Lücke folgt nicht, dass die Person frei ist.']
               : []),
             // „Pressetelefonat" heißt im Kalender „Telefonat Pressestelle", und
-            // offene Grudels stehen gar nicht darin (27.12.2026).
+            // offene Terminumfragen stehen gar nicht darin (27.12.2026).
             ...(filter.suche && selected.entries.length === 0
               ? [
-                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ' Oder es ist ein offener Grudel gemeint: terminumfragen_lesen.' : ''}`,
+                  `Nichts gefunden heißt nicht, dass es den Termin nicht gibt: Er kann anders heißen. Lies den Zeitraum einmal ohne „suche“.${ctx.state.schedulePollsEntitled ? ' Oder es ist eine offene Terminumfrage gemeint: terminumfragen_lesen.' : ''}`,
                 ]
               : []),
             ...(external || project

@@ -129,7 +129,7 @@ const schedulePoll: Resolver = async (token) => {
     const poll = await openPoll(token, { userId: null, guestSecret: null });
     return {
       title: poll.title,
-      description: 'Grudel: Wann passt es dir?',
+      description: 'Terminumfrage: Wann passt es dir?',
       image: null,
     };
   } catch (error) {
