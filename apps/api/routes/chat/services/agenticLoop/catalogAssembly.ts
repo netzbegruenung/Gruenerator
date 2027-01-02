@@ -33,7 +33,11 @@ import { preferredLvRecipeMention } from '../../agents/lvRecipePreference.js';
 import { loadMcpCatalog as loadMcpCatalogReal, type McpCatalog } from '../../agents/mcpCatalog.js';
 import { MCP_TOOL_SEARCH } from '../../agents/mcpToolSearch.js';
 import { CRAWL_SNIPPET_CHARS, pageLabel, readNamedPages } from '../../agents/namedPages.js';
-import { boundSystemNotebook, boundUserNotebook } from '../../agents/notebookSourceTools.js';
+import {
+  boundSystemNotebook,
+  boundUserNotebook,
+  chosenUserNotebook,
+} from '../../agents/notebookSourceTools.js';
 import { ARTIFACT_READ_CHARS } from '../../agents/personalDataTools.js';
 import {
   buildRecipeCatalog as buildRecipeCatalogReal,
@@ -654,10 +658,12 @@ export async function assembleToolCatalog(
     previousUserText: previousUserText(state.messages ?? []),
     // Ein Agent mit eigenem Notebook liest es mit `notebook_quellen` — der
     // Prompt sagt ihm das (`buildToolUsageBlock`), also darf das Werkzeug nicht
-    // hinter „meine Inhalte" warten.
+    // hinter „meine Inhalte" warten. Dasselbe gilt für das im Chat gewählte
+    // eigene Notebook: ein bloßes Thema trifft den Hinweis der Gruppe nicht (#7151).
     keepVisible: [
       ...chosenRecipeTools,
-      ...((boundSystemNotebook(state) ?? boundUserNotebook(state)) != null
+      ...((chosenUserNotebook(state) ?? boundSystemNotebook(state) ?? boundUserNotebook(state)) !=
+      null
         ? ['notebook_quellen']
         : []),
       // Im Projekt-Chat nennt der Prompt die Docs des Projekts und verweist auf
