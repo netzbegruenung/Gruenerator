@@ -30,3 +30,13 @@ describe('SidebarAccount notifications', () => {
     expect(await screen.findByText('notification list')).toBeInTheDocument();
   });
 });
+
+describe('SidebarAccount menu', () => {
+  it.each([true, false])('offers „Next“ to admins only (admin: %s)', async (is_admin) => {
+    useAuthStore.setState({ user: { id: 'u1', email: 'u1@example.org', is_admin } as never });
+    renderWithProviders(<SidebarAccount sidebarExpanded />);
+    await userEvent.click(screen.getByRole('button', { name: /Konto/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Papierkorb' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('menuitem', { name: 'Next' })).toHaveLength(is_admin ? 1 : 0);
+  });
+});

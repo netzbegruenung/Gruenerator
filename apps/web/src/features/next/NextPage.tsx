@@ -1,6 +1,8 @@
 import { Button } from '@gruenerator/ui';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
+import NotFound from '../../components/pages/NotFound';
+import { useCanSeeAdminTools } from '../../config/adminToolsGate';
 
 import { NEXT_FEATURES } from './nextFeatures';
 import NextView, { NextScene } from './NextView';
@@ -44,4 +46,9 @@ function NextPage() {
   );
 }
 
-export default withAuthRequired(NextPage, { title: 'Next' });
+/** Admins only for now. Who was unlocked before keeps the features, not this page. */
+function AdminNextPage() {
+  return useCanSeeAdminTools() ? <NextPage /> : <NotFound />;
+}
+
+export default withAuthRequired(AdminNextPage, { title: 'Next' });

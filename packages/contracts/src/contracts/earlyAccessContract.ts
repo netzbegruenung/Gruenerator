@@ -35,8 +35,13 @@ export const earlyAccessContract = c.router(
       method: 'PUT',
       path: '/api/early-access',
       body: earlyAccessUpdateBodySchema,
-      responses: { 200: earlyAccessResponseSchema, 400: earlyAccessErrorSchema, ...ERRORS },
-      summary: 'Replace the own selection; granted features always stay',
+      responses: {
+        200: earlyAccessResponseSchema,
+        400: earlyAccessErrorSchema,
+        403: earlyAccessErrorSchema,
+        ...ERRORS,
+      },
+      summary: 'Replace the own selection; granted features always stay (admin for now)',
     },
     adminList: {
       method: 'GET',
