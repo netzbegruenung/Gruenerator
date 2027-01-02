@@ -17,7 +17,6 @@ import { Activity, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { NavTooltip } from './NavTooltip';
 import { iconClass, menuLinkClass } from './sidebarStyles';
 
 import { useOpenFriendChat } from '@/features/friends/useOpenFriendChat';
@@ -178,6 +177,7 @@ function FriendActivityDialog({
 
 interface FriendsSidebarSectionProps {
   titleClass: string;
+  /** Eingeklappt zeigt die Leiste keine Friends: sie stehen nur in der offenen Liste. */
   collapsed: boolean;
   /** The sidebar's link handler: it navigates and closes the mobile sheet. */
   onNavigate: (path: string) => void;
@@ -195,7 +195,7 @@ export function FriendsSidebarSection({
 
   const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
   const listed = FRIENDS.filter((f) => byId.has(f.id));
-  if (listed.length === 0) return null;
+  if (collapsed || listed.length === 0) return null;
 
   const activityFriend = FRIENDS.find((f) => f.id === activityFor);
 
@@ -206,52 +206,43 @@ export function FriendsSidebarSection({
         const active = !!summary.slugSuffix && location.pathname.endsWith(summary.slugSuffix);
         return (
           <div key={friend.id} className="group/friend relative flex flex-col">
-            <NavTooltip label={friend.title} collapsed={collapsed}>
-              <button
-                type="button"
-                onClick={() => chat.open(friend.id)}
-                disabled={chat.isPending}
-                aria-current={active ? 'page' : undefined}
-                className={cn(menuLinkClass(active, false, collapsed), !collapsed && 'pr-10')}
-              >
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className={cn(iconClass, 'h-5')}
-                  dangerouslySetInnerHTML={{ __html: FRIEND_LINE_ICON_INNER[friend.id] }}
-                />
-                <span className={titleClass}>{friend.title}</span>
-                {summary.proactive === false && !collapsed && (
-                  <span className="shrink-0 text-xs text-grey-500">
-                    {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
-                  </span>
-                )}
-                {summary.unread && (
-                  <span
-                    className={cn(
-                      'size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400',
-                      collapsed && 'absolute top-1.5 right-3'
-                    )}
-                  >
-                    <span className="sr-only">Neue Nachricht</span>
-                  </span>
-                )}
-              </button>
-            </NavTooltip>
-            {!collapsed && (
-              <button
-                type="button"
-                onClick={() => setActivityFor(friend.id)}
-                aria-label={`Aktivität von ${friend.title}`}
-                className="absolute inset-y-0 right-[15px] my-auto flex size-7 items-center justify-center rounded-md text-grey-500 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/friend:opacity-100 [@media(hover:none)]:opacity-100"
-              >
-                <Activity className="h-3.5 w-3.5" aria-hidden />
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => chat.open(friend.id)}
+              disabled={chat.isPending}
+              aria-current={active ? 'page' : undefined}
+              className={cn(menuLinkClass(active, false, false), 'pr-10')}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={cn(iconClass, 'h-5')}
+                dangerouslySetInnerHTML={{ __html: FRIEND_LINE_ICON_INNER[friend.id] }}
+              />
+              <span className={titleClass}>{friend.title}</span>
+              {summary.proactive === false && (
+                <span className="shrink-0 text-xs text-grey-500">
+                  {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
+                </span>
+              )}
+              {summary.unread && (
+                <span className="size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400">
+                  <span className="sr-only">Neue Nachricht</span>
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActivityFor(friend.id)}
+              aria-label={`Aktivität von ${friend.title}`}
+              className="absolute inset-y-0 right-[15px] my-auto flex size-7 items-center justify-center rounded-md text-grey-500 opacity-0 transition-opacity hover:text-foreground focus-visible:opacity-100 group-hover/friend:opacity-100 [@media(hover:none)]:opacity-100"
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden />
+            </button>
           </div>
         );
       })}

@@ -229,6 +229,28 @@ describe('Sidebar friends', () => {
     expect(asked).toHaveBeenCalledWith('social,assistenz');
   });
 
+  it('draws no section while the rail is collapsed', async () => {
+    const asked = serve([
+      {
+        id: 'social',
+        proactive: true,
+        pausedReason: null,
+        hasThread: false,
+        slugSuffix: null,
+        threadTitle: null,
+        unread: true,
+        lastMessageAt: null,
+      },
+    ]);
+    const { queryClient } = renderWithProviders(
+      <FriendsSidebarSection titleClass="" collapsed onNavigate={vi.fn()} />
+    );
+
+    await waitFor(() => expect(queryClient.getQueryState(['friends'])?.status).toBe('success'));
+    expect(asked).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Soli/ })).not.toBeInTheDocument();
+  });
+
   it('draws no section when the list is empty', async () => {
     const asked = serve([]);
     const { queryClient } = renderWithProviders(
