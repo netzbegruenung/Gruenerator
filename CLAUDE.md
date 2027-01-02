@@ -299,7 +299,7 @@ Zustand (global state). TanStack Query v5 (server state/fetching) with axios.
 - **F1, intern eingefroren:** Registry-IDs (Tool, Agent, Intent, Notebook, Icon, Theme). Bleiben, auch wenn sie semantisch veralten.
 - **F2, frei:** Code-Symbole, Dateinamen, Anzeigenamen, Prosa.
 - **Neue ID-Menge** = `as const`-Registry mit abgeleiteter Union; geht sie über den Draht, ein exportiertes `z.enum` in `@gruenerator/contracts`. Jeder zustand-persist-Store hat `version` + `migrate`.
-- **Sprachregelungen, die am häufigsten verletzt werden:** „Rezepte" (nicht „Skills"), „Projekte" (nicht „Spaces" oder „Gruppen"), „Notebook" (nie „Notizbuch", außer in Detektoren über Nutzereingaben und im MCP-Prompt `notizbuch-antwort`), „Agents" (nicht „Agent\*innen"), „Marktplatz" (nicht „Agentura"), „Website" (nicht „Webseite").
+- **Sprachregelungen, die am häufigsten verletzt werden:** „Rezepte" (nicht „Skills"), „Projekte" (nicht „Spaces" oder „Gruppen"), „Notebook" (nie „Notizbuch", außer in Detektoren über Nutzereingaben und im MCP-Prompt `notizbuch-antwort`), „Agents" (nicht „Agent\*innen"), „Marktplatz" (nicht „Agentura"), „Website" (nicht „Webseite"), „Mail-Eingang" (Seite `/mail-eingang`, Feature-Id `mail-eingang`, Tabellen `mail_inbox_*`; nicht „Post", nicht „Postfach").
 - **Neue Agents gibt es nicht mehr:** Anlegen und Duplizieren sind überall geschlossen, stattdessen entsteht ein Rezept.
 
 ### Parteiinterne Inhalte gehören nicht in dieses Repo
