@@ -1,5 +1,6 @@
 /* eslint-disable import-x/order -- `@jest/globals` MUST stay the first import:
    babel-plugin-jest-hoist lifts the `jest.mock` calls above the other requires. */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
@@ -400,7 +401,7 @@ describe('CalendarList', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Ortsverband' }));
 
     expect(
-      await screen.findByText('18:00–20:00 · Terminumfrage · Ortsverband', {
+      await screen.findByText(`18:00–20:00 · ${SCHEDULE_POLL_COPY.name} · Ortsverband`, {
         includeHiddenElements: true,
       })
     ).toBeTruthy();

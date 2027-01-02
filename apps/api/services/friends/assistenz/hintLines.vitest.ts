@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getInternalFriendPrompt = vi.fn();
@@ -146,7 +147,7 @@ describe('hintPrompt', () => {
       'Mag kurze Sätze',
       'Person: Danke',
       '- Terminüberschneidung, 03.01., 👎',
-      '- Terminumfrage läuft ab, 02.01.',
+      `- ${SCHEDULE_POLL_COPY.name} läuft ab, 02.01.`,
       'hinweise_abgeben',
     ]) {
       expect(prompt).toContain(part);
