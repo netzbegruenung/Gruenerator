@@ -36,6 +36,17 @@ describe('earlyAccessContractRouter', () => {
     expect(service.replaceEarlyAccessRequests).toHaveBeenCalledWith('me', ['kalender']);
   });
 
+  it('takes requests from admins only, but tells everybody what they may use', async () => {
+    requireInstanceAdmin.mockResolvedValue(false);
+    const own = { entries: [{ feature: 'kalender', status: 'granted' }], offered: [] };
+    service.getOwnEarlyAccess.mockResolvedValue(own);
+    const router = await loadRouter();
+    const res = await router.update({ req, body: { features: ['kalender'] } } as never);
+    expect(res.status).toBe(403);
+    expect(service.replaceEarlyAccessRequests).not.toHaveBeenCalled();
+    expect(await router.list({ req } as never)).toEqual({ status: 200, body: own });
+  });
+
   it('refuses the admin side to everybody else and changes nothing', async () => {
     requireInstanceAdmin.mockResolvedValue(false);
     const router = await loadRouter();
