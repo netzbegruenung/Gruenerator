@@ -7,12 +7,13 @@
  * of returning the shared reference) fails a test instead of silently
  * reintroducing the bug, and confirms unclassified errors reach Sentry —
  * `console.error` alone isn't captured in production (no captureConsole
- * integration in `index.tsx`).
+ * integration in `monitoringClient.ts`).
  */
 import { ApiError, reportGatewayDown, reportServerBack } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
-import * as Sentry from '@sentry/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { captureException } from '../../lib/observability/monitoring';
 
 import { toastApiError } from './toastError';
 
@@ -20,12 +21,12 @@ vi.mock('@gruenerator/ui', () => ({
   toast: { error: vi.fn() },
 }));
 
-vi.mock('@sentry/react', () => ({
+vi.mock('../../lib/observability/monitoring', () => ({
   captureException: vi.fn(),
 }));
 
 const toastErrorMock = vi.mocked(toast.error);
-const captureExceptionMock = vi.mocked(Sentry.captureException);
+const captureExceptionMock = vi.mocked(captureException);
 
 describe('toastApiError', () => {
   beforeEach(() => {
