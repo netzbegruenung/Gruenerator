@@ -45,6 +45,7 @@ import type {
   BrowserSessionStart,
   BrowserSessionUpdate,
   NotebookAnswerModeEvent,
+  RecipeUsed,
 } from '@gruenerator/contracts';
 import type { Response } from 'express';
 
@@ -60,6 +61,8 @@ export type SSEEventType =
   // Resumable streams: the id a client re-attaches with (GET /api/chat-graph/stream/:id).
   | 'stream_started'
   | 'message_saved'
+  // The recipes in the prompt, before the answer (see recipesApplied.ts).
+  | 'recipes_applied'
   // Notebook page: the answer mode this turn runs in, sent before the answer.
   | 'answer_mode'
   | 'compound_start'
@@ -148,6 +151,8 @@ export interface SSEEventPayloads {
   /** Row id of the stored answer, for turns that do not finalize the row
    *  announced as `stream_started` but write one of their own. */
   message_saved: { messageId: string };
+  /** The whole list; replaces the one sent before. */
+  recipes_applied: { recipes: RecipeUsed[] };
   answer_mode: NotebookAnswerModeEvent;
   compound_start: {
     stages: GatherSource[];

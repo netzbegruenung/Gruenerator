@@ -375,7 +375,7 @@ export function convertNotebookLoadedMessages(messages: LoadedMessage[]): Thread
       sources: m.metadata?.sources ?? [],
       question: questionFor(idx),
       persistedMessageId: m.id,
-      // Reload half of the thumbs feedback (trace id) and of „Rezept: …" —
+      // Reload half of the thumbs feedback (trace id) and of the recipe chips —
       // the same shape NotebookModelAdapter builds live.
       ...(m.metadata?.traceId || recipesUsed?.length
         ? {

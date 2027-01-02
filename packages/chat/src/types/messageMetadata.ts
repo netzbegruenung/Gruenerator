@@ -22,6 +22,7 @@ import type {
   SharepicVorlagenSuggestions,
   SiteFormProposal,
   BrowserSessionMeta,
+  RecipeUsed,
 } from '@gruenerator/contracts';
 
 // Wire enum lives in @gruenerator/contracts (chatStreamEvents); the
@@ -61,6 +62,12 @@ export type ChatMessageMetadata = {
   // Skill/agent that generated this message
   agentId?: string;
   agentMention?: string;
+  /**
+   * Live half of the recipe chips: what the server put into the prompt
+   * (`recipes_applied`). `streamMetadata.recipesUsed` takes over at the end of
+   * the turn and is what a reload restores.
+   */
+  recipesUsed?: RecipeUsed[];
   // Regular chat specific
   searchResults?: SearchResult[];
   /**

@@ -265,6 +265,16 @@ describe('NotebookModelAdapter — answer mode', () => {
     expect(customOf(garbage.results.at(-1)).streamMetadata).toBeUndefined();
   });
 
+  it('carries the recipes announced before the answer', async () => {
+    const recipes = [{ mention: 'wahlpruefstein-nrw', title: 'Wahlprüfsteine NRW' }];
+    const { results } = await runTurn([
+      { event: 'recipes_applied', data: { recipes } },
+      { event: 'text_delta', data: { text: 'Ant' } },
+      COMPLETION,
+    ]);
+    expect(customOf(results[0]).recipesUsed).toEqual(recipes);
+  });
+
   it('sends the wire history at fast depth too, without any answerMode on its entries', async () => {
     const { body } = await runTurn([COMPLETION], { mode: 'fast' }, [
       { role: 'user', content: [{ type: 'text', text: 'Wie viele Quellen?' }] },

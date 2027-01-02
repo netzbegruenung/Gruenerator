@@ -116,6 +116,7 @@ import {
 import { TOOL_TIMEOUT_OVERRIDES_MS, type PersistedStep } from './types.js';
 import { createSourceRegistry } from './sourceRegistry.js';
 import { createToolLoopGuards } from './loopGuards.js';
+import { createRecipeRegistry } from './recipeRegistry.js';
 import { CHAT_BUDGET } from '../../../../services/bundestag/qa/budget.js';
 import { createToolScope } from './toolScope.js';
 
@@ -1327,5 +1328,75 @@ describe('streamAgenticResponse — eingefügter Text in der Nachricht (#5431)',
     expect((seen as LoopEngineParams | null)?.repairMessages?.at(-1)?.content).toBe(
       'Hier sind die Termine'
     );
+  });
+});
+
+describe('streamAgenticResponse — recipes_applied (#6121)', () => {
+  const recipe = (mention: string, extra: { preloaded?: boolean } = {}) => ({
+    mention,
+    title: mention.toUpperCase(),
+    body: 'GEHEIMER REZEPTTEXT',
+    source: 'system' as const,
+    id: null,
+    ...extra,
+  });
+  const summary = (mention: string) => ({
+    mention,
+    title: mention.toUpperCase(),
+    source: 'system',
+  });
+
+  it('names the recipes before the answer and again once the model loads one', async () => {
+    const { sse, sent } = fakeSse();
+    const recipeRegistry = createRecipeRegistry();
+    recipeRegistry.register(recipe('pressemitteilung', { preloaded: true }));
+    const tools = {
+      rezept_laden: {
+        description: 'x',
+        inputSchema: { type: 'object' },
+        execute: async () => {
+          recipeRegistry.register(recipe('instagram'));
+          return { geladen: true };
+        },
+      },
+    } as unknown as ToolSet;
+    const deps = fakeDeps({
+      assemble: (async () => ({
+        ...EMPTY_CATALOG,
+        tools,
+        recipeRegistry,
+      })) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+    });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      await p.tools['rezept_laden']!.execute!({}, { toolCallId: 'c1', messages: [] } as never);
+      p.onText('Post.');
+      return { text: 'Post.' };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const state = fakeState({
+      usedRecipes: [{ mention: 'rechtsstand', title: 'RECHTSSTAND', source: 'system' }],
+    });
+
+    await streamAgenticResponse({ ...baseParams(state, 'System', 'Insta-Post bitte'), sse }, deps);
+
+    const events = sent.filter((e) => e.event === 'recipes_applied').map((e) => e.payload);
+    // The loaded text type pushed the preloaded one out of the prompt.
+    expect(events).toEqual([
+      { recipes: [summary('rechtsstand'), summary('pressemitteilung')] },
+      { recipes: [summary('rechtsstand'), summary('instagram')] },
+    ]);
+    expect(state.usedRecipes).toEqual(events.at(-1)!.recipes);
+    expect(JSON.stringify(sent)).not.toContain('GEHEIMER');
+    expect(sent.findIndex((e) => e.event === 'recipes_applied')).toBeLessThan(
+      sent.findIndex((e) => e.event === 'text_delta')
+    );
+  });
+
+  it('says nothing when no recipe applied', async () => {
+    const { sse, sent } = fakeSse();
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'System', 'Kurze Frage?'), sse },
+      fakeDeps({})
+    );
+    expect(sent.some((e) => e.event === 'recipes_applied')).toBe(false);
   });
 });
