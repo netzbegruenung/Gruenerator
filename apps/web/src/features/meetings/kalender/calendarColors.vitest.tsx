@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor, within } from '@testing-library/react';
@@ -60,7 +61,7 @@ async function mount(route = `/meetings/kalender/mein${QUERY}`) {
     { route }
   );
   await act(async () => {});
-  await screen.findByRole('checkbox', { name: 'Terminumfragen' });
+  await screen.findByRole('checkbox', { name: SCHEDULE_POLL_COPY.plural });
   return rendered;
 }
 
@@ -127,7 +128,7 @@ describe('the colour a calendar is given', () => {
     await screen.findByTitle('Treffen Bonn · Bonn');
 
     const [aachen, bonn] = [colorOf('Aachen'), colorOf('Bonn')];
-    const fixed = ['Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Termine'].map(colorOf);
+    const fixed = ['Aufnahmen', SCHEDULE_POLL_COPY.plural, 'Aufgaben', 'Termine'].map(colorOf);
     expect(fixed).toEqual(['green', 'purple', 'yellow', 'brown']);
     const all = [...fixed, kreis, aachen, bonn];
     expect(new Set(all).size).toBe(all.length);
@@ -282,7 +283,7 @@ describe('keeping the colours', () => {
     expect(box('Aachen')).toBeChecked();
     expect(colorOf('Aachen')).toBe('indigo');
     expect(colorOf('Kreis')).toBe('teal');
-    expect(colorOf('Terminumfragen')).toBe('purple');
+    expect(colorOf(SCHEDULE_POLL_COPY.plural)).toBe('purple');
   });
 
   it('names the subscribed calendar in its entries', async () => {
@@ -327,7 +328,7 @@ describe('the colour a person chooses', () => {
     expect(calls).toBe(before);
     await user.keyboard('{Escape}');
 
-    dialog = await openColors(user, 'Terminumfragen');
+    dialog = await openColors(user, SCHEDULE_POLL_COPY.plural);
     await user.click(radio(dialog, 'Rot'));
     expect(paintOf('Klausur')).toBe('red');
   });
@@ -340,7 +341,7 @@ describe('the colour a person chooses', () => {
     await user.keyboard('{Escape}');
     expect(colorOf('Celle')).toBe('orange');
 
-    dialog = await openColors(user, 'Terminumfragen');
+    dialog = await openColors(user, SCHEDULE_POLL_COPY.plural);
     await user.click(radio(dialog, 'Indigo'));
     await user.keyboard('{Escape}');
 
@@ -352,7 +353,7 @@ describe('the colour a person chooses', () => {
 
   it('can be chosen by keyboard, and the focus comes back', async () => {
     const { user } = await mount();
-    const menu = screen.getByRole('button', { name: 'Aktionen für Terminumfragen' });
+    const menu = screen.getByRole('button', { name: `Aktionen für ${SCHEDULE_POLL_COPY.plural}` });
     act(() => menu.focus());
     await user.keyboard('{Enter}');
     await screen.findByRole('menuitem', { name: 'Farbe ändern' });
@@ -362,7 +363,7 @@ describe('the colour a person chooses', () => {
 
     await user.keyboard('{ArrowRight}');
     expect(radio(dialog, 'Rot')).toBeChecked();
-    expect(colorOf('Terminumfragen')).toBe('red');
+    expect(colorOf(SCHEDULE_POLL_COPY.plural)).toBe('red');
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(menu).toHaveFocus());
@@ -387,16 +388,16 @@ describe('the colour a person chooses', () => {
     );
     const first = await mount(`/meetings/kalender/klima-Ab3xK9${QUERY}`);
     await screen.findByTitle('Klimarunde');
-    expect(colorOf('Terminumfragen')).toBe('purple');
+    expect(colorOf(SCHEDULE_POLL_COPY.plural)).toBe('purple');
 
-    const dialog = await openColors(first.user, 'Terminumfragen');
+    const dialog = await openColors(first.user, SCHEDULE_POLL_COPY.plural);
     await first.user.click(radio(dialog, 'Pink'));
     await first.user.keyboard('{Escape}');
-    expect(colorOf('Terminumfragen')).toBe('pink');
+    expect(colorOf(SCHEDULE_POLL_COPY.plural)).toBe('pink');
     expect(paintOf('Klimarunde')).toBe('pink');
     first.unmount();
 
     await mount();
-    expect(colorOf('Terminumfragen')).toBe('purple');
+    expect(colorOf(SCHEDULE_POLL_COPY.plural)).toBe('purple');
   });
 });

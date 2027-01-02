@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { emptyReisekostenState } from '@gruenerator/shared/reisekosten';
 import { ConfirmDialogProvider, Toaster } from '@gruenerator/ui';
@@ -172,7 +173,7 @@ describe('the list', () => {
     server.use(http.get(POLLS, () => HttpResponse.json({ polls: [POLL_ROW] })));
     server.use(http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [CLAIM] })));
     const { user } = await mount('/meetings');
-    await screen.findByRole('link', { name: /Klausur.*Terminumfrage/ });
+    await screen.findByRole('link', { name: new RegExp(`Klausur.*${SCHEDULE_POLL_COPY.name}`) });
     await screen.findByText(/^Reisekosten · /);
     const titles = () =>
       within(screen.getByRole('list'))

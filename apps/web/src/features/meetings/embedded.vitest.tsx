@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import {
   HOST_CAPABILITIES_GLOBAL,
@@ -152,7 +153,7 @@ it('goes from editing back to the poll it was opened from, without closing', asy
   await waitFor(() => expect(lastBar()).toMatchObject({ title: POLL.title }));
   fromHost({ type: 'EDITOR_ACTION', id: 'Bearbeiten' });
   await screen.findByRole('button', { name: 'Speichern' });
-  expect(lastBar()).toMatchObject({ title: 'Terminumfrage bearbeiten' });
+  expect(lastBar()).toMatchObject({ title: `${SCHEDULE_POLL_COPY.name} bearbeiten` });
   expect(screen.queryByRole('link', { name: 'Zurück zur Umfrage' })).not.toBeInTheDocument();
   fromHost({ type: 'REQUEST_CLOSE' });
   await waitFor(() => expect(lastBar()).toMatchObject({ title: POLL.title }));

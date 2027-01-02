@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { WidgetPlacementContext } from '@gruenerator/ui';
@@ -75,7 +76,7 @@ describe('the widget „Kalender“', () => {
 
     expect(
       await screen.findByRole('link', {
-        name: /Heute.*Ganztägig.*Terminumfrage:\s*klausur/,
+        name: new RegExp(`Heute.*Ganztägig.*${SCHEDULE_POLL_COPY.name}:\\s*klausur`),
       })
     ).toBeVisible();
     expect(screen.getByRole('link', { name: /Morgen.*18:00–19:00.*fraktion/ })).toBeVisible();

@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type SchedulePoll,
   type SchedulePollOption,
@@ -408,7 +409,7 @@ describe('the poll page', () => {
 
   it('opens the share dialog for a new poll', async () => {
     const { user } = await mount(`/termine/${TOKEN}?teilen=1`);
-    const dialog = await screen.findByRole('dialog', { name: 'Terminumfrage teilen' });
+    const dialog = await screen.findByRole('dialog', { name: `${SCHEDULE_POLL_COPY.name} teilen` });
     await user.click(within(dialog).getByRole('switch', { name: 'Auch ohne Konto' }));
     await waitFor(() => expect(sent[0]?.body).toEqual({ linkAccess: 'account' }));
   });
@@ -515,7 +516,7 @@ describe('the list', () => {
     ).toHaveAttribute('href', `/termine/${TOKEN}`);
     expect(await axe(container)).toHaveNoViolations();
     await user.click(await button('Neu'));
-    await user.click(await screen.findByRole('menuitem', { name: 'Terminumfrage' }));
+    await user.click(await screen.findByRole('menuitem', { name: SCHEDULE_POLL_COPY.name }));
     expect(screen.getByTestId('path')).toHaveTextContent('/meetings/termine/neu');
   });
 

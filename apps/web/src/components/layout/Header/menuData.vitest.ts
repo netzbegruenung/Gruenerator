@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { getDirectMenuItems } from './menuData';
@@ -35,7 +36,7 @@ describe('getDirectMenuItems — Termine', () => {
     expect(onlyCalendar?.path).toBe('/meetings/kalender');
     expect(onlyCalendar?.description).toBe('Kalender und Reisekosten');
     expect(getDirectMenuItems({ terminePath: '/meetings/termine' }).meetings?.description).toBe(
-      'Terminumfragen und Reisekosten'
+      `${SCHEDULE_POLL_COPY.plural} und Reisekosten`
     );
   });
 });

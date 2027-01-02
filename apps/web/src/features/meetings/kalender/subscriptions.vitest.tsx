@@ -6,6 +6,7 @@ import {
   type CalendarSubscriptionCreate,
   type CalendarView,
 } from '@gruenerator/contracts';
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
 import { act, waitFor, within, fireEvent } from '@testing-library/react';
@@ -249,7 +250,7 @@ describe('adding a calendar', () => {
 
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Termin',
-      'Terminumfrage',
+      SCHEDULE_POLL_COPY.name,
       'Kalender anlegen',
       'Kalender abonnieren',
       'Kalender importieren',
