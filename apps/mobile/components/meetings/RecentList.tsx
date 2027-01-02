@@ -1,16 +1,16 @@
 import { type MeetingListItem, type SchedulePollListItem } from '@gruenerator/contracts';
-import { type ReactElement, useCallback } from 'react';
+import { Fragment, type ReactElement, useCallback } from 'react';
 import { View } from 'react-native';
 
 import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
 import { useMeetingUploads } from '../../stores/meetingUploadStore';
 import { Cards, Note, Section } from '../common/CardSection';
-import { SkeletonRows } from '../common/Skeleton';
+import { EntryCardsSkeleton } from '../common/EntryCard';
 
 import { type ShownEntry } from './calendarChoice';
 import { CalendarEntryRow } from './CalendarEntryRow';
 import { MeetingRow, MeetingUploads, useMeetings } from './MeetingList';
-import { OverviewCard, overviewStyles, useReload } from './OverviewList';
+import { overviewStyles, useReload } from './OverviewList';
 import { PollRow, usePolls } from './PollList';
 import { useRecentEntries } from './useCalendar';
 
@@ -77,11 +77,11 @@ export function RecentList({ term }: { term: string }) {
       )}
       {isMissing && <Note>Ein Teil konnte nicht geladen werden.</Note>}
       {isLoading && items.length === 0 ? (
-        <SkeletonRows count={4} leading={40} />
+        <EntryCardsSkeleton />
       ) : items.length > 0 ? (
         <Cards>
           {(isSearching ? items : items.slice(0, SHOWN)).map(({ key, row }) => (
-            <OverviewCard key={key}>{row}</OverviewCard>
+            <Fragment key={key}>{row}</Fragment>
           ))}
         </Cards>
       ) : isMissing || !isSearching ? null : (

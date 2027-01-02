@@ -4,8 +4,10 @@ import { useRouter } from 'expo-router';
 import { FlatList } from 'react-native';
 
 import { Cards, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
+import { EntryLine } from '../common/EntryCard';
 
-import { CardGap, OverviewCard, OverviewLine, OverviewRow, overviewStyles } from './OverviewList';
+import { CardGap, overviewStyles } from './OverviewList';
+import { TermineCard } from './TermineCard';
 import { useUpcomingEntries } from './useCalendar';
 
 /** What the page with all calendars is called in `/(focused)/meetings`. */
@@ -41,11 +43,9 @@ function CalendarCard({ name, groupId }: CalendarChoice) {
       : // With something missing, nobody can say that there is nothing.
         (notices[0] ?? 'Keine Termine in den nächsten sechs Wochen');
   return (
-    <OverviewCard>
-      <OverviewRow title={name} kind="event" onPress={onPress}>
-        <OverviewLine lines={1}>{line}</OverviewLine>
-      </OverviewRow>
-    </OverviewCard>
+    <TermineCard title={name} kind="event" onPress={onPress}>
+      <EntryLine lines={1}>{line}</EntryLine>
+    </TermineCard>
   );
 }
 

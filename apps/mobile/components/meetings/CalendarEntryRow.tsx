@@ -5,7 +5,8 @@ import { actionUrlToRoute } from '../../utils/actionUrl';
 
 import { type ShownEntry } from './calendarChoice';
 import { type EntryKind } from './KindBadge';
-import { OverviewLine, OverviewRow } from './OverviewList';
+import { OverviewRow } from './OverviewList';
+import { TermineCard } from './TermineCard';
 
 /** An installed app meets newer servers, with sources it has never heard of. */
 export const sourceText = (source: string): { name: string; unavailable: string } =>
@@ -16,7 +17,7 @@ export const sourceText = (source: string): { name: string; unavailable: string 
     unavailable: 'Ein Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
   };
 
-/** One entry of the calendar; an external one has nothing to open. `kind`: among other kinds. */
+/** One entry of the calendar; an external one has nothing to open. `kind`: a card among others. */
 export function CalendarEntryRow({ entry, kind }: { entry: ShownEntry; kind?: EntryKind }) {
   const router = useRouter();
   const { title, path } = entry;
@@ -30,16 +31,15 @@ export function CalendarEntryRow({ entry, kind }: { entry: ShownEntry; kind?: En
       : entry.source === 'subscription'
         ? calendarName
         : `${sourceName} · ${calendarName}`;
+  const onPress = path === null ? undefined : () => router.push(actionUrlToRoute(path));
+  if (kind) return <TermineCard title={title} kind={kind} isMixed onPress={onPress} />;
   return (
     <OverviewRow
       title={title}
+      line={`${time} · ${name}`}
       marker={color}
-      kind={kind}
-      isMixed
-      accessibilityLabel={kind ? undefined : `${title}, ${time}, ${name}`}
-      onPress={path === null ? undefined : () => router.push(actionUrlToRoute(path))}
-    >
-      <OverviewLine>{`${time} · ${name}`}</OverviewLine>
-    </OverviewRow>
+      accessibilityLabel={`${title}, ${time}, ${name}`}
+      onPress={onPress}
+    />
   );
 }

@@ -14,14 +14,10 @@ import {
   sendMeetingUpload,
   useMeetingUploads,
 } from '../../stores/meetingUploadStore';
+import { EntryLine } from '../common/EntryCard';
 
-import {
-  OverviewCard,
-  OverviewLine,
-  OverviewList,
-  OverviewRow,
-  useErrorColor,
-} from './OverviewList';
+import { OverviewList, useErrorColor } from './OverviewList';
+import { TermineCard } from './TermineCard';
 
 const POLL_MS = 5000;
 
@@ -84,27 +80,26 @@ export function MeetingUploads() {
       { cancelable: true }
     );
 
-  return uploads.map((upload) => (
-    <OverviewCard key={upload.id}>
-      {upload.error === null ? (
-        <OverviewRow title={upload.file.name} kind="recording">
-          <OverviewLine>{`Wird hochgeladen · ${upload.progress} %`}</OverviewLine>
-        </OverviewRow>
-      ) : (
-        <OverviewRow
-          title={upload.file.name}
-          kind="recording"
-          onPress={() => showFailed(upload)}
-          hint="Zeigt, was du tun kannst"
-          icon="alert-circle-outline"
-        >
-          <OverviewLine>
-            <Text style={{ color: errorColor }}>Nicht hochgeladen</Text>
-          </OverviewLine>
-        </OverviewRow>
-      )}
-    </OverviewCard>
-  ));
+  return uploads.map((upload) =>
+    upload.error === null ? (
+      <TermineCard key={upload.id} title={upload.file.name} kind="recording">
+        <EntryLine>{`Wird hochgeladen · ${upload.progress} %`}</EntryLine>
+      </TermineCard>
+    ) : (
+      <TermineCard
+        key={upload.id}
+        title={upload.file.name}
+        kind="recording"
+        onPress={() => showFailed(upload)}
+        hint="Zeigt, was du tun kannst"
+        hasError
+      >
+        <EntryLine>
+          <Text style={{ color: errorColor }}>Nicht hochgeladen</Text>
+        </EntryLine>
+      </TermineCard>
+    )
+  );
 }
 
 /** Own and shared meetings, searched on the server. */
@@ -144,30 +139,30 @@ export function MeetingRow({
   const day = formatMeetingDay(meeting.startedAt);
   if (isProcessing(meeting)) {
     return (
-      <OverviewRow title={title} kind="recording" isMixed={isMixed}>
-        <OverviewLine>{`${day} · Wird erstellt`}</OverviewLine>
-      </OverviewRow>
+      <TermineCard title={title} kind="recording" isMixed={isMixed}>
+        <EntryLine>{`${day} · Wird erstellt`}</EntryLine>
+      </TermineCard>
     );
   }
   if (status === 'failed') {
     return (
-      <OverviewRow
+      <TermineCard
         title={title}
         kind="recording"
         isMixed={isMixed}
         onPress={isOwner ? () => showFailed(meeting) : undefined}
         hint="Zeigt, was du tun kannst"
-        icon="alert-circle-outline"
+        hasError
       >
-        <OverviewLine>
+        <EntryLine>
           {`${day} · `}
           <Text style={{ color: errorColor }}>Fehlgeschlagen</Text>
-        </OverviewLine>
-      </OverviewRow>
+        </EntryLine>
+      </TermineCard>
     );
   }
   return (
-    <OverviewRow
+    <TermineCard
       title={title}
       kind="recording"
       isMixed={isMixed}
@@ -178,10 +173,10 @@ export function MeetingRow({
         })
       }
     >
-      <OverviewLine>{isOwner && !isReviewed ? `${day} · Noch nicht geprüft` : day}</OverviewLine>
+      <EntryLine>{isOwner && !isReviewed ? `${day} · Noch nicht geprüft` : day}</EntryLine>
       {/* Only for a search: it may have found the summary, not the title. */}
-      {search && meeting.preview && <OverviewLine lines={1}>{meeting.preview}</OverviewLine>}
-    </OverviewRow>
+      {search && meeting.preview && <EntryLine lines={1}>{meeting.preview}</EntryLine>}
+    </TermineCard>
   );
 }
 

@@ -6,7 +6,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
-import { OverviewLine, OverviewList, OverviewRow } from './OverviewList';
+import { EntryLine } from '../common/EntryCard';
+
+import { OverviewList } from './OverviewList';
+import { TermineCard } from './TermineCard';
 
 export const POLL_LIST_KEY = ['schedule-polls', 'list'] as const;
 
@@ -56,7 +59,7 @@ export function PollRow({ poll, isMixed }: { poll: SchedulePollListItem; isMixed
   const { locale } = useAuth();
   const { title, shareToken } = poll;
   return (
-    <OverviewRow
+    <TermineCard
       title={title}
       kind="poll"
       isMixed={isMixed}
@@ -67,8 +70,8 @@ export function PollRow({ poll, isMixed }: { poll: SchedulePollListItem; isMixed
         })
       }
     >
-      <OverviewLine>{summary(poll, locale === 'de-AT' ? 'de-AT' : 'de-DE')}</OverviewLine>
-    </OverviewRow>
+      <EntryLine>{summary(poll, locale === 'de-AT' ? 'de-AT' : 'de-DE')}</EntryLine>
+    </TermineCard>
   );
 }
 

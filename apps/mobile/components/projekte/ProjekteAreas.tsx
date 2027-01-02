@@ -16,11 +16,10 @@ import { useNotebookCollections } from '../../hooks/useNotebookCollections';
 import { BODY_FONT, borderRadius, colors, spacing, typography } from '../../theme';
 import { routeWithParams } from '../../types/routes';
 import { Cards, IconBadge, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
-import { SkeletonBar, SkeletonGroup } from '../common/Skeleton';
+import { EntryCard, EntryCardsSkeleton, EntryLine } from '../common/EntryCard';
 import { GroupAvatar } from '../workplace/GroupAvatar';
 
 import { groupColorTone } from './groupColorTone';
-import { ProjectCard, ProjectListItem } from './ProjectList';
 import { useProjectSurface } from './projectSurface';
 
 /** The areas of the Projekte tab, each with a page of its own (`/(focused)/projekte/alle`). */
@@ -105,7 +104,7 @@ export function RecentArea() {
   return (
     <Section title="Zuletzt">
       {isLoading ? (
-        <CardsSkeleton />
+        <EntryCardsSkeleton />
       ) : (
         <Cards>
           {recent
@@ -137,7 +136,7 @@ export function ProjectsArea({ query, isPage }: AreaProps) {
 
   let body: ReactNode;
   if (isPending || usageLoading) {
-    body = <CardsSkeleton />;
+    body = <EntryCardsSkeleton />;
   } else if (error) {
     body = (
       <View style={styles.error}>
@@ -258,7 +257,7 @@ export function NotebooksArea({ query, isPage }: AreaProps) {
           ))}
         </Cards>
       ) : isLoading ? (
-        <CardsSkeleton />
+        <EntryCardsSkeleton />
       ) : (
         <Note>
           {searching ? `Kein Notebook passt zu „${query.trim()}“.` : 'Noch keine Notebooks.'}
@@ -298,7 +297,7 @@ export function RecipesArea({ query, isPage }: AreaProps) {
       {shown.length > 0 ? (
         <Cards>
           {shown.map((r) => (
-            <EntryCard
+            <EntryItem
               key={r.key}
               title={r.title}
               detail={[r.meta]}
@@ -315,7 +314,7 @@ export function RecipesArea({ query, isPage }: AreaProps) {
       ) : own.isError ? (
         <Note>Deine Rezepte konnten nicht geladen werden.</Note>
       ) : !isLoaded ? (
-        <CardsSkeleton />
+        <EntryCardsSkeleton />
       ) : (
         <Note>{searching ? `Kein Rezept passt zu „${query.trim()}“.` : 'Noch keine Rezepte.'}</Note>
       )}
@@ -330,7 +329,7 @@ function ProjectEntry({ group, kind }: { group: GroupSummary; kind?: string }) {
   // Web's meta rule: only the exceptions are labelled.
   const meta = group.archived_at ? 'Archiviert' : group.is_system ? 'Für alle' : '';
   return (
-    <EntryCard
+    <EntryItem
       title={group.name}
       detail={kind ? [kind] : [meta, group.description]}
       badge={
@@ -351,7 +350,7 @@ function NotebookEntry({ notebook, kind }: { notebook: NotebookEntryData; kind?:
   const router = useRouter();
   const { id, title, detail } = notebook;
   return (
-    <EntryCard
+    <EntryItem
       title={title}
       detail={[kind ?? detail]}
       badge={<IconBadge icon="library-outline" />}
@@ -360,61 +359,26 @@ function NotebookEntry({ notebook, kind }: { notebook: NotebookEntryData; kind?:
   );
 }
 
-/** Eine Karte: Bild oder Symbol, Name, darunter die Beschreibung in Grau. */
-function EntryCard({
-  title,
+/** The details of an entry, on one line. */
+function EntryItem({
   detail,
-  badge,
-  onPress,
+  ...card
 }: {
   title: string;
   detail: readonly (string | null | undefined)[];
   badge: ReactNode;
   onPress(): void;
 }) {
-  const surface = useProjectSurface();
   const detailText = detail.filter(Boolean).join(' · ');
   return (
-    <ProjectCard>
-      <ProjectListItem
-        onPress={onPress}
-        accessibilityLabel={detailText ? `${title}, ${detailText}` : title}
-      >
-        <View style={styles.entry}>
-          {badge}
-          <View style={styles.entryText}>
-            <Text style={[styles.entryTitle, { color: surface.text }]} numberOfLines={1}>
-              {title}
-            </Text>
-            {detailText ? (
-              <Text style={[styles.entryDetail, { color: surface.muted }]} numberOfLines={1}>
-                {detailText}
-              </Text>
-            ) : null}
-          </View>
-        </View>
-      </ProjectListItem>
-    </ProjectCard>
-  );
-}
-
-/** The cards in outline, without claiming to know how many there are. */
-function CardsSkeleton() {
-  return (
-    <SkeletonGroup style={styles.cards}>
-      {[0, 1, 2].map((i) => (
-        <SkeletonBar key={i} width="100%" height={76} radius={24} />
-      ))}
-    </SkeletonGroup>
+    // Named in full: otherwise the initials in the badge would be read out first.
+    <EntryCard {...card} accessibilityLabel={[card.title, detailText].filter(Boolean).join(', ')}>
+      {detailText ? <EntryLine lines={1}>{detailText}</EntryLine> : null}
+    </EntryCard>
   );
 }
 
 const styles = StyleSheet.create({
-  cards: { gap: 12 },
-  entry: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 },
-  entryText: { flex: 1 },
-  entryTitle: { ...typography.bodyBold, lineHeight: 22 },
-  entryDetail: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 19 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   footerText: { fontFamily: BODY_FONT, fontSize: 14 },
   error: { alignItems: 'flex-start', gap: spacing.small },
