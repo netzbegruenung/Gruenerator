@@ -59,13 +59,14 @@ export async function addSender(userId: string, email: string): Promise<AddSende
       if (existing?.confirmed_at) {
         return { ok: true, sender: { id: existing.id, email: address, confirmed: true } };
       }
+      if (!existing && own.rows.length >= MAX_SENDERS) return { ok: false, code: 'SENDER_LIMIT' };
+      // Before the "taken" check, so that addresses cannot be probed without limit.
+      if (!(await takeMailSlot(userId))) return { ok: false, code: 'RATE_LIMITED' };
       const taken = await client.query(
         'SELECT 1 FROM mail_inbox_senders WHERE email = $1 AND confirmed_at IS NOT NULL',
         [address]
       );
       if (taken.rows.length > 0) return { ok: false, code: 'SENDER_TAKEN' };
-      if (!existing && own.rows.length >= MAX_SENDERS) return { ok: false, code: 'SENDER_LIMIT' };
-      if (!(await takeMailSlot(userId))) return { ok: false, code: 'RATE_LIMITED' };
 
       const saved = await client.query<{ id: string }>(
         `INSERT INTO mail_inbox_senders (user_id, email, token_hash, token_expires_at)

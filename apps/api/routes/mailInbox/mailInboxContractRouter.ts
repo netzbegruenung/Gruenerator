@@ -2,8 +2,9 @@
  * ts-rest contract router for the Mail-Eingang (`/api/mail-inbox`).
  *
  * `requireAuth`, the config check, the admin-only and early access gates and the
- * limiters sit on the prefix in routes.ts. No error text, address or token
- * reaches a response or a log line.
+ * limiters sit on the prefix in routes.ts. No error text reaches a response, and
+ * this router logs only an error's name and code. The mail slugs and confirm
+ * tokens in URLs are removed from request logs by `utils/redactLinkTokens`.
  */
 import { mailInboxContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';

@@ -9,6 +9,7 @@ import { Router, type Request, type Response } from 'express';
 
 import { safeDownloadName } from '../../services/mailInbox/mailFiles.js';
 import { attachmentForDownload } from '../../services/mailInbox/messages.js';
+import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
 
 const log = createLogger('mailInboxFile');
@@ -18,17 +19,6 @@ const router = Router();
 const GONE = 'Diesen Anhang gibt es nicht.';
 
 const errorCode = (error: unknown): unknown => (error as { code?: unknown } | null)?.code ?? null;
-
-/** The name comes from the sender. Percent-encoded, so nothing can break out of the header. */
-function contentDisposition(name: string): string {
-  const encoded = encodeURIComponent(safeDownloadName(name));
-  // encodeURIComponent leaves ' ( ) * alone; none of them may stand in `filename*`.
-  const extended = encoded.replace(
-    /['()*]/g,
-    (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`
-  );
-  return `attachment; filename="${encoded}"; filename*=UTF-8''${extended}`;
-}
 
 router.get('/:id', async (req: Request, res: Response) => {
   const userId = (req.user as { id?: string } | undefined)?.id;
@@ -40,8 +30,14 @@ router.get('/:id', async (req: Request, res: Response) => {
   try {
     const file = await attachmentForDownload(userId, String(req.params.id));
     if (!file) return res.status(404).json({ error: GONE });
-    ({ name, sizeBytes } = file);
+    name = file.name;
     handle = await open(file.path, 'r');
+    try {
+      sizeBytes = (await handle.stat()).size;
+    } catch (error) {
+      await handle.close();
+      throw error;
+    }
   } catch (error) {
     // Code only: a file system error names the path.
     if (errorCode(error) === 'ENOENT') return res.status(404).json({ error: GONE });
@@ -52,11 +48,11 @@ router.get('/:id', async (req: Request, res: Response) => {
   res.set({
     // Never the sender's type: an HTML attachment must not render on our origin.
     'Content-Type': 'application/octet-stream',
-    'Content-Disposition': contentDisposition(name),
     'Content-Length': String(sizeBytes),
     'X-Content-Type-Options': 'nosniff',
     'Cache-Control': 'private, no-store',
   });
+  setContentDisposition(res, safeDownloadName(name));
   try {
     // Closes the handle and destroys the response on any failure.
     await pipeline(handle.createReadStream(), res);

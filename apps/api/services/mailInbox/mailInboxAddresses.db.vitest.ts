@@ -186,7 +186,11 @@ describe.skipIf(!url)('Mail-Eingang addresses and senders', () => {
 
     expect(await confirmSender(a, tokenA)).not.toBeNull();
     expect(await confirmSender(b, tokenB)).toBeNull();
-    expect(await addSender(b, 'eva@example.org')).toEqual({ ok: false, code: 'SENDER_TAKEN' });
+    // Asking for a taken address costs a slot of the hourly limit too; b used one above.
+    for (let i = 0; i < 4; i++) {
+      expect(await addSender(b, 'eva@example.org')).toEqual({ ok: false, code: 'SENDER_TAKEN' });
+    }
+    expect(await addSender(b, 'eva@example.org')).toEqual({ ok: false, code: 'RATE_LIMITED' });
   });
 
   it('refuses the eleventh sender, also under concurrent calls', async () => {

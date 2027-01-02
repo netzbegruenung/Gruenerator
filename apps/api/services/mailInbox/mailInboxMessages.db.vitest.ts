@@ -7,6 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { mailInboxMessageSchema } from '@gruenerator/contracts';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,6 +53,8 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
       authentic = true,
       receivedAt = '2027-01-01 10:00:00+00',
       suffix = 'abc234',
+      from = 'erika@example.org',
+      subject = 'Radweg' as string | null,
     } = {}
   ) {
     const id = randomUUID();
@@ -59,9 +62,9 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
       `INSERT INTO mail_inbox_messages
          (id, user_id, slug_suffix, message_key, status, reject_reason, authentic, from_address,
           to_address, subject, body_text, raw_file, received_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'erika@example.org', 'anna@mail.example.org',
-               'Radweg', 'Wann?', $8, $9)`,
-      [id, userId, suffix, id, status, reason, authentic, `${id}.eml`, receivedAt]
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $10, 'anna@mail.example.org',
+               $11, 'Wann?', $8, $9)`,
+      [id, userId, suffix, id, status, reason, authentic, `${id}.eml`, receivedAt, from, subject]
     );
     return id;
   }
@@ -137,6 +140,27 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
     expect(await getMessage(anna, id)).not.toBeNull();
   });
 
+  it('downloads neither a missing attachment nor one of a rejected mail', async () => {
+    const rejected = await mail(anna, { status: 'rejected', reason: 'sender_unconfirmed' });
+    const attachment = await attach(rejected);
+
+    expect(await attachmentForDownload(anna, randomUUID())).toBeNull();
+    expect(await attachmentForDownload(anna, attachment)).toBeNull();
+  });
+
+  it('answers in the contract shape for a rejected mail without sender and subject', async () => {
+    const id = await mail(anna, {
+      status: 'rejected',
+      reason: 'not_authentic',
+      authentic: false,
+      from: '',
+      subject: null,
+    });
+
+    const parsed = mailInboxMessageSchema.parse(await getMessage(anna, id));
+    expect(parsed).toMatchObject({ from: '', subject: null, canConfirmSender: false });
+  });
+
   it('hides a trashed mail and its attachments', async () => {
     const id = await mail(anna);
     const attachment = await attach(id);
@@ -189,8 +213,8 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
       before = page.nextBefore;
     } while (before);
 
-    expect(seen).toHaveLength(120);
-    expect(new Set(seen)).toEqual(new Set(ids));
+    // Newest first; mails of the same instant by id, descending.
+    expect(seen).toEqual([...ids.slice(40).reverse(), ...ids.slice(0, 40).sort().reverse()]);
   });
 
   it('starts at the first page for a cursor it cannot read', async () => {

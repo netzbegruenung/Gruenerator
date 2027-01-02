@@ -106,7 +106,7 @@ const attachment = (name: string, file = 'file') =>
   services.attachmentForDownload.mockResolvedValue({
     path: path.join(dir, file),
     name,
-    sizeBytes: 18,
+    sizeBytes: 999,
   });
 
 it('answers 404 everywhere without config', async () => {
@@ -161,16 +161,23 @@ describe('contract routes', () => {
 });
 
 describe('download', () => {
-  it.each(['rechnung.html', 'Bericht für Jörg (1).pdf'])('sends %s as a download', async (name) => {
+  it.each([
+    ['rechnung.html', 'rechnung.html', 'rechnung.html'],
+    [
+      'Bericht für Jörg (1).pdf',
+      'Bericht f_r J_rg (1).pdf',
+      'Bericht%20f%C3%BCr%20J%C3%B6rg%20%281%29.pdf',
+    ],
+  ])('sends %s as a download', async (name, ascii, extended) => {
     attachment(name);
     const res = await call('GET', `/attachments/${ID}`);
-    const encoded = encodeURIComponent(name);
-    const extended = encoded.replaceAll('(', '%28').replaceAll(')', '%29');
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toBe('application/octet-stream');
     expect(res.headers.get('content-disposition')).toBe(
-      `attachment; filename="${encoded}"; filename*=UTF-8''${extended}`
+      `attachment; filename="${ascii}"; filename*=UTF-8''${extended}`
     );
+    // The size of the file on disk, not the recorded one.
+    expect(res.headers.get('content-length')).toBe('18');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(await res.text()).toBe('<script>1</script>');

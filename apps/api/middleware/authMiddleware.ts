@@ -396,7 +396,7 @@ async function tryResolveUser(req: Request): Promise<ResolveResult> {
         '[Session] resolved user_id=%s email=%s url=%s',
         session.user.id,
         session.user.email,
-        req.originalUrl
+        redactLinkTokens(req.originalUrl)
       );
       const user = toBetterAuthUser(session.user);
       // `session.user.locale` comes from Better Auth's 300s cookie cache and can
@@ -412,7 +412,7 @@ async function tryResolveUser(req: Request): Promise<ResolveResult> {
       else if (freshLocale) user.locale = freshLocale;
       return { kind: 'user', user };
     }
-    const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
+    const path = redactLinkTokens(req.originalUrl.split('?')[0] ?? req.originalUrl);
     if (hasCredential) {
       // Credential presented but no session resolved → expired / revoked.
       if (cookies.tokenPrefix) {
@@ -471,7 +471,7 @@ function maybeLog401Once(
   log.warn(
     '[Session] 401 %s %s reason=%s token=%s req=%s',
     method,
-    path,
+    redactLinkTokens(path),
     reason,
     tokenPrefix ?? '-',
     requestId
@@ -567,7 +567,13 @@ async function requireAuth(req: Request, res: Response, next: NextFunction): Pro
     // that with LOG_LEVEL=debug during an incident, EACH client-visible
     // requestId is greppable in the backend log (the token prefix remains the
     // reliable spine at info level).
-    log.debug('[Session] 401 req=%s %s %s code=%s', requestId, req.method, req.originalUrl, code);
+    log.debug(
+      '[Session] 401 req=%s %s %s code=%s',
+      requestId,
+      req.method,
+      redactLinkTokens(req.originalUrl),
+      code
+    );
     maybeLog401Once(req.method, req.originalUrl, code, requestId, resolved.tokenPrefix);
     res.status(401).json({
       error: 'Authentication required',
