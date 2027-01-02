@@ -5,8 +5,9 @@ import { describe, expect, it } from 'vitest';
 
 // The hook lives inline in index.html, so that it exists before the tracker loads.
 const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
-const script = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
-  .map((match) => match[1] ?? '')
+const script = html
+  .split('<script>')
+  .map((part) => part.split('</script>')[0] ?? '')
   .find((source) => source.includes('umamiBeforeSend'));
 
 type BeforeSend = (type: string, payload: Record<string, string>) => unknown;
