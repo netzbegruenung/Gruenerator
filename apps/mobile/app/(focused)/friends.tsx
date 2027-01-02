@@ -8,13 +8,11 @@ import {
 import { type BriefingNewsList } from '@gruenerator/shared/monitor';
 import { berlinDay } from '@gruenerator/shared/utils';
 import { useQueryClient } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   RefreshControl,
   ScrollView,
   StyleSheet,
-  Text,
   useColorScheme,
   useWindowDimensions,
   View,
@@ -28,7 +26,6 @@ import { FriendDay } from '../../components/friends/FriendDay';
 import { FriendLvPosts } from '../../components/friends/FriendLvPosts';
 import { FriendRow } from '../../components/friends/FriendRow';
 import { useFriendStage } from '../../components/friends/useFriendStage';
-import { HEADER_TITLE_STYLE } from '../../components/navigation/stackHeader';
 import {
   SubpageScreen,
   UnderHeader,
@@ -40,8 +37,7 @@ import { useMonitorSnapshot } from '../../hooks/monitor/useMonitor';
 import { useEditFriendSettings } from '../../hooks/useEditFriendSettings';
 import { useContentColumn } from '../../hooks/useLayout';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
-import { useTheme } from '../../hooks/useTheme';
-import { BODY_FONT, spacing } from '../../theme';
+import { spacing } from '../../theme';
 
 const PAGE = {
   light: { page: '#fafcfb', card: '#ffffff' },
@@ -61,7 +57,6 @@ const HEADER = 118;
  * for its messages.
  */
 export default function FriendsScreen() {
-  const theme = useTheme();
   const tone = PAGE[useColorScheme() === 'dark' ? 'dark' : 'light'];
   const column = useContentColumn('reading');
   const clearance = useTabBarClearance(spacing.xxlarge);
@@ -166,19 +161,7 @@ export default function FriendsScreen() {
       : null;
 
   return (
-    <SubpageScreen title="Friends" pageColor={tone.page}>
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <View style={styles.title} accessible accessibilityRole="header">
-              <Text style={[styles.titleText, { color: theme.text }]}>Friends</Text>
-              <Text style={[styles.beta, { color: theme.text, borderColor: theme.border }]}>
-                Testphase
-              </Text>
-            </View>
-          ),
-        }}
-      />
+    <SubpageScreen title="Friends" isTestPhase pageColor={tone.page}>
       <UnderHeader>
         <ScrollView
           contentContainerStyle={[column, styles.content, { paddingBottom: clearance }]}
@@ -286,14 +269,4 @@ export default function FriendsScreen() {
 
 const styles = StyleSheet.create({
   content: { paddingTop: 18, gap: 30 },
-  title: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  titleText: HEADER_TITLE_STYLE,
-  beta: {
-    fontFamily: BODY_FONT,
-    fontSize: 13,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 10,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
 });

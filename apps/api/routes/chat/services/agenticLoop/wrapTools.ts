@@ -646,8 +646,15 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
       // `'server'`: dieser Client führt es nicht aus — es läuft hier weiter wie
       // jedes andere Werkzeug.
       if (LOOP_CLIENT_TOOLS.has(toolName) && ctx.clientToolGate) {
-        const held = await ctx.clientToolGate.hold({ toolName, stepId, args });
-        if (held !== 'server') return held ?? { error: 'Warte auf die Darstellung im Browser.' };
+        // Das Auflösen ist Arbeit, kein Warten: bei `tabelle_auswerten` steckt der
+        // ganze Codegen darin. Ungezählt galt er nach 45 s als stumme Lane (#7181).
+        ctx.toolActivity?.begin();
+        try {
+          const held = await ctx.clientToolGate.hold({ toolName, stepId, args });
+          if (held !== 'server') return held ?? { error: 'Warte auf die Darstellung im Browser.' };
+        } finally {
+          ctx.toolActivity?.end();
+        }
       }
 
       // Captured at tool START (before execution) — the semantics of textOffset.

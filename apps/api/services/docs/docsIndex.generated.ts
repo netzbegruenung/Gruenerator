@@ -1435,7 +1435,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nutze ich den Kalender im Grünerator?",
     "anchor": "",
     "category": "Guides",
-    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins und alle, die dafür freigeschaltet sind. Den Vorabzugang fragst du unter gruenerator.eu/next an."
+    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Grudels und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Der Kalender ist neu und noch in der Testphase: Manches hakt vielleicht noch oder ändert sich. Siehst du ihn noch nicht, frag unter gruenerator.eu/next den Vorabzugang an."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
@@ -1515,7 +1515,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nehme ich ein Meeting auf und werte es aus?",
     "anchor": "",
     "category": "Guides",
-    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Meetings sehen derzeit nur Instanz-Admins und alle, die dafür freigeschaltet sind. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das gilt auch für Meetings, die mit anderen geteilt sind."
+    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Die Aufnahmen sind neu und noch in der Testphase: Manches hakt vielleicht noch oder ändert sich. Siehst du sie noch nicht, frag unter gruenerator.eu/next den Vorabzugang an. Das gilt auch für Meetings, die mit dir geteilt sind."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1603,7 +1603,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Termine fehlt in der Seitenleiste: Die Funktion ist in der Testphase. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
+    "text": "Aufnahmen fehlen unter „Termine“: Die Funktion ist in der Testphase und für dein Konto noch nicht freigeschaltet. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1611,7 +1611,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie finde ich mit einem Grudel einen gemeinsamen Termin?",
     "anchor": "",
     "category": "Guides",
-    "text": "Ein Grudel ist die Terminumfrage im Grünerator: Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Grudels erstellen und verwalten können derzeit nur Instanz-Admins. Antworten können alle, die den Link bekommen."
+    "text": "Ein Grudel ist die Terminumfrage im Grünerator: Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Zum Erstellen brauchst du ein Konto. Antworten können alle, die den Link bekommen, auf Wunsch auch ohne Konto."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1675,7 +1675,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Grudel fehlt im Menü: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Beim Öffnen steht „Anmeldung nötig“: Der Grudel ist nur für Menschen mit Konto freigegeben. Wer ihn erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel des Grudels und Bearbeiten."
+    "text": "Grudel fehlt im Menü: Die Funktion ist für dein Konto noch nicht freigeschaltet. Beim Öffnen steht „Anmeldung nötig“: Der Grudel ist nur für Menschen mit Konto freigegeben. Wer ihn erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel des Grudels und Bearbeiten."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",

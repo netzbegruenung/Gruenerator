@@ -73,6 +73,14 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
     },
     kalender: { abos: [{ name: 'Verein', art: 'link' }], links: [] },
     mailEingang: { adresse: 'jana-abc123@mail.example.org', absender: [], mails: [] },
+    friends: {
+      einstellungen: [{ friend: 'social' }],
+      laeufe: [],
+      hinweise: [],
+      sharepics: [],
+      eigenePosts: [],
+      kennzahlen: [],
+    },
     ...overrides,
   };
 }
@@ -94,6 +102,7 @@ describe('buildExportZip', () => {
       'dokumente/index.json',
       'dokumente/satzung-doc00000.md',
       'erinnerungen.json',
+      'friends.json',
       'geteilte-inhalte.json',
       'kalender.json',
       'mail-eingang.json',

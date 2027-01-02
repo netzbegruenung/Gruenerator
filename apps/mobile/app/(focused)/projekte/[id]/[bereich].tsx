@@ -207,7 +207,7 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
     // The server answers 403 to anyone who is not a member, also for a project that is gone.
     const isMissing = isApiErrorWithStatus(error, 403) || isApiErrorWithStatus(error, 404);
     return (
-      <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
+      <ProjectScreen title={PROJECT_AREA_TITLES[area]} isTestPhase>
         {group && hasCalendar ? (
           <CalendarList groupId={id} />
         ) : isError ? (

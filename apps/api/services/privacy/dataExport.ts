@@ -28,6 +28,10 @@ import {
   calendarEventReminders,
   calendarEvents,
   calendars,
+  friendHints,
+  friendPrefs,
+  friendRuns,
+  friendSharepics,
   meetingChatMessages,
   meetings,
   schedulePollAnswers,
@@ -41,6 +45,8 @@ import {
   supportMessages,
   supportThreads,
   userAgents,
+  userSocialInsights,
+  userSocialPosts,
   userTemplates,
   userTextForms,
 } from '../../database/schema/index.js';
@@ -122,6 +128,15 @@ export interface ExportData {
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
   /** Added calendars (imported files included, addresses are secrets) and own links, without the secret. */
   kalender: { abos: unknown[]; links: unknown[] };
+  /** Groala and Soli: settings, runs with reactions, hints, drafts and own imported posts. Their chats are in `chats`. */
+  friends: {
+    einstellungen: unknown[];
+    laeufe: unknown[];
+    hinweise: unknown[];
+    sharepics: unknown[];
+    eigenePosts: unknown[];
+    kennzahlen: unknown[];
+  };
 }
 
 /** One file that cannot be decrypted must not cost the person their export. */
@@ -168,6 +183,7 @@ function readme(data: ExportData): string {
           `  mail-eingang.json       Deine Mail-Adresse, Absender und Mails, Anhänge nur mit Name und Größe (${data.mailEingang.mails.length})`,
         ]
       : []),
+    `  friends.json            Groala und Soli: Einstellungen, Läufe, deine Reaktionen und eigene Posts (${data.friends.laeufe.length})`,
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -196,6 +212,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['termine.json', json(data.termine)],
     ['reisekosten.json', json(data.reisekosten)],
     ['kalender.json', json(data.kalender)],
+    ['friends.json', json(data.friends)],
   ];
   if (hasMailInbox(data)) files.push(['mail-eingang.json', json(data.mailEingang)]);
   for (const chat of data.chats) {
@@ -613,6 +630,85 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     byMail.set(a.message_id, list);
   }
   const mailDomain = mailInboxConfig()?.domain;
+  const friendPrefRows = await db
+    .select({
+      friend: friendPrefs.friend_id,
+      meldetSich: friendPrefs.proactive,
+      email: friendPrefs.email,
+      push: friendPrefs.push,
+      uhrzeit: friendPrefs.run_hour,
+      wochentage: friendPrefs.weekdays,
+      ton: friendPrefs.tone,
+      liestBoards: friendPrefs.read_boards,
+      liestKalender: friendPrefs.read_calendar,
+      cloudOrdner: friendPrefs.cloud_folders,
+      weitere: friendPrefs.own,
+    })
+    .from(friendPrefs)
+    .where(eq(friendPrefs.user_id, userId));
+  const friendRunRows = await db
+    .select({
+      friend: friendRuns.friend_id,
+      tag: friendRuns.day,
+      ergebnis: friendRuns.outcome,
+      grund: friendRuns.reason,
+      anlaesse: friendRuns.refs,
+      gezeigt: friendRuns.seen,
+      art: friendRuns.kind,
+      thema: friendRuns.topic,
+      landesverband: friendRuns.landesverband,
+      bewertung: friendRuns.feedback,
+      geoeffnet: friendRuns.opened_at,
+      reaktionen: sql<string[] | null>`(SELECT jsonb_agg(s.kind ORDER BY s.created_at)
+        FROM friend_signals s
+        WHERE s.user_id = friend_runs.user_id
+          AND s.friend_id = friend_runs.friend_id
+          AND s.day = friend_runs.day)`,
+    })
+    .from(friendRuns)
+    .where(eq(friendRuns.user_id, userId))
+    .orderBy(desc(friendRuns.day));
+  const friendHintRows = await db
+    .select({
+      friend: friendHints.friend_id,
+      tag: friendHints.day,
+      art: friendHints.kind,
+      ergebnis: friendHints.outcome,
+      grund: friendHints.reason,
+      bewertung: friendHints.feedback,
+      geoeffnet: friendHints.opened_at,
+    })
+    .from(friendHints)
+    .where(eq(friendHints.user_id, userId))
+    .orderBy(desc(friendHints.created_at));
+  const friendSharepicRows = await db
+    .select({
+      friend: friendSharepics.friend_id,
+      tag: friendSharepics.day,
+      format: friendSharepics.format,
+      text: friendSharepics.text,
+    })
+    .from(friendSharepics)
+    .where(eq(friendSharepics.user_id, userId))
+    .orderBy(desc(friendSharepics.created_at));
+  const ownPostRows = await db
+    .select({
+      plattform: userSocialPosts.platform,
+      art: userSocialPosts.kind,
+      text: userSocialPosts.caption,
+      veroeffentlicht: userSocialPosts.published_at,
+    })
+    .from(userSocialPosts)
+    .where(eq(userSocialPosts.user_id, userId))
+    .orderBy(desc(userSocialPosts.published_at));
+  const ownInsightRows = await db
+    .select({
+      plattform: userSocialInsights.platform,
+      datei: userSocialInsights.file,
+      werte: userSocialInsights.entries,
+    })
+    .from(userSocialInsights)
+    .where(eq(userSocialInsights.user_id, userId));
 
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
@@ -699,6 +795,14 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         text: m.body_text,
         anhaenge: byMail.get(m.id) ?? [],
       })),
+    },
+    friends: {
+      einstellungen: friendPrefRows,
+      laeufe: friendRunRows,
+      hinweise: friendHintRows,
+      sharepics: friendSharepicRows,
+      eigenePosts: ownPostRows,
+      kennzahlen: ownInsightRows,
     },
   };
 }

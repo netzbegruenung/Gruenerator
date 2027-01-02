@@ -39,7 +39,7 @@ export default function MeetingsScreen() {
     shown.find((name) => name === tab) ?? shown.find((n) => n === 'Aufnahmen') ?? shown[0];
   if (tab === ALL_CALENDARS && allowed.has('kalender')) {
     return (
-      <SubpageScreen title="Kalender" pageColor={pageColor}>
+      <SubpageScreen title="Kalender" isTestPhase pageColor={pageColor}>
         <CalendarPage />
       </SubpageScreen>
     );
@@ -50,6 +50,7 @@ export default function MeetingsScreen() {
   return (
     <SubpageScreen
       title={area === 'Kalender' ? 'Mein Kalender' : (area ?? 'Termine')}
+      isTestPhase={area === 'Kalender' || area === 'Aufnahmen'}
       pageColor={pageColor}
       {...(area === 'Aufnahmen' && {
         search: { placeholder: 'Aufnahmen durchsuchen', onChange: setTerm },
