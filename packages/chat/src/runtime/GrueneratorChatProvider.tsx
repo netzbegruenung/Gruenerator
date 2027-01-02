@@ -19,7 +19,19 @@ import { type ExternalThreadEntry } from './GrueneratorThreadListAdapter';
 // logged-out visitors on public pages never download it. The unauthenticated
 // branch below never references this lazy component, so the chunk is fetched
 // only once a logged-in user mounts a page. See GrueneratorChatRuntime.tsx.
-const importRuntime = () => import('./GrueneratorChatRuntime');
+let runtimeHold: Promise<unknown> | null = null;
+const importRuntime = async () => {
+  if (runtimeHold) await runtimeHold;
+  return import('./GrueneratorChatRuntime');
+};
+
+/**
+ * Lets the page paint something first: the runtime chunk is not requested before
+ * `until` settles. Call it before the provider renders.
+ */
+export const holdChatRuntime = (until: Promise<unknown>) => {
+  runtimeHold = until;
+};
 
 // WebKit (iOS Safari) occasionally resolves a dynamic import() to `undefined`
 // instead of rejecting, most often for a stale chunk URL left over from a

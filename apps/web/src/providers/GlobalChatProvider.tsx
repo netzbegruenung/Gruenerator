@@ -1,6 +1,7 @@
 import {
   GrueneratorChatProvider,
   TooltipProvider,
+  holdChatRuntime,
   preloadChatRuntime,
   requestThreadListReload,
   setMentionInstance,
@@ -34,11 +35,6 @@ import { handleUnauthorized } from '../components/utils/apiClient';
 import { CURRENT_INSTANCE } from '../config/instance';
 import { CURRENT_PRODUCT, servesPath } from '../config/product';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
-import {
-  ChatPdfLetterheadExportHost,
-  requestPdfLetterheadExport,
-} from '../features/chat/ChatPdfLetterheadExport';
-import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
 import { SitePreviewSlots } from '../features/chat/SitePreviewSlots';
 import { computerUseBridge } from '../features/desktop/computerUseBridge';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
@@ -49,7 +45,6 @@ import {
 import { QUERY_KEYS } from '../features/profile/hooks/useProfileData';
 import { profileApiService } from '../features/profile/services/profileApiService';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
-import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQualityConsentDialog';
 import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';
 import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
@@ -59,6 +54,7 @@ import { runPython } from '../services/pythonInterpreter';
 import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
+import { firstScreen } from '../utils/firstScreen';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
 
 // Tells the chat package which instance (and product) it runs as: @-mentions,
@@ -66,12 +62,14 @@ import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
 // fixed for the lifetime of the bundle, and the runtime starts before that page.
 setMentionInstance(CURRENT_INSTANCE);
 
+// `/start` shows a composer shell that works without the runtime (ChatInner); the
+// runtime must not compete with it for a slow line.
+holdChatRuntime(firstScreen);
+
 const RecentItemMenu = lazy(() =>
   import('../features/recents/RecentItemMenu').then((m) => ({ default: m.RecentItemMenu }))
 );
-const ArtifactShareBridge = lazy(() =>
-  import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))
-);
+const ChatHosts = lazy(() => firstScreen.then(() => import('../features/chat/ChatHosts')));
 
 /**
  * Platform-aware fetch for the chat runtime (streaming endpoints).
@@ -306,7 +304,12 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         return (await handleUnauthorized('chat', info?.code)) === 'retry';
       },
       wolkeConnectUrl: '/settings/wolke',
-      onOpenSourceDocument: requestChatSourceReader,
+      onOpenSourceDocument: (
+        ...args: Parameters<NonNullable<ChatConfig['onOpenSourceDocument']>>
+      ) =>
+        void import('../features/chat/ChatSourceReader').then((m) =>
+          m.requestChatSourceReader(...args)
+        ),
       // The bridge is off the boot path (lazy below); a click before it mounted is a no-op.
       openArtifactShare: (target: ArtifactShareTarget) =>
         void import('../features/chat/ArtifactShareBridge').then((m) =>
@@ -522,7 +525,11 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
           error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
         };
       },
-      onExportPdfLetterhead: requestPdfLetterheadExport,
+      onExportPdfLetterhead: async (content: string, title?: string) =>
+        (await import('../features/chat/ChatPdfLetterheadExport')).requestPdfLetterheadExport(
+          content,
+          title
+        ),
       ...(servesPath('/podcast/slug')
         ? { getPodcastUrl: (podcastSlug: string) => `/podcast/${podcastSlug}` }
         : {}),
@@ -575,11 +582,8 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
     >
       <TooltipProvider>
         <SitePreviewSlots>{children}</SitePreviewSlots>
-        <ChatPdfLetterheadExportHost />
-        <ChatSourceReaderHost />
-        <SharepicQualityConsentDialog />
         <Suspense fallback={null}>
-          <ArtifactShareBridge />
+          <ChatHosts />
         </Suspense>
       </TooltipProvider>
     </GrueneratorChatProvider>

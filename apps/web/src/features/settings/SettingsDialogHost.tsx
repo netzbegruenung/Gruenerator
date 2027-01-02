@@ -6,6 +6,7 @@ import { loadSettingsShell, preloadSettingsEntry } from './settingsTabs';
 import { useOnboarding } from './useOnboarding';
 
 import { useAuthStore } from '@/stores/authStore';
+import { firstScreen } from '@/utils/firstScreen';
 
 const SettingsDialog = lazy(loadSettingsShell);
 
@@ -34,7 +35,15 @@ const SettingsDialogHost = () => {
   // shell is in memory.
   useEffect(() => {
     if (!isAuthenticated || hasOpened) return;
-    return preloadSettingsEntry(entryTab, queryClient);
+    let cancel: () => void = () => undefined;
+    let live = true;
+    void firstScreen.then(() => {
+      if (live) cancel = preloadSettingsEntry(entryTab, queryClient);
+    });
+    return () => {
+      live = false;
+      cancel();
+    };
   }, [isAuthenticated, hasOpened, entryTab, queryClient]);
 
   if (!hasOpened) return null;

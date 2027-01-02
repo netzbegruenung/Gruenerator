@@ -163,7 +163,11 @@ export {
 } from './stores/chatConfigStore';
 
 // Runtime
-export { GrueneratorChatProvider, preloadChatRuntime } from './runtime/GrueneratorChatProvider';
+export {
+  GrueneratorChatProvider,
+  holdChatRuntime,
+  preloadChatRuntime,
+} from './runtime/GrueneratorChatProvider';
 export { useChatRuntimeReady } from './context/ChatRuntimeReadyContext';
 export {
   convertNotebookLoadedMessages,
@@ -305,6 +309,11 @@ export {
   AI_DISCLAIMER_COMPACT,
   GrueneratorComposer,
 } from './components/thread/GrueneratorComposer';
+export { ComposerShell } from './components/thread/ComposerShell';
+export { ComposerShellHandover } from './components/thread/ComposerShellHandover';
+export { auiPromise } from './lib/auiAsync';
+export { afterComposerShell, composerShellPainted } from './components/thread/composerShellSignal';
+export { finishShellHandover } from './components/thread/composerShellDraft';
 export { ComposerProjectPicker } from './components/thread/ComposerProjectPicker';
 export {
   type ComposerOption,

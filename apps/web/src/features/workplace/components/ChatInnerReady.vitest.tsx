@@ -21,13 +21,16 @@ vi.mock('@assistant-ui/react', () => ({
 
 vi.mock('@gruenerator/chat', () => ({
   GrueneratorComposer: () => null,
-  useChatRuntimeReady: () => true,
+  ComposerProjectPicker: () => null,
+  ComposerShellHandover: () => null,
+  auiPromise: (result: unknown) => Promise.resolve(result),
+  hasPendingHandoff: () => false,
   useAgentStore: Object.assign(() => null, { getState: () => ({ setChatViewMode }) }),
 }));
 
 vi.mock('../../../hooks/useFirstName', () => ({ useFirstName: () => 'Test' }));
 
-const { NavigateToChatOnSend } = await import('./ChatInner');
+const { NavigateToChatOnSend } = await import('./ChatInnerReady');
 
 describe('NavigateToChatOnSend', () => {
   beforeEach(() => {
