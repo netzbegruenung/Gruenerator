@@ -143,6 +143,7 @@ export {
   wrappedContract,
   adminWrappedContract,
   earlyAccessContract,
+  mailInboxContract,
   sitesContract,
   siteBlogContract,
   chatbotsContract,
@@ -293,6 +294,7 @@ export * from './schemas/contentSync.js';
 export * from './schemas/monitor.js';
 export * from './schemas/wrapped.js';
 export * from './schemas/earlyAccess.js';
+export * from './schemas/mailInbox.js';
 export * from './schemas/siteDraft.js';
 export * from './schemas/siteOps.js';
 export * from './schemas/sites.js';

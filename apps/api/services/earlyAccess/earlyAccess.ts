@@ -57,6 +57,7 @@ const DEFAULT_STAGES: Record<EarlyAccessFeature, EarlyAccessStage> =
         kalender: 'next',
         parteitage: 'admins',
         terminumfragen: 'admins',
+        'mail-eingang': 'admins',
       }
     : {
         'studio-ki-schnitt': 'admins',
@@ -65,6 +66,7 @@ const DEFAULT_STAGES: Record<EarlyAccessFeature, EarlyAccessStage> =
         kalender: 'admins',
         parteitage: 'admins',
         terminumfragen: 'all',
+        'mail-eingang': 'admins',
       };
 
 interface FeatureAccess {

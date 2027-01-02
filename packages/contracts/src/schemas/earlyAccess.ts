@@ -14,6 +14,7 @@ export const earlyAccessFeatureSchema = z.enum([
   'kalender',
   'parteitage',
   'terminumfragen',
+  'mail-eingang',
 ]);
 export type EarlyAccessFeature = z.infer<typeof earlyAccessFeatureSchema>;
 
@@ -25,6 +26,7 @@ export const EARLY_ACCESS_FEATURES = {
   kalender: { title: 'Kalender', path: '/meetings/kalender' },
   parteitage: { title: 'Parteitage', path: '/parteitage' },
   terminumfragen: { title: 'Grudels', path: '/meetings/termine' },
+  'mail-eingang': { title: 'Mail-Eingang', path: '/mail-eingang' },
 } as const satisfies Record<EarlyAccessFeature, { title: string; path: string }>;
 
 /**

@@ -185,6 +185,7 @@ describe.skipIf(!url)('Vorabzugang (earlyAccess)', () => {
       kalender: 'next',
       parteitage: 'admins',
       terminumfragen: 'admins',
+      'mail-eingang': 'admins',
     });
     expect(await getOwnEarlyAccess(person)).toEqual({
       entries: [],

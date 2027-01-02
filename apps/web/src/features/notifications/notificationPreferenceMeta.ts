@@ -23,6 +23,7 @@ import {
   Heart,
   LayoutDashboard,
   LifeBuoy,
+  Mail,
   Megaphone,
   Mic,
   TriangleAlert,
@@ -375,6 +376,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     label: 'Vorabzugang',
     description: 'Wenn eine Funktion, die du bei Next angefragt hast, für dich freigeschaltet ist',
     icon: Rocket,
+    group: 'system',
+  },
+  mail_inbox_message: {
+    label: 'Neue Mail im Mail-Eingang',
+    description: 'Wenn eine weitergeleitete Mail in deinem Mail-Eingang ankommt',
+    icon: Mail,
     group: 'system',
   },
   new_avatars: {

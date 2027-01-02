@@ -115,3 +115,23 @@ export function PollIcon() {
     </svg>
   );
 }
+
+export function MailIcon() {
+  return (
+    <svg
+      className="next-art"
+      viewBox="0 0 64 64"
+      fill="none"
+      stroke="#F5F1E9"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <rect x="6" y="13" width="52" height="38" rx="8" />
+      <path d="M9 18L32 36L55 18" />
+      <rect className="next-acc" x="38" y="37" width="18" height="18" rx="6" />
+      <path d="M43 46h8l-3 -3M51 46l-3 3" stroke="#131418" />
+    </svg>
+  );
+}
