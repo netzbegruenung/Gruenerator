@@ -10,8 +10,8 @@ const TOKEN = /(bestaetigen(?:=|%(?:25)*3D))[A-Za-z0-9_-]+/gi;
  * metadata is never sent and holds live scopes, whose console breadcrumbs may be
  * cyclic: serializing it would throw and Sentry would drop the event.
  */
-export const redactConfirmToken = <T extends { sdkProcessingMetadata?: unknown }>(event: T): T => {
-  const { sdkProcessingMetadata, ...rest } = event;
+export const redactConfirmToken = <T extends object>(event: T): T => {
+  const { sdkProcessingMetadata, ...rest } = event as T & { sdkProcessingMetadata?: unknown };
   const clean = JSON.parse(JSON.stringify(rest).replace(TOKEN, '$1[token]')) as T;
   return sdkProcessingMetadata ? { ...clean, sdkProcessingMetadata } : clean;
 };
