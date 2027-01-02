@@ -44,7 +44,7 @@ const REPO_ROOT = path.resolve(HERE, '../..'); // documentation/scripts → repo
 const OUT_FILE = path.join(REPO_ROOT, 'documentation/src/generated/chat-capabilities.json');
 
 const SRC = {
-  intents: 'packages/contracts/src/schemas/chatStreamEvents.ts',
+  intents: 'packages/contracts/src/chatIntentIds.ts',
   mentionables: 'packages/chat/src/lib/mentionables.ts',
   // The per-intent registry. The @-tool mentions were literals in
   // `mentionables.ts` until they became derived from this file; the picker
@@ -212,17 +212,15 @@ function unwrap(node) {
 /** `export const searchIntentSchema = z.enum([...])` → the string members. */
 function extractIntents() {
   const sf = parse(SRC.intents);
-  const decl = unwrap(findDeclaration(sf, 'searchIntentSchema'));
-  if (!decl || !ts.isCallExpression(decl) || !ts.isArrayLiteralExpression(decl.arguments[0])) {
+  const decl = unwrap(findDeclaration(sf, 'SEARCH_INTENT_IDS'));
+  if (!decl || !ts.isArrayLiteralExpression(decl)) {
     throw new Error(
-      `${SRC.intents}: could not read searchIntentSchema — expected \`z.enum([...])\`. ` +
+      `${SRC.intents}: could not read SEARCH_INTENT_IDS — expected \`[...] as const\`. ` +
         `The intent registry moved or changed shape; update generate-chat-capabilities.mjs.`
     );
   }
-  const intents = decl.arguments[0].elements
-    .filter((e) => ts.isStringLiteral(e))
-    .map((e) => e.text);
-  if (intents.length === 0) throw new Error(`${SRC.intents}: searchIntentSchema is empty.`);
+  const intents = decl.elements.filter((e) => ts.isStringLiteral(e)).map((e) => e.text);
+  if (intents.length === 0) throw new Error(`${SRC.intents}: SEARCH_INTENT_IDS is empty.`);
   // The enum is a WIRE contract and keeps values the product no longer routes:
   // shipped mobile binaries parse it, so a capability that moved elsewhere
   // cannot be deleted from it. The registry says which those are, and

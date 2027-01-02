@@ -6,6 +6,7 @@ import { AGENT_SLIMS } from './definitions/slim.generated.js';
 import { LV_HUBS, getLvAgentIdsHiddenIn } from './landesverbandHubs.js';
 import { SKILL_SLIMS } from './skills/slim.generated.js';
 
+import type { SystemAgentId } from './system.js';
 import type { AgentSlim } from './types.js';
 
 // The boot-time registry. Web boot (sidebar, role shortcuts, composer routing,
@@ -18,6 +19,8 @@ import type { AgentSlim } from './types.js';
 // holds the two catalogues together.
 
 export { SKILL_SLIMS };
+
+export const DEFAULT_SYSTEM_AGENT_ID = 'gruenerator-universal' satisfies SystemAgentId;
 
 /** Retired identifiers that still resolve; shared with `system.ts`. */
 export const AGENT_ALIASES: Readonly<Record<string, string>> = {

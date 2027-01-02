@@ -16,18 +16,14 @@
  * retry logic from the existing interceptors.
  */
 
-import {
-  initClient,
-  isZodType,
-  type AppRoute,
-  type AppRouter,
-  type InitClientArgs,
-} from '@ts-rest/core';
 import { isAxiosError } from 'axios';
 
 import { getGlobalApiClient } from './client.js';
 
+import type * as ContractsRegistryModule from './contractsRegistry.js';
 import type * as ContractsModule from '@gruenerator/contracts';
+// Types only: the runtime comes out of contractsRegistry.ts.
+import type { AppRoute, AppRouter, InitClientArgs, initClient } from '@ts-rest/core';
 
 // ── Axios-backed fetch adapter ───────────────────────────────────────────────
 
@@ -155,6 +151,7 @@ async function axiosFetcher({
   // avoids re-creating exactly the trap above: a flag that type-checks, reads
   // as enabled, and is silently ignored by this bridge.
   if (validateResponse ?? route.validateResponseOnClient) {
+    const { isZodType } = await loadContracts();
     const responseSchema = route.responses[response.status];
     if (isZodType(responseSchema)) {
       return {
@@ -379,15 +376,18 @@ type NamespaceClient = Record<string, unknown>;
 
 type ContractRegistry = Pick<ContractModule, Namespaces[NamespaceName]['contract']>;
 
-let contractsModule: Promise<ContractRegistry> | null = null;
+/** contractsRegistry.ts: every contract plus the ts-rest functions that read them. */
+type ContractRuntime = Pick<typeof ContractsRegistryModule, 'initClient' | 'isZodType'> & {
+  CONTRACTS: ContractRegistry;
+};
+
+let contractsModule: Promise<ContractRuntime> | null = null;
 const namespaceClients = new Map<NamespaceName, Promise<NamespaceClient>>();
 
-function loadContracts(): Promise<ContractRegistry> {
+function loadContracts(): Promise<ContractRuntime> {
   if (!contractsModule) {
     // Not `import('@gruenerator/contracts')`: see contractsRegistry.ts.
-    const pending: Promise<ContractRegistry> = import('./contractsRegistry.js').then(
-      (m) => m.CONTRACTS
-    );
+    const pending: Promise<ContractRuntime> = import('./contractsRegistry.js');
     contractsModule = pending;
     // A failed chunk load (offline, stale deploy) must not be cached forever.
     pending.catch(() => {
@@ -402,10 +402,10 @@ function loadNamespace(name: NamespaceName): Promise<NamespaceClient> {
   if (cached) return cached;
 
   const spec = NAMESPACES[name];
-  const pending = loadContracts().then((contracts) => {
+  const pending = loadContracts().then(({ CONTRACTS, initClient }) => {
     // Boundary cast: the table pins `spec.contract` to a contract export, which
     // `ContractsClient` already types precisely. Here it is only handed on.
-    const contract = contracts[spec.contract] as AppRouter;
+    const contract = CONTRACTS[spec.contract] as AppRouter;
     const opts: InitClientArgs = spec.opts === 'validated' ? VALIDATED_CLIENT_OPTS : CLIENT_OPTS;
     return initClient(contract, opts) as NamespaceClient;
   });

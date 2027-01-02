@@ -11,20 +11,21 @@ import {
 import { z } from 'zod';
 
 import {
-  EDITOR_INSERT_TEXT_MAX_LENGTH,
   EDITOR_MENU_MAX_ACTIONS,
-  EDITOR_TITLE_MAX_LENGTH,
-  type EditorCommand,
   type EditorMenuAction,
   type EditorPrimaryAction,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
-  PAGE_SEARCH_MAX_LENGTH,
   FILE_TRANSFER_MAX_BYTES,
   isSafeDownloadFilename,
   WEBVIEW_DOWNLOAD_MAX_BASE64_LENGTH,
   type WebViewInboundMessage,
   type WebViewOutboundMessage,
 } from './webviewBridge.js';
+import {
+  EDITOR_ACTION_ID_MAX_LENGTH,
+  parseHostControlMessage,
+  readBridgeMessage,
+} from './webviewHostControl.js';
 
 const FILE_TRANSFER_ID_MAX_LENGTH = 64;
 
@@ -34,9 +35,6 @@ const isTransferId = (value: unknown): value is string =>
 const isChunkIndex = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
-const EDITOR_COMMANDS: readonly EditorCommand[] = ['undo', 'redo', 'share'];
-
-const EDITOR_ACTION_ID_MAX_LENGTH = 64;
 const EDITOR_ACTION_LABEL_MAX_LENGTH = 80;
 
 /** Keeps the well-formed entries and drops the rest, as for unknown fields. */
@@ -112,15 +110,8 @@ const isImageDataUrl = (value: unknown): value is string =>
  * through, so no unexpected field can ride along into host code.
  */
 export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null {
-  let candidate: unknown = raw;
-  if (typeof raw === 'string') {
-    try {
-      candidate = JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  const candidate = readBridgeMessage(raw);
+  if (candidate === null) return null;
   const type = (candidate as { type?: unknown }).type;
   // Keep the discriminant access inline rather than destructuring, so each
   // branch narrows on its own (repo convention for discriminated unions).
@@ -297,52 +288,11 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
  * not only the host that embedded it.
  */
 export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
-  let candidate: unknown = raw;
-  if (typeof raw === 'string') {
-    try {
-      candidate = JSON.parse(raw);
-    } catch {
-      return null;
-    }
-  }
-  if (typeof candidate !== 'object' || candidate === null) return null;
+  const candidate = readBridgeMessage(raw);
+  if (candidate === null) return null;
+  const control = parseHostControlMessage(candidate);
+  if (control) return control;
   const type = (candidate as { type?: unknown }).type;
-  if (type === 'REQUEST_CLOSE') return { type: 'REQUEST_CLOSE' };
-  if (type === 'EDITOR_COMMAND') {
-    const command = (candidate as { command?: unknown }).command;
-    const known = EDITOR_COMMANDS.find((c) => c === command);
-    return known ? { type: 'EDITOR_COMMAND', command: known } : null;
-  }
-  if (type === 'EDITOR_RENAME') {
-    const title = (candidate as { title?: unknown }).title;
-    if (typeof title !== 'string') return null;
-    const trimmed = title.trim();
-    if (trimmed.length === 0 || trimmed.length > EDITOR_TITLE_MAX_LENGTH) return null;
-    return { type: 'EDITOR_RENAME', title: trimmed };
-  }
-  if (type === 'EDITOR_INSERT_TEXT') {
-    const text = (candidate as { text?: unknown }).text;
-    if (typeof text !== 'string' || text.trim().length === 0) return null;
-    if (text.length > EDITOR_INSERT_TEXT_MAX_LENGTH) return null;
-    return { type: 'EDITOR_INSERT_TEXT', text };
-  }
-  if (type === 'PAGE_SEARCH') {
-    const term = (candidate as { term?: unknown }).term;
-    if (typeof term !== 'string' || term.length > PAGE_SEARCH_MAX_LENGTH) return null;
-    return { type, term };
-  }
-  if (type === 'DICTATION_STATE') {
-    const listening = (candidate as { listening?: unknown }).listening;
-    if (typeof listening !== 'boolean') return null;
-    return { type, listening };
-  }
-  if (type === 'EDITOR_ACTION') {
-    const id = (candidate as { id?: unknown }).id;
-    if (typeof id !== 'string' || id.length === 0 || id.length > EDITOR_ACTION_ID_MAX_LENGTH) {
-      return null;
-    }
-    return { type: 'EDITOR_ACTION', id };
-  }
   if (type === 'FILE_TRANSFER_ACK') {
     const transferId = (candidate as { transferId?: unknown }).transferId;
     const received = (candidate as { received?: unknown }).received;

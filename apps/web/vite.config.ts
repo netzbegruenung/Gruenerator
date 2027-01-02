@@ -42,8 +42,8 @@ const tauriPackages = [
 // the build bundle at HTML-emit time rather than hardcoding a hash.
 function preloadFontsPlugin(): Plugin {
   const TARGETS = [
-    { pattern: /^assets\/fonts\/Raleway-SemiBold-.+\.woff2$/, type: 'font/woff2' },
-    { pattern: /^assets\/fonts\/PTSans-Regular-.+\.woff2$/, type: 'font/woff2' },
+    { pattern: /^assets\/fonts\/Raleway-SemiBold-latin-.+\.woff2$/, type: 'font/woff2' },
+    { pattern: /^assets\/fonts\/PTSans-Regular-latin-.+\.woff2$/, type: 'font/woff2' },
   ];
   return {
     name: 'preload-critical-fonts',

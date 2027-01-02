@@ -18,6 +18,8 @@ export interface FontFaceSource {
   url: string;
   weight: string;
   style: string;
+  /** Several files of one family and weight split the characters between them. */
+  unicodeRange: string;
 }
 
 /** A face that takes longer is left out, like one that fails: the draw waits for the fonts. */
@@ -42,6 +44,7 @@ export function parseFontFaces(css: string): FontFaceSource[] {
       url,
       weight: descriptor(block!, 'font-weight') ?? 'normal',
       style: descriptor(block!, 'font-style') ?? 'normal',
+      unicodeRange: descriptor(block!, 'unicode-range') ?? 'U+0-10FFFF',
     });
   }
   return faces;
@@ -64,6 +67,7 @@ export async function loadFontFaces(css: string, appOrigin: string): Promise<voi
         const loaded = await new FontFace(face.family, await res.arrayBuffer(), {
           weight: face.weight,
           style: face.style,
+          unicodeRange: face.unicodeRange,
         }).load();
         document.fonts.add(loaded);
       } catch (err) {
