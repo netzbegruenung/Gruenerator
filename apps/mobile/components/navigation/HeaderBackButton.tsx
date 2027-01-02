@@ -9,7 +9,6 @@ import {
 } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
-import { colors } from '../../theme';
 
 const IS_ANDROID = Platform.OS === 'android';
 
@@ -18,6 +17,11 @@ export const HEADER_BACK_ICON_SIZE = 26;
 export const HEADER_BACK_HIT_SLOP = 10;
 /** Android's circle; with the hit slop well over Material's 48 dp. */
 const CIRCLE = 40;
+/** See-through, so the circle is a shade of whatever page it sits on, gradients included. */
+const SHADE = {
+  light: { ground: 'rgba(0, 0, 0, 0.08)', ripple: 'rgba(0, 0, 0, 0.1)' },
+  dark: { ground: 'rgba(255, 255, 255, 0.14)', ripple: 'rgba(255, 255, 255, 0.16)' },
+};
 
 interface BackButtonProps {
   onPress: () => void;
@@ -28,24 +32,20 @@ interface BackButtonProps {
 
 /**
  * The one back button of the app. iOS: the bare chevron, the system bar lays its glass
- * around it. Android: Material's arrow in a light eucalyptus circle, as Android 16 draws it
- * in its own settings.
+ * around it. Android: Material's arrow in a circle, as Android 16 draws it in its own
+ * settings.
  */
 export function BackButton({ onPress, label = 'Zurück', style }: BackButtonProps) {
   const theme = useTheme();
-  const isDark = useColorScheme() === 'dark';
+  const shade = SHADE[useColorScheme() === 'dark' ? 'dark' : 'light'];
   return (
     <Pressable
       onPress={onPress}
       hitSlop={HEADER_BACK_HIT_SLOP}
       accessibilityRole="button"
       accessibilityLabel={label}
-      android_ripple={{ color: isDark ? colors.secondary[600] : colors.secondary[200] }}
-      style={[
-        IS_ANDROID && styles.circle,
-        IS_ANDROID && { backgroundColor: isDark ? colors.secondary[700] : colors.secondary[100] },
-        style,
-      ]}
+      android_ripple={{ color: shade.ripple }}
+      style={[IS_ANDROID && styles.circle, IS_ANDROID && { backgroundColor: shade.ground }, style]}
     >
       <Ionicons
         name={IS_ANDROID ? 'arrow-back' : 'chevron-back'}
