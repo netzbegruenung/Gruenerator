@@ -71,3 +71,4 @@ export * from './videoProjects.js';
 export * from './pdfDocuments.js';
 export * from './earlyAccess.js';
 export * from './calendar.js';
+export * from './mailInbox.js';

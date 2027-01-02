@@ -26,6 +26,7 @@ import { explainables } from './schema/explainables.js';
 import { customPrompts } from './schema/generators.js';
 import { groups } from './schema/groups.js';
 import { userKnowledge } from './schema/knowledge.js';
+import { mailInboxMessages } from './schema/mailInbox.js';
 import { sharedMedia } from './schema/media.js';
 import { meetings } from './schema/meetings.js';
 import { podcasts } from './schema/podcasts.js';
@@ -64,6 +65,7 @@ export const TRASHABLE_TABLES = {
   schedule_polls: schedulePolls,
   calendar_events: calendarEvents,
   studio_assets: studioAssets,
+  mail_inbox_messages: mailInboxMessages,
 } as const;
 
 export type TrashableTableName = keyof typeof TRASHABLE_TABLES;
