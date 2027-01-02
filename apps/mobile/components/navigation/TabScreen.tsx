@@ -1,51 +1,111 @@
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Stack } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { type ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { type SFSymbol } from 'sf-symbols-typescript';
 
 import { useTheme } from '../../hooks/useTheme';
+import {
+  type SearchTab,
+  setTabQuery,
+  TAB_SEARCH,
+  useTabSearchStore,
+} from '../../stores/tabSearchStore';
+import { MenuActionSheet } from '../chat/MenuActionSheet';
+import { Fab } from '../common/Fab';
 
 import { ScreenScaffold } from './ScreenScaffold';
 import { SidebarMenuButton } from './SidebarMenuButton';
+import { TabSearchField } from './TabSearch';
+
+export interface TabAction {
+  label: string;
+  icon: SFSymbol;
+  run: () => void;
+}
 
 type Props = Pick<
   ComponentProps<typeof ScreenScaffold>,
-  'title' | 'pageColor' | 'backdrop' | 'search' | 'headerRight' | 'children'
->;
+  'title' | 'pageColor' | 'backdrop' | 'headerRight' | 'children'
+> & {
+  /** The page filters on `useTabQuery`. */
+  search?: SearchTab | null;
+  /** What the plus makes: top right on iOS, the floating button on Android. */
+  actions?: TabAction[];
+};
 
 /**
- * The page of a tab, inside its `TabStack`. iOS: the native bar with the menu button, the
- * platform's own search and `headerRight`; Android: `ScreenScaffold`.
+ * The page of a tab, inside its `TabStack`. iOS: the native bar with the menu button and
+ * the plus (or `headerRight`), the search above the tab bar (`TabSearch`), before iOS 26 in
+ * the bar; Android: `ScreenScaffold` and a floating plus.
  *
  * iOS lays its bar over the page, so the scroll view comes first among the children (the
  * tab bar looks for it there) and takes `contentInsetAdjustmentBehavior="automatic"`. Pin
  * nothing below the bar: Apple's edge effect ends at it. With a `backdrop` the page does not
  * scroll: the picture runs up behind the bar, the content starts below it.
  */
-export function TabScreen({ title, pageColor, backdrop, search, headerRight, children }: Props) {
+export function TabScreen({
+  title,
+  pageColor,
+  backdrop,
+  search,
+  headerRight,
+  actions = [],
+  children,
+}: Props) {
   const theme = useTheme();
   const headerHeight = useHeaderHeight();
+  const query = useTabSearchStore((s) => (search ? (s.queries[search] ?? '') : ''));
+  const [isAdding, setAdding] = useState(false);
   if (Platform.OS !== 'ios') {
     return (
-      <ScreenScaffold title={title} {...{ pageColor, backdrop, search, headerRight }}>
+      <ScreenScaffold
+        title={title}
+        {...{ pageColor, backdrop, headerRight }}
+        {...(search && {
+          search: {
+            value: query,
+            placeholder: TAB_SEARCH[search],
+            onChange: (text) => setTabQuery(search, text),
+          },
+        })}
+      >
         {children}
+        {actions.length > 0 && (
+          <>
+            <Fab icon="add" onPress={() => setAdding(true)} accessibilityLabel="Neu" />
+            <MenuActionSheet
+              visible={isAdding}
+              theme={theme}
+              heading="Neu"
+              actions={actions.map(({ label }) => ({ id: label, title: label }))}
+              onSelect={(id) => actions.find(({ label }) => label === id)?.run()}
+              onClose={() => setAdding(false)}
+            />
+          </>
+        )}
       </ScreenScaffold>
     );
   }
+  const isGlass = isLiquidGlassAvailable();
   return (
     <>
       {backdrop}
       {backdrop ? <View style={{ flex: 1, paddingTop: headerHeight }}>{children}</View> : children}
       <Stack.Screen
         options={{
-          headerSearchBarOptions: search && {
-            placeholder: search.placeholder,
-            placement: 'integratedButton',
-            allowToolbarIntegration: false,
-            hideWhenScrolling: false,
-            onChangeText: (e) => search.onChange(e.nativeEvent.text),
-            onCancelButtonPress: () => search.onChange(''),
-          },
+          headerSearchBarOptions:
+            search && !isGlass
+              ? {
+                  placeholder: TAB_SEARCH[search],
+                  placement: 'integratedButton',
+                  allowToolbarIntegration: false,
+                  hideWhenScrolling: false,
+                  onChangeText: (e) => setTabQuery(search, e.nativeEvent.text),
+                  onCancelButtonPress: () => setTabQuery(search, ''),
+                }
+              : undefined,
         }}
       />
       <Stack.Toolbar placement="left">
@@ -53,12 +113,23 @@ export function TabScreen({ title, pageColor, backdrop, search, headerRight, chi
           <SidebarMenuButton color={theme.text} size={24} />
         </Stack.Toolbar.View>
       </Stack.Toolbar>
-      {headerRight && (
+      {headerRight ? (
         <Stack.Toolbar placement="right">
           {/* A picture, not a symbol: it stands without a glass capsule around it. */}
           <Stack.Toolbar.View hidesSharedBackground>{headerRight}</Stack.Toolbar.View>
         </Stack.Toolbar>
+      ) : (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Menu icon="plus" accessibilityLabel="Neu" hidden={actions.length === 0}>
+            {actions.map(({ label, icon, run }) => (
+              <Stack.Toolbar.MenuAction key={label} icon={icon} onPress={run}>
+                {label}
+              </Stack.Toolbar.MenuAction>
+            ))}
+          </Stack.Toolbar.Menu>
+        </Stack.Toolbar>
       )}
+      {search && isGlass && <TabSearchField tab={search} />}
     </>
   );
 }

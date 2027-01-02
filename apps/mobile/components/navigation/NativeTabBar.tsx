@@ -11,10 +11,11 @@ import startIcon from '../../assets/tab-icons/start.png';
 import studioSelectedIcon from '../../assets/tab-icons/studio-selected.png';
 import studioIcon from '../../assets/tab-icons/studio.png';
 import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
+import { type SearchTab, TAB_SEARCH } from '../../stores/tabSearchStore';
 import { darkTheme, lightTheme } from '../../theme';
-import { TermineSearchBar } from '../meetings/TermineSearch';
 
 import { useBarTabs } from './AppTabBar';
+import { TabSearchBar } from './TabSearch';
 
 /**
  * The tabs in their order on the bar, with web's glyph as a
@@ -45,9 +46,8 @@ const TABS: { name: string; icon: SrcIcon['src'] }[] = [
  * Glass capsule with labels, and a second tap on the active tab scrolls its
  * page to the top (UIKit's default). Android keeps `AppTabBar`.
  *
- * The bar shrinks only on Termine, where its search sits above it and moves in
- * beside it on the way down (iOS 26); elsewhere the four places stay where the
- * thumb knows them. Pages scroll under the glass; UIKit insets their scroll views, and
+ * On a tab with a search (iOS 26) the field sits above the bar; on the way down the
+ * bar shrinks and the field moves in beside it. On Start the four places stay. Pages scroll under the glass; UIKit insets their scroll views, and
  * `useSafeAreaInsets` inside a tab includes the bar, so composers and buttons
  * stay clear of it. Every tab is declared, one without access is hidden.
  */
@@ -59,16 +59,16 @@ export function NativeTabBar() {
   // Kept while a page lies above the tabs, so the search is still there on the way back.
   const [tab, setTab] = useState<string>();
   if (segments[0] === '(tabs)' && segments[1] !== tab) setTab(segments[1]);
-  const hasSearch =
-    tab === 'termine' &&
+  const canSearch =
     isLiquidGlassAvailable() &&
-    (allowed.has('meetings') || allowed.has('terminumfragen'));
+    (tab !== 'termine' || allowed.has('meetings') || allowed.has('terminumfragen'));
+  const searchTab = canSearch && tab && tab in TAB_SEARCH ? (tab as SearchTab) : null;
 
   return (
-    <NativeTabs tintColor={theme.link} minimizeBehavior={hasSearch ? 'onScrollDown' : 'never'}>
-      {hasSearch && (
+    <NativeTabs tintColor={theme.link} minimizeBehavior={searchTab ? 'onScrollDown' : 'never'}>
+      {searchTab && (
         <NativeTabs.BottomAccessory>
-          <TermineSearchBar />
+          <TabSearchBar tab={searchTab} />
         </NativeTabs.BottomAccessory>
       )}
       {TABS.map((tab) => {

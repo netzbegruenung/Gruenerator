@@ -7,6 +7,7 @@ import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter, useScrollToTop } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
+  Alert,
   View,
   Text,
   StyleSheet,
@@ -19,6 +20,7 @@ import {
 } from 'react-native';
 
 import { Cards, IconBadge, Note, Section } from '../../../components/common/CardSection';
+import { RenameSheet } from '../../../components/common/RenameSheet';
 import { SkeletonBar, SkeletonGroup } from '../../../components/common/Skeleton';
 import { TabScreen } from '../../../components/navigation/TabScreen';
 import { groupColorTone } from '../../../components/projekte/groupColorTone';
@@ -28,9 +30,10 @@ import { GroupAvatar } from '../../../components/workplace/GroupAvatar';
 import { MOBILE_SYSTEM_NOTEBOOKS } from '../../../config/notebooksConfig';
 import { useAddedRecipes } from '../../../hooks/agents/useAddedRecipes';
 import { useOwnRecipes } from '../../../hooks/agents/useOwnRecipes';
-import { useUserGroups, type GroupSummary } from '../../../hooks/useGroups';
+import { useCreateGroup, useUserGroups, type GroupSummary } from '../../../hooks/useGroups';
 import { useItemUsage } from '../../../hooks/useItemUsage';
 import { useNotebookCollections } from '../../../hooks/useNotebookCollections';
+import { useTabQuery } from '../../../stores/tabSearchStore';
 import {
   colors,
   spacing,
@@ -47,13 +50,13 @@ import { routeWithParams } from '../../../types/routes';
  * Projekte — die mobile Ansicht dessen, was das Web Gruppen nennt.
  *
  * Was im Projekt selbst geht, steht in `[id]/info` (Stummschalten, Umbenennen,
- * Einladungslink, Rollen, Verlassen). Im Web bleiben: Projekt anlegen, Einladung
+ * Einladungslink, Rollen, Verlassen); angelegt wird es über das Plus. Im Web bleiben: Einladung
  * per E-Mail, Profilbild, Links und Anweisungen bearbeiten, Löschen, öffentliche
  * Projekte, Beitrittsanfragen und Sichtbarkeit. Ein Einladungslink funktioniert
  * weiter; `app/gruppen-join/[token]` fängt ihn ab.
  *
  * Vier Tabs wie in Termine: „Zuletzt“ mischt Projekte und Notebooks, dahinter
- * Projekte, Notebooks und Rezepte, je Eintrag eine Karte. Die Suche oben rechts
+ * Projekte, Notebooks und Rezepte, je Eintrag eine Karte. Die Suche
  * filtert nach Namen über alle drei; ihre Treffer stehen in Abschnitten.
  */
 export default function ProjekteScreen() {
@@ -66,7 +69,9 @@ export default function ProjekteScreen() {
   useScrollToTop(scrollRef);
 
   const [showArchived, setShowArchived] = useState(false);
-  const [query, setQuery] = useState('');
+  const query = useTabQuery('projekte');
+  const [isNaming, setNaming] = useState(false);
+  const createGroup = useCreateGroup();
   const needle = query.trim().toLocaleLowerCase('de');
   const searching = needle.length > 0;
   const matches = (name: string) => !searching || name.toLocaleLowerCase('de').includes(needle);
@@ -160,7 +165,14 @@ export default function ProjekteScreen() {
   const metaFor = (group: GroupSummary): string =>
     group.archived_at ? 'Archiviert' : group.is_system ? 'Für alle' : '';
 
-  const shownNotebooks = notebookRows.filter((row) => matches(row.title));
+  // The search also finds what „Zuletzt“ shows: system notebooks opened from the Marktplatz.
+  const opened = recent.flatMap((e) => (e.kind === 'notebook' ? [e.item] : []));
+  const shownNotebooks = searching
+    ? [
+        ...notebookRows,
+        ...opened.filter((nb) => !notebookRows.some((row) => row.id === nb.id)),
+      ].filter((row) => matches(row.title))
+    : notebookRows;
   const shownRecipes = recipes.filter((r) => matches(r.title));
 
   /** `kind` stands in for the details where projects and notebooks are mixed. */
@@ -232,7 +244,7 @@ export default function ProjekteScreen() {
         <Ionicons name="people-outline" size={44} color={theme.textSecondary} />
         <Text style={[styles.centeredText, { color: theme.text }]}>Keine Projekte</Text>
         <Text style={[styles.centeredText, { color: theme.textSecondary }]}>
-          Projekte legst du am Rechner an oder trittst ihnen über einen Einladungslink bei.
+          Lege über das Plus eins an oder tritt einem über einen Einladungslink bei.
         </Text>
       </View>
     );
@@ -317,7 +329,15 @@ export default function ProjekteScreen() {
     <TabScreen
       pageColor={surface.page}
       title="Projekte"
-      search={{ value: query, placeholder: 'Projekte durchsuchen …', onChange: setQuery }}
+      search="projekte"
+      actions={[
+        { label: 'Neues Projekt', icon: 'folder.badge.plus', run: () => setNaming(true) },
+        {
+          label: 'Neues Rezept',
+          icon: 'text.badge.plus',
+          run: () => router.push('/(focused)/grueneratoren/rezept/neu'),
+        },
+      ]}
     >
       <ScrollView
         ref={Platform.OS === 'ios' ? undefined : scrollRef}
@@ -352,6 +372,21 @@ export default function ProjekteScreen() {
           </>
         )}
       </ScrollView>
+      <RenameSheet
+        title={isNaming ? '' : null}
+        heading="Neues Projekt"
+        saveLabel="Anlegen"
+        onSave={(name) =>
+          createGroup.mutate(
+            { name },
+            {
+              onSuccess: (group) => openGroup(group.id),
+              onError: (err) => Alert.alert('Nicht angelegt', err.message),
+            }
+          )
+        }
+        onClose={() => setNaming(false)}
+      />
     </TabScreen>
   );
 }

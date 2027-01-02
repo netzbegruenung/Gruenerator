@@ -4,17 +4,24 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardStickyView } from 'react-native-keyboard-controller';
 
 import { useTheme } from '../../hooks/useTheme';
-import { useTermineSearchStore } from '../../stores/termineSearchStore';
+import {
+  type SearchTab,
+  setTabQuery,
+  TAB_SEARCH,
+  useTabQuery,
+  useTabSearchStore,
+} from '../../stores/tabSearchStore';
 import { BODY_FONT, borderRadius, spacing } from '../../theme';
 import { GlassSurface } from '../common/GlassSurface';
 
-export const TERMINE_SEARCH = 'Aufnahmen und Grudels durchsuchen';
-
-function ClearButton() {
+function ClearButton({ tab }: { tab: SearchTab }) {
   const theme = useTheme();
   return (
     <Pressable
-      onPress={() => useTermineSearchStore.setState({ query: '', isTyping: false })}
+      onPress={() => {
+        setTabQuery(tab, '');
+        useTabSearchStore.setState({ typing: null });
+      }}
       accessibilityRole="button"
       accessibilityLabel="Suche beenden"
       style={styles.clear}
@@ -27,18 +34,19 @@ function ClearButton() {
 /**
  * The search above the tab bar on iOS 26, as its accessory: scrolling down shrinks the tab
  * bar, and UIKit moves this one in beside it. The keyboard would cover it, so a tap opens
- * `TermineSearchField`.
+ * `TabSearchField`.
  */
-export function TermineSearchBar() {
+export function TabSearchBar({ tab }: { tab: SearchTab }) {
   const theme = useTheme();
-  const query = useTermineSearchStore((s) => s.query);
+  const query = useTabQuery(tab);
   const isInline = NativeTabs.BottomAccessory.usePlacement() === 'inline';
+  const placeholder = TAB_SEARCH[tab];
   return (
     <View style={styles.bar}>
       <Pressable
-        onPress={() => useTermineSearchStore.setState({ isTyping: true })}
+        onPress={() => useTabSearchStore.setState({ typing: tab })}
         accessibilityRole="search"
-        accessibilityLabel={query ? `${TERMINE_SEARCH}: ${query}` : TERMINE_SEARCH}
+        accessibilityLabel={query ? `${placeholder}: ${query}` : placeholder}
         style={styles.open}
       >
         <Ionicons name="search" size={20} color={theme.text} />
@@ -47,18 +55,19 @@ export function TermineSearchBar() {
           maxFontSizeMultiplier={1.3}
           style={[styles.text, { color: query ? theme.text : theme.textSecondary }]}
         >
-          {query || (isInline ? 'Suchen' : TERMINE_SEARCH)}
+          {query || (isInline ? 'Suchen' : placeholder)}
         </Text>
       </Pressable>
-      {query !== '' && <ClearButton />}
+      {query !== '' && <ClearButton tab={tab} />}
     </View>
   );
 }
 
 /** The field itself, riding on the keyboard while somebody types. */
-export function TermineSearchField() {
+export function TabSearchField({ tab }: { tab: SearchTab }) {
   const theme = useTheme();
-  const { query, isTyping } = useTermineSearchStore();
+  const query = useTabQuery(tab);
+  const isTyping = useTabSearchStore((s) => s.typing === tab);
   if (!isTyping) return null;
   return (
     <KeyboardStickyView style={styles.sticky}>
@@ -66,18 +75,18 @@ export function TermineSearchField() {
         <Ionicons name="search" size={20} color={theme.text} />
         <TextInput
           value={query}
-          onChangeText={(text) => useTermineSearchStore.setState({ query: text })}
-          onBlur={() => useTermineSearchStore.setState({ isTyping: false })}
-          placeholder={TERMINE_SEARCH}
+          onChangeText={(text) => setTabQuery(tab, text)}
+          onBlur={() => useTabSearchStore.setState({ typing: null })}
+          placeholder={TAB_SEARCH[tab]}
           placeholderTextColor={theme.textSecondary}
-          accessibilityLabel={TERMINE_SEARCH}
+          accessibilityLabel={TAB_SEARCH[tab]}
           returnKeyType="search"
           autoCorrect={false}
           autoFocus
           maxFontSizeMultiplier={1.3}
           style={[styles.text, { color: theme.text }]}
         />
-        <ClearButton />
+        <ClearButton tab={tab} />
       </GlassSurface>
     </KeyboardStickyView>
   );
