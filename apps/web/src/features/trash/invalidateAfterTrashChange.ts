@@ -57,6 +57,7 @@ const BY_KIND: Record<TrashKind, readonly QueryKey[]> = {
   meeting: [['meetings']],
   schedule_poll: [['schedule-polls']],
   calendar_event: [calendarKeys.mine, calendarKeys.projects],
+  mail_inbox_message: [['mail-inbox']],
 };
 
 /** `kind: null` — a change across kinds (emptying the trash) touches only the shared lists. */

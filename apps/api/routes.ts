@@ -95,6 +95,11 @@ import {
   grueneApiTestRouter,
   wolkeWatchRouter,
 } from './routes/internal/index.js';
+import {
+  mountMailInboxContractRouter,
+  requireMailInboxConfigured,
+} from './routes/mailInbox/mailInboxContractRouter.js';
+import mailInboxFileRouter from './routes/mailInbox/mailInboxFileController.js';
 import { markdownController as markdownRouter } from './routes/markdown/index.js';
 import { mountMarketplaceContractRouter } from './routes/marketplace/marketplaceContractRouter.js';
 import { mountMcpOAuthCallbackRouter } from './routes/mcp/mcpOAuthCallbackRouter.js';
@@ -222,6 +227,7 @@ import {
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { requireEarlyAccess } from './services/earlyAccess/earlyAccess.js';
+import { MAIL_INBOX_ADMIN_ONLY } from './services/mailInbox/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -793,6 +799,21 @@ async function mountRoutes({ mount, gate }: Mounter): Promise<void> {
   mount(
     optional('/api/schedule-polls/shared', publicReadLimiter, pollAnswerLimiter),
     mountPublicSchedulePollsContractRouter
+  );
+  // Mail-Eingang: mails people forwarded to their own address. Without the mailbox
+  // config it answers 404; instance admins only while MAIL_INBOX_ADMIN_ONLY holds.
+  // The attachment download sits behind the same guards.
+  mount(
+    user(
+      '/api/mail-inbox',
+      requireMailInboxConfigured,
+      ...(MAIL_INBOX_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+      requireEarlyAccess('mail-eingang'),
+      authenticatedReadLimiter,
+      standardMutationLimiter
+    ),
+    mountMailInboxContractRouter,
+    use('/api/mail-inbox/attachments', mailInboxFileRouter)
   );
   mount(
     user(

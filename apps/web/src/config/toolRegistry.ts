@@ -537,6 +537,17 @@ const TOOLS = [
       ],
     },
   },
+  {
+    id: 'mail-eingang',
+    title: 'Mail-Eingang',
+    path: '/mail-eingang',
+    icon: { navigation: 'mailEingang' },
+    search: {
+      id: 'tool-mail-eingang',
+      subtitle: 'Weitergeleitete Mails im Grünerator lesen',
+      keywords: ['mail-eingang', 'mail', 'e-mail', 'email', 'weiterleiten', 'eingang'],
+    },
+  },
   // The Mediathek is the Workplace now; kept for its search hit (F1 id).
   {
     id: 'mediathek',
@@ -771,6 +782,7 @@ const SEARCH_ORDER = [
   'tool-meetings',
   'tool-kalender',
   'tool-terminumfragen',
+  'tool-mail-eingang',
   'tool-voice',
   'tool-zeichenzaehler',
   'tool-uebersetzer',

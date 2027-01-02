@@ -9,6 +9,7 @@ import {
   Heart,
   LayoutDashboard,
   LifeBuoy,
+  Mail,
   Megaphone,
   TriangleAlert,
   MessageSquare,
@@ -298,6 +299,13 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     icon: Rocket,
     group: 'system',
     actions: (ctx) => [openLinkAction('Jetzt ausprobieren')(ctx)],
+  },
+  mail_inbox_message: {
+    label: 'Neue Mail im Mail-Eingang',
+    description: 'Wenn eine weitergeleitete Mail in deinem Mail-Eingang ankommt',
+    icon: Mail,
+    group: 'system',
+    actions: (ctx) => [openLinkAction('Mail öffnen')(ctx)],
   },
   new_avatars: {
     label: 'Neue Avatare',

@@ -72,6 +72,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
     },
     kalender: { abos: [{ name: 'Verein', art: 'link' }], links: [] },
+    mailEingang: { adresse: 'jana-abc123@mail.example.org', absender: [], mails: [] },
     friends: {
       einstellungen: [{ friend: 'social' }],
       laeufe: [],
@@ -104,6 +105,7 @@ describe('buildExportZip', () => {
       'friends.json',
       'geteilte-inhalte.json',
       'kalender.json',
+      'mail-eingang.json',
       'medien-liste.json',
       'meetings.json',
       'nutzung.json',
@@ -150,6 +152,18 @@ describe('buildExportZip', () => {
     }));
     expect(() => buildExportZip(data({ chats }))).toThrow(DataExportTooLargeError);
   });
+});
+
+it('names the Mail-Eingang only for someone who used it', () => {
+  const unused = { adresse: null, absender: [], mails: [] };
+  const without = new AdmZip(buildExportZip(data({ mailEingang: unused })));
+  expect(without.getEntry('mail-eingang.json')).toBeNull();
+  expect(without.readAsText('README.txt')).not.toMatch(/mail-eingang/i);
+
+  const withSender = { ...unused, absender: [{ adresse: 'jana@example.org' }] };
+  const used = new AdmZip(buildExportZip(data({ mailEingang: withSender })));
+  expect(used.getEntry('mail-eingang.json')).not.toBeNull();
+  expect(used.readAsText('README.txt')).toContain('mail-eingang.json');
 });
 
 it('packs own meetings and own questions about shared ones', () => {

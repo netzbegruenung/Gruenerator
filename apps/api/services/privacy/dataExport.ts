@@ -21,6 +21,10 @@ import {
   chatThreadAttachments,
   chatThreads,
   documents,
+  mailInboxAddresses,
+  mailInboxAttachments,
+  mailInboxMessages,
+  mailInboxSenders,
   calendarEventReminders,
   calendarEvents,
   calendars,
@@ -51,6 +55,8 @@ import { notTrashed } from '../../database/trash.js';
 import { toIsoOrNull } from '../../utils/toIsoString.js';
 import { decryptCredential } from '../../utils/validation/encryption.js';
 import { ASSISTANT } from '../chat/assistantName.js';
+import { mailInboxConfig } from '../mailInbox/config.js';
+import { safeDownloadName } from '../mailInbox/mailFiles.js';
 import { memoryService } from '../memory/index.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
@@ -116,6 +122,8 @@ export interface ExportData {
   terminumfragen: { eigene: unknown[]; antworten: unknown[] };
   /** Own appointments and calendars. */
   termine: { kalender: unknown[]; termine: unknown[]; erinnerungen: unknown[] };
+  /** Mail-Eingang. Never the stored raw mail: it names all recipients. */
+  mailEingang: { adresse: string | null; absender: unknown[]; mails: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
   /** Added calendars (imported files included, addresses are secrets) and own links, without the secret. */
@@ -144,6 +152,10 @@ function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
+/** An export of someone who never used the Mail-Eingang does not name it. */
+const hasMailInbox = ({ mailEingang: m }: ExportData): boolean =>
+  m.adresse !== null || m.absender.length > 0 || m.mails.length > 0;
+
 function readme(data: ExportData): string {
   return [
     `Deine Daten aus ${ASSISTANT.dative}`,
@@ -166,6 +178,11 @@ function readme(data: ExportData): string {
     `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     `  kalender.json           Deine hinzugefügten Kalender, ohne die geheimen Adressen (${data.kalender.abos.length})`,
+    ...(hasMailInbox(data)
+      ? [
+          `  mail-eingang.json       Deine Mail-Adresse, Absender und Mails, Anhänge nur mit Name und Größe (${data.mailEingang.mails.length})`,
+        ]
+      : []),
     `  friends.json            Groala und Soli: Einstellungen, Läufe, deine Reaktionen und eigene Posts (${data.friends.laeufe.length})`,
     '',
     'Nicht enthalten:',
@@ -197,6 +214,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['kalender.json', json(data.kalender)],
     ['friends.json', json(data.friends)],
   ];
+  if (hasMailInbox(data)) files.push(['mail-eingang.json', json(data.mailEingang)]);
   for (const chat of data.chats) {
     files.push([
       `chats/${slugifyName(chat.title ?? '', 'chat')}-${chat.id.slice(0, 8)}.json`,
@@ -564,6 +582,54 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .from(calendarFeeds)
     .where(eq(calendarFeeds.user_id, userId));
 
+  const [mailAddress] = await db
+    .select({ local_part: mailInboxAddresses.local_part })
+    .from(mailInboxAddresses)
+    .where(and(eq(mailInboxAddresses.user_id, userId), isNull(mailInboxAddresses.retired_at)));
+  const mailSenders = await db
+    .select({
+      email: mailInboxSenders.email,
+      confirmed_at: mailInboxSenders.confirmed_at,
+      created_at: mailInboxSenders.created_at,
+    })
+    .from(mailInboxSenders)
+    .where(eq(mailInboxSenders.user_id, userId))
+    .orderBy(asc(mailInboxSenders.created_at));
+  const mailRows = await db
+    .select({
+      id: mailInboxMessages.id,
+      status: mailInboxMessages.status,
+      reject_reason: mailInboxMessages.reject_reason,
+      from_address: mailInboxMessages.from_address,
+      to_address: mailInboxMessages.to_address,
+      subject: mailInboxMessages.subject,
+      sent_at: mailInboxMessages.sent_at,
+      received_at: mailInboxMessages.received_at,
+      body_text: mailInboxMessages.body_text,
+    })
+    .from(mailInboxMessages)
+    .where(and(eq(mailInboxMessages.user_id, userId), notTrashed(mailInboxMessages)))
+    .orderBy(desc(mailInboxMessages.received_at));
+  const mailAttachments = await db
+    .select({
+      message_id: mailInboxAttachments.message_id,
+      name: mailInboxAttachments.name,
+      size_bytes: mailInboxAttachments.size_bytes,
+    })
+    .from(mailInboxAttachments)
+    .innerJoin(
+      mailInboxMessages,
+      and(eq(mailInboxMessages.id, mailInboxAttachments.message_id), notTrashed(mailInboxMessages))
+    )
+    .where(eq(mailInboxMessages.user_id, userId))
+    .orderBy(asc(mailInboxAttachments.name));
+  const byMail = new Map<string, { name: string; groesseBytes: number }[]>();
+  for (const a of mailAttachments) {
+    const list = byMail.get(a.message_id) ?? [];
+    list.push({ name: safeDownloadName(a.name), groesseBytes: a.size_bytes });
+    byMail.set(a.message_id, list);
+  }
+  const mailDomain = mailInboxConfig()?.domain;
   const friendPrefRows = await db
     .select({
       friend: friendPrefs.friend_id,
@@ -706,6 +772,28 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         projekt: r.projekt,
         arten: r.arten,
         createdAt: toIsoOrNull(r.created_at),
+      })),
+    },
+    mailEingang: {
+      adresse:
+        mailAddress && mailDomain
+          ? `${mailAddress.local_part}@${mailDomain}`
+          : (mailAddress?.local_part ?? null),
+      absender: mailSenders.map((s) => ({
+        adresse: s.email,
+        bestaetigtAm: toIsoOrNull(s.confirmed_at),
+        createdAt: toIsoOrNull(s.created_at),
+      })),
+      mails: mailRows.map((m) => ({
+        von: m.from_address,
+        an: m.to_address,
+        betreff: m.subject,
+        status: m.status,
+        ablehnungsgrund: m.reject_reason,
+        gesendet: toIsoOrNull(m.sent_at),
+        empfangen: toIsoOrNull(m.received_at),
+        text: m.body_text,
+        anhaenge: byMail.get(m.id) ?? [],
       })),
     },
     friends: {

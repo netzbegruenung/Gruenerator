@@ -15,6 +15,8 @@ import {
   useNavigationType,
 } from 'react-router-dom';
 
+import { redactConfirmToken } from '../../features/mail-inbox/redactConfirmToken';
+
 // The lazily loaded half of error monitoring (GlitchTip via the Sentry SDK);
 // only `monitoring.ts` imports it. Named imports, so the chunk carries just these.
 export { captureException, captureMessage, captureReactException, withScope };
@@ -42,6 +44,9 @@ export function initMonitoring(dsn: string): void {
       }),
     ],
     tracesSampleRate: 0.1,
+    // The Mail-Eingang confirm token is in addresses, which events and their breadcrumbs carry.
+    beforeSend: redactConfirmToken,
+    beforeSendTransaction: redactConfirmToken,
     // GlitchTip ingests transactions but drops the streamed `span` envelope
     // items that are the v11 default, so tracing would silently go dark.
     traceLifecycle: 'static',

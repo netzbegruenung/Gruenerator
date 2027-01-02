@@ -63,6 +63,8 @@ import {
   trashGroup,
   type TrashedGroup,
 } from '../groups/groupTrash.js';
+import { MAIL_INBOX_TRASH, purgeMail } from '../mailInbox/mailTrash.js';
+import { trashMessage } from '../mailInbox/messages.js';
 import { MEETING_TRASH, purgeMeeting, trashMeeting } from '../meetings/meetingRepository.js';
 import { PODCAST_TRASH, purgePodcast, trashPodcast } from '../podcasts/podcastRepository.js';
 import { CUSTOM_PROMPT_TRASH, purgeCustomPrompt } from '../prompts/customPromptTrash.js';
@@ -687,6 +689,16 @@ const groupHandler: TrashKindHandler = {
   listExpired: listExpiredGroups,
 };
 
+const mailInboxMessageHandler = ownedRowHandler<{ subject: string | null }>({
+  kind: 'mail_inbox_message',
+  table: MAIL_INBOX_TRASH,
+  title: (row) => titled(row.subject, 'Mail ohne Betreff'),
+  // Only accepted mails can be trashed. The unique key (user_id, message_key)
+  // covers trashed rows too, so a restore cannot collide.
+  trash: async (userId, id) => okOr404(await trashMessage(userId, id)),
+  purge: purgeMail,
+});
+
 export const TRASH_KINDS = {
   collaborative_document: collaborativeDocumentHandler,
   chat_thread: chatThreadHandler,
@@ -713,6 +725,7 @@ export const TRASH_KINDS = {
   meeting: meetingHandler,
   schedule_poll: schedulePollHandler,
   calendar_event: calendarEventHandler,
+  mail_inbox_message: mailInboxMessageHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

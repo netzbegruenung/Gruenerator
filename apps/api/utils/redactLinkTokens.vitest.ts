@@ -20,3 +20,14 @@ it('drops the token of a calendar feed however the path is written', () => {
     'GET /API/Calendar/Feed/[token].ics'
   );
 });
+
+it.each([
+  ['/mail-eingang?bestaetigen=Ab3_-xyz&a=1', '/mail-eingang?bestaetigen=[token]&a=1'],
+  ['to=%2Fmail-eingang%3Fbestaetigen%3DAb3_-xyz', 'to=%2Fmail-eingang%3Fbestaetigen%3D[token]'],
+  [
+    'to=%252Fmail-eingang%253Fbestaetigen%253DAb3_-xyz',
+    'to=%252Fmail-eingang%253Fbestaetigen%253D[token]',
+  ],
+])('drops the confirm token of a Mail-Eingang link: %s', (text, redacted) => {
+  expect(redactLinkTokens(text)).toBe(redacted);
+});

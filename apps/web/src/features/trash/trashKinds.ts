@@ -9,6 +9,7 @@ import {
   PiChatCircle,
   PiCookingPot,
   PiEnvelope,
+  PiEnvelopeSimple,
   PiFile,
   PiFileText,
   PiFilmSlate,
@@ -61,6 +62,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   meeting: 'Meeting',
   schedule_poll: 'Terminumfrage',
   calendar_event: 'Termin',
+  mail_inbox_message: 'Mail',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -89,6 +91,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   meeting: PiWaveform,
   schedule_poll: PiCalendarDots,
   calendar_event: PiCalendarBlank,
+  mail_inbox_message: PiEnvelopeSimple,
 };
 
 interface SubtypeDisplay {

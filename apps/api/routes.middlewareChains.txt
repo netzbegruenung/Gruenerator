@@ -415,6 +415,15 @@ GET /api/calendar/projects/:groupId: requireAuth > requireEarlyAccess(kalender) 
 GET /api/schedule-polls/shared/:token: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
 PUT /api/schedule-polls/shared/:token/answer: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
 DELETE /api/schedule-polls/shared/:token/answer: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > <anonymous> > handler
+GET /api/mail-inbox: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/mail-inbox/address: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/mail-inbox/senders: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/mail-inbox/senders/:id: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/mail-inbox/senders/confirm: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/mail-inbox/messages: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/mail-inbox/messages/:ref: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/mail-inbox/messages/:id: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/mail-inbox/attachments/:id: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
 GET /api/schedule-polls: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
 GET /api/schedule-polls/match/:token: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
 POST /api/schedule-polls: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
@@ -1229,6 +1238,10 @@ GET /api/calendar/feed/unrouted/path/below/it: limit(2000/60min 58ad) > calendar
 POST /api/calendar/feed/unrouted/path/below/it: limit(2000/60min 58ad) > calendarFeedRouter > requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
 GET /api/calendar/unrouted/path/below/it: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
 POST /api/calendar/unrouted/path/below/it: requireAuth > requireEarlyAccess(kalender) > limit(10000/15min 9d8f)
+GET /api/mail-inbox/unrouted/path/below/it: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/mail-inbox/unrouted/path/below/it: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/mail-inbox/attachments/unrouted/path/below/it: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/mail-inbox/attachments/unrouted/path/below/it: requireAuth > requireMailInboxConfigured > requireInstanceAdminMiddleware > requireEarlyAccess(mail-eingang) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 GET /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 POST /api/schedule-polls/shared/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(60/15min 2066) > requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 GET /api/schedule-polls/unrouted/path/below/it: requireAuth > requireEarlyAccess(terminumfragen) > limit(10000/15min 9d8f) > limit(2000/15min 128d)

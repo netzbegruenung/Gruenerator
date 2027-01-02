@@ -110,6 +110,7 @@ export { monitorContract } from './monitorContract.js';
 export { wrappedContract } from './wrappedContract.js';
 export { adminWrappedContract } from './adminWrappedContract.js';
 export { earlyAccessContract } from './earlyAccessContract.js';
+export { mailInboxContract } from './mailInboxContract.js';
 export { sitesContract } from './sitesContract.js';
 export { siteBlogContract } from './siteBlogContract.js';
 export { chatbotsContract } from './chatbotsContract.js';

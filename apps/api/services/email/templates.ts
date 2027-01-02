@@ -323,6 +323,42 @@ ${PRIMARY_URL}`;
   return { html: baseLayout(content), text };
 }
 
+// ----- Mail-Eingang sender confirmation -----
+
+export interface MailInboxConfirmTemplateParams {
+  /** Absolute confirmation link; valid once, for 24 hours. */
+  confirmUrl: string;
+}
+
+export function renderMailInboxConfirmTemplate(params: MailInboxConfirmTemplateParams): {
+  html: string;
+  text: string;
+} {
+  const { confirmUrl } = params;
+  const request = `Du hast in ${BRAND.name} diese Adresse als Absender für den Mail-Eingang eingetragen. Bestätige sie, damit du von hier aus Mails dorthin weiterleiten kannst. Der Link ist 24 Stunden gültig.`;
+  const ignore = 'Wenn du das nicht warst, ignoriere diese Mail.';
+
+  const content = `
+    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Absender bestätigen</h1>
+    <p style="margin:0 0 24px 0;font-size:15px;color:#555555;line-height:1.6;">${escapeHtml(request)}</p>
+    ${renderCtaBlock(confirmUrl, 'Absender bestätigen')}
+    <p style="margin:16px 0 0 0;font-size:13px;color:#666666;line-height:1.5;">${ignore}</p>`;
+
+  const text = `Absender bestätigen
+
+${request}
+
+Absender bestätigen: ${confirmUrl}
+
+${ignore}
+
+--
+${BRAND.name} — ${TAGLINE}
+${PRIMARY_URL}`;
+
+  return { html: baseLayout(content), text };
+}
+
 // ----- Rich board notification template -----
 
 export interface BoardNotificationTemplateParams {

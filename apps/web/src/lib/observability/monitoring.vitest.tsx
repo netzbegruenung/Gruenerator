@@ -84,6 +84,22 @@ describe('monitoring', () => {
     );
   });
 
+  it('keeps the Mail-Eingang confirm token out of errors and transactions', async () => {
+    const actual = await vi.importActual<typeof MonitoringClientModule>('./monitoringClient');
+
+    actual.initMonitoring('https://key@example.invalid/1');
+
+    const { beforeSend, beforeSendTransaction } = getClient()!.getOptions();
+    const request = { url: 'https://example.org/mail-eingang?bestaetigen=geheim123' };
+    const sent = [
+      await beforeSend?.({ type: undefined, request }, {}),
+      await beforeSendTransaction?.({ type: 'transaction', request }, {}),
+    ];
+    for (const event of sent) {
+      expect(event?.request?.url).toBe('https://example.org/mail-eingang?bestaetigen=[token]');
+    }
+  });
+
   it('loads nothing without a DSN', async () => {
     vi.spyOn(console, 'info').mockImplementation(() => {});
     const { captureException, loadMonitoringLater, watchEarlyErrors } = await loadModule('');

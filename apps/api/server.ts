@@ -81,6 +81,7 @@ import { startDocumentIngestWorker } from './services/document-services/Document
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
 import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMailInboxFetch } from './services/mailInbox/fetcher.js';
 import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
@@ -170,6 +171,7 @@ const MASTER_JOBS: ReadonlyArray<[JobName, () => void]> = [
   ['notificationCleanup', startNotificationCleanup],
   ['deepResearchCleanup', startDeepResearchCleanup],
   ['modelLatencyCleanup', startModelLatencyCleanup],
+  ['mailInboxFetch', startMailInboxFetch],
 ];
 
 function launchMasterJobs(): void {

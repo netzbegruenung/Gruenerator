@@ -80,6 +80,8 @@ export const notificationTypeSchema = z.enum([
   'site_domain_renewal',
   // „Next“: ein Admin hat eine angefragte Funktion freigeschaltet.
   'early_access_granted',
+  /** A mail arrived in the own Mail-Eingang. */
+  'mail_inbox_message',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 
@@ -180,6 +182,7 @@ export const PUSH_NOTIFICATION_GROUPS = [
       'friend_attention',
       'chatbot_attention',
       'calendar_event_changed',
+      'mail_inbox_message',
     ],
   },
   {

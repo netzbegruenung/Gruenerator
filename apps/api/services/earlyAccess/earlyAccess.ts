@@ -30,6 +30,7 @@ import { type EarlyAccessRow, type EarlyAccessStageRow } from '../../database/sc
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isAdminByEmail } from '../../utils/adminEmails.js';
 import { createLogger } from '../../utils/logger.js';
+import { MAIL_INBOX_ADMIN_ONLY } from '../mailInbox/adminOnlyGate.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { closeSiteRoomsOf } from '../sites/userSiteTrash.js';
 
@@ -57,6 +58,7 @@ const DEFAULT_STAGES: Record<EarlyAccessFeature, EarlyAccessStage> =
         kalender: 'next',
         parteitage: 'admins',
         terminumfragen: 'admins',
+        'mail-eingang': 'admins',
       }
     : {
         'studio-ki-schnitt': 'admins',
@@ -65,7 +67,12 @@ const DEFAULT_STAGES: Record<EarlyAccessFeature, EarlyAccessStage> =
         kalender: 'admins',
         parteitage: 'admins',
         terminumfragen: 'all',
+        'mail-eingang': 'admins',
       };
+
+/** The stored or default stage, unless a code gate holds the feature back. */
+const effectiveStage = (feature: EarlyAccessFeature, stage: EarlyAccessStage): EarlyAccessStage =>
+  MAIL_INBOX_ADMIN_ONLY && feature === 'mail-eingang' ? 'admins' : stage;
 
 interface FeatureAccess {
   userId: string;
@@ -103,17 +110,20 @@ async function readAccess(
      WHERE p.id = ANY($1::uuid[])`,
     [userIds, features, features.map((feature) => DEFAULT_STAGES[feature])]
   );
-  return rows.map((row) => ({
-    userId: row.id,
-    feature: row.feature,
-    stage: row.stage,
-    isRequested: row.is_requested,
-    isAllowed:
-      row.is_admin === true ||
-      isAdminByEmail(row.email) ||
-      row.stage === 'all' ||
-      (row.stage === 'next' && row.is_granted),
-  }));
+  return rows.map((row) => {
+    const stage = effectiveStage(row.feature, row.stage);
+    return {
+      userId: row.id,
+      feature: row.feature,
+      stage,
+      isRequested: row.is_requested,
+      isAllowed:
+        row.is_admin === true ||
+        isAdminByEmail(row.email) ||
+        stage === 'all' ||
+        (stage === 'next' && row.is_granted),
+    };
+  });
 }
 
 export async function hasEarlyAccess(
@@ -202,8 +212,11 @@ export async function listFeatureStages(): Promise<EarlyAccessFeatureStages[]> {
   >('SELECT feature, country, stage FROM early_access_stages', []);
   return FEATURES.map((feature) => {
     const stageIn = (country: EarlyAccessCountry) =>
-      rows.find((row) => row.feature === feature && row.country === country)?.stage ??
-      DEFAULT_STAGES[feature];
+      effectiveStage(
+        feature,
+        rows.find((row) => row.feature === feature && row.country === country)?.stage ??
+          DEFAULT_STAGES[feature]
+      );
     return { feature, stages: { 'de-DE': stageIn('de-DE'), 'de-AT': stageIn('de-AT') } };
   });
 }
@@ -220,6 +233,8 @@ export async function setFeatureStage(
   stage: EarlyAccessStage,
   adminId: string
 ): Promise<number> {
+  // A stage a code gate overrides is stored, but opens nothing and promises nobody.
+  const opens = effectiveStage(feature, stage) === 'all';
   const unlocked = await getPostgresInstance().query<{ user_id: string }>(
     `WITH stage AS (
        INSERT INTO early_access_stages (feature, country, stage, updated_by)
@@ -229,7 +244,7 @@ export async function setFeatureStage(
      ), unlocked AS (
        UPDATE early_access_requests r SET granted_at = NOW(), granted_by = $4::uuid
          FROM profiles p
-        WHERE p.id = r.user_id AND r.feature = $1 AND r.granted_at IS NULL AND $3 = 'all'
+        WHERE p.id = r.user_id AND r.feature = $1 AND r.granted_at IS NULL AND $5::boolean
           AND CASE WHEN p.locale = 'de-AT' THEN 'de-AT' ELSE 'de-DE' END = $2
         RETURNING r.user_id
      ), sites AS (
@@ -237,7 +252,7 @@ export async function setFeatureStage(
         WHERE $1 = 'sites' AND id IN (SELECT user_id FROM unlocked)
      )
      SELECT user_id FROM unlocked`,
-    [feature, country, stage, adminId]
+    [feature, country, stage, adminId, opens]
   );
   for (const { user_id } of unlocked) {
     await notifyGranted(user_id, feature, 'Die Funktion ist jetzt für alle offen.');

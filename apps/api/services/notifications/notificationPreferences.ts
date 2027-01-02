@@ -101,6 +101,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   site_domain_renewal: 1,
   // Die Person hat angefragt und wartet; die Seite „Next“ verspricht die Mail.
   early_access_granted: 1,
+  // Mail-Eingang: a forwarded mail has arrived (bell and push, no email by default).
+  mail_inbox_message: 2,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';
@@ -119,6 +121,8 @@ const LEVEL_THRESHOLD: Record<NotificationLevel, 1 | 2 | 3> = {
 const EMAIL_OFF_BY_DEFAULT: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'group_chat_message',
   'calendar_event_reminder',
+  // Mailing somebody that a mail arrived would only add to their mail.
+  'mail_inbox_message',
 ]);
 
 const ALL_ON: ChannelPreferences = { email: true, push: true, in_app: true };

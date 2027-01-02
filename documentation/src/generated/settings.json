@@ -658,6 +658,12 @@
         "group": "system"
       },
       {
+        "key": "mail_inbox_message",
+        "label": "Neue Mail im Mail-Eingang",
+        "description": "Wenn eine weitergeleitete Mail in deinem Mail-Eingang ankommt",
+        "group": "system"
+      },
+      {
         "key": "new_avatars",
         "label": "Neue Avatare",
         "description": "Wenn neue Profil-Avatare verfügbar sind",

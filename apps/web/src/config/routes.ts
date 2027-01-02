@@ -373,6 +373,14 @@ const ParteitagPage = lazy(async () => {
   const { default: Page } = await import('../features/parteitage/ParteitagPage');
   return { default: withAdminToolGate(Page, 'parteitage') };
 });
+const MailInboxPage = lazy(async () => {
+  const { default: Page } = await import('../features/mail-inbox/MailInboxPage');
+  return { default: withAdminToolGate(Page, 'mail-eingang') };
+});
+const MailMessagePage = lazy(async () => {
+  const { default: Page } = await import('../features/mail-inbox/MailMessagePage');
+  return { default: withAdminToolGate(Page, 'mail-eingang') };
+});
 // One page for all tabs of „Termine“; it hides the tabs of a tool the person lacks.
 const MeetingsPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingsPage');
@@ -633,6 +641,18 @@ const standardRoutes: RouteConfig[] = [
   { path: '/wiederkehrend/neu', component: RecurringTaskBuilderPage },
   { path: '/wiederkehrend/:id/bearbeiten', component: RecurringTaskBuilderPage },
   { path: '/papierkorb', title: 'Papierkorb', component: TrashPage },
+  {
+    path: '/mail-eingang',
+    title: 'Mail-Eingang',
+    component: MailInboxPage,
+    layoutMode: 'sidebarOnly',
+  },
+  {
+    path: '/mail-eingang/:ref',
+    title: 'Mail-Eingang',
+    component: MailMessagePage,
+    layoutMode: 'sidebarOnly',
+  },
   // /grueneratoren is the overview of what a person works with (own, shared,
   // starred). /marktplatz is the shop for official, Landesverband and public
   // agents, recipes, Vorlagen, stickers and backgrounds; the product pages of

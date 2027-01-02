@@ -5,7 +5,15 @@ import {
 } from '@gruenerator/contracts';
 import { type ComponentType } from 'react';
 
-import { CalendarIcon, CutIcon, LecternIcon, MicIcon, PollIcon, SiteIcon } from './featureIcons';
+import {
+  CalendarIcon,
+  CutIcon,
+  LecternIcon,
+  MailIcon,
+  MicIcon,
+  PollIcon,
+  SiteIcon,
+} from './featureIcons';
 
 export interface NextFeature {
   id: EarlyAccessFeature;
@@ -24,6 +32,10 @@ const TILES: Record<EarlyAccessFeature, Pick<NextFeature, 'sentence' | 'Icon'>> 
   kalender: { sentence: 'Alle Termine und Fristen auf einen Blick.', Icon: CalendarIcon },
   parteitage: { sentence: 'Reden nachlesen, anhören und daraus zitieren.', Icon: LecternIcon },
   terminumfragen: { sentence: 'Herausfinden, wann alle können.', Icon: PollIcon },
+  'mail-eingang': {
+    sentence: 'Leite Mails an deine Grünerator-Adresse weiter und lies sie hier.',
+    Icon: MailIcon,
+  },
 };
 
 export const NEXT_FEATURES: NextFeature[] = earlyAccessFeatureSchema.options.map((id) => ({

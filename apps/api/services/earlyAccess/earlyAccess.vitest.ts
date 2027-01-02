@@ -10,6 +10,8 @@ vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
 vi.mock('../notifications/NotificationService.js', () => ({ createNotification: vi.fn() }));
+// The stage rule itself; the code gate is tested in `mailInboxIngest.db.vitest.ts`.
+vi.mock('../mailInbox/adminOnlyGate.js', () => ({ MAIL_INBOX_ADMIN_ONLY: false }));
 
 const { requireEarlyAccess } = await import('./earlyAccess.js');
 

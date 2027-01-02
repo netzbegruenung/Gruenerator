@@ -32,6 +32,9 @@ import {
   type KeywordArticlesResult,
   type MarketplaceListResponse,
   type MediathekResponse,
+  type MailInboxMessage,
+  type MailInboxMessages,
+  type MailInboxOverview,
   type Meeting,
   type MonitorSnapshot,
   type NotebookOverviewResponse,
@@ -1197,6 +1200,30 @@ const pruefUmfrage: SchedulePoll = {
   manage: { id: '33333333-3333-4333-8333-333333333333', linkAccess: 'public' },
 };
 
+const pruefMail: MailInboxMessage = {
+  id: 'a1a1a1a1-a1a1-4a1a-8a1a-a1a1a1a1a1a1',
+  slugSuffix: 'pruefm',
+  status: 'accepted',
+  rejectReason: null,
+  from: 'anna.beispiel@example.org',
+  subject: 'Prüf-Mail',
+  receivedAt: '2026-08-10T08:00:00.000Z',
+  attachmentCount: 1,
+  spamSuspect: true,
+  canConfirmSender: false,
+  to: 'dev-pruef2@post.example.org',
+  sentAt: '2026-08-10T07:59:00.000Z',
+  text: 'Wann wird der Radweg gebaut?',
+  attachments: [
+    {
+      id: 'a2a2a2a2-a2a2-4a2a-8a2a-a2a2a2a2a2a2',
+      name: 'Plan.pdf',
+      mimeType: 'application/pdf',
+      sizeBytes: 204800,
+    },
+  ],
+};
+
 const pruefMeeting: Meeting = {
   id: 'ffffffff-ffff-4fff-8fff-ffffffffff20',
   slugSuffix: 'abcd23',
@@ -1575,6 +1602,36 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
   '/api/video-ai/projects/pruef-schnitt-abc123': kiSchnittProjekt,
   '/api/video-ai/projects/pruef-reel-def123': kiSchnittFertig,
   '/api/parteitage/pruef-parteitag': parteitag,
+  '/api/mail-inbox': {
+    address: 'dev-pruef2@post.example.org',
+    senders: [
+      { id: 'a3a3a3a3-a3a3-4a3a-8a3a-a3a3a3a3a3a3', email: pruefMail.from, confirmed: true },
+      {
+        id: 'a4a4a4a4-a4a4-4a4a-8a4a-a4a4a4a4a4a4',
+        email: 'buero@example.org',
+        confirmed: false,
+      },
+    ],
+  } satisfies MailInboxOverview,
+  '/api/mail-inbox/messages': {
+    messages: [
+      pruefMail,
+      {
+        ...pruefMail,
+        id: 'a5a5a5a5-a5a5-4a5a-8a5a-a5a5a5a5a5a5',
+        slugSuffix: 'pruefn',
+        status: 'rejected',
+        rejectReason: 'sender_unconfirmed',
+        from: 'neu@example.org',
+        subject: null,
+        attachmentCount: 0,
+        spamSuspect: false,
+        canConfirmSender: true,
+      },
+    ],
+    nextBefore: null,
+  } satisfies MailInboxMessages,
+  '/api/mail-inbox/messages/pruefm': pruefMail,
   '/api/meetings': {
     meetings: [
       pruefMeeting,
