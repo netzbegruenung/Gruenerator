@@ -17,4 +17,17 @@ describe('redactConfirmToken', () => {
     expect(JSON.stringify(event)).not.toContain('Abc-123_xyz');
     expect(event.request.url).toBe(`${prefix}[token]`);
   });
+
+  it('keeps an event whose SDK metadata is cyclic, and hands that metadata on', () => {
+    const scope: Record<string, unknown> = {};
+    scope.self = scope;
+
+    const event = redactConfirmToken({
+      request: { url: '/mail-eingang?bestaetigen=Abc' },
+      sdkProcessingMetadata: { scope },
+    });
+
+    expect(event.request.url).toBe('/mail-eingang?bestaetigen=[token]');
+    expect(event.sdkProcessingMetadata.scope).toBe(scope);
+  });
 });

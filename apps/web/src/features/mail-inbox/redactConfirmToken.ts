@@ -5,6 +5,13 @@
  */
 const TOKEN = /(bestaetigen(?:=|%(?:25)*3D))[A-Za-z0-9_-]+/gi;
 
-/** Over the whole event: url, referrer, breadcrumbs and spans alike. */
-export const redactConfirmToken = <T>(event: T): T =>
-  JSON.parse(JSON.stringify(event).replace(TOKEN, '$1[token]')) as T;
+/**
+ * Over the whole event: url, referrer, breadcrumbs and spans alike. The SDK's own
+ * metadata is never sent and holds live scopes, whose console breadcrumbs may be
+ * cyclic: serializing it would throw and Sentry would drop the event.
+ */
+export const redactConfirmToken = <T extends { sdkProcessingMetadata?: unknown }>(event: T): T => {
+  const { sdkProcessingMetadata, ...rest } = event;
+  const clean = JSON.parse(JSON.stringify(rest).replace(TOKEN, '$1[token]')) as T;
+  return sdkProcessingMetadata ? { ...clean, sdkProcessingMetadata } : clean;
+};
