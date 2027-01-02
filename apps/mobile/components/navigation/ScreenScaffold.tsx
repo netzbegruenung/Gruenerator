@@ -7,7 +7,7 @@ import { useContentColumn } from '../../hooks/useLayout';
 import { colors, spacing, lightTheme, darkTheme, HEADING_FONT_BOLD, BODY_FONT } from '../../theme';
 import { SearchField } from '../agentura/SearchField';
 
-import { BACK_ICON, HEADER_BACK_ICON_SIZE } from './HeaderBackButton';
+import { BackButton, HEADER_BACK_ICON_SIZE } from './HeaderBackButton';
 import { SidebarMenuButton } from './SidebarMenuButton';
 
 /**
@@ -131,15 +131,7 @@ export function ScreenScaffold({
       <View style={[headerColumn, styles.header]}>
         <View style={[styles.headerSide, sideStyle]}>
           {onBack ? (
-            <Pressable
-              onPress={onBack}
-              hitSlop={8}
-              accessibilityLabel="Zurück"
-              accessibilityRole="button"
-              style={styles.backButton}
-            >
-              <Ionicons name={BACK_ICON} size={HEADER_BACK_ICON_SIZE} color={theme.text} />
-            </Pressable>
+            <BackButton onPress={onBack} style={styles.backButton} />
           ) : (
             <SidebarMenuButton color={theme.text} size={24} />
           )}
@@ -190,6 +182,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: spacing.small,
+    // Keeps a long title off the circle of the back button.
+    gap: Platform.OS === 'android' ? spacing.xsmall : 0,
   },
   // flex:1 on both sides keeps a short title exactly centred. `minWidth` is what
   // stops a long one from collapsing them: with a zero flex-basis they shrank to
@@ -210,9 +204,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     flexShrink: 1,
   },
-  // Same 40x40 hit area as SidebarMenuButton, so swapping the two does not
-  // shift the title.
-  backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  // 40x40 like SidebarMenuButton, so swapping the two does not shift the title. Android's
+  // circle has that size itself.
+  backButton: Platform.OS === 'ios' ? { margin: (40 - HEADER_BACK_ICON_SIZE) / 2 } : {},
   searchHeader: { gap: spacing.small },
   searchField: { flex: 1 },
   cancel: { fontFamily: BODY_FONT, fontSize: 16 },

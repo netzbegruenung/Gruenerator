@@ -3,6 +3,7 @@ import {
   type NativeStackNavigationOptions,
   type NativeStackOptionsArgs,
 } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { goBackOr } from '../../utils/navigation';
@@ -24,10 +25,11 @@ export const FOLLOW_APP = 'unspecified' as 'light';
 /**
  * `screenOptions` for every stack of pushed pages (`(focused)`, the
  * Grüneratoren): the native header, which on iOS 26 brings Liquid Glass, the
- * edge swipe and the grouped bar buttons, and on Android the Material arrow —
+ * edge swipe and the grouped bar buttons —
  * see „Navigation nach iOS 26 und Android 17" in docs/CLAUDE-expo.md.
  *
- * The first screen of a nested stack gets its own back button: the native
+ * On Android every page has our back button (an arrow in a circle; the native one cannot
+ * have a ground). On iOS only the first screen of a nested stack does: the native
  * header knows only its own stack and draws none there, so a page opened
  * straight from a tab or a link had no way back. `goBackOr` leaves the stack
  * when there is a screen beneath it, and goes to `fallback` when there is not
@@ -50,7 +52,8 @@ export function useStackScreenOptions(
     animation: 'slide_from_right',
     gestureEnabled: true,
     contentStyle: { backgroundColor: theme.background },
-    ...((navigation.getState().routes[0]?.key as string | undefined) === route.key && {
+    ...((Platform.OS === 'android' ||
+      (navigation.getState().routes[0]?.key as string | undefined) === route.key) && {
       headerLeft: () => (
         <HeaderBackButton
           onPress={() => goBackOr(typeof fallback === 'function' ? fallback(route.name) : fallback)}
