@@ -71,13 +71,13 @@ afterEach(() => {
 });
 
 describe('with the calendar unlocked, but not meetings', () => {
-  it('shows neither recordings nor Grudels, in the tabs and under „Neu“', async () => {
+  it('shows neither recordings nor polls, in the tabs and under „Neu“', async () => {
     server.use(signInWithCalendarOnly());
     respond(view());
     const { user } = await mount();
     expect(await screen.findByRole('link', { name: /^Kalender/ })).toBeTruthy();
     expect(row()).toBeTruthy();
-    for (const name of ['Zuletzt', 'Aufnahmen', 'Grudels']) {
+    for (const name of ['Zuletzt', 'Aufnahmen', 'Terminumfragen']) {
       expect(screen.queryByRole('link', { name })).toBeNull();
     }
     await user.click(screen.getByRole('button', { name: /Neu/ }));

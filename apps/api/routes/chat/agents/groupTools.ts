@@ -206,7 +206,9 @@ export function groupContentRows(buckets: GroupContentBuckets, projectUrl: strin
   for (const item of buckets.schedule_polls) {
     const token = str(item, 'share_token');
     if (!token) continue;
-    rows.push(makeRow(str(item, 'title') ?? '', `/termine/${token}`, 'Grudel', sharedBy(item)));
+    rows.push(
+      makeRow(str(item, 'title') ?? '', `/termine/${token}`, 'Terminumfrage', sharedBy(item))
+    );
   }
   for (const item of buckets.user_agents) {
     const identifier = str(item, 'identifier') ?? str(item, 'id');

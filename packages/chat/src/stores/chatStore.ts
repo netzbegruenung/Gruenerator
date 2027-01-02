@@ -1,5 +1,5 @@
 import {
-  notebookAnswerModeSchema,
+  NOTEBOOK_ANSWER_MODES,
   type NotebookDepth,
   type NotebookSourceTier,
   type RoleRef,
@@ -767,8 +767,9 @@ export const useAgentStore = create<AgentState>()(
         if (version < 18) {
           // New preference. Anything stored under the name that is not a wire
           // value (there was none before v18) falls back to the default.
-          const parsed = notebookAnswerModeSchema.safeParse(state.notebookAnswerMode);
-          state.notebookAnswerMode = parsed.success ? parsed.data : DEFAULT_NOTEBOOK_COMPOSER_MODE;
+          state.notebookAnswerMode =
+            NOTEBOOK_ANSWER_MODES.find((mode) => mode === state.notebookAnswerMode) ??
+            DEFAULT_NOTEBOOK_COMPOSER_MODE;
         }
         if (version < 19) {
           // New preference, off until a person turns it on for a notebook.

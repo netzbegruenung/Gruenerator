@@ -120,7 +120,7 @@ const lastBar = () =>
     .filter((message) => (message as { type: string }).type === 'EDITOR_STATE')
     .at(-1);
 
-it('puts title, share and menu of a Grudel into the bar of the app', async () => {
+it('puts title, share and menu of a Terminumfrage into the bar of the app', async () => {
   servePoll(POLL);
   mount(`/termine/${TOKEN}`);
   await waitFor(() =>
@@ -152,8 +152,8 @@ it('goes from editing back to the poll it was opened from, without closing', asy
   await waitFor(() => expect(lastBar()).toMatchObject({ title: POLL.title }));
   fromHost({ type: 'EDITOR_ACTION', id: 'Bearbeiten' });
   await screen.findByRole('button', { name: 'Speichern' });
-  expect(lastBar()).toMatchObject({ title: 'Grudel bearbeiten' });
-  expect(screen.queryByRole('link', { name: 'Zurück zum Grudel' })).not.toBeInTheDocument();
+  expect(lastBar()).toMatchObject({ title: 'Terminumfrage bearbeiten' });
+  expect(screen.queryByRole('link', { name: 'Zurück zur Umfrage' })).not.toBeInTheDocument();
   fromHost({ type: 'REQUEST_CLOSE' });
   await waitFor(() => expect(lastBar()).toMatchObject({ title: POLL.title }));
   expect(sent()).not.toContainEqual({ type: 'CLOSE' });

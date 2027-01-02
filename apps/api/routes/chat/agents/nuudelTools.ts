@@ -325,7 +325,7 @@ const EDIT_FIELDS = z.object({
     )
     .max(30)
     .optional()
-    .describe('Nur bei Grudels'),
+    .describe('Nur bei Terminumfragen'),
   termine_entfernen: z
     .array(
       z.object({
@@ -340,7 +340,7 @@ const EDIT_FIELDS = z.object({
     )
     .max(30)
     .optional()
-    .describe('Nur bei Grudels'),
+    .describe('Nur bei Terminumfragen'),
   stimmen_verwerfen: z
     .boolean()
     .optional()
@@ -411,7 +411,7 @@ function formStepText(err: FormStepError, poll: OwnPoll, what: string): string {
 export function makeNuudelEditTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
   return tool({
-    description: `Ändert eine nuudel-Umfrage, die der Grünerator für die Person angelegt hat: Titel, Beschreibung, Ablaufdatum, und bei Grudels Termine hinzufügen oder entfernen. Fremde nuudel-Umfragen kann es nicht ändern.
+    description: `Ändert eine nuudel-Umfrage, die der Grünerator für die Person angelegt hat: Titel, Beschreibung, Ablaufdatum, und bei Terminumfragen Termine hinzufügen oder entfernen. Fremde nuudel-Umfragen kann es nicht ändern.
 
 NUTZE, wenn die Person an einer ihrer Umfragen etwas ändern will („nimm den Montag raus", „füg noch den 10. dazu", „anderer Titel"). Nur angeben, was sich ändern soll. Termine als „YYYY-MM-DD" (heute ist ${berlinDay(new Date())}), Uhrzeiten wörtlich wie in der Umfrage; kennst du die Termine nicht, lies sie vorher mit nuudel_umfrage_lesen.
 

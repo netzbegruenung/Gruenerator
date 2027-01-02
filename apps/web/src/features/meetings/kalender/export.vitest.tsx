@@ -185,7 +185,7 @@ describe('a calendar as a file', () => {
     const { user } = await mount();
     const dialog = await openFile(user);
 
-    await user.click(box(dialog, 'Grudels'));
+    await user.click(box(dialog, 'Terminumfragen'));
     await user.click(box(dialog, 'Aufgaben'));
     await user.click(box(dialog, 'Termine'));
 
@@ -239,7 +239,7 @@ describe('the link to subscribe to a calendar', () => {
     // Other kinds mean a new link, and the old one only goes after a question.
     await user.click(box(dialog, 'Aufnahmen'));
     expect(dialog).toHaveTextContent(
-      'Die Auswahl gilt erst für einen neuen Link. Der jetzige zeigt weiter: Grudels, Aufgaben, Termine.'
+      'Die Auswahl gilt erst für einen neuen Link. Der jetzige zeigt weiter: Terminumfragen, Aufgaben, Termine.'
     );
     await user.click(within(dialog).getByRole('button', { name: 'Neuen Link erstellen' }));
     let question = await screen.findByRole('alertdialog', { name: 'Neuen Link erstellen?' });
@@ -274,7 +274,7 @@ describe('the link to subscribe to a calendar', () => {
 
     expect(await within(dialog).findByRole('textbox', { name: 'Link' })).toHaveValue(LINK);
     expect(box(dialog, 'Aufgaben')).toBeChecked();
-    expect(box(dialog, 'Grudels')).not.toBeChecked();
+    expect(box(dialog, 'Terminumfragen')).not.toBeChecked();
     expect(api.asked).toEqual(['klima-Ab3xK9']);
     expect(api.created).toHaveLength(0);
   });

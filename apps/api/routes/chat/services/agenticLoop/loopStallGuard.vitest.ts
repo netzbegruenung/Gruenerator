@@ -2,7 +2,13 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import { MockLanguageModelV4 } from 'ai/test';
 
+import { createClientToolGate } from './clientToolGate.js';
+import { createToolLoopGuards } from './loopGuards.js';
 import { runAgenticLoop, type LoopDeps, type LoopEngineParams } from './loopEngine.js';
+import { createToolActivity } from './toolActivity.js';
+import { wrapToolsForLoop } from './wrapTools.js';
+
+import type { SSEWriter } from '../sseHelpers.js';
 
 /**
  * The silent-stall class. A lane accepts the request, returns a stream, and then
@@ -297,6 +303,54 @@ describe('tool phase stall guard (unified)', () => {
     const out = await running;
 
     expect(out.text).toBe('Ich erstelle das PDF. Fertig.');
+  });
+
+  it('lässt den Codegen für ein Browser-Werkzeug über das Fenster hinaus laufen (#7181)', async () => {
+    // Umschlag, Gate und Zähler echt: die 77 s liegen in `clientToolGate.hold`,
+    // also VOR der eigentlichen Ausführung des Werkzeugs.
+    const toolActivity = createToolActivity();
+    const gate = createClientToolGate(async () => {
+      await sleep(77_000);
+      return { clientToolName: 'run_python', clientArgs: { code: 'print(1)' } };
+    });
+    const tools = wrapToolsForLoop(
+      { tabelle_auswerten: { execute: vi.fn() } } as unknown as LoopEngineParams['tools'],
+      {
+        sse: { send: vi.fn() } as unknown as SSEWriter,
+        guards: createToolLoopGuards(),
+        recordStep: vi.fn(),
+        perCallTimeoutMs: 20_000,
+        toolActivity,
+        clientToolGate: gate,
+      }
+    );
+    const execute = (
+      tools.tabelle_auswerten as unknown as {
+        execute: (i: unknown, o: { toolCallId: string }) => Promise<unknown>;
+      }
+    ).execute;
+    const { deps } = depsFor({
+      synth: () =>
+        ({
+          stream: (async function* () {
+            yield { type: 'text-delta', text: 'Ich rechne. ' };
+            await execute({ auftrag: 'Summe' }, { toolCallId: 'c1' });
+            yield { type: 'finish', finishReason: 'stop' };
+          })(),
+        }) as unknown as ReturnType<LoopDeps['streamText']>,
+    });
+
+    const running = runAgenticLoop(unified({ tools, toolActivity }), deps);
+    // Ein Abriss ist hier ein Ergebnis, keine unbehandelte Ablehnung.
+    const settled = running.then(
+      (out) => out.text,
+      (err: unknown) => err
+    );
+    await vi.advanceTimersByTimeAsync(78_000);
+
+    expect(await settled).toBe('Ich rechne. ');
+    expect(gate.pending()?.clientToolName).toBe('run_python');
+    expect(toolActivity.inFlight()).toBe(0);
   });
 
   /** Text, dann `gapMs` Stille ohne laufenden Aufruf (Mistral schreibt ein

@@ -25,3 +25,12 @@ import { withHostedArt } from './hostedArt';
 registerAssetCatalog(withHostedArt(GRUENE_ASSET_CATALOG));
 registerBrandPacks(GRUENE_BRAND_PACKS);
 registerGrueneHostSeams();
+
+// Canvas text asks for its font by name, without the characters it is about to
+// draw, so the browser would never fetch the files for non-Latin scripts
+// (typography.css). Load them with the canvas; the editor redraws when they arrive.
+if (typeof document !== 'undefined' && 'fonts' in document) {
+  for (const face of document.fonts) {
+    if (face.unicodeRange !== 'U+0-10FFFF') face.load().catch(() => {});
+  }
+}

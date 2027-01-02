@@ -324,14 +324,14 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   schedule_poll_answer: {
-    label: 'Antwort auf Grudel',
-    description: 'Wenn jemand auf deinen Grudel antwortet',
+    label: 'Antwort auf Terminumfrage',
+    description: 'Wenn jemand auf deine Terminumfrage antwortet',
     icon: CalendarCheck,
     group: 'system',
   },
   schedule_poll_decided: {
     label: 'Termin festgelegt',
-    description: 'Wenn bei einem Grudel, auf den du geantwortet hast, der Termin steht',
+    description: 'Wenn bei einer Terminumfrage, auf die du geantwortet hast, der Termin steht',
     icon: CalendarCheck,
     group: 'system',
   },

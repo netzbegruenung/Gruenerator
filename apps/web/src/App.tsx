@@ -1,14 +1,7 @@
 import { Announcer, Toaster, toast, TooltipProvider } from '@gruenerator/ui';
-import * as Sentry from '@sentry/react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { lazy, useEffect, useRef, Suspense } from 'react';
-import {
-  BrowserRouter as Router,
-  Routes as RouterRoutes,
-  Route,
-  matchPath,
-  useLocation,
-} from 'react-router-dom';
+import { BrowserRouter as Router, Route, matchPath, useLocation } from 'react-router-dom';
 
 import './App.css';
 import { GlobalBridges } from './components/common/Layout/GlobalBridges';
@@ -32,15 +25,13 @@ import { useFirstRun } from './features/desktop/hooks/useFirstRun';
 import SettingsDialogHost from './features/settings/SettingsDialogHost';
 import { authStatusQueryOptions } from './hooks/useAuth';
 import { useHydrateUserProfile } from './hooks/useHydrateUserProfile';
+import { Routes } from './lib/observability/MonitoredRoutes';
 import { startServerRestartNotice } from './lib/serverRestartNotice';
 import { GlobalChatProvider } from './providers/GlobalChatProvider';
 import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
 import { isDesktopApp, isEmbedded, isInlineEmbed } from './utils/platform';
 import { setWindowTheme } from './utils/tauriWindow';
-
-// Names pageload/navigation transactions by route template (see index.tsx).
-const Routes = Sentry.withSentryReactRouterV7Routing(RouterRoutes);
 
 function UserProfileHydrationBridge() {
   useHydrateUserProfile();

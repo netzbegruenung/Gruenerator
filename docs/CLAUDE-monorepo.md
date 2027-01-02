@@ -5,6 +5,10 @@ Was in welchem Workspace liegt und welche Regeln dort gelten. `CLAUDE.md` trägt
 ## Web und Docs-Editor
 
 - **`apps/web`** — React 19 + Vite 8. Feature-sliced design, about 60 modules in `src/features/`. Routes: `src/config/routes.ts`.
+- **Was vor dem ersten Rendern lädt, hat eine Obergrenze** (#5891). `build:check` misst über `apps/web/scripts/check-entry-closure.mjs` das Startpaket und `/start` in Brotli gegen `apps/web/boot-budget.json`. Auf dem Startpfad stehen deshalb weder zod noch `@ts-rest/core` noch `@sentry/react`:
+  - Konstanten und Helfer aus `@gruenerator/contracts`, die der Start braucht, liegen in Dateien ohne zod neben `schemas/` (Vorbild `chatIntentIds.ts`); das Schema baut sein `z.enum` daraus. Der Import übers Barrel ist in Ordnung.
+  - Fehler meldet Code auf dem Startpfad über `src/lib/observability/monitoring.ts`. Das SDK kommt nach dem ersten Rendern, frühere Fehler werden nachgereicht.
+  - Ein `import()` hilft erst, wenn keine andere Datei auf dem Pfad dasselbe Modul statisch importiert. Ob es geholfen hat, sagt nur der Bau.
 - **Docs editor** — lives in `apps/web/src/features/docs/` + `packages/docs/`. The former standalone app `apps/docs` is gone.
 - **Chat-Änderungen an Dokumenten schreiben nur, was sich geändert hat.** Der Weg über Markdown und HTML kann vieles nicht ausdrücken: Kommentare, Block-Ids, Bild- und Spaltenbreiten, Seitenumbrüche, Codesprache, Aufklapp-Überschriften, Einrückung, offene Vorschläge. `writeDocumentMarkdown` (`apps/api/services/docs/docTextEditService.ts`) schickt deshalb neben dem neuen HTML auch `baseHtml`, den alten Text nach denselben Umwandlungen; `mergeDocHtml` (`services/hocuspocus/src/docMerge.ts`) schreibt nur die Differenz der beiden. Wer eine Umwandlung ändert, ändert sie für beide Seiten, sonst gilt der Verlust als Änderung der Person. Hocuspocus und API zusammen deployen.
 - **Im Änderungsmodus sind nur Textänderungen Vorschläge.** y-prosemirror speichert Markierungen nur am Text, eine Markierung an einem ganzen Block sieht deshalb niemand sonst. Solche Änderungen gelten sofort, mit einem Hinweis (`addsLocalOnlySuggestion` in `packages/docs/src/lib/suggestionMode.ts`).

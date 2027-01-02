@@ -59,7 +59,7 @@ describe('admin tools gate', () => {
     expect(await screen.findByText(NOT_FOUND)).toBeTruthy();
   });
 
-  it('opens Parteitage and Grudels by the same answer', async () => {
+  it('opens Parteitage and polls by the same answer', async () => {
     withEntries([{ feature: 'terminumfragen', status: 'granted' }]);
     const { unmount } = mount('terminumfragen');
     expect(await screen.findByText('Inhalt von /meetings/termine')).toBeTruthy();

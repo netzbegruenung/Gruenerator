@@ -160,10 +160,12 @@ function CalendarPage({ slug }: { slug: string | null }) {
     { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
     { label: 'Erinnerungen', opensDialog: true, run: () => setDialog({ kind: 'reminders' }) },
   ];
-  /** Only what adds to a calendar; a new Grudel is the person's own, so not in a project's. */
+  /** Only what adds to a calendar; a new poll is the person's own, so not in a project's. */
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
-    ...(mayPoll && !slug ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }] : []),
+    ...(mayPoll && !slug
+      ? [{ label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) }]
+      : []),
     { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },

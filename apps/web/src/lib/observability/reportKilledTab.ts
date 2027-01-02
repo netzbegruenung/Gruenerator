@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/react';
+import { captureMessage } from './monitoring';
 
 const ALIVE_KEY = 'gr:tab-alive';
 
@@ -60,7 +60,7 @@ export function reportKilledTab(): void {
       const marker = readMarker(previous);
       const background = marker.hiddenAt !== null;
       const restoresDistinguishable = 'wasDiscarded' in document;
-      Sentry.captureMessage('Tab ended without unloading (renderer killed?)', {
+      captureMessage('Tab ended without unloading (renderer killed?)', {
         level: background || !restoresDistinguishable ? 'warning' : 'error',
         // Without a fingerprint GlitchTip groups by the top stack frame, a
         // minified name that changes with every build: one issue per deploy.

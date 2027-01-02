@@ -39,9 +39,9 @@ const entryItem = (entry: ShownEntry): RecentItem => ({
 });
 
 /**
- * „Zuletzt“: recordings, Grudels and what was in the calendar, the newest first. Symbol
+ * „Zuletzt“: recordings, Terminumfragen and what was in the calendar, the newest first. Symbol
  * and name say which is which, no more. Nothing there yet: no section, the areas below say
- * so themselves. With a term, every recording and Grudel it finds, without a heading.
+ * so themselves. With a term, every recording and Terminumfrage it finds, without a heading.
  */
 export function RecentList({ term }: { term: string }) {
   const { allowed } = useAllowedFeatures();

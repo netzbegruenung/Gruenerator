@@ -39,7 +39,7 @@ export const GROUP_FEED_KINDS = [
   // Appended (F0): PDF- und Video-Projekte waren bis dahin `doc`.
   { id: 'pdf', label: 'PDF', plural: 'PDFs' },
   { id: 'video', label: 'Video', plural: 'Videos' },
-  { id: 'schedule-poll', label: 'Grudel', plural: 'Grudels' },
+  { id: 'schedule-poll', label: 'Terminumfrage', plural: 'Terminumfragen' },
 ] as const;
 
 export type GroupFeedKind = (typeof GROUP_FEED_KINDS)[number]['id'];
@@ -267,7 +267,7 @@ export function toGroupFeedItems(
   }
   for (const r of rows('schedule_polls')) {
     items.push({
-      ...base(r, 'schedule_polls', 'schedule-poll', str(r.title) ?? 'Grudel'),
+      ...base(r, 'schedule_polls', 'schedule-poll', str(r.title) ?? 'Terminumfrage'),
       slug: str(r.share_token),
     });
   }

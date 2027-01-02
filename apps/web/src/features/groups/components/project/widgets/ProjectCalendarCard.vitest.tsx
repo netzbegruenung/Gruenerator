@@ -75,7 +75,7 @@ describe('the widget „Kalender“', () => {
 
     expect(
       await screen.findByRole('link', {
-        name: /Heute.*Ganztägig.*Grudel:\s*klausur/,
+        name: /Heute.*Ganztägig.*Terminumfrage:\s*klausur/,
       })
     ).toBeVisible();
     expect(screen.getByRole('link', { name: /Morgen.*18:00–19:00.*fraktion/ })).toBeVisible();

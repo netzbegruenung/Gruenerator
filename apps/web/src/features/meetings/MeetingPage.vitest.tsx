@@ -172,7 +172,7 @@ describe('the list', () => {
     server.use(http.get(POLLS, () => HttpResponse.json({ polls: [POLL_ROW] })));
     server.use(http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [CLAIM] })));
     const { user } = await mount('/meetings');
-    await screen.findByRole('link', { name: /Klausur.*Grudel/ });
+    await screen.findByRole('link', { name: /Klausur.*Terminumfrage/ });
     await screen.findByText(/^Reisekosten · /);
     const titles = () =>
       within(screen.getByRole('list'))

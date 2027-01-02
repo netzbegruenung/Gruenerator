@@ -1,8 +1,8 @@
 import {
-  marketplaceCollectionIdSchema,
-  marketplaceKindSchema,
-  marketplaceOriginSchema,
-  marketplaceSortSchema,
+  MARKETPLACE_COLLECTION_IDS,
+  MARKETPLACE_KINDS,
+  MARKETPLACE_ORIGIN_IDS,
+  MARKETPLACE_SORT_IDS,
   type MarketplaceCollectionId,
   type MarketplaceKind,
   type MarketplaceOrigin,
@@ -10,8 +10,8 @@ import {
 } from '@gruenerator/contracts';
 
 import { type MarketplaceTarget } from './cache.js';
-import { LEGACY_COLLECTION_ALIASES } from './collectionAliases.js';
 import { categoryById, type MarketplaceCategoryId } from './categories.js';
+import { LEGACY_COLLECTION_ALIASES } from './collectionAliases.js';
 import {
   DEFAULT_MARKETPLACE_SORT,
   DEFAULT_MARKETPLACE_TAB,
@@ -52,15 +52,20 @@ export const DEFAULT_MARKETPLACE_FILTERS: MarketplaceFilters = {
 /** Same bound as the API's `ref` path parameter. */
 const ITEM_REF_MAX = 200;
 
+/** The entry equal to `value`, or `null`. Plain lookups, so this file stays free of zod (#5891). */
+function oneOf<T extends string>(values: readonly T[], value: string | null): T | null {
+  return values.find((candidate) => candidate === value) ?? null;
+}
+
 /** `<kind>:<ref>` — split at the first colon, since a ref may hold more. */
 function parseItemParam(raw: string | null): MarketplaceTarget | null {
   if (!raw) return null;
   const colon = raw.indexOf(':');
   if (colon === -1) return null;
-  const kind = marketplaceKindSchema.safeParse(raw.slice(0, colon));
+  const kind = oneOf(MARKETPLACE_KINDS, raw.slice(0, colon));
   const ref = raw.slice(colon + 1);
-  if (!kind.success || !ref || ref.length > ITEM_REF_MAX) return null;
-  return { kind: kind.data, ref };
+  if (!kind || !ref || ref.length > ITEM_REF_MAX) return null;
+  return { kind, ref };
 }
 
 /** Web's `URLSearchParams` or expo-router's `useLocalSearchParams()`. */
@@ -90,21 +95,21 @@ const isTabSlug = (value: string | null): value is MarketplaceTabSlug =>
 /** Unknown values fall back to the default instead of failing. */
 export function parseMarketplaceParams(source: MarketplaceParamSource): MarketplaceFilters {
   const art = readParam(source, 'art');
-  const origin = marketplaceOriginSchema.safeParse(readParam(source, 'von'));
-  const sort = marketplaceSortSchema.safeParse(readParam(source, 'sort'));
   const rawCollection = readParam(source, 'kollektion');
-  const collection = marketplaceCollectionIdSchema.safeParse(
+  const collection = oneOf(
+    MARKETPLACE_COLLECTION_IDS,
     rawCollection !== null && rawCollection in LEGACY_COLLECTION_ALIASES
       ? LEGACY_COLLECTION_ALIASES[rawCollection as keyof typeof LEGACY_COLLECTION_ALIASES]
       : rawCollection
   );
   return {
     tab: isTabSlug(art) ? art : DEFAULT_MARKETPLACE_FILTERS.tab,
-    origin: origin.success ? origin.data : null,
+    origin: oneOf(MARKETPLACE_ORIGIN_IDS, readParam(source, 'von')),
     q: readParam(source, 'q') ?? '',
-    sort: sort.success ? sort.data : DEFAULT_MARKETPLACE_FILTERS.sort,
+    sort:
+      oneOf(MARKETPLACE_SORT_IDS, readParam(source, 'sort')) ?? DEFAULT_MARKETPLACE_FILTERS.sort,
     item: parseItemParam(readParam(source, 'item')),
-    collection: collection.success ? collection.data : null,
+    collection,
     category: categoryById(readParam(source, 'kategorie'))?.id ?? null,
   };
 }
@@ -194,10 +199,9 @@ export function agenturaToMarketplaceHref(source: MarketplaceParamSource): strin
   if (legacy?.startsWith(GRUENERATOREN_PATH)) return legacy;
   const shop = legacy ? new URLSearchParams(legacy.split('?')[1] ?? '') : toSearchParams(source);
 
-  const origin = marketplaceOriginSchema.safeParse(shop.get('von'));
   return marketplaceHref({
     tab: AGENTURA_TYPE_TABS[shop.get('type') ?? ''] ?? DEFAULT_MARKETPLACE_TAB,
-    origin: origin.success ? origin.data : null,
+    origin: oneOf(MARKETPLACE_ORIGIN_IDS, shop.get('von')),
     q: shop.get('q') ?? '',
   });
 }

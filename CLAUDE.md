@@ -293,7 +293,7 @@ Zustand (global state). TanStack Query v5 (server state/fetching) with axios.
 
 ### Naming, IDs & Renames
 
-**Vor jedem Rename, jeder neuen ID-Menge und jedem sichtbaren Text `docs/CLAUDE-naming.md` lesen** — dort stehen die Regeln vollständig, samt Produkt-Wording je Feature (Name, Pfad, Registry-Id, verbotene Alternativen). **„Grudel“** (der Grudel, Plural **„Grudels“**: die Terminumfrage unter Termine, „Wann können alle?“; ersetzt „Terminumfrage“ als Produktwort. Tool-Namen `terminumfrage_*`, Pfade `/termine/…` und Tabellen bleiben, F0/F1). Neue Produktnamen dort eintragen, bevor das Feature gebaut wird.
+**Vor jedem Rename, jeder neuen ID-Menge und jedem sichtbaren Text `docs/CLAUDE-naming.md` lesen** — dort stehen die Regeln vollständig, samt Produkt-Wording je Feature (Name, Pfad, Registry-Id, verbotene Alternativen). Neue Produktnamen dort eintragen, bevor das Feature gebaut wird.
 
 - **F0, extern eingefroren:** DB-Spalten, Contract-Felder und `z.enum`-Werte, MCP-Tool- und Prompt-Namen, Qdrant-Collections, Redis-/localStorage-Keys, Env-Vars, IDs in gespeicherten Inhalten, CI-Job-Namen in Required Checks. Nie umbenennen, nur additiv ändern und Altes weiterlesen. Alte URLs leiten für immer weiter.
 - **F1, intern eingefroren:** Registry-IDs (Tool, Agent, Intent, Notebook, Icon, Theme). Bleiben, auch wenn sie semantisch veralten.
