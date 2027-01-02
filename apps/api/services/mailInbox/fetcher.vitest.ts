@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createImapClient, MailboxGoneError, runFetch, type MailboxClient } from './fetcher.js';
+import {
+  createImapClient,
+  MailboxGoneError,
+  runFetch,
+  startMailInboxFetch,
+  type MailboxClient,
+} from './fetcher.js';
 
 const ingestRawMail = vi.hoisted(() => vi.fn());
 vi.mock('./ingest.js', () => ({ ingestRawMail }));
@@ -13,12 +19,21 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 const reportBackgroundError = vi.hoisted(() => vi.fn());
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
 
+const mailInboxConfig = vi.hoisted(() => vi.fn());
+vi.mock('./config.js', () => ({ mailInboxConfig }));
+
+const worker = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn() }));
+vi.mock('../../utils/intervalWorker.js', () => ({ createIntervalWorker: () => worker }));
+
+const release = vi.hoisted(() => vi.fn());
 const imap = vi.hoisted(() => ({
   usable: true,
+  mailbox: { exists: 1 },
+  fetchAll: vi.fn(),
   capabilities: new Map<string, boolean>(),
   on: vi.fn(),
   connect: vi.fn(async () => {}),
-  getMailboxLock: vi.fn(async () => ({ release: vi.fn() })),
+  getMailboxLock: vi.fn(async () => ({ release })),
   messageDelete: vi.fn(async () => true),
 }));
 vi.mock('imapflow', () => ({
@@ -72,7 +87,9 @@ beforeEach(() => {
   ingestRawMail.mockResolvedValue(undefined);
   query.mockResolvedValue([]);
   imap.usable = true;
+  imap.mailbox = { exists: 1 };
   imap.capabilities.clear();
+  imap.capabilities.set('UIDPLUS', true);
 });
 
 describe('runFetch', () => {
@@ -140,7 +157,7 @@ describe('runFetch', () => {
 
   it('ends the run when the connection is gone', async () => {
     const { client } = mailbox({ INBOX: [{ uid: 1 }, { uid: 2 }], 'INBOX.spambucket': [] });
-    client.fetchRaw.mockRejectedValueOnce(new MailboxGoneError('IMAP connection lost'));
+    client.fetchRaw.mockRejectedValueOnce(new MailboxGoneError());
 
     await runFetch(client, config);
 
@@ -185,15 +202,18 @@ describe('runFetch', () => {
 });
 
 describe('createImapClient', () => {
-  it('refuses to delete without UIDPLUS', async () => {
-    const client = createImapClient(config);
+  it('ends the run with one report when the server lacks UIDPLUS', async () => {
+    imap.capabilities.clear();
 
-    await expect(client.remove('INBOX', 7)).rejects.toThrow('UIDPLUS');
-    expect(imap.messageDelete).not.toHaveBeenCalled();
+    await runFetch(createImapClient(config), config);
+
+    expect(reported()).toEqual(['mail inbox the UIDPLUS check failed (MailboxGoneError)']);
+    expect(imap.getMailboxLock).not.toHaveBeenCalled();
+    expect(imap.fetchAll).not.toHaveBeenCalled();
+    expect(ingestRawMail).not.toHaveBeenCalled();
   });
 
-  it('deletes by UID with UIDPLUS and treats a refusal as an error', async () => {
-    imap.capabilities.set('UIDPLUS', true);
+  it('deletes by UID and treats a refusal as an error', async () => {
     const client = createImapClient(config);
 
     await client.remove('INBOX', 7);
@@ -202,13 +222,68 @@ describe('createImapClient', () => {
     imap.messageDelete.mockResolvedValueOnce(false);
     await expect(client.remove('INBOX', 8)).rejects.toThrow('IMAP delete failed');
     expect(imap.connect).toHaveBeenCalledTimes(1);
+    expect(release).toHaveBeenCalledTimes(2);
   });
 
-  it('names a lost connection', async () => {
-    imap.usable = false;
+  it('releases the lock after a failed command', async () => {
+    imap.fetchAll.mockRejectedValueOnce(new Error('BAD'));
 
-    await expect(createImapClient(config).remove('INBOX', 7)).rejects.toBeInstanceOf(
-      MailboxGoneError
-    );
+    await expect(createImapClient(config).list('INBOX')).rejects.toThrow('BAD');
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it('names a connection lost during a command', async () => {
+    imap.fetchAll.mockImplementationOnce(async () => {
+      imap.usable = false;
+      throw new Error('socket closed');
+    });
+
+    await expect(createImapClient(config).list('INBOX')).rejects.toBeInstanceOf(MailboxGoneError);
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    [{ code: 'ECONNREFUSED' }, 'the connection failed (MailboxGoneError, ECONNREFUSED)'],
+    [{ authenticationFailed: true }, 'the login failed (MailboxGoneError)'],
+  ])('ends the run when connecting fails with %o', async (properties, expected) => {
+    imap.connect.mockRejectedValueOnce(Object.assign(new Error('NO user u unknown'), properties));
+
+    await runFetch(createImapClient(config), config);
+
+    expect(reported()).toEqual([`mail inbox ${expected}`]);
+    expect(imap.connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('lists nothing in an empty folder without fetching', async () => {
+    imap.mailbox = { exists: 0 };
+
+    await expect(createImapClient(config).list('INBOX')).resolves.toEqual([]);
+    expect(imap.fetchAll).not.toHaveBeenCalled();
+  });
+
+  it('treats a mail without a date as new', async () => {
+    const before = Date.now();
+    imap.fetchAll.mockResolvedValueOnce([
+      { uid: 1, size: 5, internalDate: '2027-01-01T10:00:00.000Z' },
+      { uid: 2 },
+    ]);
+
+    const [dated, undated] = await createImapClient(config).list('INBOX');
+
+    expect(dated).toEqual({ uid: 1, size: 5, internalDate: new Date('2027-01-01T10:00:00.000Z') });
+    expect(undated.size).toBe(0);
+    expect(undated.internalDate.getTime()).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe('startMailInboxFetch', () => {
+  it('starts no worker without config', () => {
+    mailInboxConfig.mockReturnValue(null);
+    startMailInboxFetch();
+    expect(worker.start).not.toHaveBeenCalled();
+
+    mailInboxConfig.mockReturnValue(config);
+    startMailInboxFetch();
+    expect(worker.start).toHaveBeenCalledTimes(1);
   });
 });

@@ -111,6 +111,13 @@ function dmarcPasses(value: string, fromDomain: string): boolean {
   return headerFrom.length === 1 && headerFrom[0] === fromDomain;
 }
 
+/** Whether a signature of `signingDomain` speaks for `fromDomain`: itself or a parent of it. */
+export function isAligned(fromDomain: string, signingDomain: string): boolean {
+  const from = lower(fromDomain);
+  const signer = lower(signingDomain);
+  return signer !== '' && (from === signer || from.endsWith(`.${signer}`));
+}
+
 /**
  * Whether a mail really comes from `fromDomain`. Needs both the verdict of our
  * mail server and an own DKIM pass; everything ambiguous is not authentic.
@@ -136,9 +143,6 @@ export function judgeAuthenticity(input: {
   if (ours.length > 1) return { authentic: false, why: 'duplicate_result' };
   if (!fromDomain || !dmarcPasses(ours[0], fromDomain)) return { authentic: false, why: 'dmarc' };
 
-  const signed = input.dkim.some(({ domain, pass }) => {
-    const signer = lower(domain);
-    return pass && signer !== '' && (fromDomain === signer || fromDomain.endsWith(`.${signer}`));
-  });
+  const signed = input.dkim.some(({ domain, pass }) => pass && isAligned(fromDomain, domain));
   return signed ? { authentic: true } : { authentic: false, why: 'dkim' };
 }

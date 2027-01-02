@@ -261,7 +261,12 @@ describe('parseMail: DKIM', () => {
   };
 
   async function signed(
-    extra: { algorithm?: string; maxBodyLength?: number; headers?: string[] } = {}
+    extra: {
+      algorithm?: string;
+      maxBodyLength?: number;
+      headers?: string[];
+      signingDomain?: string;
+    } = {}
   ) {
     const message = mail(
       extra.headers ?? ['From: a@example.org', 'Subject: Signiert'],
@@ -271,7 +276,7 @@ describe('parseMail: DKIM', () => {
       algorithm: extra.algorithm,
       signatureData: [
         {
-          signingDomain: 'example.org',
+          signingDomain: extra.signingDomain ?? 'example.org',
           selector: 'test',
           privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }),
           maxBodyLength: extra.maxBodyLength,
@@ -339,6 +344,27 @@ describe('parseMail: DKIM', () => {
     expect(parsed.dkim).toEqual([{ domain: 'example.org', pass: true }]);
     expect(dnsMock.resolveTxt).toHaveBeenCalledWith('test._domainkey.example.org');
     expect(dnsMock.options).toEqual([{ timeout: 2000, tries: 2 }]);
+  });
+
+  it.each([
+    ['ETIMEOUT', 'example.org', true],
+    ['ESERVFAIL', 'example.org', true],
+    ['ENOTFOUND', 'example.org', false],
+    ['ENODATA', 'example.org', false],
+    ['ETIMEOUT', 'example.net', false],
+  ])('%s for a signature of %s → undecided: %s', async (code, signingDomain, expected) => {
+    const resolver = async (): Promise<string[][]> => {
+      throw Object.assign(new Error('lookup failed'), { code });
+    };
+
+    const parsed = await parseMail(Buffer.from(await signed({ signingDomain })), { resolver });
+
+    expect(parsed.dkimUndecided).toBe(expected);
+  });
+
+  it('is decided when the signature passes', async () => {
+    const parsed = await parseMail(Buffer.from(await signed()), { resolver: dns });
+    expect(parsed.dkimUndecided).toBe(false);
   });
 
   it('lists nothing for an unsigned mail', async () => {

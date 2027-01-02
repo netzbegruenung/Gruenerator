@@ -45,6 +45,7 @@ interface Verdict {
   tooLarge: boolean;
   /** False for a mail that is too large: it was not checked. */
   authentic: boolean;
+  dkimUndecided: boolean;
   spamSuspect: boolean;
 }
 
@@ -81,7 +82,16 @@ async function rejectionFor(
   verdict: Verdict
 ): Promise<MailInboxRejectReason | null> {
   if (verdict.tooLarge) return 'too_large';
-  if (!verdict.authentic) return 'not_authentic';
+  if (!verdict.authentic) {
+    // The DNS of the sender's own domain did not answer: keep the mail for the next run,
+    // until it expires. Only for a confirmed sender, strangers get no retry.
+    if (verdict.dkimUndecided && (await isConfirmedSender(userId, fromAddress))) {
+      const error = new Error('DKIM check undecided, the mail is kept');
+      error.name = 'DkimUndecidedError';
+      throw error;
+    }
+    return 'not_authentic';
+  }
   if (!(await isConfirmedSender(userId, fromAddress))) return 'sender_unconfirmed';
   if ((await countToday(userId, 'accepted')) >= MAX_ACCEPTED_PER_DAY) return 'quota';
   return null;
@@ -217,9 +227,9 @@ async function deliver(
 }
 
 /**
- * Handles a fetched mail for all its recipients. Throws only on a database or
- * disk error; the mail then stays in the mailbox, and the next run finds the
- * recipients already served as duplicates.
+ * Handles a fetched mail for all its recipients. Throws on a database or disk
+ * error and on an undecided DKIM check of a confirmed sender; the mail then stays
+ * in the mailbox, and the next run finds the recipients already served as duplicates.
  */
 export async function ingestRawMail(
   raw: Buffer,
@@ -244,6 +254,7 @@ export async function ingestRawMail(
         fromDomain: mail.fromDomain,
         dkim: mail.dkim,
       }).authentic,
+    dkimUndecided: mail.dkimUndecided,
     spamSuspect: opts.spamFolder,
   };
 

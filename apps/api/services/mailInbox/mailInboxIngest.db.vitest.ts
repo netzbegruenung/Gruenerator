@@ -329,6 +329,42 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
     expect(await files()).toEqual([]);
   });
 
+  const noAnswerOnce = () =>
+    dkimVerify.mockImplementationOnce(async () => ({
+      results: [
+        {
+          signingDomain: 'example.org',
+          signingHeaders: { keys: 'From: Subject' },
+          status: { result: 'temperror' },
+        },
+      ],
+      fromFields: 1,
+      headerFrom: [SENDER],
+    }));
+
+  it('keeps the mail of a confirmed sender while the DKIM check is undecided', async () => {
+    const { id, address } = await person();
+    const raw = mailTo({ to: [address] });
+
+    noAnswerOnce();
+    await expect(ingest(raw)).rejects.toThrow('DKIM check undecided');
+    expect(await rowsOf(id)).toHaveLength(0);
+
+    await ingest(raw);
+    expect(await rowsOf(id)).toMatchObject([{ status: 'accepted' }]);
+  });
+
+  it('records an undecided mail of an unconfirmed sender as not authentic', async () => {
+    const { id, address } = await person({ sender: null });
+
+    noAnswerOnce();
+    await ingest(mailTo({ to: [address] }));
+
+    expect(await rowsOf(id)).toMatchObject([
+      { status: 'rejected', reject_reason: 'not_authentic' },
+    ]);
+  });
+
   it('rejects a mail that is not authentic', async () => {
     const { id, address } = await person();
     await ingest(mailTo({ to: [address], authentic: false }));

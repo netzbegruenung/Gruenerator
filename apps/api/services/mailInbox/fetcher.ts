@@ -30,9 +30,16 @@ export interface MailboxClient {
   close(): Promise<void>;
 }
 
-/** The connection is lost: every further call would fail too, so the run ends. */
+/** The mailbox cannot be used: every further call would fail too, so the run ends. */
 export class MailboxGoneError extends Error {
   override name = 'MailboxGoneError';
+
+  constructor(
+    readonly step = 'the connection',
+    readonly code: unknown = null
+  ) {
+    super(`${step} failed`);
+  }
 }
 
 interface Counts {
@@ -104,7 +111,7 @@ export async function runFetch(client: MailboxClient, config: MailInboxConfig): 
     for (const folder of FOLDERS) await fetchFolder(client, folder, config, counts);
   } catch (error) {
     counts.failed++;
-    report('the connection', error);
+    report(error instanceof MailboxGoneError ? error.step : 'the run', error);
   }
   try {
     await getPostgresInstance().query(
@@ -134,9 +141,24 @@ export function createImapClient(config: MailInboxConfig): MailboxClient {
   imap.on('error', (error) => log.warn('[mailInbox] imap connection error', nameAndCode(error)));
   let connected: Promise<void> | null = null;
 
+  async function connect(): Promise<void> {
+    try {
+      await imap.connect();
+    } catch (error) {
+      const refused = (error as { authenticationFailed?: unknown }).authenticationFailed === true;
+      throw new MailboxGoneError(
+        refused ? 'the login' : 'the connection',
+        nameAndCode(error).errorCode
+      );
+    }
+    // Without UIDPLUS imapflow runs a plain EXPUNGE, which removes every \Deleted mail:
+    // no mail could be removed safely, so none is fetched.
+    if (!imap.capabilities.has('UIDPLUS')) throw new MailboxGoneError('the UIDPLUS check');
+  }
+
   async function inFolder<T>(folder: string, run: () => Promise<T>): Promise<T> {
     try {
-      await (connected ??= imap.connect());
+      await (connected ??= connect());
       const lock = await imap.getMailboxLock(folder);
       try {
         return await run();
@@ -144,10 +166,8 @@ export function createImapClient(config: MailInboxConfig): MailboxClient {
         lock.release();
       }
     } catch (error) {
-      if (imap.usable) throw error;
-      throw Object.assign(new MailboxGoneError('IMAP connection lost'), {
-        code: nameAndCode(error).errorCode,
-      });
+      if (error instanceof MailboxGoneError || imap.usable) throw error;
+      throw new MailboxGoneError('the connection', nameAndCode(error).errorCode);
     }
   }
 
@@ -176,8 +196,6 @@ export function createImapClient(config: MailInboxConfig): MailboxClient {
       }),
     remove: (folder, uid) =>
       inFolder(folder, async () => {
-        // Without UIDPLUS imapflow runs a plain EXPUNGE: it removes every \Deleted mail.
-        if (!imap.capabilities.has('UIDPLUS')) throw new Error('IMAP server lacks UIDPLUS');
         if (!(await imap.messageDelete(String(uid), { uid: true }))) {
           throw new Error('IMAP delete failed');
         }

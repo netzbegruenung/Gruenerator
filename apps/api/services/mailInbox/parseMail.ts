@@ -6,7 +6,7 @@ import { simpleParser, type ParsedMail as MimeMail } from 'mailparser';
 
 import { createLogger } from '../../utils/logger.js';
 
-import { lower, type DkimVerdict } from './authenticity.js';
+import { isAligned, lower, type DkimVerdict } from './authenticity.js';
 import { headerBlock, headerFields, type HeaderField } from './headerBlock.js';
 import { senderAddress } from './senderAddress.js';
 
@@ -52,6 +52,11 @@ export interface ParsedMail {
   authResultsHeaders: string[];
   rawHeaders: string;
   dkim: DkimVerdict[];
+  /**
+   * No signature for `fromDomain` passed, and for one of them the DNS gave no answer
+   * (a missing key is an answer): a later check may pass.
+   */
+  dkimUndecided: boolean;
   attachments: { name: string; mimeType: string; content: Buffer }[];
 }
 
@@ -116,9 +121,11 @@ interface DkimCheck {
   dkim: DkimVerdict[];
   /** The one From address mailauth sees, '' if it sees none or more; null: no check ran. */
   signedFrom: string | null;
+  /** Signing domains whose key lookup got no answer. */
+  unanswered: string[];
 }
 
-const NOT_CHECKED: DkimCheck = { dkim: [], signedFrom: null };
+const NOT_CHECKED: DkimCheck = { dkim: [], signedFrom: null, unanswered: [] };
 
 /** `mustSign`: lowercase header names a signature has to cover to count. */
 async function verifyDkim(
@@ -153,7 +160,11 @@ async function verifyDkim(
         },
       ];
     });
-    return { dkim, signedFrom: oneFrom ? lower(headerFrom[0]) : '' };
+    // mailauth reports a missing key as 'neutral', every other lookup failure as 'temperror'.
+    const unanswered = results.flatMap((result) =>
+      result.status.result === 'temperror' && result.signingDomain ? [result.signingDomain] : []
+    );
+    return { dkim, signedFrom: oneFrom ? lower(headerFrom[0]) : '', unanswered };
   } catch (error) {
     logFailure('the DKIM check', error, raw.length);
     return NOT_CHECKED;
@@ -206,7 +217,7 @@ export async function parseMail(
 
   // Not Message-ID: some signers leave it out.
   const mustSign = valuesOf(fields, 'subject').length > 0 ? ['from', 'subject'] : ['from'];
-  const { dkim, signedFrom } = tooLarge
+  const { dkim, signedFrom, unanswered } = tooLarge
     ? NOT_CHECKED
     : await verifyDkim(raw, mustSign, options.resolver ?? boundedResolver);
 
@@ -215,11 +226,12 @@ export async function parseMail(
   const repeated = SINGLE_HEADERS.some((name) => valuesOf(fields, name).length > 1);
   const ours = !malformed && !repeated && from.length === 1 ? senderAddress(from[0]) : '';
   const fromAddress = signedFrom === null || signedFrom === ours ? ours : '';
+  const fromDomain = fromAddress.slice(fromAddress.indexOf('@') + 1);
 
   return {
     messageKey: messageKeyOf(fields, raw),
     fromAddress,
-    fromDomain: fromAddress.slice(fromAddress.indexOf('@') + 1),
+    fromDomain,
     subject: mail?.subject ? withoutNul(mail.subject) : null,
     sentAt: sentAtOf(fields),
     text: full ? withoutNul(await bodyText(full)) : '',
@@ -227,6 +239,9 @@ export async function parseMail(
     authResultsHeaders: valuesOf(fields, 'authentication-results'),
     rawHeaders,
     dkim,
+    dkimUndecided:
+      unanswered.some((domain) => isAligned(fromDomain, domain)) &&
+      !dkim.some(({ domain, pass }) => pass && isAligned(fromDomain, domain)),
     attachments: (full?.attachments ?? []).map((attachment) => ({
       // A mail forwarded as attachment usually has no file name.
       name: withoutNul(
