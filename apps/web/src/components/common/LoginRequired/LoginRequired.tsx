@@ -1,9 +1,13 @@
+import { lazy, Suspense } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-import LoginPage from '../../../features/auth/pages/LoginPage';
 import { getCurrentPath, buildLoginUrl } from '../../../utils/authRedirect';
 
 import type { JSX } from 'react';
+
+// Lazy: this component is in the boot bundle through `withAuthRequired`, and
+// RequireAuth sends most guests to `/login` before it ever renders (#5891).
+const LoginPage = lazy(() => import('../../../features/auth/pages/LoginPage'));
 
 interface LoginRequiredProps {
   title?: string;
@@ -66,12 +70,14 @@ const LoginRequired = ({
   // For fullpage variant, use the beautiful LoginPage component
   if (variant === 'fullpage' || variant === 'limit-reached') {
     return (
-      <LoginPage
-        mode="required"
-        pageName={title || (variant === 'limit-reached' ? 'Limit erreicht' : undefined)}
-        customMessage={displayMessage}
-        onClose={handleClose}
-      />
+      <Suspense fallback={null}>
+        <LoginPage
+          mode="required"
+          pageName={title || (variant === 'limit-reached' ? 'Limit erreicht' : undefined)}
+          customMessage={displayMessage}
+          onClose={handleClose}
+        />
+      </Suspense>
     );
   }
 
@@ -120,7 +126,9 @@ const LoginRequired = ({
 
   // Default: use LoginPage for all other cases
   return (
-    <LoginPage mode="required" pageName={title} customMessage={message} onClose={handleClose} />
+    <Suspense fallback={null}>
+      <LoginPage mode="required" pageName={title} customMessage={message} onClose={handleClose} />
+    </Suspense>
   );
 };
 

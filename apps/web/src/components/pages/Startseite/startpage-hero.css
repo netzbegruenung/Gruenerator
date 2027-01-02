@@ -193,8 +193,8 @@
 /* ── Headline ── */
 .sp-headline {
   margin: 0 0 40px;
-  max-width: 22ch;
-  font-family: 'Raleway', 'PT Sans', Arial, sans-serif;
+  max-width: 13.51em; /* 22 digits of Raleway; `ch` would change with the font */
+  font-family: 'Raleway', 'Raleway Fallback', 'PT Sans', Arial, sans-serif;
   font-weight: 600;
   font-size: clamp(2.6rem, 2rem + 2.4vw, 3.75rem);
   line-height: 1.15;
@@ -268,7 +268,7 @@
   align-items: center;
   justify-content: center;
   gap: 9px;
-  font-family: 'PT Sans', Arial, sans-serif;
+  font-family: 'PT Sans', 'PT Sans Fallback', Arial, sans-serif;
   font-weight: 700;
   font-size: 1.0625rem;
   text-decoration: none;
@@ -309,7 +309,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: 'PT Sans', Arial, sans-serif;
+  font-family: 'PT Sans', 'PT Sans Fallback', Arial, sans-serif;
   font-weight: 700;
   font-size: 1.0625rem;
   color: var(--sp-wordmark);
@@ -343,7 +343,7 @@
    opacity-based muting as a contrast anti-pattern. */
 .sp-provider-toggle {
   margin-top: -6px;
-  font-family: 'PT Sans', Arial, sans-serif;
+  font-family: 'PT Sans', 'PT Sans Fallback', Arial, sans-serif;
   font-weight: 700;
   font-size: 0.85rem;
   color: var(--color-muted-foreground);
@@ -402,7 +402,7 @@
    matching note on .sp-provider-toggle above. */
 .sp-hint {
   margin: 0;
-  font-family: 'PT Sans', Arial, sans-serif;
+  font-family: 'PT Sans', 'PT Sans Fallback', Arial, sans-serif;
   font-size: 0.9rem;
   color: var(--color-muted-foreground);
   letter-spacing: 0.01em;
@@ -492,7 +492,7 @@
     margin-bottom: 32px;
     font-size: clamp(2rem, 6vw + 1rem, 2.5rem);
     line-height: 1.18;
-    max-width: 16ch;
+    max-width: 9.82em; /* 16 digits */
   }
   /* The width has to hang on .sp-collapse, not on the row inside it: .sp-cta
      centres its children, so the grid wrapper shrinks to its content and a

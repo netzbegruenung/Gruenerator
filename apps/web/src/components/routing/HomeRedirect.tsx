@@ -5,6 +5,7 @@ import { useAuthStore } from '../../stores/authStore';
 import { homePath } from '../../utils/startpage';
 
 import AuthSplash from './AuthSplash';
+import HeroSplash from './HeroSplash';
 
 interface HomeRedirectProps {
   children: React.ReactNode;
@@ -25,7 +26,7 @@ const HomeRedirect = ({ children }: HomeRedirectProps) => {
   const { isBootstrapped, isAuthenticated } = useAuthBootstrap();
 
   if (isLoggingOut) return <>{children}</>;
-  if (!isBootstrapped) return <AuthSplash />;
+  if (!isBootstrapped) return <HeroSplash fallback={<AuthSplash />} />;
   if (isAuthenticated) return <Navigate to={homePath()} replace />;
   return <>{children}</>;
 };

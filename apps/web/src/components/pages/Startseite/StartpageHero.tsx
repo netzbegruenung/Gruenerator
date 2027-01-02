@@ -9,6 +9,8 @@ import {
 } from '@gruenerator/shared/auth';
 import { memo, useCallback, useState } from 'react';
 
+import { useContinuedHeroAnimations } from '../../../lib/heroShell';
+
 import './startpage-hero.css';
 
 const HEADLINE = 'KI, die die Welt nicht brennen sehen will.';
@@ -73,6 +75,7 @@ interface StartpageHeroProps {
 const StartpageHero = memo(({ onScrollToContent }: StartpageHeroProps) => {
   const [{ primary, openOnLoad }] = useState(resolveInit);
   const [providersOpen, setProvidersOpen] = useState(openOnLoad);
+  useContinuedHeroAnimations();
 
   const startLogin = useCallback((id: LoginProviderId) => {
     const provider = getProviderById(id);
@@ -193,7 +196,10 @@ const StartpageHero = memo(({ onScrollToContent }: StartpageHeroProps) => {
                       aria-current={provider.id === primary ? 'true' : undefined}
                       onClick={() => startLogin(provider.id)}
                     >
-                      {provider.logoPath ? (
+                      {/* The list is mounted while closed; its logos load once it opens. */}
+                      {provider.logoPath && !providersOpen ? (
+                        <span className="sp-provider-logo" aria-hidden="true" />
+                      ) : provider.logoPath ? (
                         <img src={provider.logoPath} alt="" className="sp-provider-logo" />
                       ) : (
                         <span className="sp-provider-logo" aria-hidden="true">

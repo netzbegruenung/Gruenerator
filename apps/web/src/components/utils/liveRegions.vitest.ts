@@ -35,6 +35,7 @@ const PUBLIC_PAGE =
 const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/components/common/Spinner.tsx': [1, STATE],
   'apps/web/src/components/routing/AuthSplash.tsx': [2, STATE],
+  'apps/web/src/components/routing/HeroSplash.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/ContentSyncTab.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/GlossarTab.tsx': [1, STATE],
   'apps/web/src/features/admin/tabs/OffboardingTab.tsx': [3, STATE],

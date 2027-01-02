@@ -228,7 +228,7 @@
         align-items: center;
         gap: 12px;
         box-sizing: border-box;
-        font-family: 'PT Sans', Arial, sans-serif;
+        font-family: 'PT Sans', 'PT Sans Fallback', Arial, sans-serif;
         font-size: 16px;
         line-height: 1.5;
       }
@@ -384,6 +384,89 @@
         display: none;
       }
     </style>
+    <!-- Hero shell: the real top of `/` and `/login`, so their text does not wait
+         for the boot bundle (#5891). The markup sits in the two templates below,
+         the styles are the page's own files, inlined by Vite. Colours and base
+         type repeat the tokens of variables.css / typography.css, because the
+         app stylesheet is not loaded yet. -->
+    <style>
+      @import './src/components/pages/Startseite/startpage-hero.css';
+      @import './src/features/auth/pages/login-page-sunrise.css';
+
+      /* System fonts stretched to the size of ours, so the text shows at once
+         and keeps its line breaks when the real font arrives. Widths measured on
+         the sentences of both pages; ascent and descent are those of our fonts. */
+      @font-face {
+        font-family: 'Raleway Fallback';
+        src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
+        font-weight: 600;
+        size-adjust: 101%;
+        ascent-override: 93.1%;
+        descent-override: 23.2%;
+        line-gap-override: 0%;
+      }
+      @font-face {
+        font-family: 'PT Sans Fallback';
+        src: local('Arial'), local('ArialMT'), local('Roboto'), local('Roboto-Regular');
+        font-weight: normal;
+        size-adjust: 96%;
+        ascent-override: 106%;
+        descent-override: 28.8%;
+        line-gap-override: 0%;
+      }
+      @font-face {
+        font-family: 'PT Sans Fallback';
+        src: local('Arial Bold'), local('Arial-BoldMT'), local('Roboto Bold'), local('Roboto-Bold');
+        font-weight: bold;
+        size-adjust: 90%;
+        ascent-override: 113.1%;
+        descent-override: 30.7%;
+        line-gap-override: 0%;
+      }
+
+      #root:has(> .hero-shell) > .app-shell {
+        display: none;
+      }
+      .hero-shell {
+        --background-color: #ffffff;
+        --font-color: #3a3a3a;
+        --font-color-h: #3a3a3a;
+        --color-muted-foreground: #666666;
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        overflow: hidden;
+        background: var(--background-color);
+        font-family: 'PT Sans', 'PT Sans Fallback', Arial, sans-serif;
+        line-height: 1.6;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      html[data-theme='dark'] .hero-shell {
+        --background-color: #1a1a1a;
+        --font-color: #f5f1e9;
+        --font-color-h: #f5f1e9;
+        --color-muted-foreground: #a8a8a8;
+      }
+      /* The start page scrolls: reserve the same scrollbar gutter. */
+      .hero-shell[data-path='/'] {
+        overflow-y: scroll;
+      }
+      .hero-shell * {
+        box-sizing: border-box;
+      }
+      /* The bold labels: PT Sans Bold only loads with the page itself. */
+      .hero-shell :is(button, a) {
+        font-family: 'PT Sans Fallback', Arial, sans-serif;
+      }
+      :where(.hero-shell) :where(p, ul, button) {
+        margin: 0;
+        padding: 0;
+        line-height: inherit;
+      }
+    </style>
   </head>
   <body>
     <noscript>Sie müssen JavaScript aktivieren, um diese App nutzen zu können.</noscript>
@@ -468,9 +551,7 @@
       <!-- Quellenangabe für den Strommix in Einstellungen → KI-Modelle. Nowtricity
            verlangt für den API-Schlüssel einen folgbaren Link im statischen HTML;
            React ersetzt den Inhalt von #root beim Start. -->
-      <p>
-        Strommix-Daten: <a href="https://www.nowtricity.com">Nowtricity</a>
-      </p>
+      <p>Strommix-Daten: <a href="https://www.nowtricity.com">Nowtricity</a></p>
       <div class="app-shell" aria-hidden="true">
         <div class="app-shell__rail">
           <!-- Inline, not a file: an image request queues behind the entry chunks
@@ -509,6 +590,292 @@
         </div>
       </div>
     </div>
+    <!-- Hero shell, see the style block in <head>. Must render exactly what
+         StartpageHero and LoginPage render first; heroShell.vitest.tsx compares
+         them. Parts that depend on the country carry data-country. -->
+    <template id="hero-shell-start"
+      ><div class="sp-sunrise"></div>
+      <section class="sp-hero">
+        <div class="sp-topbar">
+          <img
+            src="/images/gruenerator_logo_gruen.svg"
+            alt="Grünerator"
+            class="sp-logo sp-logo-light"
+          /><img
+            src="/images/gruenerator_logo_weiss.svg"
+            alt="Grünerator"
+            class="sp-logo sp-logo-dark"
+          />
+        </div>
+        <div class="sp-hero-main">
+          <p class="sp-headline">KI, die die Welt nicht brennen sehen will.</p>
+          <div class="sp-cta">
+            <div class="sp-collapse sp-collapse-open">
+              <div class="sp-cta-row" data-country="unknown">
+                <button type="button" class="sp-login">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Deutschland</button
+                ><button type="button" class="sp-login">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Österreich</button
+                ><button type="button" class="sp-more">Mehr erfahren</button>
+              </div>
+              <div class="sp-cta-row" data-country="known">
+                <button type="button" class="sp-login">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <rect x="3" y="11" width="18" height="11" rx="2" />
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                  </svg>
+                  Login</button
+                ><button type="button" class="sp-more">Mehr erfahren</button>
+              </div>
+            </div>
+            <button type="button" class="sp-provider-toggle">Anderer Anbieter</button>
+            <div class="sp-collapse"><ul class="sp-provider-list"></ul></div>
+          </div>
+        </div>
+        <div class="sp-cue-wrap">
+          <p class="sp-hint">
+            Ein Projekt von Moritz Wächter, kostenfrei für alle Grünen Parteimitglieder in
+            Deutschland und Österreich.
+          </p>
+          <button type="button" class="sp-cue">
+            <svg
+              class="sp-cue-chev"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="M6 9l6 6 6-6" />
+            </svg>
+          </button>
+        </div></section
+    ></template>
+    <template id="hero-shell-login"
+      ><div class="lp-page-sunrise"></div>
+      <section class="lp-hero">
+        <div class="lp-topbar">
+          <img
+            src="/images/gruenerator_logo_gruen.svg"
+            alt="Grünerator"
+            class="lp-logo lp-logo-light"
+          /><img
+            src="/images/gruenerator_logo_weiss.svg"
+            alt="Grünerator"
+            class="lp-logo lp-logo-dark"
+          />
+        </div>
+        <h1 class="lp-headline">Willkommen zurück!</h1>
+        <div class="lp-cta">
+          <p class="lp-hint" data-country="unknown">In welchem Land bist du grün aktiv?</p>
+          <div class="lp-cta-row" data-country="unknown">
+            <button type="button" class="lp-login">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              Deutschland</button
+            ><button type="button" class="lp-login">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              Österreich
+            </button>
+          </div>
+          <div class="lp-cta-row" data-country="known">
+            <button type="button" class="lp-login">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <rect x="3" y="11" width="18" height="11" rx="2" />
+                <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+              </svg>
+              Anmelden
+            </button>
+          </div>
+          <p class="lp-hint">
+            Mit der Anmeldung stimmst du unseren
+            <a class="lp-hint-link">Nutzungsbedingungen und der Datenschutzerklärung</a> zu.
+          </p>
+          <p class="lp-hint">
+            Der Grünerator ist ein Projekt von Moritz Wächter, kostenfrei für Mitglieder von BÜNDNIS
+            90/DIE GRÜNEN und Die Grünen – Die Grüne Alternative. Er ist kein Angebot der Partei
+            BÜNDNIS 90/DIE GRÜNEN.
+          </p>
+          <button type="button" class="lp-provider-toggle">Anderer Anbieter</button>
+        </div>
+      </section></template
+    >
+    <!-- After the stylesheet links on purpose: of two equal @font-face rules the
+         last one wins, so the text does not switch faces when the app stylesheet
+         applies. Same files as in typography.css, or they would load twice. Only
+         the two preloaded ones: PT Sans Bold here would delay the boot bundle. -->
+    <style>
+      @font-face {
+        font-family: 'Raleway';
+        src: url('./src/assets/fonts/Raleway-SemiBold-latin.woff2') format('woff2');
+        font-weight: 600;
+        font-display: swap;
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F,
+          U+1E9E, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+      @font-face {
+        font-family: 'PT Sans';
+        src: url('./src/assets/fonts/PTSans-Regular-latin.woff2') format('woff2');
+        font-weight: normal;
+        font-display: swap;
+        unicode-range:
+          U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0300-036F,
+          U+1E9E, U+2000-206F, U+20AC, U+2122, U+2190-2193, U+2212, U+2215, U+FEFF, U+FFFD;
+      }
+    </style>
+    <script>
+      (function () {
+        if ('__TAURI__' in window) return;
+        // Filled by routePreloadPlugin (vite.config.ts) from the built bundle.
+        var routeAssets = /* route-assets */ {};
+        var path = location.pathname;
+
+        function preload(route) {
+          (routeAssets[route] || []).forEach(function (href) {
+            var link = document.createElement('link');
+            link.crossOrigin = '';
+            if (/\.css$/.test(href)) {
+              link.rel = 'preload';
+              link.as = 'style';
+            } else {
+              link.rel = 'modulepreload';
+            }
+            link.href = href;
+            document.head.appendChild(link);
+          });
+        }
+
+        // Same answer as getRememberedProvider() ?? detectCountryProviderId().
+        function countryKnown() {
+          try {
+            var provider = localStorage.getItem('gruenerator.loginProvider');
+            if (/^(gruenes-netz|gruene-oesterreich|gruenerator)$/.test(provider)) return true;
+          } catch (e) {}
+          var zone = '';
+          try {
+            zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+          } catch (e) {}
+          if (/^Europe\/(Vienna|Berlin|Busingen)$/.test(zone)) return true;
+          return (navigator.languages || [navigator.language]).some(function (l) {
+            return /^de-at/i.test(l);
+          });
+        }
+
+        // Variants with other text keep the neutral app shell: an opened provider
+        // list, an expired session, the mobile app's sign-in.
+        function isPlainVisit() {
+          var query = new URLSearchParams(location.search);
+          var target = query.get('redirectTo') || '';
+          if (query.has('login') || query.get('embedded') === '1') return false;
+          if (/:\/\//.test(target) && !/^https?:\/\//i.test(target)) return false;
+          if (/GrueneratorApp|Mobile App/.test(navigator.userAgent)) return false;
+          if (history.state && history.state.usr) return false;
+          try {
+            return sessionStorage.getItem('gruenerator_session_expired') === null;
+          } catch (e) {
+            return true;
+          }
+        }
+
+        function show(templateId) {
+          var root = document.getElementById('root');
+          // React has rendered already, or this visit looks different.
+          if (!root.querySelector(':scope > .app-shell') || !isPlainVisit()) return;
+          var shell = document.createElement('div');
+          shell.className = 'hero-shell';
+          shell.setAttribute('data-path', path);
+          shell.setAttribute('aria-hidden', 'true');
+          shell.inert = true;
+          shell.appendChild(document.getElementById(templateId).content.cloneNode(true));
+          var other = countryKnown() ? 'unknown' : 'known';
+          shell.querySelectorAll('[data-country="' + other + '"]').forEach(function (el) {
+            el.remove();
+          });
+          root.appendChild(shell);
+          // For src/components/routing/HeroSplash.tsx, which keeps it on screen
+          // until the page itself can render.
+          window.__gruenHeroShell = {
+            path: path,
+            html: shell.innerHTML,
+            shownAt: document.timeline ? document.timeline.currentTime : null,
+          };
+        }
+
+        if (path !== '/') preload(path);
+        if (path === '/login') show('hero-shell-login');
+        if (path !== '/' || !window.__gruenAuthStatus) return;
+        // `/` sends members on to /start, so it waits for the session answer
+        // rather than flashing the landing page at them.
+        window.__gruenAuthStatus.promise
+          .then(function (response) {
+            return response.ok ? response.clone().json() : undefined;
+          })
+          .then(function (session) {
+            if (session === undefined) return;
+            var member = !!(session && session.user);
+            preload(member ? '/start' : '/');
+            if (!member) show('hero-shell-start');
+          })
+          .catch(function () {});
+      })();
+    </script>
     <script type="module" src="/src/index.tsx"></script>
   </body>
 </html>

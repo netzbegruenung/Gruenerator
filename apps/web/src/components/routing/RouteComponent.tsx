@@ -8,6 +8,7 @@ import PageLayout from '../common/Layout/PageLayout';
 import AppProviders from '../common/Providers/AppProviders';
 import { type PreloadableComponent, useRouteCache } from '../hooks/useRouteCache';
 
+import HeroSplash from './HeroSplash';
 import HomeRedirect from './HomeRedirect';
 import RequireAuth from './RequireAuth';
 
@@ -77,7 +78,7 @@ const RouteComponent = ({
         // routes starts at the top and shows the route's own Suspense fallback.
         mainKey={isPublic ? 'public' : 'protected'}
       >
-        <Suspense fallback={route.fallback ?? <div />}>
+        <Suspense fallback={route.fallback ?? <HeroSplash fallback={<div />} />}>
           <ComponentToRender key={path} darkMode={darkMode} />
         </Suspense>
       </PageLayout>
