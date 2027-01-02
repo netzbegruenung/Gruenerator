@@ -42,8 +42,7 @@ import { usePreferencesStore } from '../../stores/preferencesStore';
 import { borderRadius, colors, spacing, typography } from '../../theme';
 import { GRID_MAX_WIDTH, gridColumns } from '../../theme/layout';
 import { SkeletonTiles } from '../common/Skeleton';
-import { marketplaceRoute } from '../marketplace/marketplaceTarget';
-import { useMarketplaceActions } from '../marketplace/useMarketplaceActions';
+import { openMarketplaceItem } from '../marketplace/openMarketplaceItem';
 
 import { SharepicVorlageSheet } from './SharepicVorlageSheet';
 import { VorlagenFilterSheet, type VorlagenFilter } from './VorlagenFilterSheet';
@@ -80,7 +79,7 @@ type Item =
   | { kind: 'catalog'; id: string; vorlage: SharepicVorlage }
   | { kind: 'print'; id: string; vorlage: PrintVorlage }
   | { kind: 'mine'; id: string; template: Template }
-  /** A bookmarked public Vorlage — the public ones themselves live in the Marktplatz. */
+  /** A bookmarked public Vorlage. */
   | { kind: 'public'; id: string; item: MarketplaceItemOf<'template'> };
 
 type EmptyCause = 'favorites' | 'meine' | 'none';
@@ -97,8 +96,7 @@ const EMPTY_TEXT: Record<EmptyCause, { title: string; hint?: string }> = {
 /**
  * The Grünerator-Vorlagen, the own ones and the bookmarked ones, like web's
  * /vorlagen: own country only (the server decides), a filter for „Meine
- * Vorlagen", a bookmark toggle and a card size switch in the header. What
- * others share publicly is in the Marktplatz („Öffentliche Vorlagen").
+ * Vorlagen", a bookmark toggle and a card size switch in the header.
  */
 export function VorlagenScreen() {
   const theme = useTheme();
@@ -152,7 +150,6 @@ export function VorlagenScreen() {
     setOpenVorlage(linked);
   }
   const queryClient = useQueryClient();
-  const { open: openPublic } = useMarketplaceActions();
 
   const isMeine = filter === MEINE;
   const isPrint = filter === PRINT || filter.startsWith(PRINT_PREFIX);
@@ -171,7 +168,7 @@ export function VorlagenScreen() {
     void secureStorage.getToken().then(setToken);
   }, []);
 
-  // Re-read on focus: a public Vorlage saved in the Marktplatz changes these
+  // Re-read on focus: a Vorlage bookmarked on another screen changes these
   // sets through another path, and „Gemerkt" filters by them.
   useFocusEffect(
     useCallback(() => {
@@ -295,7 +292,7 @@ export function VorlagenScreen() {
       };
       update(flip);
       if (!(await write(id, on))) update(flip);
-      // The bookmarked public Vorlagen come from the Marktplatz's „Gemerkt".
+      // The bookmarked public Vorlagen come from the marketplace's saved list.
       else void queryClient.invalidateQueries({ queryKey: MARKETPLACE_QUERY_KEY });
     },
     [queryClient]
@@ -367,7 +364,7 @@ export function VorlagenScreen() {
                   params: { path: `/studio/druck/${item.id}`, title: item.vorlage.titel },
                 });
               else if (item.kind === 'mine') void openTemplate(item.template);
-              else openPublic(item.item);
+              else openMarketplaceItem(router, item.item);
             }}
             style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             accessibilityRole="button"
@@ -427,7 +424,7 @@ export function VorlagenScreen() {
         </View>
       );
     },
-    [itemSize, token, liked, bookmarked, theme, openTemplate, openPublic, toggle, router]
+    [itemSize, token, liked, bookmarked, theme, openTemplate, toggle, router]
   );
 
   const settled =
@@ -473,32 +470,6 @@ export function VorlagenScreen() {
         numColumns={numColumns}
         contentContainerStyle={styles.list}
         columnWrapperStyle={numColumns > 1 ? styles.row : undefined}
-        ListHeaderComponent={
-          isMeine ? undefined : (
-            <Pressable
-              onPress={() => router.push(marketplaceRoute({ tab: 'vorlagen' }))}
-              style={({ pressed }) => [
-                styles.public,
-                { backgroundColor: theme.surface, borderColor: theme.border },
-                pressed && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Öffentliche Vorlagen"
-              accessibilityHint="Öffnet den Marktplatz"
-            >
-              <Ionicons name="storefront-outline" size={20} color={theme.text} />
-              <View style={styles.publicText}>
-                <Text style={[styles.publicTitle, { color: theme.text }]}>
-                  Öffentliche Vorlagen
-                </Text>
-                <Text style={[styles.publicHint, { color: theme.textSecondary }]}>
-                  Was andere teilen, im Marktplatz
-                </Text>
-              </View>
-              <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
-            </Pressable>
-          )
-        }
         ListEmptyComponent={
           settled ? (
             empty
@@ -549,18 +520,6 @@ const styles = StyleSheet.create({
   row: { gap: ITEM_GAP, marginBottom: ITEM_GAP },
   card: { marginBottom: spacing.small },
   pressed: { opacity: 0.8 },
-  public: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.small,
-    padding: spacing.medium,
-    marginBottom: spacing.medium,
-    borderRadius: borderRadius.medium,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  publicText: { flex: 1, gap: 2 },
-  publicTitle: { ...typography.body, fontWeight: '600' },
-  publicHint: { ...typography.caption },
   thumb: {
     borderRadius: borderRadius.medium,
     overflow: 'hidden',

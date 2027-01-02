@@ -18,6 +18,7 @@ import { buildToolObservationReplay } from '../services/agenticLoop/mcpReplay.js
 import {
   boundSystemNotebook,
   boundUserNotebook,
+  chosenUserNotebook,
   makeNotebookSourcesTool,
   normalizeArgs,
   notebookForPrompt,
@@ -316,6 +317,22 @@ describe('boundUserNotebook', () => {
   it('ist null ohne eigenes Notebook und ohne user_content', () => {
     expect(boundUserNotebook(state(['saarland-notebook']))).toBeNull();
     expect(boundUserNotebook(state([OWN], { user_content: false }))).toBeNull();
+  });
+});
+
+describe('chosenUserNotebook', () => {
+  const OWN = '6f1c2e9a-0000-4000-8000-000000000001';
+  const state = (notebookIds?: string[], enabledTools: Record<string, boolean> = {}) =>
+    ({ notebookIds, enabledTools }) as unknown as ChatGraphState;
+
+  it('nennt das im Chat gewählte eigene Notebook', () => {
+    expect(chosenUserNotebook(state(['saarland-notebook', OWN]))).toBe(OWN);
+  });
+
+  it('ist null ohne Wahl, bei einem System-Notebook und ohne user_content', () => {
+    expect(chosenUserNotebook(state())).toBeNull();
+    expect(chosenUserNotebook(state(['gruenerator-notebook']))).toBeNull();
+    expect(chosenUserNotebook(state([OWN], { user_content: false }))).toBeNull();
   });
 });
 

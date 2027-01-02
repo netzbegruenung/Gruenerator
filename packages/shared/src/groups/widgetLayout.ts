@@ -219,6 +219,21 @@ export function placeWidget(
   return next;
 }
 
+/**
+ * Setzt ein Widget an eine Stelle der einen Liste auf dem Handy (erst die linke,
+ * dann die rechte Spalte). Alle anderen behalten ihre Spalte; genau an der
+ * Grenze behält auch das verschobene seine.
+ */
+export function placeWidgetInList(
+  layout: ProjectWidgetLayout,
+  card: ProjectSidebarCard,
+  index: number
+): ProjectWidgetLayout {
+  const left = layout.main.filter((c) => c !== card).length;
+  const main = index < left || (index === left && layout.main.includes(card));
+  return placeWidget(layout, card, main ? 'main' : 'side', main ? index : index - left);
+}
+
 /** Nimmt ein Widget von der Seite; es liegt danach in der Auswahl. */
 export function removeWidget(
   layout: ProjectWidgetLayout,

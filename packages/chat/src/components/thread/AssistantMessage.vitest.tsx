@@ -178,3 +178,78 @@ describe('AssistantMessage — loading icon', () => {
     expect(container.querySelector('.friend-figure')).toBeNull();
   });
 });
+
+/**
+ * #6121: the person's pick used to draw a badge above the answer and the
+ * server's `recipesUsed` a line below it, and the two disagreed.
+ */
+describe('AssistantMessage — one recipe display', () => {
+  const pr = { agentId: 'gruenerator-oeffentlichkeitsarbeit' };
+  const insta = { mention: 'instagram', title: 'Instagram', source: 'system' };
+  const done = (...recipesUsed: unknown[]) => ({
+    streamMetadata: { intent: 'direct', searchCount: 0, recipesUsed },
+  });
+  const agentBadge = () => screen.queryByText('Öffentlichkeitsarbeit');
+
+  it('does not show a picked recipe the server dropped', () => {
+    renderWith({ ...pr, agentMention: 'instagram', ...done() });
+    expect(screen.queryByText('Instagram')).toBeNull();
+    expect(screen.queryByText('Rezept:')).toBeNull();
+    expect(agentBadge()).toBeInTheDocument();
+  });
+
+  it('shows an applied recipe exactly once, next to the agent', async () => {
+    const { container } = renderWith({ ...pr, agentMention: 'instagram', ...done(insta) });
+    expect(screen.getAllByText(/Instagram/)).toHaveLength(1);
+    expect(screen.getAllByText('Rezept:')).toHaveLength(1);
+    expect(agentBadge()).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows a recipe the model loaded itself while the answer streams', () => {
+    renderWith({ recipesUsed: [insta] }, { type: 'running' });
+    expect(screen.getByText('Instagram')).toBeInTheDocument();
+  });
+
+  it('lets the final list replace the live one', () => {
+    renderWith({ recipesUsed: [insta], ...done({ mention: 'facebook', title: 'Facebook' }) });
+    expect(screen.queryByText('Instagram')).toBeNull();
+    expect(screen.getByText('Facebook')).toBeInTheDocument();
+  });
+
+  it('names a transfer turn once although agent and recipe share the title', () => {
+    renderWith({
+      agentId: 'gruenerator-leichte-sprache',
+      agentMention: 'leichte-sprache',
+      ...done({ mention: 'leichte-sprache', title: 'Leichte Sprache' }),
+    });
+    expect(screen.getAllByText('Leichte Sprache')).toHaveLength(1);
+  });
+
+  it('after a reload shows the recipe that ran, not the first one of its agent', () => {
+    // No `agentMention`: a reload restores only the agent id.
+    renderWith({ ...pr, ...done({ mention: 'linkedin', title: 'LinkedIn' }) });
+    expect(screen.getByText('LinkedIn')).toBeInTheDocument();
+    expect(screen.queryByText('Pressemitteilung')).toBeNull();
+    expect(agentBadge()).toBeInTheDocument();
+  });
+
+  it('shows recipes of the default agent and own recipes, without an agent badge', () => {
+    renderWith({
+      agentId: 'gruenerator-universal',
+      ...done(
+        { mention: 'eigenes-default', title: 'Standard-Rezept', source: 'system' },
+        { mention: 'mein-stil', title: 'Mein Stil', source: 'user', id: 'u1' }
+      ),
+    });
+    expect(screen.getByText('Standard-Rezept')).toBeInTheDocument();
+    expect(screen.getByText('Mein Stil')).toBeInTheDocument();
+    expect(screen.queryByText('Universal Assistent')).toBeNull();
+  });
+
+  it('gives friends and plain turns no badge', () => {
+    renderWith({ agentId: 'gruenerator-friend-social' });
+    expect(screen.queryByText('Soli')).toBeNull();
+    expect(screen.queryByText('Rezept:')).toBeNull();
+  });
+});

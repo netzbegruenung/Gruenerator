@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 
+import { FIXED_RAIL_IDS } from '../../config/toolRegistry';
 import useSidebarFavouritesStore, { useIsFavourite } from '../../stores/sidebarFavouritesStore';
 
 import type React from 'react';
@@ -33,6 +34,9 @@ const FavouriteStar: React.FC<FavouriteStarProps> = memo(
     const starred = useIsFavourite(id);
     const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
     const colors = TONES[tone];
+
+    // Workplace und Projekte stehen ohnehin fest in der Seitenleiste.
+    if (FIXED_RAIL_IDS.includes(id)) return null;
 
     return (
       <button

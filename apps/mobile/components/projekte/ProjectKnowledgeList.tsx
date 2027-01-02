@@ -7,15 +7,14 @@ import {
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { canOpenInApp } from '../../hooks/useGroupContent';
 import { type ShareItemActions } from '../../hooks/useShareItemActions';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT } from '../../theme';
-import { MenuActionSheet } from '../chat/MenuActionSheet';
-import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
+import { HoldMenu, MenuButton } from '../common/ItemMenu';
 
 import { FEED_KIND_ICONS } from './feedIcons';
 import { buildKnowledgeActions, DISCUSS_ID, KNOWLEDGE_SHOWN } from './knowledgeMenu';
@@ -67,14 +66,6 @@ export function ProjectKnowledgeList({
   // Suche über die Lupe im Kopf, nicht als stehendes Feld.
   const [searchOpen, setSearchOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
-  const [menuItem, setMenuItem] = useState<GroupFeedItem | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    []
-  );
 
   const searching = searchOpen && query.trim().length > 0;
   const matches = filterGroupFeed(items, query);
@@ -84,15 +75,12 @@ export function ProjectKnowledgeList({
     setQuery('');
     setSearchOpen((v) => !v);
   };
-  const menuActions = useMemo(
-    () =>
-      menuItem
-        ? buildKnowledgeActions(menuItem, !!onDiscuss, shareActions?.actionsFor(menuItem) ?? [])
-        : [],
-    [menuItem, onDiscuss, shareActions]
-  );
-  const hasMenu = (item: GroupFeedItem) =>
-    buildKnowledgeActions(item, !!onDiscuss, shareActions?.actionsFor(item) ?? []).length > 0;
+  const menuActions = (item: GroupFeedItem) =>
+    buildKnowledgeActions(item, !!onDiscuss, shareActions?.actionsFor(item) ?? []);
+  const runMenu = (item: GroupFeedItem, id: string) => {
+    if (id === DISCUSS_ID) onDiscuss?.(item);
+    else shareActions?.run(item, id);
+  };
 
   const summary = searchSummary(items);
 
@@ -164,7 +152,12 @@ export function ProjectKnowledgeList({
           ) : (
             visible.map((item) => {
               const openable = canOpenInApp(item);
-              const menu = hasMenu(item);
+              const menu = {
+                actions: menuActions(item),
+                heading: item.title,
+                onSelect: (id: string) => runMenu(item, id),
+              };
+              const hasMenu = menu.actions.length > 0;
               const displayKind = feedItemDisplayKind(item);
               const label = [
                 singleKind ? null : groupFeedKindMeta(displayKind).label,
@@ -178,45 +171,45 @@ export function ProjectKnowledgeList({
                 .join(' · ');
               return (
                 <View key={item.key} style={styles.row}>
-                  <Pressable
-                    onPress={openable ? () => onOpen(item) : undefined}
-                    onLongPress={menu ? () => setMenuItem(item) : undefined}
-                    disabled={!openable && !menu}
-                    accessibilityRole={openable ? 'button' : 'text'}
-                    accessibilityLabel={`${item.title}, ${label}`}
-                    accessibilityHint={menu ? 'Gedrückt halten für weitere Optionen' : undefined}
-                    style={styles.rowMain}
-                  >
-                    <Ionicons
-                      name={FEED_KIND_ICONS[displayKind]}
-                      size={20}
-                      color={theme.textSecondary}
-                    />
-                    <View style={styles.rowText}>
-                      <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
-                        {item.title}
-                      </Text>
-                      {/* In einer Karte nur einer Art bleibt oft nichts übrig — dann keine leere Zeile. */}
-                      {label ? (
-                        <Text
-                          style={[styles.rowMeta, { color: theme.textSecondary }]}
-                          numberOfLines={1}
-                        >
-                          {label}
-                        </Text>
-                      ) : null}
-                    </View>
-                  </Pressable>
-                  {menu ? (
-                    <Pressable
-                      onPress={() => setMenuItem(item)}
-                      hitSlop={8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Weitere Aktionen für ${item.title}`}
-                      style={styles.more}
-                    >
+                  <HoldMenu {...menu} style={styles.hold}>
+                    {(press) => (
+                      <Pressable
+                        onPress={openable ? () => onOpen(item) : undefined}
+                        {...press}
+                        disabled={!openable && !hasMenu}
+                        accessibilityRole={openable ? 'button' : 'text'}
+                        accessibilityLabel={`${item.title}, ${label}`}
+                        accessibilityHint={
+                          hasMenu ? 'Gedrückt halten für weitere Optionen' : undefined
+                        }
+                        style={styles.rowMain}
+                      >
+                        <Ionicons
+                          name={FEED_KIND_ICONS[displayKind]}
+                          size={20}
+                          color={theme.textSecondary}
+                        />
+                        <View style={styles.rowText}>
+                          <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
+                            {item.title}
+                          </Text>
+                          {/* In einer Karte nur einer Art bleibt oft nichts übrig — dann keine leere Zeile. */}
+                          {label ? (
+                            <Text
+                              style={[styles.rowMeta, { color: theme.textSecondary }]}
+                              numberOfLines={1}
+                            >
+                              {label}
+                            </Text>
+                          ) : null}
+                        </View>
+                      </Pressable>
+                    )}
+                  </HoldMenu>
+                  {hasMenu ? (
+                    <MenuButton {...menu} label={`Weitere Aktionen für ${item.title}`} size={44}>
                       <Ionicons name="ellipsis-horizontal" size={18} color={theme.textSecondary} />
-                    </Pressable>
+                    </MenuButton>
                   ) : null}
                 </View>
               );
@@ -236,24 +229,6 @@ export function ProjectKnowledgeList({
         </>
       )}
       {footer}
-
-      <MenuActionSheet
-        visible={menuItem !== null}
-        theme={theme}
-        heading={menuItem?.title}
-        actions={menuActions}
-        onSelect={(id) => {
-          const item = menuItem;
-          if (!item) return;
-          // Das Menü fährt noch ein; iOS zeigt im selben Tick keinen zweiten Dialog.
-          if (timer.current) clearTimeout(timer.current);
-          timer.current = setTimeout(() => {
-            if (id === DISCUSS_ID) onDiscuss?.(item);
-            else shareActions?.run(item, id);
-          }, SHEET_HANDOFF_MS);
-        }}
-        onClose={() => setMenuItem(null)}
-      />
     </ProjectCard>
   );
 }
@@ -277,9 +252,9 @@ const styles = StyleSheet.create({
   },
   searchInput: { flex: 1, fontFamily: BODY_FONT, fontSize: 15, height: 38 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 48 },
-  rowMain: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  hold: { flex: 1, minWidth: 0 },
+  rowMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   rowText: { flex: 1, minWidth: 0, paddingVertical: 8 },
   rowTitle: { fontFamily: BODY_FONT, fontSize: 15 },
   rowMeta: { fontFamily: BODY_FONT, fontSize: 12 },
-  more: { width: 36, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

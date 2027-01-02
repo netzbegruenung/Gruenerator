@@ -10,6 +10,7 @@ import { useId } from 'react';
 
 import { FriendSettingsColumns } from './FriendSettingsColumns';
 import { CARD_FOOT, CARD_TITLE, FRIEND_CARD, MAIN_BUTTON, TEXT_BUTTON } from './friendStyles';
+import { useOpenFriendChat } from './useOpenFriendChat';
 
 import { DASH_FOCUS } from '@/components/dashboard/dashboardStyles';
 import { useSettingsDialogStore } from '@/features/settings/settingsDialogStore';
@@ -33,6 +34,7 @@ const HELP: Record<FriendId, string> = {
 export function FriendMessagesCard({
   friendId,
   settings,
+  hasChat,
   set,
   adjusting,
   onAdjust,
@@ -40,6 +42,8 @@ export function FriendMessagesCard({
 }: {
   friendId: FriendId;
   settings: FriendSettingsResponse;
+  /** Die Person hat den Chat mit diesem Friend schon einmal geöffnet. */
+  hasChat: boolean;
   set: (patch: FriendSettingsBody) => void;
   adjusting: boolean;
   onAdjust: (open: boolean) => void;
@@ -48,13 +52,20 @@ export function FriendMessagesCard({
   const label = `Nachrichten von ${getFriend(friendId).title}`;
   const bodyId = useId();
   const openSettings = useSettingsDialogStore((s) => s.openSettings);
+  const { open: openChat, isPending } = useOpenFriendChat();
+  // Groalas Chat legt der Server an, Soli schreibt nur in einen schon geöffneten.
+  const needsChat = settings.proactive && friendId === 'social' && !hasChat;
   const paused = settings.pausedReason === 'failures';
 
   return (
     <section
       aria-label={label}
       style={{ gridArea: 'messages' }}
-      className={cn(FRIEND_CARD, settings.proactive && !adjusting && 'py-3', className)}
+      className={cn(
+        FRIEND_CARD,
+        settings.proactive && !needsChat && !adjusting && 'py-3',
+        className
+      )}
     >
       <div className="flex min-h-11 items-center gap-3">
         <div className="flex min-w-0 flex-1 items-center gap-1">
@@ -91,6 +102,23 @@ export function FriendMessagesCard({
         />
       </div>
 
+      {needsChat && (
+        <>
+          <p className="m-0 max-w-[62ch]">
+            Öffne einmal euren Chat, sonst kann Soli dir nicht schreiben.
+          </p>
+          <div className={CARD_FOOT}>
+            <button
+              type="button"
+              className={MAIN_BUTTON}
+              disabled={isPending}
+              onClick={() => openChat('social')}
+            >
+              Chat öffnen
+            </button>
+          </div>
+        </>
+      )}
       {settings.proactive ? null : paused ? (
         <p className="m-0 max-w-[62ch]">
           <strong>Pausiert.</strong> <span>Das Nachsehen ist mehrmals fehlgeschlagen.</span>

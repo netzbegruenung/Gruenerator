@@ -15,6 +15,7 @@ import {
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import {
   type ComponentType,
+  type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -159,7 +160,7 @@ export interface ComposerProps {
   style?: StyleProp<ViewStyle>;
   /** `card` only. Height of the box at rest. */
   minHeight?: number;
-  /** `bar` only. How the bar sits on its page, see `ComposerShell`. */
+  /** `adaptive` only. How the box sits on its page, see `ComposerShell`. */
   surface?: 'plate' | 'floating';
   /** `@`-mentions. On by default; off for surfaces where a mention is meaningless. */
   showMentions?: boolean;
@@ -185,6 +186,8 @@ export interface ComposerProps {
    *  left-hand buttons — for a switch that decides what sending does, or a
    *  second way to talk next to the mic. */
   accessoryBesideAction?: boolean;
+  /** `adaptive` only. Beside the model button, shown with it while someone writes. */
+  besideModel?: ReactNode;
   /** Fill of the send/search button, the active accessory and the cursor.
    *  The app green by default; the notebook surfaces pass their magenta. */
   accentColor?: string;
@@ -833,7 +836,10 @@ function ComposerBody({
         leading={leading}
         toolbarExtra={
           isAdaptive ? (
-            <ModelButton expanded={expanded} onPress={openModelSheet} />
+            <>
+              <ModelButton expanded={expanded} onPress={openModelSheet} />
+              {props.besideModel}
+            </>
           ) : isCard && accessoryPill && !props.accessoryBesideAction ? (
             accessoryPill
           ) : props.accessoryBesideAction ? null : (

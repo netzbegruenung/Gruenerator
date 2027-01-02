@@ -1,7 +1,7 @@
 /**
  * ts-rest contract router for admin Vorlagen (template review) endpoints.
  *
- * Covers 4 routes from adminTemplates.ts:
+ * Covers 4 routes:
  *   - GET  /api/auth/admin/vorlagen
  *   - GET  /api/auth/admin/vorlagen/stats
  *   - POST /api/auth/admin/vorlagen/:id/approve
@@ -266,10 +266,7 @@ export const adminVorlagenContractRouter = s.router(adminVorlagenContract, {
 
 /**
  * Mount the ts-rest admin Vorlagen contract router onto an Express app.
- * Call from routes.ts BEFORE the legacy templates router so ts-rest routes
- * match first; unmatched paths fall through to the legacy router.
- *
- * requireAuth is already applied on the /api/auth prefix.
+ * requireAuth is applied at the mount in routes.ts.
  */
 export function mountAdminVorlagenContractRouter(app: Application): void {
   createExpressEndpoints(adminVorlagenContract, adminVorlagenContractRouter, app, {

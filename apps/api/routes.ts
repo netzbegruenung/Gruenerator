@@ -864,7 +864,7 @@ async function mountRoutes({ mount, gate }: Mounter): Promise<void> {
   // Tagesbudget je Nutzer*in (services/trees/). Der rohe Router trägt
   // Upload (multipart) und Download (binär), die ts-rest nicht abbildet.
   mount(
-    user('/api/translation', requireAiConsent, standardMutationLimiter),
+    user('/api/translation', requireAiConsent, authenticatedReadLimiter, standardMutationLimiter),
     mountTranslationContractRouter,
     use('/api/translation', translationUploadRouter)
   );
@@ -1006,7 +1006,7 @@ async function mountRoutes({ mount, gate }: Mounter): Promise<void> {
     [
       // Optional login on the share routes: the write handlers check req.user, the
       // public getShare/thumbnail/preview reads stay open. The read limiter is for
-      // those, because standardMutationLimiter below skips GETs. Writes get both.
+      // those and counts by hour; the limiters below apply on top.
       optional('/api/subtitler/share', publicReadLimiter),
       // Everything else needs a login. The reel UI is auth-gated on every platform
       // (only /subtitler/share/:shareToken is `public: true`), so an anonymous
@@ -1016,8 +1016,9 @@ async function mountRoutes({ mount, gate }: Mounter): Promise<void> {
       // browser-derived X-User-Locale header. That fall-through is why AT users got
       // German subtitle styles in the auto pipeline and German party names in
       // generate-social. standardMutationLimiter guards writes across the whole
-      // prefix (it skips GETs, so the 2s progress-polling endpoints are unaffected).
-      userExcept('/api/subtitler', '/share', standardMutationLimiter),
+      // prefix. It skips GETs, so the read limiter covers the video downloads; its
+      // ceiling is far above what the 2s progress polls add up to.
+      userExcept('/api/subtitler', '/share', authenticatedReadLimiter, standardMutationLimiter),
       // Art.-9-Einwilligung nur auf den KI-Eingängen des Reel-Werkzeugs:
       // /process + /process-auto starten die Transkription, /generate-social
       // textet daraus. Projektliste, Export und die Fortschritts-Polls bleiben

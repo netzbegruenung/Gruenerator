@@ -6,7 +6,7 @@
 // runtime lives in GrueneratorChatRuntime.tsx and is loaded lazily.
 
 import { type ThreadMessageLike, type ToolCallMessagePart } from '@assistant-ui/react';
-import { type BrowserSessionMeta } from '@gruenerator/contracts';
+import { type BrowserSessionMeta, type RecipeUsed } from '@gruenerator/contracts';
 
 import {
   type ComputeData,
@@ -99,7 +99,7 @@ export interface LoadedMessage {
     /** Wall time of the turn, stamped by `finalizeAssistantMessage`. */
     turnDurationMs?: number;
     /** Rezept-Attribution des Turns (siehe `StreamMetadata.recipesUsed`). */
-    recipesUsed?: { mention: string; title: string; source?: 'system' | 'user' }[];
+    recipesUsed?: RecipeUsed[];
     /** Freigabe-Karten für geänderte Konnektor-Werkzeuge (`resolved` nach der Antwort). */
     toolGrants?: McpToolGrant[];
     /** Werkzeugaufrufe, die auf eine Freigabe warten (oder gewartet haben).
@@ -375,7 +375,7 @@ export function convertNotebookLoadedMessages(messages: LoadedMessage[]): Thread
       sources: m.metadata?.sources ?? [],
       question: questionFor(idx),
       persistedMessageId: m.id,
-      // Reload half of the thumbs feedback (trace id) and of „Rezept: …" —
+      // Reload half of the thumbs feedback (trace id) and of the recipe chips —
       // the same shape NotebookModelAdapter builds live.
       ...(m.metadata?.traceId || recipesUsed?.length
         ? {

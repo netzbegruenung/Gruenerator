@@ -102,12 +102,9 @@ covered in the Vitest lane instead
 ([components/chat/menuActions.vitest.ts](../components/chat/menuActions.vitest.ts)).
 
 Home is a bottom tab bar ([components/navigation/AppTabBar.tsx](../components/navigation/AppTabBar.tsx)):
-Start, two slots that default to Projekte and Workplace, and Tools. The bar is
-icon-only, so each tab carries `testID="tab-<id>"` (`tab-start`, `tab-projekte`,
-`tab-studio`, `tab-tools`; a pinned tool gets its own id, e.g. `tab-marktplatz`).
-The slots live in [stores/tabBarStore.ts](../stores/tabBarStore.ts), and a long
-press on a Tools tile changes them. Tools that are not in the bar open on a
-stack with a back arrow labelled `Zurück`.
+Start, Projekte, Workplace and, with access, Termine. The bar is icon-only, so
+each tab carries `testID="tab-<id>"` (`tab-start`, `tab-projekte`, `tab-studio`,
+`tab-meetings`). Pages open on a stack with a back arrow labelled `Zurück`.
 
 ## Adding a flow
 

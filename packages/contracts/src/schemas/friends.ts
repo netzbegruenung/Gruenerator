@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import { sharepicVariantSchema } from './chatStreamEvents.js';
 import { topicCategorySchema } from './monitor.js';
+import { notebookInstagramPostSchema } from './notebook.js';
 
 /** F0: stored in `chat_threads.friend_id` and `friend_runs.friend_id`. Additive only. */
 export const friendIdSchema = z.enum(['social', 'assistenz']);
@@ -143,20 +144,23 @@ export const friendLatestResponseSchema = z.object({
   hinted: z.boolean().optional(),
   latest: z
     .object({
-      messageId: z.string(),
       /** Berlin day (`YYYY-MM-DD`) the message was written for. */
       day: z.string(),
-      /** The suggestion without its references. */
-      text: z.string(),
-      sources: z.array(z.object({ label: z.string(), url: z.string().nullable() })),
-      sharepic: sharepicVariantSchema.nullable(),
       /** `null` for Soli and for messages older than this field. */
       briefing: friendBriefingSchema.nullable(),
-      feedback: friendFeedbackSchema.nullable(),
     })
     .nullable(),
 });
 export type FriendLatestResponse = z.infer<typeof friendLatestResponseSchema>;
+
+/** The card „Zuletzt aus den Landesverbänden“: the newest post of each, newest first. */
+export const friendLvPostsResponseSchema = z.object({
+  posts: z.array(
+    /** `landesverband`: display name. */
+    notebookInstagramPostSchema.extend({ landesverband: z.string() })
+  ),
+});
+export type FriendLvPostsResponse = z.infer<typeof friendLvPostsResponseSchema>;
 
 /** `force` runs again even if today's run already happened. */
 export const friendRunBodySchema = z.object({ force: z.boolean().optional() });
@@ -447,6 +451,7 @@ const assistenzSettingsResponseSchema = z.object({
   pausedReason: friendPausedReasonSchema.nullable(),
   ...friendSettingsSourceFields,
 });
+export type AssistenzFriendSettingsResponse = z.infer<typeof assistenzSettingsResponseSchema>;
 
 /** Each friend's settings answer; its keys are the settings that friend knows. */
 export const friendSettingsResponseSchemas = {

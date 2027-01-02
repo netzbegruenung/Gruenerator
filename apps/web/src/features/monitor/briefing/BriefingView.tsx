@@ -32,7 +32,7 @@ export interface BriefingViewProps {
 
 /**
  * /friends: je Friend ein Bereich. Bei Groala steht, was ansteht und was in den
- * Nachrichten läuft, bei Soli die Idee für heute mit Keywords und X-Trends. Die
+ * Nachrichten läuft, bei Soli die neuesten Posts der Landesverbände mit Keywords und X-Trends. Die
  * Seite informiert nur; in die Chats führt die Seitenleiste.
  */
 export function BriefingView({

@@ -2,7 +2,6 @@ import {
   resolveProjectView,
   WORKPLACE_FILTERS,
   workplaceItems,
-  type GroupFeedItem,
   type WorkplaceFilter,
 } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
@@ -20,8 +19,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { GlassSurface } from '../../../../components/common/GlassSurface';
+import { MenuButton } from '../../../../components/common/ItemMenu';
+import { UnderHeader } from '../../../../components/navigation/SubpageScreen';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
 import { useProjectSurface } from '../../../../components/projekte/projectSurface';
@@ -29,13 +29,13 @@ import { WorkplaceTile } from '../../../../components/projekte/WorkplaceTile';
 import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
 import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
-import { useTheme } from '../../../../hooks/useTheme';
 import { BODY_FONT } from '../../../../theme';
 import { gridColumns } from '../../../../theme/layout';
 
 const EDGE = 16;
 const GAP = 12;
 const ANDROID = Platform.OS === 'android';
+const PLUS = ANDROID ? 64 : 56;
 
 const EMPTY: Record<WorkplaceFilter, string> = {
   alle: 'Noch nichts da. Gemeinsame Dokumente, Bilder und Videos stehen hier.',
@@ -46,7 +46,6 @@ const EMPTY: Record<WorkplaceFilter, string> = {
 /** Der Workplace eines Projekts: alles gemeinsam Erstellte, Filter und Plus schweben unten. */
 export default function ProjektWorkplaceScreen() {
   const { id, art } = useLocalSearchParams<{ id: string; art?: string }>();
-  const theme = useTheme();
   const surface = useProjectSurface();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -60,8 +59,6 @@ export default function ProjektWorkplaceScreen() {
         { austausch: false, aufgaben: false }
       ).filter
   );
-  const [addOpen, setAddOpen] = useState(false);
-  const [menuItem, setMenuItem] = useState<GroupFeedItem | null>(null);
   const items = workplaceItems(project.items, filter);
   const columns = gridColumns(width - 2 * EDGE, 180, GAP);
 
@@ -85,56 +82,58 @@ export default function ProjektWorkplaceScreen() {
     );
   });
   const plus = (
-    <Pressable
-      onPress={() => setAddOpen(true)}
+    <MenuButton
+      label="Hinzufügen"
+      heading="Zum Projekt hinzufügen"
       disabled={add.busy}
-      accessibilityRole="button"
-      accessibilityLabel="Hinzufügen"
-      style={styles.plusPress}
+      actions={buildAddActions()}
+      onSelect={add.run}
+      size={PLUS}
     >
       {add.busy ? (
         <ActivityIndicator color={surface.onControl} />
       ) : (
         <Ionicons name="add" size={28} color={surface.onControl} />
       )}
-    </Pressable>
+    </MenuButton>
   );
 
   return (
     <ProjectScreen title="Workplace">
-      <FlatList
-        // Eine andere Spaltenzahl braucht eine neue Liste (Drehen auf dem Tablet).
-        key={columns}
-        data={items}
-        numColumns={columns}
-        keyExtractor={(item) => item.key}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.grid}
-        columnWrapperStyle={styles.columns}
-        renderItem={({ item }) => (
-          <WorkplaceTile
-            item={item}
-            height={128}
-            onOpen={project.open}
-            onMenu={project.shareActions.actionsFor(item).length > 0 ? setMenuItem : null}
-            style={{ width: (width - 2 * EDGE - (columns - 1) * GAP) / columns }}
-          />
-        )}
-        ListEmptyComponent={
-          project.feed.isPending ? (
-            <ActivityIndicator style={styles.empty} color={surface.icon} />
-          ) : (
-            <Text style={[styles.empty, { color: surface.muted }]}>
-              {project.feed.isError ? 'Inhalte konnten nicht geladen werden.' : EMPTY[filter]}
-            </Text>
-          )
-        }
-        {...refresh}
-      />
+      <UnderHeader>
+        <FlatList
+          // Eine andere Spaltenzahl braucht eine neue Liste (Drehen auf dem Tablet).
+          key={columns}
+          data={items}
+          numColumns={columns}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.grid}
+          columnWrapperStyle={styles.columns}
+          renderItem={({ item }) => (
+            <WorkplaceTile
+              item={item}
+              height={128}
+              onOpen={project.open}
+              shareActions={project.shareActions}
+              style={{ width: (width - 2 * EDGE - (columns - 1) * GAP) / columns }}
+            />
+          )}
+          ListEmptyComponent={
+            project.feed.isPending ? (
+              <ActivityIndicator style={styles.empty} color={surface.icon} />
+            ) : (
+              <Text style={[styles.empty, { color: surface.muted }]}>
+                {project.feed.isError ? 'Inhalte konnten nicht geladen werden.' : EMPTY[filter]}
+              </Text>
+            )
+          }
+          {...refresh}
+        />
+      </UnderHeader>
       <View style={[styles.dock, { bottom: Math.max(insets.bottom, 16) }]} pointerEvents="box-none">
         <View accessibilityRole="radiogroup" accessibilityLabel="Filter">
           {ANDROID ? (
-            <View style={[styles.toolbar, { backgroundColor: surface.field }]}>{options}</View>
+            <View style={[styles.toolbar, { backgroundColor: surface.card }]}>{options}</View>
           ) : (
             <GlassSurface style={styles.glass}>{options}</GlassSurface>
           )}
@@ -147,24 +146,6 @@ export default function ProjektWorkplaceScreen() {
           </GlassSurface>
         )}
       </View>
-      <MenuActionSheet
-        visible={addOpen}
-        theme={theme}
-        heading="Zum Projekt hinzufügen"
-        actions={buildAddActions()}
-        onSelect={add.run}
-        onClose={() => setAddOpen(false)}
-      />
-      <MenuActionSheet
-        visible={menuItem !== null}
-        theme={theme}
-        heading={menuItem?.title ?? ''}
-        actions={menuItem ? project.shareActions.actionsFor(menuItem) : []}
-        onSelect={(action) => {
-          if (menuItem) project.shareActions.run(menuItem, action);
-        }}
-        onClose={() => setMenuItem(null)}
-      />
     </ProjectScreen>
   );
 }
@@ -192,7 +173,6 @@ const styles = StyleSheet.create({
   },
   optionText: { fontFamily: BODY_FONT, fontSize: 16 },
   bold: { fontWeight: '700' },
-  plus: { width: 56, height: 56, borderRadius: 28 },
-  fab: { width: 64, height: 64, borderRadius: 20, elevation: 6 },
-  plusPress: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  plus: { width: PLUS, height: PLUS, borderRadius: PLUS / 2 },
+  fab: { width: PLUS, height: PLUS, borderRadius: 20, elevation: 6 },
 });

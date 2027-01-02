@@ -170,6 +170,7 @@ export {
 export {
   FRIEND_HOP_FIGURE,
   FRIEND_HOP_VIEWBOX,
+  FRIEND_LINE_ICON_INNER,
   FRIEND_SVG_INNER,
   friendSvgXml,
 } from './friendFigures.js';
@@ -181,3 +182,18 @@ export {
   isFriendAgentId,
   type FriendDefinition,
 } from './friends.js';
+
+export {
+  FRIEND_BLINK_MS,
+  FRIEND_CHEER_MS,
+  FRIEND_GESTURES,
+  FRIEND_POSE_BOXES,
+  friendBlinkDelay,
+  friendGestureMs,
+  friendPose,
+  type FriendPose,
+  type FriendPoseBox,
+  type FriendPoseOf,
+} from './friendPoses.js';
+
+export { friendWaitingText, shortDay } from './friendDay.js';

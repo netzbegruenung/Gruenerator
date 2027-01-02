@@ -276,7 +276,7 @@ router.post(
       loadStandingInstructions(user.id, (user.memory_enabled ?? true) && !temporaryThread),
       loadRecipe(activeSkillMention ?? null, activeRecipeId ?? null, user.id),
     ]);
-    // „Rezept: …" an der Antwort, live und nach dem Reload — dieselbe Form wie im Chat.
+    // Die Rezept-Anzeige der Antwort, live und nach dem Reload — dieselbe Form wie im Chat.
     const recipesUsed: RecipeUsed[] | null = recipe
       ? [
           {
@@ -299,6 +299,7 @@ router.post(
       reason: answerMode === 'chat' ? 'explicit' : 'default',
     };
     sse.send('answer_mode', decision);
+    if (recipesUsed) sse.send('recipes_applied', { recipes: recipesUsed });
 
     const pendingId = await placeholderPromise;
     let pendingWriter: PendingAssistantWriter | null = null;

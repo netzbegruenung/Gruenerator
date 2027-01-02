@@ -85,7 +85,7 @@ for (const frage of FAELLE) {
 
   const res = await generateText({
     model: getModel(GEMMA_31B_ON_MELIOUS.provider, GEMMA_31B_ON_MELIOUS.model),
-    system: buildToolUsageBlock(8, false, false, gezeigt),
+    system: buildToolUsageBlock(8, false, gezeigt),
     messages: [{ role: 'user', content: frage }],
     tools,
     maxOutputTokens: 300,

@@ -47,6 +47,34 @@ describe('meliousFetch — thinking off by default', () => {
     expect(body.reasoning_effort).toBe('low');
   });
 
+  // #7168: Text neben einem Werkzeugaufruf ließ Gemma die nächste Antwort mit
+  // `}<tool_call|>` oder „uma" beginnen.
+  it('splits text and tool call of an assistant message for Gemma', async () => {
+    const call = { id: 'a', type: 'function', function: { name: 'sharepic', arguments: '{}' } };
+    const messages = [
+      { role: 'user', content: 'x' },
+      { role: 'assistant', content: 'Ich setze das in Szene.', tool_calls: [call] },
+      { role: 'tool', tool_call_id: 'a', content: 'ok' },
+      { role: 'assistant', content: null, tool_calls: [call] },
+      { role: 'assistant', content: 'Fertig.' },
+    ];
+    const body = await sentBody(JSON.stringify({ model: 'gemma-4-31b:balanced', messages }));
+    expect(body.messages).toEqual([
+      messages[0],
+      { role: 'assistant', content: 'Ich setze das in Szene.' },
+      { role: 'assistant', content: null, tool_calls: [call] },
+      ...messages.slice(2),
+    ]);
+  });
+
+  it('leaves the messages of other models as they are', async () => {
+    const messages = [
+      { role: 'assistant', content: 'Text', tool_calls: [{ id: 'a', type: 'function' }] },
+    ];
+    const body = await sentBody(JSON.stringify({ model: 'deepseek-v4.1-flash', messages }));
+    expect(body.messages).toEqual(messages);
+  });
+
   it('leaves non-chat bodies alone', async () => {
     const body = await sentBody(JSON.stringify({ model: 'bge-multilingual-gemma2', input: 'x' }));
     expect(body).not.toHaveProperty('reasoning_effort');

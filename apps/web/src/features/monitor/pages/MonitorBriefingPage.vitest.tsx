@@ -155,7 +155,8 @@ function serveFriends() {
         account: null,
       })
     ),
-    http.get(`${FRIENDS}/:id/latest`, () => HttpResponse.json({ today: null, latest: null }))
+    http.get(`${FRIENDS}/:id/latest`, () => HttpResponse.json({ today: null, latest: null })),
+    http.get(`${FRIENDS}/social/lv-posts`, () => HttpResponse.json({ posts: [] }))
   );
 }
 
@@ -261,7 +262,35 @@ describe('MonitorBriefingPage', () => {
     expect(
       await screen.findByRole('heading', { name: 'Grünerator Friends', level: 1 })
     ).toBeVisible();
-    expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6 + 2);
+    expect(container.querySelectorAll('section[aria-busy="true"]')).toHaveLength(6 + 3);
+  });
+
+  it('zeigt bei Soli die neuesten Posts der Landesverbände', async () => {
+    serve();
+    server.use(
+      http.get(`${FRIENDS}/social/lv-posts`, () =>
+        HttpResponse.json({
+          posts: [
+            {
+              id: '1',
+              url: 'https://www.instagram.com/p/abc/',
+              caption: 'Mehr Züge für die Fläche.',
+              publishedAt: '2026-12-31T08:00:00Z',
+              imagePath: null,
+              account: 'gruene_by',
+              landesverband: 'Bayern',
+            },
+          ],
+        })
+      )
+    );
+    renderWithProviders(<MonitorBriefingContent />, { route: '/friends' });
+
+    const soli = within(await screen.findByRole('region', { name: 'Soli' }));
+    expect(
+      await soli.findByRole('region', { name: 'Zuletzt aus den Landesverbänden' })
+    ).toBeVisible();
+    expect(soli.getByRole('link', { name: /Mehr Züge für die Fläche/ })).toBeInTheDocument();
   });
 
   it('gliedert die Seite nach Friend: Lage bei Groala, Keywords und Trends bei Soli', async () => {

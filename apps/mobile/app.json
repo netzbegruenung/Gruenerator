@@ -68,11 +68,6 @@
               "scheme": "https",
               "host": "gruenerator.eu",
               "path": "/projekte"
-            },
-            {
-              "scheme": "https",
-              "host": "gruenerator.eu",
-              "path": "/marktplatz"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]

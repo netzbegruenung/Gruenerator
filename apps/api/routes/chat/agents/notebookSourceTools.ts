@@ -244,6 +244,17 @@ export function boundUserNotebook(
 }
 
 /**
+ * Das im Chat gewählte eigene Notebook — oder `null`. Ein gewähltes
+ * System-Notebook zählt nicht: das durchsucht `gruenerator_search`.
+ */
+export function chosenUserNotebook(
+  state: Pick<ChatGraphState, 'notebookIds' | 'enabledTools'>
+): string | null {
+  if (state.enabledTools?.['user_content'] === false) return null;
+  return state.notebookIds?.find(isUserNotebookId) ?? null;
+}
+
+/**
  * Das Notebook, wie der Planer es im Prompt genannt bekommt (`buildToolUsageBlock`):
  * ein System-Notebook mit seinem Namen, ein eigenes nur mit der id — dessen Name
  * stünde erst nach einem Qdrant-Aufruf fest, und die id reicht dem Werkzeug.

@@ -1,6 +1,7 @@
 import {
   type FriendId,
   type FriendLatestResponse,
+  type FriendLvPostsResponse,
   type FriendSettingsResponse,
   type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
@@ -84,10 +85,12 @@ function serve({
   groala: g = {},
   soli: s = {},
   latest = {},
+  posts = { posts: [] },
 }: {
   groala?: Partial<Groala>;
   soli?: Partial<SocialFriendSettingsResponse>;
   latest?: Record<string, FriendLatestResponse>;
+  posts?: FriendLvPostsResponse;
 } = {}) {
   const stored: Record<string, FriendSettingsResponse> = {
     assistenz: { ...groala, ...g },
@@ -96,6 +99,7 @@ function serve({
   const sent: [string, unknown][] = [];
   server.use(
     http.get(API, () => HttpResponse.json({ friends: [summary('social'), summary('assistenz')] })),
+    http.get(`${API}/social/lv-posts`, () => HttpResponse.json(posts)),
     http.get(`${API}/:id/latest`, ({ params }) =>
       HttpResponse.json(latest[String(params.id)] ?? { today: null, latest: null })
     ),
@@ -338,10 +342,10 @@ describe('FriendArea', () => {
   });
 
   it('ist barrierefrei, zu und offen', async () => {
-    serve({ latest: { assistenz: { today: 'posted', latest: BRIEFING }, social: IDEA } });
+    serve({ latest: { assistenz: { today: 'posted', latest: BRIEFING } }, posts: POSTS });
     const { container, user } = show();
     await screen.findByText('Flyer freigeben');
-    await screen.findByText('Schöner Anlass für euch.');
+    await screen.findByText('Mehr Züge für die Fläche.');
     expect(await axe(container)).toHaveNoViolations();
     await adjust(user, 'Groala');
     await adjust(user, 'Soli');
@@ -349,15 +353,24 @@ describe('FriendArea', () => {
   });
 });
 
+const POSTS: FriendLvPostsResponse = {
+  posts: [
+    {
+      id: '1',
+      url: 'https://www.instagram.com/p/abc/',
+      caption: 'Mehr Züge für die Fläche.',
+      publishedAt: '2026-12-31T08:00:00Z',
+      imagePath: null,
+      account: 'gruene_by',
+      landesverband: 'Bayern',
+    },
+  ],
+};
+
 const TODAY = berlinDay(new Date());
 const message = {
-  messageId: '11111111-1111-4111-8111-111111111111',
   day: TODAY,
-  text: '',
-  sources: [],
-  sharepic: null,
   briefing: null,
-  feedback: null,
 };
 const BRIEFING: FriendLatestResponse['latest'] = {
   ...message,
@@ -376,17 +389,6 @@ const BRIEFING: FriendLatestResponse['latest'] = {
       },
     ],
     recap: 'Zuletzt ging es um die Kita.',
-  },
-};
-const IDEA: FriendLatestResponse = {
-  today: 'posted',
-  latest: {
-    ...message,
-    text: 'Schöner Anlass für euch.',
-    sources: [
-      { label: '@gruene auf Instagram', url: 'https://i.example/p/1' },
-      { label: 'Termin „Rat“', url: null },
-    ],
   },
 };
 
@@ -510,42 +512,41 @@ describe('Groalas Übersicht', () => {
   });
 });
 
-describe('Idee für heute', () => {
-  const idea = async () =>
-    within(await screen.findByRole('region', { name: 'Vorschlag von Soli' }));
+describe('Posts der Landesverbände', () => {
+  const NAME = 'Zuletzt aus den Landesverbänden';
 
-  it('zeigt Vorschlag und Quellen und speichert den Daumen', async () => {
-    const rated: unknown[] = [];
-    serve({ latest: { social: IDEA } });
+  it('sind Solis große Karte, auch wenn Soli nicht von sich aus schreibt', async () => {
+    serve({ soli: { proactive: false }, posts: POSTS });
+    show();
+    const card = within(await screen.findByRole('region', { name: NAME }));
+    expect(card.getByRole('link', { name: /Mehr Züge für die Fläche/ })).toBeInTheDocument();
+    expect(screen.getByText('Karten social kurz')).toBeInTheDocument();
+  });
+
+  it('entfallen ohne Posts', async () => {
+    serve();
+    show();
+    expect(await screen.findByText('Karten social voll')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: NAME })).toBeNull();
+  });
+
+  it('bieten nach einem Ausfall einen neuen Versuch', async () => {
+    serve({ posts: POSTS });
     server.use(
-      http.post(`${API}/feedback`, async ({ request }) => {
-        rated.push(await request.json());
-        return HttpResponse.json({ ok: true });
+      http.get(`${API}/social/lv-posts`, () => new HttpResponse(null, { status: 500 }), {
+        once: true,
       })
     );
     const { user } = show();
-    const card = await idea();
-    expect(await card.findByText('Schöner Anlass für euch.')).toBeInTheDocument();
-    expect(card.getByRole('heading', { level: 3, name: 'Idee für heute' })).toBeInTheDocument();
-    expect(card.getByRole('link', { name: '@gruene auf Instagram' })).toHaveAttribute(
-      'href',
-      'https://i.example/p/1'
-    );
-    const up = card.getByRole('button', { name: 'Gute Idee' });
-    await user.click(up);
-    expect(up).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() =>
-      expect(rated).toEqual([{ messageId: message.messageId, value: 'positive' }])
-    );
+    expect(await screen.findByText('Das ließ sich gerade nicht laden.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Nochmal versuchen' }));
+    expect(await screen.findByRole('region', { name: NAME })).toBeInTheDocument();
   });
+});
 
-  it('nennt eine ältere Idee so und sagt, dass es heute keinen Anlass gibt', async () => {
-    serve({
-      latest: { social: { today: 'silent', latest: { ...IDEA.latest!, day: '2026-01-09' } } },
-    });
-    show();
-    const card = await idea();
-    expect(await card.findByText('Letzte Idee · 9. Jan.')).toBeInTheDocument();
-    expect(card.getByText('Heute gibt es keinen neuen Anlass.')).toBeInTheDocument();
-  });
+it('bittet darum, den Chat mit Soli einmal zu öffnen, damit Soli schreiben kann', async () => {
+  serve();
+  show();
+  expect((await tile('Soli')).textContent).toContain('Öffne einmal euren Chat');
+  expect((await tile('Groala')).textContent).not.toContain('Öffne einmal');
 });

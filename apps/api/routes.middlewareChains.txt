@@ -118,10 +118,6 @@ GET /api/auth/examples: limit(10000/15min 9d8f) > requireAuth > handler
 POST /api/auth/examples/similar: limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 GET /api/auth/vorlagen-categories: limit(10000/15min 9d8f) > requireAuth > handler
 GET /api/auth/vorlagen: limit(10000/15min 9d8f) > requireAuth > handler
-GET /api/auth/admin/vorlagen (2): requireAuth > <anonymous> > [GET /api/auth/admin/vorlagen] > limit(10000/15min 9d8f) > requireAuth > handler
-GET /api/auth/admin/vorlagen/stats (2): requireAuth > <anonymous> > [GET /api/auth/admin/vorlagen/stats] > limit(10000/15min 9d8f) > requireAuth > handler
-POST /api/auth/admin/vorlagen/:id/approve (2): requireAuth > <anonymous> > [POST /api/auth/admin/vorlagen/:id/approve] > limit(10000/15min 9d8f) > requireAuth > handler
-POST /api/auth/admin/vorlagen/:id/reject (2): requireAuth > <anonymous> > [POST /api/auth/admin/vorlagen/:id/reject] > limit(10000/15min 9d8f) > requireAuth > <anonymous> > handler
 POST /api/auth/groups/:groupId/avatar: limit(10000/15min 9d8f) > requireAuth > multerMiddleware > handler
 GET /api/auth/groups/:groupId/avatar: limit(10000/15min 9d8f) > requireAuth > handler
 DELETE /api/auth/groups/:groupId/avatar: limit(10000/15min 9d8f) > requireAuth > handler
@@ -474,14 +470,14 @@ GET /api/transparency/usage: limit(2000/60min 58ad) > <anonymous> > handler
 POST /api/scanner/extract: limit(2000/60min 58ad) > requireAuth > requireAiConsent > multerMiddleware > <anonymous> > handler
 POST /api/texte/alttext: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
 POST /api/texte/alttext/slides: requireAuth > requireAiConsent > limit(200/15min e6ac) > <anonymous> > handler
-GET /api/translation/languages: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/translation/text: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/translation/document/:jobId/status: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/translation/glossary: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
-PUT /api/translation/glossary/dictionary: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/translation/glossary/dictionary: requireAuth > requireAiConsent > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/translation/document: requireAuth > requireAiConsent > limit(2000/15min 128d) > multerMiddleware > handleUploadRejection > handler
-GET /api/translation/document/:jobId/result: requireAuth > requireAiConsent > limit(2000/15min 128d) > handler
+GET /api/translation/languages: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/translation/text: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/translation/document/:jobId/status: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/translation/glossary: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/translation/glossary/dictionary: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/translation/glossary/dictionary: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/translation/document: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > multerMiddleware > handleUploadRejection > handler
+GET /api/translation/document/:jobId/result: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
 GET /api/chat-service/threads: requireAuth > <anonymous> > handler
 POST /api/chat-service/threads: requireAuth > <anonymous> > handler
 PATCH /api/chat-service/threads: requireAuth > <anonymous> > handler
@@ -594,43 +590,43 @@ PATCH /api/recurring-tasks/:id: requireAuth > limit(10000/15min 9d8f) > <anonymo
 DELETE /api/recurring-tasks/:id: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
 POST /api/recurring-tasks/:id/run: requireAuth > limit(10000/15min 9d8f) > requireAiConsent > <anonymous> > handler
 GET /api/recurring-tasks/:id/runs: requireAuth > limit(10000/15min 9d8f) > <anonymous> > handler
-POST /api/subtitler/cleanup/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/subtitler/cleanup/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/export-token: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/process: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
-GET /api/subtitler/result/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/compression-status/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/export: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/export-segments: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/export-progress/:exportToken: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/process-auto: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
-POST /api/subtitler/process-parteitag: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/auto-progress/:uploadId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/generate-social: requireAuth > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
-POST /api/subtitler/share: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/share/from-project: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/share/my: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/subtitler/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/projects: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/projects/:projectId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/projects/:projectId/duplicate: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/projects: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-PUT /api/subtitler/projects/:projectId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-DELETE /api/subtitler/projects/:projectId: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/projects/:projectId/editor-seed: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-POST /api/subtitler/projects/:projectId/export: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
-GET /api/subtitler/download/:token: requireAuth > limit(2000/15min 128d) > handler
-GET /api/subtitler/download-chunk/:uploadId/:chunkIndex: requireAuth > limit(2000/15min 128d) > handler
-GET /api/subtitler/export-download/:exportToken: requireAuth > limit(2000/15min 128d) > handler
-GET /api/subtitler/internal-video/:uploadId: requireAuth > limit(2000/15min 128d) > handler
-GET /api/subtitler/auto-download/:uploadId: requireAuth > limit(2000/15min 128d) > handler
-GET /api/subtitler/projects/:projectId/video: requireAuth > limit(2000/15min 128d) > requireAuth > handler
-GET /api/subtitler/projects/:projectId/subtitled-video: requireAuth > limit(2000/15min 128d) > requireAuth > handler
-GET /api/subtitler/projects/:projectId/thumbnail: requireAuth > limit(2000/15min 128d) > requireAuth > handler
-GET /api/subtitler/share/:shareToken/thumbnail: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad) > handler
-GET /api/subtitler/share/:shareToken/preview: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad) > handler
-GET /api/subtitler/share/:shareToken/download: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad) > requireAuth > handler
+POST /api/subtitler/cleanup/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/subtitler/cleanup/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/export-token: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/process: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+GET /api/subtitler/result/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/compression-status/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/export: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/export-segments: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/export-progress/:exportToken: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/process-auto: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+POST /api/subtitler/process-parteitag: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/auto-progress/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/generate-social: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent > <anonymous> > handler
+POST /api/subtitler/share: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/share/from-project: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/share/my: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/subtitler/share/:shareToken: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/projects: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/projects/:projectId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects/:projectId/duplicate: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+PUT /api/subtitler/projects/:projectId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+DELETE /api/subtitler/projects/:projectId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects/:projectId/editor-seed: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+POST /api/subtitler/projects/:projectId/export: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/subtitler/download/:token: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+GET /api/subtitler/download-chunk/:uploadId/:chunkIndex: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+GET /api/subtitler/export-download/:exportToken: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+GET /api/subtitler/internal-video/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+GET /api/subtitler/auto-download/:uploadId: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > handler
+GET /api/subtitler/projects/:projectId/video: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAuth > handler
+GET /api/subtitler/projects/:projectId/subtitled-video: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAuth > handler
+GET /api/subtitler/projects/:projectId/thumbnail: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAuth > handler
+GET /api/subtitler/share/:shareToken/thumbnail: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > limit(2000/60min 58ad) > handler
+GET /api/subtitler/share/:shareToken/preview: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > limit(2000/60min 58ad) > handler
+GET /api/subtitler/share/:shareToken/download: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > limit(2000/60min 58ad) > requireAuth > handler
 POST /api/share/image: optionalAuth > <anonymous> > handler
 POST /api/share/video: optionalAuth > <anonymous> > handler
 POST /api/share/video/from-project: optionalAuth > <anonymous> > handler
@@ -709,6 +705,8 @@ POST /api/friends/visit: requireAuth > limit(2000/15min 128d) > <anonymous> > ha
 POST /api/friends/:friendId/thread: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
 POST /api/friends/:friendId/opened: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
 GET /api/friends/:friendId/activity: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/:friendId/latest: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
+GET /api/friends/social/lv-posts: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
 POST /api/friends/:friendId/run: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
 GET /api/friends/:friendId/settings: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
 PUT /api/friends/:friendId/settings: requireAuth > limit(2000/15min 128d) > <anonymous> > handler
@@ -1264,8 +1262,8 @@ GET /api/scanner/unrouted/path/below/it: limit(2000/60min 58ad)
 POST /api/scanner/unrouted/path/below/it: limit(2000/60min 58ad)
 GET /api/texte/alttext/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
 POST /api/texte/alttext/unrouted/path/below/it: requireAuth > requireAiConsent > limit(200/15min e6ac)
-GET /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
-POST /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(2000/15min 128d)
+GET /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/translation/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 GET /api/chat-service/threads/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
 POST /api/chat-service/threads/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
 GET /api/chat-service/threads/:threadId/generate-title/unrouted/path/below/it: requireAuth > requireAiConsent > limit(10000/15min 9d8f) > limit(10000/15min 9d8f) > requireAuth
@@ -1310,18 +1308,18 @@ GET /api/recurring-tasks/unrouted/path/below/it: requireAuth > limit(10000/15min
 POST /api/recurring-tasks/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f)
 GET /api/recurring-tasks/:id/run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
 POST /api/recurring-tasks/:id/run/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > requireAiConsent
-GET /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad)
-POST /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(2000/15min 128d) > limit(2000/60min 58ad)
-GET /api/subtitler/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
-POST /api/subtitler/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
-GET /api/subtitler/process/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
-POST /api/subtitler/process/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
-GET /api/subtitler/process-auto/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
-POST /api/subtitler/process-auto/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
-GET /api/subtitler/generate-social/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
-POST /api/subtitler/generate-social/unrouted/path/below/it: requireAuth > limit(2000/15min 128d) > requireAiConsent
-GET /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
-POST /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(2000/15min 128d)
+GET /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > limit(2000/60min 58ad)
+POST /api/subtitler/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad) > limit(10000/15min 9d8f) > limit(2000/15min 128d) > limit(2000/60min 58ad)
+GET /api/subtitler/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/subtitler/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+GET /api/subtitler/process/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent
+POST /api/subtitler/process/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent
+GET /api/subtitler/process-auto/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent
+POST /api/subtitler/process-auto/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent
+GET /api/subtitler/generate-social/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent
+POST /api/subtitler/generate-social/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d) > requireAiConsent
+GET /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
+POST /api/subtitler/projects/unrouted/path/below/it: requireAuth > limit(10000/15min 9d8f) > limit(2000/15min 128d)
 GET /api/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad)
 POST /api/share/unrouted/path/below/it: optionalAuth > limit(2000/60min 58ad)
 GET /api/thumbs/unrouted/path/below/it: limit(2000/60min 58ad)

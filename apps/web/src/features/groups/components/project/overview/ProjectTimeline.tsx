@@ -16,7 +16,6 @@ import {
   DialogFrame,
 } from '@gruenerator/ui';
 import { type ReactNode, useContext, useMemo, useState } from 'react';
-import { PiPulse } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { feedItemHref } from '../../../config/groupFeedPresentation';
@@ -78,7 +77,7 @@ export function ProjectTimeline({
   if (placement === 'list') {
     return (
       <section aria-label="Aktivität" className={widgetListFrame}>
-        <WidgetListRow icon={PiPulse} title="Aktivität" onClick={openAll} />
+        <WidgetListRow title="Aktivität" onClick={openAll} />
         {items.length === 0 ? (
           <WidgetNote className="px-5 pb-5">Noch ist hier nichts passiert.</WidgetNote>
         ) : (
@@ -123,12 +122,7 @@ export function ProjectTimeline({
   }
 
   return (
-    <WidgetCard
-      icon={PiPulse}
-      title="Aktivität"
-      onTitle={openAll}
-      badge={newCount > 0 ? `${newCount} neu` : null}
-    >
+    <WidgetCard title="Aktivität" onTitle={openAll} badge={newCount > 0 ? `${newCount} neu` : null}>
       {items.length === 0 ? (
         <WidgetNote>Noch ist hier nichts passiert.</WidgetNote>
       ) : (

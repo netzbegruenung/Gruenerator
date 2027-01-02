@@ -35,13 +35,13 @@ export function BottomComposerBar({
   accessory,
   accessoryBesideAction,
   accentColor,
+  besideModel,
   header,
   variant = 'bar',
   minHeight,
   toolbarTone,
   submitOnEnter,
   surface,
-  footer,
 }: {
   placeholder?: string;
   /** Return `false` to keep the text in the field (a search, not a send). */
@@ -60,6 +60,7 @@ export function BottomComposerBar({
   accessory?: ComposerProps['accessory'];
   accessoryBesideAction?: ComposerProps['accessoryBesideAction'];
   accentColor?: ComposerProps['accentColor'];
+  besideModel?: ComposerProps['besideModel'];
   /** `card` stacks the input above its toolbar (two rows); `bar` is one pill;
    *  `adaptive` is a pill that grows into two rows while someone writes. */
   variant?: ComposerProps['variant'];
@@ -69,8 +70,6 @@ export function BottomComposerBar({
   /** Rides on top of the composer, up with the keyboard (filter chips, a hint). */
   header?: ReactNode;
   surface?: ComposerProps['surface'];
-  /** Between the composer and the keyboard (settings of what is being typed). */
-  footer?: ReactNode;
 }) {
   const edge = useComposerEdge();
 
@@ -128,8 +127,8 @@ export function BottomComposerBar({
           accessory={accessory}
           accessoryBesideAction={accessoryBesideAction}
           accentColor={accentColor}
+          besideModel={besideModel}
         />
-        {footer}
       </Animated.View>
     </KeyboardAvoidingView>
   );

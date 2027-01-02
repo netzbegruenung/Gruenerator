@@ -186,10 +186,12 @@ export {
   resolveWidgetLayout,
   isFixedWidget,
   widgetLayoutPrefs,
+  placeWidgetInList,
   type ProjectWidgetLayout,
   type SavedWidgetPrefs,
   type WidgetAvailability,
   type WidgetColumn,
   type WidgetColumns,
 } from './widgetLayout.js';
+export { useProjectWidgetLayout } from './useProjectWidgetLayout.js';
 export { pickRecentEntries, type RecentEntry } from './recentEntries.js';

@@ -460,6 +460,7 @@ const StartPage = lazy(() => {
   return import('../features/workplace/StartPage');
 });
 const ProjektePage = lazy(() => import('../features/groups/pages/ProjektePage'));
+const RolePage = lazy(() => import('../features/roles/RolePage'));
 // Studio and Office are one page, the Workplace. Their old addresses lead there
 // with their `?typ=`, and the former per-type office overviews open it filtered.
 const ToWorkplace = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
@@ -689,6 +690,8 @@ const standardRoutes: RouteConfig[] = [
   { path: '/projekte', title: 'Projekte', component: ProjektePage, layoutMode: 'sidebarOnly' },
   // Kein App-Kopf: die Seite bringt ihre eigene Kopfleiste mit (samt Menüknopf auf dem Handy).
   { path: '/projekte/:idOrSlug', component: ProjektePage, layoutMode: 'rail' },
+  // Die Seite einer Rolle (Landesverband, Grüne Jugend …), früher ein Menü der Seitenleiste.
+  { path: '/rolle/:key', component: RolePage, layoutMode: 'sidebarOnly' },
   // Legacy /gruppen* → /projekte* (Spaces/Gruppen renamed to Projekte). Keep
   // redirects so pinned favourites and shared links still resolve.
   {

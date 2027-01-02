@@ -1,6 +1,6 @@
 /**
  * Zod schemas for admin Vorlagen (template review) endpoints.
- * Mirrors apps/api/routes/auth/templates/adminTemplates.ts.
+ * Served by apps/api/routes/auth/templates/adminVorlagenContractRouter.ts.
  */
 import { z } from 'zod';
 

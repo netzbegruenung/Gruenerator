@@ -17,6 +17,8 @@ import { useGroupResolver } from '../hooks/useGroupResolver';
 import { useGroups, useInviteToGroup, type GroupSummary } from '../hooks/useGroups';
 import { serverMessage } from '../serverMessage';
 
+import '../../../components/dashboard/dashboardTokens.css';
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ProjektePage = () => {
@@ -166,7 +168,9 @@ const ProjektePage = () => {
   // Detail view — the project page fills the window and brings its own header.
   if (idOrSlug) {
     return (
-      <div className="min-h-dvh bg-background">
+      // Im hellen Modus derselbe Hauch Eukalyptus wie auf /friends; als `--color-background`, damit
+      // Kopf und Eingabeleiste auf dem Handy ihn mittragen.
+      <div className="dashboard-surface dashboard-neutral page-surface min-h-dvh bg-background not-dark:[--color-background:var(--dash-page)]">
         {banners && (
           // Floats under the header: the page may be scrolled when a message arrives.
           <div className="fixed inset-x-4 top-20 z-40 mx-auto max-w-xl rounded-md bg-background shadow-lg *:mb-0">

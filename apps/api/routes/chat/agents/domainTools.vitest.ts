@@ -1713,6 +1713,21 @@ describe('makeImageTool', () => {
   });
 });
 
+describe('makeCreateSharepicTool — Recherche nur, wenn sie fehlt (#6256)', () => {
+  const descriptionFor = (researchBanned: boolean) =>
+    makeCreateSharepicTool({ researchBanned } as unknown as Parameters<
+      typeof makeCreateSharepicTool
+    >[0]).description;
+
+  it('schickt eine genannte Botschaft ohne Suche ins Bild', () => {
+    expect(descriptionFor(false)).toContain('SOFORT auf, ohne vorher zu suchen');
+  });
+
+  it('nennt die Suche nicht, wenn Recherche verboten ist', () => {
+    expect(descriptionFor(true)).not.toContain('gruenerator_search');
+  });
+});
+
 describe('makeCreateSharepicTool (Phase 3n fat tool)', () => {
   beforeEach(() => runSharepicGeneration.mockReset());
 

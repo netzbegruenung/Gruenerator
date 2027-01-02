@@ -24,7 +24,8 @@ export type WidgetPlacement = 'main' | 'side' | 'list' | 'sheet';
 export const WidgetPlacementContext = createContext<WidgetPlacement>('side');
 
 interface WidgetCardHeaderProps {
-  icon: IconType;
+  /** Symbol vor dem Titel; ohne Symbol steht der Titel fett. */
+  icon?: IconType | null;
   title: string;
   titleId: string;
   /** Kurzer Hinweis als Abzeichen hinter dem Titel, z. B. „3 neu“. */
@@ -39,8 +40,8 @@ interface WidgetCardHeaderProps {
 export const widgetAction =
   '-mr-2.5 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-control border-none bg-transparent px-2.5 font-[inherit] text-widget text-muted-foreground no-underline hover:bg-background-alt hover:text-foreground disabled:cursor-default disabled:opacity-50';
 
-/** Titel eines Widgets: PT Sans ohne Fettung, Raleway trägt nur die eine große Überschrift der Seite. */
-export const widgetTitle = 'font-body font-normal tracking-normal';
+/** Titel eines Widgets: PT Sans, Raleway trägt nur die eine große Überschrift der Seite. */
+export const widgetTitle = 'font-body tracking-normal';
 
 /** Fläche der Karte: weicher Schatten statt Rand. */
 export const widgetFrame = 'rounded-widget border-0 bg-card shadow-sm';
@@ -64,9 +65,10 @@ export function WidgetCardHeader({
   actions,
   onTitle,
 }: WidgetCardHeaderProps) {
+  const weight = Icon ? 'font-normal' : 'font-bold';
   const label = (
     <>
-      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      {Icon && <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />}
       <span className="min-w-0 truncate">{title}</span>
     </>
   );
@@ -74,13 +76,20 @@ export function WidgetCardHeader({
     <div className="flex min-h-11 items-center gap-2">
       <h2
         id={titleId}
-        className={cn('m-0 flex min-w-0 flex-1 text-widget-title leading-tight', widgetTitle)}
+        className={cn(
+          'm-0 flex min-w-0 flex-1 text-widget-title leading-tight',
+          widgetTitle,
+          weight
+        )}
       >
         {onTitle ? (
           <button
             type="button"
             onClick={onTitle}
-            className="-ml-2 flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-control border-none bg-transparent px-2 font-[inherit] text-[length:inherit] font-normal text-inherit hover:bg-background-alt"
+            className={cn(
+              '-ml-2 flex min-h-11 min-w-0 cursor-pointer items-center gap-3 rounded-control border-none bg-transparent px-2 font-[inherit] text-[length:inherit] text-inherit hover:bg-background-alt',
+              weight
+            )}
           >
             {label}
             <PiCaretRight aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
@@ -99,27 +108,20 @@ export function WidgetCardHeader({
   );
 }
 
-/** Eine Zeile der Handy-Übersicht: Symbol, Name, Wert. Ohne `onClick` nur der Name, mit Aktion rechts. */
+/** Eine Zeile der Handy-Übersicht: Name, Wert. Ohne `onClick` nur der Name, mit Aktion rechts. */
 export function WidgetListRow({
-  icon: Icon,
   title,
   value = null,
   onClick,
   action,
 }: {
-  icon: IconType;
   title: string;
   value?: string | null;
   onClick: (() => void) | null;
   /** Nur ohne `onClick`: ein Knopf in einer klickbaren Zeile wäre verschachtelt. */
   action?: ReactNode;
 }) {
-  const label = (
-    <>
-      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-    </>
-  );
+  const label = <span className="min-w-0 flex-1 truncate font-bold">{title}</span>;
   if (!onClick) {
     return (
       <div className="flex min-h-[60px] items-center gap-3 px-5 text-widget-title">
@@ -163,7 +165,6 @@ export function WidgetCard({
     return (
       <>
         <WidgetListRow
-          icon={header.icon}
           title={header.title}
           value={header.badge ?? null}
           onClick={header.onTitle ?? (() => setSheetOpen(true))}
@@ -203,7 +204,6 @@ export function WidgetCard({
 }
 
 interface WidgetSummaryRowProps {
-  icon: IconType;
   title: string;
   /** Zugänglicher Name der Zeile, z. B. „Kontext ansehen". */
   openLabel: string;
@@ -218,17 +218,11 @@ interface WidgetSummaryRowProps {
  * eine Karte. Die ganze Zeile öffnet ihren Dialog; die Aktion liegt darüber und
  * bleibt ein eigener Knopf.
  */
-export function WidgetSummaryRow({
-  icon,
-  title,
-  openLabel,
-  onOpen,
-  action,
-}: WidgetSummaryRowProps) {
+export function WidgetSummaryRow({ title, openLabel, onOpen, action }: WidgetSummaryRowProps) {
   const titleId = useId();
   const placement = useContext(WidgetPlacementContext);
   if (placement === 'list') {
-    return <WidgetListRow icon={icon} title={title} onClick={onOpen} />;
+    return <WidgetListRow title={title} onClick={onOpen} />;
   }
   return (
     <section
@@ -246,7 +240,6 @@ export function WidgetSummaryRow({
       />
       <div className="pointer-events-none relative">
         <WidgetCardHeader
-          icon={icon}
           title={title}
           titleId={titleId}
           actions={action ? <span className="pointer-events-auto">{action}</span> : null}

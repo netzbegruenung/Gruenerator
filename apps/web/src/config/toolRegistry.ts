@@ -665,6 +665,12 @@ type SearchIdOf<T> = T extends { search: { id: infer I extends string } }
 /** The ids the global-search catalog uses (`search.id` override or the tool id). */
 export type ToolSearchId = SearchIdOf<(typeof TOOLS)[number]>;
 
+/**
+ * Workplace and Projekte always stand in the sidebar. They are not favourites:
+ * no star, no slot in the list, no row in the „Mehr“ menu.
+ */
+export const FIXED_RAIL_IDS: readonly string[] = ['canvas', 'projekte'] satisfies ToolId[];
+
 // Einziger Ort für Alt-IDs. Pinned ids survive tool renames in localStorage:
 // the favourites store canonicalizes them onto current ids on rehydrate
 // (office unification; Gruppen → Spaces → Projekte), and

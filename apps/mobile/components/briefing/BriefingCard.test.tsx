@@ -1,6 +1,7 @@
 import { type MonitorSnapshot } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { type ReactNode } from 'react';
 import { View as MockView } from 'react-native';
 
 import { type BriefingNews } from '../../hooks/monitor/useBriefingNews';
@@ -23,6 +24,10 @@ let mockKarte: string | undefined;
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ karte: mockKarte }),
   useIsFocused: () => true,
+}));
+jest.mock('../navigation/SubpageScreen', () => ({
+  UnderHeader: ({ children }: { children: ReactNode }) => children,
+  useHeaderOverlap: () => 0,
 }));
 
 const snapshot: MonitorSnapshot = {
@@ -92,17 +97,12 @@ describe('BriefingView cards', () => {
     expect(openCards()).toEqual(['Keywords']);
   });
 
-  it('closes the open card when another one is pressed', async () => {
+  it('has one card open at most, and closes it by pressing it again', async () => {
     mockKarte = 'keywords';
     await render(view());
     await fireEvent.press(screen.getByLabelText('Themen'));
     expect(openCards()).toEqual(['Themen']);
-  });
-
-  it('closes a card by pressing it again', async () => {
-    mockKarte = 'keywords';
-    await render(view());
-    await fireEvent.press(screen.getByLabelText('Keywords'));
+    await fireEvent.press(screen.getByLabelText('Themen'));
     expect(openCards()).toEqual([]);
   });
 
@@ -112,16 +112,15 @@ describe('BriefingView cards', () => {
     expect(openCards()).toEqual([]);
   });
 
-  it('has no Landesverbände card under at, and karte cannot open it there', async () => {
+  it('has the Landesverbände card under de only, and karte cannot open it under at', async () => {
+    const de = await render(view());
+    expect(screen.getByLabelText('Landesverbände')).toBeTruthy();
+    await de.unmount();
+
     mockKarte = 'landesverbaende';
     await render(view({ locale: 'at', news: news(null) }));
     expect(screen.queryByLabelText('Landesverbände')).toBeNull();
     expect(openCards()).toEqual([]);
-  });
-
-  it('shows the Landesverbände card under de', async () => {
-    await render(view());
-    expect(screen.getByLabelText('Landesverbände')).toBeTruthy();
   });
 
   it('shows the stand line only with a snapshot', async () => {

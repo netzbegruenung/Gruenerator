@@ -5,7 +5,11 @@ import {
   modelHealthSnapshot,
   recordModelSample,
 } from './modelHealth.js';
-import { flushModelLatency, primeModelBaselines } from './modelLatencyStore.js';
+import {
+  flushModelLatency,
+  primeModelBaselines,
+  stopModelLatencyRollup,
+} from './modelLatencyStore.js';
 
 const values = vi
   .fn()
@@ -50,6 +54,35 @@ describe('modelLatencyStore', () => {
       p50TtftMs: 300,
     });
     expect(modelHealthSnapshot()).toEqual([]);
+  });
+
+  it('wartet beim Stoppen auf einen laufenden Schreibvorgang', async () => {
+    let finishWrite!: () => void;
+    values.mockReturnValueOnce({
+      onConflictDoUpdate: () =>
+        new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        }),
+    });
+    recordModelSample({
+      provider: 'cortecs',
+      model: 'gemma-4-31b-it',
+      outputTokens: 200,
+      durationMs: 2500,
+      ttftMs: 300,
+    });
+
+    void flushModelLatency();
+    let stopped = false;
+    const stop = stopModelLatencyRollup().then(() => {
+      stopped = true;
+    });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(stopped).toBe(false);
+
+    finishWrite();
+    await stop;
+    expect(values).toHaveBeenCalledTimes(1);
   });
 
   it('schreibt nichts, wenn nichts gemessen wurde', async () => {

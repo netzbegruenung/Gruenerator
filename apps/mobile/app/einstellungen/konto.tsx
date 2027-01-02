@@ -3,6 +3,7 @@ import { getSettingsEntry } from '@gruenerator/shared/settings';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CARD_SHADOW } from '../../components/common/CardSection';
 import { ProfileAvatar } from '../../components/common/ProfileAvatar';
 import { settingsHref } from '../../components/settings/openSettings';
 import {
@@ -113,6 +114,7 @@ const styles = StyleSheet.create({
   },
   center: { alignItems: 'center' },
   pill: {
+    boxShadow: CARD_SHADOW,
     minHeight: 44,
     paddingHorizontal: 20,
     borderRadius: 22,

@@ -33,6 +33,7 @@ import { renderRecipeCatalog } from '../../agents/recipeCatalog.js';
 import { offerNote } from '../artifactOffer.js';
 import { withTurnPaste } from '../materialItems.js';
 import { extractTextContent } from '../messageHelpers.js';
+import { createRecipeAnnouncer } from '../recipesApplied.js';
 import {
   mistralReasoningOption,
   resolveModel,
@@ -47,6 +48,7 @@ import { approvalGateEnabled } from './approvalPolicy.js';
 import {
   buildPreLoopEditNotes,
   editOutcomeAfterPreamble,
+  projectShareNoteText,
   turnProducedArtifact,
 } from './artifactNotes.js';
 import { createAskHumanGate, type AskHumanGate } from './askHumanGate.js';
@@ -274,6 +276,17 @@ export async function streamAgenticResponse(
   // — auch wenn der Loop selbst abgebrochen wurde (das Rezept war dann
   // trotzdem im Prompt).
   let loadedRecipeRegistry: RecipeRegistry | null = null;
+  // Was die Registry trägt (`rezept_laden`, Agent-Default, Methoden-Rezepte wie
+  // `@bundestag`) kommt ZU dem, was `buildSystemMessage` schon ausgewiesen hat
+  // (eine ausdrücklich gewählte Textsorte) — beide standen im Prompt.
+  const promptRecipes = finalState.usedRecipes ?? [];
+  const appliedRecipes = () => [
+    ...promptRecipes,
+    ...(loadedRecipeRegistry?.summaries() ?? []).filter(
+      (r) => !promptRecipes.some((p) => p.mention === r.mention)
+    ),
+  ];
+  const announceRecipes = createRecipeAnnouncer(sse);
   // Time the (un-budgeted) MCP tool-mount so a slow connector shows up in the
   // end-of-turn line instead of looking like an unexplained multi-second hang.
   let mcpMountMs = 0;
@@ -353,6 +366,7 @@ export async function streamAgenticResponse(
     const { tools, recipeCatalog, recipeRegistry, toolLabels } = assembled;
     isReadOnlyTool = (name) => toolLabels.get(name)?.origin?.readOnlyHint === true;
     loadedRecipeRegistry = recipeRegistry;
+    announceRecipes(appliedRecipes());
     mcpCatalog = assembled.mcpCatalog;
     const { staleConnectorName } = assembled;
     mcpMountMs = assembled.mcpMountMs;
@@ -451,7 +465,7 @@ export async function streamAgenticResponse(
         : {}),
     });
     askGate = createAskHumanGate();
-    clientToolGate = createClientToolGate(async (call) => {
+    clientToolGate = createClientToolGate(async (call, signal) => {
       const clientTool = LOOP_CLIENT_TOOLS.get(call.toolName);
       if (!clientTool) return { error: `${call.toolName} läuft nicht im Browser.` };
       if (clientTool.runsInClient && !clientTool.runsInClient(finalState)) return 'server';
@@ -460,6 +474,7 @@ export async function streamAgenticResponse(
         state: finalState,
         args: call.args,
         priorSteps: steps,
+        signal,
       });
       return 'error' in resolved
         ? resolved
@@ -474,7 +489,11 @@ export async function streamAgenticResponse(
       sse,
       hooks: composeToolHooks(costLedger.hooks, rerankWarning),
       guards,
-      recordStep: (step) => steps.push(step),
+      recordStep: (step) => {
+        steps.push(step);
+        // `rezept_laden` füllt die Registry mitten im Lauf.
+        announceRecipes(appliedRecipes());
+      },
       perCallTimeoutMs: budget.perCallTimeoutMs,
       toolActivity,
       toolImages,
@@ -898,6 +917,7 @@ export async function streamAgenticResponse(
       }
     }
   } finally {
+    clientToolGate?.close();
     if (mcpCatalog) await mcpCatalog.close();
   }
 
@@ -960,6 +980,12 @@ export async function streamAgenticResponse(
     emitter.appendAndStream(pdfNote);
   }
 
+  // Im Team-Chat erstellt, aber privat geblieben: auch das darf nicht am Modell hängen.
+  for (const created of [finalState.createdDocument, finalState.createdBoard]) {
+    const shareNote = projectShareNoteText(created, emitter.text);
+    if (shareNote) emitter.appendAndStream(shareNote);
+  }
+
   const isFirstTurn = !params.messages.some((message) => message.role === 'assistant');
   const earlierSteps = toolHistory?.toolSteps(200) ?? (isFirstTurn ? [] : null);
   const finalized = finalizeAnswerText({
@@ -1001,18 +1027,7 @@ export async function streamAgenticResponse(
     sse.send('completion', { text: emitter.text, citations: sourceRegistry.getCitations() });
   }
 
-  // Nachvollziehbarkeit: was die Registry trägt (`rezept_laden`, Agent-Default,
-  // Methoden-Rezepte wie `@bundestag`) kommt ZU dem, was `buildSystemMessage`
-  // schon ausgewiesen hat (eine ausdrücklich gewählte Textsorte) — beide
-  // standen im Prompt, die Zeile „Rezept: …" nennt beide.
-  const loadedRecipes = loadedRecipeRegistry?.summaries() ?? [];
-  if (loadedRecipes.length > 0) {
-    const fromPrompt = finalState.usedRecipes ?? [];
-    finalState.usedRecipes = [
-      ...fromPrompt,
-      ...loadedRecipes.filter((r) => !fromPrompt.some((p) => p.mention === r.mention)),
-    ];
-  }
+  if (loadedRecipeRegistry?.size) finalState.usedRecipes = appliedRecipes();
   // A turn that pauses for approval above does not reach this line, so its
   // grant card lives only in the stream. That is acceptable: the drift stays
   // pending and the next turn on this server shows the card again.

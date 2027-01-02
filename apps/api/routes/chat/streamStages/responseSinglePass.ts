@@ -25,6 +25,7 @@ import { applyCompaction, pruneMessages } from '../services/contextPruningServic
 import { imageVisibility } from '../services/imageVisibility.js';
 import { executeIntentPipeline } from '../services/intentExecutionService.js';
 import { withTurnPaste } from '../services/materialItems.js';
+import { createRecipeAnnouncer } from '../services/recipesApplied.js';
 import {
   buildMessagesForAI,
   resolveModel,
@@ -162,6 +163,7 @@ export async function runSinglePassAnswer({
     const memoryNote = memoryUnavailableNote(finalState, lastUserText, 'single_pass');
     // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
     const { systemMessage: basePrompt, turnPaste } = await buildTurnPrompt(finalState);
+    createRecipeAnnouncer(sse)(finalState.usedRecipes);
     const systemMessage = basePrompt + memoryNote;
     // Kürzen rechnet mit allem, was neben dem Verlauf mitgeht — der Paste
     // stand bis #5431 im Prompt und zählte dort.

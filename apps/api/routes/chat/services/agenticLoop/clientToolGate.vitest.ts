@@ -90,4 +90,35 @@ describe('createClientToolGate', () => {
     expect(gate.hasPending()).toBe(false);
     expect(gate.signal.aborted).toBe(false);
   });
+
+  // #6231: der Zug war mit „zu lange gedauert“ beendet, der Codegen lief weiter
+  // und hielt 30 s später einen Aufruf, auf den niemand mehr wartete.
+  it('bricht das Auflösen mit dem Ende des Zuges ab und hält danach nichts mehr', async () => {
+    let seen: AbortSignal | null = null;
+    let finish: (value: typeof resolved) => void = () => {};
+    const gate = createClientToolGate((_call, signal) => {
+      seen = signal;
+      return new Promise((resolve) => {
+        finish = resolve;
+      });
+    });
+
+    const late = gate.hold({ toolName: 'tabelle_auswerten', stepId: 'c1', args: {} });
+    gate.close();
+    expect((seen as AbortSignal | null)?.aborted).toBe(true);
+    finish(resolved);
+
+    expect(await late).toEqual({ error: expect.any(String) });
+    expect(gate.hasPending()).toBe(false);
+    expect(gate.signal.aborted).toBe(false);
+  });
+
+  it('behält beim Ende des Zuges, was schon gehalten ist', async () => {
+    const gate = createClientToolGate(async () => resolved);
+    await gate.hold({ toolName: 'check_sharepic', stepId: 'c1', args: {} });
+
+    gate.close();
+
+    expect(gate.pending()?.toolCallId).toBe('c1');
+  });
 });

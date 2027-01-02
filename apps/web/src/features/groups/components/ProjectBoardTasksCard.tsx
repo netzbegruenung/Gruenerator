@@ -118,7 +118,6 @@ export function ProjectBoardTasksCard({
     return (
       <section aria-label="Aufgaben" className={widgetListFrame}>
         <WidgetListRow
-          icon={PiKanban}
           title="Aufgaben"
           onClick={board ? onOpen : null}
           action={!board && chooseBoard}
@@ -140,7 +139,6 @@ export function ProjectBoardTasksCard({
 
   return (
     <WidgetCard
-      icon={PiKanban}
       title="Aufgaben"
       onTitle={board ? onOpen : null}
       actions={

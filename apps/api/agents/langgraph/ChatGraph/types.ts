@@ -168,6 +168,8 @@ export interface CreatedDocument {
   url: string;
   /** Begleitdokument: Karte ja, Panel nicht von selbst — siehe `documentCreatedEventSchema`. */
   background?: boolean;
+  /** Im Team-Chat erstellt, aber nicht ins Projekt geteilt: der Satz dazu für die Person. */
+  projectShareNote?: string;
 }
 
 /**
@@ -1510,7 +1512,12 @@ export interface ChatGraphState {
   // Board fat tool result (compound turns) — boards have no `document_created`
   // card path, so this is lifted into the loop's `done` event (boardId +
   // boardGeneratedStructure) the way the single-pass board handler does.
-  createdBoard?: { boardId: string; title: string; boardGeneratedStructure: unknown } | null;
+  createdBoard?: {
+    boardId: string;
+    title: string;
+    boardGeneratedStructure: unknown;
+    projectShareNote?: string;
+  } | null;
 
   // Document summarization
   summaryContext: string | null;

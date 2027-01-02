@@ -291,7 +291,6 @@ if (skipCluster) {
   launchMasterJobs();
 
   const { shutdown: _shutdown, registerSignalHandlers } = createMasterShutdownHandler({
-    workerTimeout: 10000,
     logger: log,
     onComplete: () => {
       isShuttingDown = true;
@@ -412,9 +411,6 @@ async function runJobsWorker(): Promise<void> {
     logger: log,
   });
   shutdownHandler.registerSignalHandlers();
-  // The cluster master disconnects its workers before it sends them `shutdown`, so that
-  // message never arrives and the master would kill them after its ten seconds.
-  process.once('disconnect', () => void shutdownHandler.shutdown('disconnect'));
 
   await initDatabase();
   try {
@@ -1129,7 +1125,12 @@ async function startWorker(): Promise<void> {
 
   // Worker shutdown handler
   const shutdownHandler = createWorkerShutdownHandler({
-    resources: [redisClient, { shutdown: () => shutdownLangfuseTelemetry() }].filter(Boolean),
+    resources: [
+      { shutdown: stopUsageTracking },
+      { shutdown: stopModelLatencyRollup },
+      redisClient,
+      { shutdown: () => shutdownLangfuseTelemetry() },
+    ],
     server,
     logger: log,
   });

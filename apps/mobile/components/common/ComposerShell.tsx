@@ -22,8 +22,6 @@ import { useReduceMotion } from '../../hooks/useAccessibilityPreferences';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, borderRadius, chatType } from '../../theme';
 
-import { GlassSurface } from './GlassSurface';
-
 import type { Theme } from '../../theme/colors';
 import type { StyleProp, ViewStyle, TextStyle, TextInputInstance } from 'react-native';
 
@@ -136,8 +134,8 @@ interface ComposerShellProps {
   theme?: Theme;
   /** `card` only. Height of the box at rest; defaults to `COMPOSER_CARD_MIN_HEIGHT`. */
   minHeight?: number;
-  /** `bar` only. `floating`: the bar lies over scrolling content on a white page —
-   *  Liquid Glass on iOS, a raised white field on Android. */
+  /** `adaptive` only. `floating`: the box lies over scrolling content, so a shadow
+   *  separates it from the white cards beneath. */
   surface?: 'plate' | 'floating';
   /**
    * Style for the wrapper around the box. The shell deliberately adds no outer
@@ -196,6 +194,7 @@ export function ComposerShell({
       {variant === 'adaptive' ? (
         <AdaptiveBox
           fill={fill}
+          floating={surface === 'floating'}
           expanded={expanded}
           inputRef={inputRef}
           input={input}
@@ -207,23 +206,13 @@ export function ComposerShell({
       ) : isBar ? (
         // No border and no shadow: the bar sits on the sunrise gradient, and the
         // surface fill alone carries enough contrast to read as a distinct surface.
-        surface === 'floating' ? (
-          <GlassSurface style={styles.bar}>
-            {leading}
-            {toolbarExtra}
-            {input}
-            {beforeAction}
-            {action}
-          </GlassSurface>
-        ) : (
-          <View style={[styles.bar, { backgroundColor: fill }]}>
-            {leading}
-            {toolbarExtra}
-            {input}
-            {beforeAction}
-            {action}
-          </View>
-        )
+        <View style={[styles.bar, { backgroundColor: fill }]}>
+          {leading}
+          {toolbarExtra}
+          {input}
+          {beforeAction}
+          {action}
+        </View>
       ) : (
         <View style={[styles.card, { backgroundColor: fill, minHeight }]}>
           {input}
@@ -251,6 +240,7 @@ export function ComposerShell({
  */
 function AdaptiveBox({
   fill,
+  floating,
   expanded,
   inputRef,
   input,
@@ -260,6 +250,7 @@ function AdaptiveBox({
   action,
 }: Pick<ComposerShellProps, 'input' | 'leading' | 'toolbarExtra' | 'beforeAction' | 'action'> & {
   fill: string;
+  floating: boolean;
   expanded: boolean;
   inputRef: RefObject<TextInputInstance | null> | undefined;
 }) {
@@ -338,7 +329,9 @@ function AdaptiveBox({
   }));
 
   return (
-    <Animated.View style={[styles.adaptive, { backgroundColor: fill }, boxStyle]}>
+    <Animated.View
+      style={[styles.adaptive, { backgroundColor: fill }, floating && styles.floating, boxStyle]}
+    >
       <Animated.View style={inputStyle}>{input}</Animated.View>
       <Animated.View style={[styles.adaptiveRow, rowStyle]} pointerEvents="box-none">
         {leading}
@@ -479,6 +472,7 @@ export function composerInputStyle(variant: ComposerVariant, fontScale: number):
 
 const styles = StyleSheet.create({
   adaptive: { paddingTop: BAR_PADDING_V },
+  floating: { boxShadow: '0 4px 20px rgba(0, 0, 0, 0.14)' },
   adaptiveRow: {
     position: 'absolute',
     left: ADAPTIVE_INSET,
@@ -489,7 +483,12 @@ const styles = StyleSheet.create({
   },
   // Takes what the buttons leave, so a long model name shortens instead of them.
   adaptiveExtra: { flex: 1, minWidth: 0, flexDirection: 'row' },
-  adaptiveExtraContent: { flexShrink: 1, transformOrigin: 'left center' },
+  adaptiveExtraContent: {
+    flexShrink: 1,
+    flexDirection: 'row',
+    gap: ADAPTIVE_GAP,
+    transformOrigin: 'left center',
+  },
   // Elevation is what separates the card from what sits behind it — the landing
   // hero's page background, the chat thread's message list. The in-thread
   // composer had none before this shell and now picks it up.

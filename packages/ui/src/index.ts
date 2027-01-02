@@ -283,6 +283,7 @@ export {
 export {
   ExpensesThumb,
   ImageThumb,
+  MarketplaceThumb,
   NotebookThumb,
   PeopleThumb,
   PollThumb,

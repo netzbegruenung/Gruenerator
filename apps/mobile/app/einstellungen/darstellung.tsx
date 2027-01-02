@@ -48,7 +48,7 @@ export default function DarstellungScreen() {
   };
   const preview = fill(current.key, 'preview');
   const firstName = user?.display_name?.split(' ')[0] ?? '';
-  const trackColor = dark ? colors.grey[900] : colors.neutral[700];
+  const trackColor = dark ? colors.grey[900] : colors.secondary[100];
 
   return (
     <SettingsScreen title="Darstellung">

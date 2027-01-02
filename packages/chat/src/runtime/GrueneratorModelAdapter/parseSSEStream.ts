@@ -16,6 +16,7 @@ import {
   type SharepicVorlagenSuggestions,
   sharepicVorlagenSuggestionsSchema,
   looksCutOff,
+  type RecipeUsed,
 } from '@gruenerator/contracts';
 import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 
@@ -293,6 +294,7 @@ async function* parseStream(
   let receivedBahnData: BahnPayload | null = null;
   let receivedFollowUpSuggestions: string[] = [];
   let receivedMetadata: StreamMetadata | null = null;
+  let receivedRecipes: RecipeUsed[] | null = null;
   // Notebook turns end on `completion`, never on `done`, so their trace id
   // arrives outside the metadata envelope the chat paths use.
   let receivedTraceId: string | null = null;
@@ -441,6 +443,7 @@ async function* parseStream(
     if (receivedArtifactData) custom.artifactData = receivedArtifactData;
     if (receivedComputeData) custom.computeData = receivedComputeData;
     if (receivedBahnData) custom.bahnData = receivedBahnData;
+    if (receivedRecipes) custom.recipesUsed = receivedRecipes;
     if (receivedMetadata) custom.streamMetadata = receivedMetadata;
     else if (receivedTraceId)
       custom.streamMetadata = {
@@ -562,6 +565,11 @@ async function* parseStream(
         switch (event) {
           case 'message_saved': {
             savedMessageId = (data as { messageId: string }).messageId;
+            break;
+          }
+          case 'recipes_applied': {
+            receivedRecipes = (data as { recipes: RecipeUsed[] }).recipes;
+            yield buildResult();
             break;
           }
           case 'stream_started': {

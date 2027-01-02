@@ -9,8 +9,14 @@ type HeldCall = { toolName: string; stepId: string; args: Record<string, unknown
 export type ClientToolRequest =
   { clientToolName: string; clientArgs: Record<string, unknown> } | { error: string };
 
-/** `'server'`: dieser Client führt das Werkzeug nicht aus — nicht halten. */
-export type ClientToolRequestResolver = (call: HeldCall) => Promise<ClientToolRequest | 'server'>;
+/**
+ * `'server'`: dieser Client führt das Werkzeug nicht aus — nicht halten.
+ * `signal` bricht ab, sobald der Zug zu Ende ist (`close`).
+ */
+export type ClientToolRequestResolver = (
+  call: HeldCall,
+  signal: AbortSignal
+) => Promise<ClientToolRequest | 'server'>;
 
 export interface ClientToolGate {
   /**
@@ -24,6 +30,12 @@ export interface ClientToolGate {
    * hält schon, der wiedereingesetzte entfällt.
    */
   restore(held: PendingClientToolRequest): boolean;
+  /**
+   * Der Zug ist zu Ende: bricht ein laufendes Auflösen ab und hält danach nichts
+   * mehr — der Aufruf ginge an einen Strom, den niemand mehr liest (#6231). Was
+   * schon gehalten ist, bleibt.
+   */
+  close(): void;
   pending(): PendingClientToolRequest | null;
   hasPending(): boolean;
   signal: AbortSignal;
@@ -41,12 +53,14 @@ const WAITING = { error: 'Warte auf die Darstellung im Browser.' };
  */
 export function createClientToolGate(resolve: ClientToolRequestResolver): ClientToolGate {
   const controller = new AbortController();
+  const ended = new AbortController();
   let held: PendingClientToolRequest | null = null;
 
   return {
     signal: controller.signal,
     pending: () => held,
     hasPending: () => held != null,
+    close: () => ended.abort(),
     restore(call) {
       if (held) return false;
       held = call;
@@ -58,7 +72,8 @@ export function createClientToolGate(resolve: ClientToolRequestResolver): Client
     },
     async hold(call) {
       if (held) return WAITING;
-      const resolved = await resolve(call);
+      const resolved = await resolve(call, ended.signal);
+      if (ended.signal.aborted) return { error: 'Der Zug ist schon beendet.' };
       if (resolved === 'server') return 'server';
       if ('error' in resolved) return { error: resolved.error };
       // Ein Geschwister-Aufruf kann während des Auflösens gewonnen haben.
