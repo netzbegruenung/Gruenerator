@@ -167,7 +167,7 @@ export function OverviewRow({
   onPress?: () => void;
   /** For screen readers, where a press does not open the entry. */
   hint?: string;
-  /** In place of the chevron: something is wrong with this entry. */
+  /** Something is wrong with this entry. */
   icon?: 'alert-circle-outline';
   /** Read out in place of the lines, as one. */
   accessibilityLabel?: string;
@@ -216,11 +216,13 @@ export function OverviewRow({
     >
       {bar}
       {text}
-      <Ionicons
-        name={icon ?? 'chevron-forward'}
-        size={icon ? 22 : 18}
-        color={icon ? errorColor : theme.textSecondary}
-      />
+      {icon ? (
+        <Ionicons name={icon} size={22} color={errorColor} />
+      ) : (
+        // A card opens without saying so, as on Projekte; the chevron marks plain rows,
+        // where an external calendar entry has nothing to open.
+        !kind && <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+      )}
     </Pressable>
   );
 }
@@ -250,7 +252,7 @@ export const overviewStyles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xsmall,
+    gap: 14,
     paddingVertical: spacing.medium,
   },
   pressed: { opacity: 0.7 },

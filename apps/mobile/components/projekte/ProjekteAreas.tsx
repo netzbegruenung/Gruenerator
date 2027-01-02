@@ -413,7 +413,7 @@ const styles = StyleSheet.create({
   cards: { gap: 12 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 },
   entryText: { flex: 1 },
-  entryTitle: { fontFamily: BODY_FONT, fontSize: 16, lineHeight: 22 },
+  entryTitle: { ...typography.bodyBold, lineHeight: 22 },
   entryDetail: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 19 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   footerText: { fontFamily: BODY_FONT, fontSize: 14 },
