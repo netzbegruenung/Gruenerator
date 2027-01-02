@@ -48,22 +48,32 @@ describe('Sidebar railHidden (collapsed rail off-screen)', () => {
 describe('Sidebar favourites in the collapsed rail', () => {
   beforeEach(() => {
     useSidebarStore.setState({ isOpen: false, forceExpanded: false });
-    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte', 'canvas'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['marktplatz'] });
   });
 
-  it('shows starred items as named rail entries, followed by „Mehr“', () => {
+  it('shows the fixed entries and starred items as named rail entries, followed by „Mehr“', () => {
     renderWithProviders(<Sidebar />);
     // Collapsed, the label is sr-only, so the entry still has its name.
     expect(screen.getByRole('link', { name: 'Projekte' })).toHaveAttribute('href', '/projekte');
     expect(screen.getByRole('link', { name: 'Workplace' })).toHaveAttribute('href', '/workplace');
+    expect(screen.getByRole('link', { name: 'Marktplatz' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mehr' })).toBeInTheDocument();
   });
 
   it('drops an unstarred item from the rail', () => {
     useSidebarFavouritesStore.setState({ favouriteIds: [] });
     renderWithProviders(<Sidebar />);
-    expect(screen.queryByRole('link', { name: 'Workplace' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Projekte' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Marktplatz' })).not.toBeInTheDocument();
+  });
+
+  it('keeps Workplace and Projekte without any favourite, and without a star', () => {
+    useSidebarFavouritesStore.setState({ favouriteIds: [] });
+    renderWithProviders(<Sidebar />);
+    expect(screen.getByRole('link', { name: 'Workplace' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Projekte' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /aus Favoriten entfernen/ })
+    ).not.toBeInTheDocument();
   });
 });
 
@@ -77,7 +87,7 @@ describe('Termine in the sidebar', () => {
   });
 
   it('stands below Projekte', () => {
-    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: [] });
     useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
     renderWithProviders(<Sidebar />);
     const projekte = screen.getByRole('link', { name: 'Projekte' });
@@ -89,7 +99,7 @@ describe('Termine in the sidebar', () => {
 describe('Sidebar of the desktop app', () => {
   beforeEach(() => {
     useSidebarStore.setState({ isOpen: false, forceExpanded: false });
-    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['marktplatz'] });
   });
 
   it('lists every area directly, without „Mehr“ and without repeating a starred one', () => {
@@ -217,6 +227,28 @@ describe('Sidebar friends', () => {
 
     expect(await screen.findByRole('button', { name: 'Aktivität von Soli' })).toBeInTheDocument();
     expect(asked).toHaveBeenCalledWith('social,assistenz');
+  });
+
+  it('draws no section while the rail is collapsed', async () => {
+    const asked = serve([
+      {
+        id: 'social',
+        proactive: true,
+        pausedReason: null,
+        hasThread: false,
+        slugSuffix: null,
+        threadTitle: null,
+        unread: true,
+        lastMessageAt: null,
+      },
+    ]);
+    const { queryClient } = renderWithProviders(
+      <FriendsSidebarSection titleClass="" collapsed onNavigate={vi.fn()} />
+    );
+
+    await waitFor(() => expect(queryClient.getQueryState(['friends'])?.status).toBe('success'));
+    expect(asked).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /Soli/ })).not.toBeInTheDocument();
   });
 
   it('draws no section when the list is empty', async () => {

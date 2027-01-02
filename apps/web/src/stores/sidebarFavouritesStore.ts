@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
-import { LEGACY_TOOL_ID_ALIASES } from '../config/toolRegistry';
+import { FIXED_RAIL_IDS, LEGACY_TOOL_ID_ALIASES } from '../config/toolRegistry';
 
 const MAX_FAVOURITES = 6;
 
@@ -28,7 +28,9 @@ const canonicalizeIds = (ids: string[]): string[] => {
   return result;
 };
 
-const DEFAULT_FAVOURITES = ['canvas', 'projekte'];
+const withoutFixed = (ids: string[]): string[] => ids.filter((id) => !FIXED_RAIL_IDS.includes(id));
+
+const DEFAULT_FAVOURITES: string[] = [];
 
 interface SidebarFavouritesState {
   favouriteIds: string[];
@@ -51,6 +53,7 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
 
       addFavourite: (id: string) => {
         const { favouriteIds } = get();
+        if (FIXED_RAIL_IDS.includes(id)) return;
         if (favouriteIds.length >= MAX_FAVOURITES || favouriteIds.includes(id)) return;
         set({ favouriteIds: [...favouriteIds, id] });
       },
@@ -75,16 +78,14 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
     {
       name: 'sidebar-favourites',
       storage: createJSONStorage(() => localStorage),
-      version: 4,
-      migrate: (persisted, version) => {
+      version: 5,
+      migrate: (persisted) => {
         const state = persisted as SidebarFavouritesState;
-        const ids = canonicalizeIds(state.favouriteIds ?? []);
-        // v2 pinned Projekte. v3 canonicalized the old Office pin to Workplace.
-        // v4 pins Workplace by default without dropping any existing favourites.
-        const withProjects = version < 2 ? ['projekte', ...ids] : ids;
+        // Bis v4 waren Workplace und Projekte angeheftete Favoriten. Seit v5 stehen
+        // sie fest in der Seitenleiste und belegen keinen Favoritenplatz mehr.
         return {
           ...state,
-          favouriteIds: canonicalizeIds(['canvas', ...withProjects]),
+          favouriteIds: withoutFixed(canonicalizeIds(state.favouriteIds ?? [])),
         };
       },
     }

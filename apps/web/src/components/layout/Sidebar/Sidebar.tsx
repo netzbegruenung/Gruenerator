@@ -16,7 +16,11 @@ import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
 import { useTerminePath } from '../../../config/adminToolsGate';
-import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
+import {
+  getFavouriteItemsById,
+  getFixedRailItems,
+  getMoreMenuItems,
+} from '../../../config/sidebarFavouritesConfig';
 import { useUserAgents } from '../../../features/agents/api';
 import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
 import { useGroups } from '../../../features/groups/hooks/useGroups';
@@ -255,22 +259,21 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   // On the one-page layout Chat is part of Start and has no entry of its own.
   const START_IDS = combined ? ['workplace'] : ['startseite', 'workplace'];
   const startItems = additionalItems.filter((item) => START_IDS.includes(item.id));
-  // Grüneratoren (and Projekte) are in the „Mehr“ menu now; what someone
-  // stars there or on a tile sits in the rail as a favourite.
+  // Grüneratoren is reached through the „Mehr“ menu; what someone stars there
+  // or on a tile sits in the rail as a favourite.
   const restItems = additionalItems.filter(
     (item) =>
       !START_IDS.includes(item.id) && item.id !== 'startseite' && item.id !== 'grueneratoren'
   );
-  // The desktop app lists what the web keeps in the „Mehr“ menu.
+  // Workplace and Projekte always stand here. The desktop app also lists what
+  // the web keeps in the „Mehr“ menu.
   const areaItems = useMemo<MenuItemType[]>(
     () =>
-      isDesktop
-        ? getMoreMenuItems({ isAdmin }).map((item) => ({
-            ...item,
-            description: item.title,
-            activePaths: [item.path],
-          }))
-        : [],
+      [...getFixedRailItems(), ...(isDesktop ? getMoreMenuItems({ isAdmin }) : [])].map((item) => ({
+        ...item,
+        description: item.title,
+        activePaths: [item.path],
+      })),
     [isDesktop, isAdmin]
   );
   const mainAreaItems = areaItems.filter((item) => !isAdminItem(item));
@@ -464,7 +467,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
           isActive={isActive}
           forceExpanded={forceExpanded}
         >
-          {/* „Termine“, below Projekte, which is a favourite or an area */}
+          {/* „Termine“, below Projekte and the favourites */}
           {restItems.length > 0 && (
             <div className="flex flex-col gap-0 p-0">{restItems.map(renderNavItem)}</div>
           )}

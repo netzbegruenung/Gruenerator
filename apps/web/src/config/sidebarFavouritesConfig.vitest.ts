@@ -3,15 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import {
   getFavouriteItemsById,
+  getFixedRailItems,
   getMoreMenuItems,
   isFavouritableItem,
 } from './sidebarFavouritesConfig';
 
 describe('„Mehr“ menu catalogue', () => {
-  it('lists the Workplace areas, the organising tiles and the pages without a tile', () => {
+  it('keeps Workplace and Projekte out of the menu: they always stand in the rail', () => {
+    expect(getFixedRailItems('production').map((i) => i.id)).toEqual(['canvas', 'projekte']);
     expect(getMoreMenuItems({ isAdmin: true }, 'production').map((i) => i.id)).toEqual([
-      'canvas',
-      'projekte',
       'marktplatz',
       'briefing',
       'admin',
