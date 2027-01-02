@@ -4,15 +4,20 @@ import { readFileSync } from 'node:fs';
 import { dkimSign } from 'mailauth/lib/dkim/sign';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MAX_MAIL_BYTES, parseMail } from './parseMail.js';
+import { MAX_MAIL_BYTES, parseMail, UNREADABLE_TEXT } from './parseMail.js';
 
-const dnsMock = vi.hoisted(() => ({ options: [] as unknown[], resolveTxt: vi.fn() }));
+const dnsMock = vi.hoisted(() => ({
+  options: [] as unknown[],
+  resolveTxt: vi.fn(),
+  cancel: vi.fn(),
+}));
 vi.mock('node:dns/promises', () => ({
   Resolver: class {
     constructor(options: unknown) {
       dnsMock.options.push(options);
     }
     resolveTxt = dnsMock.resolveTxt;
+    cancel = dnsMock.cancel;
   },
 }));
 
@@ -50,8 +55,6 @@ describe('parseMail: forwards', () => {
     expect(parsed.authResultsHeaders.map((value) => value.trim())).toEqual([
       'mx.example.org;\tdkim=pass header.d=example.org;\tdmarc=pass header.from=example.org',
     ]);
-    expect(parsed.rawHeaders).toContain('Envelope-to: eingang-abc@mail.example.org');
-    expect(parsed.rawHeaders).not.toContain('--000000000000a1');
   });
 
   it('keeps attachments', async () => {
@@ -163,7 +166,27 @@ describe('parseMail: other mails', () => {
         `${parts}--b--`
       )
     );
-    expect(parsed).toMatchObject({ subject: 'Kaputt', text: '', attachments: [] });
+    expect(parsed).toMatchObject({ subject: 'Kaputt', text: UNREADABLE_TEXT, attachments: [] });
+  });
+
+  const deep = `${'<div>'.repeat(1100)}Text`;
+
+  it('says so when the HTML is nested too deeply to be read', async () => {
+    const parsed = await parse(mail(['From: a@example.org', 'Content-Type: text/html'], deep));
+    expect(parsed.text).toBe(UNREADABLE_TEXT);
+  });
+
+  it('says so above a footer when that HTML is only one part', async () => {
+    const parts = `--m\r\nContent-Type: text/html\r\n\r\n${deep}\r\n--m\r\nContent-Type: text/plain\r\nContent-Disposition: inline\r\n\r\nFusszeile\r\n--m--`;
+    const parsed = await parse(
+      mail(['From: a@example.org', 'Content-Type: multipart/mixed; boundary=m'], parts)
+    );
+    expect(parsed.text).toContain(UNREADABLE_TEXT);
+    expect(parsed.text).toContain('Fusszeile');
+  });
+
+  it('leaves a mail that is really empty empty', async () => {
+    expect((await parse(mail(['From: a@example.org'], ''))).text.trim()).toBe('');
   });
 });
 
@@ -219,6 +242,12 @@ describe('parseMail: HTML and text parts', () => {
     const { text } = await parse(mixed(part));
     expect(count(text, 'Zebrastreifen')).toBe(1);
     expect(count(text, 'Vertraulich')).toBe(1);
+  });
+
+  it('keeps an HTML body without a single word next to a plain footer', async () => {
+    const { text } = await parse(mixed(['Content-Type: text/html', '', '<p>Ja, 5 €</p>']));
+    expect(text).toContain('Ja, 5 €');
+    expect(text).toContain('Vertraulich');
   });
 });
 
@@ -344,6 +373,42 @@ describe('parseMail: DKIM', () => {
     expect(parsed.dkim).toEqual([{ domain: 'example.org', pass: true }]);
     expect(dnsMock.resolveTxt).toHaveBeenCalledWith('test._domainkey.example.org');
     expect(dnsMock.options).toEqual([{ timeout: 2000, tries: 2 }]);
+    expect(dnsMock.cancel).toHaveBeenCalled();
+  });
+
+  it('gives all lookups of a mail one shared deadline', async () => {
+    const message = mail(['From: a@example.org', 'Subject: Langsam']);
+    const { signatures } = await dkimSign(message, {
+      signatureData: ['eins', 'zwei', 'drei'].map((selector) => ({
+        signingDomain: 'example.org',
+        selector,
+        privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+      })),
+    });
+    let asked = () => {};
+    const firstLookup = new Promise<void>((resolve) => {
+      asked = resolve;
+    });
+    const resolver = vi.fn(() => {
+      asked();
+      return new Promise<string[][]>(() => {});
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const parsing = parseMail(Buffer.from(`${signatures}${message}`), { resolver });
+      await firstLookup;
+      await vi.advanceTimersByTimeAsync(8_000);
+      const parsed = await parsing;
+
+      expect(parsed.dkim).toHaveLength(3);
+      expect(parsed.dkim.some(({ pass }) => pass)).toBe(false);
+      expect(parsed.dkimUndecided).toBe(true);
+      // Nothing is asked once the deadline has passed.
+      expect(resolver).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([

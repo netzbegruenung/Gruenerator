@@ -38,6 +38,12 @@ const SINGLE_HEADERS = [
 
 const PARSER_OPTIONS = { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true };
 
+/** The text of a mail that could not be read, which must not look like an empty one. */
+export const UNREADABLE_TEXT = 'Der Inhalt dieser Mail ließ sich nicht lesen.';
+
+/** For all lookups of one mail together: mailauth checks up to 10 signatures one by one. */
+const DNS_DEADLINE_MS = 8_000;
+
 export interface ParsedMail {
   /** Message-ID without <>, else 'sha256:' + hash of the raw mail. */
   messageKey: string;
@@ -50,7 +56,6 @@ export interface ParsedMail {
   autoSubmitted: boolean;
   /** Every Authentication-Results value, unfolded, without the header name. */
   authResultsHeaders: string[];
-  rawHeaders: string;
   dkim: DkimVerdict[];
   /**
    * No signature for `fromDomain` passed, and for one of them the DNS gave no answer
@@ -60,14 +65,40 @@ export interface ParsedMail {
   attachments: { name: string; mimeType: string; content: Buffer }[];
 }
 
-type DkimResolver = NonNullable<Parameters<typeof dkimVerify>[1]>['resolver'];
+type DkimResolver = NonNullable<NonNullable<Parameters<typeof dkimVerify>[1]>['resolver']>;
+
+const lookupTimedOut = () => Object.assign(new Error('DNS deadline passed'), { code: 'ETIMEOUT' });
 
 /**
- * The sender picks the names that are looked up: their name servers must not hold up
- * the queue. The DKIM check asks for TXT records only.
+ * The DNS of one mail. The sender picks the names that are looked up: their name servers
+ * must not hold up the queue, so each lookup is bounded and all of them share one
+ * deadline. `stop` cancels what still runs. The DKIM check asks for TXT records only.
  */
-const dns = new Resolver({ timeout: 2000, tries: 2 });
-const boundedResolver: DkimResolver = (name) => dns.resolveTxt(name);
+function mailResolver(replacement: DkimResolver | null) {
+  const dns = replacement ? null : new Resolver({ timeout: 2000, tries: 2 });
+  const lookup: DkimResolver = replacement ?? ((name) => dns!.resolveTxt(name));
+  let expired = false;
+  let expire = () => {};
+  const deadline = new Promise<never>((_resolve, reject) => {
+    expire = () => {
+      expired = true;
+      // Before the cancel, so that a running lookup ends with the timeout too.
+      reject(lookupTimedOut());
+      dns?.cancel();
+    };
+  });
+  deadline.catch(() => {});
+  const timer = setTimeout(expire, DNS_DEADLINE_MS);
+  const resolve: DkimResolver = (...args) =>
+    expired ? Promise.reject(lookupTimedOut()) : Promise.race([lookup(...args), deadline]);
+  return {
+    resolve,
+    stop: () => {
+      clearTimeout(timer);
+      dns?.cancel();
+    },
+  };
+}
 
 /** Postgres rejects NUL characters in TEXT. */
 const withoutNul = (text: string) => text.replaceAll('\u0000', '');
@@ -97,6 +128,8 @@ const wordsOf = (text: string) => new Set(text.toLowerCase().match(/\p{L}{3,}/gu
 function covers(text: string, fromHtml: string): boolean {
   // The converter adds link targets and image sources in brackets.
   const wanted = wordsOf(fromHtml.replace(/\[[^[\]\n]*\]/g, ' '));
+  // No word to compare, as in „Ja, 5 €“: then the whole of it has to be there.
+  if (wanted.size === 0) return text.includes(fromHtml.trim());
   const found = wordsOf(text);
   return [...wanted].filter((word) => found.has(word)).length * 2 >= wanted.size;
 }
@@ -113,6 +146,12 @@ async function bodyText(mail: MimeMail): Promise<string> {
     Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${mail.html}`)
   );
   const fromHtml = asRoot?.text ?? '';
+  // Too deeply nested or too long for the converter.
+  if (!asRoot || asRoot.textConversionError) {
+    if (!text.trim()) return UNREADABLE_TEXT;
+    // Set if mailparser needed that HTML too: then the text part is not the whole mail.
+    return mail.textConversionError ? `${UNREADABLE_TEXT}\n\n${text}` : text;
+  }
   if (!text.trim()) return fromHtml;
   return covers(text, fromHtml) ? text : `${fromHtml}\n\n${text}`;
 }
@@ -131,11 +170,12 @@ const NOT_CHECKED: DkimCheck = { dkim: [], signedFrom: null, unanswered: [] };
 async function verifyDkim(
   raw: Buffer,
   mustSign: string[],
-  resolver: DkimResolver
+  replacement: DkimResolver | null
 ): Promise<DkimCheck> {
+  const lookups = mailResolver(replacement);
   try {
     const { results, fromFields, fromSyntax, headerFrom } = await dkimVerify(raw, {
-      resolver,
+      resolver: lookups.resolve,
       minBitLength: 1024,
       rejectRsaSha1: true,
       maxSignatures: 10,
@@ -168,6 +208,8 @@ async function verifyDkim(
   } catch (error) {
     logFailure('the DKIM check', error, raw.length);
     return NOT_CHECKED;
+  } finally {
+    lookups.stop();
   }
 }
 
@@ -207,8 +249,7 @@ export async function parseMail(
   options: { resolver?: DkimResolver } = {}
 ): Promise<ParsedMail> {
   const headers = headerBlock(raw);
-  const rawHeaders = headers.toString('utf-8');
-  const { fields, malformed } = headerFields(rawHeaders);
+  const { fields, malformed } = headerFields(headers.toString('utf-8'));
 
   const tooLarge = raw.length > MAX_MAIL_BYTES;
   const full = tooLarge ? null : await parseMime(raw);
@@ -219,7 +260,7 @@ export async function parseMail(
   const mustSign = valuesOf(fields, 'subject').length > 0 ? ['from', 'subject'] : ['from'];
   const { dkim, signedFrom, unanswered } = tooLarge
     ? NOT_CHECKED
-    : await verifyDkim(raw, mustSign, options.resolver ?? boundedResolver);
+    : await verifyDkim(raw, mustSign, options.resolver ?? null);
 
   // The From we report has to be the one a signature covers: any doubt means no sender.
   const from = valuesOf(fields, 'from');
@@ -234,10 +275,10 @@ export async function parseMail(
     fromDomain,
     subject: mail?.subject ? withoutNul(mail.subject) : null,
     sentAt: sentAtOf(fields),
-    text: full ? withoutNul(await bodyText(full)) : '',
+    // `full` is null without being too large: the parser rejected the mail.
+    text: full ? withoutNul(await bodyText(full)) : tooLarge ? '' : UNREADABLE_TEXT,
     autoSubmitted: isAutoSubmitted(fields),
     authResultsHeaders: valuesOf(fields, 'authentication-results'),
-    rawHeaders,
     dkim,
     dkimUndecided:
       unanswered.some((domain) => isAligned(fromDomain, domain)) &&
