@@ -16,6 +16,7 @@ import { colors, spacing, typography } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { CARD_GAP, Cards, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
 import { EntryCardsSkeleton } from '../common/EntryCard';
+import { UnderHeader } from '../navigation/SubpageScreen';
 
 interface OverviewListProps<T> {
   /** undefined: not loaded (yet). */
@@ -103,31 +104,31 @@ function OverviewPage<T extends { id: string }>({
   const { refreshing, handleRefresh } = useReload(refetch);
 
   return (
-    <FlatList
-      data={items ?? []}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => row(item)}
-      // iOS lays the header with its search over the page.
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={overviewStyles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      onRefresh={handleRefresh}
-      refreshing={refreshing}
-      ItemSeparatorComponent={CardGap}
-      ListHeaderComponent={
-        pending ? <View style={overviewStyles.pending}>{pending}</View> : undefined
-      }
-      ListEmptyComponent={
-        isPending ? (
-          <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
-        ) : (
-          <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
-            {items ? emptyText : errorText}
-          </Text>
-        )
-      }
-    />
+    <UnderHeader>
+      <FlatList
+        data={items ?? []}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => row(item)}
+        contentContainerStyle={overviewStyles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onRefresh={handleRefresh}
+        refreshing={refreshing}
+        ItemSeparatorComponent={CardGap}
+        ListHeaderComponent={
+          pending ? <View style={overviewStyles.pending}>{pending}</View> : undefined
+        }
+        ListEmptyComponent={
+          isPending ? (
+            <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
+          ) : (
+            <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
+              {items ? emptyText : errorText}
+            </Text>
+          )
+        }
+      />
+    </UnderHeader>
   );
 }
 

@@ -4,7 +4,7 @@ import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
 import { useNeutralPageColor } from '../../../components/common/NeutralBackdrop';
 import { SubpageAdd } from '../../../components/navigation/SubpageAdd';
-import { SubpageScreen } from '../../../components/navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../../../components/navigation/SubpageScreen';
 import {
   NotebooksArea,
   PROJEKTE_AREAS,
@@ -35,15 +35,16 @@ export default function ProjekteAlleScreen() {
       pageColor={pageColor}
       search={{ placeholder: `${area} durchsuchen`, onChange: setQuery }}
     >
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        refreshControl={<RefreshControl {...refresh} />}
-      >
-        <List query={query} isPage />
-      </ScrollView>
+      <UnderHeader>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          refreshControl={<RefreshControl {...refresh} />}
+        >
+          <List query={query} isPage />
+        </ScrollView>
+      </UnderHeader>
       {add && <SubpageAdd label={add.label} run={add.run} />}
       {sheet}
     </SubpageScreen>

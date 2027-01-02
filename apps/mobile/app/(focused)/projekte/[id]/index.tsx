@@ -8,7 +8,7 @@ import {
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, type ReactNode } from 'react';
@@ -16,6 +16,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
 import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
+import { StaticUnderHeader, UnderHeader } from '../../../../components/navigation/SubpageScreen';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { CalendarRows } from '../../../../components/projekte/CalendarRows';
 import { LinkedProject } from '../../../../components/projekte/LinkedProject';
@@ -43,7 +44,6 @@ import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
 const ACTIVITY_SHOWN = 3;
 
 interface AreaRow {
-  icon: IoniconsIconName;
   title: string;
   onPress: () => void;
 }
@@ -104,7 +104,7 @@ function OverviewScreen({ id }: { id: string }) {
   });
 
   const boardId = project.taskBoard?.board?.id ?? null;
-  const openArea = (bereich: ProjectArea, params: { beitrag?: string; suche?: string } = {}) =>
+  const openArea = (bereich: ProjectArea, params: { beitrag?: string } = {}) =>
     router.push({
       pathname: '/(focused)/projekte/[id]/[bereich]',
       params: { id: project.id, bereich, ...params },
@@ -166,81 +166,72 @@ function OverviewScreen({ id }: { id: string }) {
   if (!group || !membership) {
     return (
       <ProjectScreen title="Projekt">
-        {project.details.isPending ? (
-          <OverviewSkeleton />
-        ) : (
-          <View style={styles.centered}>
-            <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />
-            <Text style={[styles.errorText, { color: surface.text }]}>
-              Projekt konnte nicht geladen werden.
-            </Text>
-            <Pressable
-              onPress={() => void project.details.refetch()}
-              accessibilityRole="button"
-              style={[styles.retry, { backgroundColor: surface.control }]}
-            >
-              <Text style={[styles.retryText, { color: surface.onControl }]}>Erneut versuchen</Text>
-            </Pressable>
-          </View>
-        )}
+        <StaticUnderHeader>
+          {project.details.isPending ? (
+            <OverviewSkeleton />
+          ) : (
+            <View style={styles.centered}>
+              <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />
+              <Text style={[styles.errorText, { color: surface.text }]}>
+                Projekt konnte nicht geladen werden.
+              </Text>
+              <Pressable
+                onPress={() => void project.details.refetch()}
+                accessibilityRole="button"
+                style={[styles.retry, { backgroundColor: surface.control }]}
+              >
+                <Text style={[styles.retryText, { color: surface.onControl }]}>
+                  Erneut versuchen
+                </Text>
+              </Pressable>
+            </View>
+          )}
+        </StaticUnderHeader>
       </ProjectScreen>
     );
   }
 
-  const buttons = [
-    ...(project.hasAustausch
-      ? [
-          {
-            icon: 'search-outline' as const,
-            sfSymbol: 'magnifyingglass' as const,
-            label: 'Im Austausch suchen',
-            onPress: () => openArea('austausch', { suche: '1' }),
-          },
-        ]
-      : []),
-    ...(project.isAdmin
-      ? [
-          {
-            icon: 'create-outline' as const,
-            sfSymbol: 'square.and.pencil' as const,
-            label: 'Projekt bearbeiten',
-            onPress: () =>
-              router.push({
-                pathname: '/(focused)/projekte/[id]/bearbeiten',
-                params: { id: project.id },
-              }),
-          },
-        ]
-      : []),
-  ];
+  const menu = project.isAdmin
+    ? {
+        icon: 'settings-outline' as const,
+        sfSymbol: 'gearshape' as const,
+        label: 'Projekt bearbeiten',
+        heading: 'Projekt',
+        actions: [{ id: 'edit', title: 'Projekt bearbeiten' }],
+        onSelect: () =>
+          router.push({
+            pathname: '/(focused)/projekte/[id]/bearbeiten',
+            params: { id: project.id },
+          }),
+      }
+    : null;
 
-  const area = (bereich: ProjectArea, icon: IoniconsIconName): AreaRow => ({
-    icon,
+  const area = (bereich: ProjectArea): AreaRow => ({
     title: PROJECT_AREA_TITLES[bereich],
     onPress: () => openArea(bereich),
   });
   const rowsOf = (card: ProjectSidebarCard): AreaRow[] => {
     switch (card) {
       case 'austausch':
-        return [area('austausch', 'chatbox-ellipses-outline')];
+        return [area('austausch')];
       case 'projektwissen':
         return [
-          ...(project.isSystem ? [] : [area('mitglieder', 'people-outline')]),
+          ...(project.isSystem ? [] : [area('mitglieder')]),
           // Im System-Projekt gibt es keine Anweisungen; andere sehen sie erst, wenn welche da sind.
           ...(!project.isSystem && (project.isAdmin || instructions.trim())
-            ? [area('anweisungen', 'options-outline')]
+            ? [area('anweisungen')]
             : []),
-          area('kontext', 'documents-outline'),
-          area('rezepte', 'reader-outline'),
+          area('kontext'),
+          area('rezepte'),
         ];
       case 'chats':
-        return [area('chats', 'chatbubbles-outline')];
+        return [area('chats')];
       case 'wiederkehrend':
-        return [area('wiederkehrend', 'repeat-outline')];
+        return [area('wiederkehrend')];
       case 'links':
-        return [area('links', 'link-outline')];
+        return [area('links')];
       case 'cloud':
-        return [area('cloud', 'cloud-outline')];
+        return [area('cloud')];
       default:
         return [];
     }
@@ -271,7 +262,7 @@ function OverviewScreen({ id }: { id: string }) {
     if (first === 'workplace') {
       return (
         <ProjectCard key={first}>
-          <ProjectAreaRow icon="grid-outline" title="Workplace" onPress={() => openWorkplace()} />
+          <ProjectAreaRow title="Workplace" onPress={() => openWorkplace()} />
           {project.feed.isPending ? (
             <SkeletonRows count={1} leading={44} on="card" style={styles.skeleton} />
           ) : files.length > 0 ? (
@@ -287,11 +278,7 @@ function OverviewScreen({ id }: { id: string }) {
     if (first === 'aktivitaet') {
       return (
         <ProjectCard key={first}>
-          <ProjectAreaRow
-            icon="pulse-outline"
-            title="Aktivität"
-            onPress={() => openArea('aktivitaet')}
-          />
+          <ProjectAreaRow title="Aktivität" onPress={() => openArea('aktivitaet')} />
           {project.feed.isError ? (
             <Text style={[styles.empty, { color: surface.text }]}>
               Inhalte konnten nicht geladen werden. Zum Wiederholen nach unten ziehen.
@@ -328,42 +315,43 @@ function OverviewScreen({ id }: { id: string }) {
   };
 
   return (
-    <ProjectScreen title={group.name} buttons={buttons}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[
-          styles.content,
-          project.showChats ? styles.aboveComposer : styles.bottom,
-        ]}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl {...refresh} />}
-      >
-        {project.isArchived ? (
-          <View style={[styles.archived, { backgroundColor: surface.list }]}>
-            <Text style={[styles.archivedText, { color: surface.text }]}>
-              Dieses Projekt ist archiviert. Alles bleibt lesbar, Neues geht nicht.
-            </Text>
-            {project.isAdmin && !project.isSystem ? (
-              <Pressable
-                onPress={() =>
-                  archive.mutate(false, {
-                    onSuccess: () => notice('success', 'Projekt wiederhergestellt.'),
-                    onError: (e: Error) => notice('error', e.message),
-                  })
-                }
-                disabled={archive.isPending}
-                accessibilityRole="button"
-                style={styles.restore}
-              >
-                <Text style={[styles.archivedText, styles.restoreText, { color: surface.icon }]}>
-                  Wiederherstellen
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-        ) : null}
-        {groups.map(renderGroup)}
-      </ScrollView>
+    <ProjectScreen title={group.name} menu={menu}>
+      <UnderHeader>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            project.showChats ? styles.aboveComposer : styles.bottom,
+          ]}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl {...refresh} />}
+        >
+          {project.isArchived ? (
+            <View style={[styles.archived, { backgroundColor: surface.card }]}>
+              <Text style={[styles.archivedText, { color: surface.text }]}>
+                Dieses Projekt ist archiviert. Alles bleibt lesbar, Neues geht nicht.
+              </Text>
+              {project.isAdmin && !project.isSystem ? (
+                <Pressable
+                  onPress={() =>
+                    archive.mutate(false, {
+                      onSuccess: () => notice('success', 'Projekt wiederhergestellt.'),
+                      onError: (e: Error) => notice('error', e.message),
+                    })
+                  }
+                  disabled={archive.isPending}
+                  accessibilityRole="button"
+                  style={styles.restore}
+                >
+                  <Text style={[styles.archivedText, styles.restoreText, { color: surface.icon }]}>
+                    Wiederherstellen
+                  </Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
+          {groups.map(renderGroup)}
+        </ScrollView>
+      </UnderHeader>
       {project.showChats ? (
         <ProjectChatComposer
           groupId={project.id}

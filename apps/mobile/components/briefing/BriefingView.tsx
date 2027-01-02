@@ -19,6 +19,7 @@ import Animated, { LinearTransition } from 'react-native-reanimated';
 import { type BriefingNews } from '../../hooks/monitor/useBriefingNews';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
+import { UnderHeader, useHeaderOverlap } from '../navigation/SubpageScreen';
 import { LoadErrorNotice } from '../workplace/LoadErrorNotice';
 
 import {
@@ -95,6 +96,7 @@ export function BriefingView({
   // Lage der Karten und Scrollstand liegen in Refs: nichts davon rendert.
   const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollY = useRef(0);
+  const overlap = useHeaderOverlap();
   const positions = useRef<Partial<Record<BriefingCardId, number>>>({});
   const onPosition = useCallback((id: BriefingCardId, y: number) => {
     positions.current[id] = y;
@@ -108,12 +110,12 @@ export function BriefingView({
       // Eine lange offene Karte, deren Kopf schon oben aus dem Bild ist: nach dem
       // Zuklappen stünde man sonst irgendwo weiter unten auf dem Screen.
       const y = positions.current[id];
-      if (open === id && y !== undefined && y < scrollY.current) {
-        scrollRef.current?.scrollTo({ y, animated: true });
+      if (open === id && y !== undefined && y < scrollY.current + overlap) {
+        scrollRef.current?.scrollTo({ y: y - overlap, animated: true });
       }
       setOpen((cur) => (cur === id ? null : id));
     },
-    [open]
+    [open, overlap]
   );
   const openCard = useCallback((id: BriefingCardId) => setOpen(id), []);
 
@@ -136,80 +138,84 @@ export function BriefingView({
   );
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      contentContainerStyle={[styles.content, contentStyle]}
-      onScroll={onScroll}
-      scrollEventThrottle={32}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      aria-busy={snapshotPending}
-    >
-      <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
-        Briefing
-      </Text>
+    <UnderHeader>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={[styles.content, contentStyle]}
+        onScroll={onScroll}
+        scrollEventThrottle={32}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        aria-busy={snapshotPending}
+      >
+        <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+          Briefing
+        </Text>
 
-      <BriefingLeadLine
-        lead={lead}
-        pending={snapshotPending || news.greensPending}
-        onOpen={openCard}
-      />
+        <BriefingLeadLine
+          lead={lead}
+          pending={snapshotPending || news.greensPending}
+          onOpen={openCard}
+        />
 
-      <CardSlot id="themen" onPosition={onPosition}>
-        <ThemenCard state={card('themen')} topics={pick((s) => s.topics, [])} />
-      </CardSlot>
-      <CardSlot id="keywords" onPosition={onPosition}>
-        <KeywordsCard state={card('keywords')} keywords={pick((s) => s.keywords, [])} />
-      </CardSlot>
-      <CardSlot id="trends" onPosition={onPosition}>
-        <XTrendsCard
-          state={card('trends')}
-          trends={pick((s) => s.socialTrends, [])}
-          keywords={snapshot?.keywords ?? []}
-          greensTitles={greensTitles}
-          locale={locale}
-        />
-      </CardSlot>
-      <CardSlot id="wichtig" onPosition={onPosition}>
-        <NewsCard
-          state={card('wichtig')}
-          title="Heute wichtig"
-          list={news.important}
-          emptyText="Gerade keine Meldungen."
-        />
-      </CardSlot>
-      <CardSlot id="gruene" onPosition={onPosition}>
-        <NewsCard
-          state={card('gruene')}
-          title="Über die Grünen"
-          list={news.greens}
-          emptyText="Keine Berichte über die Grünen in den letzten 24 Stunden."
-        />
-      </CardSlot>
-      {news.landesverbaende ? (
-        <CardSlot id="landesverbaende" onPosition={onPosition}>
-          <NewsCard
-            state={card('landesverbaende')}
-            title="Landesverbände"
-            list={news.landesverbaende}
-            emptyText="Die Landesverbände haben in den letzten sieben Tagen nichts veröffentlicht."
+        <CardSlot id="themen" onPosition={onPosition}>
+          <ThemenCard state={card('themen')} topics={pick((s) => s.topics, [])} />
+        </CardSlot>
+        <CardSlot id="keywords" onPosition={onPosition}>
+          <KeywordsCard state={card('keywords')} keywords={pick((s) => s.keywords, [])} />
+        </CardSlot>
+        <CardSlot id="trends" onPosition={onPosition}>
+          <XTrendsCard
+            state={card('trends')}
+            trends={pick((s) => s.socialTrends, [])}
+            keywords={snapshot?.keywords ?? []}
+            greensTitles={greensTitles}
+            locale={locale}
           />
         </CardSlot>
-      ) : null}
+        <CardSlot id="wichtig" onPosition={onPosition}>
+          <NewsCard
+            state={card('wichtig')}
+            title="Heute wichtig"
+            list={news.important}
+            emptyText="Gerade keine Meldungen."
+          />
+        </CardSlot>
+        <CardSlot id="gruene" onPosition={onPosition}>
+          <NewsCard
+            state={card('gruene')}
+            title="Über die Grünen"
+            list={news.greens}
+            emptyText="Keine Berichte über die Grünen in den letzten 24 Stunden."
+          />
+        </CardSlot>
+        {news.landesverbaende ? (
+          <CardSlot id="landesverbaende" onPosition={onPosition}>
+            <NewsCard
+              state={card('landesverbaende')}
+              title="Landesverbände"
+              list={news.landesverbaende}
+              emptyText="Die Landesverbände haben in den letzten sieben Tagen nichts veröffentlicht."
+            />
+          </CardSlot>
+        ) : null}
 
-      {error ? (
-        <LoadErrorNotice
-          title="Nicht alles geladen"
-          description="Das Briefing konnte nicht vollständig geladen werden."
-          onRetry={onRetry}
-        />
-      ) : null}
+        {error ? (
+          <LoadErrorNotice
+            title="Nicht alles geladen"
+            description="Das Briefing konnte nicht vollständig geladen werden."
+            onRetry={onRetry}
+          />
+        ) : null}
 
-      {snapshot ? (
-        <View>
-          <Text style={[styles.stand, { color: theme.textSecondary }]}>{standLine(snapshot)}</Text>
-        </View>
-      ) : null}
-    </ScrollView>
+        {snapshot ? (
+          <View>
+            <Text style={[styles.stand, { color: theme.textSecondary }]}>
+              {standLine(snapshot)}
+            </Text>
+          </View>
+        ) : null}
+      </ScrollView>
+    </UnderHeader>
   );
 }
 

@@ -15,7 +15,7 @@ import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, BODY_FONT, HEADING_FONT_SEMIBOLD } from '../../theme';
 import { ContentColumn } from '../common/ContentColumn';
 import { useNeutralPageColor } from '../common/NeutralBackdrop';
-import { SubpageScreen } from '../navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../navigation/SubpageScreen';
 
 /**
  * The settings pages, drawn after the „Grünerator App-Einstellungen" design.
@@ -56,24 +56,22 @@ export function SettingsScreen({ title, children }: { title: string; children: R
   const { theme } = usePalette();
   return (
     <SubpageScreen title={IOS ? title : ''} pageColor={pageColor}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.scroll}
-      >
-        <ContentColumn style={IOS ? styles.columnIos : styles.columnAndroid}>
-          {IOS ? null : (
-            <Text
-              style={[styles.largeTitle, { color: theme.text }]}
-              accessibilityRole="header"
-              maxFontSizeMultiplier={1.6}
-            >
-              {title}
-            </Text>
-          )}
-          {children}
-        </ContentColumn>
-      </ScrollView>
+      <UnderHeader>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+          <ContentColumn style={IOS ? styles.columnIos : styles.columnAndroid}>
+            {IOS ? null : (
+              <Text
+                style={[styles.largeTitle, { color: theme.text }]}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={1.6}
+              >
+                {title}
+              </Text>
+            )}
+            {children}
+          </ContentColumn>
+        </ScrollView>
+      </UnderHeader>
     </SubpageScreen>
   );
 }

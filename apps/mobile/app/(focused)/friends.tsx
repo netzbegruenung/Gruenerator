@@ -28,7 +28,12 @@ import { dayTeaser, FriendDay } from '../../components/friends/FriendDay';
 import { FriendLvPosts } from '../../components/friends/FriendLvPosts';
 import { FriendRow } from '../../components/friends/FriendRow';
 import { useFriendStage } from '../../components/friends/useFriendStage';
-import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { HEADER_TITLE_STYLE } from '../../components/navigation/stackHeader';
+import {
+  SubpageScreen,
+  UnderHeader,
+  useHeaderOverlap,
+} from '../../components/navigation/SubpageScreen';
 import { TOPIC_LABELS } from '../../config/topicConfig';
 import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useBriefingNews } from '../../hooks/monitor/useBriefingNews';
@@ -37,7 +42,7 @@ import { useEditFriendSettings } from '../../hooks/useEditFriendSettings';
 import { useContentColumn } from '../../hooks/useLayout';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { useTheme } from '../../hooks/useTheme';
-import { BODY_FONT, HEADING_FONT_SEMIBOLD, spacing } from '../../theme';
+import { BODY_FONT, spacing } from '../../theme';
 
 const PAGE = {
   light: { page: '#fafcfb', card: '#ffffff' },
@@ -106,6 +111,7 @@ export default function FriendsScreen() {
 
   // Which figure is on screen: measured here, where the scrolling happens.
   const { height } = useWindowDimensions();
+  const overlap = useHeaderOverlap();
   const scrollY = useRef(0);
   const tops = useRef<Partial<Record<FriendId, number>>>({});
   const { see } = stage;
@@ -182,139 +188,140 @@ export default function FriendsScreen() {
           ),
         }}
       />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[column, styles.content, { paddingBottom: clearance }]}
-        scrollEventThrottle={100}
-        onScroll={(e) => {
-          scrollY.current = e.nativeEvent.contentOffset.y + e.nativeEvent.contentInset.top;
-          stage.scrolled();
-          look();
-        }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
-      >
-        {block(
-          'assistenz',
-          <FriendBlock
-            friendId="assistenz"
-            on={on.assistenz}
-            open={GROALA_ROWS.some((id) => openRows.has(id))}
-            day={day}
-            cardColor={tone.card}
-            stage={stage}
-          >
-            {on.assistenz && (
-              <FriendRow
-                first
-                optional
-                title="Groalas Übersicht"
-                teaser={briefing && dayTeaser(briefing)}
-                {...row('tag')}
-              >
-                {briefing ? (
-                  <FriendDay {...briefing} locale={locale} />
-                ) : latest.isError ? (
-                  <FriendError
-                    text="Das ließ sich gerade nicht laden."
-                    onRetry={() => void latest.refetch()}
-                  />
-                ) : (
-                  <NewsSkeleton />
-                )}
-              </FriendRow>
-            )}
-            <FriendRow
-              first={!on.assistenz}
-              title="Themen"
-              teaser={
-                topics &&
-                top3(
-                  [...topics]
-                    .sort((a, b) => b.articleCount - a.articleCount)
-                    .map((t) => TOPIC_LABELS[t.topic])
-                )
-              }
-              {...row('themen')}
+      <UnderHeader>
+        <ScrollView
+          contentContainerStyle={[column, styles.content, { paddingBottom: clearance }]}
+          scrollEventThrottle={100}
+          onScroll={(e) => {
+            scrollY.current = e.nativeEvent.contentOffset.y + overlap;
+            stage.scrolled();
+            look();
+          }}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} />}
+        >
+          {block(
+            'assistenz',
+            <FriendBlock
+              friendId="assistenz"
+              on={on.assistenz}
+              open={GROALA_ROWS.some((id) => openRows.has(id))}
+              day={day}
+              cardColor={tone.card}
+              stage={stage}
             >
-              {signal(<ThemenBody topics={topics} open />)}
-            </FriendRow>
-            {newsRow('wichtig', 'Heute wichtig', news.important, 'Gerade keine Meldungen.')}
-            {newsRow(
-              'gruene',
-              'Über die Grünen',
-              news.greens,
-              'Keine Berichte über die Grünen in den letzten 24 Stunden.'
-            )}
-            {news.landesverbaende &&
-              newsRow(
-                'landesverbaende',
-                'Landesverbände',
-                news.landesverbaende,
-                'Die Landesverbände haben in den letzten sieben Tagen nichts veröffentlicht.'
+              {on.assistenz && (
+                <FriendRow
+                  first
+                  optional
+                  title="Groalas Übersicht"
+                  teaser={briefing && dayTeaser(briefing)}
+                  {...row('tag')}
+                >
+                  {briefing ? (
+                    <FriendDay {...briefing} locale={locale} />
+                  ) : latest.isError ? (
+                    <FriendError
+                      text="Das ließ sich gerade nicht laden."
+                      onRetry={() => void latest.refetch()}
+                    />
+                  ) : (
+                    <NewsSkeleton />
+                  )}
+                </FriendRow>
               )}
-          </FriendBlock>
-        )}
+              <FriendRow
+                first={!on.assistenz}
+                title="Themen"
+                teaser={
+                  topics &&
+                  top3(
+                    [...topics]
+                      .sort((a, b) => b.articleCount - a.articleCount)
+                      .map((t) => TOPIC_LABELS[t.topic])
+                  )
+                }
+                {...row('themen')}
+              >
+                {signal(<ThemenBody topics={topics} open />)}
+              </FriendRow>
+              {newsRow('wichtig', 'Heute wichtig', news.important, 'Gerade keine Meldungen.')}
+              {newsRow(
+                'gruene',
+                'Über die Grünen',
+                news.greens,
+                'Keine Berichte über die Grünen in den letzten 24 Stunden.'
+              )}
+              {news.landesverbaende &&
+                newsRow(
+                  'landesverbaende',
+                  'Landesverbände',
+                  news.landesverbaende,
+                  'Die Landesverbände haben in den letzten sieben Tagen nichts veröffentlicht.'
+                )}
+            </FriendBlock>
+          )}
 
-        {block(
-          'social',
-          <FriendBlock
-            friendId="social"
-            on={on.social}
-            open={SOLI_ROWS.some((id) => openRows.has(id))}
-            day={day}
-            cardColor={tone.card}
-            stage={stage}
-          >
-            {wantsPosts && posts.data?.posts.length !== 0 && (
+          {block(
+            'social',
+            <FriendBlock
+              friendId="social"
+              on={on.social}
+              open={SOLI_ROWS.some((id) => openRows.has(id))}
+              day={day}
+              cardColor={tone.card}
+              stage={stage}
+            >
+              {wantsPosts && posts.data?.posts.length !== 0 && (
+                <FriendRow
+                  first
+                  title="Zuletzt aus den Landesverbänden"
+                  teaser={posts.data ? top3(posts.data.posts.map((p) => p.landesverband)) : null}
+                  {...row('posts')}
+                >
+                  {posts.data ? (
+                    <FriendLvPosts posts={posts.data.posts} locale={locale} />
+                  ) : posts.isError ? (
+                    <FriendError
+                      text="Das ließ sich gerade nicht laden."
+                      onRetry={() => void posts.refetch()}
+                    />
+                  ) : (
+                    <NewsSkeleton />
+                  )}
+                </FriendRow>
+              )}
               <FriendRow
-                first
-                title="Zuletzt aus den Landesverbänden"
-                teaser={posts.data ? top3(posts.data.posts.map((p) => p.landesverband)) : null}
-                {...row('posts')}
+                first={!wantsPosts || posts.data?.posts.length === 0}
+                title="Keywords"
+                teaser={
+                  keywords &&
+                  top3([...keywords].sort((a, b) => b.count - a.count).map((k) => k.keyword))
+                }
+                {...row('keywords')}
               >
-                {posts.data ? (
-                  <FriendLvPosts posts={posts.data.posts} locale={locale} />
-                ) : posts.isError ? (
-                  <FriendError
-                    text="Das ließ sich gerade nicht laden."
-                    onRetry={() => void posts.refetch()}
+                {signal(<KeywordsBody keywords={keywords} open />)}
+              </FriendRow>
+              <FriendRow
+                title="X-Trends"
+                teaser={
+                  trends && top3([...trends].sort((a, b) => a.rank - b.rank).map((t) => t.name))
+                }
+                {...row('trends')}
+              >
+                {signal(
+                  <XTrendsBody
+                    trends={trends}
+                    keywords={snapshot.data?.keywords ?? []}
+                    greensTitles={news.greensArticles.map((a) => a.title)}
+                    locale={locale}
+                    open
                   />
-                ) : (
-                  <NewsSkeleton />
                 )}
               </FriendRow>
-            )}
-            <FriendRow
-              first={!wantsPosts || posts.data?.posts.length === 0}
-              title="Keywords"
-              teaser={
-                keywords &&
-                top3([...keywords].sort((a, b) => b.count - a.count).map((k) => k.keyword))
-              }
-              {...row('keywords')}
-            >
-              {signal(<KeywordsBody keywords={keywords} open />)}
-            </FriendRow>
-            <FriendRow
-              title="X-Trends"
-              teaser={
-                trends && top3([...trends].sort((a, b) => a.rank - b.rank).map((t) => t.name))
-              }
-              {...row('trends')}
-            >
-              {signal(
-                <XTrendsBody
-                  trends={trends}
-                  keywords={snapshot.data?.keywords ?? []}
-                  greensTitles={news.greensArticles.map((a) => a.title)}
-                  locale={locale}
-                  open
-                />
-              )}
-            </FriendRow>
-          </FriendBlock>
-        )}
-      </ScrollView>
+            </FriendBlock>
+          )}
+        </ScrollView>
+      </UnderHeader>
     </SubpageScreen>
   );
 }
@@ -322,7 +329,7 @@ export default function FriendsScreen() {
 const styles = StyleSheet.create({
   content: { paddingTop: 18, gap: 30 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  titleText: { fontFamily: HEADING_FONT_SEMIBOLD, fontSize: 18 },
+  titleText: HEADER_TITLE_STYLE,
   beta: {
     fontFamily: BODY_FONT,
     fontSize: 13,

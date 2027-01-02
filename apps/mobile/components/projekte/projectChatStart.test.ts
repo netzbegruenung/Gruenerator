@@ -22,4 +22,15 @@ describe('projectChatRoute', () => {
     expect((route as unknown as Route).params).toMatchObject({ groupId: 'g1' });
     expect((route as unknown as Route).params).not.toHaveProperty('teamShared');
   });
+
+  it('files a call and a chat begun with a file in the Projekt too', () => {
+    const call = projectChatRoute({ groupId: 'g1', voice: true, teamShared: false });
+    expect((call as unknown as Route).params).toMatchObject({ groupId: 'g1', voice: '1' });
+    expect((call as unknown as Route).params).not.toHaveProperty('initialMessage');
+    const file = projectChatRoute({ groupId: 'g1', draft: 'Fass zusammen', teamShared: false });
+    expect((file as unknown as Route).params).toMatchObject({
+      groupId: 'g1',
+      initialComposerText: 'Fass zusammen',
+    });
+  });
 });

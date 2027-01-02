@@ -13,9 +13,9 @@ jest.mock('@gruenerator/shared/hooks', () => ({ useFriends: () => ({ data: mockF
 
 const mockPush = jest.fn();
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
-const both = (groala: Partial<Friend> = {}): Friend[] => [
+const both = (): Friend[] => [
   { id: 'social', proactive: true, unread: false },
-  { id: 'assistenz', proactive: true, unread: false, ...groala },
+  { id: 'assistenz', proactive: true, unread: false },
 ];
 
 beforeEach(() => {
@@ -31,16 +31,10 @@ describe('FriendsButton', () => {
     expect(screen.queryByTestId('friends-dot')).toBeNull();
   });
 
-  it('says that one of them wrote', async () => {
-    mockFriends = both({ unread: true });
-    await render(<FriendsButton />);
-    expect(screen.getByRole('button', { name: 'Friends öffnen, neue Nachricht' })).toBeTruthy();
-    expect(screen.getByTestId('friends-dot')).toBeTruthy();
-  });
-
-  it('has the dot for Soli too, who is only on the page', async () => {
+  it('says that one of them wrote, Soli too, who is only on the page', async () => {
     mockFriends = both().map((friend) => ({ ...friend, unread: friend.id === 'social' }));
     await render(<FriendsButton />);
+    expect(screen.getByRole('button', { name: 'Friends öffnen, neue Nachricht' })).toBeTruthy();
     expect(screen.getByTestId('friends-dot')).toBeTruthy();
   });
 

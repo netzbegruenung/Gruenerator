@@ -22,6 +22,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { GlassSurface } from '../../../../components/common/GlassSurface';
+import { UnderHeader } from '../../../../components/navigation/SubpageScreen';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
 import { useProjectSurface } from '../../../../components/projekte/projectSurface';
@@ -102,39 +103,40 @@ export default function ProjektWorkplaceScreen() {
 
   return (
     <ProjectScreen title="Workplace">
-      <FlatList
-        // Eine andere Spaltenzahl braucht eine neue Liste (Drehen auf dem Tablet).
-        key={columns}
-        data={items}
-        numColumns={columns}
-        keyExtractor={(item) => item.key}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.grid}
-        columnWrapperStyle={styles.columns}
-        renderItem={({ item }) => (
-          <WorkplaceTile
-            item={item}
-            height={128}
-            onOpen={project.open}
-            onMenu={project.shareActions.actionsFor(item).length > 0 ? setMenuItem : null}
-            style={{ width: (width - 2 * EDGE - (columns - 1) * GAP) / columns }}
-          />
-        )}
-        ListEmptyComponent={
-          project.feed.isPending ? (
-            <ActivityIndicator style={styles.empty} color={surface.icon} />
-          ) : (
-            <Text style={[styles.empty, { color: surface.muted }]}>
-              {project.feed.isError ? 'Inhalte konnten nicht geladen werden.' : EMPTY[filter]}
-            </Text>
-          )
-        }
-        {...refresh}
-      />
+      <UnderHeader>
+        <FlatList
+          // Eine andere Spaltenzahl braucht eine neue Liste (Drehen auf dem Tablet).
+          key={columns}
+          data={items}
+          numColumns={columns}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={styles.grid}
+          columnWrapperStyle={styles.columns}
+          renderItem={({ item }) => (
+            <WorkplaceTile
+              item={item}
+              height={128}
+              onOpen={project.open}
+              onMenu={project.shareActions.actionsFor(item).length > 0 ? setMenuItem : null}
+              style={{ width: (width - 2 * EDGE - (columns - 1) * GAP) / columns }}
+            />
+          )}
+          ListEmptyComponent={
+            project.feed.isPending ? (
+              <ActivityIndicator style={styles.empty} color={surface.icon} />
+            ) : (
+              <Text style={[styles.empty, { color: surface.muted }]}>
+                {project.feed.isError ? 'Inhalte konnten nicht geladen werden.' : EMPTY[filter]}
+              </Text>
+            )
+          }
+          {...refresh}
+        />
+      </UnderHeader>
       <View style={[styles.dock, { bottom: Math.max(insets.bottom, 16) }]} pointerEvents="box-none">
         <View accessibilityRole="radiogroup" accessibilityLabel="Filter">
           {ANDROID ? (
-            <View style={[styles.toolbar, { backgroundColor: surface.field }]}>{options}</View>
+            <View style={[styles.toolbar, { backgroundColor: surface.card }]}>{options}</View>
           ) : (
             <GlassSurface style={styles.glass}>{options}</GlassSurface>
           )}

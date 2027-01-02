@@ -6,6 +6,7 @@ import {
 import { Platform } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
+import { HEADING_FONT_BOLD } from '../../theme';
 import { goBackOr } from '../../utils/navigation';
 
 import { HeaderBackButton } from './HeaderBackButton';
@@ -21,6 +22,18 @@ type ScreenOptions = (
  * value, the router's type does not.
  */
 export const FOLLOW_APP = 'unspecified' as 'light';
+
+/** The title of every native bar, as `ScreenScaffold` sets it on the tabs. */
+export const HEADER_TITLE_STYLE = {
+  fontFamily: HEADING_FONT_BOLD,
+  fontSize: Platform.OS === 'ios' ? 18 : 20,
+};
+
+/**
+ * iOS 26: the page runs on beneath the clear bar. The title stands in it without glass, so
+ * the edge is the hard one: the soft edge lets rows show through the letters.
+ */
+export const SCROLL_EDGE = { top: 'hard' } as const;
 
 /**
  * `screenOptions` for every stack of pushed pages (`(focused)`, the
@@ -43,6 +56,7 @@ export function useStackScreenOptions(
     headerShown: true,
     headerStyle: { backgroundColor: theme.background },
     headerTintColor: theme.text,
+    headerTitleStyle: HEADER_TITLE_STYLE,
     headerUserInterfaceStyle: FOLLOW_APP,
     headerShadowVisible: false,
     // The chevron alone, as iOS 26 draws it; the title still names the button

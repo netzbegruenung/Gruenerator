@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '../../../../components/common';
 import { useNeutralPageColor } from '../../../../components/common/NeutralBackdrop';
-import { SubpageScreen } from '../../../../components/navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../../../../components/navigation/SubpageScreen';
 import { AddableContentList } from '../../../../components/projekte/AddableContentList';
 import { useGroupFeed } from '../../../../hooks/useGroupContent';
 import { useGroupDetails } from '../../../../hooks/useGroups';
@@ -34,7 +34,7 @@ export default function ProjektHinzufuegenScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const groupId = id ?? '';
   const theme = useTheme();
-  const pageColor = useNeutralPageColor();
+  const pageColor = useNeutralPageColor('eucalyptus');
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
 
@@ -86,22 +86,24 @@ export default function ProjektHinzufuegenScreen() {
       {/* `automaticOffset`: below the stack header the parent-relative
           frame falls short of the window position, see AssistantThread. */}
       <KeyboardAvoidingView style={styles.flex} behavior="padding" automaticOffset>
-        <ScrollView
-          contentContainerStyle={[styles.column, styles.scroll]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          {group?.name ? (
-            <Text style={[styles.lead, { color: theme.textSecondary }]}>
-              Mitglieder von „{group.name}“ können geteilte Inhalte ansehen und verwenden.
-            </Text>
-          ) : null}
-          <AddableContentList
-            selected={new Set(selected.keys())}
-            onToggle={toggle}
-            alreadyShared={alreadyShared}
-          />
-        </ScrollView>
+        <UnderHeader>
+          <ScrollView
+            contentContainerStyle={[styles.column, styles.scroll]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {group?.name ? (
+              <Text style={[styles.lead, { color: theme.textSecondary }]}>
+                Mitglieder von „{group.name}“ können geteilte Inhalte ansehen und verwenden.
+              </Text>
+            ) : null}
+            <AddableContentList
+              selected={new Set(selected.keys())}
+              onToggle={toggle}
+              alreadyShared={alreadyShared}
+            />
+          </ScrollView>
+        </UnderHeader>
 
         <View
           style={[

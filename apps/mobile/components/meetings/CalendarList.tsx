@@ -4,6 +4,7 @@ import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-na
 
 import { useTheme } from '../../hooks/useTheme';
 import { spacing, typography } from '../../theme';
+import { UnderHeader } from '../navigation/SubpageScreen';
 
 import { CalendarEntryRow } from './CalendarEntryRow';
 import { CalendarMonth } from './CalendarMonth';
@@ -31,56 +32,56 @@ export function CalendarList({ groupId = null }: { groupId?: string | null }) {
   const isComplete = !isPending && notices.length === 0;
 
   const list = (
-    <SectionList
-      sections={sections}
-      keyExtractor={(entry) => entry.id}
-      renderItem={({ item }) => <CalendarEntryRow entry={item} />}
-      renderSectionHeader={({ section }) => (
-        <Text accessibilityRole="header" style={[styles.day, { color: theme.text }]}>
-          {formatPollDay(section.day, dateLocale)}
-        </Text>
-      )}
-      renderSectionFooter={({ section }) =>
-        section.data.length === 0 && isComplete ? (
-          <Text style={[styles.nothing, { color: theme.textSecondary }]}>Nichts geplant</Text>
-        ) : null
-      }
-      stickySectionHeadersEnabled={false}
-      // iOS lays the header over the page.
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={overviewStyles.content}
-      onRefresh={calendar.handleRefresh}
-      refreshing={calendar.refreshing}
-      ItemSeparatorComponent={Separator}
-      ListHeaderComponent={
-        <View style={overviewStyles.header}>
-          {notices.map((notice) => (
-            <Text key={notice} style={[styles.notice, { color: theme.textSecondary }]}>
-              {notice}
-            </Text>
-          ))}
-          <CalendarMonth
-            weeks={calendar.weeks}
-            month={calendar.month}
-            today={calendar.today}
-            selected={selected}
-            entries={entries}
-            isComplete={isComplete}
-            dateLocale={dateLocale}
-            onSelect={calendar.select}
-            onChoose={groups.length > 0 ? () => setChoosing(true) : undefined}
-          />
-        </View>
-      }
-      ListFooterComponent={
-        isPending ? (
-          <ActivityIndicator
-            accessibilityLabel="Kalender wird geladen"
-            style={overviewStyles.loading}
-          />
-        ) : undefined
-      }
-    />
+    <UnderHeader>
+      <SectionList
+        sections={sections}
+        keyExtractor={(entry) => entry.id}
+        renderItem={({ item }) => <CalendarEntryRow entry={item} />}
+        renderSectionHeader={({ section }) => (
+          <Text accessibilityRole="header" style={[styles.day, { color: theme.text }]}>
+            {formatPollDay(section.day, dateLocale)}
+          </Text>
+        )}
+        renderSectionFooter={({ section }) =>
+          section.data.length === 0 && isComplete ? (
+            <Text style={[styles.nothing, { color: theme.textSecondary }]}>Nichts geplant</Text>
+          ) : null
+        }
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={overviewStyles.content}
+        onRefresh={calendar.handleRefresh}
+        refreshing={calendar.refreshing}
+        ItemSeparatorComponent={Separator}
+        ListHeaderComponent={
+          <View style={overviewStyles.header}>
+            {notices.map((notice) => (
+              <Text key={notice} style={[styles.notice, { color: theme.textSecondary }]}>
+                {notice}
+              </Text>
+            ))}
+            <CalendarMonth
+              weeks={calendar.weeks}
+              month={calendar.month}
+              today={calendar.today}
+              selected={selected}
+              entries={entries}
+              isComplete={isComplete}
+              dateLocale={dateLocale}
+              onSelect={calendar.select}
+              onChoose={groups.length > 0 ? () => setChoosing(true) : undefined}
+            />
+          </View>
+        }
+        ListFooterComponent={
+          isPending ? (
+            <ActivityIndicator
+              accessibilityLabel="Kalender wird geladen"
+              style={overviewStyles.loading}
+            />
+          ) : undefined
+        }
+      />
+    </UnderHeader>
   );
 
   return (

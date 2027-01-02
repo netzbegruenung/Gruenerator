@@ -1,4 +1,4 @@
-import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -56,13 +56,11 @@ export function ProjectListItem({
   );
 }
 
-/** Ein Bereich als Zeile, auch als Kopf einer Karte: Symbol, Name, Pfeil. */
+/** Ein Bereich als Zeile, auch als Kopf einer Karte: Name, Pfeil. */
 export function ProjectAreaRow({
-  icon,
   title,
   ...item
 }: {
-  icon: IoniconsIconName;
   title: string;
   divider?: boolean;
   onPress: () => void;
@@ -71,7 +69,6 @@ export function ProjectAreaRow({
   return (
     <ProjectListItem {...item} accessibilityLabel={title}>
       <View style={styles.area}>
-        <Ionicons name={icon} size={22} color={surface.muted} />
         <Text style={[styles.areaTitle, { color: surface.text }]} numberOfLines={1}>
           {title}
         </Text>
@@ -91,5 +88,5 @@ const styles = StyleSheet.create({
   item: { paddingHorizontal: 20 },
   pressed: { opacity: 0.6 },
   area: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
-  areaTitle: { flex: 1, fontFamily: BODY_FONT, fontSize: 17 },
+  areaTitle: { flex: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
 });

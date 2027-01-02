@@ -100,6 +100,8 @@ jest.mock('../components/meetings/PollList', () => ({
 }));
 jest.mock('../components/meetings/UploadSheet', () => ({ UploadSheet: () => null }));
 jest.mock('../components/navigation/SubpageScreen', () => ({
+  UnderHeader: ({ children }: { children: ReactNode }) => children,
+  StaticUnderHeader: ({ children }: { children: ReactNode }) => children,
   SubpageScreen: ({ title, children }: { title: string; children: ReactNode }) => {
     const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
     return (

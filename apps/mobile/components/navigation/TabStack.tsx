@@ -3,9 +3,8 @@ import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
-import { HEADING_FONT_BOLD } from '../../theme';
 
-import { FOLLOW_APP } from './stackHeader';
+import { FOLLOW_APP, HEADER_TITLE_STYLE, SCROLL_EDGE } from './stackHeader';
 
 /**
  * The layout of every tab: a stack of its own, for iOS's native bar with its glass buttons
@@ -29,10 +28,9 @@ export function TabStack({
         headerShown: Platform.OS === 'ios',
         title,
         headerTitleAlign: 'center',
-        headerTitleStyle: { fontFamily: HEADING_FONT_BOLD, fontSize: 18 },
+        headerTitleStyle: HEADER_TITLE_STYLE,
         headerTransparent: isClear,
-        // The title stands in the bar without glass: the soft edge lets rows show through it.
-        scrollEdgeEffects: { top: 'hard' },
+        scrollEdgeEffects: SCROLL_EDGE,
         headerShadowVisible: false,
         headerTintColor: theme.text,
         headerUserInterfaceStyle: FOLLOW_APP,

@@ -5,6 +5,7 @@ import { FlatList } from 'react-native';
 
 import { Cards, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
 import { EntryLine } from '../common/EntryCard';
+import { UnderHeader } from '../navigation/SubpageScreen';
 
 import { CardGap, overviewStyles } from './OverviewList';
 import { TermineCard } from './TermineCard';
@@ -94,16 +95,17 @@ export function CalendarSection() {
 export function CalendarPage() {
   const { choices, missing } = useCalendarChoices();
   return (
-    <FlatList
-      data={choices}
-      keyExtractor={keyOf}
-      renderItem={({ item }) => <CalendarCard {...item} />}
-      initialNumToRender={8}
-      windowSize={3}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={overviewStyles.content}
-      ItemSeparatorComponent={CardGap}
-      ListFooterComponent={missing}
-    />
+    <UnderHeader>
+      <FlatList
+        data={choices}
+        keyExtractor={keyOf}
+        renderItem={({ item }) => <CalendarCard {...item} />}
+        initialNumToRender={8}
+        windowSize={3}
+        contentContainerStyle={overviewStyles.content}
+        ItemSeparatorComponent={CardGap}
+        ListFooterComponent={missing}
+      />
+    </UnderHeader>
   );
 }

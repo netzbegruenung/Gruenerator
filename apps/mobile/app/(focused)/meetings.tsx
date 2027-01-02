@@ -11,7 +11,7 @@ import { overviewStyles } from '../../components/meetings/OverviewList';
 import { PollList } from '../../components/meetings/PollList';
 import { useTermineActions } from '../../components/meetings/useTermineActions';
 import { SubpageAdd } from '../../components/navigation/SubpageAdd';
-import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { StaticUnderHeader, SubpageScreen } from '../../components/navigation/SubpageScreen';
 import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
 import { useTheme } from '../../hooks/useTheme';
 
@@ -62,9 +62,11 @@ export default function MeetingsScreen() {
       ) : area === 'Grudels' ? (
         <PollList />
       ) : isLoading ? null : (
-        <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
-          „Termine“ ist für dein Konto nicht freigeschaltet.
-        </Text>
+        <StaticUnderHeader>
+          <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
+            „Termine“ ist für dein Konto nicht freigeschaltet.
+          </Text>
+        </StaticUnderHeader>
       )}
       {add && <SubpageAdd label={add.label} run={add.run} />}
       {sheet}

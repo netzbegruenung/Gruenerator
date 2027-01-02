@@ -55,12 +55,15 @@ function ConversationThread({
   theme,
   welcome,
   startInCall,
+  isFiled,
 }: {
   theme: Theme;
   welcome: ThreadWelcome | undefined;
   startInCall: boolean;
+  /** A call saves into the thread it finds: one in a Projekt waits for that thread. */
+  isFiled: boolean;
 }) {
-  const canCall = useAuiState((s) => s.thread.capabilities.voice);
+  const canCall = useAuiState((s) => s.thread.capabilities.voice) && isFiled;
   const [inCall, setInCall] = useState(startInCall);
   const startCall = useCallback(() => setInCall(true), []);
   const endCall = useCallback(() => setInCall(false), []);
@@ -212,6 +215,7 @@ function ChatConversation({
   useChatAgentSelection(resolvedAgentId, locale);
 
   const isNewChat = threadId === 'new';
+  const [isFiled, setFiled] = useState(!(isNewChat && groupId));
   // Links carry a slug (Tagesbriefing, Meldungen); the history needs the row id.
   const linkedThreadId = useLinkedThreadId(isNewChat ? null : threadId);
   useMarkFriendOpened(linkedThreadId ?? null);
@@ -226,16 +230,24 @@ function ChatConversation({
     >
       {linkedThreadId !== undefined && (
         <MobileChatProvider threadId={linkedThreadId}>
-          <ConversationThread theme={theme} welcome={welcome} startInCall={voice === '1'} />
+          <ConversationThread
+            theme={theme}
+            welcome={welcome}
+            startInCall={voice === '1'}
+            isFiled={isFiled}
+          />
           {isNewChat && (
             <InitialTurnSender
               message={initialMessage ?? ''}
               {...(groupId && {
-                beforeSend: () =>
-                  runProjectChatHandoff(`${groupId}:${handoff ?? ''}`, {
+                beforeSend: async () => {
+                  const sends = await runProjectChatHandoff(`${groupId}:${handoff ?? ''}`, {
                     groupId,
                     teamShared: teamShared === '1',
-                  }),
+                  });
+                  setFiled(true);
+                  return sends;
+                },
               })}
             />
           )}

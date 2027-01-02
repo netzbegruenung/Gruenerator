@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../../components/navigation/SubpageScreen';
 import { UmfragenView } from '../../components/umfragen/UmfragenView';
 import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useContentColumn } from '../../hooks/useLayout';
@@ -46,32 +46,34 @@ export default function UmfragenScreen() {
 
   return (
     <SubpageScreen title="Umfragen" pageColor={dash.page}>
-      <ScrollView
-        contentContainerStyle={[styles.content, column, { paddingBottom: bottomClearance }]}
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
-        }
-      >
-        {unknownLand ? null : (
-          <>
-            <View style={styles.head}>
-              <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
-                {region ? `Umfragen · ${region.label}` : 'Umfragen'}
-              </Text>
-              {region ? (
-                <Pressable
-                  onPress={() => router.replace(route('/(focused)/umfragen'))}
-                  accessibilityRole="link"
-                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
-                >
-                  <Text style={[styles.link, { color: dash.mg }]}>Alle Umfragen</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            <UmfragenView locale={locale} region={region} />
-          </>
-        )}
-      </ScrollView>
+      <UnderHeader>
+        <ScrollView
+          contentContainerStyle={[styles.content, column, { paddingBottom: bottomClearance }]}
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={() => void handleRefresh()} />
+          }
+        >
+          {unknownLand ? null : (
+            <>
+              <View style={styles.head}>
+                <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+                  {region ? `Umfragen · ${region.label}` : 'Umfragen'}
+                </Text>
+                {region ? (
+                  <Pressable
+                    onPress={() => router.replace(route('/(focused)/umfragen'))}
+                    accessibilityRole="link"
+                    hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
+                  >
+                    <Text style={[styles.link, { color: dash.mg }]}>Alle Umfragen</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <UmfragenView locale={locale} region={region} />
+            </>
+          )}
+        </ScrollView>
+      </UnderHeader>
     </SubpageScreen>
   );
 }

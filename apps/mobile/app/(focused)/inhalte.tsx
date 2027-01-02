@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
 import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
-import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../../components/navigation/SubpageScreen';
 import { LibrarySection } from '../../components/studio/LibrarySection';
 import { useLoadOnScroll } from '../../hooks/useMediathek';
 import { spacing } from '../../theme';
@@ -20,16 +20,17 @@ export default function InhalteScreen() {
       pageColor={useNeutralPageColor('green')}
       search={{ placeholder: 'Deine Inhalte durchsuchen', onChange: setQuery }}
     >
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        onScroll={loadOnScroll}
-        scrollEventThrottle={100}
-      >
-        <LibrarySection search={search} isPage />
-      </ScrollView>
+      <UnderHeader>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          onScroll={loadOnScroll}
+          scrollEventThrottle={100}
+        >
+          <LibrarySection search={search} isPage />
+        </ScrollView>
+      </UnderHeader>
     </SubpageScreen>
   );
 }

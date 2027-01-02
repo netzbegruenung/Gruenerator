@@ -31,7 +31,7 @@ import { ListGroup, SkeletonRows } from '../../components/common';
 import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
 import { SHEET_HANDOFF_MS } from '../../components/common/sheetHandoff';
 import { MarketCard } from '../../components/marketplace/MarketCard';
-import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../../components/navigation/SubpageScreen';
 import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
 import { useAgenturaCatalog } from '../../hooks/agents/useAgenturaCatalog';
 import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
@@ -389,43 +389,44 @@ export default function AgentsScreen() {
         </Pressable>
       }
     >
-      <SectionList
-        sections={settled && !failed ? sections : []}
-        keyExtractor={(item) => item.key}
-        // Das Häkchen liest `library` aus dem Abschluss — ohne extraData zeichnet
-        // die Liste nach dem Umschalten nicht neu.
-        extraData={library.items}
-        renderSectionHeader={({ section }) => (
-          <Text style={[styles.sectionTitle, { color: theme.text }]} accessibilityRole="header">
-            {section.title}
-          </Text>
-        )}
-        renderItem={({ item }) => (
-          <MarketCard
-            iconKey={item.iconKey}
-            title={item.title}
-            meta={item.meta}
-            description={item.description}
-            onPress={item.onOpen}
-            onLongPress={item.actions.length > 0 ? () => setMenuItem(item) : undefined}
-            added={item.libraryRef ? library.has(item.libraryRef.kind, item.libraryRef.ref) : null}
-            onToggleAdded={() => {
-              if (item.libraryRef) library.toggle(item.libraryRef.kind, item.libraryRef.ref);
-            }}
-          />
-        )}
-        ItemSeparatorComponent={ListGap}
-        ListEmptyComponent={<>{placeholder}</>}
-        stickySectionHeadersEnabled={false}
-        initialNumToRender={8}
-        style={styles.scroll}
-        // The native search lays the header over the page (iOS); the list
-        // insets itself below it instead of starting underneath.
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.column, styles.scrollContent]}
-        showsVerticalScrollIndicator={false}
-        keyboardDismissMode="on-drag"
-      />
+      <UnderHeader>
+        <SectionList
+          sections={settled && !failed ? sections : []}
+          keyExtractor={(item) => item.key}
+          // Das Häkchen liest `library` aus dem Abschluss — ohne extraData zeichnet
+          // die Liste nach dem Umschalten nicht neu.
+          extraData={library.items}
+          renderSectionHeader={({ section }) => (
+            <Text style={[styles.sectionTitle, { color: theme.text }]} accessibilityRole="header">
+              {section.title}
+            </Text>
+          )}
+          renderItem={({ item }) => (
+            <MarketCard
+              iconKey={item.iconKey}
+              title={item.title}
+              meta={item.meta}
+              description={item.description}
+              onPress={item.onOpen}
+              onLongPress={item.actions.length > 0 ? () => setMenuItem(item) : undefined}
+              added={
+                item.libraryRef ? library.has(item.libraryRef.kind, item.libraryRef.ref) : null
+              }
+              onToggleAdded={() => {
+                if (item.libraryRef) library.toggle(item.libraryRef.kind, item.libraryRef.ref);
+              }}
+            />
+          )}
+          ItemSeparatorComponent={ListGap}
+          ListEmptyComponent={<>{placeholder}</>}
+          stickySectionHeadersEnabled={false}
+          initialNumToRender={8}
+          style={styles.scroll}
+          contentContainerStyle={[styles.column, styles.scrollContent]}
+          showsVerticalScrollIndicator={false}
+          keyboardDismissMode="on-drag"
+        />
+      </UnderHeader>
 
       <MenuActionSheet
         visible={createOpen}
