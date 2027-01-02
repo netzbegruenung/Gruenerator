@@ -184,6 +184,17 @@
 
     <!-- Umami Analytics (GDPR-compliant with consent) -->
     <script>
+      // Umami calls this before every send (data-before-send): page views, referrers
+      // and track() events. The Mail-Eingang confirm token must not leave the page.
+      window.umamiBeforeSend = function (type, payload) {
+        ['url', 'referrer'].forEach(function (key) {
+          if (payload[key]) {
+            payload[key] = payload[key].replace(/(bestaetigen(?:=|%3D))[^&#%]*/gi, '$1');
+          }
+        });
+        return payload;
+      };
+
       (function () {
         // Only load Umami if consent is given, and never in the desktop app:
         // its CSP allows no script from another host.
@@ -192,6 +203,7 @@
           script.defer = true;
           script.src = 'https://umami-f0s4w04kg4oww8cg44ssg4w8.moritz-waechter.de/script.js';
           script.setAttribute('data-website-id', '86496802-6720-416a-9035-ec19c2ed8fc4');
+          script.setAttribute('data-before-send', 'umamiBeforeSend');
           document.head.appendChild(script);
         }
       })();
