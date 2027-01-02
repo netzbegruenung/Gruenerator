@@ -28,6 +28,9 @@ const log = createLogger('mailInbox');
 const MAX_ACCEPTED_PER_DAY = 50;
 /** Beyond this nothing is stored: strangers must not be able to fill a person's list. */
 const MAX_REJECTED_PER_DAY = 50;
+/** Counted apart, so that forged mails cannot hide the row that offers to confirm a sender. */
+const UNVERIFIED_REASONS: MailInboxRejectReason[] = ['not_authentic', 'too_large'];
+const VERIFIED_REASONS: MailInboxRejectReason[] = ['sender_unconfirmed', 'quota'];
 const MAX_FROM_LENGTH = 320;
 /** The title goes into a push message, which has a size limit. */
 const MAX_TITLE_SUBJECT = 200;
@@ -54,14 +57,19 @@ async function recipientsWithAccess(raw: Buffer, domain: string): Promise<Recipi
   return found;
 }
 
-/** Rows of this status since midnight in Berlin. */
-async function countToday(userId: string, status: MailInboxStatus): Promise<number> {
+/** Rows of this status (and of these reasons) since midnight in Berlin. */
+async function countToday(
+  userId: string,
+  status: MailInboxStatus,
+  reasons: MailInboxRejectReason[] | null = null
+): Promise<number> {
   const row = await getPostgresInstance().queryOne<{ n: number }>(
     `SELECT count(*)::int AS n FROM mail_inbox_messages
       WHERE user_id = $1 AND status = $2 AND deleted_at IS NULL
+        AND ($3::text[] IS NULL OR reject_reason = ANY($3::text[]))
         AND received_at >= date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
                            AT TIME ZONE 'Europe/Berlin'`,
-    [userId, status]
+    [userId, status, reasons]
   );
   return row?.n ?? 0;
 }
@@ -140,15 +148,29 @@ async function storeMessage(
       return id;
     });
   } catch (error) {
-    await deleteMessageFiles(
-      rawFile,
-      attachments.map((attachment) => attachment.id)
-    ).catch((cleanupError: unknown) => {
-      log.error('[mailInbox] removing the files of a failed mail failed', {
-        errorCode: (cleanupError as { code?: unknown }).code ?? null,
-      });
-    });
+    const attachmentIds = attachments.map((attachment) => attachment.id);
+    if (rawFile) await discardUncommitted(rawFile, attachmentIds);
     throw error;
+  }
+}
+
+/**
+ * Removes the files of a failed transaction. A connection lost during COMMIT also fails
+ * it, although the row may be there: the files go only if the database says it is not.
+ */
+async function discardUncommitted(rawFile: string, attachmentIds: string[]): Promise<void> {
+  try {
+    // Trashed rows count too: their files stay until the purge.
+    const row = await getPostgresInstance().queryOne(
+      `SELECT 1 FROM mail_inbox_messages
+        WHERE raw_file = $1 AND (deleted_at IS NULL OR deleted_at IS NOT NULL)`,
+      [rawFile]
+    );
+    if (!row) await deleteMessageFiles(rawFile, attachmentIds);
+  } catch (cleanupError) {
+    log.error('[mailInbox] removing the files of a failed mail failed', {
+      errorCode: (cleanupError as { code?: unknown }).code ?? null,
+    });
   }
 }
 
@@ -179,9 +201,12 @@ async function deliver(
 ): Promise<void> {
   const { userId } = recipient;
   const reason = await rejectionFor(userId, mail.fromAddress, verdict);
-  if (reason && (await countToday(userId, 'rejected')) >= MAX_REJECTED_PER_DAY) {
-    log.info(`[mailInbox] mail rejected and not recorded: ${reason}`);
-    return;
+  if (reason) {
+    const group = UNVERIFIED_REASONS.includes(reason) ? UNVERIFIED_REASONS : VERIFIED_REASONS;
+    if ((await countToday(userId, 'rejected', group)) >= MAX_REJECTED_PER_DAY) {
+      log.info(`[mailInbox] mail rejected and not recorded: ${reason}`);
+      return;
+    }
   }
 
   const slugSuffix = generateSlugSuffix();

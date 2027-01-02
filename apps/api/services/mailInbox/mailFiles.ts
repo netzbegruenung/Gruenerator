@@ -24,7 +24,11 @@ export function attachmentPath(id: string): string {
   return path.join(MAIL_INBOX_DIR, id);
 }
 
-/** The caller picks the name first, so it can remove a file that was only partly written. */
+/**
+ * The caller picks the name first, so it can remove a file that was only partly written.
+ * The stored .eml keeps the full Envelope-to line with all recipients, so it must never
+ * be downloadable or exported as is.
+ */
 export function newRawFileName(): string {
   return `${randomUUID()}.eml`;
 }

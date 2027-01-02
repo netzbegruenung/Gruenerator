@@ -250,8 +250,13 @@ describe('parseMail: DKIM', () => {
     return [[`v=DKIM1; k=rsa; p=${key}`]];
   };
 
-  async function signed(extra: { algorithm?: string; maxBodyLength?: number } = {}) {
-    const message = mail(['From: a@example.org', 'Subject: Signiert'], 'Erste Zeile');
+  async function signed(
+    extra: { algorithm?: string; maxBodyLength?: number; headers?: string[] } = {}
+  ) {
+    const message = mail(
+      extra.headers ?? ['From: a@example.org', 'Subject: Signiert'],
+      'Erste Zeile'
+    );
     const { signatures } = await dkimSign(message, {
       algorithm: extra.algorithm,
       signatureData: [
@@ -271,6 +276,29 @@ describe('parseMail: DKIM', () => {
 
   it('passes a signature over the whole body', async () => {
     expect(await verdicts(await signed())).toEqual([{ domain: 'example.org', pass: true }]);
+  });
+
+  // Replays: the signature stays valid, the headers on top are what would be shown.
+  it.each([
+    'Subject: Untergeschoben',
+    'sUBJECT \t: Untergeschoben',
+    'Subject\r\n : Untergeschoben',
+    'Message-ID: <neu@example.org>',
+    'message-id : <neu@example.org>',
+  ])('has no sender with %j on top of a signed mail', async (header) => {
+    const original = await signed({
+      headers: ['From: a@example.org', 'Subject: Signiert', 'Message-ID: <alt@example.org>'],
+    });
+    const parsed = await parseMail(Buffer.from(`${header}\r\n${original}`), { resolver: dns });
+    expect(parsed).toMatchObject({ fromAddress: '', fromDomain: '' });
+  });
+
+  it('does not count a signature that leaves the subject out', async () => {
+    const original = await signed({ headers: ['From: a@example.org'] });
+    expect(await verdicts(original)).toEqual([{ domain: 'example.org', pass: true }]);
+    expect(await verdicts(`Subject: Untergeschoben\r\n${original}`)).toEqual([
+      { domain: 'example.org', pass: false },
+    ]);
   });
 
   it('fails a changed body', async () => {

@@ -233,6 +233,8 @@ export async function setFeatureStage(
   stage: EarlyAccessStage,
   adminId: string
 ): Promise<number> {
+  // A stage a code gate overrides is stored, but opens nothing and promises nobody.
+  const opens = effectiveStage(feature, stage) === 'all';
   const unlocked = await getPostgresInstance().query<{ user_id: string }>(
     `WITH stage AS (
        INSERT INTO early_access_stages (feature, country, stage, updated_by)
@@ -242,7 +244,7 @@ export async function setFeatureStage(
      ), unlocked AS (
        UPDATE early_access_requests r SET granted_at = NOW(), granted_by = $4::uuid
          FROM profiles p
-        WHERE p.id = r.user_id AND r.feature = $1 AND r.granted_at IS NULL AND $3 = 'all'
+        WHERE p.id = r.user_id AND r.feature = $1 AND r.granted_at IS NULL AND $5::boolean
           AND CASE WHEN p.locale = 'de-AT' THEN 'de-AT' ELSE 'de-DE' END = $2
         RETURNING r.user_id
      ), sites AS (
@@ -250,7 +252,7 @@ export async function setFeatureStage(
         WHERE $1 = 'sites' AND id IN (SELECT user_id FROM unlocked)
      )
      SELECT user_id FROM unlocked`,
-    [feature, country, stage, adminId]
+    [feature, country, stage, adminId, opens]
   );
   for (const { user_id } of unlocked) {
     await notifyGranted(user_id, feature, 'Die Funktion ist jetzt für alle offen.');

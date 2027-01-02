@@ -19,6 +19,9 @@ import { runMigrations } from '../../database/services/PostgresService/migration
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 let pool: pg.Pool;
 
+/** Set to fail the next transaction after its COMMIT went through. */
+const connection = { lostAfterCommit: false };
+
 const adapter = {
   get pool() {
     return pool;
@@ -29,11 +32,14 @@ const adapter = {
   queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
   transaction: async <T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const lost = connection.lostAfterCommit;
+    connection.lostAfterCommit = false;
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
       const result = await run(client);
       await client.query('COMMIT');
+      if (lost) throw new Error('connection lost');
       return result;
     } catch (error) {
       await client.query('ROLLBACK');
@@ -72,7 +78,13 @@ const dkimVerify = vi.hoisted(() =>
   vi.fn(async (raw: Buffer) => {
     const from = /^From:.*<([^>]+)>/m.exec(raw.toString('utf-8'))?.[1] ?? '';
     return {
-      results: [{ signingDomain: from.slice(from.indexOf('@') + 1), status: { result: 'pass' } }],
+      results: [
+        {
+          signingDomain: from.slice(from.indexOf('@') + 1),
+          signingHeaders: { keys: 'From: Subject' },
+          status: { result: 'pass' },
+        },
+      ],
       fromFields: 1,
       headerFrom: [from],
     };
@@ -89,7 +101,7 @@ vi.mock('../../utils/redis/index.js', () => ({ redisClient: {} }));
 const { ensureAddress } = await import('./addresses.js');
 const { ingestRawMail } = await import('./ingest.js');
 const { MAIL_INBOX_DIR, attachmentPath } = await import('./mailFiles.js');
-const { getOwnEarlyAccess, hasEarlyAccess, listFeatureStages } =
+const { getOwnEarlyAccess, hasEarlyAccess, listFeatureStages, setFeatureStage } =
   await import('../earlyAccess/earlyAccess.js');
 
 const SENDER = 'erika.beispiel@example.org';
@@ -192,14 +204,16 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
       [userId, email]
     );
 
-  const seed = (userId: string, status: 'accepted' | 'rejected', count: number, age = '0 days') =>
+  /** `reason` makes the rows rejected ones. */
+  const seed = (userId: string, reason: string | null, count: number, age = '0 days') =>
     pool.query(
       `INSERT INTO mail_inbox_messages
-         (user_id, slug_suffix, message_key, status, from_address, to_address, received_at)
-       SELECT $1::uuid, gen_random_uuid()::text, gen_random_uuid()::text, $2::text, '', '',
-              now() - $4::interval
-         FROM generate_series(1, $3::int)`,
-      [userId, status, count, age]
+         (user_id, slug_suffix, message_key, status, reject_reason, from_address, to_address,
+          received_at)
+       SELECT $1::uuid, gen_random_uuid()::text, gen_random_uuid()::text, $2::text, $3::text,
+              '', '', now() - $5::interval
+         FROM generate_series(1, $4::int)`,
+      [userId, reason ? 'rejected' : 'accepted', reason, count, age]
     );
 
   beforeAll(async () => {
@@ -301,6 +315,8 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
       raw_file: null,
     });
     expect(JSON.stringify(rejected)).not.toContain(a.address);
+    expect(JSON.stringify(await rowsOf(a.id))).not.toContain(b.address);
+    expect(JSON.stringify(createNotification.mock.calls)).not.toContain(b.address);
     expect(await files()).toHaveLength(1);
     expect(createNotification).toHaveBeenCalledTimes(1);
   });
@@ -370,8 +386,8 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
 
   it('rejects the 51st mail of a day; earlier days do not count', async () => {
     const { id, address } = await person();
-    await seed(id, 'accepted', 50, '2 days');
-    await seed(id, 'accepted', 49);
+    await seed(id, null, 50, '2 days');
+    await seed(id, null, 49);
     await ingest(mailTo({ to: [address], messageId: 'fiftieth' }));
     await ingest(mailTo({ to: [address], messageId: 'fiftyfirst' }));
 
@@ -384,12 +400,19 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
     });
   });
 
-  it('records at most 50 rejected mails a day', async () => {
+  it('records at most 50 rejected mails a day, unverified ones counted apart', async () => {
     const { id, address } = await person();
-    await seed(id, 'rejected', 49);
-    await ingest(mailTo({ to: [address], from: 'fremd@example.com' }));
-    await ingest(mailTo({ to: [address], from: 'fremd@example.com' }));
+    await seed(id, 'not_authentic', 49);
+    await ingest(mailTo({ to: [address], authentic: false }));
+    await ingest(mailTo({ to: [address], authentic: false }));
     expect(await rowsOf(id)).toHaveLength(50);
+
+    // Forged mails do not hide the row that offers to confirm a sender.
+    await ingest(mailTo({ to: [address], from: 'fremd@example.com' }));
+    expect(await rowsOf(id)).toHaveLength(51);
+    await seed(id, 'sender_unconfirmed', 49);
+    await ingest(mailTo({ to: [address], from: 'fremd@example.com' }));
+    expect(await rowsOf(id)).toHaveLength(100);
 
     // The limit on rejected mails does not stop the person's own.
     await ingest(mailTo({ to: [address] }));
@@ -413,6 +436,38 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
     await ingest(raw);
     expect(await rowsOf(id)).toHaveLength(1);
     expect(await files()).toHaveLength(2);
+  });
+
+  it('keeps the files when the connection drops after the commit', async () => {
+    const { id, address } = await person();
+    const raw = withAttachment([address], 'plan.txt');
+    connection.lostAfterCommit = true;
+    await expect(ingest(raw)).rejects.toThrow('connection lost');
+    await ingest(raw);
+    expect(await rowsOf(id)).toHaveLength(1);
+    expect(await files()).toHaveLength(2);
+  });
+
+  it('rejects a signed mail replayed with a second subject', async () => {
+    const { id, address } = await person();
+    await ingest(mailTo({ to: [address], headers: ['Subject: Untergeschoben'] }));
+    expect(await rowsOf(id)).toMatchObject([
+      { status: 'rejected', reject_reason: 'not_authentic', subject: null },
+    ]);
+    expect(createNotification).not.toHaveBeenCalled();
+  });
+
+  it('grants nothing and promises nothing when a gated feature is set to all', async () => {
+    const admin = await person();
+    const user = await person({ isAdmin: false, sender: null });
+    await pool.query(
+      `INSERT INTO early_access_requests (user_id, feature) VALUES ($1, 'mail-eingang')`,
+      [user.id]
+    );
+    expect(await setFeatureStage('mail-eingang', 'de-DE', 'all', admin.id)).toBe(0);
+    const { rows } = await pool.query('SELECT granted_at FROM early_access_requests');
+    expect(rows).toEqual([{ granted_at: null }]);
+    expect(createNotification).not.toHaveBeenCalled();
   });
 
   it('serves the other recipients when one fails, and nobody twice', async () => {

@@ -17,6 +17,24 @@ export const MAX_MAIL_BYTES = 25 * 1024 * 1024;
 /** `message_key` sits in a btree index, which has a size limit per entry. */
 const MAX_MESSAGE_ID_LENGTH = 500;
 
+/**
+ * Headers RFC 5322 and MIME allow once. DKIM checks the bottom-most of a name while
+ * mailparser and the message key take the first, so a second one could be put on top of
+ * a signed mail: such a mail has no sender.
+ */
+const SINGLE_HEADERS = [
+  'subject',
+  'message-id',
+  'date',
+  'sender',
+  'reply-to',
+  'to',
+  'cc',
+  'content-type',
+  'content-transfer-encoding',
+  'mime-version',
+];
+
 const PARSER_OPTIONS = { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true };
 
 export interface ParsedMail {
@@ -94,7 +112,12 @@ interface DkimCheck {
 
 const NOT_CHECKED: DkimCheck = { dkim: [], signedFrom: null };
 
-async function verifyDkim(raw: Buffer, resolver: DkimResolver): Promise<DkimCheck> {
+/** `mustSign`: lowercase header names a signature has to cover to count. */
+async function verifyDkim(
+  raw: Buffer,
+  mustSign: string[],
+  resolver: DkimResolver
+): Promise<DkimCheck> {
   try {
     const { results, fromFields, fromSyntax, headerFrom } = await dkimVerify(raw, {
       resolver,
@@ -110,10 +133,15 @@ async function verifyDkim(raw: Buffer, resolver: DkimResolver): Promise<DkimChec
         !result.canonBodyLengthLimited ||
         (typeof result.canonBodyLengthTotal === 'number' &&
           result.canonBodyLength === result.canonBodyLengthTotal);
+      // The headers that were hashed. One left out of h= can be replaced at will.
+      const signed = new Set(
+        (result.signingHeaders?.keys ?? '').split(':').map((name) => lower(name.trim()))
+      );
       return [
         {
           domain: lower(result.signingDomain),
-          pass: result.status.result === 'pass' && wholeBody,
+          pass:
+            result.status.result === 'pass' && wholeBody && mustSign.every((n) => signed.has(n)),
         },
       ];
     });
@@ -168,11 +196,16 @@ export async function parseMail(
   // Too large or broken: the headers alone still give the subject.
   const mail = full ?? (await parseMime(headers));
 
-  const { dkim, signedFrom } = tooLarge ? NOT_CHECKED : await verifyDkim(raw, options.resolver);
+  // Not Message-ID: some signers leave it out.
+  const mustSign = valuesOf(fields, 'subject').length > 0 ? ['from', 'subject'] : ['from'];
+  const { dkim, signedFrom } = tooLarge
+    ? NOT_CHECKED
+    : await verifyDkim(raw, mustSign, options.resolver);
 
   // The From we report has to be the one a signature covers: any doubt means no sender.
   const from = valuesOf(fields, 'from');
-  const ours = !malformed && from.length === 1 ? senderAddress(from[0]) : '';
+  const repeated = SINGLE_HEADERS.some((name) => valuesOf(fields, name).length > 1);
+  const ours = !malformed && !repeated && from.length === 1 ? senderAddress(from[0]) : '';
   const fromAddress = signedFrom === null || signedFrom === ours ? ours : '';
 
   return {
