@@ -22,7 +22,7 @@ const log = createLogger('friends:proactive');
 
 /** Ab diesem Alter gilt ein `pending`-Claim als liegen geblieben. */
 const STALE_CLAIM_INTERVAL = '10 minutes';
-const REASON_MAX = 240;
+export const REASON_MAX = 240;
 /** Ab so vielen Fehlschlägen an einem Tag schaltet sich der Friend ab. */
 export const MAX_ATTEMPTS = 5;
 /** So weit zurück zählt, was ein Lauf schon vorgelegt hat. */
@@ -52,8 +52,11 @@ export function runRetryDue(t: string): string {
 /** Ein Ausfall, der nicht an der Person hängt: Sammlung, Auftrag oder Anbieter. */
 export class SharedOutage extends Error {}
 
-/** Was ein Lauf zurückgibt; `shared` = der Fehlschlag trifft alle (`SharedOutage`). */
-export type FriendRunResult = FriendRunResponse & { shared: boolean };
+/**
+ * Was ein Lauf zurückgibt; `shared` = der Fehlschlag trifft alle (`SharedOutage`),
+ * `hinted` = ohne Briefing, aber mit neuen Hinweisen im Chat.
+ */
+export type FriendRunResult = FriendRunResponse & { shared: boolean; hinted?: boolean };
 
 // ── Ledger ──────────────────────────────────────────────────────────────────
 
@@ -177,6 +180,11 @@ export async function markFriendOpened(userId: string, friendId: FriendId): Prom
      WHERE user_id = $1 AND friend_id = $2 AND outcome = 'posted' AND opened_at IS NULL
        AND day <= $3`,
     [userId, friendId, berlinDay(new Date())]
+  );
+  await db.query(
+    `UPDATE friend_hints SET opened_at = NOW()
+     WHERE user_id = $1 AND friend_id = $2 AND outcome = 'posted' AND opened_at IS NULL`,
+    [userId, friendId]
   );
   await db.query(
     `UPDATE notifications SET is_read = true, read_at = NOW()

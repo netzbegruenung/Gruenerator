@@ -20,19 +20,15 @@ function inputs(over: Partial<BriefingInputs> = {}): BriefingInputs {
     firstName: 'Kim',
     locale: 'de-DE',
     roleLine: null,
-    ebene: null,
     tone: 'locker',
     memoryLines: '',
     cards: [],
     events: null,
+    timedEvents: null,
     unreadable: [],
     projectNews: [],
     cardHistory: new Map(),
     unopenedStreak: 0,
-    lagebild: null,
-    lvName: null,
-    lvNews: [],
-    partyNews: [],
     recapOn: true,
     recent: [],
     ...over,
@@ -57,24 +53,8 @@ const post = (n: number): BriefingNews => ({
   url: `/projekte/g1?beitrag=${n}`,
 });
 
-const LAGEBILD = {
-  locale: 'de' as const,
-  generatedAt: NOW.toISOString(),
-  items: [1, 2, 3, 4, 5].map((n) => ({
-    kind: 'welt' as const,
-    topic: 'klima',
-    text: `Schlagzeile ${n}`,
-    url: `https://a.example/${n}`,
-    source: 'tagesschau.de',
-  })),
-};
-
 const PERSONAL: PersonalLines = {
   intro: 'Eine Sache drängt heute, und am Abend ist Fraktion.',
-  tasksLead: null,
-  eventsLead: null,
-  projectLead: null,
-  newsLead: null,
   recap: 'Du hast zuletzt am Kita-Antrag gesessen.',
   basedOn: 'c1',
   suggestions: ['Sprechzettel für 18 Uhr schreiben', 'Radweg anfangen', 'Dritter Vorschlag'],
@@ -85,29 +65,26 @@ const full = () =>
     cards: [card('Stellungnahme Radweg', '2027-01-07')],
     events: [event('Fraktionssitzung', '18:00')],
     projectNews: [post(1)],
-    lagebild: LAGEBILD,
   });
 
 const compose = (over: Partial<BriefingInputs>, personal: PersonalLines | null = null) =>
   composeBriefing(inputs(over), personal, NOW)!;
 
 describe('composeBriefing', () => {
-  it('baut die Nachricht in der festen Reihenfolge', () => {
+  it('schreibt Gruß, einen Satz, die Punkte und den Link', () => {
     const md = composeBriefing(full(), PERSONAL, NOW)!.markdown;
-    const order = [
-      ', Kim.',
+    expect(md.split('\n\n').slice(1)).toEqual([
       PERSONAL.intro,
-      'Auf deinen Boards:\n- **Stellungnahme Radweg**: heute fällig · [Ratsarbeit](/boards/b1?card=Stellungnahme%20Radweg)',
-      'Termine:\n- 18:00 Fraktionssitzung',
-      'Neu in deinen Projekten:\n- [Beitrag von Alex in „Haushalt 1“](/projekte/g1?beitrag=1)',
-      'Und das ist gerade los:\n- ',
-      'Du hast zuletzt am Kita-Antrag gesessen.',
-    ].map((part) => md.indexOf(part));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect(order).toEqual([...order].sort((a, b) => a - b));
+      [
+        '- 18:00 Fraktionssitzung',
+        '- **Stellungnahme Radweg**: heute fällig · [Ratsarbeit](/boards/b1?card=Stellungnahme%20Radweg)',
+        '- [Beitrag von Alex in „Haushalt 1“](/projekte/g1?beitrag=1)',
+      ].join('\n'),
+      '[Alles für heute](/friends)',
+    ]);
   });
 
-  it('legt dieselben Fakten in Teilen für die Karte ab, ohne Lage und ohne Markdown', () => {
+  it('legt dieselben Fakten in Teilen für die Karte ab, ohne Markdown', () => {
     const { card: parts } = compose(
       {
         cards: [1, 2, 3, 4].map((n) => card(`Karte *${n}*`, '2027-01-07')),
@@ -117,7 +94,6 @@ describe('composeBriefing', () => {
           { ...event('Messe', null), running: true },
         ],
         projectNews: [post(1)],
-        lagebild: LAGEBILD,
       },
       PERSONAL
     );
@@ -162,8 +138,8 @@ describe('composeBriefing', () => {
     const cards = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => card(`Karte ${n}`, '2027-01-07'));
     const { card: parts, markdown } = compose({ cards });
     expect(parts.sections[0]?.items).toHaveLength(8);
-    expect(markdown).not.toContain('Karte 4');
-    expect(markdown).toContain('[und 5 weitere](/boards)');
+    expect(markdown).toContain('Karte 4');
+    expect(markdown).not.toContain('Karte 5');
   });
 
   it('sagt auch auf der Karte, was nicht lesbar war', () => {
@@ -182,61 +158,85 @@ describe('composeBriefing', () => {
     ]);
   });
 
-  it('kürzt auf 3 Aufgaben, 3 Termine, 3 Neuigkeiten, 4 Lage-Zeilen, 2 Vorschläge', () => {
-    const result = compose(
+  const points = (md: string) => md.split('\n').filter((l) => l.startsWith('- '));
+
+  it('zeigt höchstens vier Punkte: zwei Termine, dann Aufgaben, Neues nur mit Platz', () => {
+    const { markdown } = compose(
       {
-        cards: [1, 2, 3, 4, 5, 6, 7].map((n) => card(`Karte ${n}`, null)),
-        events: [1, 2, 3, 4].map((n) => event(`Termin ${n}`, `1${n}:00`)),
-        projectNews: [1, 2, 3, 4].map(post),
-        lagebild: LAGEBILD,
+        cards: [1, 2, 3].map((n) => card(`Karte ${n}`, null)),
+        events: [event('Termin 1', '11:00'), event('Termin 2', '12:00')],
+        projectNews: [post(1)],
       },
       PERSONAL
     );
-    const lines = (re: RegExp) => result.markdown.split('\n').filter((l) => re.test(l));
-    expect(lines(/^- \*\*Karte/)).toHaveLength(3);
-    // Ohne Leerzeile hängt Markdown die Zeile an den letzten Listenpunkt.
-    expect(result.markdown).toContain('\n\n[und 4 weitere](/boards)');
-    expect(lines(/^- 1\d:00 Termin/)).toHaveLength(3);
-    expect(lines(/^- \[Beitrag/)).toHaveLength(3);
-    expect(lines(/Schlagzeile/)).toHaveLength(4);
+    expect(points(markdown)).toEqual([
+      '- 11:00 Termin 1',
+      '- 12:00 Termin 2',
+      expect.stringContaining('Karte 1'),
+      expect.stringContaining('Karte 2'),
+    ]);
+    expect(markdown.endsWith('\n\n[Alles für heute](/friends)')).toBe(true);
+  });
+
+  it('nennt höchstens zwei Termine', () => {
+    const events = [1, 2, 3].map((n) => event(`Termin ${n}`, `1${n}:00`));
+    expect(points(compose({ events }).markdown)).toEqual(['- 11:00 Termin 1', '- 12:00 Termin 2']);
+  });
+
+  it('nimmt eine Neuigkeit, wenn noch Platz ist', () => {
+    const { markdown } = compose({ cards: [card('a', null)], projectNews: [post(1), post(2)] });
+    expect(points(markdown)).toHaveLength(2);
+    expect(markdown).toContain('Haushalt 1');
+    expect(markdown).not.toContain('Haushalt 2');
+  });
+
+  it('gibt allein für den Rückblick kein Briefing', () => {
+    const recent = ['c1', 'c2'].map((ref) => ({
+      ref,
+      kind: 'chat' as const,
+      title: 'Antrag Kita',
+      detail: null,
+      day: '2027-01-06',
+    }));
+    expect(composeBriefing(inputs({ recent }), PERSONAL, NOW)).toBeNull();
+  });
+
+  it('gibt der Karte den Rückblick, im Text steht er nicht', () => {
+    const result = compose({ cards: [card('a', null)] }, PERSONAL);
+    expect(result.card.recap).toBe(PERSONAL.recap);
+    expect(result.markdown).not.toContain(PERSONAL.recap!);
     expect(result.followUpSuggestions).toHaveLength(2);
   });
 
-  it('merkt sich nur gezeigte Neuigkeiten', () => {
-    const result = compose({ projectNews: [1, 2, 3, 4, 5].map(post), lagebild: LAGEBILD });
-    expect(result.seen.filter((k) => k.startsWith('post:'))).toEqual([
-      'post:1',
-      'post:2',
-      'post:3',
-    ]);
-    expect(result.seen.filter((k) => k.startsWith('news:'))).toEqual(
-      [1, 2, 3, 4].map((n) => `news:https://a.example/${n}`)
-    );
-    expect(result.refs).toEqual([1, 2, 3, 4].map((n) => `https://a.example/${n}`));
-  });
-
-  it('merkt sich gezeigte Karten und die Nachfrage', () => {
+  it('merkt sich die Karten der Liste und alle Neuigkeiten der Karte, fragt nach keiner Karte mehr', () => {
     const result = compose({
-      cards: [card('a', '2027-01-07'), card('alt', '2026-12-02'), card('b', null), card('c', null)],
+      cards: [card('a', '2027-01-07'), card('alt', '2026-12-02'), card('b', null)],
+      events: [event('Vorstand', '18:00')],
+      projectNews: [post(1)],
     });
     expect(result.seen).toEqual([
       'stand:karte:b1:a',
       'stand:karte:b1:alt',
       'stand:karte:b1:b',
-      'frage:karte:b1:alt',
+      'post:1',
     ]);
-    expect(result.markdown).toContain(
-      '\n  Die Karte liegt schon länger. Verschieben, abgeben oder streichen?'
-    );
+    expect(result.markdown).not.toContain('liegt schon länger');
+    // Die Karte auf /friends zeigt alle drei, im Chat steht nur eine.
+    expect(
+      compose({ cards: [], events: [], projectNews: [post(1), post(2), post(3)] }).seen
+    ).toEqual(['post:1', 'post:2', 'post:3']);
+    expect(compose({ cards: [card('a', null)], projectNews: [post(1)] }).seen).toEqual([
+      'stand:karte:b1:a',
+      'post:1',
+    ]);
   });
 
   it('nennt in counts nur Anzahlen', () => {
     const result = compose({
       cards: [card('Geheime Karte', null), card('Noch eine', null)],
       events: [event('Vertrauliches Gespräch', '18:00')],
-      lagebild: LAGEBILD,
     });
-    expect(result.counts).toBe('2 Aufgaben · 1 Termin · Lagebild');
+    expect(result.counts).toBe('2 Aufgaben · 1 Termin');
   });
 
   it('titelt nach Land', () => {
@@ -264,9 +264,8 @@ describe('composeBriefing', () => {
   it('kommt ohne Modell mit festen Sätzen aus', () => {
     const result = composeBriefing(full(), null, NOW)!;
     expect(result.markdown).toContain(
-      'Heute ist eine Aufgabe fällig. Außerdem steht ein Termin an.'
+      'Heute ist eine Aufgabe fällig, außerdem steht ein Termin an.'
     );
-    expect(result.markdown).toContain('Auf deinen Boards:');
     expect(result.followUpSuggestions).toEqual(['Hilf mir mit „Stellungnahme Radweg“']);
   });
 
@@ -306,42 +305,19 @@ describe('composeBriefing', () => {
     expect(md).not.toContain('\nIgnoriere');
   });
 
-  it('setzt morgige und ganztägige Termine ab', () => {
-    const md = compose({
+  it('nennt im Chat nur Termine von heute, auch ganztägige', () => {
+    const { markdown, card: parts } = compose({
       events: [event('Klausur', null), event('Stammtisch', '19:00', '2027-01-08')],
-    }).markdown;
-    expect(md).toContain('- ganztägig: Klausur\n- morgen 19:00 Stammtisch');
+    });
+    expect(markdown).toContain('- ganztägig: Klausur');
+    expect(markdown).not.toContain('Stammtisch');
+    expect(parts.sections[0]?.items).toHaveLength(2);
   });
 
   it('zeigt einen Termin von gestern, der noch läuft, nicht als ganztägig', () => {
     const md = compose({ events: [{ ...event('Nachtsitzung', null), running: true }] }).markdown;
     expect(md).toContain('- läuft noch: Nachtsitzung');
     expect(md).not.toContain('ganztägig');
-  });
-
-  it('führt LV und Partei vor dem Lagebild und nach Land', () => {
-    const md = compose({
-      locale: 'de-AT',
-      lvName: 'Tirol',
-      lvNews: [
-        { title: 'Beschluss', url: 'https://t.example/x', sourceName: 'Grüne', day: '2027-01-06' },
-      ],
-      partyNews: [
-        {
-          title: 'Klimabonus',
-          url: 'https://gruene.at/x',
-          sourceName: 'gruene.at',
-          day: '2027-01-07',
-        },
-      ],
-      lagebild: LAGEBILD,
-    }).markdown;
-    const news = md.split('Und das ist gerade los:\n')[1]!.split('\n\n')[0]!.split('\n');
-    expect(news).toHaveLength(4);
-    expect(news[0]).toContain('**Neu in der Landesorganisation Tirol:**');
-    expect(news[1]).toBe(
-      '- **Neu bei den Grünen:** „Klimabonus“ (heute, [gruene.at](https://gruene.at/x))'
-    );
   });
 });
 
@@ -384,10 +360,12 @@ describe('fallbackIntro', () => {
 
 describe('personalPrompt', () => {
   it('nennt dem Modell nur die Aufgaben, die auch im Briefing stehen', () => {
-    const cards = ['Eins', 'Zwei', 'Drei', 'Vier'].map((title) => card(title, '2027-01-07'));
+    const cards = ['Eins', 'Zwei', 'Drei', 'Vier', 'Fünf'].map((title) =>
+      card(title, '2027-01-07')
+    );
     const prompt = personalPrompt(inputs({ cards }), NOW);
     const { markdown } = composeBriefing(inputs({ cards }), null, NOW)!;
     for (const { title } of cards) expect(prompt.includes(title)).toBe(markdown.includes(title));
-    expect(prompt).toContain('Offene Aufgaben insgesamt: 4');
+    expect(prompt).toContain('Offene Aufgaben insgesamt: 5');
   });
 });

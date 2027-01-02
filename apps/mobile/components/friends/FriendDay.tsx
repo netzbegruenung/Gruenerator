@@ -20,8 +20,9 @@ interface DayProps {
 }
 
 /** One line on what the day holds: „Auf deinen Boards: 3, Termine: 2“. */
-export function dayTeaser({ data: { today, latest }, settings, day }: DayProps): string {
-  if (latest?.day !== day) return friendWaitingText(today, settings, day);
+export function dayTeaser({ data, settings, day }: DayProps): string {
+  const { latest } = data;
+  if (latest?.day !== day) return friendWaitingText(data, settings, day);
   if (!latest.briefing) return 'Steht im Chat';
   const { sections, intro } = latest.briefing;
   const counts = sections.filter((s) => s.items.length > 0);
@@ -29,12 +30,8 @@ export function dayTeaser({ data: { today, latest }, settings, day }: DayProps):
 }
 
 /** „Groalas Übersicht“: today's briefing, or why there is none yet. */
-export function FriendDay({
-  data: { today, latest },
-  settings,
-  day,
-  locale,
-}: DayProps & { locale: MonitorLocale }) {
+export function FriendDay({ data, settings, day, locale }: DayProps & { locale: MonitorLocale }) {
+  const { latest } = data;
   const theme = useTheme();
   const router = useRouter();
   const text = [styles.text, { color: theme.text }];
@@ -43,7 +40,7 @@ export function FriendDay({
   if (latest?.day !== day) {
     return (
       <View style={styles.items}>
-        <Text style={text}>{friendWaitingText(today, settings, day)}</Text>
+        <Text style={text}>{friendWaitingText(data, settings, day)}</Text>
         {latest && (
           <Text style={muted}>
             {`Das Briefing vom ${shortDay(latest.day, locale)} steht noch im Chat.`}

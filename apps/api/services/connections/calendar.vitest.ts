@@ -100,9 +100,31 @@ describe('readCalendar', () => {
 
     const result = await readCalendar('microsoft-calendar', 'token', start, end);
     expect(result.events).toEqual([
-      { id: 'free', title: 'Termin', start: ninth, end: eleventh, allDay: false },
+      { id: 'free', title: 'Termin', start: ninth, end: eleventh, allDay: false, free: true },
     ]);
     expect(result.free).toEqual([{ start, end }]);
+  });
+
+  it('marks a Google appointment shown as available as free', async () => {
+    const at = { start: { dateTime: ninth }, end: { dateTime: eleventh } };
+    get.mockResolvedValue({
+      data: {
+        items: [
+          { id: 'free', transparency: 'transparent', ...at },
+          { id: 'busy', transparency: 'opaque', ...at },
+        ],
+      },
+    });
+    const result = await readCalendar('google-calendar', 'token', start, end, { eventsOnly: true });
+    expect(result.events.map((e) => [e.id, e.free ?? false])).toEqual([
+      ['free', true],
+      ['busy', false],
+    ]);
+    expect(get).toHaveBeenLastCalledWith(expect.any(String), {
+      params: expect.objectContaining({
+        fields: expect.stringContaining('transparency'),
+      }),
+    });
   });
 
   it('refuses to follow Outlook pagination to another origin', async () => {

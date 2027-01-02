@@ -190,9 +190,9 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
 
   it('marks the run posted together with the message', async () => {
     await claim(USER, 'social', DAY, false);
-    const messageId = await appendMessage({
+    const written = await appendMessage({
       ...target(),
-      post: post({ refs: ['https://x/a'], seen: ['https://x/a', 'https://x/b'] }),
+      outcome: post({ refs: ['https://x/a'], seen: ['https://x/a', 'https://x/b'] }),
     });
     const run = await pool.query(
       `SELECT outcome, message_id::text AS message_id, seen FROM friend_runs
@@ -201,7 +201,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     );
     expect(run.rows[0]).toEqual({
       outcome: 'posted',
-      message_id: messageId,
+      message_id: written!.briefingId,
       seen: ['https://x/a', 'https://x/b'],
     });
     expect(await messageCount()).toBe(1);
@@ -212,7 +212,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     await expect(
       appendMessage({
         ...target('kein-datum'),
-        post: post(),
+        outcome: post(),
       })
     ).rejects.toThrow();
     expect(await messageCount()).toBe(0);
@@ -243,14 +243,14 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     await expect(
       appendMessage({
         ...target('kein-datum'),
-        post: post({ onInsert: logSharepic('kein-datum') }),
+        outcome: post({ onInsert: logSharepic('kein-datum') }),
       })
     ).rejects.toThrow();
     expect((await pool.query(`SELECT 1 FROM friend_sharepics`)).rows).toHaveLength(0);
 
     await appendMessage({
       ...target(),
-      post: post({ onInsert: logSharepic(DAY) }),
+      outcome: post({ onInsert: logSharepic(DAY) }),
     });
     const rows = (await pool.query(`SELECT variant_id, text FROM friend_sharepics`)).rows;
     expect(rows).toEqual([{ variant_id: 'sv1', text: 'Busse statt Stau' }]);
@@ -265,7 +265,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     expect(
       await appendMessage({
         ...target(),
-        post: post(),
+        outcome: post(),
       })
     ).toBeNull();
     expect(await messageCount()).toBe(1);

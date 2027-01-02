@@ -56,6 +56,7 @@ const groala: Groala = {
   weekdays: [1, 2, 3, 4, 5],
   lagebild: true,
   partyNews: true,
+  hints: true,
   recap: true,
 };
 const soli: SocialFriendSettingsResponse = {
@@ -243,7 +244,7 @@ describe('FriendArea', () => {
     const { user } = show();
     const g = await adjust(user, 'Groala');
     expect(g.getByRole('button', { name: 'Montag' })).toBeDisabled();
-    expect(g.getByRole('switch', { name: 'Lage des Tages' })).toBeDisabled();
+    expect(g.getByRole('switch', { name: 'Hinweise' })).toBeDisabled();
     expect(g.getByRole('radio', { name: 'Knapp' })).toBeEnabled();
     const s = await adjust(user, 'Soli');
     expect(s.getByRole('switch', { name: 'Auch per Mail' })).toBeDisabled();
@@ -425,6 +426,20 @@ describe('Groalas Übersicht', () => {
     expect(await card.findByText(text)).toBeInTheDocument();
     expect(card.queryByText('Flyer freigeben')).toBeNull();
     expect(card.getByText('Das Briefing vom 5. Jan. steht noch im Chat.')).toBeInTheDocument();
+  });
+
+  it('führt nach einem Lauf nur mit Hinweisen in den Chat, statt „nichts Neues“ zu sagen', async () => {
+    serve({
+      groala: { weekdays: [0, 1, 2, 3, 4, 5, 6] },
+      latest: { assistenz: { today: 'silent', hinted: true, latest: null } },
+    });
+    show();
+    const card = await day();
+    expect(
+      await card.findByText('Heute gibt es kein Briefing, aber Groala hat dir geschrieben.')
+    ).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Chat öffnen' })).toBeInTheDocument();
+    expect(card.queryByText('Heute gibt es nichts Neues für dich.')).toBeNull();
   });
 
   it.each([

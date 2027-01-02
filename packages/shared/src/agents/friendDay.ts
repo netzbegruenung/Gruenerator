@@ -25,7 +25,7 @@ const berlinHour = (date: Date): number =>
 
 /** Warum heute (noch) kein Briefing da ist. */
 export function friendWaitingText(
-  today: FriendLatestResponse['today'],
+  { today, hinted }: Pick<FriendLatestResponse, 'today' | 'hinted'>,
   settings: AssistenzFriendSettingsResponse,
   day: string
 ): string {
@@ -33,7 +33,9 @@ export function friendWaitingText(
     case 'posted':
       return 'Das Briefing von heute ist nicht mehr da.';
     case 'silent':
-      return 'Heute gibt es nichts Neues für dich.';
+      return hinted
+        ? 'Heute gibt es kein Briefing, aber Groala hat dir geschrieben.'
+        : 'Heute gibt es nichts Neues für dich.';
     case 'failed':
       return 'Das hat heute noch nicht geklappt. Groala versucht es später noch einmal.';
     case 'pending':

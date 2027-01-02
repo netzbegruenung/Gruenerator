@@ -88,7 +88,8 @@ export const entriesOf = (
 
 export function toEvent(
   entry: CalendarEntry,
-  project: string | null,
+  /** The calendar of the page it stands in. */
+  { id: calendarId, feed }: Pick<PageCalendar, 'id' | 'feed'>,
   /** The own or subscribed calendar the entry is in. */
   calendar: string | null
 ): EventInput {
@@ -102,7 +103,7 @@ export function toEvent(
     ...(path ? { url: path } : {}),
     // Only appointments can be moved; the source says no for everything else.
     ...(entry.source === 'event' && entry.editable && { editable: true }),
-    extendedProps: { entry, project, calendar },
+    extendedProps: { entry, calendarId, project: feed.project, calendar },
   };
 }
 
@@ -197,7 +198,7 @@ export function useFeedSources(
           .filter((entry) => !ids.has(entry.id))
           .map((entry) => {
             const subscribed = view.subscriptions.find((other) => other.id === entry.calendarId);
-            return toEvent(entry, feed.project, calendar.name ?? subscribed?.name ?? null);
+            return toEvent(entry, calendar, calendar.name ?? subscribed?.name ?? null);
           });
       },
     }));

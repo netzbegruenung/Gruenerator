@@ -247,6 +247,15 @@ describe.skipIf(!url)('friend_prefs gegen Postgres', () => {
     }
   });
 
+  it('hat Hinweise an, solange nichts gespeichert ist, und schaltet sie einzeln ab', async () => {
+    expect((await getFriendPrefs(USER, 'assistenz')).hints).toBe(true);
+    await updateFriendPrefs(USER, 'assistenz', { hints: false });
+    expect(await getFriendPrefs(USER, 'assistenz')).toMatchObject({
+      hints: false,
+      lagebild: true,
+    });
+  });
+
   const threadCount = async (friendId: string) =>
     (
       await pool.query(`SELECT 1 FROM chat_threads WHERE user_id = $1 AND friend_id = $2`, [

@@ -536,20 +536,13 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Neue Dateien in höchstens fünf Ordnern. Gelesen werden nur Name und Datum',
   },
   {
-    id: 'friends.assistenz.lage',
+    id: 'friends.assistenz.hinweise',
     tab: 'friends',
     friend: 'assistenz',
     platforms: BOTH,
-    title: 'Lage des Tages',
-    description: 'Was heute politisch wichtig ist',
-  },
-  {
-    id: 'friends.assistenz.parteinews',
-    tab: 'friends',
-    friend: 'assistenz',
-    platforms: BOTH,
-    title: 'Neues von den Grünen',
-    description: 'Aktuelle Meldungen deiner Partei',
+    title: 'Hinweise',
+    description:
+      'Groala schreibt dir, wenn ihm in deinen Terminen, Boards oder Projekten etwas auffällt. Meist schweigt er.',
   },
   {
     id: 'friends.assistenz.rueckblick',

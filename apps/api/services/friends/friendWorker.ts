@@ -88,6 +88,11 @@ export async function dueOccasionRuns(
              AND o.opened_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
          )
          OR EXISTS (
+           SELECT 1 FROM friend_hints h
+           WHERE h.user_id = t.user_id AND h.friend_id = t.friend_id
+             AND h.opened_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
+         )
+         OR EXISTS (
            SELECT 1 FROM friend_prefs fa
            WHERE fa.user_id = t.user_id AND fa.friend_id = t.friend_id
              AND fa.updated_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
@@ -160,6 +165,11 @@ export async function dueDailyRuns(
                SELECT 1 FROM friend_runs o
                WHERE o.user_id = p.id AND o.friend_id = $1
                  AND o.opened_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
+             )
+             OR EXISTS (
+               SELECT 1 FROM friend_hints h
+               WHERE h.user_id = p.id AND h.friend_id = $1
+                 AND h.opened_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
              )
              OR EXISTS (
                SELECT 1 FROM chat_messages m

@@ -138,10 +138,7 @@ export function AssistenzSettings({
       </SettingsSection>
 
       <SettingsSection title="Außerdem im Briefing">
-        {switchRow('lage', 'newspaper-outline', settings.lagebild, (lagebild) => set({ lagebild }))}
-        {switchRow('parteinews', 'megaphone-outline', settings.partyNews, (partyNews) =>
-          set({ partyNews })
-        )}
+        {switchRow('hinweise', 'sparkles-outline', settings.hints, (hints) => set({ hints }))}
         {switchRow('rueckblick', 'bulb-outline', settings.recap, (recap) => set({ recap }))}
       </SettingsSection>
 
