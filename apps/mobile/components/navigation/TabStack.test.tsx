@@ -15,8 +15,12 @@ jest.mock('./stackHeader', () => ({}));
 
 const tab = () => <TabStack title="Projekte" pageColor="#fff" />;
 
-beforeEach(() => jest.useFakeTimers());
-afterEach(() => jest.useRealTimers());
+beforeEach(() => {
+  jest.useFakeTimers();
+});
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 describe('TabStack', () => {
   it('renders the open tab at once', async () => {
