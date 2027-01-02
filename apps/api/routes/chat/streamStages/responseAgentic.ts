@@ -7,17 +7,14 @@
  * always yields text, so it returns a plain answer rather than `MaybeHandled`.
  */
 
-import {
-  buildTurnPrompt,
-  restoreAttachmentsDroppedWithHistory,
-} from '../../../agents/langgraph/ChatGraph/index.js';
+import { restoreAttachmentsDroppedWithHistory } from '../../../agents/langgraph/ChatGraph/index.js';
 import { resumableStreams } from '../../../services/chat/resumableStreams.js';
 import { withLangfuseTrace } from '../../../services/telemetry/langfuseTelemetry.js';
 import { streamAgenticResponse } from '../services/agenticLoop/agenticRespondService.js';
+import { buildLoopTurnPrompt } from '../services/agenticLoop/loopTurnPrompt.js';
 import { applyCompaction, pruneMessages } from '../services/contextPruningService.js';
 
 import { liftLoopOutcome } from './loopResumeEnd.js';
-import { memoryUnavailableNote } from './memoryNote.js';
 
 import type { ChatGraphState, CreatedDocument } from '../../../agents/langgraph/ChatGraph/types.js';
 import type {
@@ -102,32 +99,14 @@ export async function runAgenticAnswer({
   // Agentic path: the model holds the search tools and loops until it can
   // answer, writing the reply in the same streamed turn. Stage 2's
   // pre-decided single search is skipped entirely.
-  // `retrievalExpected`: this prompt is written before the loop calls a
-  // single tool, so the citation count it would otherwise read is 0 on
-  // every agentic turn — not because the answer will be thin, but because
-  // the search has not happened yet.
-  // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
-  // Vorn im Prompt steht nur, was über Turns gleich bleibt; alles andere
-  // (Datum, Nutzerkontext, Quellen, Antwort-Regeln, Rückblick) geht als zweite
-  // System-Nachricht mit (`turnContext`), damit der Prefix-Cache des Anbieters
-  // Prompt und Werkzeuge über Turns und Personen hinweg trifft.
-  const { systemMessage, turnBlocks, turnPaste } = await buildTurnPrompt(classifiedState, {
-    retrievalExpected: true,
-    loop: true,
-    recallAsMessage: true,
-    turnBlocksAsMessage: true,
-  });
-  // Memory off (switch or „Temporärer Chat") leaves the loop without the
-  // `memory` tool; a „merk dir" must not be confirmed into the void.
-  const turnParts = [
-    turnBlocks,
-    memoryUnavailableNote(classifiedState, lastUserText, 'loop').trim(),
-    classifiedState.chatHistoryContext ?? null,
-  ].filter((part): part is string => !!part);
+  const {
+    systemMessage,
+    turnContext: turnPart,
+    turnPaste,
+  } = await buildLoopTurnPrompt(classifiedState, lastUserText);
   // Kürzen, Kompaktieren und das Zurücklegen von Anhängen rechnen mit dem
   // ganzen Prompt; aufgeteilt wird erst danach.
-  const budgetPrompt =
-    turnParts.length > 0 ? `${systemMessage}\n\n${turnParts.join('\n\n')}` : systemMessage;
+  const budgetPrompt = turnPart ? `${systemMessage}\n\n${turnPart}` : systemMessage;
   // `contextWindowTokens` already carries the lane floor (turnContextWindow in
   // streamContext): this path cannot ask the resolution — `resolveModel` runs
   // inside streamAgenticResponse, i.e. after pruning.
