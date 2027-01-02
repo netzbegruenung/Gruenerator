@@ -39,6 +39,10 @@ function pairs<T>(items: readonly T[]): T[][] {
   return rows;
 }
 
+// Since RN 0.89 `scrollToLocation` counts rows after the section header, so 0 is
+// the first row and the day's heading would end up above the screen.
+const SECTION_HEADER = -1;
+
 interface ParteitagGridProps {
   slug: string;
   onOpenSpeech: (speechId: string) => void;
@@ -106,7 +110,7 @@ export function ParteitagGrid({ slug, onOpenSpeech, onLeave }: ParteitagGridProp
     pendingJump.current = sectionIndex;
     listRef.current?.scrollToLocation({
       sectionIndex,
-      itemIndex: 0,
+      itemIndex: SECTION_HEADER,
       viewOffset: 0,
       animated: !reduceMotion,
     });
@@ -125,7 +129,7 @@ export function ParteitagGrid({ slug, onOpenSpeech, onLeave }: ParteitagGridProp
     setTimeout(() => {
       listRef.current?.scrollToLocation({
         sectionIndex,
-        itemIndex: 0,
+        itemIndex: SECTION_HEADER,
         viewOffset: 0,
         animated: false,
       });
