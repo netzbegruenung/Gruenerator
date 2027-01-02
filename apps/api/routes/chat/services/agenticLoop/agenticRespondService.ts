@@ -48,6 +48,7 @@ import { approvalGateEnabled } from './approvalPolicy.js';
 import {
   buildPreLoopEditNotes,
   editOutcomeAfterPreamble,
+  projectShareNoteText,
   turnProducedArtifact,
 } from './artifactNotes.js';
 import { createAskHumanGate, type AskHumanGate } from './askHumanGate.js';
@@ -464,7 +465,7 @@ export async function streamAgenticResponse(
         : {}),
     });
     askGate = createAskHumanGate();
-    clientToolGate = createClientToolGate(async (call) => {
+    clientToolGate = createClientToolGate(async (call, signal) => {
       const clientTool = LOOP_CLIENT_TOOLS.get(call.toolName);
       if (!clientTool) return { error: `${call.toolName} läuft nicht im Browser.` };
       if (clientTool.runsInClient && !clientTool.runsInClient(finalState)) return 'server';
@@ -473,6 +474,7 @@ export async function streamAgenticResponse(
         state: finalState,
         args: call.args,
         priorSteps: steps,
+        signal,
       });
       return 'error' in resolved
         ? resolved
@@ -915,6 +917,7 @@ export async function streamAgenticResponse(
       }
     }
   } finally {
+    clientToolGate?.close();
     if (mcpCatalog) await mcpCatalog.close();
   }
 
@@ -975,6 +978,12 @@ export async function streamAgenticResponse(
   if (pdfNote) {
     log.info('[Agentic] PDF self-check problems not mentioned by the answer — appending them');
     emitter.appendAndStream(pdfNote);
+  }
+
+  // Im Team-Chat erstellt, aber privat geblieben: auch das darf nicht am Modell hängen.
+  for (const created of [finalState.createdDocument, finalState.createdBoard]) {
+    const shareNote = projectShareNoteText(created, emitter.text);
+    if (shareNote) emitter.appendAndStream(shareNote);
   }
 
   const isFirstTurn = !params.messages.some((message) => message.role === 'assistant');

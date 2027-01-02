@@ -315,6 +315,11 @@ export const PlusMenu = memo(function PlusMenu({
   const eigenerChipLabel = activeRole
     ? roleShortLabel(activeRole.ebene, activeRole.rolle)
     : eigenerBadgeLabel;
+  // Der sichtbare Text muss im Namen des Knopfs stehen (WCAG 2.5.3), sonst
+  // findet ihn die Sprachsteuerung unter „LGS" nicht.
+  const eigenerSpokenLabel = eigenerBadgeLabel.includes(eigenerChipLabel)
+    ? eigenerBadgeLabel
+    : `${eigenerChipLabel}, ${eigenerBadgeLabel}`;
 
   // Alle vier Felder, nicht drei: der Prompttext einer frei getippten Rolle
   // blieb hier liegen und lief als Persona weiter, ohne dass noch ein Chip
@@ -977,7 +982,7 @@ export const PlusMenu = memo(function PlusMenu({
           <button
             type="button"
             aria-label={
-              showModeBadge ? `Aktionen und Modus — ${eigenerBadgeLabel}` : 'Aktionen und Modus'
+              showModeBadge ? `Aktionen und Modus — ${eigenerSpokenLabel}` : 'Aktionen und Modus'
             }
             title={showModeBadge ? eigenerBadgeLabel : undefined}
             className={

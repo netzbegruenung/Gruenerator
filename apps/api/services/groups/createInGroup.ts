@@ -4,7 +4,7 @@ import { getDocumentProcessingService } from '../document-services/DocumentProce
 import { getPostgresDocumentService } from '../document-services/PostgresDocumentService/index.js';
 import { purgeDocument } from '../document-services/PostgresDocumentService/metadataOperations.js';
 
-import { assertCanShareToGroup } from './groupMembership.js';
+import { assertCanShareToGroup, SHARE_ADMINS_ONLY_MESSAGE } from './groupMembership.js';
 import { addGroupShare, GroupShareForbiddenError } from './groupShareWriter.js';
 import { projectThreadScopeSql, teamChatShareExistsSql } from './projectThreadScope.js';
 
@@ -132,6 +132,12 @@ export async function addTextToGroup(input: {
   return result;
 }
 
+/** Was aus dem Teilen wurde; `note` ist der Satz für die Person im Chat. */
+export type TeamChatShareOutcome =
+  | { status: 'no_team_chat' }
+  | { status: 'shared'; groupId: string }
+  | { status: 'private'; note: string };
+
 /**
  * Was der Chat in einem Team-Chat eines Projekts erstellt (Dokument, Tabelle,
  * Präsentation, Board), gehört dem Projekt: es wird mit Schreibrecht geteilt
@@ -141,15 +147,14 @@ export async function addTextToGroup(input: {
  * auch — sonst öffnete das Teilen etwas, das andere Mitglieder nie sehen
  * sollten. Ein archiviertes Projekt nimmt nichts Neues an. Scheitert das Teilen
  * (keine Teilrechte, DB-Fehler), bleibt der Inhalt privat und die Erstellung
- * gelingt trotzdem: die Person hat ihn bestellt und sieht ihn im Chat.
- *
- * @returns die Projekt-Id, wenn geteilt wurde, sonst `null`.
+ * gelingt trotzdem: die Person hat ihn bestellt und sieht ihn im Chat — samt
+ * dem Hinweis, dass ihn sonst niemand sieht (`private`, #6376). Wirft nie.
  */
 export async function shareCreatedIntoTeamChatProject(input: {
   threadId: string;
   userId: string;
   documentId: string;
-}): Promise<string | null> {
+}): Promise<TeamChatShareOutcome> {
   const { threadId, userId, documentId } = input;
   try {
     const row = (await getPostgresInstance().queryOne(
@@ -163,7 +168,7 @@ export async function shareCreatedIntoTeamChatProject(input: {
       is_system: boolean | null;
       share_write_default: boolean | null;
     } | null;
-    if (!row) return null;
+    if (!row) return { status: 'no_team_chat' };
     await addGroupShare({
       userId,
       groupId: row.id,
@@ -176,11 +181,16 @@ export async function shareCreatedIntoTeamChatProject(input: {
       // Die Mitglieder sehen es im Team-Chat entstehen; im Feed steht es trotzdem.
       notify: false,
     });
-    return row.id;
+    return { status: 'shared', groupId: row.id };
   } catch (error) {
     log.warn(
       `[shareCreatedIntoTeamChatProject] ${documentId} stays private: ${error instanceof Error ? error.message : String(error)}`
     );
-    return null;
+    // Nur diesen Satz im Wortlaut: `addGroupShare` verpackt auch DB-Fehler.
+    const reason =
+      error instanceof Error && error.message === SHARE_ADMINS_ONLY_MESSAGE
+        ? error.message
+        : 'Das Teilen hat nicht geklappt.';
+    return { status: 'private', note: `Nur für dich sichtbar, nicht im Projekt: ${reason}` };
   }
 }

@@ -170,6 +170,7 @@ export {
 export {
   FRIEND_HOP_FIGURE,
   FRIEND_HOP_VIEWBOX,
+  FRIEND_LINE_ICON_INNER,
   FRIEND_SVG_INNER,
   friendSvgXml,
 } from './friendFigures.js';

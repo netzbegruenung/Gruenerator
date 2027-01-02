@@ -1268,7 +1268,7 @@ describe('buildToolReplay — was wiederkommt und was nicht', () => {
 // Review #5889: der Prompt nennt das eigene Notebook des Agenten — dann darf
 // `notebook_quellen` nicht hinter dem „meine Inhalte"-Lader warten.
 describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {
-  const visibleFor = async (defaultNotebookIds: string[]) => {
+  const visibleFor = async (defaultNotebookIds: string[], notebookIds?: string[]) => {
     const buildChatToolCatalog = vi.fn(() => ({
       tools: {
         notebook_quellen: { execute: async () => ({}) },
@@ -1281,6 +1281,7 @@ describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {
         state: fakeState({
           agentConfig: { identifier: 'eigener-agent', userId: 'u1', defaultNotebookIds },
           lastUserTextNoMentions: 'Warum sind die Grünen für Rot-Rot-Grün in Berlin?',
+          ...(notebookIds && { notebookIds }),
         }),
         sourceRegistry: createSourceRegistry(),
         sse: fakeSse().sse,
@@ -1298,6 +1299,17 @@ describe('assembleToolCatalog — Notebook des Agenten bleibt sichtbar', () => {
     expect(await visibleFor(['6f1c2e9a-0000-4000-8000-000000000001'])).toContain(
       'notebook_quellen'
     );
+  });
+
+  // #7151: „Radverkehr" trifft den Hinweis der Gruppe nicht.
+  it('auch wenn das eigene Notebook im Chat gewählt ist', async () => {
+    const visible = await visibleFor([], ['6f1c2e9a-0000-4000-8000-000000000001']);
+    expect(visible).toContain('notebook_quellen');
+    expect(visible).not.toContain('find_content');
+  });
+
+  it('versteckt es bei einem gewählten System-Notebook', async () => {
+    expect(await visibleFor([], ['gruenerator-notebook'])).not.toContain('notebook_quellen');
   });
 
   it('versteckt es ohne gebundenes Notebook hinter dem Lader', async () => {

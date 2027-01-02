@@ -442,7 +442,7 @@ async function classifierNodeImpl(
 
     // Fallback to heuristic classification
     const lastUserMessage = state.messages.filter((m) => m.role === 'user').pop();
-    const userContent = typeof lastUserMessage?.content === 'string' ? lastUserMessage.content : '';
+    const userContent = extractMessageText(lastUserMessage?.content);
 
     const fallbackResult = heuristicClassify(userContent, {
       hasTabularAttachment: state.hasTabularAttachment ?? false,

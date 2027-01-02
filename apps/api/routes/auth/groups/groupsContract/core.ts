@@ -117,6 +117,7 @@ export const coreRoutes = {
       const groupsData = (await postgres.query(
         `SELECT g.id, g.name, g.description, g.created_at, g.created_by, g.join_token, g.settings,
                 g.avatar_url, g.links, g.slug_suffix, g.group_type, g.is_system, g.archived_at, g.color,
+                g.auto_landesverband,
                 (SELECT COUNT(*)::int FROM group_memberships gm WHERE gm.group_id = g.id) AS member_count,
                 GREATEST(
                   g.created_at,
@@ -148,6 +149,7 @@ export const coreRoutes = {
         is_system: boolean | null;
         archived_at: string | Date | null;
         color: GroupColor | null;
+        auto_landesverband: LandesverbandId | null;
         member_count: number;
         last_activity_at: string | Date | null;
       }>;
@@ -187,6 +189,7 @@ export const coreRoutes = {
           archived_at: toIsoOrNull(group.archived_at),
           color: group.color ?? null,
           last_activity_at: toIsoOrNull(group.last_activity_at),
+          auto_landesverband: group.auto_landesverband ?? null,
         };
       });
 

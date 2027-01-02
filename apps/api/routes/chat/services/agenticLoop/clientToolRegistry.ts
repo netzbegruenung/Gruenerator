@@ -42,6 +42,8 @@ export interface LoopClientTool {
     state: ChatGraphState;
     args: Record<string, unknown>;
     priorSteps: PersistedStep[];
+    /** Bricht ab, sobald der Zug zu Ende ist. */
+    signal?: AbortSignal;
   }): Promise<{ clientArgs: Record<string, unknown> } | { error: string }>;
   /** Baut aus der Browser-Antwort das Werkzeugergebnis für den Loop und erledigt Nebenwirkungen (SSE, Persistenz). */
   toToolResult(ctx: {

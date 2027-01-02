@@ -131,6 +131,16 @@ export function RecipeThumb(props: ThumbProps) {
   );
 }
 
+/** A shop with its awning. */
+export function MarketplaceThumb(props: ThumbProps) {
+  return (
+    <Tile {...props}>
+      <path opacity=".5" d="M14 21h16v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 14 30z" />
+      <path d="M14.5 11.5h15l3 7a3.4 3.4 0 0 1-7 1 3.5 3.5 0 0 1-7 0 3.4 3.4 0 0 1-7-1z" />
+    </Tile>
+  );
+}
+
 /** Several people. */
 export function PeopleThumb(props: ThumbProps) {
   return (

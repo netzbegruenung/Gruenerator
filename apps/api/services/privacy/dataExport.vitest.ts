@@ -22,6 +22,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
         title: 'Neue Kita am Lindenweg',
         createdAt: null,
         messages: [{ role: 'user', content: 'Hallo', createdAt: null }],
+        attachments: [],
       },
     ],
     memories: [{ kind: 'fakt', text: 'Ich bin im OV Mitte.' }],
@@ -107,7 +108,9 @@ describe('buildExportZip', () => {
     ]);
     expect(JSON.parse(files.get('profil.json') ?? '')).toEqual({ display_name: 'Jana' });
     expect(files.get('dokumente/satzung-doc00000.md')).toBe('# Satzung\n\n§1 Name\n');
-    expect(files.get('README.txt')).toContain('Deine Chats mit allen Nachrichten (1)');
+    expect(files.get('README.txt')).toContain(
+      'Deine Chats mit allen Nachrichten und dem Text deiner Anhänge (1)'
+    );
     expect(JSON.parse(files.get('reisekosten.json') ?? '')).toEqual({
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
@@ -134,6 +137,7 @@ describe('buildExportZip', () => {
       title: `Chat ${i}`,
       createdAt: null,
       messages: [{ role: 'user', content: huge, createdAt: null }],
+      attachments: [],
     }));
     expect(() => buildExportZip(data({ chats }))).toThrow(DataExportTooLargeError);
   });

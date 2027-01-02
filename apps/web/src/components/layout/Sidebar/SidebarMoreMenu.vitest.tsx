@@ -16,14 +16,16 @@ function renderMenu(onNavigate = vi.fn()) {
 
 describe('SidebarMoreMenu', () => {
   beforeEach(() => {
-    useSidebarFavouritesStore.setState({ favouriteIds: ['projekte'] });
+    useSidebarFavouritesStore.setState({ favouriteIds: ['marktplatz'] });
     useAuthStore.setState({ user: { id: 'u1', is_admin: false } as never });
   });
 
   it('opens the areas', async () => {
     const { user } = renderMenu();
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
-    expect(screen.getByRole('menuitem', { name: /^Workplace$/ })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /^Marktplatz$/ })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /^Workplace$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /^Projekte$/ })).not.toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: /^Friends$/ })).toBeInTheDocument();
   });
 
@@ -45,17 +47,17 @@ describe('SidebarMoreMenu', () => {
   it('stars a row into the favourites and keeps the menu open', async () => {
     const { user } = renderMenu();
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Workplace zu Favoriten' }));
-    expect(useSidebarFavouritesStore.getState().favouriteIds).toEqual(['projekte', 'canvas']);
+    await user.click(screen.getByRole('menuitem', { name: 'Friends zu Favoriten' }));
+    expect(useSidebarFavouritesStore.getState().favouriteIds).toEqual(['marktplatz', 'briefing']);
     expect(
-      screen.getByRole('menuitem', { name: 'Workplace aus Favoriten entfernen' })
+      screen.getByRole('menuitem', { name: 'Friends aus Favoriten entfernen' })
     ).toBeInTheDocument();
   });
 
   it('unstars a starred row', async () => {
     const { user } = renderMenu();
     await user.click(screen.getByRole('button', { name: 'Mehr' }));
-    await user.click(screen.getByRole('menuitem', { name: 'Projekte aus Favoriten entfernen' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Marktplatz aus Favoriten entfernen' }));
     expect(useSidebarFavouritesStore.getState().favouriteIds).toEqual([]);
   });
 
