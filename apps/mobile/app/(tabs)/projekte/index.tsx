@@ -8,8 +8,8 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { useNeutralPageColor } from '../../../components/common/NeutralBackdrop';
 import { TabScreen } from '../../../components/navigation/TabScreen';
-import { useProjectSurface } from '../../../components/projekte/projectSurface';
 import {
   NotebooksArea,
   ProjectsArea,
@@ -36,7 +36,7 @@ import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
  * alle. Die Suche filtert nach Namen über alle drei.
  */
 export default function ProjekteScreen() {
-  const surface = useProjectSurface();
+  const pageColor = useNeutralPageColor('eucalyptus');
   const query = useTabQuery('projekte');
   const { newProject, newRecipe, sheet } = useProjekteActions();
   const refresh = useProjekteRefresh();
@@ -46,7 +46,7 @@ export default function ProjekteScreen() {
 
   return (
     <TabScreen
-      pageColor={surface.page}
+      pageColor={pageColor}
       title="Projekte"
       search="projekte"
       actions={[newProject, newRecipe]}

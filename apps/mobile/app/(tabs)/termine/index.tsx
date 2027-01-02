@@ -29,7 +29,7 @@ import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
  * over all of it.
  */
 export default function TermineScreen() {
-  const pageColor = useNeutralPageColor('green');
+  const pageColor = useNeutralPageColor('eucalyptus');
   const queryClient = useQueryClient();
   const { allowed } = useAllowedFeatures();
   const { newPoll, upload, sheet } = useTermineActions();

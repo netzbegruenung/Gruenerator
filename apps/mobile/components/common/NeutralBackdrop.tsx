@@ -7,6 +7,8 @@ const TONES = {
   vanilla: colors.neutral[500],
   // Halfway between primary[50] and white: primary[50] read too green as a page.
   green: '#F7FBF9',
+  /** Projekte and Termine, with the pages behind their headings. */
+  eucalyptus: colors.secondary[50],
   grey: colors.grey[50],
   white: colors.white,
 } as const;

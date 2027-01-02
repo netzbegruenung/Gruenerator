@@ -2,9 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet } from 'react-native';
 
+import { useNeutralPageColor } from '../../../components/common/NeutralBackdrop';
 import { SubpageAdd } from '../../../components/navigation/SubpageAdd';
 import { SubpageScreen } from '../../../components/navigation/SubpageScreen';
-import { useProjectSurface } from '../../../components/projekte/projectSurface';
 import {
   NotebooksArea,
   PROJEKTE_AREAS,
@@ -18,7 +18,7 @@ import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
 
 /** One area of the Projekte tab with all its entries, opened from its heading. */
 export default function ProjekteAlleScreen() {
-  const surface = useProjectSurface();
+  const pageColor = useNeutralPageColor('eucalyptus');
   const { bereich } = useLocalSearchParams<{ bereich?: string }>();
   const area = PROJEKTE_AREAS.find((name) => name === bereich) ?? 'Projekte';
   const [query, setQuery] = useState('');
@@ -32,7 +32,7 @@ export default function ProjekteAlleScreen() {
   return (
     <SubpageScreen
       title={area}
-      pageColor={surface.page}
+      pageColor={pageColor}
       search={{ placeholder: `${area} durchsuchen`, onChange: setQuery }}
     >
       <ScrollView

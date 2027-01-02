@@ -28,7 +28,7 @@ const AREAS = [
  */
 export default function MeetingsScreen() {
   const theme = useTheme();
-  const pageColor = useNeutralPageColor('green');
+  const pageColor = useNeutralPageColor('eucalyptus');
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const { allowed, isLoading } = useAllowedFeatures();
   const { newPoll, upload, sheet } = useTermineActions();
