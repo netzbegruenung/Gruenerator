@@ -22,8 +22,8 @@ export interface BarTab {
 
 const TABS: BarTab[] = [
   { id: 'start', name: 'start', label: 'Start' },
-  { id: 'projekte', name: 'projekte', label: 'Projekte' },
   { id: 'studio', name: 'studio', label: 'Workplace' },
+  { id: 'projekte', name: 'projekte', label: 'Projekte' },
   { id: 'meetings', name: 'termine', label: 'Termine' },
 ];
 
@@ -50,7 +50,7 @@ export function useBarTabs(): BarTab[] {
 }
 
 /**
- * The bar at the foot of the app: Start, Projekte, Workplace and Termine, always
+ * The bar at the foot of the app: Start, Workplace, Projekte and Termine, always
  * in the same places. Drawn like the ChatGPT and Claude apps: icons
  * only, no line above it, the active tab on a soft pill in its page's tone
  * (eucalyptus where the page has none). The icons are web's

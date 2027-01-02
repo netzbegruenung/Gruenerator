@@ -6,7 +6,7 @@ import { NativeTabBar } from '../../components/navigation/NativeTabBar';
 
 /**
  * The app's four homes on a bar at the foot, like the ChatGPT and Claude apps:
- * Start (the chat), Projekte, Workplace and Termine. Everything opened from
+ * Start (the chat), Workplace, Projekte and Termine. Everything opened from
  * there (a chat, a project, a tool) is pushed onto `(focused)` above the bar,
  * so it has a real screen to go back to. The Friends are not a tab: their
  * faces sit top right on Start.
@@ -27,8 +27,8 @@ export default function HomeLayout() {
       backBehavior="initialRoute"
     >
       <Tabs.Screen name="start" />
-      <Tabs.Screen name="projekte" />
       <Tabs.Screen name="studio" />
+      <Tabs.Screen name="projekte" />
       <Tabs.Screen name="termine" />
       <Tabs.Screen name="index" options={{ href: null }} />
     </Tabs>

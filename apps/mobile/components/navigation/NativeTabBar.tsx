@@ -25,17 +25,17 @@ import { TabSearchBar } from './TabSearch';
 const TABS: { name: string; icon: SrcIcon['src'] }[] = [
   { name: 'start', icon: startIcon },
   {
-    name: 'projekte',
-    icon: {
-      default: projekteIcon,
-      selected: projekteSelectedIcon,
-    },
-  },
-  {
     name: 'studio',
     icon: {
       default: studioIcon,
       selected: studioSelectedIcon,
+    },
+  },
+  {
+    name: 'projekte',
+    icon: {
+      default: projekteIcon,
+      selected: projekteSelectedIcon,
     },
   },
   { name: 'termine', icon: meetingsIcon },
@@ -47,7 +47,8 @@ const TABS: { name: string; icon: SrcIcon['src'] }[] = [
  * page to the top (UIKit's default). Android keeps `AppTabBar`.
  *
  * On a tab with a search (iOS 26) the field sits above the bar; on the way down the
- * bar shrinks and the field moves in beside it. On Start the four places stay. Pages scroll under the glass; UIKit insets their scroll views, and
+ * bar shrinks and the field moves in beside it. On Start the four places stay.
+ * Pages scroll under the glass; UIKit insets their scroll views, and
  * `useSafeAreaInsets` inside a tab includes the bar, so composers and buttons
  * stay clear of it. Every tab is declared, one without access is hidden.
  */

@@ -44,8 +44,8 @@ describe('AppTabBar', () => {
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.props.accessibilityLabel as unknown)).toEqual([
       'Start',
-      'Projekte',
       'Workplace',
+      'Projekte',
       'Termine',
     ]);
   });
@@ -77,7 +77,7 @@ describe('AppTabBar', () => {
   it('leaves out Termine without access to any of its parts', async () => {
     mockAllowed = new Set(['sites']);
     await renderBar(0).view;
-    expect(labels()).toEqual(['Start', 'Projekte', 'Workplace']);
+    expect(labels()).toEqual(['Start', 'Workplace', 'Projekte']);
   });
 
   it('stays put when a tabPress listener prevents the switch', async () => {

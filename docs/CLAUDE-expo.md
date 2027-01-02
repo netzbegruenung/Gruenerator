@@ -124,7 +124,7 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 
 **Tab-Leiste (iOS)**
 
-- iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben vier festen Plätze wie `AppTabBar`: Start, Projekte, Workplace, Termine (nur mit Zugang). Kein Anheften, kein fünfter Platz, kein „Mehr“.
+- iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben vier festen Plätze wie `AppTabBar`: Start, Workplace, Projekte, Termine (nur mit Zugang). Kein Anheften, kein fünfter Platz, kein „Mehr“.
 - **Icons sind die von Web und Android**, als Template-PNG aus `assets/tab-icons/`. UIKit zeichnet nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
 - Die Leiste bleibt beim Scrollen stehen (`minimizeBehavior="never"`), außer in Termine mit der Suche darüber (siehe oben).
 - **Kein fünfter Platz für Suche**: ein Such-Tab (`role="search"`) nimmt der Leiste ein Fünftel der Breite. Die Suche sitzt im Menü.
