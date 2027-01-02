@@ -4,7 +4,6 @@
  * leiten beide daraus ab — wohin ein Eintrag navigiert, bleibt Sache der
  * Plattform (`kind` + `id` + `slug`).
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   boardPreviewSchema,
   groupPostItemSchema,
@@ -15,6 +14,7 @@ import {
   type GroupContentType,
   type GroupShareMeta,
   type ProjectSearchState,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 
 import { SYSTEM_AGENTS } from '../agents/index.js';
