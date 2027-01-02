@@ -8,7 +8,7 @@ export type Authenticity =
   | { authentic: false; why: 'no_result' | 'duplicate_result' | 'dmarc' | 'dkim' };
 
 /** ASCII only: Unicode lowercasing would turn look-alikes (Kelvin sign) into ASCII. */
-const lower = (text: string) => text.replace(/[A-Z]+/g, (upper) => upper.toLowerCase());
+export const lower = (text: string) => text.replace(/[A-Z]+/g, (upper) => upper.toLowerCase());
 
 const unquote = (text: string) =>
   text.startsWith('"') ? text.slice(1, -1).replace(/\\(.)/gs, '$1') : text;

@@ -1,6 +1,8 @@
+import { headerFields } from './headerBlock.js';
+
 // No `u` flag on purpose: `/i` then never folds a non-ASCII letter (Kelvin sign) into ASCII.
 const ADDRESS = "[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+";
-const MAILBOX = new RegExp(`^(?:[^<>]*<\\s*(${ADDRESS})\\s*>|(${ADDRESS}))$`, 'i');
+export const MAILBOX = new RegExp(`^(?:[^<>]*<\\s*(${ADDRESS})\\s*>|(${ADDRESS}))$`, 'i');
 
 /**
  * Splits on commas outside quoted strings. A scan, not a regex: the obvious
@@ -30,18 +32,8 @@ function splitList(value: string): string[] {
  * also names Bcc recipients), lowercased, only at exactly `domain`, no duplicates.
  */
 export function recipientsFromEnvelope(rawHeaders: string, domain: string): string[] {
-  // A bare CR is not a line end: it would let a value fake a line or end the block.
-  const lines = rawHeaders.split(/\r?\n/);
-  const end = lines.indexOf('');
-  const headers = end === -1 ? lines : lines.slice(0, end);
-
-  const start = headers.findIndex((line) => /^envelope-to[ \t]*:/i.test(line));
-  if (start === -1) return [];
-
-  let value = headers[start].slice(headers[start].indexOf(':') + 1);
-  for (let i = start + 1; i < headers.length && /^[ \t]/.test(headers[i]); i++) {
-    value += headers[i];
-  }
+  const value = headerFields(rawHeaders).find((field) => field.name === 'envelope-to')?.value;
+  if (value === undefined) return [];
 
   const wanted = domain.toLowerCase();
   const found = new Set<string>();

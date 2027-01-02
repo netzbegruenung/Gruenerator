@@ -1,0 +1,30 @@
+Return-Path: <erika.beispiel@example.org>
+Message-ID: <0c9d-thunderbird@example.org>
+Date: Sat, 2 Jan 2027 07:45:00 +0100
+MIME-Version: 1.0
+User-Agent: Mozilla Thunderbird
+Content-Language: de-DE
+To: eingang-abc@mail.example.org
+From: Erika Beispiel <erika.beispiel@example.org>
+Subject: =?UTF-8?B?V2c6IELDvHJnZXLigKJzdGVpZyDDvGJlcnF1ZXJlbg==?=
+Content-Type: multipart/mixed; boundary="------------tb1"
+
+--------------tb1
+Content-Type: text/plain; charset=UTF-8; format=flowed
+Content-Transfer-Encoding: 8bit
+
+Bitte beantworten, siehe Anhang.
+
+--------------tb1
+Content-Type: message/rfc822; name="Buergersteig.eml"
+Content-Disposition: attachment; filename="Buergersteig.eml"
+Content-Transfer-Encoding: 7bit
+
+From: Max Muster <max@example.net>
+Subject: Buergersteig
+Date: Fri, 1 Jan 2027 12:00:00 +0100
+Content-Type: text/plain; charset=us-ascii
+
+Der Buergersteig ist kaputt.
+
+--------------tb1--

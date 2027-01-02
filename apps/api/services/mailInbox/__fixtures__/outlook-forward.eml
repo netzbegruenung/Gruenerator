@@ -1,0 +1,40 @@
+Return-Path: <erika.beispiel@example.org>
+Envelope-to: eingang-abc@mail.example.org
+From: "Beispiel, Erika" <erika.beispiel@example.org>
+To: "eingang-abc@mail.example.org" <eingang-abc@mail.example.org>
+Subject: =?Windows-1252?Q?WG:_Stra=DFenl=E4rm_in_der_Sch=FCtzengasse?=
+Date: Sat, 2 Jan 2027 09:00:00 +0100
+Message-ID: <AM0PR01MB0001@AM0PR01MB0001.example.org>
+Content-Language: de-DE
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="_004_outlook_"
+
+--_004_outlook_
+Content-Type: multipart/alternative; boundary="_000_outlook_"
+
+--_000_outlook_
+Content-Type: text/plain; charset="Windows-1252"
+Content-Transfer-Encoding: quoted-printable
+
+Von: Max Muster <max@example.net>
+Gesendet: Freitag, 1. Januar 2027 18:00
+Betreff: Stra=DFenl=E4rm
+
+Der L=E4rm ist unertr=E4glich.
+
+--_000_outlook_
+Content-Type: text/html; charset="Windows-1252"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Der L=E4rm ist unertr=E4glich.</p></body></html>
+
+--_000_outlook_--
+
+--_004_outlook_
+Content-Type: application/pdf; name="Messwerte.pdf"
+Content-Disposition: attachment; filename="Messwerte.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKJSVFT0YK
+
+--_004_outlook_--

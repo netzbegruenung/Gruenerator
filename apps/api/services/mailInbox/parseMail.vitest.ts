@@ -1,0 +1,238 @@
+import { generateKeyPairSync } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+
+import { dkimSign } from 'mailauth/lib/dkim/sign';
+import { describe, expect, it } from 'vitest';
+
+import { MAX_MAIL_BYTES, parseMail } from './parseMail.js';
+
+/** Stands in for DNS: these tests must never resolve anything for real. */
+const noDns = async (): Promise<string[][]> => {
+  throw Object.assign(new Error('no record'), { code: 'ENOTFOUND' });
+};
+
+const fixture = (name: string) => readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url));
+
+const parse = (raw: Buffer | string) =>
+  parseMail(typeof raw === 'string' ? Buffer.from(raw) : raw, { resolver: noDns });
+
+const mail = (headers: string[], body = 'Hallo') => `${headers.join('\r\n')}\r\n\r\n${body}\r\n`;
+
+describe('parseMail: forwards', () => {
+  it.each([
+    ['gmail-forward.eml', 'Fwd: Frage zur Grünfläche', 'Wann wird die Fläche begrünt?'],
+    ['outlook-forward.eml', 'WG: Straßenlärm in der Schützengasse', 'Der Lärm ist unerträglich.'],
+    ['apple-mail-forward.eml', 'Wtr: Einladung für Spätsommer', 'Wir laden für den Spätsommer'],
+    ['thunderbird-forward.eml', 'Wg: Bürger•steig überqueren', 'Bitte beantworten'],
+  ])('%s keeps subject and text', async (name, subject, text) => {
+    const parsed = await parse(fixture(name));
+    expect(parsed.subject).toBe(subject);
+    expect(parsed.text).toContain(text);
+    expect(parsed.fromAddress).toBe('erika.beispiel@example.org');
+    expect(parsed.fromDomain).toBe('example.org');
+    expect(parsed.autoSubmitted).toBe(false);
+  });
+
+  it('reads headers from the raw bytes', async () => {
+    const parsed = await parse(fixture('gmail-forward.eml'));
+    expect(parsed.messageKey).toBe('CAF-gmail-1234@mail.example.org');
+    expect(parsed.sentAt?.toISOString()).toBe('2027-01-02T09:15:00.000Z');
+    expect(parsed.authResultsHeaders.map((value) => value.trim())).toEqual([
+      'mx.example.org;\tdkim=pass header.d=example.org;\tdmarc=pass header.from=example.org',
+    ]);
+    expect(parsed.rawHeaders).toContain('Envelope-to: eingang-abc@mail.example.org');
+    expect(parsed.rawHeaders).not.toContain('--000000000000a1');
+  });
+
+  it('keeps attachments', async () => {
+    const { attachments } = await parse(fixture('outlook-forward.eml'));
+    expect(attachments.map(({ name, mimeType }) => [name, mimeType])).toEqual([
+      ['Messwerte.pdf', 'application/pdf'],
+    ]);
+    expect(attachments[0].content.toString()).toContain('%PDF');
+  });
+
+  it('keeps a mail forwarded as attachment', async () => {
+    const { attachments } = await parse(fixture('thunderbird-forward.eml'));
+    expect(attachments).toHaveLength(1);
+    expect(attachments[0].name).toBe('Buergersteig.eml');
+    expect(attachments[0].content.toString()).toContain('Der Buergersteig ist kaputt.');
+  });
+
+  it('puts an inline nested mail into the text', async () => {
+    const parts = [
+      '--b',
+      'Content-Type: message/rfc822',
+      'Content-Disposition: inline',
+      '',
+      'Subject: Innen',
+      'Content-Type: text/plain',
+      '',
+      'Innerer Text',
+      '--b--',
+    ];
+    const parsed = await parse(
+      mail(['From: a@example.org', 'Content-Type: multipart/mixed; boundary=b'], parts.join('\r\n'))
+    );
+    expect(parsed.text).toContain('Innerer Text');
+  });
+});
+
+describe('parseMail: other mails', () => {
+  it('turns HTML into text', async () => {
+    const { text } = await parse(fixture('html-only.eml'));
+    expect(text).toContain('Radweg');
+    expect(text).not.toContain('<');
+  });
+
+  it('turns an HTML-only alternative into text', async () => {
+    const parsed = await parse(
+      mail(
+        ['From: a@example.org', 'Content-Type: multipart/alternative; boundary=b'],
+        '--b\r\nContent-Type: text/html\r\n\r\n<p>Nur hier</p>\r\n--b--'
+      )
+    );
+    expect(parsed.text.trim()).toBe('Nur hier');
+  });
+
+  it('marks an out-of-office reply', async () => {
+    expect((await parse(fixture('out-of-office.eml'))).autoSubmitted).toBe(true);
+  });
+
+  it.each([
+    ['Auto-Submitted: auto-generated', true],
+    ['Auto-Submitted: no', false],
+    ['Precedence: list', true],
+    ['Return-Path: <>', true],
+    ['Return-Path: <a@example.org>', false],
+  ])('%s → autoSubmitted %s', async (header, expected) => {
+    expect((await parse(mail([header]))).autoSubmitted).toBe(expected);
+  });
+
+  it('hashes a mail without Message-ID', async () => {
+    const raw = mail(['From: a@example.org', 'Subject: Ohne ID']);
+    const first = await parse(raw);
+    expect(first.messageKey).toMatch(/^sha256:[0-9a-f]{64}$/);
+    expect((await parse(raw)).messageKey).toBe(first.messageKey);
+    expect(first.sentAt).toBeNull();
+  });
+
+  it('hashes a Message-ID that is too long for the index', async () => {
+    const parsed = await parse(mail([`Message-ID: <${'x'.repeat(501)}@example.org>`]));
+    expect(parsed.messageKey).toMatch(/^sha256:/);
+  });
+
+  it('strips NUL characters', async () => {
+    const parsed = await parse(mail(['Subject: a\u0000b', 'Message-ID: <a\u0000b>'], 'c\u0000d'));
+    expect(parsed.subject).toBe('ab');
+    expect(parsed.messageKey).toBe('ab');
+    expect(parsed.text.trim()).toBe('cd');
+  });
+
+  it('reads only the headers of a mail over the limit', async () => {
+    const raw = mail(
+      ['From: a@example.org', 'Subject: Gross', 'Message-ID: <big@example.org>'],
+      'x'.repeat(MAX_MAIL_BYTES)
+    );
+    const parsed = await parse(raw);
+    expect(parsed).toMatchObject({
+      subject: 'Gross',
+      fromAddress: 'a@example.org',
+      messageKey: 'big@example.org',
+      text: '',
+      attachments: [],
+      dkim: [],
+    });
+  });
+
+  it('keeps the headers of a mail the parser rejects', async () => {
+    const parts = '--b\r\nContent-Type: text/plain\r\n\r\nx\r\n'.repeat(1100);
+    const parsed = await parse(
+      mail(
+        ['From: a@example.org', 'Subject: Kaputt', 'Content-Type: multipart/mixed; boundary=b'],
+        `${parts}--b--`
+      )
+    );
+    expect(parsed).toMatchObject({ subject: 'Kaputt', text: '', attachments: [] });
+  });
+});
+
+describe('parseMail: sender', () => {
+  it.each([
+    [['From: a@example.org, b@example.org']],
+    [['From: a@example.org', 'From: b@example.org']],
+    [['From: Team: a@example.org;']],
+    [['From: <a@example.org> <b@example.org>']],
+    [['From: "a@example.org"']],
+    [['Subject: ohne Absender']],
+  ])('%j has no sender', async (headers) => {
+    const parsed = await parse(mail(headers));
+    expect(parsed.fromAddress).toBe('');
+    expect(parsed.fromDomain).toBe('');
+  });
+
+  it.each([
+    ['From: "real@gruene.example" <x@evil.example>', 'x@evil.example'],
+    ['From: real@gruene.example <x@evil.example>', 'x@evil.example'],
+    ['From: x@evil.example (real@gruene.example)', 'x@evil.example'],
+    ['From: =?utf-8?B?TcO8bGxlcg==?= <A@XN--MNCHEN-3YA.example>', 'a@xn--mnchen-3ya.example'],
+  ])('%s → %s', async (header, expected) => {
+    expect((await parse(mail([header]))).fromAddress).toBe(expected);
+  });
+});
+
+describe('parseMail: DKIM', () => {
+  const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const key = publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  const dns = async (name: string): Promise<string[][]> => {
+    if (name !== 'test._domainkey.example.org') return noDns();
+    return [[`v=DKIM1; k=rsa; p=${key}`]];
+  };
+
+  async function signed(extra: { algorithm?: string; maxBodyLength?: number } = {}) {
+    const message = mail(['From: a@example.org', 'Subject: Signiert'], 'Erste Zeile');
+    const { signatures } = await dkimSign(message, {
+      algorithm: extra.algorithm,
+      signatureData: [
+        {
+          signingDomain: 'example.org',
+          selector: 'test',
+          privateKey: privateKey.export({ type: 'pkcs8', format: 'pem' }),
+          maxBodyLength: extra.maxBodyLength,
+        },
+      ],
+    });
+    return `${signatures}${message}`;
+  }
+
+  const verdicts = async (raw: string) =>
+    (await parseMail(Buffer.from(raw), { resolver: dns })).dkim;
+
+  it('passes a signature over the whole body', async () => {
+    expect(await verdicts(await signed())).toEqual([{ domain: 'example.org', pass: true }]);
+  });
+
+  it('fails a changed body', async () => {
+    const raw = (await signed()).replace('Erste', 'Andere');
+    expect(await verdicts(raw)).toEqual([{ domain: 'example.org', pass: false }]);
+  });
+
+  it('fails text appended behind an l= signature', async () => {
+    const raw = `${await signed({ maxBodyLength: 13 })}Angehaengt\r\n`;
+    expect(await verdicts(raw)).toEqual([{ domain: 'example.org', pass: false }]);
+  });
+
+  it('does not accept rsa-sha1', async () => {
+    const raw = await signed({ algorithm: 'rsa-sha1' });
+    expect(await verdicts(raw)).toEqual([{ domain: 'example.org', pass: false }]);
+  });
+
+  it('does not pass when DNS fails', async () => {
+    const parsed = await parse(await signed());
+    expect(parsed.dkim).toEqual([{ domain: 'example.org', pass: false }]);
+  });
+
+  it('lists nothing for an unsigned mail', async () => {
+    expect(await verdicts(mail(['From: a@example.org']))).toEqual([]);
+  });
+});

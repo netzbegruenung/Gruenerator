@@ -1,0 +1,9 @@
+From: Erika Beispiel <erika.beispiel@example.org>
+To: eingang-abc@mail.example.org
+Subject: Nur HTML
+Message-ID: <html-only@example.org>
+Date: Sat, 2 Jan 2027 11:00:00 +0100
+MIME-Version: 1.0
+Content-Type: text/html; charset=utf-8
+
+<html><body><h1>Anfrage</h1><p>Wie steht es um den <b>Radweg</b>?</p></body></html>
