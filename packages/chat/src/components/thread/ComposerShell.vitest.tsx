@@ -5,6 +5,7 @@ import {
   useLocalRuntime,
   type ChatModelAdapter,
 } from '@assistant-ui/react';
+import { Announcer } from '@gruenerator/ui';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,10 +93,13 @@ describe('ComposerShell', () => {
 
   it('sends with Enter as soon as the real composer and the profile are there', async () => {
     useUserProfileStore.setState({ isHydrated: false });
+    render(<Announcer />);
     const view = render(page(false));
     fireEvent.change(shell(), { target: { value: 'Hallo' } });
     fireEvent.keyDown(shell(), { key: 'Enter' });
-    expect(screen.getByRole('status')).toHaveTextContent('Wird gesendet');
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent('Wird gesendet')
+    );
 
     view.rerender(page(true));
     expect(run).not.toHaveBeenCalled();

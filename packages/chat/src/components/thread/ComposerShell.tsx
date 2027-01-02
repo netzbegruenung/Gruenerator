@@ -1,7 +1,7 @@
 'use client';
 
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
-import { useIsMobile } from '@gruenerator/ui';
+import { useAnnouncement, useIsMobile } from '@gruenerator/ui';
 import { ArrowUp, Mic, PlusIcon } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 
@@ -50,6 +50,7 @@ export function ComposerShell({
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const inputRef = useRef<HTMLTextAreaElement>(null);
   useMobileKeyboardOffset(inputRef);
+  useAnnouncement(submit ? 'Wird gesendet, sobald der Chat geladen ist.' : '');
 
   // Layout effects, so focus and caret move within the commit that swaps one
   // field for the next: no keystroke falls in between and a phone keeps its
@@ -186,9 +187,6 @@ export function ComposerShell({
             </div>
           </>
         )}
-        <span role="status" className="sr-only">
-          {submit ? 'Wird gesendet, sobald der Chat geladen ist.' : ''}
-        </span>
       </form>
     </div>
   );
