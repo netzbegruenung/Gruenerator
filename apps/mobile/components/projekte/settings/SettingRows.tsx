@@ -5,8 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useTheme } from '../../../hooks/useTheme';
 import { BODY_FONT } from '../../../theme';
 import { RowSwitch } from '../../agentura/editor/EditorSubPage';
-import { MenuActionSheet } from '../../chat/MenuActionSheet';
 import { ListRow } from '../../common';
+import { MenuButton } from '../../common/ItemMenu';
 
 /**
  * „Erweiterte Einstellungen“ am Ende einer Seite, zugeklappt; nur Admins sehen
@@ -95,7 +95,7 @@ export function SwitchSetting({
   );
 }
 
-/** Eine Auswahl: die Zeile zeigt den Stand, Tippen öffnet die Möglichkeiten. */
+/** Eine Auswahl: die Zeile zeigt den Stand, ein Menü die Möglichkeiten. */
 export function ChoiceSetting<T extends string>({
   title,
   value,
@@ -112,34 +112,31 @@ export function ChoiceSetting<T extends string>({
   last?: boolean;
 }) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
+  const current = options.find((o) => o.value === value)?.label ?? null;
   return (
-    <>
+    <MenuButton
+      label={[title, current].filter(Boolean).join(', ')}
+      heading={title}
+      disabled={disabled}
+      actions={options.map((o) => ({
+        id: o.value,
+        title: o.label,
+        state: o.value === value ? ('on' as const) : ('off' as const),
+      }))}
+      onSelect={(id) => {
+        const next = options.find((o) => o.value === id)?.value;
+        if (next && next !== value) onChange(next);
+      }}
+    >
       <ListRow
         dense
         quiet
         title={title}
-        value={options.find((o) => o.value === value)?.label ?? null}
-        onPress={() => setOpen(true)}
-        disabled={disabled}
+        value={current}
+        accessory={<Ionicons name="chevron-expand" size={20} color={theme.textSecondary} />}
         last={last}
       />
-      <MenuActionSheet
-        visible={open}
-        theme={theme}
-        heading={title}
-        actions={options.map((o) => ({
-          id: o.value,
-          title: o.label,
-          state: o.value === value ? ('on' as const) : ('off' as const),
-        }))}
-        onSelect={(id) => {
-          const next = options.find((o) => o.value === id)?.value;
-          if (next && next !== value) onChange(next);
-        }}
-        onClose={() => setOpen(false)}
-      />
-    </>
+    </MenuButton>
   );
 }
 

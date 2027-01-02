@@ -2,8 +2,8 @@ import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import { isFixedWidget, PROJECT_SIDEBAR_CARD_LABELS } from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useEffect } from 'react';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -14,10 +14,9 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT } from '../../theme';
 import { RowSwitch } from '../agentura/editor/EditorSubPage';
-import { MenuActionSheet } from '../chat/MenuActionSheet';
+import { MenuButton } from '../common/ItemMenu';
 
 import { ProjectCard } from './ProjectList';
 import { useProjectSurface } from './projectSurface';
@@ -33,7 +32,8 @@ const placesOf = (cards: readonly ProjectSidebarCard[]): Places =>
  * Die Widgets auf der Seite zum Umsortieren. Jede Zeile liegt absolut an ihrem
  * Platz aus `places`: nach dem Loslassen steht sie schon richtig, wenn React die
  * neue Reihenfolge bekommt, und nichts springt. Ohne Ziehen (auch für
- * Vorleseprogramme) öffnet ein Tipp auf den Griff „Nach oben“ und „Nach unten“.
+ * Vorleseprogramme) öffnet ein Tipp auf den Namen „Nach oben“ und „Nach unten“ —
+ * nicht auf den Griff: dort käme iOS' Menü jedem zuvor, der vor dem Ziehen kurz hält.
  */
 export function SortableWidgets({
   cards,
@@ -44,50 +44,29 @@ export function SortableWidgets({
   onMove: (card: ProjectSidebarCard, index: number) => void;
   onHide: (card: ProjectSidebarCard) => void;
 }) {
-  const theme = useTheme();
   const height = ROW_HEIGHT * Math.max(1, useWindowDimensions().fontScale);
   const places = useSharedValue<Places>(placesOf(cards));
   const dragged = useSharedValue<ProjectSidebarCard | null>(null);
-  const [menuFor, setMenuFor] = useState<ProjectSidebarCard | null>(null);
   useEffect(() => places.set(placesOf(cards)), [cards, places]);
 
-  const menuIndex = menuFor ? cards.indexOf(menuFor) : -1;
   return (
-    <>
-      <ProjectCard>
-        <View style={[styles.list, { height: cards.length * height }]}>
-          {cards.map((card, index) => (
-            <Row
-              key={card}
-              card={card}
-              index={index}
-              count={cards.length}
-              height={height}
-              places={places}
-              dragged={dragged}
-              onMove={onMove}
-              onHide={onHide}
-              onMenu={setMenuFor}
-            />
-          ))}
-        </View>
-      </ProjectCard>
-      <MenuActionSheet
-        visible={menuFor !== null}
-        theme={theme}
-        heading={menuFor ? PROJECT_SIDEBAR_CARD_LABELS[menuFor] : ''}
-        actions={[
-          { id: 'up', title: 'Nach oben', attributes: { disabled: menuIndex <= 0 } },
-          {
-            id: 'down',
-            title: 'Nach unten',
-            attributes: { disabled: menuIndex === cards.length - 1 },
-          },
-        ]}
-        onSelect={(id) => menuFor && onMove(menuFor, menuIndex + (id === 'up' ? -1 : 1))}
-        onClose={() => setMenuFor(null)}
-      />
-    </>
+    <ProjectCard>
+      <View style={[styles.list, { height: cards.length * height }]}>
+        {cards.map((card, index) => (
+          <Row
+            key={card}
+            card={card}
+            index={index}
+            count={cards.length}
+            height={height}
+            places={places}
+            dragged={dragged}
+            onMove={onMove}
+            onHide={onHide}
+          />
+        ))}
+      </View>
+    </ProjectCard>
   );
 }
 
@@ -100,7 +79,6 @@ function Row({
   dragged,
   onMove,
   onHide,
-  onMenu,
 }: {
   card: ProjectSidebarCard;
   index: number;
@@ -110,14 +88,9 @@ function Row({
   dragged: SharedValue<ProjectSidebarCard | null>;
   onMove: (card: ProjectSidebarCard, index: number) => void;
   onHide: (card: ProjectSidebarCard) => void;
-  onMenu: (card: ProjectSidebarCard) => void;
 }) {
   const surface = useProjectSurface();
   const name = PROJECT_SIDEBAR_CARD_LABELS[card];
-  const moves = [
-    ...(index > 0 ? [{ name: 'up', label: 'Nach oben' }] : []),
-    ...(index < count - 1 ? [{ name: 'down', label: 'Nach unten' }] : []),
-  ];
   const start = useSharedValue(0);
   const dragY = useSharedValue(0);
 
@@ -177,28 +150,32 @@ function Row({
       ]}
     >
       <GestureDetector gesture={pan}>
-        <Pressable
-          onPress={() => onMenu(card)}
-          accessibilityRole="button"
-          accessibilityLabel={`${name} verschieben`}
-          accessibilityValue={{ text: `Platz ${index + 1} von ${count}` }}
-          accessibilityActions={moves}
-          onAccessibilityAction={(e) =>
-            onMove(card, index + (e.nativeEvent.actionName === 'up' ? -1 : 1))
-          }
-          style={styles.handle}
+        <View
+          style={[styles.handle, { height }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
         >
           <Ionicons name="reorder-three-outline" size={26} color={surface.muted} />
-        </Pressable>
-      </GestureDetector>
-      <Text style={[styles.name, { color: surface.text }]} numberOfLines={2}>
-        {name}
-      </Text>
-      {isFixedWidget(card) ? null : (
-        // Die Hülle: als direktes Kind der Zeile zeichnet iOS 26 den Schalter an ihren oberen Rand.
-        <View>
-          <RowSwitch value onValueChange={() => onHide(card)} label={`${name} anzeigen`} />
         </View>
+      </GestureDetector>
+      <MenuButton
+        label={`${name} verschieben, Platz ${index + 1} von ${count}`}
+        heading={name}
+        actions={[
+          { id: 'up', title: 'Nach oben', attributes: { disabled: index === 0 } },
+          { id: 'down', title: 'Nach unten', attributes: { disabled: index === count - 1 } },
+        ]}
+        onSelect={(id) => onMove(card, index + (id === 'up' ? -1 : 1))}
+        style={styles.menu}
+      >
+        <View style={[styles.nameArea, { height }]}>
+          <Text style={[styles.name, { color: surface.text }]} numberOfLines={2}>
+            {name}
+          </Text>
+        </View>
+      </MenuButton>
+      {isFixedWidget(card) ? null : (
+        <RowSwitch value onValueChange={() => onHide(card)} label={`${name} anzeigen`} />
       )}
     </Animated.View>
   );
@@ -218,16 +195,17 @@ export function HiddenWidgets({
       <View style={styles.list}>
         {cards.map((card) => (
           <View key={card} style={[styles.row, styles.hidden, { borderColor: surface.line }]}>
-            <Text style={[styles.name, { color: surface.muted }]} numberOfLines={2}>
+            <Text
+              style={[styles.name, styles.hiddenName, { color: surface.muted }]}
+              numberOfLines={2}
+            >
               {PROJECT_SIDEBAR_CARD_LABELS[card]}
             </Text>
-            <View>
-              <RowSwitch
-                value={false}
-                onValueChange={() => onShow(card)}
-                label={`${PROJECT_SIDEBAR_CARD_LABELS[card]} anzeigen`}
-              />
-            </View>
+            <RowSwitch
+              value={false}
+              onValueChange={() => onShow(card)}
+              label={`${PROJECT_SIDEBAR_CARD_LABELS[card]} anzeigen`}
+            />
           </View>
         ))}
       </View>
@@ -247,6 +225,9 @@ const styles = StyleSheet.create({
   },
   placed: { position: 'absolute', left: 0, right: 0 },
   hidden: { minHeight: ROW_HEIGHT, paddingLeft: 20 },
-  handle: { width: 56, height: '100%', alignItems: 'center', justifyContent: 'center' },
-  name: { flex: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
+  handle: { width: 56, alignItems: 'center', justifyContent: 'center' },
+  menu: { flex: 1, minWidth: 0 },
+  nameArea: { justifyContent: 'center' },
+  name: { fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
+  hiddenName: { flex: 1 },
 });

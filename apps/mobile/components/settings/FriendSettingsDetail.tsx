@@ -39,6 +39,7 @@ import {
 import { useEditFriendSettings } from '../../hooks/useEditFriendSettings';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, BODY_FONT } from '../../theme';
+import { CARD_SHADOW } from '../common/CardSection';
 import { ChipGroup } from '../common/ChipGroup';
 
 import { AssistenzSettings } from './AssistenzSettings';
@@ -463,7 +464,7 @@ function TextSetting({
   last?: boolean;
 }) {
   const theme = useTheme();
-  const separator = useColorScheme() === 'dark' ? colors.grey[700] : colors.neutral[700];
+  const separator = useColorScheme() === 'dark' ? colors.grey[700] : 'rgba(60,60,60,0.12)';
   const [draft, setDraft] = useState(value ?? '');
   const commit = () => {
     if (draft.trim() !== (value ?? '')) onSave(draft);
@@ -492,6 +493,7 @@ const styles = StyleSheet.create({
     gap: spacing.xsmall,
   },
   textCard: {
+    boxShadow: CARD_SHADOW,
     borderRadius: Platform.OS === 'ios' ? 26 : 16,
     borderCurve: 'continuous',
     overflow: 'hidden',

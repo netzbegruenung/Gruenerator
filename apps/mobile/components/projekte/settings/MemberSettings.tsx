@@ -12,7 +12,6 @@ import { Alert, StyleSheet, View } from 'react-native';
 
 import {
   type GroupDetail,
-  useLeaveGroup,
   useRegenerateJoinToken,
   useSetGroupEmailNotifications,
   useUpdateGroupInfo,
@@ -22,6 +21,7 @@ import { useNoticeStore } from '../../../stores/noticeStore';
 import { ListRow } from '../../common';
 import { ProjectCard } from '../ProjectList';
 import { canEditCollaboration, canLeaveProject, canShareInviteLink } from '../settingsRules';
+import { useLeaveProject } from '../useLeaveProject';
 
 import { AdvancedSettings, ChoiceSetting, SettingHint, SwitchSetting } from './SettingRows';
 
@@ -52,29 +52,11 @@ export function MemberSettings({
   const router = useRouter();
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const email = useSetGroupEmailNotifications(project.id);
-  const leave = useLeaveGroup();
+  const leave = useLeaveProject();
   const emailLevel =
     (email.isPending ? email.variables : project.membership?.email_notifications) ??
     DEFAULT_GROUP_EMAIL_NOTIFICATIONS;
   const showEmails = !project.isSystem && project.hasOthers;
-
-  const confirmLeave = () =>
-    Alert.alert(
-      'Projekt verlassen',
-      'Du verlierst den Zugriff auf alle Inhalte dieses Projekts. Das Projekt selbst, deine eigenen Inhalte und deine Team-Chats im Projekt bleiben bestehen. Ein erneuter Beitritt ist nur über eine neue Einladung möglich.',
-      [
-        { text: 'Abbrechen', style: 'cancel' },
-        {
-          text: 'Verlassen',
-          style: 'destructive',
-          onPress: () =>
-            leave.mutate(project.id, {
-              onSuccess: () => router.dismissTo('/projekte'),
-              onError: fail,
-            }),
-        },
-      ]
-    );
 
   return (
     <>
@@ -105,7 +87,7 @@ export function MemberSettings({
             accessoryType="none"
             last
             disabled={leave.isPending}
-            onPress={confirmLeave}
+            onPress={() => leave.confirm(project.id, () => router.dismissTo('/projekte'))}
           />
         </ProjectCard>
       ) : null}

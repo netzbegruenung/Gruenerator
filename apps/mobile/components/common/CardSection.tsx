@@ -11,6 +11,8 @@ import { SectionHeading } from './SectionHeading';
 export const PREVIEW_SHOWN = 3;
 /** Der Abstand zwischen zwei Karten, auch in einer Liste. */
 export const CARD_GAP = 12;
+/** Hebt eine weiße Karte vom fast weißen Seitengrund ab. */
+export const CARD_SHADOW = '0 2px 8px rgba(0, 0, 0, 0.05)';
 
 /** Ein Abschnitt einer Übersicht: Überschrift, darunter Karten (Projekte, Termine). */
 export function Section({

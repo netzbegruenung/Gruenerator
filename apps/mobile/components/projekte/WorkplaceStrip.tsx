@@ -44,7 +44,7 @@ export function WorkplaceStrip({ items, onOpen }: WorkplaceStripProps) {
           item={item}
           height={104}
           onOpen={onOpen}
-          onMenu={null}
+          shareActions={null}
           style={styles.stripTile}
         />
       ))}

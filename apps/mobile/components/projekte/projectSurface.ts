@@ -24,7 +24,7 @@ export function useProjectSurface() {
     plateStrong: dark ? colors.primary[800] : colors.primary[100],
     /** Text und Symbol auf `plate` und `plateStrong`. */
     onPlate: dark ? colors.primary[100] : colors.primary[700],
-    veil: dark ? 'rgba(38,38,38,0.72)' : 'rgba(240,244,243,0.72)',
+    veil: dark ? 'rgba(38,38,38,0.72)' : 'rgba(250,252,251,0.72)',
     control: colors.primary[600],
     onControl: colors.white,
   };

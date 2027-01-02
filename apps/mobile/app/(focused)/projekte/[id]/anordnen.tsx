@@ -65,7 +65,8 @@ function Arrange({ id }: { id: string }) {
       <UnderHeader>
         <ScrollView contentContainerStyle={styles.content}>
           <Text style={[styles.hint, { color: surface.muted }]}>
-            Am Griff ziehen zum Sortieren. Gilt nur für dich, hier und im Web.
+            Zum Sortieren am Griff ziehen oder auf den Namen tippen. Gilt nur für dich, hier und im
+            Web.
           </Text>
           <SortableWidgets
             cards={shown}

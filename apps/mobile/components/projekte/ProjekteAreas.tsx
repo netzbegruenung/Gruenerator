@@ -1,6 +1,7 @@
 import { useUserLandesverbaende } from '@gruenerator/chat';
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import { sortByUsage } from '@gruenerator/shared/utils';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
@@ -13,14 +14,20 @@ import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
 import { useUserGroups, type GroupSummary } from '../../hooks/useGroups';
 import { useItemUsage } from '../../hooks/useItemUsage';
 import { useNotebookCollections } from '../../hooks/useNotebookCollections';
+import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, borderRadius, colors, spacing, typography } from '../../theme';
 import { routeWithParams } from '../../types/routes';
 import { Cards, IconBadge, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
 import { EntryCard, EntryCardsSkeleton, EntryLine } from '../common/EntryCard';
+import { HoldMenu } from '../common/ItemMenu';
+import { type HoldPress } from '../common/itemMenuProps';
 import { GroupAvatar } from '../workplace/GroupAvatar';
 
 import { groupColorTone } from './groupColorTone';
+import { buildProjectActions } from './projectMenu';
 import { useProjectSurface } from './projectSurface';
+import { shareProjectInvite } from './shareInvite';
+import { useLeaveProject } from './useLeaveProject';
 
 /** The areas of the Projekte tab, each with a page of its own (`/(focused)/projekte/alle`). */
 export const PROJEKTE_AREAS = ['Projekte', 'Notebooks', 'Rezepte'] as const;
@@ -328,21 +335,42 @@ function ProjectEntry({ group, kind }: { group: GroupSummary; kind?: string }) {
   const tone = groupColorTone(group.color, useColorScheme() === 'dark');
   // Web's meta rule: only the exceptions are labelled.
   const meta = group.archived_at ? 'Archiviert' : group.is_system ? 'Für alle' : '';
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
+  const leave = useLeaveProject();
+  const run = (action: string) => {
+    const params = { id: group.id };
+    if (action === 'invite') {
+      router.push({ pathname: '/(focused)/projekte/[id]/einladen', params });
+    } else if (action === 'share') {
+      shareProjectInvite(group, (e) => useNoticeStore.getState().show('error', e.message));
+    } else if (action === 'edit') {
+      router.push({ pathname: '/(focused)/projekte/[id]/bearbeiten', params });
+    } else if (action === 'leave') leave.confirm(group.id);
+  };
   return (
-    <EntryItem
-      title={group.name}
-      detail={kind ? [kind] : [meta, group.description]}
-      badge={
-        <GroupAvatar
-          groupId={group.id}
-          name={group.name}
-          avatarUrl={group.avatar_url}
-          size={40}
-          {...(tone ? { colors: { fill: tone.bg, ink: tone.title } } : {})}
+    <HoldMenu
+      heading={group.name}
+      actions={buildProjectActions(group, currentUserId)}
+      onSelect={run}
+    >
+      {(press) => (
+        <EntryItem
+          press={press}
+          title={group.name}
+          detail={kind ? [kind] : [meta, group.description]}
+          badge={
+            <GroupAvatar
+              groupId={group.id}
+              name={group.name}
+              avatarUrl={group.avatar_url}
+              size={40}
+              {...(tone ? { colors: { fill: tone.bg, ink: tone.title } } : {})}
+            />
+          }
+          onPress={() => router.push(`/(focused)/projekte/${group.id}`)}
         />
-      }
-      onPress={() => router.push(`/(focused)/projekte/${group.id}`)}
-    />
+      )}
+    </HoldMenu>
   );
 }
 
@@ -368,6 +396,7 @@ function EntryItem({
   detail: readonly (string | null | undefined)[];
   badge: ReactNode;
   onPress(): void;
+  press?: HoldPress;
 }) {
   const detailText = detail.filter(Boolean).join(' · ');
   return (

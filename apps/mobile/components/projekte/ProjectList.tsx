@@ -3,6 +3,7 @@ import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { BODY_FONT } from '../../theme';
+import { CARD_SHADOW } from '../common/CardSection';
 
 import { useProjectSurface } from './projectSurface';
 
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
   card: {
     borderRadius: 24,
     borderCurve: 'continuous',
-    boxShadow: '0 2px 8px rgba(0, 0, 0, 0.05)',
+    boxShadow: CARD_SHADOW,
     overflow: 'hidden',
   },
   item: { paddingHorizontal: 20 },
