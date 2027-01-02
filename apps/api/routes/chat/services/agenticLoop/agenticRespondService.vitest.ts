@@ -1361,3 +1361,32 @@ describe('streamAgenticResponse — eingefügter Text in der Nachricht (#5431)',
     );
   });
 });
+
+// #6376: verweigertes Teilen in den Team-Chat hinein sah niemand.
+describe('streamAgenticResponse — Ergebnis bleibt privat', () => {
+  const NOTE = 'Nur für dich sichtbar, nicht im Projekt: In diesem Projekt teilen nur Admins.';
+  const turn = async (answer: string) => {
+    const { sse } = fakeSse();
+    const state = fakeState({} as Partial<ChatGraphState>);
+    const deps = fakeDeps({});
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      state.createdBoard = {
+        boardId: 'b1',
+        title: 'Plan',
+        boardGeneratedStructure: null,
+        projectShareNote: NOTE,
+      } as unknown as NonNullable<ChatGraphState['createdBoard']>;
+      p.onText(answer);
+      return { text: answer };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    return streamAgenticResponse({ ...baseParams(state, 'x', 'Board bitte'), sse }, deps);
+  };
+
+  it('hängt den Hinweis an die Antwort an', async () => {
+    expect((await turn('Das Board steht.')).fullText).toBe(`Das Board steht.\n\n_${NOTE}_`);
+  });
+
+  it('wiederholt ihn nicht, wenn die Antwort ihn schon nennt', async () => {
+    expect((await turn(`Das Board steht. ${NOTE}`)).fullText).toBe(`Das Board steht. ${NOTE}`);
+  });
+});

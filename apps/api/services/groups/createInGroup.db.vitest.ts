@@ -152,7 +152,7 @@ describe.skipIf(!url)('createInGroup gegen Postgres', () => {
       const threadId = await thread(true);
       expect(
         await shareCreatedIntoTeamChatProject({ threadId, userId: owner, documentId: id })
-      ).toBe(group);
+      ).toEqual({ status: 'shared', groupId: group });
       expect(await sharesOf(id)).toEqual([
         { group_id: group, permissions: { read: true, write: true, collaborative: false } },
       ]);
@@ -163,7 +163,7 @@ describe.skipIf(!url)('createInGroup gegen Postgres', () => {
       const threadId = await thread(false);
       expect(
         await shareCreatedIntoTeamChatProject({ threadId, userId: owner, documentId: id })
-      ).toBe(null);
+      ).toEqual({ status: 'no_team_chat' });
       expect(await sharesOf(id)).toEqual([]);
     });
 
@@ -182,7 +182,30 @@ describe.skipIf(!url)('createInGroup gegen Postgres', () => {
       const threadId = await thread(true, archived);
       expect(
         await shareCreatedIntoTeamChatProject({ threadId, userId: owner, documentId: id })
-      ).toBe(null);
+      ).toEqual({ status: 'no_team_chat' });
+      expect(await sharesOf(id)).toEqual([]);
+    });
+
+    // #6376: das Nein sah bisher aus wie „kein Team-Chat“.
+    it('sagt, warum das Ergebnis privat bleibt, wenn nur Admins teilen dürfen', async () => {
+      const adminsOnly = randomUUID();
+      await pool.query(
+        `INSERT INTO groups (id, name, created_by, is_system, share_policy)
+         VALUES ($1, 'Nur Admins', $2, false, 'admins')`,
+        [adminsOnly, outsider]
+      );
+      await pool.query(
+        `INSERT INTO group_memberships (group_id, user_id, role, is_active) VALUES ($1, $2, 'member', TRUE)`,
+        [adminsOnly, owner]
+      );
+      const id = await doc('Mitglied-Board');
+      const threadId = await thread(true, adminsOnly);
+      expect(
+        await shareCreatedIntoTeamChatProject({ threadId, userId: owner, documentId: id })
+      ).toEqual({
+        status: 'private',
+        note: 'Nur für dich sichtbar, nicht im Projekt: In diesem Projekt teilen nur Admins.',
+      });
       expect(await sharesOf(id)).toEqual([]);
     });
   });
