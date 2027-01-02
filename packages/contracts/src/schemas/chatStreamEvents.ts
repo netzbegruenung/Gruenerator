@@ -824,6 +824,10 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   thread_created: z.object({ threadId: z.string() }).passthrough(),
   stream_started: z.object({ streamId: z.string() }).passthrough(),
   message_saved: z.object({ messageId: z.string() }).passthrough(),
+  // The recipes in this turn's prompt, as soon as the server knows them. Each
+  // event carries the whole list and replaces the one before it: a recipe the
+  // model loads itself can push out the agent's default.
+  recipes_applied: z.object({ recipes: z.lazy(() => recipesUsedSchema) }).passthrough(),
   // Notebook page: which answer mode this turn runs in. `.catch` for the same
   // reason as `intent` below — the gate DROPS a rejected event, and a reason or
   // mode added later must not cost an older client the whole event.
@@ -1091,8 +1095,8 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
 
 /**
  * Rezept-Attribution einer Antwort: welche Schreibvorgabe(n) sie geformt
- * haben — dezent unter der Antwort ausgewiesen („Rezept: …"). Chat (`done`)
- * und Notebook-Seite (`completion`) senden dieselbe Form und speichern sie als
+ * haben — als Chips über der Antwort ausgewiesen. Chat (`done`) und
+ * Notebook-Seite (`completion`) senden dieselbe Form und speichern sie als
  * `recipesUsed` an der Assistant-Zeile; `id` trägt eine Nutzerzeile.
  */
 export const recipeUsedSchema = z.object({

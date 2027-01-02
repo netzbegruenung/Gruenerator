@@ -2,16 +2,18 @@
 
 import { MessagePrimitive, useAuiState } from '@assistant-ui/react';
 import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
-import { friendForAgent, type SkillIcon } from '@gruenerator/shared/agents';
+import { friendForAgent, getSystemAgent, type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
 
 import { CitationProvider, useFetchFullText } from '../../context/CitationContext';
-import { agentsList, getDefaultAgent } from '../../lib/agents';
+import { resolveAgentIcon } from '../../lib/agentIcons';
+import { getDefaultAgent } from '../../lib/agents';
 import { resolveCitations } from '../../lib/citationUtils';
 import { SOURCE_TIER_LABEL } from '../../lib/notebookSourceTier';
 import { phosphorAgentIcon } from '../../lib/phosphorAgentIcon';
 import { selectRunActivity } from '../../lib/runActivityView';
 import { lastSharepicToolCallId, selectSharepicPreamble } from '../../lib/sharepicPlacement';
+import { fallbackSkillIcon } from '../../lib/skillIcons';
 import { chatPartGroupBy } from '../../lib/toolRunGrouping';
 import {
   selectReasoningText,
@@ -33,6 +35,7 @@ import { ImageGenerationFrame } from '../message-parts/ImageGenerationFrame';
 import { MessageActions } from '../message-parts/MessageActions';
 import { MessageErrorBanner } from '../message-parts/MessageErrorBanner';
 import { MessageDaySeparator } from '../message-parts/MessageTimestamp';
+import { RecipeChips } from '../message-parts/RecipeChips';
 import { RunActivitySummary } from '../message-parts/RunActivitySummary';
 import { SearchImagesSection } from '../message-parts/SearchImagesSection';
 import { SearchResultsSection, type AdditionalSource } from '../message-parts/SearchResultsSection';
@@ -117,7 +120,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const userAgents = useUserAgentsRegistry((s) => s.userAgents);
 
   // Resolve the agent that PRODUCED this message from its own metadata only.
-  // The chat adapter sets `custom.agentId`/`agentMention` on every frame when an
+  // The chat adapter sets `custom.agentId` on every frame when an
   // agent is active, so this covers normal agent chats. Surfaces with no agent
   // (notebook QA, eigener chat) leave it unset → no agent avatar/badge. We do
   // NOT fall back to the currently-selected agent: selection is ambient UI state,
@@ -125,8 +128,9 @@ export const AssistantMessage = memo(function AssistantMessage() {
   // In lokale Variablen gezogen, damit die useMemo-Deps exakt den gelesenen
   // Werten entsprechen — optional-gechainte Deps (`custom?.agentId`) kann der
   // React Compiler nicht erhalten und überspringt sonst die ganze Komponente.
-  const agentMention = custom?.agentMention ?? null;
   const agentId = custom?.agentId ?? null;
+  // The agent only, never a recipe: what shaped the text is in `recipesUsed`.
+  // `agentMention` is what the person typed, which the server may have dropped.
   const messageAgent = useMemo<
     | {
         identifier: string;
@@ -137,39 +141,44 @@ export const AssistantMessage = memo(function AssistantMessage() {
       }
     | undefined
   >(() => {
-    const skill = agentMention
-      ? agentsList.find((a) => a.mention === agentMention)
-      : agentId
-        ? agentsList.find((a) => a.identifier === agentId)
-        : undefined;
-    if (skill) {
+    if (!agentId) return undefined;
+    const system = getSystemAgent(agentId);
+    if (system) {
+      // Friends and editor assistants have a surface of their own.
+      if (system.hiddenFromInventory) return undefined;
       return {
-        identifier: skill.identifier,
-        icon: skill.icon,
-        backgroundColor: skill.backgroundColor,
-        avatar: skill.avatar,
-        title: skill.title,
+        identifier: system.identifier,
+        icon: resolveAgentIcon(system.identifier, system.iconKey) ?? fallbackSkillIcon,
+        backgroundColor: system.backgroundColor,
+        avatar: system.avatar,
+        title: system.title,
       };
     }
-    // User agents aren't in the skills catalog — resolve from the registry (a
-    // colleague's agent by row uuid) and map their Phosphor `iconKey` through
-    // the dynamic resolver.
-    if (agentId) {
-      const ua = findRegistryAgent(userAgents, agentId);
-      if (ua) {
-        return {
+    // User agents resolve from the registry (a colleague's agent by row uuid);
+    // their Phosphor `iconKey` goes through the dynamic resolver.
+    const ua = findRegistryAgent(userAgents, agentId);
+    return ua
+      ? {
           identifier: ua.identifier,
           icon: phosphorAgentIcon(ua.iconKey ?? 'PiSparkle'),
           backgroundColor: ua.backgroundColor,
           avatar: ua.avatar,
           title: ua.title,
-        };
-      }
-    }
-    return undefined;
-  }, [agentMention, agentId, userAgents]);
+        }
+      : undefined;
+  }, [agentId, userAgents]);
 
-  const isNonDefaultAgent = messageAgent != null && messageAgent.identifier !== getDefaultAgent();
+  // Welche Rezepte galten, sagt allein der Server: live über `recipes_applied`,
+  // am Ende über `done.metadata.recipesUsed`, nach dem Reload aus der Zeile.
+  const recipesUsed = custom?.streamMetadata?.recipesUsed ?? custom?.recipesUsed ?? null;
+  const hasRecipes = recipesUsed != null && recipesUsed.length > 0;
+  // „Leichte Sprache" heißt als Agent wie als Rezept so — dann reicht der Chip.
+  const agentBadge =
+    messageAgent != null &&
+    messageAgent.identifier !== getDefaultAgent() &&
+    !recipesUsed?.some((r) => r.title === messageAgent.title)
+      ? messageAgent
+      : null;
   const fetchFullText = useFetchFullText();
 
   const textContent = message.content
@@ -214,11 +223,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
   );
   const additionalSources = custom?.additionalSources as AdditionalSource[] | undefined;
   const searchImages = custom?.searchImages;
-  // Rezept-Attribution: dezente Zeile unter der Antwort, damit nachvollziehbar
-  // ist, welche Schreibvorgabe galt (z.B. das LV-Presserezept statt des
-  // generischen). Kommt live über `done.metadata.recipesUsed` und auf Reload
-  // aus der persistierten Nachricht (threadMessageConversion).
-  const recipesUsed = custom?.streamMetadata?.recipesUsed;
 
   // `citations` resolved, not `custom.citations`: the Word export renders its
   // "Verwendete Quellen" appendix from this list, and a notebook answer restored
@@ -332,13 +336,18 @@ export const AssistantMessage = memo(function AssistantMessage() {
             trägt das Icon die Zuordnung, es ist aber aria-hidden — ohne diese
             Zeile sagt der Screenreader nicht, wer hier spricht. */}
           <span className="sr-only">KI-generierte Antwort:</span>
-          {isNonDefaultAgent && messageAgent && (
-            <SkillBadge
-              avatar={messageAgent.avatar}
-              icon={messageAgent.icon}
-              title={messageAgent.title}
-              backgroundColor={messageAgent.backgroundColor}
-            />
+          {(agentBadge || hasRecipes) && (
+            <div className="flex flex-wrap items-center gap-x-1.5">
+              {agentBadge && (
+                <SkillBadge
+                  avatar={agentBadge.avatar}
+                  icon={agentBadge.icon}
+                  title={agentBadge.title}
+                  backgroundColor={agentBadge.backgroundColor}
+                />
+              )}
+              {hasRecipes && <RecipeChips recipes={recipesUsed} />}
+            </div>
           )}
           {custom?.sourceTier === 'documents-first' && (
             <div className="mb-1.5 inline-flex items-center rounded-full bg-primary/5 px-2.5 py-1 text-xs text-foreground-muted">
@@ -462,12 +471,6 @@ export const AssistantMessage = memo(function AssistantMessage() {
               additionalSources={additionalSources}
               {...(showActions ? { open: sourcesOpen, onOpenChange: setSourcesOpen } : {})}
             />
-          )}
-
-          {!isStreaming && recipesUsed && recipesUsed.length > 0 && (
-            <p className="mt-1 text-xs text-foreground-muted">
-              Rezept: {recipesUsed.map((r) => r.title).join(' · ')}
-            </p>
           )}
 
           {!isStreaming && (

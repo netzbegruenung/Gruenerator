@@ -982,3 +982,36 @@ describe('parseSSEStream MCP elicitation', () => {
     expect(states.at(-1)).toEqual([{ ...question, outcome: 'timeout' }]);
   });
 });
+
+describe('parseSSEStream recipes_applied', () => {
+  const insta = { mention: 'instagram', title: 'Instagram' };
+  const presse = { mention: 'pressemitteilung', title: 'Pressemitteilung' };
+  async function recipesPerYield(events: Array<{ event: string; data: unknown }>) {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    const seen: unknown[] = [];
+    for await (const r of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      seen.push((r.metadata?.custom as { recipesUsed?: unknown } | undefined)?.recipesUsed);
+    }
+    return seen;
+  }
+
+  it('is there before the first text, and a later list replaces it', async () => {
+    const applied = (...recipes: unknown[]) => ({ event: 'recipes_applied', data: { recipes } });
+    const seen = await recipesPerYield([
+      applied(insta),
+      { event: 'text_delta', data: { text: 'Hallo' } },
+      applied(presse),
+      { event: 'text_delta', data: { text: ' Welt' } },
+    ]);
+    expect(seen[0]).toEqual([insta]);
+    expect(seen.at(-1)).toEqual([presse]);
+  });
+
+  it('drops a malformed list instead of showing it', async () => {
+    const seen = await recipesPerYield([
+      { event: 'recipes_applied', data: { recipes: [{ title: 7 }] } },
+      { event: 'text_delta', data: { text: 'Hallo' } },
+    ]);
+    expect(seen.at(-1)).toBeUndefined();
+  });
+});
