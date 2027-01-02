@@ -1,8 +1,8 @@
-import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
 import { withLangfuseTrace } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { lastUserText } from '../messageHelpers.js';
 
 import { streamAgenticResponse } from './agenticRespondService.js';
+import { buildLoopTurnPrompt } from './loopTurnPrompt.js';
 
 import type { StoredRequestContext } from '../pipelineStateStore.js';
 
@@ -40,7 +40,7 @@ export async function streamResumedLoop(params: ResumeParams) {
       // Rebuild after the pause because the turn state may have changed.
       const outcome = await streamAgenticResponse({
         ...loop,
-        ...(await buildTurnPrompt(loop.finalState, { retrievalExpected: true, loop: true })),
+        ...(await buildLoopTurnPrompt(loop.finalState, input)),
         messages: validMessages,
         ...(modelId != null && { modelId }),
       });

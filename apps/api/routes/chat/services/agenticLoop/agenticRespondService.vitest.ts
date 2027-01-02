@@ -1317,7 +1317,7 @@ describe('streamAgenticResponse — turnContext', () => {
       expect((await run(LATER)).turnContext).toBe(LATER.turnContext);
     });
 
-    it('verliert ohne turnContext (Fortsetzung, Hintergrundlauf) keine Notiz', async () => {
+    it('verliert ohne turnContext (Hintergrundlauf) keine Notiz', async () => {
       const params = await run({ ...LATER, turnContext: null });
       expect(params.toolTurnContext ?? null).toBeNull();
       expect(params.toolSystem).toContain('QUELLEN AUS FRÜHEREN TURNS');
