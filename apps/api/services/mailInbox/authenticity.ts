@@ -13,6 +13,13 @@ const lower = (text: string) => text.replace(/[A-Z]+/g, (upper) => upper.toLower
 const unquote = (text: string) =>
   text.startsWith('"') ? text.slice(1, -1).replace(/\\(.)/gs, '$1') : text;
 
+/** A loop, not `/\.+$/`: that regex is quadratic on a long run of dots in attacker text. */
+function withoutTrailingDots(text: string): string {
+  let end = text.length;
+  while (text[end - 1] === '.') end--;
+  return text.slice(0, end);
+}
+
 /**
  * Splits a header value on the `;` outside comments and quoted strings (RFC 8601).
  * Comments become a space, quoted strings stay verbatim. `null` if a comment or
@@ -69,7 +76,7 @@ function claimedId(value: string): string {
     else if (depth === 0 && !/\s/.test(char)) break;
   }
   const word = /^(?:"(?:\\.|[^"\\])*"|[^\s;("]*)/s.exec(value.slice(i))?.[0] ?? '';
-  return lower(unquote(word)).replace(/\.+$/, '');
+  return withoutTrailingDots(lower(unquote(word)));
 }
 
 const AUTHSERV = /^\s*(?:"(?:\\.|[^"\\])*"|[^\s"]+)(?:\s+\d+)?\s*$/s;
@@ -120,7 +127,7 @@ export function judgeAuthenticity(input: {
   /** From our own check with mailauth. */
   dkim: DkimVerdict[];
 }): Authenticity {
-  const id = lower(input.authservId).replace(/\.+$/, '');
+  const id = withoutTrailingDots(lower(input.authservId));
   const fromDomain = lower(input.fromDomain);
 
   // The server does not remove forged lines, so a second one with its id voids both.

@@ -31,9 +31,8 @@ describe('mailInboxConfig', () => {
   it.each(Object.keys(FULL))('is off when %s is missing or blank', (key) => {
     env[key] = undefined;
     expect(mailInboxConfig()).toBeNull();
+    // env.ts trims, so a blank value arrives here as ''.
     env[key] = '';
-    expect(mailInboxConfig()).toBeNull();
-    env[key] = '   ';
     expect(mailInboxConfig()).toBeNull();
   });
 });

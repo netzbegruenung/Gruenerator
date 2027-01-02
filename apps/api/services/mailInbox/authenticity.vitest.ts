@@ -46,6 +46,10 @@ describe('judgeAuthenticity', () => {
     expect(judge([forged, GENUINE])).toEqual(no('duplicate_result'));
   });
 
+  it('stays fast on a long run of dots', () => {
+    expect(judge([`${'.'.repeat(1_000_000)}x; spf=pass`])).toEqual(no('no_result'));
+  });
+
   it('ignores lines of another id', () => {
     expect(judge(['mx.evil.example; dmarc=pass header.from=gmail.com'])).toEqual(no('no_result'));
     expect(judge([`evil-${PASS}`, `${ID}.evil.example; dmarc=pass`])).toEqual(no('no_result'));

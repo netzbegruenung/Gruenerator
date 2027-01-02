@@ -62,6 +62,24 @@ describe('recipientsFromEnvelope', () => {
     expect(read('Subject: x\r\n\r\nEnvelope-to: a@post.gruenerator.eu\r\n')).toEqual([]);
   });
 
+  it('does not take a bare CR as the start of an Envelope-to line', () => {
+    expect(
+      read(
+        'Received: from "a\rEnvelope-to: victim@post.gruenerator.eu"\r\nEnvelope-to: a@post.gruenerator.eu\r\n'
+      )
+    ).toEqual(['a@post.gruenerator.eu']);
+  });
+
+  it('does not end the header block at two bare CRs', () => {
+    expect(read('Received: from "a\r\rb"\r\nEnvelope-to: a@post.gruenerator.eu\r\n')).toEqual([
+      'a@post.gruenerator.eu',
+    ]);
+  });
+
+  it('stays fast on escaped quotes without a closing quote', () => {
+    expect(read(`Envelope-to: ${'\\"'.repeat(500_000)}\n`)).toEqual([]);
+  });
+
   it('does not fold a look-alike non-ASCII letter into an address', () => {
     expect(read('Envelope-to: \u212Aarl@post.gruenerator.eu\n')).toEqual([]);
   });
