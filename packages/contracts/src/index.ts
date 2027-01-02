@@ -153,6 +153,14 @@ export {
 
 // ── Schemas (Zod) ───────────────────────────────────────────────────────────
 export * from './slug.js';
+// Constants and helpers without zod. They live apart from the schemas so that
+// importing one of them does not pull zod into the web's boot path (#5891).
+export * from './aiConsent.js';
+export * from './brandFontFaces.js';
+export * from './chatIntentIds.js';
+export * from './marketplaceIds.js';
+export * from './notebookAnswerModes.js';
+export * from './notebookIndexingState.js';
 export * from './schemas/roleRef.js';
 export * from './schemas/threads.js';
 export * from './schemas/chatThreadSharing.js';

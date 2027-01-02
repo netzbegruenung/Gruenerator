@@ -7,7 +7,7 @@ import {
   HOST_CAPABILITY_PAGE_CHROME,
   HOST_CAPABILITY_PAGE_SEARCH,
   hostSupports,
-  parseHostMessage,
+  parseHostControlMessage,
   postToNativeHost,
 } from '@gruenerator/shared';
 import { useEffect, useRef } from 'react';
@@ -163,7 +163,7 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
   useEffect(() => {
     if (!enabled) return;
     const handleMessage = (event: MessageEvent) => {
-      const message = parseHostMessage(event.data);
+      const message = parseHostControlMessage(event.data);
       const current = latest.current;
       if (message?.type === 'EDITOR_COMMAND') {
         if (message.command === 'share') current.onShare?.();

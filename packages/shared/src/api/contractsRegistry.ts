@@ -257,6 +257,10 @@ export type ContractRegistryName =
   | 'wolkePendingContract'
   | 'workplaceContract';
 
+// The ts-rest runtime brings all of zod along, so it loads with the contracts
+// and not with contractsClient.ts, which every page starts with.
+export { initClient, isZodType } from '@ts-rest/core';
+
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminContentSyncContract,
   adminWrappedContract,

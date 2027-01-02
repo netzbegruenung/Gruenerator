@@ -276,7 +276,7 @@ describe('the poll page', () => {
     server.use(
       http.put(`${SHARED}/answer`, () =>
         HttpResponse.json(
-          { error: 'Dieser Grudel nimmt keine Antworten mehr an.', code: 'POLL_CLOSED' },
+          { error: 'Diese Terminumfrage nimmt keine Antworten mehr an.', code: 'POLL_CLOSED' },
           { status: 409 }
         )
       )
@@ -335,7 +335,7 @@ describe('the poll page', () => {
     );
 
     sent = [];
-    await user.click(await button(/Menü des Grudels/));
+    await user.click(await button(/Menü der Terminumfrage/));
     await user.click(await screen.findByRole('menuitem', { name: 'Antworten verwalten' }));
     await user.click(await button('Antwort von Tarik entfernen'));
     const question = await screen.findByRole('alertdialog');
@@ -408,7 +408,7 @@ describe('the poll page', () => {
 
   it('opens the share dialog for a new poll', async () => {
     const { user } = await mount(`/termine/${TOKEN}?teilen=1`);
-    const dialog = await screen.findByRole('dialog', { name: 'Grudel teilen' });
+    const dialog = await screen.findByRole('dialog', { name: 'Terminumfrage teilen' });
     await user.click(within(dialog).getByRole('switch', { name: 'Auch ohne Konto' }));
     await waitFor(() => expect(sent[0]?.body).toEqual({ linkAccess: 'account' }));
   });
@@ -515,7 +515,7 @@ describe('the list', () => {
     ).toHaveAttribute('href', `/termine/${TOKEN}`);
     expect(await axe(container)).toHaveNoViolations();
     await user.click(await button('Neu'));
-    await user.click(await screen.findByRole('menuitem', { name: 'Grudel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Terminumfrage' }));
     expect(screen.getByTestId('path')).toHaveTextContent('/meetings/termine/neu');
   });
 
@@ -523,7 +523,7 @@ describe('the list', () => {
     server.use(http.get(API, () => HttpResponse.json({}, { status: 500 })));
     await mount('/meetings/termine');
     expect(await button('Nochmal versuchen')).toBeInTheDocument();
-    expect(screen.queryByText(/Noch keine Grudels/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Noch keine Terminumfragen/)).not.toBeInTheDocument();
   });
 });
 
@@ -536,7 +536,7 @@ describe('the form', () => {
       })
     );
     const { container, user } = await mount('/meetings/termine/neu');
-    expect(await button('Grudel erstellen')).toBeDisabled();
+    expect(await button('Umfrage erstellen')).toBeDisabled();
     expect(screen.getByText('Noch kein Termin')).toBeInTheDocument();
 
     // The next month has no days in the past.
@@ -553,13 +553,13 @@ describe('the form', () => {
     expect(screen.getByText('2 Termine')).toBeInTheDocument();
     const [extra] = screen.getAllByRole('button', { name: /entfernen$/ });
     await user.click(extra);
-    await user.click(screen.getByRole('button', { name: 'Grudel erstellen' }));
-    expect(screen.getByText('Gib dem Grudel einen Titel.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Umfrage erstellen' }));
+    expect(screen.getByText('Gib der Terminumfrage einen Titel.')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveFocus();
     expect(sent).toEqual([]);
     await user.type(screen.getByRole('textbox', { name: 'Titel' }), 'Vorstand');
     expect(await axe(container)).toHaveNoViolations();
-    await user.click(screen.getByRole('button', { name: 'Grudel erstellen' }));
+    await user.click(screen.getByRole('button', { name: 'Umfrage erstellen' }));
 
     await waitFor(() =>
       expect(screen.getByTestId('path')).toHaveTextContent(`/termine/${TOKEN}?teilen=1`)
@@ -682,6 +682,6 @@ describe('the form', () => {
   it('is not for people who did not create the poll', async () => {
     poll = ACCOUNT_VIEW;
     await mount(`/termine/${TOKEN}/bearbeiten`);
-    expect(await screen.findByText(/Nur wer den Grudel angelegt hat/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nur wer die Umfrage angelegt hat/)).toBeInTheDocument();
   });
 });

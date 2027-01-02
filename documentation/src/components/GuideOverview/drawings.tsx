@@ -179,7 +179,7 @@ export function VideoTexteImChat(): ReactNode {
   );
 }
 
-export function VideoGrudel(): ReactNode {
+export function VideoTerminumfrage(): ReactNode {
   return (
     <Drawing viewBox="0 0 320 180">
       <rect x="92" y="34" width="136" height="118" rx="10" fill="var(--bild-flaeche, #ffffff)" />

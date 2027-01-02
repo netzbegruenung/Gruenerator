@@ -44,9 +44,13 @@ export const earlyAccessContractRouter = s.router(earlyAccessContract, {
     }
   },
 
+  // `/next` is for admins only at the moment. `list` stays open to everybody: the
+  // web and the app read from it what a person was already unlocked for.
   update: async ({ req, body }) => {
     try {
-      const own = await replaceEarlyAccessRequests(getAuthedUser(req).id, body.features);
+      const admin = await adminId(req);
+      if (!admin) return FORBIDDEN;
+      const own = await replaceEarlyAccessRequests(admin, body.features);
       return { status: 200 as const, body: own };
     } catch (error) {
       log.error('[earlyAccess.update] failed:', error);

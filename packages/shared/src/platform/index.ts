@@ -7,6 +7,7 @@
 
 export * from './webviewBridge.js';
 export * from './webviewBridgeParse.js';
+export { parseHostControlMessage } from './webviewHostControl.js';
 export * from './download.js';
 
 declare global {

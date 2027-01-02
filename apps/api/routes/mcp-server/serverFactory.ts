@@ -175,7 +175,6 @@ const CALENDAR_INSTRUCTION =
   '- Termine und Kalender: kalender_lesen, termin_anlegen/_bearbeiten/_loeschen (zweistufig). Google-, Outlook- und abonnierte Kalender sind hier nie enthalten: schließe aus einer Lücke nicht, dass jemand frei ist. Nur, wo die Werkzeuge in der Liste stehen.';
 const MEETING_INSTRUCTION =
   '- Aufgenommene Meetings: meetings_lesen. Nur, wo das Werkzeug in der Liste steht.';
-const POLL_INSTRUCTION = '- Terminumfragen heißen Grudels (terminumfragen_lesen, terminumfrage_*).';
 
 const instructions = (
   extra: readonly string[]
@@ -481,7 +480,6 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       instructions: instructions([
         ...(calendarEntitled === true ? [CALENDAR_INSTRUCTION] : []),
         ...(meetingsEntitled === true ? [MEETING_INSTRUCTION] : []),
-        ...(schedulePollsEntitled === true ? [POLL_INSTRUCTION] : []),
       ]),
     }
   );

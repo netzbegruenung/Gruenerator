@@ -71,13 +71,13 @@ afterEach(() => {
 });
 
 describe('with the calendar unlocked, but not meetings', () => {
-  it('shows neither recordings nor Grudels, in the tabs and under „Neu“', async () => {
+  it('shows neither recordings nor polls, in the tabs and under „Neu“', async () => {
     server.use(signInWithCalendarOnly());
     respond(view());
     const { user } = await mount();
     expect(await screen.findByRole('link', { name: /^Kalender/ })).toBeTruthy();
     expect(row()).toBeTruthy();
-    for (const name of ['Zuletzt', 'Aufnahmen', 'Grudels']) {
+    for (const name of ['Zuletzt', 'Aufnahmen', 'Terminumfragen']) {
       expect(screen.queryByRole('link', { name })).toBeNull();
     }
     await user.click(screen.getByRole('button', { name: /Neu/ }));
@@ -100,7 +100,10 @@ describe('the tab „Kalender“', () => {
 
     expect(await screen.findByText('Keine Termine in den nächsten 30 Tagen')).toBeVisible();
     expect(row()).toHaveAttribute('href', '/meetings/kalender/mein');
-    expect(screen.getByRole('link', { name: 'Kalender' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^Kalender\s*Testphase$/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
     expect(asked).toEqual(['?from=2026-12-26&to=2027-01-26']);
   });
 

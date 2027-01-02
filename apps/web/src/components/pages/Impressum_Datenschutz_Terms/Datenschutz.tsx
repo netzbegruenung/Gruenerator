@@ -73,7 +73,7 @@
  * und `routes/chat/agents/meetingTools.ts`; was Langfuse bei solchen Chats
  * nicht mehr bekommt, in `routes/chat/services/privateTurn.ts`. Dazu
  * Erinnerungen und Meldungen an Projekte (`services/calendar/events/`), der
- * Abgleich beim Antworten auf einen Grudel (`services/schedulePolls/`) und die
+ * Abgleich beim Antworten auf eine Terminumfrage (`services/schedulePolls/`) und die
  * Termine im Tagesbriefing (`services/friends/assistenz/`).
  *
  * Am 01.01.2027 um Groala und Soli ergänzt, die seitdem allen offenstehen. Was
@@ -81,13 +81,18 @@
  * `services/friends/social/composeSocial.ts`; was gespeichert wird, in den
  * Tabellen `friend_prefs`, `friend_runs`, `friend_signals`, `friend_sharepics`
  * und `user_social_*`.
+ *
+ * Am 02.01.2027 um aufgenommene Meetings ergänzt: Ablauf und Fristen stehen in
+ * `services/meetings/` (`meetingWorker.ts`, `meetingAudio.ts`, `meetingAccess.ts`),
+ * die Aufnahme im Browser in `features/meetings/recorder/`. Von der Kanzlei noch
+ * nicht geprüft.
  */
 
 const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 1. Januar 2027</p>
+      <p>Stand: 2. Januar 2027</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -443,6 +448,17 @@ const Datenschutz = () => {
               <td>bis zur Löschung des Kontos; eigene Posts kannst Du vorher selbst löschen</td>
             </tr>
             <tr>
+              <td>Meetings: Tonaufnahme</td>
+              <td>bis Du die Auswertung übernimmst, höchstens 7 Tage</td>
+            </tr>
+            <tr>
+              <td>Meetings: Transkript, Auswertung und Fragen dazu</td>
+              <td>
+                bis zur Löschung durch die Nutzer*in (gelöschte Meetings liegen zunächst im
+                Papierkorb), spätestens mit dem Konto
+              </td>
+            </tr>
+            <tr>
               <td>Eigene Termine und Kalender</td>
               <td>
                 bis zur Löschung durch die Nutzer*in (gelöschte Termine liegen zunächst im
@@ -749,25 +765,66 @@ const Datenschutz = () => {
         Seite, bis Du es dort austrägst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
-      <h3 id="terminumfragen">Grudels (Terminumfragen)</h3>
+      <h3 id="meetings">Meetings aufnehmen und auswerten</h3>
       <p>
-        Legst Du einen Grudel an, speichert der GRÜNERATOR auf eigenen Servern Titel, Termine, Ort
-        und Notiz sowie die Antworten der Eingeladenen. Wer mit Konto antwortet, erscheint mit dem
-        Profilnamen; alle, die den Grudel mit einem Konto öffnen, sehen, wer wann kann. Erlaubst Du
-        Antworten ohne Konto, geben Gäste einen Namen an. Gäste sehen Deinen Namen und Zahlen, aber
-        nicht, wer geantwortet hat.
+        Unter „Termine“ kannst Du eine Sitzung aufnehmen oder eine vorhandene Aufnahme hochladen. Im
+        Browser nimmt der GRÜNERATOR nur Dein Mikrofon auf, die Mac-App zusätzlich den Ton Deines
+        Computers, also auch andere Teilnehmende einer Videokonferenz. Vorher musst Du bestätigen,
+        dass alle Anwesenden von der Aufnahme und der Auswertung durch KI wissen und einverstanden
+        sind. Den Zeitpunkt dieser Bestätigung speichern wir.
+      </p>
+      <p>
+        Die Aufnahme liegt zunächst auf Deinem Gerät und wird dort nach der Auswertung, beim
+        Abmelden oder nach 7 Tagen gelöscht. Zur Auswertung laden wir sie auf unsere eigenen Server
+        und übermitteln den Ton zur Umwandlung in Text an Mistral AI Voxtral oder, als Ersatz, an
+        GreenPT (siehe „Audio- und Videotranskription“). Dabei werden die Stimmen voneinander
+        unterschieden und durchnummeriert. Namen schlägt ein KI-Modell nur vor, wenn sie in der
+        Sitzung gefallen sind; alle anderen trägst Du selbst ein. Stimmprofile, mit denen sich
+        Personen wiedererkennen ließen, speichern wir nicht. Aus dem Text erstellt ein KI-Modell
+        Titel, Zusammenfassung, Themen, Beschlüsse und Aufgaben (siehe{' '}
+        <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a>).
+      </p>
+      <p>
+        Abweichend von der allgemeinen Transkription bleibt der Ton auf unseren Servern, damit Du
+        beim Prüfen einzelne Stellen anhören kannst. Wir löschen ihn, sobald Du die Auswertung
+        übernimmst oder das Meeting löschst, spätestens nach 7 Tagen. Anhören kannst nur Du ihn.
+        Transkript und Auswertung bleiben gespeichert, bis Du das Meeting oder Dein Konto löschst.
+      </p>
+      <p>
+        Teilst Du ein Meeting mit Personen oder Projekten, können diese Transkript und Auswertung
+        lesen und Fragen dazu stellen. Fragen zu einem Meeting und die Antworten darauf speichern
+        wir je Person, ohne dass andere sie sehen. Auch der Chat und Programme, die Du über MCP
+        verbunden hast, können Deine eigenen und mit Dir geteilte Meetings auf Deinen Wunsch lesen;
+        was ein verbundenes Programm damit macht, richtet sich nach dessen Datenschutzerklärung.
+      </p>
+      <p>
+        Warst Du bei einer aufgenommenen Sitzung dabei, verarbeiten wir von Dir, was Du gesagt hast,
+        und gegebenenfalls Deinen Namen. Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit.
+        a DSGVO), die auch politische Meinungen und andere besondere Kategorien personenbezogener
+        Daten umfasst (Art. 9 Abs. 2 lit. a DSGVO). Du kannst sie jederzeit mit Wirkung für die
+        Zukunft widerrufen, bei der Person, die aufgenommen hat, oder bei uns. Für die Person, die
+        aufnimmt, ist die Rechtsgrundlage Art. 6 Abs. 1 lit. b DSGVO.
+      </p>
+
+      <h3 id="terminumfragen">Terminumfragen</h3>
+      <p>
+        Legst Du eine Terminumfrage an, speichert der GRÜNERATOR auf eigenen Servern Titel, Termine,
+        Ort und Notiz sowie die Antworten der Eingeladenen. Wer mit Konto antwortet, erscheint mit
+        dem Profilnamen; alle, die die Umfrage mit einem Konto öffnen, sehen, wer wann kann.
+        Erlaubst Du Antworten ohne Konto, geben Gäste einen Namen an. Gäste sehen Deinen Namen und
+        Zahlen, aber nicht, wer geantwortet hat.
       </p>
       <p>
         Damit Gäste ihre Antwort später ändern können, setzt der GRÜNERATOR nach dem Antworten ein
         technisch notwendiges Cookie („gruenerator_poll_answer“) mit einem zufälligen Schlüssel. Es
-        gilt nur für diesen Grudel, bis er gelöscht wird, höchstens ein Jahr. Der GRÜNERATOR
+        gilt nur für diese Umfrage, bis sie gelöscht wird, höchstens ein Jahr. Der GRÜNERATOR
         speichert dazu nur eine Prüfsumme des Schlüssels.
       </p>
       <p>
-        Ein Grudel wird samt allen Antworten 90 Tage nach dem letzten vorgeschlagenen Termin
-        endgültig gelöscht. Vorher kann die Person, die ihn angelegt hat, den Grudel oder einzelne
-        Antworten löschen; mit Deinem Konto werden auch Deine Grudels und Antworten gelöscht. Lässt
-        Du Dir einen Grudel im Chat zeigen, bleibt diese Antwort samt den Namen darin gespeichert,
+        Eine Umfrage wird samt allen Antworten 90 Tage nach dem letzten vorgeschlagenen Termin
+        endgültig gelöscht. Vorher kann die Person, die sie angelegt hat, die Umfrage oder einzelne
+        Antworten löschen; mit Deinem Konto werden auch Deine Umfragen und Antworten gelöscht. Lässt
+        Du Dir eine Umfrage im Chat zeigen, bleibt diese Antwort samt den Namen darin gespeichert,
         bis Du den Chat löschst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei Gästen Art. 6
         Abs. 1 lit. f DSGVO (Terminabsprache auf Einladung).
       </p>
@@ -793,10 +850,10 @@ const Datenschutz = () => {
         der GRÜNERATOR-App“); Änderungen in Projekten können auch per E-Mail kommen.
       </p>
       <p>
-        Öffnest Du angemeldet einen Grudel, um zu antworten, vergleicht der GRÜNERATOR die
+        Öffnest Du angemeldet eine Terminumfrage, um zu antworten, vergleicht der GRÜNERATOR die
         vorgeschlagenen Zeiten mit Deinen eigenen Terminen, den Terminen Deiner Projekte,
-        festgelegten Grudels sowie abonnierten und verbundenen Kalendern. Das Ergebnis siehst nur
-        Du. Es wird nicht gespeichert, und ein KI-Modell ist daran nicht beteiligt.
+        festgelegten Terminumfragen sowie abonnierten und verbundenen Kalendern. Das Ergebnis siehst
+        nur Du. Es wird nicht gespeichert, und ein KI-Modell ist daran nicht beteiligt.
       </p>
       <p>
         Hast Du in Groalas Einstellungen das Tagesbriefing und darin den Kalender eingeschaltet,
@@ -813,9 +870,9 @@ const Datenschutz = () => {
         solche Programme auch Termine anlegen, ändern und löschen; dabei verarbeiten sie dieselben
         Angaben. Im Chat bleiben die Antworten im Chatverlauf gespeichert, bis Du den Chat löschst;
         was ein verbundenes Programm damit macht, richtet sich nach dessen Datenschutzerklärung.
-        Gleichst Du im Chat einen Grudel mit Deinem Kalender ab, werden dafür auch Deine eigenen
-        Termine und abonnierten Kalender gelesen. Termine aus Google, Outlook und abonnierten
-        Kalendern erhalten Programme über MCP nicht.
+        Gleichst Du im Chat eine Terminumfrage mit Deinem Kalender ab, werden dafür auch Deine
+        eigenen Termine und abonnierten Kalender gelesen. Termine aus Google, Outlook und
+        abonnierten Kalendern erhalten Programme über MCP nicht.
       </p>
       <p>
         Du kannst Kalender anderer Dienste abonnieren oder als Datei importieren. Die Adresse bzw.
@@ -872,18 +929,18 @@ const Datenschutz = () => {
         Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
         belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Im Kalender unter „Termine“ liest er
         den Zeitraum, den Du gerade ansiehst. Dort werden die Termine nur angezeigt und nicht
-        gespeichert. Beim Antworten auf einen Grudel und im Tagesbriefing liest er den Kalender wie
-        unter „Kalender und eigene Termine“ beschrieben. Fragst Du im Chat nach Deinen Terminen,
-        verarbeitet das KI-Modell des Chats Titel, Beginn und Ende der Einträge im gefragten
-        Zeitraum, und die Antwort bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. An
-        Programme, die Du über MCP verbindest, geben wir diese Termine nicht weiter. Bittest Du im
-        Chat darum, einen Grudel mit Deinem Kalender abzugleichen, liest er den Zeitraum, in dem die
-        Termine des Grudels liegen, einschließlich der Tage dazwischen und je eines Tages davor und
-        danach. Das Ergebnis je Termin, mit Titel und Uhrzeit der Einträge, die sich damit
-        überschneiden oder knapp daneben liegen, verarbeitet das KI-Modell des Chats (siehe
-        „KI-Textgenerierung und Chat“), und es bleibt im Chatverlauf gespeichert, bis Du den Chat
-        löschst. Der Zugriff auf Dein Google-Konto ist rein lesend; der GRÜNERATOR legt dort keine
-        Termine an und ändert oder löscht keine.
+        gespeichert. Beim Antworten auf eine Terminumfrage und im Tagesbriefing liest er den
+        Kalender wie unter „Kalender und eigene Termine“ beschrieben. Fragst Du im Chat nach Deinen
+        Terminen, verarbeitet das KI-Modell des Chats Titel, Beginn und Ende der Einträge im
+        gefragten Zeitraum, und die Antwort bleibt im Chatverlauf gespeichert, bis Du den Chat
+        löschst. An Programme, die Du über MCP verbindest, geben wir diese Termine nicht weiter.
+        Bittest Du im Chat darum, eine Terminumfrage mit Deinem Kalender abzugleichen, liest er den
+        Zeitraum, in dem die Termine der Umfrage liegen, einschließlich der Tage dazwischen und je
+        eines Tages davor und danach. Das Ergebnis je Termin, mit Titel und Uhrzeit der Einträge,
+        die sich damit überschneiden oder knapp daneben liegen, verarbeitet das KI-Modell des Chats
+        (siehe „KI-Textgenerierung und Chat“), und es bleibt im Chatverlauf gespeichert, bis Du den
+        Chat löschst. Der Zugriff auf Dein Google-Konto ist rein lesend; der GRÜNERATOR legt dort
+        keine Termine an und ändert oder löscht keine.
       </p>
       <p>
         <strong>Microsoft Outlook Kalender:</strong> Für ihn gilt dasselbe wie für den Google

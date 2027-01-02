@@ -315,6 +315,7 @@ describe('the header below the desktop', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'klimaschutz, Januar 2027' })
     ).toBeInTheDocument();
+    expect(screen.getByText('Testphase · klimaschutz')).toBeInTheDocument();
   });
 
   it('keeps the focus in the selection after a calendar is deleted from it', async () => {

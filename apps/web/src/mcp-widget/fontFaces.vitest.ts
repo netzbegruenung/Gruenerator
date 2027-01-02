@@ -15,6 +15,7 @@ describe('parseFontFaces', () => {
         font-weight: bold;
         font-style: normal;
         font-display: swap;
+        unicode-range: U+0000-00FF, U+20AC;
       }
       @font-face{font-family:Vollkorn;src:url(/assets/fonts/Vollkorn-BoldItalic.woff2) format("woff2");font-style:italic}
     `;
@@ -24,12 +25,14 @@ describe('parseFontFaces', () => {
         url: '/assets/fonts/PTSans-Bold-x.woff2',
         weight: 'bold',
         style: 'normal',
+        unicodeRange: 'U+0000-00FF, U+20AC',
       },
       {
         family: 'Vollkorn',
         url: '/assets/fonts/Vollkorn-BoldItalic.woff2',
         weight: 'normal',
         style: 'italic',
+        unicodeRange: 'U+0-10FFFF',
       },
     ]);
   });

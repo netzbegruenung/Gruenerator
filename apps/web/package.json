@@ -137,7 +137,7 @@
     "build": "npm run build:app && npm run build:mcp-widget",
     "build:app": "npm run setup:pyodide && cross-env NODE_OPTIONS=--max-old-space-size=4096 vite build",
     "build:mcp-widget": "cross-env NODE_OPTIONS=--max-old-space-size=4096 MCP_WIDGET_BUILD=1 vite build",
-    "build:check": "npm run build",
+    "build:check": "cross-env VITE_SENTRY_DSN=https://dummy@example.invalid/1 npm run build:app -- --manifest && npm run build:mcp-widget && node scripts/check-entry-closure.mjs",
     "build:low-memory": "cross-env NODE_OPTIONS=\"--max-old-space-size=2048 --gc-interval=100\" vite build",
     "build:profile": "cross-env NODE_OPTIONS=--prof vite build",
     "build:sequential": "cross-env NODE_OPTIONS=--max-old-space-size=4096 npm run build:clean && npm run build:chunks",

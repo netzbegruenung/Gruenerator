@@ -31,11 +31,13 @@ interface HeaderMenu {
  */
 export function ProjectScreen({
   title,
+  isTestPhase,
   menu = null,
   search,
   children,
 }: {
   title: string;
+  isTestPhase?: boolean;
   menu?: HeaderMenu | null;
   search?: { placeholder: string; onChange: (query: string) => void };
   children: ReactNode;
@@ -53,6 +55,7 @@ export function ProjectScreen({
   return (
     <SubpageScreen
       title={title}
+      isTestPhase={isTestPhase}
       pageColor={page}
       {...(search && { search })}
       headerRight={

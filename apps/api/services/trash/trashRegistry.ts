@@ -586,7 +586,7 @@ const meetingHandler = ownedRowHandler<Titled>({
 const schedulePollHandler = ownedRowHandler<Titled>({
   kind: 'schedule_poll',
   table: SCHEDULE_POLL_TRASH,
-  title: (row) => titled(row.title, 'Unbenannter Grudel'),
+  title: (row) => titled(row.title, 'Unbenannte Terminumfrage'),
   trash: (userId, id) => trashOwnedRow(SCHEDULE_POLL_TRASH, userId, id),
   purge: purgeSchedulePoll,
 });

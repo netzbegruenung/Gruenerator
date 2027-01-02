@@ -134,7 +134,7 @@ describe('an area of „Termine“ opened by a link', () => {
     expect(screen.getByText('Mein Kalender')).toBeTruthy();
     expect(screen.getByText('Monat')).toBeTruthy();
     await screen.unmount();
-    mockTab = 'Grudels';
+    mockTab = 'Terminumfragen';
     await render(<MeetingsScreen />);
     expect(screen.getByText('Umfragen')).toBeTruthy();
   });
@@ -192,7 +192,7 @@ describe('the areas of the Termine tab', () => {
   it('opens the page with all calendars from the heading', async () => {
     mockUpcoming.mockImplementation(() => ({ ...view, dateLocale: 'de-DE' }));
     await render(<CalendarSection />);
-    await fireEvent.press(screen.getByLabelText('Kalender, alle anzeigen'));
+    await fireEvent.press(screen.getByLabelText('Kalender, Testphase, alle anzeigen'));
     expect(mockPush).toHaveBeenLastCalledWith({
       pathname: '/(focused)/meetings',
       params: { tab: 'Alle Kalender' },
@@ -202,7 +202,7 @@ describe('the areas of the Termine tab', () => {
     mockTab = 'Alle Kalender';
     await render(<MeetingsScreen />);
     expect(screen.getByText('Ortsverband')).toBeTruthy();
-    expect(screen.queryByLabelText('Kalender, alle anzeigen')).toBeNull();
+    expect(screen.queryByLabelText('Kalender, Testphase, alle anzeigen')).toBeNull();
   });
 
   it('mixes everything under „Zuletzt“, the newest first, and says what it is', async () => {

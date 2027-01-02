@@ -89,7 +89,7 @@ export async function loadMentions(userId: string, now: Date): Promise<Mention[]
   });
 }
 
-/** Die eigenen Grudels, auf die man noch antworten kann. */
+/** Die eigenen Terminumfragen, auf die man noch antworten kann. */
 export async function loadOpenOwnPolls(
   userId: string,
   today: string
