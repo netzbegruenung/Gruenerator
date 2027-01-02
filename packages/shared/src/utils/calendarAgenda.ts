@@ -2,6 +2,7 @@
  * The calendar as a list, for the project widget and the app. Days and times are those of
  * Europe/Berlin, whatever the device is set to.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type CalendarEntry, type CalendarSource } from '@gruenerator/contracts';
 
 /** What one entry of a source is, and what is said when the source is missing (web and app). */
@@ -11,8 +12,8 @@ export const CALENDAR_SOURCE_TEXT: Record<CalendarSource, { name: string; unavai
     unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
   },
   poll: {
-    name: 'Terminumfrage',
-    unavailable: 'Terminumfragen sind gerade nicht lesbar. Sie fehlen hier.',
+    name: SCHEDULE_POLL_COPY.name,
+    unavailable: `${SCHEDULE_POLL_COPY.plural} sind gerade nicht lesbar. Sie fehlen hier.`,
   },
   card: {
     name: 'Aufgabe',
