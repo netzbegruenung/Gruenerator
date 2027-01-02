@@ -36,6 +36,12 @@ const SINGLE_HEADERS = [
   'mime-version',
 ];
 
+/**
+ * Converting HTML to text is synchronous and runs in the process that hands out the
+ * connections, for strangers' mails too: longer HTML is not converted.
+ */
+export const MAX_HTML_LENGTH = 500_000;
+
 const PARSER_OPTIONS = { skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true };
 
 /** The text of a mail that could not be read, which must not look like an empty one. */
@@ -51,6 +57,7 @@ export interface ParsedMail {
   fromAddress: string;
   fromDomain: string;
   subject: string | null;
+  /** Null without a signature for `fromDomain` that covers it: anyone could have set it. */
   sentAt: Date | null;
   text: string;
   autoSubmitted: boolean;
@@ -112,9 +119,16 @@ function logFailure(step: string, error: unknown, bytes: number): void {
   });
 }
 
-/** `null` instead of a rejection: a mail that throws would be fetched again forever. */
+/**
+ * `null` instead of a rejection: a mail that throws would be fetched again forever.
+ * mailparser's limit counts per HTML part, and a mail can have a thousand of them. So the
+ * first pass converts none (`textConversionError` if one was needed), and a second one
+ * follows only if all of them together are short enough.
+ */
 async function parseMime(source: Buffer): Promise<MimeMail | null> {
   try {
+    const mail = await simpleParser(source, { ...PARSER_OPTIONS, maxHtmlLengthToParse: 0 });
+    if (!mail.textConversionError || !mail.html || mail.html.length > MAX_HTML_LENGTH) return mail;
     return await simpleParser(source, PARSER_OPTIONS);
   } catch (error) {
     logFailure('parsing the mail', error, source.length);
@@ -156,15 +170,41 @@ async function bodyText(mail: MimeMail): Promise<string> {
   return covers(text, fromHtml) ? text : `${fromHtml}\n\n${text}`;
 }
 
+/**
+ * Whether the top-level Content-Type belongs to this body, for a mail whose signature does
+ * not cover it (Gmail's do not). The signed body holds the boundary lines: another boundary,
+ * or none, would show other parts than the sender sent.
+ */
+function typeFitsBody(mail: MimeMail | null, body: Buffer): boolean {
+  // Not read, so no part of it is shown.
+  if (!mail) return true;
+  const text = body.toString('latin1');
+  const start = text.startsWith('--') ? 0 : text.indexOf('\n--') + 1;
+  const end = text.indexOf('\n', start);
+  const delimiter = text.startsWith('--', start)
+    ? text.slice(start, end === -1 ? undefined : end).trimEnd()
+    : '';
+
+  // Parsed by the library that also splits the body.
+  const type = mail.headers.get('content-type') as
+    { value?: string; params?: { boundary?: string } } | undefined;
+  if (type?.value?.toLowerCase().startsWith('multipart/')) {
+    return delimiter !== '' && delimiter === `--${type.params?.boundary ?? ''}`;
+  }
+  return delimiter.length <= 2 || !text.trimEnd().endsWith(`\n${delimiter}--`);
+}
+
 interface DkimCheck {
   dkim: DkimVerdict[];
+  /** Domains with a passing signature that covers the Date. */
+  datedBy: string[];
   /** The one From address mailauth sees, '' if it sees none or more; null: no check ran. */
   signedFrom: string | null;
   /** Signing domains whose key lookup got no answer. */
   unanswered: string[];
 }
 
-const NOT_CHECKED: DkimCheck = { dkim: [], signedFrom: null, unanswered: [] };
+const NOT_CHECKED: DkimCheck = { dkim: [], datedBy: [], signedFrom: null, unanswered: [] };
 
 /** `mustSign`: lowercase header names a signature has to cover to count. */
 async function verifyDkim(
@@ -181,6 +221,7 @@ async function verifyDkim(
       maxSignatures: 10,
     });
     const oneFrom = fromFields === 1 && fromSyntax !== 'invalid' && headerFrom.length === 1;
+    const datedBy: string[] = [];
     const dkim = results.flatMap((result) => {
       if (!result.signingDomain) return [];
       // With l= anyone can append to the body without breaking the signature.
@@ -192,19 +233,17 @@ async function verifyDkim(
       const signed = new Set(
         (result.signingHeaders?.keys ?? '').split(':').map((name) => lower(name.trim()))
       );
-      return [
-        {
-          domain: lower(result.signingDomain),
-          pass:
-            result.status.result === 'pass' && wholeBody && mustSign.every((n) => signed.has(n)),
-        },
-      ];
+      const domain = lower(result.signingDomain);
+      const pass =
+        result.status.result === 'pass' && wholeBody && mustSign.every((n) => signed.has(n));
+      if (pass && signed.has('date')) datedBy.push(domain);
+      return [{ domain, pass }];
     });
     // mailauth reports a missing key as 'neutral', every other lookup failure as 'temperror'.
     const unanswered = results.flatMap((result) =>
       result.status.result === 'temperror' && result.signingDomain ? [result.signingDomain] : []
     );
-    return { dkim, signedFrom: oneFrom ? lower(headerFrom[0]) : '', unanswered };
+    return { dkim, datedBy, signedFrom: oneFrom ? lower(headerFrom[0]) : '', unanswered };
   } catch (error) {
     logFailure('the DKIM check', error, raw.length);
     return NOT_CHECKED;
@@ -257,8 +296,10 @@ export async function parseMail(
   const mail = full ?? (await parseMime(headers));
 
   // Not Message-ID: some signers leave it out.
-  const mustSign = valuesOf(fields, 'subject').length > 0 ? ['from', 'subject'] : ['from'];
-  const { dkim, signedFrom, unanswered } = tooLarge
+  const mustSign = ['from'];
+  if (valuesOf(fields, 'subject').length > 0) mustSign.push('subject');
+  if (!typeFitsBody(full, raw.subarray(headers.length))) mustSign.push('content-type');
+  const { dkim, datedBy, signedFrom, unanswered } = tooLarge
     ? NOT_CHECKED
     : await verifyDkim(raw, mustSign, options.resolver ?? null);
 
@@ -274,7 +315,7 @@ export async function parseMail(
     fromAddress,
     fromDomain,
     subject: mail?.subject ? withoutNul(mail.subject) : null,
-    sentAt: sentAtOf(fields),
+    sentAt: datedBy.some((domain) => isAligned(fromDomain, domain)) ? sentAtOf(fields) : null,
     // `full` is null without being too large: the parser rejected the mail.
     text: full ? withoutNul(await bodyText(full)) : tooLarge ? '' : UNREADABLE_TEXT,
     autoSubmitted: isAutoSubmitted(fields),

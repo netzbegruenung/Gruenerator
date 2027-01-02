@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { dkimSign } from 'mailauth/lib/dkim/sign';
 import { describe, expect, it, vi } from 'vitest';
 
-import { MAX_MAIL_BYTES, parseMail, UNREADABLE_TEXT } from './parseMail.js';
+import { MAX_HTML_LENGTH, MAX_MAIL_BYTES, parseMail, UNREADABLE_TEXT } from './parseMail.js';
 
 const dnsMock = vi.hoisted(() => ({
   options: [] as unknown[],
@@ -51,7 +51,6 @@ describe('parseMail: forwards', () => {
   it('reads headers from the raw bytes', async () => {
     const parsed = await parse(fixture('gmail-forward.eml'));
     expect(parsed.messageKey).toBe('CAF-gmail-1234@mail.example.org');
-    expect(parsed.sentAt?.toISOString()).toBe('2027-01-02T09:15:00.000Z');
     expect(parsed.authResultsHeaders.map((value) => value.trim())).toEqual([
       'mx.example.org;\tdkim=pass header.d=example.org;\tdmarc=pass header.from=example.org',
     ]);
@@ -185,6 +184,32 @@ describe('parseMail: other mails', () => {
     expect(parsed.text).toContain('Fusszeile');
   });
 
+  const tooLong = '<p>Wort</p>'.repeat(MAX_HTML_LENGTH / 10);
+
+  it('does not convert HTML over the limit', async () => {
+    const parsed = await parse(mail(['From: a@example.org', 'Content-Type: text/html'], tooLong));
+    expect(parsed.text).toBe(UNREADABLE_TEXT);
+  });
+
+  it('counts the HTML of all parts together', async () => {
+    const part = `--m\r\nContent-Type: text/html\r\n\r\n${'<p>Wort</p>'.repeat(5_000)}\r\n`;
+    const parsed = await parse(
+      mail(
+        ['From: a@example.org', 'Content-Type: multipart/mixed; boundary=m'],
+        `${part.repeat(MAX_HTML_LENGTH / 50_000)}--m--`
+      )
+    );
+    expect(parsed.text).toBe(UNREADABLE_TEXT);
+  });
+
+  it('shows the plain alternative of HTML over the limit', async () => {
+    const parts = `--a\r\nContent-Type: text/plain\r\n\r\nKurz\r\n--a\r\nContent-Type: text/html\r\n\r\n${tooLong}\r\n--a--`;
+    const parsed = await parse(
+      mail(['From: a@example.org', 'Content-Type: multipart/alternative; boundary=a'], parts)
+    );
+    expect(parsed.text.trim()).toBe('Kurz');
+  });
+
   it('leaves a mail that is really empty empty', async () => {
     expect((await parse(mail(['From: a@example.org'], ''))).text.trim()).toBe('');
   });
@@ -295,14 +320,17 @@ describe('parseMail: DKIM', () => {
       maxBodyLength?: number;
       headers?: string[];
       signingDomain?: string;
+      body?: string;
+      headerList?: string;
     } = {}
   ) {
     const message = mail(
       extra.headers ?? ['From: a@example.org', 'Subject: Signiert'],
-      'Erste Zeile'
+      extra.body ?? 'Erste Zeile'
     );
     const { signatures } = await dkimSign(message, {
       algorithm: extra.algorithm,
+      headerList: extra.headerList,
       signatureData: [
         {
           signingDomain: extra.signingDomain ?? 'example.org',
@@ -343,6 +371,73 @@ describe('parseMail: DKIM', () => {
     expect(await verdicts(`Subject: Untergeschoben\r\n${original}`)).toEqual([
       { domain: 'example.org', pass: false },
     ]);
+  });
+
+  const DATED = [
+    'From: a@example.org',
+    'Subject: Signiert',
+    'Date: Sat, 2 Jan 2027 10:15:00 +0100',
+  ];
+
+  it('reads the date only if the signature covers it', async () => {
+    const sentAt = async (raw: string) =>
+      (await parseMail(Buffer.from(raw), { resolver: dns })).sentAt?.toISOString() ?? null;
+
+    expect(await sentAt(await signed({ headers: DATED }))).toBe('2027-01-02T09:15:00.000Z');
+    const unsigned = await signed({ headers: DATED, headerList: 'From:Subject' });
+    expect(await verdicts(unsigned)).toEqual([{ domain: 'example.org', pass: true }]);
+    expect(await sentAt(unsigned)).toBeNull();
+    expect(await sentAt(await signed({ headers: DATED, signingDomain: 'example.net' }))).toBeNull();
+  });
+
+  describe('with a Content-Type outside the signature', () => {
+    const type = (value: string) => `Content-Type: ${value}`;
+    const original = type('multipart/mixed; boundary="aussen"');
+    const body = [
+      '--aussen',
+      type('multipart/alternative; boundary="innen"'),
+      '',
+      '--innen',
+      type('text/plain'),
+      '',
+      'Innen',
+      '--innen--',
+      '--aussen--',
+    ].join('\r\n');
+    const multipart = (extra: { headerList?: string; body?: string } = {}) =>
+      signed({
+        headers: ['From: a@example.org', 'Subject: Signiert', original],
+        headerList: 'From:Subject',
+        body,
+        ...extra,
+      });
+    const passes = async (raw: string) => (await verdicts(raw)).map(({ pass }) => pass);
+
+    it('accepts the type that belongs to the body', async () => {
+      expect(await passes(await multipart())).toEqual([true]);
+      const withPreamble = `This is a multi-part message in MIME format.\r\n${body}`;
+      expect(await passes(await multipart({ body: withPreamble }))).toEqual([true]);
+    });
+
+    it.each([
+      type('multipart/mixed; boundary="innen"'),
+      type('multipart/mixed; boundary="fremd"'),
+      type('multipart/mixed'),
+      type('text/plain'),
+      'X-Ohne: Typ',
+    ])('refuses %j in its place', async (header) => {
+      expect(await passes((await multipart()).replace(original, header))).toEqual([false]);
+    });
+
+    it('accepts a plain mail with a signature separator', async () => {
+      const raw = await signed({ headerList: 'From:Subject', body: 'Hallo\r\n-- \r\nErika' });
+      expect(await passes(raw)).toEqual([true]);
+    });
+
+    it('refuses a plain mail turned into a multipart one', async () => {
+      const raw = await signed({ headerList: 'From:Subject' });
+      expect(await passes(`${type('multipart/mixed; boundary=x')}\r\n${raw}`)).toEqual([false]);
+    });
   });
 
   it('fails a changed body', async () => {
