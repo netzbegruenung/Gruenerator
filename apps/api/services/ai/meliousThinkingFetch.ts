@@ -11,6 +11,27 @@ import { captureMeliousImpact, meliousModelFromRequest } from './meliousImpact.j
 const NO_TOOL_CALL_MODELS: ReadonlySet<string> = new Set(['gemma-4-26b-a4b']);
 
 /**
+ * Steht in einer Assistant-Nachricht Text UND ein Werkzeugaufruf, beginnt Gemma
+ * auf Melious die nächste Antwort mit Resten der Vorlage: `}<tool_call|>`, „uma",
+ * `untrusted_content`, ein verschluckter Satzanfang oder endlose Klammern (#7168).
+ * Gemessen 02.01.2027 an drei mitgeschnittenen Schlussschritten nach einem
+ * Sharepic: 12 von 18 Antworten kaputt, als zwei Nachrichten (erst der Text, dann
+ * der Aufruf) 0 von 18. Die Werkzeugliste spielt keine Rolle, `tool_choice` auch
+ * nicht, und den Text nur zu trimmen half nicht (8 von 18).
+ */
+function splitTextFromToolCalls(messages: unknown[]): unknown[] {
+  return messages.flatMap((message) => {
+    const m = message as { role?: unknown; content?: unknown; tool_calls?: unknown };
+    return m.role === 'assistant' && m.content && Array.isArray(m.tool_calls) && m.tool_calls.length
+      ? [
+          { role: 'assistant', content: m.content },
+          { ...m, content: null },
+        ]
+      : [message];
+  });
+}
+
+/**
  * Melious' `gemma-4-31b` denkt OHNE Vorgabe (~470 Reasoning-Tokens, erstes
  * Antwort-Token nach ~4 s statt 0,2 s; Messreihe in openAiReasoningStream.ts).
  * Das gilt für alle Flavors — sie wählen den Upstream, nicht den Denk-Modus.
@@ -34,6 +55,9 @@ export const meliousFetch: typeof fetch = async (input, init) => {
       const parsed = JSON.parse(init.body) as Record<string, unknown>;
       if (parsed.model && parsed.messages) {
         if (parsed.reasoning_effort == null) parsed.reasoning_effort = 'none';
+        if (String(parsed.model).startsWith('gemma-4') && Array.isArray(parsed.messages)) {
+          parsed.messages = splitTextFromToolCalls(parsed.messages);
+        }
         forcedTool = forcedToolAsJsonSchema(parsed, NO_TOOL_CALL_MODELS);
         init = { ...init, body: JSON.stringify(parsed) };
       }
