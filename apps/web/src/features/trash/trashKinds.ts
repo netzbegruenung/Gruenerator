@@ -59,7 +59,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   studio_asset: 'Sticker & Hintergründe',
   video_ai_project: 'KI-Schnitt',
   meeting: 'Meeting',
-  schedule_poll: 'Grudel',
+  schedule_poll: 'Terminumfrage',
   calendar_event: 'Termin',
 };
 

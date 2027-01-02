@@ -134,7 +134,7 @@ const SITES_TILE: ToolDef = {
 const MEETINGS_TILE: ToolDef = {
   id: 'meetings',
   title: 'Termine',
-  description: 'Kalender, Aufnahmen & Grudels',
+  description: 'Kalender, Aufnahmen & Terminumfragen',
   icon: toolIconKey('meetings'),
   route: '/(focused)/meetings',
 };

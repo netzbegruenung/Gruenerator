@@ -400,7 +400,7 @@ describe('CalendarList', () => {
     await fireEvent.press(screen.getByRole('checkbox', { name: 'Ortsverband' }));
 
     expect(
-      await screen.findByText('18:00–20:00 · Grudel · Ortsverband', {
+      await screen.findByText('18:00–20:00 · Terminumfrage · Ortsverband', {
         includeHiddenElements: true,
       })
     ).toBeTruthy();

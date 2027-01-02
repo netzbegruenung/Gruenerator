@@ -28,7 +28,7 @@ const TABS = (
   [
     ['Kalender', 'kalender'],
     ['Aufnahmen', 'meetings'],
-    ['Grudels', 'terminumfragen'],
+    ['Terminumfragen', 'terminumfragen'],
   ] as const
 ).map(([label, feature]) => ({
   value: label,
@@ -70,7 +70,7 @@ export default function MeetingsScreen() {
     router.push({
       pathname: '/(fullscreen)/web-viewer',
       // Creating leads on to the poll itself, so the bar names both.
-      params: { path: '/meetings/termine/neu', title: 'Neuer Grudel' },
+      params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
     });
 
   const handleSend = (file: PickedRecording) => {
@@ -87,7 +87,7 @@ export default function MeetingsScreen() {
       ? null
       : isMeetings
         ? { label: 'Aufnahme hochladen', run: () => void pickRecording().then(setRecording) }
-        : { label: 'Neuer Grudel', run: handleNewPoll };
+        : { label: 'Neue Terminumfrage', run: handleNewPoll };
 
   if (!tab) {
     return (

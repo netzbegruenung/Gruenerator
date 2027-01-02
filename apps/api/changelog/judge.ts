@@ -86,7 +86,7 @@ const JSON_RULES = `Antworte am Ende mit genau EINEM \`\`\`json-Block und nichts
 
 const GATES = `Bekannte Sperren als Startpunkt (es kann weitere geben, also im Code nachsehen):
 - GATED_TOOLS in apps/web/src/config/adminToolsGate.tsx: nur für Instanz-Admins oder einzeln Freigeschaltete.
-- Konstanten mit Namen *_ADMIN_ONLY (Parteitage, Terminumfragen alias „Grudel“, Website-Chatbot, Domainkauf …). Steht eine auf false, ist die Funktion offen.
+- Konstanten mit Namen *_ADMIN_ONLY (Parteitage, Terminumfragen, Website-Chatbot, Domainkauf …). Steht eine auf false, ist die Funktion offen.
 - requireEarlyAccess und hasEarlyAccess in apps/api/services/earlyAccess/earlyAccess.ts („Next“): einzeln freigeschaltet.
 - FRIEND_ACCESS in apps/api/services/friends/friendAccess.ts: 'admins' heißt gesperrt.
 - ADMIN_ONLY_NANGO_PROVIDERS in apps/api/config/nango.ts: Konnektoren nur für Admins.

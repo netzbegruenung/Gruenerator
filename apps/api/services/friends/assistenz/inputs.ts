@@ -195,7 +195,7 @@ const sourceOf = (e: CalendarEntry): string =>
 const asAppointments = (entries: CalendarEntry[]): RawAppointment[] =>
   entries.map((e) => ({ ...e, source: sourceOf(e) }));
 
-/** Eigene Termine, Projekttermine, festgelegte Grudels und abonnierte Kalender. */
+/** Eigene Termine, Projekttermine, festgelegte Terminumfragen und abonnierte Kalender. */
 function grueneratorEvents(userId: string, day: string, end: Date): Promise<EventSource>[] {
   return [
     safe('appointments', UNREADABLE, async () => {

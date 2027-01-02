@@ -45,7 +45,7 @@ export function useNewEntry(): {
     actions: [
       ...(canRecord ? recordActions : []),
       ...(tools.has('terminumfragen')
-        ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }]
+        ? [{ label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) }]
         : []),
       ...(servesPath(NEW_EXPENSES)
         ? [{ label: 'Reisekosten', run: () => void navigate(NEW_EXPENSES) }]

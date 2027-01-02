@@ -242,7 +242,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   {
     muster: '/meetings/termine',
     url: '/meetings/termine',
-    inhalt: 'Prüf-Grudel',
+    inhalt: 'Prüf-Terminumfrage',
     admin: true,
   },
   {
@@ -260,7 +260,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   {
     muster: '/termine/:token/bearbeiten',
     url: '/termine/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bearbeiten',
-    inhalt: 'Grudel bearbeiten',
+    inhalt: 'Terminumfrage bearbeiten',
     admin: true,
   },
   {

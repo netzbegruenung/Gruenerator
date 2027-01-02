@@ -164,12 +164,12 @@ describe('CalendarPage', () => {
     expect(location()).toBe('/meetings/kalender');
   });
 
-  it('leads to a new Grudel', async () => {
+  it('leads to a new poll', async () => {
     respond(view());
     const { user } = await mount();
 
     await user.click(screen.getByRole('button', { name: 'Neu' }));
-    await user.click(await screen.findByRole('menuitem', { name: 'Grudel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Terminumfrage' }));
     expect(location()).toBe('/meetings/termine/neu');
   });
 
@@ -207,7 +207,7 @@ describe('CalendarPage', () => {
     const sidebar = within(screen.getByRole('complementary', { name: 'Kalenderauswahl' }));
     expect(
       sidebar.getAllByRole('checkbox').map((box) => box.closest('label')?.textContent)
-    ).toEqual(['Termine', 'Vorstand', 'Aufnahmen', 'Grudels', 'Aufgaben', 'Google']);
+    ).toEqual(['Termine', 'Vorstand', 'Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Google']);
   });
 
   it('does not claim an empty list while a calendar is missing', async () => {
@@ -226,7 +226,7 @@ describe('CalendarPage', () => {
       const { user } = await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
       await screen.findByText('Fraktion');
 
-      for (const name of ['Aufnahmen', 'Grudels', 'Aufgaben', 'Termine', 'Google']) {
+      for (const name of ['Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Termine', 'Google']) {
         await user.click(screen.getByRole('checkbox', { name }));
       }
 

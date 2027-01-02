@@ -24,7 +24,7 @@ const NOTE_MAX = 200;
  */
 export const SOURCE = {
   recording: { entry: 'Aufnahme', source: 'Aufnahmen', kind: 'aufnahmen' },
-  poll: { entry: 'Grudel', source: 'Grudels', kind: 'grudels' },
+  poll: { entry: 'Terminumfrage', source: 'Terminumfragen', kind: 'grudels' },
   card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards', kind: 'aufgaben' },
   event: { entry: 'Termin', source: 'eigene Termine', kind: 'termine' },
   'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender', kind: 'google' },

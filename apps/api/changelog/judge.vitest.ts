@@ -196,7 +196,7 @@ describe('the second look at a finished entry', () => {
     prs,
   });
   const finished: Entry = {
-    neu: [{ ...point('Grudels anlegen.', [1, 2]), title: 'Grudel' }],
+    neu: [{ ...point('Terminumfragen anlegen.', [1, 2]), title: 'Terminumfrage' }],
     verbessert: [point('Schneller.', [3]), point('Schöner.', [4])],
     leftOut: [],
   };
@@ -205,7 +205,7 @@ describe('the second look at a finished entry', () => {
   it('numbers the points across both lists', async () => {
     const { ctx, prompts } = agent(() => ({ gated: [{ point: 1, ...gate }] }));
     expect(await findGatedPoints(finished, ctx)).toEqual([{ point: 1, ...gate }]);
-    expect(prompts[0]).toMatch(/1\. .*Grudel[\s\S]*2\. .*Schneller[\s\S]*3\. .*Schöner/);
+    expect(prompts[0]).toMatch(/1\. .*Terminumfrage[\s\S]*2\. .*Schneller[\s\S]*3\. .*Schöner/);
   });
 
   it('fails on a point that does not exist', async () => {

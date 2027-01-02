@@ -246,7 +246,7 @@ async function tellOwner(poll: LockedPoll): Promise<void> {
     userId: poll.user_id,
     type: 'schedule_poll_answer',
     title: `Neue Antwort: ${poll.title}`,
-    body: 'Auf deinen Grudel wurde geantwortet.',
+    body: 'Auf deine Terminumfrage wurde geantwortet.',
     actionUrl: pollPath(poll.share_token),
     groupKey,
     metadata: { pollId: poll.id },

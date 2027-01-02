@@ -76,7 +76,7 @@ describe('matchPollCalendar', () => {
     expect(result.options).toEqual([
       { optionId: 'o1', fit: 'belegt', events: ['19:00–21:00 „Klausur“'] },
     ]);
-    expect(result.read).toEqual(['eigene Termine', 'festgelegte Grudels']);
+    expect(result.read).toEqual(['eigene Termine', 'festgelegte Terminumfragen']);
     expect(sources.listDecidedPolls).toHaveBeenCalledWith('u1', '2027-01-09', '2027-01-12');
   });
 
@@ -97,7 +97,7 @@ describe('matchPollCalendar', () => {
     sources.listDecidedPolls.mockRejectedValue(new Error('db'));
     sources.readConnectedCalendars.mockResolvedValue([{ provider: 'google-calendar', data: null }]);
     const result = await match();
-    expect(result.unreadable).toEqual(['Google Kalender', 'festgelegte Grudels']);
+    expect(result.unreadable).toEqual(['Google Kalender', 'festgelegte Terminumfragen']);
     expect(result.read).toEqual(['eigene Termine']);
     expect(result.hasConnected).toBe(true);
   });

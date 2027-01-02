@@ -35,7 +35,7 @@ export function PollList({ header }: { header: ReactElement }) {
     queryKey: ['schedule-polls', 'list'],
     queryFn: async () => {
       const res = await getContractsClient().schedulePolls.list();
-      if (res.status !== 200) throw new Error('Grudels konnten nicht geladen werden');
+      if (res.status !== 200) throw new Error('Terminumfragen konnten nicht geladen werden');
       return res.body.polls;
     },
   });
@@ -63,9 +63,9 @@ export function PollList({ header }: { header: ReactElement }) {
       refetch={refetch}
       row={row}
       header={header}
-      loadingLabel="Grudels werden geladen"
-      errorText="Die Grudels konnten nicht geladen werden."
-      emptyText="Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum."
+      loadingLabel="Terminumfragen werden geladen"
+      errorText="Die Terminumfragen konnten nicht geladen werden."
+      emptyText="Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum."
     />
   );
 }

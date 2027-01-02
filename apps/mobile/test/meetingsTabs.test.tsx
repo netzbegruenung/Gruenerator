@@ -54,7 +54,7 @@ describe('the tabs of „Termine“', () => {
   it('shows a tab for each thing the person may use', async () => {
     mockAllowed = new Set(['kalender', 'meetings', 'terminumfragen']);
     await render(<MeetingsScreen />);
-    expect(screen.getByText('Kalender Aufnahmen Grudels | Kalender')).toBeTruthy();
+    expect(screen.getByText('Kalender Aufnahmen Terminumfragen | Kalender')).toBeTruthy();
     expect(mockCalendar).toHaveBeenCalled();
   });
 
@@ -62,7 +62,7 @@ describe('the tabs of „Termine“', () => {
     mockAllowed = new Set(['meetings', 'terminumfragen']);
     mockCalendar.mockClear();
     await render(<MeetingsScreen />);
-    expect(screen.getByText('Aufnahmen Grudels | Aufnahmen')).toBeTruthy();
+    expect(screen.getByText('Aufnahmen Terminumfragen | Aufnahmen')).toBeTruthy();
     expect(mockCalendar).not.toHaveBeenCalled();
   });
 

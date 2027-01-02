@@ -668,7 +668,7 @@ describe('moving an appointment', () => {
     entries = [
       entry('Plakate kleben'),
       entry('Fremd', { id: 'event:fremd', editable: false }),
-      entry('Grudel', { id: 'poll:klausur', source: 'poll', path: '/termine/token' }),
+      entry('Terminumfrage', { id: 'poll:klausur', source: 'poll', path: '/termine/token' }),
     ];
     await mount();
     await screen.findByTitle('Plakate kleben');

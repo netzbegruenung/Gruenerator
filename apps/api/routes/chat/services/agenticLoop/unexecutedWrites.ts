@@ -36,18 +36,27 @@ const WRITES: Readonly<Record<string, WriteKind>> = {
     truth: 'Die Aufgaben wurden nicht übernommen.',
   },
   meeting_teilen: { claims: verbs(SHARED), truth: 'Das Meeting wurde nicht geteilt.' },
-  terminumfrage_anlegen: { claims: verbs(CREATED), truth: 'Der Grudel wurde nicht angelegt.' },
-  terminumfrage_bearbeiten: { claims: verbs(CHANGED), truth: 'Der Grudel wurde nicht geändert.' },
+  terminumfrage_anlegen: {
+    claims: verbs(CREATED),
+    truth: 'Die Terminumfrage wurde nicht angelegt.',
+  },
+  terminumfrage_bearbeiten: {
+    claims: verbs(CHANGED),
+    truth: 'Die Terminumfrage wurde nicht geändert.',
+  },
   terminumfrage_antworten: {
     claims: verbs('eingetragen|beantwortet|geantwortet|zugesagt|abgesagt|abgestimmt|gespeichert'),
-    truth: 'Deine Antwort im Grudel wurde nicht eingetragen.',
+    truth: 'Deine Antwort in der Terminumfrage wurde nicht eingetragen.',
   },
-  terminumfrage_teilen: { claims: verbs(SHARED), truth: 'Der Grudel wurde nicht geteilt.' },
+  terminumfrage_teilen: { claims: verbs(SHARED), truth: 'Die Terminumfrage wurde nicht geteilt.' },
   terminumfrage_festlegen: {
     claims: verbs('festgelegt|bestätigt|eingetragen|fixiert'),
     truth: 'Der Termin wurde nicht festgelegt.',
   },
-  terminumfrage_loeschen: { claims: verbs(DELETED), truth: 'Der Grudel wurde nicht gelöscht.' },
+  terminumfrage_loeschen: {
+    claims: verbs(DELETED),
+    truth: 'Die Terminumfrage wurde nicht gelöscht.',
+  },
 };
 
 export interface UnexecutedWrite extends WriteKind {

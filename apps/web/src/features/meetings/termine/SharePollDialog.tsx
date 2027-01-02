@@ -35,7 +35,7 @@ function ProjectShare({ pollId, title }: { pollId: string; title: string }) {
     },
     onSuccess: () => setGroupId(''),
   });
-  const done = share.data ? `Der Grudel liegt jetzt in „${share.data}“.` : '';
+  const done = share.data ? `Die Terminumfrage liegt jetzt in „${share.data}“.` : '';
   useAnnouncement(done);
   // The system project reaches everybody on the platform.
   const projects = (userGroups ?? []).filter((group) => !group.is_system);
@@ -93,7 +93,7 @@ export function SharePollDialog({
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogFrame
-        title="Grudel teilen"
+        title="Terminumfrage teilen"
         description="Wer den Link öffnet, kann antworten. Verwalten kannst nur du."
         className="sm:max-w-[480px]"
       >

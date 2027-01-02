@@ -11,7 +11,7 @@ describe('approvalDetailLines', () => {
       { tag: '2031-01-14', von: '18:00', bis: '20:00', antwort: 'ja' },
     ];
     expect(approvalDetailLines(TOOL, { umfrage: 'Vorstand', antworten })).toEqual([
-      'Grudel: Vorstand',
+      'Umfrage: Vorstand',
       'Dienstag, 14. Januar 2031, 18:00–20:00 Uhr: Ja',
       'Mittwoch, 15. Januar 2031: Zur Not',
     ]);
@@ -20,7 +20,7 @@ describe('approvalDetailLines', () => {
 
   it('says when the answer goes, and leaves everything else to the raw values', () => {
     expect(approvalDetailLines(TOOL, { umfrage: 'V', zurueckziehen: true })).toEqual([
-      'Grudel: V',
+      'Umfrage: V',
       'Deine Antwort wird entfernt.',
     ]);
     expect(approvalDetailLines(TOOL, { antworten: 'x' })).toEqual([]);

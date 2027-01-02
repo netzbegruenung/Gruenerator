@@ -156,11 +156,11 @@ describe('actionUrlToRoute for Meetings', () => {
   it('opens the polls on their tab and names the form for a new one', () => {
     expect(actionUrlToRoute('/meetings/termine')).toEqual({
       pathname: '/(focused)/meetings',
-      params: { tab: 'Grudels' },
+      params: { tab: 'Terminumfragen' },
     });
     expect(actionUrlToRoute('/meetings/termine/neu')).toEqual({
       pathname: '/(fullscreen)/web-viewer',
-      params: { path: '/meetings/termine/neu', title: 'Neuer Grudel' },
+      params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
     });
   });
 });
