@@ -12,6 +12,7 @@ import { useCallback, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
+import { CARD_SHADOW } from '../../components/common/CardSection';
 import { ProfileAvatar } from '../../components/common/ProfileAvatar';
 import { AppUpdateRow } from '../../components/settings/AppUpdateRow';
 import {
@@ -254,6 +255,7 @@ function ProfileCard({
 
 const styles = StyleSheet.create({
   profile: {
+    boxShadow: CARD_SHADOW,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,

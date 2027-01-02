@@ -24,7 +24,7 @@ export function TaskRows({
   const last = tasks.length === 0 ? 'Nichts offen' : `Alle ${board.openCount} im Board`;
   return (
     <ProjectCard>
-      <ProjectAreaRow icon="checkbox-outline" title="Aufgaben" onPress={() => onOpen(null)} />
+      <ProjectAreaRow title="Aufgaben" onPress={() => onOpen(null)} />
       {tasks.map((task) => {
         const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
         return (

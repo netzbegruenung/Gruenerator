@@ -4,7 +4,7 @@ import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { formatMeetingDay } from '@gruenerator/shared/utils';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Fragment, type ReactElement } from 'react';
+import { useCallback } from 'react';
 import { Alert, Platform, Text } from 'react-native';
 
 import {
@@ -14,8 +14,10 @@ import {
   sendMeetingUpload,
   useMeetingUploads,
 } from '../../stores/meetingUploadStore';
+import { EntryLine } from '../common/EntryCard';
 
-import { OverviewLine, OverviewList, OverviewRow, useErrorColor, Separator } from './OverviewList';
+import { OverviewList, useErrorColor } from './OverviewList';
+import { TermineCard } from './TermineCard';
 
 const POLL_MS = 5000;
 
@@ -61,8 +63,9 @@ function useFailedMeeting() {
   };
 }
 
-/** Recordings that are not on the server yet, above the list. */
-function Uploads({ uploads }: { uploads: MeetingUpload[] }) {
+/** Recordings that are not on the server yet, above the others. */
+export function MeetingUploads() {
+  const uploads = useMeetingUploads((state) => state.uploads);
   const queryClient = useQueryClient();
   const errorColor = useErrorColor();
   const showFailed = (upload: MeetingUpload) =>
@@ -77,44 +80,34 @@ function Uploads({ uploads }: { uploads: MeetingUpload[] }) {
       { cancelable: true }
     );
 
-  return uploads.map((upload) => (
-    <Fragment key={upload.id}>
-      {upload.error === null ? (
-        <OverviewRow title={upload.file.name}>
-          <OverviewLine>{`Wird hochgeladen · ${upload.progress} %`}</OverviewLine>
-        </OverviewRow>
-      ) : (
-        <OverviewRow
-          title={upload.file.name}
-          onPress={() => showFailed(upload)}
-          hint="Zeigt, was du tun kannst"
-          icon="alert-circle-outline"
-        >
-          <OverviewLine>
-            <Text style={{ color: errorColor }}>Nicht hochgeladen</Text>
-          </OverviewLine>
-        </OverviewRow>
-      )}
-      <Separator />
-    </Fragment>
-  ));
+  return uploads.map((upload) =>
+    upload.error === null ? (
+      <TermineCard key={upload.id} title={upload.file.name} kind="recording">
+        <EntryLine>{`Wird hochgeladen · ${upload.progress} %`}</EntryLine>
+      </TermineCard>
+    ) : (
+      <TermineCard
+        key={upload.id}
+        title={upload.file.name}
+        kind="recording"
+        onPress={() => showFailed(upload)}
+        hint="Zeigt, was du tun kannst"
+        hasError
+      >
+        <EntryLine>
+          <Text style={{ color: errorColor }}>Nicht hochgeladen</Text>
+        </EntryLine>
+      </TermineCard>
+    )
+  );
 }
 
-const EMPTY = `Noch keine Meetings. Tippe auf +, um eine Aufnahme hochzuladen. ${
-  Platform.OS === 'ios'
-    ? 'Eine Sprachmemo sicherst du vorher über „Teilen“ in „Dateien“.'
-    : 'Zum Beispiel aus der Diktiergerät-App deines Handys.'
-}`;
-
-/** Own and shared meetings. One meeting is the web page, in the web viewer. */
-export function MeetingList({ header, term }: { header: ReactElement; term: string }) {
-  const router = useRouter();
-  const errorColor = useErrorColor();
-  const showFailed = useFailedMeeting();
+/** Own and shared meetings, searched on the server. */
+export function useMeetings(term: string, enabled = true) {
   const search = useDebouncedSearch(term);
-  const uploads = useMeetingUploads((state) => state.uploads);
-  const { data, isPending, refetch } = useQuery({
+  const { data, refetch, isPending, isLoading, isError } = useQuery({
     queryKey: [...MEETING_LIST_KEY, search],
+    enabled,
     queryFn: async () => {
       const res = await getContractsClient().meetings.list({
         query: search ? { suche: search } : {},
@@ -125,63 +118,92 @@ export function MeetingList({ header, term }: { header: ReactElement; term: stri
     placeholderData: keepPreviousData,
     refetchInterval: ({ state }) => (state.data?.some(isProcessing) ? POLL_MS : false),
   });
+  const reload = useCallback(() => (enabled ? refetch() : Promise.resolve()), [enabled, refetch]);
+  return { items: data, search, isPending, isLoading, isError, refetch: reload };
+}
 
-  const row = (meeting: MeetingListItem) => {
-    const { title, status, isOwner, isReviewed } = meeting;
-    const day = formatMeetingDay(meeting.startedAt);
-    if (isProcessing(meeting)) {
-      return (
-        <OverviewRow title={title}>
-          <OverviewLine>{`${day} · Wird erstellt`}</OverviewLine>
-        </OverviewRow>
-      );
-    }
-    if (status === 'failed') {
-      return (
-        <OverviewRow
-          title={title}
-          onPress={isOwner ? () => showFailed(meeting) : undefined}
-          hint="Zeigt, was du tun kannst"
-          icon="alert-circle-outline"
-        >
-          <OverviewLine>
-            {`${day} · `}
-            <Text style={{ color: errorColor }}>Fehlgeschlagen</Text>
-          </OverviewLine>
-        </OverviewRow>
-      );
-    }
+/** One meeting is the web page, in the web viewer. */
+export function MeetingRow({
+  meeting,
+  search,
+  isMixed,
+}: {
+  meeting: MeetingListItem;
+  search: string;
+  isMixed?: boolean;
+}) {
+  const router = useRouter();
+  const errorColor = useErrorColor();
+  const showFailed = useFailedMeeting();
+  const { title, status, isOwner, isReviewed } = meeting;
+  const day = formatMeetingDay(meeting.startedAt);
+  if (isProcessing(meeting)) {
     return (
-      <OverviewRow
-        title={title}
-        onPress={() =>
-          router.push({
-            pathname: '/(focused)/web-page',
-            params: { path: `/meetings/${meeting.slugSuffix}`, title: meeting.title },
-          })
-        }
-      >
-        <OverviewLine>{isOwner && !isReviewed ? `${day} · Noch nicht geprüft` : day}</OverviewLine>
-        {/* Only for a search: it may have found the summary, not the title. */}
-        {search && meeting.preview && <OverviewLine lines={1}>{meeting.preview}</OverviewLine>}
-      </OverviewRow>
+      <TermineCard title={title} kind="recording" isMixed={isMixed}>
+        <EntryLine>{`${day} · Wird erstellt`}</EntryLine>
+      </TermineCard>
     );
-  };
+  }
+  if (status === 'failed') {
+    return (
+      <TermineCard
+        title={title}
+        kind="recording"
+        isMixed={isMixed}
+        onPress={isOwner ? () => showFailed(meeting) : undefined}
+        hint="Zeigt, was du tun kannst"
+        hasError
+      >
+        <EntryLine>
+          {`${day} · `}
+          <Text style={{ color: errorColor }}>Fehlgeschlagen</Text>
+        </EntryLine>
+      </TermineCard>
+    );
+  }
+  return (
+    <TermineCard
+      title={title}
+      kind="recording"
+      isMixed={isMixed}
+      onPress={() =>
+        router.push({
+          pathname: '/(focused)/web-page',
+          params: { path: `/meetings/${meeting.slugSuffix}`, title: meeting.title },
+        })
+      }
+    >
+      <EntryLine>{isOwner && !isReviewed ? `${day} · Noch nicht geprüft` : day}</EntryLine>
+      {/* Only for a search: it may have found the summary, not the title. */}
+      {search && meeting.preview && <EntryLine lines={1}>{meeting.preview}</EntryLine>}
+    </TermineCard>
+  );
+}
 
+const EMPTY = `Noch keine Meetings. Tippe auf +, um eine Aufnahme hochzuladen. ${
+  Platform.OS === 'ios'
+    ? 'Eine Sprachmemo sicherst du vorher über „Teilen“ in „Dateien“.'
+    : 'Zum Beispiel aus der Diktiergerät-App deines Handys.'
+}`;
+
+export function MeetingList({ isSection, term }: { isSection?: boolean; term: string }) {
+  const { items, search, isPending, refetch } = useMeetings(term);
+  const uploads = useMeetingUploads((state) => state.uploads);
+  const hasUploads = !search && uploads.length > 0;
   return (
     <OverviewList
-      items={data}
+      items={items}
       isPending={isPending}
       refetch={refetch}
-      row={row}
-      header={header}
-      pending={!search && <Uploads uploads={uploads} />}
+      row={(meeting) => <MeetingRow meeting={meeting} search={search} />}
+      section={isSection ? 'Aufnahmen' : undefined}
+      pending={hasUploads && <MeetingUploads />}
       loadingLabel="Meetings werden geladen"
       errorText="Die Meetings konnten nicht geladen werden."
       emptyText={
         search
           ? 'Kein Meeting gefunden. Versuch es mit einem anderen Begriff.'
-          : uploads.length > 0
+          : uploads.length > 0 && !isSection
             ? ''
             : EMPTY
       }

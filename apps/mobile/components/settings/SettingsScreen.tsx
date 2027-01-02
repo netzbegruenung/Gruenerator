@@ -13,9 +13,10 @@ import {
 
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, BODY_FONT, HEADING_FONT_SEMIBOLD } from '../../theme';
+import { CARD_SHADOW } from '../common/CardSection';
 import { ContentColumn } from '../common/ContentColumn';
 import { useNeutralPageColor } from '../common/NeutralBackdrop';
-import { SubpageScreen } from '../navigation/SubpageScreen';
+import { SubpageScreen, UnderHeader } from '../navigation/SubpageScreen';
 
 /**
  * The settings pages, drawn after the „Grünerator App-Einstellungen" design.
@@ -23,7 +24,7 @@ import { SubpageScreen } from '../navigation/SubpageScreen';
  * iOS and Android are two layouts, not one with tweaks: on iOS a section is
  * one white card with hairlines between its rows and the value at the trailing
  * edge (the iOS Settings shape); on Android every row is its own tile, 2 pt
- * apart, the outer corners rounder than the inner ones, with an icon in a sand
+ * apart, the outer corners rounder than the inner ones, with an icon in a mint
  * circle and the value as a second line (Material 3 Expressive). Rows learn
  * where they sit in their section from context, so a page just lists them.
  */
@@ -38,9 +39,9 @@ function usePalette() {
   return {
     theme,
     card: theme.card,
-    separator: dark ? colors.grey[700] : colors.neutral[700],
+    separator: dark ? colors.grey[700] : 'rgba(60,60,60,0.12)',
     icon: theme.textGreen,
-    iconPlate: dark ? colors.secondary[800] : colors.neutral[600],
+    iconPlate: dark ? colors.secondary[800] : colors.primary[50],
     sectionTitle: IOS ? theme.textSecondary : theme.textGreen,
     destructive: dark ? colors.error[400] : colors.error[700],
   };
@@ -48,7 +49,7 @@ function usePalette() {
 
 /**
  * One settings page: the native header (its title on iOS; on Android the page
- * draws the large title itself, under the toolbar's back arrow), the sand page
+ * draws the large title itself, under the toolbar's back arrow), the page
  * colour under header and content alike, and a scrolling column of sections.
  */
 export function SettingsScreen({ title, children }: { title: string; children: ReactNode }) {
@@ -56,24 +57,22 @@ export function SettingsScreen({ title, children }: { title: string; children: R
   const { theme } = usePalette();
   return (
     <SubpageScreen title={IOS ? title : ''} pageColor={pageColor}>
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.scroll}
-      >
-        <ContentColumn style={IOS ? styles.columnIos : styles.columnAndroid}>
-          {IOS ? null : (
-            <Text
-              style={[styles.largeTitle, { color: theme.text }]}
-              accessibilityRole="header"
-              maxFontSizeMultiplier={1.6}
-            >
-              {title}
-            </Text>
-          )}
-          {children}
-        </ContentColumn>
-      </ScrollView>
+      <UnderHeader>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+          <ContentColumn style={IOS ? styles.columnIos : styles.columnAndroid}>
+            {IOS ? null : (
+              <Text
+                style={[styles.largeTitle, { color: theme.text }]}
+                accessibilityRole="header"
+                maxFontSizeMultiplier={1.6}
+              >
+                {title}
+              </Text>
+            )}
+            {children}
+          </ContentColumn>
+        </ScrollView>
+      </UnderHeader>
     </SubpageScreen>
   );
 }
@@ -145,7 +144,7 @@ type RowControl =
 
 interface SettingsRowProps {
   title: string;
-  /** Leading line icon. iOS draws it bare in green, Android in a sand circle. */
+  /** Leading line icon. iOS draws it bare in green, Android in a mint circle. */
   icon?: IoniconsIconName;
   /** Replaces the icon (an avatar). */
   leading?: ReactNode;
@@ -191,6 +190,7 @@ export function SettingsRow({
     control.kind === 'switch' && !onPress ? () => control.onChange(!control.value) : onPress;
   const androidShape = !IOS && {
     backgroundColor: palette.card,
+    boxShadow: CARD_SHADOW,
     borderTopLeftRadius: first ? 16 : 4,
     borderTopRightRadius: first ? 16 : 4,
     borderBottomLeftRadius: last ? 16 : 4,
@@ -380,6 +380,7 @@ const styles = StyleSheet.create({
   cardIos: {
     borderRadius: 26,
     borderCurve: 'continuous',
+    boxShadow: CARD_SHADOW,
     overflow: 'hidden',
   },
   tilesAndroid: { gap: 2 },

@@ -100,7 +100,10 @@ describe('the tab „Kalender“', () => {
 
     expect(await screen.findByText('Keine Termine in den nächsten 30 Tagen')).toBeVisible();
     expect(row()).toHaveAttribute('href', '/meetings/kalender/mein');
-    expect(screen.getByRole('link', { name: 'Kalender' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^Kalender\s*Testphase$/ })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
     expect(asked).toEqual(['?from=2026-12-26&to=2027-01-26']);
   });
 

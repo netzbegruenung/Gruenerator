@@ -14,6 +14,7 @@ import {
 import { appointmentProjectRef, berlinDay, extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
   austrianLocale,
+  Badge,
   Calendar,
   cn,
   ConfirmDialogProvider,
@@ -32,7 +33,7 @@ import withAuthRequired from '../../../components/common/LoginRequired/withAuthR
 import { useMayUseTool } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { isEmbedded } from '../../../utils/platform';
-import { CALENDAR_PATH } from '../paths';
+import { CALENDAR_PATH, TEST_PHASE } from '../paths';
 import { NEW_POLL_PATH } from '../termine/paths';
 import { messageOf } from '../useMeetings';
 
@@ -298,7 +299,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const header = (calendar: CalendarHandle) => (
     <CompactHeader
       name={title}
-      project={slug ? title : null}
+      subtitle={slug ? `${TEST_PHASE} · ${title}` : TEST_PHASE}
       day={day}
       today={berlinDay(new Date())}
       locale={locale}
@@ -397,6 +398,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
                   <FiArrowLeft />
                 </PillButton>
                 <PillTitle title={title} />
+                <Badge variant="outline" className="mr-2">
+                  {TEST_PHASE}
+                </Badge>
               </FloatingPill>
             }
             end={

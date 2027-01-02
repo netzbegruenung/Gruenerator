@@ -10,14 +10,12 @@ import {
 import { formatRelativeTime } from '@gruenerator/shared/utils';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
 import { useNoticeStore } from '../../stores/noticeStore';
 import { BODY_FONT, colors } from '../../theme';
-import { MenuActionSheet } from '../chat/MenuActionSheet';
-import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
+import { MenuButton } from '../common/ItemMenu';
 
 import { buildCloudSourceActions, DETACH_SOURCE_ID, SYNC_SOURCE_ID } from './cloudSourcesMenu';
 import { ProjectCard } from './ProjectList';
@@ -53,14 +51,6 @@ export function ProjectCloudSourcesCard({
   const { data: sources = [] } = useGroupCloudSources(groupId);
   const sync = useSyncGroupCloudSource(groupId);
   const detach = useDetachGroupCloudSource(groupId);
-  const [menuFor, setMenuFor] = useState<GroupCloudSource | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    []
-  );
 
   const canEdit = isAdmin && !archived;
   if (sources.length === 0 && !canEdit) return null;
@@ -90,15 +80,9 @@ export function ProjectCloudSourcesCard({
       },
     ]);
 
-  const handleSelect = (id: string) => {
-    const source = menuFor;
-    if (!source) return;
-    // Das Menü-Sheet schließt noch; iOS zeigt im selben Tick keinen zweiten Dialog.
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (id === SYNC_SOURCE_ID) runSync(source);
-      else if (id === DETACH_SOURCE_ID) confirmDetach(source);
-    }, SHEET_HANDOFF_MS);
+  const runAction = (source: GroupCloudSource, id: string) => {
+    if (id === SYNC_SOURCE_ID) runSync(source);
+    else if (id === DETACH_SOURCE_ID) confirmDetach(source);
   };
 
   const actions = buildCloudSourceActions(isAdmin, archived);
@@ -167,15 +151,16 @@ export function ProjectCloudSourcesCard({
                 </Text>
               </View>
               {actions.length > 0 ? (
-                <Pressable
-                  onPress={() => setMenuFor(source)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Aktionen für ${source.name}`}
-                  hitSlop={8}
+                <MenuButton
+                  label={`Aktionen für ${source.name}`}
+                  heading={source.name}
+                  actions={actions}
+                  onSelect={(id) => runAction(source, id)}
+                  size={44}
                   style={styles.more}
                 >
                   <Ionicons name="ellipsis-horizontal" size={20} color={theme.textSecondary} />
-                </Pressable>
+                </MenuButton>
               ) : null}
             </View>
           );
@@ -186,13 +171,6 @@ export function ProjectCloudSourcesCard({
           Dateien aus Google Drive fügst du im Web hinzu.
         </Text>
       ) : null}
-      <MenuActionSheet
-        visible={menuFor !== null}
-        theme={theme}
-        actions={actions}
-        onSelect={handleSelect}
-        onClose={() => setMenuFor(null)}
-      />
     </ProjectCard>
   );
 }
@@ -215,6 +193,6 @@ const styles = StyleSheet.create({
   rowIcon: { marginTop: 3 },
   name: { fontFamily: BODY_FONT, fontSize: 15 },
   status: { fontFamily: BODY_FONT, fontSize: 12, marginTop: 2 },
-  more: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginTop: -10 },
+  more: { marginTop: -10 },
   hint: { fontFamily: BODY_FONT, fontSize: 12 },
 });

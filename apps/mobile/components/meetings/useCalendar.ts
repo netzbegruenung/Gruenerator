@@ -15,6 +15,8 @@ import { sourceText } from './CalendarEntryRow';
 import { mergeEntries, monthOf, monthWeeks, spanEnd } from './monthDays';
 import { useReload } from './OverviewList';
 
+const RECENT_DAYS = 30;
+
 export const PROJECT_NOT_FOUND = 'Projekt nicht gefunden.';
 
 /** Whoever may use the calendar has it in every project, but the system project has none. */
@@ -72,8 +74,8 @@ function useNow(refetch: () => Promise<unknown>) {
 const dateLocaleOf = (locale: string | undefined) =>
   locale === 'de-AT' ? ('de-AT' as const) : ('de-DE' as const);
 
-/** What is still to come in a project's calendar, within six weeks. */
-export function useUpcomingEntries(groupId: string) {
+/** What is still to come in the own calendar (`null`) or a project's, within six weeks. */
+export function useUpcomingEntries(groupId: string | null) {
   const { locale } = useAuth();
   const queryClient = useQueryClient();
   const { now } = useNow(
@@ -92,6 +94,35 @@ export function useUpcomingEntries(groupId: string) {
     notices: missing([result]),
     isPending: result.isPending,
     dateLocale: dateLocaleOf(locale),
+  };
+}
+
+/** What began in the own calendar within the last weeks, but for what has a list of its own. */
+export function useRecentEntries(enabled: boolean) {
+  const hidden = useCalendarChoiceStore((s) => s.hidden);
+  const now = new Date();
+  const today = berlinDay(now);
+  const { data, isError, isLoading, refetch } = useQuery({
+    ...feedQuery(null, { from: addDays(today, 1 - RECENT_DAYS), to: addDays(today, 1) }),
+    enabled,
+  });
+  const reload = useCallback(() => (enabled ? refetch() : Promise.resolve()), [enabled, refetch]);
+  const entries = enabled ? (data?.entries ?? []) : [];
+  return {
+    entries: shownEntries({
+      entries: entries.filter(
+        ({ source, allDay, start }) =>
+          source !== 'recording' &&
+          source !== 'poll' &&
+          (allDay ? start <= today : Date.parse(start) <= now.getTime())
+      ),
+      projects: [],
+      groups: [],
+      hidden,
+    }),
+    isError: isError || (enabled && (data?.unavailable.length ?? 0) > 0),
+    isLoading,
+    refetch: reload,
   };
 }
 

@@ -1,6 +1,7 @@
 /**
- * Which chat attachments an export carries, against a real PostgreSQL (#7173):
- * only the person's own, only from chats that are not in the trash, never the bytes.
+ * What an export carries, against a real PostgreSQL: of chat attachments (#7173) only
+ * the person's own, only from chats that are not in the trash, never the bytes; and
+ * what Groala and Soli keep about the person.
  *
  * Runs only with `MIGRATIONS_TEST_DATABASE_URL` (CI job „Tests“).
  */
@@ -101,5 +102,36 @@ describe.skipIf(!url)('collectExportData gegen Postgres', () => {
     const chat = (await collectExportData(owner)).chats.find((c) => c.title === 'Alt');
 
     expect(chat?.attachments.map((a) => a.name)).toEqual(['ohne-person.txt']);
+  });
+
+  it('exports what the friends keep about the person, and nobody else’s', async () => {
+    for (const [userId, topic] of [
+      [owner, 'klima'],
+      [other, 'verkehr'],
+    ]) {
+      await pool.query(
+        `INSERT INTO friend_runs (user_id, friend_id, day, outcome, topic)
+         VALUES ($1, 'social', '2027-01-01', 'posted', $2)`,
+        [userId, topic]
+      );
+      await pool.query(
+        `INSERT INTO friend_signals (user_id, friend_id, day, kind)
+         VALUES ($1, 'social', '2027-01-01', 'copied_text')`,
+        [userId]
+      );
+      await pool.query(
+        `INSERT INTO friend_prefs (user_id, friend_id, proactive) VALUES ($1, 'social', FALSE)`,
+        [userId]
+      );
+    }
+
+    const { friends } = await collectExportData(owner);
+
+    expect(friends.einstellungen).toEqual([
+      expect.objectContaining({ friend: 'social', meldetSich: false }),
+    ]);
+    expect(friends.laeufe).toEqual([
+      expect.objectContaining({ tag: '2027-01-01', thema: 'klima', reaktionen: ['copied_text'] }),
+    ]);
   });
 });

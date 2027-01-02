@@ -24,7 +24,7 @@ export function CalendarRows({ groupId, onOpen }: { groupId: string; onOpen: () 
 
   return (
     <ProjectCard>
-      <ProjectAreaRow icon="calendar-outline" title="Kalender" onPress={onOpen} />
+      <ProjectAreaRow title="Kalender" onPress={onOpen} />
       {notices.map((notice) => (
         <Text key={notice} style={[styles.line, { color: surface.muted }]}>
           {notice}

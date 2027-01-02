@@ -1,15 +1,14 @@
 import { type FriendId } from '@gruenerator/contracts';
+import { FRIEND_BLINK_MS, friendBlinkDelay, type FriendPose } from '@gruenerator/shared/agents';
 import { cn } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 
-import { FRIEND_POSES, type FriendPose } from './friendPoses';
+import { FRIEND_POSES } from './friendPoses';
 import { useReducedMotion } from './useReducedMotion';
 
 import { whenIdle } from '@/utils/whenIdle';
 
 import './friendFigure.css';
-
-const BLINK_MS = 140;
 
 /**
  * Ein Friend als 3D-Figur. Alle Posen liegen übereinander, sichtbar ist eine;
@@ -39,17 +38,14 @@ export function FriendFigure({
     if (!resting) return;
     let timer: number;
     const plan = () => {
-      timer = window.setTimeout(
-        () => {
-          if (document.hidden) return plan();
-          setBlinking(true);
-          timer = window.setTimeout(() => {
-            setBlinking(false);
-            plan();
-          }, BLINK_MS);
-        },
-        8_000 + Math.random() * 6_000
-      );
+      timer = window.setTimeout(() => {
+        if (document.hidden) return plan();
+        setBlinking(true);
+        timer = window.setTimeout(() => {
+          setBlinking(false);
+          plan();
+        }, FRIEND_BLINK_MS);
+      }, friendBlinkDelay());
     };
     plan();
     return () => {

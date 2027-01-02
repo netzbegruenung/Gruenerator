@@ -20,6 +20,7 @@ import { officeIconFor } from '../office/officeItem';
 
 import { DocPreview } from './DocPreview';
 import { BoardPreviewBody, SlidesPreviewBody, TablePreviewBody } from './SchematicPreviews';
+import { SectionHeading } from './SectionHeading';
 import { SkeletonRows, SkeletonTiles } from './Skeleton';
 
 /** Grid of cards, or one row per item. */
@@ -90,6 +91,7 @@ export function RecentItemsSection({
   viewMode = 'grid',
   onOpen,
   headerRight,
+  onShowAll,
   onActions,
   renderThumbnail,
 }: {
@@ -104,6 +106,8 @@ export function RecentItemsSection({
   onOpen: (item: RecentItem) => void;
   /** A control at the right end of the heading (Arbeiten: the grid/list switch). */
   headerRight?: ReactElement;
+  /** Opens the whole list: the heading becomes its button, with a chevron, as in Apple's apps. */
+  onShowAll?: () => void;
   /**
    * Adds a ⋮ button to every item — Arbeiten's share/delete menu for documents —
    * and opens the same menu on a long press of the card.
@@ -132,7 +136,7 @@ export function RecentItemsSection({
   const heading =
     title || headerRight ? (
       <View style={[styles.header, !title && styles.headerEnd]}>
-        {title ? <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text> : null}
+        {title ? <SectionHeading title={title} onShowAll={onShowAll} /> : null}
         {headerRight}
       </View>
     ) : null;
@@ -341,11 +345,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerEnd: { justifyContent: 'flex-end' },
-  sectionTitle: {
-    fontFamily: BODY_FONT,
-    fontSize: 16,
-    fontWeight: '700',
-  },
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',

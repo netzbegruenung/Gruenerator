@@ -46,11 +46,6 @@ export function NewsCard({
   list: BriefingNewsList;
   emptyText: string;
 }) {
-  const theme = useTheme();
-  const reduceMotion = useReduceMotion();
-  const always = list.items.slice(0, COLLAPSED);
-  const extra = state.open ? list.items.slice(COLLAPSED) : [];
-
   return (
     <BriefingCard
       state={state}
@@ -58,6 +53,28 @@ export function NewsCard({
       busy={list.pending}
       more={list.items.length > COLLAPSED}
     >
+      <NewsBody list={list} emptyText={emptyText} open={state.open} />
+    </BriefingCard>
+  );
+}
+
+/** Der Inhalt ohne Kartenhülle: die Friends-Seite zeigt ihn in ihren Zeilen. */
+export function NewsBody({
+  list,
+  emptyText,
+  open,
+}: {
+  list: BriefingNewsList;
+  emptyText: string;
+  open: boolean;
+}) {
+  const theme = useTheme();
+  const reduceMotion = useReduceMotion();
+  const always = list.items.slice(0, COLLAPSED);
+  const extra = open ? list.items.slice(COLLAPSED) : [];
+
+  return (
+    <>
       {list.pending ? (
         <NewsSkeleton />
       ) : list.items.length === 0 ? (
@@ -78,7 +95,7 @@ export function NewsCard({
           ))}
         </View>
       )}
-    </BriefingCard>
+    </>
   );
 }
 

@@ -5,7 +5,7 @@ import { type MeetingListItem } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, type AlertButton, Text } from 'react-native';
+import { Alert, type AlertButton } from 'react-native';
 
 import { useMeetingUploads } from '../../stores/meetingUploadStore';
 
@@ -43,6 +43,7 @@ const retry = jest.fn<(request: unknown) => Promise<unknown>>();
 const remove = jest.fn<(request: unknown) => Promise<unknown>>();
 
 let term = '';
+let isSection = false;
 async function mount(...meetings: Partial<MeetingListItem>[]) {
   list.mockResolvedValue({
     status: 200,
@@ -51,7 +52,7 @@ async function mount(...meetings: Partial<MeetingListItem>[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await render(
     <QueryClientProvider client={client}>
-      <MeetingList header={<Text>Reiter</Text>} term={term} />
+      <MeetingList term={term} isSection={isSection} />
     </QueryClientProvider>
   );
 }
@@ -60,12 +61,33 @@ beforeEach(() => {
   jest.clearAllMocks();
   useMeetingUploads.setState({ uploads: [] });
   term = '';
+  isSection = false;
   retry.mockResolvedValue({ status: 202 });
   remove.mockResolvedValue({ status: 200 });
   (getContractsClient as jest.Mock).mockReturnValue({ meetings: { list, retry, remove } });
 });
 
 describe('MeetingList', () => {
+  it('shows three in the tab, and the heading opens them all', async () => {
+    const titles = ['Eins', 'Zwei', 'Drei', 'Vier'];
+    isSection = true;
+    await mount(...titles.map((title) => ({ title })));
+    await screen.findByText('Drei');
+    expect(screen.queryByText('Vier')).toBeNull();
+    await fireEvent.press(screen.getByLabelText('Aufnahmen, Testphase, alle anzeigen'));
+    expect(mockPush).toHaveBeenCalledWith({
+      pathname: '/(focused)/meetings',
+      params: { tab: 'Aufnahmen' },
+    });
+  });
+
+  it('has nothing to open from an empty section', async () => {
+    isSection = true;
+    await mount();
+    await screen.findByText(/Noch keine Meetings/);
+    expect(screen.queryByLabelText('Aufnahmen, Testphase, alle anzeigen')).toBeNull();
+  });
+
   it('opens a finished meeting in the web viewer', async () => {
     await mount({});
     await fireEvent.press(await screen.findByRole('button', { name: /Fraktionssitzung/ }));
@@ -168,7 +190,7 @@ describe('MeetingList', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await render(
       <QueryClientProvider client={client}>
-        <MeetingList header={<Text>Reiter</Text>} term="" />
+        <MeetingList term="" />
       </QueryClientProvider>
     );
     expect(await screen.findByText(/konnten nicht geladen werden/)).toBeTruthy();

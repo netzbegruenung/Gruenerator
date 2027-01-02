@@ -210,9 +210,9 @@ describe('actionUrlToRoute for Grüneratoren', () => {
     expect(actionUrlToRoute('/agentura?cat=meine')).toBe('/(focused)/agents');
   });
 
-  it('opens the Marktplatz and the old sticker Entdecken natively', () => {
+  it('routes the Marktplatz and the old sticker Entdecken to the screen that opens the web page', () => {
     expect(actionUrlToRoute('/marktplatz?art=vorlagen')).toBe('/marktplatz?art=vorlagen');
-    // A shared item link opens its detail in the native screen.
+    // A shared item link keeps its item for the web page.
     expect(actionUrlToRoute('/marktplatz?art=agents&item=agent%3Au1')).toBe(
       '/marktplatz?art=agents&item=agent%3Au1'
     );

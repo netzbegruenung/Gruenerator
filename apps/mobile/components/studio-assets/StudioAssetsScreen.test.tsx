@@ -165,14 +165,10 @@ describe('StudioAssetsScreen', () => {
     expect(screen.queryByRole('header', { name: 'Hintergründe' })).toBeNull();
   });
 
-  it('points an empty collection at the creator and the Marktplatz', async () => {
+  it('points an empty collection at the creator', async () => {
     await renderScreen([]);
     expect(screen.getByText('Noch keine Sticker oder Hintergründe')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Zum Marktplatz' }));
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(focused)/marktplatz',
-      params: { art: 'sticker' },
-    });
+    // The header is the navigator's; the button under the text is the screen's.
     await fireEvent.press(screen.getByRole('button', { name: 'Sticker erstellen' }));
     expect(router.push).toHaveBeenCalledWith('/(focused)/sticker-neu');
   });

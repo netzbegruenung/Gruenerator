@@ -47,25 +47,21 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useDrawerStore } from '../../hooks/useDrawerStore';
-import { useStudioTools } from '../../hooks/useStudioTools';
 import { useTheme } from '../../hooks/useTheme';
-import { useToolTiles } from '../../hooks/useToolTiles';
 import { useDrawerRecentsStore } from '../../stores/drawerRecentsStore';
-import { useToolFavoritesStore } from '../../stores/toolFavoritesStore';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { DRAWER_MESH } from '../../theme/chatBackgrounds';
-import { route, routeWithParams, type AppRoute } from '../../types/routes';
+import { route, routeWithParams } from '../../types/routes';
 import { goHome } from '../../utils/navigation';
 import { recentRoute } from '../../utils/recentRoute';
 import { drawerOpenMode, threadRoute, type CurrentRoute } from '../../utils/threadRoute';
 import { GlassSurface } from '../common/GlassSurface';
 import { MeshSurface } from '../common/MeshSurface';
-import { MenuIcon } from '../icons/WebMirrorIcons';
-import { openSettings } from '../settings/openSettings';
-import { isLinkTool, type ToolDef } from '../tools/toolsConfig';
+import { type FriendTarget } from '../friends/useOpenFriendChat';
+import { ProfileMenu } from '../navigation/ProfileMenu';
 
-import { DRAWER_ICON, DrawerNavRow, ROW_HEIGHT } from './DrawerNavRow';
-import { FriendsSection, type FriendTarget } from './FriendsSection';
+import { ROW_HEIGHT } from './DrawerNavRow';
+import { FriendsSection } from './FriendsSection';
 import { asThreadMenuId, buildThreadMenuActions } from './menuActions';
 import { MenuActionSheet } from './MenuActionSheet';
 import { RecentKindIcon, RecentRow } from './RecentRow';
@@ -339,39 +335,6 @@ const ArchivedSection = memo(function ArchivedSection({
   );
 });
 
-// One flat tool list instead of the old Favoriten + Schnellstart pair: the drawer
-// now mirrors web's sidebar, which lists tools rather than pinned agents (those
-// live on the Grüneratoren tool's own screen). Starred tools sort to the top so
-// the star still does something here. No heading above them — the rows read as
-// the menu they are, and the saved line goes to the thread list.
-function DrawerSections({
-  theme,
-  tools,
-  onSelectTool,
-  onOpenFriend,
-}: {
-  theme: Theme;
-  tools: ToolDef[];
-  onSelectTool: (route: AppRoute) => void;
-  onOpenFriend: (target: FriendTarget) => void;
-}) {
-  return (
-    <View>
-      {tools.map((tool) => (
-        <DrawerNavRow
-          key={tool.id}
-          theme={theme}
-          title={tool.title}
-          icon={<MenuIcon name={tool.icon} size={DRAWER_ICON} color={theme.text} />}
-          onPress={() => onSelectTool(tool.route)}
-        />
-      ))}
-      <FriendsSection theme={theme} onOpen={onOpenFriend} />
-      <View style={[styles.sectionDivider, { backgroundColor: theme.border }]} />
-    </View>
-  );
-}
-
 function EmptyThreads({ theme, onNewChat }: { theme: Theme; onNewChat: () => void }) {
   return (
     <View style={styles.empty}>
@@ -394,7 +357,7 @@ function EmptyThreads({ theme, onNewChat }: { theme: Theme; onNewChat: () => voi
 
 /**
  * The drawer's foot, laid out as ChatGPT's app does it: a new chat on the left,
- * search and settings together on the right. Search lives here rather than on
+ * search and the account together on the right. Search lives here rather than on
  * the tab bar, where it would take a fifth of the width for something used now
  * and then. The buttons float over the list in Liquid Glass; the drawer's own
  * surface stays opaque (docs/CLAUDE-expo.md › iOS 26).
@@ -404,13 +367,11 @@ function DrawerFooter({
   insetBottom,
   onNewChat,
   onSearch,
-  onSettings,
 }: {
   theme: Theme;
   insetBottom: number;
   onNewChat: () => void;
   onSearch: () => void;
-  onSettings: () => void;
 }) {
   return (
     <View style={[styles.footer, { paddingBottom: insetBottom + spacing.small }]}>
@@ -439,14 +400,7 @@ function DrawerFooter({
         >
           <Ionicons name="search" size={22} color={theme.text} />
         </Pressable>
-        <Pressable
-          onPress={onSettings}
-          accessibilityRole="button"
-          accessibilityLabel="Einstellungen"
-          style={({ pressed }) => [styles.footerIcon, pressed && styles.pressed]}
-        >
-          <Ionicons name="settings-outline" size={22} color={theme.text} />
-        </Pressable>
+        <ProfileMenu />
       </GlassSurface>
     </View>
   );
@@ -465,29 +419,6 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const closeDrawer = useDrawerStore((s) => s.closeDrawer);
   const activeThreadId = useAuiState((s) => s.threadListItem.id);
   const isLoadingThreads = useAuiState((s) => s.threads.isLoading);
-  const favouriteIds = useToolFavoritesStore((s) => s.favorites);
-  const studioTools = useStudioTools();
-  const toolTiles = useToolTiles();
-  // The tools pinned on the Tools tab, in the order they were pinned. Links (Doku,
-  // newsletter) cannot be pinned. A pin on `sharepic` or `ki-bildgenerierung` finds
-  // no tool any more: both are made in the chat now.
-  const tools = useMemo(() => {
-    const rank = (t: ToolDef) => favouriteIds.indexOf(t.id);
-    const pinnable: ToolDef[] = [
-      ...studioTools,
-      ...toolTiles.filter((t): t is ToolDef => !isLinkTool(t)),
-    ];
-    return pinnable.filter((t) => favouriteIds.includes(t.id)).sort((a, b) => rank(a) - rank(b));
-  }, [favouriteIds, studioTools, toolTiles]);
-
-  const handleNavigate = useCallback(
-    (path: AppRoute) => {
-      closeDrawer();
-      router.push(route(path));
-    },
-    [closeDrawer, router]
-  );
-
   // The drawer is a pure navigator (mirrors web's Sidebar): it pushes to the
   // focused chat-conversation screen with a fresh thread, and that screen owns
   // the agent/notebook store writes. The drawer's own `aui` runtime is NOT the
@@ -603,16 +534,11 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
   const listHeader = useMemo(
     () => (
       <>
-        <DrawerSections
-          theme={theme}
-          tools={tools}
-          onSelectTool={handleNavigate}
-          onOpenFriend={handleOpenFriend}
-        />
+        <FriendsSection theme={theme} onOpen={handleOpenFriend} />
         <RecentsHeader theme={theme} />
       </>
     ),
-    [theme, tools, handleNavigate, handleOpenFriend]
+    [theme, handleOpenFriend]
   );
 
   const listFooter = expanded ? (
@@ -707,10 +633,9 @@ export const ThreadListDrawer = memo(function ThreadListDrawer({ theme: themePro
         theme={theme}
         insetBottom={insets.bottom}
         onNewChat={handleNewChat}
-        onSearch={() => handleNavigate('/(focused)/suche')}
-        onSettings={() => {
+        onSearch={() => {
           closeDrawer();
-          openSettings();
+          router.push(route('/(focused)/suche'));
         }}
       />
     </ThreadListPrimitive.Root>
@@ -751,11 +676,6 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   // The turn from navigation to „Zuletzt".
-  sectionDivider: {
-    height: StyleSheet.hairlineWidth,
-    marginHorizontal: spacing.small,
-    marginVertical: spacing.medium,
-  },
   list: {
     flex: 1,
   },

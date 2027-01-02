@@ -19,6 +19,7 @@ import { useTheme } from '../../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_BOLD, colors } from '../../../theme';
 import { DetailState } from '../../agentura/detail/DetailParts';
 import { GlassSurface } from '../../common/GlassSurface';
+import { BackButton as AppBackButton } from '../../navigation/HeaderBackButton';
 
 export { GlassSurface };
 
@@ -78,14 +79,11 @@ export function BarGroup({ children, filled = false }: { children: ReactNode; fi
   );
 }
 
-export function BackButton({ onPress, filled = false }: { onPress: () => void; filled?: boolean }) {
+export function BackButton({ onPress }: { onPress: () => void }) {
+  if (!IS_IOS) return <AppBackButton onPress={onPress} />;
   return (
-    <BarGroup filled={filled}>
-      <BarIconButton
-        icon={IS_IOS ? 'chevron-back' : 'arrow-back'}
-        label="Zurück"
-        onPress={onPress}
-      />
+    <BarGroup>
+      <BarIconButton icon="chevron-back" label="Zurück" onPress={onPress} />
     </BarGroup>
   );
 }

@@ -1435,7 +1435,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nutze ich den Kalender im Grünerator?",
     "anchor": "",
     "category": "Guides",
-    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Terminumfragen und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Den Kalender sehen derzeit nur Instanz-Admins und alle, die dafür freigeschaltet sind. Den Vorabzugang fragst du unter gruenerator.eu/next an."
+    "text": "Der Kalender zeigt an einem Ort, was im Grünerator ein Datum hat: deine Termine, Aufnahmen von Meetings, festgelegte Terminumfragen und Aufgaben mit Datum. Dazu kommen auf Wunsch die Kalender deiner Projekte und Kalender aus anderen Programmen. Der Kalender ist neu und noch in der Testphase: Manches hakt vielleicht noch oder ändert sich. Siehst du ihn noch nicht, frag unter gruenerator.eu/next den Vorabzugang an."
   },
   {
     "url": "/docs/guides/meetings-termine/kalender-nutzen",
@@ -1515,7 +1515,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie nehme ich ein Meeting auf und werte es aus?",
     "anchor": "",
     "category": "Guides",
-    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Meetings sehen derzeit nur Instanz-Admins und alle, die dafür freigeschaltet sind. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das gilt auch für Meetings, die mit anderen geteilt sind."
+    "text": "Du nimmst eine Sitzung auf oder lädst eine vorhandene Aufnahme hoch. Der Grünerator schreibt das Transkript, unterscheidet die Stimmen und stellt Zusammenfassung, Beschlüsse und Aufgaben zusammen. Danach machst du daraus ein Protokoll oder Karten auf einem Board. Die Aufnahmen sind neu und noch in der Testphase: Manches hakt vielleicht noch oder ändert sich. Siehst du sie noch nicht, frag unter gruenerator.eu/next den Vorabzugang an. Das gilt auch für Meetings, die mit dir geteilt sind."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1603,7 +1603,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Termine fehlt in der Seitenleiste: Die Funktion ist in der Testphase. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
+    "text": "Aufnahmen fehlen unter „Termine“: Die Funktion ist in der Testphase und für dein Konto noch nicht freigeschaltet. Den Vorabzugang fragst du unter gruenerator.eu/next an. Das Mikrofon liefert keinen Ton: Erlaube dem Browser den Zugriff auf dein Mikrofon. Ist wieder eines da, läuft die Aufnahme von selbst weiter. Die Mac-App meldet „Mikrofon ohne Ton“: Dein Mikrofon ist stummgeschaltet, oder es ist das falsche ausgewählt. Prüfe es unter Systemeinstellungen → Ton → Eingabe. In der Mac-App fehlen die anderen: Erlaube dem Grünerator den Systemton unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm- & Systemaudioaufnahme. Die Auswertung ist gescheitert: Klicke auf Nochmal versuchen."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1611,7 +1611,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
     "anchor": "",
     "category": "Guides",
-    "text": "Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Terminumfragen erstellen und verwalten können derzeit nur Instanz-Admins. Antworten können alle, die den Link bekommen."
+    "text": "Du schlägst mehrere Termine vor und verschickst einen Link. Alle tippen an, wann sie können. Der Grünerator zeigt dir, welcher Termin am besten passt. Zum Erstellen brauchst du ein Konto. Antworten können alle, die den Link bekommen, auf Wunsch auch ohne Konto."
   },
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
@@ -1675,7 +1675,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Terminumfrage fehlt im Menü: Die Funktion ist in der Testphase und nur für Instanz-Admins sichtbar. Beim Öffnen steht „Anmeldung nötig“: Die Umfrage ist nur für Menschen mit Konto freigegeben. Wer sie erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel der Umfrage und Bearbeiten."
+    "text": "Terminumfrage fehlt im Menü: Die Funktion ist für dein Konto noch nicht freigeschaltet. Beim Öffnen steht „Anmeldung nötig“: Die Umfrage ist nur für Menschen mit Konto freigegeben. Wer sie erstellt hat, kann unter Teilen den Schalter Auch ohne Konto einschalten. Die Frist ist vorbei: Verlängere sie über den Titel der Umfrage und Bearbeiten."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -2003,7 +2003,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Widgets anpassen",
     "anchor": "#widgets-anpassen",
     "category": "Guides",
-    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Nur die Karte mit Mitglieder, Anweisungen, Kontext und Rezepte bleibt immer auf der Seite. Zur Auswahl steht auch Cloud. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
+    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. In der App tippst du auf der Projektseite ganz unten auf „Anordnen“. Zieh ein Widget am Griff an seine Stelle oder tippe auf seinen Namen und wähle „Nach oben“ oder „Nach unten“. Mit dem Schalter blendest du es aus und wieder ein. Im Web am Computer: Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Nur die Karte mit Mitglieder, Anweisungen, Kontext und Rezepte bleibt immer auf der Seite. Zur Auswahl steht auch Cloud. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",

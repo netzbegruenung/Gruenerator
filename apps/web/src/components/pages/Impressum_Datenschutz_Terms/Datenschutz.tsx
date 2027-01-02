@@ -81,13 +81,18 @@
  * `services/friends/social/composeSocial.ts`; was gespeichert wird, in den
  * Tabellen `friend_prefs`, `friend_runs`, `friend_signals`, `friend_sharepics`
  * und `user_social_*`.
+ *
+ * Am 02.01.2027 um aufgenommene Meetings ergänzt: Ablauf und Fristen stehen in
+ * `services/meetings/` (`meetingWorker.ts`, `meetingAudio.ts`, `meetingAccess.ts`),
+ * die Aufnahme im Browser in `features/meetings/recorder/`. Von der Kanzlei noch
+ * nicht geprüft.
  */
 
 const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 1. Januar 2027</p>
+      <p>Stand: 2. Januar 2027</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -443,6 +448,17 @@ const Datenschutz = () => {
               <td>bis zur Löschung des Kontos; eigene Posts kannst Du vorher selbst löschen</td>
             </tr>
             <tr>
+              <td>Meetings: Tonaufnahme</td>
+              <td>bis Du die Auswertung übernimmst, höchstens 7 Tage</td>
+            </tr>
+            <tr>
+              <td>Meetings: Transkript, Auswertung und Fragen dazu</td>
+              <td>
+                bis zur Löschung durch die Nutzer*in (gelöschte Meetings liegen zunächst im
+                Papierkorb), spätestens mit dem Konto
+              </td>
+            </tr>
+            <tr>
               <td>Eigene Termine und Kalender</td>
               <td>
                 bis zur Löschung durch die Nutzer*in (gelöschte Termine liegen zunächst im
@@ -747,6 +763,47 @@ const Datenschutz = () => {
         Unter „Einstellungen“ → „Antragsgrün“ kannst Du eine Seite jederzeit entfernen; mit dem
         Löschen Deines Kontos entfällt die Zuordnung. Das GRÜNERATOR-Konto bleibt Admin auf der
         Seite, bis Du es dort austrägst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
+      </p>
+
+      <h3 id="meetings">Meetings aufnehmen und auswerten</h3>
+      <p>
+        Unter „Termine“ kannst Du eine Sitzung aufnehmen oder eine vorhandene Aufnahme hochladen. Im
+        Browser nimmt der GRÜNERATOR nur Dein Mikrofon auf, die Mac-App zusätzlich den Ton Deines
+        Computers, also auch andere Teilnehmende einer Videokonferenz. Vorher musst Du bestätigen,
+        dass alle Anwesenden von der Aufnahme und der Auswertung durch KI wissen und einverstanden
+        sind. Den Zeitpunkt dieser Bestätigung speichern wir.
+      </p>
+      <p>
+        Die Aufnahme liegt zunächst auf Deinem Gerät und wird dort nach der Auswertung, beim
+        Abmelden oder nach 7 Tagen gelöscht. Zur Auswertung laden wir sie auf unsere eigenen Server
+        und übermitteln den Ton zur Umwandlung in Text an Mistral AI Voxtral oder, als Ersatz, an
+        GreenPT (siehe „Audio- und Videotranskription“). Dabei werden die Stimmen voneinander
+        unterschieden und durchnummeriert. Namen schlägt ein KI-Modell nur vor, wenn sie in der
+        Sitzung gefallen sind; alle anderen trägst Du selbst ein. Stimmprofile, mit denen sich
+        Personen wiedererkennen ließen, speichern wir nicht. Aus dem Text erstellt ein KI-Modell
+        Titel, Zusammenfassung, Themen, Beschlüsse und Aufgaben (siehe{' '}
+        <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a>).
+      </p>
+      <p>
+        Abweichend von der allgemeinen Transkription bleibt der Ton auf unseren Servern, damit Du
+        beim Prüfen einzelne Stellen anhören kannst. Wir löschen ihn, sobald Du die Auswertung
+        übernimmst oder das Meeting löschst, spätestens nach 7 Tagen. Anhören kannst nur Du ihn.
+        Transkript und Auswertung bleiben gespeichert, bis Du das Meeting oder Dein Konto löschst.
+      </p>
+      <p>
+        Teilst Du ein Meeting mit Personen oder Projekten, können diese Transkript und Auswertung
+        lesen und Fragen dazu stellen. Fragen zu einem Meeting und die Antworten darauf speichern
+        wir je Person, ohne dass andere sie sehen. Auch der Chat und Programme, die Du über MCP
+        verbunden hast, können Deine eigenen und mit Dir geteilte Meetings auf Deinen Wunsch lesen;
+        was ein verbundenes Programm damit macht, richtet sich nach dessen Datenschutzerklärung.
+      </p>
+      <p>
+        Warst Du bei einer aufgenommenen Sitzung dabei, verarbeiten wir von Dir, was Du gesagt hast,
+        und gegebenenfalls Deinen Namen. Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit.
+        a DSGVO), die auch politische Meinungen und andere besondere Kategorien personenbezogener
+        Daten umfasst (Art. 9 Abs. 2 lit. a DSGVO). Du kannst sie jederzeit mit Wirkung für die
+        Zukunft widerrufen, bei der Person, die aufgenommen hat, oder bei uns. Für die Person, die
+        aufnimmt, ist die Rechtsgrundlage Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
       <h3 id="terminumfragen">Terminumfragen</h3>

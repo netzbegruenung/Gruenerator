@@ -1,11 +1,9 @@
 import { type MenuAction } from '@expo/ui/community/menu';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
+import { useMemo } from 'react';
 
 import { useTheme } from '../../hooks/useTheme';
-import { MenuActionSheet } from '../chat/MenuActionSheet';
-import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
+import { MenuButton } from '../common/ItemMenu';
 
 import { buildItemMenuActions } from './shareMenu';
 
@@ -38,52 +36,24 @@ export function ModerationMenuButton({
   iconSize = 20,
 }: ModerationMenuButtonProps) {
   const theme = useTheme();
-  const [open, setOpen] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-    },
-    []
-  );
   const actions = useMemo(
     () => buildItemMenuActions(shareActions ?? [], canReport, canHide),
     [shareActions, canReport, canHide]
   );
   if (actions.length === 0) return null;
 
-  const handleSelect = (id: string) => {
-    // The menu sheet is still leaving; iOS refuses a second modal in the same tick.
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      if (id === 'report') onReport();
-      else if (id === 'hide') onHide();
-      else onShareAction?.(id);
-    }, SHEET_HANDOFF_MS);
-  };
-
   return (
-    <>
-      <Pressable
-        onPress={() => setOpen(true)}
-        accessibilityRole="button"
-        accessibilityLabel={name ? `Weitere Optionen für ${name}` : 'Weitere Optionen'}
-        hitSlop={8}
-        style={styles.button}
-      >
-        <Ionicons name="ellipsis-horizontal" size={iconSize} color={theme.textSecondary} />
-      </Pressable>
-      <MenuActionSheet
-        visible={open}
-        theme={theme}
-        actions={actions}
-        onSelect={handleSelect}
-        onClose={() => setOpen(false)}
-      />
-    </>
+    <MenuButton
+      label={name ? `Weitere Optionen für ${name}` : 'Weitere Optionen'}
+      actions={actions}
+      onSelect={(id) => {
+        if (id === 'report') onReport();
+        else if (id === 'hide') onHide();
+        else onShareAction?.(id);
+      }}
+      size={44}
+    >
+      <Ionicons name="ellipsis-horizontal" size={iconSize} color={theme.textSecondary} />
+    </MenuButton>
   );
 }
-
-const styles = StyleSheet.create({
-  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-});

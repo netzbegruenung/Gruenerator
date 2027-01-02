@@ -23,8 +23,7 @@ appId: de.gruenerator.app
       id: 'tab-start'
     timeout: 60000
 
-# The bottom bar is icon-only, so tabs are addressed by testID. The two middle
-# slots are the defaults (Projekte, Workplace); a person can pin others there.
+# The bottom bar is icon-only, so tabs are addressed by testID.
 - tapOn:
     id: 'tab-projekte'
 - assertVisible: 'Projekte'
@@ -40,8 +39,8 @@ appId: de.gruenerator.app
     optional: true
 
 - tapOn:
-    id: 'tab-tools'
-- assertVisible: 'Tools'
+    id: 'tab-meetings'
+- assertVisible: 'Termine'
 - assertNotVisible:
     text: '.*No QueryClient set.*'
     optional: true

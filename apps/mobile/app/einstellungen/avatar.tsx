@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { CARD_SHADOW } from '../../components/common/CardSection';
 import {
   SettingsFootnote,
   SettingsScreen,
@@ -103,6 +104,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   card: {
+    boxShadow: CARD_SHADOW,
     alignItems: 'center',
     gap: 12,
     paddingTop: 22,
@@ -116,7 +118,7 @@ const styles = StyleSheet.create({
     height: 72,
     borderRadius: 36,
     overflow: 'hidden',
-    backgroundColor: colors.neutral[600],
+    backgroundColor: colors.primary[50],
   },
   image: { width: '100%', height: '100%' },
   name: { fontFamily: BODY_FONT, fontSize: 17, lineHeight: 22 },

@@ -1,6 +1,6 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect } from 'expo-router';
-import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { Fragment, type ReactElement, type ReactNode, useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,15 +14,20 @@ import {
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
+import { CARD_GAP, Cards, Note, PREVIEW_SHOWN, Section } from '../common/CardSection';
+import { EntryCardsSkeleton } from '../common/EntryCard';
+import { UnderHeader } from '../navigation/SubpageScreen';
 
 interface OverviewListProps<T> {
   /** undefined: not loaded (yet). */
   items: T[] | undefined;
   isPending: boolean;
   refetch: () => Promise<unknown>;
-  header: ReactElement;
+  /** In the Termine tab: the first entries as cards, under this heading that opens the page. */
+  section?: 'Aufnahmen' | 'Terminumfragen';
   /** Entries the server does not know yet, above the others. */
   pending?: ReactNode;
+  /** Its card. */
   row: (item: T) => ReactElement;
   loadingLabel: string;
   errorText: string;
@@ -42,12 +47,54 @@ export function useReload(refetch: () => Promise<unknown>) {
   return { refreshing, handleRefresh };
 }
 
-/** One tab of the Meetings screen: loading, error, empty and pull to refresh. */
-export function OverviewList<T extends { id: string }>({
+/** One area of „Termine“: loading, error and empty, as a page or as a section of the tab. */
+export function OverviewList<T extends { id: string }>(props: OverviewListProps<T>) {
+  return props.section ? (
+    <OverviewSection {...props} title={props.section} />
+  ) : (
+    <OverviewPage {...props} />
+  );
+}
+
+/** Without a reload of its own: „Zuletzt“ above it loads the same lists. */
+function OverviewSection<T extends { id: string }>({
+  title,
+  items,
+  isPending,
+  row,
+  errorText,
+  emptyText,
+}: OverviewListProps<T> & { title: string }) {
+  const router = useRouter();
+  return (
+    <Section
+      title={title}
+      isTestPhase={title === 'Aufnahmen'}
+      onShowAll={
+        items && items.length > 0
+          ? () => router.push({ pathname: '/(focused)/meetings', params: { tab: title } })
+          : undefined
+      }
+    >
+      {isPending ? (
+        <EntryCardsSkeleton />
+      ) : items && items.length > 0 ? (
+        <Cards>
+          {items.slice(0, PREVIEW_SHOWN).map((item) => (
+            <Fragment key={item.id}>{row(item)}</Fragment>
+          ))}
+        </Cards>
+      ) : (
+        <Note>{items ? emptyText : errorText}</Note>
+      )}
+    </Section>
+  );
+}
+
+function OverviewPage<T extends { id: string }>({
   items,
   isPending,
   refetch,
-  header,
   pending,
   row,
   loadingLabel,
@@ -58,35 +105,36 @@ export function OverviewList<T extends { id: string }>({
   const { refreshing, handleRefresh } = useReload(refetch);
 
   return (
-    <FlatList
-      data={items ?? []}
-      keyExtractor={(item) => item.id}
-      renderItem={({ item }) => row(item)}
-      // iOS lays the header with its search over the page.
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={overviewStyles.content}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      onRefresh={handleRefresh}
-      refreshing={refreshing}
-      ItemSeparatorComponent={Separator}
-      ListHeaderComponent={
-        <>
-          <View style={overviewStyles.header}>{header}</View>
-          {pending}
-        </>
-      }
-      ListEmptyComponent={
-        isPending ? (
-          <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
-        ) : (
-          <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
-            {items ? emptyText : errorText}
-          </Text>
-        )
-      }
-    />
+    <UnderHeader>
+      <FlatList
+        data={items ?? []}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => row(item)}
+        contentContainerStyle={overviewStyles.content}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        onRefresh={handleRefresh}
+        refreshing={refreshing}
+        ItemSeparatorComponent={CardGap}
+        ListHeaderComponent={
+          pending ? <View style={overviewStyles.pending}>{pending}</View> : undefined
+        }
+        ListEmptyComponent={
+          isPending ? (
+            <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
+          ) : (
+            <Text style={[overviewStyles.message, { color: theme.textSecondary }]}>
+              {items ? emptyText : errorText}
+            </Text>
+          )
+        }
+      />
+    </UnderHeader>
   );
+}
+
+export function CardGap() {
+  return <View style={overviewStyles.cardGap} />;
 }
 
 export function Separator() {
@@ -98,48 +146,38 @@ export function Separator() {
 export const useErrorColor = () =>
   useColorScheme() === 'dark' ? colors.error[400] : colors.error[700];
 
-/** One entry: a title with lines below; without `onPress` there is nothing to open. */
+/** One entry of the calendar list, in plain rows; without `onPress` there is nothing to open. */
 export function OverviewRow({
   title,
-  onPress,
-  hint,
-  icon,
-  accessibilityLabel,
+  line,
   marker,
-  children,
+  onPress,
+  accessibilityLabel,
 }: {
   title: string;
-  onPress?: () => void;
-  /** For screen readers, where a press does not open the entry. */
-  hint?: string;
-  /** In place of the chevron: something is wrong with this entry. */
-  icon?: 'alert-circle-outline';
-  /** Read out in place of the lines, as one. */
-  accessibilityLabel?: string;
+  line: string;
   /** A colour beside the entry, which says nothing by itself. */
-  marker?: string;
-  children: ReactNode;
+  marker: string;
+  onPress?: () => void;
+  /** Read out in place of the texts, as one. */
+  accessibilityLabel: string;
 }) {
   const theme = useTheme();
-  const errorColor = useErrorColor();
-  const bar = marker ? <View style={[overviewStyles.marker, { backgroundColor: marker }]} /> : null;
-  const text = (
-    <View style={overviewStyles.text}>
-      <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
-        {title}
-      </Text>
-      {children}
-    </View>
+  const content = (
+    <>
+      <View style={[overviewStyles.marker, { backgroundColor: marker }]} />
+      <View style={overviewStyles.text}>
+        <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
+          {title}
+        </Text>
+        <Text style={[typography.bodySmall, { color: theme.textSecondary }]}>{line}</Text>
+      </View>
+    </>
   );
   if (!onPress) {
     return (
-      <View
-        style={overviewStyles.row}
-        accessible={accessibilityLabel !== undefined}
-        accessibilityLabel={accessibilityLabel}
-      >
-        {bar}
-        {text}
+      <View style={overviewStyles.row} accessible accessibilityLabel={accessibilityLabel}>
+        {content}
       </View>
     );
   }
@@ -148,26 +186,11 @@ export function OverviewRow({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityHint={hint}
       style={({ pressed }) => [overviewStyles.row, pressed && overviewStyles.pressed]}
     >
-      {bar}
-      {text}
-      <Ionicons
-        name={icon ?? 'chevron-forward'}
-        size={icon ? 22 : 18}
-        color={icon ? errorColor : theme.textSecondary}
-      />
+      {content}
+      <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
     </Pressable>
-  );
-}
-
-export function OverviewLine({ children, lines }: { children: ReactNode; lines?: number }) {
-  const theme = useTheme();
-  return (
-    <Text style={[typography.bodySmall, { color: theme.textSecondary }]} numberOfLines={lines}>
-      {children}
-    </Text>
   );
 }
 
@@ -180,11 +203,13 @@ export const overviewStyles = StyleSheet.create({
     // Clear of Android's floating button.
     paddingBottom: 96,
   },
+  cardGap: { height: CARD_GAP },
+  pending: { gap: CARD_GAP, paddingBottom: CARD_GAP },
   header: { paddingBottom: spacing.xsmall },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xsmall,
+    gap: 14,
     paddingVertical: spacing.medium,
   },
   pressed: { opacity: 0.7 },

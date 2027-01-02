@@ -15,6 +15,7 @@ import {
   type ProjectWidgetLayout,
   useGroupTaskBoard,
   useProjectToggles,
+  useProjectWidgetLayout,
   useSetGroupArchived,
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
@@ -55,7 +56,6 @@ import { TasksView } from './views/TasksView';
 import { WorkplaceView } from './views/WorkplaceView';
 import { ProjectContextDialog } from './widgets/ProjectContextDialog';
 import { ProjectWidget, type ProjectWidgetData } from './widgets/ProjectWidget';
-import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
 import { WidgetBoard } from './widgets/WidgetBoard';
 
 const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['wiederkehrend', 'kalender']);

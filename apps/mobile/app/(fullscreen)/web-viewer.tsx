@@ -42,6 +42,7 @@ import { type WebViewMessageEvent } from 'react-native-webview';
 import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
 import { RenameSheet } from '../../components/common/RenameSheet';
 import { WebView } from '../../components/common/WebView';
+import { HeaderBackButton } from '../../components/navigation/HeaderBackButton';
 import { pageBackground, WebViewSkeleton } from '../../components/webview/WebViewSkeleton';
 import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { WEB_ORIGIN } from '../../services/webOrigin';
@@ -101,13 +102,7 @@ function HeaderIcon({
   disabled = false,
   color,
 }: {
-  icon:
-    | 'close'
-    | 'chevron-back'
-    | 'ellipsis-vertical'
-    | 'mic-outline'
-    | 'stop'
-    | EditorBarButton['ionicon'];
+  icon: 'close' | 'ellipsis-vertical' | 'mic-outline' | 'stop' | EditorBarButton['ionicon'];
   label: string;
   onPress: () => void;
   disabled?: boolean;
@@ -560,14 +555,12 @@ export default function WebViewerScreen() {
           // iOS gets real bar button items with SF Symbols (below); the
           // Android toolbar takes image icons only, so it keeps views.
           ...(process.env.EXPO_OS === 'android' && {
-            headerLeft: () => (
-              <HeaderIcon
-                icon={goesBack ? 'chevron-back' : 'close'}
-                label={goesBack ? 'Zurück' : 'Schließen'}
-                onPress={close}
-                color={theme.text}
-              />
-            ),
+            headerLeft: () =>
+              goesBack ? (
+                <HeaderBackButton onPress={close} />
+              ) : (
+                <HeaderIcon icon="close" label="Schließen" onPress={close} color={theme.text} />
+              ),
             headerRight: () => (
               <View style={styles.headerActions}>
                 {bar.buttons

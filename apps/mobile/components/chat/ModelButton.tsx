@@ -43,6 +43,7 @@ export function ModelButton({ expanded, onPress }: { expanded: boolean; onPress:
 
 const styles = StyleSheet.create({
   button: {
+    flexShrink: 1,
     minHeight: 44,
     borderRadius: 22,
     justifyContent: 'center',

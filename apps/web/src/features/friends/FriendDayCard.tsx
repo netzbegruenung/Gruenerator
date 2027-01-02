@@ -1,22 +1,19 @@
 import {
-  FRIEND_RUN_HOURS,
+  type AssistenzFriendSettingsResponse,
   type FriendBriefing,
   type FriendLatestResponse,
-  type FriendSettingsResponse,
   type MonitorLocale,
 } from '@gruenerator/contracts';
+import { friendWaitingText, shortDay } from '@gruenerator/shared/agents';
 import { cn } from '@gruenerator/ui';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 
 import { CARD_SUBTITLE, CARD_TITLE, MAIN_BUTTON } from './friendStyles';
-import { berlinHour, shortDay } from './friendTime';
 import { useOpenFriendChat } from './useOpenFriendChat';
 
 import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import { CardToggle } from '@/features/monitor/briefing/BriefingCard';
-
-type AssistenzSettings = Extract<FriendSettingsResponse, { friendId: 'assistenz' }>;
 
 const ITEM_LINK = cn('rounded-sm text-inherit no-underline hover:underline', DASH_FOCUS);
 
@@ -67,53 +64,24 @@ function Section({
   );
 }
 
-/** Warum heute (noch) kein Briefing da ist. */
-function waitingText(
-  today: FriendLatestResponse['today'],
-  settings: AssistenzSettings,
-  day: string
-): string {
-  switch (today) {
-    case 'posted':
-      return 'Das Briefing von heute ist nicht mehr da.';
-    case 'silent':
-      return 'Heute gibt es nichts Neues für dich.';
-    case 'failed':
-      return 'Das hat heute noch nicht geklappt. Groala versucht es später noch einmal.';
-    case 'pending':
-      return 'Groala schreibt gerade dein Briefing.';
-    case null: {
-      const hour = settings.runHour ?? FRIEND_RUN_HOURS.assistenz.start;
-      if (!settings.weekdays.includes(new Date(day).getUTCDay()))
-        return 'Für heute hast du kein Briefing eingestellt.';
-      return berlinHour(new Date()) < hour
-        ? `Groala meldet sich heute ab ${hour} Uhr.`
-        : 'Dein Briefing für heute ist noch nicht da.';
-    }
-  }
-}
-
-/** Ein Tag mit Hinweisen, aber ohne Briefing. */
-function HintedToday() {
+/** Ein Tag mit Hinweisen, aber ohne Briefing: die Hinweise stehen im Chat. */
+function OpenChatButton() {
   const { open, isPending } = useOpenFriendChat();
   return (
-    <>
-      <p className="m-0">Heute gibt es kein Briefing, aber Groala hat dir geschrieben.</p>
-      <button
-        type="button"
-        className={MAIN_BUTTON}
-        disabled={isPending}
-        onClick={() => open('assistenz')}
-      >
-        Chat öffnen
-      </button>
-    </>
+    <button
+      type="button"
+      className={MAIN_BUTTON}
+      disabled={isPending}
+      onClick={() => open('assistenz')}
+    >
+      Chat öffnen
+    </button>
   );
 }
 
 /** „Groalas Übersicht“: das Briefing von heute, oder warum es noch keins gibt. */
 export function FriendDayCard({
-  data: { today, hinted, latest },
+  data,
   settings,
   day,
   locale,
@@ -121,12 +89,13 @@ export function FriendDayCard({
   onToggle,
 }: {
   data: FriendLatestResponse;
-  settings: AssistenzSettings;
+  settings: AssistenzFriendSettingsResponse;
   day: string;
   locale: MonitorLocale;
   open: boolean;
   onToggle: () => void;
 }) {
+  const { latest } = data;
   const fresh = latest?.day === day ? latest : null;
   const briefing = fresh?.briefing ?? null;
   const bodyId = useId();
@@ -166,11 +135,8 @@ export function FriendDayCard({
         <p className="m-0">Dein Briefing für heute steht im Chat.</p>
       ) : (
         <>
-          {today === 'silent' && hinted ? (
-            <HintedToday />
-          ) : (
-            <p className="m-0">{waitingText(today, settings, day)}</p>
-          )}
+          <p className="m-0">{friendWaitingText(data, settings, day)}</p>
+          {data.today === 'silent' && data.hinted && <OpenChatButton />}
           {latest && (
             <p className={cn('m-0', DASH_MUTED)}>
               {`Das Briefing vom ${shortDay(latest.day, locale)} steht noch im Chat.`}

@@ -43,6 +43,7 @@ const NATIVE_PATHS = [
   /^\/projekte\/[^/?#]+/,
   /^\/vorlagen(?:[?#]|$)/,
   /^\/marktplatz(?:[?#]|$)/,
+  /^\/friends(?:[?#]|$)/,
   /^\/notebook\/[^/?#]+/,
 ];
 
@@ -72,7 +73,7 @@ export function actionUrlToRoute(url: string): Href {
   }
   const grueneratoren = grueneratorenRoute(url);
   if (grueneratoren) return grueneratoren;
-  // Das alte „Entdecken" für Sticker und Hintergründe ist heute der Marktplatz.
+  // Das alte „Entdecken" für Sticker und Hintergründe führt auf `/marktplatz`.
   const [path = '', query = ''] = url.split(/[?#]/);
   if (path === '/studio/sticker/entdecken')
     return stickerDiscoverToMarketplaceHref(new URLSearchParams(query)) as Href;
@@ -115,7 +116,7 @@ export function actionUrlToRoute(url: string): Href {
 
 /**
  * Grüneratoren-Pfade des Webs auf ihre Seiten in der App: Übersicht, Agentura
- * (heute der Marktplatz), Detailseiten und wiederkehrende Aufgaben (Meldungen verlinken
+ * (heute der Marktplatz im Web), Detailseiten und wiederkehrende Aufgaben (Meldungen verlinken
  * `/wiederkehrend?task=<id>`). Anlegen und Bearbeiten (`/agents/new`,
  * `/projekte/rezept/neu`, `…/bearbeiten`, früher unter `/agentura`) bleiben
  * bewusst beim Web-Viewer —

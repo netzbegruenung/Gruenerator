@@ -1,13 +1,23 @@
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import {
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+} from 'react-native';
 
 import { colors, spacing, HEADING_FONT_SEMIBOLD } from '../../theme';
 
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { Ref } from 'react';
+import type { StyleProp, ViewInstance, ViewStyle } from 'react-native';
 
 /**
- * Shared floating action button — the bottom-right circular FAB used across the
- * app (recherche, docs, notebook). Consolidates the `fab` style that was
+ * Shared floating action button at the bottom right. Android (Material 3): a
+ * rounded square in a middle eucalyptus with a dark icon, lighter than the
+ * actions it starts yet clear of the white cards and the tab bar's pill. iOS:
+ * a strong round one. Consolidates the `fab` style that was
  * copy-pasted per screen. Pass `style` to nudge position (e.g. raise above a
  * composer) or override the background. Pass `loading` to show a spinner in
  * place of the icon while an action runs (e.g. docs "create document").
@@ -16,12 +26,14 @@ export function Fab({
   icon,
   onPress,
   accessibilityLabel,
-  color = colors.white,
+  color: ownColor,
   loading = false,
   disabled = false,
   style,
   label,
+  ref,
 }: {
+  ref?: Ref<ViewInstance>;
   icon: IoniconsIconName;
   /** Makes it an extended FAB: icon and text, for an action that must not be missed. */
   label?: string;
@@ -32,8 +44,19 @@ export function Fab({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const isDark = useColorScheme() === 'dark';
+  const isMaterial = Platform.OS === 'android';
+  const ground = !isMaterial
+    ? colors.secondary[600]
+    : isDark
+      ? colors.secondary[700]
+      : colors.secondary[200];
+  const color =
+    ownColor ??
+    (!isMaterial ? colors.white : isDark ? colors.secondary[50] : colors.secondary[900]);
   return (
     <Pressable
+      ref={ref}
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
@@ -41,7 +64,7 @@ export function Fab({
       style={({ pressed }) => [
         styles.fab,
         label ? styles.extended : null,
-        { opacity: pressed ? 0.85 : 1 },
+        { backgroundColor: ground, opacity: pressed ? 0.85 : 1 },
         style,
       ]}
     >
@@ -62,8 +85,7 @@ const styles = StyleSheet.create({
     bottom: spacing.medium,
     width: 56,
     height: 56,
-    borderRadius: 28,
-    backgroundColor: colors.primary[600],
+    borderRadius: Platform.OS === 'android' ? 16 : 28,
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6,
