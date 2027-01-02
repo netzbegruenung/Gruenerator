@@ -13,8 +13,9 @@ import { LibrarySection } from './LibrarySection';
 
 jest.mock('expo-router', () => {
   const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
-  return { router: mockRouter, useRouter: () => mockRouter };
+  return { router: mockRouter, useRouter: () => mockRouter, useFocusEffect: jest.fn() };
 });
+jest.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({}) }));
 jest.mock('../../hooks/useMediathek', () => ({ useMediathek: jest.fn() }));
 // Reanimated has no native module under jest; the placeholder is not under test.
 jest.mock('../common/Skeleton', () => ({ SkeletonTiles: () => null }));
@@ -138,18 +139,21 @@ describe('LibrarySection', () => {
     expect(lib.remove).toHaveBeenCalledWith(upload);
   });
 
-  it('opens on two rows and shows the rest on „Mehr anzeigen"', async () => {
+  it('shows two rows, and the heading opens the page with all of them', async () => {
     const designs = Array.from(
       { length: 12 },
       (_, i) => ({ ...design, id: `c${i}`, title: `Design ${i}` }) as EditableMediathekItem
     );
     mockUseMediathek.mockReturnValue(library(designs));
-    await render(<LibrarySection search="" />);
+    const { rerender } = await render(<LibrarySection search="" />);
 
     expect(screen.getAllByText(/^Design \d+$/).length).toBeLessThan(12);
-    await fireEvent.press(screen.getByText('Mehr anzeigen'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Deine Inhalte, alle anzeigen' }));
+    expect(router.push).toHaveBeenCalledWith('/(focused)/inhalte');
+
+    await rerender(<LibrarySection search="" isPage />);
     expect(screen.getAllByText(/^Design \d+$/)).toHaveLength(12);
-    expect(screen.queryByText('Mehr anzeigen')).toBeNull();
+    expect(screen.queryByText('Deine Inhalte')).toBeNull();
   });
 
   it('says so when a search finds nothing', async () => {

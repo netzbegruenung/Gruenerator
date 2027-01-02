@@ -10,6 +10,7 @@ import {
 } from '@gruenerator/shared/media-library';
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo } from 'react';
+import { type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
 /** Web's key: a restore from the Papierkorb invalidates `['content']` for every kind. */
 export { MEDIATHEK_QUERY_KEY };
@@ -92,5 +93,15 @@ export function useMediathek(search: string) {
     remove,
     duplicate,
     rename,
+  };
+}
+
+/** `onScroll` of a page that shows all of „Deine Inhalte": the next page comes before the end does. */
+export function useLoadOnScroll(search: string) {
+  const { hasMore, isFetchingNextPage, loadMore } = useMediathek(search);
+  return ({ nativeEvent }: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { contentOffset, contentSize, layoutMeasurement } = nativeEvent;
+    const left = contentSize.height - contentOffset.y - layoutMeasurement.height;
+    if (left < layoutMeasurement.height && hasMore && !isFetchingNextPage) loadMore();
   };
 }

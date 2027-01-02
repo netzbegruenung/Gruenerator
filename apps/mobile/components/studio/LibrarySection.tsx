@@ -1,7 +1,8 @@
 import { type EditableMediathekItem, LinkedArticleError } from '@gruenerator/shared/media-library';
-import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import {
   mediathekEntryKey,
@@ -9,18 +10,17 @@ import {
   toLibraryCard,
   videoProjectSlug,
 } from '../../hooks/mediathekItems';
-import { type RenamableItem, useMediathek } from '../../hooks/useMediathek';
+import { MEDIATHEK_QUERY_KEY, type RenamableItem, useMediathek } from '../../hooks/useMediathek';
 import { type RecentItem } from '../../hooks/useRecentActivity';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
-import { Button } from '../common/Button';
 import { ListRow } from '../common/ListRow';
 import { RecentItemsSection, useRecentCardColumns } from '../common/RecentItemsSection';
 import { RenameSheet } from '../common/RenameSheet';
 import { pushOfficeItem } from '../office/officeItem';
 
-/** „Deine Inhalte" opens on two rows, as on web; „Mehr anzeigen" shows the rest. */
+/** In the Workplace two rows, as on web; the heading opens the page with all of them. */
 const COLLAPSED_ROWS = 2;
 
 type Canvas = Extract<EditableMediathekItem, { kind: 'canvas' }>;
@@ -31,8 +31,12 @@ type Canvas = Extract<EditableMediathekItem, { kind: 'canvas' }>;
  * uploads. Without web's filters: on the phone the search finds it. A design's
  * ⋮ duplicates, renames or deletes it, an office entry renames or deletes it,
  * everything else can be deleted; all of it moves to the Papierkorb.
+ *
+ * `isPage` is the page of its own (`/(focused)/inhalte`). There and while searching
+ * everything shows, and the scroll view loads the rest (`useLoadOnScroll`).
  */
-export function LibrarySection({ search }: { search: string }) {
+export function LibrarySection({ search, isPage }: { search: string; isPage?: boolean }) {
+  const queryClient = useQueryClient();
   const theme = useTheme();
   const router = useRouter();
   const library = useMediathek(search);
@@ -48,9 +52,21 @@ export function LibrarySection({ search }: { search: string }) {
   );
   const cards = useMemo(() => library.items.map(toLibraryCard), [library.items]);
   const columns = useRecentCardColumns();
-  const [expanded, setExpanded] = useState(false);
-  const shown = expanded ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
-  const canExpand = !expanded && (cards.length > shown.length || library.hasMore);
+  const showsAll = isPage || search !== '';
+  const shown = showsAll ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
+
+  // A design made in the web viewer (format strip, a Vorlage) or edited there is
+  // new or changed when the person comes back; web's list refreshes on its own
+  // because it never leaves the page. The first focus is the mount, which loads anyway.
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) {
+        void queryClient.invalidateQueries({ queryKey: MEDIATHEK_QUERY_KEY });
+      }
+      focusedBefore.current = true;
+    }, [queryClient])
+  );
 
   const open = (item: EditableMediathekItem) => {
     switch (item.kind) {
@@ -150,7 +166,10 @@ export function LibrarySection({ search }: { search: string }) {
     <View style={styles.section}>
       <View style={styles.grid}>
         <RecentItemsSection
-          title="Deine Inhalte"
+          title={isPage ? null : 'Deine Inhalte'}
+          onShowAll={
+            cards.length > shown.length ? () => router.push('/(focused)/inhalte') : undefined
+          }
           items={shown}
           isLoading={library.isLoading}
           accent={colors.primary[600]}
@@ -176,20 +195,7 @@ export function LibrarySection({ search }: { search: string }) {
           </View>
         ) : null}
 
-        {canExpand ? (
-          <Button variant="outline" onPress={() => setExpanded(true)} style={styles.more}>
-            Mehr anzeigen
-          </Button>
-        ) : library.hasMore ? (
-          <Button
-            variant="outline"
-            onPress={library.loadMore}
-            loading={library.isFetchingNextPage}
-            style={styles.more}
-          >
-            Mehr laden
-          </Button>
-        ) : null}
+        {library.isFetchingNextPage && <ActivityIndicator color={colors.primary[600]} />}
       </View>
 
       <BottomSheet
@@ -262,8 +268,5 @@ const styles = StyleSheet.create({
   hint: {
     ...typography.bodySmall,
     textAlign: 'center',
-  },
-  more: {
-    alignSelf: 'center',
   },
 });

@@ -4,8 +4,8 @@ import { WORKPLACE_MANIFEST_QUERY_KEY } from '@gruenerator/shared/media-library'
 import { type StudioFormatId } from '@gruenerator/shared/studio';
 import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
-import { useFocusEffect, useScrollToTop } from 'expo-router';
-import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
+import { useScrollToTop } from 'expo-router';
+import { Fragment, useRef, useState, type ReactNode } from 'react';
 import {
   Platform,
   RefreshControl,
@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
-import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
+import { useLoadOnScroll } from '../../hooks/useMediathek';
 import { useTabQuery } from '../../stores/tabSearchStore';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
@@ -56,23 +56,11 @@ export function WorkplaceScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const search = useDebouncedSearch(searchInput);
   const workplace = useAppWorkplace();
+  const loadOnScroll = useLoadOnScroll(search);
   // A second tap on the tab scrolls back to the top (Android; iOS does it natively).
   const scrollRef = useRef<ScrollViewInstance>(null);
   useScrollToTop(scrollRef);
   const pageColor = useNeutralPageColor('green');
-
-  // A design made in the web viewer (format strip, a Vorlage) or edited there is
-  // new or changed when the person comes back; web's list refreshes on its own
-  // because it never leaves the page. The first focus is the mount, which loads anyway.
-  const focusedBefore = useRef(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (focusedBefore.current) {
-        void queryClient.invalidateQueries({ queryKey: MEDIATHEK_QUERY_KEY });
-      }
-      focusedBefore.current = true;
-    }, [queryClient])
-  );
 
   const renderSection = (id: WorkplaceSectionId): ReactNode => {
     switch (id) {
@@ -117,6 +105,8 @@ export function WorkplaceScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
+        onScroll={search ? loadOnScroll : undefined}
+        scrollEventThrottle={100}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

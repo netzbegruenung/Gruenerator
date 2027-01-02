@@ -14,7 +14,15 @@ import {
 import { useLayout } from '../../hooks/useLayout';
 import { type RecentItem, type RecentItemType } from '../../hooks/useRecentActivity';
 import { resolveWebUrl } from '../../services/webOrigin';
-import { colors, spacing, borderRadius, lightTheme, darkTheme, BODY_FONT } from '../../theme';
+import {
+  colors,
+  spacing,
+  borderRadius,
+  lightTheme,
+  darkTheme,
+  BODY_FONT,
+  typography,
+} from '../../theme';
 import { gridColumns } from '../../theme/layout';
 import { officeIconFor } from '../office/officeItem';
 
@@ -90,6 +98,7 @@ export function RecentItemsSection({
   viewMode = 'grid',
   onOpen,
   headerRight,
+  onShowAll,
   onActions,
   renderThumbnail,
 }: {
@@ -104,6 +113,8 @@ export function RecentItemsSection({
   onOpen: (item: RecentItem) => void;
   /** A control at the right end of the heading (Arbeiten: the grid/list switch). */
   headerRight?: ReactElement;
+  /** Opens the whole list: the heading becomes its button, with a chevron, as in Apple's apps. */
+  onShowAll?: () => void;
   /**
    * Adds a ⋮ button to every item — Arbeiten's share/delete menu for documents —
    * and opens the same menu on a long press of the card.
@@ -132,7 +143,20 @@ export function RecentItemsSection({
   const heading =
     title || headerRight ? (
       <View style={[styles.header, !title && styles.headerEnd]}>
-        {title ? <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text> : null}
+        {title && onShowAll ? (
+          <Pressable
+            onPress={onShowAll}
+            accessibilityRole="button"
+            accessibilityLabel={`${title}, alle anzeigen`}
+            hitSlop={{ top: 12, bottom: 12, right: 24 }}
+            style={({ pressed }) => [styles.showAll, pressed && styles.pressed]}
+          >
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
+            <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
+          </Pressable>
+        ) : title ? (
+          <Text style={[styles.sectionTitle, { color: theme.text }]}>{title}</Text>
+        ) : null}
         {headerRight}
       </View>
     ) : null;
@@ -341,10 +365,10 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   headerEnd: { justifyContent: 'flex-end' },
+  showAll: { flexDirection: 'row', alignItems: 'center', gap: spacing.xxsmall },
+  pressed: { opacity: 0.6 },
   sectionTitle: {
-    fontFamily: BODY_FONT,
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.h4,
   },
   grid: {
     flexDirection: 'row',

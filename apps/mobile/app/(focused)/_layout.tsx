@@ -20,9 +20,9 @@ const formSheet = (detent: number): NativeStackNavigationOptions => ({
  * the form sheets (Abbrechen | Speichern).
  */
 export default function FocusedLayout() {
-  // A project's pages are opened from Projekte; everything else from Start.
+  // Where a page opened by link goes back to: the tab it belongs to, else Start.
   const screenOptions = useStackScreenOptions((name) =>
-    name.startsWith('projekte/') ? '/projekte' : '/start'
+    name.startsWith('projekte/') ? '/projekte' : name === 'inhalte' ? '/studio' : '/start'
   );
 
   return (
@@ -32,6 +32,7 @@ export default function FocusedLayout() {
       <Stack.Screen name="sites/index" options={{ title: 'Websites' }} />
       <Stack.Screen name="sites/[id]" options={{ headerShown: false, title: 'Website' }} />
       <Stack.Screen name="sites/blog/[id]" options={{ headerShown: false, title: 'Blog' }} />
+      <Stack.Screen name="inhalte" options={{ title: 'Deine Inhalte' }} />
       <Stack.Screen name="vorlagen" options={{ title: 'Vorlagen' }} />
       <Stack.Screen name="profilbild" options={{ title: 'Profilbild' }} />
       <Stack.Screen name="sticker" options={{ title: 'Sticker & Hintergründe' }} />
