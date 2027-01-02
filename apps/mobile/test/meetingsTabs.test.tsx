@@ -4,8 +4,8 @@ import { type ReactNode } from 'react';
 import { type Text as TextType } from 'react-native';
 
 import MeetingsScreen from '../app/(focused)/meetings';
-import { CalendarSection } from '../components/meetings/CalendarSection';
-import { OverviewList } from '../components/meetings/OverviewList';
+import { CalendarChoices } from '../components/meetings/CalendarChoices';
+import { RecentList } from '../components/meetings/RecentList';
 
 let mockAllowed = new Set<string>();
 let mockTab = 'Kalender';
@@ -18,6 +18,22 @@ function mockText(text: string) {
     const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
     return <Text>{text}</Text>;
   };
+}
+function mockRow({
+  kind,
+  ...item
+}: {
+  kind: string;
+  meeting?: { title: string };
+  poll?: { title: string };
+}) {
+  const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
+  return (
+    <>
+      <Text>{kind}</Text>
+      <Text>{(item.meeting ?? item.poll)?.title}</Text>
+    </>
+  );
 }
 jest.mock('expo-router', () => ({
   Stack: { Toolbar: Object.assign(() => null, { Button: () => null }) },
@@ -47,10 +63,41 @@ jest.mock('../components/common/Fab', () => ({ Fab: () => null }));
 jest.mock('../components/common/Skeleton', () => ({ SkeletonRows: () => null }));
 jest.mock('../components/meetings/useCalendar', () => ({
   useUpcomingEntries: (groupId: string | null) => mockUpcoming(groupId),
+  useRecentEntries: () => ({
+    entries: [
+      {
+        id: 'card:1',
+        source: 'card',
+        title: 'Mitte',
+        allDay: true,
+        start: '2027-01-10',
+        end: '2027-01-11',
+        path: null,
+        calendarName: null,
+      },
+    ],
+    refetch: () => Promise.resolve(),
+  }),
 }));
 jest.mock('../components/meetings/CalendarList', () => ({ CalendarList: mockText('Monat') }));
-jest.mock('../components/meetings/MeetingList', () => ({ MeetingList: mockText('Liste') }));
-jest.mock('../components/meetings/PollList', () => ({ PollList: mockText('Umfragen') }));
+jest.mock('../components/meetings/MeetingList', () => ({
+  MeetingList: mockText('Liste'),
+  MeetingUploads: () => null,
+  MeetingRow: mockRow,
+  useMeetings: () => ({
+    items: [{ id: 'm', title: 'Alt', startedAt: '2027-01-09T10:00:00.000Z' }],
+    search: '',
+    refetch: () => Promise.resolve(),
+  }),
+}));
+jest.mock('../components/meetings/PollList', () => ({
+  PollList: mockText('Umfragen'),
+  PollRow: mockRow,
+  usePolls: () => ({
+    items: [{ id: 'p', title: 'Neu', createdAt: '2027-01-11T10:00:00.000Z' }],
+    refetch: () => Promise.resolve(),
+  }),
+}));
 jest.mock('../components/meetings/UploadSheet', () => ({ UploadSheet: () => null }));
 jest.mock('../components/navigation/SubpageScreen', () => ({
   SubpageScreen: ({ title, children }: { title: string; children: ReactNode }) => {
@@ -97,7 +144,7 @@ describe('an area of „Termine“ opened by a link', () => {
   });
 });
 
-describe('the sections of the Termine tab', () => {
+describe('the areas of the Termine tab', () => {
   const view = { entries: [], today: '2027-01-12', notices: [], isPending: false };
   const sitzung = {
     id: '1',
@@ -116,7 +163,7 @@ describe('the sections of the Termine tab', () => {
           ? { ...view, dateLocale: 'de-DE', notices: ['Nicht lesbar.'] }
           : { ...view, dateLocale: 'de-DE' }
     );
-    await render(<CalendarSection />);
+    await render(<CalendarChoices />);
     const names = screen.getAllByRole('button').map((b) => b.props.accessibilityLabel as unknown);
     expect(names).toHaveLength(3);
     expect(screen.getByText('Heute · 18:00 · Sitzung')).toBeTruthy();
@@ -134,24 +181,14 @@ describe('the sections of the Termine tab', () => {
     });
   });
 
-  it('shows the first entries and the rest on demand', async () => {
-    const { Text } = jest.requireActual<{ Text: typeof TextType }>('react-native');
-    const list = {
-      section: 'Aufnahmen',
-      items: ['a', 'b', 'c', 'd'].map((id) => ({ id })),
-      isPending: false,
-      refetch: () => Promise.resolve(),
-      row: ({ id }: { id: string }) => <Text>{`Eintrag ${id}`}</Text>,
-      loadingLabel: '',
-      errorText: '',
-      emptyText: '',
-    };
-    await render(<OverviewList {...list} />);
-    expect(screen.getAllByText(/^Eintrag/)).toHaveLength(3);
-    await fireEvent.press(screen.getByRole('button', { name: 'Alle 4 anzeigen' }));
-    expect(screen.getAllByText(/^Eintrag/)).toHaveLength(4);
-    await screen.unmount();
-    await render(<OverviewList {...list} showAll />);
-    expect(screen.getAllByText(/^Eintrag/)).toHaveLength(4);
+  it('mixes everything under „Zuletzt“, the newest first, and says what it is', async () => {
+    mockAllowed = new Set(['kalender', 'meetings', 'terminumfragen']);
+    await render(<RecentList term="" />);
+    const names = screen.getAllByText(/^(Alt|Neu|Mitte)$/).map((t) => t.props.children as unknown);
+    expect(names).toEqual(['Neu', 'Mitte', 'Alt']);
+    for (const kind of ['recording', 'poll', 'Aufgabe']) {
+      expect(screen.getByText(kind)).toBeTruthy();
+    }
+    expect(screen.queryByText(/Januar|Ganztägig/)).toBeNull();
   });
 });

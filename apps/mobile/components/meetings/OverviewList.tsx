@@ -14,19 +14,19 @@ import {
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
-import { Cards, Note, Section } from '../common/CardSection';
+import { Cards, Note } from '../common/CardSection';
 import { SkeletonRows } from '../common/Skeleton';
 import { ProjectCard } from '../projekte/ProjectList';
+
+import { type EntryKind, KIND_LABELS, KindBadge } from './KindBadge';
 
 interface OverviewListProps<T> {
   /** undefined: not loaded (yet). */
   items: T[] | undefined;
   isPending: boolean;
   refetch: () => Promise<unknown>;
-  /** As a section of a page, under this title and with its first entries, not as a page. */
-  section?: string;
-  /** In a section: every entry, as for a search. */
-  showAll?: boolean;
+  /** As cards within a page that scrolls, not as a page. */
+  isInPage?: boolean;
   /** Entries the server does not know yet, above the others. */
   pending?: ReactNode;
   row: (item: T) => ReactElement;
@@ -48,20 +48,15 @@ export function useReload(refetch: () => Promise<unknown>) {
   return { refreshing, handleRefresh };
 }
 
-/** So many entries a section of the Termine tab shows at first. */
-export const SECTION_SHOWN = 3;
-
-/** One area of „Termine“: loading, error and empty, as a page or as a section of one. */
+/** One area of „Termine“: loading, error and empty, as a page or as the content of one. */
 export function OverviewList<T extends { id: string }>(props: OverviewListProps<T>) {
-  return props.section ? <OverviewSection {...props} /> : <OverviewPage {...props} />;
+  return props.isInPage ? <OverviewCards {...props} /> : <OverviewPage {...props} />;
 }
 
-function OverviewSection<T extends { id: string }>({
+function OverviewCards<T extends { id: string }>({
   items,
   isPending,
   refetch,
-  section = '',
-  showAll = false,
   pending,
   row,
   errorText,
@@ -69,12 +64,12 @@ function OverviewSection<T extends { id: string }>({
 }: OverviewListProps<T>) {
   useReload(refetch);
   return (
-    <Section title={section}>
-      {pending && <OverviewCard>{pending}</OverviewCard>}
+    <>
+      {pending}
       {isPending ? (
-        <SkeletonRows count={2} leading={0} />
+        <SkeletonRows count={4} leading={0} />
       ) : items && items.length > 0 ? (
-        <Cards limit={showAll ? Infinity : SECTION_SHOWN}>
+        <Cards limit={Infinity}>
           {items.map((item) => (
             <OverviewCard key={item.id}>{row(item)}</OverviewCard>
           ))}
@@ -82,7 +77,7 @@ function OverviewSection<T extends { id: string }>({
       ) : items && pending ? null : (
         <Note>{items ? emptyText : errorText}</Note>
       )}
-    </Section>
+    </>
   );
 }
 
@@ -148,6 +143,7 @@ export function OverviewRow({
   icon,
   accessibilityLabel,
   marker,
+  kind,
   children,
 }: {
   title: string;
@@ -160,17 +156,23 @@ export function OverviewRow({
   accessibilityLabel?: string;
   /** A colour beside the entry, which says nothing by itself. */
   marker?: string;
+  /** In a list of several kinds: its symbol and name, in place of the lines. */
+  kind?: EntryKind;
   children: ReactNode;
 }) {
   const theme = useTheme();
   const errorColor = useErrorColor();
-  const bar = marker ? <View style={[overviewStyles.marker, { backgroundColor: marker }]} /> : null;
+  const bar = kind ? (
+    <KindBadge kind={kind} />
+  ) : marker ? (
+    <View style={[overviewStyles.marker, { backgroundColor: marker }]} />
+  ) : null;
   const text = (
     <View style={overviewStyles.text}>
       <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
         {title}
       </Text>
-      {children}
+      {kind ? <OverviewLine>{KIND_LABELS[kind]}</OverviewLine> : children}
     </View>
   );
   if (!onPress) {

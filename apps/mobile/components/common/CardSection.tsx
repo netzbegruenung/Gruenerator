@@ -1,3 +1,4 @@
+import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { Children, type ReactNode, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
@@ -46,10 +47,33 @@ export function Note({ children }: { children: ReactNode }) {
   return <Text style={[styles.note, { color: surface.muted }]}>{children}</Text>;
 }
 
+/** Die runde Fläche für ein Symbol vor einem Eintrag. */
+export function Badge({ children }: { children: ReactNode }) {
+  const surface = useProjectSurface();
+  return <View style={[styles.iconBadge, { backgroundColor: surface.plate }]}>{children}</View>;
+}
+
+/** Rundes Symbol für alles, was kein eigenes Bild hat (Notebooks, Rezepte). */
+export function IconBadge({ icon }: { icon: IoniconsIconName }) {
+  const surface = useProjectSurface();
+  return (
+    <Badge>
+      <Ionicons name={icon} size={20} color={surface.muted} />
+    </Badge>
+  );
+}
+
 const styles = StyleSheet.create({
   title: { fontFamily: BODY_FONT, fontSize: 20, lineHeight: 26, marginBottom: 12 },
   cards: { gap: 12 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   footerText: { fontFamily: BODY_FONT, fontSize: 14 },
+  iconBadge: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   note: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
 });

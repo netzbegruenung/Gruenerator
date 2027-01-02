@@ -1,8 +1,9 @@
+import SegmentedControl from '@expo/ui/community/segmented-control';
 import { useUserLandesverbaende } from '@gruenerator/chat';
 import { LANDESVERBAENDE } from '@gruenerator/shared/agents';
 import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator/shared/groups';
 import { sortByUsage } from '@gruenerator/shared/utils';
-import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter, useScrollToTop } from 'expo-router';
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
@@ -10,25 +11,26 @@ import {
   Text,
   StyleSheet,
   ScrollView,
+  Platform,
   useColorScheme,
   Pressable,
   RefreshControl,
   type ScrollViewInstance,
 } from 'react-native';
 
-import { Cards, Note, Section } from '../../components/common/CardSection';
-import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
-import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
-import { groupColorTone } from '../../components/projekte/groupColorTone';
-import { ProjectCard, ProjectListItem } from '../../components/projekte/ProjectList';
-import { useProjectSurface } from '../../components/projekte/projectSurface';
-import { GroupAvatar } from '../../components/workplace/GroupAvatar';
-import { MOBILE_SYSTEM_NOTEBOOKS } from '../../config/notebooksConfig';
-import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
-import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
-import { useUserGroups, type GroupSummary } from '../../hooks/useGroups';
-import { useItemUsage } from '../../hooks/useItemUsage';
-import { useNotebookCollections } from '../../hooks/useNotebookCollections';
+import { Cards, IconBadge, Note, Section } from '../../../components/common/CardSection';
+import { SkeletonBar, SkeletonGroup } from '../../../components/common/Skeleton';
+import { TabScreen } from '../../../components/navigation/TabScreen';
+import { groupColorTone } from '../../../components/projekte/groupColorTone';
+import { ProjectCard, ProjectListItem } from '../../../components/projekte/ProjectList';
+import { useProjectSurface } from '../../../components/projekte/projectSurface';
+import { GroupAvatar } from '../../../components/workplace/GroupAvatar';
+import { MOBILE_SYSTEM_NOTEBOOKS } from '../../../config/notebooksConfig';
+import { useAddedRecipes } from '../../../hooks/agents/useAddedRecipes';
+import { useOwnRecipes } from '../../../hooks/agents/useOwnRecipes';
+import { useUserGroups, type GroupSummary } from '../../../hooks/useGroups';
+import { useItemUsage } from '../../../hooks/useItemUsage';
+import { useNotebookCollections } from '../../../hooks/useNotebookCollections';
 import {
   colors,
   spacing,
@@ -37,9 +39,9 @@ import {
   lightTheme,
   darkTheme,
   BODY_FONT,
-} from '../../theme';
-import { CONTENT_MAX_WIDTH } from '../../theme/layout';
-import { routeWithParams } from '../../types/routes';
+} from '../../../theme';
+import { CONTENT_MAX_WIDTH } from '../../../theme/layout';
+import { routeWithParams } from '../../../types/routes';
 
 /**
  * Projekte — die mobile Ansicht dessen, was das Web Gruppen nennt.
@@ -50,10 +52,9 @@ import { routeWithParams } from '../../types/routes';
  * Projekte, Beitrittsanfragen und Sichtbarkeit. Ein Einladungslink funktioniert
  * weiter; `app/gruppen-join/[token]` fängt ihn ab.
  *
- * Der Aufbau ist der der Web-Übersicht im Handy-Browser: „Zuletzt“, Projekte,
- * Notebooks und Rezepte untereinander, je Eintrag eine Karte. Ein Abschnitt zeigt
- * die ersten Karten, „Alle … anzeigen“ den Rest. Die Suche oben rechts filtert nach
- * Namen; dabei steht jeder Treffer da, und „Zuletzt“ tritt zurück.
+ * Vier Tabs wie in Termine: „Zuletzt“ mischt Projekte und Notebooks, dahinter
+ * Projekte, Notebooks und Rezepte, je Eintrag eine Karte. Die Suche oben rechts
+ * filtert nach Namen über alle drei; ihre Treffer stehen in Abschnitten.
  */
 export default function ProjekteScreen() {
   const colorScheme = useColorScheme();
@@ -129,12 +130,16 @@ export default function ProjekteScreen() {
           ...MOBILE_SYSTEM_NOTEBOOKS.map((nb) => ({ id: nb.id, title: nb.title, detail: '' })),
         ],
         projectUsage,
-        notebookUsage
+        notebookUsage,
+        RECENT_SHOWN
       ),
     [groups, notebooks, projectUsage, notebookUsage]
   );
 
-  const limit = searching ? Infinity : SHOWN;
+  // Nothing opened yet: no empty „Zuletzt“, the projects come first.
+  const tabs = [...(usageLoading || recent.length > 0 ? [RECENT] : []), ...AREAS];
+  const [chosen, setChosen] = useState(RECENT);
+  const tab = tabs.includes(chosen) ? chosen : 'Projekte';
 
   const openGroup = useCallback(
     (groupId: string) => router.push(`/(focused)/projekte/${groupId}`),
@@ -158,13 +163,14 @@ export default function ProjekteScreen() {
   const shownNotebooks = notebookRows.filter((row) => matches(row.title));
   const shownRecipes = recipes.filter((r) => matches(r.title));
 
-  const renderProject = (group: GroupSummary) => {
+  /** `kind` stands in for the details where projects and notebooks are mixed. */
+  const renderProject = (group: GroupSummary, kind?: string) => {
     const tone = groupColorTone(group.color, colorScheme === 'dark');
     return (
       <EntryCard
         key={group.id}
         title={group.name}
-        detail={[metaFor(group), group.description]}
+        detail={kind ? [kind] : [metaFor(group), group.description]}
         badge={
           <GroupAvatar
             groupId={group.id}
@@ -178,26 +184,27 @@ export default function ProjekteScreen() {
       />
     );
   };
-  const renderNotebook = (nb: { id: string; title: string; detail: string }) => (
+  const renderNotebook = (nb: { id: string; title: string; detail: string }, kind?: string) => (
     <EntryCard
       key={nb.id}
       title={nb.title}
-      detail={[nb.detail]}
+      detail={[kind ?? nb.detail]}
       badge={<IconBadge icon="library-outline" />}
       onPress={() => openNotebook(nb.id, nb.title)}
     />
   );
 
+  // The cards below, in outline, without claiming to know how many there are.
+  const skeleton = (
+    <SkeletonGroup style={styles.cards}>
+      {[0, 1, 2, 3, 4].map((i) => (
+        <SkeletonBar key={i} width="100%" height={76} radius={24} />
+      ))}
+    </SkeletonGroup>
+  );
   let body: ReactNode;
   if (isPending || usageLoading) {
-    // The cards below, in outline, without claiming to know how many there are.
-    body = (
-      <SkeletonGroup style={styles.cards}>
-        {[0, 1, 2, 3, 4].map((i) => (
-          <SkeletonBar key={i} width="100%" height={76} radius={24} />
-        ))}
-      </SkeletonGroup>
-    );
+    body = skeleton;
   } else if (error) {
     body = (
       <View style={styles.centered}>
@@ -236,7 +243,7 @@ export default function ProjekteScreen() {
     body = (
       <>
         {active.length > 0 ? (
-          <Cards limit={searching ? Infinity : PROJECTS_SHOWN}>{active.map(renderProject)}</Cards>
+          <Cards limit={Infinity}>{active.map((g) => renderProject(g))}</Cards>
         ) : (
           searching && <Note>Kein Projekt passt zu „{query.trim()}“.</Note>
         )}
@@ -258,7 +265,7 @@ export default function ProjekteScreen() {
               />
             </Pressable>
             {(showArchived || searching) && (
-              <Cards limit={Infinity}>{archived.map(renderProject)}</Cards>
+              <Cards limit={Infinity}>{archived.map((g) => renderProject(g))}</Cards>
             )}
           </>
         )}
@@ -266,14 +273,55 @@ export default function ProjekteScreen() {
     );
   }
 
+  const recentList = usageLoading ? (
+    skeleton
+  ) : (
+    <Cards limit={Infinity}>
+      {recent.map((e) =>
+        e.kind === 'project' ? renderProject(e.item, 'Projekt') : renderNotebook(e.item, 'Notebook')
+      )}
+    </Cards>
+  );
+  const notebookList =
+    shownNotebooks.length > 0 ? (
+      <Cards limit={Infinity}>{shownNotebooks.map((nb) => renderNotebook(nb))}</Cards>
+    ) : (
+      !notebooksLoading && (
+        <Note>
+          {searching ? `Kein Notebook passt zu „${query.trim()}“.` : 'Noch keine Notebooks.'}
+        </Note>
+      )
+    );
+  const recipeList =
+    shownRecipes.length > 0 ? (
+      <Cards limit={Infinity}>
+        {shownRecipes.map((r) => (
+          <EntryCard
+            key={r.key}
+            title={r.title}
+            detail={[r.meta]}
+            badge={<IconBadge icon="reader-outline" />}
+            onPress={() => openRecipe(r.mention)}
+          />
+        ))}
+      </Cards>
+    ) : recipesFailed ? (
+      <Note>Deine Rezepte konnten nicht geladen werden.</Note>
+    ) : (
+      recipesLoaded && (
+        <Note>{searching ? `Kein Rezept passt zu „${query.trim()}“.` : 'Noch keine Rezepte.'}</Note>
+      )
+    );
+
   return (
-    <ScreenScaffold
+    <TabScreen
       pageColor={surface.page}
       title="Projekte"
       search={{ value: query, placeholder: 'Projekte durchsuchen …', onChange: setQuery }}
     >
       <ScrollView
-        ref={scrollRef}
+        ref={Platform.OS === 'ios' ? undefined : scrollRef}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.column, styles.scrollContent]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -281,68 +329,36 @@ export default function ProjekteScreen() {
           <RefreshControl refreshing={isRefetching} onRefresh={() => void refetch()} />
         }
       >
-        {!searching && !usageLoading && recent.length > 0 && (
-          <Section title="Zuletzt">
-            <Cards limit={Infinity}>
-              {recent.map((e) =>
-                e.kind === 'project' ? renderProject(e.item) : renderNotebook(e.item)
-              )}
-            </Cards>
-          </Section>
+        {searching ? (
+          <>
+            <Section title="Projekte">{body}</Section>
+            <Section title="Notebooks">{notebookList}</Section>
+            <Section title="Rezepte">{recipeList}</Section>
+          </>
+        ) : (
+          <>
+            <SegmentedControl
+              values={tabs}
+              selectedIndex={tabs.indexOf(tab)}
+              onValueChange={setChosen}
+              accessibilityLabel="Bereich"
+            />
+            <View>
+              {tab === RECENT && recentList}
+              {tab === 'Projekte' && body}
+              {tab === 'Notebooks' && notebookList}
+              {tab === 'Rezepte' && recipeList}
+            </View>
+          </>
         )}
-        <Section title="Projekte">{body}</Section>
-        <Section title="Notebooks">
-          {shownNotebooks.length > 0 ? (
-            <Cards limit={limit}>{shownNotebooks.map(renderNotebook)}</Cards>
-          ) : (
-            !notebooksLoading && (
-              <Note>
-                {searching ? `Kein Notebook passt zu „${query.trim()}“.` : 'Noch keine Notebooks.'}
-              </Note>
-            )
-          )}
-        </Section>
-        <Section title="Rezepte">
-          {shownRecipes.length > 0 ? (
-            <Cards limit={limit}>
-              {shownRecipes.map((r) => (
-                <EntryCard
-                  key={r.key}
-                  title={r.title}
-                  detail={[r.meta]}
-                  badge={<IconBadge icon="reader-outline" />}
-                  onPress={() => openRecipe(r.mention)}
-                />
-              ))}
-            </Cards>
-          ) : recipesFailed ? (
-            <Note>Deine Rezepte konnten nicht geladen werden.</Note>
-          ) : (
-            recipesLoaded && (
-              <Note>
-                {searching ? `Kein Rezept passt zu „${query.trim()}“.` : 'Noch keine Rezepte.'}
-              </Note>
-            )
-          )}
-        </Section>
       </ScrollView>
-    </ScreenScaffold>
+    </TabScreen>
   );
 }
 
-/** So viele Karten zeigt ein Abschnitt wie im Web; der Rest auf Wunsch. */
-const PROJECTS_SHOWN = 8;
-const SHOWN = 6;
-
-/** Rundes Symbol für alles, was kein eigenes Bild hat (Notebooks, Rezepte). */
-function IconBadge({ icon }: { icon: IoniconsIconName }) {
-  const surface = useProjectSurface();
-  return (
-    <View style={[styles.iconBadge, { backgroundColor: surface.plate }]}>
-      <Ionicons name={icon} size={20} color={surface.muted} />
-    </View>
-  );
-}
+const RECENT = 'Zuletzt';
+const AREAS = ['Projekte', 'Notebooks', 'Rezepte'];
+const RECENT_SHOWN = 10;
 
 /** Eine Karte: Bild oder Symbol, Name, darunter die Beschreibung in Grau. */
 function EntryCard({
@@ -388,13 +404,6 @@ const styles = StyleSheet.create({
   entryText: { flex: 1 },
   entryTitle: { fontFamily: BODY_FONT, fontSize: 16, lineHeight: 22 },
   entryDetail: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 19 },
-  iconBadge: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   footerText: { fontFamily: BODY_FONT, fontSize: 14 },
   // Reading measure on a tablet; a phone is narrower than the cap anyway.
@@ -402,7 +411,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: spacing.medium,
     paddingTop: spacing.xsmall,
-    gap: 32,
+    gap: spacing.medium,
     paddingBottom: spacing.xxlarge * 2,
   },
   centered: {

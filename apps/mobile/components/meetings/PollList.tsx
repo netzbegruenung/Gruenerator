@@ -4,7 +4,9 @@ import { useAuth } from '@gruenerator/shared/hooks';
 import { formatPollDay, pollTime } from '@gruenerator/shared/utils';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
+import { useCallback } from 'react';
 
+import { type EntryKind } from './KindBadge';
 import { OverviewLine, OverviewList, OverviewRow } from './OverviewList';
 
 export const POLL_LIST_KEY = ['schedule-polls', 'list'] as const;
@@ -27,52 +29,61 @@ function summary(
   return status === 'closed' ? `Beendet · ${who}` : who;
 }
 
-/** Own and answered polls. A poll itself and the form are the web pages, in the web viewer. */
-export function PollList({ section, term = '' }: { section?: string; term?: string }) {
+/** Own and answered polls, those with the term in their title. */
+export function usePolls(term: string, enabled = true) {
   const needle = term.trim().toLocaleLowerCase('de');
-  const router = useRouter();
-  const { locale } = useAuth();
-  const dateLocale = locale === 'de-AT' ? 'de-AT' : 'de-DE';
-  const { data, isPending, refetch } = useQuery({
+  const { data, refetch, isPending, isLoading, isError } = useQuery({
     queryKey: POLL_LIST_KEY,
+    enabled,
     queryFn: async () => {
       const res = await getContractsClient().schedulePolls.list();
       if (res.status !== 200) throw new Error('Grudels konnten nicht geladen werden');
       return res.body.polls;
     },
   });
-
-  const row = (item: SchedulePollListItem) => {
-    return (
-      <OverviewRow
-        title={item.title}
-        onPress={() =>
-          router.push({
-            pathname: '/(focused)/web-page',
-            params: { path: `/termine/${item.shareToken}`, title: item.title },
-          })
-        }
-      >
-        <OverviewLine>{summary(item, dateLocale)}</OverviewLine>
-      </OverviewRow>
-    );
+  const reload = useCallback(() => (enabled ? refetch() : Promise.resolve()), [enabled, refetch]);
+  return {
+    items: data?.filter(({ title }) => title.toLocaleLowerCase('de').includes(needle)),
+    isPending,
+    isLoading,
+    isError,
+    refetch: reload,
   };
+}
 
+/** A poll itself and the form are the web pages, in the web viewer. */
+export function PollRow({ poll, kind }: { poll: SchedulePollListItem; kind?: EntryKind }) {
+  const router = useRouter();
+  const { locale } = useAuth();
+  const { title, shareToken } = poll;
+  return (
+    <OverviewRow
+      title={title}
+      kind={kind}
+      onPress={() =>
+        router.push({
+          pathname: '/(focused)/web-page',
+          params: { path: `/termine/${shareToken}`, title },
+        })
+      }
+    >
+      <OverviewLine>{summary(poll, locale === 'de-AT' ? 'de-AT' : 'de-DE')}</OverviewLine>
+    </OverviewRow>
+  );
+}
+
+export function PollList({ isInPage }: { isInPage?: boolean }) {
+  const { items, isPending, refetch } = usePolls('');
   return (
     <OverviewList
-      items={data?.filter(({ title }) => title.toLocaleLowerCase('de').includes(needle))}
+      items={items}
       isPending={isPending}
       refetch={refetch}
-      row={row}
-      section={section}
-      showAll={needle !== ''}
+      row={(poll) => <PollRow poll={poll} />}
+      isInPage={isInPage}
       loadingLabel="Grudels werden geladen"
       errorText="Die Grudels konnten nicht geladen werden."
-      emptyText={
-        needle
-          ? 'Kein Grudel gefunden.'
-          : 'Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum.'
-      }
+      emptyText="Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum."
     />
   );
 }

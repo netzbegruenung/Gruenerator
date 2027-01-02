@@ -14,6 +14,14 @@ type ScreenOptions = (
 ) => NativeStackNavigationOptions;
 
 /**
+ * The native bar takes light or dark from the app, like every other view. By default the
+ * router pins it to its own theme, which is always light here: after a switch to dark the
+ * glass buttons kept their old colours on every tab. react-native-screens knows the
+ * value, the router's type does not.
+ */
+export const FOLLOW_APP = 'unspecified' as 'light';
+
+/**
  * `screenOptions` for every stack of pushed pages (`(focused)`, the
  * Grüneratoren): the native header, which on iOS 26 brings Liquid Glass, the
  * edge swipe and the grouped bar buttons, and on Android the Material arrow —
@@ -33,6 +41,7 @@ export function useStackScreenOptions(
     headerShown: true,
     headerStyle: { backgroundColor: theme.background },
     headerTintColor: theme.text,
+    headerUserInterfaceStyle: FOLLOW_APP,
     headerShadowVisible: false,
     // The chevron alone, as iOS 26 draws it; the title still names the button
     // for VoiceOver. Without one iOS took the route's spelling: "wissen" (#6271).

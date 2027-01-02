@@ -2,10 +2,13 @@ import { useUserGroups } from '@gruenerator/shared/groups';
 import { agendaDays, entryTimeLabel, formatPollDay } from '@gruenerator/shared/utils';
 import { useRouter } from 'expo-router';
 
-import { Cards, Note, Section } from '../common/CardSection';
+import { Cards, Note } from '../common/CardSection';
 
-import { OverviewCard, OverviewLine, OverviewRow, SECTION_SHOWN } from './OverviewList';
+import { OverviewCard, OverviewLine, OverviewRow } from './OverviewList';
 import { useUpcomingEntries } from './useCalendar';
+
+/** Each one asks for its entries, so not all of them at once. */
+const SHOWN = 8;
 
 /** One calendar to open, with what comes next in it. */
 function CalendarCard({
@@ -40,15 +43,15 @@ function CalendarCard({
 }
 
 /** The calendars on the Termine tab, as on web: the own one first, then the projects. */
-export function CalendarSection() {
+export function CalendarChoices() {
   const router = useRouter();
   const { data, isError } = useUserGroups();
   const projects = (data ?? [])
     .filter((group) => !group.is_system && !group.archived_at)
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   return (
-    <Section title="Kalender">
-      <Cards limit={SECTION_SHOWN}>
+    <>
+      <Cards limit={SHOWN}>
         <CalendarCard
           name="Mein Kalender"
           groupId={null}
@@ -71,6 +74,6 @@ export function CalendarSection() {
         ))}
       </Cards>
       {isError && <Note>Deine Projekte konnten nicht geladen werden.</Note>}
-    </Section>
+    </>
   );
 }

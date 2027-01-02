@@ -5,13 +5,19 @@ import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useScrollToTop } from 'expo-router';
 import { Fragment, useCallback, useRef, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, type ScrollViewInstance } from 'react-native';
+import {
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+  type ScrollViewInstance,
+} from 'react-native';
 
 import { MEDIATHEK_QUERY_KEY } from '../../hooks/useMediathek';
 import { colors, spacing } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
 import { useNeutralPageColor } from '../common/NeutralBackdrop';
-import { ScreenScaffold } from '../navigation/ScreenScaffold';
+import { TabScreen } from '../navigation/TabScreen';
 import { useShareToken } from '../studio-assets/useShareToken';
 
 import { FormatStrip } from './FormatStrip';
@@ -24,8 +30,8 @@ import { CanvaVorlagenRow, PopularVorlagenRow, VorlagenCategories } from './Vorl
  * links and favourites): start a design or document by format, „Deine
  * Inhalte" with its filters, then the Vorlagen, in the order `GET /api/workplace`
  * sends. A section the app does not have (yet) is skipped. While searching only
- * the own content shows, as on web. The search is the magnifier top right,
- * which turns the header into the field (`ScreenScaffold` `search`).
+ * the own content shows, as on web. The search is the magnifier top right
+ * (`TabScreen` `search`).
  */
 export function WorkplaceScreen() {
   const queryClient = useQueryClient();
@@ -81,7 +87,7 @@ export function WorkplaceScreen() {
   };
 
   return (
-    <ScreenScaffold
+    <TabScreen
       title="Workplace"
       pageColor={pageColor}
       search={{
@@ -91,7 +97,8 @@ export function WorkplaceScreen() {
       }}
     >
       <ScrollView
-        ref={scrollRef}
+        ref={Platform.OS === 'ios' ? undefined : scrollRef}
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled"
         refreshControl={
@@ -106,7 +113,7 @@ export function WorkplaceScreen() {
           <Fragment key={id}>{renderSection(id)}</Fragment>
         ))}
       </ScrollView>
-    </ScreenScaffold>
+    </TabScreen>
   );
 }
 
