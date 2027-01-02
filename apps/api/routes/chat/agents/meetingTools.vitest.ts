@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type Meeting, type MeetingListItem } from '@gruenerator/contracts';
+import { type Meeting, type MeetingListItem, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const services = vi.hoisted(() => ({

@@ -12,7 +12,6 @@
  * Umfragen und Termine nennt das Modell so, wie die Person sie nennt (Titel,
  * Tag, Uhrzeit), nicht über Ids: genau das zeigt die Freigabe-Karte an.
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   clockTimeSchema,
   isoDaySchema,
@@ -24,6 +23,7 @@ import {
   type SchedulePollOption,
   type SchedulePollSlot,
   schedulePollVoteSchema,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { isAllowed } from '@gruenerator/shared/products';
 import { bestPollOption, formatPollSlot } from '@gruenerator/shared/utils';

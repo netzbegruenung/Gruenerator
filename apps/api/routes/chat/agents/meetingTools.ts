@@ -11,7 +11,6 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   CALENDAR_MAX_DAYS,
   calendarRangeSchema,
@@ -19,6 +18,7 @@ import {
   isoDaySchema,
   type Meeting,
   type MeetingListItem,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { extractSlugSuffix, meetingPath } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';

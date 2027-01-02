@@ -2,8 +2,12 @@
  * Die Filter und Zeilen von `kalender_lesen` (`meetingTools.ts`): Kalender,
  * Kinds und Suchbegriff wählen aus der fertigen Ansicht, gelesen wird nicht anders.
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
+import {
+  type CalendarEntry,
+  type CalendarSource,
+  type CalendarView,
+  SCHEDULE_POLL_COPY,
+} from '@gruenerator/contracts';
 import { appointmentProjectRef, buildGroupSlug } from '@gruenerator/shared/utils';
 import { z } from 'zod';
 

@@ -24,7 +24,7 @@
  * Dienste kommen über `ctx.deps` herein, damit der Test ohne Postgres jede
  * Aktion durchspielen kann.
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+import { type GroupAudience, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { getAgentSlug, getSystemAgent } from '@gruenerator/shared/agents';
 import { buildGroupSlug, buildNotebookSlug } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
@@ -60,7 +60,6 @@ import {
 import type { PendingAction } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { GroupContentBuckets } from '../../../services/groups/groupContent.js';
 import type { GroupDetailRow } from '../../../services/groups/groupQueries.js';
-import type { GroupAudience } from '@gruenerator/contracts';
 
 export interface GroupToolDeps {
   listUserGroups: typeof listUserGroups;
