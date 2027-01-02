@@ -118,7 +118,7 @@ describe('MailInboxPage', () => {
     expect(screen.getByText('Ohne Betreff')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: /^Adresse bestätigen/ })).toHaveLength(1);
     expect(
-      screen.getByRole('button', { name: 'Adresse bestätigen: toni@example.org' })
+      screen.getByRole('button', { name: 'Adresse bestätigen toni@example.org' })
     ).toBeInTheDocument();
     expect(await screen.findByLabelText('E-Mail-Adresse')).toHaveValue('me@example.org');
     expect(await axe(container)).toHaveNoViolations();

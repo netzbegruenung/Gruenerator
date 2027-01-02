@@ -46,7 +46,8 @@ function MessageRow({ mail }: { mail: MailInboxMessageSummary }) {
         )}
       </p>
       <p className="m-0 text-sm break-words text-muted-foreground">
-        {mailSender(mail.from)} · {formatRelativeDate(mail.receivedAt)}
+        <span id={`mail-from-${mail.id}`}>{mailSender(mail.from)}</span> ·{' '}
+        {formatRelativeDate(mail.receivedAt)}
         {mail.attachmentCount > 0 && ` · ${attachments}`}
       </p>
       {(mail.spamSuspect || mail.rejectReason) && (
@@ -64,11 +65,13 @@ function MessageRow({ mail }: { mail: MailInboxMessageSummary }) {
           <p className="m-0 text-sm">
             Bestätige die Adresse und leite die Mail danach noch einmal weiter.
           </p>
+          {/* Named by the visible address, not by `aria-label`: Sentry records that one. */}
           <Button
+            id={`mail-confirm-${mail.id}`}
             type="button"
             size="sm"
             variant="outline"
-            aria-label={`Adresse bestätigen: ${mail.from}`}
+            aria-labelledby={`mail-confirm-${mail.id} mail-from-${mail.id}`}
             aria-disabled={add.isPending}
             className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             onClick={confirmSender}

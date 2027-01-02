@@ -66,15 +66,22 @@ export default function SendersCard({ senders }: { senders: MailInboxSender[] })
           <ul className="m-0 flex list-none flex-col gap-sm p-0">
             {senders.map((sender) => (
               <li key={sender.id} className="flex flex-wrap items-center gap-sm">
-                <span className="min-w-0 grow basis-full break-all sm:basis-0">{sender.email}</span>
+                <span
+                  id={`sender-${sender.id}`}
+                  className="min-w-0 grow basis-full break-all sm:basis-0"
+                >
+                  {sender.email}
+                </span>
                 <Badge variant="outline">
                   {sender.confirmed ? 'bestätigt' : 'wartet auf Bestätigung'}
                 </Badge>
+                {/* Named by the visible address, not by `aria-label`: Sentry records that one. */}
                 <Button
+                  id={`sender-remove-${sender.id}`}
                   type="button"
                   size="sm"
                   variant="ghost"
-                  aria-label={`Entfernen „${sender.email}“`}
+                  aria-labelledby={`sender-remove-${sender.id} sender-${sender.id}`}
                   // Not `disabled`: a pending button keeps the focus.
                   aria-disabled={remove.isPending}
                   className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
