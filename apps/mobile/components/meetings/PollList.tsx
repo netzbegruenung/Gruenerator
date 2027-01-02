@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type SchedulePollListItem } from '@gruenerator/contracts';
+import { type SchedulePollListItem, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuth } from '@gruenerator/shared/hooks';
 import { formatPollDay, pollTime } from '@gruenerator/shared/utils';

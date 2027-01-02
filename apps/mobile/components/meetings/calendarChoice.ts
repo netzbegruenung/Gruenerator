@@ -2,7 +2,6 @@
  * Which calendars there are and which entries are on screen. Groups, names, ids and colours
  * are those of web (`features/meetings/kalender`).
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type CalendarColor,
   type CalendarEntry,
@@ -10,6 +9,7 @@ import {
   type CalendarSource,
   type CalendarView,
   type OwnCalendar,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 import { CALENDAR_SOURCE_TEXT } from '@gruenerator/shared/utils';
 

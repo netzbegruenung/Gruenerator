@@ -1,5 +1,4 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type CalendarEntry } from '@gruenerator/contracts';
+import { type CalendarEntry, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { calendarGroups, shownEntries } from './calendarChoice';
