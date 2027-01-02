@@ -201,7 +201,7 @@ jobs:
           # The typecheck job also runs the two checks that read node_modules
           # against the manifests. A manifest change has to reach them even
           # when every typecheck task is a hit.
-          if [ "$(touched '(^|/)package\.json$|^pnpm-lock\.yaml$|^pnpm-workspace\.yaml$|^\.npmrc$|^scripts/check-(override-ranges|installed-lockfile-drift)\.mjs$')" != false ]; then
+          if [ "$(touched '(^|/)package\.json$|^pnpm-lock\.yaml$|^pnpm-workspace\.yaml$|^\.npmrc$|^scripts/check-(override-ranges|installed-lockfile-drift|feature-names)\.mjs$')" != false ]; then
             TYPECHECK=true
           fi
           LINT=$(needed lint)

@@ -85,7 +85,7 @@ for (const feature of FEATURES) {
     } catch {
       continue; // tracked but deleted in the working tree
     }
-    if (!names.some((n) => text.includes(n))) continue;
+    if (![feature.constant, ...names].some((n) => text.includes(n))) continue;
     const source = parse(file);
     const visit = (node) => {
       const isText =
@@ -96,6 +96,11 @@ for (const feature of FEATURES) {
           const { line } = source.getLineAndCharacterOfPosition(node.getStart());
           failures.push(`${file}:${line + 1} types the name; use ${feature.constant}`);
         }
+      }
+      // A placeholder in quotes is printed as typed: `'(${COPY.name})'`.
+      if (ts.isStringLiteral(node) && node.text.includes(`\${${feature.constant}`)) {
+        const { line } = source.getLineAndCharacterOfPosition(node.getStart());
+        failures.push(`${file}:${line + 1} has a placeholder in quotes; use a template`);
       }
       ts.forEachChild(node, visit);
     };

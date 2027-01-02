@@ -149,7 +149,13 @@ export function constantText(node) {
     const value = decl && literalText(objectEntries(decl).get(n.name.text));
     return value ?? fail(COPY_MODULES[name], `${name}.${n.name.text}`, 'a string literal');
   }
-  return literalText(n);
+  const text = literalText(n);
+  // Any other use of a copy module would drop the entry without a message.
+  if (text === undefined) {
+    const name = Object.keys(COPY_MODULES).find((k) => n.getText().includes(k));
+    if (name) fail(COPY_MODULES[name], n.getText(), `\`${name}.<key>\``);
+  }
+  return text;
 }
 
 /** The string elements of an array-literal node. */
