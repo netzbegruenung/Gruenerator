@@ -1,7 +1,7 @@
 import {
   HOST_CAPABILITY_PAGE_DICTATION,
   hostSupports,
-  parseHostMessage,
+  parseHostControlMessage,
   postToNativeHost,
 } from '@gruenerator/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -32,7 +32,7 @@ export function useNativeDictation(
   useEffect(() => {
     if (!active) return;
     const handleMessage = (event: MessageEvent) => {
-      const message = parseHostMessage(event.data);
+      const message = parseHostControlMessage(event.data);
       if (message?.type === 'DICTATION_STATE') setListening(message.listening);
       else if (message?.type === 'EDITOR_INSERT_TEXT') latest.current?.(message.text);
     };

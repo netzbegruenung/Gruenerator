@@ -1,6 +1,7 @@
 import { ApiError, isServerRestarting } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
-import * as Sentry from '@sentry/react';
+
+import { captureException } from '../../lib/observability/monitoring';
 
 import {
   defaultErrorMessage,
@@ -194,14 +195,14 @@ export function toastApiError(error: unknown, options: ToastApiErrorOptions = {}
 
   if (errorInfo === defaultErrorMessage) {
     // console.error alone is invisible in production — no captureConsole
-    // integration is configured (see index.tsx's Sentry.init). Report it
+    // integration is configured (see monitoringClient.ts). Report it
     // explicitly so an unclassified error is still debuggable via
     // Sentry/GlitchTip even when we intentionally don't toast it. Throttled
     // per signature so a persistently failing background poll doesn't spam
     // Sentry once per refetch cycle.
     const reportKey = sentryReportKey(error, status, source);
     if (shouldReportToSentry(reportKey)) {
-      Sentry.captureException(error, {
+      captureException(error, {
         tags: { toastSource: source, toastSkipped: source === 'query' },
       });
     }

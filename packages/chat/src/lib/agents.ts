@@ -3,8 +3,8 @@ import {
   SKILLS,
   isProductRecipe,
   isUserFacingSkill,
-  getSystemAgent,
-  getVisibleSystemAgentsForLocale,
+  getSlimAgent,
+  getVisibleSlimAgentsForLocale,
   isAdminVisibleAgent,
   resolveSkillMention,
   type Skill,
@@ -32,7 +32,7 @@ type ResolvedSkill = Skill & { icon: SkillIcon };
 // mentions still resolve.
 export const agentsList: ResolvedSkill[] = SKILLS.filter(
   (skill) =>
-    isUserFacingSkill(skill) && getSystemAgent(skill.identifier)?.hiddenFromInventory !== true
+    isUserFacingSkill(skill) && getSlimAgent(skill.identifier)?.hiddenFromInventory !== true
 ).map((skill) => ({
   ...skill,
   icon: resolveSkillIcon(skill.iconKey),
@@ -77,7 +77,7 @@ export interface PinnedAgent {
  */
 export function getPinnedAgents(userLocale: string): PinnedAgent[] {
   const hidden = getHiddenAgentIdentifiers();
-  return getVisibleSystemAgentsForLocale(userLocale, getMentionInstance())
+  return getVisibleSlimAgentsForLocale(userLocale, getMentionInstance())
     .filter((agent) => agent.pinnedToSidebar === true)
     .filter((agent) => isAdminVisibleAgent(agent.identifier, hidden))
     .map((agent) => ({

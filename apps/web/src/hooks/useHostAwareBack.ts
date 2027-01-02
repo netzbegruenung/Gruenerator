@@ -1,7 +1,7 @@
 import {
   HOST_CAPABILITY_REQUEST_CLOSE,
   hostSupports,
-  parseHostMessage,
+  parseHostControlMessage,
   postToNativeHost,
 } from '@gruenerator/shared';
 import { useCallback, useEffect, useRef } from 'react';
@@ -70,7 +70,7 @@ export function useHostAwareBack(
   useEffect(() => {
     if (!hasFlush || !isEmbedded() || !hostSupports(HOST_CAPABILITY_REQUEST_CLOSE)) return;
     const handleMessage = (event: MessageEvent) => {
-      if (parseHostMessage(event.data)?.type === 'REQUEST_CLOSE') back();
+      if (parseHostControlMessage(event.data)?.type === 'REQUEST_CLOSE') back();
     };
     // react-native-webview delivers to `document` on Android, `window` on iOS.
     window.addEventListener('message', handleMessage);

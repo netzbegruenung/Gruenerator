@@ -1,9 +1,9 @@
-import * as Sentry from '@sentry/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { captureMessage } from './monitoring';
 import { reportKilledTab } from './reportKilledTab';
 
-vi.mock('@sentry/react', () => ({ captureMessage: vi.fn() }));
+vi.mock('./monitoring', () => ({ captureMessage: vi.fn() }));
 
 function navigationType(type: string) {
   vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
@@ -14,7 +14,7 @@ function navigationType(type: string) {
 describe('reportKilledTab', () => {
   beforeEach(() => {
     sessionStorage.clear();
-    vi.mocked(Sentry.captureMessage).mockClear();
+    vi.mocked(captureMessage).mockClear();
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -39,8 +39,8 @@ describe('reportKilledTab', () => {
 
     reportKilledTab();
 
-    expect(Sentry.captureMessage).toHaveBeenCalledOnce();
-    expect(vi.mocked(Sentry.captureMessage).mock.calls[0]?.[1]).toMatchObject({
+    expect(captureMessage).toHaveBeenCalledOnce();
+    expect(vi.mocked(captureMessage).mock.calls[0]?.[1]).toMatchObject({
       level: 'error',
       tags: { kind: 'tab-killed', state: 'foreground', restores: 'distinguishable' },
       fingerprint: ['tab-killed', 'foreground'],
@@ -54,7 +54,7 @@ describe('reportKilledTab', () => {
 
     reportKilledTab();
 
-    expect(vi.mocked(Sentry.captureMessage).mock.calls[0]?.[1]).toMatchObject({
+    expect(vi.mocked(captureMessage).mock.calls[0]?.[1]).toMatchObject({
       level: 'warning',
       tags: { kind: 'tab-killed', state: 'foreground', restores: 'indistinguishable' },
     });
@@ -68,7 +68,7 @@ describe('reportKilledTab', () => {
     navigationType('reload');
     reportKilledTab();
 
-    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(captureMessage).not.toHaveBeenCalled();
   });
 
   it('ignores a duplicated or restored tab, which copies sessionStorage', () => {
@@ -77,7 +77,7 @@ describe('reportKilledTab', () => {
 
     reportKilledTab();
 
-    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(captureMessage).not.toHaveBeenCalled();
   });
 
   it('ignores a tab Chrome discarded to save memory', () => {
@@ -87,7 +87,7 @@ describe('reportKilledTab', () => {
 
     reportKilledTab();
 
-    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(captureMessage).not.toHaveBeenCalled();
   });
 
   it('reports a page killed while hidden as a background warning', () => {
@@ -99,7 +99,7 @@ describe('reportKilledTab', () => {
 
     reportKilledTab();
 
-    expect(vi.mocked(Sentry.captureMessage).mock.calls[0]?.[1]).toMatchObject({
+    expect(vi.mocked(captureMessage).mock.calls[0]?.[1]).toMatchObject({
       level: 'warning',
       tags: { kind: 'tab-killed', state: 'background' },
       fingerprint: ['tab-killed', 'background'],
@@ -133,7 +133,7 @@ describe('reportKilledTab', () => {
 
     reportKilledTab();
 
-    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(captureMessage).not.toHaveBeenCalled();
     expect(sessionStorage.getItem('gr:tab-alive')).not.toBeNull();
   });
 });
