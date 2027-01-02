@@ -552,6 +552,12 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     )
     .where(eq(mailInboxMessages.user_id, userId))
     .orderBy(asc(mailInboxAttachments.name));
+  const byMail = new Map<string, { name: string; groesseBytes: number }[]>();
+  for (const a of mailAttachments) {
+    const list = byMail.get(a.message_id) ?? [];
+    list.push({ name: a.name, groesseBytes: a.size_bytes });
+    byMail.set(a.message_id, list);
+  }
   const mailDomain = mailInboxConfig()?.domain;
 
   const [memories, shares, usage] = await Promise.all([
@@ -636,9 +642,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         gesendet: toIsoOrNull(m.sent_at),
         empfangen: toIsoOrNull(m.received_at),
         text: m.body_text,
-        anhaenge: mailAttachments
-          .filter((a) => a.message_id === m.id)
-          .map((a) => ({ name: a.name, groesseBytes: a.size_bytes })),
+        anhaenge: byMail.get(m.id) ?? [],
       })),
     },
   };

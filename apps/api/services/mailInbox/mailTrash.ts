@@ -4,7 +4,7 @@
  * must be read before the rows are gone. No mail data reaches an error message.
  */
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { deleteTrashedRow, type OwnedTrashTable, purgeSideStore } from '../trash/ownedRowTrash.js';
+import { isRowId, type OwnedTrashTable } from '../trash/ownedRowTrash.js';
 
 import { deleteMessageFiles } from './mailFiles.js';
 
@@ -13,27 +13,35 @@ export const MAIL_INBOX_TRASH: OwnedTrashTable = {
   columns: 'id, subject',
 };
 
+/**
+ * Files first, then the row, unlike the other kinds: the row is the only record of
+ * the file names, so a file that cannot be removed has to keep it. The purge then
+ * throws and is tried again. The row lock makes a concurrent restore wait.
+ */
 export async function purgeMail(id: string, cutoff: Date | null): Promise<boolean> {
-  const attachments = await getPostgresInstance().query<{ id: string }>(
-    `SELECT a.id FROM mail_inbox_attachments a
-       JOIN mail_inbox_messages m ON m.id = a.message_id
-      WHERE a.message_id = $1 AND m.deleted_at IS NOT NULL`,
-    [id]
-  );
-  const row = await deleteTrashedRow<{ id: string; raw_file: string | null }>(
-    MAIL_INBOX_TRASH,
-    id,
-    cutoff,
-    'id, raw_file'
-  );
-  if (!row) return false;
-  await purgeSideStore('mail_inbox_message', id, 'mail_files', () =>
-    deleteMessageFiles(
+  if (!isRowId(id)) return false;
+  return getPostgresInstance().transaction(async (client) => {
+    const locked = await client.query<{ raw_file: string | null }>(
+      `SELECT raw_file FROM mail_inbox_messages
+        WHERE id = $1 AND deleted_at IS NOT NULL AND ($2::timestamptz IS NULL OR deleted_at < $2)
+        FOR UPDATE`,
+      [id, cutoff]
+    );
+    const row = locked.rows[0];
+    if (!row) return false;
+    const attachments = await client.query<{ id: string }>(
+      'SELECT id FROM mail_inbox_attachments WHERE message_id = $1',
+      [id]
+    );
+    await deleteMessageFiles(
       row.raw_file,
-      attachments.map((a) => a.id)
-    )
-  );
-  return true;
+      attachments.rows.map((a) => a.id)
+    );
+    await client.query('DELETE FROM mail_inbox_messages WHERE id = $1 AND deleted_at IS NOT NULL', [
+      id,
+    ]);
+    return true;
+  });
 }
 
 /**
@@ -41,6 +49,7 @@ export async function purgeMail(id: string, cutoff: Date | null): Promise<boolea
  * mail of the person, trashed and rejected ones included.
  */
 export async function deleteMailFilesOfUser(userId: string): Promise<void> {
+  // Trashed rows are meant too; the trash guard wants the state named in the statement.
   const mails = await getPostgresInstance().query<{
     raw_file: string | null;
     attachment_ids: string[];

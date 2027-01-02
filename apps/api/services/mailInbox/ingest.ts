@@ -170,7 +170,8 @@ async function storeMessage(
  */
 async function discardUncommitted(rawFile: string, attachmentIds: string[]): Promise<void> {
   try {
-    // Trashed rows count too: their files stay until the purge.
+    // Trashed rows count too: their files stay until the purge. The clause that matches
+    // every row is there because the trash guard wants the state named in the statement.
     const row = await getPostgresInstance().queryOne(
       `SELECT 1 FROM mail_inbox_messages
         WHERE raw_file = $1 AND (deleted_at IS NULL OR deleted_at IS NOT NULL)`,

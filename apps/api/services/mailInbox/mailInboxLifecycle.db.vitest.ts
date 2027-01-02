@@ -7,7 +7,7 @@
  * `supportService.db.vitest.ts`, creates its own database.
  */
 import { randomUUID } from 'node:crypto';
-import { rmSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -28,6 +28,20 @@ const adapter = {
     (await pool.query<Record<string, unknown>>(text, params)).rows,
   queryOne: async (text: string, params?: unknown[]): Promise<unknown> =>
     (await pool.query<Record<string, unknown>>(text, params)).rows[0] ?? null,
+  transaction: async <T>(run: (client: pg.PoolClient) => Promise<T>): Promise<T> => {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await run(client);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
 };
 
 vi.mock('../../database/services/PostgresService/PostgresService.js', async (importOriginal) => ({
@@ -162,6 +176,23 @@ describe.skipIf(!url)('Mail-Eingang trash, export and account deletion', () => {
       [gone.id]
     );
     expect(attachments.rows).toEqual([]);
+  });
+
+  it('keeps the row of a mail whose file cannot be removed, for a later try', async () => {
+    const { id, files } = await mail(anna);
+    await handler.trash(anna, id);
+    // A directory where the attachment was: `rm` without `recursive` fails on it.
+    const blocked = path.join(MAIL_INBOX_DIR, files[1]!);
+    rmSync(blocked);
+    mkdirSync(blocked);
+
+    await expect(handler.purge(id, null)).rejects.toThrow();
+    const rows = await pool.query('SELECT 1 FROM mail_inbox_messages WHERE id = $1', [id]);
+    expect(rows.rowCount).toBe(1);
+
+    rmSync(blocked, { recursive: true });
+    expect(await handler.purge(id, null)).toBe(true);
+    expect(await storedFiles()).toEqual([]);
   });
 
   it('exports address, senders and untrashed mails, never the raw mail or a token', async () => {
