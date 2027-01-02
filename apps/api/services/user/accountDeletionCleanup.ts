@@ -34,6 +34,7 @@ import {
   deleteLikesForEntity,
   deleteLikesOfDeletedUser,
 } from '../entityLikes/EntityLikesService.js';
+import { deleteMailFilesOfUser } from '../mailInbox/mailTrash.js';
 import { deleteAudioOfUser } from '../meetings/meetingAudio.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
 import { purgeSchedulePoll, SCHEDULE_POLL_TRASH } from '../schedulePolls/pollRepository.js';
@@ -143,6 +144,13 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     await deleteAudioOfUser(userId);
   } catch (error) {
     reportBackgroundError(error, { job: 'account-deletion', store: 'meeting_audio' });
+  }
+
+  // The `mail_inbox_*` rows cascade, the raw mails and attachments do not.
+  try {
+    await deleteMailFilesOfUser(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'mail_inbox_files' });
   }
 
   // The profile row goes, the uploaded picture file would stay.

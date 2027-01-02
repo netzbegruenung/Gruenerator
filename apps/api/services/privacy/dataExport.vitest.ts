@@ -71,6 +71,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
     },
     kalender: { abos: [{ name: 'Verein', art: 'link' }], links: [] },
+    mailEingang: { adresse: 'jana-abc123@mail.example.org', absender: [], mails: [] },
     ...overrides,
   };
 }
@@ -94,6 +95,7 @@ describe('buildExportZip', () => {
       'erinnerungen.json',
       'geteilte-inhalte.json',
       'kalender.json',
+      'mail-eingang.json',
       'medien-liste.json',
       'meetings.json',
       'nutzung.json',

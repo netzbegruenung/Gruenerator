@@ -129,6 +129,8 @@ const removeUserOriginals = vi.fn(async () => undefined);
 vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
 const deleteAudioOfUser = vi.fn(async () => undefined);
 vi.mock('../meetings/meetingAudio.js', () => ({ deleteAudioOfUser }));
+const deleteMailFilesOfUser = vi.fn(async () => undefined);
+vi.mock('../mailInbox/mailTrash.js', () => ({ deleteMailFilesOfUser }));
 vi.mock('../../config/env.js', () => ({ env }));
 vi.mock('../../config/nango.js', () => ({
   getNango: () => ({ listConnections, deleteConnection }),
@@ -320,6 +322,7 @@ describe('cleanUpBeforeProfileDelete', () => {
     await cleanUpBeforeProfileDelete('user-1');
     expect(removeUserOriginals).toHaveBeenCalledWith('user-1');
     expect(deleteAudioOfUser).toHaveBeenCalledWith('user-1');
+    expect(deleteMailFilesOfUser).toHaveBeenCalledWith('user-1');
   });
 
   it('reports a failing originals cleanup and still finishes', async () => {
@@ -329,6 +332,16 @@ describe('cleanUpBeforeProfileDelete', () => {
       expect.any(Error),
       expect.objectContaining({ job: 'account-deletion', store: 'document_originals' })
     );
+  });
+
+  it('reports mail files it could not remove and still finishes', async () => {
+    deleteMailFilesOfUser.mockRejectedValueOnce(new Error('eacces'));
+    await cleanUpBeforeProfileDelete('user-1');
+    expect(reportBackgroundError).toHaveBeenCalledWith(
+      expect.any(Error),
+      expect.objectContaining({ job: 'account-deletion', store: 'mail_inbox_files' })
+    );
+    expect(effects).toContain('nango google c-g');
   });
 
   it("drops the cached start suggestions, which quote the person's chats", async () => {
