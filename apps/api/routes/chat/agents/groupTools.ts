@@ -24,6 +24,7 @@
  * Dienste kommen über `ctx.deps` herein, damit der Test ohne Postgres jede
  * Aktion durchspielen kann.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { getAgentSlug, getSystemAgent } from '@gruenerator/shared/agents';
 import { buildGroupSlug, buildNotebookSlug } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
@@ -207,7 +208,12 @@ export function groupContentRows(buckets: GroupContentBuckets, projectUrl: strin
     const token = str(item, 'share_token');
     if (!token) continue;
     rows.push(
-      makeRow(str(item, 'title') ?? '', `/termine/${token}`, 'Terminumfrage', sharedBy(item))
+      makeRow(
+        str(item, 'title') ?? '',
+        `/termine/${token}`,
+        SCHEDULE_POLL_COPY.name,
+        sharedBy(item)
+      )
     );
   }
   for (const item of buckets.user_agents) {

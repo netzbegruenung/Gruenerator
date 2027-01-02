@@ -5,6 +5,7 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type AnswerSchedulePollBody,
   type CreateSchedulePollBody,
@@ -246,7 +247,7 @@ async function tellOwner(poll: LockedPoll): Promise<void> {
     userId: poll.user_id,
     type: 'schedule_poll_answer',
     title: `Neue Antwort: ${poll.title}`,
-    body: 'Auf deine Terminumfrage wurde geantwortet.',
+    body: `Auf deine Umfrage (${SCHEDULE_POLL_COPY.name}) wurde geantwortet.`,
     actionUrl: pollPath(poll.share_token),
     groupKey,
     metadata: { pollId: poll.id },

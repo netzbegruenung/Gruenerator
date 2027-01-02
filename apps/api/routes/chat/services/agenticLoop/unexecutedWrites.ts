@@ -9,6 +9,8 @@
  *
  * Rein, einzeln geprüft in `unexecutedWrites.vitest.ts`.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+
 import { INTERNAL_APPROVAL_REQUIRED_TOOLS } from './approvalPolicy.js';
 import { DENIED_PREFIX, readMcpResult, type PersistedStep } from './types.js';
 
@@ -38,24 +40,27 @@ const WRITES: Readonly<Record<string, WriteKind>> = {
   meeting_teilen: { claims: verbs(SHARED), truth: 'Das Meeting wurde nicht geteilt.' },
   terminumfrage_anlegen: {
     claims: verbs(CREATED),
-    truth: 'Die Terminumfrage wurde nicht angelegt.',
+    truth: `Die Umfrage (${SCHEDULE_POLL_COPY.name}) wurde nicht angelegt.`,
   },
   terminumfrage_bearbeiten: {
     claims: verbs(CHANGED),
-    truth: 'Die Terminumfrage wurde nicht geändert.',
+    truth: `Die Umfrage (${SCHEDULE_POLL_COPY.name}) wurde nicht geändert.`,
   },
   terminumfrage_antworten: {
     claims: verbs('eingetragen|beantwortet|geantwortet|zugesagt|abgesagt|abgestimmt|gespeichert'),
-    truth: 'Deine Antwort in der Terminumfrage wurde nicht eingetragen.',
+    truth: `Deine Antwort in der Umfrage (${SCHEDULE_POLL_COPY.name}) wurde nicht eingetragen.`,
   },
-  terminumfrage_teilen: { claims: verbs(SHARED), truth: 'Die Terminumfrage wurde nicht geteilt.' },
+  terminumfrage_teilen: {
+    claims: verbs(SHARED),
+    truth: `Die Umfrage (${SCHEDULE_POLL_COPY.name}) wurde nicht geteilt.`,
+  },
   terminumfrage_festlegen: {
     claims: verbs('festgelegt|bestätigt|eingetragen|fixiert'),
     truth: 'Der Termin wurde nicht festgelegt.',
   },
   terminumfrage_loeschen: {
     claims: verbs(DELETED),
-    truth: 'Die Terminumfrage wurde nicht gelöscht.',
+    truth: `Die Umfrage (${SCHEDULE_POLL_COPY.name}) wurde nicht gelöscht.`,
   },
 };
 

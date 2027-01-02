@@ -4,6 +4,8 @@
  * Freigabe-Gate, deshalb verlangen die Werkzeuge, die im Chat fragen, hier
  * `confirm=true`.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+
 import { CARD_NOTE, makeSchedulePollTools } from '../chat/agents/schedulePollTools.js';
 import { INTERNAL_APPROVAL_REQUIRED_TOOLS } from '../chat/services/agenticLoop/approvalPolicy.js';
 
@@ -15,13 +17,13 @@ import type { McpServer } from '@modelcontextprotocol/server';
 type PollToolName = keyof ReturnType<typeof makeSchedulePollTools>;
 
 const TITLES: Record<PollToolName, string> = {
-  terminumfragen_lesen: 'Terminumfragen lesen',
-  terminumfrage_anlegen: 'Terminumfrage anlegen',
-  terminumfrage_bearbeiten: 'Terminumfrage bearbeiten',
-  terminumfrage_antworten: 'Terminumfrage beantworten',
-  terminumfrage_teilen: 'Terminumfrage teilen',
+  terminumfragen_lesen: `${SCHEDULE_POLL_COPY.plural} lesen`,
+  terminumfrage_anlegen: `${SCHEDULE_POLL_COPY.name} anlegen`,
+  terminumfrage_bearbeiten: `${SCHEDULE_POLL_COPY.name} bearbeiten`,
+  terminumfrage_antworten: `${SCHEDULE_POLL_COPY.name} beantworten`,
+  terminumfrage_teilen: `${SCHEDULE_POLL_COPY.name} teilen`,
   terminumfrage_festlegen: 'Termin festlegen',
-  terminumfrage_loeschen: 'Terminumfrage löschen',
+  terminumfrage_loeschen: `${SCHEDULE_POLL_COPY.name} löschen`,
 };
 
 /** Was ohne `confirm=true` zurückkommt, statt dass etwas passiert. */

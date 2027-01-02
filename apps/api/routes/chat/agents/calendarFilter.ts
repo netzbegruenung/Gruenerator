@@ -2,6 +2,7 @@
  * Die Filter und Zeilen von `kalender_lesen` (`meetingTools.ts`): Kalender,
  * Kinds und Suchbegriff wählen aus der fertigen Ansicht, gelesen wird nicht anders.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
 import { appointmentProjectRef, buildGroupSlug } from '@gruenerator/shared/utils';
 import { z } from 'zod';
@@ -24,7 +25,7 @@ const NOTE_MAX = 200;
  */
 export const SOURCE = {
   recording: { entry: 'Aufnahme', source: 'Aufnahmen', kind: 'aufnahmen' },
-  poll: { entry: 'Terminumfrage', source: 'Terminumfragen', kind: 'grudels' },
+  poll: { entry: SCHEDULE_POLL_COPY.name, source: SCHEDULE_POLL_COPY.plural, kind: 'grudels' },
   card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards', kind: 'aufgaben' },
   event: { entry: 'Termin', source: 'eigene Termine', kind: 'termine' },
   'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender', kind: 'google' },

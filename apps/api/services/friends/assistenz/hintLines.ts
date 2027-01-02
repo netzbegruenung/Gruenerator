@@ -7,6 +7,7 @@
  * scheitert der Aufruf oder besteht keine Antwort die Prüfung, ist das Ergebnis
  * `null`, und der Fund liegt morgen wieder vor.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type FriendHintKind, type FriendTone } from '@gruenerator/contracts';
 import { z } from 'zod';
 
@@ -46,7 +47,7 @@ export const HINT_KIND_LABEL: Record<FriendHintKind, string> = {
   zwei_zeiten: 'Zwei Zeiten für einen Termin',
   karte_liegt: 'Karte liegt lange',
   erwaehnung: 'Unbeantwortete Erwähnung',
-  umfrage: 'Terminumfrage läuft ab',
+  umfrage: `${SCHEDULE_POLL_COPY.name} läuft ab`,
 };
 
 export interface HintPromptInput {

@@ -61,7 +61,7 @@
  * F1 (CLAUDE.md): Gruppen-IDs und der Name des Laders sind interne IDs und
  * werden nicht umbenannt.
  */
-import { LINK_PAGE_NAME } from '@gruenerator/contracts';
+import { LINK_PAGE_NAME, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { isAllowed } from '@gruenerator/shared/products';
 import { tool } from 'ai';
 import { z } from 'zod';
@@ -311,8 +311,7 @@ export const DEFERRABLE_GROUPS = [
     narrowedBy: {
       tool: 'terminumfrage_anlegen',
       hint: /nuudel|dudle|abstimmungslink|umfragelink/i,
-      loaderDescription:
-        'Schaltet die nuudel-Werkzeuge frei: Umfragen auf nuudel.digitalcourage.de anlegen, lesen, bearbeiten und löschen.\n\nNUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen gibt es die Terminumfragen des Grünerators (terminumfragen_werkzeuge_laden).',
+      loaderDescription: `Schaltet die nuudel-Werkzeuge frei: Umfragen auf nuudel.digitalcourage.de anlegen, lesen, bearbeiten und löschen.\n\nNUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen gibt es die Umfragen (${SCHEDULE_POLL_COPY.plural}) des Grünerators (terminumfragen_werkzeuge_laden).`,
     },
   },
   {
@@ -333,9 +332,19 @@ export const DEFERRABLE_GROUPS = [
       'terminumfrage_festlegen',
       'terminumfrage_loeschen',
     ],
-    hint: /grudel|doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
+    hint: new RegExp(
+      [
+        ...SCHEDULE_POLL_COPY.searchWords,
+        'doodle',
+        'termin(?:abstimmung|findung|suche|vorschl[äa]ge)',
+        'termin\\s+(?:finden|abstimmen)',
+        'datumsumfrage',
+        '\\/termine\\/[a-f0-9]{32}',
+      ].join('|'),
+      'i'
+    ),
     loaderDescription: productText(
-      `Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten,${isAllowed(CURRENT_PRODUCT.chatTools, 'terminumfrage_kalender_abgleichen') ? ' mit den eigenen Kalendern abgleichen,' : ''} in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage („Terminumfrage“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
+      `Schaltet die Umfragen (${SCHEDULE_POLL_COPY.plural}) des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten,${isAllowed(CURRENT_PRODUCT.chatTools, 'terminumfrage_kalender_abgleichen') ? ' mit den eigenen Kalendern abgleichen,' : ''} in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Umfrage („${SCHEDULE_POLL_COPY.name}“, „Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen${isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? ' (dafür umfragen)' : ''}.`
     ),
   },
   {

@@ -6,6 +6,7 @@
  *
  * A leaf on purpose: prompt modules read it at import time.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { type ProductDefinition } from '@gruenerator/shared/products';
 
 import { localizePlaceholders } from '../localization/index.js';
@@ -84,7 +85,7 @@ Du bist Teil von Greendesk, einem KI-Arbeitsplatz für Vereine, Verbände und ge
     '- Boards: Aufgaben in Spalten planen, Karten zuweisen und Fristen setzen',
     '- Notebooks: eigene Wissenssammlungen anlegen, befüllen, befragen und mit einem Projekt teilen',
     '- Projekte: allein oder gemeinsam arbeiten, Mitglieder jederzeit einladen',
-    '- Terminumfragen: Termine vorschlagen und herausfinden, wann alle können; Antworten geht auf Wunsch auch ohne Konto',
+    `- ${SCHEDULE_POLL_COPY.plural}: Termine vorschlagen und herausfinden, wann alle können; Antworten geht auf Wunsch auch ohne Konto`,
     '- Cloud: Ordner aus der eigenen Nextcloud per Freigabe-Link unter Einstellungen → Cloud verbinden, Dateien daraus im Chat lesen, in Notebooks übernehmen und mit Erlaubnis dort ablegen',
     '- Recherche: im Web suchen, Webseiten und Anhänge lesen',
     '- Konnektoren: Dienste wie Notion, Trello oder Brevo und eigene MCP-Server unter Einstellungen → Konnektoren verbinden und im Chat mit @Name ansprechen; jeder Aufruf fragt vorher nach',

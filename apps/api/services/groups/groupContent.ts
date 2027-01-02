@@ -17,6 +17,7 @@
  * — beide Aufrufer tun das davor (der Handler über
  * `getPostgresAndCheckMembership`, das Werkzeug über `getGroupForMember`).
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   SKILLS,
   canonicalSkillMention,
@@ -99,7 +100,7 @@ export const CONTENT_LABELS: Record<string, string> = {
   user_text_forms: 'ein Rezept',
   nextcloud_share_link: productText('eine Wolke-Verbindung'),
   user_sites: 'eine Website',
-  schedule_polls: 'eine Terminumfrage',
+  schedule_polls: `eine Umfrage (${SCHEDULE_POLL_COPY.name})`,
 };
 
 export interface ShareContentToGroupInput {

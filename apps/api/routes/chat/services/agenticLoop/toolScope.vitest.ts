@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { heuristicClassify } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 
 import { createToolScope, DEFERRABLE_GROUPS } from './toolScope.js';
@@ -491,6 +492,12 @@ describe('createToolScope — eigene Terminumfragen neben nuudel', () => {
       `Wie steht https://gruenerator.eu/termine/${'a'.repeat(32)}?`,
     ]) {
       expect(open(t), t).toEqual({ own: true, nuudel: false });
+    }
+  });
+
+  it('öffnet die eigenen Werkzeuge bei jedem alten und neuen Namen', () => {
+    for (const word of SCHEDULE_POLL_COPY.searchWords) {
+      expect(open(`Leg eine ${word} an`).own, word).toBe(true);
     }
   });
 

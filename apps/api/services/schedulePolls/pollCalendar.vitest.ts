@@ -1,4 +1,5 @@
 import { type SchedulePollOption } from '@gruenerator/contracts';
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sources = vi.hoisted(() => ({
@@ -76,7 +77,10 @@ describe('matchPollCalendar', () => {
     expect(result.options).toEqual([
       { optionId: 'o1', fit: 'belegt', events: ['19:00–21:00 „Klausur“'] },
     ]);
-    expect(result.read).toEqual(['eigene Termine', 'festgelegte Terminumfragen']);
+    expect(result.read).toEqual([
+      'eigene Termine',
+      `festgelegte Umfragen (${SCHEDULE_POLL_COPY.plural})`,
+    ]);
     expect(sources.listDecidedPolls).toHaveBeenCalledWith('u1', '2027-01-09', '2027-01-12');
   });
 
@@ -97,7 +101,10 @@ describe('matchPollCalendar', () => {
     sources.listDecidedPolls.mockRejectedValue(new Error('db'));
     sources.readConnectedCalendars.mockResolvedValue([{ provider: 'google-calendar', data: null }]);
     const result = await match();
-    expect(result.unreadable).toEqual(['Google Kalender', 'festgelegte Terminumfragen']);
+    expect(result.unreadable).toEqual([
+      'Google Kalender',
+      `festgelegte Umfragen (${SCHEDULE_POLL_COPY.plural})`,
+    ]);
     expect(result.read).toEqual(['eigene Termine']);
     expect(result.hasConnected).toBe(true);
   });

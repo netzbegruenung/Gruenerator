@@ -9,6 +9,7 @@
  * run to gigabytes. Of an attachment the export carries the extracted text —
  * that is also where text pasted into the composer lives.
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { slugifyName } from '@gruenerator/shared/utils';
 import AdmZip from 'adm-zip';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
@@ -163,7 +164,7 @@ function readme(data: ExportData): string {
     `  support.json            Deine Anliegen beim ${CURRENT_PRODUCT.name}-Support (${data.support.length})`,
     `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
     `  termine.json            Deine eigenen Termine und Kalender (${data.termine.termine.length})`,
-    `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
+    `  terminumfragen.json     Deine Umfragen (${SCHEDULE_POLL_COPY.plural}) und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     `  kalender.json           Deine hinzugefügten Kalender, ohne die geheimen Adressen (${data.kalender.abos.length})`,
     `  friends.json            Groala und Soli: Einstellungen, Läufe, deine Reaktionen und eigene Posts (${data.friends.laeufe.length})`,
