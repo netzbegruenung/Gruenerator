@@ -1181,7 +1181,7 @@ const standardRoutes: RouteConfig[] = [
   },
   {
     path: '/meetings/termine',
-    title: 'Grudels',
+    title: 'Terminumfragen',
     component: MeetingsPage,
     layoutMode: 'sidebarOnly',
   },
@@ -1193,21 +1193,21 @@ const standardRoutes: RouteConfig[] = [
   },
   {
     path: '/meetings/termine/neu',
-    title: 'Neuer Grudel',
+    title: 'Neue Terminumfrage',
     component: NewPollPage,
     layoutMode: 'sidebarOnly',
   },
   // The link that is sent around. The API answers 401 unless guests may answer.
   {
     path: '/termine/:token',
-    title: 'Grudel',
+    title: 'Terminumfrage',
     component: PollPage,
     public: true,
     layoutMode: 'noChrome',
   },
   {
     path: '/termine/:token/bearbeiten',
-    title: 'Grudel bearbeiten',
+    title: 'Terminumfrage bearbeiten',
     component: EditPollPage,
     layoutMode: 'sidebarOnly',
   },

@@ -218,13 +218,13 @@ export const CATALOG: ToolCatalogEntry[] = [
   },
   {
     id: 'tool-terminumfragen',
-    title: 'Grudels',
+    title: 'Terminumfragen',
     subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
     path: '/meetings/termine',
     icon: nav('terminumfragen'),
     keywords: [
-      'grudel',
       'terminumfrage',
+      'grudel',
       'termin',
       'termine',
       'umfrage',

@@ -25,7 +25,7 @@ export const EARLY_ACCESS_FEATURES = {
   meetings: { title: 'Meetings', path: '/meetings' },
   kalender: { title: 'Kalender', path: '/meetings/kalender' },
   parteitage: { title: 'Parteitage', path: '/parteitage' },
-  terminumfragen: { title: 'Grudels', path: '/meetings/termine' },
+  terminumfragen: { title: 'Terminumfragen', path: '/meetings/termine' },
   'mail-eingang': { title: 'Mail-Eingang', path: '/mail-eingang' },
 } as const satisfies Record<EarlyAccessFeature, { title: string; path: string }>;
 

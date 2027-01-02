@@ -249,7 +249,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   {
     muster: '/meetings/termine',
     url: '/meetings/termine',
-    inhalt: 'Prüf-Grudel',
+    inhalt: 'Prüf-Terminumfrage',
     admin: true,
   },
   {
@@ -267,7 +267,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   {
     muster: '/termine/:token/bearbeiten',
     url: '/termine/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bearbeiten',
-    inhalt: 'Grudel bearbeiten',
+    inhalt: 'Terminumfrage bearbeiten',
     admin: true,
   },
   {
@@ -316,7 +316,7 @@ export const GEMESSEN: GemesseneRoute[] = [
   },
 
   // Nur für Instanz-Admins (adminToolsGate, RequireAdmin, sitesGate).
-  { muster: '/next', url: '/next', inhalt: 'KI-Schnitt' },
+  { muster: '/next', url: '/next', inhalt: 'KI-Schnitt', admin: true },
   { muster: '/wrapped', url: '/wrapped', admin: true },
   { muster: '/wrapped/:lvId', url: '/wrapped/berlin', inhalt: 'Berlin', admin: true },
   { muster: '/admin/:section?/:documentId?', url: '/admin', admin: true },

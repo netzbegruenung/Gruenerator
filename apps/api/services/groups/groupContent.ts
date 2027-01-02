@@ -99,7 +99,7 @@ export const CONTENT_LABELS: Record<string, string> = {
   user_text_forms: 'ein Rezept',
   nextcloud_share_link: productText('eine Wolke-Verbindung'),
   user_sites: 'eine Website',
-  schedule_polls: 'einen Grudel',
+  schedule_polls: 'eine Terminumfrage',
 };
 
 export interface ShareContentToGroupInput {

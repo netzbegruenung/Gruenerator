@@ -42,7 +42,7 @@ const KIND: Record<Kind, { label: string; icon: IconType }> = {
   recipe: { label: 'Rezept', icon: PiNotebook as IconType },
   notebook: { label: 'Notebook', icon: ICONS.actions.notebook as IconType },
   file: { label: 'Datei', icon: PiPaperclip as IconType },
-  'schedule-poll': { label: 'Grudel', icon: PiCalendarDots as IconType },
+  'schedule-poll': { label: 'Terminumfrage', icon: PiCalendarDots as IconType },
 };
 
 interface PickerItem extends AddableItem {

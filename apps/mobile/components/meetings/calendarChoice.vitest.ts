@@ -34,7 +34,7 @@ describe('calendarGroups', () => {
   it('lists kinds, own calendars and projects, which start unticked', () => {
     const groups = calendarGroups(input);
     expect(rows(groups)).toEqual([
-      ['Meine Kalender', ['Aufnahmen', 'Grudels', 'Aufgaben', 'Termine', 'Vorstand']],
+      ['Meine Kalender', ['Aufnahmen', 'Terminumfragen', 'Aufgaben', 'Termine', 'Vorstand']],
       ['Projekte', ['Ortsverband', 'Wahlkampf']],
     ]);
     expect(groups[0]?.calendars.every((c) => c.isShown)).toBe(true);
@@ -63,7 +63,7 @@ describe('calendarGroups', () => {
       Google: 'nicht lesbar',
       Ferien: 'nicht lesbar',
       Halb: 'unvollständig',
-      Grudels: null,
+      Terminumfragen: null,
     });
   });
 

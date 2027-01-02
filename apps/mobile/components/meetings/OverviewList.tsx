@@ -24,7 +24,7 @@ interface OverviewListProps<T> {
   isPending: boolean;
   refetch: () => Promise<unknown>;
   /** In the Termine tab: the first entries as cards, under this heading that opens the page. */
-  section?: 'Aufnahmen' | 'Grudels';
+  section?: 'Aufnahmen' | 'Terminumfragen';
   /** Entries the server does not know yet, above the others. */
   pending?: ReactNode;
   /** Its card. */

@@ -46,7 +46,7 @@ const AUTOMATIC = [HEX.indigo, HEX.orange, HEX.teal, HEX.pink, HEX.olive, HEX.re
 
 const OWN_KINDS = [
   ['recording', 'Aufnahmen'],
-  ['poll', 'Grudels'],
+  ['poll', 'Terminumfragen'],
   ['card', 'Aufgaben'],
   ['event', 'Termine'],
 ] as const;

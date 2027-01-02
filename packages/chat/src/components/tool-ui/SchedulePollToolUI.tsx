@@ -31,7 +31,7 @@ export function SchedulePollToolUI({
   }
   return (
     <section
-      aria-label={`Grudel ${poll.title}`}
+      aria-label={`Terminumfrage ${poll.title}`}
       className="my-2 rounded-xl border border-solid border-border bg-background p-4"
     >
       <h2 className="m-0 text-lg leading-snug font-bold break-words">{poll.title}</h2>

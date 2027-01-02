@@ -519,15 +519,15 @@ const TOOLS = [
   },
   {
     id: 'terminumfragen',
-    title: 'Grudels',
+    title: 'Terminumfragen',
     path: '/meetings/termine',
     icon: { navigation: 'terminumfragen' },
     search: {
       id: 'tool-terminumfragen',
       subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
       keywords: [
-        'grudel',
         'terminumfrage',
+        'grudel',
         'termin',
         'termine',
         'umfrage',

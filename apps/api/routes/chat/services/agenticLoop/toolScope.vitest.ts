@@ -529,7 +529,7 @@ describe('createToolScope — Termine', () => {
       enforce: true,
     });
 
-  it('stellt Kalender und Meetings nie zurück, von den Grudels nur das Schreiben', () => {
+  it('stellt Kalender und Meetings nie zurück, von den Terminumfragen nur das Schreiben', () => {
     expect(scope().activeTools()).toEqual(
       expect.arrayContaining([
         'kalender_lesen',
@@ -541,7 +541,7 @@ describe('createToolScope — Termine', () => {
     expect(scope().activeTools()).not.toContain('terminumfrage_festlegen');
   });
 
-  it('öffnet die Grudel-Werkzeuge, sobald einer gelesen wurde', () => {
+  it('öffnet die Terminumfrage-Werkzeuge, sobald einer gelesen wurde', () => {
     const active = scope().activeTools([
       { content: [{ type: 'tool-result', toolName: 'terminumfragen_lesen' }] },
     ]);
