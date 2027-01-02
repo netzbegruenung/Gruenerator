@@ -104,6 +104,56 @@ function nonBlockingEntryCssPlugin(): Plugin {
   };
 }
 
+// Chunks and stylesheets of the first page, requested next to the boot bundle
+// instead of after it has run (#5891). The inline script at the end of index.html
+// picks the route; this fills in the built file names.
+const PRELOADED_ROUTES = {
+  '/': ['src/components/pages/Startseite/Home.tsx'],
+  '/login': ['src/features/auth/pages/LoginPage.tsx'],
+  // Both chunks the route asks for, see StartPage in src/config/routes.ts.
+  '/start': ['src/features/workplace/StartPage.tsx', 'src/features/workplace/tabs/ArbeitenTab.tsx'],
+};
+function routePreloadPlugin(): Plugin {
+  const TOKEN = '/* route-assets */ {}';
+  return {
+    name: 'route-preload',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, ctx) {
+        const chunks = Object.values(ctx.bundle ?? {}).filter((file) => file.type === 'chunk');
+        const byName = new Map(chunks.map((chunk) => [chunk.fileName, chunk]));
+        const addClosure = (fileName: string, into: Set<string>) => {
+          if (into.has(fileName)) return;
+          into.add(fileName);
+          for (const imported of byName.get(fileName)?.imports ?? []) addClosure(imported, into);
+        };
+        const boot = new Set<string>();
+        for (const chunk of chunks) if (chunk.isEntry) addClosure(chunk.fileName, boot);
+
+        const assets = Object.fromEntries(
+          Object.entries(PRELOADED_ROUTES).map(([route, sources]) => {
+            const closure = new Set<string>();
+            for (const source of sources) {
+              const id = path.resolve(__dirname, source);
+              const page = chunks.find((chunk) => chunk.moduleIds.includes(id));
+              if (!page) throw new Error(`route-preload: ${source} is not in the bundle`);
+              addClosure(page.fileName, closure);
+            }
+            const files = [...closure].filter((file) => !boot.has(file));
+            const css = files.flatMap((file) => [
+              ...(byName.get(file)?.viteMetadata?.importedCss ?? []),
+            ]);
+            return [route, [...new Set([...css, ...files])].map((file) => `/${file}`)];
+          })
+        );
+        if (!html.includes(TOKEN)) throw new Error('route-preload: token missing in index.html');
+        return html.replace(TOKEN, () => JSON.stringify(assets));
+      },
+    },
+  };
+}
+
 // Plugin to provide stub modules for Tauri packages in web context
 function tauriStubPlugin(): Plugin {
   return {
@@ -188,7 +238,11 @@ export default defineConfig(({ command }) => ({
   // blank white page).
   base: '/',
   plugins: [
-    ...(process.env.VITE_INSTANCE_ID?.startsWith('greendesk') ? [greendeskHtmlPlugin()] : []),
+    ...(process.env.VITE_INSTANCE_ID?.startsWith('greendesk')
+      ? [greendeskHtmlPlugin()]
+      : isNativeBuild || isMcpWidgetBuild
+        ? []
+        : [routePreloadPlugin()]),
     // Only use Tauri stub plugin when NOT in Tauri context
     ...(!isTauri ? [tauriStubPlugin()] : []),
     preloadFontsPlugin(),

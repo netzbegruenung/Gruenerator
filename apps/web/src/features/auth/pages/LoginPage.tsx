@@ -18,6 +18,7 @@ import { IS_GRUENERATOR } from '../../../config/product';
 import { TRANSPARENCY_NOTICE } from '../../../config/transparencyNotice';
 import { useInstantAuth } from '../../../hooks/useAuth';
 import { useAuthBootstrap } from '../../../hooks/useAuthBootstrapped';
+import { useContinuedHeroAnimations } from '../../../lib/heroShell';
 import { getIntendedRedirect, isMobileAppContext } from '../../../utils/authRedirect';
 import { cn } from '../../../utils/cn';
 import { openDesktopLogin, type AuthSource } from '../../../utils/desktopAuth';
@@ -91,6 +92,7 @@ const GrueneratorLoginPage = ({
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const { setLoginIntent } = useInstantAuth();
   const { isAuthenticated } = useAuthBootstrap();
+  useContinuedHeroAnimations();
 
   // Memoized: getIntendedRedirect logs its decision, and running it on every
   // render prints "[AuthRedirect] …" once per re-render — which reads like
