@@ -89,10 +89,17 @@ export async function listMessages(
   };
 }
 
-/** `ref` is a slug or a uuid. `null` for a missing, trashed or foreign mail alike. */
+/**
+ * `ref` is the slug suffix or a uuid; `null` for a missing, trashed or foreign mail alike.
+ *
+ * Unlike other resources a mail has no `<name>-<suffix>` slug: the name would be
+ * its subject, somebody else's and often personal words, which must not reach
+ * URLs, logs, analytics or the browser history.
+ */
 export async function getMessage(userId: string, ref: string): Promise<MailInboxMessage | null> {
   const id = isRowId(ref) ? ref : null;
-  const slugSuffix = id ? null : extractSlugSuffix(ref);
+  // Exactly a suffix: the helper reads the end of `-<ref>`, which must be all of it.
+  const slugSuffix = !id && extractSlugSuffix(`-${ref}`) === ref ? ref : null;
   if (!id && !slugSuffix) return null;
 
   const db = getPostgresInstance();

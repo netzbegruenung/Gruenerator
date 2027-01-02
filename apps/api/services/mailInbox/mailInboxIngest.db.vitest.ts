@@ -265,9 +265,7 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
       userId: id,
       type: 'mail_inbox_message',
       title: 'Neue Mail: Wtr: Einladung für Spätsommer',
-      actionUrl: expect.stringMatching(
-        new RegExp(`^/mail-eingang/[a-z0-9-]+-${rows[0].slug_suffix}$`)
-      ),
+      actionUrl: `/mail-eingang/${rows[0].slug_suffix}`,
       groupKey: `mail-inbox:${rows[0].id}`,
     });
   });

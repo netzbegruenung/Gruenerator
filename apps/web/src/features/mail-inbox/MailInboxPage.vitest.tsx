@@ -76,7 +76,7 @@ const renderMail = (mail: MailInboxMessage) => {
       <Route path="/mail-eingang/:ref" element={<MailMessagePage />} />
       <Route path="/mail-eingang" element={<p>Liste</p>} />
     </Routes>,
-    { route: '/mail-eingang/radweg-abc234' }
+    { route: '/mail-eingang/abc234' }
   );
 };
 
@@ -110,7 +110,7 @@ describe('MailInboxPage', () => {
 
     expect(await screen.findByRole('link', { name: 'Radweg am Anger' })).toHaveAttribute(
       'href',
-      '/mail-eingang/radweg-am-anger-abc234'
+      '/mail-eingang/abc234'
     );
     expect(screen.getByText('Abgewiesen: Absender nicht bestätigt')).toBeInTheDocument();
     expect(screen.getByText('Abgewiesen: Absender ließ sich nicht prüfen')).toBeInTheDocument();
@@ -236,7 +236,7 @@ describe('MailMessagePage', () => {
       <Routes>
         <Route path="/mail-eingang/:ref" element={<MailMessagePage />} />
       </Routes>,
-      { route: '/mail-eingang/weg-abc234' }
+      { route: '/mail-eingang/weg234' }
     );
     expect(
       await screen.findByRole('heading', { name: 'Diese Mail gibt es nicht.' })

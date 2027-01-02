@@ -28,7 +28,6 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => adapter,
 }));
 
-const { mailInboxSlug } = await import('./messageSlug.js');
 const { attachmentForDownload, getMessage, listMessages, trashMessage } =
   await import('./messages.js');
 const { attachmentPath } = await import('./mailFiles.js');
@@ -99,12 +98,12 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
     max = await person();
   });
 
-  it('gives the owner a mail by slug and by id, without file names or headers', async () => {
+  it('gives the owner a mail by slug suffix and by id, without file names or headers', async () => {
     const id = await mail(anna);
     const attachment = await attach(id);
 
-    const bySlug = await getMessage(anna, mailInboxSlug('Radweg', 'abc234'));
-    expect(bySlug).toEqual({
+    const bySuffix = await getMessage(anna, 'abc234');
+    expect(bySuffix).toEqual({
       id,
       slugSuffix: 'abc234',
       status: 'accepted',
@@ -120,7 +119,9 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
       spamSuspect: false,
       canConfirmSender: false,
     });
-    expect(await getMessage(anna, id)).toEqual(bySlug);
+    expect(await getMessage(anna, id)).toEqual(bySuffix);
+    // No `<name>-<suffix>`: a mail's URL never carries its subject.
+    expect(await getMessage(anna, 'radweg-abc234')).toBeNull();
     expect(await attachmentForDownload(anna, attachment)).toEqual({
       path: attachmentPath(attachment),
       name: 'plan.txt',
@@ -133,7 +134,7 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
     const attachment = await attach(id);
 
     expect(await getMessage(max, id)).toBeNull();
-    expect(await getMessage(max, 'radweg-abc234')).toBeNull();
+    expect(await getMessage(max, 'abc234')).toBeNull();
     expect(await attachmentForDownload(max, attachment)).toBeNull();
     expect(await trashMessage(max, id)).toBe(false);
     expect((await listMessages(max, null)).messages).toEqual([]);
@@ -169,7 +170,7 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
     expect(await trashMessage(anna, id)).toBe(false);
     expect((await listMessages(anna, null)).messages).toEqual([]);
     expect(await getMessage(anna, id)).toBeNull();
-    expect(await getMessage(anna, 'radweg-abc234')).toBeNull();
+    expect(await getMessage(anna, 'abc234')).toBeNull();
     expect(await attachmentForDownload(anna, attachment)).toBeNull();
   });
 

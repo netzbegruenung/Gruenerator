@@ -3,8 +3,9 @@
  *
  * `requireAuth`, the config check, the admin-only and early access gates and the
  * limiters sit on the prefix in routes.ts. No error text reaches a response, and
- * this router logs only an error's name and code. The mail slugs and confirm
- * tokens in URLs are removed from request logs by `utils/redactLinkTokens`.
+ * this router logs only an error's name and code. A mail's URL carries only its
+ * slug suffix; confirm tokens in URLs are removed from request logs by
+ * `utils/redactLinkTokens`.
  */
 import { mailInboxContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';

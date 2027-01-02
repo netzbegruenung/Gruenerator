@@ -82,7 +82,7 @@ export const mailInboxContract = c.router(
       responses: { 200: mailInboxMessagesSchema, ...errors },
       summary: 'Received mails, newest first',
     },
-    /** :ref = the slug (`<name>-<suffix>`) or the uuid; the bare suffix is neither. */
+    /** :ref = the slug suffix or the uuid. No `<name>-<suffix>`: the name would be the subject. */
     message: {
       method: 'GET',
       path: '/api/mail-inbox/messages/:ref',

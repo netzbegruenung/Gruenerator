@@ -1,6 +1,5 @@
 import { type MailInboxMessageSummary } from '@gruenerator/contracts';
 import { ApiError, getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
-import { slugifyName } from '@gruenerator/shared/utils';
 import { toast } from '@gruenerator/ui';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -19,9 +18,9 @@ export const mailSubject = (subject: string | null): string => subject?.trim() |
 
 export const mailSender = (from: string): string => from || 'Unbekannter Absender';
 
-/** The same slug the notification links to (`services/mailInbox/messageSlug.ts`). */
-export const mailPath = (mail: Pick<MailInboxMessageSummary, 'subject' | 'slugSuffix'>): string =>
-  `${MAIL_INBOX_PATH}/${slugifyName(mail.subject ?? 'mail', 'mail')}-${mail.slugSuffix}`;
+/** Suffix only: the subject is somebody else's text and stays out of URLs. */
+export const mailPath = (mail: Pick<MailInboxMessageSummary, 'slugSuffix'>): string =>
+  `${MAIL_INBOX_PATH}/${mail.slugSuffix}`;
 
 const failure = (status: number) => new ApiError(status, 'Aktion fehlgeschlagen.');
 

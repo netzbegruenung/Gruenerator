@@ -19,7 +19,6 @@ import { type MailInboxConfig } from './config.js';
 import { recipientsFromEnvelope } from './envelope.js';
 import { headerBlock } from './headerBlock.js';
 import { deleteMessageFiles, newRawFileName, storeAttachment, storeRaw } from './mailFiles.js';
-import { mailInboxSlug } from './messageSlug.js';
 import { MAX_MAIL_BYTES, parseMail, type ParsedMail } from './parseMail.js';
 import { isConfirmedSender } from './senders.js';
 
@@ -193,7 +192,7 @@ async function notify(userId: string, id: string, subject: string | null, slugSu
       userId,
       type: 'mail_inbox_message',
       title: short ? `Neue Mail: ${short}` : 'Neue Mail ohne Betreff',
-      actionUrl: `/mail-eingang/${mailInboxSlug(subject, slugSuffix)}`,
+      actionUrl: `/mail-eingang/${slugSuffix}`,
       groupKey: `mail-inbox:${id}`,
     });
   } catch (error) {
