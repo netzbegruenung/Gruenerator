@@ -8,7 +8,8 @@ import type { ErrorInfo } from 'react';
  * reports through here and never imports `@sentry/react` itself.
  */
 type MonitoringClient = typeof MonitoringClientModule;
-type CaptureContext = Parameters<MonitoringClient['captureMessage']>[1];
+type ExceptionContext = Parameters<MonitoringClient['captureException']>[1];
+type MessageContext = Parameters<MonitoringClient['captureMessage']>[1];
 
 const DSN = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 const ENABLED = Boolean(DSN) && import.meta.env.PROD;
@@ -90,11 +91,11 @@ export function withMonitoring(report: (client: MonitoringClient) => void): void
   void monitoringReady.then(report);
 }
 
-export function captureException(error: unknown, context?: CaptureContext): void {
+export function captureException(error: unknown, context?: ExceptionContext): void {
   withMonitoring((client) => client.captureException(error, context));
 }
 
-export function captureMessage(message: string, context?: CaptureContext): void {
+export function captureMessage(message: string, context?: MessageContext): void {
   withMonitoring((client) => client.captureMessage(message, context));
 }
 
