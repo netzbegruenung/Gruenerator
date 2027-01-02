@@ -1,5 +1,5 @@
 import { useIsMobile } from '@gruenerator/ui';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { resolveChatBackground } from '../chatBackgrounds';
@@ -30,11 +30,23 @@ import { cn } from '@/utils/cn';
 const SOLID_COMPOSER =
   '[--chat-composer-border:var(--color-border)] dark:[&_form.composer-root]:bg-background-alt';
 
-export function OnePageStart({ recents }: { recents: ReactNode }) {
+export function OnePageStart({
+  recents,
+  onComposerReady,
+}: {
+  recents: ReactNode;
+  onComposerReady: () => void;
+}) {
   const isMobile = useIsMobile();
   const inlineComposerRef = useRef<HTMLDivElement>(null);
   const dockedComposerRef = useRef<HTMLDivElement>(null);
   const [docked, setDocked] = useState(false);
+  // The docked copy is a second full composer: it mounts once the first one is usable.
+  const [composerReady, setComposerReady] = useState(false);
+  const handleComposerReady = useCallback(() => {
+    setComposerReady(true);
+    onComposerReady();
+  }, [onComposerReady]);
   // Keep the on-screen keyboard attached: if the person is typing when the
   // composer swaps places, focus and caret move to the copy now on screen. The
   // caret is taken before the swap, because the copy that goes `inert` loses
@@ -72,7 +84,7 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
     resolveChatBackground(useAuthStore((state) => state.user?.chat_background)).className
   );
   // The phone composer is the two-line card: on a narrow row the pill gets cramped.
-  const composer = <ChatInner wide variant={isMobile ? 'card' : 'pill'} />;
+  const variant = isMobile ? 'card' : 'pill';
 
   return (
     <>
@@ -112,7 +124,7 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
                   '[&_form.composer-root]:shadow-sm'
                 )}
               >
-                {composer}
+                <ChatInner wide variant={variant} onReady={handleComposerReady} />
               </div>
             </div>
           </div>
@@ -120,7 +132,7 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
         <div className="mt-lg w-full max-md:mt-0 max-md:pb-6">{recents}</div>
       </div>
 
-      {isMobile && (
+      {isMobile && composerReady && (
         <div
           ref={dockedComposerRef}
           inert={!docked}
@@ -140,7 +152,7 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
                 SOLID_COMPOSER
               )}
             >
-              {composer}
+              <ChatInner copy wide variant={variant} />
             </div>
           </div>
         </div>

@@ -10,7 +10,7 @@ import {
   toast,
 } from '@gruenerator/ui';
 import { ArrowLeft, Camera, CheckCircle2, Loader2, Plus, RotateCcw, X } from 'lucide-react';
-import { useCallback, useEffect, useState, type JSX, type ReactNode } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useState, type JSX, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
 import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../config/product';
@@ -22,7 +22,6 @@ import {
   useSetOwnThreadStatus,
   useSupportUnread,
 } from '../support/supportQueries';
-import { SupportThread } from '../support/SupportThread';
 
 import DraggableFeedbackLauncher, {
   LAUNCHER_CORNER_LABELS,
@@ -199,6 +198,12 @@ function PanelMessage({ children, onRetry }: { children: ReactNode; onRetry?: ()
     </div>
   );
 }
+
+// The thread brings assistant-ui and the markdown renderer (~180 KB); the widget
+// itself mounts on every page, so they load when the panel opens (#5891).
+const SupportThread = lazy(() =>
+  import('../support/SupportThread').then((m) => ({ default: m.SupportThread }))
+);
 
 const Loading = () => (
   <PanelMessage>
@@ -421,15 +426,17 @@ function OpenThread({
           Das Anliegen konnte nicht geladen werden.
         </PanelMessage>
       ) : (
-        <SupportThread
-          viewer="user"
-          compact
-          messages={thread.data.messages}
-          onSend={handleSend}
-          sending={send.isPending}
-          placeholder={resolved ? 'Schreib, um es wieder zu öffnen…' : 'Nachricht schreiben…'}
-          {...composerProps(extras)}
-        />
+        <Suspense fallback={<Loading />}>
+          <SupportThread
+            viewer="user"
+            compact
+            messages={thread.data.messages}
+            onSend={handleSend}
+            sending={send.isPending}
+            placeholder={resolved ? 'Schreib, um es wieder zu öffnen…' : 'Nachricht schreiben…'}
+            {...composerProps(extras)}
+          />
+        </Suspense>
       )}
     </>
   );
@@ -468,26 +475,28 @@ function NewThread({
         description={onBack ? undefined : TEAM_ANSWERS}
         onBack={onBack}
       />
-      <SupportThread
-        viewer="user"
-        compact
-        messages={[]}
-        onSend={handleSend}
-        sending={create.isPending}
-        placeholder="Deine Frage oder was dir aufgefallen ist…"
-        {...composerProps(extras)}
-        emptyState={
-          <div className="rounded-2xl bg-muted/60 p-4 text-sm text-foreground-muted">
-            <p className="mb-2 font-medium text-foreground">Wie können wir helfen?</p>
-            <p>
-              Frag uns {IS_GRUENERATOR ? 'zum Grünerator' : `zu ${CURRENT_PRODUCT.name}`} oder
-              beschreib, was dir aufgefallen ist. Mit deiner Nachricht schicken wir die aktuelle
-              Seite und Browser-Infos mit, auf Wunsch auch einen Screenshot. Fragen an die KI
-              stellst du im Chat.
-            </p>
-          </div>
-        }
-      />
+      <Suspense fallback={<Loading />}>
+        <SupportThread
+          viewer="user"
+          compact
+          messages={[]}
+          onSend={handleSend}
+          sending={create.isPending}
+          placeholder="Deine Frage oder was dir aufgefallen ist…"
+          {...composerProps(extras)}
+          emptyState={
+            <div className="rounded-2xl bg-muted/60 p-4 text-sm text-foreground-muted">
+              <p className="mb-2 font-medium text-foreground">Wie können wir helfen?</p>
+              <p>
+                Frag uns {IS_GRUENERATOR ? 'zum Grünerator' : `zu ${CURRENT_PRODUCT.name}`} oder
+                beschreib, was dir aufgefallen ist. Mit deiner Nachricht schicken wir die aktuelle
+                Seite und Browser-Infos mit, auf Wunsch auch einen Screenshot. Fragen an die KI
+                stellst du im Chat.
+              </p>
+            </div>
+          }
+        />
+      </Suspense>
     </>
   );
 }

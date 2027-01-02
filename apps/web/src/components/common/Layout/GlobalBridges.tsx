@@ -5,11 +5,14 @@ import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
 import { useDesktopMenu } from '../../../hooks/useDesktopMenu';
 import { useNotificationSSE } from '../../../hooks/useNotificationSSE';
 import { useAuthStore } from '../../../stores/authStore';
+import { firstScreen } from '../../../utils/firstScreen';
 import { isEmbedded, isInlineEmbed } from '../../../utils/platform';
 
 // Lazy: das Widget zieht @dnd-kit (Launcher) und rendert nur für angemeldete Personen
 // mit aktivem Knopf — es gehört nicht in den Entry.
-const FeedbackWidget = lazy(() => import('../../../features/feedback/FeedbackWidget'));
+const FeedbackWidget = lazy(() =>
+  firstScreen.then(() => import('../../../features/feedback/FeedbackWidget'))
+);
 
 export function GlobalBridges() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);

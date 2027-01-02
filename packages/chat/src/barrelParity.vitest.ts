@@ -63,6 +63,8 @@ const PLATFORM_ONLY_LIB_MODULES: Readonly<Record<string, string>> = {
     'web only — sends a Word file or text into a Teams or Slack channel with a sonner toast; mobile has no connector targets',
   './lib/googlePicker':
     'web only — loads the Google Picker script from apis.google.com; mobile has no picker',
+  './lib/auiAsync':
+    'web only — the web start page switches to a new thread itself and waits for it; mobile has no caller',
   '@gruenerator/shared/python':
     'native only — web renders compute results through its own tool-ui cards',
   './lib/answerOpenCard': 'native only — web calls it inside GrueneratorComposer',

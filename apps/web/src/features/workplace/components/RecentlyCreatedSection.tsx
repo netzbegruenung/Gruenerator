@@ -8,7 +8,6 @@ import {
   InteractiveCard,
   interactiveCardControl,
   SectionHeader,
-  Skeleton,
   VideoCard,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
@@ -76,6 +75,7 @@ import {
 } from '../hooks/useRecentActivity';
 
 import { ARBEITEN_GRID } from './arbeitenGrid';
+import { RecentsSkeletonGrid, collapsedRows } from './RecentsSkeleton';
 
 // Shared type vocabulary: the footer meta line names each type in one word so a
 // board and a document read as one system. `boardType` disambiguates Kanban vs.
@@ -139,7 +139,6 @@ const formatDuration = (seconds?: number): string => {
 // Collapsed, the grid shows one row; „Mehr anzeigen" opens it to three. A phone's
 // two-column grid shows two rows and doubles to four (one row is only two items).
 // Rows, not a fixed count, so the last row is full at every width.
-const collapsedRows = (columns: number) => (columns <= 2 ? 2 : 1);
 const expandedRows = (columns: number) => (columns <= 2 ? 4 : 3);
 
 const FALLBACK_TITLES: Record<RecentItemType, string> = {
@@ -628,21 +627,7 @@ const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.Re
       <SectionHeader title="Zuletzt" actions={headerAction} />
 
       {isLoading ? (
-        <div ref={setGrid} className={ARBEITEN_GRID}>
-          {Array.from({ length: columns * collapsedRows(columns) }, (_, i) => (
-            <div
-              key={i}
-              className="rounded-[14px] border border-grey-200/80 dark:border-grey-700/60 overflow-hidden"
-            >
-              <Skeleton className="h-[128px] rounded-none sm:h-[210px]" />
-              <div className="px-3 py-2.5 sm:px-4 sm:py-3.5">
-                <Skeleton className="h-4 w-2/5" />
-                <Skeleton className="h-4 w-3/4 mt-1.5" />
-                <Skeleton className="h-3 w-1/2 mt-1.5" />
-              </div>
-            </div>
-          ))}
-        </div>
+        <RecentsSkeletonGrid columns={columns} ref={setGrid} />
       ) : isError ? (
         <div className="flex flex-col items-center gap-2 py-lg text-center">
           <p className="text-sm text-grey-500 dark:text-grey-400">

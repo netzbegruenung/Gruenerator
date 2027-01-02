@@ -45,9 +45,12 @@ function setViewportWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
 }
 
-beforeAll(() => {
+beforeAll(async () => {
+  // Lazy in the widget; loaded here, or the first test waits for the whole chat code.
+  await import('../support/SupportThread');
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
-});
+  // The import is large: on a loaded machine it takes longer than the default 10 s.
+}, 60_000);
 
 afterEach(() => {
   setViewportWidth(originalWidth);

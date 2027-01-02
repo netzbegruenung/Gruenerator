@@ -24,6 +24,10 @@ vi.mock('@/utils/whenIdle', () => ({
   },
 }));
 
+// jsdom steht auf `/`, das auf `/start` führt: dort wartet der Vorabruf auf die
+// Eingabe-Hülle, die es hier nicht gibt.
+vi.mock('@/utils/firstScreen', () => ({ firstScreen: Promise.resolve() }));
+
 const calls = { userDefaults: 0, profile: 0, shareLinks: 0 };
 
 // Ohne Latenz kommt die Antwort, bevor React den Zwischenstand `pending`

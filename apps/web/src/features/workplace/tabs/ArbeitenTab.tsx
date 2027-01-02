@@ -1,30 +1,22 @@
-import { Suspense, lazy } from 'react';
+import { afterComposerShell } from '@gruenerator/chat';
+import { Suspense, lazy, useCallback, useState } from 'react';
 
 import PageContainer from '../../../components/common/PageContainer';
 import { useStartLayout } from '../../../hooks/useStartLayout';
-import { AppsNewsletterSection } from '../components/AppsNewsletterSection';
-import { ArbeitenSearch } from '../components/ArbeitenSearch';
-import {
-  BriefingSection,
-  MEDIA_GRID,
-  MEDIA_TOOLS,
-  MarketplaceSection,
-  ToolCardsSection,
-} from '../components/ArbeitenSections';
-import { InfoTilesSection } from '../components/InfoTilesSection';
-import { NewContentMenu } from '../components/NewContentMenu';
-import { StudioSection } from '../components/StudioSection';
+import { RecentsSkeleton } from '../components/RecentsSkeleton';
 
 import { OnePageStart } from './OnePageStart';
 
 import { cn } from '@/utils/cn';
-// "Grünerators Favoriten" (externe Dienste) sind vorerst ausgeblendet — zum
-// Reaktivieren `FavoritesSection` aus `../components/ToolsSection` importieren
-// und als eigenen Abschnitt einblenden.
 
-// Pulls image-studio Lightbox + ShareMediaModal — keep it off the tab's
-// critical path.
-const RecentlyCreatedSection = lazy(() => import('../components/RecentlyCreatedSection'));
+// This chunk holds the first screen's greeting and composer shell, nothing else (#5891).
+// „Zuletzt" pulls in Office and the image studio, so it waits until the shell is painted.
+const Recents = lazy(() => afterComposerShell().then(() => import('./Recents')));
+const ArbeitenBelowFold = lazy(() => import('./ArbeitenBelowFold'));
+// Only the layout with tabs shows the search head.
+const ArbeitenSearch = lazy(() =>
+  import('../components/ArbeitenSearch').then((m) => ({ default: m.ArbeitenSearch }))
+);
 
 // "Arbeiten": a hero, then one column of sections on a shared grid — Zuletzt,
 // Mehr Produktivität mit dem Grünerator, Apps & Newsletter, Gestalte grüne Inhalte, Bleib informiert, Marktplatz.
@@ -32,9 +24,11 @@ const RecentlyCreatedSection = lazy(() => import('../components/RecentlyCreatedS
 // chat greeting and composer (see OnePageStart).
 const ArbeitenTab = () => {
   const onePage = useStartLayout() === 'combined';
+  const [composerReady, setComposerReady] = useState(false);
+  const onComposerReady = useCallback(() => setComposerReady(true), []);
   const recents = (
-    <Suspense fallback={null}>
-      <RecentlyCreatedSection headerAction={<NewContentMenu />} />
+    <Suspense fallback={<RecentsSkeleton />}>
+      <Recents />
     </Suspense>
   );
 
@@ -43,12 +37,13 @@ const ArbeitenTab = () => {
     // so „Zuletzt" sits 16 px into the scroll area, ~26 px below the tab pill.
     <PageContainer maxWidth="lg" noPadTop gradient={false} className="max-md:pt-0">
       {onePage ? (
-        <OnePageStart recents={recents} />
+        <OnePageStart recents={recents} onComposerReady={onComposerReady} />
       ) : (
-        <>
+        // One boundary for both: the search head has no fixed height to reserve.
+        <Suspense fallback={null}>
           <ArbeitenSearch />
           <div className="mt-lg max-md:mt-4">{recents}</div>
-        </>
+        </Suspense>
       )}
 
       <div
@@ -58,16 +53,11 @@ const ArbeitenTab = () => {
           onePage && 'max-md:mt-0 max-md:pt-6 max-md:pb-32'
         )}
       >
-        <ToolCardsSection
-          title="Mehr Produktivität mit dem Grünerator"
-          tools={MEDIA_TOOLS}
-          gridClassName={MEDIA_GRID}
-        />
-        <AppsNewsletterSection />
-        <StudioSection />
-        <BriefingSection />
-        <MarketplaceSection />
-        <InfoTilesSection />
+        {(composerReady || !onePage) && (
+          <Suspense fallback={null}>
+            <ArbeitenBelowFold />
+          </Suspense>
+        )}
       </div>
     </PageContainer>
   );
