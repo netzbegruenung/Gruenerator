@@ -5,21 +5,21 @@
  */
 import { z } from 'zod';
 
+import {
+  MARKETPLACE_COLLECTION_IDS,
+  MARKETPLACE_FRONTPAGE_SHELF_IDS,
+  MARKETPLACE_KINDS,
+  MARKETPLACE_ORIGIN_IDS,
+  MARKETPLACE_SORT_IDS,
+} from '../marketplaceIds.js';
+
 import { moderatableReportKindSchema } from './contentReport.js';
 import { groupAudienceSchema } from './groups.js';
 import { studioAssetItemSchema } from './studioAssets.js';
 
 /** F0. `template` matches the `entity_likes`/`entity_favorites` type; URL slugs live in the client registry. */
-export const marketplaceKindSchema = z.enum([
-  'agent',
-  'recipe',
-  'template',
-  'sticker',
-  'background',
-  'notebook',
-]);
+export const marketplaceKindSchema = z.enum(MARKETPLACE_KINDS);
 export type MarketplaceKind = z.infer<typeof marketplaceKindSchema>;
-export const MARKETPLACE_KINDS = marketplaceKindSchema.options;
 
 /**
  * F0 — what an absent `kinds` means, forever: the kinds the first clients knew.
@@ -34,10 +34,10 @@ export const LEGACY_DEFAULT_KINDS = [
 ] as const satisfies readonly MarketplaceKind[];
 
 /** F0 — the same values as the Agentura's `?von=`. */
-export const marketplaceOriginSchema = z.enum(['offiziell', 'landesverband', 'oeffentlich']);
+export const marketplaceOriginSchema = z.enum(MARKETPLACE_ORIGIN_IDS);
 export type MarketplaceOrigin = z.infer<typeof marketplaceOriginSchema>;
 
-export const marketplaceSortSchema = z.enum(['empfohlen', 'neu', 'beliebt']);
+export const marketplaceSortSchema = z.enum(MARKETPLACE_SORT_IDS);
 export type MarketplaceSort = z.infer<typeof marketplaceSortSchema>;
 
 export const marketplaceScopeSchema = z.enum(['shop', 'saved']);
@@ -245,13 +245,7 @@ export type MarketplaceSaveResponse = z.infer<typeof marketplaceSaveResponseSche
  * `rezepte` was added later: the server sends it to web only, so shipped mobile
  * binaries never meet an id their enum does not know.
  */
-export const marketplaceFrontpageShelfIdSchema = z.enum([
-  'landesverband',
-  'rezepte',
-  'neu',
-  'beliebt',
-  'gestalten',
-]);
+export const marketplaceFrontpageShelfIdSchema = z.enum(MARKETPLACE_FRONTPAGE_SHELF_IDS);
 export type MarketplaceFrontpageShelfId = z.infer<typeof marketplaceFrontpageShelfIdSchema>;
 
 export const marketplaceFrontpageShelfSchema = z.object({
@@ -263,18 +257,7 @@ export const marketplaceFrontpageShelfSchema = z.object({
 export type MarketplaceFrontpageShelf = z.infer<typeof marketplaceFrontpageShelfSchema>;
 
 /** F0 — the `?kollektion=` value in shared links; title and copy live in the client registry. */
-export const marketplaceCollectionIdSchema = z.enum([
-  'starter',
-  'barrierefreiheit',
-  'canva',
-  'wahlkampf-moritz',
-  'mustergruen-wahlkampf',
-  'gleichstellung',
-  'queer',
-  'europa',
-  'gruene-jugend',
-  'gruene-jugend-oesterreich',
-]);
+export const marketplaceCollectionIdSchema = z.enum(MARKETPLACE_COLLECTION_IDS);
 export type MarketplaceCollectionId = z.infer<typeof marketplaceCollectionIdSchema>;
 
 export const marketplaceSubscriptionsResponseSchema = z.object({
