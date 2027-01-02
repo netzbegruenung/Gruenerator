@@ -5,7 +5,6 @@
  */
 import { createHash, randomBytes } from 'node:crypto';
 
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type AnswerSchedulePollBody,
   type CreateSchedulePollBody,
@@ -15,6 +14,7 @@ import {
   type SchedulePoll,
   type SchedulePollListItem,
   type UpdateSchedulePollBody,
+  SCHEDULE_POLL_COPY,
 } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';

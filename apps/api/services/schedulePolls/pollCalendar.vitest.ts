@@ -1,5 +1,4 @@
-import { type SchedulePollOption } from '@gruenerator/contracts';
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
+import { type SchedulePollOption, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sources = vi.hoisted(() => ({

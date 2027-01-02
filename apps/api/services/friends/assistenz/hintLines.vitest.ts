@@ -1,4 +1,3 @@
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getInternalFriendPrompt = vi.fn();
@@ -9,7 +8,7 @@ const { composeHintMessage, hintPrompt, validateHints, writeHints } =
 
 import type { Find } from './finds.js';
 import type { HintPromptInput, HintVerdict } from './hintLines.js';
-import type { FriendTone } from '@gruenerator/contracts';
+import { type FriendTone, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 
 const TODAY = '2027-01-07';
 

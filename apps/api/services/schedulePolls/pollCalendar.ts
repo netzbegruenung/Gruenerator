@@ -3,8 +3,7 @@
  * mit `withOwn` die eigenen (Termine im Grünerator, festgelegte Terminumfragen, Abos).
  * Wer die eigenen lesen darf, entscheidet, wer aufruft.
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type SchedulePollOption } from '@gruenerator/contracts';
+import { type SchedulePollOption, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';

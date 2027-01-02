@@ -7,8 +7,7 @@
  * scheitert der Aufruf oder besteht keine Antwort die Prüfung, ist das Ergebnis
  * `null`, und der Fund liegt morgen wieder vor.
  */
-import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
-import { type FriendHintKind, type FriendTone } from '@gruenerator/contracts';
+import { type FriendHintKind, type FriendTone, SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { z } from 'zod';
 
 import { createLogger } from '../../../utils/logger.js';
