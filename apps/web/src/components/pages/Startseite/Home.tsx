@@ -3,7 +3,7 @@ import { useInView } from 'motion/react';
 import { lazy, Suspense, useRef, type ReactNode } from 'react';
 // import { Link } from 'react-router-dom';
 
-import ReelMuster from '../../../assets/images/startseite/Reel_Muster.png';
+import ReelMuster from '../../../assets/images/startseite/Reel_Muster.webp';
 import { type IconCategory } from '../../../config/icons';
 import Icon from '../../common/Icon';
 import Footer from '../../layout/Footer/Footer';
@@ -68,7 +68,14 @@ const suspenseFallback = (
 
 const FeatureImage = ({ src, alt }: { src: string; alt: string }) => (
   <div className="w-full h-full flex items-center justify-center p-md">
-    <img src={src} alt={alt} className={featureImageClass} />
+    <img
+      src={src}
+      alt={alt}
+      width={960}
+      height={540}
+      loading="lazy"
+      className={featureImageClass}
+    />
   </div>
 );
 
