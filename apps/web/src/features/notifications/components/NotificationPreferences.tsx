@@ -14,6 +14,7 @@ import { CHANNEL_ORDER } from '../types/preferences';
 
 import type { NotificationChannel } from '../types/preferences';
 
+import { useMayUseTool } from '@/config/adminToolsGate';
 import SegmentedControl from '@/features/settings/components/SegmentedControl';
 import SettingsRow from '@/features/settings/components/SettingsRow';
 import SettingsSection from '@/features/settings/components/SettingsSection';
@@ -44,6 +45,11 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
   expertExtras,
 }) => {
   const { data, isLoading } = useNotificationPreferences();
+  const mayUseMailInbox = useMayUseTool('mail-eingang');
+  const groups = RAW_GROUPS.map((group) => ({
+    ...group,
+    types: group.types.filter((type) => type !== 'mail_inbox_message' || mayUseMailInbox),
+  })).filter((group) => group.types.length > 0);
   const level = data?.level ?? 'medium';
   const preferences = data?.preferences ?? {};
   const { mutateAsync: applyLevel, isPending: isApplyingLevel } = useApplyNotificationLevel();
@@ -125,7 +131,7 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
 
       {expertMode && (
         <>
-          {RAW_GROUPS.map(({ group, label, types }) => (
+          {groups.map(({ group, label, types }) => (
             <SettingsSection
               key={group}
               title={label}
