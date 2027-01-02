@@ -357,6 +357,7 @@ const NAMESPACES = {
   briefing: { contract: 'briefingContract', opts: 'plain' },
   startSuggestions: { contract: 'startSuggestionsContract', opts: 'plain' },
   friends: { contract: 'friendsContract', opts: 'plain' },
+  mailInbox: { contract: 'mailInboxContract', opts: 'plain' },
   push: { contract: 'pushContract', opts: 'plain' },
 } as const satisfies Record<
   string,

@@ -175,6 +175,11 @@
       "path": "/studio/ki-schnitt",
       "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen"
     },
+    "tool-mail-eingang": {
+      "title": "Mail-Eingang",
+      "path": "/mail-eingang",
+      "subtitle": "Weitergeleitete Mails im Grünerator lesen"
+    },
     "tool-marktplatz": {
       "title": "Marktplatz",
       "path": "/marktplatz",

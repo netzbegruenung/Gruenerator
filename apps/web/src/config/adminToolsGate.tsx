@@ -32,6 +32,7 @@ const GATED_TOOLS = [
   { id: 'meetings', path: '/meetings' },
   { id: 'kalender', path: '/meetings/kalender' },
   { id: 'terminumfragen', path: '/meetings/termine' },
+  { id: 'mail-eingang', path: '/mail-eingang' },
 ] as const satisfies readonly { id: ToolId & EarlyAccessFeature; path: string }[];
 
 export type GatedToolId = (typeof GATED_TOOLS)[number]['id'];

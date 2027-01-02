@@ -234,6 +234,14 @@ export const CATALOG: ToolCatalogEntry[] = [
     ],
   },
   {
+    id: 'tool-mail-eingang',
+    title: 'Mail-Eingang',
+    subtitle: 'Weitergeleitete Mails im Grünerator lesen',
+    path: '/mail-eingang',
+    icon: nav('mailEingang'),
+    keywords: ['mail-eingang', 'mail', 'e-mail', 'email', 'weiterleiten', 'eingang'],
+  },
+  {
     id: 'tool-voice',
     title: 'Grünerator Voice',
     subtitle: 'Anrufbeantworter, Vorlesefassung & Audiodeskription',
