@@ -19,16 +19,6 @@ interface DayProps {
   day: string;
 }
 
-/** One line on what the day holds: „Auf deinen Boards: 3, Termine: 2“. */
-export function dayTeaser({ data, settings, day }: DayProps): string {
-  const { latest } = data;
-  if (latest?.day !== day) return friendWaitingText(data, settings, day);
-  if (!latest.briefing) return 'Steht im Chat';
-  const { sections, intro } = latest.briefing;
-  const counts = sections.filter((s) => s.items.length > 0);
-  return counts.map((s) => `${s.title}: ${s.items.length}`).join(', ') || intro;
-}
-
 /** „Groalas Übersicht“: today's briefing, or why there is none yet. */
 export function FriendDay({ data, settings, day, locale }: DayProps & { locale: MonitorLocale }) {
   const { latest } = data;

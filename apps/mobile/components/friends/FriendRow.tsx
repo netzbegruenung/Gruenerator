@@ -14,10 +14,9 @@ export function useSlide() {
   return useReduceMotion() ? undefined : SLIDE;
 }
 
-/** A row of a friend's card: title and one line of preview, a tap opens the rest. */
+/** A row of a friend's card: its title, a tap opens the rest. */
 export function FriendRow({
   title,
-  teaser,
   open,
   onToggle,
   first = false,
@@ -25,8 +24,6 @@ export function FriendRow({
   children,
 }: {
   title: string;
-  /** Gone while the row is open: then the whole thing stands there. */
-  teaser: string | null;
   open: boolean;
   onToggle: () => void;
   first?: boolean;
@@ -49,22 +46,10 @@ export function FriendRow({
         onPress={onToggle}
         accessibilityRole="button"
         accessibilityLabel={title}
-        accessibilityValue={!open && teaser ? { text: teaser } : undefined}
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.head, pressed && styles.pressed]}
       >
-        <View style={styles.texts}>
-          <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-          {!open && teaser ? (
-            <Animated.Text
-              entering={still ? undefined : FadeIn.duration(220)}
-              style={[styles.teaser, { color: theme.textSecondary }]}
-              numberOfLines={1}
-            >
-              {teaser}
-            </Animated.Text>
-          ) : null}
-        </View>
+        <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
         <Animated.View
           style={{
             transform: [{ rotate: open ? '180deg' : '0deg' }],
@@ -100,8 +85,6 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   pressed: { opacity: 0.6 },
-  texts: { flex: 1 },
-  title: { fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700', lineHeight: 22 },
-  teaser: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 19 },
+  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700', lineHeight: 22 },
   body: { paddingTop: 2, paddingBottom: 18 },
 });

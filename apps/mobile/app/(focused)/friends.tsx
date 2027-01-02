@@ -24,7 +24,7 @@ import { NewsSkeleton } from '../../components/briefing/BriefingSkeleton';
 import { NewsBody } from '../../components/briefing/NewsCard';
 import { KeywordsBody, ThemenBody, XTrendsBody } from '../../components/briefing/SignalCards';
 import { FriendBlock, FriendError } from '../../components/friends/FriendBlock';
-import { dayTeaser, FriendDay } from '../../components/friends/FriendDay';
+import { FriendDay } from '../../components/friends/FriendDay';
 import { FriendLvPosts } from '../../components/friends/FriendLvPosts';
 import { FriendRow } from '../../components/friends/FriendRow';
 import { useFriendStage } from '../../components/friends/useFriendStage';
@@ -34,7 +34,6 @@ import {
   UnderHeader,
   useHeaderOverlap,
 } from '../../components/navigation/SubpageScreen';
-import { TOPIC_LABELS } from '../../config/topicConfig';
 import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useBriefingNews } from '../../hooks/monitor/useBriefingNews';
 import { useMonitorSnapshot } from '../../hooks/monitor/useMonitor';
@@ -55,14 +54,6 @@ type RowId = (typeof GROALA_ROWS)[number] | (typeof SOLI_ROWS)[number];
 
 /** The header of a block: as much of the figure has to show as web asks for (40 %). */
 const HEADER = 118;
-
-const top3 = (names: string[]) => names.slice(0, 3).join(', ');
-const newsTeaser = ({ pending, items }: BriefingNewsList, empty: string) =>
-  pending
-    ? null
-    : items.length === 0
-      ? empty
-      : `${items.length} Meldung${items.length === 1 ? '' : 'en'}`;
 
 /**
  * Groala and Soli on one page, top right on Start. Each with what it gathers
@@ -160,7 +151,7 @@ export default function FriendsScreen() {
       body
     );
   const newsRow = (id: RowId, title: string, list: BriefingNewsList, empty: string) => (
-    <FriendRow title={title} teaser={newsTeaser(list, 'Gerade keine Meldungen')} {...row(id)}>
+    <FriendRow title={title} {...row(id)}>
       {news.error && list.items.length === 0 ? (
         <FriendError text="Das ließ sich gerade nicht laden." onRetry={news.refetch} />
       ) : (
@@ -210,13 +201,7 @@ export default function FriendsScreen() {
               stage={stage}
             >
               {on.assistenz && (
-                <FriendRow
-                  first
-                  optional
-                  title="Groalas Übersicht"
-                  teaser={briefing && dayTeaser(briefing)}
-                  {...row('tag')}
-                >
+                <FriendRow first optional title="Groalas Übersicht" {...row('tag')}>
                   {briefing ? (
                     <FriendDay {...briefing} locale={locale} />
                   ) : latest.isError ? (
@@ -229,19 +214,7 @@ export default function FriendsScreen() {
                   )}
                 </FriendRow>
               )}
-              <FriendRow
-                first={!on.assistenz}
-                title="Themen"
-                teaser={
-                  topics &&
-                  top3(
-                    [...topics]
-                      .sort((a, b) => b.articleCount - a.articleCount)
-                      .map((t) => TOPIC_LABELS[t.topic])
-                  )
-                }
-                {...row('themen')}
-              >
+              <FriendRow first={!on.assistenz} title="Themen" {...row('themen')}>
                 {signal(<ThemenBody topics={topics} open />)}
               </FriendRow>
               {newsRow('wichtig', 'Heute wichtig', news.important, 'Gerade keine Meldungen.')}
@@ -272,12 +245,7 @@ export default function FriendsScreen() {
               stage={stage}
             >
               {wantsPosts && posts.data?.posts.length !== 0 && (
-                <FriendRow
-                  first
-                  title="Zuletzt aus den Landesverbänden"
-                  teaser={posts.data ? top3(posts.data.posts.map((p) => p.landesverband)) : null}
-                  {...row('posts')}
-                >
+                <FriendRow first title="Zuletzt aus den Landesverbänden" {...row('posts')}>
                   {posts.data ? (
                     <FriendLvPosts posts={posts.data.posts} locale={locale} />
                   ) : posts.isError ? (
@@ -293,21 +261,11 @@ export default function FriendsScreen() {
               <FriendRow
                 first={!wantsPosts || posts.data?.posts.length === 0}
                 title="Keywords"
-                teaser={
-                  keywords &&
-                  top3([...keywords].sort((a, b) => b.count - a.count).map((k) => k.keyword))
-                }
                 {...row('keywords')}
               >
                 {signal(<KeywordsBody keywords={keywords} open />)}
               </FriendRow>
-              <FriendRow
-                title="X-Trends"
-                teaser={
-                  trends && top3([...trends].sort((a, b) => a.rank - b.rank).map((t) => t.name))
-                }
-                {...row('trends')}
-              >
+              <FriendRow title="X-Trends" {...row('trends')}>
                 {signal(
                   <XTrendsBody
                     trends={trends}
