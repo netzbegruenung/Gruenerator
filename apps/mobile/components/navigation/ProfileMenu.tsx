@@ -231,6 +231,7 @@ export function ProfileMenu() {
                     { backgroundColor: pressed ? theme.surface : 'transparent' },
                   ]}
                   accessibilityRole="link"
+                  accessibilityLabel={label}
                   accessibilityHint="Öffnet im Browser"
                 >
                   <MenuIcon name={toolIconKey(id)} size={20} color={theme.textSecondary} />

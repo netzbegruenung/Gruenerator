@@ -28,7 +28,9 @@ beforeEach(() => {
   mockActive = true;
   mockGreeted = null;
 });
-afterEach(() => jest.useRealTimers());
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 async function stage(on = BOTH) {
   const { result } = await renderHook(() => useFriendStage(on));

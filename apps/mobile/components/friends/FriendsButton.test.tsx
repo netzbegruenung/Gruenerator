@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { useRouter } from 'expo-router';
 
 import { FriendsButton } from './FriendsButton';
 
@@ -12,15 +11,15 @@ interface Friend {
 let mockFriends: Friend[] | undefined;
 jest.mock('@gruenerator/shared/hooks', () => ({ useFriends: () => ({ data: mockFriends }) }));
 
-const push = jest.fn();
+const mockPush = jest.fn();
+jest.mock('expo-router', () => ({ useRouter: () => ({ push: mockPush }) }));
 const both = (groala: Partial<Friend> = {}): Friend[] => [
   { id: 'social', proactive: true, unread: false },
   { id: 'assistenz', proactive: true, unread: false, ...groala },
 ];
 
 beforeEach(() => {
-  push.mockReset();
-  (useRouter as jest.Mock).mockReturnValue({ push });
+  mockPush.mockReset();
 });
 
 describe('FriendsButton', () => {
@@ -28,7 +27,7 @@ describe('FriendsButton', () => {
     mockFriends = both();
     await render(<FriendsButton />);
     await fireEvent.press(screen.getByRole('button', { name: 'Friends öffnen' }));
-    expect(push).toHaveBeenCalledWith('/(focused)/friends');
+    expect(mockPush).toHaveBeenCalledWith('/(focused)/friends');
     expect(screen.queryByTestId('friends-dot')).toBeNull();
   });
 
