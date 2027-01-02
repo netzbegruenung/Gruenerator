@@ -38,9 +38,7 @@ function useConfirmFromLink() {
   return token !== null;
 }
 
-function Account() {
-  const overview = useMailInboxOverview();
-
+function Account({ overview }: { overview: ReturnType<typeof useMailInboxOverview> }) {
   if (overview.data) {
     return (
       <>
@@ -68,20 +66,27 @@ function Account() {
   );
 }
 
+function Inbox() {
+  const overview = useMailInboxOverview();
+
+  if (overview.data === null) {
+    return <p className="m-0">Der Mail-Eingang ist auf diesem Server nicht eingerichtet.</p>;
+  }
+  return (
+    <div className="flex flex-col gap-lg">
+      <Account overview={overview} />
+      <MessageList />
+    </div>
+  );
+}
+
 export default function MailInboxPage() {
   // Nothing else is requested while the token is still in the address bar.
   const hasToken = useConfirmFromLink();
 
   return (
     <PageContainer maxWidth="md" title="Mail-Eingang">
-      <ConfirmDialogProvider>
-        {!hasToken && (
-          <div className="flex flex-col gap-lg">
-            <Account />
-            <MessageList />
-          </div>
-        )}
-      </ConfirmDialogProvider>
+      <ConfirmDialogProvider>{!hasToken && <Inbox />}</ConfirmDialogProvider>
     </PageContainer>
   );
 }

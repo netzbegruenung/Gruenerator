@@ -24,6 +24,7 @@ export const mailPath = (mail: Pick<MailInboxMessageSummary, 'slugSuffix'>): str
 
 const failure = (status: number) => new ApiError(status, 'Aktion fehlgeschlagen.');
 
+/** `null`: this server has no mailbox, every route answers 404. */
 export function useMailInboxOverview() {
   return useQuery({
     queryKey: [...MAIL_INBOX_KEY, 'overview'],
@@ -31,6 +32,7 @@ export function useMailInboxOverview() {
     staleTime: 0,
     queryFn: async () => {
       const res = await getContractsClient().mailInbox.overview();
+      if (res.status === 404) return null;
       if (res.status !== 200) throw failure(res.status);
       return res.body;
     },

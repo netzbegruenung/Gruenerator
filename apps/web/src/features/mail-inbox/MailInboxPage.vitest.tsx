@@ -124,6 +124,17 @@ describe('MailInboxPage', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('says so when the server has no mailbox, without offering a retry', async () => {
+    const notFound = () => HttpResponse.json({ error: 'Nicht gefunden.' }, { status: 404 });
+    server.use(http.get(API, notFound), http.get(`${API}/messages`, notFound));
+    renderWithProviders(<MailInboxPage />);
+    expect(
+      await screen.findByText('Der Mail-Eingang ist auf diesem Server nicht eingerichtet.')
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Mails' })).not.toBeInTheDocument();
+  });
+
   it('shows the empty state', async () => {
     serve([]);
     renderWithProviders(<MailInboxPage />);
