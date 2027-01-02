@@ -15,8 +15,8 @@ import {
 import { getGlobalApiClient, stripApiPrefix } from '@gruenerator/shared/api';
 import { MENTION_RECIPES_KEY } from '@gruenerator/shared/grueneratoren';
 import { useAuth } from '@gruenerator/shared/hooks';
-import { useQuery } from '@tanstack/react-query';
-import { useEffect, useMemo } from 'react';
+import { notifyManager, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
 /**
  * Mobile counterpart to web's `useMentionablesQuery`.
@@ -55,14 +55,15 @@ function useMentionableFetch(): MentionableFetch {
 }
 
 /**
- * Warms every dynamic mentionable list. Mounted by `Composer`, mirroring web,
- * so the data is ready by the time an `@` popover opens; React Query
- * deduplicates across the several composers a screen may hold.
+ * Warms every dynamic mentionable list once `wanted`: a thread's composer asks at
+ * mount, one that starts a chat when somebody touches it, so that opening the app
+ * does not fetch eight lists. React Query deduplicates across the several
+ * composers a screen may hold.
  *
  * Gated on an authenticated session: every endpoint here is behind auth, and
  * firing them on the login screen would only produce 401 noise.
  */
-export function useMentionablesSync(): void {
+export function useMentionablesSync(wanted: boolean): void {
   const get = useMentionableFetch();
   const { isAuthenticated, locale } = useAuth();
 
@@ -94,7 +95,7 @@ export function useMentionablesSync(): void {
   const common = {
     staleTime: STALE_TIME,
     retry: 1,
-    enabled: isAuthenticated,
+    enabled: isAuthenticated && wanted,
     notifyOnChangeProps: [],
   };
 
@@ -114,4 +115,25 @@ export function useMentionablesSync(): void {
     ...common,
   });
   useQuery({ queryKey: ['mention-mcp-servers'], queryFn: () => syncMcpServers(get), ...common });
+}
+
+/** Takes the version so that the React Compiler re-reads when it changes. */
+function readAt<T>(_version: number, read: () => T): T {
+  return read();
+}
+
+/**
+ * Reads the module-level lists and reads again when one of them arrives: React
+ * cannot see them change, and a surface may open before they are loaded.
+ */
+export function useMentionCatalog<T>(read: () => T): T {
+  const cache = useQueryClient().getQueryCache();
+  const version = useSyncExternalStore(
+    useCallback((onChange) => cache.subscribe(notifyManager.batchCalls(onChange)), [cache]),
+    () =>
+      cache
+        .findAll({ predicate: ({ queryKey }) => String(queryKey[0]).startsWith('mention-') })
+        .reduce((sum, { state }) => sum + state.dataUpdateCount, 0)
+  );
+  return readAt(version, read);
 }

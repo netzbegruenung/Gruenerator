@@ -8,6 +8,7 @@ import {
 import { memo } from 'react';
 import { View, Text, Pressable, SectionList, StyleSheet } from 'react-native';
 
+import { useMentionCatalog } from '../../hooks/useMentionablesSync';
 import { spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 
 import type { Theme } from '../../theme/colors';
@@ -92,7 +93,7 @@ export const MentionSuggestions = memo(function MentionSuggestions({
   theme,
   onSelect,
 }: MentionSuggestionsProps) {
-  const sections = buildSections(query);
+  const sections = useMentionCatalog(() => buildSections(query));
 
   if (!visible || sections.length === 0) return null;
 
