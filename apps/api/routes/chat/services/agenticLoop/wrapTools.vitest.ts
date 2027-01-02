@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { EndgueltigerWerkzeugFehler, werkzeugFehler } from '../../agents/toolFailure.js';
 
+import { createClientToolGate } from './clientToolGate.js';
 import { createToolLoopGuards } from './loopGuards.js';
 import { createToolActivity } from './toolActivity.js';
 import { createToolApprovalGate } from './toolApprovalGate.js';
@@ -808,6 +809,59 @@ describe('wrapToolsForLoop — Browser-Werkzeug-Gate (check_sharepic)', () => {
     );
 
     expect(await run(tools, 'check_sharepic', {})).toEqual({ error: 'Es gibt kein Sharepic.' });
+  });
+
+  it('zählt das Auflösen im Gate als laufenden Aufruf, auf jedem Ausgang (#7181)', async () => {
+    const activity = createToolActivity();
+    const during: number[] = [];
+    const request = { clientToolName: 'run_python', clientArgs: {} };
+    const outcomes = {
+      gehalten: async () => request,
+      fehler: async () => ({ error: 'Code konnte nicht erzeugt werden.' }),
+      server: async () => 'server' as const,
+      wurf: async () => {
+        throw new Error('kaputt');
+      },
+    };
+
+    for (const [name, outcome] of Object.entries(outcomes)) {
+      const { ctx } = makeCtx({
+        toolActivity: activity,
+        clientToolGate: createClientToolGate(async () => {
+          during.push(activity.inFlight());
+          return outcome();
+        }),
+      });
+      const tools = wrapToolsForLoop(
+        { tabelle_auswerten: { execute: async () => ({ ok: true }) } } as unknown as ToolSet,
+        ctx
+      );
+      await run(tools, 'tabelle_auswerten', { auftrag: 'Summe' }).catch(() => {});
+      expect(activity.inFlight(), name).toBe(0);
+    }
+    expect(during).toEqual([1, 1, 1, 1]);
+  });
+
+  it('zählt wieder herunter, wenn das Zugende das Auflösen abbricht (#7181)', async () => {
+    const activity = createToolActivity();
+    const gate = createClientToolGate(
+      (_call, signal) =>
+        new Promise((resolve) =>
+          signal.addEventListener('abort', () => resolve({ error: 'abgebrochen' }))
+        )
+    );
+    const { ctx } = makeCtx({ toolActivity: activity, clientToolGate: gate });
+    const tools = wrapToolsForLoop(
+      { tabelle_auswerten: { execute: vi.fn() } } as unknown as ToolSet,
+      ctx
+    );
+
+    const call = run(tools, 'tabelle_auswerten', { auftrag: 'Summe' });
+    await vi.waitFor(() => expect(activity.inFlight()).toBe(1));
+    gate.close();
+    await call;
+
+    expect(activity.inFlight()).toBe(0);
   });
 });
 
