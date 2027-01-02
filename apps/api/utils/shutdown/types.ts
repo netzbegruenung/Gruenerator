@@ -26,7 +26,6 @@ export interface ShutdownOptions {
 
 export interface MasterShutdownOptions extends ShutdownOptions {
   workerTimeout?: number | undefined;
-  onWorkerShutdown?: (pid: number) => void;
   onComplete?: () => void;
 }
 
