@@ -57,6 +57,7 @@ import { useShallow } from 'zustand/shallow';
 
 import { useUserLibrary } from '../../hooks/agents/useUserLibrary';
 import { useReduceMotion } from '../../hooks/useAccessibilityPreferences';
+import { useMentionCatalog } from '../../hooks/useMentionablesSync';
 import { useModelChoice } from '../../hooks/useModelChoice';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, chatType, colors, HEADING_FONT_BOLD, spacing, typeScale } from '../../theme';
@@ -460,13 +461,15 @@ function PlusMenuLevels({
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
   const toggleTool = useAgentStore((s) => s.toggleTool);
 
-  // Module-level lists, filled by `useMentionablesSync` on the composer that owns
-  // this menu; read while rendering, as web's PlusMenu does.
-  const connectors = connectorMentionables();
+  // Filled by `useMentionablesSync` on the composer that owns this menu, possibly
+  // only after the menu opened.
+  const connectors = useMentionCatalog(connectorMentionables);
   const functions = functionMentionables();
   const { items: libraryItems } = useUserLibrary();
-  const skills = quickSkillMentionables(
-    libraryItems.filter((i) => i.kind === 'recipe').map((i) => i.ref.toLowerCase())
+  const skills = useMentionCatalog(() =>
+    quickSkillMentionables(
+      libraryItems.filter((i) => i.kind === 'recipe').map((i) => i.ref.toLowerCase())
+    )
   );
   // Web disables „Eigener Chat“ without a custom prompt; mobile never populates
   // one, so the entry would silently answer with the universal agent.

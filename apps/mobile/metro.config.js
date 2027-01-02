@@ -41,6 +41,17 @@ config.resolver.blockList = [
   ...(CLAUDE_DIR.test(projectRoot) ? [] : [CLAUDE_DIR]),
 ];
 
+// Evaluate a module on first use instead of at launch: roughly half the modules
+// Start used to load belong to screens nobody has opened yet. An import that is
+// needed for its side effect must therefore be a bare `import './x'`, which stays
+// eager. Native only: the web bundles of 'use dom' components keep their order.
+const getTransformOptions = config.transformer.getTransformOptions;
+config.transformer.getTransformOptions = async (entryPoints, options, getDependenciesOf) => {
+  const base = await getTransformOptions(entryPoints, options, getDependenciesOf);
+  if (options.platform !== 'ios' && options.platform !== 'android') return base;
+  return { ...base, transform: { ...base.transform, inlineRequires: true } };
+};
+
 // Handle pnpm's symlinked node_modules structure
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),

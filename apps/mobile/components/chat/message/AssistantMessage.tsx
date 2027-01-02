@@ -20,6 +20,7 @@ import { useRouter } from 'expo-router';
 import { Fragment, memo, useMemo, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { useMentionCatalog } from '../../../hooks/useMentionablesSync';
 import { useTheme } from '../../../hooks/useTheme';
 import { chatType, spacing } from '../../../theme';
 import { routeWithParams } from '../../../types/routes';
@@ -90,6 +91,8 @@ function AssistantMessageParts() {
   );
 }
 
+const readCustomAgents = () => [...getUserAgentMentionables(), ...getCustomAgentMentionables()];
+
 export const AssistantMessage = memo(function AssistantMessage() {
   const theme = useTheme();
   const message = useAuiState((s) => s.message);
@@ -109,11 +112,10 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const interrupted = metadata.interrupted;
 
   // Which Grünerator wrote this. The user agents (own and shared, a colleague's
-  // by row uuid) and the custom prompts are plain reads of the module-level
-  // catalogues `useMentionablesSync` fills, so they re-resolve with the metadata
-  // rather than needing their own subscription. A colleague's public agent is
-  // in neither; only then is the public list fetched (cached across messages).
-  const customAgents = [...getUserAgentMentionables(), ...getCustomAgentMentionables()];
+  // by row uuid) and the custom prompts come from the mention catalogues, which
+  // may arrive after the messages. A colleague's public agent is in neither;
+  // only then is the public list fetched (cached across messages).
+  const customAgents = useMentionCatalog(readCustomAgents);
   const catalogued = resolveMessageAgent(metadata, agentMentionables, customAgents);
   const { data: publicAgents } = usePublicUserAgents(!catalogued && Boolean(metadata.agentId));
   const agent =

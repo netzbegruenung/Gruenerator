@@ -37,6 +37,9 @@ jest.mock('../components/voice/VoiceCall', () => ({}));
 jest.mock('../components/voice/WaveformIcon', () => ({ WaveformIcon: () => null }));
 jest.mock('../hooks/useChatAgentSelection', () => ({ useChatAgentSelection: () => {} }));
 jest.mock('../hooks/useLinkedThreadId', () => ({ useLinkedThreadId: () => 'thread-uuid' }));
+jest.mock('../hooks/useMentionablesSync', () => ({
+  useMentionCatalog: (read: () => unknown) => read(),
+}));
 jest.mock('../providers/MobileChatProvider', () => ({ MobileChatProvider: () => null }));
 jest.mock('../services/projectChatThread', () => ({ runProjectChatHandoff: () => {} }));
 

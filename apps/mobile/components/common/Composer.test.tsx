@@ -55,7 +55,10 @@ jest.mock('@gruenerator/chat', () => ({
 }));
 jest.mock('../../hooks/useAccessibilityPreferences', () => ({}));
 jest.mock('../../hooks/useLayout', () => ({ useContentColumn: () => ({}) }));
-jest.mock('../../hooks/useMentionablesSync', () => ({ useMentionablesSync: () => {} }));
+const mockMentionsWanted = jest.fn<(wanted: boolean) => void>();
+jest.mock('../../hooks/useMentionablesSync', () => ({
+  useMentionablesSync: (wanted: boolean) => mockMentionsWanted(wanted),
+}));
 jest.mock('../../hooks/useSpeechToText', () => ({
   useSpeechToText: () => ({ isListening: false, toggle: () => {} }),
 }));
@@ -117,6 +120,22 @@ describe('Composer on iOS', () => {
 
     await fireEvent(mirror, 'layout', layout(200, 105));
     expect(StyleSheet.flatten(field().props.style)).toMatchObject({ minHeight: 105 });
+  });
+});
+
+describe('Composer mention catalogue', () => {
+  it('waits for the first touch where a chat is only started', async () => {
+    await render(<Composer variant="bar" onSubmit={() => {}} />);
+    expect(mockMentionsWanted).toHaveBeenLastCalledWith(false);
+    await fireEvent(field(), 'focus');
+    expect(mockMentionsWanted).toHaveBeenLastCalledWith(true);
+    await fireEvent(field(), 'blur');
+    expect(mockMentionsWanted).toHaveBeenLastCalledWith(true);
+  });
+
+  it('loads with a thread, whose messages resolve their agents from it', async () => {
+    await render(<Composer binding="runtime" variant="bar" />);
+    expect(mockMentionsWanted).toHaveBeenLastCalledWith(true);
   });
 });
 

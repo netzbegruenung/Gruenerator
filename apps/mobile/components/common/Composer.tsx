@@ -491,6 +491,7 @@ function ComposerBody({
 
   const isAdaptive = variant === 'adaptive';
   const [focused, setFocused] = useState(false);
+  const [wasTouched, setWasTouched] = useState(false);
   const [modelSheetVisible, setModelSheetVisible] = useState(false);
   // Outlives `modelSheetVisible` until the field has its focus back: the composer
   // would otherwise shrink behind the sheet and jump up again when it closes.
@@ -514,6 +515,7 @@ function ComposerBody({
   // composer comes down with the keyboard first.
   const refocusAfterMenu = useRef(false);
   const openPlusMenu = useCallback(() => {
+    setWasTouched(true);
     refocusAfterMenu.current = focused;
     void KeyboardController.dismiss().then(() =>
       plusRef.current?.measureInWindow((x, y, width, height) => {
@@ -567,8 +569,7 @@ function ComposerBody({
     [addAttachments]
   );
 
-  // Mounting the composer warms the dynamic mentionable lists, as on web.
-  useMentionablesSync();
+  useMentionablesSync(props.binding === 'runtime' || wasTouched);
 
   // The card variant's controls sit on a light plate, as in Claude's composer:
   // tinted with the surface's accent where there is one (the notebook berry),
@@ -807,6 +808,7 @@ function ComposerBody({
               autoFocus={props.autoFocus}
               onFocus={() => {
                 setFocused(true);
+                setWasTouched(true);
                 if (!modelSheetVisible) setHeldOpen(false);
               }}
               onBlur={() => {

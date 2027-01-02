@@ -105,6 +105,9 @@ const mockModel = {
     ],
   },
 };
+jest.mock('../../hooks/useMentionablesSync', () => ({
+  useMentionCatalog: (read: () => unknown) => read(),
+}));
 jest.mock('../../hooks/useModelChoice', () => ({ useModelChoice: () => mockModel }));
 
 const onDismissed = jest.fn();

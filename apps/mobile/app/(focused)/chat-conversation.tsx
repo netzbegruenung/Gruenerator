@@ -26,6 +26,7 @@ import { VOICE_DOCK_INSET, VoiceCallBar, VoiceCallOverlay } from '../../componen
 import { WaveformIcon } from '../../components/voice/WaveformIcon';
 import { useChatAgentSelection } from '../../hooks/useChatAgentSelection';
 import { useLinkedThreadId } from '../../hooks/useLinkedThreadId';
+import { useMentionCatalog } from '../../hooks/useMentionablesSync';
 import { useScreenActive } from '../../hooks/useScreenActive';
 import { useThreadProject } from '../../hooks/useThreadProject';
 import { MobileChatProvider } from '../../providers/MobileChatProvider';
@@ -189,6 +190,8 @@ function ChatConversation({
   const { data: userAgents = [] } = useUserAgents(needsUserAgents);
   const { data: publicAgents = [] } = usePublicUserAgents(needsUserAgents);
 
+  const sharedAgents = useMentionCatalog(getUserAgentMentionables);
+
   /**
    * Who the user is talking to, for the header and the empty state.
    *
@@ -211,11 +214,11 @@ function ChatConversation({
     // A colleague's agent shared into a project (opened by uuid from the project
     // feed) is only in the mention catalogue `useMentionablesSync` fills: it
     // names itself, but carries no opening questions.
-    const shared = getUserAgentMentionables().find((m) => m.identifier === resolvedAgentId);
+    const shared = sharedAgents.find((m) => m.identifier === resolvedAgentId);
     return shared
       ? { title: shared.title, description: shared.description, openingQuestions: [] }
       : null;
-  }, [resolvedAgentId, locale, userAgents, publicAgents]);
+  }, [resolvedAgentId, locale, userAgents, publicAgents, sharedAgents]);
 
   const welcome: ThreadWelcome | undefined = activeAgent
     ? {
