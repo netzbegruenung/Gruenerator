@@ -27,19 +27,25 @@ export interface HeaderField {
   value: string;
 }
 
-/** Fields of the header block of `text`, in order. */
-export function headerFields(text: string): HeaderField[] {
+/**
+ * Fields of the header block of `text`, in order. `malformed`: a line is neither a field
+ * nor a fold of one. Other parsers may still read a field there.
+ */
+export function headerFields(text: string): { fields: HeaderField[]; malformed: boolean } {
   const fields: HeaderField[] = [];
+  let malformed = false;
   let current: HeaderField | null = null;
   for (const line of text.split(/\r?\n/)) {
     if (line === '') break;
     if (line.startsWith(' ') || line.startsWith('\t')) {
       if (current) current.value += line;
+      else malformed = true;
       continue;
     }
     const match = /^([!-9;-~]+)[ \t]*:/.exec(line);
     current = match ? { name: match[1].toLowerCase(), value: line.slice(match[0].length) } : null;
     if (current) fields.push(current);
+    else malformed = true;
   }
-  return fields;
+  return { fields, malformed };
 }

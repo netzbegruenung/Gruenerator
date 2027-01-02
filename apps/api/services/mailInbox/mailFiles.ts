@@ -45,9 +45,25 @@ export async function deleteMessageFiles(
   await Promise.all(paths.map((filePath) => rm(filePath, { force: true })));
 }
 
-/** The last segment of a sender-chosen file name, without control characters. */
+const MAX_NAME_LENGTH = 150;
+/** A longer "extension" is just part of the name. */
+const MAX_EXTENSION_LENGTH = 20;
+
+/** Cuts the middle, by code points: half a surrogate pair cannot be URL-encoded. */
+function shorten(name: string): string {
+  const chars = Array.from(name);
+  if (chars.length <= MAX_NAME_LENGTH) return name;
+  const extension = Array.from(path.extname(name));
+  const kept = extension.length <= MAX_EXTENSION_LENGTH ? extension : [];
+  return [...chars.slice(0, MAX_NAME_LENGTH - kept.length), ...kept].join('');
+}
+
+/**
+ * The last segment of a sender-chosen file name, without control and format characters
+ * (a bidi override would disguise the extension).
+ */
 export function safeDownloadName(name: string): string {
   const base = name.split(/[/\\]/).pop() ?? '';
-  const clean = base.replace(/\p{Cc}/gu, '').trim();
-  return clean === '' || clean === '.' || clean === '..' ? 'anhang' : clean;
+  const clean = base.replace(/[\p{Cc}\p{Cf}]/gu, '').trim();
+  return clean === '' || clean === '.' || clean === '..' ? 'anhang' : shorten(clean);
 }

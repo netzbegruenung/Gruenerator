@@ -157,6 +157,61 @@ describe('parseMail: other mails', () => {
   });
 });
 
+describe('parseMail: HTML and text parts', () => {
+  const mixed = (first: string[]) =>
+    mail(
+      ['From: a@example.org', 'Content-Type: multipart/mixed; boundary=m'],
+      [
+        '--m',
+        ...first,
+        '--m',
+        'Content-Type: text/plain',
+        'Content-Disposition: inline',
+        '',
+        'Vertraulich, bitte nicht weiterleiten.',
+        '--m--',
+      ].join('\r\n')
+    );
+  const html = '<p>Wann kommt der Zebrastreifen?</p>';
+  const count = (text: string, part: string) => text.split(part).length - 1;
+
+  it.each([
+    ['HTML', ['Content-Type: text/html', '', html]],
+    [
+      'an HTML-only alternative',
+      [
+        'Content-Type: multipart/alternative; boundary=a',
+        '',
+        '--a',
+        'Content-Type: text/html',
+        '',
+        html,
+        '--a--',
+      ],
+    ],
+    [
+      'an alternative',
+      [
+        'Content-Type: multipart/alternative; boundary=a',
+        '',
+        '--a',
+        'Content-Type: text/plain',
+        '',
+        'Wann kommt der Zebrastreifen?',
+        '--a',
+        'Content-Type: text/html',
+        '',
+        html,
+        '--a--',
+      ],
+    ],
+  ])('shows %s before a footer exactly once', async (_label, part) => {
+    const { text } = await parse(mixed(part));
+    expect(count(text, 'Zebrastreifen')).toBe(1);
+    expect(count(text, 'Vertraulich')).toBe(1);
+  });
+});
+
 describe('parseMail: sender', () => {
   it.each([
     [['From: a@example.org, b@example.org']],
@@ -165,6 +220,13 @@ describe('parseMail: sender', () => {
     [['From: <a@example.org> <b@example.org>']],
     [['From: "a@example.org"']],
     [['Subject: ohne Absender']],
+    [['From: a@example.org', 'From', ' : b@example.org']],
+    [['From: a@example.org', 'kein Feld']],
+    [[' From: b@example.org', 'From: a@example.org']],
+    [['From: <ali(x)ce@example.org>']],
+    [['From: <"x"alice@example.org>']],
+    [['From: <alice@example.org"x">']],
+    [['From: real@gruene.example <x@evil.example>']],
   ])('%j has no sender', async (headers) => {
     const parsed = await parse(mail(headers));
     expect(parsed.fromAddress).toBe('');
@@ -173,7 +235,6 @@ describe('parseMail: sender', () => {
 
   it.each([
     ['From: "real@gruene.example" <x@evil.example>', 'x@evil.example'],
-    ['From: real@gruene.example <x@evil.example>', 'x@evil.example'],
     ['From: x@evil.example (real@gruene.example)', 'x@evil.example'],
     ['From: =?utf-8?B?TcO8bGxlcg==?= <A@XN--MNCHEN-3YA.example>', 'a@xn--mnchen-3ya.example'],
   ])('%s → %s', async (header, expected) => {

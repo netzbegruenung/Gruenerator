@@ -32,7 +32,9 @@ function splitList(value: string): string[] {
  * also names Bcc recipients), lowercased, only at exactly `domain`, no duplicates.
  */
 export function recipientsFromEnvelope(rawHeaders: string, domain: string): string[] {
-  const value = headerFields(rawHeaders).find((field) => field.name === 'envelope-to')?.value;
+  const value = headerFields(rawHeaders).fields.find(
+    (field) => field.name === 'envelope-to'
+  )?.value;
   if (value === undefined) return [];
 
   const wanted = domain.toLowerCase();

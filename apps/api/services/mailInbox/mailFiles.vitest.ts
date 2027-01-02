@@ -57,6 +57,10 @@ describe('mailFiles', () => {
     ['ordner/', 'anhang'],
     ['', 'anhang'],
     ['Bericht Ü.pdf', 'Bericht Ü.pdf'],
+    ['Rechnung\u202Efdp.exe', 'Rechnungfdp.exe'],
+    ['\u200B', 'anhang'],
+    [`${'a'.repeat(200)}.pdf`, `${'a'.repeat(146)}.pdf`],
+    ['😀'.repeat(200), '😀'.repeat(150)],
   ])('safeDownloadName(%j) → %s', (name, expected) => {
     expect(safeDownloadName(name)).toBe(expected);
   });

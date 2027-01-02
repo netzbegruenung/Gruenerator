@@ -1,8 +1,9 @@
 import { MAILBOX } from './envelope.js';
 
 /**
- * The value without quoted strings and comments, so that nothing in a display name can
- * pass for the address. `null` if one of them is not closed.
+ * The value with each comment replaced by a space and each quoted string by a lone quote,
+ * so that nothing in them can pass for the address, and neither can glue an address
+ * together. `null` if one of them is not closed.
  */
 function withoutQuotedAndComments(value: string): string | null {
   let bare = '';
@@ -15,13 +16,15 @@ function withoutQuotedAndComments(value: string): string | null {
     } else if (quoted) {
       quoted = char !== '"';
     } else if (char === '(') {
+      if (depth === 0) bare += ' ';
       depth++;
     } else if (char === ')' && depth > 0) {
       depth--;
     } else if (depth === 0) {
       if (char === '"') {
         quoted = true;
-        bare += ' ';
+        // Not part of an address, so MAILBOX rejects it inside the angle brackets.
+        bare += '"';
       } else {
         bare += char;
       }

@@ -60,28 +60,50 @@ async function parseMime(source: Buffer): Promise<MimeMail | null> {
   }
 }
 
+const wordsOf = (text: string) => new Set(text.toLowerCase().match(/\p{L}{3,}/gu));
+
+/** Whether at least half of the words of the HTML body are in the text. */
+function covers(text: string, fromHtml: string): boolean {
+  // The converter adds link targets and image sources in brackets.
+  const wanted = wordsOf(fromHtml.replace(/\[[^[\]\n]*\]/g, ' '));
+  const found = wordsOf(text);
+  return [...wanted].filter((word) => found.has(word)).length * 2 >= wanted.size;
+}
+
 /**
  * mailparser converts HTML only in some structures: not for an HTML-only alternative,
- * and not next to an empty text part. As the root of its own message it always does.
+ * and not next to an empty text part. Its text can then be empty, or only an appended
+ * footer. As the root of its own message the HTML is always converted.
  */
 async function bodyText(mail: MimeMail): Promise<string> {
-  if (mail.text?.trim()) return mail.text;
-  if (!mail.html) return '';
+  const text = mail.text ?? '';
+  if (!mail.html) return text;
   const asRoot = await parseMime(
     Buffer.from(`Content-Type: text/html; charset=utf-8\r\n\r\n${mail.html}`)
   );
-  return asRoot?.text ?? '';
+  const fromHtml = asRoot?.text ?? '';
+  if (!text.trim()) return fromHtml;
+  return covers(text, fromHtml) ? text : `${fromHtml}\n\n${text}`;
 }
 
-async function verifyDkim(raw: Buffer, resolver: DkimResolver): Promise<DkimVerdict[]> {
+interface DkimCheck {
+  dkim: DkimVerdict[];
+  /** The one From address mailauth sees, '' if it sees none or more; null: no check ran. */
+  signedFrom: string | null;
+}
+
+const NOT_CHECKED: DkimCheck = { dkim: [], signedFrom: null };
+
+async function verifyDkim(raw: Buffer, resolver: DkimResolver): Promise<DkimCheck> {
   try {
-    const { results } = await dkimVerify(raw, {
+    const { results, fromFields, fromSyntax, headerFrom } = await dkimVerify(raw, {
       resolver,
       minBitLength: 1024,
       rejectRsaSha1: true,
       maxSignatures: 10,
     });
-    return results.flatMap((result) => {
+    const oneFrom = fromFields === 1 && fromSyntax !== 'invalid' && headerFrom.length === 1;
+    const dkim = results.flatMap((result) => {
       if (!result.signingDomain) return [];
       // With l= anyone can append to the body without breaking the signature.
       const wholeBody =
@@ -95,9 +117,10 @@ async function verifyDkim(raw: Buffer, resolver: DkimResolver): Promise<DkimVerd
         },
       ];
     });
+    return { dkim, signedFrom: oneFrom ? lower(headerFrom[0]) : '' };
   } catch (error) {
     logFailure('the DKIM check', error, raw.length);
-    return [];
+    return NOT_CHECKED;
   }
 }
 
@@ -138,15 +161,19 @@ export async function parseMail(
 ): Promise<ParsedMail> {
   const headers = headerBlock(raw);
   const rawHeaders = headers.toString('utf-8');
-  const fields = headerFields(rawHeaders);
+  const { fields, malformed } = headerFields(rawHeaders);
 
   const tooLarge = raw.length > MAX_MAIL_BYTES;
   const full = tooLarge ? null : await parseMime(raw);
   // Too large or broken: the headers alone still give the subject.
   const mail = full ?? (await parseMime(headers));
 
+  const { dkim, signedFrom } = tooLarge ? NOT_CHECKED : await verifyDkim(raw, options.resolver);
+
+  // The From we report has to be the one a signature covers: any doubt means no sender.
   const from = valuesOf(fields, 'from');
-  const fromAddress = from.length === 1 ? senderAddress(from[0]) : '';
+  const ours = !malformed && from.length === 1 ? senderAddress(from[0]) : '';
+  const fromAddress = signedFrom === null || signedFrom === ours ? ours : '';
 
   return {
     messageKey: messageKeyOf(fields, raw),
@@ -158,7 +185,7 @@ export async function parseMail(
     autoSubmitted: isAutoSubmitted(fields),
     authResultsHeaders: valuesOf(fields, 'authentication-results'),
     rawHeaders,
-    dkim: tooLarge ? [] : await verifyDkim(raw, options.resolver),
+    dkim,
     attachments: (full?.attachments ?? []).map((attachment) => ({
       // A mail forwarded as attachment usually has no file name.
       name: withoutNul(
