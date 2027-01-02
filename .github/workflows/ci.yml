@@ -463,6 +463,11 @@ jobs:
       - name: node_modules deckt sich mit dem Lockfile
         run: node scripts/check-installed-lockfile-drift.mjs
 
+      # A feature's display name lives in one module (docs/CLAUDE-naming.md).
+      # Here because it parses the sources with the installed TypeScript.
+      - name: Feature names only in their copy module
+        run: node scripts/check-feature-names.mjs
+
       - name: TypeScript type check
         # Not `pnpm typecheck`: the script runs one package at a time to spare
         # developer machines.
