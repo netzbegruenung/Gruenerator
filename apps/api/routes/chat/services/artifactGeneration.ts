@@ -225,6 +225,22 @@ export async function runPdfGeneration(opts: {
   });
 }
 
+/** Teilt das Ergebnis ins Team-Chat-Projekt; leer, wenn die Person nichts wissen muss. */
+async function shareIntoTeamChat(
+  opts: { threadId?: string | null; userId: string },
+  documentId: string
+): Promise<{ projectShareNote?: string }> {
+  if (!opts.threadId) return {};
+  const { shareCreatedIntoTeamChatProject } =
+    await import('../../../services/groups/createInGroup.js');
+  const outcome = await shareCreatedIntoTeamChatProject({
+    threadId: opts.threadId,
+    userId: opts.userId,
+    documentId,
+  });
+  return outcome.status === 'private' ? { projectShareNote: outcome.note } : {};
+}
+
 /**
  * Eine Tabelle aus einer angehängten Datei — ohne Modell: die Zellen kommen aus
  * der Datei (`sheetFromFile`). Wie `runDocGeneration` landet sie im Projekt,
@@ -238,16 +254,13 @@ export async function createSheetFromFile(opts: {
   const { createSheetDocument } =
     await import('../../../services/sheets/SheetGenerationService.js');
   const doc = await createSheetDocument(opts.structure, opts.userId, 'chat');
-  if (opts.threadId) {
-    const { shareCreatedIntoTeamChatProject } =
-      await import('../../../services/groups/createInGroup.js');
-    await shareCreatedIntoTeamChatProject({
-      threadId: opts.threadId,
-      userId: opts.userId,
-      documentId: doc.id,
-    });
-  }
-  return { documentId: doc.id, title: doc.title, subtype: 'sheets', url: `/office/${doc.id}` };
+  return {
+    documentId: doc.id,
+    title: doc.title,
+    subtype: 'sheets',
+    url: `/office/${doc.id}`,
+    ...(await shareIntoTeamChat(opts, doc.id)),
+  };
 }
 
 type DocGenerationOpts = Parameters<typeof generateDocArtifact>[0];
@@ -261,16 +274,7 @@ export async function runDocGeneration(
   opts: DocGenerationOpts & { threadId?: string | null }
 ): Promise<CreatedDocument | null> {
   const created = await generateDocArtifact(opts);
-  if (created && opts.threadId) {
-    const { shareCreatedIntoTeamChatProject } =
-      await import('../../../services/groups/createInGroup.js');
-    await shareCreatedIntoTeamChatProject({
-      threadId: opts.threadId,
-      userId: opts.userId,
-      documentId: created.documentId,
-    });
-  }
-  return created;
+  return created && { ...created, ...(await shareIntoTeamChat(opts, created.documentId)) };
 }
 
 async function generateDocArtifact(opts: {
@@ -462,6 +466,8 @@ export interface CreatedBoard {
    *  to keep hold of the raw structure. */
   columnNames: string[];
   cardCount: number;
+  /** See `CreatedDocument.projectShareNote`. */
+  projectShareNote?: string;
 }
 
 /**
@@ -477,16 +483,7 @@ export async function runBoardGeneration(
   opts: BoardGenerationOpts & { threadId?: string | null }
 ): Promise<CreatedBoard | null> {
   const created = await generateBoardArtifact(opts);
-  if (created && opts.threadId) {
-    const { shareCreatedIntoTeamChatProject } =
-      await import('../../../services/groups/createInGroup.js');
-    await shareCreatedIntoTeamChatProject({
-      threadId: opts.threadId,
-      userId: opts.userId,
-      documentId: created.boardId,
-    });
-  }
-  return created;
+  return created && { ...created, ...(await shareIntoTeamChat(opts, created.boardId)) };
 }
 
 async function generateBoardArtifact(opts: {

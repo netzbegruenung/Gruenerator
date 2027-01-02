@@ -194,7 +194,13 @@ export { lastUserText } from './classifierHeuristics.js';
 
 export async function pandasComputeNode(
   state: ChatGraphState,
-  opts?: { previousCode?: string; previousError?: string; mode?: 'analyze' | 'fill' }
+  opts?: {
+    previousCode?: string;
+    previousError?: string;
+    mode?: 'analyze' | 'fill';
+    /** Aborts once nobody waits for the code any more (#6231). */
+    signal?: AbortSignal;
+  }
 ): Promise<{ pythonCode: string | null; computeFailed?: boolean }> {
   const startTime = Date.now();
   const isFill = opts?.mode === 'fill';
@@ -244,6 +250,7 @@ Schreibe den Python-Code.`;
       maxOutputTokens: 16000,
       temperature: 0.1,
       json: true,
+      ...(opts?.signal && { signal: opts.signal }),
     });
 
     const parsed = parseCodegenResponse(content);
