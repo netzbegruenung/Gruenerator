@@ -78,6 +78,8 @@ export interface GroupSummary {
   color?: string | null;
   /** ISO time of the latest post, share, comment or chat in the project (server-computed). */
   last_activity_at?: string | null;
+  /** Landesverband whose automatic project this is; absent on ordinary projects. */
+  auto_landesverband?: string | null;
   [key: string]: unknown;
 }
 

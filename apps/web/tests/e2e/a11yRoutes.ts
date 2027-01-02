@@ -121,6 +121,7 @@ export const GEMESSEN: GemesseneRoute[] = [
     url: '/projekte/88888888-8888-4888-8888-888888888888',
     inhalt: 'Prüf-Projekt',
   },
+  { muster: '/rolle/:key', url: '/rolle/gruene-berlin', inhalt: 'Neuer Chat mit Rezept' },
   { muster: '/join-group/:joinToken', url: '/join-group/pruef-join', inhalt: 'Prüf-Projekt' },
 
   // Notebooks und Dokumente.

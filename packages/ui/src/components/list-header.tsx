@@ -10,8 +10,11 @@ import { followInApp } from './entry-list';
 /** Round icon button in the head of a list (sort, marketplace …). */
 export const listHeaderTool = 'size-11 rounded-full text-foreground';
 
-/** The button that creates something. On a phone it floats in reach of the thumb, level with „Support“. */
-export function NewButton({ className, ...props }: ComponentProps<'button'>) {
+/**
+ * The button that creates something, by default the trigger of a menu „Neu“; with
+ * children it does one thing. On a phone it floats in reach of the thumb, level with „Support“.
+ */
+export function NewButton({ className, children, ...props }: ComponentProps<'button'>) {
   return (
     <button
       type="button"
@@ -23,8 +26,12 @@ export function NewButton({ className, ...props }: ComponentProps<'button'>) {
       {...props}
     >
       <PiPlus aria-hidden className="size-5" />
-      Neu
-      <PiCaretDown aria-hidden className="size-4" />
+      {children ?? (
+        <>
+          Neu
+          <PiCaretDown aria-hidden className="size-4" />
+        </>
+      )}
     </button>
   );
 }
@@ -73,7 +80,13 @@ export function ListHeader({
   return (
     <header className="relative mb-8 max-md:mb-4">
       <h1 className="m-0 text-[28px] leading-tight font-bold text-foreground-heading">{title}</h1>
-      <div className="mt-4 flex min-h-11 flex-wrap items-center gap-2 max-md:mt-2">
+      <div
+        className={cn(
+          'mt-4 flex min-h-11 flex-wrap items-center gap-2 max-md:mt-2',
+          // On a phone search and button stand elsewhere: without tabs the row is empty.
+          tabs.length === 0 && 'max-md:min-h-0'
+        )}
+      >
         {tabs.length > 0 && (
           <nav
             aria-label="Bereiche"
