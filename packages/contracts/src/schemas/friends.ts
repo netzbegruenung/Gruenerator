@@ -435,6 +435,7 @@ const assistenzSettingsResponseSchema = z.object({
   pausedReason: friendPausedReasonSchema.nullable(),
   ...friendSettingsSourceFields,
 });
+export type AssistenzFriendSettingsResponse = z.infer<typeof assistenzSettingsResponseSchema>;
 
 /** Each friend's settings answer; its keys are the settings that friend knows. */
 export const friendSettingsResponseSchemas = {

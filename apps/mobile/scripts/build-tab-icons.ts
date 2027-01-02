@@ -46,11 +46,7 @@ const ICONS: Record<string, string> = {
   'projekte-selected': stroked(2.1, FOLDER_COG),
   studio: stroked(1.5, WORKPLACE),
   'studio-selected': stroked(1.8, WORKPLACE),
-  tools: glyph('wrench'),
-  marktplatz: glyph(toolIconKey('marktplatz')),
-  uebersetzer: glyph(toolIconKey('uebersetzer')),
-  parteitage: glyph(toolIconKey('parteitage')),
-  sites: glyph(toolIconKey('sites')),
+  meetings: glyph(toolIconKey('meetings')),
 };
 
 mkdirSync(OUT, { recursive: true });

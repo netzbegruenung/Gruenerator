@@ -9,17 +9,14 @@ import type { Href } from 'expo-router';
  * All valid app routes as a union type
  */
 export type AppRoute =
-  // The tabs: Start (the chat), Projekte, Workplace, Tools
+  // The tabs: Start (the chat), Projekte, Workplace, Termine
   | '/'
   | '/start'
   | '/projekte'
   | '/studio'
-  // Tools pinned to the bar in place of Projekte or the Workplace
-  | '/tab-marktplatz'
-  | '/tab-uebersetzer'
-  | '/tab-parteitage'
-  | '/tab-sites'
-  | '/tools'
+  | '/termine'
+  // The Friends, top right on Start
+  | '/(focused)/friends'
   // Tools
   | '/(focused)/reel'
   | '/(focused)/parteitage'
@@ -27,13 +24,12 @@ export type AppRoute =
   | '/(focused)/sites'
   | '/(focused)/sites/[id]'
   | '/(fullscreen)/video-editor'
-  | '/(focused)/scanner' // redirects to Tools
+  | '/(focused)/scanner' // redirects to Start
   | '/(focused)/vorlagen'
   | '/(focused)/profilbild'
   | '/(focused)/sticker'
   | '/(focused)/sticker-neu'
   | '/(focused)/marktplatz'
-  | '/(focused)/uebersetzer'
   // Briefing; `/(focused)/wissen` only redirects to Projekte
   | '/(focused)/wissen'
   | '/(focused)/briefing'
@@ -77,6 +73,8 @@ export interface ModalRouteParams {
   };
   '/(focused)/chat-conversation': {
     threadId: string;
+    /** `friends`: a back arrow leads to the Friends page it was opened on. */
+    from?: string;
     initialMessage?: string;
     /** @deprecated Redirects to the notebook chat. */
     notebookId?: string;

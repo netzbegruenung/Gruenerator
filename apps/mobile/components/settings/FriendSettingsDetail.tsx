@@ -9,7 +9,6 @@
  * andere Personen, und die App zeigt sie nur an. Hier steht Solis Hauptseite,
  * Groalas in `AssistenzSettings`.
  */
-import { requestFriendVisitNow } from '@gruenerator/chat';
 import {
   FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
@@ -25,12 +24,10 @@ import {
   friendFallbacks,
   friendFolderKey,
   toggleFriendWeekday,
-  useFriendSettings,
 } from '@gruenerator/shared/hooks';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   Platform,
   StyleSheet,
   Text,
@@ -39,6 +36,7 @@ import {
   useColorScheme,
 } from 'react-native';
 
+import { useEditFriendSettings } from '../../hooks/useEditFriendSettings';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, BODY_FONT } from '../../theme';
 import { ChipGroup } from '../common/ChipGroup';
@@ -82,9 +80,7 @@ export function FriendSettingsDetail({
   /** A picker saved its choice: leave the picker. */
   onPicked: () => void;
 }) {
-  const { settings, save } = useFriendSettings(friendId, {
-    onError: (message) => Alert.alert('Nicht gespeichert', message),
-  });
+  const { settings, set } = useEditFriendSettings(friendId);
   const data = settings.data;
 
   if (!data) {
@@ -95,12 +91,6 @@ export function FriendSettingsDetail({
     );
   }
 
-  const set = (patch: FriendSettingsBody) => {
-    // Erst nach dem Speichern: der Besuch kennt sonst die neue Einstellung nicht.
-    if (friendId === 'assistenz' && (patch.proactive || patch.weekdays))
-      void save.mutateAsync(patch).then(requestFriendVisitNow, () => {});
-    else save.mutate(patch);
-  };
   // A picker page saves and returns: the choice is the whole point of the page.
   const pick = (patch: FriendSettingsBody) => {
     set(patch);

@@ -1,5 +1,7 @@
+import { NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
 import { describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import * as WebBrowser from 'expo-web-browser';
 import { View } from 'react-native';
 
 import { BADGE_MAX_FONT_SCALE, ProfileMenu } from './ProfileMenu';
@@ -20,7 +22,22 @@ jest.mock('../common', () => ({ ProfileAvatar: () => null }));
 
 type MeasureCallback = (x: number, y: number, width: number, height: number) => void;
 
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
+
 describe('ProfileMenu', () => {
+  it('opens the newsletter page in the in-app browser', async () => {
+    jest
+      .spyOn(
+        View.prototype as { measureInWindow: (cb: MeasureCallback) => void },
+        'measureInWindow'
+      )
+      .mockImplementation((cb) => cb(340, 700, 40, 40));
+    await render(<ProfileMenu />);
+    await fireEvent.press(screen.getByLabelText('Profilmenü öffnen'));
+    await fireEvent.press(await screen.findByRole('link', { name: 'Newsletter' }));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(NEWSLETTER_SIGNUP_URL);
+  });
+
   it('keeps the menu entries out of the close button, so VoiceOver can reach them (#6271)', async () => {
     // No layout in jest: the trigger reports where it sits, as it would on a phone.
     jest

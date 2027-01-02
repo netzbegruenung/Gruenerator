@@ -1,10 +1,10 @@
 import { type FriendLvPostsResponse, type MonitorLocale } from '@gruenerator/contracts';
+import { shortDay } from '@gruenerator/shared/agents';
 import { cn } from '@gruenerator/ui';
 import { ImageOff } from 'lucide-react';
 import { useId, useState } from 'react';
 
 import { CARD_TITLE } from './friendStyles';
-import { shortDay } from './friendTime';
 
 import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import { CardToggle } from '@/features/monitor/briefing/BriefingCard';

@@ -1,7 +1,7 @@
 import { type MarketplaceItemOf } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { router } from 'expo-router';
+import { Linking } from 'react-native';
 
 import { CanvaVorlagenRow } from './VorlagenShelves';
 
@@ -30,7 +30,7 @@ const plakat = {
   ref: 'tpl-1',
   title: 'Plakat Canva',
   thumbnailUrl: null,
-  template: { thumbUrl: null },
+  template: { thumbUrl: null, templateType: 'canva', externalUrl: 'https://canva.com/tpl-1' },
 };
 
 beforeEach(() => {
@@ -38,23 +38,15 @@ beforeEach(() => {
 });
 
 describe('CanvaVorlagenRow', () => {
-  it('opens a Vorlage and the Canva collection in the Marktplatz', async () => {
+  it('opens a Vorlage at its Canva link', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
     vorlagen(plakat);
     await render(<CanvaVorlagenRow />);
 
     // Without a preview the card shows its title.
     expect(screen.getByText('Plakat Canva')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Plakat Canva' }));
-    expect(router.push).toHaveBeenLastCalledWith({
-      pathname: '/(focused)/marktplatz',
-      params: { item: 'template:tpl-1' },
-    });
-
-    await fireEvent.press(screen.getByText('Alle anzeigen'));
-    expect(router.push).toHaveBeenLastCalledWith({
-      pathname: '/(focused)/marktplatz',
-      params: { kollektion: 'canva' },
-    });
+    expect(openURL).toHaveBeenCalledWith('https://canva.com/tpl-1');
   });
 
   it('shows nothing without Canva Vorlagen', async () => {

@@ -9,9 +9,9 @@ import {
 } from '@gruenerator/shared/agents';
 import { usePublicUserAgents, useUserAgents } from '@gruenerator/shared/grueneratoren';
 import { useAuth, useFriends } from '@gruenerator/shared/hooks';
-import { Redirect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 
 import { AssistantThread, type ThreadWelcome } from '../../components/chat';
 import { ChatBackdrop } from '../../components/chat/ChatBackdrop';
@@ -21,10 +21,12 @@ import { VOICE_DOCK_INSET, VoiceCallBar, VoiceCallOverlay } from '../../componen
 import { WaveformIcon } from '../../components/voice/WaveformIcon';
 import { useChatAgentSelection } from '../../hooks/useChatAgentSelection';
 import { useLinkedThreadId } from '../../hooks/useLinkedThreadId';
+import { useScreenActive } from '../../hooks/useScreenActive';
 import { MobileChatProvider } from '../../providers/MobileChatProvider';
 import { runProjectChatHandoff } from '../../services/projectChatThread';
 import { lightTheme, darkTheme } from '../../theme';
 import { routeWithParams } from '../../types/routes';
+import { goBackOr } from '../../utils/navigation';
 
 import type { Theme } from '../../theme/colors';
 
@@ -88,18 +90,15 @@ function ConversationThread({
 
 /** A friend chat on screen counts as opened: app in front and this screen focused. */
 function useMarkFriendOpened(threadId: string | null) {
-  const focused = useIsFocused();
-  const [active, setActive] = useState(AppState.currentState === 'active');
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
-    return () => sub.remove();
-  }, []);
+  const active = useScreenActive();
   const friend = useFriends().data?.find((f) => f.threadId !== null && f.threadId === threadId);
-  useFriendOpened(friend?.id ?? null, focused && active);
+  useFriendOpened(friend?.id ?? null, active);
 }
 
 type ChatConversationParams = {
   threadId: string;
+  /** `friends`: opened on the Friends page, a back arrow leads there. */
+  from?: string;
   initialMessage?: string;
   /** @deprecated Notebook questions open the notebook chat; kept so older
    *  links still land there instead of in an agent chat. */
@@ -142,6 +141,7 @@ function ChatConversation({
   groupId,
   teamShared,
   handoff,
+  from,
 }: ChatConversationParams) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
@@ -217,14 +217,12 @@ function ChatConversation({
   useMarkFriendOpened(linkedThreadId ?? null);
 
   return (
-    // The same chrome as every tab — drawer button, centred title, profile menu —
-    // instead of a header of the chat's own.
+    // The same chrome as every tab — drawer button, centred title — instead of a
+    // header of the chat's own. Opened from the Friends page it leads back there.
     <ScreenScaffold
       title={activeAgent?.title ?? 'Chat'}
       backdrop={<ChatBackdrop />}
-      // No "+" and no profile menu: both are a tap away in the drawer, and the
-      // bar is needed for the agent's name — they run to 45 characters.
-      headerRight={null}
+      {...(from === 'friends' && { onBack: () => goBackOr('/(focused)/friends') })}
     >
       {linkedThreadId !== undefined && (
         <MobileChatProvider threadId={linkedThreadId}>

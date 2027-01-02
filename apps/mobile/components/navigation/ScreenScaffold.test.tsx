@@ -4,31 +4,22 @@ import { View } from 'react-native';
 
 import { ScreenScaffold } from './ScreenScaffold';
 
-jest.mock('./ProfileMenu', () => ({
-  ProfileMenu: () => {
-    const { View: MockView } = jest.requireActual<{ View: typeof View }>('react-native');
-    return <MockView testID="profile-menu" />;
-  },
-}));
 jest.mock('./SidebarMenuButton', () => ({ SidebarMenuButton: () => null }));
 jest.mock('expo-linear-gradient', () => ({ LinearGradient: () => null }));
 
 describe('ScreenScaffold', () => {
-  it('shows the profile menu when headerRight is omitted', async () => {
-    await render(
+  it('shows the one control a screen passes, and nothing by default', async () => {
+    const { rerender } = await render(
       <ScreenScaffold title="T">
         <View />
       </ScreenScaffold>
     );
-    expect(screen.getByTestId('profile-menu')).toBeTruthy();
-  });
-
-  it('shows nothing when headerRight is null', async () => {
-    await render(
-      <ScreenScaffold title="T" headerRight={null}>
+    expect(screen.queryByTestId('control')).toBeNull();
+    await rerender(
+      <ScreenScaffold title="T" headerRight={<View testID="control" />}>
         <View />
       </ScreenScaffold>
     );
-    expect(screen.queryByTestId('profile-menu')).toBeNull();
+    expect(screen.getByTestId('control')).toBeTruthy();
   });
 });

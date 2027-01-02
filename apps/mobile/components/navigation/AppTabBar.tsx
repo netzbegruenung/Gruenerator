@@ -4,12 +4,12 @@ import { useContext } from 'react';
 import { Pressable, StyleSheet, View, useColorScheme } from 'react-native';
 
 import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
-import { pinnableTab, useTabBarStore } from '../../stores/tabBarStore';
 import { colors, darkTheme, lightTheme, spacing } from '../../theme';
 import { findToolTheme } from '../../theme/toolTheme';
 import { GrueneratorLoadingIcon } from '../chat/GrueneratorLoadingIcon';
 import { placeIcon } from '../icons/TabIcons';
 import { MenuIcon } from '../icons/WebMirrorIcons';
+import { MEETINGS_FEATURES } from '../meetings/meetingsFeatures';
 
 const ICON = 26;
 
@@ -20,8 +20,12 @@ export interface BarTab {
   label: string;
 }
 
-const START: BarTab = { id: 'start', name: 'start', label: 'Start' };
-const TOOLS: BarTab = { id: 'tools', name: 'tools', label: 'Tools' };
+const TABS: BarTab[] = [
+  { id: 'start', name: 'start', label: 'Start' },
+  { id: 'projekte', name: 'projekte', label: 'Projekte' },
+  { id: 'studio', name: 'studio', label: 'Workplace' },
+  { id: 'meetings', name: 'termine', label: 'Termine' },
+];
 
 function TabIcon({ id, color, active }: { id: string; color: string; active: boolean }) {
   switch (id) {
@@ -31,35 +35,26 @@ function TabIcon({ id, color, active }: { id: string; color: string; active: boo
     case 'projekte':
     case 'studio':
       return placeIcon(id, ICON, color, active);
-    case 'tools':
-      return <MenuIcon name="wrench" size={ICON} color={color} />;
-    case 'marktplatz':
-    case 'uebersetzer':
-    case 'parteitage':
-    case 'sites':
+    case 'meetings':
       return <MenuIcon name={toolIconKey(id)} size={ICON} color={color} />;
     default:
       return null;
   }
 }
 
-/** Start, the person's pinned places (Projekte and the Workplace by default), Tools. */
+/** The fixed tabs. Termine shows with access to one of its parts (`useAllowedFeatures`). */
 export function useBarTabs(): BarTab[] {
-  const slots = useTabBarStore((s) => s.slots);
   const { allowed } = useAllowedFeatures();
-  const pinned = slots
-    .map(pinnableTab)
-    .filter((t) => t.feature === null || allowed.has(t.feature))
-    .map((t) => ({ id: t.id, name: t.route, label: t.label }));
-  return [START, ...pinned, TOOLS];
+  const hasTermine = MEETINGS_FEATURES.some((feature) => allowed.has(feature));
+  return hasTermine ? TABS : TABS.filter((tab) => tab.id !== 'meetings');
 }
 
 /**
- * The bar at the foot of the app: Start, two places the person picks on the Tools
- * tab (a long press on a tile), and Tools. Drawn like the ChatGPT and Claude apps: icons
+ * The bar at the foot of the app: Start, Projekte, Workplace and Termine, always
+ * in the same places. Drawn like the ChatGPT and Claude apps: icons
  * only, no line above it, the active tab on a soft pill in its page's tone
  * (eucalyptus where the page has none). The icons are web's
- * nav icons (`apps/web/src/config/icons.ts`: home, projekte, workplace, tools),
+ * nav icons (`apps/web/src/config/icons.ts`),
  * so a tab and its web counterpart look alike. Without a visible label each tab
  * carries its name for screen readers.
  *

@@ -181,3 +181,18 @@ export {
   isFriendAgentId,
   type FriendDefinition,
 } from './friends.js';
+
+export {
+  FRIEND_BLINK_MS,
+  FRIEND_CHEER_MS,
+  FRIEND_GESTURES,
+  FRIEND_POSE_BOXES,
+  friendBlinkDelay,
+  friendGestureMs,
+  friendPose,
+  type FriendPose,
+  type FriendPoseBox,
+  type FriendPoseOf,
+} from './friendPoses.js';
+
+export { friendWaitingText, shortDay } from './friendDay.js';

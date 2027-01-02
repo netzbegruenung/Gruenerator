@@ -1,21 +1,18 @@
 import {
-  FRIEND_RUN_HOURS,
+  type AssistenzFriendSettingsResponse,
   type FriendBriefing,
   type FriendLatestResponse,
-  type FriendSettingsResponse,
   type MonitorLocale,
 } from '@gruenerator/contracts';
+import { friendWaitingText, shortDay } from '@gruenerator/shared/agents';
 import { cn } from '@gruenerator/ui';
 import { useId } from 'react';
 import { Link } from 'react-router-dom';
 
 import { CARD_SUBTITLE, CARD_TITLE } from './friendStyles';
-import { berlinHour, shortDay } from './friendTime';
 
 import { DASH_FOCUS, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import { CardToggle } from '@/features/monitor/briefing/BriefingCard';
-
-type AssistenzSettings = Extract<FriendSettingsResponse, { friendId: 'assistenz' }>;
 
 const ITEM_LINK = cn('rounded-sm text-inherit no-underline hover:underline', DASH_FOCUS);
 
@@ -66,32 +63,6 @@ function Section({
   );
 }
 
-/** Warum heute (noch) kein Briefing da ist. */
-function waitingText(
-  today: FriendLatestResponse['today'],
-  settings: AssistenzSettings,
-  day: string
-): string {
-  switch (today) {
-    case 'posted':
-      return 'Das Briefing von heute ist nicht mehr da.';
-    case 'silent':
-      return 'Heute gibt es nichts Neues für dich.';
-    case 'failed':
-      return 'Das hat heute noch nicht geklappt. Groala versucht es später noch einmal.';
-    case 'pending':
-      return 'Groala schreibt gerade dein Briefing.';
-    case null: {
-      const hour = settings.runHour ?? FRIEND_RUN_HOURS.assistenz.start;
-      if (!settings.weekdays.includes(new Date(day).getUTCDay()))
-        return 'Für heute hast du kein Briefing eingestellt.';
-      return berlinHour(new Date()) < hour
-        ? `Groala meldet sich heute ab ${hour} Uhr.`
-        : 'Dein Briefing für heute ist noch nicht da.';
-    }
-  }
-}
-
 /** „Groalas Übersicht“: das Briefing von heute, oder warum es noch keins gibt. */
 export function FriendDayCard({
   data: { today, latest },
@@ -102,7 +73,7 @@ export function FriendDayCard({
   onToggle,
 }: {
   data: FriendLatestResponse;
-  settings: AssistenzSettings;
+  settings: AssistenzFriendSettingsResponse;
   day: string;
   locale: MonitorLocale;
   open: boolean;
@@ -147,7 +118,7 @@ export function FriendDayCard({
         <p className="m-0">Dein Briefing für heute steht im Chat.</p>
       ) : (
         <>
-          <p className="m-0">{waitingText(today, settings, day)}</p>
+          <p className="m-0">{friendWaitingText(today, settings, day)}</p>
           {latest && (
             <p className={cn('m-0', DASH_MUTED)}>
               {`Das Briefing vom ${shortDay(latest.day, locale)} steht noch im Chat.`}

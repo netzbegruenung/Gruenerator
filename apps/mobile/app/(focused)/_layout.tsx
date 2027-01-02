@@ -28,14 +28,14 @@ export default function FocusedLayout() {
   return (
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="reel" options={{ title: 'Reel' }} />
-      <Stack.Screen name="uebersetzer" options={{ title: 'Übersetzer' }} />
+      <Stack.Screen name="friends" options={{ title: 'Friends' }} />
       <Stack.Screen name="sites/index" options={{ title: 'Websites' }} />
       <Stack.Screen name="sites/[id]" options={{ headerShown: false, title: 'Website' }} />
       <Stack.Screen name="sites/blog/[id]" options={{ headerShown: false, title: 'Blog' }} />
       <Stack.Screen name="vorlagen" options={{ title: 'Vorlagen' }} />
       <Stack.Screen name="profilbild" options={{ title: 'Profilbild' }} />
       <Stack.Screen name="sticker" options={{ title: 'Sticker & Hintergründe' }} />
-      <Stack.Screen name="marktplatz" options={{ title: 'Marktplatz' }} />
+      <Stack.Screen name="marktplatz/index" options={{ title: 'Marktplatz' }} />
       <Stack.Screen name="marktplatz/landesverband/[slug]" options={{ title: 'Marktplatz' }} />
       <Stack.Screen name="meetings" options={{ title: 'Termine' }} />
       <Stack.Screen name="parteitage/index" options={{ title: 'Parteitage' }} />

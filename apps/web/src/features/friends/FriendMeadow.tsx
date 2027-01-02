@@ -1,10 +1,10 @@
 import './friendMeadow.css';
 
 import { type FriendId } from '@gruenerator/contracts';
+import groala from '@gruenerator/shared/assets/friends/groala-winkt.webp';
+import soli from '@gruenerator/shared/assets/friends/soli-pinsel.webp';
 
 import feiern from '@/assets/friends/friends-feiern.webp';
-import groala from '@/assets/friends/groala-winkt.webp';
-import soli from '@/assets/friends/soli-pinsel.webp';
 
 /** Die Wiese am Ende der Seite. Wer schläft, steht nicht darauf. */
 export function FriendMeadow({ on }: { on: Record<FriendId, boolean> }) {

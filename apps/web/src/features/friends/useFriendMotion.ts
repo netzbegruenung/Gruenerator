@@ -1,8 +1,8 @@
 import { type FriendId } from '@gruenerator/contracts';
+import { FRIEND_GESTURES, friendGestureMs, type FriendPose } from '@gruenerator/shared/agents';
 import { berlinDay } from '@gruenerator/shared/utils';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 
-import { type FriendPose } from './friendPoses';
 import { useReducedMotion } from './useReducedMotion';
 
 import { type BriefingCardId } from '@/features/monitor/briefing/BriefingCard';
@@ -29,12 +29,6 @@ export const CARD_FRIEND: Partial<Record<BriefingCardId, FriendId>> = {
 };
 
 const TURN_ORDER: readonly FriendId[] = ['assistenz', 'social'];
-const GESTURES: Record<FriendId, readonly FriendPose[]> = {
-  assistenz: ['winkt', 'kopf', 'schaut'],
-  social: ['winkt', 'huepft', 'pinsel'],
-};
-const GESTURE_MS: Partial<Record<FriendPose, number>> = { huepft: 900, winkt: 2_200 };
-const DEFAULT_GESTURE_MS = 3_600;
 
 /** So lange muss nach Scrollen oder Tippen Ruhe sein. */
 const QUIET_MS = 4_000;
@@ -100,10 +94,7 @@ export function useFriendMotion({
 
   useEffect(() => {
     if (!gesture) return;
-    const timer = window.setTimeout(
-      () => setGesture(null),
-      GESTURE_MS[gesture.pose] ?? DEFAULT_GESTURE_MS
-    );
+    const timer = window.setTimeout(() => setGesture(null), friendGestureMs(gesture.pose));
     return () => window.clearTimeout(timer);
   }, [gesture]);
 
@@ -147,7 +138,8 @@ export function useFriendMotion({
 
       const candidates = TURN_ORDER.filter((id) => awake[id]);
       const friendId = candidates.find((id) => id !== last.current?.friendId) ?? candidates[0];
-      const pose = friendId && pick(GESTURES[friendId].filter((g) => g !== last.current?.pose));
+      const pose =
+        friendId && pick(FRIEND_GESTURES[friendId].filter((g) => g !== last.current?.pose));
       if (pose) {
         last.current = { friendId, pose };
         setGesture(last.current);

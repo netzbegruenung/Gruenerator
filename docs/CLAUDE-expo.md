@@ -99,7 +99,7 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 **Kopfleiste (beide Plattformen)**
 
 - **Zwei Kopfleisten, nach Seitenart, keine dritte:**
-  - Tab-Seiten (Start, Projekte, Workplace, Tools, angeheftete Tabs) nehmen `ScreenScaffold`: Menü-Knopf links, und auf iOS braucht die native Tab-Leiste dessen Scroll-Kette (siehe unten).
+  - Tab-Seiten (Start, Projekte, Workplace, Termine) nehmen `ScreenScaffold`: Menü-Knopf links, und auf iOS braucht die native Tab-Leiste dessen Scroll-Kette (siehe unten).
   - Geschobene Seiten nehmen die **native Stack-Leiste**: das Layout setzt `screenOptions={useStackScreenOptions(…)}` (`components/navigation/stackHeader.tsx`), die Seite rendert `SubpageScreen` (Titel, `headerRight`, `pageColor`, `search`) oder setzt `<Stack.Screen options>`. iOS 26 liefert damit Glas, gruppierte Knöpfe und die Randgeste, Android den Material-Pfeil; nachbauen lässt sich das nicht dauerhaft.
   - Bewusst ohne native Leiste: der Chat und das Notebook (randlose Seiten mit Verlauf und Composer, `ScreenScaffold` mit `onBack`), die Sites-Editoren (Glas-Leiste über der Vorschau, `SitesChrome`) und Formular-Sheets (`SheetHeader`).
   - **Falle:** die native Leiste kennt nur ihren eigenen Stapel. Die erste Seite eines verschachtelten Stacks (`(focused)`, Grüneratoren) bekam deshalb kein Zurück, sobald sie direkt aus einem Tab oder per Link geöffnet wurde. `useStackScreenOptions` setzt dort einen eigenen Knopf mit `goBackOr(fallback)`.
@@ -107,7 +107,7 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 - Rechts nur die wichtigsten Aktionen als Symbole, Rest ins „…“-Menü. Apple: höchstens drei Gruppen; Text-Aktionen (z. B. „Bearbeiten“) von Symbolen getrennt halten.
 - Titel kurz (HIG: unter 15 Zeichen, damit Platz für Bedienelemente bleibt), eine Zeile, gekürzt statt umbrochen.
 - Seiten-Suche ist eine Aktion dieser Leiste (siehe **Suche**), kein Feld im Inhalt. Geschobene Seiten nehmen die native Suche (`SubpageScreen` `search`: `integratedButton`, nicht in die untere Werkzeugleiste, damit sie dort sitzt, wo die Tab-Seiten ihre Lupe haben).
-- Eine geschobene Seite zeigt kein Profilmenü.
+- Das Profilmenü sitzt unten rechts im Menü (`ThreadListDrawer`) und öffnet nach oben, in keiner Kopfleiste. Rechts oben auf Start stehen die Friends (`FriendsButton`) und öffnen `/(focused)/friends`.
 - Eine Webseite eine Ebene unter einer nativen Liste (ein Meeting, eine Terminumfrage) öffnet als `/(focused)/web-page`: schiebt sich herein, Zurück-Pfeil, Randgeste. Editoren, Formulare und Seiten mit Ungespeichertem bleiben im `/(fullscreen)/web-viewer` mit ×. Welche Pfade geschoben werden, sagt `isPushedPage` (`services/webview/hostChrome.ts`). Titel, „…“-Menü und Teilen einer solchen Seite stehen in der nativen Leiste, nicht noch einmal auf der Seite: `headerKind` gibt `'page'` zurück, die Seite meldet sie mit `useNativeEditorBar` und lässt ihren eigenen Kopf weg, sobald der Hook `true` liefert. Ihre Suche ist die native (`onSearch`, Nachrichten `PAGE_SEARCH`/`PAGE_SEARCH_END`).
 - Zwei Ansichten desselben Bereichs (Meetings/Terminumfragen) wechselt ein Umschalter oben im Inhalt (`SegmentedControl variant="track"`), keine zweite Tab-Leiste unten.
 - **Tastatur in der WebView:** dort schrumpft `window.innerHeight` mit, und iOS schiebt die Seite hoch. Ein Sheet begrenzt seine Höhe deshalb mit `--mobile-keyboard-height`, nicht mit `--mobile-keyboard-offset` (`useMobileKeyboardOffset`).
@@ -123,21 +123,21 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 
 **Tab-Leiste (iOS)**
 
-- iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben Plätze wie `AppTabBar` (Start, zwei angeheftete, Tools).
+- iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben vier festen Plätze wie `AppTabBar`: Start, Projekte, Workplace, Termine (nur mit Zugang). Kein Anheften, kein fünfter Platz, kein „Mehr“.
 - **Icons sind die von Web und Android**, als Template-PNG aus `assets/tab-icons/`. UIKit zeichnet nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
-- Die Leiste schrumpft beim Runterscrollen (`minimizeBehavior="onScrollDown"`), außer auf Start: dort sitzt der Composer direkt darüber.
-- **Kein fünfter Platz für Suche**: ein Such-Tab (`role="search"`) nimmt der Leiste ein Fünftel der Breite. Über der Leiste (`NativeTabs.BottomAccessory`) steht „Suche“ nur auf Tools; auf jedem Tab gestapelt wirkte es wie eine zweite Leiste.
+- Die Leiste bleibt beim Scrollen stehen (`minimizeBehavior="never"`).
+- **Kein fünfter Platz für Suche**: ein Such-Tab (`role="search"`) nimmt der Leiste ein Fünftel der Breite. Die Suche sitzt im Menü.
 
-**Scroll-Kette (sonst schrumpft nichts)**
+**Scroll-Kette**
 
-- react-native-screens findet die ScrollView eines Tabs nur über `subviews[0]` (`RNSScrollViewFinder`). Schrumpfen, natives Nach-oben beim zweiten Tippen und der Abstand zur Leiste hängen daran.
+- react-native-screens findet die ScrollView eines Tabs nur über `subviews[0]` (`RNSScrollViewFinder`). Natives Nach-oben beim zweiten Tippen und der Abstand zur Leiste hängen daran.
 - Deshalb legt `ScreenScaffold` auf iOS den Inhalt vor die Kopfzeile (`column-reverse`), und eine scrollende Tab-Seite nimmt `pageColor` statt `backdrop`. Eine View davor, auch eine leere Hintergrund-View, bricht die Kette. Falle in Fabric: eine View, die nur einen Hintergrund trägt, bekommt eine eigene native View, ihre Kinder landen aber im Elternteil.
 - Prüfen mit lldb an der laufenden App (`RNSTabsScreenComponentView` → `subviews[0]` folgen), nicht am Screenshot.
 
 **Suche**
 
-- Übergreifende Suche (Chats, Dokumente, Designs, Notebooks, Medien; `/api/global-search`): Lupe unten im Menü (`ThreadListDrawer`, Muster der ChatGPT-App) und „Suche“ über der Leiste auf Tools, beide öffnen `/(focused)/suche`.
-- Suche innerhalb einer Seite (iOS und Android gleich): eine Lupe oben rechts anstelle des Profilmenüs; ein Tipp macht die Kopfleiste selbst zum Suchfeld, fokussiert, mit „Abbrechen“ (`ScreenScaffold` `search`). Nie ein Feld in der Liste und nie ein runder Such-Knopf über dem Inhalt — das ist weder iOS 26 noch Material 3.
+- Übergreifende Suche (Chats, Dokumente, Designs, Notebooks, Medien; `/api/global-search`): Lupe unten im Menü (`ThreadListDrawer`, Muster der ChatGPT-App), öffnet `/(focused)/suche`.
+- Suche innerhalb einer Seite (iOS und Android gleich): eine Lupe oben rechts; ein Tipp macht die Kopfleiste selbst zum Suchfeld, fokussiert, mit „Abbrechen“ (`ScreenScaffold` `search`). Nie ein Feld in der Liste und nie ein runder Such-Knopf über dem Inhalt — das ist weder iOS 26 noch Material 3.
 
 **Liquid Glass**
 

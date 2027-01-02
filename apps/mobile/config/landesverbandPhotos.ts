@@ -15,7 +15,7 @@ import photoSchleswigHolstein from '../assets/landesverbaende/schleswig-holstein
 import photoThueringen from '../assets/landesverbaende/thueringen-v1-card-480.webp';
 
 /**
- * The Marktplatz card photo of each Landesverband, bundled rather than loaded
+ * The card photo of each Landesverband, bundled rather than loaded
  * from the web origin: 11 files at ~300 KB together, available offline and
  * independent of when the web deploys them. Keys are `cover.file` from
  * `LANDESVERBAND_COVERS`; the web serves the same files under `/images/**`.
@@ -37,13 +37,8 @@ const PHOTOS: Record<string, number> = {
   'thueringen-v1': photoThueringen,
 };
 
-/** The bundled photo of a Marktplatz cover (`cover.file`), `null` when none is bundled. */
-export function getLandesverbandPhotoByFile(file: string): number | null {
-  return PHOTOS[file] ?? null;
-}
-
 /** The bundled photo of a Landesverband notebook, `null` for any other notebook. */
 export function getLandesverbandPhoto(notebookId: string): number | null {
   const cover = landesverbandCoverForNotebook(notebookId);
-  return cover ? getLandesverbandPhotoByFile(cover.file) : null;
+  return cover ? (PHOTOS[cover.file] ?? null) : null;
 }

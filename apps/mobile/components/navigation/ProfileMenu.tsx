@@ -1,5 +1,8 @@
 import { useAuth } from '@gruenerator/shared/hooks';
+import { toolIconKey } from '@gruenerator/shared/icons';
+import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
+import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useRef, useState } from 'react';
 import {
   View,
@@ -11,16 +14,22 @@ import {
   useWindowDimensions,
   type ViewInstance,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useDrawerStore } from '../../hooks/useDrawerStore';
 import { useUnreadCount } from '../../hooks/useNotifications';
 import { logout } from '../../services/auth';
 import { lightTheme, darkTheme, colors, spacing, borderRadius, BODY_FONT } from '../../theme';
 import { ProfileAvatar } from '../common';
+import { MenuIcon } from '../icons/WebMirrorIcons';
 import { NotificationList } from '../notifications/NotificationList';
 import { openSettings } from '../settings/openSettings';
 
-// Projekte and Agentura are tiles on Arbeiten; Einstellungen is a sheet, not a
-// destination. What is left here is about the account.
+/** Public pages, opened in the in-app browser. */
+const LINKS = [
+  { id: 'doku', label: 'Doku', url: DOKU_URL },
+  { id: 'newsletter', label: 'Newsletter', url: NEWSLETTER_SIGNUP_URL },
+] as const;
 
 const getPossessiveForm = (name: string | undefined): string => {
   if (!name) return 'Dein';
@@ -31,8 +40,10 @@ const getPossessiveForm = (name: string | undefined): string => {
 };
 
 interface Anchor {
+  /** Where the trigger begins; the panel ends above it. */
   top: number;
   right: number;
+  width: number;
 }
 
 const PANEL_WIDTH = 280;
@@ -41,22 +52,30 @@ const PANEL_WIDTH = 280;
  *  with the text (`minHeight`): at a fixed 16 pt, „9+" was cut off from 200 % on (#6271). */
 export const BADGE_MAX_FONT_SCALE = 1.5;
 
+/**
+ * The account, at the foot of the drawer: a tap on the face opens the menu above
+ * it. Whatever leads to another page closes the drawer on the way.
+ */
 export function ProfileMenu() {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
+  const { width: screenWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const closeDrawer = useDrawerStore((s) => s.closeDrawer);
   const { user, isLoggingOut } = useAuth();
   const unreadCount = useUnreadCount();
 
   const triggerRef = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(false);
-  const [anchor, setAnchor] = useState<Anchor>({ top: 0, right: 0 });
+  const [anchor, setAnchor] = useState<Anchor>({ top: 0, right: 0, width: PANEL_WIDTH });
 
   const handleOpen = useCallback(() => {
-    triggerRef.current?.measureInWindow((x, y, triggerWidth, triggerHeight) => {
+    triggerRef.current?.measureInWindow((x, y, triggerWidth) => {
+      const end = x + triggerWidth;
       setAnchor({
-        top: y + triggerHeight + spacing.xsmall,
-        right: screenWidth - (x + triggerWidth),
+        top: y,
+        right: screenWidth - end,
+        width: Math.min(PANEL_WIDTH, end - spacing.medium),
       });
       setOpen(true);
     });
@@ -65,6 +84,17 @@ export function ProfileMenu() {
   const handleLogout = useCallback(() => {
     setOpen(false);
     void logout();
+  }, []);
+
+  const handleNavigate = useCallback(() => {
+    setOpen(false);
+    closeDrawer();
+  }, [closeDrawer]);
+
+  // The menu stays until the browser is done: iOS presents it above the menu, and
+  // would drop it if the menu were on its way out at that moment.
+  const handleLink = useCallback((url: string) => {
+    void WebBrowser.openBrowserAsync(url).finally(() => setOpen(false));
   }, []);
 
   const firstName = user?.display_name?.split(' ')[0];
@@ -118,89 +148,118 @@ export function ProfileMenu() {
             accessibilityLabel="Profilmenü schließen"
           />
           <View
+            pointerEvents="box-none"
             style={[
-              styles.panel,
+              styles.slot,
               {
-                top: anchor.top,
+                top: insets.top,
                 right: anchor.right,
-                maxHeight: screenHeight - anchor.top - spacing.large,
-                backgroundColor: theme.background,
-                borderColor: theme.border,
+                width: anchor.width,
+                height: anchor.top - spacing.xsmall - insets.top,
               },
             ]}
           >
-            <Pressable
-              onPress={() => {
-                setOpen(false);
-                openSettings();
-              }}
-              style={({ pressed }) => [
-                styles.header,
-                { backgroundColor: pressed ? theme.surface : 'transparent' },
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel="Profil und Einstellungen öffnen"
-            >
-              <ProfileAvatar
-                userId={user?.id}
-                displayName={user?.display_name}
-                email={user?.email}
-                size="medium"
-              />
-              <View style={styles.headerInfo}>
-                <Text style={[styles.headerName, { color: theme.text }]} numberOfLines={1}>
-                  {getPossessiveForm(firstName)} Grünerator
-                </Text>
-                <Text
-                  style={[styles.headerEmail, { color: theme.textSecondary }]}
-                  numberOfLines={1}
-                >
-                  {user?.email || ''}
-                </Text>
-              </View>
-            </Pressable>
-
-            <View style={[styles.separator, { backgroundColor: theme.border }]} />
-
-            <Pressable
-              onPress={() => {
-                setOpen(false);
-                openSettings();
-              }}
-              style={({ pressed }) => [
-                styles.row,
-                { backgroundColor: pressed ? theme.surface : 'transparent' },
-              ]}
-              accessibilityRole="button"
-            >
-              <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
-              <Text style={[styles.rowLabel, { color: theme.text }]}>Einstellungen</Text>
-            </Pressable>
-
-            {/* Brings its own leading separator, and renders nothing at all when
-                there are no notifications — so an empty feed costs no space. */}
-            <NotificationList onNavigate={() => setOpen(false)} />
-
-            <View style={[styles.separator, { backgroundColor: theme.border }]} />
-
-            <Pressable
-              onPress={handleLogout}
-              disabled={isLoggingOut}
-              style={({ pressed }) => [
-                styles.row,
+            <View
+              style={[
+                styles.panel,
                 {
-                  backgroundColor: pressed ? theme.surface : 'transparent',
-                  opacity: isLoggingOut ? 0.5 : 1,
+                  backgroundColor: theme.background,
+                  borderColor: theme.border,
                 },
               ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isLoggingOut, busy: isLoggingOut }}
             >
-              <Ionicons name="log-out-outline" size={20} color={colors.error[600]} />
-              <Text style={[styles.rowLabel, { color: colors.error[600] }]}>
-                {isLoggingOut ? 'Wird abgemeldet…' : 'Abmelden'}
-              </Text>
-            </Pressable>
+              <Pressable
+                onPress={() => {
+                  openSettings();
+                  handleNavigate();
+                }}
+                style={({ pressed }) => [
+                  styles.header,
+                  { backgroundColor: pressed ? theme.surface : 'transparent' },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="Profil und Einstellungen öffnen"
+              >
+                <ProfileAvatar
+                  userId={user?.id}
+                  displayName={user?.display_name}
+                  email={user?.email}
+                  size="medium"
+                />
+                <View style={styles.headerInfo}>
+                  <Text style={[styles.headerName, { color: theme.text }]} numberOfLines={1}>
+                    {getPossessiveForm(firstName)} Grünerator
+                  </Text>
+                  <Text
+                    style={[styles.headerEmail, { color: theme.textSecondary }]}
+                    numberOfLines={1}
+                  >
+                    {user?.email || ''}
+                  </Text>
+                </View>
+              </Pressable>
+
+              <View style={[styles.separator, { backgroundColor: theme.border }]} />
+
+              <Pressable
+                onPress={() => {
+                  openSettings();
+                  handleNavigate();
+                }}
+                style={({ pressed }) => [
+                  styles.row,
+                  { backgroundColor: pressed ? theme.surface : 'transparent' },
+                ]}
+                accessibilityRole="button"
+              >
+                <Ionicons name="settings-outline" size={20} color={theme.textSecondary} />
+                <Text style={[styles.rowLabel, { color: theme.text }]}>Einstellungen</Text>
+              </Pressable>
+
+              {/* Brings its own leading separator, and renders nothing at all when
+                there are no notifications — so an empty feed costs no space. */}
+              <NotificationList onNavigate={handleNavigate} />
+
+              <View style={[styles.separator, { backgroundColor: theme.border }]} />
+
+              {LINKS.map(({ id, label, url }) => (
+                <Pressable
+                  key={id}
+                  onPress={() => handleLink(url)}
+                  style={({ pressed }) => [
+                    styles.row,
+                    { backgroundColor: pressed ? theme.surface : 'transparent' },
+                  ]}
+                  accessibilityRole="link"
+                  accessibilityHint="Öffnet im Browser"
+                >
+                  <MenuIcon name={toolIconKey(id)} size={20} color={theme.textSecondary} />
+                  <Text style={[styles.rowLabel, { color: theme.text }]}>{label}</Text>
+                  <Ionicons name="open-outline" size={16} color={theme.textSecondary} />
+                </Pressable>
+              ))}
+
+              <View style={[styles.separator, { backgroundColor: theme.border }]} />
+
+              <Pressable
+                onPress={handleLogout}
+                disabled={isLoggingOut}
+                style={({ pressed }) => [
+                  styles.row,
+                  {
+                    backgroundColor: pressed ? theme.surface : 'transparent',
+                    opacity: isLoggingOut ? 0.5 : 1,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: isLoggingOut, busy: isLoggingOut }}
+              >
+                <Ionicons name="log-out-outline" size={20} color={colors.error[600]} />
+                <Text style={[styles.rowLabel, { color: colors.error[600] }]}>
+                  {isLoggingOut ? 'Wird abgemeldet…' : 'Abmelden'}
+                </Text>
+              </Pressable>
+            </View>
           </View>
         </View>
       </Modal>
@@ -234,9 +293,10 @@ const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
   },
+  // From the top of the screen to just above the face; the panel sits at its foot.
+  slot: { position: 'absolute', justifyContent: 'flex-end' },
   panel: {
-    position: 'absolute',
-    width: PANEL_WIDTH,
+    flexShrink: 1,
     borderRadius: borderRadius.large,
     borderWidth: StyleSheet.hairlineWidth,
     borderCurve: 'continuous',

@@ -9,30 +9,23 @@ import { colors, spacing, lightTheme, darkTheme, HEADING_FONT_BOLD, BODY_FONT } 
 import { SearchField } from '../agentura/SearchField';
 
 import { BACK_ICON, HEADER_BACK_ICON_SIZE } from './HeaderBackButton';
-import { ProfileMenu } from './ProfileMenu';
 import { SidebarMenuButton } from './SidebarMenuButton';
 
 /**
  * Shared tab-screen chrome: top-safe area + the app gradient background + the standard
- * header bar (drawer button · centered title · profile menu). Screens render only their
+ * header bar (drawer button · centered title · one control). Screens render only their
  * own content as children.
  *
  * Pass `backdrop` to layer a per-tab background behind the content (the mobile echoes of
  * the web workplace's per-tab tints: Chat sunrise, Wissen pink, Arbeiten flat). It renders
  * above the default app gradient but below the header + content.
  *
- * `headerRight` is the trailing slot, and it holds exactly ONE control. It
- * defaults to the profile menu; a screen that has something more useful to put
- * there replaces it (Arbeiten and Studio: the grid/list switch). It used to be
+ * `headerRight` is the trailing slot, and it holds exactly ONE control (Start:
+ * the Friends). Empty by default: the profile menu lives in the drawer. It used to be
  * two props — a free `action` slot AND a `showProfile` flag — which let a screen
  * put two controls side by side and squeeze the title between them. One slot
  * makes that impossible rather than merely discouraged. `ReactElement` rather
  * than `ReactNode` for the same reason: an array does not typecheck.
- *
- * Pass `headerRight={null}` to give the title the whole bar. The chat does: agent
- * names run to 45 characters ("Bürger*innenanfragen (Mecklenburg-Vorpommern)"),
- * and naming the agent matters more there than a control that is one tap away
- * through the drawer anyway.
  *
  * `onBack` swaps the drawer button for a back arrow. That is what the pushed
  * screens (Agentura, Projekte) use: same chrome as the tabs, but the leading
@@ -91,12 +84,10 @@ export function ScreenScaffold({
     >
       <Ionicons name="search" size={24} color={theme.text} />
     </Pressable>
-  ) : headerRight === undefined ? (
-    <ProfileMenu />
   ) : (
     headerRight
   );
-  // Same cap as the content below, so the drawer button and the profile menu stop
+  // Same cap as the content below, so the drawer button and the trailing control stop
   // where the page stops. Pinned to the screen edges they sat ~990dp apart on an
   // iPad with the title marooned between them, reading as three unrelated
   // controls rather than as one bar.

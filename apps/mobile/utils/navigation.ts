@@ -23,6 +23,6 @@ export function goBackOr(fallback: Href): void {
 export function goHome(): void {
   router.dismissTo('/start');
   // dismissTo only pops a stack: on the root of another tab (Projekte,
-  // Workplace, Tools) there is nothing to pop, so switch the tab as well.
+  // Workplace, Termine) there is nothing to pop, so switch the tab as well.
   router.navigate('/start');
 }

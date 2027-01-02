@@ -20,21 +20,17 @@ import {
   useUserAgents,
 } from '@gruenerator/shared/grueneratoren';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Alert, Pressable, View, Text, SectionList, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { searchTextOf, type MarketItem } from '../../components/agentura/marketItem';
 import { buildMarketMenuActions, type MarketMenuId } from '../../components/agentura/marketMenu';
 import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
-import { Button, ListGroup, SkeletonRows } from '../../components/common';
-import { Fab } from '../../components/common/Fab';
+import { ListGroup, SkeletonRows } from '../../components/common';
 import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
 import { SHEET_HANDOFF_MS } from '../../components/common/sheetHandoff';
 import { MarketCard } from '../../components/marketplace/MarketCard';
-import { MarketplaceSheet } from '../../components/marketplace/MarketplaceSheet';
-import { marketplaceRoute } from '../../components/marketplace/marketplaceTarget';
 import { SubpageScreen } from '../../components/navigation/SubpageScreen';
 import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
 import { useAgenturaCatalog } from '../../hooks/agents/useAgenturaCatalog';
@@ -42,14 +38,11 @@ import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
 import { useSharedUserAgents } from '../../hooks/agents/useSharedUserAgents';
 import { useUserLibrary } from '../../hooks/agents/useUserLibrary';
 import { useTheme } from '../../hooks/useTheme';
-import { colors, spacing, BODY_FONT, HEADING_FONT_SEMIBOLD } from '../../theme';
+import { spacing, BODY_FONT, HEADING_FONT_SEMIBOLD } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { routeWithParams } from '../../types/routes';
 
 const SECTION_KINDS = ['agent', 'recipe', 'task'] as const;
-
-/** Was das Sheet über der Übersicht anbietet — wie im Web. */
-const AGENTURA_KINDS = ['agent', 'recipe'] as const;
 
 // Neue Agents gibt es nicht mehr; wiederkehrende Aufgaben legen ihren Agent
 // vorerst weiter selbst an.
@@ -60,11 +53,8 @@ const CREATE_ACTIONS = [
 
 /**
  * „Grüneratoren" — womit die Person arbeitet: eigene Agents, Rezepte und
- * wiederkehrende Aufgaben, aus Projekten geteilte Agents und was sie aus dem
- * Marktplatz dazugeholt hat, in einer Liste ohne Regale. Der Marktplatz für
- * Agents und Rezepte ist ein Sheet darüber (`MarketplaceSheet`), wie im Web das
- * Popup über `/grueneratoren`; das alte `?agentura=1` leitet auf den
- * Marktplatz-Bildschirm weiter.
+ * wiederkehrende Aufgaben, aus Projekten geteilte Agents und was in ihrer
+ * Bibliothek liegt, in einer Liste ohne Regale.
  *
  * Ein Tipp öffnet die Detailseite (`(focused)/grueneratoren/…`), wie im Web;
  * der lange Druck bietet Chat, Bearbeiten, Teilen und Löschen an. Angelegt wird
@@ -74,18 +64,8 @@ export default function AgentsScreen() {
   const theme = useTheme();
   const pageColor = useNeutralPageColor();
   const router = useRouter();
-  const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ agentura?: string }>();
 
   const [search, setSearch] = useState('');
-  const [shopOpen, setShopOpen] = useState(false);
-  // The sheet is a native modal: left open, it would sit over the next screen.
-  useFocusEffect(useCallback(() => () => setShopOpen(false), []));
-  // `?agentura=1` (alte Links und Binaries) meinte den Shop — der ist heute der Marktplatz.
-  useEffect(() => {
-    if (params.agentura === '1') router.replace(marketplaceRoute({ tab: 'agents' }));
-  }, [params.agentura, router]);
-  const [shopQuery, setShopQuery] = useState('');
   const query = search.trim().toLowerCase();
 
   const { data: userAgents = [], isSuccess: agentsLoaded, isError: agentsFailed } = useUserAgents();
@@ -268,7 +248,7 @@ export default function AgentsScreen() {
     };
   };
 
-  // Eigene (bearbeitbar) oder aus dem Marktplatz geholte Nutzer-Rezepte; die
+  // Eigene (bearbeitbar) oder in die Bibliothek geholte Nutzer-Rezepte; die
   // geholten tragen ihre Zeilen-id als Bibliotheksverweis.
   const recipeItem = (recipe: TextForm | PublicTextForm, own = true): MarketItem => {
     const libraryRef = own ? null : { kind: 'recipe' as const, ref: recipe.id };
@@ -325,7 +305,7 @@ export default function AgentsScreen() {
     };
   };
 
-  // Was der Marktplatz anbietet, nach Verweis — dieselben Verweise wie im Web:
+  // Was die Bibliothek enthalten kann, nach Verweis — dieselben Verweise wie im Web:
   // agentRef bei Agents (uuid bei fremden). Landesverbands-Inhalte erst mit
   // geladenen Rollen, sonst stünden kurz die Inhalte aller Verbände auf der
   // Übersicht. Rezepte löst `useAddedRecipes` auf.
@@ -373,16 +353,10 @@ export default function AgentsScreen() {
   const settled = agentsLoaded && recipesLoaded && library.loaded && !tasks.isLoading;
   const failed = agentsFailed || recipesFailed || library.failed;
 
-  const openShop = (initialQuery: string) => {
-    setShopQuery(initialQuery);
-    setShopOpen(true);
-  };
-
-  const note = (text: string, action: ReactNode = null): ReactNode => (
+  const note = (text: string): ReactNode => (
     <View style={styles.empty}>
       <Ionicons name="sparkles-outline" size={40} color={theme.textSecondary} />
       <Text style={[styles.emptyText, { color: theme.textSecondary }]}>{text}</Text>
-      {action}
     </View>
   );
 
@@ -393,17 +367,9 @@ export default function AgentsScreen() {
       <SkeletonRows count={6} leading={44} on="card" />
     </ListGroup>
   ) : allItems.length === 0 ? (
-    note(
-      'Noch nichts hier. Leg über „+“ einen eigenen Agent oder ein Rezept an, oder hol dir welche aus dem Marktplatz.',
-      <Button onPress={() => openShop('')}>Zum Marktplatz</Button>
-    )
+    note('Noch nichts hier. Leg über „+“ ein Rezept oder eine wiederkehrende Aufgabe an.')
   ) : (
-    note(
-      'Bei deinen Grüneratoren ist nichts dabei — vielleicht im Marktplatz.',
-      <Button variant="outline" onPress={() => openShop(search.trim())}>
-        Im Marktplatz suchen
-      </Button>
-    )
+    note('Bei deinen Grüneratoren ist nichts dabei.')
   );
 
   return (
@@ -461,25 +427,6 @@ export default function AgentsScreen() {
         keyboardDismissMode="on-drag"
       />
 
-      <Fab
-        icon="storefront-outline"
-        label="Marktplatz"
-        accessibilityLabel="Marktplatz öffnen"
-        onPress={() => openShop('')}
-        style={{
-          backgroundColor: colors.secondary[600],
-          bottom: Math.max(insets.bottom, spacing.medium),
-        }}
-      />
-
-      <MarketplaceSheet
-        visible={shopOpen}
-        onClose={() => setShopOpen(false)}
-        kinds={AGENTURA_KINDS}
-        initialQuery={shopQuery}
-        description="Offizielle Agents und Rezepte, die deines Landesverbands und was andere öffentlich teilen."
-      />
-
       <MenuActionSheet
         visible={createOpen}
         theme={theme}
@@ -525,8 +472,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingHorizontal: spacing.medium,
-    // Clears the extended FAB, so the last card is never hidden under it.
-    paddingBottom: spacing.xxlarge * 2,
+    paddingBottom: spacing.xxlarge,
   },
   sectionTitle: {
     fontFamily: HEADING_FONT_SEMIBOLD,

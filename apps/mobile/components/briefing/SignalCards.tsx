@@ -44,16 +44,26 @@ export function ThemenCard({
   state: BriefingCardState;
   topics: TopicScore[] | null;
 }) {
+  return (
+    <BriefingCard state={state} title="Themen" busy={topics === null}>
+      <ThemenBody topics={topics} open={state.open} />
+    </BriefingCard>
+  );
+}
+
+// Die Inhalte ohne Kartenhülle: die Friends-Seite zeigt sie in ihren Zeilen.
+
+export function ThemenBody({ topics, open }: { topics: TopicScore[] | null; open: boolean }) {
   const theme = useTheme();
   const sorted = useMemo(
     () => [...(topics ?? [])].sort((a, b) => b.articleCount - a.articleCount),
     [topics]
   );
-  const shown = state.open ? sorted : sorted.slice(0, THEMEN_COLLAPSED);
+  const shown = open ? sorted : sorted.slice(0, THEMEN_COLLAPSED);
   const max = sorted[0]?.articleCount || 1;
 
   return (
-    <BriefingCard state={state} title="Themen" busy={topics === null}>
+    <>
       {topics === null ? (
         <RowsSkeleton />
       ) : shown.length === 0 ? (
@@ -88,7 +98,7 @@ export function ThemenCard({
           })}
         </View>
       )}
-    </BriefingCard>
+    </>
   );
 }
 
@@ -100,15 +110,29 @@ export function KeywordsCard({
   state: BriefingCardState;
   keywords: MonitorKeywordEntry[] | null;
 }) {
+  return (
+    <BriefingCard state={state} title="Keywords" busy={keywords === null}>
+      <KeywordsBody keywords={keywords} open={state.open} />
+    </BriefingCard>
+  );
+}
+
+export function KeywordsBody({
+  keywords,
+  open,
+}: {
+  keywords: MonitorKeywordEntry[] | null;
+  open: boolean;
+}) {
   const theme = useTheme();
   const c = useDashboardColors();
   const sorted = useMemo(() => [...(keywords ?? [])].sort((a, b) => b.count - a.count), [keywords]);
-  const shown = sorted.slice(0, state.open ? 30 : 12);
-  const pixels = keywordPixels(shown.length, 40, state.open ? 15 : 17);
+  const shown = sorted.slice(0, open ? 30 : 12);
+  const pixels = keywordPixels(shown.length, 40, open ? 15 : 17);
   const tone = { accent: c.mg, strong: theme.text, muted: theme.textSecondary } as const;
 
   return (
-    <BriefingCard state={state} title="Keywords" busy={keywords === null}>
+    <>
       {keywords === null ? (
         <CloudSkeleton />
       ) : shown.length === 0 ? (
@@ -125,7 +149,7 @@ export function KeywordsCard({
           ))}
         </View>
       )}
-    </BriefingCard>
+    </>
   );
 }
 
@@ -156,29 +180,38 @@ const TrendLink = memo(function TrendLink({
  * X-Trends nach Platzierung; eingeklappt zehn, offen dreißig. Trends, die auch in den
  * Nachrichten stehen, sind hervorgehoben (siehe `trendInTheNews`).
  */
-export function XTrendsCard({
-  state,
-  trends,
-  keywords,
-  greensTitles,
-  locale,
-}: {
-  state: BriefingCardState;
+export function XTrendsCard({ state, ...body }: { state: BriefingCardState } & XTrendsProps) {
+  return (
+    <BriefingCard state={state} title="X-Trends" busy={body.trends === null}>
+      <XTrendsBody {...body} open={state.open} />
+    </BriefingCard>
+  );
+}
+
+interface XTrendsProps {
   trends: SocialTrend[] | null;
   keywords: MonitorKeywordEntry[];
   greensTitles: string[];
   locale: MonitorLocale;
-}) {
+}
+
+export function XTrendsBody({
+  trends,
+  keywords,
+  greensTitles,
+  locale,
+  open,
+}: XTrendsProps & { open: boolean }) {
   const theme = useTheme();
   const sorted = useMemo(() => [...(trends ?? [])].sort((a, b) => a.rank - b.rank), [trends]);
-  const shown = sorted.slice(0, state.open ? 30 : 10);
+  const shown = sorted.slice(0, open ? 30 : 10);
   const keywordSet = useMemo(
     () => new Set(keywords.map((k) => k.keyword.toLocaleLowerCase('de-DE'))),
     [keywords]
   );
 
   return (
-    <BriefingCard state={state} title="X-Trends" busy={trends === null}>
+    <>
       {trends === null ? (
         <CloudSkeleton />
       ) : shown.length === 0 ? (
@@ -203,7 +236,7 @@ export function XTrendsCard({
           })}
         </View>
       )}
-    </BriefingCard>
+    </>
   );
 }
 

@@ -1,14 +1,6 @@
-import { type MarketplaceItem, type MarketplaceItemOf } from '@gruenerator/contracts';
-import {
-  DEFAULT_MARKETPLACE_FILTERS,
-  itemHref,
-  marketplaceHref,
-  serializeMarketplaceParams,
-  type MarketplaceFilters,
-} from '@gruenerator/shared/marketplace';
+import { type MarketplaceItem } from '@gruenerator/contracts';
+import { itemHref } from '@gruenerator/shared/marketplace';
 import { type Href } from 'expo-router';
-
-import { WEB_ORIGIN } from '../../services/webOrigin';
 
 /** Where a tap on a Marktplatz card leads in the app. */
 export type MarketplaceOpenTarget =
@@ -63,42 +55,4 @@ export function marketplaceOpenTarget(item: MarketplaceItem): MarketplaceOpenTar
         href: { pathname: '/notebook/[id]', params: { id: item.ref, title: item.title } },
       };
   }
-}
-
-/** The Marktplatz screen with these filters — the app's `marketplaceHref`. */
-export function marketplaceRoute(filters: Partial<MarketplaceFilters> = {}): Href {
-  const params = serializeMarketplaceParams({ ...DEFAULT_MARKETPLACE_FILTERS, ...filters });
-  return { pathname: '/(focused)/marktplatz', params: Object.fromEntries(params) };
-}
-
-/** A Landesverband's page in the Marktplatz — the app's `landesverbandHubHref`. */
-export function marketplaceHubRoute(slug: string): Href {
-  return { pathname: '/(focused)/marktplatz/landesverband/[slug]', params: { slug } };
-}
-
-/**
- * The web Marktplatz with this item open (`…/marktplatz?art=…&item=<kind>:<ref>`),
- * for „Teilen" — the link is for someone else, so always the web page; the app
- * opens the same path in place (`/marktplatz?item=`).
- */
-export function marketplaceShareUrl(
-  filters: Partial<MarketplaceFilters> & Pick<MarketplaceFilters, 'item'>
-): string {
-  return `${WEB_ORIGIN}${marketplaceHref(filters)}`;
-}
-
-/** A Vorlage's pages as image URLs; without any, its thumbnail stands in. */
-export function templatePageUris(
-  item: Pick<MarketplaceItemOf<'template'>, 'thumbnailUrl' | 'template'>,
-  resolve: (image: { url: string | null; thumbUrl: string | null }) => string | null
-): string[] {
-  const pages = item.template.images.flatMap((image) => {
-    const uri = resolve(image);
-    return uri ? [uri] : [];
-  });
-  if (pages.length > 0) return pages;
-  const thumb = item.thumbnailUrl
-    ? resolve({ url: item.thumbnailUrl, thumbUrl: item.template.thumbUrl })
-    : null;
-  return thumb ? [thumb] : [];
 }
