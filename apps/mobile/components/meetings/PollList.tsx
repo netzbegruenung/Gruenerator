@@ -4,9 +4,10 @@ import { useAuth } from '@gruenerator/shared/hooks';
 import { formatPollDay, pollTime } from '@gruenerator/shared/utils';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { type ReactElement } from 'react';
 
 import { OverviewLine, OverviewList, OverviewRow } from './OverviewList';
+
+export const POLL_LIST_KEY = ['schedule-polls', 'list'] as const;
 
 type DateLocale = 'de-DE' | 'de-AT';
 
@@ -27,12 +28,13 @@ function summary(
 }
 
 /** Own and answered polls. A poll itself and the form are the web pages, in the web viewer. */
-export function PollList({ header }: { header: ReactElement }) {
+export function PollList({ section, term = '' }: { section?: string; term?: string }) {
+  const needle = term.trim().toLocaleLowerCase('de');
   const router = useRouter();
   const { locale } = useAuth();
   const dateLocale = locale === 'de-AT' ? 'de-AT' : 'de-DE';
   const { data, isPending, refetch } = useQuery({
-    queryKey: ['schedule-polls', 'list'],
+    queryKey: POLL_LIST_KEY,
     queryFn: async () => {
       const res = await getContractsClient().schedulePolls.list();
       if (res.status !== 200) throw new Error('Grudels konnten nicht geladen werden');
@@ -58,14 +60,19 @@ export function PollList({ header }: { header: ReactElement }) {
 
   return (
     <OverviewList
-      items={data}
+      items={data?.filter(({ title }) => title.toLocaleLowerCase('de').includes(needle))}
       isPending={isPending}
       refetch={refetch}
       row={row}
-      header={header}
+      section={section}
+      showAll={needle !== ''}
       loadingLabel="Grudels werden geladen"
       errorText="Die Grudels konnten nicht geladen werden."
-      emptyText="Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum."
+      emptyText={
+        needle
+          ? 'Kein Grudel gefunden.'
+          : 'Noch keine Grudels. Schlag ein paar Termine vor und schick den Link herum.'
+      }
     />
   );
 }

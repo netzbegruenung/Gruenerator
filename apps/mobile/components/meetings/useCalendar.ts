@@ -72,8 +72,8 @@ function useNow(refetch: () => Promise<unknown>) {
 const dateLocaleOf = (locale: string | undefined) =>
   locale === 'de-AT' ? ('de-AT' as const) : ('de-DE' as const);
 
-/** What is still to come in a project's calendar, within six weeks. */
-export function useUpcomingEntries(groupId: string) {
+/** What is still to come in the own calendar (`null`) or a project's, within six weeks. */
+export function useUpcomingEntries(groupId: string | null) {
   const { locale } = useAuth();
   const queryClient = useQueryClient();
   const { now } = useNow(

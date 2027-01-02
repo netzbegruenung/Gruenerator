@@ -14,13 +14,19 @@ import {
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
+import { Cards, Note, Section } from '../common/CardSection';
+import { SkeletonRows } from '../common/Skeleton';
+import { ProjectCard } from '../projekte/ProjectList';
 
 interface OverviewListProps<T> {
   /** undefined: not loaded (yet). */
   items: T[] | undefined;
   isPending: boolean;
   refetch: () => Promise<unknown>;
-  header: ReactElement;
+  /** As a section of a page, under this title and with its first entries, not as a page. */
+  section?: string;
+  /** In a section: every entry, as for a search. */
+  showAll?: boolean;
   /** Entries the server does not know yet, above the others. */
   pending?: ReactNode;
   row: (item: T) => ReactElement;
@@ -42,12 +48,53 @@ export function useReload(refetch: () => Promise<unknown>) {
   return { refreshing, handleRefresh };
 }
 
-/** One tab of the Meetings screen: loading, error, empty and pull to refresh. */
-export function OverviewList<T extends { id: string }>({
+/** So many entries a section of the Termine tab shows at first. */
+export const SECTION_SHOWN = 3;
+
+/** One area of „Termine“: loading, error and empty, as a page or as a section of one. */
+export function OverviewList<T extends { id: string }>(props: OverviewListProps<T>) {
+  return props.section ? <OverviewSection {...props} /> : <OverviewPage {...props} />;
+}
+
+function OverviewSection<T extends { id: string }>({
   items,
   isPending,
   refetch,
-  header,
+  section = '',
+  showAll = false,
+  pending,
+  row,
+  errorText,
+  emptyText,
+}: OverviewListProps<T>) {
+  useReload(refetch);
+  return (
+    <Section title={section}>
+      {pending && <OverviewCard>{pending}</OverviewCard>}
+      {isPending ? (
+        <SkeletonRows count={2} leading={0} />
+      ) : items && items.length > 0 ? (
+        <Cards limit={showAll ? Infinity : SECTION_SHOWN}>
+          {items.map((item) => (
+            <OverviewCard key={item.id}>{row(item)}</OverviewCard>
+          ))}
+        </Cards>
+      ) : items && pending ? null : (
+        <Note>{items ? emptyText : errorText}</Note>
+      )}
+    </Section>
+  );
+}
+
+/** An entry as a card of its own, as on Projekte. */
+export function OverviewCard({ children }: { children: ReactNode }) {
+  return <ProjectCard style={overviewStyles.card}>{children}</ProjectCard>;
+}
+
+function OverviewPage<T extends { id: string }>({
+  items,
+  isPending,
+  refetch,
   pending,
   row,
   loadingLabel,
@@ -70,12 +117,7 @@ export function OverviewList<T extends { id: string }>({
       onRefresh={handleRefresh}
       refreshing={refreshing}
       ItemSeparatorComponent={Separator}
-      ListHeaderComponent={
-        <>
-          <View style={overviewStyles.header}>{header}</View>
-          {pending}
-        </>
-      }
+      ListHeaderComponent={<View style={overviewStyles.header}>{pending}</View>}
       ListEmptyComponent={
         isPending ? (
           <ActivityIndicator accessibilityLabel={loadingLabel} style={overviewStyles.loading} />
@@ -180,6 +222,7 @@ export const overviewStyles = StyleSheet.create({
     // Clear of Android's floating button.
     paddingBottom: 96,
   },
+  card: { paddingHorizontal: 20 },
   header: { paddingBottom: spacing.xsmall },
   row: {
     flexDirection: 'row',

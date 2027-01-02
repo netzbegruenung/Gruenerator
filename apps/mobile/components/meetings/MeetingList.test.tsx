@@ -5,7 +5,7 @@ import { type MeetingListItem } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Alert, type AlertButton, Text } from 'react-native';
+import { Alert, type AlertButton } from 'react-native';
 
 import { useMeetingUploads } from '../../stores/meetingUploadStore';
 
@@ -51,7 +51,7 @@ async function mount(...meetings: Partial<MeetingListItem>[]) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   await render(
     <QueryClientProvider client={client}>
-      <MeetingList header={<Text>Reiter</Text>} term={term} />
+      <MeetingList term={term} />
     </QueryClientProvider>
   );
 }
@@ -168,7 +168,7 @@ describe('MeetingList', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await render(
       <QueryClientProvider client={client}>
-        <MeetingList header={<Text>Reiter</Text>} term="" />
+        <MeetingList term="" />
       </QueryClientProvider>
     );
     expect(await screen.findByText(/konnten nicht geladen werden/)).toBeTruthy();

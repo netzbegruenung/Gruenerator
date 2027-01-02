@@ -1,5 +1,5 @@
 import { agendaDays, formatPollDay } from '@gruenerator/shared/utils';
-import { type ReactElement, useState } from 'react';
+import { useState } from 'react';
 import { ActivityIndicator, SectionList, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
@@ -16,13 +16,7 @@ import { useCalendar } from './useCalendar';
  * A calendar as a month grid over a list by day, from the chosen day on: the own one, or with
  * `groupId` a project's.
  */
-export function CalendarList({
-  header,
-  groupId = null,
-}: {
-  header?: ReactElement;
-  groupId?: string | null;
-}) {
+export function CalendarList({ groupId = null }: { groupId?: string | null }) {
   const theme = useTheme();
   const calendar = useCalendar(groupId);
   const { entries, selected, notices, isPending, dateLocale, groups } = calendar;
@@ -60,7 +54,6 @@ export function CalendarList({
       ItemSeparatorComponent={Separator}
       ListHeaderComponent={
         <View style={overviewStyles.header}>
-          {header}
           {notices.map((notice) => (
             <Text key={notice} style={[styles.notice, { color: theme.textSecondary }]}>
               {notice}

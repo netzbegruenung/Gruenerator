@@ -4,7 +4,7 @@ import { useDebouncedSearch } from '@gruenerator/shared/studio-assets';
 import { formatMeetingDay } from '@gruenerator/shared/utils';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { Fragment, type ReactElement } from 'react';
+import { Fragment } from 'react';
 import { Alert, Platform, Text } from 'react-native';
 
 import {
@@ -107,7 +107,7 @@ const EMPTY = `Noch keine Meetings. Tippe auf +, um eine Aufnahme hochzuladen. $
 }`;
 
 /** Own and shared meetings. One meeting is the web page, in the web viewer. */
-export function MeetingList({ header, term }: { header: ReactElement; term: string }) {
+export function MeetingList({ section, term }: { section?: string; term: string }) {
   const router = useRouter();
   const errorColor = useErrorColor();
   const showFailed = useFailedMeeting();
@@ -174,8 +174,9 @@ export function MeetingList({ header, term }: { header: ReactElement; term: stri
       isPending={isPending}
       refetch={refetch}
       row={row}
-      header={header}
-      pending={!search && <Uploads uploads={uploads} />}
+      section={section}
+      showAll={search !== ''}
+      pending={!search && uploads.length > 0 && <Uploads uploads={uploads} />}
       loadingLabel="Meetings werden geladen"
       errorText="Die Meetings konnten nicht geladen werden."
       emptyText={

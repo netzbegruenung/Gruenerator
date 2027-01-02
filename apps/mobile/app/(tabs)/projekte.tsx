@@ -4,7 +4,7 @@ import { pickRecentEntries, sortGroups, splitArchivedGroups } from '@gruenerator
 import { sortByUsage } from '@gruenerator/shared/utils';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useRouter, useScrollToTop } from 'expo-router';
-import { Children, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -16,6 +16,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 
+import { Cards, Note, Section } from '../../components/common/CardSection';
 import { SkeletonBar, SkeletonGroup } from '../../components/common/Skeleton';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
 import { groupColorTone } from '../../components/projekte/groupColorTone';
@@ -333,47 +334,6 @@ export default function ProjekteScreen() {
 const PROJECTS_SHOWN = 8;
 const SHOWN = 6;
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  const surface = useProjectSurface();
-  return (
-    <View>
-      <Text accessibilityRole="header" style={[styles.sectionTitle, { color: surface.text }]}>
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-/** Die Karten eines Abschnitts, auf `limit` gekürzt, bis die Person den Rest will. */
-function Cards({ limit, children }: { limit: number; children: ReactNode }) {
-  const surface = useProjectSurface();
-  const [expanded, setExpanded] = useState(false);
-  const cards = Children.toArray(children);
-  return (
-    <>
-      <View style={styles.cards}>{expanded ? cards : cards.slice(0, limit)}</View>
-      {cards.length > limit && (
-        <Pressable
-          onPress={() => setExpanded((v) => !v)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded }}
-          style={styles.footer}
-        >
-          <Text style={[styles.footerText, { color: surface.muted }]}>
-            {expanded ? 'Weniger anzeigen' : `Alle ${cards.length} anzeigen`}
-          </Text>
-        </Pressable>
-      )}
-    </>
-  );
-}
-
-function Note({ children }: { children: ReactNode }) {
-  const surface = useProjectSurface();
-  return <Text style={[styles.note, { color: surface.muted }]}>{children}</Text>;
-}
-
 /** Rundes Symbol für alles, was kein eigenes Bild hat (Notebooks, Rezepte). */
 function IconBadge({ icon }: { icon: IoniconsIconName }) {
   const surface = useProjectSurface();
@@ -423,7 +383,6 @@ function EntryCard({
 }
 
 const styles = StyleSheet.create({
-  sectionTitle: { fontFamily: BODY_FONT, fontSize: 20, lineHeight: 26, marginBottom: 12 },
   cards: { gap: 12 },
   entry: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 76 },
   entryText: { flex: 1 },
@@ -438,7 +397,6 @@ const styles = StyleSheet.create({
   },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 48 },
   footerText: { fontFamily: BODY_FONT, fontSize: 14 },
-  note: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
   // Reading measure on a tablet; a phone is narrower than the cap anyway.
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
   scrollContent: {
