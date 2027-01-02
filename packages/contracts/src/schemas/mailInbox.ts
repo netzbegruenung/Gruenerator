@@ -10,7 +10,6 @@ export const mailInboxRejectReasonSchema = z.enum([
   'not_authentic',
   'too_large',
   'quota',
-  'auto_reply',
 ]);
 export type MailInboxRejectReason = z.infer<typeof mailInboxRejectReasonSchema>;
 
