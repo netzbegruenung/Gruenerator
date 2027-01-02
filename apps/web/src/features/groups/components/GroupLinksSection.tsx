@@ -1,7 +1,6 @@
 import { WidgetCard, widgetRowVariants, cn } from '@gruenerator/ui';
 import { memo, useState, useCallback } from 'react';
 import { HiOutlineTrash, HiPencil } from 'react-icons/hi';
-import { PiLink } from 'react-icons/pi';
 
 import { getLinkIcon } from '../config/linkIcons';
 
@@ -33,7 +32,7 @@ const GroupLinksSection = memo(
     if (links.length === 0) return null;
 
     return (
-      <WidgetCard icon={PiLink} title="Links">
+      <WidgetCard title="Links">
         <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-6 p-0">
           {links.map((link) => {
             const IconComponent = getLinkIcon(link.icon);

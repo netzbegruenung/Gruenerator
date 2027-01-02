@@ -8,7 +8,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { axe, renderWithProviders } from '../../../../../test-utils';
 
 import { WidgetBoard } from './WidgetBoard';
-import { WIDGET_ICONS } from './widgetIcons';
 
 const START: ProjectWidgetLayout = {
   main: ['workplace', 'aktivitaet'],
@@ -18,7 +17,7 @@ const START: ProjectWidgetLayout = {
 
 function Widget({ card }: { card: ProjectSidebarCard }) {
   return (
-    <WidgetCard icon={WIDGET_ICONS[card]} title={`Karte ${card}`}>
+    <WidgetCard title={`Karte ${card}`}>
       <p>{useContext(WidgetPlacementContext)}</p>
       <button type="button">Aktion {card}</button>
     </WidgetCard>
@@ -57,7 +56,9 @@ describe('WidgetBoard', () => {
     expect(await axe(container)).toHaveNoViolations();
 
     await user.click(screen.getByRole('button', { name: 'Widgets anpassen' }));
-    expect(screen.getByText('Widgets ziehen, um sie zu verschieben.')).toBeInTheDocument();
+    expect(screen.getByText('Zum Verschieben ziehen')).toBeInTheDocument();
+    // Ohne etwas darin gibt es kein Menü.
+    expect(screen.queryByRole('button', { name: 'Weitere Optionen' })).not.toBeInTheDocument();
     // Was in den Karten steht, ist so lange nicht bedienbar.
     expect(screen.getByText('Aktion chats').closest('[inert]')).not.toBeNull();
     expect(await axe(container)).toHaveNoViolations();
@@ -124,7 +125,7 @@ describe('WidgetBoard', () => {
   it('says when every widget is already on the page', async () => {
     const { user } = setup({}, { ...START, removed: [] });
     await user.click(screen.getByRole('button', { name: 'Widgets anpassen' }));
-    await user.click(screen.getByRole('button', { name: 'Hinzufügen' }));
+    await user.click(screen.getByRole('button', { name: 'Widget hinzufügen, Rechte Spalte' }));
     expect(await screen.findByText('Alle Widgets sind schon auf der Seite.')).toBeVisible();
   });
 
@@ -133,9 +134,13 @@ describe('WidgetBoard', () => {
     const onSaveAsDefault = vi.fn();
     const { user } = setup({ onReset, onSaveAsDefault });
     await user.click(screen.getByRole('button', { name: 'Widgets anpassen' }));
-    await user.click(screen.getByRole('button', { name: 'Standard wiederherstellen' }));
+    await user.click(screen.getByRole('button', { name: 'Weitere Optionen' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Standard wiederherstellen' }));
     expect(onReset).toHaveBeenCalledOnce();
-    await user.click(screen.getByRole('button', { name: 'Als Standard fürs Projekt speichern' }));
+    await user.click(screen.getByRole('button', { name: 'Weitere Optionen' }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Als Standard fürs Projekt speichern' })
+    );
     expect(onSaveAsDefault).toHaveBeenCalledWith(START);
   });
 

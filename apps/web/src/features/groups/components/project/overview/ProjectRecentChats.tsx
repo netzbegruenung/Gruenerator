@@ -1,7 +1,6 @@
 import { type ProjectToggle } from '@gruenerator/shared/groups';
 import { WidgetCard, WidgetPlacementContext, WidgetNote, WidgetRow } from '@gruenerator/ui';
 import { useContext } from 'react';
-import { PiChatsCircle } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { chatHref, useProjectChats } from '../../projectChats';
@@ -25,7 +24,6 @@ export function ProjectRecentChats({
   const { threads, loaded, isPending, refetch } = useProjectChats(groupId);
   return (
     <WidgetCard
-      icon={PiChatsCircle}
       title="Chats"
       actions={
         toggle && placement !== 'sheet' ? (

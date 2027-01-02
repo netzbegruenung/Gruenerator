@@ -10,7 +10,6 @@ import {
   WidgetSummaryRow,
 } from '@gruenerator/ui';
 import { useState } from 'react';
-import { PiSlidersHorizontal } from 'react-icons/pi';
 
 import { IS_GRUENERATOR } from '../../../config/product';
 
@@ -58,7 +57,6 @@ export function ProjectInstructionsCard({
   return (
     <>
       <WidgetSummaryRow
-        icon={PiSlidersHorizontal}
         title="Anweisungen"
         openLabel="Anweisungen öffnen"
         onOpen={openDialog}

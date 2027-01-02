@@ -17,7 +17,6 @@ import {
 } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { useContext } from 'react';
-import { PiCalendarBlank } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { useAuthStore } from '../../../../../stores/authStore';
@@ -72,13 +71,13 @@ export function ProjectCalendarCard({ groupId, onOpen }: { groupId: string; onOp
   if (placement === 'list') {
     return (
       <section aria-label="Kalender" className={widgetListFrame}>
-        <WidgetListRow icon={PiCalendarBlank} title="Kalender" onClick={onOpen} />
+        <WidgetListRow title="Kalender" onClick={onOpen} />
         <div className="px-5 pb-3">{content}</div>
       </section>
     );
   }
   return (
-    <WidgetCard icon={PiCalendarBlank} title="Kalender" onTitle={onOpen}>
+    <WidgetCard title="Kalender" onTitle={onOpen}>
       {content}
     </WidgetCard>
   );

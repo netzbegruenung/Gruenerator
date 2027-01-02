@@ -18,7 +18,7 @@ import {
   PiUsers,
 } from 'react-icons/pi';
 
-/** Dieselben Symbole wie im Kopf der Widgets. */
+/** Symbole in der Auswahl „Widget hinzufügen“; die Widgets selbst tragen keine. */
 export const WIDGET_ICONS: Record<ProjectSidebarCard, IconType> = {
   workplace: PiSquaresFour,
   aktivitaet: PiPulse,

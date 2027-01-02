@@ -9,7 +9,7 @@ import {
   WidgetNote,
 } from '@gruenerator/ui';
 import { useContext, useId, useRef, useState } from 'react';
-import { PiCaretDown, PiSquaresFour } from 'react-icons/pi';
+import { PiCaretDown } from 'react-icons/pi';
 
 import { IS_GRUENERATOR } from '../../../../../config/product';
 import { ProjectAddMenu } from '../../ProjectAddMenu';
@@ -39,7 +39,7 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
   if (placement === 'list') {
     return (
       <section aria-label="Workplace" className={widgetListFrame}>
-        <WidgetListRow icon={PiSquaresFour} title="Workplace" onClick={onOpen} />
+        <WidgetListRow title="Workplace" onClick={onOpen} />
         {items.length === 0 ? (
           <WidgetNote className="px-5 pb-5">{EMPTY}</WidgetNote>
         ) : (
@@ -57,7 +57,6 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
 
   return (
     <WidgetCard
-      icon={PiSquaresFour}
       title="Workplace"
       onTitle={onOpen}
       actions={

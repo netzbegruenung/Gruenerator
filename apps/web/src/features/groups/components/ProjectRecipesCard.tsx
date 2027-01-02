@@ -7,7 +7,6 @@ import {
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { Dialog, DialogFrame, widgetAction, WidgetSummaryRow, WidgetNote } from '@gruenerator/ui';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
-import { PiNotebook } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { KnowledgeRow } from './KnowledgeRow';
@@ -82,7 +81,6 @@ export function ProjectRecipesCard({
   return (
     <>
       <WidgetSummaryRow
-        icon={PiNotebook}
         title="Rezepte"
         openLabel="Rezepte ansehen"
         onOpen={() => setListOpen(true)}
