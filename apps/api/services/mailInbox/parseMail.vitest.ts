@@ -2,9 +2,19 @@ import { generateKeyPairSync } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { dkimSign } from 'mailauth/lib/dkim/sign';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { MAX_MAIL_BYTES, parseMail } from './parseMail.js';
+
+const dnsMock = vi.hoisted(() => ({ options: [] as unknown[], resolveTxt: vi.fn() }));
+vi.mock('node:dns/promises', () => ({
+  Resolver: class {
+    constructor(options: unknown) {
+      dnsMock.options.push(options);
+    }
+    resolveTxt = dnsMock.resolveTxt;
+  },
+}));
 
 /** Stands in for DNS: these tests must never resolve anything for real. */
 const noDns = async (): Promise<string[][]> => {
@@ -319,6 +329,16 @@ describe('parseMail: DKIM', () => {
   it('does not pass when DNS fails', async () => {
     const parsed = await parse(await signed());
     expect(parsed.dkim).toEqual([{ domain: 'example.org', pass: false }]);
+  });
+
+  it('looks keys up with a bounded resolver by default', async () => {
+    dnsMock.resolveTxt.mockImplementation(dns);
+
+    const parsed = await parseMail(Buffer.from(await signed()));
+
+    expect(parsed.dkim).toEqual([{ domain: 'example.org', pass: true }]);
+    expect(dnsMock.resolveTxt).toHaveBeenCalledWith('test._domainkey.example.org');
+    expect(dnsMock.options).toEqual([{ timeout: 2000, tries: 2 }]);
   });
 
   it('lists nothing for an unsigned mail', async () => {

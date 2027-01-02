@@ -32,6 +32,7 @@ const JOB_HOME = {
   notificationCleanup: 'jobs',
   deepResearchCleanup: 'jobs',
   modelLatencyCleanup: 'jobs',
+  mailInboxFetch: 'jobs',
 
   // Worker jobs: any number of processes, each item is claimed.
   boardAgent: 'jobs',

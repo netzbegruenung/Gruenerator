@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { Resolver } from 'node:dns/promises';
 
 import { dkimVerify } from 'mailauth/lib/dkim/verify';
 import { simpleParser, type ParsedMail as MimeMail } from 'mailparser';
@@ -55,6 +56,13 @@ export interface ParsedMail {
 }
 
 type DkimResolver = NonNullable<Parameters<typeof dkimVerify>[1]>['resolver'];
+
+/**
+ * The sender picks the names that are looked up: their name servers must not hold up
+ * the queue. The DKIM check asks for TXT records only.
+ */
+const dns = new Resolver({ timeout: 2000, tries: 2 });
+const boundedResolver: DkimResolver = (name) => dns.resolveTxt(name);
 
 /** Postgres rejects NUL characters in TEXT. */
 const withoutNul = (text: string) => text.replaceAll('\u0000', '');
@@ -200,7 +208,7 @@ export async function parseMail(
   const mustSign = valuesOf(fields, 'subject').length > 0 ? ['from', 'subject'] : ['from'];
   const { dkim, signedFrom } = tooLarge
     ? NOT_CHECKED
-    : await verifyDkim(raw, mustSign, options.resolver);
+    : await verifyDkim(raw, mustSign, options.resolver ?? boundedResolver);
 
   // The From we report has to be the one a signature covers: any doubt means no sender.
   const from = valuesOf(fields, 'from');
