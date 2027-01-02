@@ -115,7 +115,7 @@ export default function MailMessagePage() {
 
   return (
     <PageContainer maxWidth="md">
-      <p className="mt-0 mb-md">
+      <p className="mt-0 mb-md max-md:ml-16">
         <Link to={MAIL_INBOX_PATH} className="underline underline-offset-4">
           Zum Mail-Eingang
         </Link>
