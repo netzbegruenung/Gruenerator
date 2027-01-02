@@ -1,6 +1,5 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { BottomTabBarHeightContext } from 'expo-router/tabs';
-import { type ReactElement, type ReactNode, useContext, useState } from 'react';
+import { type ReactElement, type ReactNode, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, Platform, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -98,11 +97,6 @@ export function ScreenScaffold({
   // „+“ und Personen-Knopf). `minWidth: 40` allein deckte nur EINEN Knopf.
   const [sideWidth, setSideWidth] = useState(0);
   const sideStyle = sideWidth > 0 ? { minWidth: Math.max(40, sideWidth) } : null;
-  // On a tab the bar floats over the screen (AppTabBar): the backdrop runs
-  // under it, the content stops above it. A margin, not padding: a child
-  // placed absolutely (a FAB) measures from the padding edge and would land
-  // on the bar. Outside the tabs there is no bar.
-  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
 
   const dark = colorScheme === 'dark';
   const pageBackground = pageColor
@@ -169,9 +163,7 @@ export function ScreenScaffold({
         </View>
       </View>
     );
-  const content = (
-    <View style={[styles.container, { marginBottom: tabBarHeight }]}>{children}</View>
-  );
+  const content = <View style={styles.container}>{children}</View>;
 
   // The background sits on the SafeAreaView itself, not on a wrapping View:
   // Fabric gives a View with only a background its own native view but still

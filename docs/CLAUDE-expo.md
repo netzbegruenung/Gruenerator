@@ -94,7 +94,7 @@ The `paddingBottom: insets.bottom` on the composer handles safe area when the ke
 
 ## Navigation nach iOS 26 (Liquid Glass) und Android 17 (Material 3 Expressive)
 
-Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, Sidebars, Toolbars, Sheets; Stand Dezember 2025) und Material 3 Expressive (App bars, Toolbars; developer.android.com „App bars“), Zitate in PR #6694. Android behält seine gezeichnete Tab-Leiste (`AppTabBar`); alles andere gilt für beide Plattformen, wo nicht anders vermerkt.
+Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, Sidebars, Toolbars, Sheets; Stand Dezember 2025) und Material 3 Expressive (App bars, Toolbars; developer.android.com „App bars“), Zitate in PR #6694. Alles gilt für beide Plattformen, wo nicht anders vermerkt.
 
 **Kopfleiste (beide Plattformen)**
 
@@ -122,11 +122,12 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 - Ein Sheet mit mehreren Höhen (Detents) bekommt einen Griff; auf dem iPhone die halbe Höhe anbieten, wenn der Inhalt schrittweise aufgeht.
 - Android: Vollbild-Dialog mit × links und Hauptaktion rechts; unten die schmalere Werkzeugleiste (docked toolbar) statt der alten Bottom App Bar.
 
-**Tab-Leiste (iOS)**
+**Tab-Leiste**
 
-- iOS nimmt UIKits eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): Liquid Glass, mit Beschriftung. Dieselben vier festen Plätze wie `AppTabBar`: Start, Workplace, Projekte, Termine (nur mit Zugang). Kein Anheften, kein fünfter Platz, kein „Mehr“.
-- **Icons sind die von Web und Android**, als Template-PNG aus `assets/tab-icons/`. UIKit zeichnet nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
-- Die Leiste bleibt beim Scrollen stehen (`minimizeBehavior="never"`), außer in Termine mit der Suche darüber (siehe oben).
+- Beide Plattformen nehmen ihre eigene Leiste (`components/navigation/NativeTabBar.tsx`, `expo-router/native-tabs`): iOS Liquid Glass mit Beschriftung, Android Materials Navigation Bar nur mit Icons (wie ChatGPT und Claude; die Namen bleiben für Screenreader) in unserem Eukalyptus statt in den Farben des Hintergrundbilds. Vier feste Plätze: Start, Workplace, Projekte, Termine (nur mit Zugang). Kein Anheften, kein fünfter Platz, kein „Mehr“.
+- **Android: die Leiste ist durchsichtig**, der Grund jeder Seite läuft darunter weiter, der Inhalt endet darüber (`TabScreen`, `SafeAreaView` aus `react-native-screens/experimental`, deshalb `disableAutomaticContentInsets`). Keine Farbe je Tab setzen: sie kommt einen Moment zu spät und blitzt beim Wechsel weiß auf. Abstände unten nur über `useTabBarClearance`.
+- **Icons sind die vom Web**, als Template-PNG aus `assets/tab-icons/`. Die nativen Leisten zeichnen nur Bilder, keine SVG-Komponenten; SF Symbols sahen anders aus als Web. Neues oder geändertes Leisten-Icon: Geometrie in `scripts/build-tab-icons.ts` nachziehen und `pnpm --filter @gruenerator/mobile tab-icons` laufen lassen (macOS, rendert mit `sips`).
+- iOS: Die Leiste bleibt beim Scrollen stehen (`minimizeBehavior="never"`), außer in Termine mit der Suche darüber (siehe oben).
 - **Kein fünfter Platz für Suche**: ein Such-Tab (`role="search"`) nimmt der Leiste ein Fünftel der Breite. Die Suche sitzt im Menü.
 
 **Scroll-Kette**

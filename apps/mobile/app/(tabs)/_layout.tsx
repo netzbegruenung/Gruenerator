@@ -1,7 +1,3 @@
-import { Tabs } from 'expo-router/tabs';
-import { Platform } from 'react-native';
-
-import { AppTabBar } from '../../components/navigation/AppTabBar';
 import { NativeTabBar } from '../../components/navigation/NativeTabBar';
 
 /**
@@ -13,24 +9,8 @@ import { NativeTabBar } from '../../components/navigation/NativeTabBar';
  *
  * Until 12/2026 the home was one pager with Chat and Arbeiten pills at the top,
  * and Projekte and the Workplace were pushed screens. Until 01/2027 the last
- * tab was Tools, and tools could be pinned in place of the two in the middle.
- *
- * iOS gets UIKit's tab bar (`NativeTabBar`): labels, Liquid Glass on iOS 26 and
- * the platform's own behaviour. Android keeps the drawn bar.
+ * tab was Tools, and Android drew its own bar.
  */
 export default function HomeLayout() {
-  if (Platform.OS === 'ios') return <NativeTabBar />;
-  return (
-    <Tabs
-      tabBar={(props) => <AppTabBar {...props} />}
-      screenOptions={{ headerShown: false }}
-      backBehavior="initialRoute"
-    >
-      <Tabs.Screen name="start" />
-      <Tabs.Screen name="studio" />
-      <Tabs.Screen name="projekte" />
-      <Tabs.Screen name="termine" />
-      <Tabs.Screen name="index" options={{ href: null }} />
-    </Tabs>
-  );
+  return <NativeTabBar />;
 }

@@ -3,8 +3,10 @@ import { Stack } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { type ComponentProps, useState } from 'react';
 import { Platform, View } from 'react-native';
+import { SafeAreaView } from 'react-native-screens/experimental';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
+import { EndsAboveTabBar } from '../../hooks/useTabBarClearance';
 import { useTheme } from '../../hooks/useTheme';
 import {
   type SearchTab,
@@ -38,7 +40,8 @@ type Props = Pick<
 /**
  * The page of a tab, inside its `TabStack`. iOS: the native bar with the menu button and
  * the plus (or `headerRight`), the search above the tab bar (`TabSearch`), before iOS 26 in
- * the bar; Android: `ScreenScaffold` and a floating plus.
+ * the bar; Android: `ScreenScaffold` and a floating plus; the page's ground runs on under the
+ * tab bar, the content stops above it.
  *
  * iOS lays its bar over the page, so the scroll view comes first among the children (the
  * tab bar looks for it there) and takes `contentInsetAdjustmentBehavior="automatic"`. Pin
@@ -71,19 +74,23 @@ export function TabScreen({
           },
         })}
       >
-        {children}
+        <EndsAboveTabBar value>
+          <SafeAreaView edges={{ bottom: true }} style={{ flex: 1 }}>
+            {children}
+            {actions.length > 0 && (
+              <Fab icon="add" onPress={() => setAdding(true)} accessibilityLabel="Neu" />
+            )}
+          </SafeAreaView>
+        </EndsAboveTabBar>
         {actions.length > 0 && (
-          <>
-            <Fab icon="add" onPress={() => setAdding(true)} accessibilityLabel="Neu" />
-            <MenuActionSheet
-              visible={isAdding}
-              theme={theme}
-              heading="Neu"
-              actions={actions.map(({ label }) => ({ id: label, title: label }))}
-              onSelect={(id) => actions.find(({ label }) => label === id)?.run()}
-              onClose={() => setAdding(false)}
-            />
-          </>
+          <MenuActionSheet
+            visible={isAdding}
+            theme={theme}
+            heading="Neu"
+            actions={actions.map(({ label }) => ({ id: label, title: label }))}
+            onSelect={(id) => actions.find(({ label }) => label === id)?.run()}
+            onClose={() => setAdding(false)}
+          />
         )}
       </ScreenScaffold>
     );

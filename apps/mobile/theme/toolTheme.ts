@@ -102,13 +102,7 @@ const NEUTRAL: ToolThemePair = {
 };
 
 export function getToolTheme(toolId: string, isDark: boolean): ToolTheme {
-  return findToolTheme(toolId, isDark) ?? (isDark ? NEUTRAL.dark : NEUTRAL.light);
-}
-
-/** A tool's own tone, or null when it has none (rather than the neutral one). */
-export function findToolTheme(toolId: string, isDark: boolean): ToolTheme | null {
-  const pair = TOOL_THEME[toolId];
-  if (!pair) return null;
+  const pair = TOOL_THEME[toolId] ?? NEUTRAL;
   return isDark ? pair.dark : pair.light;
 }
 

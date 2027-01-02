@@ -1,15 +1,14 @@
 /**
- * Draws the tab bar icons of `AppTabBar` (web's nav glyphs) as template PNGs
- * for the iOS tab bar. UIKit's tab bar takes images, not React components, so
- * `NativeTabBar` cannot render the SVG components; without these files it
- * would wear SF Symbols and look different from web and Android.
+ * Draws the tab bar icons (web's nav glyphs) as template PNGs for `NativeTabBar`.
+ * The native bars on iOS and Android take images, not React components; without
+ * these files they would wear the platform's symbols and look different from web.
  *
  * Run after changing a bar icon: `pnpm --filter @gruenerator/mobile tab-icons`
  * (macOS: renders with `sips`). Writes `assets/tab-icons/<id>[-selected]@{1,2,3}x.png`.
  *
  * The geometry is the components' own: `MENU_PATHS`, the home icon's shared
- * geometry, and — copied, keep in step — `FolderCogIcon`/`WorkplaceIcon` from
- * `components/icons/TabIcons.tsx`.
+ * geometry, and — copied from web, keep in step — `LuFolderCog` and `WorkplaceIcon`
+ * (`apps/web/src/config/icons.ts`).
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -22,7 +21,7 @@ import { MENU_PATHS } from '../components/icons/menuPaths';
 
 /** UIKit's tab bar glyph size, in points. */
 const POINTS = 25;
-/** `AppTabBar` draws the home icon 4 larger than the others (its cog sits small in the frame). */
+/** The home icon is drawn larger than the others: its cog sits small in the frame. */
 const HOME_POINTS = Math.round((POINTS * 28) / 24);
 const OUT = join(__dirname, '..', 'assets', 'tab-icons');
 
