@@ -231,9 +231,9 @@ describe.skipIf(!url)('Mail-Eingang addresses and senders', () => {
     const added = await addSender(id, 'eva@example.org');
     if (!added.ok) throw new Error('not added');
     await confirmSender(id, lastToken());
-    await removeSender(await person(), added.sender.id);
+    expect(await removeSender(await person(), added.sender.id)).toBe(false);
     expect(await isConfirmedSender(id, 'eva@example.org')).toBe(true);
-    await removeSender(id, added.sender.id);
+    expect(await removeSender(id, added.sender.id)).toBe(true);
     expect(await isConfirmedSender(id, 'eva@example.org')).toBe(false);
   });
 });

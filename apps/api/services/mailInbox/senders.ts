@@ -115,12 +115,22 @@ export async function confirmSender(
   }
 }
 
-export async function removeSender(userId: string, id: string): Promise<void> {
-  if (!isRowId(id)) return;
-  await getPostgresInstance().query(
-    'DELETE FROM mail_inbox_senders WHERE id = $1 AND user_id = $2',
+export async function listSenders(userId: string): Promise<MailInboxSender[]> {
+  return getPostgresInstance().query<MailInboxSender>(
+    `SELECT id, email, confirmed_at IS NOT NULL AS confirmed FROM mail_inbox_senders
+      WHERE user_id = $1 ORDER BY created_at, id`,
+    [userId]
+  );
+}
+
+/** False when the person has no sender with this id. */
+export async function removeSender(userId: string, id: string): Promise<boolean> {
+  if (!isRowId(id)) return false;
+  const removed = await getPostgresInstance().query(
+    'DELETE FROM mail_inbox_senders WHERE id = $1 AND user_id = $2 RETURNING id',
     [id, userId]
   );
+  return removed.length > 0;
 }
 
 export async function isConfirmedSender(userId: string, email: string): Promise<boolean> {

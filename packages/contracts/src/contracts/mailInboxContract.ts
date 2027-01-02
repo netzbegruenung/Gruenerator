@@ -3,6 +3,9 @@
  * feature switch sit on the prefix (routes.ts); the user is always the
  * authenticated one, and somebody else's id answers 404. With the feature not
  * configured on the server, every route answers 404.
+ *
+ * 403 is not declared: it comes from the prefix gates (admin-only phase, early
+ * access) in their own shape, not in `mailInboxErrorSchema`.
  */
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
@@ -25,7 +28,6 @@ const idParams = z.object({ id: z.guid() });
 
 const errors = {
   401: mailInboxErrorSchema,
-  403: mailInboxErrorSchema,
   404: mailInboxErrorSchema,
   500: mailInboxErrorSchema,
 } as const;
