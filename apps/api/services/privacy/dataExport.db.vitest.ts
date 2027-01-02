@@ -38,7 +38,7 @@ describe.skipIf(!url)('collectExportData gegen Postgres', () => {
         [owner, title, trashed]
       )
     ).rows[0].id;
-  const attach = (threadId: string, userId: string, name: string, text: string | null) =>
+  const attach = (threadId: string, userId: string | null, name: string, text: string | null) =>
     pool.query(
       `INSERT INTO chat_thread_attachments
          (thread_id, user_id, name, mime_type, size_bytes, extracted_text, file_data)
@@ -93,5 +93,13 @@ describe.skipIf(!url)('collectExportData gegen Postgres', () => {
       },
     ]);
     expect(JSON.stringify(data)).not.toContain('R0VIRUlN');
+  });
+  it('keeps an attachment whose row names no person', async () => {
+    const live = await thread('Alt');
+    await attach(live, null, 'ohne-person.txt', 'Altbestand');
+
+    const chat = (await collectExportData(owner)).chats.find((c) => c.title === 'Alt');
+
+    expect(chat?.attachments.map((a) => a.name)).toEqual(['ohne-person.txt']);
   });
 });

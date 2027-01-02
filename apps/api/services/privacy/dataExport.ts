@@ -289,6 +289,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         .where(
           and(
             inArray(chatThreadAttachments.thread_id, threadIds),
+            // Nullable in Postgres (schema.sql), even though the Drizzle column says notNull.
             or(eq(chatThreadAttachments.user_id, userId), isNull(chatThreadAttachments.user_id))
           )
         )
