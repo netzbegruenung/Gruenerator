@@ -16,6 +16,7 @@ import type { ProcessedFile } from '../lib/fileUtils';
 import type {
   ChatCitation,
   GeneratedImagePayload,
+  RecipeUsed,
   SearchResultPayload,
   SearchImagePayload,
   ChartPayload,
@@ -175,7 +176,7 @@ export interface StreamMetadata {
   traceId?: string;
   /** Rezept-Attribution: welche Schreibvorgabe(n) diesen Turn geformt haben —
    *  Titel + Mention, als Chips über der Antwort (RecipeChips). */
-  recipesUsed?: { mention: string; title: string; source?: 'system' | 'user' }[];
+  recipesUsed?: RecipeUsed[];
 }
 
 export interface ChatMessage {
