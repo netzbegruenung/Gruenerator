@@ -200,6 +200,13 @@ export const GEMESSEN: GemesseneRoute[] = [
     inhalt: 'Dreht sich zum QR-Code, braucht kein Foto',
     admin: true,
   },
+  { muster: '/mail-eingang', url: '/mail-eingang', inhalt: 'Prüf-Mail', admin: true },
+  {
+    muster: '/mail-eingang/:ref',
+    url: '/mail-eingang/pruefm',
+    inhalt: 'Wann wird der Radweg gebaut?',
+    admin: true,
+  },
   { muster: '/meetings', url: '/meetings', inhalt: 'Prüf-Meeting', admin: true },
   { muster: '/meetings/kalender', url: '/meetings/kalender', inhalt: 'Prüf-Termin', admin: true },
   {
