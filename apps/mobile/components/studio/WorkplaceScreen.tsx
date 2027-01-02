@@ -43,7 +43,7 @@ const NEW_ICONS: Partial<Record<StudioFormatId, SFSymbol>> = {
 /**
  * Web's `/workplace` on the phone, the Workplace tab (route `/studio`, kept for
  * links and favourites): start a design or document by format, „Deine
- * Inhalte" with its filters, then the Vorlagen, in the order `GET /api/workplace`
+ * Inhalte", then the Vorlagen, in the order `GET /api/workplace`
  * sends. A section the app does not have (yet) is skipped. While searching only
  * the own content shows, as on web. The plus starts something empty; the
  * strip has the tools as well.

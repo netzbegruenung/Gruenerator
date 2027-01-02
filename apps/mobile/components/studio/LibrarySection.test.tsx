@@ -138,16 +138,6 @@ describe('LibrarySection', () => {
     expect(lib.remove).toHaveBeenCalledWith(upload);
   });
 
-  it('shows the format filter only for designs', async () => {
-    mockUseMediathek.mockReturnValue(library([]));
-    await render(<LibrarySection search="" />);
-
-    expect(screen.queryByText('Alle Formate')).toBeNull();
-    await fireEvent.press(screen.getByText('Designs'));
-    expect(screen.getByText('Alle Formate')).toBeTruthy();
-    expect(mockUseMediathek).toHaveBeenLastCalledWith({ typ: 'design', search: '', format: null });
-  });
-
   it('opens on two rows and shows the rest on „Mehr anzeigen"', async () => {
     const designs = Array.from(
       { length: 12 },
