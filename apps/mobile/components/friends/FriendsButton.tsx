@@ -42,7 +42,7 @@ export function FriendsButton() {
       </View>
       {unread && (
         <View
-          style={[styles.dot, ring, { backgroundColor: colors.primary[500] }]}
+          style={[styles.dot, ring, { backgroundColor: colors.secondary[600] }]}
           testID="friends-dot"
         />
       )}

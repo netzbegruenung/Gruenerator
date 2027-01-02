@@ -13,7 +13,7 @@ import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { TOPIC_LABELS } from '../../config/topicConfig';
 import { useReduceMotion } from '../../hooks/useAccessibilityPreferences';
 import { useTheme } from '../../hooks/useTheme';
-import { BODY_FONT, HEADING_FONT_BOLD, useDashboardColors } from '../../theme';
+import { BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
 
 import { BriefingCard, type BriefingCardState } from './BriefingCard';
 import { CloudSkeleton, RowsSkeleton } from './BriefingSkeleton';
@@ -125,11 +125,14 @@ export function KeywordsBody({
   open: boolean;
 }) {
   const theme = useTheme();
-  const c = useDashboardColors();
   const sorted = useMemo(() => [...(keywords ?? [])].sort((a, b) => b.count - a.count), [keywords]);
   const shown = sorted.slice(0, open ? 30 : 12);
   const pixels = keywordPixels(shown.length, 40, open ? 15 : 17);
-  const tone = { accent: c.mg, strong: theme.text, muted: theme.textSecondary } as const;
+  const tone = {
+    accent: theme.eucalyptus,
+    strong: theme.text,
+    muted: theme.textSecondary,
+  } as const;
 
   return (
     <>
@@ -161,7 +164,6 @@ const TrendLink = memo(function TrendLink({
   highlighted: boolean;
 }) {
   const theme = useTheme();
-  const c = useDashboardColors();
   return (
     <Pressable
       onPress={() => void WebBrowser.openBrowserAsync(trend.url)}
@@ -169,7 +171,7 @@ const TrendLink = memo(function TrendLink({
       accessibilityLabel={highlighted ? `${trend.name}, auch in den Nachrichten` : trend.name}
       style={({ pressed }) => [styles.trend, pressed ? styles.pressed : null]}
     >
-      <Text style={[styles.trendText, { color: highlighted ? c.mgInk : theme.text }]}>
+      <Text style={[styles.trendText, { color: highlighted ? theme.eucalyptus : theme.text }]}>
         {trend.name}
       </Text>
     </Pressable>

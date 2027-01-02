@@ -1,7 +1,6 @@
 import { type FriendId } from '@gruenerator/contracts';
 import { friendPose, getFriend } from '@gruenerator/shared/agents';
 import { useFriends } from '@gruenerator/shared/hooks';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
@@ -39,7 +38,7 @@ export function FriendError({ text, onRetry }: { text: string; onRetry: () => vo
     <View style={styles.error}>
       <Text style={[styles.text, { color: theme.text }]}>{text}</Text>
       <Pressable onPress={onRetry} accessibilityRole="button" style={styles.textButton}>
-        <Text style={[styles.textButtonLabel, { color: theme.link }]}>Erneut versuchen</Text>
+        <Text style={[styles.textButtonLabel, { color: theme.eucalyptus }]}>Erneut versuchen</Text>
       </Pressable>
     </View>
   );
@@ -106,17 +105,6 @@ export function FriendBlock({
             {title}
           </Text>
           <Text style={[styles.role, { color: theme.text }]}>{role}</Text>
-          <Pressable
-            onPress={() => openChat.mutate(friendId)}
-            disabled={openChat.isPending}
-            accessibilityRole="button"
-            accessibilityLabel={`${title} schreiben${summary?.unread ? ', neue Nachricht' : ''}`}
-            style={({ pressed }) => [styles.write, pressed && styles.pressed]}
-          >
-            <Ionicons name="chatbubble-outline" size={18} color={colors.white} />
-            <Text style={styles.writeLabel}>Schreiben</Text>
-            {summary?.unread && <View style={styles.unread} />}
-          </Pressable>
           {summary && (
             <FriendFigure
               friendId={friendId}
@@ -162,7 +150,7 @@ export function FriendBlock({
                 accessibilityLabel={`${label} anpassen`}
                 style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
               >
-                <Text style={[styles.textButtonLabel, { color: theme.link }]}>Anpassen</Text>
+                <Text style={[styles.textButtonLabel, { color: theme.eucalyptus }]}>Anpassen</Text>
               </Pressable>
               {/* Wrapped as in the settings: iOS 26 draws a bare switch at the top of the row. */}
               <View>
@@ -173,7 +161,7 @@ export function FriendBlock({
                     if (proactive) stage.play(friendId, 'jubelt');
                   }}
                   accessibilityLabel={label}
-                  trackColor={{ true: colors.primary[600], false: colors.grey[300] }}
+                  trackColor={{ true: colors.secondary[600], false: colors.grey[300] }}
                 />
               </View>
             </View>
@@ -183,6 +171,18 @@ export function FriendBlock({
                 exiting={stage.still ? undefined : FadeOut.duration(150)}
               >
                 <Text style={[styles.text, styles.note, { color: theme.text }]}>{note}</Text>
+                {needsChat && (
+                  <Pressable
+                    onPress={() => openChat.mutate(friendId)}
+                    disabled={openChat.isPending}
+                    accessibilityRole="button"
+                    style={({ pressed }) => [styles.textButton, pressed && styles.pressed]}
+                  >
+                    <Text style={[styles.textButtonLabel, { color: theme.eucalyptus }]}>
+                      Chat öffnen
+                    </Text>
+                  </Pressable>
+                )}
               </Animated.View>
             )}
           </Animated.View>
@@ -195,20 +195,7 @@ export function FriendBlock({
 const styles = StyleSheet.create({
   header: { minHeight: 118, paddingRight: 118, justifyContent: 'flex-end' },
   name: { fontFamily: HEADING_FONT_BOLD, fontSize: 27, lineHeight: 31, marginBottom: 4 },
-  role: { fontFamily: BODY_FONT, fontSize: 16, lineHeight: 22, marginBottom: 10 },
-  write: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 18,
-    borderRadius: 22,
-    backgroundColor: colors.primary[600],
-    marginBottom: 14,
-  },
-  writeLabel: { fontFamily: BODY_FONT, fontSize: 16, fontWeight: '700', color: colors.white },
-  unread: { width: 9, height: 9, borderRadius: 5, backgroundColor: '#ffe500' },
+  role: { fontFamily: BODY_FONT, fontSize: 16, lineHeight: 22, marginBottom: 16 },
   card: {
     borderRadius: 20,
     borderCurve: 'continuous',
