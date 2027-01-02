@@ -14,7 +14,7 @@ import { type MailInboxMessageRow } from '../../database/schema/mailInbox.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isRowId } from '../trash/ownedRowTrash.js';
 
-import { attachmentPath } from './mailFiles.js';
+import { attachmentPath, safeDownloadName } from './mailFiles.js';
 
 const PAGE_SIZE = 50;
 
@@ -139,7 +139,8 @@ export async function getMessage(userId: string, ref: string): Promise<MailInbox
     text: row.body_text,
     attachments: attachments.map((attachment) => ({
       id: attachment.id,
-      name: attachment.name,
+      // The page shows and saves it by this name: a bidi override would disguise it.
+      name: safeDownloadName(attachment.name),
       mimeType: attachment.mime_type,
       sizeBytes: Number(attachment.size_bytes),
     })),

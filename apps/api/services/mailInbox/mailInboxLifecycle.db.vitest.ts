@@ -165,8 +165,17 @@ describe.skipIf(!url)('Mail-Eingang trash, export and account deletion', () => {
     const kept = await mail(anna, { suffix: 'def456' });
 
     expect(await handler.purge(gone.id, null)).toBe(false);
+    for (const { id } of [gone, kept]) {
+      await pool.query(
+        `INSERT INTO notifications (user_id, type, title, group_key)
+         VALUES ($1, 'mail_inbox_message', 'Neue Mail: Radweg', $2)`,
+        [anna, `mail-inbox:${id}`]
+      );
+    }
     await handler.trash(anna, gone.id);
     expect(await handler.purge(gone.id, null)).toBe(true);
+    const notices = await pool.query('SELECT group_key FROM notifications');
+    expect(notices.rows).toEqual([{ group_key: `mail-inbox:${kept.id}` }]);
 
     expect(await storedFiles()).toEqual([...kept.files].sort());
     const rows = await pool.query('SELECT id FROM mail_inbox_messages');
@@ -231,6 +240,18 @@ describe.skipIf(!url)('Mail-Eingang trash, export and account deletion', () => {
     for (const secret of ['Geheim', 'tokenhash', '.eml', files[0]!]) {
       expect(json).not.toContain(secret);
     }
+  });
+
+  it('exports attachment names without characters that disguise them', async () => {
+    const { id } = await mail(anna);
+    await pool.query('UPDATE mail_inbox_attachments SET name = $1 WHERE message_id = $2', [
+      'rechnung\u202Efdp.exe',
+      id,
+    ]);
+
+    const { mailEingang } = await collectExportData(anna);
+
+    expect(mailEingang.mails).toMatchObject([{ anhaenge: [{ name: 'rechnungfdp.exe' }] }]);
   });
 
   it("removes the files of all the person's mails, trashed ones included", async () => {

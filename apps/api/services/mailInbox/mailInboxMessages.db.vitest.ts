@@ -162,6 +162,17 @@ describe.skipIf(!url)('Mail-Eingang messages', () => {
     expect(parsed).toMatchObject({ from: '', subject: null, canConfirmSender: false });
   });
 
+  it('names an attachment without characters that disguise it', async () => {
+    const id = await mail(anna);
+    const attachment = await attach(id);
+    await pool.query('UPDATE mail_inbox_attachments SET name = $1 WHERE id = $2', [
+      'rechnung\u202Efdp.exe',
+      attachment,
+    ]);
+
+    expect((await getMessage(anna, id))?.attachments[0]?.name).toBe('rechnungfdp.exe');
+  });
+
   it('hides a trashed mail and its attachments', async () => {
     const id = await mail(anna);
     const attachment = await attach(id);

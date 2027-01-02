@@ -48,6 +48,7 @@ import { toIsoOrNull } from '../../utils/toIsoString.js';
 import { decryptCredential } from '../../utils/validation/encryption.js';
 import { ASSISTANT } from '../chat/assistantName.js';
 import { mailInboxConfig } from '../mailInbox/config.js';
+import { safeDownloadName } from '../mailInbox/mailFiles.js';
 import { memoryService } from '../memory/index.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 
@@ -127,6 +128,10 @@ function json(value: unknown): string {
   return `${JSON.stringify(value, null, 2)}\n`;
 }
 
+/** An export of someone who never used the Mail-Eingang does not name it. */
+const hasMailInbox = ({ mailEingang: m }: ExportData): boolean =>
+  m.adresse !== null || m.absender.length > 0 || m.mails.length > 0;
+
 function readme(data: ExportData): string {
   return [
     `Deine Daten aus ${ASSISTANT.dative}`,
@@ -149,7 +154,11 @@ function readme(data: ExportData): string {
     `  terminumfragen.json     Deine Grudels und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     `  kalender.json           Deine hinzugefügten Kalender, ohne die geheimen Adressen (${data.kalender.abos.length})`,
-    `  mail-eingang.json       Deine Mail-Adresse, Absender und Mails, Anhänge nur mit Name und Größe (${data.mailEingang.mails.length})`,
+    ...(hasMailInbox(data)
+      ? [
+          `  mail-eingang.json       Deine Mail-Adresse, Absender und Mails, Anhänge nur mit Name und Größe (${data.mailEingang.mails.length})`,
+        ]
+      : []),
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -177,8 +186,8 @@ export function buildExportZip(data: ExportData): Buffer {
     ['termine.json', json(data.termine)],
     ['reisekosten.json', json(data.reisekosten)],
     ['kalender.json', json(data.kalender)],
-    ['mail-eingang.json', json(data.mailEingang)],
   ];
+  if (hasMailInbox(data)) files.push(['mail-eingang.json', json(data.mailEingang)]);
   for (const chat of data.chats) {
     files.push([
       `chats/${slugifyName(chat.title ?? '', 'chat')}-${chat.id.slice(0, 8)}.json`,
@@ -555,7 +564,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
   const byMail = new Map<string, { name: string; groesseBytes: number }[]>();
   for (const a of mailAttachments) {
     const list = byMail.get(a.message_id) ?? [];
-    list.push({ name: a.name, groesseBytes: a.size_bytes });
+    list.push({ name: safeDownloadName(a.name), groesseBytes: a.size_bytes });
     byMail.set(a.message_id, list);
   }
   const mailDomain = mailInboxConfig()?.domain;
