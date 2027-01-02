@@ -182,8 +182,7 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
   },
   terminumfrage_festlegen: {
     title: 'Termin festlegen',
-    description:
-      'Legt den Termin fest oder öffnet die Umfrage wieder. Beim Festlegen werden alle mit Konto benachrichtigt, die geantwortet haben, und niemand kann mehr antworten.',
+    description: `Legt den Termin fest oder öffnet die Umfrage (${SCHEDULE_POLL_COPY.name}) wieder. Beim Festlegen werden alle mit Konto benachrichtigt, die geantwortet haben, und niemand kann mehr antworten.`,
   },
   terminumfrage_loeschen: {
     title: `${SCHEDULE_POLL_COPY.name} löschen`,

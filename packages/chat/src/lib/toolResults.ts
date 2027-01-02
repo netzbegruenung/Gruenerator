@@ -417,26 +417,26 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
   },
   terminumfragen_werkzeuge_laden: {
     label: SCHEDULE_POLL_COPY.plural,
-    activeLabel: 'Öffne die Umfragen',
+    activeLabel: `Öffne ${SCHEDULE_POLL_COPY.plural} …`,
     iconKey: 'book',
     accent: 'retrieval',
     summarize: () => `${SCHEDULE_POLL_COPY.plural} freigeschaltet`,
   },
   terminumfragen_lesen: {
     label: SCHEDULE_POLL_COPY.plural,
-    activeLabel: 'Lese die Umfragen …',
+    activeLabel: `Lese ${SCHEDULE_POLL_COPY.plural} …`,
     iconKey: 'book',
     accent: 'personal',
   },
   terminumfrage_anlegen: {
     label: SCHEDULE_POLL_COPY.name,
-    activeLabel: 'Lege die Umfrage an …',
+    activeLabel: `Lege die Umfrage (${SCHEDULE_POLL_COPY.name}) an …`,
     iconKey: 'book',
     accent: 'personal',
   },
   terminumfrage_bearbeiten: {
     label: `${SCHEDULE_POLL_COPY.name} ändern`,
-    activeLabel: 'Ändere die Umfrage …',
+    activeLabel: `Ändere die Umfrage (${SCHEDULE_POLL_COPY.name}) …`,
     iconKey: 'book',
     accent: 'personal',
   },
@@ -454,7 +454,7 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
   },
   terminumfrage_teilen: {
     label: `${SCHEDULE_POLL_COPY.name} teilen`,
-    activeLabel: 'Teile die Umfrage …',
+    activeLabel: `Teile die Umfrage (${SCHEDULE_POLL_COPY.name}) …`,
     iconKey: 'book',
     accent: 'personal',
   },
@@ -466,7 +466,7 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
   },
   terminumfrage_loeschen: {
     label: `${SCHEDULE_POLL_COPY.name} löschen`,
-    activeLabel: 'Lösche die Umfrage …',
+    activeLabel: `Lösche die Umfrage (${SCHEDULE_POLL_COPY.name}) …`,
     iconKey: 'book',
     accent: 'personal',
   },
