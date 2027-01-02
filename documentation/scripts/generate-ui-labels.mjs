@@ -22,7 +22,7 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-import { findDeclaration, objectEntries, parse, unwrap, walk } from './lib/ast.mjs';
+import { constantText, findDeclaration, objectEntries, parse, unwrap, walk } from './lib/ast.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../..'); // documentation/scripts → repo root
@@ -54,8 +54,8 @@ const SOURCES = [
 function stringProp(obj, name) {
   for (const p of obj.properties) {
     if (ts.isPropertyAssignment(p) && p.name && ts.isIdentifier(p.name) && p.name.text === name) {
-      const value = unwrap(p.initializer);
-      if (ts.isStringLiteral(value) || ts.isNoSubstitutionTemplateLiteral(value)) return value.text;
+      const text = constantText(p.initializer);
+      if (text !== undefined) return text;
     }
   }
   return undefined;
