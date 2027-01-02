@@ -1,5 +1,15 @@
 import { mailInboxAddSenderBodySchema, type MailInboxSender } from '@gruenerator/contracts';
-import { Badge, Button, Card, CardContent, FieldError, Input, Label, toast } from '@gruenerator/ui';
+import {
+  announce,
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  FieldError,
+  Input,
+  Label,
+  toast,
+} from '@gruenerator/ui';
 import { type FormEvent, useRef, useState } from 'react';
 
 import { useAuthStore } from '../../stores/authStore';
@@ -22,6 +32,7 @@ export default function SendersCard({ senders }: { senders: MailInboxSender[] })
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
+    if (add.isPending) return;
     const parsed = mailInboxAddSenderBodySchema.safeParse({ email: value.trim() });
     if (!parsed.success) {
       setError('Bitte gib eine gültige E-Mail-Adresse ein.');
@@ -55,7 +66,7 @@ export default function SendersCard({ senders }: { senders: MailInboxSender[] })
           <ul className="m-0 flex list-none flex-col gap-sm p-0">
             {senders.map((sender) => (
               <li key={sender.id} className="flex flex-wrap items-center gap-sm">
-                <span className="min-w-0 flex-1 break-all">{sender.email}</span>
+                <span className="min-w-0 grow basis-full break-all sm:basis-0">{sender.email}</span>
                 <Badge variant="outline">
                   {sender.confirmed ? 'bestätigt' : 'wartet auf Bestätigung'}
                 </Badge>
@@ -64,11 +75,19 @@ export default function SendersCard({ senders }: { senders: MailInboxSender[] })
                   size="sm"
                   variant="ghost"
                   aria-label={`Entfernen „${sender.email}“`}
-                  disabled={remove.isPending}
-                  onClick={() =>
-                    // The row takes its button with it; the focus moves to the field.
-                    remove.mutate(sender.id, { onSuccess: () => inputRef.current?.focus() })
-                  }
+                  // Not `disabled`: a pending button keeps the focus.
+                  aria-disabled={remove.isPending}
+                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                  onClick={() => {
+                    if (remove.isPending) return;
+                    remove.mutate(sender.id, {
+                      // The row takes its button with it; the focus moves to the field.
+                      onSuccess: () => {
+                        inputRef.current?.focus();
+                        announce(`Absender ${sender.email} entfernt.`);
+                      },
+                    });
+                  }}
                 >
                   Entfernen
                 </Button>
@@ -94,7 +113,11 @@ export default function SendersCard({ senders }: { senders: MailInboxSender[] })
               aria-invalid={error !== null}
               aria-describedby={error ? ERROR_ID : undefined}
             />
-            <Button type="submit" disabled={add.isPending}>
+            <Button
+              type="submit"
+              aria-disabled={add.isPending}
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            >
               Adresse hinzufügen
             </Button>
           </div>

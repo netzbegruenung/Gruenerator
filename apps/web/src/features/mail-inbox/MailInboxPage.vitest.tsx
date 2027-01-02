@@ -116,7 +116,10 @@ describe('MailInboxPage', () => {
     expect(screen.getByText('Abgewiesen: Absender ließ sich nicht prüfen')).toBeInTheDocument();
     expect(screen.getByText(/Unbekannter Absender/)).toBeInTheDocument();
     expect(screen.getByText('Ohne Betreff')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Adresse bestätigen' })).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /^Adresse bestätigen/ })).toHaveLength(1);
+    expect(
+      screen.getByRole('button', { name: 'Adresse bestätigen: toni@example.org' })
+    ).toBeInTheDocument();
     expect(await screen.findByLabelText('E-Mail-Adresse')).toHaveValue('me@example.org');
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -188,6 +191,87 @@ describe('MailInboxPage', () => {
     );
     expect(requests).toEqual([{ search: '', body: { token: 'tok123' } }]);
     expect(window.history.length).toBe(entries);
+  });
+});
+
+describe('MailInboxPage actions', () => {
+  it.each([
+    [409, { code: 'SENDER_LIMIT' }, /Mehr als 10 Absender/],
+    [429, { error: 'zu viele' }, /Zu viele Bestätigungsmails/],
+  ])('says why adding a sender failed (%i)', async (status, body, message) => {
+    serve([]);
+    server.use(http.post(`${API}/senders`, () => HttpResponse.json(body, { status })));
+    const { user } = renderWithProviders(<MailInboxPage />);
+    await screen.findByLabelText('E-Mail-Adresse');
+    await user.click(screen.getByRole('button', { name: 'Adresse hinzufügen' }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+  });
+
+  it('asks for a valid address without calling the server', async () => {
+    serve([]);
+    const { user } = renderWithProviders(<MailInboxPage />);
+    const field = await screen.findByLabelText('E-Mail-Adresse');
+    await user.clear(field);
+    await user.type(field, 'kein-at');
+    await user.click(screen.getByRole('button', { name: 'Adresse hinzufügen' }));
+    expect(field).toHaveAccessibleDescription('Bitte gib eine gültige E-Mail-Adresse ein.');
+  });
+
+  it('tells the person to forward the mail again', async () => {
+    serve([REJECTED]);
+    server.use(
+      http.post(`${API}/senders`, () =>
+        HttpResponse.json({ id: ID, email: 'toni@example.org', confirmed: false })
+      )
+    );
+    const { user } = renderWithProviders(<MailInboxPage />);
+    expect(
+      await screen.findByText('Bestätige die Adresse und leite die Mail danach noch einmal weiter.')
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Adresse bestätigen/ }));
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(expect.stringContaining('noch einmal weiter'))
+    );
+  });
+
+  it('says that a sender is confirmed after the link', async () => {
+    serve([]);
+    server.use(
+      http.post(`${API}/senders/confirm`, () =>
+        HttpResponse.json({ id: ID, email: 'kim@example.org', confirmed: true })
+      )
+    );
+    renderWithProviders(<MailInboxPage />, { route: '/mail-eingang?bestaetigen=tok123' });
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('kim@example.org ist jetzt bestätigt.')
+    );
+  });
+
+  it('loads older mails', async () => {
+    serve([]);
+    server.use(
+      http.get(`${API}/messages`, ({ request }) =>
+        new URL(request.url).searchParams.get('before') === 'cursor-1'
+          ? HttpResponse.json({
+              messages: [REJECTED],
+              nextBefore: null,
+            })
+          : HttpResponse.json({ messages: [summary()], nextBefore: 'cursor-1' })
+      )
+    );
+    const { user } = renderWithProviders(<MailInboxPage />);
+    await user.click(await screen.findByRole('button', { name: 'Ältere Mails laden' }));
+    expect(await screen.findByText('Zweite Mail')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Radweg am Anger' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ältere Mails laden' })).not.toBeInTheDocument();
+  });
+
+  it('takes the focus to the list after a delete', async () => {
+    serve([]);
+    renderWithProviders(<MailInboxPage />, {
+      route: { pathname: '/mail-eingang', state: { focusList: true } },
+    });
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Mails' })).toHaveFocus());
   });
 });
 

@@ -20,8 +20,7 @@ function useConfirmFromLink() {
   const sent = useRef<string | null>(null);
 
   useEffect(() => {
-    if (token === null || sent.current === token) return;
-    sent.current = token;
+    if (token === null) return;
     // Out of the address bar first, so no request carries it as Referer.
     setSearchParams(
       (previous) => {
@@ -31,6 +30,8 @@ function useConfirmFromLink() {
       },
       { replace: true }
     );
+    if (sent.current === token) return;
+    sent.current = token;
     mutate(token);
   }, [token, mutate, setSearchParams]);
 

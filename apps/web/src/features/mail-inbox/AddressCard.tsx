@@ -7,6 +7,7 @@ export default function AddressCard({ address }: { address: string }) {
   const confirm = useConfirm();
 
   const handleReplace = async () => {
+    if (replace.isPending) return;
     const ok = await confirm({
       title: 'Adresse ändern?',
       description: 'Die alte Adresse nimmt danach keine Mails mehr an.',
@@ -34,7 +35,8 @@ export default function AddressCard({ address }: { address: string }) {
             type="button"
             variant="outline"
             size="sm"
-            disabled={replace.isPending}
+            aria-disabled={replace.isPending}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             onClick={() => void handleReplace()}
           >
             Adresse ändern

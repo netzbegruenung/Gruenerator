@@ -1,6 +1,7 @@
 import { type MailInboxMessageSummary } from '@gruenerator/contracts';
 import { Alert, AlertDescription, Badge, Button, Skeleton, toast } from '@gruenerator/ui';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 
 import { formatRelativeDate } from '../../utils/dateFormatter';
 
@@ -19,7 +20,8 @@ function MessageRow({ mail }: { mail: MailInboxMessageSummary }) {
   const subject = mailSubject(mail.subject);
   const attachments = mail.attachmentCount === 1 ? '1 Anhang' : `${mail.attachmentCount} Anhänge`;
 
-  const confirmSender = () =>
+  const confirmSender = () => {
+    if (add.isPending) return;
     add.mutate(mail.from, {
       onSuccess: (sender) =>
         toast.success(
@@ -30,12 +32,13 @@ function MessageRow({ mail }: { mail: MailInboxMessageSummary }) {
         ),
       onError: (err) => toast.error(addSenderErrorText(err)),
     });
+  };
 
   return (
     <li className="flex flex-col gap-xs rounded-lg border border-border p-md">
       <p className="m-0 font-medium break-words text-foreground-heading">
         {mail.status === 'accepted' ? (
-          <Link to={mailPath(mail)} className="underline-offset-4 hover:underline">
+          <Link to={mailPath(mail)} className="underline underline-offset-4">
             {subject}
           </Link>
         ) : (
@@ -65,7 +68,9 @@ function MessageRow({ mail }: { mail: MailInboxMessageSummary }) {
             type="button"
             size="sm"
             variant="outline"
-            disabled={add.isPending}
+            aria-label={`Adresse bestätigen: ${mail.from}`}
+            aria-disabled={add.isPending}
+            className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             onClick={confirmSender}
           >
             Adresse bestätigen
@@ -78,11 +83,22 @@ function MessageRow({ mail }: { mail: MailInboxMessageSummary }) {
 
 export default function MessageList() {
   const list = useMailMessages();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  // A deleted mail's page is gone together with its button; the focus lands here.
+  const focusHeading = (useLocation().state as { focusList?: boolean } | null)?.focusList;
+  useEffect(() => {
+    if (focusHeading) headingRef.current?.focus();
+  }, [focusHeading]);
   const mails = list.data?.pages.flatMap((page) => page.messages) ?? [];
 
   return (
     <section aria-labelledby="mail-inbox-messages" className="flex flex-col gap-sm">
-      <h2 id="mail-inbox-messages" className="m-0 text-lg font-semibold text-foreground-heading">
+      <h2
+        ref={headingRef}
+        tabIndex={-1}
+        id="mail-inbox-messages"
+        className="m-0 text-lg font-semibold text-foreground-heading"
+      >
         Mails
       </h2>
       {list.isPending ? (
@@ -126,9 +142,12 @@ export default function MessageList() {
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={list.isFetchingNextPage}
+                  aria-disabled={list.isFetchingNextPage}
                   aria-busy={list.isFetchingNextPage}
-                  onClick={() => void list.fetchNextPage()}
+                  className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                  onClick={() => {
+                    if (!list.isFetchingNextPage) void list.fetchNextPage();
+                  }}
                 >
                   Ältere Mails laden
                 </Button>

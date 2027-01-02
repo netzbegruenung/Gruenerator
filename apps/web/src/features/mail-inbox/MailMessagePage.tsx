@@ -57,10 +57,14 @@ function Mail({ mail }: { mail: MailInboxMessage }) {
               type="button"
               size="sm"
               variant="outline"
-              disabled={trash.isPending}
-              onClick={() =>
-                trash.mutate(mail, { onSuccess: () => void navigate(MAIL_INBOX_PATH) })
-              }
+              aria-disabled={trash.isPending}
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
+              onClick={() => {
+                if (trash.isPending) return;
+                trash.mutate(mail, {
+                  onSuccess: () => void navigate(MAIL_INBOX_PATH, { state: { focusList: true } }),
+                });
+              }}
             >
               <PiTrash aria-hidden="true" className="mr-xs size-4" />
               Löschen
@@ -80,9 +84,11 @@ function Mail({ mail }: { mail: MailInboxMessage }) {
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto max-w-full text-left whitespace-normal"
-                  disabled={download.isPending}
-                  onClick={() => download.mutate(attachment)}
+                  className="h-auto max-w-full text-left whitespace-normal aria-disabled:pointer-events-none aria-disabled:opacity-50"
+                  aria-disabled={download.isPending}
+                  onClick={() => {
+                    if (!download.isPending) download.mutate(attachment);
+                  }}
                 >
                   <PiDownloadSimple aria-hidden="true" className="mr-xs size-4 shrink-0" />
                   <span className="min-w-0 break-all">
