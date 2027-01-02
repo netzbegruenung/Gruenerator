@@ -51,6 +51,10 @@ const MAILS: [string, (t: Templates) => { html: string; text: string }][] = [
       t.renderDocumentNotificationTemplate({ title: 'Zugriff geändert', docTitle: 'Protokoll' }),
   ],
   [
+    'Mail-Eingang-Absender',
+    (t) => t.renderMailInboxConfirmTemplate({ confirmUrl: URL_UNDER_TEST }),
+  ],
+  [
     'Aufgabe',
     (t) => t.renderBoardNotificationTemplate({ title: 'Neue Aufgabe', cardTitle: 'Raum buchen' }),
   ],

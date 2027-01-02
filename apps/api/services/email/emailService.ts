@@ -13,6 +13,7 @@ import {
   renderGenericNotificationTemplate,
   renderGroupInviteTemplate,
   renderLvSyncNotificationTemplate,
+  renderMailInboxConfirmTemplate,
   type BoardNotificationTemplateParams,
   type ContentSyncFindingsTemplateParams,
   type ContentSyncTemplateParams,
@@ -241,6 +242,22 @@ export async function sendGroupInviteEmail(params: GroupInviteEmailParams): Prom
   return sendEmail({
     to: params.recipientEmail,
     subject: `Einladung zum Projekt „${params.groupName}"`,
+    html,
+    text,
+  });
+}
+
+export async function sendMailInboxConfirmEmail(params: {
+  recipientEmail: string;
+  confirmUrl: string;
+}): Promise<boolean> {
+  if (!isConfigured()) return false;
+
+  const { html, text } = renderMailInboxConfirmTemplate({ confirmUrl: params.confirmUrl });
+
+  return sendEmail({
+    to: params.recipientEmail,
+    subject: 'Absender für den Mail-Eingang bestätigen',
     html,
     text,
   });

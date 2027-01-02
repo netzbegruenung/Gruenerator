@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS mail_inbox_senders (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (user_id, email)
 );
+-- One person only can hold a confirmed address.
+CREATE UNIQUE INDEX IF NOT EXISTS uq_mail_inbox_senders_confirmed
+  ON mail_inbox_senders (email) WHERE confirmed_at IS NOT NULL;
 
 CREATE TABLE IF NOT EXISTS mail_inbox_messages (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
