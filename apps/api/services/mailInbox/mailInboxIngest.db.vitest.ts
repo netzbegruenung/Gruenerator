@@ -363,6 +363,25 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
     ]);
   });
 
+  it('does not keep an undecided mail our mail server refused', async () => {
+    const { id, address } = await person();
+
+    noAnswerOnce();
+    await ingest(
+      mailTo({
+        to: [address],
+        authentic: false,
+        headers: [
+          `Authentication-Results: ${config.authservId}; dmarc=fail header.from=example.org`,
+        ],
+      })
+    );
+
+    expect(await rowsOf(id)).toMatchObject([
+      { status: 'rejected', reject_reason: 'not_authentic' },
+    ]);
+  });
+
   it('rejects a mail that is not authentic', async () => {
     const { id, address } = await person();
     await ingest(mailTo({ to: [address], authentic: false }));

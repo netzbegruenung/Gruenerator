@@ -14,11 +14,12 @@ import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
 import { createNotification } from '../notifications/NotificationService.js';
 
 import { ownerOfAddress } from './addresses.js';
-import { judgeAuthenticity } from './authenticity.js';
+import { judgeAuthenticity, type Authenticity } from './authenticity.js';
 import { type MailInboxConfig } from './config.js';
 import { recipientsFromEnvelope } from './envelope.js';
 import { headerBlock } from './headerBlock.js';
 import { deleteMessageFiles, newRawFileName, storeAttachment, storeRaw } from './mailFiles.js';
+import { mailNotificationKey } from './mailTrash.js';
 import { MAX_MAIL_BYTES, parseMail, type ParsedMail } from './parseMail.js';
 import { isConfirmedSender } from './senders.js';
 
@@ -44,6 +45,9 @@ interface Verdict {
   tooLarge: boolean;
   /** False for a mail that is too large: it was not checked. */
   authentic: boolean;
+  /** Which check refused it, a fixed word for the log. */
+  why: Extract<Authenticity, { authentic: false }>['why'] | null;
+  /** Only with a passing DMARC verdict: the own DKIM check may pass on a later run. */
   dkimUndecided: boolean;
   spamSuspect: boolean;
 }
@@ -193,7 +197,7 @@ async function notify(userId: string, id: string, subject: string | null, slugSu
       type: 'mail_inbox_message',
       title: short ? `Neue Mail: ${short}` : 'Neue Mail ohne Betreff',
       actionUrl: `/mail-eingang/${slugSuffix}`,
-      groupKey: `mail-inbox:${id}`,
+      groupKey: mailNotificationKey(id),
     });
   } catch (error) {
     // Name only: the message of a database error may quote the title.
@@ -211,10 +215,12 @@ async function deliver(
 ): Promise<void> {
   const { userId } = recipient;
   const reason = await rejectionFor(userId, mail.fromAddress, verdict);
+  // `why` shows, for one, that the authserv-id of our mail server changed.
+  const logged = reason === 'not_authentic' && verdict.why ? `${reason} (${verdict.why})` : reason;
   if (reason) {
     const group = UNVERIFIED_REASONS.includes(reason) ? UNVERIFIED_REASONS : VERIFIED_REASONS;
     if ((await countToday(userId, 'rejected', group)) >= MAX_REJECTED_PER_DAY) {
-      log.info(`[mailInbox] mail rejected and not recorded: ${reason}`);
+      log.info(`[mailInbox] mail rejected and not recorded: ${logged}`);
       return;
     }
   }
@@ -222,7 +228,7 @@ async function deliver(
   const slugSuffix = generateSlugSuffix();
   const id = await storeMessage(raw, mail, recipient, verdict, reason, slugSuffix);
   if (!id) return;
-  if (reason) log.info(`[mailInbox] mail rejected: ${reason}`);
+  if (reason) log.info(`[mailInbox] mail rejected: ${logged}`);
   else await notify(userId, id, mail.subject, slugSuffix);
 }
 
@@ -244,17 +250,20 @@ export async function ingestRawMail(
   if (mail.autoSubmitted) return;
 
   const tooLarge = raw.length > MAX_MAIL_BYTES;
-  const verdict: Verdict = {
-    tooLarge,
-    authentic:
-      !tooLarge &&
-      judgeAuthenticity({
+  const result = tooLarge
+    ? null
+    : judgeAuthenticity({
         authResultsHeaders: mail.authResultsHeaders,
         authservId: opts.config.authservId,
         fromDomain: mail.fromDomain,
         dkim: mail.dkim,
-      }).authentic,
-    dkimUndecided: mail.dkimUndecided,
+      });
+  const why = result && !result.authentic ? result.why : null;
+  const verdict: Verdict = {
+    tooLarge,
+    authentic: result?.authentic ?? false,
+    why,
+    dkimUndecided: mail.dkimUndecided && why === 'dkim',
     spamSuspect: opts.spamFolder,
   };
 
@@ -266,5 +275,7 @@ export async function ingestRawMail(
       failures.push(error);
     }
   }
-  if (failures.length > 0) throw failures[0];
+  // A real error must not be counted as a mail that only waits for DNS.
+  const error = failures.find((f) => (f as Error).name !== 'DkimUndecidedError') ?? failures[0];
+  if (error) throw error;
 }

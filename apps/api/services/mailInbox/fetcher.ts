@@ -47,6 +47,8 @@ interface Counts {
   removed: number;
   expired: number;
   failed: number;
+  /** Kept because the DNS of the sender's domain did not answer: expected now and then. */
+  undecided: number;
 }
 
 const nameAndCode = (error: unknown) => ({
@@ -98,15 +100,19 @@ async function fetchFolder(
     } catch (error) {
       if (error instanceof MailboxGoneError) throw error;
       // The mail stays; the next run tries it again.
-      counts.failed++;
-      report('handling a mail', error);
+      if (error instanceof Error && error.name === 'DkimUndecidedError') {
+        counts.undecided++;
+      } else {
+        counts.failed++;
+        report('handling a mail', error);
+      }
     }
   }
 }
 
 /** One pass over the mailbox and the cleanup of old rejections. Never rejects. */
 export async function runFetch(client: MailboxClient, config: MailInboxConfig): Promise<void> {
-  const counts: Counts = { fetched: 0, removed: 0, expired: 0, failed: 0 };
+  const counts: Counts = { fetched: 0, removed: 0, expired: 0, failed: 0, undecided: 0 };
   try {
     for (const folder of FOLDERS) await fetchFolder(client, folder, config, counts);
   } catch (error) {

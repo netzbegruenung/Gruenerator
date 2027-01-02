@@ -11,6 +11,9 @@ import {
 const ingestRawMail = vi.hoisted(() => vi.fn());
 vi.mock('./ingest.js', () => ({ ingestRawMail }));
 
+const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('../../utils/logger.js', () => ({ createLogger: () => log }));
+
 const query = vi.hoisted(() => vi.fn());
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
@@ -101,6 +104,22 @@ describe('runFetch', () => {
 
     expect(removed).toEqual(['INBOX:2']);
     expect(reported()).toHaveLength(1);
+  });
+
+  it('counts an undecided DKIM check without reporting it', async () => {
+    const { client, removed } = mailbox({ INBOX: [{ uid: 1 }] });
+    ingestRawMail.mockRejectedValueOnce(
+      Object.assign(new Error('kept'), { name: 'DkimUndecidedError' })
+    );
+
+    await runFetch(client, config);
+
+    expect(removed).toEqual([]);
+    expect(reportBackgroundError).not.toHaveBeenCalled();
+    expect(log.info).toHaveBeenCalledWith(
+      '[mailInbox] fetch run',
+      expect.objectContaining({ undecided: 1, failed: 0 })
+    );
   });
 
   it('removes a mail older than seven days without handling it, in both folders', async () => {

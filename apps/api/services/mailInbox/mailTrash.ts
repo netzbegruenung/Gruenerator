@@ -13,6 +13,9 @@ export const MAIL_INBOX_TRASH: OwnedTrashTable = {
   columns: 'id, subject',
 };
 
+/** `group_key` of the notification about a mail, whose title holds the subject. */
+export const mailNotificationKey = (id: string): string => `mail-inbox:${id}`;
+
 /**
  * Files first, then the row, unlike the other kinds: the row is the only record of
  * the file names, so a file that cannot be removed has to keep it. The purge then
@@ -21,8 +24,8 @@ export const MAIL_INBOX_TRASH: OwnedTrashTable = {
 export async function purgeMail(id: string, cutoff: Date | null): Promise<boolean> {
   if (!isRowId(id)) return false;
   return getPostgresInstance().transaction(async (client) => {
-    const locked = await client.query<{ raw_file: string | null }>(
-      `SELECT raw_file FROM mail_inbox_messages
+    const locked = await client.query<{ user_id: string; raw_file: string | null }>(
+      `SELECT user_id, raw_file FROM mail_inbox_messages
         WHERE id = $1 AND deleted_at IS NOT NULL AND ($2::timestamptz IS NULL OR deleted_at < $2)
         FOR UPDATE`,
       [id, cutoff]
@@ -39,6 +42,10 @@ export async function purgeMail(id: string, cutoff: Date | null): Promise<boolea
     );
     await client.query('DELETE FROM mail_inbox_messages WHERE id = $1 AND deleted_at IS NOT NULL', [
       id,
+    ]);
+    await client.query('DELETE FROM notifications WHERE user_id = $1 AND group_key = $2', [
+      row.user_id,
+      mailNotificationKey(id),
     ]);
     return true;
   });
