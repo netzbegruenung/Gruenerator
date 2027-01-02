@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  LEGACY_DEFAULT_KINDS,
-  MARKETPLACE_KINDS,
-  marketplaceListQuerySchema,
-} from './marketplace.js';
+import { MARKETPLACE_KINDS } from '../marketplaceIds.js';
+
+import { LEGACY_DEFAULT_KINDS, marketplaceListQuerySchema } from './marketplace.js';
 
 describe('marketplaceListQuerySchema', () => {
   it('defaults to the legacy kinds, sort empfohlen and the shop', () => {

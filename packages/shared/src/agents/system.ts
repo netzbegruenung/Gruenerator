@@ -3,7 +3,7 @@ import { LV_BUERGER_AGENTS, type LV_BUERGER_SPECS } from './lvBuergerAgents.js';
 import { LV_PR_AGENTS, type LV_PR_SPECS } from './lvPrAgents.js';
 import { LV_SOURCE_AGENTS, type LvSourceAgentId } from './lvSourceAgents.js';
 import { LV_WPS_AGENTS, type LV_WPS_SPECS } from './lvWahlpruefsteinAgents.js';
-import { AGENT_ALIASES, DISABLED_LV_AGENT_IDS } from './slim.js';
+import { AGENT_ALIASES, DEFAULT_SYSTEM_AGENT_ID, DISABLED_LV_AGENT_IDS } from './slim.js';
 
 import type { Agent } from './types.js';
 
@@ -53,7 +53,7 @@ type LvWpsAgentId = `gruenerator-wahlpruefsteine-${(typeof LV_WPS_SPECS)[number]
 export type SystemAgentId =
   BaseSystemAgentId | LvPrAgentId | LvBuergerAgentId | LvWpsAgentId | LvSourceAgentId;
 
-export const DEFAULT_SYSTEM_AGENT_ID = 'gruenerator-universal' satisfies SystemAgentId;
+export { DEFAULT_SYSTEM_AGENT_ID };
 
 const systemAgentMap = new Map<string, Agent>(
   SYSTEM_AGENTS.map((agent) => [agent.identifier, agent])

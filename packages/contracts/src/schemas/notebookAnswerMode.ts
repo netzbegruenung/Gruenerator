@@ -18,7 +18,9 @@
  */
 import { z } from 'zod';
 
-export const notebookAnswerModeSchema = z.enum(['auto', 'chat', 'praezision']);
+import { NOTEBOOK_ANSWER_MODES } from '../notebookAnswerModes.js';
+
+export const notebookAnswerModeSchema = z.enum(NOTEBOOK_ANSWER_MODES);
 export type NotebookAnswerMode = z.infer<typeof notebookAnswerModeSchema>;
 
 /** The mode a turn actually ran in — `auto` always resolves to one of these. */

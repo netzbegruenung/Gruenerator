@@ -68,3 +68,44 @@ describe('globale Typografie', () => {
     expect(body![2]).toMatch(/font-family:\s*'PT Sans'/);
   });
 });
+
+describe('geteilte Schriftdateien', () => {
+  const ranges = (block: string) =>
+    /unicode-range:\s*([^;]+);/
+      .exec(block)![1]!
+      .split(',')
+      .map((range) => {
+        const [lo, hi = lo] = range.trim().replace('U+', '').split('-');
+        return [parseInt(lo!, 16), parseInt(hi!, 16)] as const;
+      });
+  const block = (file: string) =>
+    [...CSS.matchAll(/@font-face\s*\{([^}]*)\}/g)]
+      .map(([, body]) => body!)
+      .find((body) => body.includes(`/${file}.woff2'`))!;
+
+  it.each(['PTSans-Regular', 'PTSans-Bold', 'Raleway-SemiBold', 'Raleway-Bold'])(
+    '%s: latin und rest decken zusammen jedes Zeichen genau einmal ab',
+    (font) => {
+      const all = [...ranges(block(`${font}-latin`)), ...ranges(block(`${font}-rest`))].sort(
+        (a, b) => a[0] - b[0]
+      );
+      let next = 0;
+      for (const [lo, hi] of all) {
+        expect(lo.toString(16)).toBe(next.toString(16));
+        next = hi + 1;
+      }
+      expect(next).toBe(0x110000);
+    }
+  );
+
+  it('hält deutsche Texte in der latin-Datei', () => {
+    const latin = ranges(block('PTSans-Regular-latin'));
+    for (const char of 'äöüÄÖÜßẞ„“‚‘–—…€’•→') {
+      const code = char.codePointAt(0)!;
+      expect(
+        latin.some(([lo, hi]) => code >= lo && code <= hi),
+        char
+      ).toBe(true);
+    }
+  });
+});
