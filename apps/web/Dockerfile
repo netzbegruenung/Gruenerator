@@ -256,7 +256,7 @@ server {
     brotli on;
     brotli_comp_level 5;
     brotli_min_length 1024;
-    brotli_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml font/woff2;
+    brotli_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml;
 
     # Gzip compression (fallback for clients that don't send Accept-Encoding: br)
     gzip on;
