@@ -24,11 +24,13 @@ export function attachmentPath(id: string): string {
   return path.join(MAIL_INBOX_DIR, id);
 }
 
-/** Returns the file name, `<uuid>.eml`. */
-export async function storeRaw(raw: Buffer): Promise<string> {
-  const file = `${randomUUID()}.eml`;
+/** The caller picks the name first, so it can remove a file that was only partly written. */
+export function newRawFileName(): string {
+  return `${randomUUID()}.eml`;
+}
+
+export async function storeRaw(file: string, raw: Buffer): Promise<void> {
   await write(rawPath(file), raw);
-  return file;
 }
 
 export async function storeAttachment(id: string, content: Buffer): Promise<void> {

@@ -1,0 +1,234 @@
+/**
+ * The decision for one fetched mail, per recipient: drop it, record it as
+ * rejected (sender and reason only) or accept it with text and files.
+ * No address, subject or id of a person may reach a log line.
+ */
+import { randomUUID } from 'node:crypto';
+
+import { type MailInboxRejectReason, type MailInboxStatus } from '@gruenerator/contracts';
+import { generateSlugSuffix } from '@gruenerator/shared/utils';
+
+import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
+import { hasEarlyAccess } from '../earlyAccess/earlyAccess.js';
+import { createNotification } from '../notifications/NotificationService.js';
+
+import { ownerOfAddress } from './addresses.js';
+import { judgeAuthenticity } from './authenticity.js';
+import { type MailInboxConfig } from './config.js';
+import { recipientsFromEnvelope } from './envelope.js';
+import { headerBlock } from './headerBlock.js';
+import { deleteMessageFiles, newRawFileName, storeAttachment, storeRaw } from './mailFiles.js';
+import { mailInboxSlug } from './messageSlug.js';
+import { MAX_MAIL_BYTES, parseMail, type ParsedMail } from './parseMail.js';
+import { isConfirmedSender } from './senders.js';
+
+const log = createLogger('mailInbox');
+
+const MAX_ACCEPTED_PER_DAY = 50;
+/** Beyond this nothing is stored: strangers must not be able to fill a person's list. */
+const MAX_REJECTED_PER_DAY = 50;
+const MAX_FROM_LENGTH = 320;
+/** The title goes into a push message, which has a size limit. */
+const MAX_TITLE_SUBJECT = 200;
+
+interface Recipient {
+  userId: string;
+  address: string;
+}
+
+/** What is judged once for all recipients. */
+interface Verdict {
+  tooLarge: boolean;
+  /** False for a mail that is too large: it was not checked. */
+  authentic: boolean;
+  spamSuspect: boolean;
+}
+
+async function recipientsWithAccess(raw: Buffer, domain: string): Promise<Recipient[]> {
+  const found: Recipient[] = [];
+  for (const address of recipientsFromEnvelope(headerBlock(raw).toString('utf-8'), domain)) {
+    const userId = await ownerOfAddress(address);
+    if (userId && (await hasEarlyAccess(userId, 'mail-eingang'))) found.push({ userId, address });
+  }
+  return found;
+}
+
+/** Rows of this status since midnight in Berlin. */
+async function countToday(userId: string, status: MailInboxStatus): Promise<number> {
+  const row = await getPostgresInstance().queryOne<{ n: number }>(
+    `SELECT count(*)::int AS n FROM mail_inbox_messages
+      WHERE user_id = $1 AND status = $2 AND deleted_at IS NULL
+        AND received_at >= date_trunc('day', now() AT TIME ZONE 'Europe/Berlin')
+                           AT TIME ZONE 'Europe/Berlin'`,
+    [userId, status]
+  );
+  return row?.n ?? 0;
+}
+
+/** `null` accepts the mail. The order of the checks decides which reason is shown. */
+async function rejectionFor(
+  userId: string,
+  fromAddress: string,
+  verdict: Verdict
+): Promise<MailInboxRejectReason | null> {
+  if (verdict.tooLarge) return 'too_large';
+  if (!verdict.authentic) return 'not_authentic';
+  if (!(await isConfirmedSender(userId, fromAddress))) return 'sender_unconfirmed';
+  if ((await countToday(userId, 'accepted')) >= MAX_ACCEPTED_PER_DAY) return 'quota';
+  return null;
+}
+
+/**
+ * Writes the row and, for an accepted mail, its files. `null` if the person
+ * already has this mail, trashed ones included: then nothing is written.
+ * A slug collision (unique violation) is not handled: nothing is written yet,
+ * and the next fetch of the mail draws a new suffix.
+ */
+async function storeMessage(
+  raw: Buffer,
+  mail: ParsedMail,
+  recipient: Recipient,
+  verdict: Verdict,
+  reason: MailInboxRejectReason | null,
+  slugSuffix: string
+): Promise<string | null> {
+  const accepted = reason === null;
+  const rawFile = accepted ? newRawFileName() : null;
+  const attachments = accepted
+    ? mail.attachments.map((attachment) => ({ ...attachment, id: randomUUID() }))
+    : [];
+
+  try {
+    return await getPostgresInstance().transaction(async (client) => {
+      const inserted = await client.query<{ id: string }>(
+        `INSERT INTO mail_inbox_messages
+           (user_id, slug_suffix, message_key, status, reject_reason, authentic, spam_suspect,
+            from_address, to_address, subject, sent_at, body_text, raw_file)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+         ON CONFLICT (user_id, message_key) DO NOTHING
+         RETURNING id`,
+        [
+          recipient.userId,
+          slugSuffix,
+          mail.messageKey,
+          accepted ? 'accepted' : 'rejected',
+          reason,
+          verdict.authentic,
+          verdict.spamSuspect,
+          mail.fromAddress.slice(0, MAX_FROM_LENGTH),
+          recipient.address,
+          accepted ? mail.subject : null,
+          accepted ? mail.sentAt : null,
+          accepted ? mail.text : '',
+          rawFile,
+        ]
+      );
+      const id = inserted.rows[0]?.id;
+      if (!id) return null;
+
+      // Files before the commit: a committed row never lacks its files.
+      if (rawFile) await storeRaw(rawFile, raw);
+      for (const attachment of attachments) {
+        await storeAttachment(attachment.id, attachment.content);
+        await client.query(
+          `INSERT INTO mail_inbox_attachments (id, message_id, name, mime_type, size_bytes)
+           VALUES ($1, $2, $3, $4, $5)`,
+          [attachment.id, id, attachment.name, attachment.mimeType, attachment.content.length]
+        );
+      }
+      return id;
+    });
+  } catch (error) {
+    await deleteMessageFiles(
+      rawFile,
+      attachments.map((attachment) => attachment.id)
+    ).catch((cleanupError: unknown) => {
+      log.error('[mailInbox] removing the files of a failed mail failed', {
+        errorCode: (cleanupError as { code?: unknown }).code ?? null,
+      });
+    });
+    throw error;
+  }
+}
+
+/** The mail is stored: a failing message about it must not fail the mail. */
+async function notify(userId: string, id: string, subject: string | null, slugSuffix: string) {
+  const short = subject ? Array.from(subject).slice(0, MAX_TITLE_SUBJECT).join('') : null;
+  try {
+    await createNotification({
+      userId,
+      type: 'mail_inbox_message',
+      title: short ? `Neue Mail: ${short}` : 'Neue Mail ohne Betreff',
+      actionUrl: `/mail-eingang/${mailInboxSlug(subject, slugSuffix)}`,
+      groupKey: `mail-inbox:${id}`,
+    });
+  } catch (error) {
+    // Name only: the message of a database error may quote the title.
+    log.error('[mailInbox] notifying about a new mail failed', {
+      errorName: error instanceof Error ? error.name : typeof error,
+    });
+  }
+}
+
+async function deliver(
+  raw: Buffer,
+  mail: ParsedMail,
+  recipient: Recipient,
+  verdict: Verdict
+): Promise<void> {
+  const { userId } = recipient;
+  const reason = await rejectionFor(userId, mail.fromAddress, verdict);
+  if (reason && (await countToday(userId, 'rejected')) >= MAX_REJECTED_PER_DAY) {
+    log.info(`[mailInbox] mail rejected and not recorded: ${reason}`);
+    return;
+  }
+
+  const slugSuffix = generateSlugSuffix();
+  const id = await storeMessage(raw, mail, recipient, verdict, reason, slugSuffix);
+  if (!id) return;
+  if (reason) log.info(`[mailInbox] mail rejected: ${reason}`);
+  else await notify(userId, id, mail.subject, slugSuffix);
+}
+
+/**
+ * Handles a fetched mail for all its recipients. Throws only on a database or
+ * disk error; the mail then stays in the mailbox, and the next run finds the
+ * recipients already served as duplicates.
+ */
+export async function ingestRawMail(
+  raw: Buffer,
+  opts: { spamFolder: boolean; config: MailInboxConfig }
+): Promise<void> {
+  // First, so that a mail to unknown names costs no parsing and no DNS lookups.
+  const recipients = await recipientsWithAccess(raw, opts.config.domain);
+  if (recipients.length === 0) return;
+
+  const mail = await parseMail(raw);
+  // Out-of-office notes, bounces and lists are dropped without a trace.
+  if (mail.autoSubmitted) return;
+
+  const tooLarge = raw.length > MAX_MAIL_BYTES;
+  const verdict: Verdict = {
+    tooLarge,
+    authentic:
+      !tooLarge &&
+      judgeAuthenticity({
+        authResultsHeaders: mail.authResultsHeaders,
+        authservId: opts.config.authservId,
+        fromDomain: mail.fromDomain,
+        dkim: mail.dkim,
+      }).authentic,
+    spamSuspect: opts.spamFolder,
+  };
+
+  const failures: unknown[] = [];
+  for (const recipient of recipients) {
+    try {
+      await deliver(raw, mail, recipient, verdict);
+    } catch (error) {
+      failures.push(error);
+    }
+  }
+  if (failures.length > 0) throw failures[0];
+}

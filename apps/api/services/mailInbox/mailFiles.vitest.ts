@@ -18,6 +18,7 @@ const {
   MAIL_INBOX_DIR,
   attachmentPath,
   deleteMessageFiles,
+  newRawFileName,
   safeDownloadName,
   storeAttachment,
   storeRaw,
@@ -29,7 +30,8 @@ afterAll(() => rmSync(tmpDir.path, { recursive: true, force: true }));
 
 describe('mailFiles', () => {
   it('stores and deletes the files of a message', async () => {
-    const raw = await storeRaw(Buffer.from('roh'));
+    const raw = newRawFileName();
+    await storeRaw(raw, Buffer.from('roh'));
     await storeAttachment(ID, Buffer.from('anhang'));
     expect(raw).toMatch(/^[0-9a-f-]{36}\.eml$/);
     expect(await readFile(path.join(MAIL_INBOX_DIR, raw), 'utf-8')).toBe('roh');

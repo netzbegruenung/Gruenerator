@@ -30,6 +30,7 @@ import { type EarlyAccessRow, type EarlyAccessStageRow } from '../../database/sc
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isAdminByEmail } from '../../utils/adminEmails.js';
 import { createLogger } from '../../utils/logger.js';
+import { MAIL_INBOX_ADMIN_ONLY } from '../mailInbox/adminOnlyGate.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { closeSiteRoomsOf } from '../sites/userSiteTrash.js';
 
@@ -69,6 +70,10 @@ const DEFAULT_STAGES: Record<EarlyAccessFeature, EarlyAccessStage> =
         'mail-eingang': 'admins',
       };
 
+/** The stored or default stage, unless a code gate holds the feature back. */
+const effectiveStage = (feature: EarlyAccessFeature, stage: EarlyAccessStage): EarlyAccessStage =>
+  MAIL_INBOX_ADMIN_ONLY && feature === 'mail-eingang' ? 'admins' : stage;
+
 interface FeatureAccess {
   userId: string;
   feature: EarlyAccessFeature;
@@ -105,17 +110,20 @@ async function readAccess(
      WHERE p.id = ANY($1::uuid[])`,
     [userIds, features, features.map((feature) => DEFAULT_STAGES[feature])]
   );
-  return rows.map((row) => ({
-    userId: row.id,
-    feature: row.feature,
-    stage: row.stage,
-    isRequested: row.is_requested,
-    isAllowed:
-      row.is_admin === true ||
-      isAdminByEmail(row.email) ||
-      row.stage === 'all' ||
-      (row.stage === 'next' && row.is_granted),
-  }));
+  return rows.map((row) => {
+    const stage = effectiveStage(row.feature, row.stage);
+    return {
+      userId: row.id,
+      feature: row.feature,
+      stage,
+      isRequested: row.is_requested,
+      isAllowed:
+        row.is_admin === true ||
+        isAdminByEmail(row.email) ||
+        stage === 'all' ||
+        (stage === 'next' && row.is_granted),
+    };
+  });
 }
 
 export async function hasEarlyAccess(
@@ -204,8 +212,11 @@ export async function listFeatureStages(): Promise<EarlyAccessFeatureStages[]> {
   >('SELECT feature, country, stage FROM early_access_stages', []);
   return FEATURES.map((feature) => {
     const stageIn = (country: EarlyAccessCountry) =>
-      rows.find((row) => row.feature === feature && row.country === country)?.stage ??
-      DEFAULT_STAGES[feature];
+      effectiveStage(
+        feature,
+        rows.find((row) => row.feature === feature && row.country === country)?.stage ??
+          DEFAULT_STAGES[feature]
+      );
     return { feature, stages: { 'de-DE': stageIn('de-DE'), 'de-AT': stageIn('de-AT') } };
   });
 }
