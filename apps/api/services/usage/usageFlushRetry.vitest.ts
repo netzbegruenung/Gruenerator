@@ -115,3 +115,24 @@ describe('a failed usage flush', () => {
     expect(written(2)).toHaveLength(201);
   });
 });
+
+describe('stopping while a flush is running', () => {
+  it('also writes what was counted after that flush took its batch', async () => {
+    let finishWrite!: () => void;
+    onConflictDoUpdate.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        finishWrite = resolve;
+      })
+    );
+
+    image('flux', 3);
+    void usage.flushUsageBuffer();
+    image('flux', 2);
+    const stopped = usage.stopUsageTracking();
+    finishWrite();
+    await stopped;
+
+    expect(values).toHaveBeenCalledTimes(2);
+    expect(written(2)[0]).toMatchObject({ ops: 2 });
+  });
+});
