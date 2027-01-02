@@ -22,13 +22,17 @@ export interface ChatStart {
  */
 export function StartComposer({
   onStart,
+  offersCall = true,
   ...bar
 }: {
   onStart: (start: ChatStart) => void;
+  /** Off where a call would not know what it is about: in a Projekt. */
+  offersCall?: boolean;
 } & Pick<ComponentProps<typeof BottomComposerBar>, 'besideModel' | 'onPlusMenuTop' | 'surface'>) {
   // Instance admins only, like the API: audio leaves through Mistral's global
   // endpoint. The emulator's bypass user stands in for one.
-  const canCall = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
+  const isAdmin = useAuthStore((s) => s.user?.is_admin === true);
+  const canCall = offersCall && (isAdmin || DEV_AUTH_BYPASS);
 
   return (
     <BottomComposerBar

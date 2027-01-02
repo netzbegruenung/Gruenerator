@@ -49,6 +49,8 @@ export function ProjectChatComposer({
             resetForProjectChat();
             router.push(projectChatRoute({ ...start, groupId, teamShared }));
           }}
+          // Der Server liest für ein Gespräch weder Anweisungen noch Dateien des Projekts.
+          offersCall={false}
           surface="floating"
           besideModel={
             <Pressable

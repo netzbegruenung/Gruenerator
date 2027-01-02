@@ -1,6 +1,7 @@
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import {
   groupTaskBoardKey,
+  mobileWidgetGroups,
   resolveProjectView,
   useGroupInstructions,
   useSetGroupArchived,
@@ -15,7 +16,6 @@ import { useCallback, useEffect, type ReactNode } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
-import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
 import { StaticUnderHeader, UnderHeader } from '../../../../components/navigation/SubpageScreen';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { CalendarRows } from '../../../../components/projekte/CalendarRows';
@@ -28,15 +28,14 @@ import { ProjectChatComposer } from '../../../../components/projekte/ProjectChat
 import { ProjectAreaRow, ProjectCard } from '../../../../components/projekte/ProjectList';
 import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
 import { useProjectSurface } from '../../../../components/projekte/projectSurface';
-import { projectWidgetGroups } from '../../../../components/projekte/projectWidgets';
 import { TaskRows } from '../../../../components/projekte/TaskRows';
 import { WorkplaceStrip } from '../../../../components/projekte/WorkplaceStrip';
 import { useRecordItemUsage } from '../../../../hooks/useItemUsage';
 import { useProjectChats } from '../../../../hooks/useProjectChats';
 import { useProjectNews } from '../../../../hooks/useProjectNews';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
+import { useProjectWidgets } from '../../../../hooks/useProjectWidgets';
 import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
-import { useScheduledTasksEnabled } from '../../../../hooks/useScheduledTasksEnabled';
 import { useNoticeStore } from '../../../../stores/noticeStore';
 import { BODY_FONT, colors, spacing } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
@@ -70,7 +69,7 @@ function OverviewSkeleton() {
 
 /**
  * Ein Projekt in der App: die Widgets der Person in
- * derselben Reihenfolge wie im Web (angepasst wird nur dort), unten die Eingabe.
+ * derselben Reihenfolge wie im Web (`anordnen.tsx` ändert sie), unten die Eingabe.
  * Workplace, Aktivität, Aufgaben und Kalender zeigen Inhalt, alles andere ist eine Zeile und öffnet
  * seine Seite (`[bereich].tsx`); Hinzufügen und Anpassen liegen dort.
  */
@@ -90,8 +89,7 @@ function OverviewScreen({ id }: { id: string }) {
 
   const chats = useProjectChats(id, project.showChats);
   const { data: instructions = '' } = useGroupInstructions(project.isSystem ? null : id);
-  const hasRecurring = useScheduledTasksEnabled();
-  const hasCalendar = useHasProjectCalendar(project.isSystem);
+  const { layout } = useProjectWidgets(project);
   const archive = useSetGroupArchived(project.id);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
   const notice = useNoticeStore((s) => s.show);
@@ -237,24 +235,11 @@ function OverviewScreen({ id }: { id: string }) {
     }
   };
 
-  const groups = projectWidgetGroups(
-    {
-      isSystem: project.isSystem,
-      // Ein Board verknüpft man im Web; ohne Board gibt es hier keine Zeile.
-      hasTasks: boardId !== null,
-      hasChats: project.showChats,
-      hasLinks: (group.links?.length ?? 0) > 0,
-      hasAustausch: project.hasAustausch,
-      hasRecurring,
-      hasCalendar,
-    },
-    {
-      order: membership.widget_order ?? null,
-      hidden: membership.hidden_sidebar_cards ?? null,
-      main: membership.main_widgets ?? null,
-    },
-    group.default_widget_layout ?? null
-  );
+  const shown = (card: ProjectSidebarCard) => card !== 'aufgaben' || boardId !== null;
+  const groups = mobileWidgetGroups({
+    main: layout.main.filter(shown),
+    side: layout.side.filter(shown),
+  });
   const files = workplaceItems(project.items);
 
   const renderGroup = (cards: ProjectSidebarCard[]): ReactNode => {
@@ -350,6 +335,18 @@ function OverviewScreen({ id }: { id: string }) {
             </View>
           ) : null}
           {groups.map(renderGroup)}
+          <Pressable
+            onPress={() =>
+              router.push({
+                pathname: '/(focused)/projekte/[id]/anordnen',
+                params: { id: project.id },
+              })
+            }
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.arrange, pressed && styles.pressed]}
+          >
+            <Text style={[styles.arrangeText, { color: surface.icon }]}>Anordnen</Text>
+          </Pressable>
         </ScrollView>
       </UnderHeader>
       {project.showChats ? (
@@ -379,6 +376,14 @@ const styles = StyleSheet.create({
   archivedText: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
   restore: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
   restoreText: { fontWeight: '600' },
+  arrange: {
+    minHeight: 48,
+    justifyContent: 'center',
+    alignSelf: 'center',
+    paddingHorizontal: spacing.medium,
+  },
+  arrangeText: { fontFamily: BODY_FONT, fontSize: 16, fontWeight: '700' },
+  pressed: { opacity: 0.6 },
   empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20, paddingBottom: 20 },
   skeleton: { paddingHorizontal: 20, paddingBottom: 16 },
   loading: { padding: spacing.medium, gap: 14 },

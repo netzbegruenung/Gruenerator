@@ -1,5 +1,10 @@
 import { useAui, useAuiState } from '@assistant-ui/react-native';
-import { findRegistryAgent, getUserAgentMentionables, useFriendOpened } from '@gruenerator/chat';
+import {
+  findRegistryAgent,
+  getUserAgentMentionables,
+  useAgentStore,
+  useFriendOpened,
+} from '@gruenerator/chat';
 import {
   getSystemAgent,
   isAgentVisibleForPlatform,
@@ -22,6 +27,7 @@ import { WaveformIcon } from '../../components/voice/WaveformIcon';
 import { useChatAgentSelection } from '../../hooks/useChatAgentSelection';
 import { useLinkedThreadId } from '../../hooks/useLinkedThreadId';
 import { useScreenActive } from '../../hooks/useScreenActive';
+import { useThreadProject } from '../../hooks/useThreadProject';
 import { MobileChatProvider } from '../../providers/MobileChatProvider';
 import { runProjectChatHandoff } from '../../services/projectChatThread';
 import { lightTheme, darkTheme } from '../../theme';
@@ -55,16 +61,23 @@ function ConversationThread({
   theme,
   welcome,
   startInCall,
-  isFiled,
+  startsInProject,
 }: {
   theme: Theme;
   welcome: ThreadWelcome | undefined;
   startInCall: boolean;
-  /** A call saves into the thread it finds: one in a Projekt waits for that thread. */
-  isFiled: boolean;
+  /** Opened from a Projekt page; the thread may not exist yet. */
+  startsInProject: boolean;
 }) {
-  const canCall = useAuiState((s) => s.thread.capabilities.voice) && isFiled;
   const [inCall, setInCall] = useState(startInCall);
+  const threadId = useAgentStore((s) => s.currentThreadId);
+  const offersVoice = useAuiState((s) => s.thread.capabilities.voice);
+  // Not in a Projekt: the server gives a call the thread so far, but none of the
+  // Projekt's instructions, files or recipes. A call from a new chat creates its
+  // thread while it runs, so looking that one up must not end the call.
+  const { data: projectId } = useThreadProject(threadId, offersVoice && !startsInProject);
+  const isOutside = threadId === null || projectId === null || inCall;
+  const canCall = offersVoice && !startsInProject && isOutside;
   const startCall = useCallback(() => setInCall(true), []);
   const endCall = useCallback(() => setInCall(false), []);
   const callAccessory = useMemo(
@@ -215,7 +228,6 @@ function ChatConversation({
   useChatAgentSelection(resolvedAgentId, locale);
 
   const isNewChat = threadId === 'new';
-  const [isFiled, setFiled] = useState(!(isNewChat && groupId));
   // Links carry a slug (Tagesbriefing, Meldungen); the history needs the row id.
   const linkedThreadId = useLinkedThreadId(isNewChat ? null : threadId);
   useMarkFriendOpened(linkedThreadId ?? null);
@@ -234,20 +246,17 @@ function ChatConversation({
             theme={theme}
             welcome={welcome}
             startInCall={voice === '1'}
-            isFiled={isFiled}
+            startsInProject={!!groupId}
           />
           {isNewChat && (
             <InitialTurnSender
               message={initialMessage ?? ''}
               {...(groupId && {
-                beforeSend: async () => {
-                  const sends = await runProjectChatHandoff(`${groupId}:${handoff ?? ''}`, {
+                beforeSend: () =>
+                  runProjectChatHandoff(`${groupId}:${handoff ?? ''}`, {
                     groupId,
                     teamShared: teamShared === '1',
-                  });
-                  setFiled(true);
-                  return sends;
-                },
+                  }),
               })}
             />
           )}

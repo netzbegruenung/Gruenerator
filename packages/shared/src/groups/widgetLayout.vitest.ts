@@ -1,6 +1,7 @@
 import {
   DEFAULT_HIDDEN_SIDEBAR_CARDS,
   DEFAULT_MAIN_WIDGETS,
+  type ProjectSidebarCard,
   setGroupViewPrefsBodySchema,
 } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
@@ -9,6 +10,8 @@ import {
   availableWidgets,
   mobileWidgetGroups,
   placeWidget,
+  placeWidgetInList,
+  type ProjectWidgetLayout,
   PROJECT_SIDEBAR_CARD_LABELS,
   PROJECT_WIDGET_DESCRIPTIONS,
   removeWidget,
@@ -196,6 +199,31 @@ describe('placeWidget', () => {
       'workplace',
       'chats',
       'aktivitaet',
+    ]);
+  });
+});
+
+describe('placeWidgetInList', () => {
+  it('moves in the one list of a phone and keeps the columns of the others', () => {
+    const layout: ProjectWidgetLayout = {
+      main: ['workplace', 'aktivitaet'],
+      side: ['projektwissen', 'chats'],
+      removed: ['cloud'],
+    };
+    const list = (card: ProjectSidebarCard, index: number) => {
+      const { main, side } = placeWidgetInList(layout, card, index);
+      return [main, side];
+    };
+    expect(list('chats', 0)).toEqual([['chats', 'workplace', 'aktivitaet'], ['projektwissen']]);
+    expect(list('workplace', 3)).toEqual([['aktivitaet'], ['projektwissen', 'chats', 'workplace']]);
+    // At the seam between the columns each one stays in its own.
+    expect(list('chats', 2)).toEqual([
+      ['workplace', 'aktivitaet'],
+      ['chats', 'projektwissen'],
+    ]);
+    expect(list('workplace', 1)).toEqual([
+      ['aktivitaet', 'workplace'],
+      ['projektwissen', 'chats'],
     ]);
   });
 });

@@ -3,6 +3,9 @@ import {
   DEFAULT_MAIN_WIDGETS,
   type ProjectSidebarCard,
 } from '@gruenerator/contracts';
+import { useRef, useState } from 'react';
+
+import { useSetGroupViewPrefs } from './useGroups.js';
 import {
   isWidgetLayoutCustomized,
   type ProjectWidgetLayout,
@@ -10,10 +13,7 @@ import {
   resolveWidgetLayout,
   type SavedWidgetPrefs,
   widgetLayoutPrefs,
-} from '@gruenerator/shared/groups';
-import { useRef, useState } from 'react';
-
-import { useSetGroupViewPrefs } from '../../../hooks/useGroups';
+} from './widgetLayout.js';
 
 const NOTHING_SAVED: SavedWidgetPrefs = {
   order: RESET_WIDGET_PREFS.widgetOrder,
@@ -34,7 +34,10 @@ interface WidgetLayoutInput {
   onErrorMessage: ((msg: string) => void) | undefined;
 }
 
-/** Welche Widgets eine Person wo sieht und wie sie das ändert (sofort sichtbar, dann gespeichert). */
+/**
+ * Welche Widgets eine Person wo sieht und wie sie das ändert (sofort sichtbar,
+ * dann gespeichert). Web und App.
+ */
 export function useProjectWidgetLayout({
   groupId,
   available,

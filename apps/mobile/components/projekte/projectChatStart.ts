@@ -10,7 +10,7 @@ import type { Href } from 'expo-router';
  * Projekt and reads its instructions, knowledge and recipes (as on the web).
  */
 export function projectChatRoute(
-  opts: ChatStart & {
+  opts: Omit<ChatStart, 'voice'> & {
     groupId: string;
     teamShared: boolean;
     /** Unique per start (defaults to now). */
@@ -21,7 +21,6 @@ export function projectChatRoute(
     threadId: 'new',
     ...(opts.text && { initialMessage: opts.text }),
     ...(opts.draft?.trim() && { initialComposerText: opts.draft }),
-    ...(opts.voice && { voice: '1' }),
     groupId: opts.groupId,
     handoff: opts.handoff ?? String(Date.now()),
     ...(opts.teamShared && { teamShared: '1' }),
