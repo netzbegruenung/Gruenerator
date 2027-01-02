@@ -14,7 +14,7 @@ import { useFirstName } from '../../../hooks/useFirstName';
 import { ADOPT_OPEN_THREAD_STATE } from '../../chat/adoptOpenThread';
 import { ComputerUseToggle } from '../../desktop/components/ComputerUseToggle';
 
-import { StartSuggestionsMenu } from './StartSuggestionsMenu';
+import { NewFeaturesMenu } from './NewFeaturesMenu';
 
 import type React from 'react';
 
@@ -168,7 +168,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
           : wide
             ? 'w-full shrink-0 [&_form.composer-root]:max-w-none'
             : 'w-full shrink-0 mx-auto max-w-[720px]',
-        // Vorschläge und Projektwahl sitzen direkt unter dem Composer: ohne dessen Fußabstand.
+        // Neue Features und Projektwahl sitzen direkt unter dem Composer: ohne dessen Fußabstand.
         '[&>div]:px-0 [&>div]:pb-0!',
         // The hero shows the mode-toggle link instead of the disclaimer.
         '[&>div>p.text-center]:hidden'
@@ -186,7 +186,7 @@ const ChatInnerReady: React.FC<ChatInnerProps> = ({
       {/* Der KI-Hinweis des Composers ist hier ausgeblendet (s. o.): er steht im Chat. */}
       {!projectId && (
         <div className="mt-1 flex items-center justify-between gap-2 empty:hidden">
-          {IS_GRUENERATOR && <StartSuggestionsMenu />}
+          {IS_GRUENERATOR && <NewFeaturesMenu />}
           <div className="ml-auto flex flex-wrap items-center justify-end gap-1 empty:hidden">
             <ComposerProjectPicker onCreateProject={handleCreateProject} />
             {besideProjectPicker}
