@@ -56,11 +56,11 @@ const SIGNATURE_MIN_DOCS = 5;
 const SIGNATURE_MIN_LIFT = 2;
 /** Thousands of words are tested per notebook — 1.96 would let dozens through by chance. */
 const SIGNATURE_Z = 3;
-const LV_COLLECTION = 'landesverbaende_documents';
-const INSTAGRAM_TYPE = 'instagram';
+export const LV_COLLECTION = 'landesverbaende_documents';
+export const INSTAGRAM_TYPE = 'instagram';
 const INSTAGRAM_POSTS = 6;
 const CAPTION_MAX = 280;
-const INSTAGRAM_FIELDS = [
+export const INSTAGRAM_FIELDS = [
   'source_url',
   'full_text',
   'chunk_text',
@@ -662,7 +662,7 @@ export function headFilter(
   };
 }
 
-function toInstagramPost(
+export function toInstagramPost(
   id: string | number,
   payload: Record<string, unknown>
 ): NotebookInstagramPost | null {

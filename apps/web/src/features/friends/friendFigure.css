@@ -327,12 +327,3 @@
     transform: translateY(12px);
   }
 }
-
-/* Solis Vorschlag: Markdown in der Schrift der Karte. */
-.friend-idea p {
-  margin: 0 0 12px;
-}
-.friend-idea > :last-child,
-.friend-idea p:last-child {
-  margin-bottom: 0;
-}

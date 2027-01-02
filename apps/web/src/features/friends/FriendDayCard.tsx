@@ -6,7 +6,7 @@ import {
   type MonitorLocale,
 } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/ui';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { Link } from 'react-router-dom';
 
 import { CARD_SUBTITLE, CARD_TITLE, MAIN_BUTTON } from './friendStyles';
@@ -117,15 +117,18 @@ export function FriendDayCard({
   settings,
   day,
   locale,
+  open,
+  onToggle,
 }: {
   data: FriendLatestResponse;
   settings: AssistenzSettings;
   day: string;
   locale: MonitorLocale;
+  open: boolean;
+  onToggle: () => void;
 }) {
   const fresh = latest?.day === day ? latest : null;
   const briefing = fresh?.briefing ?? null;
-  const [open, setOpen] = useState(false);
   const bodyId = useId();
   const alone = briefing?.sections.length === 1;
   const more = briefing?.sections.some((s) => s.items.length > sectionLimit(alone)) ?? false;
@@ -135,7 +138,7 @@ export function FriendDayCard({
     <>
       {more ? (
         <h3 className="m-0 [font-family:inherit]">
-          <CardToggle open={open} onToggle={() => setOpen(!open)} bodyId={bodyId}>
+          <CardToggle open={open} onToggle={onToggle} bodyId={bodyId}>
             {title}
           </CardToggle>
         </h3>
