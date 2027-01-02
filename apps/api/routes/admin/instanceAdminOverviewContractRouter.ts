@@ -1,7 +1,7 @@
 /**
  * ts-rest contract router for the Bundesgeschäftsstelle-instance admin
  * overview. Read-only except for the „Panda" and Sites unlocks and the admin grant, `requireInstanceAdmin`-gated per-handler like
- * skillVisibilityContractRouter/adminTemplates — `requireAuth` at the mount
+ * skillVisibilityContractRouter — `requireAuth` at the mount
  * prefix in routes.ts covers authentication only.
  */
 import {
