@@ -37,6 +37,7 @@ import {
   projectCalendarPath,
   RECENT_PATH,
   RECORDINGS_PATH,
+  TEST_PHASE,
 } from './paths';
 import { POLLS_PATH } from './termine/paths';
 import { PollRow } from './termine/PollRow';
@@ -52,10 +53,10 @@ const TITLE = servesPath(RECENT_PATH) ? 'Termine' : 'Grudels';
 
 const TABS = [
   { href: RECENT_PATH, label: 'Zuletzt' },
-  { href: CALENDAR_PATH, label: 'Kalender' },
-  { href: RECORDINGS_PATH, label: 'Aufnahmen' },
+  { href: CALENDAR_PATH, label: 'Kalender', badge: TEST_PHASE },
+  { href: RECORDINGS_PATH, label: 'Aufnahmen', badge: TEST_PHASE },
   { href: POLLS_PATH, label: 'Grudels' },
-  { href: EXPENSES_PATH, label: 'Reisekosten', badge: 'Experimentell' },
+  { href: EXPENSES_PATH, label: 'Reisekosten', badge: TEST_PHASE },
 ];
 
 /** Which tool shows a tab. Reisekosten are open to whoever gets to this page. */

@@ -9,11 +9,20 @@ import {
   type ReactElement,
   type ReactNode,
 } from 'react';
-import { Platform, ScrollView, type ScrollViewProps, useColorScheme } from 'react-native';
+import {
+  Platform,
+  ScrollView,
+  type ScrollViewProps,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
+import { TestPhaseBadge } from '../common/TestPhaseBadge';
 
-import { SCROLL_EDGE } from './stackHeader';
+import { HEADER_TITLE_STYLE, SCROLL_EDGE } from './stackHeader';
 
 /**
  * A pushed page: its title and actions go into the native stack header (set
@@ -40,12 +49,15 @@ import { SCROLL_EDGE } from './stackHeader';
  */
 export function SubpageScreen({
   title,
+  isTestPhase = false,
   headerRight,
   pageColor,
   search,
   children,
 }: {
   title: string;
+  /** „Testphase“ beside the title. */
+  isTestPhase?: boolean;
   headerRight?: ReactElement | null;
   /** `#rrggbb` */
   pageColor?: string;
@@ -61,6 +73,7 @@ export function SubpageScreen({
       <Stack.Screen
         options={{
           title,
+          headerTitle: isTestPhase ? () => <TestPhaseTitle title={title} /> : undefined,
           ...(isLiquidGlassAvailable()
             ? {
                 headerTransparent: true,
@@ -88,6 +101,20 @@ export function SubpageScreen({
     </CoverContext>
   );
 }
+
+function TestPhaseTitle({ title }: { title: string }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.title} accessible accessibilityRole="header">
+      <Text style={[HEADER_TITLE_STYLE, { color: theme.text }]}>{title}</Text>
+      <TestPhaseBadge />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  title: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+});
 
 const CoverContext = createContext<(isCovering: boolean) => void>(() => {});
 

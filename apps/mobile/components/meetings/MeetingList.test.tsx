@@ -74,7 +74,7 @@ describe('MeetingList', () => {
     await mount(...titles.map((title) => ({ title })));
     await screen.findByText('Drei');
     expect(screen.queryByText('Vier')).toBeNull();
-    await fireEvent.press(screen.getByLabelText('Aufnahmen, alle anzeigen'));
+    await fireEvent.press(screen.getByLabelText('Aufnahmen, Testphase, alle anzeigen'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(focused)/meetings',
       params: { tab: 'Aufnahmen' },
@@ -85,7 +85,7 @@ describe('MeetingList', () => {
     isSection = true;
     await mount();
     await screen.findByText(/Noch keine Meetings/);
-    expect(screen.queryByLabelText('Aufnahmen, alle anzeigen')).toBeNull();
+    expect(screen.queryByLabelText('Aufnahmen, Testphase, alle anzeigen')).toBeNull();
   });
 
   it('opens a finished meeting in the web viewer', async () => {

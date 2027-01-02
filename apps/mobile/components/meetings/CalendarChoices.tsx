@@ -75,6 +75,7 @@ export function CalendarSection() {
   return (
     <Section
       title="Kalender"
+      isTestPhase
       onShowAll={
         choices.length > 1
           ? () => router.push({ pathname: '/(focused)/meetings', params: { tab: ALL_CALENDARS } })
