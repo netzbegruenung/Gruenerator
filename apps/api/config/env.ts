@@ -504,6 +504,15 @@ const envSchema = z.object({
   BREVO_API_KEY: z.string().trim().optional(),
   EMAIL_FROM: z.string().trim().optional(),
 
+  // ── Mail-Eingang (incoming mail over IMAP) ─────────────────────────────
+  // One of the five missing = feature off (services/mailInbox/config.ts).
+  MAIL_INBOX_DOMAIN: z.string().trim().optional(),
+  MAIL_INBOX_IMAP_HOST: z.string().trim().optional(),
+  MAIL_INBOX_IMAP_USER: z.string().trim().optional(),
+  MAIL_INBOX_IMAP_PASSWORD: z.string().trim().optional(),
+  // authserv-id of the mail server's own Authentication-Results line.
+  MAIL_INBOX_AUTHSERV_ID: z.string().trim().optional(),
+
   // ── App push (direct to APNs / FCM, never via Expo) ────────────────────
   // Both secrets are base64 so they fit on one env line (a PEM and a JSON
   // with embedded newlines do not survive every env-file parser). A missing
