@@ -30,7 +30,11 @@ const MAX_ACCEPTED_PER_DAY = 50;
 const MAX_REJECTED_PER_DAY = 50;
 /** Counted apart, so that forged mails cannot hide the row that offers to confirm a sender. */
 const UNVERIFIED_REASONS: MailInboxRejectReason[] = ['not_authentic', 'too_large'];
-const VERIFIED_REASONS: MailInboxRejectReason[] = ['sender_unconfirmed', 'quota'];
+const VERIFIED_REASONS: MailInboxRejectReason[] = [
+  'sender_unconfirmed',
+  'quota',
+  'processing_failed',
+];
 const MAX_FROM_LENGTH = 320;
 /** The title goes into a push message, which has a size limit. */
 const MAX_TITLE_SUBJECT = 200;
@@ -50,6 +54,8 @@ interface Verdict {
   /** Only with a passing DMARC verdict: the own DKIM check may pass on a later run. */
   dkimUndecided: boolean;
   spamSuspect: boolean;
+  /** The mailbox will not keep the mail for another run. */
+  lastTry: boolean;
 }
 
 async function recipientsWithAccess(raw: Buffer, domain: string): Promise<Recipient[]> {
@@ -87,8 +93,12 @@ async function rejectionFor(
   if (verdict.tooLarge) return 'too_large';
   if (!verdict.authentic) {
     // The DNS of the sender's own domain did not answer: keep the mail for the next run,
-    // until it expires. Only for a confirmed sender, strangers get no retry.
-    if (verdict.dkimUndecided && (await isConfirmedSender(userId, fromAddress))) {
+    // up to the last try. Only for a confirmed sender, strangers get no retry.
+    if (
+      verdict.dkimUndecided &&
+      !verdict.lastTry &&
+      (await isConfirmedSender(userId, fromAddress))
+    ) {
       const error = new Error('DKIM check undecided, the mail is kept');
       error.name = 'DkimUndecidedError';
       throw error;
@@ -226,7 +236,19 @@ async function deliver(
   }
 
   const slugSuffix = generateSlugSuffix();
-  const id = await storeMessage(raw, mail, recipient, verdict, reason, slugSuffix);
+  let id: string | null;
+  try {
+    id = await storeMessage(raw, mail, recipient, verdict, reason, slugSuffix);
+  } catch (error) {
+    if (reason || !verdict.lastTry) throw error;
+    // The mail is about to go: without a row the person would never hear of it.
+    await storeMessage(raw, mail, recipient, verdict, 'processing_failed', generateSlugSuffix());
+    log.error('[mailInbox] mail given up after the last try', {
+      errorName: error instanceof Error ? error.name : typeof error,
+      errorCode: (error as { code?: unknown } | null)?.code ?? null,
+    });
+    return;
+  }
   if (!id) return;
   if (reason) log.info(`[mailInbox] mail rejected: ${logged}`);
   else await notify(userId, id, mail.subject, slugSuffix);
@@ -236,10 +258,11 @@ async function deliver(
  * Handles a fetched mail for all its recipients. Throws on a database or disk
  * error and on an undecided DKIM check of a confirmed sender; the mail then stays
  * in the mailbox, and the next run finds the recipients already served as duplicates.
+ * With `lastTry` both end in a rejected row; only a failure to store that one throws.
  */
 export async function ingestRawMail(
   raw: Buffer,
-  opts: { spamFolder: boolean; config: MailInboxConfig }
+  opts: { spamFolder: boolean; config: MailInboxConfig; lastTry: boolean }
 ): Promise<void> {
   // First, so that a mail to unknown names costs no parsing and no DNS lookups.
   const recipients = await recipientsWithAccess(raw, opts.config.domain);
@@ -265,6 +288,7 @@ export async function ingestRawMail(
     why,
     dkimUndecided: mail.dkimUndecided && why === 'dkim',
     spamSuspect: opts.spamFolder,
+    lastTry: opts.lastTry,
   };
 
   const failures: unknown[] = [];

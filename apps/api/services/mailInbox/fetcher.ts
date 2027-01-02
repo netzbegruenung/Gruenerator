@@ -1,6 +1,7 @@
 /**
  * Fetches the shared mailbox over IMAP and hands each mail to `ingestRawMail`.
- * A mail leaves the mailbox once it is handled, or after seven days. Only counts
+ * A mail leaves the mailbox once it is handled. After seven days it is handled for
+ * the last time, which records a rejection instead of a retry. Only counts
  * and error names reach a log: server replies and database errors can quote a
  * mail, an address or the password.
  */
@@ -20,7 +21,11 @@ const FOLDERS = [
   { path: 'INBOX', spamFolder: false },
   { path: 'INBOX.spambucket', spamFolder: true },
 ];
-const MAX_MAIL_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** From this age on a mail is not kept for another try: its recipients get a row now. */
+const LAST_TRY_AGE_MS = 7 * DAY_MS;
+/** A day of last tries failed too, so not even a rejection could be stored. */
+const MAX_MAIL_AGE_MS = 8 * DAY_MS;
 
 export interface MailboxClient {
   list(folder: string): Promise<{ uid: number; size: number; internalDate: Date }[]>;
@@ -45,6 +50,7 @@ export class MailboxGoneError extends Error {
 interface Counts {
   fetched: number;
   removed: number;
+  /** Removed without a row for anybody, which is reported. */
   expired: number;
   failed: number;
   /** Kept because the DNS of the sender's domain did not answer: expected now and then. */
@@ -63,6 +69,22 @@ function report(step: string, error: unknown): void {
   reportBackgroundError(new Error(`mail inbox ${step} failed (${errorName}${code})`), {
     job: 'mail-inbox-fetch',
   });
+}
+
+async function dropExpired(
+  client: MailboxClient,
+  folder: string,
+  uid: number,
+  counts: Counts
+): Promise<void> {
+  try {
+    await client.remove(folder, uid);
+    counts.expired++;
+  } catch (error) {
+    if (error instanceof MailboxGoneError) throw error;
+    counts.failed++;
+    report('removing an expired mail', error);
+  }
 }
 
 async function fetchFolder(
@@ -86,15 +108,15 @@ async function fetchFolder(
 
   // One at a time: only one raw mail is held in memory.
   for (const { uid, internalDate } of mails) {
+    const age = Date.now() - internalDate.getTime();
     try {
-      if (Date.now() - internalDate.getTime() > MAX_MAIL_AGE_MS) {
-        await client.remove(folder.path, uid);
-        counts.expired++;
-        continue;
-      }
       const raw = await client.fetchRaw(folder.path, uid);
       counts.fetched++;
-      await ingestRawMail(raw, { spamFolder: folder.spamFolder, config });
+      await ingestRawMail(raw, {
+        spamFolder: folder.spamFolder,
+        config,
+        lastTry: age > LAST_TRY_AGE_MS,
+      });
       await client.remove(folder.path, uid);
       counts.removed++;
     } catch (error) {
@@ -106,6 +128,7 @@ async function fetchFolder(
         counts.failed++;
         report('handling a mail', error);
       }
+      if (age > MAX_MAIL_AGE_MS) await dropExpired(client, folder.path, uid, counts);
     }
   }
 }

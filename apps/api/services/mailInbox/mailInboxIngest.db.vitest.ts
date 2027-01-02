@@ -174,7 +174,8 @@ const fixture = async (file: string, to: string) =>
     await readFile(new URL(`./__fixtures__/${file}`, import.meta.url)),
   ]);
 
-const ingest = (raw: Buffer, spamFolder = false) => ingestRawMail(raw, { spamFolder, config });
+const ingest = (raw: Buffer, spamFolder = false, lastTry = false) =>
+  ingestRawMail(raw, { spamFolder, config, lastTry });
 
 const rowsOf = async (userId: string) =>
   (await pool.query('SELECT * FROM mail_inbox_messages WHERE user_id = $1', [userId])).rows;
@@ -350,6 +351,35 @@ describe.skipIf(!url)('Mail-Eingang ingest', () => {
 
     await ingest(raw);
     expect(await rowsOf(id)).toMatchObject([{ status: 'accepted' }]);
+  });
+
+  it('records a mail that is still undecided on the last try', async () => {
+    const { id, address } = await person();
+
+    noAnswerOnce();
+    await ingest(mailTo({ to: [address] }), false, true);
+
+    expect(await rowsOf(id)).toMatchObject([
+      { status: 'rejected', reject_reason: 'not_authentic', from_address: SENDER },
+    ]);
+  });
+
+  it('records a mail that cannot be stored on the last try', async () => {
+    const { id, address } = await person();
+    await pool.query(
+      `ALTER TABLE mail_inbox_attachments ADD CONSTRAINT test_last CHECK (name <> 'kaputt.txt')`
+    );
+    try {
+      await ingest(withAttachment([address], 'kaputt.txt'), false, true);
+    } finally {
+      await pool.query('ALTER TABLE mail_inbox_attachments DROP CONSTRAINT test_last');
+    }
+
+    expect(await rowsOf(id)).toMatchObject([
+      { status: 'rejected', reject_reason: 'processing_failed', subject: null, raw_file: null },
+    ]);
+    expect(await files()).toEqual([]);
+    expect(createNotification).not.toHaveBeenCalled();
   });
 
   it('records an undecided mail of an unconfirmed sender as not authentic', async () => {

@@ -122,17 +122,38 @@ describe('runFetch', () => {
     );
   });
 
-  it('removes a mail older than seven days without handling it, in both folders', async () => {
+  it('handles a mail older than seven days for the last time, in both folders', async () => {
     const { client, removed } = mailbox({
-      INBOX: [{ uid: 1, ageDays: 8 }],
-      'INBOX.spambucket': [{ uid: 2, ageDays: 8 }],
+      INBOX: [
+        { uid: 1, ageDays: 6.9 },
+        { uid: 2, ageDays: 7.1 },
+      ],
+      'INBOX.spambucket': [{ uid: 3, ageDays: 30 }],
     });
 
     await runFetch(client, config);
 
-    expect(removed).toEqual(['INBOX:1', 'INBOX.spambucket:2']);
-    expect(client.fetchRaw).not.toHaveBeenCalled();
-    expect(ingestRawMail).not.toHaveBeenCalled();
+    expect(ingestRawMail.mock.calls.map(([, opts]) => opts.lastTry)).toEqual([false, true, true]);
+    expect(removed).toEqual(['INBOX:1', 'INBOX:2', 'INBOX.spambucket:3']);
+  });
+
+  it('gives a mail up, and reports it, only after a day of failed last tries', async () => {
+    const { client, removed } = mailbox({
+      INBOX: [
+        { uid: 1, ageDays: 7.5 },
+        { uid: 2, ageDays: 8.1 },
+      ],
+    });
+    ingestRawMail.mockRejectedValue(new Error('database down'));
+
+    await runFetch(client, config);
+
+    expect(removed).toEqual(['INBOX:2']);
+    expect(reported()).toHaveLength(2);
+    expect(log.info).toHaveBeenCalledWith(
+      '[mailInbox] fetch run',
+      expect.objectContaining({ expired: 1, failed: 2 })
+    );
   });
 
   it('marks a mail from the spam folder', async () => {
@@ -141,8 +162,8 @@ describe('runFetch', () => {
     await runFetch(client, config);
 
     expect(ingestRawMail.mock.calls.map(([, opts]) => opts)).toEqual([
-      { spamFolder: false, config },
-      { spamFolder: true, config },
+      { spamFolder: false, config, lastTry: false },
+      { spamFolder: true, config, lastTry: false },
     ]);
   });
 
