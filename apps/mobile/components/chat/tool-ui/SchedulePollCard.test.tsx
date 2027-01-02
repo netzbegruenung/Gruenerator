@@ -65,7 +65,7 @@ describe('SchedulePollCard', () => {
     await fireEvent.press(screen.getByText('Öffnen'));
     expect(mockPush).toHaveBeenCalledWith({
       pathname: '/(focused)/web-page',
-      params: { path: '/termine/abc123', title: 'Grudel' },
+      params: { path: '/termine/abc123', title: 'Terminumfrage' },
     });
     await fireEvent.press(screen.getByText('Link kopieren'));
     expect(mockCopy).toHaveBeenCalledWith(link);

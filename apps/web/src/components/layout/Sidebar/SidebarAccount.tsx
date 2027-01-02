@@ -22,6 +22,7 @@ import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
+import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { CURRENT_PRODUCT, IS_GRUENERATOR, servesPath } from '../../../config/product';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
 import { useProfile } from '../../../features/profile/hooks/useProfileData';
@@ -69,6 +70,7 @@ const SidebarAccount = memo(function SidebarAccount({
   onSearch,
 }: SidebarAccountProps) {
   const user = useAuthStore((s) => s.user);
+  const isAdmin = useCanSeeAdminTools();
   const logout = useAuthStore((s) => s.logout);
   const isLoggingOut = useAuthStore((s) => s.isLoggingOut);
   // Badge and popover both derive from this one unread-only query (shared
@@ -189,7 +191,7 @@ const SidebarAccount = memo(function SidebarAccount({
           <span>Konnektoren</span>
         </DropdownMenuItem>
       )}
-      {servesPath('/next') && (
+      {isAdmin && servesPath('/next') && (
         <DropdownMenuItem asChild>
           <Link to="/next">
             <Rocket aria-hidden="true" className="size-4" />

@@ -11,7 +11,7 @@ import { toSlots } from './slots';
 import { formPage } from './styles';
 import { useCreatePoll } from './usePolls';
 
-const TITLE = 'Neuer Grudel';
+const TITLE = 'Neue Terminumfrage';
 const BAR = { title: TITLE, canEdit: false, onRename: () => {} };
 
 function NewPollPage() {
@@ -32,7 +32,7 @@ function NewPollPage() {
       <PollForm
         initialFields={EMPTY_FIELDS}
         initialRows={[]}
-        submitLabel="Grudel erstellen"
+        submitLabel="Umfrage erstellen"
         isSaving={create.isPending}
         error={create.error && messageOf(create.error)}
         onSubmit={(fields, rows) =>

@@ -1165,7 +1165,7 @@ describe('streamAgenticResponse — turnContext', () => {
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
   });
 
-  it('reicht das Kalenderblatt nur mit, wo es Termine oder Grudels gibt', async () => {
+  it('reicht das Kalenderblatt nur mit, wo es Termine oder Terminumfragen gibt', async () => {
     const sheetFor = async (state: Parameters<typeof fakeState>[0]) => {
       const { sse } = fakeSse();
       let seen: LoopEngineParams | null = null;
@@ -1317,7 +1317,7 @@ describe('streamAgenticResponse — turnContext', () => {
       expect((await run(LATER)).turnContext).toBe(LATER.turnContext);
     });
 
-    it('verliert ohne turnContext (Fortsetzung, Hintergrundlauf) keine Notiz', async () => {
+    it('verliert ohne turnContext (Hintergrundlauf) keine Notiz', async () => {
       const params = await run({ ...LATER, turnContext: null });
       expect(params.toolTurnContext ?? null).toBeNull();
       expect(params.toolSystem).toContain('QUELLEN AUS FRÜHEREN TURNS');

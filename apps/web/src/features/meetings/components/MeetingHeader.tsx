@@ -8,6 +8,7 @@ import { ActionMenu, type MenuAction, toBarActions } from '../../../components/c
 import { hasNativeEditorBar, useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { isEmbedded } from '../../../utils/platform';
 import { formatDay, formatDuration } from '../formatMeeting';
+import { TEST_PHASE } from '../paths';
 import { speakerName } from '../people';
 
 const PEOPLE_SHOWN = 4;
@@ -117,6 +118,7 @@ export function MeetingHeader(props: MeetingHeaderProps) {
   const when = [
     formatDay(meeting.startedAt),
     meeting.durationSeconds !== null && formatDuration(meeting.durationSeconds),
+    TEST_PHASE,
   ]
     .filter(Boolean)
     .join(' · ');

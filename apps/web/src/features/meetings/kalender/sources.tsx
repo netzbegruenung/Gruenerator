@@ -39,7 +39,7 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
   },
   poll: {
     ...CALENDAR_SOURCE_TEXT.poll,
-    filterLabel: 'Grudels',
+    filterLabel: 'Terminumfragen',
     group: 'own',
     Icon: PiCalendarDots,
   },

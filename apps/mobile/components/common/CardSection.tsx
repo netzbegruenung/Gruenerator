@@ -18,15 +18,17 @@ export const CARD_SHADOW = '0 2px 8px rgba(0, 0, 0, 0.05)';
 export function Section({
   title,
   onShowAll,
+  isTestPhase,
   children,
 }: {
   title: string;
   onShowAll?: () => void;
+  isTestPhase?: boolean;
   children: ReactNode;
 }) {
   return (
     <View style={styles.section}>
-      <SectionHeading title={title} onShowAll={onShowAll} />
+      <SectionHeading title={title} onShowAll={onShowAll} isTestPhase={isTestPhase} />
       <View>{children}</View>
     </View>
   );

@@ -71,7 +71,7 @@ export function ViewTabs({
 
 export function CompactHeader({
   name,
-  project,
+  subtitle,
   day,
   today,
   locale,
@@ -85,8 +85,8 @@ export function CompactHeader({
 }: {
   /** „Mein Kalender“ or the project's name; said with the month by the heading. */
   name: string;
-  /** The second line under the month; null for „Mein Kalender“. */
-  project: string | null;
+  /** The second line under the month. */
+  subtitle: string;
   /** The shown day, `YYYY-MM-DD`. */
   day: string;
   today: string;
@@ -133,14 +133,12 @@ export function CompactHeader({
                       <span className="whitespace-nowrap text-lg font-bold leading-[21px]">
                         {month}
                       </span>
-                      {project && (
-                        <span
-                          className="w-0 min-w-full truncate text-[13px] leading-4 text-muted-foreground"
-                          title={project}
-                        >
-                          {project}
-                        </span>
-                      )}
+                      <span
+                        className="w-0 min-w-full truncate text-[13px] leading-4 text-muted-foreground"
+                        title={subtitle}
+                      >
+                        {subtitle}
+                      </span>
                     </span>
                     <FiChevronDown aria-hidden className="shrink-0 text-muted-foreground" />
                   </PillButton>

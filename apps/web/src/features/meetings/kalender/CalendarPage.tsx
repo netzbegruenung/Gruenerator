@@ -14,6 +14,7 @@ import {
 import { appointmentProjectRef, berlinDay, extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
   austrianLocale,
+  Badge,
   Calendar,
   cn,
   ConfirmDialogProvider,
@@ -32,7 +33,7 @@ import withAuthRequired from '../../../components/common/LoginRequired/withAuthR
 import { useMayUseTool } from '../../../config/adminToolsGate';
 import { useAuthStore } from '../../../stores/authStore';
 import { isEmbedded } from '../../../utils/platform';
-import { CALENDAR_PATH } from '../paths';
+import { CALENDAR_PATH, TEST_PHASE } from '../paths';
 import { NEW_POLL_PATH } from '../termine/paths';
 import { messageOf } from '../useMeetings';
 
@@ -159,10 +160,12 @@ function CalendarPage({ slug }: { slug: string | null }) {
     { label: 'Link zum Abonnieren', opensDialog: true, run: () => setDialog({ kind: 'link' }) },
     { label: 'Erinnerungen', opensDialog: true, run: () => setDialog({ kind: 'reminders' }) },
   ];
-  /** Only what adds to a calendar; a new Grudel is the person's own, so not in a project's. */
+  /** Only what adds to a calendar; a new poll is the person's own, so not in a project's. */
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
-    ...(mayPoll && !slug ? [{ label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) }] : []),
+    ...(mayPoll && !slug
+      ? [{ label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) }]
+      : []),
     { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
@@ -296,7 +299,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const header = (calendar: CalendarHandle) => (
     <CompactHeader
       name={title}
-      project={slug ? title : null}
+      subtitle={slug ? `${TEST_PHASE} · ${title}` : TEST_PHASE}
       day={day}
       today={berlinDay(new Date())}
       locale={locale}
@@ -395,6 +398,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
                   <FiArrowLeft />
                 </PillButton>
                 <PillTitle title={title} />
+                <Badge variant="outline" className="mr-2">
+                  {TEST_PHASE}
+                </Badge>
               </FloatingPill>
             }
             end={

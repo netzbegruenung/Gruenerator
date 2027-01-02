@@ -4,7 +4,7 @@ import { create } from 'zustand';
 export const TAB_SEARCH = {
   projekte: 'Projekte durchsuchen',
   studio: 'Workplace durchsuchen',
-  termine: 'Aufnahmen und Grudels durchsuchen',
+  termine: 'Aufnahmen und Terminumfragen durchsuchen',
 } as const;
 export type SearchTab = keyof typeof TAB_SEARCH;
 

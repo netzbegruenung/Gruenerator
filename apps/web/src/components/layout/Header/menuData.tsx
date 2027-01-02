@@ -50,9 +50,9 @@ export type DirectMenuItemsResult = Record<string, MenuItemType>;
 export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 
 const TERMINE_DESCRIPTIONS: Record<TerminePath, string> = {
-  '/meetings': 'Aufnahmen, Grudels und Reisekosten',
+  '/meetings': 'Aufnahmen, Terminumfragen und Reisekosten',
   '/meetings/kalender': 'Kalender und Reisekosten',
-  '/meetings/termine': 'Grudels und Reisekosten',
+  '/meetings/termine': 'Terminumfragen und Reisekosten',
 };
 
 // Direkte Menüpunkte ohne Dropdown

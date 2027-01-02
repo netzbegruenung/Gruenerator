@@ -21,7 +21,7 @@ export type EntryKind = keyof typeof PATHS;
 export const KIND_LABELS: Record<EntryKind, string> = {
   event: 'Termin',
   recording: 'Aufnahme',
-  poll: 'Grudel',
+  poll: 'Terminumfrage',
   card: 'Aufgabe',
 };
 

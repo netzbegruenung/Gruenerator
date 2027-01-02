@@ -13,9 +13,20 @@ import {
 import { authClient } from '../lib/authClient';
 import { captureAuthIssue } from '../lib/observability/captureAuthIssue';
 import { sessionDebug } from '../lib/sessionDebug';
-import { sessionUserToProfile } from '../lib/sessionUserToProfile';
 import { useAuthStore, type User } from '../stores/authStore';
 import { getDevBypassAdmin, getDevBypassUserId } from '../utils/devBypassUser';
+
+/**
+ * The session parser brings zod and the profile schema along, which a guest on
+ * the landing page never needs (#5891). So it loads with the first session
+ * answer that carries a user; someone with a cached session gets it in parallel
+ * to the request. A failed load rejects, like a failed request does.
+ */
+const loadSessionParser = () => import('../lib/sessionUserToProfile');
+
+function warmSessionParser(): void {
+  if (getCachedAuthEntry()?.data.isAuthenticated) loadSessionParser().catch(() => {});
+}
 
 /**
  * Hit Better Auth's native session endpoint and adapt the response to the
@@ -23,11 +34,13 @@ import { getDevBypassAdmin, getDevBypassUserId } from '../utils/devBypassUser';
  * `GET /api/auth/status`.
  */
 async function fetchAuthStatus(): Promise<AuthData> {
+  warmSessionParser();
   // Cookie-cache read (see probeAuthStatus): this feeds the partial-logout
   // diagnostic, not a teardown, so tolerance beats authority here.
   const { data, error } = await authClient.getSession();
   if (error) throw error;
   if (!data?.user) return { isAuthenticated: false };
+  const { sessionUserToProfile } = await loadSessionParser();
   return {
     isAuthenticated: true,
     user: sessionUserToProfile(data.user as unknown as Record<string, unknown>),
@@ -49,6 +62,7 @@ type AuthProbeResult =
   | { kind: 'transient-error'; error: unknown };
 
 async function probeAuthStatus(): Promise<AuthProbeResult> {
+  warmSessionParser();
   try {
     // Deliberately DO read the cookie cache here. This is the routine
     // authStatus refetch (fires on every window focus / mount), and its guest
@@ -63,12 +77,14 @@ async function probeAuthStatus(): Promise<AuthProbeResult> {
     const { data, error } = await authClient.getSession();
     if (error) return { kind: 'transient-error', error };
     if (!data?.user) return { kind: 'guest' };
+    const { sessionUserToProfile } = await loadSessionParser();
     return {
       kind: 'authenticated',
       user: sessionUserToProfile(data.user as unknown as Record<string, unknown>),
     };
   } catch (error) {
-    // getSession() threw before returning a response — network failure.
+    // getSession() threw before returning a response, or the parser chunk did
+    // not load — network failure either way.
     return { kind: 'transient-error', error };
   }
 }

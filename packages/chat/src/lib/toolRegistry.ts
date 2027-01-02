@@ -1581,19 +1581,19 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   })),
   terminumfragen_werkzeuge_laden: entry('terminumfragen_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',
-    text: 'Grudels freigeschaltet',
+    text: 'Terminumfragen freigeschaltet',
   })),
   terminumfragen_lesen: entry('terminumfragen_lesen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudels gelesen',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfragen gelesen',
   })),
   terminumfrage_anlegen: entry('terminumfrage_anlegen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel angelegt',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage angelegt',
   })),
   terminumfrage_bearbeiten: entry('terminumfrage_bearbeiten', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel geändert',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geändert',
   })),
   terminumfrage_antworten: entry('terminumfrage_antworten', 'text-note', (_a, r) => ({
     kind: 'text-note',
@@ -1609,7 +1609,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   ),
   terminumfrage_teilen: entry('terminumfrage_teilen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel geteilt',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geteilt',
   })),
   terminumfrage_festlegen: entry('terminumfrage_festlegen', 'text-note', (_a, r) => ({
     kind: 'text-note',
@@ -1617,7 +1617,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   })),
   terminumfrage_loeschen: entry('terminumfrage_loeschen', 'text-note', (_a, r) => ({
     kind: 'text-note',
-    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Grudel gelöscht',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage gelöscht',
   })),
   meetings_werkzeuge_laden: entry('meetings_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',

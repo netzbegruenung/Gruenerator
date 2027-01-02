@@ -172,7 +172,7 @@ describe('the list', () => {
     server.use(http.get(POLLS, () => HttpResponse.json({ polls: [POLL_ROW] })));
     server.use(http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [CLAIM] })));
     const { user } = await mount('/meetings');
-    await screen.findByRole('link', { name: /Klausur.*Grudel/ });
+    await screen.findByRole('link', { name: /Klausur.*Terminumfrage/ });
     await screen.findByText(/^Reisekosten · /);
     const titles = () =>
       within(screen.getByRole('list'))
@@ -279,7 +279,7 @@ describe('the list', () => {
       '/reisekosten/ldk-bielefeld-abc123'
     );
     expect(screen.getByText(/5\.12\.2026 · .*€ · Entwurf/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /^Reisekosten\s*Experimentell$/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Reisekosten\s*Testphase$/ })).toHaveAttribute(
       'aria-current',
       'page'
     );

@@ -3,7 +3,7 @@
  * backend.
  *
  * `searchIntentSchema` in `@gruenerator/contracts` stays the root: it is the
- * wire contract, the docs generator reads it as a `z.enum([...])` literal, and
+ * wire contract, the docs generator reads its values from `chatIntentIds.ts`, and
  * six runtime loops narrow through its `.options`. This registry does not
  * replace it; it is keyed BY it (`Record<ChatIntentId, ChatIntentDefinition>`),
  * so adding an intent to the enum fails the build here until it is described.
@@ -23,7 +23,7 @@
  * `@gruenerator/shared/notebook-icons`.
  */
 
-import { searchIntentSchema, type SearchIntent } from '@gruenerator/contracts';
+import { SEARCH_INTENT_IDS, type SearchIntent } from '@gruenerator/contracts';
 
 import type { ProductDefinition } from '../products/index.js';
 
@@ -904,7 +904,7 @@ export const CHAT_INTENTS: Record<ChatIntentId, ChatIntentDefinition> = {
 };
 
 /** Every intent, in enum order. */
-export const ALL_CHAT_INTENTS: readonly ChatIntentDefinition[] = searchIntentSchema.options.map(
+export const ALL_CHAT_INTENTS: readonly ChatIntentDefinition[] = SEARCH_INTENT_IDS.map(
   (id) => CHAT_INTENTS[id]
 );
 

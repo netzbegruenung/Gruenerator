@@ -19,7 +19,7 @@ import { useTheme } from '../../hooks/useTheme';
 const AREAS = [
   ['Kalender', 'kalender'],
   ['Aufnahmen', 'meetings'],
-  ['Grudels', 'terminumfragen'],
+  ['Terminumfragen', 'terminumfragen'],
 ] as const satisfies [string, (typeof MEETINGS_FEATURES)[number]][];
 
 /**
@@ -39,17 +39,18 @@ export default function MeetingsScreen() {
     shown.find((name) => name === tab) ?? shown.find((n) => n === 'Aufnahmen') ?? shown[0];
   if (tab === ALL_CALENDARS && allowed.has('kalender')) {
     return (
-      <SubpageScreen title="Kalender" pageColor={pageColor}>
+      <SubpageScreen title="Kalender" isTestPhase pageColor={pageColor}>
         <CalendarPage />
       </SubpageScreen>
     );
   }
   // The calendar only shows what is made elsewhere.
-  const add = area === 'Aufnahmen' ? upload : area === 'Grudels' ? newPoll : null;
+  const add = area === 'Aufnahmen' ? upload : area === 'Terminumfragen' ? newPoll : null;
 
   return (
     <SubpageScreen
       title={area === 'Kalender' ? 'Mein Kalender' : (area ?? 'Termine')}
+      isTestPhase={area === 'Kalender' || area === 'Aufnahmen'}
       pageColor={pageColor}
       {...(area === 'Aufnahmen' && {
         search: { placeholder: 'Aufnahmen durchsuchen', onChange: setTerm },
@@ -59,7 +60,7 @@ export default function MeetingsScreen() {
         <CalendarList />
       ) : area === 'Aufnahmen' ? (
         <MeetingList term={term} />
-      ) : area === 'Grudels' ? (
+      ) : area === 'Terminumfragen' ? (
         <PollList />
       ) : isLoading ? null : (
         <StaticUnderHeader>

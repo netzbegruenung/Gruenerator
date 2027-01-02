@@ -114,7 +114,7 @@ export function ResultView({
       )}
       {chosen && poll.manage && (
         <p className="m-0 text-muted-foreground">
-          Der Grudel ist beendet. Alle mit Konto wurden benachrichtigt.
+          Die Umfrage ist beendet. Alle mit Konto wurden benachrichtigt.
         </p>
       )}
       {isGuest && !chosen && poll.myAnswer && (

@@ -1,6 +1,6 @@
-import * as Sentry from '@sentry/react';
-
 import { getSessionDebugBuffer } from '../sessionDebug';
+
+import { withMonitoring } from './monitoring';
 
 export type AuthStage =
   | 'api-401-unexpected'
@@ -86,24 +86,28 @@ export function captureAuthIssue(opts: AuthIssueOptions): void {
 
   const name = errorName(opts.cause);
 
-  Sentry.withScope((scope) => {
-    scope.setTag('auth.stage', opts.stage);
-    scope.setTag('auth.transport', 'web');
-    if (opts.tags) {
-      for (const [key, value] of Object.entries(opts.tags)) scope.setTag(key, value);
-    }
-    scope.setLevel(opts.level ?? 'error');
-    scope.setFingerprint(['auth', opts.stage, name, ...(opts.fingerprintExtra ?? [])]);
-    if (opts.extras) scope.setExtras(opts.extras);
-    if (typeof window !== 'undefined') {
-      scope.setExtra('href', window.location.href);
-      scope.setExtra('pathname', window.location.pathname);
-    }
-    // Attach the full session-debug timeline so one incident report carries
-    // its whole lead-up (probe verdicts, 401s per stack, cache mutations).
-    scope.setExtra('sessionDebugBuffer', getSessionDebugBuffer());
-    Sentry.captureException(opts.cause);
-  });
+  // Read now: the SDK may still be loading, and the page may have moved on by then.
+  const { href, pathname } = window.location;
+  // The full session-debug timeline, so one incident report carries its whole
+  // lead-up (probe verdicts, 401s per stack, cache mutations).
+  const sessionDebugBuffer = [...getSessionDebugBuffer()];
+
+  withMonitoring(({ withScope, captureException }) =>
+    withScope((scope) => {
+      scope.setTag('auth.stage', opts.stage);
+      scope.setTag('auth.transport', 'web');
+      if (opts.tags) {
+        for (const [key, value] of Object.entries(opts.tags)) scope.setTag(key, value);
+      }
+      scope.setLevel(opts.level ?? 'error');
+      scope.setFingerprint(['auth', opts.stage, name, ...(opts.fingerprintExtra ?? [])]);
+      if (opts.extras) scope.setExtras(opts.extras);
+      scope.setExtra('href', href);
+      scope.setExtra('pathname', pathname);
+      scope.setExtra('sessionDebugBuffer', sessionDebugBuffer);
+      captureException(opts.cause);
+    })
+  );
 
   console.warn(`[auth/${opts.stage}] ${errorMessage(opts.cause)}`, opts.extras ?? '');
 }
