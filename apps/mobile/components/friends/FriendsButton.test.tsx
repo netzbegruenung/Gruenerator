@@ -38,6 +38,12 @@ describe('FriendsButton', () => {
     expect(screen.getByTestId('friends-dot')).toBeTruthy();
   });
 
+  it('has the dot for Soli too, who is only on the page', async () => {
+    mockFriends = both().map((friend) => ({ ...friend, unread: friend.id === 'social' }));
+    await render(<FriendsButton />);
+    expect(screen.getByTestId('friends-dot')).toBeTruthy();
+  });
+
   it('is not there without friends', async () => {
     mockFriends = [];
     await render(<FriendsButton />);
