@@ -443,11 +443,11 @@ describe('Rollen-Chip', () => {
     expect(screen.queryByText(ROLE.rolle)).toBeNull();
   });
 
-  it('nennt die volle Rolle für Screenreader und im Tooltip', async () => {
+  it('nennt Kurzform und volle Rolle für Screenreader und im Tooltip', async () => {
     renderMenu();
 
     const trigger = await screen.findByRole('button', {
-      name: `Aktionen und Modus — ${ROLE.rolle}`,
+      name: `Aktionen und Modus — LGS, ${ROLE.rolle}`,
     });
     expect(trigger).toHaveAttribute('title', ROLE.rolle);
   });

@@ -7,7 +7,8 @@ import cluster from 'cluster';
 
 import type { MasterShutdownOptions, MasterShutdownHandler, Logger } from './types.js';
 
-const DEFAULT_WORKER_TIMEOUT = 10000; // 10 seconds
+// Below Docker's stop timeout of 10 s, or the container is killed before the master is done.
+const DEFAULT_WORKER_TIMEOUT = 9000;
 
 const defaultLogger: Logger = {
   info: (msg: string) => console.log(`[Master] ${msg}`),
@@ -39,11 +40,6 @@ export function createMasterShutdownHandler(
       (w): w is cluster.Worker => w !== undefined
     );
 
-    // Disconnect all workers
-    workers.forEach((worker) => {
-      worker.disconnect();
-    });
-
     // Wait for workers to shut down with timeout
     const shutdownPromises = workers.map((worker) => {
       return new Promise<void>((resolve) => {
@@ -53,22 +49,16 @@ export function createMasterShutdownHandler(
           resolve();
         }, workerTimeout);
 
-        // Send shutdown message
-        worker.send({ type: 'shutdown' });
-
-        worker.on('message', (msg: { type: string }) => {
-          if (msg.type === 'shutdown-complete') {
-            clearTimeout(timeout);
-            logger.debug(`Worker ${worker.process.pid} shutdown complete`);
-            options.onWorkerShutdown?.(worker.process.pid || 0);
-            resolve();
-          }
-        });
-
         worker.on('exit', () => {
           clearTimeout(timeout);
+          logger.debug(`Worker ${worker.process.pid} shutdown complete`);
           resolve();
         });
+
+        // The message goes first: `disconnect` closes the channel it travels on. Still needed,
+        // it marks the exit as intended, so that the master forks no replacement.
+        worker.send({ type: 'shutdown' });
+        worker.disconnect();
       });
     });
 

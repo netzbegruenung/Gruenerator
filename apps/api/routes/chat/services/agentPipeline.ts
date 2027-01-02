@@ -52,6 +52,7 @@ import {
 } from '../agents/pipelines/pruefbericht.js';
 import { splitForTransfer } from '../agents/pipelines/sections.js';
 
+import { createRecipeAnnouncer } from './recipesApplied.js';
 import { resolveModel } from './responseStreamingService.js';
 import { startStepHeartbeat, type StepProgressSink } from './sseHelpers.js';
 import { INLINE_MATERIAL_MIN_CHARS } from './streamContext.js';
@@ -787,6 +788,7 @@ export async function runTransferTurn(params: {
     { intent: state.intent, agentId: tool }
   );
   const fassungLane = lanePairOf(resolution);
+  const announceRecipes = createRecipeAnnouncer(sse);
 
   const parts = await transferSections({
     pipeline,
@@ -805,9 +807,10 @@ export async function runTransferTurn(params: {
         pipelineSourceText: section,
       };
       const system = await buildSystemMessage(fassungState);
-      // Die Rezept-Zeile unter der Antwort („Rezept: Leichte Sprache") liest
-      // `usedRecipes` vom Turn-State; der Prompt wurde auf einer Kopie gebaut.
+      // Die Rezept-Anzeige der Antwort („Leichte Sprache") liest `usedRecipes`
+      // vom Turn-State; der Prompt wurde auf einer Kopie gebaut.
       if (fassungState.usedRecipes) state.usedRecipes = fassungState.usedRecipes;
+      announceRecipes(state.usedRecipes);
       return system;
     },
   });

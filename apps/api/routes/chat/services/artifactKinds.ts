@@ -7,6 +7,7 @@
  * same fall-through bug accumulated.
  */
 
+import { projectShareNoteText } from './agenticLoop/artifactNotes.js';
 import {
   CreateRefusedError,
   documentContextKind,
@@ -36,7 +37,7 @@ export const SHEET_SPEC: ArtifactSpec<CreatedDocument> = {
   contextKind: 'sheet',
   logLabel: 'Sheet',
   generate: (ctx, onCommit) => runDocGeneration({ kind: 'sheet', ...ctx, onCommit }),
-  successText: (doc) => `Tabelle **"${doc.title}"** wurde erstellt.`,
+  successText: (doc) => `Tabelle **"${doc.title}"** wurde erstellt.${projectShareNoteText(doc)}`,
   card: (doc) => doc,
   doneExtras: (doc) => ({ documentId: doc.documentId }),
   persistMetadata: (doc) => ({ intent: 'create_sheet', createdDocument: doc }),
@@ -54,7 +55,8 @@ export const PRESENTATION_SPEC: ArtifactSpec<CreatedDocument> = {
   logLabel: 'Presentation',
   takesImage: true,
   generate: (ctx, onCommit) => runDocGeneration({ kind: 'presentation', ...ctx, onCommit }),
-  successText: (doc) => `Präsentation **"${doc.title}"** wurde erstellt.`,
+  successText: (doc) =>
+    `Präsentation **"${doc.title}"** wurde erstellt.${projectShareNoteText(doc)}`,
   card: (doc) => doc,
   doneExtras: (doc) => ({ documentId: doc.documentId }),
   persistMetadata: (doc) => ({ intent: 'create_presentation', createdDocument: doc }),
@@ -167,7 +169,7 @@ export const BOARD_SPEC: ArtifactSpec<CreatedBoard> = {
     `Board **"${board.title}"** wurde erstellt!\n\n` +
     `**Spalten:** ${board.columnNames.join(', ')}\n` +
     `**Karten:** ${board.cardCount} Aufgaben\n\n` +
-    `[Board öffnen](/boards/${board.boardId})`,
+    `[Board öffnen](/boards/${board.boardId})${projectShareNoteText(board)}`,
   // No `card`: boards have no document_created path — the client seeds Yjs from
   // the done payload below.
   doneExtras: (board) => ({
@@ -213,7 +215,7 @@ export function makeDocumentSpec(opts: {
         }),
         onCommit,
       }),
-    successText: (doc) => `Dokument **"${doc.title}"** wurde erstellt.`,
+    successText: (doc) => `Dokument **"${doc.title}"** wurde erstellt.${projectShareNoteText(doc)}`,
     card: (doc) => doc,
     doneExtras: (doc) => ({ documentId: doc.documentId }),
     persistMetadata: (doc) => ({ intent: opts.intent, createdDocument: doc }),

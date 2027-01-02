@@ -52,6 +52,7 @@ import { extractTextContent, lastUserText } from './messageHelpers.js';
 import { createPendingAssistantWriter } from './pendingAssistantWriter.js';
 import { pipelineStateStore } from './pipelineStateStore.js';
 import { persistResumedResponse } from './postResponseService.js';
+import { createRecipeAnnouncer } from './recipesApplied.js';
 import {
   resolveModel,
   buildMessagesForAI,
@@ -516,6 +517,7 @@ async function runChatGraphResumeUnlocked({
 
     // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
     const { systemMessage, turnPaste } = await buildTurnPrompt(finalState);
+    createRecipeAnnouncer(sse)(finalState.usedRecipes);
     const sentAlongside = (system: string) => (turnPaste ? `${system}\n\n${turnPaste}` : system);
     const resumeImageAttachments = requestContext.imageAttachments ?? [];
     // Dieselbe Frage wie im Einzeldurchlauf, dieselbe Antwort: sieht das Modell

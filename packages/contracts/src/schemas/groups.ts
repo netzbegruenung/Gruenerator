@@ -203,6 +203,8 @@ export const groupSummarySchema = z.object({
   color: groupColorSchema.nullish(),
   // Latest post, share, comment or visible chat in the project (ISO); absent on old servers.
   last_activity_at: z.string().nullish(),
+  // Set on the automatic project of a Landesverband, which admins may rename.
+  auto_landesverband: landesverbandIdSchema.nullish(),
 });
 export type GroupSummaryDto = z.infer<typeof groupSummarySchema>;
 

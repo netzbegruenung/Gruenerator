@@ -413,3 +413,15 @@ export function buildArtifactNotes(
     artifactToolMounted || producedArtifact ? `${CAPABILITY_NOTE_TEXT}${outcomeClause}` : '';
   return { notes: artifacts, capabilityNote, producedArtifact };
 }
+
+/**
+ * Der Hinweis unter der Antwort, dass das Ergebnis privat blieb (#6376); leer,
+ * wenn es nichts zu sagen gibt oder `answer` ihn schon wörtlich nennt.
+ */
+export function projectShareNoteText(
+  created: { projectShareNote?: string } | null | undefined,
+  answer = ''
+): string {
+  const note = created?.projectShareNote;
+  return note && !answer.includes(note) ? `\n\n_${note}_` : '';
+}

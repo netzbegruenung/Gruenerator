@@ -160,6 +160,19 @@ describe('tabelle_auswerten resolve', () => {
     expect(state.messages).toHaveLength(1);
   });
 
+  it('reicht das Zugende bis zum Codegen durch (#6231)', async () => {
+    codegenMock.mockResolvedValueOnce({ pythonCode: 'print(1)' });
+    const { signal } = new AbortController();
+    await tabelleAuswertenClientTool.resolve({
+      threadId: 't1',
+      state,
+      args: { auftrag: 'Summe' },
+      priorSteps: [],
+      signal,
+    });
+    expect(codegenMock.mock.calls[0]?.[1]).toEqual({ mode: 'analyze', signal });
+  });
+
   // Live 27.10.2026 (T06_buchungen_500.xlsx): die grosse Tabelle wurde vektorisiert
   // (attachmentContext genullt), und im ersten Zug eines Threads lagen noch keine
   // Thread-Anhänge im Zustand. Die Freigabe-Fortsetzung stellt genau diesen Zustand
@@ -565,7 +578,7 @@ describe('tabelle_auswerten auf dem Server (App)', () => {
     );
 
     expect(first).toEqual({ error: "KeyError: 'Umsatz'", code: 'print("Summe:", 42)' });
-    expect(codegenMock.mock.calls[1]?.[1]).toEqual({
+    expect(codegenMock.mock.calls[1]?.[1]).toMatchObject({
       mode: 'analyze',
       previousCode: 'print("Summe:", 42)',
       previousError: "KeyError: 'Umsatz'",

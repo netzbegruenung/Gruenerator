@@ -1,4 +1,3 @@
-import { resolveSkillIcon } from '@gruenerator/chat';
 import { type UserRole } from '@gruenerator/chat/stores';
 import {
   SKILL_SLIMS,
@@ -14,40 +13,57 @@ import { isNotebookOfferedIn, type NotebookId } from '@gruenerator/shared/notebo
 import { grueneJugendRoleLocale } from '@gruenerator/shared/roles';
 import { type IconType } from 'react-icons';
 
-import {
-  GiHedgehog,
-  PiBank,
-  PiBooks,
-  PiBuildings,
-  PiImage,
-  PiInstagramLogo,
-  PiStorefront,
-} from '@/config/shellIcons.generated';
+import { GiHedgehog, PiBank, PiBuildings } from '@/config/shellIcons.generated';
 import { landesverbandRecipeLinks } from '@/features/chat/landesverbandHubLinks';
-import { getNotebookById } from '@/features/notebook/config/notebooksConfig';
+import {
+  getNotebookById,
+  type NotebookConfigEntry,
+} from '@/features/notebook/config/notebooksConfig';
 
 export interface RoleShortcutLink {
   key: string;
   label: string;
-  Icon: IconType;
   path: string;
-  /** Seitentitel für `onNavigate`. */
-  title: string;
+}
+
+/** Ein Ziel neben den Rezepten: ein Notebook oder eine Ecke des Marktplatzes. */
+export interface RoleShortcutPlace extends RoleShortcutLink {
+  kind: 'notebook' | 'marketplace';
+  description: string;
 }
 
 /**
- * Ein Seitenleisten-Eintrag für eine Rolle: ein Chat mit der Rolle, eine Liste
- * „Neuer Chat mit …" und Links darunter. Landesverband und Grüne Jugend sind
- * nur zwei Ableitungen derselben Form — die Komponente kennt keine von beiden.
+ * Ein Seitenleisten-Eintrag für eine Rolle und die Seite dahinter
+ * (`RolePage`): ein Chat mit der Rolle, ihre Rezepte und weitere Ziele.
+ * Landesverband und Grüne Jugend sind nur zwei Ableitungen derselben Form —
+ * Leiste und Seite kennen keine von beiden.
  */
 export interface RoleShortcut {
+  /** Steht in der Adresse der Seite (`rolePagePath`) und bleibt deshalb fest. */
   key: string;
   name: string;
   Icon: IconType;
-  /** Die Rolle, mit der „Neuer Chat mit deiner Rolle" startet; `null` = kein Eintrag. */
+  /** Die Rolle, mit der ein neuer Chat startet; `null` = kein Knopf. */
   role: UserRole | null;
-  starters: { heading: string; links: RoleShortcutLink[] };
-  links: RoleShortcutLink[];
+  /** Nur beim Landesverband: dessen Projekt zeigt die Seite, wenn die Person darin ist. */
+  landesverbandId?: string;
+  /** Der Schlüssel ist die Mention des Rezepts. */
+  recipes: RoleShortcutLink[];
+  links: RoleShortcutPlace[];
+}
+
+export const rolePagePath = (key: string): string => `/rolle/${encodeURIComponent(key)}`;
+
+const chatRecipe = ({ mention, title }: { mention: string; title: string }): RoleShortcutLink => ({
+  key: mention,
+  label: title,
+  path: `/chat?rezept=${mention}`,
+});
+
+/** Eine Zeile für ein Notebook mit eigener Seite, sonst keine. */
+function notebookPlace(key: string, notebook: NotebookConfigEntry): RoleShortcutPlace[] {
+  const { title, description, path } = notebook;
+  return path ? [{ key, kind: 'notebook', label: title, description, path }] : [];
 }
 
 /**
@@ -64,7 +80,8 @@ export function landesverbandShortcut(
   userLocale: string,
   instance: InstanceId
 ): RoleShortcut {
-  const notebookPath = getNotebookById(hub.notebookId)?.path;
+  const notebook = getNotebookById(hub.notebookId);
+  const notebookPath = notebook?.path;
   const recipes = landesverbandRecipeLinks(hub, instance);
   const recipePath = (mention: string, chatPath: string) =>
     notebookPath ? `${notebookPath}?rezept=${encodeURIComponent(mention)}` : chatPath;
@@ -72,40 +89,25 @@ export function landesverbandShortcut(
     key: hub.slug,
     name: hub.name,
     Icon: NOTEBOOK_ICONS[hub.notebookId],
+    landesverbandId: hub.lvId,
     role: roles.find((r) => landesverbandIdsForRoles([r], userLocale).includes(hub.lvId)) ?? null,
-    starters: {
-      heading: 'Neuer Chat mit Rezept',
-      links: recipes.map((recipe) => ({
-        key: recipe.mention,
-        label: recipe.title,
-        // Siehe `bundesgeschaeftsstelleShortcut`: `SkillIcon` ist schmaler getippt.
-        Icon: resolveSkillIcon(recipe.iconKey) as IconType,
-        path: recipePath(recipe.mention, recipe.path),
-        title: recipe.title,
-      })),
-    },
+    recipes: recipes.map((recipe) => ({
+      key: recipe.mention,
+      label: recipe.title,
+      path: recipePath(recipe.mention, recipe.path),
+    })),
     links: [
-      ...(notebookPath
-        ? [
-            {
-              key: 'notebook',
-              label: 'Notebook',
-              Icon: PiBooks,
-              path: notebookPath,
-              title: hub.name,
-            },
-          ]
-        : []),
+      ...(notebook ? notebookPlace('notebook', notebook) : []),
       // Die Marktplatz-Seite führt das Land wie der Marktplatz selbst (siehe
       // `LandesverbandHub`) — nur, wo sie für diese Person auch aufgeht.
       ...(hub.audience === userLocale
         ? [
             {
               key: 'rezepte',
+              kind: 'marketplace' as const,
               label: 'Alle Rezepte',
-              Icon: PiStorefront,
+              description: `Die Rezepte von ${hub.name} ansehen`,
               path: landesverbandHubHref(hub.slug),
-              title: 'Marktplatz',
             },
           ]
         : []),
@@ -146,46 +148,24 @@ export function grueneJugendShortcut(
     name: brand.name,
     Icon: GiHedgehog,
     role,
-    starters: {
-      heading: 'Neuer Chat mit Rezept',
-      links: recipe
-        ? [
-            {
-              key: recipe.mention,
-              label: recipe.title,
-              Icon: PiInstagramLogo,
-              path: `/chat?rezept=${recipe.mention}`,
-              title: recipe.title,
-            },
-          ]
-        : [],
-    },
+    recipes: recipe ? [chatRecipe(recipe)] : [],
     links: [
       {
         key: 'sharepics',
+        kind: 'marketplace',
         label: 'Sharepic-Vorlagen',
-        Icon: PiImage,
+        description: `Die Kollektion der ${brand.name}`,
         path: marketplaceHref({ collection: brand.collection }),
-        title: 'Marktplatz',
       },
     ],
   };
 }
 
 /** Notebook-Links, soweit die Instanz das Notebook anbietet (bgst blendet z. B. `parlamente` aus). */
-function notebookLinks(ids: readonly NotebookId[], instance: InstanceId): RoleShortcutLink[] {
+function notebookLinks(ids: readonly NotebookId[], instance: InstanceId): RoleShortcutPlace[] {
   return ids.flatMap((id) => {
     const notebook = getNotebookById(id);
-    if (!notebook?.path || !isNotebookOfferedIn(id, instance)) return [];
-    return [
-      {
-        key: id,
-        label: notebook.title,
-        Icon: NOTEBOOK_ICONS[id],
-        path: notebook.path,
-        title: notebook.title,
-      },
-    ];
+    return notebook && isNotebookOfferedIn(id, instance) ? notebookPlace(id, notebook) : [];
   });
 }
 
@@ -224,19 +204,7 @@ export function bundesgeschaeftsstelleShortcut(
     name: 'Bundesgeschäftsstelle',
     Icon: PiBuildings,
     role,
-    starters: {
-      heading: 'Neuer Chat mit Rezept',
-      links: recipes.map((recipe) => ({
-        key: recipe.mention,
-        label: recipe.title,
-        // `SkillIcon` ist schmaler getippt, als die Werte sind: `SKILL_ICONS`
-        // hält die Phosphor-Komponenten aus `@gruenerator/shared/icons`, die
-        // `IconBaseProps` nehmen.
-        Icon: resolveSkillIcon(recipe.iconKey) as IconType,
-        path: `/chat?rezept=${recipe.mention}`,
-        title: recipe.title,
-      })),
-    },
+    recipes: recipes.map(chatRecipe),
     links: notebookLinks(['gruene-notebook', 'wahlpruefsteine-notebook'], instance),
   };
 }
@@ -266,22 +234,10 @@ export function mdbBueroShortcut(
     name: abgeordnete ? `Büro ${abgeordnete}` : 'MdB-Büro',
     Icon: PiBank,
     role,
-    starters: {
-      heading: 'Neuer Chat mit Rezept',
-      links: MDB_BUERO_RECIPES.flatMap((mention) => {
-        const recipe = SKILL_SLIMS.find((skill) => skill.mention === mention);
-        if (!recipe || !isSkillOfferedIn(recipe, instance)) return [];
-        return [
-          {
-            key: recipe.mention,
-            label: recipe.title,
-            Icon: resolveSkillIcon(recipe.iconKey) as IconType,
-            path: `/chat?rezept=${recipe.mention}`,
-            title: recipe.title,
-          },
-        ];
-      }),
-    },
+    recipes: MDB_BUERO_RECIPES.flatMap((mention) => {
+      const recipe = SKILL_SLIMS.find((skill) => skill.mention === mention);
+      return recipe && isSkillOfferedIn(recipe, instance) ? [chatRecipe(recipe)] : [];
+    }),
     links: notebookLinks(['bundestagsfraktion-notebook', 'bundestag-dip-notebook'], instance),
   };
 }
@@ -296,15 +252,27 @@ export function buildRoleShortcuts(
   userLocale: string,
   instance: InstanceId
 ): RoleShortcut[] {
-  const visible = roles.filter((r) => r.showInSidebar !== false);
-  const lvIds = landesverbandIdsForRoles(visible, userLocale);
+  return allRoleShortcuts(
+    roles.filter((r) => r.showInSidebar !== false),
+    userLocale,
+    instance
+  );
+}
+
+/** Dieselben Einträge samt der ausgeblendeten Rollen: deren Seiten bleiben erreichbar. */
+export function allRoleShortcuts(
+  roles: readonly UserRole[],
+  userLocale: string,
+  instance: InstanceId
+): RoleShortcut[] {
+  const lvIds = landesverbandIdsForRoles(roles, userLocale);
   const shortcuts = getLandesverbandHubsByIds(lvIds, instance).map((hub) =>
-    landesverbandShortcut(hub, visible, userLocale, instance)
+    landesverbandShortcut(hub, roles, userLocale, instance)
   );
   const extra = [
-    bundesgeschaeftsstelleShortcut(visible, instance),
-    mdbBueroShortcut(visible, instance),
-    grueneJugendShortcut(visible, userLocale),
+    bundesgeschaeftsstelleShortcut(roles, instance),
+    mdbBueroShortcut(roles, instance),
+    grueneJugendShortcut(roles, userLocale),
   ].filter((shortcut): shortcut is RoleShortcut => shortcut !== null);
   return [...shortcuts, ...extra];
 }
@@ -315,5 +283,5 @@ export function roleHasSidebarShortcut(
   userLocale: string,
   instance: InstanceId
 ): boolean {
-  return buildRoleShortcuts([{ ...role, showInSidebar: true }], userLocale, instance).length > 0;
+  return allRoleShortcuts([role], userLocale, instance).length > 0;
 }

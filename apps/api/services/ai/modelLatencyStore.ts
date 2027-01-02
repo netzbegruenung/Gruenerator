@@ -32,6 +32,7 @@ const BASELINE_LOOKBACK_MS = 24 * 60 * 60 * 1000;
 
 let flushTimer: NodeJS.Timeout | null = null;
 let cleanupTimer: NodeJS.Timeout | null = null;
+let flushing: Promise<void> | null = null;
 
 function workerId(): number {
   return cluster.worker?.id ?? 0;
@@ -41,8 +42,18 @@ function bucketStart(now: number): Date {
   return new Date(Math.floor(now / BUCKET_MS) * BUCKET_MS);
 }
 
-/** Den aktuellen Stand wegschreiben und die Zähler leeren. Wirft nie. */
-export async function flushModelLatency(): Promise<void> {
+/**
+ * Den aktuellen Stand wegschreiben und die Zähler leeren. Wirft nie. Läuft schon
+ * ein Schreibvorgang, kommt dessen Promise zurück — die Zähler sind dann bereits leer.
+ */
+export function flushModelLatency(): Promise<void> {
+  flushing ??= writeWindow().finally(() => {
+    flushing = null;
+  });
+  return flushing;
+}
+
+async function writeWindow(): Promise<void> {
   const rows = modelHealthSnapshot({ drain: true });
   if (rows.length === 0) return;
 
@@ -149,6 +160,8 @@ export async function stopModelLatencyRollup(): Promise<void> {
     clearInterval(flushTimer);
     flushTimer = null;
   }
+  // Was seit einem laufenden Schreibvorgang dazukam, braucht einen eigenen.
+  await flushing;
   await flushModelLatency();
 }
 

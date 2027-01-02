@@ -21,6 +21,18 @@ export const FRIEND_SVG_INNER = { social: spatz, assistenz: koala } as const sat
 >;
 
 /**
+ * Dieselben Tiere als Linien-Icon (viewBox 0 0 24 24) für Navigationslisten, im
+ * Raster der Lucide-Icons daneben: keine eigene Farbe, der Strich kommt vom
+ * umgebenden `<svg>` (`fill="none" stroke="currentColor"`, runde Enden).
+ */
+export const FRIEND_LINE_ICON_INNER = {
+  social:
+    '<circle cx="12" cy="13.2" r="6.8"/><path d="M12 6.4c-.1-1.8-.8-3.1-2.3-4"/><path d="M12 6.4c.4-1.3 1.2-2.3 2.6-2.8"/><path d="M10.7 13.9h2.6L12 16Z" fill="currentColor"/><path d="M8.8 11.9h.01"/><path d="M15.2 11.9h.01"/><path d="M10 19.8v1.9"/><path d="M14 19.8v1.9"/>',
+  assistenz:
+    '<circle cx="12" cy="13.8" r="6.8"/><path d="M5.64 11.38A3.3 3.3 0 1 1 8.59 7.91"/><path d="M15.41 7.91A3.3 3.3 0 1 1 18.36 11.38"/><ellipse cx="12" cy="14.9" rx="1.25" ry="1.9" fill="currentColor"/><path d="M8.7 12.8h.01"/><path d="M15.3 12.8h.01"/>',
+} as const satisfies Record<FriendId, string>;
+
+/**
  * Die ganze Figur in Teilen, für die Lade-Animation: Sie hüpft, der Körper
  * federt, die Augen blinzeln. Reihenfolge = Zeichenreihenfolge.
  */

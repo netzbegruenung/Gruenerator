@@ -56,6 +56,22 @@ import { type Page, type Route } from '@playwright/test';
 export const PROFIL_BENUTZERNAME = 'pruef.nutzer';
 
 /** Dieselbe Person wie die Bypass-Sitzung (`buildE2EBypassAuthData` in `useAuth.ts`). */
+/** Eine Rolle mit eigener Seite (`/rolle/gruene-berlin`). */
+const eigeneRollen = {
+  success: true,
+  userDefaults: {
+    profile: {
+      roles: [
+        {
+          ebene: 'land',
+          rolle: 'Mitarbeiter*in Landesgeschäftsstelle',
+          bundesland: 'Berlin',
+        },
+      ],
+    },
+  },
+};
+
 const eigenesProfil = {
   success: true,
   user: {
@@ -1675,6 +1691,7 @@ export async function installApiFixtures(page: Page): Promise<void> {
     '/api/user-agents/public': { agents: [] },
     // `getProfile` liest `res.body.user`; ohne Eintrag zeigte „Konto" den Fehlerzustand.
     '/api/auth/profile': eigenesProfil,
+    '/api/auth/profile/user-defaults': eigeneRollen,
     // The page of a project calendar finds its project in this list.
     '/api/auth/groups': {
       success: true,

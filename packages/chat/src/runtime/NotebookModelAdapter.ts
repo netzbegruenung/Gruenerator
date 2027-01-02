@@ -4,6 +4,7 @@ import {
   type NotebookDepth,
   type NotebookSource,
   type NotebookSourceTier,
+  type RecipeUsed,
 } from '@gruenerator/contracts';
 
 import {
@@ -482,6 +483,7 @@ export function createNotebookModelAdapter(
     let resultIdAccum: string | undefined;
     let linkConfigAccum: LinkConfig | undefined;
     let evidenceWeakAccum: string | undefined;
+    let recipesApplied: RecipeUsed[] | undefined;
 
     /**
      * Live yields carry the text RAW. `useSmooth` (assistant-ui) only
@@ -504,7 +506,8 @@ export function createNotebookModelAdapter(
       if (linkConfigAccum) custom.linkConfig = linkConfigAccum;
       if (resultIdAccum) custom.resultId = resultIdAccum;
       if (sourcesByCollectionAccum) custom.sourcesByCollection = sourcesByCollectionAccum;
-      // „Rezept: …" under the answer reads `streamMetadata.recipesUsed`, as in the chat.
+      // The recipe chips read both fields, as in the chat.
+      if (recipesApplied) custom.recipesUsed = recipesApplied;
       const recipesUsed = recipesUsedSchema.safeParse(completionData?.metadata?.recipesUsed).data;
       if (completionData?.metadata?.traceId || recipesUsed?.length) {
         custom.streamMetadata = {
@@ -563,6 +566,13 @@ export function createNotebookModelAdapter(
             }
             case 'stream_started': {
               ctx.turn.streamId = (data as { streamId: string }).streamId;
+              break;
+            }
+
+            case 'recipes_applied': {
+              recipesApplied = recipesUsedSchema.safeParse(
+                (data as { recipes?: unknown }).recipes
+              ).data;
               break;
             }
 

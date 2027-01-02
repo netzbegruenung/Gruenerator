@@ -16,6 +16,7 @@ import type { ProcessedFile } from '../lib/fileUtils';
 import type {
   ChatCitation,
   GeneratedImagePayload,
+  RecipeUsed,
   SearchResultPayload,
   SearchImagePayload,
   ChartPayload,
@@ -174,8 +175,8 @@ export interface StreamMetadata {
   /** Langfuse trace id for this turn — target for thumbs up/down feedback scoring. */
   traceId?: string;
   /** Rezept-Attribution: welche Schreibvorgabe(n) diesen Turn geformt haben —
-   *  Titel + Mention, dezent unter der Antwort ausgewiesen (AssistantMessage). */
-  recipesUsed?: { mention: string; title: string; source?: 'system' | 'user' }[];
+   *  Titel + Mention, als Chips über der Antwort (RecipeChips). */
+  recipesUsed?: RecipeUsed[];
 }
 
 export interface ChatMessage {

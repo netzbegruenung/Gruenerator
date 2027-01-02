@@ -288,6 +288,8 @@ export async function stopUsageTracking(): Promise<void> {
     clearInterval(flushTimer);
     flushTimer = null;
   }
+  // A running flush took its batch already; what was counted since needs one of its own.
+  await flushing;
   await flushUsageBuffer();
 }
 

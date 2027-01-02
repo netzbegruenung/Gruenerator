@@ -83,12 +83,18 @@ vi.mock('../../../../utils/validation/urlSecurity.js', async (importOriginal) =>
 vi.mock('./toolApprovalRepo.js', () => ({
   loadAllowlist: () => Promise.resolve(new Set<string>()),
 }));
+const { tabelleResolve } = vi.hoisted(() => ({
+  tabelleResolve: vi.fn(
+    (_ctx: { signal?: AbortSignal }): Promise<{ clientArgs: Record<string, unknown> }> =>
+      Promise.resolve({ clientArgs: { code: 'print(df["Umsatz"].sum())' } })
+  ),
+}));
 vi.mock('./clientToolRegistry.js', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   const fakeTabelle = {
     loopToolName: 'tabelle_auswerten',
     clientToolName: 'run_python',
-    resolve: () => Promise.resolve({ clientArgs: { code: 'print(df["Umsatz"].sum())' } }),
+    resolve: tabelleResolve,
     toToolResult: () => Promise.resolve({ toolResult: {} }),
   };
   return {
@@ -116,6 +122,7 @@ import {
 import { TOOL_TIMEOUT_OVERRIDES_MS, type PersistedStep } from './types.js';
 import { createSourceRegistry } from './sourceRegistry.js';
 import { createToolLoopGuards } from './loopGuards.js';
+import { createRecipeRegistry } from './recipeRegistry.js';
 import { CHAT_BUDGET } from '../../../../services/bundestag/qa/budget.js';
 import { createToolScope } from './toolScope.js';
 
@@ -1042,6 +1049,32 @@ describe('streamAgenticResponse — Browser-Aufruf neben einer Freigabe (#5044)'
     expect(outcome.heldClientTool).toEqual(HELD);
   });
 
+  it('ein nach dem Zugende fertiger Browser-Aufruf wird abgebrochen (#6231)', async () => {
+    const { sse } = fakeSse();
+    const deps = fakeDeps({ assemble: (async () => catalog) as never });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      tabelleResolve.mockImplementationOnce(() => new Promise(() => {}));
+      void (p.tools['tabelle_auswerten'] as { execute: Exec }).execute(
+        { auftrag: 'Summe Umsatz' },
+        { toolCallId: 'tab_1' }
+      );
+      await vi.waitFor(() => expect(tabelleResolve).toHaveBeenCalled());
+      throw Object.assign(new Error('Tool phase stream idle'), { name: 'TimeoutError' });
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    tabelleResolve.mockClear();
+
+    await streamAgenticResponse(
+      {
+        ...baseParams(stateWithUser(), 'x'.repeat(4000), 'Summe?'),
+        sse,
+        grantedOnce: new Map([['internal/tabelle_auswerten', 1]]),
+      },
+      deps
+    );
+
+    expect(tabelleResolve.mock.calls[0]?.[0].signal?.aborted).toBe(true);
+  });
+
   it('Fortsetzung: erst der freigegebene Aufruf, dann pausiert der Zug für den Browser', async () => {
     mcpRuns.length = 0;
     const { sse } = fakeSse();
@@ -1327,5 +1360,104 @@ describe('streamAgenticResponse — eingefügter Text in der Nachricht (#5431)',
     expect((seen as LoopEngineParams | null)?.repairMessages?.at(-1)?.content).toBe(
       'Hier sind die Termine'
     );
+  });
+});
+
+describe('streamAgenticResponse — recipes_applied (#6121)', () => {
+  const recipe = (mention: string, extra: { preloaded?: boolean } = {}) => ({
+    mention,
+    title: mention.toUpperCase(),
+    body: 'GEHEIMER REZEPTTEXT',
+    source: 'system' as const,
+    id: null,
+    ...extra,
+  });
+  const summary = (mention: string) => ({
+    mention,
+    title: mention.toUpperCase(),
+    source: 'system',
+  });
+
+  it('names the recipes before the answer and again once the model loads one', async () => {
+    const { sse, sent } = fakeSse();
+    const recipeRegistry = createRecipeRegistry();
+    recipeRegistry.register(recipe('pressemitteilung', { preloaded: true }));
+    const tools = {
+      rezept_laden: {
+        description: 'x',
+        inputSchema: { type: 'object' },
+        execute: async () => {
+          recipeRegistry.register(recipe('instagram'));
+          return { geladen: true };
+        },
+      },
+    } as unknown as ToolSet;
+    const deps = fakeDeps({
+      assemble: (async () => ({
+        ...EMPTY_CATALOG,
+        tools,
+        recipeRegistry,
+      })) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+    });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      await p.tools['rezept_laden']!.execute!({}, { toolCallId: 'c1', messages: [] } as never);
+      p.onText('Post.');
+      return { text: 'Post.' };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const state = fakeState({
+      usedRecipes: [{ mention: 'rechtsstand', title: 'RECHTSSTAND', source: 'system' }],
+    });
+
+    await streamAgenticResponse({ ...baseParams(state, 'System', 'Insta-Post bitte'), sse }, deps);
+
+    const events = sent.filter((e) => e.event === 'recipes_applied').map((e) => e.payload);
+    // The loaded text type pushed the preloaded one out of the prompt.
+    expect(events).toEqual([
+      { recipes: [summary('rechtsstand'), summary('pressemitteilung')] },
+      { recipes: [summary('rechtsstand'), summary('instagram')] },
+    ]);
+    expect(state.usedRecipes).toEqual(events.at(-1)!.recipes);
+    expect(JSON.stringify(sent)).not.toContain('GEHEIMER');
+    expect(sent.findIndex((e) => e.event === 'recipes_applied')).toBeLessThan(
+      sent.findIndex((e) => e.event === 'text_delta')
+    );
+  });
+
+  it('says nothing when no recipe applied', async () => {
+    const { sse, sent } = fakeSse();
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'System', 'Kurze Frage?'), sse },
+      fakeDeps({})
+    );
+    expect(sent.some((e) => e.event === 'recipes_applied')).toBe(false);
+  });
+});
+
+// #6376: verweigertes Teilen in den Team-Chat hinein sah niemand.
+describe('streamAgenticResponse — Ergebnis bleibt privat', () => {
+  const NOTE = 'Nur für dich sichtbar, nicht im Projekt: In diesem Projekt teilen nur Admins.';
+  const turn = async (answer: string) => {
+    const { sse } = fakeSse();
+    const state = fakeState({} as Partial<ChatGraphState>);
+    const deps = fakeDeps({});
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      state.createdBoard = {
+        boardId: 'b1',
+        title: 'Plan',
+        boardGeneratedStructure: null,
+        projectShareNote: NOTE,
+      } as unknown as NonNullable<ChatGraphState['createdBoard']>;
+      p.onText(answer);
+      return { text: answer };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    return streamAgenticResponse({ ...baseParams(state, 'x', 'Board bitte'), sse }, deps);
+  };
+
+  it('hängt den Hinweis an die Antwort an', async () => {
+    expect((await turn('Das Board steht.')).fullText).toBe(`Das Board steht.\n\n_${NOTE}_`);
+  });
+
+  it('wiederholt ihn nicht, wenn die Antwort ihn schon nennt', async () => {
+    expect((await turn(`Das Board steht. ${NOTE}`)).fullText).toBe(`Das Board steht. ${NOTE}`);
   });
 });

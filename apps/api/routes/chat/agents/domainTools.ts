@@ -1487,7 +1487,7 @@ export function makeCreateSharepicTool(ctx: {
   return tool({
     description: `Erstellt ein Sharepic (gebrandete Social-Media-Grafik) aus einer Kernaussage.
 
-NUTZE NUR WENN der*die Nutzer*in ausdrücklich ein Sharepic/Spruchbild/Zitatbild/Karussell/eine Infografik/einen Dreizeiler verlangt hat — NICHT bei "Grafik", "Kachel" oder "Bild". ${briefInstruction(ctx.researchBanned === true, 'die konkrete, belegte Kernaussage')}
+NUTZE NUR WENN der*die Nutzer*in ausdrücklich ein Sharepic/Spruchbild/Zitatbild/Karussell/eine Infografik/einen Dreizeiler verlangt hat — NICHT bei "Grafik", "Kachel" oder "Bild". ${sharepicBriefInstruction(ctx.researchBanned === true)}
 
 Schreibe VOR dem Aufruf genau EINEN kurzen Satz, der sagt, welche Botschaft du wie ins Bild setzt (z. B. „Ich setze „Sichere Radwege für alle" klar und zuversichtlich in Szene."). Er steht da, während das Bild entsteht. Nenne darin kein Format, keine Farben und kein Foto – die wählt der Gestalter – und keine Frage.
 
@@ -1496,7 +1496,9 @@ Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im 
       text: z
         .string()
         .min(1)
-        .describe('Kernaussage/Thema des Sharepics — konkret, mit den recherchierten Fakten'),
+        .describe(
+          'Kernaussage/Thema des Sharepics — konkret, mit recherchierten Fakten, falls nötig'
+        ),
     }),
     execute: async ({ text }) => {
       // Idempotent per turn (mirror of generate_image): variants are expensive
@@ -1566,6 +1568,17 @@ function briefInstruction(researchBanned: boolean, what: string): string {
   return researchBanned
     ? `Recherchiere NICHT — der*die Nutzer*in hat neue Recherche ausdrücklich ausgeschlossen. Übergib ${what} ausschließlich auf Basis dessen, was im bisherigen Gespräch steht.`
     : `Recherchiere ZUERST die Fakten (gruenerator_search), dann übergib ${what} — kein Platzhaltertext.`;
+}
+
+/**
+ * Ein Sharepic trägt einen Satz, kein Dossier: „Erstelle ein Sharepic: Sichere
+ * Radwege für alle" nennt ihn schon. Mit der allgemeinen Regel lief davor trotzdem
+ * oft eine Suche samt eigenem Modellschritt (#6256).
+ */
+function sharepicBriefInstruction(researchBanned: boolean): string {
+  return researchBanned
+    ? briefInstruction(true, 'die konkrete, belegte Kernaussage')
+    : `Nennt der Auftrag die Botschaft schon (ein Slogan, ein Satz, ein Zitat), rufe dieses Werkzeug SOFORT auf, ohne vorher zu suchen, und übergib sie im Wortlaut. Nennt er nur ein Thema oder verlangt er Zahlen, Beschlüsse oder Positionen, die weder im Auftrag noch im Gespräch stehen, recherchiere ZUERST (gruenerator_search) und übergib die konkrete, belegte Kernaussage — kein Platzhaltertext.`;
 }
 
 /**
