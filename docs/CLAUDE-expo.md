@@ -6,9 +6,18 @@
 > Three lanes (Vitest logic, jest-expo components, Maestro E2E) with the
 > version pins and config constraints that are not obvious from the outside.
 
-## Expo SDK 58 (Current)
+## Expo SDK 59 (Current, beta)
 
-`apps/mobile` runs **Expo SDK 58** (React Native 0.88, React 19.3). What bit us in the upgrade from 57:
+`apps/mobile` runs the **Expo SDK 59 beta** (React Native 0.89, React 19.3). What bit us in the upgrade from 58:
+
+- **`SectionList.scrollToLocation` counts rows after the section header** (RN 0.89): `itemIndex: 0` is now the first row, `-1` the header. A mocked `scrollToLocation` does not notice; `ParteitagGrid.test.tsx` lets the real list resolve the index.
+- **`TextInput.blurOnSubmit` is gone**: `submitBehavior` (`'blurAndSubmit'`, `'newline'`).
+- **Raise `version` in `app.json` with every SDK upgrade.** `runtimeVersion` follows the app version, so the same version would offer the new bundle over the air to binaries that carry the old native code.
+- **`@react-native-async-storage/async-storage` stays on 2.2.0**: 2.2.1 was published without provenance and `trustPolicy: no-downgrade` refuses it. `expo-doctor` reports the mismatch.
+- **Android uses OkHttp 5** by default; the way back is `android.useOkHttp5: false` in `expo-build-properties`.
+- **Deprecated, removed in SDK 60**: `expo-file-system/legacy` (still used in `services/openFile.ts`).
+
+### From the upgrade to SDK 58
 
 - **Strict TypeScript API (RN 0.87+)**: refs take instance types (`useRef<TextInputInstance>`, `ScrollViewInstance`, `ViewInstance`), not the component (`useRef<TextInput>`). `TextInputSelectionChangeEventData` is now `TextInputSelectionChangeEvent`. List slots (`ListFooterComponent`, `renderItem`) and handlers like `onLongPress` take `undefined`, not `null`. Deep imports from `react-native/Libraries/*` are type errors — don't reach for the `react-native-legacy-deep-imports` condition, it goes away after 0.88.
 - **Third-party class components** typed against removed RN types no longer count as JSX components: `react-native-webview` 14 (use `components/common/WebView.ts`) and `@react-native-masked-view/masked-view` (cast in `ShimmerText.tsx`). Drop the casts when upstream fixes the declarations.

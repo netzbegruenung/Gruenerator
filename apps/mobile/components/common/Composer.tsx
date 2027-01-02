@@ -793,7 +793,7 @@ function ComposerBody({
               returnKeyType={
                 enterSubmits ? (props.submitAs === 'search' ? 'search' : 'send') : 'default'
               }
-              blurOnSubmit={enterSubmits}
+              submitBehavior={enterSubmits ? 'blurAndSubmit' : 'newline'}
               onSubmitEditing={enterSubmits ? onSubmitEditing : undefined}
               // `adaptive` gives the copy its width by layout: here it would report
               // every frame of the growing.

@@ -105,7 +105,7 @@ export function SubtitleSegmentItem({
             onBlur={handleBlur}
             onSubmitEditing={handleSubmit}
             multiline
-            blurOnSubmit
+            submitBehavior="blurAndSubmit"
             returnKeyType="done"
             autoFocus
             accessibilityLabel="Untertiteltext bearbeiten"

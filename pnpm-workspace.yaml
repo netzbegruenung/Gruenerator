@@ -43,11 +43,6 @@ minimumReleaseAgeExclude:
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
   # Inert from 2026-12-02 04:00 UTC, remove then.
   - 'cross-spawn@7.1.2'
-  # GHSA-9qhm-wq3j-j774 and GHSA-q5xr-2c22-5qfr (node-forge, high, Expo CLI tooling
-  # only) fail the `pnpm audit` gate in Guards on every PR; the floor below needs the
-  # fix release. node-forge 1.5.0 published 2026-12-27 18:29 UTC by the same
-  # maintainer as 1.4.4. Inert from 2026-12-30 18:30 UTC, remove then.
-  - 'node-forge@1.5.0'
 # No exemption by semver: the hijacked releases this gate exists for (chalk/debug,
 # Shai-Hulud) shipped as patch bumps. An urgent fix gets an exact-version entry
 # in a `minimumReleaseAgeExclude:` list here (`name@x.y.z`, with why, publish date
@@ -215,7 +210,7 @@ allowBuilds:
 # React key needs; a re-parse then updates the tree in place. 7.0.2 is the
 # latest release. Guarded by apps/mobile/test/markdownStableKeys.vitest.ts.
 #
-# `expo@58.1.3`: a DOM component (`'use dom'`, our KaTeX MathViewDOM) emits
+# `expo@59.0.7`: a DOM component (`'use dom'`, our KaTeX MathViewDOM) emits
 # its props to the webview in a mount effect, and again on every render
 # because the props object is rebuilt each time. The page is not loaded at
 # mount, and the wrapper sends the props again on `DOM_READY`, so that emit
@@ -224,20 +219,20 @@ allowBuilds:
 # on the main thread. Opening a 200-message thread in the iOS simulator spent
 # 72-125 ms of JS in it while the UI thread mounted the rows. The patch skips
 # the emit on mount and whenever the serialized props are unchanged. Still
-# unfixed upstream in 58.1.3. Guarded by apps/mobile/test/domPropsEmit.test.tsx.
+# unfixed upstream in 59.0.7. Guarded by apps/mobile/test/domPropsEmit.test.tsx.
 # Since SDK 58 the `exports` map sends `expo/dom` to `build/`; `src/` is only
 # read under Expo's internal `expo-source` condition, which neither Metro nor
 # jest sets. The patch therefore changes both files — patching `src/` alone
 # applied cleanly and did nothing.
 # Lockfile: `expo` depends on packages that peer-depend on `expo`, a peer
 # cycle. pnpm writes the ~140 peer suffixes that close it as a bare
-# `(expo@58.1.3)`, without the patch hash, by design; the importer and the
+# `(expo@59.0.7)`, without the patch hash, by design; the importer and the
 # `expo` snapshot carry the hash. pnpm <= 12.8 read that as stale
 # (ERR_PNPM_INCONSISTENT_PATCH_HASH, pnpm/pnpm#16418, fixed in 12.9). Do not
 # add the hash to these suffixes by hand: the next re-resolution strips it
 # again and every lockfile diff grows by 139 lines (#4552).
 #
-# `@expo/config-plugins@58.0.14` turns the app name into the iOS project and
+# `@expo/config-plugins@59.0.4` turns the app name into the iOS project and
 # target name. SDK 58 changed the rule to transliterate (NFKD + slugify):
 # "Grünerator" became "Grunerator". EAS signs before prebuild and computes the
 # name with its own bundled config-plugins: 55.0.7 in every eas-cli up to
@@ -316,10 +311,10 @@ allowBuilds:
 # Drop once cheerio ships on domutils >=4.1.0, together with the ignoreGhsas entries.
 patchedDependencies:
   '@blocknote/xl-ai@0.59.0': patches/@blocknote__xl-ai@0.59.0.patch
-  '@expo/config-plugins@58.0.14': patches/@expo__config-plugins@58.0.14.patch
+  '@expo/config-plugins@59.0.4': patches/@expo__config-plugins@59.0.4.patch
   '@ts-rest/core@3.52.1': patches/@ts-rest__core@3.52.1.patch
   domutils@3.2.2: patches/domutils@3.2.2.patch
-  expo@58.1.3: patches/expo@58.1.3.patch
+  expo@59.0.7: patches/expo@59.0.7.patch
   mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch
   react-native-markdown-display@7.0.2: patches/react-native-markdown-display@7.0.2.patch
   y-indexeddb@9.0.12: patches/y-indexeddb@9.0.12.patch
@@ -489,7 +484,7 @@ overrides:
   papaparse: '>=5.7.1'
   adm-zip: '>=0.6.1'
   es-toolkit: '>=1.53.1 <2'
-  '@expo/dom-webview': ~58.0.2
+  '@expo/dom-webview': ~59.0.0
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
   '@hocuspocus/provider': ^4.9.0

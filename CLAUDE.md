@@ -46,7 +46,7 @@ Single workspace: `pnpm --filter @gruenerator/api test`, `pnpm --filter @gruener
   - **Marktplatz: eine Tür, `GET /api/marketplace`.** Die alten Einzel-Endpoints bleiben für ausgelieferte Apps stehen (F0).
   - **Neue Teilen-Route** = Eintrag in `SHARE_PAGES` (`services/linkPreview/resolvers.ts`) + Pfad im Salt-`location` + Pfad in der `$robots_tag`-Map im Web-Dockerfile.
   - **Notebooks aus fremden APIs: `services/notebook/remoteSources/`.** Ein Ausfall ist `SOURCE_UNAVAILABLE`, nie „keine Treffer“.
-- **`apps/mobile`** — Expo 58 / React Native 0.88 with Expo Router.
+- **`apps/mobile`** — Expo 59 (Beta) / React Native 0.89 with Expo Router.
 - **`apps/desktop`** — Tauri 2 um das Web-Frontend. **Immer von `master` bauen, nie von einem Feature-Branch:** die App spricht mit dem Prod-Backend, neue Endpunkte gäben dort 404. Braucht die Oberfläche etwas, das installierte Apps nicht haben, `nativeApi` in `apps/web/desktop-ota/compat.json` erhöhen.
 - **Meetings** — `services/meetings/`, Mac-Aufnahme in `apps/desktop/src-tauri/src/meeting/`. Eine Aufnahme startet nie automatisch, Transkripte stehen nie in einem Log, Zugriff beantwortet nur `meetingAccess.ts`.
 - **`packages/chat`** — Chat-UI, Runtime-Adapter, Stores. Modi, Modelle und Werkzeuge der Eingabe stehen nur hier, nie in einer App (`docs/CLAUDE-chat.md`).

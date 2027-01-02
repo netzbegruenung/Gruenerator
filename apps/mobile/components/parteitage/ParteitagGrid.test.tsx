@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { SectionList } from 'react-native';
+import { SectionList, VirtualizedList, type VirtualizedListInstance } from 'react-native';
 
 import { ParteitagGrid } from './ParteitagGrid';
 
@@ -155,9 +155,14 @@ describe('ParteitagGrid', () => {
   });
 
   it('jumps to a day without filtering', async () => {
+    // Resolve the index the way the list does: React Native decides what
+    // `itemIndex` counts from, and RN 0.89 changed it.
+    const targets: unknown[] = [];
     const scroll = jest
-      .spyOn(SectionList.prototype, 'scrollToLocation')
-      .mockImplementation(() => {});
+      .spyOn(VirtualizedList.prototype, 'scrollToIndex')
+      .mockImplementation(function (this: VirtualizedListInstance, { index }) {
+        targets.push(this.props.getItem(this.props.data, index));
+      });
     get.mockResolvedValue({ status: 200, body: detail });
     await render(
       <ParteitagGrid slug="ldk-2026" onOpenSpeech={onOpenSpeech} onLeave={jest.fn()} />,
@@ -167,7 +172,8 @@ describe('ParteitagGrid', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sonntag' }));
 
-    expect(scroll).toHaveBeenCalledWith(expect.objectContaining({ sectionIndex: 1, itemIndex: 0 }));
+    // The heading itself, not the first row below it.
+    expect(targets).toEqual([expect.objectContaining({ title: 'Sonntag' })]);
     expect(screen.getByLabelText('Platz 13, Anna Aal, KV Essen')).toBeTruthy();
     scroll.mockRestore();
   });
