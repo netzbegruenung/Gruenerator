@@ -6,7 +6,7 @@ import { Redirect, useLocalSearchParams } from 'expo-router';
  * up. The query travels on unchanged — web reads the same parameters (`share`
  * to reopen a saved one, a gallery item's `profilbildAssetParams`).
  *
- * Kept as its own route because the galleries, the Marktplatz, the Sticker-
+ * Kept as its own route because the galleries, the Sticker-
  * Creator and the tools list push it, and shipped binaries deep-link to it.
  */
 export default function ProfilbildRoute() {

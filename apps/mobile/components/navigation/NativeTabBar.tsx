@@ -1,133 +1,105 @@
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { usePathname, useRouter } from 'expo-router';
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
+import { useSegments } from 'expo-router';
 import { NativeTabs, type SrcIcon } from 'expo-router/native-tabs';
-import { Platform, Pressable, StyleSheet, Text, useColorScheme } from 'react-native';
+import { useState } from 'react';
+import { useColorScheme } from 'react-native';
 
-import marktplatzIcon from '../../assets/tab-icons/marktplatz.png';
-import parteitageIcon from '../../assets/tab-icons/parteitage.png';
+import meetingsIcon from '../../assets/tab-icons/meetings.png';
 import projekteSelectedIcon from '../../assets/tab-icons/projekte-selected.png';
 import projekteIcon from '../../assets/tab-icons/projekte.png';
-import sitesIcon from '../../assets/tab-icons/sites.png';
 import startIcon from '../../assets/tab-icons/start.png';
 import studioSelectedIcon from '../../assets/tab-icons/studio-selected.png';
 import studioIcon from '../../assets/tab-icons/studio.png';
-import toolsIcon from '../../assets/tab-icons/tools.png';
-import uebersetzerIcon from '../../assets/tab-icons/uebersetzer.png';
-import { BODY_FONT, darkTheme, lightTheme, spacing } from '../../theme';
-import { route } from '../../types/routes';
+import { useAllowedFeatures } from '../../hooks/useEarlyAccess';
+import { type SearchTab, TAB_SEARCH } from '../../stores/tabSearchStore';
+import { colors, darkTheme, lightTheme } from '../../theme';
+import { MEETINGS_FEATURES } from '../meetings/meetingsFeatures';
 
-import { useBarTabs } from './AppTabBar';
+import { TabSearchBar } from './TabSearch';
 
 /**
- * Every route in `app/(tabs)` that can show on the bar, with web's glyph as a
- * template PNG (`scripts/build-tab-icons.ts`): UIKit's bar draws images, not
- * the SVG components `AppTabBar` uses, and SF Symbols looked unlike web and Android.
+ * The tabs in their order on the bar: `name` is the route in `app/(tabs)`, the icon web's
+ * glyph as a template PNG (`scripts/build-tab-icons.ts`), because the native bars draw
+ * images, not SVG components.
  */
-const TABS: { name: string; icon: SrcIcon['src'] }[] = [
-  { name: 'start', icon: startIcon },
-  {
-    name: 'projekte',
-    icon: {
-      default: projekteIcon,
-      selected: projekteSelectedIcon,
-    },
-  },
+const TABS: { name: string; label: string; icon: SrcIcon['src'] }[] = [
+  { name: 'start', label: 'Start', icon: startIcon },
   {
     name: 'studio',
-    icon: {
-      default: studioIcon,
-      selected: studioSelectedIcon,
-    },
+    label: 'Workplace',
+    icon: { default: studioIcon, selected: studioSelectedIcon },
   },
-  { name: 'tab-marktplatz', icon: marktplatzIcon },
-  { name: 'tab-uebersetzer', icon: uebersetzerIcon },
-  { name: 'tab-parteitage', icon: parteitageIcon },
-  { name: 'tab-sites', icon: sitesIcon },
-  { name: 'tools', icon: toolsIcon },
+  {
+    name: 'projekte',
+    label: 'Projekte',
+    icon: { default: projekteIcon, selected: projekteSelectedIcon },
+  },
+  { name: 'termine', label: 'Termine', icon: meetingsIcon },
 ];
 
-/** iOS 26 draws a bottom accessory above the tab bar; below it there is none. */
-const HAS_BOTTOM_ACCESSORY =
-  Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) >= 26;
-
 /**
- * „Suche“ above the bar on the Tools tab: the place one goes to find
- * something, so search sits there in reach of the thumb. It opens the same
- * search as the magnifier in the drawer. Only on Tools — on every tab it
- * stacked a second bar on the first.
- */
-function ToolsSearchAccessory() {
-  const theme = useColorScheme() === 'dark' ? darkTheme : lightTheme;
-  const router = useRouter();
-  return (
-    <Pressable
-      onPress={() => router.push(route('/(focused)/suche'))}
-      accessibilityRole="button"
-      accessibilityLabel="Suche"
-      style={styles.accessory}
-    >
-      <Ionicons name="search" size={18} color={theme.text} />
-      <Text style={[styles.accessoryLabel, { color: theme.text }]}>Suche</Text>
-    </Pressable>
-  );
-}
-
-/**
- * The tab bar on iOS: UIKit's own, so iOS 26 draws it as the floating Liquid
- * Glass capsule with labels, and a second tap on the active tab scrolls its
- * page to the top (UIKit's default). Android keeps `AppTabBar`.
+ * The tab bar, the platform's own: UIKit's with labels on iOS (the floating Liquid Glass
+ * capsule on iOS 26), Material's navigation bar with icons only on Android.
  *
- * The bar shrinks while a page scrolls down, except on Start: there the
- * composer sits right above it and must not move. Pages scroll under the glass;
- * UIKit insets their scroll views, and `useSafeAreaInsets` inside a tab
- * includes the bar, so composers and buttons stay clear of it.
+ * iOS: on a tab with a search (iOS 26) the field sits above the bar; on the way down the
+ * bar shrinks and the field moves in beside it. On Start the four places stay.
+ * Pages scroll under the glass; UIKit insets their scroll views, and
+ * `useSafeAreaInsets` inside a tab includes the bar, so composers and buttons
+ * stay clear of it.
  *
- * The same places as `AppTabBar` (Start, the two pinned ones, Tools), so every
- * tab is declared and the ones not on the bar are hidden.
-
+ * Android: our eucalyptus instead of the wallpaper's colours Material takes by default. The
+ * bar is clear and each page's own ground runs on under it; `TabScreen` keeps the content
+ * above it. A colour set per tab arrived a frame late and flashed white on the switch.
+ *
+ * Every tab is declared, one without access is hidden: Termine shows with access to one of
+ * its parts.
  */
 export function NativeTabBar() {
-  const theme = useColorScheme() === 'dark' ? darkTheme : lightTheme;
-  const pathname = usePathname();
-  const barTabs = useBarTabs();
-  const shown = barTabs.map((t) => t.name);
-  const ordered = [
-    ...shown.flatMap((name) => TABS.filter((t) => t.name === name)),
-    ...TABS.filter((t) => !shown.includes(t.name)),
-  ];
+  const isDark = useColorScheme() === 'dark';
+  const theme = isDark ? darkTheme : lightTheme;
+  const { allowed } = useAllowedFeatures();
+  const hasTermine = MEETINGS_FEATURES.some((feature) => allowed.has(feature));
+  const segments: string[] = useSegments();
+  // Kept while a page lies above the tabs, so the search is still there on the way back.
+  const [tab, setTab] = useState<string>();
+  if (segments[0] === '(tabs)' && segments[1] !== tab) setTab(segments[1]);
+  const canSearch = isLiquidGlassAvailable() && (tab !== 'termine' || hasTermine);
+  const searchTab = canSearch && tab && tab in TAB_SEARCH ? (tab as SearchTab) : null;
+  const colorsAndBehavior =
+    process.env.EXPO_OS === 'android'
+      ? {
+          backgroundColor: 'transparent',
+          indicatorColor: isDark ? colors.secondary[700] : colors.secondary[100],
+          rippleColor: isDark ? colors.secondary[600] : colors.secondary[200],
+          iconColor: {
+            default: theme.textSecondary,
+            selected: isDark ? colors.secondary[100] : colors.secondary[800],
+          },
+          // Icons only, like the ChatGPT and Claude apps; the names stay for screen readers.
+          labelVisibilityMode: 'unlabeled' as const,
+          backBehavior: 'initialRoute' as const,
+        }
+      : { tintColor: theme.link };
 
   return (
-    <NativeTabs
-      tintColor={theme.link}
-      minimizeBehavior={pathname === '/start' ? 'never' : 'onScrollDown'}
-    >
-      {HAS_BOTTOM_ACCESSORY && pathname === '/tools' ? (
+    <NativeTabs {...colorsAndBehavior} minimizeBehavior={searchTab ? 'onScrollDown' : 'never'}>
+      {searchTab && (
         <NativeTabs.BottomAccessory>
-          <ToolsSearchAccessory />
+          <TabSearchBar tab={searchTab} />
         </NativeTabs.BottomAccessory>
-      ) : null}
-      {ordered.map((tab) => {
-        const bar = barTabs.find((t) => t.name === tab.name);
-        return (
-          <NativeTabs.Trigger key={tab.name} name={tab.name} hidden={!bar}>
-            <NativeTabs.Trigger.Label>{bar?.label ?? tab.name}</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon src={tab.icon} renderingMode="template" />
-          </NativeTabs.Trigger>
-        );
-      })}
+      )}
+      {TABS.map(({ name, label, icon }) => (
+        <NativeTabs.Trigger
+          key={name}
+          name={name}
+          hidden={name === 'termine' && !hasTermine}
+          disableAutomaticContentInsets={process.env.EXPO_OS === 'android'}
+        >
+          <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={icon} renderingMode="template" />
+        </NativeTabs.Trigger>
+      ))}
       <NativeTabs.Trigger name="index" hidden />
     </NativeTabs>
   );
 }
-
-const styles = StyleSheet.create({
-  accessory: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xsmall,
-    paddingHorizontal: spacing.medium,
-  },
-  accessoryLabel: { fontFamily: BODY_FONT, fontSize: 16 },
-});

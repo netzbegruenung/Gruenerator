@@ -14,7 +14,7 @@ import { vorlageImageUri } from '../../services/vorlagen';
 import { borderRadius, spacing, typography } from '../../theme';
 import { getToolTheme } from '../../theme/toolTheme';
 import { routeWithParams, type ModalRouteParams } from '../../types/routes';
-import { marketplaceRoute } from '../marketplace/marketplaceTarget';
+import { openMarketplaceItem } from '../marketplace/openMarketplaceItem';
 import { SharepicVorlageSheet } from '../vorlagen/SharepicVorlageSheet';
 import {
   printVorlageThumbSource,
@@ -200,9 +200,8 @@ export function PopularVorlagenRow({ token }: { token: string | null }) {
 }
 
 /**
- * „Oder lieber mit Canva?": the most liked Marktplatz-Vorlagen that open in
- * Canva. A card opens the item in the Marktplatz, „Alle anzeigen" its Canva
- * collection, as on web.
+ * „Oder lieber mit Canva?": the most liked public Vorlagen that open in
+ * Canva. A card opens its Canva link.
  */
 export function CanvaVorlagenRow() {
   const theme = useTheme();
@@ -214,29 +213,14 @@ export function CanvaVorlagenRow() {
 
   return (
     <View style={styles.section}>
-      <View style={styles.headingRow}>
-        <Text style={[styles.title, { color: theme.text }]}>Oder lieber mit Canva?</Text>
-        <Pressable
-          onPress={() => router.push(marketplaceRoute({ collection: 'canva' }))}
-          hitSlop={8}
-          accessibilityRole="link"
-        >
-          <Text style={[styles.more, { color: theme.text }]}>Alle anzeigen</Text>
-        </Pressable>
-      </View>
+      <Text style={[styles.heading, { color: theme.text }]}>Oder lieber mit Canva?</Text>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.row}
       >
         {items.map((item) => (
-          <CanvaCard
-            key={item.ref}
-            item={item}
-            onPress={() =>
-              router.push(marketplaceRoute({ item: { kind: 'template', ref: item.ref } }))
-            }
-          />
+          <CanvaCard key={item.ref} item={item} onPress={() => openMarketplaceItem(router, item)} />
         ))}
       </ScrollView>
     </View>

@@ -247,7 +247,7 @@ export function SiteDetailScreen() {
   return (
     <View style={[styles.root, { backgroundColor: dark ? theme.background : colors.neutral[700] }]}>
       <TopBar
-        left={<BackButton onPress={() => goBackOr('/(focused)/sites')} filled />}
+        left={<BackButton onPress={() => goBackOr('/(focused)/sites')} />}
         right={
           <BarGroup filled>
             <BarIconButton

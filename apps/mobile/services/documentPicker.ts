@@ -2,7 +2,7 @@
  * Document Picker Service
  *
  * Reusable file picking and upload utilities for the mobile app.
- * Used by the chat document browser, the content picker and the Übersetzer.
+ * Used by the chat document browser and the content picker.
  */
 
 import { FILE_LIMITS, isSupportedFileType, isImageMimeType } from '@gruenerator/chat';
@@ -303,55 +303,4 @@ export async function pickedDocumentToAttachment(doc: PickedDocument): Promise<C
       ? [{ type: 'image' as const, image: `data:${doc.mimeType};base64,${base64}` }]
       : [{ type: 'file' as const, data: base64, mimeType: doc.mimeType }],
   };
-}
-
-/**
- * Upload a file to the scanner text extraction endpoint.
- * POSTs multipart/form-data to /scanner/extract.
- * @returns Extracted text, file info, and page count
- */
-export async function uploadDocumentToScanner(doc: PickedDocument): Promise<{
-  text: string;
-  pageCount: number;
-  fileInfo: { name: string; size: number; mimeType: string };
-} | null> {
-  try {
-    const apiClient = getGlobalApiClient();
-    const formData = new FormData();
-
-    formData.append('file', {
-      uri: doc.uri,
-      name: doc.name,
-      type: doc.mimeType,
-    } as unknown as Blob);
-
-    interface ScannerExtractResponse {
-      success: boolean;
-      text?: string;
-      pageCount?: number;
-      fileInfo?: { originalname?: string; size?: number; mimetype?: string };
-    }
-    const response = await apiClient.post<ScannerExtractResponse>('/scanner/extract', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120000,
-    });
-
-    if (response.data.success) {
-      return {
-        text: response.data.text ?? '',
-        pageCount: response.data.pageCount ?? 0,
-        fileInfo: {
-          name: response.data.fileInfo?.originalname ?? doc.name,
-          size: response.data.fileInfo?.size ?? doc.size,
-          mimeType: response.data.fileInfo?.mimetype ?? doc.mimeType,
-        },
-      };
-    }
-
-    throw new Error('Textextraktion fehlgeschlagen');
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Fehler bei der Textextraktion';
-    Alert.alert('Extraktion fehlgeschlagen', message);
-    return null;
-  }
 }

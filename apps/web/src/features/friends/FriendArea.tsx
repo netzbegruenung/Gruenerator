@@ -1,6 +1,6 @@
 import { type FriendId, type MonitorLocale } from '@gruenerator/contracts';
-import { getFriend } from '@gruenerator/shared/agents';
-import { useFriends } from '@gruenerator/shared/hooks';
+import { FRIEND_CHEER_MS, friendPose, getFriend } from '@gruenerator/shared/agents';
+import { useFriendLatest, useFriendLvPosts, useFriends } from '@gruenerator/shared/hooks';
 import { berlinDay } from '@gruenerator/shared/utils';
 import { cn } from '@gruenerator/ui';
 import { type ReactNode, type Ref, useEffect, useState } from 'react';
@@ -10,18 +10,14 @@ import { FriendFigure } from './FriendFigure';
 import { friendAreas, friendRows } from './friendLayout';
 import { FriendLvPostsCard, LV_POSTS_TITLE } from './FriendLvPostsCard';
 import { FriendMessagesCard } from './FriendMessagesCard';
-import { friendPose } from './friendPoses';
 import { FRIEND_CARD } from './friendStyles';
 import { CardSkeleton, FriendUnavailable } from './FriendTileStates';
 import { FriendSideTwig } from './FriendTwigs';
-import { useFriendLatest, useFriendLvPosts } from './useFriendLatest';
 import { type FriendGesture } from './useFriendMotion';
 
 import { DASH_DISPLAY, DASH_HEADING, DASH_MUTED } from '@/components/dashboard/dashboardStyles';
 import { type BriefingCardId } from '@/features/monitor/briefing/BriefingCard';
 import { useEditFriendSettings } from '@/features/settings/friends/useEditFriendSettings';
-
-const CHEER_MS = 1_300;
 
 const TEXT: Record<FriendId, { role: string; main: string }> = {
   assistenz: {
@@ -78,7 +74,7 @@ export function FriendArea({
 
   useEffect(() => {
     if (!cheering) return;
-    const timer = window.setTimeout(() => setCheering(false), CHEER_MS);
+    const timer = window.setTimeout(() => setCheering(false), FRIEND_CHEER_MS);
     return () => window.clearTimeout(timer);
   }, [cheering]);
 

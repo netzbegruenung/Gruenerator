@@ -5,7 +5,7 @@ import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
-import { AppState, type AppStateStatus, Text } from 'react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 import { GestureHandlerRootView, State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
@@ -59,7 +59,7 @@ async function mount(groupId: string | null = null) {
   await render(
     <GestureHandlerRootView>
       <QueryClientProvider client={client}>
-        <CalendarList header={<Text>Reiter</Text>} groupId={groupId} />
+        <CalendarList groupId={groupId} />
       </QueryClientProvider>
     </GestureHandlerRootView>
   );

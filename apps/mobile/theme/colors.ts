@@ -126,6 +126,8 @@ export const lightTheme = {
   textSecondary: colors.grey[600],
   textGreen: colors.primary[600],
   link: colors.primary[600],
+  /** The quieter green of the Friends page: switches, links, highlighted words. */
+  eucalyptus: colors.secondary[600],
   border: 'rgba(0, 0, 0, 0.1)',
   // Eingabefelder füllen sich damit, ihr Platzhalter ist textSecondary: auf grey[200]
   // (#dcdcdc) erreichte er 4,25:1, auf grey[100] (#efefef) 5,07:1 (#6271).
@@ -153,6 +155,7 @@ export const darkTheme = {
   // buttonBackground/backgroundSand (#464646) 3,50:1. primary[300]: 5,72:1 bzw. 4,97:1.
   textGreen: colors.primary[300],
   link: colors.primary[300],
+  eucalyptus: colors.secondary[300],
   border: 'rgba(255, 255, 255, 0.1)',
   buttonBackground: colors.grey[800],
   buttonText: colors.white,

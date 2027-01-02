@@ -58,12 +58,15 @@ export function RowSwitch({
   label: string;
 }) {
   return (
-    <Switch
-      value={value}
-      onValueChange={onValueChange}
-      trackColor={{ true: colors.primary[600], false: colors.grey[300] }}
-      accessibilityLabel={label}
-    />
+    // Die Hülle: als direktes Kind der Zeile zeichnet iOS 26 den Schalter an ihren oberen Rand.
+    <View>
+      <Switch
+        value={value}
+        onValueChange={onValueChange}
+        trackColor={{ true: colors.primary[600], false: colors.grey[300] }}
+        accessibilityLabel={label}
+      />
+    </View>
   );
 }
 

@@ -21,6 +21,7 @@ import {
 import { SkeletonRows } from '../../../../components/common';
 import { CalendarList } from '../../../../components/meetings/CalendarList';
 import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
+import { StaticUnderHeader, UnderHeader } from '../../../../components/navigation/SubpageScreen';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { MembersArea } from '../../../../components/projekte/areas/MembersArea';
@@ -78,7 +79,7 @@ export default function ProjektBereichScreen() {
 }
 
 function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
-  const { beitrag, suche } = useLocalSearchParams<{ beitrag?: string; suche?: string }>();
+  const { beitrag } = useLocalSearchParams<{ beitrag?: string }>();
   const router = useRouter();
   const surface = useProjectSurface();
   const project = useProjectPage(id);
@@ -212,7 +213,9 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
         ) : isError ? (
           <ProjectUnavailable onRetry={isMissing ? null : () => void refetch()} />
         ) : (
-          <SkeletonRows count={4} leading={44} />
+          <StaticUnderHeader>
+            <SkeletonRows count={4} leading={44} />
+          </StaticUnderHeader>
         )}
       </ProjectScreen>
     );
@@ -352,21 +355,21 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
       {...(area === 'austausch' && {
         search: {
           placeholder: 'Im Austausch suchen',
-          focus: suche === '1',
           onChange: setQuery,
         },
       })}
     >
-      <KeyboardAwareScrollView
-        ref={scrollRef}
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={<RefreshControl {...refresh} />}
-      >
-        {body}
-      </KeyboardAwareScrollView>
+      <UnderHeader>
+        <KeyboardAwareScrollView
+          ref={scrollRef}
+          contentContainerStyle={styles.content}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={<RefreshControl {...refresh} />}
+        >
+          {body}
+        </KeyboardAwareScrollView>
+      </UnderHeader>
       <GroupCommentsSheet
         groupId={id}
         item={commentsFor}

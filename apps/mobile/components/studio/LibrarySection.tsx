@@ -1,9 +1,8 @@
-import { type CanvasFormatId, type MediathekFilter } from '@gruenerator/contracts';
 import { type EditableMediathekItem, LinkedArticleError } from '@gruenerator/shared/media-library';
-import { DESIGN_FORMAT_OPTIONS, STUDIO_LIBRARY_FILTERS } from '@gruenerator/shared/studio';
-import { useRouter } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import {
   mediathekEntryKey,
@@ -11,41 +10,36 @@ import {
   toLibraryCard,
   videoProjectSlug,
 } from '../../hooks/mediathekItems';
-import { type RenamableItem, useMediathek } from '../../hooks/useMediathek';
+import { MEDIATHEK_QUERY_KEY, type RenamableItem, useMediathek } from '../../hooks/useMediathek';
 import { type RecentItem } from '../../hooks/useRecentActivity';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
-import { Button } from '../common/Button';
-import { ChipGroup, type ChipOption } from '../common/ChipGroup';
 import { ListRow } from '../common/ListRow';
 import { RecentItemsSection, useRecentCardColumns } from '../common/RecentItemsSection';
 import { RenameSheet } from '../common/RenameSheet';
 import { pushOfficeItem } from '../office/officeItem';
 
-const ALL_FORMATS = 'all';
-/** „Deine Inhalte" opens on two rows, as on web; „Mehr anzeigen" shows the rest. */
+/** In the Workplace two rows, as on web; the heading opens the page with all of them. */
 const COLLAPSED_ROWS = 2;
-const FORMAT_CHIPS: ChipOption[] = [
-  { id: ALL_FORMATS, label: 'Alle Formate' },
-  ...DESIGN_FORMAT_OPTIONS.map((option) => ({ id: option.format, label: option.label })),
-];
 
 type Canvas = Extract<EditableMediathekItem, { kind: 'canvas' }>;
 
 /**
  * „Deine Inhalte": everything in the person's Workplace — designs, documents,
  * sheets, decks, boards, Sharepics, KI-Bilder, Reels, Video-Editor projects,
- * uploads — with web's type filter and, for designs, the format filter. A
- * design's ⋮ duplicates, renames or deletes it, an office entry renames or
- * deletes it, everything else can be deleted; all of it moves to the Papierkorb.
+ * uploads. Without web's filters: on the phone the search finds it. A design's
+ * ⋮ duplicates, renames or deletes it, an office entry renames or deletes it,
+ * everything else can be deleted; all of it moves to the Papierkorb.
+ *
+ * `isPage` is the page of its own (`/(focused)/inhalte`). There and while searching
+ * everything shows, and the scroll view loads the rest (`useLoadOnScroll`).
  */
-export function LibrarySection({ search }: { search: string }) {
+export function LibrarySection({ search, isPage }: { search: string; isPage?: boolean }) {
+  const queryClient = useQueryClient();
   const theme = useTheme();
   const router = useRouter();
-  const [typ, setTyp] = useState<MediathekFilter>('all');
-  const [format, setFormat] = useState<CanvasFormatId | null>(null);
-  const library = useMediathek({ typ, search, format: typ === 'design' ? format : null });
+  const library = useMediathek(search);
   const [active, setActive] = useState<EditableMediathekItem | null>(null);
   const [renaming, setRenaming] = useState<RenamableItem | null>(null);
   // The action that waits for the menu to leave: a second sheet cannot rise
@@ -58,9 +52,21 @@ export function LibrarySection({ search }: { search: string }) {
   );
   const cards = useMemo(() => library.items.map(toLibraryCard), [library.items]);
   const columns = useRecentCardColumns();
-  const [expanded, setExpanded] = useState(false);
-  const shown = expanded ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
-  const canExpand = !expanded && (cards.length > shown.length || library.hasMore);
+  const showsAll = isPage || search !== '';
+  const shown = showsAll ? cards : cards.slice(0, columns * COLLAPSED_ROWS);
+
+  // A design made in the web viewer (format strip, a Vorlage) or edited there is
+  // new or changed when the person comes back; web's list refreshes on its own
+  // because it never leaves the page. The first focus is the mount, which loads anyway.
+  const focusedBefore = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (focusedBefore.current) {
+        void queryClient.invalidateQueries({ queryKey: MEDIATHEK_QUERY_KEY });
+      }
+      focusedBefore.current = true;
+    }, [queryClient])
+  );
 
   const open = (item: EditableMediathekItem) => {
     switch (item.kind) {
@@ -154,45 +160,16 @@ export function LibrarySection({ search }: { search: string }) {
     );
   };
 
-  const filtered = typ !== 'all' || search !== '';
   const settled = !library.isLoading;
 
   return (
     <View style={styles.section}>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        <ChipGroup<MediathekFilter>
-          options={STUDIO_LIBRARY_FILTERS}
-          selected={typ}
-          onSelect={(value) => {
-            if (typeof value === 'string') setTyp(value);
-          }}
-        />
-      </ScrollView>
-      {typ === 'design' ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.chips}
-        >
-          <ChipGroup<string>
-            options={FORMAT_CHIPS}
-            selected={format ?? ALL_FORMATS}
-            onSelect={(value) => {
-              if (typeof value !== 'string') return;
-              const option = DESIGN_FORMAT_OPTIONS.find((o) => o.format === value);
-              setFormat(option ? option.format : null);
-            }}
-          />
-        </ScrollView>
-      ) : null}
-
       <View style={styles.grid}>
         <RecentItemsSection
-          title="Deine Inhalte"
+          title={isPage ? null : 'Deine Inhalte'}
+          onShowAll={
+            cards.length > shown.length ? () => router.push('/(focused)/inhalte') : undefined
+          }
           items={shown}
           isLoading={library.isLoading}
           accent={colors.primary[600]}
@@ -208,30 +185,17 @@ export function LibrarySection({ search }: { search: string }) {
         ) : settled && cards.length === 0 ? (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: theme.text }]}>
-              {filtered ? 'Nichts gefunden' : 'Noch keine Inhalte'}
+              {search ? 'Nichts gefunden' : 'Noch keine Inhalte'}
             </Text>
             <Text style={[styles.hint, { color: theme.textSecondary }]}>
-              {filtered
-                ? 'Versuche einen anderen Suchbegriff oder Filter.'
+              {search
+                ? 'Versuche einen anderen Suchbegriff.'
                 : 'Was du im Chat an Sharepics, KI-Bildern und Dokumenten erstellst, landet automatisch hier, ebenso Reels, Designs und Boards.'}
             </Text>
           </View>
         ) : null}
 
-        {canExpand ? (
-          <Button variant="outline" onPress={() => setExpanded(true)} style={styles.more}>
-            Mehr anzeigen
-          </Button>
-        ) : library.hasMore ? (
-          <Button
-            variant="outline"
-            onPress={library.loadMore}
-            loading={library.isFetchingNextPage}
-            style={styles.more}
-          >
-            Mehr laden
-          </Button>
-        ) : null}
+        {library.isFetchingNextPage && <ActivityIndicator color={colors.primary[600]} />}
       </View>
 
       <BottomSheet
@@ -289,9 +253,6 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.small,
   },
-  chips: {
-    paddingHorizontal: spacing.medium,
-  },
   grid: {
     paddingHorizontal: spacing.medium,
     gap: spacing.small,
@@ -307,8 +268,5 @@ const styles = StyleSheet.create({
   hint: {
     ...typography.bodySmall,
     textAlign: 'center',
-  },
-  more: {
-    alignSelf: 'center',
   },
 });

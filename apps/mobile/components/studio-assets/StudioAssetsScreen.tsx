@@ -13,7 +13,6 @@ import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, typography } from '../../theme';
 import { GRID_MAX_WIDTH } from '../../theme/layout';
 import { Button } from '../common/Button';
-import { marketplaceRoute } from '../marketplace/marketplaceTarget';
 
 import { StudioAssetEmpty, StudioAssetSearchField, useTileSize } from './StudioAssetParts';
 import { StudioAssetSection } from './StudioAssetSection';
@@ -24,7 +23,7 @@ const CREATE_ROUTE = '/(focused)/sticker-neu';
 
 /**
  * „Sticker & Hintergründe“: the person's own collection — created and saved —
- * by kind, without tabs. What others share is in the Marktplatz.
+ * by kind, without tabs.
  */
 export function StudioAssetsScreen() {
   const theme = useTheme();
@@ -46,7 +45,6 @@ export function StudioAssetsScreen() {
   const settled = stickers.settled && backgrounds.settled;
   const error = stickers.error ?? backgrounds.error;
 
-  const discover = (q = '') => router.push(marketplaceRoute({ tab: 'sticker', q }));
   const create = () => router.push(CREATE_ROUTE);
 
   const refresh = () => {
@@ -61,27 +59,16 @@ export function StudioAssetsScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <View style={styles.headerActions}>
-              <Pressable
-                onPress={() => discover()}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Marktplatz"
-                style={styles.headerButton}
-              >
-                <Ionicons name="storefront-outline" size={22} color={theme.text} />
-              </Pressable>
-              {/* Hintergründe lädt die App noch nicht hoch; „Neu“ ist hier der Sticker-Creator. */}
-              <Pressable
-                onPress={create}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Sticker erstellen"
-                style={styles.headerButton}
-              >
-                <Ionicons name="add" size={26} color={theme.text} />
-              </Pressable>
-            </View>
+            // Hintergründe lädt die App noch nicht hoch; „Neu“ ist hier der Sticker-Creator.
+            <Pressable
+              onPress={create}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Sticker erstellen"
+              style={styles.headerButton}
+            >
+              <Ionicons name="add" size={26} color={theme.text} />
+            </Pressable>
           ),
         }}
       />
@@ -97,8 +84,7 @@ export function StudioAssetsScreen() {
         }
       >
         <Text style={[styles.description, { color: theme.textSecondary }]}>
-          Deine Sticker und Hintergründe für Profilbild und Canvas. Was andere teilen, findest du im
-          Marktplatz.
+          Deine Sticker und Hintergründe für Profilbild und Canvas.
         </Text>
         <View style={styles.searchRow}>
           <StudioAssetSearchField value={searchInput} onChange={setSearchInput} />
@@ -124,21 +110,14 @@ export function StudioAssetsScreen() {
         ) : !settled ? null : q ? (
           <StudioAssetEmpty
             title="Keine Treffer"
-            hint="Bei deinen Stickern und Hintergründen ist nichts dabei — vielleicht im Marktplatz."
-          >
-            <Button variant="outline" onPress={() => discover(q)}>
-              Im Marktplatz suchen
-            </Button>
-          </StudioAssetEmpty>
+            hint="Bei deinen Stickern und Hintergründen ist nichts dabei."
+          />
         ) : (
           <StudioAssetEmpty
             title="Noch keine Sticker oder Hintergründe"
-            hint="Erstelle einen Sticker oder merke dir etwas im Marktplatz."
+            hint="Erstelle deinen ersten Sticker."
           >
             <Button onPress={create}>Sticker erstellen</Button>
-            <Button variant="outline" onPress={() => discover()}>
-              Zum Marktplatz
-            </Button>
           </StudioAssetEmpty>
         )}
       </ScrollView>
@@ -149,7 +128,6 @@ export function StudioAssetsScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsmall },
   headerButton: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   content: {
     width: '100%',

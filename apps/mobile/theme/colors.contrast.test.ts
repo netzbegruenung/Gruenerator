@@ -35,6 +35,14 @@ describe.each([
   });
 });
 
+// The Friends page and its cards (`PAGE` in app/(focused)/friends.tsx).
+it.each([
+  [lightTheme.eucalyptus, '#ffffff'],
+  [darkTheme.eucalyptus, '#2a302d'],
+])('eucalyptus %s on a Friends card %s reaches 4.5:1', (text, card) => {
+  expect(ratio(text, card)).toBeGreaterThanOrEqual(4.5);
+});
+
 it('keeps the palette the ratios are computed from', () => {
   expect(colors.primary[300]).toBe('#8AC9B0');
 });

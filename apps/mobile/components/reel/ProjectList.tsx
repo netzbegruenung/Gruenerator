@@ -261,12 +261,7 @@ export function ProjectList({
         }
         showsVerticalScrollIndicator={false}
       />
-      <Fab
-        icon="add"
-        label="Neues Reel"
-        onPress={onNewReel}
-        style={{ backgroundColor: colors.secondary[600] }}
-      />
+      <Fab icon="add" label="Neues Reel" onPress={onNewReel} />
     </View>
   );
 }

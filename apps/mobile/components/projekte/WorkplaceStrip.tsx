@@ -44,7 +44,7 @@ export function WorkplaceStrip({ items, onOpen }: WorkplaceStripProps) {
           item={item}
           height={104}
           onOpen={onOpen}
-          onMenu={null}
+          shareActions={null}
           style={styles.stripTile}
         />
       ))}
@@ -119,7 +119,7 @@ function CarouselTile({
         accessibilityLabel={item.title}
       >
         <WorkplacePreview item={item} height={168} radius={20} />
-        <Animated.View style={[styles.carouselLabel, { backgroundColor: surface.page }, label]}>
+        <Animated.View style={[styles.carouselLabel, { backgroundColor: surface.card }, label]}>
           <Text style={[styles.carouselTitle, { color: surface.text }]} numberOfLines={1}>
             {item.title}
           </Text>

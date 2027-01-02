@@ -1,14 +1,13 @@
 import { StyleSheet, Text } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
-import { BODY_FONT, useDashboardColors } from '../../theme';
+import { BODY_FONT } from '../../theme';
 
 /** Absender und Zeit über einer Schlagzeile: „GRÜNE BAYERN · vor 14 Std.“ (Wissen, Briefing). */
 export function NewsMeta({ source, time }: { source: string; time: string }) {
-  const c = useDashboardColors();
   const theme = useTheme();
   return (
-    <Text style={[styles.source, { color: c.mgInk }]}>
+    <Text style={[styles.source, { color: theme.eucalyptus }]}>
       {source.toUpperCase()}
       {time ? (
         <Text style={[styles.time, { color: theme.textSecondary }]}>{` · ${time}`}</Text>

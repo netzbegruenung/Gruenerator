@@ -13,13 +13,23 @@ interface RenameSheetProps {
   title: string | null;
   onSave: (title: string) => void;
   onClose: () => void;
+  heading?: string;
+  saveLabel?: string;
 }
 
-/** Renaming as a sheet: `Alert.prompt` exists only on iOS. */
-export function RenameSheet({ title, onSave, onClose }: RenameSheetProps) {
+/** Renaming, or naming something new, as a sheet: `Alert.prompt` exists only on iOS. */
+export function RenameSheet({
+  title,
+  onSave,
+  onClose,
+  heading = 'Umbenennen',
+  saveLabel = 'Speichern',
+}: RenameSheetProps) {
   return (
     <BottomSheet visible={title !== null} onClose={onClose} padded keyboardAvoiding>
-      {title !== null ? <RenameForm current={title} onSave={onSave} onClose={onClose} /> : null}
+      {title !== null ? (
+        <RenameForm current={title} {...{ onSave, onClose, heading, saveLabel }} />
+      ) : null}
     </BottomSheet>
   );
 }
@@ -29,10 +39,14 @@ function RenameForm({
   current,
   onSave,
   onClose,
+  heading,
+  saveLabel,
 }: {
   current: string;
   onSave: (title: string) => void;
   onClose: () => void;
+  heading: string;
+  saveLabel: string;
 }) {
   const theme = useTheme();
   const [draft, setDraft] = useState(current);
@@ -48,7 +62,7 @@ function RenameForm({
   return (
     <View style={styles.root}>
       <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
-        Umbenennen
+        {heading}
       </Text>
       <TextInput
         value={draft}
@@ -77,7 +91,7 @@ function RenameForm({
           accessibilityRole="button"
           accessibilityState={{ disabled: !canSave }}
         >
-          <Text style={[styles.buttonText, styles.saveText]}>Speichern</Text>
+          <Text style={[styles.buttonText, styles.saveText]}>{saveLabel}</Text>
         </Pressable>
       </View>
     </View>

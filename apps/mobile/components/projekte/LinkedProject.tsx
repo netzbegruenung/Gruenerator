@@ -6,6 +6,7 @@ import { useLinkedProjectId } from '../../hooks/useLinkedProjectId';
 import { BODY_FONT, spacing } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { PROJECT_NOT_FOUND } from '../meetings/useCalendar';
+import { StaticUnderHeader, UnderHeader } from '../navigation/SubpageScreen';
 
 import { ProjectScreen } from './ProjectScreen';
 import { useProjectSurface } from './projectSurface';
@@ -32,7 +33,7 @@ export function LinkedProject({
       {project.isMissing || project.isError ? (
         <ProjectUnavailable onRetry={project.isError ? project.retry : null} />
       ) : (
-        skeleton
+        <StaticUnderHeader>{skeleton}</StaticUnderHeader>
       )}
     </ProjectScreen>
   );
@@ -42,19 +43,20 @@ export function LinkedProject({
 export function ProjectUnavailable({ onRetry }: { onRetry: (() => void) | null }) {
   const surface = useProjectSurface();
   return (
-    <KeyboardAwareScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.content}
-    >
-      <Text style={[styles.text, { color: surface.text }]}>
-        {onRetry ? 'Das Projekt konnte nicht geladen werden.' : PROJECT_NOT_FOUND}
-      </Text>
-      {onRetry ? (
-        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retry}>
-          <Text style={[styles.text, styles.bold, { color: surface.icon }]}>Erneut versuchen</Text>
-        </Pressable>
-      ) : null}
-    </KeyboardAwareScrollView>
+    <UnderHeader>
+      <KeyboardAwareScrollView contentContainerStyle={styles.content}>
+        <Text style={[styles.text, { color: surface.text }]}>
+          {onRetry ? 'Das Projekt konnte nicht geladen werden.' : PROJECT_NOT_FOUND}
+        </Text>
+        {onRetry ? (
+          <Pressable onPress={onRetry} accessibilityRole="button" style={styles.retry}>
+            <Text style={[styles.text, styles.bold, { color: surface.icon }]}>
+              Erneut versuchen
+            </Text>
+          </Pressable>
+        ) : null}
+      </KeyboardAwareScrollView>
+    </UnderHeader>
   );
 }
 

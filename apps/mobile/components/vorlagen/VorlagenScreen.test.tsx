@@ -10,6 +10,7 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { type EffectCallback, type ReactElement, type ReactNode, useEffect } from 'react';
+import { Linking } from 'react-native';
 
 import { useMarketplaceKind } from '@gruenerator/shared/marketplace';
 import { usePrintVorlagen, useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
@@ -123,7 +124,7 @@ const printVorlage = (id: string, titel: string, format: string) =>
 const visitenkarte = printVorlage('vk-1', 'Visitenkarte Klassik', 'print-visitenkarte-quer');
 const plakatA3 = printVorlage('pl-1', 'Plakat Wahl', 'print-a3-hoch');
 
-/** A bookmarked public Vorlage, as the Marktplatz's „Gemerkt" hands it over. */
+/** A bookmarked public Vorlage, as the saved list hands it over. */
 const plakat = {
   key: 'template:g1',
   ref: 'g1',
@@ -216,7 +217,7 @@ beforeEach(() => {
 });
 
 describe('VorlagenScreen', () => {
-  it('lists the Grünerator-Vorlagen, without the public ones, and points to the Marktplatz', async () => {
+  it('lists the Grünerator-Vorlagen, without the public ones', async () => {
     setup();
     await renderScreen();
 
@@ -234,12 +235,6 @@ describe('VorlagenScreen', () => {
     expect(mockSaved).toHaveBeenLastCalledWith(
       expect.objectContaining({ kind: 'template', scope: 'saved', enabled: false })
     );
-
-    await fireEvent.press(screen.getByRole('button', { name: 'Öffentliche Vorlagen' }));
-    expect(router.push).toHaveBeenCalledWith({
-      pathname: '/(focused)/marktplatz',
-      params: { art: 'vorlagen' },
-    });
   });
 
   it('has like and bookmark on every card, and no reactions', async () => {
@@ -284,12 +279,11 @@ describe('VorlagenScreen', () => {
 
     expect(screen.getByRole('button', { name: 'Mein Canva-Plakat' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Klimaschutz/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Öffentliche Vorlagen' })).toBeNull();
     expect(header().showListControls).toBe(false);
     expect(header().filterLabel).toBe('Meine Vorlagen');
   });
 
-  it('shows bookmarked Vorlagen, public ones from the Marktplatz included', async () => {
+  it('shows bookmarked Vorlagen, public ones included', async () => {
     setup({ bookmarked: ['g1'] });
     await renderScreen();
 
@@ -299,7 +293,9 @@ describe('VorlagenScreen', () => {
       expect.objectContaining({ kind: 'template', scope: 'saved', enabled: true })
     );
     expect(screen.queryByRole('button', { name: /Klimaschutz/ })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Plakat Klima' })).toBeTruthy();
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue();
+    await fireEvent.press(screen.getByRole('button', { name: 'Plakat Klima' }));
+    expect(openURL).toHaveBeenCalledWith('https://canva.com/g1');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Merken' }));
     await act(async () => {});

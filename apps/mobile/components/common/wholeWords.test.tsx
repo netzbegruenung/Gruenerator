@@ -2,8 +2,6 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
 import { useWindowDimensions } from 'react-native';
 
-import { Shelf } from '../marketplace/showcase';
-
 import { CenteredGreeting } from './CenteredGreeting';
 import { wholeWords } from './wholeWords';
 
@@ -47,19 +45,6 @@ describe('headings at the largest system text size', () => {
     }
     await render(<Probe />);
     expect(scale).toBe(3.1);
-  });
-
-  it('keeps a shelf heading whole instead of breaking „Landesverbände“', async () => {
-    await render(
-      <Shelf title="Landesverbände" large>
-        {null}
-      </Shelf>
-    );
-    const heading = screen.getByRole('header', { name: 'Landesverbände' });
-    expect(heading.props.numberOfLines).toBe(1);
-    expect(heading.props.adjustsFontSizeToFit).toBe(true);
-    expect(heading.props.minimumFontScale).toBeLessThan(1);
-    expect(heading.props.allowFontScaling).not.toBe(false);
   });
 
   it('keeps the greeting whole and still capped', async () => {

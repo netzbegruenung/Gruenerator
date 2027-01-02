@@ -1,6 +1,5 @@
 import { type Project, getVideoUrl, saveProject, useProjectsStore } from '@gruenerator/shared';
 import { parseSubtitlesText } from '@gruenerator/shared/subtitle-editor';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useFocusEffect, router, Stack } from 'expo-router';
 import { useState, useCallback, useEffect } from 'react';
 import {
@@ -9,17 +8,18 @@ import {
   useColorScheme,
   Text,
   BackHandler,
-  Pressable,
   type ViewStyle,
   type TextStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PulseLoader } from '../../components/common';
+import { HeaderBackButton } from '../../components/navigation/HeaderBackButton';
 import { VideoUploader, ProjectList, ReelReadyScreen } from '../../components/reel';
 import { useReelProcessing } from '../../hooks/useReelProcessing';
 import { shareService } from '../../services/share';
 import { lightTheme, darkTheme, colors, spacing, BODY_FONT } from '../../theme';
+import { goBackOr } from '../../utils/navigation';
 
 type ScreenMode = 'projects' | 'creating' | 'transcribing' | 'ready';
 
@@ -277,23 +277,15 @@ export default function ReelScreen() {
           sets options without undoing them on unmount, so a conditional one
           left the project-list arrow pointing at the project list. */}
       <Stack.Screen
-        options={
-          screenMode === 'projects'
-            ? { headerBackVisible: true, headerLeft: undefined }
-            : {
-                headerBackVisible: false,
-                headerLeft: () => (
-                  <Pressable
-                    onPress={handleBackToProjects}
-                    hitSlop={8}
-                    accessibilityRole="button"
-                    accessibilityLabel="Zurück zu den Projekten"
-                  >
-                    <Ionicons name="arrow-back" size={24} color={theme.text} />
-                  </Pressable>
-                ),
-              }
-        }
+        options={{
+          headerBackVisible: false,
+          headerLeft: () =>
+            screenMode === 'projects' ? (
+              <HeaderBackButton onPress={() => goBackOr('/start')} />
+            ) : (
+              <HeaderBackButton onPress={handleBackToProjects} label="Zurück zu den Projekten" />
+            ),
+        }}
       />
       <View style={styles.content}>
         {renderContent()}

@@ -20,28 +20,30 @@ const formSheet = (detent: number): NativeStackNavigationOptions => ({
  * the form sheets (Abbrechen | Speichern).
  */
 export default function FocusedLayout() {
-  // A project's pages are opened from Projekte; everything else from Start.
+  // Where a page opened by link goes back to: the tab it belongs to, else Start.
   const screenOptions = useStackScreenOptions((name) =>
-    name.startsWith('projekte/') ? '/projekte' : '/start'
+    name.startsWith('projekte/') ? '/projekte' : name === 'inhalte' ? '/studio' : '/start'
   );
 
   return (
     <Stack screenOptions={screenOptions}>
       <Stack.Screen name="reel" options={{ title: 'Reel' }} />
-      <Stack.Screen name="uebersetzer" options={{ title: 'Übersetzer' }} />
+      <Stack.Screen name="friends" options={{ title: 'Friends' }} />
       <Stack.Screen name="sites/index" options={{ title: 'Websites' }} />
       <Stack.Screen name="sites/[id]" options={{ headerShown: false, title: 'Website' }} />
       <Stack.Screen name="sites/blog/[id]" options={{ headerShown: false, title: 'Blog' }} />
+      <Stack.Screen name="inhalte" options={{ title: 'Deine Inhalte' }} />
       <Stack.Screen name="vorlagen" options={{ title: 'Vorlagen' }} />
       <Stack.Screen name="profilbild" options={{ title: 'Profilbild' }} />
       <Stack.Screen name="sticker" options={{ title: 'Sticker & Hintergründe' }} />
-      <Stack.Screen name="marktplatz" options={{ title: 'Marktplatz' }} />
+      <Stack.Screen name="marktplatz/index" options={{ title: 'Marktplatz' }} />
       <Stack.Screen name="marktplatz/landesverband/[slug]" options={{ title: 'Marktplatz' }} />
       <Stack.Screen name="meetings" options={{ title: 'Termine' }} />
       <Stack.Screen name="parteitage/index" options={{ title: 'Parteitage' }} />
       <Stack.Screen name="parteitage/[slug]/index" options={{ title: 'Parteitag' }} />
       <Stack.Screen name="parteitage/[slug]/rede/[speechId]" options={{ title: 'Rede' }} />
       <Stack.Screen name="sticker-neu" options={{ title: 'Sticker erstellen' }} />
+      <Stack.Screen name="projekte/alle" options={{ title: 'Projekte' }} />
       <Stack.Screen name="projekte/[id]/text" options={formSheet(0.6)} />
       <Stack.Screen name="projekte/[id]/wolke" options={formSheet(0.7)} />
       <Stack.Screen name="projekte/[id]/beitrag" options={formSheet(0.7)} />

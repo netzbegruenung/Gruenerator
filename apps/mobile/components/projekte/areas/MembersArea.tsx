@@ -1,6 +1,5 @@
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useState } from 'react';
 import { Alert, StyleSheet, Text } from 'react-native';
 
 import {
@@ -13,8 +12,8 @@ import { useTheme } from '../../../hooks/useTheme';
 import { useNoticeStore } from '../../../stores/noticeStore';
 import { BODY_FONT } from '../../../theme';
 import { roleLabel } from '../../../utils/groups';
-import { MenuActionSheet } from '../../chat/MenuActionSheet';
 import { ListRow, SkeletonRows } from '../../common';
+import { MenuButton } from '../../common/ItemMenu';
 import { ProfileAvatar } from '../../common/ProfileAvatar';
 import { ProjectCard } from '../ProjectList';
 import { MemberSettings } from '../settings/MemberSettings';
@@ -31,14 +30,11 @@ const nameOf = (m: GroupMember) => m.display_name ?? m.first_name ?? m.email ?? 
 export function MembersArea({ project }: { project: ProjectPageData }) {
   const theme = useTheme();
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
-  const [menuMember, setMenuMember] = useState<GroupMember | null>(null);
   const roleMutation = useUpdateMemberRole(project.id);
   const removeMutation = useRemoveGroupMember(project.id);
   const fail = (error: Error) => useNoticeStore.getState().show('error', error.message);
 
-  const selectAction = (actionId: string) => {
-    if (!menuMember) return;
-    const target = menuMember;
+  const selectAction = (target: GroupMember, actionId: string) => {
     if (actionId === REMOVE_MEMBER_ID) {
       Alert.alert(
         'Mitglied entfernen',
@@ -69,43 +65,49 @@ export function MembersArea({ project }: { project: ProjectPageData }) {
   return (
     <>
       <ProjectCard>
-        {project.members.map((member, i) => (
-          <ListRow
-            key={member.user_id}
-            leading={
-              <ProfileAvatar
-                size="small"
-                userId={member.user_id}
-                displayName={member.display_name ?? member.first_name}
-                email={member.email ?? ''}
-              />
-            }
-            title={nameOf(member)}
-            value={roleLabel(member.role)}
-            last={i === project.members.length - 1}
-            {...(canChangeMemberRole(
-              project.isAdmin,
-              member.user_id,
-              currentUserId,
-              project.group?.created_by
-            ) && {
-              onPress: () => setMenuMember(member),
-              accessory: (
-                <Ionicons name="ellipsis-horizontal" size={20} color={theme.textSecondary} />
-              ),
-            })}
-          />
-        ))}
+        {project.members.map((member, i) => {
+          const isManaged = canChangeMemberRole(
+            project.isAdmin,
+            member.user_id,
+            currentUserId,
+            project.group?.created_by
+          );
+          const row = (
+            <ListRow
+              key={member.user_id}
+              leading={
+                <ProfileAvatar
+                  size="small"
+                  userId={member.user_id}
+                  displayName={member.display_name ?? member.first_name}
+                  email={member.email ?? ''}
+                />
+              }
+              title={nameOf(member)}
+              value={roleLabel(member.role)}
+              last={i === project.members.length - 1}
+              accessory={
+                isManaged && (
+                  <Ionicons name="ellipsis-horizontal" size={20} color={theme.textSecondary} />
+                )
+              }
+            />
+          );
+          if (!isManaged) return row;
+          return (
+            <MenuButton
+              key={member.user_id}
+              label={`${nameOf(member)}, ${roleLabel(member.role)}`}
+              heading={nameOf(member)}
+              actions={buildMemberActions(member.role)}
+              onSelect={(id) => selectAction(member, id)}
+            >
+              {row}
+            </MenuButton>
+          );
+        })}
       </ProjectCard>
       {project.group ? <MemberSettings project={project} group={project.group} /> : null}
-      <MenuActionSheet
-        visible={menuMember !== null}
-        theme={theme}
-        heading={menuMember ? nameOf(menuMember) : ''}
-        actions={menuMember ? buildMemberActions(menuMember.role) : []}
-        onSelect={selectAction}
-        onClose={() => setMenuMember(null)}
-      />
     </>
   );
 }

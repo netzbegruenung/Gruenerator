@@ -21,6 +21,7 @@ export {
   toggleFriendWeekday,
 } from '../settings/friendSettingsText.js';
 export { useFriends } from './useFriends.js';
+export { useFriendLatest, useFriendLvPosts } from './useFriendLatest.js';
 export {
   RECENT_KIND_LABELS,
   RECENTS_FILTERS,

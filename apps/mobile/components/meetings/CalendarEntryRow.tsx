@@ -4,7 +4,9 @@ import { useRouter } from 'expo-router';
 import { actionUrlToRoute } from '../../utils/actionUrl';
 
 import { type ShownEntry } from './calendarChoice';
-import { OverviewLine, OverviewRow } from './OverviewList';
+import { type EntryKind } from './KindBadge';
+import { OverviewRow } from './OverviewList';
+import { TermineCard } from './TermineCard';
 
 /** An installed app meets newer servers, with sources it has never heard of. */
 export const sourceText = (source: string): { name: string; unavailable: string } =>
@@ -15,28 +17,29 @@ export const sourceText = (source: string): { name: string; unavailable: string 
     unavailable: 'Ein Kalender ist gerade nicht lesbar. Termine von dort fehlen.',
   };
 
-/** One entry of the calendar; an external one has nothing to open. */
-export function CalendarEntryRow({ entry }: { entry: ShownEntry }) {
+/** One entry of the calendar; an external one has nothing to open. `kind`: a card among others. */
+export function CalendarEntryRow({ entry, kind }: { entry: ShownEntry; kind?: EntryKind }) {
   const router = useRouter();
   const { title, path } = entry;
   const time = entryTimeLabel(entry);
   const { calendarName, color } = entry;
-  const kind = sourceText(entry.source).name;
+  const sourceName = sourceText(entry.source).name;
   // „Termin · Vorstand“: a subscribed calendar's kind says no more than its name.
   const name =
     calendarName === null
-      ? kind
+      ? sourceName
       : entry.source === 'subscription'
         ? calendarName
-        : `${kind} · ${calendarName}`;
+        : `${sourceName} · ${calendarName}`;
+  const onPress = path === null ? undefined : () => router.push(actionUrlToRoute(path));
+  if (kind) return <TermineCard title={title} kind={kind} isMixed onPress={onPress} />;
   return (
     <OverviewRow
       title={title}
+      line={`${time} · ${name}`}
       marker={color}
       accessibilityLabel={`${title}, ${time}, ${name}`}
-      onPress={path === null ? undefined : () => router.push(actionUrlToRoute(path))}
-    >
-      <OverviewLine>{`${time} · ${name}`}</OverviewLine>
-    </OverviewRow>
+      onPress={onPress}
+    />
   );
 }
