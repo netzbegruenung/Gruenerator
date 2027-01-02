@@ -146,6 +146,29 @@ describe.skipIf(!url)('sharepic_quality_samples gegen Postgres', () => {
     expect(await count()).toBe(0);
   });
 
+  it('stores and lists under the Friends consent alone', async () => {
+    const user = await newUser(false);
+    await pool.query(`UPDATE profiles SET friends_share_consent = true WHERE id = $1`, [user]);
+    expect((await capture(user)).out).toBe('stored');
+    expect((await listSharepicSamples(null)).items).toHaveLength(1);
+    expect(await sweepExpiredSharepicSamples()).toBe(0);
+  });
+
+  it('keeps copies under the old consent when the Friends question is declined', async () => {
+    const user = await newUser(true);
+    await capture(user);
+    await pool.query(`UPDATE profiles SET friends_share_consent = false WHERE id = $1`, [user]);
+    expect(await deleteSharepicSamplesOf(user)).toBe(0);
+    expect(await count()).toBe(1);
+  });
+
+  it('skips the chat with a Friend', async () => {
+    const user = await newUser(true);
+    const thread = await newThread(user);
+    await pool.query(`UPDATE chat_threads SET friend_id = 'social' WHERE id = $1`, [thread]);
+    expect((await capture(user, { thread })).out).toBe('no_consent');
+  });
+
   it('skips own photos before any detector runs', async () => {
     const user = await newUser(true);
     const own = variant(randomUUID(), [
@@ -192,6 +215,7 @@ describe.skipIf(!url)('sharepic_quality_samples gegen Postgres', () => {
     await capture(a);
     await capture(a);
     await capture(b);
+    await pool.query(`UPDATE profiles SET sharepic_quality_consent = false WHERE id = $1`, [a]);
     expect(await deleteSharepicSamplesOf(a)).toBe(2);
     await pool.query(`DELETE FROM profiles WHERE id = $1`, [b]);
     expect(await count()).toBe(0);

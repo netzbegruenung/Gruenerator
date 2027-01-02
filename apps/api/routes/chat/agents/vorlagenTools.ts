@@ -19,7 +19,7 @@ import {
   type SharepicVorlagenSuggestion,
   sharepicVorlageThumbPath,
 } from '@gruenerator/contracts';
-import { SKILLS, type Skill } from '@gruenerator/shared/agents';
+import { isSocialRecipe } from '@gruenerator/shared/agents';
 import { grueneJugendRoleLocale } from '@gruenerator/shared/roles';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
@@ -147,14 +147,6 @@ ${vorlagen.map(catalogLine).join('\n')}`,
       };
     },
   });
-}
-
-export function isSocialRecipe(mention: string | null | undefined): boolean {
-  if (!mention) return false;
-  const allSkills: readonly Skill[] = SKILLS;
-  return allSkills.some(
-    (s) => s.mention.toLowerCase() === mention.toLowerCase() && s.skillCategory === 'social'
-  );
 }
 
 function lastAssistantText(state: ChatGraphState): string | null {

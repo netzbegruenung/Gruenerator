@@ -9,6 +9,7 @@ import {
   type ConnectorTargetProvider,
   type ExportToDocsBody,
   type ExportToDocsResponse,
+  type RecipeUsed,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import {
@@ -165,6 +166,14 @@ export const MessageActions = memo(function MessageActions({
     await navigator.clipboard.writeText(content);
     if (isFriendMessage(friendMessage)) {
       reportFriendSignal({ kind: 'copied_text', messageId: friendMessage.id });
+    } else if (persistedMessageId && messageRole === 'assistant') {
+      const { streamMetadata } = (friendMessage.metadata?.custom ?? {}) as {
+        streamMetadata?: { recipesUsed?: RecipeUsed[] };
+      };
+      useChatConfigStore.getState().onAnswerCopied?.({
+        messageId: persistedMessageId,
+        recipes: streamMetadata?.recipesUsed ?? [],
+      });
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);

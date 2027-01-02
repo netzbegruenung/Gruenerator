@@ -107,6 +107,12 @@ export const profileUpdateBodySchema = z.object({
    * Server; `false` löscht zugleich alle gespeicherten Kopien.
    */
   sharepic_quality_consent: z.boolean().optional(),
+  /**
+   * Mit der Friends-Community teilen (Einwilligung): Chat-Sharepics und kopierte
+   * Social-Posts. Den Zeitstempel setzt der Server; `true` löst
+   * `sharepic_quality_consent` ab, `false` löscht alles Geteilte.
+   */
+  friends_share_consent: z.boolean().optional(),
 });
 
 /** The exact set of profile columns a client may write. */
@@ -252,6 +258,13 @@ export const userProfileSchema = z.object({
   sharepic_quality_consent: z.boolean().nullish(),
   /** Optional im Ausgabetyp: handgebaute Profile (Dev-Bypass, Tests) brauchen ihn nicht. */
   sharepic_quality_consent_at: z
+    .union([z.string(), z.date()])
+    .nullish()
+    .transform((value) => (value instanceof Date ? value.toISOString() : value))
+    .optional(),
+  /** Mit der Friends-Community teilen: null = noch nicht gefragt. */
+  friends_share_consent: z.boolean().nullish(),
+  friends_share_consent_at: z
     .union([z.string(), z.date()])
     .nullish()
     .transform((value) => (value instanceof Date ? value.toISOString() : value))

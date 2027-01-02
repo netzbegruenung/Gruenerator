@@ -2,14 +2,15 @@
  * Sharepics zur Qualitätskontrolle: eine Kopie der Spec eines Chat-Sharepics,
  * damit Instanz-Admins sehen, wie gut die Erstellung funktioniert.
  *
- * Nur nach Einwilligung (`profiles.sharepic_quality_consent = true`, eingeholt
- * im Web beim ersten Sharepic, widerrufbar unter Einstellungen → Datenschutz).
+ * Nur nach Einwilligung: `profiles.friends_share_consent` (Einstellungen → Friends)
+ * oder, bis die Person neu zustimmt, die ältere `sharepic_quality_consent`
+ * (Einstellungen → Datenschutz).
  * Die Datenschutzerklärung sagt dazu zu, und jede Zusage hat hier ihre Stelle:
  *
  * - Nie gespeichert: eigene Fotos (`upload:N`, mitgeschickte `photos`),
  *   Vorlagen-Fotos (`vorlage:`), Freisteller und Steckbriefe
- *   (`structuralSkipReason`), Sharepics aus temporären Chats und aus Chats,
- *   die nicht der Person gehören.
+ *   (`structuralSkipReason`), Sharepics aus temporären Chats, aus Chats mit
+ *   einem Friend und aus Chats, die nicht der Person gehören.
  * - Jedes übrige Foto (Stock, KI-Bild) prüft YuNet auf diesem Server auf
  *   Gesichter (`FACE_SCORE` niedrig angesetzt: lieber eine Kopie zu wenig).
  *   Ist der Detektor nicht da oder ein Foto nicht lesbar, wird nicht gespeichert.
@@ -30,13 +31,14 @@ import {
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
+import { sweepCommunityPosts } from '../friendsCommunity/communityPosts.js';
+import { decodeCursor, encodeCursor, RETENTION_DAYS } from '../friendsCommunity/retention.js';
 import { loadSource } from '../sharepicCreator/cutOut.js';
 import { toBgr } from '../videoAi/faces/bgrFrame.js';
 import { loadYunet, type BgrFrame, type YunetDetector } from '../videoAi/faces/yunet.js';
 
 const log = createLogger('sharepicQuality');
 
-export const RETENTION_DAYS = 90;
 /** YuNet's tracking threshold is 0.6; lower here, a missed face is the expensive error. */
 export const FACE_SCORE = 0.5;
 export const PAGE_SIZE = 24;
@@ -180,13 +182,14 @@ export async function captureSharepicSample(
   try {
     const pg = getPostgresInstance();
     const owner = (await pg.query(
-      `SELECT p.sharepic_quality_consent
+      `SELECT (p.friends_share_consent IS TRUE OR p.sharepic_quality_consent IS TRUE) AS consent
        FROM chat_threads t
        JOIN profiles p ON p.id = t.user_id
-       WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL AND t.is_temporary = false`,
+       WHERE t.id = $1 AND t.user_id = $2 AND t.deleted_at IS NULL
+         AND t.is_temporary = false AND t.friend_id IS NULL`,
       [threadId, userId]
-    )) as Array<{ sharepic_quality_consent: boolean | null }>;
-    if (owner[0]?.sharepic_quality_consent !== true) return 'no_consent';
+    )) as Array<{ consent: boolean }>;
+    if (owner[0]?.consent !== true) return 'no_consent';
 
     if (!parseSharepicChatProps(variant.initialProps)) return 'not_creator';
     const reason =
@@ -205,7 +208,8 @@ export async function captureSharepicSample(
       `INSERT INTO sharepic_quality_samples (canvas_id, user_id, variant)
        SELECT $1::uuid, $2::uuid, $3::jsonb
        WHERE EXISTS (
-         SELECT 1 FROM profiles WHERE id = $2::uuid AND sharepic_quality_consent = true
+         SELECT 1 FROM profiles
+         WHERE id = $2::uuid AND (friends_share_consent = true OR sharepic_quality_consent = true)
          FOR SHARE
        )
        ON CONFLICT (canvas_id) DO NOTHING
@@ -221,36 +225,21 @@ export async function captureSharepicSample(
   }
 }
 
-/** Widerruf: every stored copy of the person goes at once. */
+/**
+ * Widerruf: every stored copy of the person goes at once — unless the other
+ * consent still covers them („Nein“ to the new question leaves the old one alone).
+ */
 export async function deleteSharepicSamplesOf(userId: string): Promise<number> {
   const rows = (await getPostgresInstance().query(
-    `DELETE FROM sharepic_quality_samples WHERE user_id = $1 RETURNING canvas_id`,
+    `DELETE FROM sharepic_quality_samples
+     WHERE user_id = $1 AND NOT EXISTS (
+       SELECT 1 FROM profiles
+       WHERE id = $1 AND (friends_share_consent = true OR sharepic_quality_consent = true)
+     )
+     RETURNING canvas_id`,
     [userId]
   )) as Array<{ canvas_id: string }>;
   return rows.length;
-}
-
-function encodeCursor(createdKey: string, canvasId: string): string {
-  return Buffer.from(JSON.stringify([createdKey, canvasId])).toString('base64url');
-}
-
-function decodeCursor(cursor: string): { createdKey: string; canvasId: string } | null {
-  try {
-    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-    if (
-      Array.isArray(parsed) &&
-      parsed.length === 2 &&
-      typeof parsed[0] === 'string' &&
-      typeof parsed[1] === 'string' &&
-      !Number.isNaN(Date.parse(parsed[0])) &&
-      /^[0-9a-f-]{36}$/i.test(parsed[1])
-    ) {
-      return { createdKey: parsed[0], canvasId: parsed[1] };
-    }
-  } catch {
-    // A broken cursor reads as none.
-  }
-  return null;
 }
 
 /**
@@ -268,12 +257,13 @@ export async function listSharepicSamples(
      FROM sharepic_quality_samples s
      JOIN collaborative_documents d
        ON d.id = s.canvas_id AND d.deleted_at IS NULL AND d.is_deleted = false
-     JOIN profiles p ON p.id = s.user_id AND p.sharepic_quality_consent = true
+     JOIN profiles p ON p.id = s.user_id
+       AND (p.friends_share_consent = true OR p.sharepic_quality_consent = true)
      WHERE s.created_at >= NOW() - ($1::int * INTERVAL '1 day')
        AND ($2::timestamptz IS NULL OR (s.created_at, s.canvas_id) < ($2::timestamptz, $3::uuid))
      ORDER BY s.created_at DESC, s.canvas_id DESC
      LIMIT ${PAGE_SIZE + 1}`,
-    [RETENTION_DAYS, cursor?.createdKey ?? null, cursor?.canvasId ?? null]
+    [RETENTION_DAYS, cursor?.createdKey ?? null, cursor?.id ?? null]
   )) as Array<{ canvas_id: string; created_key: string; created_at: Date; variant: unknown }>;
   const page = rows.slice(0, PAGE_SIZE);
   const items = page.flatMap((r) => {
@@ -296,7 +286,8 @@ export async function sweepExpiredSharepicSamples(): Promise<number> {
      WHERE created_at < NOW() - ($1::int * INTERVAL '1 day')
         OR NOT EXISTS (
           SELECT 1 FROM profiles p
-          WHERE p.id = sharepic_quality_samples.user_id AND p.sharepic_quality_consent = true
+          WHERE p.id = sharepic_quality_samples.user_id
+            AND (p.friends_share_consent = true OR p.sharepic_quality_consent = true)
         )
      RETURNING canvas_id`,
     [RETENTION_DAYS]
@@ -311,6 +302,7 @@ const sweeper = createIntervalWorker({
   initialDelayMs: 10 * 60 * 1000,
   tick: async () => {
     await sweepExpiredSharepicSamples();
+    await sweepCommunityPosts();
   },
 });
 

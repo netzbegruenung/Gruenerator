@@ -15,6 +15,7 @@ import { type InferSelectModel } from 'drizzle-orm';
 import {
   boolean,
   date,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -180,3 +181,26 @@ export const userSocialInsights = pgTable(
   (t) => [primaryKey({ columns: [t.user_id, t.platform, t.file] })]
 );
 export type UserSocialInsightRow = InferSelectModel<typeof userSocialInsights>;
+
+/**
+ * Kopierte Social-Posts, geteilt nach Einwilligung (`profiles.friends_share_consent`).
+ * FK auf Nachricht und Profil kaskadieren. See `services/friendsCommunity/`.
+ * DDL: `migrations/zz_20270103_friend_community_posts.sql`.
+ */
+export const friendCommunityPosts = pgTable(
+  'friend_community_posts',
+  {
+    message_id: uuid('message_id').primaryKey(),
+    user_id: uuid('user_id').notNull(),
+    content: text('content').notNull(),
+    /** Mention des Social-Rezepts, mit dem der Post entstand. */
+    recipe: text('recipe').notNull(),
+    locale: text('locale').notNull(),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_friend_community_posts_created').on(t.created_at, t.message_id),
+    index('idx_friend_community_posts_user').on(t.user_id),
+  ]
+);
+export type FriendCommunityPostRow = InferSelectModel<typeof friendCommunityPosts>;

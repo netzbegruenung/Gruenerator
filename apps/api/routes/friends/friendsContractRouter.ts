@@ -46,6 +46,7 @@ import {
 } from '../../services/friends/ownSocialPosts.js';
 import { runFriendProactive } from '../../services/friends/proactiveRun.js';
 import { loadReactionRates } from '../../services/friends/reactionRates.js';
+import { captureCommunityPost } from '../../services/friendsCommunity/communityPosts.js';
 import { loadUserRoles } from '../../services/roles/userRoles.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -295,6 +296,19 @@ export const friendsContractRouter = s.router(friendsContract, {
       // Immer 204 (siehe Contract): Clients melden für jede Nachricht, ein
       // Signalfehler ist Beiwerk und gehört ins Log, nicht zum Client.
       log.error('[friends.signal] Error:', error);
+    }
+    return { status: 204 as const, body: undefined };
+  },
+
+  shareToCommunity: async (args) => {
+    try {
+      await captureCommunityPost({
+        userId: getAuthedUser(args.req).id,
+        messageId: args.body.messageId,
+      });
+    } catch (error) {
+      // Wie `signal`: das Kopieren hat geklappt, Teilen ist Beiwerk.
+      log.error('[friends.shareToCommunity] Error:', error);
     }
     return { status: 204 as const, body: undefined };
   },

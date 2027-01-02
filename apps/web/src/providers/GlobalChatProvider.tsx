@@ -41,6 +41,11 @@ import {
 import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
 import { SitePreviewSlots } from '../features/chat/SitePreviewSlots';
 import { computerUseBridge } from '../features/desktop/computerUseBridge';
+import FriendsShareConsentDialog from '../features/friends-community/FriendsShareConsentDialog';
+import {
+  handleAnswerCopied,
+  promptFriendsShareConsent,
+} from '../features/friends-community/friendsSharePrompt';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
 import {
   type NotebookChat,
@@ -49,8 +54,6 @@ import {
 import { QUERY_KEYS } from '../features/profile/hooks/useProfileData';
 import { profileApiService } from '../features/profile/services/profileApiService';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
-import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQualityConsentDialog';
-import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';
 import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
 import { useReasoningSettings } from '../features/user-defaults/useReasoningSettings';
@@ -437,8 +440,9 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
           m.openChatPdfInTab(args, tab)
         );
       },
+      onAnswerCopied: handleAnswerCopied,
       saveSharepic: (variant: SharepicVariant, threadId: string) => {
-        promptSharepicQualityConsent();
+        promptFriendsShareConsent();
         return mintChatSharepic(variant, threadId).catch((err: unknown) => {
           // swallow-ok: the sharepic stays in the chat; „Im Studio öffnen" saves it later
           console.warn('[Sharepic] auto-save failed:', err);
@@ -577,7 +581,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         <SitePreviewSlots>{children}</SitePreviewSlots>
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
-        <SharepicQualityConsentDialog />
+        <FriendsShareConsentDialog />
         <Suspense fallback={null}>
           <ArtifactShareBridge />
         </Suspense>

@@ -113,3 +113,23 @@ describe('FriendsTab', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+describe('FriendsTab: Mit der Friends-Community teilen', () => {
+  const setConsent = vi.fn((_granted: boolean) => Promise.resolve(true));
+  const toggle = () => screen.getByRole('switch', { name: 'Mit der Friends-Community teilen' });
+
+  it.each([null, false, true])(
+    'is on only with consent (%s) and passes the change on',
+    async (c) => {
+      setConsent.mockClear();
+      useAuthStore.setState({
+        user: { id: 'u1', friends_share_consent: c } as never,
+        setFriendsShareConsent: setConsent,
+      });
+      const { user } = renderWithProviders(<FriendsTab />);
+      expect(toggle()).toHaveAttribute('aria-checked', String(c === true));
+      await user.click(toggle());
+      expect(setConsent).toHaveBeenCalledWith(c !== true);
+    }
+  );
+});

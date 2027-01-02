@@ -1,7 +1,7 @@
 /**
- * Sharepics zur Qualitätskontrolle: Chat-Sharepics, die Personen nach
- * Einwilligung zur Prüfung freigegeben haben. Die Admin-Ansicht zeigt nur die
- * Spec, nie wer sie erstellt hat.
+ * Friends-Community: Chat-Sharepics und kopierte Social-Posts, die Personen nach
+ * Einwilligung geteilt haben. Die Admin-Ansicht zeigt nur den Inhalt, nie von
+ * wem er stammt.
  * Spiegelt apps/api/routes/admin/adminSharepicQualityContractRouter.ts.
  */
 import { z } from 'zod';
@@ -27,6 +27,22 @@ export const sharepicQualityListResponseSchema = z.object({
   nextCursor: z.string().nullable(),
 });
 export type SharepicQualityListResponse = z.infer<typeof sharepicQualityListResponseSchema>;
+
+/** One shared social post. Never carries the person who copied it. */
+export const communityPostSchema = z.object({
+  messageId: z.string().uuid(),
+  createdAt: z.string(),
+  content: z.string(),
+  /** Title of the recipe the post was written with. */
+  recipe: z.string(),
+});
+export type CommunityPost = z.infer<typeof communityPostSchema>;
+
+export const communityPostListResponseSchema = z.object({
+  items: z.array(communityPostSchema),
+  nextCursor: z.string().nullable(),
+});
+export type CommunityPostListResponse = z.infer<typeof communityPostListResponseSchema>;
 
 export const sharepicQualityErrorSchema = z.object({
   success: z.literal(false),

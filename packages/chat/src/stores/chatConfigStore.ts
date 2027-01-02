@@ -12,6 +12,7 @@ import type {
   CurrentSite,
   EditorOperationsEvent,
   RecentItem,
+  RecipeUsed,
   RoleRef,
   SharepicChatReview,
   SharepicOpsResponse,
@@ -198,6 +199,11 @@ export interface ChatConfig {
    * Returns the canvas id, null when it could not be saved. Web only.
    */
   saveSharepic?: (variant: SharepicVariant, threadId: string) => Promise<string | null>;
+  /**
+   * The person copied a stored answer with the button under it. The host decides
+   * what follows (Friends-Community); copying never waits for it. Web only.
+   */
+  onAnswerCopied?: (answer: { messageId: string; recipes: RecipeUsed[] }) => void;
   /** Runs Python in a browser Pyodide worker (in-chat code execution). */
   runPython?: RunPython;
   /** „Computer bedienen“: only the desktop app injects it. */
@@ -470,6 +476,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   onCanvasDuplicated?: ChatConfig['onCanvasDuplicated'];
   reviewSharepic?: ChatConfig['reviewSharepic'];
   saveSharepic?: ChatConfig['saveSharepic'];
+  onAnswerCopied?: ChatConfig['onAnswerCopied'];
   runPython?: RunPython;
   computerUse?: ChatConfig['computerUse'];
   fetchUserNotebooks?: ChatConfig['fetchUserNotebooks'];
@@ -631,6 +638,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       onCanvasDuplicated: config?.onCanvasDuplicated,
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
+      onAnswerCopied: config?.onAnswerCopied,
       runPython: config?.runPython,
       computerUse: config?.computerUse,
       fetchUserNotebooks: config?.fetchUserNotebooks,

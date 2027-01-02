@@ -29,6 +29,7 @@ const GRUENERATOR_ONLY_ROWS: ReadonlySet<string> = new Set([
   'barrierefreiheit.seitenelemente',
   'benachrichtigungen.testmail',
   'datenschutz.sharepic-qualitaet',
+  'friends.community',
   'konto.profilbild',
   // The Grünerator's chat channel and its Austrian mail address.
   'support.kontakt',

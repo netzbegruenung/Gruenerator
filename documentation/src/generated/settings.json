@@ -195,6 +195,11 @@
       "title": "Dein Friend",
       "description": "Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild."
     },
+    "friends.community": {
+      "tab": "friends",
+      "title": "Mit der Friends-Community teilen",
+      "description": "Sharepics, die du im Chat erstellst, und Social-Media-Texte, die du kopierst. Soli soll daraus allgemein lernen und Trends erkennen, gibt deine Texte und Details aber nicht an andere weiter. Admins können die Inhalte ohne deinen Namen sehen. Nach 90 Tagen wird alles gelöscht, beim Ausschalten sofort"
+    },
     "reisekosten.angaben": {
       "tab": "reisekosten",
       "title": "Angaben für Abrechnungen",

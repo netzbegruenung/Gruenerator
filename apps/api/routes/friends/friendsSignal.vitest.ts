@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { recordSignal, recordVariantSignal } = vi.hoisted(() => ({
+const { captureCommunityPost, recordSignal, recordVariantSignal } = vi.hoisted(() => ({
+  captureCommunityPost: vi.fn(),
   recordSignal: vi.fn(),
   recordVariantSignal: vi.fn(),
 }));
 
 vi.mock('../../services/friends/friendSignals.js', () => ({ recordSignal, recordVariantSignal }));
+vi.mock('../../services/friendsCommunity/communityPosts.js', () => ({ captureCommunityPost }));
 vi.mock('../../utils/getAuthedUser.js', () => ({
   getAuthedUser: () => ({ id: 'u1', email: 'a@b.de' }),
 }));
@@ -41,5 +43,22 @@ describe('friends.signal', () => {
     recordVariantSignal.mockRejectedValue(new Error('db down'));
     const res = await call({ kind: 'opened_editor', variantId: 'v1', threadId: THREAD });
     expect(res.status).toBe(204);
+  });
+});
+
+describe('friends.shareToCommunity', () => {
+  type ShareArgs = Parameters<typeof friendsContractRouter.shareToCommunity>[0];
+  const share = () =>
+    friendsContractRouter.shareToCommunity({ req: {}, body: { messageId: THREAD } } as ShareArgs);
+
+  it('hands over the signed-in person and answers 204, stored or not', async () => {
+    captureCommunityPost.mockResolvedValue('no_social_recipe');
+    expect((await share()).status).toBe(204);
+    expect(captureCommunityPost).toHaveBeenCalledWith({ userId: 'u1', messageId: THREAD });
+  });
+
+  it('answers 204 when storing fails', async () => {
+    captureCommunityPost.mockRejectedValue(new Error('db down'));
+    expect((await share()).status).toBe(204);
   });
 });

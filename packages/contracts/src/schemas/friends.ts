@@ -422,6 +422,10 @@ export const friendSignalBodySchema = z
   });
 export type FriendSignalBody = z.infer<typeof friendSignalBodySchema>;
 
+/** Ein kopierter Social-Post; der Server entscheidet, ob er ihn speichert. */
+export const friendCommunityShareBodySchema = z.object({ messageId: z.string().uuid() });
+export type FriendCommunityShareBody = z.infer<typeof friendCommunityShareBodySchema>;
+
 /** A project admin sets what the project defines for this friend. */
 export const friendProjectDefaultsBodySchema = friendProjectDefaultsSchema.extend({
   projectId: z.string().uuid(),

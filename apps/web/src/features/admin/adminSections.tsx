@@ -228,14 +228,15 @@ export const ADMIN_SECTIONS = [
     ...lazySection(() => import('./tabs/EnergyTab')),
   },
   {
+    // The id is the URL and stays from the time it listed sharepics only.
     id: 'sharepic-qualitaet',
     group: 'daten',
-    label: 'Sharepic-Qualität',
+    label: 'Friends-Community',
     icon: FiImage,
-    title: 'Sharepic-Qualität',
+    title: 'Friends-Community',
     description:
-      'Chat-Sharepics, die Personen zur Qualitätskontrolle freigegeben haben. Ohne Namen, ohne Gesichter, höchstens 90 Tage.',
-    ...lazySection(() => import('./tabs/SharepicQualityTab')),
+      'Sharepics und Social-Media-Texte, die Personen geteilt haben. Ohne Angabe, von wem sie stammen, höchstens 90 Tage.',
+    ...lazySection(() => import('./tabs/FriendsCommunityTab')),
   },
   {
     id: 'friends',
