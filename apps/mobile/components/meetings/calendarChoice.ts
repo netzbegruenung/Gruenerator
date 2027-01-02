@@ -2,6 +2,7 @@
  * Which calendars there are and which entries are on screen. Groups, names, ids and colours
  * are those of web (`features/meetings/kalender`).
  */
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import {
   type CalendarColor,
   type CalendarEntry,
@@ -46,7 +47,7 @@ const AUTOMATIC = [HEX.indigo, HEX.orange, HEX.teal, HEX.pink, HEX.olive, HEX.re
 
 const OWN_KINDS = [
   ['recording', 'Aufnahmen'],
-  ['poll', 'Terminumfragen'],
+  ['poll', SCHEDULE_POLL_COPY.plural],
   ['card', 'Aufgaben'],
   ['event', 'Termine'],
 ] as const;

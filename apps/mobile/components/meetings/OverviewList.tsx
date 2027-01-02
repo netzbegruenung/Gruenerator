@@ -1,3 +1,4 @@
+import { type SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Fragment, type ReactElement, type ReactNode, useCallback, useState } from 'react';
@@ -24,7 +25,7 @@ interface OverviewListProps<T> {
   isPending: boolean;
   refetch: () => Promise<unknown>;
   /** In the Termine tab: the first entries as cards, under this heading that opens the page. */
-  section?: 'Aufnahmen' | 'Terminumfragen';
+  section?: 'Aufnahmen' | typeof SCHEDULE_POLL_COPY.plural;
   /** Entries the server does not know yet, above the others. */
   pending?: ReactNode;
   /** Its card. */

@@ -1,3 +1,4 @@
+import { SCHEDULE_POLL_COPY } from '@gruenerator/contracts';
 import Svg, { Path } from 'react-native-svg';
 
 import { Badge } from '../common/CardSection';
@@ -21,7 +22,7 @@ export type EntryKind = keyof typeof PATHS;
 export const KIND_LABELS: Record<EntryKind, string> = {
   event: 'Termin',
   recording: 'Aufnahme',
-  poll: 'Terminumfrage',
+  poll: SCHEDULE_POLL_COPY.name,
   card: 'Aufgabe',
 };
 
